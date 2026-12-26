@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TranslationKey } from "i18n";
-import { ReviewPlanChoices, type ReviewPlanTarget } from "types/reviews";
+import type { ReviewPlanTarget } from "types/reviews";
 
 import { useReviewActions } from "../flow/provider";
 import { useReviewSessionActions } from "../provider";
@@ -103,8 +103,7 @@ export function useSavedItemWrite(
 
   async function create(target: ReviewPlanTarget, note: string) {
     const id = (createId.current ??= crypto.randomUUID());
-    const choice = ReviewPlanChoices.REVISIT;
-    const body = note ? { target, choice, wording: note } : { target, choice };
+    const body = note ? { target, wording: note } : { target };
     const item = await settle(
       () => setReviewPlan(scope, id, body),
       () => findSavedItem(readItems() ?? [], scope, target),
@@ -117,9 +116,9 @@ export function useSavedItemWrite(
   }
 
   async function update({ id, version }: PrivatePlan, note: string) {
-    const choice = ReviewPlanChoices.REVISIT;
-    const held = { choice, expectedVersion: version };
-    const body = note ? { ...held, wording: note } : held;
+    const expected = { expectedVersion: version };
+    // Leaving the note out removes the one the item had.
+    const body = note ? { ...expected, wording: note } : expected;
     const item = await settle(
       () => setReviewPlan(scope, id, body),
       () =>

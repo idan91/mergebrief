@@ -25,12 +25,6 @@ export const ChangeGroupCategories = {
 } as const;
 export type ChangeGroupCategory = ValueOf<typeof ChangeGroupCategories>;
 
-export const ReviewPlanChoices = {
-  REVISIT: "revisit",
-  ENOUGH_FOR_NOW: "enough-for-now",
-} as const;
-export type ReviewPlanChoice = ValueOf<typeof ReviewPlanChoices>;
-
 export const ReviewPlanTargetKinds = {
   OUTCOME: "outcome",
   QUESTION: "question",
@@ -63,7 +57,6 @@ export interface ReviewPlanAttribution {
 }
 
 export interface ReviewPlanDecision {
-  readonly choice: ReviewPlanChoice;
   readonly wording?: string;
   readonly attribution?: ReviewPlanAttribution;
 }

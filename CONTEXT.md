@@ -160,7 +160,7 @@ The model's explicit mark on a **Change-group** when its confidence in the **Dom
 _Avoid_: low confidence (informal only), unknown, maybe
 
 **Receipt**:
-A summary of review activity on one revision. The reviewer can choose to share counts of chunks read, flags addressed, dismissed and open, and comments. Sharing starts off on every **Submit**. Private plans, individual decisions and reasons stay private. Counts describe activity and imply no approval.
+A summary of review activity on one revision. The reviewer can choose to share counts of chunks read, flags addressed, dismissed and open, and comments. Sharing starts off on every **Submit**. **Saved items**, individual decisions and reasons stay private. Counts describe activity and imply no approval.
 _Avoid_: AI approval, stamp, attestation
 
 **Generation origin**:
@@ -180,8 +180,12 @@ The human-reviewer workflow built on the **Analysis Layer**: no AI-authored text
 _Avoid_: UI layer, frontend, workflow (informal)
 
 **Review Session**:
-The private (per reviewer × PR) workspace where the reviewer thinks, drafts, dismisses flags and refines comments, without that work being visible on the PR thread. It is one reviewer's work on one PR, pinned to one **Session baseline** and stored on the **Instance**: draft **Comments** and replies, **Read marks**, **Reclassifications**, **Dispositions**, private review plans and the chosen outcome. A plan records Revisit or Enough for now for one question or outcome. Its original revision and reasoning stay private. The choice leaves Read marks, Flags and the review outcome alone. A new **Brief** starts a new Review Session; reads preview the carried work, and the first write to it carries prior work over and freezes the previous session. A new Brief alone freezes nothing.
+The private (per reviewer × PR) workspace where the reviewer thinks, drafts, dismisses flags and refines comments, without that work being visible on the PR thread. It is one reviewer's work on one PR, pinned to one **Session baseline** and stored on the **Instance**: draft **Comments** and replies, **Read marks**, **Reclassifications**, **Dispositions**, **Saved items** and the chosen outcome. A new **Brief** starts a new Review Session; reads preview the carried work, and the first write to it carries prior work over and freezes the previous session. A new Brief alone freezes nothing.
 _Avoid_: Mind-Map Space (retired), workspace, scratchpad, draft space
+
+**Saved item**:
+A **Change-group** or an outcome of the high-level explanation that a reviewer saved for later, with an optional private note, stored on the **Review Session**. It keeps the revision it was saved on and is carried onto a new **Brief**. Saving one leaves Read marks, Flags and the review outcome alone. The API and the code call it a review plan.
+_Avoid_: private plan, Revisit, Enough for now (retired)
 
 **Read mark**:
 A reviewer's mark that one **Chunk** is read, stored on the **Review Session**; presence is the mark, there is no unread row. Carried onto a new **Brief** only for chunks **Anchored generation** carried unchanged. The **Receipt** counts them as chunks read.

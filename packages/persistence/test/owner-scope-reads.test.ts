@@ -52,7 +52,6 @@ const LATER_HEAD = "d".repeat(40);
 
 const PLAN = {
   id: "selection",
-  choice: "revisit",
   original: {
     revision: { baseSha: BASE, headSha: HEAD, headIndex: 1 },
     target: { kind: "outcome", id: "keyboard" },

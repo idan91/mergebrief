@@ -1,8 +1,4 @@
-import {
-  ReviewPlanChoices,
-  ReviewPlanTargetKinds,
-  ReviewPlanStatuses,
-} from "types/reviews";
+import { ReviewPlanTargetKinds, ReviewPlanStatuses } from "types/reviews";
 import { z } from "zod/v4";
 
 const reference = z.string().min(1);
@@ -26,7 +22,6 @@ export const ReviewPlanBodySchema = z.strictObject({
   lastVerified: placement,
   status: z.enum(ReviewPlanStatuses),
   decidedAtRevision: revision,
-  choice: z.enum(ReviewPlanChoices),
   wording: z.string().exactOptional(),
   attribution: z
     .strictObject({

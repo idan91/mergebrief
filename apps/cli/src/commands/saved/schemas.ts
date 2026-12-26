@@ -1,10 +1,10 @@
 import { RequestBounds, type SetReviewPlanBody } from "contract";
-import { ReviewPlanChoices, ReviewPlanTargetKinds } from "types/reviews";
+import { ReviewPlanTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 import { CliError, ExitCodes } from "../../exit";
 import { isCombinedId } from "../combined/ids";
 
-const MAX_QUESTION_ID_LENGTH = 256;
+const MAX_GROUP_ID_LENGTH = 256;
 
 function createParser<Value>(schema: z.ZodType<Value>, message: string) {
   return (raw: string): Value => {
@@ -16,7 +16,10 @@ function createParser<Value>(schema: z.ZodType<Value>, message: string) {
   };
 }
 
-export const parsePlanId = createParser(z.uuid(), "plan id must be a UUID");
+export const parseSavedId = createParser(
+  z.uuid(),
+  "saved item id must be a UUID",
+);
 export const parseExpectedVersion = createParser(
   z
     .string()
@@ -25,9 +28,9 @@ export const parseExpectedVersion = createParser(
     .pipe(z.int().positive()),
   "--expected-version must be a positive integer",
 );
-export const parseQuestion = createParser(
-  z.string().max(MAX_QUESTION_ID_LENGTH).regex(/\S/),
-  `--question must name a change group (up to ${MAX_QUESTION_ID_LENGTH} characters)`,
+export const parseGroup = createParser(
+  z.string().max(MAX_GROUP_ID_LENGTH).regex(/\S/),
+  `--group must name a change group (up to ${MAX_GROUP_ID_LENGTH} characters)`,
 );
 
 const combinedId = z.string().refine(isCombinedId);
@@ -44,48 +47,41 @@ export function parseOutcome(raw: string, previous?: string): string {
   return raw;
 }
 
-export const parseWording = createParser(
+export const parseNote = createParser(
   z.string().trim().min(1).max(RequestBounds.REVIEW_PLAN_WORDING),
-  `--wording accepts up to ${RequestBounds.REVIEW_PLAN_WORDING} characters`,
-);
-export const PLAN_CHOICES = Object.values(ReviewPlanChoices).join(" | ");
-export const parseChoice = createParser(
-  z.enum(ReviewPlanChoices),
-  `--choice must be one of ${PLAN_CHOICES}`,
+  `--note accepts up to ${RequestBounds.REVIEW_PLAN_WORDING} characters`,
 );
 
-export interface SetPlanOptions extends Pick<
-  SetReviewPlanBody,
-  "choice" | "wording"
-> {
-  readonly question?: string;
+export interface SetSavedOptions {
+  readonly note?: string;
+  readonly group?: string;
   readonly outcome?: string;
   readonly expectedVersion?: number;
 }
 
-export function buildSetPlanBody(options: SetPlanOptions): SetReviewPlanBody {
-  const { choice, wording, question, outcome, expectedVersion } = options;
-  const decision = wording === undefined ? { choice } : { choice, wording };
+export function buildSetBody(options: SetSavedOptions): SetReviewPlanBody {
+  const { note, group, outcome, expectedVersion } = options;
+  const wording = note === undefined ? {} : { wording: note };
   const creating = expectedVersion === undefined;
-  const hasQuestion = question !== undefined;
+  const hasGroup = group !== undefined;
   const hasOutcome = outcome !== undefined;
-  if (creating && hasQuestion && !hasOutcome) {
+  if (creating && hasGroup && !hasOutcome) {
     return {
-      ...decision,
-      target: { kind: ReviewPlanTargetKinds.QUESTION, id: question },
+      ...wording,
+      target: { kind: ReviewPlanTargetKinds.QUESTION, id: group },
     };
   }
-  if (creating && hasOutcome && !hasQuestion) {
+  if (creating && hasOutcome && !hasGroup) {
     return {
-      ...decision,
+      ...wording,
       target: { kind: ReviewPlanTargetKinds.OUTCOME, id: outcome },
     };
   }
-  if (!creating && !hasQuestion && !hasOutcome) {
-    return { ...decision, expectedVersion };
+  if (!creating && !hasGroup && !hasOutcome) {
+    return { ...wording, expectedVersion };
   }
   throw new CliError(
     ExitCodes.USAGE,
-    "pass exactly one of --question, --outcome or --expected-version",
+    "pass exactly one of --group, --outcome or --expected-version",
   );
 }

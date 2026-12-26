@@ -102,7 +102,7 @@ describe("SaveForLater", () => {
       expect(write?.url).toMatch(
         /^\/api\/repos\/42\/pulls\/7\/session\/plans\/[a-f0-9-]{36}\?base=base&head=head$/,
       );
-      expect(write?.body).toEqual({ target: GROUP_TARGET, choice: "revisit" });
+      expect(write?.body).toEqual({ target: GROUP_TARGET });
       expect(server.calls[0]?.url).toBe(PLANS_PATH + PLANS_SPAN);
       for (const { viewer } of server.calls) {
         expect(viewer).toBe("reader");
@@ -130,7 +130,6 @@ describe("SaveForLater", () => {
     ]);
     expect(listWrites(server)).toHaveLength(2);
     expect(listWrites(server)[1]?.body).toEqual({
-      choice: "revisit",
       expectedVersion: 1,
       wording: "Does the timer stop?",
     });
@@ -172,6 +171,20 @@ describe("SaveForLater", () => {
 
     await waitFor(() => expect(queryPanel()).toBeNull());
     expect(listWrites(server)).toEqual([]);
+  });
+
+  it("removes a note that is emptied and keeps the change", async () => {
+    const server = stubPlansServer([makeWireItem({ wording: "Ask why" })]);
+    await mountSavedBrief();
+    await pressSave(SAVED_GROUP);
+    typeNote("");
+    fireEvent.submit(getNote());
+
+    await waitFor(() => expect(queryPanel()).toBeNull());
+    expect(listWrites(server)[0]?.body).toEqual({ expectedVersion: 3 });
+    expect(server.items).toMatchObject([{ id: "first", wording: undefined }]);
+    await pressSave(SAVED_GROUP);
+    expect(getNote().value).toBe("");
   });
 
   it("removes the change at its saved version", async () => {
@@ -236,7 +249,6 @@ describe("SaveForLater", () => {
     await waitFor(() => expect(button.textContent).toBe("Saved"));
     expect(listWrites(server)[0]?.body).toEqual({
       target: OUTCOME_TARGET,
-      choice: "revisit",
     });
   });
 

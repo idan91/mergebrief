@@ -108,7 +108,6 @@ async function openCombined(
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        choice: "revisit",
         target: { kind: "outcome", id },
         ...extra,
       }),
@@ -777,7 +776,6 @@ it("records the selected outcome's exact passage references and gaps", async () 
   expect(saved).toMatchObject({
     plan: {
       id: PLAN_ID,
-      choice: "revisit",
       wording: "Check retry",
       status: "original",
       version: 1,
@@ -792,7 +790,7 @@ it("records the selected outcome's exact passage references and gaps", async () 
   );
 });
 
-it("keeps the decision but no generated text once a repository is unlisted", async () => {
+it("keeps a saved item but no generated text when a repo is unlisted", async () => {
   const { putPlan, app, headers, target } = await openCombined();
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
@@ -800,7 +798,9 @@ it("keeps the decision but no generated text once a repository is unlisted", asy
   await enableCombined(harness.handle, { repositories: [] });
   const response = await app.request(PLANS + SPAN, { headers });
   const result = await response.json();
-  expect(result).toMatchObject({ plans: [{ choice: "revisit" }] });
+  expect(result).toMatchObject({
+    plans: [{ original: { target: { id: `${id}:1` } } }],
+  });
   expect(JSON.stringify(result)).not.toContain(outcome.title);
   expect(JSON.stringify(result)).not.toContain(outcome.explanation);
 });
@@ -927,7 +927,7 @@ it("keeps an outcome provisional when a group reuses the target ID", async () =>
   await enableCombined(harness.handle);
   const id = await seedResult(harness, target);
   const key = `${id}:1`;
-  const created = await putPlan(key, { choice: "enough-for-now" });
+  const created = await putPlan(key);
   expect(created.status).toBe(200);
   const body = JSON.stringify({
     changeGroups: [{ id: key }],
@@ -939,7 +939,6 @@ it("keeps an outcome provisional when a group reuses the target ID", async () =>
     plans: [
       {
         status: "provisional",
-        choice: "enough-for-now",
         lastVerified: {
           revision: { baseSha, headSha, headIndex: 1 },
           target: { kind: "outcome", id: key },

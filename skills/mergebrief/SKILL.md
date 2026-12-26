@@ -64,21 +64,22 @@ progress or submit anything on this path.
 
 ## Resume or change my review
 
-Use an explicit `--base` and `--head` on every plan command. For each
+Use an explicit `--base` and `--head` on every `saved` command. For each
 requested action, check the corresponding capability only.
 
 - “Resume my review” allows `--require read-review-plans` and
-  `mergebrief plan list <n> --base <sha> --head <sha> --json`. Read the
+  `mergebrief saved list <n> --base <sha> --head <sha> --json`. Read the
   private session only when relevant to that request. Report unresolved
-  placements and the revision of each earlier decision.
-- “Remind me after the fix” permits `--require set-review-plan` for the
-  selected question. Use a fresh UUID and
-  `mergebrief plan set <n> <id> --choice revisit --question <groupId> --base <sha> --head <sha> --json`.
-  “Record my decision to move on” selects `enough-for-now` for that
-  question alone. For an existing item replace the question flag with
-  `--expected-version <version>`. Keep any supplied wording private.
+  placements and the revision each change was saved on.
+- “Save this for later” permits `--require set-review-plan` for the
+  selected change. Use a fresh UUID and
+  `mergebrief saved set <n> <id> --group <groupId> --base <sha> --head <sha> --json`.
+  Add `--note <text>` only with the reviewer's own words, and keep them
+  private. For an existing item replace the group flag with
+  `--expected-version <version>`. An update without `--note` removes the
+  note.
 - An explicit clear permits `--require clear-review-plan` and
-  `mergebrief plan clear <n> <id> --expected-version <version> --base <sha> --head <sha> --json`.
+  `mergebrief saved clear <n> <id> --expected-version <version> --base <sha> --head <sha> --json`.
 
 When the target or version is unclear, ask for the missing selection.
 Do not guess, fetch unrelated work or issue another action. A token can

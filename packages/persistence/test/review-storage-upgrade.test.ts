@@ -3,13 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { sql } from "drizzle-orm";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import {
   CommentAnchorKinds,
   PrStates,
   ReviewOutcomes,
-  ReviewPlanChoices,
+  ReviewPlanStatuses,
   ReviewPlanTargetKinds,
 } from "types";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -24,6 +25,7 @@ import {
   type ReviewAttempts,
 } from "../src";
 import { brief } from "../src/schema/brief";
+import { reviewPlan } from "../src/schema/review-plan";
 import {
   makeFixture,
   makeFixtureReviewer,
@@ -31,8 +33,37 @@ import {
 } from "./helpers";
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
 
-const PLAN_WRITER_VERSION = 1;
+const PLAN_WRITER_VERSION = 2;
 const REVISION = { baseSha: "base", headSha: "head", headIndex: 1 };
+const PLACEMENT = {
+  revision: REVISION,
+  target: { kind: ReviewPlanTargetKinds.QUESTION, id: "retry-save" },
+  evidence: ["chunk:save"],
+  assumptions: ["Retries are enabled"],
+};
+/** A saved item before and after the choice, in the key order it is stored in. */
+const PLACED = {
+  original: PLACEMENT,
+  lastVerified: PLACEMENT,
+  status: ReviewPlanStatuses.ORIGINAL,
+  decidedAtRevision: REVISION,
+};
+// The note tries to look like the key the upgrade removes, and holds an escaped NUL.
+const NOTE = { wording: 'Why ,"choice":"revisit" \u0000 here?' };
+const RECORDED = { attribution: { recorder: "reviewer" } };
+const OLD_PLANS = [
+  { planId: "retry", version: 1, body: { ...PLACED, choice: "revisit" } },
+  {
+    planId: "noted",
+    version: 4,
+    body: { ...PLACED, choice: "enough-for-now", ...NOTE, ...RECORDED },
+  },
+  { planId: "cleared", version: 2, body: undefined },
+];
+const KEPT_PLANS = [
+  { id: "retry", version: 1, ...PLACED },
+  { id: "noted", version: 4, ...PLACED, ...NOTE, ...RECORDED },
+];
 
 async function seedOrdinaryReview(db: PgliteDatabase) {
   const { ctx, repoId, tenant } = makeFixture();
@@ -108,23 +139,27 @@ async function upgradeOrdinaryReview() {
     await briefs.get(stored.pullRequestId, stored.baseSha, stored.headSha),
   ).toEqual(stored);
   expect(await sessions.get(key)).toEqual(session);
-  expect(await sessions.listPlans(key)).toEqual({ ok: true, value: [] });
 
   const writer = { ...key, planWriterVersion: PLAN_WRITER_VERSION };
-  const plan = await sessions.setPlan(writer, {
-    id: "retry",
-    choice: ReviewPlanChoices.REVISIT,
-    original: {
-      revision: REVISION,
-      target: { kind: ReviewPlanTargetKinds.QUESTION, id: "retry-save" },
-      evidence: ["chunk:save"],
-      assumptions: ["Retries are enabled"],
-    },
-  });
-  expect.assert(plan.ok);
+  await db.insert(reviewPlan).values(
+    OLD_PLANS.map(({ planId, version, body }) => ({
+      installationId: session.session.installationId,
+      reviewSessionId: session.session.id,
+      planId,
+      version,
+      bodyVersion: 1,
+      // A bare SQL value skips the clean-up a write does, as rows older than it did.
+      body: body === undefined ? null : sql`${JSON.stringify(body)}`,
+    })),
+  );
 
   await migrate(db, { migrationsFolder: MIGRATIONS });
   expect(await sessions.get(writer)).toEqual(session);
+  const late = { id: "cleared", original: PLACEMENT };
+  expect(await sessions.setPlan(writer, late)).toMatchObject({
+    ok: false,
+    error: { code: "plan-conflict" },
+  });
   return {
     data,
     client,
@@ -132,7 +167,6 @@ async function upgradeOrdinaryReview() {
     ctx,
     writer,
     draftId,
-    plan: plan.value,
     stored,
   };
 }
@@ -169,10 +203,10 @@ async function dispatchReview(
 }
 
 it(
-  "preserves migrated drafts and holds unconfirmed reviews past restart",
+  "keeps drafts and saved items, holds unconfirmed reviews past restart",
   { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
   async () => {
-    const { data, client, handle, ctx, writer, draftId, plan, stored } =
+    const { data, client, handle, ctx, writer, draftId, stored } =
       await upgradeOrdinaryReview();
     const attempts = createReviewAttempts(handle, ctx);
     const { claim, previewId, incapable } = await dispatchReview(
@@ -209,7 +243,7 @@ it(
     });
     expect(await sessions.listPlans(writer)).toEqual({
       ok: true,
-      value: [plan],
+      value: KEPT_PLANS,
     });
 
     expect(await recovered.progress(writer, previewId)).toEqual({

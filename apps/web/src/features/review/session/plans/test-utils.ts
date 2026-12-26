@@ -56,7 +56,6 @@ export function makeWireItem({
     original: placement,
     lastVerified: placement,
     decidedAtRevision: revision,
-    choice: "revisit",
     wording,
     status,
   };
@@ -66,7 +65,6 @@ export type WireItem = ReturnType<typeof makeWireItem>;
 
 interface PlansCallBody {
   target?: WireItem["original"]["target"];
-  choice?: string;
   wording?: string;
   expectedVersion?: number;
 }
@@ -91,7 +89,7 @@ function applySet(server: PlansServer, { id, body }: PlansCall): Response {
   const target = body?.target;
   const wording = body?.wording;
   const item = held
-    ? { ...held, version: held.version + 1, wording: wording ?? held.wording }
+    ? { ...held, version: held.version + 1, wording }
     : makeWireItem({
         id,
         version: 1,

@@ -251,23 +251,23 @@ required (exit 2).
 The brief's repo-config snapshot (`{"repoConfig":…}`), verbatim. Chooses its
 brief as `session` does.
 
-### `plan list|set|clear <n> [id]`
+### `saved list|set|clear <n> [id]`
 
-Every plan command requires `--base <sha> --head <sha>`. Use these commands only
-when the reviewer asks to read or change private work. A shared investigation
-needs none of them.
+The changes you saved for later. Every `saved` command requires
+`--base <sha> --head <sha>`. Use these commands only when the reviewer asks to
+read or change private work. A shared investigation needs none of them.
 
-- `list <n>` reads your plans on this brief.
-- `set <n> <id> --question <groupId> --choice revisit` creates a plan with a
-  UUID you supply. Use the selected change group's ID for the question.
-- `set <n> <id> --outcome <resultId>:<outcomeId> --choice revisit` creates a
-  plan for one outcome of the current saved Combined result. Use the result
-  and outcome IDs from `combined show --json` on the same brief.
-- `set <n> <id> --expected-version <n> --choice enough-for-now` updates that
-  plan. All three forms accept either choice and optional `--wording <text>`.
-- `clear <n> <id> --expected-version <n>` clears only that plan.
+- `list <n>` reads what you saved on this brief. Your note is in `wording`.
+- `set <n> <id> --group <groupId>` saves a change group under a UUID you
+  supply. Take the group's ID from `groups --json`.
+- `set <n> <id> --outcome <resultId>:<outcomeId>` saves one outcome of the
+  current explanation. Use the result and outcome IDs from
+  `combined show --json` on the same brief.
+- `set <n> <id> --expected-version <n> --note <text>` replaces the note.
+  Leaving out `--note` removes it and keeps the change saved.
+- `clear <n> <id> --expected-version <n>` removes only that saved change.
 
-Use the version of the plan you saw. A conflict stops the command (exit 5).
+`--note <text>` also works when you save. Use the version you saw. A conflict stops the command (exit 5).
 The CLI never reads a newer version or retries the change for you.
 
 ### `draft create|update|reanchor|delete|attach <n> [draftId]`
@@ -532,7 +532,7 @@ Commands:
   marks [options] <number>                    comparison marks (coordinates only) for a baseline..head span
   narrative [options] <number>                the revision narrative for a prevHead..head hop
   context [options] <number>                  the brief's repo-config snapshot (default: the latest revision)
-  plan                                        manage your private review plans
+  saved                                       manage the changes you saved for later
   draft                                       draft review comments in your session (posted at submit)
   chunk-read [options] <number> [chunkId...]  mark brief chunks read (--unread clears the marks)
   risk                                        disposition the brief's risk flags in your session
@@ -929,12 +929,12 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief plan list`
+### `mergebrief saved list`
 
 ```
-Usage: mergebrief plan list [options] <number>
+Usage: mergebrief saved list [options] <number>
 
-read your private plans for one brief
+read the changes you saved for later on one brief
 
 Arguments:
   number        PR number
@@ -947,23 +947,24 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief plan set`
+### `mergebrief saved set`
 
 ```
-Usage: mergebrief plan set [options] <number> <id>
+Usage: mergebrief saved set [options] <number> <id>
 
-record a private choice with --question, --outcome or --expected-version
+save a change with --group or --outcome, or replace its note with
+--expected-version
 
 Arguments:
   number                            PR number
-  id                                stable plan UUID
+  id                                saved item UUID
 
 Options:
-  --choice <choice>                 revisit | enough-for-now
-  --question <groupId>              create for this change group
-  --outcome <resultId>:<outcomeId>  create for this saved Combined outcome
-  --expected-version <n>            update this plan version
-  --wording <text>                  your private wording
+  --group <groupId>                 save this change group
+  --outcome <resultId>:<outcomeId>  save this outcome of the explanation
+  --expected-version <n>            update this version; leaving out --note
+                                    removes the note
+  --note <text>                     your private note
   --base <sha>                      brief base SHA (required)
   --head <sha>                      brief head SHA (required)
   -h, --help                        display help for command
@@ -971,19 +972,19 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief plan clear`
+### `mergebrief saved clear`
 
 ```
-Usage: mergebrief plan clear [options] <number> <id>
+Usage: mergebrief saved clear [options] <number> <id>
 
-clear one private plan
+remove one saved change
 
 Arguments:
   number                  PR number
-  id                      stable plan UUID
+  id                      saved item UUID
 
 Options:
-  --expected-version <n>  clear this plan version
+  --expected-version <n>  remove this version
   --base <sha>            brief base SHA (required)
   --head <sha>            brief head SHA (required)
   -h, --help              display help for command

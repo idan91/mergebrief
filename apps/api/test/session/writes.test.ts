@@ -227,7 +227,6 @@ describe("the Review Session writes", () => {
         headers,
         method: "PUT",
         body: JSON.stringify({
-          choice: "revisit",
           target: { kind: "question", id: "g1" },
         }),
       },
@@ -247,7 +246,6 @@ describe("the Review Session writes", () => {
     );
     const item = "/plans/f05fd505-cbf8-45c8-893f-269e7d48a25d";
     const selected = {
-      choice: "revisit",
       target: { kind: "question", id: "g1" },
       wording: "Verify the queue",
     };
@@ -260,6 +258,8 @@ describe("the Review Session writes", () => {
       attribution: { checker: "someone" },
     });
     expect(forged.status).toBe(400);
+    const chosen = { ...selected, choice: "revisit" };
+    expect((await write("PUT", item, "head-1", chosen)).status).toBe(400);
     const wrong = await write("PUT", item, "head-9", selected);
     expect(wrong.status).toBe(404);
     const created = await write("PUT", item, "head-1", selected);
@@ -267,16 +267,15 @@ describe("the Review Session writes", () => {
     expect(created.headers.get("cache-control")).toContain("no-store");
     expect(await created.json()).toMatchObject({
       plan: {
-        choice: "revisit",
         version: 1,
         original: { target: selected.target, evidence: ["chunk:c1"] },
       },
     });
     const edit = await write("PUT", item, "head-1", {
       expectedVersion: 1,
-      choice: "enough-for-now",
     });
     expect(edit.status).toBe(200);
+    expect(await edit.json()).not.toHaveProperty("plan.wording");
     const stale = await write("DELETE", item, "head-1", { expectedVersion: 1 });
     expect(stale.status).toBe(409);
     expect(await readWireCode(stale)).toBe("saved-item-changed");
@@ -302,7 +301,6 @@ describe("the Review Session writes", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          choice: "revisit",
           target: { kind: "question", id: "g1" },
         }),
       },

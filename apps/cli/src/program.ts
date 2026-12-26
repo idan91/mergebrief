@@ -16,7 +16,7 @@ import {
 import { registerAuthCommands, registerReposCommand } from "./commands/auth";
 import { registerCapabilitiesCommand } from "./commands/capabilities";
 import { registerCombinedCommands } from "./commands/combined";
-import { registerPlanCommands } from "./commands/plan";
+import { registerSavedCommands } from "./commands/saved";
 import { registerSpendCommand } from "./commands/spend";
 import {
   registerContextCommand,
@@ -103,7 +103,7 @@ export function buildProgram(deps: CliDeps): Command {
   registerMarksCommand(program, context);
   registerNarrativeCommand(program, context);
   registerContextCommand(program, context);
-  registerPlanCommands(program, context);
+  registerSavedCommands(program, context);
   registerDraftCommands(program, context);
   registerChunkReadCommand(program, context);
   registerRiskCommands(program, context);

@@ -138,10 +138,9 @@ async function saveTitle(page: Page, id: string) {
   );
   const target = { kind: "outcome", id: `${id}:${TITLE_OUTCOME.id}` };
   const creation: unknown = created.request().postDataJSON();
-  expect(creation).toEqual({ choice: "revisit", target });
+  expect(creation).toEqual({ target });
   const { plan } = setPlanSchema.parse(await created.json());
   expect(plan).toMatchObject({
-    choice: "revisit",
     original: {
       target,
       revision: { baseSha: SPAN.base, headSha: SPAN.head, headIndex: 2 },

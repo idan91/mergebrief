@@ -1,5 +1,5 @@
 import { STORED_BODY_VERSION } from "brief-core/artifact";
-import { PrStates, ReviewOutcomes, ReviewPlanChoices } from "types";
+import { PrStates, ReviewOutcomes } from "types";
 import { expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -70,7 +70,6 @@ const original = {
 const reminder = {
   id: "item-a",
   original,
-  choice: "revisit",
   wording: "Check the error branch",
 } as const;
 
@@ -109,12 +108,11 @@ it("keeps a plan private to its reviewer and separate from ordinary work", async
   );
 });
 
-it("guards each choice by version and never resurrects a cleared ID", async () => {
+it("guards each item by version and never resurrects a cleared ID", async () => {
   const { first, sessions } = await makeWorld();
   const keyboard = {
     id: "item-b",
     original: { ...original, target: { kind: "outcome", id: "selection" } },
-    choice: "enough-for-now",
   } as const;
   const conflict = { ok: false, error: { code: "plan-conflict" } };
   const changedRevision = { ...original.revision, headIndex: 2 };
@@ -128,11 +126,15 @@ it("guards each choice by version and never resurrects a cleared ID", async () =
   await sessions.setPlan(first, reminder);
   await sessions.setPlan(first, keyboard);
   expect(await sessions.setPlan(first, reminder)).toMatchObject(conflict);
-  const edit = { id: reminder.id, expectedVersion: 1, choice: keyboard.choice };
+  const edit = {
+    id: reminder.id,
+    expectedVersion: 1,
+    wording: "Check it twice",
+  };
   const changed = await sessions.setPlan(first, edit);
   expect(changed).toMatchObject({
     ok: true,
-    value: { ...reminder, choice: keyboard.choice, version: 2 },
+    value: { ...reminder, wording: edit.wording, version: 2 },
   });
   expect(await sessions.setPlan(first, edit)).toMatchObject(conflict);
   expect(await sessions.clearPlan(first, edit)).toMatchObject(conflict);
@@ -149,7 +151,7 @@ it("guards each choice by version and never resurrects a cleared ID", async () =
   });
 });
 
-it("previews and copies the latest choice on the first successful write", async () => {
+it("previews and copies the latest note on the first successful write", async () => {
   const { first, sessions, addBrief } = await makeWorld();
   await sessions.setPlan(first, reminder);
   const next = await addBrief(2);
@@ -169,7 +171,7 @@ it("previews and copies the latest choice on the first successful write", async 
   const edit = {
     id: reminder.id,
     expectedVersion: 1,
-    choice: "enough-for-now",
+    wording: "Check it twice",
   } as const;
   expect(await sessions.setPlan(first, edit)).toMatchObject({ ok: true });
   expect(await sessions.clearPlan(next, edit)).toMatchObject({
@@ -182,7 +184,7 @@ it("previews and copies the latest choice on the first successful write", async 
   expect(
     await sessions.setPlan(first, { ...edit, expectedVersion: 2 }),
   ).toMatchObject({ ok: false, error: { code: "session-frozen" } });
-  const latest = { ...carried, version: 2, choice: edit.choice };
+  const latest = { ...carried, version: 2, wording: edit.wording };
   expect(await sessions.listPlans(next)).toMatchObject({
     ok: true,
     value: [latest],
@@ -199,6 +201,15 @@ it("previews and copies the latest choice on the first successful write", async 
     ok: false,
     error: { code: "plan-conflict" },
   });
+});
+
+it("removes the note an update leaves out and keeps the item", async () => {
+  const { first, sessions } = await makeWorld();
+  await sessions.setPlan(first, reminder);
+  const plain = { id: reminder.id, expectedVersion: 1 };
+  const updated = await sessions.setPlan(first, plain);
+  expect(updated).toMatchObject({ ok: true, value: { version: 2, original } });
+  expect(updated).not.toHaveProperty("value.wording");
 });
 
 it("refuses a copy or claim by an incompatible writer", async () => {
@@ -229,7 +240,6 @@ it("follows the carried code through a merge and keeps the old condition", async
   const chosen = {
     id: "plan",
     target: original.target,
-    choice: ReviewPlanChoices.ENOUGH_FOR_NOW,
   };
   await addBrief(1, "refresh", "Off by default");
   expect(
@@ -280,7 +290,6 @@ it("keeps a single provisional original when the code stops carrying", async () 
     await sessions.setPlan(first, {
       id: "item",
       target: original.target,
-      choice: ReviewPlanChoices.REVISIT,
     }),
   ).toMatchObject({ ok: true });
   await addBrief(2, "refresh", "Off");

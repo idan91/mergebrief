@@ -27,7 +27,7 @@ import {
   type ReviewPlanCarry,
 } from "./types";
 
-const BODY_VERSION = 1;
+const BODY_VERSION = 2;
 const INITIAL_VERSION = 1;
 // Include cleared IDs. A stale creation must never replace a tombstone.
 const MAX_PLAN_RECORDS = 1024;
@@ -266,9 +266,6 @@ export async function setPlan(
     original: _original,
     ...decision
   } = input;
-  if (decision.wording === undefined && previous?.wording !== undefined) {
-    decision.wording = previous.wording;
-  }
   const parsed = ReviewPlanBodySchema.safeParse({
     original: previous?.original ?? original,
     ...decision,

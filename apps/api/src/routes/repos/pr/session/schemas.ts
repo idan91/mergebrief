@@ -21,7 +21,6 @@ import {
   DiffSides,
   type DispositionEvidence,
   DispositionEvidenceKinds,
-  ReviewPlanChoices,
   ReviewPlanTargetKinds,
   ReviewOutcomes,
 } from "types";
@@ -198,7 +197,6 @@ export const outcomeSchema = z.object({
 
 export const planIdSchema = z.uuid();
 const planDecision = {
-  choice: z.enum(ReviewPlanChoices),
   wording: z
     .string()
     .trim()

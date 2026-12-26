@@ -13,9 +13,8 @@ interface PlanPlacement extends Omit<ReviewPlanPlacement, "target"> {
 }
 export interface PrivatePlan extends Omit<
   ReviewPlan,
-  "choice" | "status" | "original" | "lastVerified"
+  "status" | "original" | "lastVerified"
 > {
-  readonly choice: ReviewPlan["choice"] | UnknownValue;
   readonly status: ReviewPlan["status"] | UnknownValue;
   readonly original: PlanPlacement;
   readonly lastVerified: PlanPlacement;
