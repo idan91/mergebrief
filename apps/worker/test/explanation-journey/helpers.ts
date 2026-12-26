@@ -52,6 +52,10 @@ import { QueueTasks } from "types/jobs";
 import { expect, onTestFinished, vi } from "vitest";
 import { createConnectionSource } from "../../src/connections";
 import {
+  createRateLimitGates,
+  type RateLimitWaits,
+} from "../../src/rate-limit-gate";
+import {
   createExplanationTask,
   type ConsumeExplanation,
 } from "../../src/task/explanation";
@@ -80,6 +84,13 @@ import {
   pull,
   readingOrder,
 } from "./consts";
+
+const QUICK_WAITS: RateLimitWaits = {
+  firstPauseMs: 4,
+  maxPauseMs: 16,
+  giveUpMs: 2_000,
+  pollMs: 1,
+};
 
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
@@ -360,6 +371,7 @@ export async function seedJourney(
       authorize,
       connections,
       fetch,
+      rateLimits: createRateLimitGates(warnings.logger, QUICK_WAITS),
       failureDir,
     });
   const openReader = vi.fn(

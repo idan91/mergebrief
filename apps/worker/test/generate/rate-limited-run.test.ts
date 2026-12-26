@@ -8,6 +8,7 @@ import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
 import {
   createRateLimitGate,
+  gateGenerator,
   type RateLimitWaits,
 } from "../../src/rate-limit-gate";
 import {
@@ -47,7 +48,8 @@ const DETAIL_LANES = 8;
 const PROVIDER_STREAMS = 2;
 
 function openGate(generator: Generator, waits = WAITS): Generator {
-  return createRateLimitGate(generator, captureLogger().logger, waits);
+  const gate = createRateLimitGate(captureLogger().logger, waits);
+  return gateGenerator(generator, gate);
 }
 
 /** Refuses its first `count` calls for their rate, running `onRefusal` before each. */

@@ -15,6 +15,9 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import {
   createRateLimitGate,
+  createRateLimitGates,
+  gateFetch,
+  gateGenerator,
   type RateLimitWaits,
 } from "../src/rate-limit-gate";
 import { classifyFailure } from "../src/task/failure";
@@ -27,6 +30,8 @@ const WAITS: RateLimitWaits = {
   pollMs: 1,
 };
 const IMPATIENT: RateLimitWaits = { ...WAITS, giveUpMs: 60 };
+const LONG_PAUSE: RateLimitWaits = { ...WAITS, firstPauseMs: 300 };
+const FORGETFUL: RateLimitWaits = { ...WAITS, giveUpMs: 100 };
 const CALL_MS = 10;
 const SLOTS = 8;
 const STREAMS = 4;
@@ -91,7 +96,8 @@ function listLabels(count: number): string[] {
 
 function openGate(provider: Generator, waits = WAITS) {
   const { logger, readLines } = captureLogger();
-  return { gate: createRateLimitGate(provider, logger, waits), readLines };
+  const gate = gateGenerator(provider, createRateLimitGate(logger, waits));
+  return { gate, readLines };
 }
 
 function sendAll(gate: Generator, labels: readonly string[]) {
@@ -261,5 +267,98 @@ describe("createRateLimitGate", () => {
     expect(provider.mostOpen).toBe(SLOTS);
     expect(free.readLines()).toEqual([]);
     expect(countPassed(await waiting)).toBe(0);
+  });
+
+  it("forgets a limit once no call was refused for a while", async () => {
+    const provider = stubProvider(1);
+    const { gate } = openGate(provider, FORGETFUL);
+    await sendAll(gate, listLabels(2));
+    provider.streams = SLOTS;
+    provider.refused = 0;
+    provider.mostOpen = 0;
+    await sleep(FORGETFUL.giveUpMs);
+
+    await sendAll(gate, listLabels(SLOTS));
+
+    expect(provider.mostOpen).toBe(SLOTS);
+    expect(provider.refused).toBe(0);
+  });
+});
+
+describe("gateFetch", () => {
+  const url = "https://api.anthropic.com/v1/messages";
+
+  function refuse(error: object = { type: "rate_limit_error" }) {
+    return Response.json({ error }, { status: 429 });
+  }
+
+  function openFetch(waits = WAITS) {
+    const gates = createRateLimitGates(captureLogger().logger, waits);
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const gated = gateFetch(fetch, gates.forCalls("7"), "explanation 1");
+    return { gates, fetch, gated };
+  }
+
+  it("sends a refused request again and hands on its answer", async () => {
+    const { fetch, gated } = openFetch();
+    fetch.mockResolvedValueOnce(refuse());
+    fetch.mockResolvedValueOnce(Response.json({ id: "answer" }));
+
+    const response = await gated(url, { method: "POST", body: "packet" });
+
+    expect(await response.json()).toEqual({ id: "answer" });
+    const sent = { method: "POST", body: "packet" };
+    expect(fetch.mock.calls).toEqual([
+      [url, sent],
+      [url, sent],
+    ]);
+  });
+
+  it("answers with the refusal once the gate gives up", async () => {
+    const { fetch, gated } = openFetch(IMPATIENT);
+    fetch.mockImplementation(async () => refuse());
+
+    expect((await gated(url)).status).toBe(429);
+  });
+
+  it("hands a spent limit on at once", async () => {
+    const { fetch, gated } = openFetch();
+    fetch.mockResolvedValue(refuse({ code: "insufficient_quota" }));
+
+    expect((await gated(url)).status).toBe(429);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops waiting on the request's own abort", async () => {
+    const { fetch, gated } = openFetch();
+    fetch.mockImplementation(async () => refuse());
+    const stop = new AbortController();
+    const reason = new Error("time is up");
+    const waiting = gated(url, { signal: stop.signal });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    stop.abort(reason);
+
+    await expect(waiting).rejects.toBe(reason);
+  });
+
+  it("holds an explanation back while the briefs of its Connection wait", async () => {
+    const { gates, fetch, gated } = openFetch(LONG_PAUSE);
+    fetch.mockImplementation(async () => Response.json({}));
+    const provider = stubProvider(REFUSE_ALL);
+    const brief = gateGenerator(provider, gates.forCalls("7"));
+    const waiting = brief.generate(makeRequest("brief"));
+    await vi.waitFor(() => expect(provider.refused).toBe(1));
+
+    const explained = gated(url);
+    const counted = gateFetch(fetch, gates.forCounts("7"), "count")(url);
+    const elsewhere = gateFetch(fetch, gates.forCalls("8"), "other")(url);
+    await Promise.all([counted, elsewhere]);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    provider.streams = 1;
+    await Promise.all([waiting, explained]);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 });

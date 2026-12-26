@@ -12,6 +12,10 @@ export const SDK_LOG_LEVEL = "warn";
 export const CHECK_KEY_VARIABLE_ADVICE =
   "check the configured apiKeyEnv variable's value";
 
+/** How a 429 names a spent limit rather than a rate: OpenAI's code, then Anthropic's. */
+export const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
+export const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
+
 export function redactProviderMessage(message: string): string {
   return redactSecrets(message).slice(0, PROVIDER_MESSAGE_MAX_CHARS);
 }

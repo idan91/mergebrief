@@ -23,6 +23,7 @@ import {
 } from "./utils";
 
 export { checkExplanationInput } from "./input";
+export { isRateLimitResponse } from "./rate-limit";
 export {
   ExplanationDispatches,
   ExplanationFailureReasons,

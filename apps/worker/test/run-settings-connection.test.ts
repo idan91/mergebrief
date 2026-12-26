@@ -42,6 +42,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createConnectionSource } from "../src/connections";
 import { seedInstanceSettings } from "../src/first-boot";
+import { createRateLimitGates } from "../src/rate-limit-gate";
 import {
   ConnectionKeyRefusedError,
   ConnectionUnavailableError,
@@ -197,6 +198,7 @@ async function openSource(
       markFailing: (id, error) => connections.markFailing(id, error),
     },
     envSecrets: collectOutputSecrets(inputs.env ?? {}),
+    rateLimits: createRateLimitGates(log.logger),
     log: log.logger,
   });
   return {

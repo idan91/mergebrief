@@ -5,11 +5,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type GenerateRequest,
   type Generator,
 } from "generators";
+import { isRateLimitResponse } from "generators/explanation";
 import type { Logger } from "logging";
-import type { z } from "zod/v4";
 import { createMutex, raceAbort } from "./mutex";
 import { HTTP_STATUS_TOO_MANY_REQUESTS } from "./task/generate/consts";
 
@@ -21,7 +20,10 @@ const NEVER_ABORTED = new AbortController().signal;
 export interface RateLimitWaits {
   readonly firstPauseMs: number;
   readonly maxPauseMs: number;
-  /** How long refusals may go on before a call fails with the last one. */
+  /**
+   * How long refusals may go on before a call fails with the last one, and
+   * how long a limit is remembered once they stopped.
+   */
   readonly giveUpMs: number;
   readonly pollMs: number;
 }
@@ -38,6 +40,17 @@ interface RefusalStreak {
   readonly since: number;
   readonly lastAt: number;
   readonly lastError: GeneratorError;
+}
+
+export interface GatedCall<Output> {
+  readonly label: string;
+  readonly signal: AbortSignal;
+  /** Asks the provider once; a refusal for its rate is an error `isRateLimitError` knows. */
+  readonly send: () => Promise<Output>;
+}
+
+export interface RateLimitGate {
+  run<Output>(call: GatedCall<Output>): Promise<Output>;
 }
 
 /** A spend limit is a 429 too, under its own kind: no wait clears it. */
@@ -65,16 +78,16 @@ function isRateLimitError(error: unknown): error is GeneratorError {
  * would with no gate, once refusals went on for `giveUpMs`.
  */
 export function createRateLimitGate(
-  generator: Generator,
   log: Pick<Logger, "warn">,
   waits: RateLimitWaits = DEFAULT_WAITS,
-): Generator {
+): RateLimitGate {
   const door = createMutex();
   let openCalls = 0;
   let openCallsLimit = Number.POSITIVE_INFINITY;
   let passedSinceRaise = 0;
   let pauseMs = waits.firstPauseMs;
   let pausedUntil = 0;
+  let lastRefusedAt = 0;
   let streak: RefusalStreak | undefined;
 
   function hasGoneOnTooLong(refusedSince: number): boolean {
@@ -89,6 +102,9 @@ export function createRateLimitGate(
   async function enter(signal: AbortSignal): Promise<void> {
     const leaveDoor = await door.lock(signal);
     try {
+      if (Date.now() - lastRefusedAt >= waits.giveUpMs) {
+        openCallsLimit = Number.POSITIVE_INFINITY;
+      }
       while (mustWait()) {
         const isProviderIdle = openCalls === 0;
         if (isProviderIdle && streak && hasGoneOnTooLong(streak.since)) {
@@ -102,12 +118,9 @@ export function createRateLimitGate(
     }
   }
 
-  async function send<S extends z.ZodType>(
-    req: GenerateRequest<S>,
-    signal: AbortSignal,
-  ): Promise<z.infer<S>> {
+  async function pass<Output>(call: GatedCall<Output>): Promise<Output> {
     try {
-      const output = await raceAbort(generator.generate(req), signal);
+      const output = await raceAbort(call.send(), call.signal);
       recordPass();
       return output;
     } finally {
@@ -130,6 +143,7 @@ export function createRateLimitGate(
     const isNewStreak = !streak || now - streak.lastAt >= waits.giveUpMs;
     const since = isNewStreak || !streak ? now : streak.since;
     streak = { since, lastAt: now, lastError: error };
+    lastRefusedAt = now;
     openCallsLimit = Math.max(MIN_OPEN_CALLS, openCalls);
     passedSinceRaise = 0;
     // Calls refused together are one refusal, so they add one pause.
@@ -146,19 +160,17 @@ export function createRateLimitGate(
   }
 
   return {
-    origin: (effort) => generator.origin(effort),
-    async generate(req) {
-      const signal = req.signal ?? NEVER_ABORTED;
+    async run(call) {
       let refusedSince: number | undefined;
       for (;;) {
-        await enter(signal);
+        await enter(call.signal);
         try {
-          return await send(req, signal);
+          return await pass(call);
         } catch (error) {
           if (!isRateLimitError(error)) {
             throw error;
           }
-          const { since } = recordRefusal(error, req.label);
+          const { since } = recordRefusal(error, call.label);
           refusedSince ??= Date.now();
           if (hasGoneOnTooLong(Math.min(since, refusedSince))) {
             throw error;
@@ -166,5 +178,78 @@ export function createRateLimitGate(
         }
       }
     },
+  };
+}
+
+export interface RateLimitGates {
+  /** The gate of a Connection's model calls, shared by all who send them. */
+  forCalls(connectionId: string): RateLimitGate;
+  /** Its token counts, which a provider limits apart from the calls. */
+  forCounts(connectionId: string): RateLimitGate;
+}
+
+export function createRateLimitGates(
+  log: Pick<Logger, "warn">,
+  waits: RateLimitWaits = DEFAULT_WAITS,
+): RateLimitGates {
+  const calls = new Map<string, RateLimitGate>();
+  const counts = new Map<string, RateLimitGate>();
+
+  function open(gates: Map<string, RateLimitGate>, id: string): RateLimitGate {
+    const gate = gates.get(id) ?? createRateLimitGate(log, waits);
+    gates.set(id, gate);
+    return gate;
+  }
+
+  return {
+    forCalls: (connectionId) => open(calls, connectionId),
+    forCounts: (connectionId) => open(counts, connectionId),
+  };
+}
+
+export function gateGenerator(
+  generator: Generator,
+  gate: RateLimitGate,
+): Generator {
+  return {
+    origin: (effort) => generator.origin(effort),
+    generate: (req) =>
+      gate.run({
+        label: req.label,
+        signal: req.signal ?? NEVER_ABORTED,
+        send: () => generator.generate(req),
+      }),
+  };
+}
+
+/** A `fetch` that waits a rate limit out until its own signal aborts, and answers with the refusal once the gate gives up. */
+export function gateFetch(
+  fetch: typeof globalThis.fetch,
+  gate: RateLimitGate,
+  label: string,
+): typeof globalThis.fetch {
+  return async (input, init) => {
+    const signal = init?.signal ?? NEVER_ABORTED;
+    async function send(): Promise<Response> {
+      const response = await fetch(input, init);
+      if (await isRateLimitResponse(response, signal)) {
+        const { status } = response;
+        throw new GeneratorError(
+          GeneratorErrorKinds.PROVIDER_TRANSIENT,
+          "the provider refused a request for its rate",
+          { cause: { status } },
+        );
+      }
+      return response;
+    }
+
+    try {
+      return await gate.run({ label, signal, send });
+    } catch (error) {
+      if (!isRateLimitError(error)) {
+        throw error;
+      }
+      return new Response(null, { status: HTTP_STATUS_TOO_MANY_REQUESTS });
+    }
   };
 }

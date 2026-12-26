@@ -17,7 +17,7 @@ import { InstanceConfigKeys } from "types/instance-config";
 import { GenerationFailureCodes, type RunModel } from "types/generations";
 import type { Result } from "types/utils";
 import type { ConnectionsReading, OpenedConnection } from "../connections";
-import { createRateLimitGate } from "../rate-limit-gate";
+import { gateGenerator } from "../rate-limit-gate";
 import { PermanentJobError } from "../task/failure";
 import { guardGeneratorOutput } from "../task/generate/logic/output-secret";
 import { followConnection } from "./logic/follow-connection";
@@ -218,9 +218,10 @@ export function createRunSettingsSource(
       .buildGenerator(config, apiKey)
       .then(requireBuilt)
       .then((api) =>
-        // One gate per build: a provider's limit slows its own calls only, and
-        // a CLI provider, which has no Connection, holds no stream here.
-        connection === undefined ? api : createRateLimitGate(api, options.log),
+        // A CLI provider, which has no Connection, holds no stream here.
+        connection === undefined
+          ? api
+          : gateGenerator(api, options.rateLimits.forCalls(connection.id)),
       );
     keepBuild(key, generator);
     return generator;

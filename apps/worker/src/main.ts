@@ -53,6 +53,7 @@ import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsPushPolicy } from "./push-policy";
+import { createRateLimitGates } from "./rate-limit-gate";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
@@ -255,12 +256,14 @@ async function main(): Promise<void> {
     requestCheck: requestConnectionCheck,
     log: logger,
   });
+  const rateLimits = createRateLimitGates(logger);
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
     connections,
     envSecrets,
+    rateLimits,
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
@@ -275,6 +278,7 @@ async function main(): Promise<void> {
     handle,
     connections,
     fetch,
+    rateLimits,
     secrets: envSecrets,
     failureDir: FAILURE_DUMP_DIR,
     authorize: (request, verifyInstallation) =>

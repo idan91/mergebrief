@@ -434,3 +434,23 @@ it.skipIf(!url)(
     expect(journey.fetch).not.toHaveBeenCalled();
   },
 );
+
+it.skipIf(!url)(
+  "delays an explanation refused for the rate, and charges it once",
+  async () => {
+    const { request, drain, countCharges, fetch, readAnswers } =
+      await openJourney(url);
+    const refusal = { error: { code: "rate_limit_exceeded" } };
+    const counted = { object: "response.input_tokens", input_tokens: 700 };
+    fetch.mockResolvedValueOnce(Response.json(refusal, { status: 429 }));
+    fetch.mockResolvedValueOnce(Response.json(counted));
+    fetch.mockResolvedValueOnce(Response.json(refusal, { status: 429 }));
+    const { id } = await request();
+
+    expect(await drain()).toEqual([id]);
+
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(await readAnswers()).toHaveLength(1);
+    expect(await countCharges()).toBe(1);
+  },
+);

@@ -28,6 +28,7 @@ import {
   redactProviderMessage,
   refuseLongRetryAfter,
   REFUSED_REDIRECT_MESSAGE,
+  SPEND_CAP_ERROR_CODE,
   sanitizeProviderCause,
   SDK_LOG_LEVEL,
   isRefusedRedirect,
@@ -75,7 +76,6 @@ export interface AnthropicStreamingClient {
 const CUT_STOP_REASON: Anthropic.StopReason = "max_tokens";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
-const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
 /** The documented openings of the 400 for a spend limit the operator set. */
 const OWN_SPEND_LIMIT_MESSAGE_PREFIXES = [
   "You have reached your specified API usage limits",

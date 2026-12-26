@@ -26,6 +26,7 @@ import type { Generation } from "../contract/generation";
 import {
   isRefusedRedirect,
   joinUserText,
+  QUOTA_SPENT_ERROR_CODE,
   redactProviderMessage,
   REFUSED_REDIRECT_MESSAGE,
   sanitizeProviderCause,
@@ -39,7 +40,6 @@ import {
  */
 
 /** OpenAI's code on the 429 of an account out of credit, which no wait clears. */
-const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
 
 /** One streamed chunk, the narrow shape the core reads. */
 export interface OpenAiStreamChunk {
