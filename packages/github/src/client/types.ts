@@ -3,6 +3,7 @@ import type { Logger } from "logging";
 import type { Octokit } from "octokit";
 import type { InstallationId, RepoId, ReviewerId } from "persistence";
 import type { Brand, Result, ValueOf } from "types/utils";
+import type { QuickReads } from "../auth/quick-reads";
 import type { UserInstallation, UserOctokitFactory } from "../auth/oauth";
 import type { GitHubApiError } from "../errors";
 import type { RenderedMediaSources } from "../operations/attachments";
@@ -179,6 +180,8 @@ export interface ReviewerBindingOptions {
   readonly log: Logger;
   /** Present only for a request the gate passed on the operator token. */
   readonly operatorReads?: OperatorReads;
+  /** Reads on the reviewer's own token give up early; the caller asks again itself. */
+  readonly quickReads?: QuickReads | undefined;
   readonly octokitFactory?: UserOctokitFactory;
 }
 

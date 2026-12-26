@@ -55,6 +55,7 @@ export type {
   UserOctokitFactory,
   UserOctokitOptions,
 } from "./auth/oauth";
+export type { QuickReads } from "./auth/quick-reads";
 
 // --- client/: GitHub bound to one credential ---------------------------------
 

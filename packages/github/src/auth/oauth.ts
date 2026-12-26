@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
 import { Octokit as CoreOctokit } from "@octokit/core";
 import { OAuthApp, type Options } from "@octokit/oauth-app";
+import { failReadsFast, type QuickReads } from "./quick-reads";
 import { retryOptions } from "./retry";
 import { createTimedFetch } from "./utils";
 import type { InstallationId, ReviewerId } from "persistence";
@@ -530,6 +531,8 @@ export interface UserOctokitOptions {
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
   readonly maxRetryAfterSeconds?: number;
+  /** Reads give up early, `failReadsFast`; only for a caller that asks again itself. */
+  readonly quickReads?: QuickReads | undefined;
   readonly fetch?: typeof fetch;
 }
 
@@ -559,7 +562,11 @@ export function createUserOctokit(
   if (options.fetch !== undefined) {
     octokitOptions.request = { fetch: options.fetch };
   }
-  return new Octokit(octokitOptions);
+  const octokit = new Octokit(octokitOptions);
+  if (options.quickReads !== undefined) {
+    failReadsFast(octokit, options.quickReads);
+  }
+  return octokit;
 }
 
 /** The seam a host injects, so a test swaps the client without mocking this package. */

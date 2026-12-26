@@ -2,6 +2,7 @@
 // The loader runs as the browser runs it on a client navigation. The page's
 // component never mounts, so a diff read seen here is the loader's own.
 import { QueryClient } from "@tanstack/react-query";
+import { QUICK_ANSWER_HEADER } from "contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../data/apiFetch";
@@ -57,7 +58,8 @@ const SPANLESS_PR: PrSummary = {
 const GENERATING_PR: PrSummary = { ...SPANLESS_PR, baseSha: BASE };
 
 interface LoaderRun {
-  meta: PrSummary;
+  /** The cached pull request; absent when the loader has to ask for it. */
+  meta?: PrSummary;
   /** The span a link names; absent on a bare pull request address. */
   linked?: { base: string; head: string };
   /** The router's hover preload, not a navigation. */
@@ -75,10 +77,12 @@ async function runLoader({
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(
-    buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
-    meta,
-  );
+  if (meta !== undefined) {
+    queryClient.setQueryData(
+      buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
+      meta,
+    );
+  }
   queryClient.setQueryData(buildVersionQueryOptions().queryKey, {
     kind: VersionStates.UNKNOWN,
   });
@@ -190,6 +194,40 @@ describe("pull request route loader on a waiting page", () => {
     await runLoader({ meta: SPANLESS_PR, preload: false });
 
     expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+  });
+});
+
+describe("pull request route loader while GitHub is down", () => {
+  const META_PATH = `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`;
+  const linked = { base: BASE, head: HEAD };
+
+  it("fails with the pull request, not with the reads that still wait", async () => {
+    vi.mocked(apiFetch).mockImplementation((path) =>
+      path === META_PATH
+        ? Promise.resolve(
+            Response.json(
+              { error: "refused", code: "github-unavailable" },
+              { status: 502 },
+            ),
+          )
+        : new Promise(() => {}),
+    );
+
+    await expect(runLoader({ linked, preload: false })).rejects.toMatchObject({
+      code: "github-unavailable",
+    });
+  });
+
+  it("asks for an early answer on the pull request alone", async () => {
+    answerDiffsOnly();
+
+    await runLoader({ linked, preload: false }).catch(() => undefined);
+
+    const quickPaths = vi
+      .mocked(apiFetch)
+      .mock.calls.filter(([, init]) => init?.headers?.[QUICK_ANSWER_HEADER])
+      .map(([path]) => path);
+    expect(quickPaths).toEqual([META_PATH]);
   });
 });
 

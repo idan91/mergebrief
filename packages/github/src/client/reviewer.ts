@@ -43,7 +43,9 @@ export function bindReviewerGitHub(
 ): ReviewerGitHub {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
   const state = createTokenState(credential);
-  const own = createTokenRunner(state, (token) => createOctokit(token));
+  const own = createTokenRunner(state, (token) =>
+    createOctokit(token, { quickReads: options.quickReads }),
+  );
   const create = createTokenRunner(state, (token) =>
     createOctokit(token, CREATE_OCTOKIT_OPTIONS),
   );

@@ -66,6 +66,13 @@ function isRateLimited403(error: RequestError): boolean {
   return headers["retry-after"] !== undefined;
 }
 
+/** GitHub is metering the caller, so asking again soon only makes it worse. */
+export function isRateLimited(error: RequestError): boolean {
+  return (
+    error.status === HttpStatuses.TOO_MANY_REQUESTS || isRateLimited403(error)
+  );
+}
+
 function codeForStatus(status: number): GitHubApiErrorCode {
   switch (status) {
     case HttpStatuses.UNAUTHORIZED: {

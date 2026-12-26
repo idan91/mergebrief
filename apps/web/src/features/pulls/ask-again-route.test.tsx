@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+// Pages that met a GitHub outage and recover by themselves: the real router
+// and queries over a stubbed fetch.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { QUICK_ANSWER_HEADER } from "contract";
+import { HttpMethods } from "types/http";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ASK_AGAIN_DELAYS_MS } from "@web/hooks/useAskAgain";
+import { routeTree } from "../../routeTree.gen";
+import { buildViewerQueryOptions } from "../account/queries";
+import { ViewerStates, type ViewerState } from "../account/types";
+import { wireInboxPageFixture } from "../inbox/test-utils";
+
+const META_PATH = "/api/repos/424242/pulls/7";
+const INBOX_PATH = "/api/inbox";
+/** Past every ask. */
+const LONG_AFTER_MS = 30_000;
+const EVERY_ASK = 1 + ASK_AGAIN_DELAYS_MS.length;
+/** A pull request still waiting for its first brief, so the page needs no other read. */
+const WIRE_META = {
+  repoId: "424242",
+  repoSlug: "octo/hello",
+  prNumber: 7,
+  title: "Fix the parser",
+  state: "open",
+  headSha: "b".repeat(40),
+  briefAvailable: false,
+  draft: false,
+  viewerIsAuthor: false,
+  viewerCanResolve: false,
+  viewerCanPush: false,
+  generateEveryPush: false,
+  appInstalled: true,
+  behind: false,
+  generation: {
+    status: "running",
+    attempts: 1,
+    updatedAt: "2026-07-06T12:00:00.000Z",
+  },
+  updatedAt: "2026-07-06T12:00:00.000Z",
+};
+
+const VIEWER: ViewerState = {
+  kind: ViewerStates.SIGNED_IN,
+  login: "octocat",
+  avatarUrl: "https://avatars.example/octocat.png",
+  operator: false,
+};
+
+const fetchMock = vi.fn<typeof fetch>();
+
+interface Outage {
+  readonly path: string;
+  /** How many reads of `path` fail before `answer` arrives. */
+  readonly failures: number;
+  readonly answer: object;
+  readonly isRateLimit?: boolean;
+}
+
+/** As the api answers: early for a read that opted in, unless it is a rate limit. */
+function stubOutage({ path, failures, answer, isRateLimit }: Outage): void {
+  let asked = 0;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (input !== path) {
+      const body = { error: "refused", code: "not-found" };
+      return Response.json(body, { status: 404 });
+    }
+    asked += 1;
+    if (asked > failures) {
+      return Response.json(answer);
+    }
+    const isEarly =
+      new Headers(init?.headers).has(QUICK_ANSWER_HEADER) && !isRateLimit;
+    const headers = new Headers(isEarly ? { [QUICK_ANSWER_HEADER]: "1" } : {});
+    const body = { error: "refused", code: "github-unavailable" };
+    return Response.json(body, { status: 502, headers });
+  });
+}
+
+function countReads(path: string): number {
+  return fetchMock.mock.calls.filter(([input]) => input === path).length;
+}
+
+async function openPage(path: string): Promise<void> {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(buildViewerQueryOptions().queryKey, VIEWER);
+  const router = createRouter({
+    routeTree,
+    context: { queryClient },
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  await router.load();
+  await act(async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+  });
+}
+
+async function wait(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  cleanup();
+  fetchMock.mockReset();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("a brief page opened during a GitHub outage", () => {
+  const PAGE = "/repos/424242/pulls/7";
+
+  it("shows the failure, then the page once GitHub is back", async () => {
+    stubOutage({ path: META_PATH, failures: 2, answer: WIRE_META });
+    await openPage(PAGE);
+    expect(screen.getByTestId("pr-brief-error")).toBeDefined();
+
+    await wait(LONG_AFTER_MS);
+
+    expect(screen.queryByTestId("pr-brief-error")).toBeNull();
+    expect(screen.getAllByText("Fix the parser").length).toBeGreaterThan(0);
+  });
+
+  it("stops asking when the outage outlasts every ask", async () => {
+    stubOutage({ path: META_PATH, failures: Infinity, answer: WIRE_META });
+    await openPage(PAGE);
+
+    await wait(LONG_AFTER_MS);
+
+    expect(screen.getByTestId("pr-brief-error")).toBeDefined();
+    expect(countReads(META_PATH)).toBe(EVERY_ASK);
+    const methods = fetchMock.mock.calls.map(([, init]) => init?.method);
+    expect(new Set(methods)).toEqual(new Set([HttpMethods.GET, undefined]));
+  });
+
+  it("does not ask again while GitHub is rate limiting", async () => {
+    const outage = { failures: Infinity, answer: WIRE_META, isRateLimit: true };
+    stubOutage({ path: META_PATH, ...outage });
+    await openPage(PAGE);
+
+    await wait(LONG_AFTER_MS);
+
+    expect(countReads(META_PATH)).toBe(1);
+  });
+});
+
+describe("an Inbox opened during a GitHub outage", () => {
+  const FAILURE = "Briefs could not be loaded";
+
+  it("shows the failure, then the list once GitHub is back", async () => {
+    const answer = wireInboxPageFixture;
+    stubOutage({ path: INBOX_PATH, failures: 2, answer });
+    await openPage("/");
+    expect(screen.getByText(FAILURE)).toBeDefined();
+
+    await wait(LONG_AFTER_MS);
+
+    expect(screen.queryByText(FAILURE)).toBeNull();
+  });
+
+  it("stops asking when the outage outlasts every ask", async () => {
+    const answer = wireInboxPageFixture;
+    stubOutage({ path: INBOX_PATH, failures: Infinity, answer });
+    await openPage("/");
+
+    await wait(LONG_AFTER_MS);
+
+    expect(screen.getByText(FAILURE)).toBeDefined();
+    expect(countReads(INBOX_PATH)).toBe(EVERY_ASK);
+  });
+});

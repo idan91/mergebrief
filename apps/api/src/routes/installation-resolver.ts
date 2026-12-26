@@ -22,6 +22,7 @@ import { AUTHZ_CACHE_TTL_MS } from "../access/consts";
 import type { RequestGitHub } from "../access/reviewer-binding";
 import { runInBatches } from "./batches";
 import { isGitHubDenial } from "../shared-errors/failures";
+import { createWalkSharer } from "./shared-walk";
 import { createTtlCache } from "./ttl-cache";
 
 /**
@@ -192,9 +193,7 @@ export function createInstallationResolver(
   installations: AccessibleInstallationsResolver,
 ): InstallationResolver {
   const cache = createTtlCache<CachedAllowed>(ALLOWED_SET_CACHE_MAX_ENTRIES);
-  // One walk per credential at a time: a cold brief page fans out several
-  // gated reads at once, and each would otherwise paginate the same listings.
-  const inFlight = new Map<string, Promise<AllowedRepoResolution>>();
+  const shareWalk = createWalkSharer<AllowedRepoResolution>();
 
   async function fetchAllowedSet(
     request: RequestGitHub,
@@ -255,17 +254,10 @@ export function createInstallationResolver(
       };
     }
 
-    const pending = inFlight.get(cacheKey);
-    if (pending !== undefined) {
-      return pending;
-    }
-    const walk = fetchAllowedSet(request, cacheKey, log);
-    inFlight.set(cacheKey, walk);
-    try {
-      return await walk;
-    } finally {
-      inFlight.delete(cacheKey);
-    }
+    const isQuick = request.isQuick === true;
+    return shareWalk({ key: cacheKey, isQuick }, () =>
+      fetchAllowedSet(request, cacheKey, log),
+    );
   }
 
   return {

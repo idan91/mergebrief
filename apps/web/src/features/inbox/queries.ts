@@ -5,7 +5,7 @@
 // keeps its header and URL box. A refusal over a ready page throws instead,
 // so the reader keeps the list they are working in. A ready list polls while
 // the tab is visible; any other answer stops the poll and a window focus
-// re-reads it, at once after a failure.
+// re-reads it, at once after a failure the page is no longer asking about.
 import {
   queryOptions,
   type QueryClient,
@@ -19,8 +19,10 @@ import {
   ApiErrorCodes,
   apiFetch,
   apiJsonFromResponse,
+  readGaveUpEarly,
   readWireCode,
   SIGNED_OUT_READ,
+  type ApiFetchInit,
 } from "../../data/apiFetch";
 import { readFailureKind, request } from "../../data/request";
 import type { WriteKindTable } from "../../data/request/types";
@@ -53,20 +55,34 @@ function resolveInboxPollMs(
   return LIVE_POLL_MS;
 }
 
-export function buildInboxQueryOptions(params: InboxQueryParams) {
+/** A failure the page is still asking about counts as fresh, so a mount does not ask beside it. */
+function resolveInboxStaleMs(state: InboxState | undefined): number {
+  const isSettledFailure =
+    state?.kind === InboxStates.FAILED && !state.gaveUpEarly;
+  return isSettledFailure ? 0 : INBOX_STALE_MS;
+}
+
+/** `QUICK_READ` is for a caller that asks again itself, `useAskAgain`. */
+export function buildInboxQueryOptions(
+  params: InboxQueryParams,
+  init: ApiFetchInit = {},
+) {
   const search = buildInboxSearch(params);
   const path = `${INBOX_PATH}${search}`;
   return queryOptions({
     queryKey: [INBOX_QUERY_ROOT, search],
-    staleTime: (query) =>
-      query.state.data?.kind === InboxStates.FAILED ? 0 : INBOX_STALE_MS,
+    staleTime: (query) => resolveInboxStaleMs(query.state.data),
     refetchInterval: (query) => resolveInboxPollMs(query.state),
     queryFn: async ({
       client,
       queryKey,
       signal,
     }: QueryFunctionContext): Promise<InboxState> => {
-      const response = await apiFetch(path, { ...SIGNED_OUT_READ, signal });
+      const response = await apiFetch(path, {
+        ...init,
+        ...SIGNED_OUT_READ,
+        signal,
+      });
       if (response.status === 401) {
         return { kind: InboxStates.SIGNED_OUT };
       }
@@ -79,7 +95,8 @@ export function buildInboxQueryOptions(params: InboxQueryParams) {
         if (shown?.kind === InboxStates.READY) {
           throw new ApiError(code, response.status, path);
         }
-        return { kind: InboxStates.FAILED, code };
+        const gaveUpEarly = readGaveUpEarly(response, code);
+        return { kind: InboxStates.FAILED, code, gaveUpEarly };
       }
 
       const parsed = parseInboxResponse(

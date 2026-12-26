@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,8 +58,9 @@ import {
   readFailedReadCode,
   readInboxEmptiness,
 } from "../features/inbox/utils";
-import type { ApiErrorCode } from "../data/apiFetch";
+import { QUICK_READ, type ApiErrorCode } from "../data/apiFetch";
 import { appI18n } from "../i18n/I18nProvider";
+import { useAskAgain } from "@web/hooks/useAskAgain";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPageTitle } from "@web/utils/pageTitle";
@@ -79,7 +80,7 @@ export const Route = createFileRoute("/")({
   loader: async ({ context, deps, abortController }) => {
     // The server render fails fast; the client's own refetch keeps the retries.
     const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox),
+      ...buildInboxQueryOptions(deps.inbox, QUICK_READ),
       retry: false,
     });
     cancelInboxReadWhenSuperseded(
@@ -162,10 +163,17 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { t } = useTranslation();
   const search = Route.useSearch();
-  const inbox = useSuspenseQuery(
-    buildInboxQueryOptions(readInboxParams(search)),
-  );
+  const queryClient = useQueryClient();
+  const params = readInboxParams(search);
+  const inbox = useSuspenseQuery(buildInboxQueryOptions(params));
   const state = inbox.data;
+  const gaveUpEarly = state.kind === InboxStates.FAILED && state.gaveUpEarly;
+  useAskAgain(gaveUpEarly, async (init) => {
+    const answer = await queryClient
+      .fetchQuery({ ...buildInboxQueryOptions(params, init), staleTime: 0 })
+      .catch(() => undefined);
+    return answer === undefined || answer.kind === InboxStates.FAILED;
+  });
   const listShown = state.kind === InboxStates.READY;
   const signedOut = state.kind === InboxStates.SIGNED_OUT;
   const shortcuts = useHomeShortcuts(listShown);

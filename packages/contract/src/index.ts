@@ -336,6 +336,7 @@ export type {
   RevokeSessionsResponse,
   RevokeTokenResponse,
 } from "./tokens";
+export { QUICK_ANSWER_HEADER } from "./quick-answer";
 export {
   DIFF_MODE_HEADER,
   DiffModes,

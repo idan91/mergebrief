@@ -9,7 +9,11 @@ import { InboxQueryKeys, ProductActionIds, ProductQueryIds } from "contract";
 import type { Context, Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import { bindOperatorReader } from "../../access/operator-token";
-import { bindRequestGitHub } from "../../access/reviewer-binding";
+import { readQuickReads } from "../../access/quick-reads";
+import {
+  bindAccessReads,
+  bindRequestGitHub,
+} from "../../access/reviewer-binding";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
 import { stampAuditTarget } from "../../product-operations/audit";
@@ -58,6 +62,7 @@ function createListInboxHandler(
     const log = c.get("logger");
     const session = c.get("session");
     const request = bindRequestGitHub(deps, session, log);
+    const accessReads = bindAccessReads(deps, request, readQuickReads(c), log);
     const listDeps = {
       ...shared,
       handle: deps.handle,
@@ -65,7 +70,7 @@ function createListInboxHandler(
       githubAppSlug: deps.githubAppSlug,
       log,
     };
-    const listed = await listInbox(listDeps, request, query);
+    const listed = await listInbox(listDeps, { request, accessReads }, query);
     if (!listed.ok) {
       throwListInboxFailure(listed.error);
     }

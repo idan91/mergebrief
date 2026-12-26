@@ -12,7 +12,12 @@ import {
 
 import { HttpStatuses } from "types";
 
-import { ApiError, ApiErrorCodes, isSignedOutError } from "../data/apiFetch";
+import {
+  ApiError,
+  ApiErrorCodes,
+  isSignedOutError,
+  QUICK_READ,
+} from "../data/apiFetch";
 import { applySsrResponseStatus } from "../data/ssr-response-status";
 import { appI18n } from "../i18n/I18nProvider";
 import { buildSignInHref } from "@web/data/sign-in";
@@ -36,7 +41,7 @@ import {
   PrBriefNotFound,
   VideoAssetsProvider,
 } from "@web/features/pulls";
-import { usePrBriefPage } from "@web/features/pulls/hooks";
+import { useAskForPullAgain, usePrBriefPage } from "@web/features/pulls/hooks";
 import {
   parsePrSearch,
   readExplicitSpan,
@@ -236,10 +241,10 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
           preload,
           brief: briefRead,
         });
-        const [metaResult, briefResult] = await Promise.allSettled([
-          context.queryClient.ensureQueryData(
-            buildPrMetaQueryOptions(repoId, prNumber),
-          ),
+        const metaRead = context.queryClient.ensureQueryData(
+          buildPrMetaQueryOptions(repoId, prNumber, QUICK_READ),
+        );
+        const otherReads = Promise.allSettled([
           briefRead,
           prefetchSupportingReads(context.queryClient, {
             repoId,
@@ -247,9 +252,10 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
             span: explicit,
           }),
         ]);
-        if (metaResult.status === "rejected") {
-          return await mapLoaderError(metaResult.reason, location.href);
-        }
+        // Without the pull request there is no page, so its failure is not
+        // held back by the reads beside it.
+        const meta = await metaRead;
+        const [briefResult] = await otherReads;
         if (briefResult.status === "rejected") {
           await dropMissingBriefPrefetch(
             context.queryClient,
@@ -260,9 +266,9 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
             location.href,
           );
         }
-        const linkedState = readRouteState(metaResult.value, deps, explicit);
+        const linkedState = readRouteState(meta, deps, explicit);
         if (linkedState.kind !== "waiting") {
-          return buildLoaderData(metaResult.value, repoId, explicit);
+          return buildLoaderData(meta, repoId, explicit);
         }
         const linkedWaitSpan = readWaitSpan(linkedState);
         prefetchWaitDiff(
@@ -270,10 +276,10 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
           { repoId, prNumber, preload },
           linkedWaitSpan,
         );
-        return buildLoaderData(metaResult.value, repoId, linkedWaitSpan);
+        return buildLoaderData(meta, repoId, linkedWaitSpan);
       }
       const meta = await context.queryClient.ensureQueryData(
-        buildPrMetaQueryOptions(repoId, prNumber),
+        buildPrMetaQueryOptions(repoId, prNumber, QUICK_READ),
       );
       // Prefetch the SELECTED revision's brief with ITS OWN base so a
       // historical revision SSRs correctly.
@@ -371,6 +377,8 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
 /** The page's own address becomes the sign-in's return path. */
 function PrBriefErrorRoute({ error }: ErrorComponentProps) {
   const returnTo = useRouterState({ select: (state) => state.location.href });
+  const { repoId, prNumber } = Route.useParams();
+  useAskForPullAgain(error, repoId, Number(prNumber));
 
   return <PrBriefError error={error} returnTo={returnTo} />;
 }
