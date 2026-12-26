@@ -15,6 +15,7 @@ import { SummaryMediaPositions, type SummaryMedia } from "brief-core/types";
 import { LocalBriefKinds } from "contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { Button } from "@web/components/Button";
 import {
   AttachmentScopeProvider,
   VideoAssetsScope,
@@ -31,109 +32,14 @@ import {
   OUTSIDE_IMAGE_URL,
 } from "@web/test/attachments";
 import type { Brief } from "../../../../model/types";
-import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { summarizeProgress } from "@web/features/brief/ui/utils/progress";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
-import { PANEL_HEIGHT_PROPERTY, CHANGELOG_HEIGHT_PROPERTY } from "./consts";
 import { Masthead } from ".";
 
 const fixtureModel = buildBriefViewModel(briefFixture);
 const fixtureTotals = summarizeProgress(fixtureModel, new Set(), {});
 const initialSummary = "Summary.\n\n## Changelog\n\n- First item";
-
-function overview(text: string) {
-  return (
-    <Masthead
-      hasToolbar
-      brief={{ ...briefFixture, summary: text }}
-      model={fixtureModel}
-      totals={fixtureTotals}
-      ownDraft={false}
-    >
-      <CollapsibleBar
-        headingLevel={BarHeadingLevels.H2}
-        title="Outer"
-        open
-        onToggle={() => {}}
-      >
-        <CollapsibleBar
-          headingLevel={BarHeadingLevels.H3}
-          title="Nested"
-          open
-          onToggle={() => {}}
-        >
-          Inner
-        </CollapsibleBar>
-      </CollapsibleBar>
-      <CollapsibleBar
-        headingLevel={BarHeadingLevels.H2}
-        title="Closed"
-        open={false}
-        onToggle={() => {}}
-      >
-        <CollapsibleBar
-          headingLevel={BarHeadingLevels.H3}
-          title="Hidden"
-          open
-          onToggle={() => {}}
-        >
-          Hidden content
-        </CollapsibleBar>
-      </CollapsibleBar>
-    </Masthead>
-  );
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-it("measures initially open folds once and releases all observed elements", () => {
-  const observed = new Map<Element, () => void>();
-  class Observer extends ResizeObserver {
-    private readonly callback: ResizeObserverCallback;
-    constructor(callback: ResizeObserverCallback) {
-      super(callback);
-      this.callback = callback;
-    }
-    override observe(target: Element) {
-      observed.set(target, () => this.callback([], this));
-      this.targets.add(target);
-    }
-    private readonly targets = new Set<Element>();
-    override disconnect() {
-      for (const target of this.targets) {
-        observed.delete(target);
-      }
-      this.targets.clear();
-    }
-  }
-  vi.stubGlobal("ResizeObserver", Observer);
-  const bounds = vi
-    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-    .mockReturnValue(new DOMRect(0, 0, 100, 120));
-  const { rerender, unmount } = render(overview(initialSummary));
-  const grid = screen.getByTestId("masthead");
-  const stack = screen.getByTestId("masthead-folds").parentElement!;
-  const measure = observed.get(stack)!;
-  measure();
-  expect(grid.style.getPropertyValue(PANEL_HEIGHT_PROPERTY)).toBe("120px");
-  fireEvent.click(screen.getByRole("button", { name: "Show changelog" }));
-  const details = screen.getByTestId("stats-card").parentElement!;
-  const changelogHeight = () =>
-    details.style.getPropertyValue(CHANGELOG_HEIGHT_PROPERTY);
-  expect(changelogHeight()).toBe("120px");
-  bounds.mockReturnValue(new DOMRect(0, 0, 100, 200));
-  rerender(overview(initialSummary + "\n- Second item"));
-  expect(changelogHeight()).toBe("200px");
-  rerender(overview("No changelog"));
-  expect(changelogHeight()).toBe("");
-  unmount();
-  expect(observed.size).toBe(0);
-});
 
 const mermaid = vi.hoisted(() => ({
   initialize: vi.fn(),
@@ -515,30 +421,100 @@ describe("Masthead media", () => {
   });
 });
 
-it("groups progress, generation and context under Code review", () => {
-  render(
+function renderPage(combined: boolean, overrides: Partial<Brief> = {}) {
+  const brief: Brief = {
+    ...briefFixture,
+    summary: initialSummary,
+    ...overrides,
+  };
+  return (
     <Masthead
-      combined
+      combined={combined}
       hasToolbar
-      brief={{ ...briefFixture, summary: initialSummary }}
+      brief={brief}
       model={fixtureModel}
       totals={fixtureTotals}
       ownDraft={false}
     >
-      <div>One intent</div>
-    </Masthead>,
+      <Button>One intent</Button>
+    </Masthead>
   );
-  expect(screen.getByRole("heading", { name: "Code review" })).toBeTruthy();
-  const panel = screen.getByTestId("masthead-folds");
-  expect(within(panel).getByTestId("stats-card")).toBeTruthy();
-  expect(within(panel).getByText("One intent")).toBeTruthy();
-  const fold = within(panel).getByRole("button", {
-    name: "Brief overview",
-    expanded: false,
+}
+
+describe("Masthead layout", () => {
+  it.each([false, true])(
+    "puts the panel under Code review with an explanation %s",
+    (combined) => {
+      render(renderPage(combined));
+
+      const panel = screen.getByTestId("masthead-folds");
+      const stats = within(panel).getByTestId("stats-card");
+      expect(panel.firstElementChild).toBe(stats);
+      expectInDocumentOrder([
+        screen.getByRole("heading", { name: "Code review" }),
+        stats,
+        within(panel).getByText("One intent"),
+        within(panel).getByRole("button", { name: /Original description/ }),
+      ]);
+    },
+  );
+
+  it("leads with the Overview until an explanation takes its place", () => {
+    const { rerender } = render(renderPage(false));
+    const review = screen.getByRole("heading", { name: "Code review" });
+    const stats = screen.getByTestId("stats-card");
+    const row = screen.getByText("One intent");
+    expectInDocumentOrder([
+      screen.getByRole("heading", { name: "Overview" }),
+      review,
+    ]);
+    expect(screen.queryByRole("button", { name: "Brief overview" })).toBeNull();
+
+    rerender(renderPage(true));
+
+    const fold = screen.getByRole("button", {
+      name: "Brief overview",
+      expanded: false,
+    });
+    const summary = screen.getByTestId("brief-summary");
+    expect(summary.closest("[hidden]")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Overview" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Code review" })).toBe(review);
+    expect(screen.getByTestId("stats-card")).toBe(stats);
+    expect(screen.getByText("One intent")).toBe(row);
+
+    fireEvent.click(fold);
+    expect(summary.closest("[hidden]")).toBeNull();
   });
-  expect(screen.getByTestId("brief-summary").closest("[hidden]")).toBeTruthy();
-  fireEvent.click(fold);
-  expect(screen.getByTestId("brief-summary").closest("[hidden]")).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Overview" })).toBeNull();
-  expect(screen.queryByText("Additional changes")).toBeNull();
+
+  it("keeps a Delta summary at the head beside an explanation", () => {
+    render(renderPage(true, { artifactKind: LocalBriefKinds.DELTA }));
+
+    expectInDocumentOrder([
+      screen.getByTestId("brief-summary"),
+      screen.getByRole("heading", { name: "Code review" }),
+    ]);
+    expect(screen.queryByRole("button", { name: "Brief overview" })).toBeNull();
+  });
+
+  it("moves focus from the Overview to the row that replaces it", () => {
+    const { rerender } = render(renderPage(false));
+    screen.getByRole("button", { name: "Show changelog" }).focus();
+
+    rerender(renderPage(true));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Brief overview" }),
+    );
+  });
+
+  it("leaves focus outside the Overview where it is", () => {
+    const { rerender } = render(renderPage(false));
+    const row = screen.getByText("One intent");
+    row.focus();
+
+    rerender(renderPage(true));
+
+    expect(document.activeElement).toBe(row);
+  });
 });

@@ -229,7 +229,7 @@ it("keeps the draft and outcome plan reads stable across scopes", async () => {
   );
   const card = within(await screen.findByRole("article", { name: "Refresh" }));
   await card.findByRole("button", { name: "Save for my review" });
-  expect(screen.queryByRole("button", { name: /Product diff/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Product diff/ })).toBeTruthy();
   await askAboutGroup();
   const review = getReview();
   const field = await review.findByRole("textbox");

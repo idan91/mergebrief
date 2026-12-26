@@ -10,10 +10,6 @@
     margin-block-end: var(--space-6);
     margin-inline: var(--brief-start) var(--brief-end);
     outline: none;
-
-    &[data-reading] {
-      @include layout.explanation-column;
-    }
   }
 
   .outdated {

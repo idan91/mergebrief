@@ -16,7 +16,7 @@ import {
   FIXTURE_REV2_HEAD,
   FIXTURE_ROUTE_REV2,
 } from "../fixtures/ids";
-import { buildSavedResult, TITLE_OUTCOME } from "../fixtures/saved-combined";
+import { buildCurrentView, TITLE_OUTCOME } from "../fixtures/saved-combined";
 import {
   E2E_BASE_URL,
   E2E_OPERATOR,
@@ -393,20 +393,7 @@ for (const width of [320, 390, 1440]) {
       code.evaluate((node) => node.getBoundingClientRect().top);
     await expect.poll(() => page.evaluate(() => window.scrollY)).not.toBe(0);
     const read = await readTop();
-    view = {
-      ...view,
-      state: "current",
-      result: {
-        ...buildSavedResult(),
-        id: "15",
-        baseSha: SPAN.base,
-        headSha: SPAN.head,
-        headIndex: 2,
-        briefDigest: "digest",
-        current: true,
-        generatedAt: attempt.startedAt,
-      },
-    };
+    view = buildCurrentView(attempt.startedAt);
     ended = { state: "completed" };
     await expect(
       page.getByRole("switch", { name: "Show snippets" }),

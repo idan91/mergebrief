@@ -105,13 +105,14 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | `--font-size-overview-body` | 16px | Brief Overview prose, up to 90ch. The expanded changelog keeps 15px text and a 74ch limit. |
 | `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line.                                                 |
 | `--font-size-5` | 20px | Focus panel titles and the Header lockup. |
-| `--font-size-overview-title` | 21px | Brief Overview heading at weight 600 with −0.02em letter spacing. |
+| `--font-size-overview-title` | 21px | Explanation outcome titles, and the Overview's own headings inside its row, at weight 600. |
 | `--font-size-group-title` | 22px | Change group card titles at weight 600. |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
 | `--font-size-7` | 26px | Page titles at weight 600. Use `--font-size-6` for a compact title. |
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, group-title 1.25, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
-- `--font-size-root` is the body's 14 to 15px clamp, the only fluid value. It is not a step; a component names a step.
+- `--font-size-root` is the body's 14 to 15px clamp. It is not a step; a component names a step.
+- The heading that leads the Brief page, the explanation's headline or the Overview's until there is one, takes `mixins.lead-heading`: 24 to 29px with its column. It and the root size are the only fluid values.
 - Intent check uses 16px for the claim and 15px for the evidence. Change group cards use `--line-height-group-title` and −0.02em letter spacing. The focus panel keeps its 20px heading.
 - Change group cards leave 13px above the description and use 1.55 line height. The counter uses Text Soft at weight 500 on a 1.4 line.
 - A text field includes `mixins.touch-field-text`, which sets 16px on a coarse pointer so the browser does not zoom into the field.

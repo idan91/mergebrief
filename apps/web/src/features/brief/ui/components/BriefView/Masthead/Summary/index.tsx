@@ -1,6 +1,6 @@
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
 import { SummaryMediaPositions } from "brief-core/types";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@web/components/Button";
@@ -11,7 +11,6 @@ import type { Brief } from "../../../../../model/types";
 import { DeltaContext } from "../../DeltaContext";
 import type { SummaryLayout } from "./types";
 import type { MediaGallery } from "../MediaStrip/types";
-import { useChangelogReserve } from "./useChangelogReserve";
 import { MediaPointer } from "./MediaPointer";
 import { ShownMedia } from "./ShownMedia";
 import { startsWithHeading } from "./utils";
@@ -19,7 +18,6 @@ import styles from "./Summary.module.scss";
 
 export interface SummaryProps {
   brief: Brief;
-  statsCard?: ReactNode;
   layout: SummaryLayout;
   /** Inside a fold row that already names it. */
   folded?: boolean;
@@ -30,7 +28,6 @@ export interface SummaryProps {
 export function Summary({
   brief,
   gallery,
-  statsCard,
   layout,
   folded = false,
 }: SummaryProps) {
@@ -38,10 +35,6 @@ export function Summary({
   const { placed, singleImage, delta } = layout;
   const [expanded, setExpanded] = useState(false);
 
-  const { detailsRef, changelogRef } = useChangelogReserve(
-    expanded,
-    brief.summary,
-  );
   const prose = useMemo(
     () => splitBriefSummary(brief.summary),
     [brief.summary],
@@ -52,7 +45,11 @@ export function Summary({
   const showsHeading = !delta && !folded && !startsWithHeading(brief.summary);
 
   return (
-    <section className={styles["summary"]} data-testid="brief-summary">
+    <section
+      className={styles["summary"]}
+      data-folded={folded || undefined}
+      data-testid="brief-summary"
+    >
       <div className={styles["intro"]}>
         <div className={styles["overview"]} data-image={imageLayout}>
           {delta ? (
@@ -99,7 +96,7 @@ export function Summary({
           </div>
         </div>
         {expanded && prose.changelog !== undefined ? (
-          <div ref={changelogRef} className={styles["prose"]} data-changelog>
+          <div className={styles["prose"]} data-changelog>
             <Markdown content={prose.changelog} />
           </div>
         ) : null}
@@ -108,11 +105,6 @@ export function Summary({
         )}
         {delta ? <DeltaContext brief={brief} /> : null}
       </div>
-      {statsCard ? (
-        <div ref={detailsRef} className={styles["details"]}>
-          {statsCard}
-        </div>
-      ) : null}
     </section>
   );
 }

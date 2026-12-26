@@ -6,15 +6,21 @@ import {
   createChunkWindowRegistry,
   type ChunkWindowRegistry,
 } from "./chunk-windows";
-import { HOLD_FRAMES, useHeldCardPosition } from "./useHeldCardPosition";
+import {
+  HOLD_FRAMES,
+  PANEL_ROWS_ATTR,
+  useHeldCardPosition,
+} from "./useHeldCardPosition";
 
 interface HarnessProps {
   codePending: boolean;
   windows?: ChunkWindowRegistry | undefined;
 }
 
+let keepPlace: () => void;
+
 function Harness({ codePending, windows }: HarnessProps) {
-  useHeldCardPosition(codePending, windows);
+  keepPlace = useHeldCardPosition(codePending, windows);
   return null;
 }
 
@@ -33,11 +39,11 @@ function stubWindows(): ChunkWindowRegistry & { held: boolean[] } {
 function mountCard(
   top: number,
   height = 300,
+  card: HTMLElement = document.createElement("div"),
 ): {
   card: HTMLElement;
   moveTo: (next: number) => void;
 } {
-  const card = document.createElement("div");
   card.setAttribute("data-index", "0");
   document.body.append(card);
   let currentTop = top;
@@ -182,6 +188,70 @@ describe("useHeldCardPosition", () => {
     });
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: "instant" });
+  });
+
+  it("holds a panel row over the cards under it", () => {
+    const panel = document.createElement("div");
+    panel.setAttribute(PANEL_ROWS_ATTR, "");
+    panel.append(document.createElement("div"));
+    document.body.append(panel);
+    const row = mountCard(120, 45, document.createElement("section"));
+    row.card.removeAttribute("data-index");
+    panel.firstElementChild?.append(row.card);
+    const card = mountCard(400);
+    const view = render(<Harness codePending={true} />);
+
+    row.moveTo(320);
+    card.moveTo(645);
+    act(() => {
+      view.rerender(<Harness codePending={false} />);
+    });
+
+    expect(scrollBy).toHaveBeenCalledWith({ top: 200, behavior: "instant" });
+  });
+
+  it("corrects both commits of a landing that takes two", () => {
+    const { moveTo } = mountCard(120);
+    const view = render(<Harness codePending={true} />);
+
+    moveTo(420);
+    keepPlace();
+    expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: "instant" });
+    moveTo(50);
+    act(() => {
+      view.rerender(<Harness codePending={false} />);
+    });
+
+    expect(scrollBy).toHaveBeenLastCalledWith({
+      top: -70,
+      behavior: "instant",
+    });
+  });
+
+  it("corrects the second commit after the browser answered the first", () => {
+    const { moveTo } = mountCard(120);
+    const view = render(<Harness codePending={true} />);
+
+    vi.stubGlobal("scrollY", 600);
+    keepPlace();
+    expect(scrollBy).not.toHaveBeenCalled();
+    moveTo(50);
+    act(() => {
+      view.rerender(<Harness codePending={false} />);
+    });
+
+    expect(scrollBy).toHaveBeenCalledWith({ top: -70, behavior: "instant" });
+  });
+
+  it("leaves a jump alone between the two commits", () => {
+    const { moveTo } = mountCard(120);
+    render(<Harness codePending={true} />);
+
+    vi.stubGlobal("scrollY", 7350);
+    moveTo(-7230);
+    keepPlace();
+
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 
   it("stops watching the layout once the code lands", () => {

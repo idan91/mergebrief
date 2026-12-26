@@ -31,7 +31,6 @@ export function CombinedPanel(props: CombinedPanelProps) {
       tabIndex={-1}
       className={styles["panel"]}
       aria-label={t("combined.request.title")}
-      data-reading={!!result || undefined}
     >
       {showCard ? <RunCard run={run} outdated={outdated} onAsk={ask} /> : null}
       {outdated && !showCard ? (
