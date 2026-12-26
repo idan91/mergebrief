@@ -1,3 +1,4 @@
+import type { ExplanationPolicy } from "brief-core/explanation-policy";
 import type {
   ListConfigValue,
   ScalarConfigValue,
@@ -196,4 +197,9 @@ export interface TriedPull {
   readonly headSha: string;
   readonly outcome: TriggerConditionsTryOutcome | UnknownValue;
   readonly conditions: readonly TriedCondition[];
+}
+
+export interface ExplanationReading {
+  readonly revision: string;
+  readonly value: ExplanationPolicy | undefined;
 }

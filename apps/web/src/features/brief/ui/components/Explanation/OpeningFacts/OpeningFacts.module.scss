@@ -1,0 +1,29 @@
+@use "mixins";
+
+@layer components {
+  .facts {
+    display: grid;
+    gap: var(--space-3);
+    max-inline-size: 80ch;
+    margin-block-start: var(--space-4);
+    font-size: var(--font-size-overview-body);
+    line-height: var(--line-height-body);
+  }
+
+  .unknown {
+    color: var(--color-text-2);
+  }
+
+  .unstated {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 0;
+    padding-inline-start: var(--space-5);
+  }
+
+  .link {
+    @media (pointer: coarse) {
+      @include mixins.hit-area(44px);
+    }
+  }
+}

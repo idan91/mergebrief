@@ -1,0 +1,63 @@
+@use "functions";
+@use "mixins";
+
+$mark-size: functions.to-rem(28px);
+
+// The offer's height, held through the wait and the failure.
+$phone-height: functions.to-rem(140px);
+
+@layer components {
+  .card {
+    display: grid;
+    grid-template-columns: $mark-size minmax(0, 1fr) auto;
+    gap: var(--space-5);
+    align-items: center;
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
+
+    @include mixins.for-phone {
+      grid-template-columns: $mark-size minmax(0, 1fr);
+      gap: var(--space-5) var(--space-4);
+      align-content: center;
+      min-block-size: $phone-height;
+      padding: var(--space-5);
+    }
+  }
+
+  .mark {
+    inline-size: $mark-size;
+    block-size: $mark-size;
+    color: var(--color-brand);
+
+    [data-phase="failed"] > & {
+      color: var(--color-text-3);
+    }
+  }
+
+  .heading {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .detail {
+    margin-block-start: var(--space-1);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-body);
+  }
+
+  .action {
+    touch-action: manipulation;
+
+    @include mixins.for-phone {
+      grid-column: 1 / -1;
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+}

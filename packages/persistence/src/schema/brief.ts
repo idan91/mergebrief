@@ -9,6 +9,7 @@ import {
   integer,
   pgTable,
   text,
+  timestamp,
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -72,6 +73,12 @@ export const brief = pgTable(
     sessionFlagCount: integer("session_flag_count"),
     /** The Instance settings revision of the run that wrote the body; NULL from a non-generation writer or before the column. */
     settingsRevision: bigint("settings_revision", { mode: "bigint" }),
+    /**
+     * Readers see the brief from this time on; NULL shows it at once. A run
+     * that writes the explanation first sets it, and clears it when it ends
+     * the wait, so a worker that dies hides the brief only until then.
+     */
+    opensAt: timestamp("opens_at", { withTimezone: true }),
     ...artifactColumns(),
   },
   (table) => {

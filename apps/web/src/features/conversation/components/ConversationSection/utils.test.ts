@@ -138,7 +138,7 @@ describe("listHeadSummaryParts", () => {
 });
 
 describe("shouldRelandInPlace", () => {
-  it("relands only when the jump changes neither revision nor thread", () => {
+  it("relands unless the jump changes the revision or names a new thread", () => {
     const sameSpot = {
       currentHeadSha: "a".repeat(40),
       anchorSha: "a".repeat(40),
@@ -153,7 +153,7 @@ describe("shouldRelandInPlace", () => {
     );
     expect(shouldRelandInPlace({ ...sameSpot, threadId: 8 })).toBe(false);
     expect(shouldRelandInPlace({ ...sameSpot, focusThreadId: undefined })).toBe(
-      false,
+      true,
     );
   });
 });

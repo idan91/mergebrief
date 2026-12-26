@@ -19,20 +19,18 @@ export interface ReceiptBodyProps {
   outcome: ReviewOutcome | undefined;
   /** The frozen receipt's lines, shown in the raw tab. */
   rawLines: readonly ReceiptLine[];
-  signatureLine?: string | undefined;
 }
 
 /** The receipt view's body: the outcome chip and the counts as tiles, then one section at a time. */
-export function ReceiptBody({
-  receipt,
-  outcome,
-  rawLines,
-  signatureLine,
-}: ReceiptBodyProps) {
+export function ReceiptBody({ receipt, outcome, rawLines }: ReceiptBodyProps) {
   const { t } = useTranslation();
-  const hasSignature = signatureLine !== undefined;
+  const { origin } = receipt;
+  const generationOrigin = origin
+    ? [origin.provider, origin.model, origin.effort].filter(Boolean).join(" · ")
+    : undefined;
+  const hasOrigin = generationOrigin !== undefined;
   const [section, setSection] = useState<ReceiptSection>(() =>
-    pickFirstSection(receipt.counts.open, hasSignature),
+    pickFirstSection(receipt.counts.open, hasOrigin),
   );
   const selectSection = (value: string) => {
     if (isReceiptSection(value)) {
@@ -48,14 +46,17 @@ export function ReceiptBody({
           className={styles["tabList"]}
           label={t("review.submit.receiptSections")}
         >
-          {hasSignature ? (
-            <Tabs.Tab value={ReceiptSections.SIGNATURE}>
-              {t("review.submit.receiptTabSignature")}
+          {hasOrigin ? (
+            <Tabs.Tab value={ReceiptSections.ORIGIN}>
+              {t("brief.details.generationHeading")}
             </Tabs.Tab>
           ) : null}
           <Tabs.Tab value={ReceiptSections.RISKS}>
             {t("review.submit.receiptTabRisks")}{" "}
             <span className={styles["count"]}>{receipt.counts.open}</span>
+          </Tabs.Tab>
+          <Tabs.Tab value={ReceiptSections.READ_MARKS}>
+            {t("review.submit.readMarks")}
           </Tabs.Tab>
           <Tabs.Tab value={ReceiptSections.COMMENTS}>
             {t("review.submit.receiptTabComments")}{" "}
@@ -68,13 +69,13 @@ export function ReceiptBody({
             {t("review.submit.receiptTabRaw")}
           </Tabs.Tab>
         </Tabs.List>
-        {hasSignature ? (
+        {hasOrigin ? (
           <Tabs.Panel
             className={styles["panel"]}
             focusable
-            value={ReceiptSections.SIGNATURE}
+            value={ReceiptSections.ORIGIN}
           >
-            <p className={styles["signature"]}>{signatureLine}</p>
+            <p className={styles["origin"]}>{generationOrigin}</p>
           </Tabs.Panel>
         ) : null}
         <Tabs.Panel
@@ -83,6 +84,24 @@ export function ReceiptBody({
           value={ReceiptSections.RISKS}
         >
           <RiskDisposition receipt={receipt} />
+        </Tabs.Panel>
+        <Tabs.Panel
+          className={styles["panel"]}
+          focusable
+          value={ReceiptSections.READ_MARKS}
+        >
+          {receipt.readMarks.length === 0 ? (
+            <p className={styles["empty"]}>{t("review.summary.none")}</p>
+          ) : (
+            section === ReceiptSections.READ_MARKS &&
+            receipt.readMarks.map((mark) => (
+              <p className={styles["itemRow"]} key={mark.id}>
+                <code>
+                  <bdi dir="ltr">{mark.location}</bdi>
+                </code>
+              </p>
+            ))
+          )}
         </Tabs.Panel>
         <Tabs.Panel
           className={styles["panel"]}

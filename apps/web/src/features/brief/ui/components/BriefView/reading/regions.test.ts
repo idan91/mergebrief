@@ -11,6 +11,7 @@ describe("deriveVisibleRegions", () => {
     const regions = deriveVisibleRegions({ scope: "full", focus: false });
     expect(regions).toEqual({
       summary: true,
+      overview: true,
       toolbar: true,
       stickyGroupTitle: true,
       conversation: true,
@@ -21,14 +22,15 @@ describe("deriveVisibleRegions", () => {
     });
   });
 
-  it("Changes keeps the summary, the carry-over bar and the phone chrome", () => {
+  it("Changes keeps the summary, carry-over and compact navigation", () => {
     const regions = deriveVisibleRegions({ scope: "changes", focus: false });
     expect(regions).toEqual({
       summary: true,
+      overview: false,
       toolbar: false,
       stickyGroupTitle: false,
       conversation: false,
-      sidebar: false,
+      sidebar: true,
       phoneBar: true,
       landscapeRow: true,
       carryOver: true,
@@ -39,6 +41,7 @@ describe("deriveVisibleRegions", () => {
     const regions = deriveVisibleRegions({ scope: "full", focus: true });
     expect(regions).toEqual({
       summary: false,
+      overview: false,
       toolbar: false,
       stickyGroupTitle: false,
       conversation: false,
@@ -53,6 +56,7 @@ describe("deriveVisibleRegions", () => {
     const regions = deriveVisibleRegions({ scope: "changes", focus: true });
     expect(regions).toEqual({
       summary: false,
+      overview: false,
       toolbar: false,
       stickyGroupTitle: false,
       conversation: false,

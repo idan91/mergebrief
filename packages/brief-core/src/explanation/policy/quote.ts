@@ -1,0 +1,35 @@
+import {
+  EXPLANATION_INPUT_TOKENS,
+  EXPLANATION_OUTPUT_TOKENS,
+  EXPLANATION_TIMEOUT_MS,
+} from "./consts";
+import {
+  ExplanationRefusals,
+  type ExplanationQuoteResult,
+  type EffectiveExplanationPolicy,
+} from "./types";
+
+/** Use for both a non-binding estimate and the final check under the dispatch lock. */
+export function quoteExplanation(
+  policy: EffectiveExplanationPolicy | undefined,
+  inputTokens: number,
+): ExplanationQuoteResult {
+  if (!policy) {
+    return { ok: false, error: ExplanationRefusals.DISABLED };
+  }
+  const measured = Number.isSafeInteger(inputTokens) && inputTokens > 0;
+  if (!policy.route || !measured) {
+    return { ok: false, error: ExplanationRefusals.UNAVAILABLE };
+  }
+  if (inputTokens > EXPLANATION_INPUT_TOKENS) {
+    return { ok: false, error: ExplanationRefusals.INPUT_LIMIT };
+  }
+  return {
+    ok: true,
+    value: {
+      inputTokens,
+      maxOutputTokens: EXPLANATION_OUTPUT_TOKENS,
+      timeoutMs: EXPLANATION_TIMEOUT_MS,
+    },
+  };
+}

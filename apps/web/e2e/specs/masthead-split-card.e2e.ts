@@ -126,6 +126,7 @@ test("full review progress stops at the sidebar edge", async ({ page }) => {
   await expectAligned();
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(page.getByRole("tab", { name: "This PR" })).toBeVisible();
+  await expect(page.getByText(/file list is incomplete/)).toHaveCount(0);
   await expectAligned();
   await page.setViewportSize({
     width: LAPTOP_WIDTHS[0],
@@ -256,7 +257,7 @@ test("wide screens keep the overview beside the card and let the diff grow", asy
   await expectCardAligned(page, false);
 });
 
-test("each view keeps its closed card height through an open disclosure", async ({
+test("restores the card and open disclosure after visiting Changes only", async ({
   page,
 }) => {
   // Below the width cap, switching views also changes the space for the sidebar.
@@ -275,16 +276,14 @@ test("each view keeps its closed card height through an open disclosure", async 
   await changes.press("Space");
   await expect(changes).toBeChecked();
   await expect(page.getByTestId("reading-toolbar")).toBeHidden();
-  const changesHeight = (await readBox(card)).height;
+  await expect(masthead).toBeHidden();
   await full.press("Space");
   await expect(full).toBeChecked();
 
   await masthead.getByRole("button", { name: "Show changelog" }).click();
   await changes.press("Space");
   await expect(changes).toBeChecked();
-  await expect
-    .poll(async () => Math.abs((await readBox(card)).height - changesHeight))
-    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+  await expect(masthead).toBeHidden();
   await full.press("Space");
   await expect(full).toBeChecked();
   await expect
@@ -304,9 +303,7 @@ test("each view keeps its closed card height through an open disclosure", async 
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await changes.press("Space");
     await expect(changes).toBeChecked();
-    await expect
-      .poll(async () => Math.abs((await readBox(card)).height - changesHeight))
-      .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    await expect(masthead).toBeHidden();
     await full.press("Space");
     await expect(full).toBeChecked();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -372,7 +369,7 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 });
 
-test("the gallery keeps its gap without a toolbar in Changes only", async ({
+test("hides the gallery in Changes only and restores it in Full brief", async ({
   page,
 }) => {
   await checkSplitList(page, MEDIA_SUMMARY);
@@ -385,8 +382,8 @@ test("the gallery keeps its gap without a toolbar in Changes only", async ({
   await changes.press("Space");
   await expect(changes).toBeChecked();
   await expect(page.getByTestId("reading-toolbar")).toBeHidden();
-  await expect(strip).toHaveCSS("border-bottom-width", "0px");
-  await expect(masthead).toHaveCSS("margin-bottom", "16px");
+  await expect(strip).toBeHidden();
+  await expect(masthead).toBeHidden();
   await page
     .getByRole("radio", { name: "Full brief", exact: true })
     .press("Space");

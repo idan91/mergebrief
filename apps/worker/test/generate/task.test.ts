@@ -55,6 +55,7 @@ import {
   makeTask,
   PR_REF,
   pushHeadAfterFirstRead,
+  readQueuedPayloads,
   PUBLIC_URL,
   recordCommentCalls,
   REPO,
@@ -65,6 +66,7 @@ import {
   setUpHarness,
   stubGenerator,
   stubMultiCallGenerator,
+  stubPushPolicy,
   stubHangingGenerator,
   stubRunSettingsSource,
   trigger,
@@ -1399,8 +1401,39 @@ describe("generate task", () => {
     expect(generator.calls).toEqual([]);
     expect(github.readComments(REPO).size).toBe(0);
     expect(listCommentCalls(github)).toEqual([]);
-    // The App world schedules nothing here: the push's own webhook did.
+    // The push's webhook never came, so the run queues the head it found.
+    const found = await projection.get(makeTarget(pr, HEAD_2));
+    expect(found?.status).toBe(GenerationStatuses.PENDING);
+    expect(await readQueuedPayloads()).toMatchObject([{ head_sha: HEAD_2 }]);
+  });
+
+  it("queues nothing for an advanced head on an unlisted account", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_2);
+    const pushPolicy = stubPushPolicy({ accountListed: false });
+
+    await makeTask({ github, pushPolicy })(payload);
+
+    const projection = createGenerationProjection(harness.handle, ctx);
+    const left = await projection.get(makeTarget(pr, HEAD_1));
+    expect(left?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(await projection.get(makeTarget(pr, HEAD_2))).toBeUndefined();
+  });
+
+  it.each([
+    ["a closed pull request", { state: "closed" }],
+    ["another repository under the same name", { repoId: makeRepoId(8n) }],
+  ] as const)("queues nothing for an advanced head on %s", async (_, read) => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_2);
+    github.updatePullRequest(PR_REF, read);
+
+    await makeTask({ github })(payload);
+
+    const found = await createGenerationProjection(harness.handle, ctx).get(
+      makeTarget(pr, HEAD_2),
+    );
+    expect(found).toBeUndefined();
   });
 
   it("marks superseded for a PR that went terminal after enqueue", async () => {
@@ -1581,6 +1614,7 @@ describe("generate task", () => {
         HEAD_1,
       ),
     ).toBeUndefined();
+    expect(await readQueuedPayloads()).toMatchObject([{ head_sha: HEAD_2 }]);
   });
 
   it("a push before the generating post supersedes without a post", async () => {
@@ -1929,6 +1963,7 @@ describe("generate task", () => {
     const generator = stubGenerator();
     const task = createGenerateTask({
       handle: harness.handle,
+      pushPolicy: stubPushPolicy(),
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
       runSettings: stubRunSettingsSource({ generator }),

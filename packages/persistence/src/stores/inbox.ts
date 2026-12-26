@@ -17,6 +17,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { buildSearchTextPredicate } from "./inbox-search-text";
+import { isOpenToReaders } from "./open-brief";
 import { traceStore } from "./trace-store";
 import {
   GenerationStatuses,
@@ -252,7 +253,7 @@ function isInboxReviewState(value: string): value is InboxReviewState {
 
 type InboxDb = ReturnType<typeof internal>;
 
-/** The row's latest Brief, joined laterally so the sort and the state can read it. Looked up only where `needed` holds. */
+/** The row's latest open Brief, joined laterally so the sort and the state can read it. Looked up only where `needed` holds. */
 function buildLatestBrief(db: InboxDb, needed: SQL | undefined) {
   // Aliased by hand: a subquery column keeps its table name, and `id`,
   // `base_sha` and `created_at` all collide with the pull request's.
@@ -270,7 +271,9 @@ function buildLatestBrief(db: InboxDb, needed: SQL | undefined) {
         .as("latest_created_at"),
     })
     .from(brief)
-    .where(and(eq(brief.pullRequestId, pullRequest.id), needed))
+    .where(
+      and(eq(brief.pullRequestId, pullRequest.id), isOpenToReaders(), needed),
+    )
     .orderBy(desc(brief.headIndex), desc(brief.id))
     .limit(1)
     .as("latest");

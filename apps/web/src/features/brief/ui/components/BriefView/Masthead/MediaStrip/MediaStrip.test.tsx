@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -43,7 +44,8 @@ interface HarnessProps {
 
 function Harness({ brief }: HarnessProps) {
   const gallery = useMediaGallery(brief);
-  return <MediaStrip gallery={gallery} />;
+  const heldFocus = useRef(false);
+  return <MediaStrip gallery={gallery} heldFocus={heldFocus} />;
 }
 
 function renderStrip(description: string, videoAssets = NO_VIDEO_ASSETS) {
@@ -83,12 +85,6 @@ describe("MediaStrip", () => {
     scrollIntoView.mockRestore();
   });
 
-  it("shows nothing when the description holds no Media", () => {
-    renderStrip("Just words, and [a link](https://example.com).");
-
-    expect(screen.queryByTestId("media-strip")).toBeNull();
-  });
-
   it("names the strip and counts its kinds", () => {
     renderStrip(
       `![A](${ASSET_URL})\n\n![B](${GITHUB_IMAGE_URL})\n\n${SEQUENCE}`,
@@ -123,7 +119,7 @@ describe("MediaStrip", () => {
   it("leaves an image on an outside host out of the strip", () => {
     renderStrip(`![Shot](${OUTSIDE_URL})`);
 
-    expect(screen.queryByTestId("media-strip")).toBeNull();
+    expect(screen.queryByTestId("media-tile")).toBeNull();
   });
 
   it("shows a served image's tile and none for an outside-host one", () => {
@@ -169,7 +165,7 @@ describe("MediaStrip", () => {
 
     const { unmount } = renderStrip(description, { requestVideoAssets });
     expect(requestVideoAssets).toHaveBeenCalledWith(ASSET_ID);
-    expect(screen.queryByTestId("media-strip")).toBeNull();
+    expect(screen.queryByTestId("media-tile")).toBeNull();
     unmount();
 
     renderStrip(description, {
@@ -184,6 +180,6 @@ describe("MediaStrip", () => {
   it("leaves a video on an outside host out of the strip", () => {
     renderStrip('<video src="https://example.com/demo.mp4"></video>');
 
-    expect(screen.queryByTestId("media-strip")).toBeNull();
+    expect(screen.queryByTestId("media-tile")).toBeNull();
   });
 });

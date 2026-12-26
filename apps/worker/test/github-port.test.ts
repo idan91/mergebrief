@@ -1,7 +1,7 @@
 // The port over github/testing's fake: which binding each job kind reads
 // through, and the url-box probe that may switch a job to the operator token.
 // The grant and crypto legs run real against PGlite.
-import { RepositoryVisibilities, type IssueInfo } from "github";
+import { RepositoryVisibilities, type AppClient, type IssueInfo } from "github";
 import { isGrantRowId, parseTenantContext, type GrantRowId } from "persistence";
 import {
   CredentialKinds,
@@ -14,7 +14,7 @@ import {
 import { GenerationFailureCodes } from "types/generations";
 import { describe, expect, it, vi } from "vitest";
 import { PermanentJobError, TransientJobError } from "../src/task/failure";
-import { createGitHubPort } from "../src/task/github-port";
+import { createGitHubPort, openAutomaticReader } from "../src/task/github-port";
 import {
   makeGitHub,
   makeReviewerId,
@@ -432,5 +432,43 @@ describe("createGitHubPort openUrlBoxPullRequestSource", () => {
     await expect(
       port.openUrlBoxPullRequestSource(makeUrlBoxRequest(missingGrantId())),
     ).rejects.toThrow(PermanentJobError);
+  });
+});
+
+describe("openAutomaticReader", () => {
+  const held = {
+    ctx: parseTenantContext({ installationId: 42 }),
+    repoSlug: "acme/widget",
+  };
+
+  function stubInstallation(id: number, suspendedAt: string | null = null) {
+    const request = vi.fn(async (_route: string, _params: object) => ({
+      data: { id, suspended_at: suspendedAt },
+    }));
+    const app = { octokit: { request } } as unknown as AppClient;
+    return { app, request };
+  }
+
+  it("reads as the App once the installation holds the repository", async () => {
+    const { app, request } = stubInstallation(42);
+    expect(await openAutomaticReader(app, held)).toBeDefined();
+    expect(request).toHaveBeenCalledWith(
+      "GET /repos/{owner}/{repo}/installation",
+      expect.objectContaining({ owner: "acme", repo: "widget" }),
+    );
+  });
+
+  it.each([
+    ["another installation holds it", stubInstallation(7)],
+    ["the installation is suspended", stubInstallation(42, "2026-03-21")],
+  ])("opens nothing when %s", async (_name, { app }) => {
+    expect(await openAutomaticReader(app, held)).toBeUndefined();
+  });
+
+  it("opens nothing for a pull request without an installation", async () => {
+    const { app, request } = stubInstallation(42);
+    const owned = { ...held, ctx: { ownerUserId: OWNER } };
+    expect(await openAutomaticReader(app, owned)).toBeUndefined();
+    expect(request).not.toHaveBeenCalled();
   });
 });
