@@ -1,5 +1,4 @@
 import { AttachmentSourceKinds } from "contract";
-import type { RepositoryRef } from "github";
 import type { Mutable, Result } from "types/utils";
 import type { RepoAccess } from "../../../../access/types";
 import { parseOwnerAndName } from "../../utils";
@@ -15,14 +14,35 @@ import { wrapBytesFailure, wrapDenial } from "./logic/read-failures";
 import {
   ReadAttachmentFailureKinds,
   type AssetReadInput,
+  type AssetRef,
   type AttachmentBytes,
   type ReadAttachmentDeps,
   type ReadAttachmentFailure,
   type ReadAttachmentInput,
+  type RenderedSourcesStore,
   type UpstreamBytesRequest,
 } from "./types";
 
 type ReadResult = Result<AttachmentBytes, ReadAttachmentFailure>;
+
+const ASSET_ABSENT = {
+  ok: false,
+  error: { kind: ReadAttachmentFailureKinds.ASSET_ABSENT },
+} as const;
+
+/** The signed URL GitHub rendered for the asset on this pull request, read on the viewer's own access: finding one proves they may see the image. */
+export async function resolveAssetSource(
+  sources: RenderedSourcesStore,
+  access: RepoAccess,
+  { prNumber, assetId }: AssetRef,
+): Promise<Result<string, ReadAttachmentFailure>> {
+  const repo = parseOwnerAndName(access.repoFullName);
+  if (repo === undefined) {
+    return ASSET_ABSENT;
+  }
+  const request = buildRenderedSourcesRequest(access, repo, prNumber);
+  return resolveRenderedSource(sources, { ...request, assetId });
+}
 
 /**
  * The bytes come from a URL GitHub already signed, so that fetch carries no
@@ -33,12 +53,9 @@ type ReadResult = Result<AttachmentBytes, ReadAttachmentFailure>;
 async function readAsset(
   deps: ReadAttachmentDeps,
   access: RepoAccess,
-  repo: RepositoryRef,
-  { prNumber, assetId, bytes }: AssetReadInput,
+  { bytes, ...asset }: AssetReadInput,
 ): Promise<ReadResult> {
-  const sources = buildRenderedSourcesRequest(access, repo, prNumber);
-  const request = { ...sources, assetId };
-  const source = await resolveRenderedSource(deps.sources, request);
+  const source = await resolveAssetSource(deps.sources, access, asset);
   if (!source.ok) {
     return source;
   }
@@ -65,16 +82,12 @@ export async function readAttachment(
   access: RepoAccess,
   input: ReadAttachmentInput,
 ): Promise<ReadResult> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return {
-      ok: false,
-      error: { kind: ReadAttachmentFailureKinds.ASSET_ABSENT },
-    };
-  }
-
   const { target } = input;
   if (target.kind === AttachmentSourceKinds.BRANCH) {
+    const repo = parseOwnerAndName(access.repoFullName);
+    if (repo === undefined) {
+      return ASSET_ABSENT;
+    }
     const file = { ...repo, file: target.file };
     const fetched = await readBranchAttachment(
       deps.fetch,
@@ -89,5 +102,5 @@ export async function readAttachment(
     assetId: target.assetId,
     bytes: input.bytes,
   };
-  return readAsset(deps, access, repo, asset);
+  return readAsset(deps, access, asset);
 }

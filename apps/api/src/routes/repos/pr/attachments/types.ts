@@ -108,9 +108,12 @@ export interface ReadAttachmentInput {
 }
 
 /** A GitHub asset, looked up in the sources its pull request renders. */
-export interface AssetReadInput {
+export interface AssetRef {
   readonly prNumber: number;
   readonly assetId: AttachmentAssetId;
+}
+
+export interface AssetReadInput extends AssetRef {
   readonly bytes: BytesReadOptions;
 }
 
@@ -456,6 +459,19 @@ export type ThumbnailFailure =
         | typeof ThumbnailFailureKinds.UNREADABLE;
     };
 
+export type ThumbnailResult = Result<Uint8Array<ArrayBuffer>, ThumbnailFailure>;
+
+export interface ResizedImagesLimits {
+  readonly maxEntries: number;
+  readonly maxBytes: number;
+}
+
+/** Resized images and the resizes now running, both by repository, asset and form. Never read before the viewer's own access is proven. */
+export interface ResizedImages {
+  readonly cache: TtlCache<Uint8Array<ArrayBuffer>>;
+  readonly inFlight: Map<string, Promise<ThumbnailResult>>;
+}
+
 /** One running resize's place in the per-process count; releasing twice frees it once. */
 export interface ResizeTurn {
   release(): void;
@@ -482,6 +498,7 @@ export interface ResizeTurns {
 export interface SharedMediaStreams {
   readonly permits: StreamPermits;
   readonly resizeTurns: ResizeTurns;
+  readonly resizedImages: ResizedImages;
 }
 
 /** The shared streams with the request's own file limit. */

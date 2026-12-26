@@ -2,7 +2,12 @@
 // with no `Range`, resized to one of the fixed WebP forms, answered under the
 // same sandboxed no-store headers; anything that cannot be resized answers as
 // a failed read, and a preview that would not help answers the original.
-import { makeFakeGitHub, type FakeGitHub } from "github/testing";
+import {
+  CredentialKinds,
+  FakeFailures,
+  makeFakeGitHub,
+  type FakeGitHub,
+} from "github/testing";
 import {
   createTenantRepository,
   type AppDatabase,
@@ -11,7 +16,7 @@ import {
 } from "persistence";
 import sharp from "sharp";
 import { PrStates } from "types/pull-requests";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { PREVIEW_TURN_LIMITS } from "../src/routes/repos/pr/attachments/consts";
 import {
@@ -382,9 +387,8 @@ describe("thumbnail reads", () => {
 
     it("answers the original from the same one read when resizes are busy", async () => {
       const photo = await makePhoto(2880, 1800);
-      arrangeRenderedSources([SIGNED_URL]);
       const openReads: ReadableStreamDefaultController<Uint8Array>[] = [];
-      const calls = stubUpstream(fake, () => {
+      const answerUnfinished = (): Response => {
         const unfinished = new ReadableStream<Uint8Array>({
           start(controller) {
             openReads.push(controller);
@@ -394,13 +398,15 @@ describe("thumbnail reads", () => {
         return new Response(unfinished, {
           headers: { "content-type": "image/png" },
         });
-      });
+      };
+      // Viewers share the resize of a pasted image, so only committed ones fill the queue.
+      stubUpstream(fake, answerCommittedFile(answerUnfinished));
       const app = makeApp();
       const { maxRunning, maxWaiting } = PREVIEW_TURN_LIMITS;
       const requestCount = maxRunning + maxWaiting + 1;
 
       const requests = Array.from({ length: requestCount }, async () =>
-        app.request(summaryPath, {
+        app.request(buildCommittedPath(COMMITTED_SOURCE, "summary"), {
           headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
         }),
       );
@@ -412,7 +418,7 @@ describe("thumbnail reads", () => {
         openRead.error(new Error("socket hang up"));
       }
       await Promise.all(requests);
-      expect(calls).toHaveLength(requestCount);
+      expect(openReads).toHaveLength(requestCount);
     });
 
     it("answers 404 for a corrupt image, so the page asks for the original", async () => {
@@ -461,6 +467,149 @@ describe("thumbnail reads", () => {
         width: 2560,
         height: 1600,
       });
+    });
+  });
+
+  describe("a kept copy", () => {
+    const ANOTHER_REPO_ID = 525252;
+    const stripPath = `${PR_PATH}/attachments/${ASSET_ID}?thumbnail=strip`;
+    const PAST_EVERY_ACCESS_CACHE_MS = 5 * 60 * 1000;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function readAs(
+      app: ApiApp,
+      path: string,
+      viewerCookie?: string,
+    ): Promise<Response> {
+      if (viewerCookie === undefined) {
+        return app.request(path);
+      }
+      const headers = { Cookie: `__Host-mergebrief_session=${viewerCookie}` };
+      return app.request(path, { headers });
+    }
+
+    /** One app whose store already holds the image, and the upstream reads that took. */
+    async function warmApp(): Promise<{ app: ApiApp; calls: UpstreamCall[] }> {
+      arrangeRenderedSources([SIGNED_URL]);
+      const png = await makePng(1600, 800);
+      const calls = stubUpstream(fake, answerBytes(png, "image/png"));
+      const app = makeApp();
+      const warmed = await readAs(app, stripPath, cookie);
+      expect(warmed.status).toBe(200);
+      expect(calls).toHaveLength(1);
+      return { app, calls };
+    }
+
+    it("answers another allowed viewer with no upstream read", async () => {
+      const { app, calls } = await warmApp();
+      const other = await seedSignIn(harness.handle, kp);
+
+      const response = await readAs(app, stripPath, other.cookie);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("content-security-policy")).toBe(
+        "default-src 'none'; sandbox",
+      );
+      expect((await readThumbnail(response)).format).toBe(WEBP_TAG);
+      expect(calls).toHaveLength(1);
+      expect(fake.listCalls("fetchRenderedMediaSources")).toHaveLength(2);
+    });
+
+    it("reads upstream again for the other form", async () => {
+      const { app, calls } = await warmApp();
+
+      await readAs(app, stripPath.replace("strip", "summary"), cookie);
+
+      expect(calls).toHaveLength(2);
+    });
+
+    it("never answers a signed-out reader", async () => {
+      const { app } = await warmApp();
+
+      const response = await readAs(app, stripPath);
+
+      expect(response.status).toBe(401);
+    });
+
+    it("never answers a viewer denied the repository", async () => {
+      const { app } = await warmApp();
+      fake.failOn(
+        "fetchRepositoryById",
+        FakeFailures.NOT_FOUND,
+        CredentialKinds.REVIEWER,
+      );
+      const denied = await seedSignIn(harness.handle, kp);
+
+      const response = await readAs(app, stripPath, denied.cookie);
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).not.toBe("image/webp");
+    });
+
+    it("never answers a viewer denied the pull request", async () => {
+      const { app } = await warmApp();
+      fake.failOn("fetchRenderedMediaSources", FakeFailures.FORBIDDEN);
+      const denied = await seedSignIn(harness.handle, kp);
+
+      const response = await readAs(app, stripPath, denied.cookie);
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).not.toBe("image/webp");
+    });
+
+    it("never answers a pull request that does not show the image", async () => {
+      const { app } = await warmApp();
+      arrangeRenderedSources([]);
+      const other = await seedSignIn(harness.handle, kp);
+
+      const response = await readAs(app, stripPath, other.cookie);
+
+      expect(response.status).toBe(404);
+    });
+
+    it("stops answering the viewer it was made for once revoked", async () => {
+      const { app } = await warmApp();
+      fake.failOn("fetchRepositoryById", FakeFailures.NOT_FOUND);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + PAST_EVERY_ACCESS_CACHE_MS);
+
+      const response = await readAs(app, stripPath, cookie);
+
+      expect(response.status).toBe(404);
+    });
+
+    it("never answers the same asset under another repository", async () => {
+      const { app, calls } = await warmApp();
+      const anotherPath = stripPath.replace(
+        String(REPO_ID),
+        String(ANOTHER_REPO_ID),
+      );
+
+      const response = await readAs(app, anotherPath, cookie);
+
+      expect(response.status).toBe(404);
+      expect(calls).toHaveLength(1);
+    });
+
+    it("keeps no failed resize", async () => {
+      arrangeRenderedSources([SIGNED_URL]);
+      const png = await makePng(40, 40);
+      const answers = [png.subarray(0, 30), png];
+      const calls = stubUpstream(fake, (url) =>
+        answerBytes(answers.shift() ?? png, "image/png")(url),
+      );
+      const app = makeApp();
+
+      const failed = await readAs(app, stripPath, cookie);
+      const retried = await readAs(app, stripPath, cookie);
+
+      expect(failed.status).toBe(404);
+      expect(retried.status).toBe(200);
+      expect(calls).toHaveLength(2);
     });
   });
 
