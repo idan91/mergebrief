@@ -32,7 +32,7 @@ function listInstalledAccounts(world: FakeWorld): AppInstallationAccount[] {
  * An empty in-memory GitHub: a test arranges what exists, binds the
  * credentials the code under test would, and asserts on `calls`.
  */
-export function makeFakeGitHub(): FakeGitHub {
+export function makeFakeGitHub(reviewerId?: bigint): FakeGitHub {
   const world = createFakeWorld();
   const exchange = createExchange();
   const { send } = exchange;
@@ -60,6 +60,7 @@ export function makeFakeGitHub(): FakeGitHub {
         forRepo(repo) {
           const read = runners.forRepo(repo);
           return buildReviewerRepoClient(world, repo, {
+            reviewerId,
             read,
             own: runners.own,
           });

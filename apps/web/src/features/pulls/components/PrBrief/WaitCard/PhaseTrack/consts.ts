@@ -9,6 +9,7 @@ export const TRACK_PHASES: readonly GenerationPhase[] = [
   GenerationPhases.REDACTING,
   GenerationPhases.GENERATING,
   GenerationPhases.WRITING,
+  GenerationPhases.EXPLAINING,
 ];
 
 /** Read through a Map: the wire phase is an open string, and a Record would answer `constructor`. */
@@ -22,6 +23,7 @@ export const STEP_WEIGHTS: Record<GenerationPhase, number> = {
   [GenerationPhases.REDACTING]: 1,
   [GenerationPhases.GENERATING]: 4,
   [GenerationPhases.WRITING]: 1,
+  [GenerationPhases.EXPLAINING]: 2,
 };
 
 export const STEP_LABEL_KEYS: Record<GenerationPhase, TranslationKey> = {
@@ -29,6 +31,7 @@ export const STEP_LABEL_KEYS: Record<GenerationPhase, TranslationKey> = {
   [GenerationPhases.REDACTING]: "pulls.wait.track.step.redacting",
   [GenerationPhases.GENERATING]: "pulls.wait.track.step.generating",
   [GenerationPhases.WRITING]: "pulls.wait.track.step.writing",
+  [GenerationPhases.EXPLAINING]: "pulls.wait.track.step.explaining",
 };
 
 export const STEP_STATE_KEYS: Record<StepState, TranslationKey> = {

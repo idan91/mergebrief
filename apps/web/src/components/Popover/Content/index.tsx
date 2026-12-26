@@ -1,15 +1,17 @@
 import { FloatingFocusManager, FloatingPortal } from "@floating-ui/react";
 import clsx from "clsx";
-import type { ReactNode } from "react";
+import type { AriaRole, ReactNode } from "react";
 
 import { FOCUS_ORDER_BY_TARGET, INITIAL_FOCUS_BY_TARGET } from "../consts";
 import { usePopoverContext } from "../context";
+import { PopoverFocusTargets } from "../types";
 import styles from "./Content.module.scss";
 import { SheetBackdrop } from "./SheetBackdrop";
 
 export interface PopoverContentProps {
   /** The panel's accessible name, where its role wants one. */
   label?: string | undefined;
+  role?: AriaRole | undefined;
   className?: string | undefined;
   /** Written as `data-variant` on the panel, for the consumer's module to style. */
   variant?: string | undefined;
@@ -25,6 +27,7 @@ export interface PopoverContentProps {
  */
 export function PopoverContent({
   label,
+  role,
   className,
   variant,
   sheet = false,
@@ -35,7 +38,10 @@ export function PopoverContent({
     return null;
   }
 
-  const initialFocus = INITIAL_FOCUS_BY_TARGET[popover.focusOnOpen];
+  const initialFocus =
+    popover.focusOnOpen === PopoverFocusTargets.PANEL
+      ? popover.context.refs.floating
+      : INITIAL_FOCUS_BY_TARGET[popover.focusOnOpen];
   const order = FOCUS_ORDER_BY_TARGET[popover.focusOnOpen];
   const style = sheet
     ? { opacity: popover.transition.styles.opacity }
@@ -44,6 +50,8 @@ export function PopoverContent({
         ...popover.transition.styles,
         transformOrigin: popover.transformOrigin,
       };
+  // A menu or a listbox brings its own role, which an undefined one would erase.
+  const roleProps = role === undefined ? undefined : { role };
   const panel = (
     <>
       {sheet ? (
@@ -57,7 +65,7 @@ export function PopoverContent({
         returnFocus={false}
       >
         <div
-          {...popover.getFloatingProps()}
+          {...popover.getFloatingProps(roleProps)}
           aria-label={label}
           className={clsx(styles["content"], className)}
           data-sheet={sheet ? "" : undefined}

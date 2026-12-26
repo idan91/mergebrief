@@ -2,6 +2,7 @@ import {
   ANY_KEY,
   CiModes,
   CONFIG_KEYS,
+  formatNameListSetting,
   SIZE_KEYS,
   type SizeSetting,
   type TriggerConditionSetting,
@@ -46,6 +47,11 @@ function renderSettingValue(setting: TriggerConditionSetting): string {
       return setting.value.mode === CiModes.REQUIRED
         ? CI_REQUIRED
         : renderFlow({ checks: setting.value.checks });
+    case TriggerConditionKinds.PATHS:
+    case TriggerConditionKinds.LABELS:
+    case TriggerConditionKinds.TITLE_KEYWORDS:
+    case TriggerConditionKinds.BASE_BRANCHES:
+      return renderFlow(formatNameListSetting(setting.value));
     default:
       return renderFlow(setting.value);
   }

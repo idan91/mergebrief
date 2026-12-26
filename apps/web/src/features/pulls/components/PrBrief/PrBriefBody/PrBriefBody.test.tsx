@@ -367,6 +367,27 @@ function stubClientHolding(meta: PrSummary, diff: string): QueryClient {
   return client;
 }
 
+describe("PrBriefBody waiting for a brief and its explanation", () => {
+  it("shows the explanation as the run's last step", () => {
+    const meta: PrSummary = {
+      ...makeMeta({ status: "running", phase: "generating" }),
+      explainsEveryBrief: true,
+    };
+    render(makeBodyFor(meta));
+    const track = screen.getByRole("list", { name: "Generation progress" });
+    const steps = within(track).getAllByRole("listitem");
+
+    expect(steps).toHaveLength(5);
+    expect(steps.at(-1)?.textContent).toContain("Explain, not started");
+  });
+
+  it("announces the explanation while it is being written", () => {
+    render(makeBody({ status: "running", phase: "explaining" }));
+
+    expect(getPageRegion().textContent).toBe("Writing the explanation…");
+  });
+});
+
 describe("PrBriefBody between two waiting pull requests", () => {
   const FIRST = makeWaitingMeta(7);
   const SECOND = makeWaitingMeta(8);

@@ -1,0 +1,53 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .files {
+    min-inline-size: 0;
+
+    summary {
+      display: flex;
+      gap: var(--space-2-5);
+      align-items: center;
+      inline-size: fit-content;
+      min-block-size: functions.to-rem(32px);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+
+      @include mixins.hover {
+        &:hover {
+          color: var(--color-text-1);
+        }
+      }
+
+      &:focus-visible {
+        @include mixins.focus-ring;
+      }
+    }
+
+    &[open] svg {
+      transform: rotate(180deg);
+    }
+
+    ul {
+      display: grid;
+      gap: var(--space-1);
+      margin: var(--space-2) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    code {
+      font-family: var(--font-mono);
+    }
+  }
+}

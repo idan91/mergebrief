@@ -45,7 +45,7 @@ Three habits apply to every fix below:
 | --- | --- |
 | Deliveries answer 401 | [Webhook deliveries answer 401](#webhook-deliveries-answer-401) |
 | Deliveries answer 400, 403, 413, 500 or 502 | [Other webhook answers](#other-webhook-answers) |
-| `webhook reconcile: GitHub did not list deliveries` in the worker log | [The worker cannot list webhook deliveries](#the-worker-cannot-list-webhook-deliveries) |
+| `webhook reconcile: GitHub did not list deliveries` or `GitHub stopped listing deliveries part way` in the worker log | [The worker cannot list webhook deliveries](#the-worker-cannot-list-webhook-deliveries) |
 
 ### No brief, or a failed one
 
@@ -310,12 +310,14 @@ GitHub never retries a failed delivery on its own, so the worker asks it to: eve
 
 ## The worker cannot list webhook deliveries
 
-**You see:** the worker logs `warn` `webhook reconcile: GitHub did not list deliveries` with a `code` field, at most once every 15 minutes. The line has no `evt`. The worker keeps running, and no failed delivery is resent while the line repeats.
+**You see:** the worker logs `warn` `webhook reconcile: GitHub did not list deliveries`, at most once every 15 minutes. The line has a `code`, a `reason`, and GitHub's HTTP `status` when it answered with one. It has no `evt`. The worker keeps running, and no failed delivery is resent while the line repeats.
+
+`GitHub stopped listing deliveries part way` means the first `pages` pages were read. Failed deliveries on those are still resent, unless GitHub is throttling the App (`code` `rate-limited`, or `status` 422). Older ones are not. `left out deliveries it could not read` means a few entries had an unexpected shape: `fields` names what was odd, and only those deliveries are not resent.
 
 **Cause:** the resend pass reads the App's delivery log from GitHub, signed with `GITHUB_APP_ID` and the App's private key, and the read failed. `code` says how:
 
 - `unauthorized`, `forbidden` or `not-found`: GitHub refused the App's credentials. Usually `GITHUB_APP_ID` is mistyped, or the private key belongs to another App.
-- `request-failed`: the request did not complete, GitHub answered with another status, or the answer could not be read. A private key that is not a valid PEM also lands here, because the request is never signed.
+- `request-failed`: the request did not complete, GitHub answered with another status, or the answer could not be read. `status` and `reason` tell them apart. `GitHub's answer was cut off` means the connection dropped while GitHub was sending a page, three times in a row. A private key that is not a valid PEM also lands here, because the request is never signed.
 - `rate-limited`: GitHub throttled the App.
 
 **Fix:** for a credentials code, copy the App id and a current private key from the App's settings into `.env` ([configuration.md](./configuration.md#github-app-and-sign-in)), then run `docker compose up -d`. A single `request-failed` or `rate-limited` line needs nothing: each pass reads the last three days again, so the next one catches up. If it repeats, check the host's route to `api.github.com`.

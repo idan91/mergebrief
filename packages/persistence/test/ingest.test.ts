@@ -922,7 +922,7 @@ describe("createIngestRoutines.triggerGeneration", () => {
     harness = await createPgliteHarness();
     onTestFinished(() => harness.close());
     await harness.raw(
-      "drop function graphile_worker.add_job(text, json, text, timestamptz, int, text)",
+      "drop function graphile_worker.add_job(text, json, text, timestamptz, int, text, int)",
     );
 
     await expect(trigger()).rejects.toThrow(/add_job/);

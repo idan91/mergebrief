@@ -156,6 +156,7 @@ What to know about a gateway:
 
 - **Only this file picks the host.** The worker ignores `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_BASE_URL`, `OPENAI_ORG_ID`, `OPENAI_PROJECT_ID` and `OPENAI_ADMIN_KEY`.
 - **Extra headers go in `.env`.** `ANTHROPIC_CUSTOM_HEADERS` or `OPENAI_CUSTOM_HEADERS` holds `Name: value` lines, one per line, added to every request on the configured host; a line can replace the key header. Quote a multi-line value in single quotes ([configuration.md](./configuration.md#how-values-are-read)).
+- **High-level explanations do not go through it.** They are sent only to a provider's own address, so none is made while they use the provider `baseUrl` is set for. Settings says so, and the worker logs `explanation.skip` with the reason `custom-address`. Choose another provider for them ([Turn them on](./spend-cap.md#turn-them-on)).
 - **Redirects are refused.** The request carries your key and the pull request's code, so the worker never follows one. A `baseUrl` that redirects, such as an `http://` address a gateway upgrades to `https://`, fails the generation as a configuration error naming the redirect. Set `baseUrl` to the address it redirects to.
 - **Plain `http://` warns.** A `baseUrl` on `http://` to any host but the worker's own logs one warning at boot, because the key and the code then travel unencrypted.
 
@@ -235,7 +236,7 @@ A source checkout reads the file from the workspace root instead ([CONTRIBUTING.
 | `anthropic` | API | `ANTHROPIC_API_KEY` | yes | The default, on `claude-opus-5-5`. `baseUrl` is the gateway's host root, without `/v1`. |
 | `openai` | API | `OPENAI_API_KEY` | found at run time; a model without `reasoning_effort` records `effort: null` | `model` required. `baseUrl` is the `/v1` root of a gateway or compatible server. |
 | `openrouter` | API | `OPENROUTER_API_KEY` | only when the model lists `reasoning` support | Full slug required. Boot requires the model to list `structured_outputs`. |
-| `claude-code` | host CLI | your `claude /login` | none (`effort: null`) | Refused in the image. The served model is checked after each run. |
+| `claude-code` | host CLI | your `claude /login` | explanations only; a brief records `effort: null` | Refused in the image. The served model is checked after each run. |
 | `codex` | host CLI | your `codex login` (ChatGPT; a stored API-key login refuses to start) | yes | Refused in the image. Its output carries no model id, so the brief records the model you configured, unverified. |
 | `cursor` | host CLI | your `cursor-agent login`, or `CURSOR_API_KEY` | rides the model id's variant (`gpt-5.2-high`); `effort:` has no effect | Refused in the image. Records the model you configured, unverified. |
 
@@ -298,7 +299,7 @@ The worker sends the provider the pull request's title, description, branch name
 
 Not covered: an unquoted value outside the env-file form (a YAML `password: value`, a `--password=value` flag), a secret passed as a call argument beside its name (`os.Setenv("API_KEY", "...")`), a string with a prefix the rule does not read (`f"..."`, `b"..."`), JSON escaped inside another string, and a Go declaration naming several variables. This is best effort, not data-loss prevention: treat a credential committed to a pull request as leaked and rotate it.
 
-A pull request briefed in parts reads lockfiles and generated files shortened. A pnpm, npm or yarn lockfile reaches the model as its package changes, any other known lockfile (`Cargo.lock`, `go.sum`) as counts only, and a file marked `linguist-generated` or `linguist-vendored` in the default branch's root `.gitattributes` as its path, status, line counts and hunk headers. The brief marks those chunks "Read as package changes" or "Read as counts only", and the receipt counts them under "Files read shortened". A brief written in one call shortens nothing.
+A pull request briefed in parts reads lockfiles and generated files shortened. A pnpm, npm or yarn lockfile reaches the model as its package changes, any other known lockfile (`Cargo.lock`, `go.sum`) as counts only, and a file marked `linguist-generated` or `linguist-vendored` in the default branch's root `.gitattributes` as its path, status, line counts and hunk headers. The brief marks those chunks "Read as package changes" or "Read as counts only", and the receipt counts them under "Files read shortened". A brief written in one call shortens nothing. A high-level explanation follows its own rule ([What leaves the instance](./spend-cap.md#what-leaves-the-instance)).
 
 ### Pushes, rebases and force pushes
 

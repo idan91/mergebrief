@@ -40,7 +40,7 @@ The words MergeBrief uses on screen, in its comments and in these docs. Each ent
 
 **Draft comment.** A comment held in your review session. Drafts post to GitHub together when you submit.
 
-**Receipt.** What the review records about itself when you submit: chunks read, flags addressed, dismissed and still open, comments, and the provider and model that generated the brief. Its counts ride on the review's signature line. It is never an approval: only a person approves.
+**Receipt.** What the review records about itself when you submit: chunks read, flags addressed, dismissed and still open, comments, and the provider and model that generated the brief. It stays in MergeBrief unless you choose to add its counts to the review's signature line. It is never an approval: only a person approves.
 
 **Submit.** Posting your review to GitHub as yourself, with its comments and outcome (comment, approve or request changes). It is the only thing that moves your checkpoint.
 

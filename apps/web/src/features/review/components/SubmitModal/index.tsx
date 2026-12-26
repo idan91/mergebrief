@@ -1,4 +1,7 @@
 import type { ReviewOutcome } from "types/reviews";
+import { PreviewView } from "./PreviewView";
+import type { PreviewReviewResponse } from "contract";
+import type { PreviewReviewAction } from "../../publication/types";
 import type { ReactNode } from "react";
 
 import { Modal } from "@web/components/Modal";
@@ -17,7 +20,8 @@ export interface SubmitModalProps {
   receipt: Receipt;
   outcome: ReviewOutcome | undefined;
   setOutcome: (outcome: ReviewOutcome) => void;
-  submit: () => void;
+  submit: (preview?: PreviewReviewResponse) => void;
+  previewReview?: PreviewReviewAction | undefined;
   /**
    * The pre-submit advisory list: nonempty at open → the modal lands on the
    * advisory view first. Captured at open, so items resolving mid-flow don't
@@ -39,14 +43,15 @@ export interface SubmitModalProps {
    * the owning screen doesn't have to. Absent on the local demo path.
    */
   blockedReasonWith?:
-    | ((reviewComment: string) => string | undefined)
+    | ((reviewComment: string, reviewBody?: string) => string | undefined)
     | undefined;
   /** The last submit failure, announced assertively. */
   submitError?: string | null;
+  /** The sent preview whose delivery is unknown: its button checks again. */
+  unconfirmedPreviewId?: string | undefined;
   /** Persistent post-submit note (anchoring degradation). */
   submitNote?: string | null;
-  /** The signature line the submit posts; absent on the local demo path. */
-  signatureLine?: string | undefined;
+
   /**
    * The viewed span's head is no longer the PR head: Submit requires the
    * explicit ack below. Evaluated live, a poll tick may flip it while the
@@ -71,19 +76,23 @@ export function SubmitModal({
   blockedReasonWith,
   submitError = null,
   submitNote = null,
-  signatureLine,
+  unconfirmedPreviewId,
+  previewReview,
   staleHead = false,
   mentionSource,
 }: SubmitModalProps) {
   const facade = useSubmitModalFacade({
     open,
     unresolvedItems,
+    outcome,
+    previewReview,
     submit,
     submitPending,
     blockedReasonOverride,
     blockedReasonWith,
     submitError,
     submitNote,
+    unconfirmedPreviewId,
     staleHead,
   });
   const { view, headingRef, reasonShown, submitAffordance } = facade;
@@ -109,6 +118,8 @@ export function SubmitModal({
         reviewComment={facade.reviewComment}
         setReviewComment={facade.setReviewComment}
         stale={facade.staleAck}
+        includeReceipt={facade.includeReceipt}
+        setIncludeReceipt={facade.setIncludeReceipt}
         submit={submitAffordance}
         status={facade.verdictStatus}
         reasonShown={reasonShown}
@@ -117,13 +128,25 @@ export function SubmitModal({
         mentionSource={mentionSource}
       />
     );
+  } else if (view === "preview") {
+    content = (
+      <PreviewView
+        headingRef={headingRef}
+        close={close}
+        back={facade.showVerdict}
+        preview={facade.preview}
+        submit={submitAffordance}
+        status={facade.receiptStatus}
+        staleWarning={facade.receiptStaleWarning}
+        receipt={receipt}
+      />
+    );
   } else {
     content = (
       <ReceiptView
         headingRef={headingRef}
         outcome={outcome}
         receipt={receipt}
-        signatureLine={signatureLine}
         submit={submitAffordance}
         status={facade.receiptStatus}
         reasonShown={reasonShown}
@@ -138,7 +161,7 @@ export function SubmitModal({
     <Modal
       open={open}
       boxClassName={styles["submitBox"]}
-      boxVariant={view}
+      boxVariant={view === "preview" ? "receipt" : view}
       close={close}
       labelledBy="submit-modal-heading"
     >

@@ -15,7 +15,18 @@ describe("renderTriggerConditionLines", () => {
         },
       ],
       any: [
-        { kind: TriggerConditionKinds.LABELS, value: ["needs-brief"] },
+        {
+          kind: TriggerConditionKinds.LABELS,
+          value: { include: ["needs-brief"], exclude: [] },
+        },
+        {
+          kind: TriggerConditionKinds.TITLE_KEYWORDS,
+          value: { include: ["brief"], exclude: ["wip"] },
+        },
+        {
+          kind: TriggerConditionKinds.BASE_BRANCHES,
+          value: { include: [], exclude: ["release"] },
+        },
         {
           kind: TriggerConditionKinds.CI,
           value: { mode: CiModes.NAMED, checks: ["build", "test"] },
@@ -28,6 +39,8 @@ describe("renderTriggerConditionLines", () => {
       "readyForReview: on",
       "size: { changedLines: { max: 1500 } }",
       "any.labels: [needs-brief]",
+      "any.titleKeywords: { include: [brief], exclude: [wip] }",
+      "any.baseBranches: { exclude: [release] }",
       "any.ci: { checks: [build, test] }",
       "bots: off",
     ]);

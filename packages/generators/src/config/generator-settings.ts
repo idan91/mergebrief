@@ -436,3 +436,10 @@ export function listProviderKeyVariables(file: GeneratorConfig): string[] {
     (name): name is string => name !== undefined && ENV_VAR_NAME.test(name),
   );
 }
+
+/** Only the trusted instance file can constrain OpenRouter upstreams. */
+export function readProviderRouting(file: GeneratorConfig | undefined) {
+  return file?.provider === Providers.OPENROUTER
+    ? file.providerRouting
+    : undefined;
+}

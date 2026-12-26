@@ -216,6 +216,17 @@
   );
 }
 
+// The heading that leads the Brief page: the explanation's headline, or the
+// Overview's until there is one. It scales with its container.
+@mixin lead-heading {
+  --lead-size: clamp(var(--font-size-6), 2.5cqw, #{functions.to-rem(29px)});
+
+  font-size: var(--lead-size);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: var(--line-height-group-title);
+}
+
 // An Instance settings row's columns: label, value and source. The loading
 // row that stands in for it takes the same, so the values land in place.
 @mixin config-row-columns {

@@ -12,6 +12,7 @@ import type {
   DraftDebounceSavedResponse,
   GeneratorSavedResponse,
   InstanceConfigView,
+  ListReposResponse,
   ProviderModelsView,
   SpendView,
   TrackerRemovedResponse,
@@ -34,12 +35,14 @@ import {
   allowedEntryRemovedSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  type explanationReadingSchema,
   connectionSchema,
   connectionsSchema,
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
   generatorSavedSchema,
   instanceConfigSchema,
+  type listReposSchema,
   providerModelsSchema,
   spendViewSchema,
   trackerRemovedSchema,
@@ -50,6 +53,7 @@ import {
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
+  ExplanationReading,
   ConnectionEntry,
   ConnectionsReadout,
   GeneratorSavedReceipt,
@@ -703,6 +707,14 @@ describe("the tracker save answers", () => {
 });
 
 const PINS = {
+  reposMatchWire: true satisfies Equals<
+    z.output<typeof listReposSchema>,
+    ListReposResponse
+  >,
+  explanationMatchesReading: true satisfies Equals<
+    z.output<typeof explanationReadingSchema>,
+    ExplanationReading
+  >,
   triggerConditionPullsMatchWire: true satisfies Equals<
     z.output<typeof triggerConditionPullsSchema>,
     TriggerConditionsPullsView

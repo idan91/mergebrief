@@ -171,6 +171,14 @@ export function unexpectedResponseError(context: string): GitHubApiError {
   };
 }
 
+/** A 2xx whose body stopped part way, or ended before it was whole. */
+export function buildCutOffError(context: string): GitHubApiError {
+  return {
+    code: GitHubApiErrorCodes.REQUEST_FAILED,
+    message: `failed to ${context}: GitHub's answer was cut off`,
+  };
+}
+
 // GraphQL failures arrive as `GraphqlResponseError`: HTTP 200 with an
 // `errors` array carrying a `type` discriminator. The octokit umbrella does
 // not export the class, so detection is structural (name + errors array)

@@ -379,7 +379,7 @@ describe("useReadingSession heading jump from Changes scope", () => {
     expect(section.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
-  it("scrolls to the first chunk in focus mode, where no heading shows", () => {
+  it("targets the Full brief heading despite stale Focus state", () => {
     vi.useFakeTimers();
     const { exitChangesScope, jump, showStory } = renderInChanges(true);
 
@@ -388,6 +388,7 @@ describe("useReadingSession heading jump from Changes scope", () => {
     });
     expect(exitChangesScope).toHaveBeenCalledWith({ replace: false });
     const { section, chunk } = mountStoryGroup();
+    const heading = mountHeading(section);
     act(() => {
       showStory();
     });
@@ -395,8 +396,8 @@ describe("useReadingSession heading jump from Changes scope", () => {
       vi.advanceTimersByTime(100);
     });
 
-    expect(chunk.scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(section.scrollIntoView).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(heading);
+    expect(chunk.scrollIntoView).not.toHaveBeenCalled();
   });
 });
 

@@ -233,7 +233,8 @@ export function useReadingSession(
   );
 
   const openChunks = useStore(viewStore, (state) => state.openChunks);
-  const focusMode = useStore(viewStore, (state) => state.focusMode);
+  const focusRequested = useStore(viewStore, (state) => state.focusMode);
+  const focusMode = compareViewFull && focusRequested;
   const shortcutsOpen = useStore(viewStore, (state) => state.shortcutsOpen);
   const chunkActionsFor = useStore(viewStore, (state) => state.chunkActionsFor);
   const {
@@ -335,7 +336,7 @@ export function useReadingSession(
       setIndicatorHeight("0px");
     };
   }, [focusMode]);
-  const firstChunkId = chunkIds[0] ?? null;
+  const firstChunkId = chunkIds[0];
 
   const totals = useMemo(
     () => summarizeProgress(model, reviewedChunks, dispositions),
@@ -565,11 +566,10 @@ export function useReadingSession(
   };
 
   const toggleFocusMode = () => {
-    const entering = !focusModeRef.current;
-    setFocusMode(entering);
-    if (!entering) {
+    if (!compareViewFull) {
       return;
     }
+    const entering = !focusModeRef.current;
     // Under the stack, required: the focus pill only mounts once `focusMode`
     // flips true, so the scroll must wait for it and rest below it or the
     // pill covers the chunk.
@@ -577,11 +577,16 @@ export function useReadingSession(
     if (!target) {
       return;
     }
-    // Focus mode reads the active card; a collapsed one would show nothing.
+    setFocusMode(entering);
     setActivePosition(target);
     scrollToTarget(
       { kind: ScrollTargetKinds.CHUNK, chunkId: target },
-      { ...SMOOTH_UNDER_STACK, open: true },
+      {
+        ...SMOOTH_UNDER_STACK,
+        motion: entering ? ScrollMotions.SMOOTH : ScrollMotions.INSTANT,
+        open: true,
+        focus: !entering,
+      },
     );
   };
   const toggleShortcuts = () =>
@@ -601,7 +606,8 @@ export function useReadingSession(
   // Always starts at step 1, unlike Z/toggleFocus which re-anchors on the
   // active chunk. Under the stack: see toggleFocusMode.
   const startReadThrough = () => {
-    if (!firstChunkId) {
+    const available = compareViewFull && firstChunkId !== undefined;
+    if (!available) {
       return;
     }
     setFocusMode(true);
@@ -612,9 +618,12 @@ export function useReadingSession(
     );
   };
 
+  const groupHistory = compareViewFull
+    ? ScrollHistories.NONE
+    : ScrollHistories.PUSH;
   // The TOC bar jumps by Change-group; scroll to the group's first chunk.
   const jumpToGroup = useCallback(
-    (groupId: string, history: ScrollHistory = ScrollHistories.NONE) => {
+    (groupId: string, history: ScrollHistory = groupHistory) => {
       const group = model.groups.find((candidate) => candidate.id === groupId);
       const target = group?.chunks[0];
       if (target) {
@@ -626,7 +635,7 @@ export function useReadingSession(
         );
       }
     },
-    [jumpToChunk, model.groups],
+    [groupHistory, jumpToChunk, model.groups],
   );
 
   // The section is in flow at every width where the card can be sticky, so
@@ -634,16 +643,16 @@ export function useReadingSession(
   // the story pane renders, whose group card shows the heading outside focus
   // mode.
   const jumpToGroupHeading = useCallback(
-    (groupId: string, history: ScrollHistory = ScrollHistories.NONE) => {
+    (groupId: string, history: ScrollHistory = groupHistory) => {
       const group = model.groups.find((candidate) => candidate.id === groupId);
       const target = group?.chunks[0];
       if (!target) {
         return;
       }
       const parks = !compareViewFull && history !== ScrollHistories.NONE;
-      const headingShown = parks
-        ? !focusModeRef.current
-        : document.getElementById(deriveGroupHeadingId(groupId)) !== null;
+      const headingShown =
+        parks ||
+        document.getElementById(deriveGroupHeadingId(groupId)) !== null;
       if (!headingShown) {
         jumpToChunk(
           target.id,
@@ -662,7 +671,7 @@ export function useReadingSession(
     },
     [
       compareViewFull,
-      focusModeRef,
+      groupHistory,
       jumpToChunk,
       scrollToTarget,
       model.groups,

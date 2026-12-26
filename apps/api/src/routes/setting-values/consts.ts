@@ -11,6 +11,7 @@ import { InstanceConfigKeys } from "types/instance-config";
 import type { KnobRoute } from "./types";
 
 export const NO_STORE = { "cache-control": "no-store" } as const;
+export const EXPLANATION_POLICY_PATH = "/explanation-policy";
 export const DAILY_CAP_PATH = "/daily-cap";
 export const DRAFT_DEBOUNCE_PATH = "/draft-debounce";
 export const GENERATOR_PATH = "/generator";
