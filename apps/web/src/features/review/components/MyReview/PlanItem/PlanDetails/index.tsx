@@ -1,46 +1,21 @@
 import { useTranslation } from "react-i18next";
 import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
 import { Button, ButtonVariants } from "@web/components/Button";
-import type { PlanScope, PrivatePlan } from "../../../../session/plans/types";
-import { UnknownValues } from "@web/utils/open-enum/types";
+import type { PrivatePlan } from "../../../../session/plans/types";
 import styles from "./PlanDetails.module.scss";
 
 export interface PlanDetailsProps {
   plan: PrivatePlan;
-  scope: PlanScope;
-  outcomeTitles: ReadonlyMap<string, string>;
-  titles: ReadonlyMap<string, string>;
+  title: string | undefined;
   jumpToGroup: (id: string) => void;
 }
 
-export function PlanDetails({
-  plan,
-  scope,
-  outcomeTitles,
-  titles,
-  jumpToGroup,
-}: PlanDetailsProps) {
+export function PlanDetails({ plan, title, jumpToGroup }: PlanDetailsProps) {
   const { t } = useTranslation();
   const { original, lastVerified, status, attribution } = plan;
-  const { revision, target } = lastVerified;
-  const current =
-    scope.base === revision.baseSha && scope.head === revision.headSha;
-  const placed =
-    status !== ReviewPlanStatuses.PROVISIONAL &&
-    status !== UnknownValues.UNKNOWN;
-  const question =
-    target.kind === ReviewPlanTargetKinds.QUESTION &&
-    original.target.kind === ReviewPlanTargetKinds.QUESTION;
-  const outcome =
-    target.kind === ReviewPlanTargetKinds.OUTCOME &&
-    original.target.kind === ReviewPlanTargetKinds.OUTCOME;
-  const labels = outcome ? outcomeTitles : titles;
-  const title =
-    placed && (outcome || question) && current
-      ? labels.get(target.id)
-      : undefined;
+  const { target } = lastVerified;
   function jump() {
-    if (outcome) {
+    if (target.kind === ReviewPlanTargetKinds.OUTCOME) {
       document.getElementById(`combined-outcome-${target.id}`)?.focus();
       return;
     }

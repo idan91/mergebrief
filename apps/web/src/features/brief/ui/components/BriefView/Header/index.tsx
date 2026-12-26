@@ -10,9 +10,10 @@ import {
 } from "react";
 
 import type {
-  BriefSearch,
+  ResolvedBriefSearch,
   CompareOptionFlags,
 } from "../../../../model/comparison/compare-state";
+import { CompareParams } from "../../../../model/comparison/types";
 import type { ProgressTotals } from "../../../utils/progress";
 import type { Brief, LivePrState } from "../../../../model/types";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
@@ -59,7 +60,7 @@ export interface HeaderProps {
   openSubmit: () => void;
   draftCommentCount: number;
   availability: CompareOptionFlags;
-  compareState: BriefSearch;
+  compareState: ResolvedBriefSearch;
   /**
    * The DB route's notices and compare controls: rendered in the local
    * ComparisonControls' slot so BOTH paths keep their controls in the sticky
@@ -232,6 +233,10 @@ export function Header({
 
   const titleOut = focusMode || largeTitleOut ? "" : undefined;
   const complete = progress === 100;
+  const missingComparison =
+    compareState.unavailable === CompareParams.LAST_REVIEW
+      ? t("brief.compareTitles.lastReviewUnavailableReason")
+      : t("brief.compareTitles.previousBriefUnavailableReason");
   const progressStyle: ProgressBarStyle = {
     "--progress-scale": `${progress / 100}`,
   };
@@ -385,6 +390,11 @@ export function Header({
           </div>
         </div>
       </div>
+      {compareState.unavailable === undefined ? null : (
+        <p className={styles["comparisonNotice"]} role="status">
+          {missingComparison}
+        </p>
+      )}
       <div
         aria-hidden="true"
         className={styles["progressBar"]}

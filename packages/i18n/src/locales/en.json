@@ -919,6 +919,7 @@
       "ariaLabelNextChange": "Next change",
       "changeStepperWrappedToFirst": "Wrapped around to the first change.",
       "changeStepperWrappedToLast": "Wrapped around to the last change.",
+      "focusChunk": "Focus mode",
       "startReadThroughShort": "Read-through",
       "startReadThrough": "Start read-through",
       "collapseShort": "Collapse",
@@ -1516,6 +1517,7 @@
     "plans": {
       "title": "My review",
       "private": "Private plans",
+      "outside": "Outside this comparison",
       "note": "Only you can see these plans. They don’t mark code as read or send anything to GitHub.",
       "loading": "Loading your plans…",
       "unavailable": "Your plans are unavailable. You can still review this brief.",

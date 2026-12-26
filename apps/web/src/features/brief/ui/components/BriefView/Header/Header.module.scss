@@ -54,6 +54,14 @@
     background: var(--color-chrome);
   }
 
+  .comparisonNotice {
+    margin: 0;
+    padding-block: var(--space-2-5);
+    padding-inline: var(--brief-header-inset);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
+  }
+
   .home {
     display: inline-flex;
     flex: none;
