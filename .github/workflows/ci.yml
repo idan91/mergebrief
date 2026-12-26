@@ -605,7 +605,7 @@ jobs:
           set -euo pipefail
           base="$(git merge-base "$BASE_SHA" HEAD)"
           changed="$(git diff --name-only "$base" HEAD)"
-          if grep -qE '^(Dockerfile|docker-entrypoint\.sh|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
+          if grep -qE '^(Dockerfile|docker-entrypoint\.sh|docker/bundle-services\.mjs|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -652,6 +652,13 @@ jobs:
       # here; the entrypoint smoke above cannot see one.
       - name: Boot the image
         if: steps.packaging.outputs.changed == 'true'
+        run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
+
+      # The operator's way back when a bundle misbehaves.
+      - name: Boot the image from source
+        if: steps.packaging.outputs.changed == 'true'
+        env:
+          MERGEBRIEF_RUN_SOURCE: "true"
         run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
 
   required-checks-passed:

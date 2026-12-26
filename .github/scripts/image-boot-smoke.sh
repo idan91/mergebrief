@@ -2,9 +2,11 @@
 # usage: image-boot-smoke.sh <image>
 # Boots the image the way compose runs it: migrate, then api, web and worker
 # against a throwaway Postgres on a private network. Container logs print only
-# when a step fails. Runs in CI's image job and by hand.
+# when a step fails. MERGEBRIEF_RUN_SOURCE=true boots the image's TypeScript
+# source instead of its bundles. Runs in CI's image job and by hand.
 set -euo pipefail
 image="$1"
+run_source="${MERGEBRIEF_RUN_SOURCE:-false}"
 net="mb-smoke-$$"
 work="$(mktemp -d)"
 containers=()
@@ -67,6 +69,7 @@ PUBLIC_BASE_URL=http://localhost:3000
 MERGEBRIEF_API_HOST=0.0.0.0
 MERGEBRIEF_CONFIG=/app/mergebrief.config.yaml
 ANTHROPIC_API_KEY=sk-ant-smoke-not-real
+MERGEBRIEF_RUN_SOURCE=$run_source
 EOF
 key="$(cat "$work/app.pem")"
 
@@ -87,6 +90,7 @@ start worker-$$ --env-file "$work/env" "${config_mount[@]}" -e GITHUB_APP_PRIVAT
 worker_started=$SECONDS
 start web-$$ -p 127.0.0.1::3000 \
   -e PUBLIC_BASE_URL=http://localhost:3000 -e MERGEBRIEF_API_ORIGIN="http://api-$$:3001" \
+  -e MERGEBRIEF_RUN_SOURCE="$run_source" \
   "$image" web
 port="$(docker port "web-$$" 3000/tcp | head -n1 | sed 's/.*://')"
 
@@ -107,3 +111,17 @@ if [ "$running" != "true" ]; then
   exit 1
 fi
 echo "worker: still running after 10s"
+
+# An image that ignored the variable would boot too, in the wrong mode.
+code=dist
+if [ "$run_source" = "true" ]; then
+  code=src
+fi
+for word in api worker web; do
+  command="$(docker exec "$word-$$" cat /proc/1/cmdline | tr '\0' ' ')"
+  echo "$word: $command"
+  if [[ "$command" != *" $code/"* ]]; then
+    echo "::error::$word does not run from $code/"
+    exit 1
+  fi
+done
