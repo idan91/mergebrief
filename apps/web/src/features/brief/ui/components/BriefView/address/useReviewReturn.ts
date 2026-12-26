@@ -1,21 +1,34 @@
 import {
+  HISTORY_INDEX,
   HISTORY_KEY,
   CHANGE_RETURN_ATTRIBUTE,
   restoreReviewControl,
 } from "@web/utils/review-return";
 import { useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type { ReviewFlowStore } from "@web/features/review/session";
 import type { LineSelection } from "@web/features/review/utils";
 import type { ChunkWindowRegistry } from "../reading/chunk-windows";
-import type { BriefAddressPort } from "./types";
+import type { BriefAddressPort, ExplanationReturn } from "./types";
 
 interface ReturnPoint {
   key: string;
+  /** Where its history entry sits, for a return past later entries. */
+  index: number;
   control: WeakRef<HTMLElement>;
   change: string | undefined;
   top: number;
   selection: LineSelection | null;
+}
+
+interface OpenReturn extends ExplanationReturn {
+  point: ReturnPoint;
 }
 
 const MAX_RETURN_POINTS = 20;
@@ -64,6 +77,7 @@ export function useReviewReturn(
   const router = useRouter({ warn: false });
   const returns = useRef<ReturnPoint[]>([]);
   const pending = useRef<string | undefined>(undefined);
+  const [openReturn, setOpenReturn] = useState<OpenReturn>();
 
   useEffect(() => {
     if (!router) {
@@ -75,7 +89,12 @@ export function useReviewReturn(
     // after that write, with the destination scope mounted and measured.
     const unsubscribe = router.subscribe("onRendered", ({ toLocation }) => {
       cancelAnimationFrame(frame);
-      const key = toLocation.state[HISTORY_KEY];
+      const { [HISTORY_KEY]: key, [HISTORY_INDEX]: index } = toLocation.state;
+      setOpenReturn((open) => {
+        const returned =
+          open && (open.point.key === key || index < open.point.index);
+        return returned ? undefined : open;
+      });
       const point = points.findLast((entry) => entry.key === key);
       if (point) {
         let remaining = MOUNT_FRAMES;
@@ -105,12 +124,14 @@ export function useReviewReturn(
       cancelAnimationFrame(frame);
       points.length = 0;
       pending.current = undefined;
+      setOpenReturn(undefined);
     };
   }, [briefId, flow, router, windows]);
 
   const detour = useCallback(
-    (jump: () => boolean, link?: string) => {
-      const key = router?.history.location.state[HISTORY_KEY];
+    (jump: () => boolean, link?: string, title?: string) => {
+      const entry = router?.history.location.state;
+      const key = entry?.[HISTORY_KEY];
       const control = document.activeElement;
       if (
         !key ||
@@ -121,6 +142,7 @@ export function useReviewReturn(
       }
       const point = {
         key,
+        index: entry[HISTORY_INDEX],
         change: control.dataset["changeReturn"],
         control: new WeakRef(control),
         top: control.getBoundingClientRect().top,
@@ -134,6 +156,9 @@ export function useReviewReturn(
       points.push(point);
       if (points.length > MAX_RETURN_POINTS) {
         points.shift();
+      }
+      if (title !== undefined) {
+        setOpenReturn({ title, opener: control, point });
       }
       return true;
     },
@@ -153,5 +178,27 @@ export function useReviewReturn(
     [navigate],
   );
 
-  return { detour, navigateLink };
+  const returnToExplanation = () => {
+    if (!router || !openReturn) {
+      return;
+    }
+    const { point } = openReturn;
+    const entry = router.history.location.state;
+    const steps = point.index - entry[HISTORY_INDEX];
+    // Cleared first: the move is asynchronous, and a second click would repeat it.
+    setOpenReturn(undefined);
+    if (steps < 0) {
+      router.history.go(steps);
+      return;
+    }
+    // Opening the passage the URL already named added no entry to leave.
+    restoreControl(point, flow);
+  };
+
+  return {
+    detour,
+    navigateLink,
+    explanationReturn: openReturn,
+    returnToExplanation,
+  };
 }

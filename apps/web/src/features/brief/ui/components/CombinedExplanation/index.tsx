@@ -1,5 +1,5 @@
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
-import type { CombinedPassage } from "types/combined";
+import type { CombinedOutcome, CombinedPassage } from "types/combined";
 import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
 import { useMemo, useLayoutEffect, type ReactNode } from "react";
@@ -26,7 +26,7 @@ export interface CombinedExplanationProps {
   onDisplay?: (value: DisplayedExplanation | undefined) => void;
   renderPlan?: (id: string) => ReactNode;
   renderWarnings?: (id: string) => ReactNode;
-  onOpen?: (passage: CombinedPassage) => boolean;
+  onOpen?: (passage: CombinedPassage, outcome: CombinedOutcome) => boolean;
   hasDraft?: (passage: CombinedPassage) => boolean;
   onReview?: (() => void) | undefined;
 }
@@ -94,7 +94,7 @@ export function CombinedExplanation({
             hasDraft={hasDraft}
             planActions={renderPlan?.(outcome.id)}
             warnings={renderWarnings?.(outcome.id)}
-            onOpenCode={(passage) => onOpen?.(passage) ?? false}
+            onOpenCode={(passage) => onOpen?.(passage, outcome) ?? false}
           />
         ))}
       </div>

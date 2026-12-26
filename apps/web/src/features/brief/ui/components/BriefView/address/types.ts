@@ -97,3 +97,9 @@ export interface AddressHandle {
   /** True for the link this page last wrote on this Brief. */
   isOwnLink: (link: string) => boolean;
 }
+
+/** The outcome a reviewer left to read its code. */
+export interface ExplanationReturn {
+  title: string;
+  opener: HTMLElement;
+}

@@ -4,6 +4,7 @@ import {
   FIXTURE_REV2_HEAD,
   FIXTURE_ROUTE_REV2,
 } from "../fixtures/ids";
+import { expectNoSeriousAxeViolations } from "../support/axe";
 import { gotoSettledBrief } from "../support/page";
 
 const DESKTOP = { width: 1380, height: 940 };
@@ -107,6 +108,71 @@ for (const viewport of [DESKTOP, PHONE, NARROW, LANDSCAPE]) {
     await expect(opener).toBeInViewport();
   });
 }
+
+for (const viewport of [DESKTOP, PHONE, NARROW, LANDSCAPE]) {
+  test(`the bar leads back to the outcome at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openExplanation(page);
+    const card = page.getByRole("article", { name: TITLE });
+    const opener = card.getByRole("button", { name: "View code" });
+    const bar = page.getByRole("button", {
+      name: `Back to explanation ${TITLE}`,
+    });
+    const start = page.url();
+    await expect(bar).toHaveCount(0);
+
+    await opener.click();
+    await expect(page).toHaveURL(/[?&]l=.*R37/);
+    await expect(bar).toBeVisible();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expectNoSeriousAxeViolations(page, testInfo, "Return bar", {
+      include: "[data-testid=return-bar]",
+    });
+
+    await bar.click();
+    await expect(page).toHaveURL(start);
+    await expect(opener).toBeFocused();
+    await expect(opener).toBeInViewport();
+    await expect(bar).toHaveCount(0);
+  });
+}
+
+test("the bar hides beside its outcome and skips later history entries", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExplanation(page);
+  const card = page.getByRole("article", { name: TITLE });
+  const opener = card.getByRole("button", { name: "View code" });
+  const bar = page.getByRole("button", { name: /^Back to explanation/ });
+  const start = page.url();
+
+  await opener.click();
+  await expect(bar).toBeVisible();
+  await opener.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(bar).toBeHidden();
+
+  // The URL already names these lines, so this opening adds no entry.
+  await opener.click();
+  await expect(bar).toBeVisible();
+  await bar.click();
+  await expect(opener).toBeFocused();
+  await expect(bar).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(start);
+  await opener.click();
+  await expect(bar).toBeVisible();
+  await page.goBack();
+  await expect(opener).toBeFocused();
+  await expect(bar).toHaveCount(0);
+});
 
 test("Back reopens Changes at the invoking control", async ({ page }) => {
   await gotoSettledBrief(

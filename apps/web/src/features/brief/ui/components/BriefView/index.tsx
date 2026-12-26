@@ -51,6 +51,7 @@ import { PhoneBar } from "./PhoneBar";
 import { Toast } from "@web/components/Toast";
 import { ReadingToolbar } from "./ReadingToolbar";
 import { ReanchorBanner } from "./ReanchorBanner";
+import { ReturnBar } from "./ReturnBar";
 import { RiskFlagModals } from "./RiskFlagModals";
 import { ShortcutsModal } from "@web/components/ShortcutsModal";
 import { NoticeSurfaces, VersionNotice } from "@web/features/version";
@@ -172,6 +173,8 @@ function BriefViewContent(props: BriefViewProps) {
     conversationPlan,
     expansionSource,
     openPassage,
+    explanationReturn,
+    returnToExplanation,
     lineLinkMissed,
     dismissLineLinkMiss,
     shareChunk,
@@ -519,7 +522,7 @@ function BriefViewContent(props: BriefViewProps) {
                                     />
                                   ) : null
                                 }
-                                onOpen={(passage) => {
+                                onOpen={(passage, { title }) => {
                                   const target = resolvePassage(
                                     session.readingOrderedChunks,
                                     combinedScope,
@@ -527,7 +530,8 @@ function BriefViewContent(props: BriefViewProps) {
                                     passage,
                                   );
                                   return (
-                                    target !== undefined && openPassage(target)
+                                    target !== undefined &&
+                                    openPassage(target, title)
                                   );
                                 }}
                                 hasDraft={(passage) => {
@@ -819,6 +823,14 @@ function BriefViewContent(props: BriefViewProps) {
                       />
                     ) : null}
                     {session.focusMode ? <FocusShortcuts /> : null}
+                    {explanationReturn ? (
+                      <ReturnBar
+                        opener={explanationReturn.opener}
+                        raised={toast !== ""}
+                        title={explanationReturn.title}
+                        onReturn={returnToExplanation}
+                      />
+                    ) : null}
                     <Toast message={toast} testId="brief-toast" />
                     <div
                       className="sr-only"

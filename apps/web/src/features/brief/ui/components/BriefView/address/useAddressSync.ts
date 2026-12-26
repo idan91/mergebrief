@@ -18,12 +18,13 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
   const { link, searchParams } = props.address;
   const { session, readingPosition } = readingState;
 
-  const { detour, navigateLink } = useReviewReturn(
-    briefId,
-    flow.flowStore,
-    props.address.navigateLink,
-    readingState.chunkWindowsRef,
-  );
+  const { detour, navigateLink, explanationReturn, returnToExplanation } =
+    useReviewReturn(
+      briefId,
+      flow.flowStore,
+      props.address.navigateLink,
+      readingState.chunkWindowsRef,
+    );
   const addressHandle = useAddress({
     briefId,
     lineSelection: lineSelection ?? undefined,
@@ -58,8 +59,14 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
   const shareChunk = useChunkShare(t, addressHandle, flow.flowStore);
 
   return {
-    openPassage: (target) =>
-      detour(() => lineLinkScroll.scrollToLine(target), deriveLineLink(target)),
+    openPassage: (target, title) =>
+      detour(
+        () => lineLinkScroll.scrollToLine(target),
+        deriveLineLink(target),
+        title,
+      ),
+    explanationReturn,
+    returnToExplanation,
     lineLinkMissed: lineLinkScroll.missed,
     dismissLineLinkMiss: lineLinkScroll.dismissMiss,
     shareChunk,
