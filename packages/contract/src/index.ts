@@ -18,7 +18,6 @@ export {
   parseAttachmentFileName,
   parseAttachmentSource,
   readAssetPathId,
-  SUMMARY_THUMBNAIL_WIDTH,
   VIDEO_ASSETS_MISSING_PARAM,
   type AssetAttachmentSource,
   type AttachmentAssetId,

@@ -23,8 +23,5 @@ export const ATTACHMENT_EXTENSION_BY_MEDIA_TYPE: Readonly<
 /** The query parameter that asks an attachment read for an `AttachmentThumbnails` form. */
 export const ATTACHMENT_THUMBNAIL_PARAM = "thumbnail";
 
-/** A wider original is resized to exactly this, so a summary form of any other width is the original itself. */
-export const SUMMARY_THUMBNAIL_WIDTH = 1600;
-
 export const ASSET_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
