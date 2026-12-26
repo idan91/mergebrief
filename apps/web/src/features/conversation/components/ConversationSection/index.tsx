@@ -3,7 +3,7 @@
 // and manual request, without background polling.
 import { SharedReviewHistory } from "./SharedReviewHistory";
 import { ReviewSummaries } from "./ReviewSummaries";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isFilterActive } from "../../utils/filter";
@@ -65,7 +65,10 @@ export function ConversationSection(props: ConversationSectionProps) {
   const { t } = useTranslation();
   const facade = useConversationSectionFacade(props);
   const [visited, setVisited] = useState(open);
-  if (open && !visited) {
+  const deferredOpen = useDeferredValue(open);
+  // The landing gives up after a few frames, so a linked row cannot wait.
+  const opensOnLinkedThread = open && props.focusThreadId !== undefined;
+  if (!visited && (deferredOpen || opensOnLinkedThread)) {
     setVisited(true);
   }
   const { query, conversation, digest, verdicts, disclosure } = facade;

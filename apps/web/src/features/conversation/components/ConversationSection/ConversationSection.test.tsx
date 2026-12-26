@@ -64,12 +64,18 @@ vi.mock("./DigestGroupView", async (importOriginal) => {
   return { ...actual, DigestGroupView: FaultyDigestGroupView };
 });
 
-const detailRenders = vi.hoisted(() => ({ threadIds: new Array<number>() }));
+const detailRenders = vi.hoisted(() => ({
+  threadIds: new Array<number>(),
+  /** Whether the bar was open on screen while each detail rendered. */
+  barExpanded: new Array<string | null | undefined>(),
+}));
 
 vi.mock("../ThreadRowView/ThreadDetail", async (importOriginal) => {
   const actual = await importOriginal<typeof ThreadDetailModule>();
   function CountedThreadDetail(props: ThreadDetailProps) {
+    const bar = document.getElementById("conversation-heading");
     detailRenders.threadIds.push(props.row.thread.rootCommentId);
+    detailRenders.barExpanded.push(bar?.getAttribute("aria-expanded"));
     return <actual.ThreadDetail {...props} />;
   }
   return { ...actual, ThreadDetail: CountedThreadDetail };
@@ -79,6 +85,7 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
   detailRenders.threadIds.length = 0;
+  detailRenders.barExpanded.length = 0;
 });
 
 /** The composer's durable draft, read where it actually lives. */
@@ -683,6 +690,33 @@ describe("ConversationSection", () => {
 
     expect(firstRow.getAttribute("aria-expanded")).toBe("false");
     expect(detailRenders.threadIds).toEqual([9001]);
+  });
+
+  it("opens the bar before it builds the threads", async () => {
+    const { openSection } = renderSection({
+      plan: plan([ready()]),
+      open: false,
+    });
+    await screen.findByRole("button", { name: /Conversation.*2 threads/ });
+
+    openSection();
+
+    await screen.findByRole("button", { name: /This null check looks/ });
+    expect(detailRenders.barExpanded[0]).toBe("true");
+  });
+
+  it("builds a linked thread together with the bar that opens on it", async () => {
+    const { openSection } = renderSection({
+      plan: plan([ready()]),
+      open: false,
+      focusThreadId: 9001,
+    });
+    await screen.findByRole("button", { name: /Conversation.*2 threads/ });
+
+    openSection();
+
+    await screen.findByRole("button", { name: /This null check looks/ });
+    expect(detailRenders.barExpanded[0]).toBe("false");
   });
 
   it("starts file labels afresh for unplaced threads and bot groups", async () => {
