@@ -137,9 +137,9 @@ export function refindScrollElement(
 }
 
 /**
- * A group hands focus to its heading and a thread to its disclosure; a line's
- * row gets a one-off tab stop only when it has none, so an expanded row and a
- * rail's button keep their own.
+ * A group hands focus to its heading, a section and a thread to their
+ * disclosure; a line's row gets a one-off tab stop only when it has none, so
+ * an expanded row and a rail's button keep their own.
  */
 function findFocusElement(
   target: ScrollTarget,
@@ -147,6 +147,9 @@ function findFocusElement(
 ): HTMLElement | null {
   if (target.kind === ScrollTargetKinds.GROUP) {
     return document.getElementById(deriveGroupHeadingId(target.groupId));
+  }
+  if (target.kind === ScrollTargetKinds.SECTION) {
+    return element.querySelector("button") ?? element;
   }
   if (target.kind !== ScrollTargetKinds.ROW) {
     return element;

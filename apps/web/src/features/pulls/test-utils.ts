@@ -20,3 +20,17 @@ export function stubQueryClient(): QueryClient {
     defaultOptions: { queries: { retry: false } },
   });
 }
+
+/** One read the test answers when it chooses to. */
+export interface HeldRead {
+  reply: Promise<Response>;
+  answer: (response: Response) => void;
+}
+
+export function holdRead(): HeldRead {
+  let answer!: HeldRead["answer"];
+  const reply = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  return { reply, answer };
+}

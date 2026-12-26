@@ -76,10 +76,12 @@ export async function submitPullRequestReview(
     return { ok: false, error: mapGraphqlError(error, CONTEXT) };
   }
 
-  // A 2xx with a null payload still means the review left pending state, and
-  // reporting failure would invite a retry that submits twice.
   const parsed = mutationResponseSchema.safeParse(response);
-  if (!parsed.success) {
+  const acknowledged =
+    parsed.success &&
+    parsed.data.submitPullRequestReview?.pullRequestReview?.id ===
+      input.reviewNodeId;
+  if (!acknowledged) {
     return { ok: false, error: unexpectedResponseError(CONTEXT) };
   }
   return { ok: true, value: undefined };

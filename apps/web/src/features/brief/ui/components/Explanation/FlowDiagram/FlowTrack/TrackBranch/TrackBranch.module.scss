@@ -1,0 +1,91 @@
+@use "../../track";
+
+// From the top of the branch down to the middle of its first text line.
+$first-line: 0.75em;
+
+@layer components {
+  .branch {
+    position: relative;
+    margin-block-start: var(--space-4);
+    margin-inline-start: calc(#{track.$row-gap} + #{track.$arrow-start});
+
+    // The main path carries on past the branch, which hangs off it.
+    &::before {
+      position: absolute;
+      inset-block: calc(-1 * var(--space-4)) 0;
+      inset-inline-start: calc(-1 * #{track.$row-gap});
+      border-inline-start: track.$stroke solid var(--color-control-edge);
+      content: "";
+    }
+
+    // Nothing follows the last step, so its line stops at the branch.
+    :last-child > &::before {
+      inset-block-end: auto;
+      block-size: calc(var(--space-4) + #{$first-line});
+    }
+
+    &::after {
+      position: absolute;
+      inset-block-start: $first-line;
+      inset-inline-start: calc(-1 * #{track.$row-gap});
+      inline-size: calc(#{track.$row-gap} - var(--space-3));
+      border-block-start: track.$stroke dashed var(--color-control-edge);
+      content: "";
+    }
+
+    > p {
+      margin-block-end: var(--space-3);
+      color: var(--color-text-2);
+      text-wrap: pretty;
+    }
+
+    ol {
+      @include track.list;
+    }
+
+    li {
+      position: relative;
+      min-inline-size: 0;
+    }
+
+    li + li {
+      @include track.arrow-down;
+    }
+
+    @container (width >= #{track.$wide}) {
+      grid-row: 2;
+      grid-column: var(--column) / span var(--columns);
+      margin: 0;
+      padding-block-start: var(--space-6);
+
+      // A dashed line from the step above to the first box of the branch.
+      &::before,
+      :last-child > &::before {
+        inset-block: 0 auto;
+        inset-inline-start: track.$arrow-start;
+        block-size: 100%;
+        border-inline-start-style: dashed;
+      }
+
+      &::after {
+        display: none;
+      }
+
+      > p {
+        margin-inline-start: var(--space-6);
+      }
+
+      ol {
+        position: relative;
+      }
+
+      &:not([data-stacked]) ol {
+        @include track.columns;
+      }
+
+      &:not([data-stacked]) li + li {
+        @include track.arrow-across;
+      }
+    }
+  }
+}

@@ -13,6 +13,7 @@ import { parseInstanceTriggerConditions } from "./parse";
 import { ANY_KEY, CONFIG_KEYS, SIZE_KEYS } from "./schemas";
 import {
   CiModes,
+  type NameListSetting,
   type StoredTriggerConditionsReading,
   type TriggerConditionSetting,
   type TriggerConditionsBlock,
@@ -30,6 +31,23 @@ const YAML_KEYS: ReadonlyMap<TriggerConditionKind, string> = new Map(
 
 function readYamlKey(kind: TriggerConditionKind): string {
   return YAML_KEYS.get(kind) ?? kind;
+}
+
+/**
+ * An include list alone is written as a plain list, the one form a release
+ * without exclude lists reads.
+ */
+export function formatNameListSetting({
+  include,
+  exclude,
+}: NameListSetting): StoredConditionValue {
+  if (exclude.length === 0) {
+    return [...include];
+  }
+  if (include.length === 0) {
+    return { exclude: [...exclude] };
+  }
+  return { include: [...include], exclude: [...exclude] };
 }
 
 function formatSettingValue(
@@ -55,7 +73,7 @@ function formatSettingValue(
       }
       return { checks: [...setting.value.checks] };
     default:
-      return [...setting.value];
+      return formatNameListSetting(setting.value);
   }
 }
 

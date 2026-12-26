@@ -37,18 +37,6 @@ export const TRUSTED_BOT_LOGIN_PATTERN = new RegExp(
   "i",
 );
 
-/**
- * Floor risk attributes: can be neither suppressed nor de-emphasized. A
- * `deEmphasize` entry naming one of these invalidates the whole policy file.
- */
-export const FLOOR_ATTRIBUTES = [
-  "touches-auth",
-  "removes-validation",
-  "relaxes-permissions",
-  "adds-secret",
-  "changes-package-source",
-] as const;
-
 export const PARKED_ATTRIBUTE_CANDIDATES = [
   "unresolved-reference",
   "diverges-from-sibling-pattern",

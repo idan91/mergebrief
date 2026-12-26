@@ -861,7 +861,12 @@ describe("fetchPullRequest / fetchDiff", () => {
           head: { sha: "head-sha", ref: "feature/thing" },
           base: {
             sha: "base-sha",
-            repo: { id: 424242, full_name: "o/r", ...fields },
+            repo: {
+              id: 424242,
+              full_name: "o/r",
+              owner: { id: 77, login: "o" },
+              ...fields,
+            },
           },
           state: "open",
           draft: false,
@@ -886,6 +891,7 @@ describe("fetchPullRequest / fetchDiff", () => {
         throw new Error("unreachable");
       }
       expect(result.value.repoPrivate).toBe(expected);
+      expect(result.value.repoOwnerId).toBe(77n);
     },
   );
 

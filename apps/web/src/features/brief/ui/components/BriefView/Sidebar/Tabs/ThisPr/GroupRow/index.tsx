@@ -14,6 +14,7 @@ import {
 } from "../../../../../../../model/utils/view-model";
 import { resolveGroupName } from "../../../../../../../model/utils/resolve-group-name";
 import { useDominantCategory } from "../../../../hooks/useDominantCategory";
+import { MatchedText } from "../../../../../MatchedText";
 import type { JumpFromSidebar } from "../../../types";
 import { getChunkCountsLabel } from "./utils";
 import styles from "./GroupRow.module.scss";
@@ -26,6 +27,8 @@ export interface GroupRowProps {
   activeGroupId: string | null;
   groupThreadCounts?: ReadonlyMap<string, number> | undefined;
   jumpToGroup: JumpFromSidebar;
+  /** What a search found this group by, marked in its title and its kind of change. */
+  match?: string | undefined;
 }
 
 export function GroupRow({
@@ -33,6 +36,7 @@ export function GroupRow({
   activeGroupId,
   groupThreadCounts,
   jumpToGroup,
+  match = "",
 }: GroupRowProps) {
   const { t } = useTranslation();
   const current = group.id === activeGroupId;
@@ -59,7 +63,7 @@ export function GroupRow({
   const name = resolveGroupName(t, group);
   const dominant = useDominantCategory(group);
   const categoryLabel =
-    dominant === undefined ? undefined : getCategoryLabel(t, dominant);
+    dominant === undefined ? "" : getCategoryLabel(t, dominant);
   const chunkCounts = attributed ? getChunkCountsLabel(t, group) : undefined;
   const filesCount = attributed
     ? undefined
@@ -80,11 +84,15 @@ export function GroupRow({
       <span aria-hidden="true" className={styles["ordinal"]}>
         {ordinal}
       </span>
-      <span className={styles["name"]}>{name}</span>
+      <span className={styles["name"]}>
+        <MatchedText match={match} text={name} />
+      </span>
       <span className={styles["meta"]}>
         {attributed ? (
           <span className={styles["facts"]}>
-            <span>{categoryLabel}</span>
+            <span>
+              <MatchedText match={match} text={categoryLabel} />
+            </span>
             <span>{chunkCounts}</span>
           </span>
         ) : (
