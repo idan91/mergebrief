@@ -18,6 +18,7 @@ import { InstancePanel } from "..";
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
 export const REPOS_PATH = "/api/repos";
+const INBOX_PATH = "/api/inbox";
 export const EXPLANATION_PATH = "/api/instance-settings/explanation-policy";
 export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
@@ -47,6 +48,8 @@ export interface SentRequest {
 
 export interface StubSettingsServer {
   repos?: () => Response | Promise<Response>;
+  /** The Inbox page a read answers; absent answers a 404. */
+  inbox?: object | undefined;
   explanation?: (request: SentRequest) => Response | Promise<Response>;
   cap: number | "unlimited";
   /** Seconds, or `null` for no wait, as the wire says it. */
@@ -588,6 +591,9 @@ function route(
         ],
       })
     );
+  }
+  if (request.path === INBOX_PATH && server.inbox) {
+    return Response.json(server.inbox);
   }
   if (request.path === EXPLANATION_PATH && server.explanation) {
     return server.explanation(request);

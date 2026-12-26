@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { decideGeneratorEffect } from "contract";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,8 +5,8 @@ import { SaveEffects, type Effort, type Provider } from "types";
 
 import { isProvider, PROVIDER_BRANDS } from "@web/utils/provider-brand";
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import { buildConnectionsQueryOptions } from "../../../queries";
 import { setGenerator } from "../../../writes";
+import { useKeyedProviders } from "../hooks/useKeyedProviders";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";
 import { useValueSave } from "../value-save/useValueSave";
@@ -18,7 +17,6 @@ import {
   canSaveProvider,
   describeChoice,
   isModelRefused,
-  listKeyedProviders,
   listProviderOptions,
   readEffectiveEffort,
 } from "./utils";
@@ -59,14 +57,7 @@ export function useGeneratorFormFacade({
   saveRef,
 }: GeneratorFormOptions) {
   const { t } = useTranslation();
-  const connections = useQuery({
-    ...buildConnectionsQueryOptions(),
-    enabled: shown,
-  });
-  const keyed =
-    connections.data === undefined
-      ? undefined
-      : listKeyedProviders(connections.data);
+  const keyed = useKeyedProviders(shown);
   const canSave = (provider: Provider): boolean =>
     canSaveProvider(provider, keyed);
 

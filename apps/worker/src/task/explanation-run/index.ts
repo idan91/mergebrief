@@ -156,13 +156,21 @@ async function runAttempt(
     const attempt = deps.signal
       ? { ...selected, signal: deps.signal }
       : selected;
-    const deadline = Date.now() + timeoutMs;
+    const deadline = Math.min(
+      Date.now() + timeoutMs,
+      deps.deadline ?? Infinity,
+    );
     const response = await send(attempt);
     if (!response.ok) {
       return response.error;
     }
 
-    const { text, usage, retried } = await retryTitle(
+    const {
+      text,
+      usage,
+      retried,
+      answer: first,
+    } = await retryTitle(
       response.value,
       { id, runId, inputs, packet, request: attempt, send, deadline },
       deps,
@@ -182,7 +190,7 @@ async function runAttempt(
     const evidence = await readBestEvidence(
       id,
       packet,
-      { text, retried },
+      { text, retried, answer: first },
       deps,
       timeoutMs,
     );

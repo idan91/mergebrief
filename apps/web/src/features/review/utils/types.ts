@@ -16,6 +16,7 @@ export const SubmitReviewResultKinds = {
   PUBLISH_PENDING: "publish-pending",
   PUBLISH_IN_DOUBT: "publish-in-doubt",
   NOT_DELIVERED: "not-delivered",
+  PREVIEW_EXPIRED: "preview-expired",
   ALREADY_DELIVERED: "already-delivered",
   DELIVERY_UNCONFIRMED: "delivery-unconfirmed",
 } as const;
@@ -63,6 +64,8 @@ export type SubmitReviewResult =
   | { kind: typeof SubmitReviewResultKinds.PUBLISH_IN_DOUBT }
   /** 409, GitHub never got the review; its comments are drafts again. */
   | { kind: typeof SubmitReviewResultKinds.NOT_DELIVERED }
+  /** 409, the preview is out of date; a new one needs no reload. */
+  | { kind: typeof SubmitReviewResultKinds.PREVIEW_EXPIRED }
   /** 409, an earlier review with a lost answer did land. */
   | { kind: typeof SubmitReviewResultKinds.ALREADY_DELIVERED }
   /** 502, GitHub cannot say yet; the same preview can be checked again. */

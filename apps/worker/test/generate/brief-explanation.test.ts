@@ -144,7 +144,9 @@ it("ends at the limit when the explanation ignores its signal", async () => {
   explainer.write.mockReturnValue(never);
   await run();
 
-  expect(explainer.write.mock.calls[0]?.[2].aborted).toBe(true);
+  const [, , signal, deadline] = explainer.write.mock.calls[0] ?? [];
+  expect(signal?.aborted).toBe(true);
+  expect(deadline).toBeLessThanOrEqual(Date.now());
   expect(await read()).toMatchObject({
     open: true,
     status: GenerationStatuses.SUCCEEDED,

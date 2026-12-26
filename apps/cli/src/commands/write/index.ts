@@ -117,9 +117,8 @@ export function registerSubmitCommand(
       const selection = parseSpanFlags(options);
       const request = await readSubmitRequest(context.deps, options);
       const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
       await runSubmitWrite(target, prNumber, selection, (span) =>
-        runSubmit(client, repoId, prNumber, span, request, io),
+        runSubmit(target, prNumber, span, request),
       );
     });
 }

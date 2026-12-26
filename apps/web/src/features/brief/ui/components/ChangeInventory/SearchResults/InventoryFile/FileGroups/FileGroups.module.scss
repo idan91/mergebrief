@@ -9,7 +9,9 @@
     align-items: center;
     min-inline-size: 0;
     block-size: functions.to-rem(24px);
-    overflow: hidden;
+    overflow: auto hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
     white-space: nowrap;
   }
 

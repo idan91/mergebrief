@@ -108,7 +108,7 @@ function workedSession(): ReviewSessionPayload {
 /** The route with meta/brief/diff cached and the session left to the wire. */
 async function renderRoute() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
   });
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,

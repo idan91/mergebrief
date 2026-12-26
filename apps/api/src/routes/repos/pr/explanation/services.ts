@@ -88,7 +88,7 @@ export function createExplanationServices(
         expiry <= now ||
         expiry > now + VALID_MS
       ) {
-        return { ok: false, error: "stale" };
+        return { ok: false, error: "expired" };
       }
       const prepared = await prepare(handle, route, access, target, span);
       if (!prepared.ok) {
@@ -103,7 +103,7 @@ export function createExplanationServices(
         quoteId.length !== expected.length ||
         !timingSafeEqual(Buffer.from(quoteId), Buffer.from(expected))
       ) {
-        return { ok: false, error: "stale" };
+        return { ok: false, error: "expired" };
       }
       const { id, channel, reviewerId, grantId } = access.session;
       const requests = createExplanationRequests(handle, access.rowScope, {

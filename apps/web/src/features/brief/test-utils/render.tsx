@@ -148,6 +148,7 @@ function BriefViewOverFixture({
     brief: overrides.brief ?? briefFixture,
     briefId: overrides.briefId ?? briefSummaryFixture.id,
     fileRows: overrides.fileRows,
+    filePatches: overrides.filePatches,
     comparisonPlan: overrides.comparisonPlan,
     repoConfig: overrides.repoConfig,
     revisions: overrides.revisions,

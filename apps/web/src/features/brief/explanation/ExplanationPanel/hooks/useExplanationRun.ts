@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { ExplanationViewStates } from "contract";
 import { useEffect, useRef, useState } from "react";
 import { ExplanationAttemptStates } from "types/explanation";
@@ -6,25 +11,21 @@ import { startExplanation } from "../../mutations";
 import { buildExplanationStatusQueryOptions } from "../../queries";
 import type { ExplanationScope, ExplanationView } from "../../types";
 import { isWaiting, lostAccess } from "../../utils";
-import { deriveRun } from "../utils";
+import { deriveRun, isOvertaken } from "../utils";
 
 export interface ExplanationRunInput {
   scope: ExplanationScope;
   view: ExplanationView | undefined;
-  /** When the view last answered, with an explanation or an error. */
-  viewReadAt: number;
-  refreshing: boolean;
-  refresh: () => Promise<unknown>;
+  /** How the last reads of the view went. */
+  read: Pick<
+    UseQueryResult,
+    "error" | "dataUpdatedAt" | "errorUpdatedAt" | "isFetching" | "refetch"
+  >;
 }
 
 /** Starts one run and follows it to its end; the server joins a request to a run still going. */
-export function useExplanationRun({
-  scope,
-  view,
-  viewReadAt,
-  refreshing,
-  refresh,
-}: ExplanationRunInput) {
+export function useExplanationRun({ scope, view, read }: ExplanationRunInput) {
+  const { refetch: refresh } = read;
   const client = useQueryClient();
   const lock = useRef(false);
   const starter = useMutation({
@@ -60,6 +61,13 @@ export function useExplanationRun({
     setFollowed(shared);
   }
   const named = view?.enabled ? shared : (shared ?? followed);
+  const { reset: forgetStart } = starter;
+  const overtaken = isOvertaken(accepted, named);
+  useEffect(() => {
+    if (overtaken) {
+      forgetStart();
+    }
+  }, [overtaken, forgetStart]);
   const status = useQuery(
     buildExplanationStatusQueryOptions(scope, accepted ?? named),
   );
@@ -70,12 +78,13 @@ export function useExplanationRun({
 
   const known = attempt?.id === shared?.id && attempt?.state === shared?.state;
   const ended = !!attempt && !isWaiting(attempt);
-  const unseenId = ended && !known ? attempt.id : undefined;
+  // Keyed by the time, since a retry may return the same finished run.
+  const unseenSince = ended && !known ? status.dataUpdatedAt : undefined;
   useEffect(() => {
-    if (unseenId !== undefined) {
+    if (unseenSince !== undefined) {
       void refresh();
     }
-  }, [unseenId, refresh]);
+  }, [unseenSince, refresh]);
 
   const refused = lostAccess(status.error);
   useEffect(() => {
@@ -85,7 +94,10 @@ export function useExplanationRun({
   }, [refused, refresh]);
 
   const completed = attempt?.state === ExplanationAttemptStates.COMPLETED;
-  const looked = !refreshing && viewReadAt >= status.dataUpdatedAt;
+  const looked = read.dataUpdatedAt >= status.dataUpdatedAt;
+  const failedToOpen =
+    completed && !looked && read.errorUpdatedAt >= status.dataUpdatedAt;
+  const viewReadAt = Math.max(read.dataUpdatedAt, read.errorUpdatedAt);
   const run = deriveRun({
     starting: starter.isPending,
     refusal,
@@ -93,9 +105,11 @@ export function useExplanationRun({
     attempt,
     statusError: status.error,
     missing: completed && looked,
+    openError: failedToOpen ? read.error : undefined,
     outdated: view?.state === ExplanationViewStates.HISTORICAL,
     turnedOff: view?.enabled === false,
-    checking: refused && (refreshing || viewReadAt < status.errorUpdatedAt),
+    checking:
+      refused && (read.isFetching || viewReadAt < status.errorUpdatedAt),
   });
 
   function start() {

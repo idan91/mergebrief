@@ -13,7 +13,7 @@ const BLOCK_COMMENT_PATH =
   /\.(?:[cm]?[jt]sx?|json[c5]?|vue|svelte|astro|html?|css|s[ac]ss|less|[ch]|cc|cpp|cxx|hpp|hh|cs|mm?|java|kts?|scala|groovy|gradle|swift|dart|go|rs|php|sql|proto|prisma|tf|hcl|sol)$/iu;
 const BLOCK_START = "/*";
 const BLOCK_END = "*/";
-const TEST_PATH = /\.test\.|\.e2e\.|\/tests?\/|\/e2e\//u;
+const TEST_PATH = /\.(?:test|spec|e2e)\.|(?:^|\/)(?:tests?|e2e)\//u;
 
 /**
  * Lines that hold something other than a comment, read line by line. A full

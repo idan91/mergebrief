@@ -4,7 +4,11 @@ import { useTranslation } from "react-i18next";
 import { SavedItemTargetKinds } from "types/reviews";
 
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
-import { useReviewActions, useReviewFlow } from "../../../session";
+import {
+  useReviewActions,
+  useReviewFlow,
+  useReviewSessionActions,
+} from "../../../session";
 import type {
   SavedItemsScope,
   WireSavedItem,
@@ -34,9 +38,19 @@ export function useSavedListFacade({
   const heading = useRef<HTMLHeadingElement>(null);
   const { setSavedListOpen } = useReviewActions();
   const asked = useReviewFlow((state) => state.savedListOpen);
-  const { items = [] } = useSavedItems(scope, !revisionPending);
+  const { items = [], failed } = useSavedItems(scope, !revisionPending);
+  const { reportWriteFailure } = useReviewSessionActions();
+  const failureTold = useRef(false);
   const { pending, remove } = useSavedItemWrite(scope);
   const open = asked && !revisionPending && items.length > 0;
+
+  // With no items there is no button, so the page says why, once.
+  useEffect(() => {
+    if (failed && !failureTold.current) {
+      failureTold.current = true;
+      reportWriteFailure({ frozen: false, copy: "review.saved.unavailable" });
+    }
+  }, [failed, reportWriteFailure]);
 
   // Removing the last item takes the list and its button away together.
   useEffect(() => {

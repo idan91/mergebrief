@@ -144,3 +144,36 @@ it("keeps the form, its edit and its Save when a refresh fails", async () => {
   expect(form.getByText("acme/api")).toBeDefined();
   expect(form.queryByText("Couldn’t load repositories.")).toBeNull();
 });
+
+it("saves again when the config read after a save failed", async () => {
+  const server = stubSettingsServer();
+  server.revision = 8;
+  server.generator = GENERATOR;
+  let value: unknown = LISTED;
+  server.explanation = ({ method, body }) => {
+    if (method === "PUT") {
+      ({ value } = body as { value: object });
+      server.revision += 1;
+    }
+    return Response.json({ revision: String(server.revision), value });
+  };
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findForm();
+  server.configFails = true;
+  fireEvent.click(form.getByRole("radio", { name: "Automatic" }));
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  await waitFor(() =>
+    expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(1),
+  );
+
+  fireEvent.click(form.getByRole("radio", { name: "Off" }));
+  await waitFor(() => expect(isSaveOff(form)).toBe(false));
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(listSaves(server, EXPLANATION_PATH)[1]?.body).toEqual({
+      value: { ...LISTED, mode: "off" },
+      readRevision: "9",
+    }),
+  );
+});

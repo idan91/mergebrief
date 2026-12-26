@@ -29,11 +29,12 @@ export interface BriefExplainer {
     pullRequest: Pick<StoredBriefTarget, "ctx" | "repoId">,
     log: Logger,
   ): Promise<boolean>;
-  /** Writes the explanation now, in this process; settles once its attempt ended or was refused. */
+  /** Writes the explanation now, in this process; settles once its attempt ended or was refused. `deadline` is when `signal` aborts at the latest, in epoch milliseconds. */
   write(
     brief: StoredBriefTarget,
     log: Logger,
     signal: AbortSignal,
+    deadline: number,
   ): Promise<void>;
   /** Leaves the explanation to a job of its own, behind every waiting Brief. */
   queue(brief: StoredBriefTarget, log: Logger): Promise<void>;

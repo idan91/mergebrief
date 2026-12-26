@@ -119,6 +119,7 @@ Every save states whether it loosens the instance, tightens it, or neither. Only
 | Adding a person or an account who may sign in | Removing a person or an account | The draft wait |
 | Raising the daily cap or lifting it | Lowering the cap, or capping an unlimited instance | The effort alone, full regeneration and the advanced generator settings |
 | A changed provider or model | | Trigger conditions |
+| Turning high-level explanations on, moving them to Automatic, adding a repository, or a changed provider or model for them | Turning them off, moving them to On demand, or removing a repository | |
 | Connecting, replacing or removing any Connection: a model provider's key, the Notion token or the Jira credential | | The Jira link hosts |
 | A wider link fetching mode, or a host the allowlist did not hold | A narrower mode, or a removed host | Link fetching's text per brief alone |
 | Adding or changing a tracker | Removing a tracker | |

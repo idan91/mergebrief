@@ -6,6 +6,7 @@ import {
   classifyReason,
   classifyStartError,
   deriveRun,
+  isOvertaken,
 } from "./utils";
 
 const attempt = {
@@ -21,6 +22,7 @@ const quiet: RunReading = {
   attempt: undefined,
   statusError: null,
   missing: false,
+  openError: null,
   outdated: false,
   turnedOff: false,
   checking: false,
@@ -64,6 +66,12 @@ it.each([
 ])("reads a %i answer to the request as %s", (status, failure) => {
   const error = new ApiError(ApiErrorCodes.MALFORMED, status, "/path");
   expect(classifyStartError(error)).toBe(failure);
+});
+
+it("says an estimate ran out, not that the pull request changed", () => {
+  const code = ApiErrorCodes.EXPLANATION_ESTIMATE_EXPIRED;
+  const error = new ApiError(code, 409, "/path");
+  expect(classifyStartError(error)).toBe("expired");
 });
 
 it("cannot tell whether a dropped connection started a run", () => {
@@ -153,4 +161,13 @@ it("offers another try only where it can end differently", () => {
     (failure) => !canRetry(failure),
   );
   expect(final.toSorted()).toEqual(["denied", "noCode", "tooLarge"]);
+});
+
+it("gives way to a later shared run, but not from a reused answer", () => {
+  const own = { ...attempt, state: "failed" } as const;
+  const later = { ...attempt, id: "6", startedAt: "2026-12-20T12:05:00.000Z" };
+  expect(isOvertaken(own, later)).toBe(true);
+  expect(isOvertaken(later, own)).toBe(false);
+  expect(isOvertaken({ ...own, state: "completed" }, later)).toBe(false);
+  expect(isOvertaken(own, undefined)).toBe(false);
 });

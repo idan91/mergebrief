@@ -57,6 +57,9 @@ export function throwSubmitFailure(
   if (failure.kind === "review-not-delivered") {
     throw new Conflict(ApiErrorCodes.REVIEW_NOT_DELIVERED);
   }
+  if (failure.kind === "review-preview-expired") {
+    throw new Conflict(ApiErrorCodes.REVIEW_PREVIEW_EXPIRED);
+  }
   if (failure.kind === "review-already-delivered") {
     throw new Conflict(ApiErrorCodes.REVIEW_ALREADY_DELIVERED);
   }

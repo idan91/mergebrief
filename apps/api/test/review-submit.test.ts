@@ -1124,7 +1124,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const original = await previewCurrent();
     await editDraft(cookie, await readFirstDraftId());
     const edited = await postReview(app, cookie, original, CONFIRM_PATH);
-    expect(edited.status).toBe(409);
+    expect(await readWireCode(edited)).toBe("review-preview-expired");
     const statusPath = SUBMIT_PATH.replace(
       "/review?",
       `/review/attempts/${original.previewId}?`,
@@ -1144,6 +1144,30 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const marked = await postReview(app, cookie, beforeMark, CONFIRM_PATH);
     expect(marked.status).toBe(409);
     expect(countCalls(fake, "createPullRequestReview")).toBe(0);
+  });
+
+  it("says a preview expired, not that the pull request changed", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedSessionDrafts(harness.handle);
+    const previewIds: string[] = [];
+    for (const body of [makeValidBody(), makeValidBody()]) {
+      const preview = await postReview(app, cookie, body, PREVIEW_PATH);
+      const { previewId } = (await preview.json()) as PreviewReviewResponse;
+      previewIds.push(previewId);
+    }
+    await expireLeases();
+
+    // The second preview replaced the first, and then ran out of time.
+    for (const previewId of previewIds) {
+      const res = await postReview(app, cookie, { previewId }, CONFIRM_PATH);
+      expect(res.status).toBe(409);
+      expect(await readWireCode(res)).toBe("review-preview-expired");
+    }
+    const again = await postSubmit(app, cookie, makeValidBody());
+    expect(again.status).toBe(201);
   });
 
   it("requires external-write even for a valid private token preview", async () => {

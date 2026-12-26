@@ -6,11 +6,13 @@ import {
   type ExplanationPolicy,
   type ExplanationPolicyRoute,
 } from "brief-core/explanation-policy";
+import type { RepoView } from "contract";
 import { matchesExplanationOrigin } from "generators/explanation-body";
 import type { TranslationKey } from "i18n";
 import type { TFunction } from "i18next";
 import type { Provider } from "types/generator-config";
 
+import type { InboxRepository } from "@web/features/inbox/types";
 import type { StoredChoice } from "../GeneratorForm/types";
 import { describeChoice, readEffectiveEffort } from "../GeneratorForm/utils";
 import {
@@ -27,6 +29,23 @@ import type {
   RouteDraft,
   StalePolicies,
 } from "./types";
+
+/** The installed repositories, then those only a pull request's URL brought in; absent until the installed ones are read. */
+export function listRepositoryChoices(
+  installed: readonly RepoView[] | undefined,
+  pulled: readonly InboxRepository[] = [],
+): readonly RepoView[] | undefined {
+  if (installed === undefined) {
+    return undefined;
+  }
+  const known = new Set(installed.map((repo) => repo.repoId));
+  const added = pulled.flatMap(({ repoId, repoSlug }) =>
+    repoSlug === undefined || known.has(repoId)
+      ? []
+      : [{ repoId, fullName: repoSlug }],
+  );
+  return [...installed, ...added];
+}
 
 /** Where a route of its own starts: the generator's choice, with its default model named. */
 export function toRouteDraft(generator: StoredChoice): RouteDraft {

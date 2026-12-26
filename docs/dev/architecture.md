@@ -62,7 +62,7 @@ no baseline. A member may import only the workspace packages its own
 
 ## The queue contract
 
-Five task ids cross from `persistence` to the worker, all in
+Seven task ids cross from `persistence` to the worker, all in
 `packages/types/src/jobs.ts` (`QueueTasks`), beside the payload shapes:
 
 | Task                  | Enqueued by                                                  | Job key                                | Payload                                                                                     |
@@ -72,6 +72,8 @@ Five task ids cross from `persistence` to the worker, all in
 | `generate-large`      | The worker, when a `generate` run's PR read predicts a multi-call run, through `persistence`'s `routeToLargePool`. The large pool drains it with its own slots. | `generate:{pull_request_id}`, the same key | The same payload. |
 | `recover-generation-large` | The worker, when a `recover-generation` run takes over a claim and predicts a multi-call run. | `recover-generation:{pull_request_id}:{head_sha}`, the same key | The same payload. |
 | `sync-entry`          | A run ahead of a write that ends it failed, a terminal post that failed transiently, lost its comment swap or stood down on an unread head, a sync that lost its own swap, and the webhook on a close or merge. | `sync-entry:{pull_request_id}:{head_sha}` | The installation payload. Ten attempts, so graphile's backoff outlasts a GitHub outage. |
+| `explanation`         | A reviewer's request through the api, or the worker after a Brief in automatic mode, in the transaction that stores the attempt. | `explanation:{attempt_id}` | `version` and `attempt_id`. One attempt: a call that may have been billed is never sent again on its own. |
+| `check-connection`    | A saved Connection in its own transaction, and an Operator's Refresh. | `check-connection:{connection_id}`, or `check-connection:recheck:{type}` for a Refresh | `connection_id`, and nothing of the secret. |
 
 - **Debounce by job key.** The ingest upserts the `pull_request` and
   `generation` rows and enqueues `generate` on the same transaction with

@@ -7,7 +7,26 @@ import type {
   StoredExplanationRequest,
 } from "persistence";
 import type { ConnectionSource } from "../../connections";
+import type { ValueOf } from "types/utils";
 import type { OutputSecret } from "../generate/logic/output-secret";
+
+/** Why a waiting attempt was not sent. */
+export const SendRefusals = {
+  /** The caller lost access, or a source was erased. */
+  DENIED: "denied",
+  PULL_REQUEST: "pull-request-unavailable",
+  /** This worker cannot use the provider or its routing. */
+  ROUTE: "provider-unavailable",
+  CONNECTION: "connection-unavailable",
+  SUBSCRIPTION: "subscription-unavailable",
+  SETTINGS: "settings-changed",
+  /** The provider counted more input than was estimated, or gave no count. */
+  INPUT_COUNT: "input-count",
+  /** The pull request, the attempt or its caller changed while it was checked. */
+  CHANGED: "changed",
+  CANCELLED: "cancelled",
+} as const;
+export type SendRefusal = ValueOf<typeof SendRefusals>;
 
 export type ExplanationReader = Pick<
   RepoReader,

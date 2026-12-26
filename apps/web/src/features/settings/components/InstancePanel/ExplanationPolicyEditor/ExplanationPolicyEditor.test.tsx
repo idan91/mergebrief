@@ -2,6 +2,7 @@
 import { encodeSettingsPassphrase } from "contract";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { wireInboxPageFixture } from "@web/features/inbox/test-utils";
 import { InstanceSectionIds } from "../../../types";
 import {
   EXPLANATION_PATH,
@@ -19,6 +20,14 @@ afterEach(() => {
 
 const GENERATOR = { provider: "claude-code", model: "sonnet", effort: "high" };
 const ROUTE = { provider: "openai", model: "gpt-6.3-astra", effort: "medium" };
+const OPENAI_KEY = {
+  id: "7",
+  type: "openai",
+  host: "api.openai.com",
+  state: "active",
+  lastFour: "wxyz",
+  setAt: "2026-12-01T00:00:00Z",
+};
 const LISTED = {
   mode: "on-demand",
   allRepositories: false,
@@ -41,6 +50,7 @@ interface PolicyServerOptions {
   generator?: typeof GENERATOR;
   /** `generator.baseUrl`, as the config read answers it. */
   baseUrl?: string | undefined;
+  inbox?: object;
 }
 
 /** A server that stores whatever policy it is sent. */
@@ -49,11 +59,15 @@ async function mountPolicy({
   passphraseOn = false,
   generator = GENERATOR,
   baseUrl,
+  inbox,
 }: PolicyServerOptions) {
   const server = stubSettingsServer();
   server.revision = 9;
   server.passphraseOn = passphraseOn;
   server.generator = generator;
+  server.generatorProviders = ["anthropic", "openai", "claude-code"];
+  server.connections = [OPENAI_KEY];
+  server.inbox = inbox;
   if (baseUrl !== undefined) {
     const value = { type: "scalar", scalar: baseUrl };
     server.extraKeys = [{ key: "base-url", livesIn: "file", value }];
@@ -270,6 +284,42 @@ it("starts another model from the brief model and saves it", async () => {
   await form.findByText("Saved");
   expect(listSaves(server, EXPLANATION_PATH)[0]?.body).toEqual({
     value: { ...LISTED, route: ROUTE },
+    readRevision: "9",
+  });
+});
+
+it("offers only the providers this instance can run", async () => {
+  const { form } = await mountPolicy({ stored: LISTED });
+  chooseOwnModel(form);
+  fireEvent.click(form.getByRole("button", { name: "Provider Claude Code" }));
+  const list = within(await screen.findByRole("listbox"));
+  await list.findByText("No key in use");
+  const options = list.getAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual([
+    "AnthropicNo key in use",
+    "OpenAI",
+    "Claude Code",
+  ]);
+});
+
+it("adds a repository known only from a pull request's URL", async () => {
+  const inbox = {
+    ...wireInboxPageFixture,
+    repositories: [
+      { repoId: "555", repoSlug: "outside/tool" },
+      { repoId: "101", repoSlug: "acme/api" },
+      { repoId: "556", repoSlug: null },
+    ],
+  };
+  const { form, server } = await mountPolicy({ stored: LISTED, inbox });
+  await form.findByText("acme/api");
+  const input = form.getByRole("combobox", { name: "Search repositories" });
+  fireEvent.change(input, { target: { value: "outside" } });
+  fireEvent.click(await form.findByRole("option", { name: "outside/tool" }));
+  save(form);
+  await form.findByText("Saved");
+  expect(listSaves(server, EXPLANATION_PATH)[0]?.body).toEqual({
+    value: { ...LISTED, repositories: ["101", "555"] },
     readRevision: "9",
   });
 });

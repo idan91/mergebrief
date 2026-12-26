@@ -313,3 +313,68 @@ it("replaces a stranded count only on fresh confirmation after expiry", async ()
   expect(next.id).not.toBe(first.id);
   expect(await requests.read(first.id)).toMatchObject({ state: "failed" });
 });
+
+const AGED =
+  "update explanation_attempt set created_at=now()-interval '11 minutes'";
+
+function allowReader() {
+  return Promise.resolve(true);
+}
+
+it.each([
+  ["held by a dead worker", "set locked_at=now()-interval '11 minutes'"],
+  ["spent", "set attempts=max_attempts"],
+  ["gone", "set key=null"],
+])("replaces a waiting attempt whose job is %s", async (_name, change) => {
+  const seeded = await seedExplanationRequest(shared.handle);
+  const { request, requests, target } = seeded;
+  const first = requireReceipt(await requests.request(request));
+  await shared.harness.raw(AGED);
+  await shared.harness.raw(`update graphile_worker.jobs ${change}`);
+
+  expect(await requests.status(target, first.id, allowReader)).toMatchObject({
+    state: "failed",
+    reason: "timeout",
+  });
+  const next = requireReceipt(await requests.request(request));
+  expect(next.disposition).toBe("queued");
+  expect(next.id).not.toBe(first.id);
+  expect(await requests.read(first.id)).toMatchObject({ state: "failed" });
+});
+
+it.each([
+  ["waits its turn", AGED, "set run_at=now()"],
+  ["is running", AGED, "set locked_at=now(), attempts=1"],
+  ["may run in the brief's own job", "select 1", "set attempts=max_attempts"],
+])("joins a waiting attempt that %s", async (_name, age, change) => {
+  const seeded = await seedExplanationRequest(shared.handle);
+  const { request, requests, target } = seeded;
+  const first = requireReceipt(await requests.request(request));
+  await shared.harness.raw(age);
+  await shared.harness.raw(`update graphile_worker.jobs ${change}`);
+
+  expect(await requests.status(target, first.id, allowReader)).toMatchObject({
+    state: "waiting",
+  });
+  expect(requireReceipt(await requests.request(request))).toMatchObject({
+    id: first.id,
+    disposition: "joined",
+  });
+});
+
+it.each(["dispatching", "validating"])(
+  "never replaces an attempt that is %s, whatever became of its job",
+  async (state) => {
+    const { request, requests } = await seedExplanationRequest(shared.handle);
+    const first = requireReceipt(await requests.request(request));
+    await shared.harness.raw(AGED);
+    await shared.harness.raw(
+      `update explanation_attempt set state='${state}', dispatched_at=now()`,
+    );
+    await shared.harness.raw("update graphile_worker.jobs set key=null");
+    expect(requireReceipt(await requests.request(request))).toMatchObject({
+      id: first.id,
+      disposition: "joined",
+    });
+  },
+);

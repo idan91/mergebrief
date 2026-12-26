@@ -12,6 +12,7 @@ import {
   closeDb,
   createSessionAuth,
   createGenerationProjection,
+  readSpendBreakdown,
 } from "../src";
 import { seedExplanationRequest } from "./explanation-fixtures";
 import {
@@ -122,6 +123,21 @@ it("charges the last permitted run once across concurrent deliveries", async () 
   expect(
     await shared.harness.raw("select state,run_id from explanation_attempt"),
   ).toEqual([{ state: "dispatching", run_id: sent?.value }]);
+});
+
+it("counts a second call as spend, not as a brief in parts", async () => {
+  const { row } = await prepareDispatch();
+  const sent = await dispatchExplanation(shared.handle, row);
+  if (!sent.ok) {
+    throw new Error(sent.error);
+  }
+  const day = { from: new Date("2000-01-01"), to: new Date("2100-01-01") };
+  const projection = createGenerationProjection(shared.handle, GATE_CTX);
+  await projection.claimUnits({ ...day, runId: sent.value, units: 1 });
+  expect(await readSpendBreakdown(shared.handle, day)).toEqual({
+    startedUnits: 2,
+    largeRuns: { runs: 0, units: 0 },
+  });
 });
 
 it.each([

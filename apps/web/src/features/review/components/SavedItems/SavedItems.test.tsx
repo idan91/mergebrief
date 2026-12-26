@@ -4,7 +4,13 @@ import type {
   ReadSavedItemsResponse,
   SetSavedItemResponse,
 } from "contract";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { SavedItemTargetKinds } from "types/reviews";
 import type { Equals } from "types/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -272,6 +278,29 @@ describe("SavedItems", () => {
     await waitFor(() =>
       expect(screen.queryByText("Failed refreshes")).toBeNull(),
     );
+  });
+
+  it("says when saved changes did not load, on the page and on Submit", async () => {
+    const server = stubSavedItemsServer([groupItem]);
+    server.intercept = () => new Response(null, { status: 500 });
+    const view = await mountSavedBrief({ submitReview: vi.fn() });
+    await screen.findByText(/Your saved changes are unavailable/);
+    const submit = openSubmit();
+    await submit.findByText(/Your saved changes are unavailable/);
+
+    server.intercept = undefined;
+    await act(() => view.queryClient.refetchQueries());
+    const reminder = await submit.findByText(/1 change saved for later\./);
+    expect(reminder).toBeDefined();
+  });
+
+  it("says nothing to a reviewer who cannot have saved changes", async () => {
+    const server = stubSavedItemsServer();
+    server.intercept = () => new Response(null, { status: 404 });
+    await mountSavedBrief({ submitReview: vi.fn() });
+    await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
+    openSubmit();
+    expect(screen.queryByText(/saved changes are unavailable/)).toBeNull();
   });
 
   it("drops saved text when another person signs in", async () => {

@@ -212,7 +212,7 @@ const outcome = z
       title,
       explanation,
       first: rest.first,
-      related: rest.related.slice(0, EXPLANATION_LIMITS.RELATED),
+      related: rest.related.slice(0, EXPLANATION_LIMITS.RELATED_PASSAGES),
     };
     if (rest.entry) {
       parsed.entry = rest.entry;
@@ -277,7 +277,7 @@ export const ReplySchema = z
     flow: flow.optional().catch(undefined),
     // The check counts every outcome of the reply, so the bad ones leave after it.
     outcomes: z.array(outcome.optional().catch(undefined)).catch([]),
-    smaller: buildListSchema(smallerChange, EXPLANATION_LIMITS.SMALLER),
+    smaller: buildListSchema(smallerChange, EXPLANATION_LIMITS.SMALLER_CHANGES),
   })
   .transform((reply): ParsedExplanationAnswer => {
     const { headline, type, area, why, terms, smaller } = reply;

@@ -37,6 +37,8 @@ const waiting = { state: "waiting", id: "4", startedAt: now, elapsedMs: 3000 };
 const EXPLAIN = "Explain this pull request";
 const POLL_TIMEOUT = { timeout: 5500 };
 const LONGER_THAN_A_POLL_MS = 2500;
+const LONG_POLL_TIMEOUT = { timeout: 9000 };
+const LONG_TEST_MS = 12_000;
 
 function mountPanel(...responses: Response[]) {
   const fetch = vi.fn<typeof globalThis.fetch>();
@@ -465,17 +467,116 @@ it.each([
   expect(screen.queryByRole("region")).toBeNull();
 });
 
-it("withdraws the explanation on lost access, not on an outage", async () => {
+function drop(): Response {
+  return Response.json({}, { status: 503 });
+}
+
+const READ_ATTEMPTS = 3;
+function dropWholeRead(): Response[] {
+  return Array.from({ length: READ_ATTEMPTS }, drop);
+}
+
+/** Query updates reach the page on a timer, after the read itself has settled. */
+async function refetchAll(client: QueryClient) {
+  await act(async () => {
+    await client.invalidateQueries();
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+}
+
+it("keeps the text through an outage and withdraws it on a refusal", async () => {
   const { client } = mountPanel(
     Response.json(current),
-    Response.json({}, { status: 503 }),
-    Response.json({}, { status: 403 }),
+    ...dropWholeRead(),
+    refuse(),
+    drop(),
+    Response.json(current),
   );
   await screen.findByText("Polling changes.");
-  await client.invalidateQueries();
+  await refetchAll(client);
   expect(screen.getByText("Polling changes.")).toBeTruthy();
-  await client.invalidateQueries();
-  await waitFor(() =>
-    expect(screen.queryByText("Polling changes.")).toBeNull(),
-  );
+
+  await refetchAll(client);
+  expect(screen.queryByText("Polling changes.")).toBeNull();
+  await refetchAll(client);
+  expect(screen.queryByText("Polling changes.")).toBeNull();
+
+  await refetchAll(client);
+  expect(await screen.findByText("Polling changes.")).toBeTruthy();
 });
+
+it("asks again when the first read of the page fails", async () => {
+  const { calls } = mountPanel(drop(), Response.json(current));
+  await screen.findByText("Polling changes.");
+  expect(calls()).toHaveLength(2);
+});
+
+it(
+  "keeps waiting for an automatic run through an outage",
+  async () => {
+    mountPanel(
+      Response.json({ ...ordinary, awaitsAutomatic: true }),
+      ...dropWholeRead(),
+      Response.json({ ...ordinary, attempt: waiting }),
+    );
+    await screen.findByRole("button", { name: EXPLAIN });
+    const wait = "Waiting for a free slot…";
+    expect(await screen.findByText(wait, {}, LONG_POLL_TIMEOUT)).toBeTruthy();
+  },
+  LONG_TEST_MS,
+);
+
+it("does not call a finished run failed when its text cannot be read", async () => {
+  const running = { ...ordinary, attempt: waiting };
+  const finished = { ...waiting, state: "completed" };
+  const { client } = mountPanel(
+    Response.json(running),
+    Response.json(finished),
+    ...dropWholeRead(),
+    Response.json(current),
+  );
+  await screen.findByText(LOST, {}, POLL_TIMEOUT);
+  expect(screen.queryByText(/could not be found|unavailable/)).toBeNull();
+  await act(() =>
+    client.refetchQueries({ queryKey: buildExplanationKey(scope) }),
+  );
+  await screen.findByText("Polling changes.");
+});
+
+it("follows a newer shared run after the reader's own try failed", async () => {
+  const failed = { ...waiting, state: "failed", reason: "validation" };
+  const newer = { ...waiting, id: "6", startedAt: "2026-12-20T12:05:00.000Z" };
+  const { client } = mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(waiting),
+    Response.json(failed),
+    Response.json({ ...ordinary, attempt: failed }),
+    Response.json({ ...ordinary, attempt: newer }),
+  );
+  await press(EXPLAIN);
+  await screen.findByRole("button", { name: "Try again" }, POLL_TIMEOUT);
+  await act(() =>
+    client.refetchQueries({ queryKey: buildExplanationKey(scope) }),
+  );
+  await screen.findByText("Waiting for a free slot…");
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it.each([
+  ["is written", waiting],
+  ["has failed", { ...waiting, state: "failed", reason: "validation" }],
+])(
+  "says the text may be out of date while a new one %s",
+  async (_c, attempt) => {
+    mountPanel(
+      Response.json({ ...ordinary, state: "historical", attempt }),
+      Response.json({ results: [{ ...previous, id }] }),
+      Response.json({ ...previous, answer, resultId: id }),
+    );
+    await screen.findByText("Polling changes.");
+    expect(
+      screen.getByText("This explanation may be out of date."),
+    ).toBeTruthy();
+  },
+);

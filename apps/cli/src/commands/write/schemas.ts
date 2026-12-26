@@ -9,3 +9,5 @@ export const previewBodySchema = z.strictObject({
 }) satisfies z.ZodType<
   Omit<PreviewReviewBody, "outcome"> & { outcome: string }
 >;
+
+export const previewIdSchema = z.uuid();

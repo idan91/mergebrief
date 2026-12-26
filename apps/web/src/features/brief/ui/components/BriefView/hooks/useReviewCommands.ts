@@ -194,17 +194,29 @@ function useMarkReadyWiring(
     flowActions.setEvidenceTarget(null);
   }, [flowActions, setSubmitOpen]);
 
-  // The bar mounts with the story view, so its expand waits a task; the
+  // The bar mounts with the story view, so its expand may have to wait; the
   // scroll to target waits for the mount on its own.
-  const intentBarRef = useRef<IntentBarHandle>(null);
+  const intentBar = useRef<IntentBarHandle>(null);
+  const expandOnMount = useRef(false);
+  const intentBarRef = useCallback((mounted: IntentBarHandle | null) => {
+    intentBar.current = mounted;
+    if (mounted && expandOnMount.current) {
+      expandOnMount.current = false;
+      mounted.expand();
+    }
+  }, []);
   const { exitToStoryView, scrollToTarget } = session;
   const showIntentBar = useCallback(
     (focus = false) => {
       exitToStoryView();
-      window.setTimeout(() => intentBarRef.current?.expand(), 0);
+      if (intentBar.current) {
+        intentBar.current.expand();
+      } else {
+        expandOnMount.current = true;
+      }
       scrollToTarget(
         { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
-        { motion: ScrollMotions.SMOOTH, history: ScrollHistories.NONE, focus },
+        { motion: ScrollMotions.SMOOTH, history: ScrollHistories.PUSH, focus },
       );
     },
     [exitToStoryView, scrollToTarget],

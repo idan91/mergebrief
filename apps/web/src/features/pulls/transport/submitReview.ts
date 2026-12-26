@@ -54,6 +54,8 @@ const SubmitKinds: WriteKindTable<SubmitFailureKind> = {
   [ApiErrorCodes.PENDING_REVIEW_HELD]:
     SubmitReviewResultKinds.PENDING_REVIEW_HELD,
   [ApiErrorCodes.REVIEW_NOT_DELIVERED]: SubmitReviewResultKinds.NOT_DELIVERED,
+  [ApiErrorCodes.REVIEW_PREVIEW_EXPIRED]:
+    SubmitReviewResultKinds.PREVIEW_EXPIRED,
   [ApiErrorCodes.REVIEW_ALREADY_DELIVERED]:
     SubmitReviewResultKinds.ALREADY_DELIVERED,
   [ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED]:

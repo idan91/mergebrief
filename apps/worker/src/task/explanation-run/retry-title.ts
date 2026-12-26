@@ -1,6 +1,8 @@
 import {
+  AnswerFailures,
   askForTitle,
   EXPLANATION_PROMPT,
+  keepsTitle,
   missesTitle,
   parseExplanationAnswer,
 } from "brief-core/explanation-answer";
@@ -11,7 +13,9 @@ import {
   type sendExplanationAttempt,
 } from "generators/explanation";
 import type { ExplanationInputs } from "persistence";
+import type { ExplanationAnswer } from "types/explanation";
 import type { Mutable } from "types/utils";
+import { readEvidence } from "./read-evidence";
 import type { ExplanationDeps } from "./types";
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
@@ -22,6 +26,8 @@ type Reply = Extract<Sent, { ok: true }>["value"];
 interface TitledReply extends Reply {
   /** A second reply that covers the title, before its evidence is checked. */
   readonly retried?: string;
+  /** The first reply's answer, when deciding on a second call already read it. */
+  readonly answer?: ExplanationAnswer;
 }
 
 interface TitleRetry {
@@ -43,10 +49,49 @@ const TimeShares = {
   EVIDENCE: 0.1,
 } as const;
 
-/** `undefined` for a reply that cannot be read. */
-function readTitleGap(text: string, { titleChanges }: ExplanationPacket) {
+function coversTitle(text: string, { titleChanges }: ExplanationPacket) {
   const parsed = parseExplanationAnswer(text);
-  return parsed.ok ? missesTitle(parsed.value, titleChanges) : undefined;
+  return parsed.ok && !missesTitle(parsed.value, titleChanges);
+}
+
+interface TitleCheck {
+  readonly missed: boolean;
+  readonly answer?: ExplanationAnswer;
+}
+
+/**
+ * Whether the first reply leaves the title's change out, or explains it with
+ * code that is not there. A file that cannot be read says nothing either way.
+ */
+async function checkTitle(
+  { text }: Reply,
+  { id, inputs, packet, request }: TitleRetry,
+  deps: ExplanationDeps,
+): Promise<TitleCheck> {
+  const { titleChanges } = packet;
+  const parsed = parseExplanationAnswer(text);
+  if (!parsed.ok || !titleChanges.length) {
+    return { missed: false };
+  }
+  if (missesTitle(parsed.value, titleChanges)) {
+    return { missed: true };
+  }
+  const numbered = parsed.value.outcomes.some(({ entry }) => entry);
+  try {
+    const access = numbered && (await deps.checkAccess(id, inputs));
+    if (!access || !access.ok) {
+      return { missed: false };
+    }
+    const limitMs = request.timeoutMs * TimeShares.EVIDENCE;
+    const read = await readEvidence(id, packet, text, deps, limitMs);
+    if (!read.ok) {
+      return { missed: read.error === AnswerFailures.NO_VERIFIED_PASSAGE };
+    }
+    const answer = read.value;
+    return { missed: !keepsTitle(parsed.value, answer, titleChanges), answer };
+  } catch {
+    return { missed: false };
+  }
 }
 
 /** The time a second call may take, or `undefined` when too little is left. */
@@ -118,31 +163,36 @@ async function claimRetryMs(
   }
 }
 
+async function askAgain(
+  first: Reply,
+  retry: TitleRetry,
+  timeoutMs: number,
+): Promise<TitledReply> {
+  const { packet, send } = retry;
+  const second = await send(buildRequest(retry, timeoutMs));
+  if (second.ok) {
+    const { text, usage } = second.value;
+    const reply = keepReply(first.text, addUsage(first.usage, usage));
+    return coversTitle(text, packet) ? { ...reply, retried: text } : reply;
+  }
+  if (second.error.dispatch === ExplanationDispatches.NOT_SENT) {
+    return first;
+  }
+  return keepReply(first.text, addUsage(first.usage, second.error.usage));
+}
+
 /**
- * Asks once more when a reply left out the change the title names. The first
- * reply always comes back, so it still stands when the second is refused,
- * fails, does no better or quotes code that is not there.
+ * Asks once more when a reply left out the change the title names, or proved
+ * it with code that is not there. The first reply always comes back, so it
+ * still stands when the second is refused, fails or does no better.
  */
 export async function retryTitle(
   first: Reply,
   retry: TitleRetry,
   deps: ExplanationDeps,
 ): Promise<TitledReply> {
-  const { packet, send } = retry;
-  const missed = readTitleGap(first.text, packet) === true;
+  const { missed, answer } = await checkTitle(first, retry, deps);
   const timeoutMs = missed ? await claimRetryMs(retry, deps) : undefined;
-  if (!timeoutMs) {
-    return first;
-  }
-  const second = await send(buildRequest(retry, timeoutMs));
-  if (second.ok) {
-    const { text, usage } = second.value;
-    const covered = readTitleGap(text, packet) === false;
-    const reply = keepReply(first.text, addUsage(first.usage, usage));
-    return covered ? { ...reply, retried: text } : reply;
-  }
-  if (second.error.dispatch === ExplanationDispatches.NOT_SENT) {
-    return first;
-  }
-  return keepReply(first.text, addUsage(first.usage, second.error.usage));
+  const reply = timeoutMs ? await askAgain(first, retry, timeoutMs) : first;
+  return answer ? { ...reply, answer } : reply;
 }

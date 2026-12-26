@@ -23,6 +23,7 @@ export function useSaveControlFacade({
   const {
     pending,
     failed,
+    startNote,
     save,
     remove: removeItem,
   } = useSavedItemWrite(scope, () => panelOpen.current);
@@ -33,6 +34,13 @@ export function useSaveControlFacade({
   const note = draft ?? item?.wording ?? "";
   const readable = loading || items !== undefined || draft !== undefined;
   const writable = !readOnly || item !== undefined || draft !== undefined;
+
+  function setNote(text: string) {
+    if (draft === undefined) {
+      startNote(target);
+    }
+    setDraft(text);
+  }
 
   async function saveNote(text: string): Promise<boolean> {
     const done = await save(target, text.trim());
@@ -67,6 +75,10 @@ export function useSaveControlFacade({
 
   /** Resolves true once the item and its note are stored, so the panel can close. */
   function submit(): Promise<boolean> {
+    // Told that it changed elsewhere, the reviewer chose these words.
+    if (failed === "review.writeError.savedItemChanged") {
+      startNote(target);
+    }
     return saveNote(note);
   }
 
@@ -94,7 +106,7 @@ export function useSaveControlFacade({
     pending,
     failed,
     note,
-    setNote: setDraft,
+    setNote,
     openPanel,
     closePanel,
     submit,

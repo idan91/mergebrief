@@ -36,6 +36,18 @@ export function derivePollInterval(
   return slow ? SLOW_POLL_MS : QUICK_POLL_MS;
 }
 
+/** How soon to look again for an automatic run; an outage slows the wait, a refusal ends it. */
+export function deriveAutomaticPollInterval(
+  view: ExplanationView | undefined,
+  error: unknown,
+): number | false {
+  if (!view?.awaitsAutomatic || lostAccess(error)) {
+    return false;
+  }
+  const interval = derivePollInterval(view.attempt);
+  return error && interval ? SLOW_POLL_MS : interval;
+}
+
 export function isLost(attempt: ExplanationAttempt | undefined): boolean {
   const overdue = (attempt?.elapsedMs ?? 0) >= LOST_AFTER_MS;
   return isWaiting(attempt) && overdue;

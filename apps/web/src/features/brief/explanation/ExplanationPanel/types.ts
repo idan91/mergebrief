@@ -20,6 +20,7 @@ export type RunStage = ValueOf<typeof RunStages>;
 export const RunFailures = {
   ANSWER: "answer",
   CHANGED: "changed",
+  EXPIRED: "expired",
   TIMEOUT: "timeout",
   PROVIDER: "provider",
   LIMIT: "limit",
@@ -58,6 +59,8 @@ export interface RunReading {
   readonly statusError: unknown;
   /** The finished run's explanation was looked for and is not there. */
   readonly missing: boolean;
+  /** Why the finished run's explanation could not be read. */
+  readonly openError: unknown;
   /** An explanation is saved, for code or settings that have since changed. */
   readonly outdated: boolean;
   /** The settings no longer let this repository have explanations. */

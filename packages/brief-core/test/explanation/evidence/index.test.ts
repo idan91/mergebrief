@@ -302,6 +302,11 @@ ${lines.map((line) => "+" + line).join("\n")}`;
 it.each([
   ["guide.md", "Do not delete.", 17, 17, "documentation"],
   ["src/test/page.tsx", "const el = <a/>;", 17, 17, "test"],
+  ["test/page.ts", "run();", 17, 17, "test"],
+  ["tests/page.py", "run()", 17, 17, "test"],
+  ["e2e/page.ts", "run();", 17, 17, "test"],
+  ["src/page.spec.ts", "run();", 17, 17, "test"],
+  ["latest/page.ts", "run();", 17, 17, "code"],
   ["src/tests/file.ts", "/*\n value();\n*/", 18, 18, "comment"],
   ["src/index.ts", "/* text */ go();", 17, 17, "code"],
   ["src/index.ts", "/*\n text\n*/ go();", 19, 19, "code"],

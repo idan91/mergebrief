@@ -32,7 +32,10 @@ export type RequestIntent = Pick<
 >;
 
 /** What one change group of the brief does. */
-export type RequestGroup = Pick<ChangeGroup, "title" | "summary">;
+export interface RequestGroup extends Pick<ChangeGroup, "title" | "summary"> {
+  /** The files it changes. The packet does not show them; absent when unknown. */
+  readonly files?: readonly string[] | undefined;
+}
 
 /** What the pull request and its ticket say, as the stored brief holds it. */
 export interface ExplanationRequestText {

@@ -5,8 +5,7 @@ import { Button, ButtonSizes } from "@web/components/Button";
 import { GeneratorFields } from "../../GeneratorFields";
 import { FieldColumn } from "../../GeneratorForm/FieldColumn";
 import { ModelInput } from "../../GeneratorForm/ModelInput";
-import type { StoredChoice } from "../../GeneratorForm/types";
-import { PROVIDER_OPTIONS } from "../consts";
+import type { ProviderOption, StoredChoice } from "../../GeneratorForm/types";
 import type { RouteDraft } from "../types";
 import { describeModel, needsCustomAddress } from "../utils";
 import styles from "./ModelChoice.module.scss";
@@ -19,6 +18,7 @@ export interface ModelChoiceProps {
   followsGenerator: boolean;
   /** The route the fields hold while explanations have their own. */
   route: RouteDraft;
+  providerOptions: readonly ProviderOption[];
   invalidModel: boolean;
   onFollow: (followsGenerator: boolean) => void;
   onProvider: (provider: string) => void;
@@ -31,6 +31,7 @@ export function ModelChoice({
   providerAddress,
   followsGenerator,
   route,
+  providerOptions,
   invalidModel,
   onFollow,
   onProvider,
@@ -79,7 +80,7 @@ export function ModelChoice({
         <GeneratorFields
           effort={route.effort}
           provider={route.provider}
-          providerOptions={PROVIDER_OPTIONS}
+          providerOptions={providerOptions}
           onEffort={(effort) => onEdit({ effort })}
           onProvider={onProvider}
         >

@@ -6,7 +6,7 @@ import type { SavedItemTarget } from "types/reviews";
 
 import { useReviewActions } from "../flow/provider";
 import { useReviewSessionActions } from "../provider";
-import type { SessionWriteResult } from "../writes";
+import type { SessionWriteFailure, SessionWriteResult } from "../writes";
 import { buildSavedItemsQueryOptions } from "./queries";
 import type { SavedItemsScope, WireSavedItem } from "./types";
 import { findSavedItem } from "./utils";
@@ -16,10 +16,20 @@ export interface SavedItemWrite {
   pending: boolean;
   /** Why the last write failed; the next one clears it. */
   failed: TranslationKey | undefined;
-  /** Saves the target, and sets its note when one is given. True once both hold. */
+  /** Takes the target's item as the one the words about to be written are for. */
+  startNote: (target: SavedItemTarget) => void;
+  /**
+   * Saves the target, and sets its note when one is given. True once both
+   * hold. A note another tab changed since `startNote` is left as it is.
+   */
   save: (target: SavedItemTarget, note?: string) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
 }
+
+const CHANGED_ELSEWHERE: SessionWriteFailure = {
+  frozen: false,
+  copy: "review.writeError.savedItemChanged",
+};
 
 /** One control's writes, one at a time, each starting from the list the last one left. */
 export function useSavedItemWrite(
@@ -36,11 +46,21 @@ export function useSavedItemWrite(
   const waiting = useRef(0);
   // A create whose reply was lost keeps its id, so trying again cannot save twice.
   const createId = useRef<string>(undefined);
+  // The item as its note was started, or as this control last wrote it.
+  const known = useRef<WireSavedItem>(undefined);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState<TranslationKey>();
 
   function readItems(): readonly WireSavedItem[] | undefined {
     return client.getQueryData(queryKey)?.items;
+  }
+
+  function reportFailure(failure: SessionWriteFailure, unavailable: boolean) {
+    setFailed(failure.copy);
+    // Losing access takes the control away, and its message with it.
+    if (failure.frozen || unavailable || !showsFailure()) {
+      reportWriteFailure(failure);
+    }
   }
 
   async function queueWrite<Value>(write: () => Promise<Value>) {
@@ -80,15 +100,12 @@ export function useSavedItemWrite(
         return landed;
       }
     }
-    setFailed(failure.copy);
-    // Losing access takes the control away, and its message with it.
-    if (failure.frozen || unavailable || !showsFailure()) {
-      reportWriteFailure(failure);
-    }
+    reportFailure(failure, unavailable);
     return undefined;
   }
 
   function storeItem(item: WireSavedItem) {
+    known.current = item;
     client.setQueryData(queryKey, (current) => {
       if (current === undefined) {
         return undefined;
@@ -132,12 +149,23 @@ export function useSavedItemWrite(
     return item;
   }
 
+  function startNote(target: SavedItemTarget) {
+    known.current = findSavedItem(readItems() ?? [], scope, target);
+  }
+
   function save(target: SavedItemTarget, note?: string) {
-    // Leaving the page drops the list before a queued write runs.
-    const known = findSavedItem(readItems() ?? [], scope, target);
     return queueWrite(async () => {
       const items = readItems();
-      const held = items ? findSavedItem(items, scope, target) : known;
+      // Leaving the page drops the list before a queued write runs.
+      const held = items ? findSavedItem(items, scope, target) : known.current;
+      const changedElsewhere =
+        held !== undefined && held.version !== known.current?.version;
+      const overwrites = note !== undefined && note !== (held?.wording ?? "");
+      if (changedElsewhere && overwrites) {
+        reportFailure(CHANGED_ELSEWHERE, false);
+        return false;
+      }
+
       const item = held ?? (await create(target, note ?? ""));
       if (item === undefined) {
         return false;
@@ -184,5 +212,5 @@ export function useSavedItemWrite(
     });
   }
 
-  return { pending, failed, save, remove };
+  return { pending, failed, startNote, save, remove };
 }

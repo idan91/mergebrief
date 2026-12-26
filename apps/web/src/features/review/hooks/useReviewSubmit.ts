@@ -183,13 +183,14 @@ export function useReviewSubmit(
       }
       // Guard against the CURRENT draft, read at click time, the modal's
       // rendered blocked state may lag the keystroke. The guard measures the
-      // exact body the action sends.
+      // exact body the action sends; a check sends none.
+      const checkOnly = preview.previewId === unconfirmedPreviewId;
       const reviewCommentAtClick = getReviewComment();
       const blockedReason = blockedReasonWith(
         reviewCommentAtClick,
         preview.body,
       );
-      if (blockedReason !== undefined) {
+      if (blockedReason !== undefined && !checkOnly) {
         return;
       }
       inFlight.current = true;
@@ -199,7 +200,6 @@ export function useReviewSubmit(
       clickFlowActions.setSubmitNote("");
       // Captured at click time: exactly this set ships, exactly this set flips.
       const drafts = listDraftComments(comments);
-      const checkOnly = preview.previewId === unconfirmedPreviewId;
       const unplacedAtClick = listUnplacedDrafts(unplacedDrafts);
       const draftIds = [...drafts, ...unplacedAtClick].map((draft) => draft.id);
       const briefCurrent = () => currentBriefIdRef.current === briefId;

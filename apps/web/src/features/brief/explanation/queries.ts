@@ -1,9 +1,11 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryFunctionContext } from "@tanstack/react-query";
 import {
   ProductQueryIds,
   EXPECTED_VIEWER_HEADER,
   type ExplanationResult,
 } from "contract";
+import { HttpStatuses } from "types/http";
+import { ApiError } from "@web/data/apiFetch";
 import { request } from "@web/data/request";
 import {
   buildHistorySchema,
@@ -11,7 +13,12 @@ import {
   buildExplanationSchema,
   attemptSchema,
 } from "./schemas";
-import { derivePollInterval, isWaiting } from "./utils";
+import {
+  deriveAutomaticPollInterval,
+  derivePollInterval,
+  isWaiting,
+  lostAccess,
+} from "./utils";
 import type {
   ExplanationAttempt,
   ExplanationScope,
@@ -32,17 +39,44 @@ function buildRead(scope: ExplanationScope, signal: AbortSignal) {
   };
 }
 
+const READ_RETRIES = 2;
+
+/** Any answer below a server error will not change by asking again. */
+export function shouldRetryRead(failures: number, error: Error): boolean {
+  const answered =
+    error instanceof ApiError &&
+    error.status < HttpStatuses.INTERNAL_SERVER_ERROR;
+  return failures < READ_RETRIES && !answered;
+}
+
+type Read<Data> = (signal: AbortSignal) => Promise<Data>;
+
+/** A refusal stands until a read succeeds, so an outage after it never brings the text back. */
+async function readKeepingRefusal<Data>(
+  { client, queryKey, signal }: QueryFunctionContext,
+  read: Read<Data>,
+): Promise<Data> {
+  try {
+    return await read(signal);
+  } catch (error) {
+    const previous = client.getQueryState(queryKey)?.error;
+    throw lostAccess(previous) ? previous : error;
+  }
+}
+
 export function buildExplanationKey(scope: ExplanationScope | undefined) {
   return [ProductQueryIds.READ_EXPLANATION, scope] as const;
 }
 
 export function readExplanation(
   scope: ExplanationScope,
-  signal: AbortSignal,
+  context: QueryFunctionContext,
 ): Promise<ExplanationView> {
   const schema = buildExplanationSchema(scope);
-  const args = buildRead(scope, signal);
-  return request(ProductQueryIds.READ_EXPLANATION, args, schema);
+  return readKeepingRefusal(context, (signal) => {
+    const args = buildRead(scope, signal);
+    return request(ProductQueryIds.READ_EXPLANATION, args, schema);
+  });
 }
 
 export function buildExplanationQueryOptions(scope: ExplanationScope) {
@@ -52,12 +86,10 @@ export function buildExplanationQueryOptions(scope: ExplanationScope) {
     retryOnMount: false,
     refetchOnWindowFocus: "always",
     gcTime: 0,
-    retry: false,
-    queryFn: ({ signal }) => readExplanation(scope, signal),
-    refetchInterval: ({ state }) => {
-      const due = state.data?.awaitsAutomatic === true && !state.error;
-      return due ? derivePollInterval(state.data?.attempt) : false;
-    },
+    retry: shouldRetryRead,
+    queryFn: (context) => readExplanation(scope, context),
+    refetchInterval: ({ state }) =>
+      deriveAutomaticPollInterval(state.data, state.error),
   });
 }
 
@@ -93,6 +125,28 @@ export function buildExplanationStatusQueryOptions(
   });
 }
 
+async function readSavedExplanation(
+  scope: ExplanationScope,
+  signal: AbortSignal,
+): Promise<ExplanationResult | null> {
+  const args = buildRead(scope, signal);
+  const { results } = await request(
+    ProductQueryIds.READ_EXPLANATION_HISTORY,
+    args,
+    buildHistorySchema(scope),
+  );
+  const [newest] = results;
+  if (!newest) {
+    return null;
+  }
+  const { id: resultId } = newest;
+  return request(
+    ProductQueryIds.READ_EXPLANATION_EVIDENCE,
+    { ...args, params: { ...args.params, resultId } },
+    buildEvidenceSchema(scope, resultId),
+  );
+}
+
 /** The newest saved explanation when none is current; `null` when nothing can be read. */
 export function buildSavedExplanationQueryOptions(
   scope: ExplanationScope,
@@ -101,25 +155,11 @@ export function buildSavedExplanationQueryOptions(
   return queryOptions({
     queryKey: [ProductQueryIds.READ_EXPLANATION_HISTORY, scope],
     enabled,
-    retry: false,
+    retry: shouldRetryRead,
     gcTime: 0,
-    queryFn: async ({ signal }): Promise<ExplanationResult | null> => {
-      const args = buildRead(scope, signal);
-      const { results } = await request(
-        ProductQueryIds.READ_EXPLANATION_HISTORY,
-        args,
-        buildHistorySchema(scope),
-      );
-      const [newest] = results;
-      if (!newest) {
-        return null;
-      }
-      const { id: resultId } = newest;
-      return request(
-        ProductQueryIds.READ_EXPLANATION_EVIDENCE,
-        { ...args, params: { ...args.params, resultId } },
-        buildEvidenceSchema(scope, resultId),
-      );
-    },
+    queryFn: (context) =>
+      readKeepingRefusal(context, (signal) =>
+        readSavedExplanation(scope, signal),
+      ),
   });
 }

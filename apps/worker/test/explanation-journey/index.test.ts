@@ -194,8 +194,9 @@ it.skipIf(!url)(
 it.skipIf(!url)(
   "refuses an excessive provider input count before charging or generating",
   async () => {
+    const journey = await openJourney(url);
     const { request, drain, fetch, countCharges, inputs, readAnswers } =
-      await openJourney(url);
+      journey;
     fetch.mockResolvedValueOnce(
       Response.json({
         object: "response.input_tokens",
@@ -210,6 +211,13 @@ it.skipIf(!url)(
     );
     expect(await countCharges()).toBe(0);
     expect(await readAnswers()).toEqual([]);
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({
+        evt: "explanation.skip",
+        attemptId: String(id),
+        reason: "input-count",
+      }),
+    ]);
   },
 );
 
@@ -316,6 +324,50 @@ it.skipIf(!url)(
         allow_fallbacks: false,
       },
     });
+  },
+);
+
+it.skipIf(!url)(
+  "logs why a waiting request could not be prepared again",
+  async () => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    await journey.moveKey("https://llm.example.internal");
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.readFailure(id)).toBe("unavailable");
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({
+        evt: "explanation.skip",
+        attemptId: String(id),
+        reason: "custom-address",
+      }),
+    ]);
+  },
+);
+
+it.skipIf(!url).each(["not-text", "not-a-blob"] as const)(
+  "leaves out only the quote of a file that is %s",
+  async (code) => {
+    const journey = await openJourney(url);
+    const reader = await journey.openReader();
+    if (!reader) {
+      throw new Error("Missing reader");
+    }
+    const { headSha } = journey.inputs;
+    const error = { code, message: "unreadable" };
+    journey.authorize.mockResolvedValue({
+      ...reader,
+      fetchRepoFile: async (file) =>
+        file.ref === headSha
+          ? { ok: false, error }
+          : reader.fetchRepoFile(file),
+    });
+    const { id } = await journey.request();
+    expect(await journey.drain()).toEqual([id]);
+    const [stored] = await journey.readAnswers();
+    expect(stored?.answer.outcomes).toMatchObject([
+      { title: "Prior callers", first: { ref: journey.inputs.mergeBaseSha } },
+    ]);
   },
 );
 

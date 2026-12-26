@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Tx } from "../../db/handle";
+import type { AppDrizzle } from "../../db/handle";
 import { explanationObservation } from "../../schema/explanation";
 import type { BriefRow } from "../artifact-store/types";
 import { MAX_OBSERVATION_LENGTH, RequestSchema } from "./schemas";
@@ -31,14 +31,14 @@ export function describeRequest(body: string) {
 }
 
 export async function captureBriefRequest(
-  tx: Tx,
+  db: AppDrizzle,
   row: BriefRow,
 ): Promise<void> {
   const content = describeRequest(row.body);
   if (!content) {
     return;
   }
-  await tx
+  await db
     .insert(explanationObservation)
     .values({
       installationId: row.installationId,

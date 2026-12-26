@@ -4,6 +4,7 @@ import type { ReviewerRepoClient } from "github";
 import {
   isReviewLeftOpen,
   ReviewAttemptStatuses,
+  ReviewSessionErrorCodes,
   type DeliveredReview,
   type ReviewAttempt,
   type ClaimedReview,
@@ -39,6 +40,10 @@ const UNKNOWN = { ok: false, error: { kind: "submit-unconfirmed" } } as const;
 const NOT_DELIVERED = {
   ok: false,
   error: { kind: "review-not-delivered" },
+} as const;
+const PREVIEW_EXPIRED = {
+  ok: false,
+  error: { kind: "review-preview-expired" },
 } as const;
 const HELD = { ok: false, error: { kind: "pending-review-held" } } as const;
 const ALREADY_DELIVERED = {
@@ -296,6 +301,13 @@ export async function submitReview(
   }
   const reserved = await attempts.claim(key, previewId);
   if (!reserved.ok) {
+    // The store refuses an expired preview and a frozen session alike.
+    if (reserved.error.code === ReviewSessionErrorCodes.SESSION_FROZEN) {
+      const progress = await attempts.progress(key, previewId);
+      if (progress === undefined || progress.requiresNewPreview) {
+        return PREVIEW_EXPIRED;
+      }
+    }
     return {
       ok: false,
       error: { kind: FailureKinds.SESSION_REJECTED, error: reserved.error },

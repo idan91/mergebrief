@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Concerns, Roles } from "brief-core/types";
 import { type BriefChunk } from "../types";
-import {
-  deriveOutsideGroups,
-  resolveSectionFlags,
-  type SectionRegion,
-} from "./section-flags";
+import { resolveSectionFlags, type SectionRegion } from "./section-flags";
 import type { RiskFlag } from "./view-model";
 
 function stubChunk(overrides: Partial<BriefChunk>): BriefChunk {
@@ -116,34 +112,5 @@ describe("resolveSectionFlags", () => {
     expect(
       resolveSectionFlags(FLAGS, CHUNKS, section).map((flag) => flag.id),
     ).toEqual(["f1", "f2"]);
-  });
-});
-
-describe("deriveOutsideGroups", () => {
-  it("keeps touched groups and uncertain removals out of the outside list", () => {
-    const chunks = [
-      stubChunk({
-        changeGroupId: "polling",
-        addedRanges: [{ start: 5, end: 7 }],
-      }),
-      stubChunk({ changeGroupId: "polling", file: "other.ts" }),
-      stubChunk({
-        changeGroupId: "refresh",
-        addedRanges: [{ start: 14, end: 19 }],
-      }),
-      stubChunk({
-        changeGroupId: "uncertain",
-        removedRanges: [{ start: 6, end: 7 }],
-      }),
-    ];
-    const files = [
-      {
-        file: "src/a.ts",
-        addedRanges: [{ start: 6, end: 8 }],
-        removedRanges: [{ start: 14, end: 19 }],
-      },
-    ];
-
-    expect(deriveOutsideGroups(chunks, files)).toEqual(new Set(["refresh"]));
   });
 });

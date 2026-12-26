@@ -54,6 +54,8 @@ export interface ExplanationDeps {
     file: ExplanationFile,
   ): Promise<Result<string | undefined, unknown>>;
   readonly signal?: AbortSignal | undefined;
+  /** When the run around this one stops it, in epoch milliseconds. */
+  readonly deadline?: number | undefined;
   /** Fence by run and original revision. Recheck access on write. Never promote historical results.
    * Keep uncertain reservations until reconciled. Absent usage is unknown. */
   settle(

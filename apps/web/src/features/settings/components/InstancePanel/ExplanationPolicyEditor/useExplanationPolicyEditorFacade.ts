@@ -18,6 +18,8 @@ import {
 } from "../../../queries";
 import { isOperatorOnlyFailure } from "../../../utils";
 import { setExplanationPolicy } from "../../../writes";
+import { canSaveProvider, listProviderOptions } from "../GeneratorForm/utils";
+import { useKeyedProviders } from "../hooks/useKeyedProviders";
 import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "../value-save/consts";
 import {
   RowOutcomeKinds,
@@ -70,6 +72,7 @@ type PolicyRow = RowState<PolicyDraft, ExplanationPolicy>;
  */
 export function useExplanationPolicyEditorFacade({
   generator,
+  generatorProviders,
   revision,
   saver,
   shown,
@@ -81,6 +84,12 @@ export function useExplanationPolicyEditorFacade({
   const client = useQueryClient();
   const options = buildExplanationPolicyQueryOptions();
   const query = useQuery({ ...options, enabled: shown });
+  // The panel reads the config; this only watches whether its last read failed.
+  const config = useQuery({
+    ...buildInstanceConfigQueryOptions(),
+    enabled: false,
+  });
+  const keyed = useKeyedProviders(shown);
   const search = useRepositorySearch(shown);
   const [state, setState] = useState<PolicyRow>(CLEAN_ROW);
   const [sending, setSending] = useState(false);
@@ -93,7 +102,8 @@ export function useExplanationPolicyEditorFacade({
   usePolicySync({ shown, policyRevision, configRevision: revision });
   // A failed read holds nothing: the server refuses a save whose draft began on an older value.
   const outdated = policyRevision !== undefined && policyRevision !== revision;
-  const syncing = outdated && !query.isError;
+  const readFailed = query.isError || config.isError;
+  const syncing = outdated && !readFailed;
   const read: ValueReading<ExplanationPolicy> = {
     value: query.data?.value ?? UNSET_POLICY,
     revision: policyRevision ?? revision,
@@ -163,6 +173,9 @@ export function useExplanationPolicyEditorFacade({
 
   function chooseProvider(provider: string): void {
     if (!isProvider(provider) || provider === draft.route.provider) {
+      return;
+    }
+    if (!canSaveProvider(provider, keyed)) {
       return;
     }
     const { model } = toRouteDraft({ provider });
@@ -301,6 +314,7 @@ export function useExplanationPolicyEditorFacade({
     stale,
     problem:
       outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
+    providerOptions: listProviderOptions(generatorProviders, keyed),
     invalidModel: dirty && isModelInvalid(draft),
     search,
     chooseMode,

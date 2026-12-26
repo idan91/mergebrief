@@ -46,12 +46,16 @@ describe("DefinedTerm", () => {
     expect(term.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("opens on keyboard focus", () => {
+  it("opens on keyboard focus and outlasts the scroll it causes", () => {
     const term = renderTerm();
     vi.spyOn(term, "matches").mockImplementation(
       (selector) => selector === ":focus-visible",
     );
     fireEvent.focus(term);
     expect(screen.getByText(MEANING)).toBeTruthy();
+    fireEvent.scroll(window);
+    expect(screen.getByText(MEANING)).toBeTruthy();
+    fireEvent.blur(term);
+    expect(screen.queryByText(MEANING)).toBeNull();
   });
 });

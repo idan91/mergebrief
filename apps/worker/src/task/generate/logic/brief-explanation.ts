@@ -71,7 +71,13 @@ export async function openExplainedBrief(
   throwOnClaimLost(await projection.advanceRun(target, runId, phase));
   const limit = AbortSignal.any([stop, AbortSignal.timeout(times.limitMs)]);
   const wait = AbortSignal.any([stop, AbortSignal.timeout(times.waitMs)]);
-  const written = explainer.write(buildTarget(context, brief.id), log, limit);
+  const deadline = Date.now() + times.limitMs;
+  const written = explainer.write(
+    buildTarget(context, brief.id),
+    log,
+    limit,
+    deadline,
+  );
   const settled = settleWithin(written, limit, times.stopGraceMs);
   try {
     await waitUntilAborted(settled, wait);

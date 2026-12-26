@@ -18,17 +18,18 @@ import {
   quoteExplanation,
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
-import { and, eq } from "drizzle-orm";
 import { ConnectionStates } from "types/connections";
 import type { Provider } from "types/generator-config";
 import { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 import { internal, type AppDatabase } from "../../db/handle";
-import { explanationObservation } from "../../schema/explanation";
 import type { ExplanationInputs } from "../explanation-request/types";
 import { createArtifactStore } from "../artifact-store";
 import { ObservationKinds } from "../explanation-history/types";
-import { describeRequest } from "../explanation-history/observations";
+import {
+  captureBriefRequest,
+  describeRequest,
+} from "../explanation-history/observations";
 import { createConnectionStore } from "../connections";
 import { createInstanceSettingsStore } from "../instance-settings";
 import { resolveScope } from "../scope";
@@ -110,13 +111,19 @@ async function readComparison(
   };
 }
 
-/** The order the brief page lists them in: its reading order, or as stored without one. */
-function orderGroups({ changeGroups, readingOrder }: BriefRequest) {
+/** In the order the brief page lists them: its reading order, or as stored without one. */
+function readGroups({ changeGroups, readingOrder, chunks }: BriefRequest) {
   const places = new Map(
     readingOrder.map(({ groupId }, place) => [groupId, place]),
   );
   const readPlace = (id: string) => places.get(id) ?? places.size;
-  return changeGroups.toSorted((a, b) => readPlace(a.id) - readPlace(b.id));
+  const ordered = changeGroups.toSorted(
+    (a, b) => readPlace(a.id) - readPlace(b.id),
+  );
+  return ordered.map(({ id, title, summary }) => {
+    const own = chunks.filter(({ changeGroupId }) => changeGroupId === id);
+    return { title, summary, files: own.map(({ file }) => file) };
+  });
 }
 
 async function readDependencies(
@@ -137,32 +144,15 @@ async function readDependencies(
   if (!expected || !stored.success) {
     return undefined;
   }
-  const scope = resolveScope(ctx);
-  const [observed] = await internal(handle)
-    .select({ id: explanationObservation.id })
-    .from(explanationObservation)
-    .where(
-      and(
-        scope.matchesChild(
-          explanationObservation.installationId,
-          explanationObservation.pullRequestId,
-        ),
-        eq(explanationObservation.briefId, briefId),
-        eq(explanationObservation.pullRequestId, pullRequestId),
-        eq(explanationObservation.sourceKey, expected.sourceKey),
-        eq(explanationObservation.sourceVersion, expected.sourceVersion),
-      ),
-    );
-  if (!observed) {
-    return undefined;
-  }
+  // A brief the previous release wrote during an upgrade has no record yet.
+  await captureBriefRequest(internal(handle), row);
   const kind = ObservationKinds.REQUEST;
   const { sourceKey: reference, sourceVersion: version } = expected;
   const { pr, intentCheck } = stored.data;
   const request: ExplanationRequestText = {
     ...pr,
     intent: intentCheck,
-    groups: orderGroups(stored.data),
+    groups: readGroups(stored.data),
   };
   return {
     request,

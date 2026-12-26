@@ -11,7 +11,7 @@ import {
 } from "generators/explanation-body";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { readComparison } from "./comparison";
+import { readComparison, shortenDiff } from "./comparison";
 import { limitGroups, listPictures, renderRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
 import { listTitleChanges } from "./title-changes";
@@ -109,6 +109,18 @@ function measureInput(
   }
 }
 
+/** Without a group whose every file is shortened: no passage could prove what it says. */
+function listShownTitleChanges(
+  { title, groups }: ExplanationPacketInput,
+  hidden: ReadonlySet<string>,
+): readonly number[] {
+  const limited = limitGroups(groups);
+  return listTitleChanges(title, limited).filter((entry) => {
+    const files = limited[entry - 1]?.files ?? [];
+    return !files.length || files.some((file) => !hidden.has(file));
+  });
+}
+
 /** Supply the independent digest from the frozen reader, never from the request. */
 export function buildExplanationPacket(
   input: ExplanationPacketInput,
@@ -125,16 +137,16 @@ export function buildExplanationPacket(
   if (!hasText) {
     return { ok: false, error: PacketFailures.UNSAFE_INPUT };
   }
-  if (!fitsPacketLimits(input)) {
+  const { diff: shownDiff, cuts } = shortenDiff(input);
+  if (!fitsPacketLimits({ ...input, diff: shownDiff })) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
   if (digestText(prompt) !== frozenPromptDigest) {
     return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
   }
   const { baseSha, mergeBaseSha, headSha } = input;
-  const safeDiff = hideUnsafeText(diff);
-  const safeInput = { ...input, diff: safeDiff };
-  const comparison = readComparison(safeInput);
+  const safeInput = { ...input, diff: hideUnsafeText(shownDiff) };
+  const comparison = readComparison(safeInput, cuts);
   if (!comparison) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }
@@ -155,6 +167,7 @@ export function buildExplanationPacket(
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
 
+  const hidden = shortened.map(({ path }) => path);
   const value: Mutable<ExplanationPacket> = {
     baseSha,
     mergeBaseSha,
@@ -162,8 +175,8 @@ export function buildExplanationPacket(
     sourceMap,
     packet,
     pictures: pictures.map(({ key }) => key),
-    shortened: shortened.map(({ path }) => path),
-    titleChanges: listTitleChanges(title, limitGroups(input.groups)),
+    shortened: hidden,
+    titleChanges: listShownTitleChanges(input, new Set(hidden)),
     digest: digestText(packet),
     inputTokens,
   };

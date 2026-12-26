@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import type { RepoView } from "contract";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { buildInboxQueryOptions } from "@web/features/inbox/queries";
+import { InboxStates } from "@web/features/inbox/types";
 import { buildReposQueryOptions } from "../../../../queries";
+import { listRepositoryChoices } from "../utils";
 
 export interface RepositorySearch {
   /** The search text, held by the form so an unfinished search blocks its save. */
@@ -21,9 +24,23 @@ export interface RepositorySearch {
 export function useRepositorySearch(shown: boolean): RepositorySearch {
   const { t } = useTranslation();
   const query = useQuery({ ...buildReposQueryOptions(), enabled: shown });
+  // Only the Inbox names a repository known from a pull request's URL.
+  const inbox = useQuery({
+    ...buildInboxQueryOptions({}),
+    enabled: shown,
+    refetchInterval: false,
+  });
   const [text, setText] = useState("");
   // A list already read stays through a refresh that fails.
-  const repos = query.data?.repos;
+  const installed = query.data?.repos;
+  const pulled =
+    inbox.data?.kind === InboxStates.READY
+      ? inbox.data.page.repositories
+      : undefined;
+  const repos = useMemo(
+    () => listRepositoryChoices(installed, pulled),
+    [installed, pulled],
+  );
   const unread = query.isError && repos === undefined;
 
   function nameRepository(repoId: string): string {

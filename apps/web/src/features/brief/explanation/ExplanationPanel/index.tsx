@@ -26,6 +26,7 @@ export function ExplanationPanel(props: ExplanationPanelProps) {
     result,
     arrived,
     outdated,
+    showOutdatedNote,
     showCard,
     run,
     ask,
@@ -48,7 +49,7 @@ export function ExplanationPanel(props: ExplanationPanelProps) {
       data-explained={explained || undefined}
     >
       {showCard ? <RunCard run={run} outdated={outdated} onAsk={ask} /> : null}
-      {outdated && !showCard ? (
+      {showOutdatedNote ? (
         <p className={styles["outdated"]}>
           {t("explanation.request.outdated")}
         </p>
