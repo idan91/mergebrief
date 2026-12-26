@@ -308,6 +308,34 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
     ],
   }),
   defineCase({
+    operation: "readPendingReviewThreads",
+    call: (client: ReviewerRepoClient) =>
+      client.readPendingReviewThreads({
+        reviewNodeId: "PRR_77",
+        threadIds: ["PRRT_a", "PRRT_b"],
+      }),
+    expected: {
+      otherComments: [],
+      threads: [
+        {
+          path: "src/a.ts",
+          body: "why",
+          subjectType: "line",
+          side: "RIGHT",
+          line: 3,
+          startLine: 1,
+          startSide: "LEFT",
+        },
+        {
+          path: "src/b.ts",
+          body: "rename",
+          subjectType: "file",
+          side: "RIGHT",
+        },
+      ],
+    },
+  }),
+  defineCase({
     operation: "hasPullRequestReviewPublished",
     call: (client: ReviewerRepoClient) =>
       client.hasPullRequestReviewPublished({ prNumber: 7, reviewId: 78n }),

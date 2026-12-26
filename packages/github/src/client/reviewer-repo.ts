@@ -13,6 +13,7 @@ import {
   hasPullRequestReviewPublished,
   listReviewsByAuthor,
 } from "../operations/review-pending";
+import { readPendingReviewThreads } from "../operations/pending-review-threads";
 import { submitPullRequestReview } from "../operations/review-submit";
 import {
   addPullRequestReviewThread,
@@ -27,6 +28,7 @@ type ReviewerReads = Pick<
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "listPendingReviewComments"
+  | "readPendingReviewThreads"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -34,7 +36,7 @@ type ReviewerReads = Pick<
 
 function buildReviewerReads(
   repo: RepositoryRef,
-  { own }: ReviewerRunners,
+  { own, create }: ReviewerRunners,
 ): ReviewerReads {
   return {
     listOpenPullRequests() {
@@ -54,6 +56,13 @@ function buildReviewerReads(
       return own(
         (octokit) => listPendingReviewComments(octokit, reviewNodeId),
         "list pending review comments",
+      );
+    },
+    // Read inside a submit's claim, which an uncapped rate-limit wait outlasts.
+    readPendingReviewThreads(input) {
+      return create(
+        (octokit) => readPendingReviewThreads(octokit, input),
+        "read pending review threads",
       );
     },
     hasPullRequestReviewPublished(review) {

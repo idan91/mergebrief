@@ -381,27 +381,67 @@ describe("addPullRequestReviewThreads", () => {
       headers: { "retry-after": "1" },
       body: { message: "You have exceeded a secondary rate limit" },
     };
+    const SPENT_LIMIT = {
+      status: 403,
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) - 5),
+      },
+      body: { message: "API rate limit exceeded" },
+    };
+    const UNTIMED_LIMIT = { ...SECONDARY_LIMIT, headers: {} };
+
+    interface StubbedAnswer {
+      readonly status: number;
+      readonly headers: Record<string, string>;
+      readonly body: unknown;
+    }
+
+    function stubAnswer({ status, headers, body }: StubbedAnswer) {
+      const answerHeaders = { "content-type": "application/json", ...headers };
+      return vi.fn(
+        async () =>
+          new Response(JSON.stringify(body), {
+            status,
+            headers: answerHeaders,
+          }),
+      );
+    }
+
+    /** A token of its own, so no test waits in another's queue. */
+    function buildThrottledOctokit(fetchImpl: typeof fetch): Octokit {
+      const token = `ghu_${crypto.randomUUID()}`;
+      return createUserOctokit(token, { retry: false, fetch: fetchImpl });
+    }
 
     it.each([
       { limit: "a primary limit", answer: LIMITED_PART_WAY },
       { limit: "a secondary limit", answer: SECONDARY_LIMIT },
-    ])("sends the threads once on $limit", async ({ limit, answer }) => {
-      const fetchImpl = vi.fn(
-        async () =>
-          new Response(JSON.stringify(answer.body), {
-            status: answer.status,
-            headers: { "content-type": "application/json", ...answer.headers },
-          }),
-      );
-      const octokit = createUserOctokit(`ghu_${limit}`, {
-        retry: false,
-        fetch: fetchImpl,
-      });
+    ])("sends the threads once on $limit", async ({ answer }) => {
+      const fetchImpl = stubAnswer(answer);
+      const octokit = buildThrottledOctokit(fetchImpl);
 
       const result = await addPullRequestReviewThreads(octokit, INPUTS);
 
       expect(result.ok).toBe(false);
       expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      { limit: "retry-after", answer: SECONDARY_LIMIT, seconds: 1 },
+      { limit: "the reset", answer: SPENT_LIMIT, seconds: 1 },
+      { limit: "nothing", answer: UNTIMED_LIMIT, seconds: undefined },
+    ])("passes on the wait $limit names", async ({ answer, seconds }) => {
+      const octokit = buildThrottledOctokit(stubAnswer(answer));
+
+      const result = await addPullRequestReviewThreads(octokit, INPUTS);
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: GitHubApiErrorCodes.RATE_LIMITED },
+      });
+      const wait = !result.ok && result.error.retryAfterSeconds;
+      expect(wait).toBe(seconds);
     });
   });
 });

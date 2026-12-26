@@ -1,10 +1,15 @@
 import { HttpStatuses } from "types/http";
+import { ReviewCommentSides } from "types/conversation";
 import type { Mutable } from "types/utils";
 import type { ReviewerRepoClient } from "../client/types";
 import { GitHubApiErrorCodes } from "../errors";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { PullRequestReviewStates } from "../operations/review";
-import type { AuthoredReview } from "../operations/review-pending";
+import type { PendingReviewThread } from "../operations/pending-review-threads";
+import type {
+  AuthoredReview,
+  PendingReviewComment,
+} from "../operations/review-pending";
 import type {
   AddReviewThreadInput,
   ReviewThread,
@@ -17,7 +22,7 @@ import {
 } from "./repo-reader";
 import { buildReviewerMentionReads } from "./reviewer-mentions";
 import type { FakeRunner } from "./runners";
-import type { FakeReview } from "./types";
+import type { FakeReview, FakeReviewThread } from "./types";
 import {
   answerAnchorRejected,
   answerNotFound,
@@ -88,6 +93,18 @@ function shapeAuthoredReview(review: FakeReview): AuthoredReview {
   return authored;
 }
 
+function shapePendingComment({
+  input,
+}: FakeReviewThread): PendingReviewComment {
+  return { path: input.path, body: input.body };
+}
+
+/** GitHub names the side of every thread, a file comment's included. */
+function shapePendingThread(thread: AddReviewThreadInput): PendingReviewThread {
+  const { reviewNodeId: _reviewNodeId, ...held } = thread;
+  return { side: ReviewCommentSides.RIGHT, ...held };
+}
+
 /** `undefined` when GitHub rejects the anchor. */
 function attachThread(
   world: FakeWorld,
@@ -97,10 +114,10 @@ function attachThread(
   if (pull.rejectedAnchorPaths.has(thread.path)) {
     return undefined;
   }
-  const { path, body } = thread;
-  const comments = [...(review.comments ?? []), { path, body }];
-  replaceReview({ pull, review }, { ...review, comments });
-  return { threadId: `PRRT_${world.claimId("THREAD")}` };
+  const threadId = `PRRT_${world.claimId("THREAD")}`;
+  const threads = [...(review.threads ?? []), { threadId, input: thread }];
+  replaceReview({ pull, review }, { ...review, threads });
+  return { threadId };
 }
 
 /** A review GitHub opens around a single comment or a reply. */
@@ -120,6 +137,7 @@ type ReviewerReads = Pick<
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "listPendingReviewComments"
+  | "readPendingReviewThreads"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -163,7 +181,28 @@ function buildReviewerReads(
           if (match === undefined) {
             return answerNotFound("list pending review comments");
           }
-          return answerOk(match.review.comments ?? []);
+          const { comments = [], threads = [] } = match.review;
+          return answerOk([...comments, ...threads.map(shapePendingComment)]);
+        },
+      });
+    },
+    readPendingReviewThreads(input) {
+      return run({
+        operation: "readPendingReviewThreads",
+        input,
+        answer: () => {
+          const match = findPendingByNodeId(world, repo, input.reviewNodeId);
+          if (match === undefined) {
+            return answerNotFound("read pending review threads");
+          }
+          const { comments = [], threads = [] } = match.review;
+          const asked = new Set(input.threadIds);
+          const own = threads.filter(({ threadId }) => asked.has(threadId));
+          const rest = threads.filter(({ threadId }) => !asked.has(threadId));
+          return answerOk({
+            threads: own.map((thread) => shapePendingThread(thread.input)),
+            otherComments: [...comments, ...rest.map(shapePendingComment)],
+          });
         },
       });
     },

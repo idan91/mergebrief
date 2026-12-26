@@ -8,6 +8,7 @@ import {
   GitHubApiErrorCodes,
   hasOnlyGraphqlErrorType,
   mapGraphqlError,
+  readRetryAfterSeconds,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -223,6 +224,17 @@ function readThreadOutcomes(
   return { ok: true, value: outcomes };
 }
 
+/** octokit waits out no rate limit here, so the wait GitHub named goes along. */
+function shapeThreadsFailure(error: unknown): GitHubApiError {
+  const failure = mapGraphqlError(error, CONTEXT);
+  const retryAfterSeconds = readRetryAfterSeconds(error);
+  const isRateLimited = failure.code === GitHubApiErrorCodes.RATE_LIMITED;
+  if (!isRateLimited || retryAfterSeconds === undefined) {
+    return failure;
+  }
+  return { ...failure, retryAfterSeconds };
+}
+
 /**
  * Attach several threads to one pending review in one request, which GitHub
  * runs in order. A failure says nothing about which of them landed, so the
@@ -251,7 +263,7 @@ export async function addPullRequestReviewThreads(
   } catch (error) {
     const rejections = readRejectedAnchors(error);
     if (rejections === undefined) {
-      return { ok: false, error: mapGraphqlError(error, CONTEXT) };
+      return { ok: false, error: shapeThreadsFailure(error) };
     }
     answer = rejections;
   }

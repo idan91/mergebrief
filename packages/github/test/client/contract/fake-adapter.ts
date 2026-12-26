@@ -76,9 +76,29 @@ const PENDING_REVIEW: FakeReview = {
   state: "PENDING",
   body: "",
   authorId: AUTHOR_ID,
-  comments: [
-    { path: "src/a.ts", body: "why" },
-    { path: "src/b.ts", body: "rename" },
+  threads: [
+    {
+      threadId: "PRRT_a",
+      input: {
+        reviewNodeId: "PRR_77",
+        subjectType: "line",
+        path: "src/a.ts",
+        body: "why",
+        side: "RIGHT",
+        line: 3,
+        startLine: 1,
+        startSide: "LEFT",
+      },
+    },
+    {
+      threadId: "PRRT_b",
+      input: {
+        reviewNodeId: "PRR_77",
+        subjectType: "file",
+        path: "src/b.ts",
+        body: "rename",
+      },
+    },
   ],
 };
 
