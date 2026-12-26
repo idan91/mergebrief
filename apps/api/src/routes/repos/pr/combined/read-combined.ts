@@ -4,6 +4,8 @@ import {
   type CombinedResult,
 } from "contract";
 import {
+  createCombinedRequests,
+  type CombinedStatus,
   createCombinedHistory,
   ObservationKinds,
   type ObservationIdentity,
@@ -71,4 +73,18 @@ export function shapeCombined(
     return { state: CombinedViewStates.HISTORICAL, enabled, canRequest };
   }
   return { state: CombinedViewStates.CURRENT, enabled, canRequest, result };
+}
+
+export async function readAttempt(
+  ctx: CombinedContext,
+  access: PullRequestAccess,
+  reading: CombinedReading,
+  id: bigint,
+): Promise<CombinedStatus | undefined> {
+  if (!reading.policy?.display) {
+    return undefined;
+  }
+  const requests = createCombinedRequests(ctx.handle, access.rowScope);
+  const check = createSourceCheck(ctx, access, reading);
+  return requests.status(reading.target, id, check);
 }

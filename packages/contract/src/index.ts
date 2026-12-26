@@ -348,6 +348,8 @@ export type { AuthSessionResponse, ViewerView } from "./viewer";
 export {
   CombinedViewStates,
   type CombinedViewState,
+  type CombinedEstimateResponse,
+  type CombinedAttemptResponse,
   type CombinedSource,
   type CombinedResultSummary,
   type CombinedHistoryResponse,

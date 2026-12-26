@@ -21,6 +21,8 @@ export const ProductQueryIds = {
   READ_COMBINED: "read-combined",
   READ_COMBINED_HISTORY: "read-combined-history",
   READ_COMBINED_EVIDENCE: "read-combined-evidence",
+  ESTIMATE_COMBINED: "estimate-combined",
+  READ_COMBINED_REQUEST: "read-combined-request",
   READ_SHARED_SPAN: "read-shared-span",
   READ_PULL: "read-pull",
   READ_GENERATION_CLAIMS: "read-generation-claims",

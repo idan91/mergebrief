@@ -271,6 +271,8 @@ const EXPECTED_POLICY = {
   [ProductQueryIds.READ_COMBINED]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_COMBINED_HISTORY]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_COMBINED_EVIDENCE]: ["requiresStoredPullRequest"],
+  [ProductQueryIds.ESTIMATE_COMBINED]: ["requiresStoredPullRequest"],
+  [ProductQueryIds.READ_COMBINED_REQUEST]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_SHARED_REVIEWS]: ["requiresStoredPullRequest"],
   [ProductActionIds.PREVIEW_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.CONFIRM_REVIEW]: ["requiresStoredPullRequest"],

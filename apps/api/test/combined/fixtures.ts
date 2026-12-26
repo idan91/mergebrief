@@ -3,7 +3,11 @@ import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { PrStates } from "types/pull-requests";
 import { PR_NUMBER, REPO_SLUG, brandRepoId, hashSha256Hex } from "../fixtures";
 import type { SharedPglite } from "../shared-pglite";
+import { randomUUID } from "node:crypto";
 import {
+  createCombinedHistory,
+  createCombinedRequests,
+  type GrantRowId,
   createArtifactStore,
   createTenantRepository,
   type HistoryTarget,
@@ -13,18 +17,23 @@ import {
 } from "persistence";
 import { CTX, REVIEWER, REPO_ID } from "../session/fixtures";
 
-const caps = { runs: 2, tokens: 10000, micros: 500 };
+const caps = { runs: 2, tokens: 500000, micros: 100000 };
 const policy = {
   display: true,
   initial: true,
   updates: false,
-  route: { provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
+  route: {
+    provider: "openai",
+    model: "gpt-6.3-astra",
+    effort: "medium",
+  } as const,
   limits: {
-    inputTokens: 6000,
+    inputTokens: 100000,
     outputTokens: 4000,
-    totalTokens: 10000,
+    totalTokens: 104000,
     timeoutMs: 15000,
   },
+  tariff: { inputMicrosPerMillion: 30000, outputMicrosPerMillion: 30000 },
   answerTokens: 2000,
   reasoningTokens: 2000,
   allowUnpricedSubscription: false,
@@ -36,6 +45,19 @@ const policy = {
     provider: caps,
   },
 };
+
+export const verifiedRoute = {
+  transport: {
+    ...policy.route,
+    limits: policy.limits,
+    singleAttempt: true,
+    inclusiveOutput: true,
+    hardDeadline: true,
+    subscription: false,
+  },
+  framingTokens: 10,
+  enforcesInputLimit: true,
+} as const;
 
 export async function enableCombined(
   handle: AppDatabase,
@@ -168,4 +190,51 @@ export async function pushRevision(handle: AppDatabase): Promise<void> {
     ...pull,
     liveRead: { readAt: new Date(), headSha: "c".repeat(40) },
   });
+}
+
+export async function seedAttempt(
+  handle: AppDatabase,
+  target: HistoryTarget,
+  grantId: GrantRowId,
+  discussion = false,
+): Promise<string> {
+  const history = createCombinedHistory(handle, CTX);
+  if (discussion) {
+    await history.observeDiscussion(
+      { pullRequestId: target.pullRequestId, baseSha, headSha },
+      [{ reference: "review:5", text: "Private source", limited: false }],
+    );
+  }
+  const observations = await history.observations(target, async () => true);
+  const sources = observations.map(({ kind, reference, version }) => ({
+    kind,
+    reference,
+    version,
+  }));
+  const requests = createCombinedRequests(handle, CTX, {
+    consumerAvailable: true,
+  });
+  const receipt = await requests.request({
+    ...target,
+    reviewerId: REVIEWER,
+    grantId,
+    credential: { channel: "cookie", id: 1n },
+    expiresAt: new Date("2099-01-01"),
+    inputs: {
+      ...provenance,
+      baseSha,
+      headSha,
+      sources,
+      settingsRevision: "1",
+      connectionId: randomUUID(),
+      inputTokens: 123,
+      maxOutputTokens: 4000,
+      timeoutMs: 15000,
+      update: false,
+    },
+  });
+  if (!receipt.ok) {
+    throw new Error(receipt.error);
+  }
+  return String(receipt.value.id);
 }

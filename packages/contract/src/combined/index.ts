@@ -1,3 +1,4 @@
+import type { CombinedAttemptState } from "types/combined";
 import type {
   CombinedResult,
   CombinedResultSummary,
@@ -16,6 +17,7 @@ export interface CombinedResponse {
   readonly enabled: boolean;
   readonly canRequest: boolean;
   readonly result?: CombinedResult;
+  readonly attempt?: CombinedAttemptResponse;
   readonly limitation?: string;
 }
 
@@ -25,4 +27,23 @@ export interface CombinedHistoryResponse {
 
 export interface CombinedEvidenceResponse extends Omit<CombinedResult, "id"> {
   readonly resultId: string;
+}
+
+export type CombinedEstimateResponse =
+  | { readonly available: false; readonly reason: string }
+  | {
+      readonly available: true;
+      readonly quoteId: string;
+      readonly expiresAt: string;
+      readonly inputTokens: number;
+      readonly maxOutputTokens: number;
+      readonly reservedMicros?: number;
+    };
+
+export interface CombinedAttemptResponse {
+  readonly id: string;
+  readonly state: CombinedAttemptState;
+  readonly startedAt: string;
+  readonly elapsedMs?: number;
+  readonly reason?: string;
 }

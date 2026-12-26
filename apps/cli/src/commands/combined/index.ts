@@ -67,6 +67,9 @@ export function registerCombinedCommands(
         if (id === ProductQueryIds.READ_COMBINED_EVIDENCE) {
           const { result } = command.opts<{ result: string }>();
           path = buildRequestPath(id, { ...params, resultId: result }, span);
+        } else if (id === ProductQueryIds.READ_COMBINED_REQUEST) {
+          const { attempt } = command.opts<{ attempt: string }>();
+          path = buildRequestPath(id, { ...params, id: attempt }, span);
         } else {
           path = buildRequestPath(id, params, span);
         }
@@ -94,5 +97,19 @@ export function registerCombinedCommands(
     "--result <id>",
     "result ID from show or history",
     createIdParser("--result"),
+  );
+  addCommand(
+    "estimate",
+    "check limits and get a quote without starting a request",
+    ProductQueryIds.ESTIMATE_COMBINED,
+  );
+  addCommand(
+    "status",
+    "check an attempt",
+    ProductQueryIds.READ_COMBINED_REQUEST,
+  ).requiredOption(
+    "--attempt <id>",
+    "attempt ID from request",
+    createIdParser("--attempt"),
   );
 }

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, inArray, or } from "drizzle-orm";
+import type { Mutable } from "types/utils";
 import { CombinedAttemptStates } from "types/combined";
 import {
   internal,
@@ -10,6 +11,7 @@ import {
 } from "../../db/handle";
 import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
+import { CombinedCompletionReasons } from "../combined-completion/types";
 import { checkRequest, readSourceIds } from "./eligibility";
 import { addCombinedJob } from "../queue";
 import { resolveScope, type RowScope } from "../scope";
@@ -23,6 +25,7 @@ import {
 import {
   CombinedRequestDispositions,
   CombinedRequestErrors,
+  type CombinedStatus,
   type CombinedQueueOptions,
   type CombinedRequestInput,
   type CombinedRequests,
@@ -64,6 +67,8 @@ export async function readAttempt(
   const [row] = await db
     .select({
       ...statusColumns,
+      failure: combinedAttempt.failure,
+      completedAt: combinedAttempt.completedAt,
       requestKey: combinedAttempt.requestKey,
       reviewerId: combinedAttempt.reviewerId,
       pullRequestId: combinedAttempt.pullRequestId,
@@ -85,8 +90,12 @@ export async function readAttempt(
     return undefined;
   }
   const { grantId, expiresAt, inputs } = parsed.data;
-  const request = {
-    ...row,
+  const { failure, completedAt, ...fields } = row;
+  const reason = Object.values(CombinedCompletionReasons).find(
+    (item) => item === failure,
+  );
+  const request: Mutable<StoredCombinedRequest> = {
+    ...fields,
     ctx: scope.ctx,
     repoSlug: row.repoSlug ?? undefined,
     grantId,
@@ -95,6 +104,12 @@ export async function readAttempt(
     expiresAt: new Date(expiresAt),
     inputs,
   };
+  if (completedAt) {
+    request.finishedAt = completedAt;
+  }
+  if (reason) {
+    request.reason = reason;
+  }
   const expectedKey = deriveRequestKey(scope, request);
   if (expectedKey !== row.requestKey) {
     return undefined;
@@ -213,7 +228,15 @@ export function createCombinedRequests(
       ) {
         return undefined;
       }
-      return { id, state: row.state, startedAt: row.startedAt };
+      const { state, startedAt, reason, finishedAt } = row;
+      const status: Mutable<CombinedStatus> = { id, state, startedAt };
+      if (reason) {
+        status.reason = reason;
+      }
+      if (finishedAt) {
+        status.finishedAt = finishedAt;
+      }
+      return status;
     },
     async request(input) {
       if (!options?.consumerAvailable) {

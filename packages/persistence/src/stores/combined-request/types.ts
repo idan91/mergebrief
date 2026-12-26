@@ -44,6 +44,8 @@ export type CombinedRequestDisposition = ValueOf<
 export interface CombinedStatus {
   readonly id: bigint;
   readonly state: CombinedAttemptState;
+  readonly finishedAt?: Date;
+  readonly reason?: string;
   readonly startedAt: Date;
 }
 
