@@ -13,12 +13,12 @@ export function isReceiptSection(value: string): value is ReceiptSection {
 /** Open risks lead when there are any, since they are what a reviewer acts on. */
 export function pickFirstSection(
   openRisks: number,
-  hasSignature: boolean,
+  hasOrigin: boolean,
 ): ReceiptSection {
-  if (openRisks > 0 || !hasSignature) {
+  if (openRisks > 0 || !hasOrigin) {
     return ReceiptSections.RISKS;
   }
-  return ReceiptSections.SIGNATURE;
+  return ReceiptSections.ORIGIN;
 }
 
 /** The risk groups worth a heading: open first, empty ones dropped. */

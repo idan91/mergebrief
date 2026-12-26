@@ -1,0 +1,18 @@
+@use "functions";
+@use "mixins";
+
+// Drawn small, with a touch-sized area around it. Rows of these keep 8px
+// between them, so two areas meet and never overlap.
+@mixin action {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: functions.to-rem(32px);
+  white-space: normal;
+  touch-action: manipulation;
+
+  @media (pointer: coarse) {
+    min-block-size: functions.to-rem(36px);
+
+    @include mixins.hit-area(44px);
+  }
+}

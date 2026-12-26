@@ -46,7 +46,7 @@ export function requireNarrativeSpan(
   return { prevHead, head };
 }
 
-async function passthroughGet(
+export async function passthroughGet(
   client: ApiClient,
   path: string,
   io: CommandIo,

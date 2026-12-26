@@ -4,6 +4,7 @@
 // an owner row, and the reply and the review submit through the reviewer
 // binding; the gate still answers over `fetch`. The github suite owns the
 // wire-to-domain mapping.
+import { EXPECTED_VIEWER_HEADER, type PreviewReviewResponse } from "contract";
 import type { PrConversation } from "github";
 import {
   CredentialKinds,
@@ -40,6 +41,7 @@ import { spyPullRequestLookups } from "./pull-request-lookups";
 import {
   ROTATED_ACCESS_TOKEN,
   arrangeFakePullRequest,
+  makeFakePullRequestInfo,
   arrangeFakeRepository,
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
@@ -268,6 +270,7 @@ async function postReply(
 ): Promise<Response> {
   const headers: Record<string, string> = {
     ...SAME_ORIGIN_HEADERS,
+    [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
     "content-type": "application/json",
   };
 
@@ -326,6 +329,27 @@ describe("conversation surface", () => {
   }
 
   describe("GET conversation on an Installation row", () => {
+    it("stores nothing of the discussion it reads", async () => {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      const repo = createTenantRepository(harness.handle, CTX);
+      await repo.pullRequests.upsert({
+        repoId: brandRepoId(BigInt(REPO_ID)),
+        prNumber: PR_NUMBER,
+        repoSlug: REPO_SLUG,
+        state: PrStates.OPEN,
+        baseSha: BASE_SHA,
+        liveRead: { readAt: new Date(), headSha: HEAD_SHA },
+      });
+      await seedBrief(harness.handle, false);
+      const res = await getConversation(makeApp(), cookie);
+      expect(res.status).toBe(200);
+      const stored = await harness.raw(
+        "select source_key from explanation_observation where source_key <> 'request'",
+      );
+      expect(stored).toEqual([]);
+    });
+
     it("returns no-store conversation data on the App with one row read", async () => {
       arrangeFakeGate(fake, { repoId: REPO_ID });
       const { cookie } = await seedSignIn(harness.handle, kp);
@@ -921,17 +945,28 @@ describe("conversation surface", () => {
       const app = makeApp();
       await getConversation(app, cookie);
       expect(listConversationReads(fake)).toHaveLength(1);
-      const submitted = await app.request(
-        `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review?base=${BASE_SHA}&head=${HEAD_SHA}`,
-        {
-          method: "POST",
-          headers: {
-            ...SAME_ORIGIN_HEADERS,
-            "content-type": "application/json",
-            cookie: `__Host-mergebrief_session=${cookie}`,
-          },
-          body: JSON.stringify({ outcome: "approve" }),
+      arrangeFakePullRequest(fake, {
+        repoId: REPO_ID,
+        info: {
+          ...makeFakePullRequestInfo({ repoId: REPO_ID }),
+          headSha: HEAD_SHA,
+          authorLogin: "author",
         },
+      });
+      const root = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review`;
+      const span = `?base=${BASE_SHA}&head=${HEAD_SHA}`;
+      const preview = await postReply(
+        app,
+        cookie,
+        { outcome: "approve" },
+        `${root}/preview${span}`,
+      );
+      const { previewId } = (await preview.json()) as PreviewReviewResponse;
+      const submitted = await postReply(
+        app,
+        cookie,
+        { previewId },
+        `${root}/confirm${span}`,
       );
       expect(submitted.status).toBe(201);
       await getConversation(app, cookie);

@@ -33,7 +33,9 @@ describe("settings.yaml validation", () => {
     );
     expect(result.settings?.triggerConditions).toEqual({
       off: false,
-      all: [{ kind: "labels", value: ["needs-brief"] }],
+      all: [
+        { kind: "labels", value: { include: ["needs-brief"], exclude: [] } },
+      ],
       any: [],
       dropped: [],
     });

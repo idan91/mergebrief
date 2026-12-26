@@ -53,6 +53,10 @@ export const URL_PASSWORD = new RegExp(
 export const TOKEN_PREFIX =
   /gh[pousr]_|github_pat_|gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-|xox[abcdeprs]-|xapp-|[rs]k_live_|npm_|sk-|AKIA|ASIA|AIza|eyJ/y;
 
+/** The end of each format below whose length is fixed; a longer format takes the glued word in. */
+export const FIXED_TOKEN_END =
+  /(?<=npm_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{48}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{35})/y;
+
 /** A URL password git cut at the end of a hunk header, before its `@`; an all-digit run is a port. */
 export const TRUNCATED_URL_PASSWORD = new RegExp(
   String.raw`(?<=^|[^A-Za-z0-9+.-]|${ESCAPE_BEFORE_TOKEN})([A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s/?#@:"'\x60]*:)(?!\d+$)([^\s/?#"'\x60@]+)$`,

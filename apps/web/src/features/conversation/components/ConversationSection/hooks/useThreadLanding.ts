@@ -1,6 +1,11 @@
+import {
+  REVISION_JUMP_ATTRIBUTE,
+  restoreReviewControl,
+} from "@web/utils/review-return";
 import { useEffect, useRef, useState } from "react";
 
 import { prefersReducedMotion } from "@web/utils/motion";
+import type { ThreadRevisionJump } from "../../../wiring";
 import type { PrConversation } from "../../../types";
 import type { DigestGroup } from "../../../utils/digest";
 import type { DigestDisclosure } from "./useDigestDisclosure";
@@ -20,6 +25,7 @@ export const SECTION_THREAD_ATTRIBUTE = "data-conversation-section-thread";
 export interface ThreadLandingInput {
   /** The thread a link names, if any. */
   focusThreadId: number | undefined;
+  returnTo?: ThreadRevisionJump["returnTo"];
   open: boolean;
   conversation: PrConversation | undefined;
   digest: readonly DigestGroup[];
@@ -61,7 +67,7 @@ interface ThreadLanding {
 }
 export function useThreadLanding(input: ThreadLandingInput): ThreadLanding {
   const { focusThreadId, open, conversation, digest } = input;
-  const { revealThread, beginSmoothScroll } = input;
+  const { revealThread, beginSmoothScroll, returnTo } = input;
   const landedThreadRef = useRef<number | undefined>(undefined);
   const [landingRequest, setLandingRequest] = useState(0);
 
@@ -75,26 +81,43 @@ export function useThreadLanding(input: ThreadLandingInput): ThreadLanding {
     revealThread(focusThreadId, digest);
 
     let frames = LANDING_FRAME_BUDGET;
+    let frame = 0;
     const land = () => {
       const row = document.querySelector<HTMLElement>(
         `[${SECTION_THREAD_ATTRIBUTE}="${focusThreadId}"]`,
       );
       if (row !== null) {
-        landedThreadRef.current = focusThreadId;
-        landOnRow(row, beginSmoothScroll);
-        return;
+        if (returnTo?.threadId === focusThreadId) {
+          const button = row.querySelector<HTMLElement>(
+            `[${REVISION_JUMP_ATTRIBUTE}]`,
+          );
+          if (
+            button?.dataset["revisionAnchor"] === returnTo.anchor &&
+            button.dataset["revisionJump"] === String(focusThreadId)
+          ) {
+            landedThreadRef.current = focusThreadId;
+            restoreReviewControl(button, returnTo.top);
+            return;
+          }
+        } else {
+          landedThreadRef.current = focusThreadId;
+          landOnRow(row, beginSmoothScroll);
+          return;
+        }
       }
       frames -= 1;
       if (frames > 0) {
-        window.requestAnimationFrame(land);
+        frame = window.requestAnimationFrame(land);
       }
     };
-    window.requestAnimationFrame(land);
+    frame = window.requestAnimationFrame(land);
+    return () => window.cancelAnimationFrame(frame);
   }, [
     conversation,
     digest,
     focusThreadId,
     open,
+    returnTo,
     landingRequest,
     beginSmoothScroll,
     revealThread,

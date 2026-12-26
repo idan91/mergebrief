@@ -592,6 +592,158 @@ async function findTriggerOnDemandRefusal(
   return undefined;
 }
 
+/** A Generate click no run has acted on yet: a click resets the claims, and every run claims first. */
+function isGenerateRequestUnused(row: GenerationRow): boolean {
+  const waiting = row.status === GenerationStatuses.PENDING && row.claims === 0;
+  return waiting && row.generateRequestedAt !== null;
+}
+
+/** `triggerGeneration`, on a transaction the caller opened. */
+async function applyTrigger(
+  tx: IngestTransaction,
+  scope: RowScope,
+  input: TriggerGenerationInput,
+): Promise<IngestOutcome> {
+  const debounceSeconds = input.debounceSeconds ?? DEFAULT_DEBOUNCE_SECONDS;
+  // 1. A stale trigger (redelivery, review on a closed PR) writes
+  // `state: open` too and must not resurrect a closed/merged PR: on
+  // conflict the stored terminal lifecycle wins unless `reopened`. The
+  // url-box world never preserves: its state comes from a LIVE GitHub
+  // read, and briefing a merged PR is that door's primary use.
+  const preserveTerminal = scope.ownerUserId === null && input.reopen !== true;
+  const upserted = await upsertPullRequestRow(
+    tx,
+    scope,
+    input.pullRequest,
+    preserveTerminal,
+  );
+  if (!upserted.applied) {
+    return { pullRequest: upserted.row, applied: false, queued: false };
+  }
+  // Only an event the updated_at guard ordered may clear the head: a
+  // review event carries no timestamp, so a late one says nothing new.
+  // The same holds for naming the current push: an ordered event or a
+  // live read names it, a review may carry a head the PR has left.
+  const ordered = input.pullRequest.githubUpdatedAt !== undefined;
+  const namesCurrentHead = ordered || input.pullRequest.liveRead !== undefined;
+  let prRow = upserted.row;
+  if (ordered) {
+    prRow = await clearLiveHeadStamp(tx, scope, prRow, input.headSha);
+  }
+
+  // Terminal preserved → the trigger was stale. Stop here: projecting a
+  // `pending` generation row and scheduling the job for a closed/merged PR
+  // would leave a forever-pending row and dead work (there is nothing to
+  // generate for). The PR upsert above still refreshed repo_slug.
+  if (
+    preserveTerminal &&
+    (prRow.state === PrStates.CLOSED || prRow.state === PrStates.MERGED)
+  ) {
+    return { pullRequest: prRow, applied: true, queued: false };
+  }
+
+  // A review carries a head the PR may have left: it counts for the head
+  // the PR is on, or its job would replace that head's and strand it.
+  const trigger = namesCurrentHead
+    ? input
+    : await pinLateTriggerToCurrentHead(tx, scope, prRow.id, input);
+
+  // 1a. A brief for the pair covers the event. Work the brief leaves
+  // undone, named by the event or owed to a checkpointed reviewer, still
+  // queues a job, with no projection write beyond naming the head as the
+  // one last triggered: a run over a stored brief never touches the row.
+  const storedBrief = await findStoredBrief(tx, scope, prRow, trigger.headSha);
+  if (storedBrief !== undefined) {
+    if (namesCurrentHead) {
+      await stampBriefTriggered(tx, scope, prRow.id, trigger.headSha);
+    }
+    const owesWork =
+      namesUncoveredWork(trigger) ||
+      (await owesCheckpointDelta(tx, scope, prRow.id, trigger.headSha));
+    if (!owesWork) {
+      return {
+        pullRequest: prRow,
+        applied: true,
+        queued: false,
+        coveredBy: storedBrief,
+      };
+    }
+  }
+
+  // 1b. The regeneration window applies only when a prior brief for this
+  // PR SUCCEEDED, checked on THIS tx so the read and the enqueue can't
+  // interleave with another trigger's projection write. Must run before
+  // step 2, which upserts the current head's own (pending) row.
+  let effectiveDebounceSeconds = debounceSeconds;
+  if (input.regenerationDebounceSeconds !== undefined) {
+    const prior = await tx
+      .select({ id: generation.id })
+      .from(generation)
+      .where(
+        and(
+          scope.matchesChild(
+            generation.installationId,
+            generation.pullRequestId,
+          ),
+          eq(generation.pullRequestId, prRow.id),
+          eq(generation.kind, GenerationKinds.BRIEF),
+          eq(generation.status, GenerationStatuses.SUCCEEDED),
+        ),
+      )
+      .limit(1);
+    if (prior.length > 0) {
+      effectiveDebounceSeconds = input.regenerationDebounceSeconds;
+    }
+  }
+
+  // 2. Project the brief generation as `pending`, or `awaiting-trigger`
+  // while the PR owes an approval. An in-flight head is never
+  // re-enqueued, refreshRunAt included: under N slots a fresh job for
+  // the same head would run beside the live one. The live run re-reads
+  // draft state before its ready Entry instead. A gated trigger on a head that
+  // already has a row keeps it, and queues a job only while that row
+  // still waits for one, so a failed head keeps its failure.
+  const value: Mutable<IngestOutcome> = {
+    pullRequest: prRow,
+    applied: true,
+    queued: false,
+  };
+  if (storedBrief === undefined) {
+    const gated = owesTriggerApproval(scope, trigger, prRow);
+    const project = gated ? projectAwaitingTrigger : projectPendingGeneration;
+    const projected = await project(tx, scope, {
+      pullRequestId: prRow.id,
+      kind: GenerationKinds.BRIEF,
+      headSha: trigger.headSha,
+      baselineSha: null,
+    });
+    if (namesCurrentHead) {
+      await stampBriefTriggered(tx, scope, prRow.id, trigger.headSha);
+    }
+    value.generation = projected.row;
+    if (projected.inFlight) {
+      return value;
+    }
+    const keepsFinishedRow = gated && !WAITS_FOR_JOB.has(projected.row.status);
+    if (keepsFinishedRow) {
+      return value;
+    }
+  } else if (await isGenerateJobLocked(tx, prRow.id)) {
+    return value;
+  }
+
+  // 3. Enqueue on the same tx.
+  await enqueueGenerateJob(
+    tx,
+    scope,
+    trigger,
+    prRow.id,
+    effectiveDebounceSeconds,
+  );
+  value.queued = true;
+  return value;
+}
+
 // ---------------------------------------------------------------------------
 // Surface.
 // ---------------------------------------------------------------------------
@@ -686,6 +838,15 @@ export interface IngestRoutines {
    */
   /** Throws `RangeError` on a negative or non-finite debounce. */
   triggerGeneration(input: TriggerGenerationInput): Promise<IngestOutcome>;
+  /**
+   * Queue the head a run found its PR on, as a push would, for when the push's
+   * own webhook was lost. Only while the head the run left is still the PR's
+   * current one: a webhook that arrived named the newer head itself. A Trigger
+   * approval the left head still owes passes on, and so does a Generate click
+   * no run has acted on yet. A closed or merged PR and one outside the scope
+   * queue nothing. Throws `RangeError` on a negative or non-finite debounce.
+   */
+  queueMovedHead(input: QueueMovedHeadInput): Promise<RequeueOutcome>;
   /**
    * Persist PR state fields through the same terminal-preserving upsert as
    * `triggerGeneration` WITHOUT touching the projection or enqueueing work,
@@ -804,6 +965,18 @@ export interface TriggerOnDemandInput {
   readonly approverId?: ReviewerId;
 }
 
+export interface QueueMovedHeadInput {
+  readonly pullRequestId: PullRequestRowId;
+  /** The head the run was queued for. */
+  readonly leftHeadSha: string;
+  /** The PR as the run's own live read reports it. */
+  readonly pullRequest: PullRequestUpsertInput;
+  /** The head that read found. */
+  readonly headSha: string;
+  /** As on `TriggerGenerationInput`. */
+  readonly regenerationDebounceSeconds?: number;
+}
+
 export interface RequeueGenerateJobInput {
   readonly pullRequestId: PullRequestRowId;
   readonly headSha: string;
@@ -871,161 +1044,50 @@ export function createIngestRoutines(
     ctx,
 
     async triggerGeneration(input) {
-      const debounceSeconds = input.debounceSeconds ?? DEFAULT_DEBOUNCE_SECONDS;
-      assertDelaySeconds("debounceSeconds", debounceSeconds);
+      assertDelaySeconds("debounceSeconds", input.debounceSeconds);
+      assertDelaySeconds(
+        "regenerationDebounceSeconds",
+        input.regenerationDebounceSeconds,
+      );
+
+      return db.transaction((tx) => applyTrigger(tx, scope, input));
+    },
+
+    async queueMovedHead(input) {
       assertDelaySeconds(
         "regenerationDebounceSeconds",
         input.regenerationDebounceSeconds,
       );
 
       return db.transaction(async (tx) => {
-        // 1. A stale trigger (redelivery, review on a closed PR) writes
-        // `state: open` too and must not resurrect a closed/merged PR: on
-        // conflict the stored terminal lifecycle wins unless `reopened`. The
-        // url-box world never preserves: its state comes from a LIVE GitHub
-        // read, and briefing a merged PR is that door's primary use.
-        const preserveTerminal =
-          scope.ownerUserId === null && input.reopen !== true;
-        const upserted = await upsertPullRequestRow(
-          tx,
-          scope,
-          input.pullRequest,
-          preserveTerminal,
-        );
-        if (!upserted.applied) {
-          return { pullRequest: upserted.row, applied: false, queued: false };
+        const { pullRequestId, leftHeadSha, headSha } = input;
+        const inScope = await lockPullRequestInScope(tx, scope, pullRequestId);
+        if (!inScope) {
+          return { queued: false };
         }
-        // Only an event the updated_at guard ordered may clear the head: a
-        // review event carries no timestamp, so a late one says nothing new.
-        // The same holds for naming the current push: an ordered event or a
-        // live read names it, a review may carry a head the PR has left.
-        const ordered = input.pullRequest.githubUpdatedAt !== undefined;
-        const namesCurrentHead =
-          ordered || input.pullRequest.liveRead !== undefined;
-        let prRow = upserted.row;
-        if (ordered) {
-          prRow = await clearLiveHeadStamp(tx, scope, prRow, input.headSha);
+        const left = await readCurrentBriefHead(tx, scope, pullRequestId);
+        if (left?.row.headSha !== leftHeadSha) {
+          return { queued: false };
         }
 
-        // Terminal preserved → the trigger was stale. Stop here: projecting a
-        // `pending` generation row and scheduling the job for a closed/merged PR
-        // would leave a forever-pending row and dead work (there is nothing to
-        // generate for). The PR upsert above still refreshed repo_slug.
-        if (
-          preserveTerminal &&
-          (prRow.state === PrStates.CLOSED || prRow.state === PrStates.MERGED)
-        ) {
-          return { pullRequest: prRow, applied: true, queued: false };
-        }
-
-        // A review carries a head the PR may have left: it counts for the head
-        // the PR is on, or its job would replace that head's and strand it.
-        const trigger = namesCurrentHead
-          ? input
-          : await pinLateTriggerToCurrentHead(tx, scope, prRow.id, input);
-
-        // 1a. A brief for the pair covers the event. Work the brief leaves
-        // undone, named by the event or owed to a checkpointed reviewer, still
-        // queues a job, with no projection write beyond naming the head as the
-        // one last triggered: a run over a stored brief never touches the row.
-        const storedBrief = await findStoredBrief(
-          tx,
-          scope,
-          prRow,
-          trigger.headSha,
-        );
-        if (storedBrief !== undefined) {
-          if (namesCurrentHead) {
-            await stampBriefTriggered(tx, scope, prRow.id, trigger.headSha);
-          }
-          const owesWork =
-            namesUncoveredWork(trigger) ||
-            (await owesCheckpointDelta(tx, scope, prRow.id, trigger.headSha));
-          if (!owesWork) {
-            return {
-              pullRequest: prRow,
-              applied: true,
-              queued: false,
-              coveredBy: storedBrief,
-            };
-          }
-        }
-
-        // 1b. The regeneration window applies only when a prior brief for this
-        // PR SUCCEEDED, checked on THIS tx so the read and the enqueue can't
-        // interleave with another trigger's projection write. Must run before
-        // step 2, which upserts the current head's own (pending) row.
-        let effectiveDebounceSeconds = debounceSeconds;
-        if (input.regenerationDebounceSeconds !== undefined) {
-          const prior = await tx
-            .select({ id: generation.id })
-            .from(generation)
-            .where(
-              and(
-                scope.matchesChild(
-                  generation.installationId,
-                  generation.pullRequestId,
-                ),
-                eq(generation.pullRequestId, prRow.id),
-                eq(generation.kind, GenerationKinds.BRIEF),
-                eq(generation.status, GenerationStatuses.SUCCEEDED),
-              ),
-            )
-            .limit(1);
-          if (prior.length > 0) {
-            effectiveDebounceSeconds = input.regenerationDebounceSeconds;
-          }
-        }
-
-        // 2. Project the brief generation as `pending`, or `awaiting-trigger`
-        // while the PR owes an approval. An in-flight head is never
-        // re-enqueued, refreshRunAt included: under N slots a fresh job for
-        // the same head would run beside the live one. The live run re-reads
-        // draft state before its ready Entry instead. A gated trigger on a head that
-        // already has a row keeps it, and queues a job only while that row
-        // still waits for one, so a failed head keeps its failure.
-        const value: Mutable<IngestOutcome> = {
-          pullRequest: prRow,
-          applied: true,
-          queued: false,
+        const carriesRequest = isGenerateRequestUnused(left.row);
+        const trigger: Mutable<TriggerGenerationInput> = {
+          pullRequest: input.pullRequest,
+          headSha,
+          requiresTriggerApproval:
+            left.row.status === GenerationStatuses.AWAITING_TRIGGER,
         };
-        if (storedBrief === undefined) {
-          const gated = owesTriggerApproval(scope, trigger, prRow);
-          const project = gated
-            ? projectAwaitingTrigger
-            : projectPendingGeneration;
-          const projected = await project(tx, scope, {
-            pullRequestId: prRow.id,
-            kind: GenerationKinds.BRIEF,
-            headSha: trigger.headSha,
-            baselineSha: null,
-          });
-          if (namesCurrentHead) {
-            await stampBriefTriggered(tx, scope, prRow.id, trigger.headSha);
-          }
-          value.generation = projected.row;
-          if (projected.inFlight) {
-            return value;
-          }
-          const keepsFinishedRow =
-            gated && !WAITS_FOR_JOB.has(projected.row.status);
-          if (keepsFinishedRow) {
-            return value;
-          }
-        } else if (await isGenerateJobLocked(tx, prRow.id)) {
-          return value;
+        if (carriesRequest) {
+          trigger.debounceSeconds = TRIGGER_ON_DEMAND_DELAY_SECONDS;
+        } else if (input.regenerationDebounceSeconds !== undefined) {
+          trigger.regenerationDebounceSeconds =
+            input.regenerationDebounceSeconds;
         }
-
-        // 3. Enqueue on the same tx.
-        await enqueueGenerateJob(
-          tx,
-          scope,
-          trigger,
-          prRow.id,
-          effectiveDebounceSeconds,
-        );
-        value.queued = true;
-        return value;
+        const { queued } = await applyTrigger(tx, scope, trigger);
+        if (queued && carriesRequest) {
+          await stampGenerateRequested(tx, scope, pullRequestId, headSha);
+        }
+        return { queued };
       });
     },
 

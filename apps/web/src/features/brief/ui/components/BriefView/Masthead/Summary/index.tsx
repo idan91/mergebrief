@@ -19,32 +19,46 @@ import styles from "./Summary.module.scss";
 
 export interface SummaryProps {
   brief: Brief;
+  /** The card beside the summary, while no explanation leads the page. */
   statsCard?: ReactNode;
   layout: SummaryLayout;
+  /** Inside a fold row that already names it. */
+  folded?: boolean;
   /** The brief's one media gallery; the masthead shares it with the description. */
   gallery: MediaGallery;
 }
 
-export function Summary({ brief, gallery, statsCard, layout }: SummaryProps) {
+export function Summary({
+  brief,
+  statsCard,
+  gallery,
+  layout,
+  folded = false,
+}: SummaryProps) {
   const { t } = useTranslation();
   const { placed, singleImage, delta } = layout;
   const [expanded, setExpanded] = useState(false);
-
   const { detailsRef, changelogRef } = useChangelogReserve(
     expanded,
     brief.summary,
   );
+
   const prose = useMemo(
     () => splitBriefSummary(brief.summary),
     [brief.summary],
   );
+  const leads = !folded && !statsCard;
   const imageLayout = singleImage || undefined;
   const rotation = expanded ? IconRotations.HALF : IconRotations.NONE;
   const openMedia = gallery.lightbox.openMedia;
-  const showsHeading = !delta && !startsWithHeading(brief.summary);
+  const showsHeading = !delta && !folded && !startsWithHeading(brief.summary);
 
   return (
-    <section className={styles["summary"]} data-testid="brief-summary">
+    <section
+      className={styles["summary"]}
+      data-leads={leads || undefined}
+      data-testid="brief-summary"
+    >
       <div className={styles["intro"]}>
         <div className={styles["overview"]} data-image={imageLayout}>
           {delta ? (
@@ -96,13 +110,19 @@ export function Summary({ brief, gallery, statsCard, layout }: SummaryProps) {
           </div>
         ) : null}
         {placed.pointer === undefined ? null : (
-          <MediaPointer pointer={placed.pointer} onOpen={openMedia} />
+          <MediaPointer
+            folded={folded}
+            pointer={placed.pointer}
+            onOpen={openMedia}
+          />
         )}
         {delta ? <DeltaContext brief={brief} /> : null}
       </div>
-      <div ref={detailsRef} className={styles["details"]}>
-        {statsCard}
-      </div>
+      {statsCard ? (
+        <div ref={detailsRef} className={styles["details"]}>
+          {statsCard}
+        </div>
+      ) : null}
     </section>
   );
 }

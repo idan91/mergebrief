@@ -72,6 +72,29 @@ async function openPopover(): Promise<HTMLElement> {
 }
 
 describe("Popover", () => {
+  it("asks its caller for changes while the caller holds it open", async () => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const renderHeld = (open: boolean) => (
+      <Popover open={open} onClose={onClose} onOpen={onOpen}>
+        <Popover.Trigger>
+          <Button variant="secondary">Open</Button>
+        </Popover.Trigger>
+        <Popover.Content label="Details">Inside</Popover.Content>
+      </Popover>
+    );
+    const { rerender } = render(renderHeld(false));
+    const trigger = await openPopover();
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("Details")).toBeNull();
+
+    await act(async () => rerender(renderHeld(true)));
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(trigger);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Details")).toBeTruthy();
+  });
+
   it("opens on click and the trigger reports the expanded panel", async () => {
     renderPopover();
     const trigger = screen.getByRole("button", { name: "Open" });
@@ -165,6 +188,53 @@ describe("Popover", () => {
     });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("can take focus on the panel itself, under a role", async () => {
+    render(
+      <Popover focusOnOpen={PopoverFocusTargets.PANEL}>
+        <Popover.Trigger>
+          <Button>Open</Button>
+        </Popover.Trigger>
+        <Popover.Content label="Details" role="dialog">
+          <Button>Inside</Button>
+        </Popover.Content>
+      </Popover>,
+    );
+    await openPopover();
+
+    const panel = screen.getByRole("dialog", { name: "Details" });
+    await waitFor(() => expect(document.activeElement).toBe(panel));
+  });
+
+  it("reports each closing once, whatever closed it", async () => {
+    const onClose = vi.fn();
+    render(
+      <Popover onClose={onClose}>
+        <Popover.Trigger>
+          <Button>Open</Button>
+        </Popover.Trigger>
+        <Popover.Content label="Details" sheet>
+          <Button>Inside</Button>
+        </Popover.Content>
+      </Popover>,
+    );
+    const trigger = await openPopover();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "Escape" });
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await openPopover();
+    const scrim = document.querySelector('div[aria-hidden="true"]');
+    if (scrim === null) {
+      throw new Error("expected the sheet's scrim");
+    }
+    await act(async () => {
+      fireEvent.click(scrim);
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("a press inside the panel keeps it open", async () => {

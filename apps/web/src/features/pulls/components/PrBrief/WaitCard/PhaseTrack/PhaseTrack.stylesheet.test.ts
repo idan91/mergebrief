@@ -17,7 +17,7 @@ it("anchors a single compact status to the track", () => {
   expect(steps.get("container-type")).toBe("inline-size");
   expect(steps.get("position")).toBe("relative");
   const rules = readRules("./TrackStep/TrackStep.module.scss");
-  const narrow = "(width < 15rem)";
+  const narrow = "(width < 17.5rem)";
   const fallback = readContainerDeclarations(
     rules,
     ".compactStatus, .step[data-state=active] .label",

@@ -12,12 +12,8 @@ import {
   type LineCommentAnchor,
   type ReviewComment,
 } from "./comments";
-import type { Receipt } from "./receipt";
 import type { SessionDraftComment } from "../session/serverState";
 import {
-  buildReviewBody,
-  buildSignatureLine,
-  buildSubmitPayload,
   describeFoldedComments,
   foldDraftsIntoBody,
   listUnplacedDrafts,
@@ -26,7 +22,7 @@ import {
 } from "./submit";
 
 const t = createI18n().t;
-const SIGNATURE = "Reviewed with MergeBrief, fixture signature";
+const SIGNATURE = "Submitted with MergeBrief";
 
 function anchor(overrides: Partial<LineCommentAnchor> = {}): LineCommentAnchor {
   return {
@@ -65,7 +61,7 @@ function getBlockedReason(
     comments: input.comments ?? [],
     unplacedDrafts: input.unplacedDrafts ?? [],
     reviewComment,
-    reviewBody: input.reviewBody ?? buildReviewBody(reviewComment, SIGNATURE),
+    reviewBody: input.reviewBody ?? SIGNATURE,
   });
 }
 
@@ -91,47 +87,6 @@ function makeDraftFillingFold(
   const emptyLength = foldDraftsIntoBody(reviewBody, [empty], []).length;
   return comment("filling", {}, "x".repeat(foldLength - emptyLength));
 }
-
-describe("buildSubmitPayload", () => {
-  it("carries the outcome and body, never the drafts the session holds", () => {
-    expect(
-      buildSubmitPayload({
-        outcome: "request-changes",
-        body: "Reviewed with MergeBrief — signature",
-      }),
-    ).toEqual({
-      outcome: "request-changes",
-      body: "Reviewed with MergeBrief — signature",
-    });
-  });
-
-  it("omits an absent body rather than sending undefined", () => {
-    expect(buildSubmitPayload({ outcome: "comment" })).toEqual({
-      outcome: "comment",
-    });
-  });
-});
-
-describe("buildSignatureLine", () => {
-  const receipt: Receipt = {
-    subject: { repo: "octo/hello", number: 7, sha: "c".repeat(40) },
-    progress: { reviewedChunks: 12, chunkTotal: 14, flagTotal: 6 },
-    counts: { addressed: 2, dismissed: 1, open: 3 },
-    addressed: [],
-    dismissed: [],
-    open: [],
-    comments: [],
-    reclassifiedCount: 0,
-  };
-
-  it("renders one line of mechanical claims", () => {
-    const line = buildSignatureLine(receipt, 2);
-    expect(line).toBe(
-      "Reviewed with MergeBrief: 12/14 chunks read · 2 risks addressed · 1 dismissed · 3 open · 2 inline comments",
-    );
-    expect(line).not.toContain("\n");
-  });
-});
 
 describe("submitBlockedReason", () => {
   it("blocks a neutral comment submit with nothing to say", () => {
@@ -297,7 +252,7 @@ describe("submitBlockedReason", () => {
 
   it("names the review comment in the copy when it tips the fold", () => {
     const reviewComment = "r".repeat(30_000);
-    const reviewBody = buildReviewBody(reviewComment, SIGNATURE);
+    const reviewBody = `${reviewComment}\n\n---\n\n${SIGNATURE}`;
     const drafts = [comment("a", {}, "x".repeat(40_000))];
     expect(
       getBlockedReason({ comments: drafts, reviewComment, reviewBody }),
@@ -306,7 +261,7 @@ describe("submitBlockedReason", () => {
       getBlockedReason({
         comments: drafts,
         reviewComment: "short note",
-        reviewBody: buildReviewBody("short note", SIGNATURE),
+        reviewBody: `short note\n\n---\n\n${SIGNATURE}`,
       }),
     ).toBeUndefined();
   });
@@ -429,19 +384,6 @@ describe("foldDraftsIntoBody", () => {
 
     expect(folded).toHaveLength(305);
     expect(folded).toContain("**`src/gone.ts:LEFT 8-RIGHT 9`**");
-  });
-});
-
-describe("buildReviewBody", () => {
-  it("is the signature alone for an empty or whitespace comment", () => {
-    expect(buildReviewBody("", "sig")).toBe("sig");
-    expect(buildReviewBody("   \n ", "sig")).toBe("sig");
-  });
-
-  it("fences the trimmed comment above the signature with a rule", () => {
-    expect(buildReviewBody("  Solid change. ", "sig")).toBe(
-      "Solid change.\n\n---\n\nsig",
-    );
   });
 });
 

@@ -54,6 +54,14 @@
     background: var(--color-chrome);
   }
 
+  .comparisonNotice {
+    margin: 0;
+    padding-block: var(--space-2-5);
+    padding-inline: var(--brief-header-inset);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
+  }
+
   .home {
     display: inline-flex;
     flex: none;
@@ -374,6 +382,15 @@
     }
   }
 
+  .savedItems {
+    display: flex;
+    flex: none;
+
+    &:empty {
+      display: none;
+    }
+  }
+
   .account {
     display: contents;
   }
@@ -385,7 +402,7 @@
   @include mixins.for-phone {
     .identityRow {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: 0;
       block-size: functions.to-rem(43px);
@@ -428,8 +445,8 @@
       display: none;
     }
 
-    .header[data-focus] .identityRow {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+    .header[data-focus] .identityRow:has(.savedItems > *) {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
     }
 
     .header[data-focus] .identityRow > .terminalSlot {
@@ -444,8 +461,24 @@
         max(var(--space-5), env(safe-area-inset-right));
     }
 
-    .header:has([data-landscape-row]) .identityRow {
-      display: none;
+    .header:has([data-landscape-row]) {
+      .identityRow {
+        display: contents;
+      }
+
+      .identityRow > :not(.savedItems) {
+        display: none;
+      }
+
+      .savedItems {
+        position: absolute;
+        inset-inline-end: env(safe-area-inset-right);
+        inset-block-start: 0;
+      }
+    }
+
+    .header:has(.savedItems > *) [data-landscape-row] {
+      padding-inline-end: calc(env(safe-area-inset-right) + var(--top-bar-h));
     }
   }
 }

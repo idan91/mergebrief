@@ -105,7 +105,7 @@ $sweep-band: 0.45;
     display: none;
   }
 
-  @container (width < #{functions.to-rem(240px)}) {
+  @container (width < #{functions.to-rem(280px)}) {
     .step {
       min-inline-size: 0;
       position: static;

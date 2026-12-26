@@ -87,6 +87,11 @@ const RUNNING_CASES: readonly RunningCase[] = [
   { name: "generating", phase: "generating", expected: GENERATING_LINE },
   { name: "writing", phase: "writing", expected: "Saving the brief…" },
   {
+    name: "explaining",
+    phase: "explaining",
+    expected: "Writing the explanation…",
+  },
+  {
     name: "an unknown phase",
     phase: "reading-diff",
     expected: GENERATING_LINE,

@@ -1,0 +1,77 @@
+@use "functions";
+@use "mixins";
+
+$text-width: functions.to-rem(650px);
+
+@layer components {
+  .evidence {
+    min-inline-size: 0;
+    font-size: var(--font-size-2);
+  }
+
+  .code {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--space-4);
+    align-items: baseline;
+    max-inline-size: $text-width;
+    margin-block-start: var(--space-3);
+
+    > span {
+      color: var(--color-text-2);
+    }
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+
+    @media (pointer: coarse) {
+      row-gap: var(--space-3);
+    }
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    max-inline-size: $text-width;
+    margin-block-start: var(--space-3-5);
+  }
+
+  .review {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    align-items: center;
+    margin-inline-start: auto;
+
+    &:empty {
+      display: none;
+    }
+
+    @include mixins.for-phone {
+      margin-inline-start: var(--space-3);
+    }
+  }
+
+  .how {
+    max-inline-size: 65ch;
+    margin-block-start: var(--space-3-5);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-overview-body);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .note {
+    margin-block-start: var(--space-3);
+    color: var(--color-text-2);
+
+    &:empty {
+      margin: 0;
+    }
+  }
+}
