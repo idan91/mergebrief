@@ -27,8 +27,7 @@ export const DIFF_FETCH_DEADLINE_MS = 25_000;
 /** Fetch cap, and the never-cache threshold: a blob past it is refused rather
  * than served uncached, which would re-fetch the whole file per hunk edge. */
 export const FILE_BLOB_MAX_BYTES = 1_000_000;
-/** The ref is always a full commit SHA, so the file's text cannot change. */
-export const FILE_BLOB_CACHE_TTL_MS = SHA_PINNED_TTL_MS;
+export const FILE_BLOB_CACHE_TTL_MS = 60 * 1000;
 /** Sized to hold every file of a large review while sweeping only on write. */
 export const FILE_BLOB_CACHE_MAX_ENTRIES = 64;
 /** Entries are split lines, and a file of short lines holds many times its
