@@ -235,24 +235,30 @@ describe("DB brief route revision timeline", () => {
     expect(screen.queryByTestId("newer-commits-chip")).toBeNull();
   });
 
-  it("the notice returns to the latest revision, keeping the scope", async () => {
-    const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV1.headSha}&view=changes&thread=42`,
-    );
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^go to new brief$/i }),
-    );
-    await waitFor(() => {
-      const search = searchRecord(router.state.location.search);
-      // A jump target is spent once a revision is selected.
-      expect(search["thread"]).toBeUndefined();
-      // The rev is dropped, then re-pinned by the resolve effect, landing
-      // on latest either way; the scope must survive the round trip.
-      expect(search["rev"]).toBe(2);
-      expect(search["head"]).toBeUndefined();
-      expect(search["view"]).toBe("changes");
-    });
-  });
+  it.each([
+    { target: "", view: "changes" },
+    { target: "&thread=42", view: undefined },
+  ])(
+    "returns to the latest revision after ?view=changes$target",
+    async ({ target, view }) => {
+      const router = await renderTimeline(
+        `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV1.headSha}&view=changes${target}`,
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^go to new brief$/i }),
+      );
+      await waitFor(() => {
+        const search = searchRecord(router.state.location.search);
+        // A jump target is spent once a revision is selected.
+        expect(search["thread"]).toBeUndefined();
+        // A direct thread opens Full before the trip. A plain revision
+        // change keeps the selected scope.
+        expect(search["rev"]).toBe(2);
+        expect(search["head"]).toBeUndefined();
+        expect(search["view"]).toBe(view);
+      });
+    },
+  );
 
   it("hands focus back to the picked row once the next brief lands", async () => {
     const router = await renderTimeline(

@@ -5,10 +5,11 @@ import type { ReviewFlowStore } from "@web/features/review/session";
 import { useLineLinkScroll } from "../line-links/useLineLinkScroll";
 import { ScrollHistories } from "../scroll-to-target/types";
 import type { AddressSync, ChunkShare, UseAddressSyncInput } from "../types";
-import { deriveShareUrl } from "../utils";
+import { deriveLineLink, deriveShareUrl } from "../utils";
 import { useAddress } from ".";
 import { AddressEventKinds, type AddressHandle } from "./types";
 import { useChunkDeepLink } from "./useChunkDeepLink";
+import { useReviewReturn } from "./useReviewReturn";
 import { useFocusArrival } from "./useFocusArrival";
 
 export function useAddressSync(input: UseAddressSyncInput): AddressSync {
@@ -17,6 +18,12 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
   const { link, searchParams } = props.address;
   const { session, readingPosition } = readingState;
 
+  const { detour, navigateLink } = useReviewReturn(
+    briefId,
+    flow.flowStore,
+    props.address.navigateLink,
+    readingState.chunkWindowsRef,
+  );
   const addressHandle = useAddress({
     briefId,
     lineSelection: lineSelection ?? undefined,
@@ -24,7 +31,7 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
     scope,
     position: readingPosition,
     url: { link, focus: searchParams.focus === true },
-    navigateLink: props.address.navigateLink,
+    navigateLink,
     setFocusParam: props.address.setFocusParam,
   });
   useFocusArrival({
@@ -38,18 +45,21 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
   // history step: its button leaves with the pane, so focus goes to the card.
   const { jumpToChunkFromConversation } = input.conversationWiring;
   const queueChunkJumpFromChanges = (chunkId: string) => {
-    jumpToChunkFromConversation(
-      chunkId,
-      undefined,
-      "instant",
-      ScrollHistories.PUSH,
+    detour(() =>
+      jumpToChunkFromConversation(
+        chunkId,
+        undefined,
+        "instant",
+        ScrollHistories.PUSH,
+      ),
     );
   };
   const lineLinkScroll = useDeepLinks(input, addressHandle);
   const shareChunk = useChunkShare(t, addressHandle, flow.flowStore);
 
   return {
-    openPassage: lineLinkScroll.scrollToLine,
+    openPassage: (target) =>
+      detour(() => lineLinkScroll.scrollToLine(target), deriveLineLink(target)),
     lineLinkMissed: lineLinkScroll.missed,
     dismissLineLinkMiss: lineLinkScroll.dismissMiss,
     shareChunk,
