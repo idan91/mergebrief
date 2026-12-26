@@ -71,7 +71,7 @@ export function splitTerms(
   return segments;
 }
 
-/** Each term once, in the first text that uses it. */
+/** Each term once, in the first text that uses it. Folded text comes last, so a word on screen keeps its meaning. */
 export function locateTerms({
   terms = [],
   area,
@@ -84,8 +84,9 @@ export function locateTerms({
     area,
     why,
     check?.text,
-    ...outcomes.flatMap(({ explanation, how }) => [explanation, how]),
+    ...outcomes.map((outcome) => outcome.explanation),
     ...smaller.map((change) => change.text),
+    ...outcomes.map((outcome) => outcome.how),
   ];
   const uses = new Map<string, readonly CombinedTerm[]>();
   let waiting = terms;

@@ -96,22 +96,22 @@ It opens with up to five facts:
 - **Check first** names the one thing to confirm first. Click **Go to it** to jump to the change it is about.
 - **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention, and names up to three of those. They come from the Brief's Intent check. Click **See Intent check** to open it.
 
-A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. A change to how parts of a system work together also gets one diagram of the flow, with the new and changed steps marked.
+A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. When the main change is a new order of steps between parts of a system, the explanation also gets one diagram of them, with the new and changed steps marked.
 
-Each main change then has a short text and, where it helps, one line on how it works and a small comparison, list, table or order of steps. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one line each with a link to the code. Check it against the code before relying on it:
+Each main change then has a short text and, where it helps, a **How it works** line that opens on a click and a small comparison, list, table or order of steps. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one line each with a link to the code. Check it against the code before relying on it:
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
 3. A line at the end counts the changes left out because they could not be tied to the code. Another names the generated files whose contents the explanation did not read. Open those in the diff if you need to check them.
 4. Click **Continue to code review** to go to the first chunk.
 
-An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Save a change for later
 
 Click **Save for later** on a change in the explanation, or the bookmark on a change group. It is saved at once. Add a note in the box that opens if you want one, then press Enter or click away. Click the bookmark again to edit the note or choose **Remove**. Emptying the note keeps the change saved.
 
-Once something is saved, a bookmark with a count shows in the header. Click it to see the list, then click a title to go to that change. Only you can see the list and your notes. **Submit** reminds you how many changes are saved and never posts them.
+Once something is saved, a bookmark with a count shows in the header. Click it to see the list with your notes, then click a title to go to that change. Only you can see the list and your notes. **Submit** reminds you how many changes are saved and never posts them.
 
 Saved changes stay with you when new commits arrive. The list says when the code changed since you saved it, and when a change is not in the current version. Saving a change does not mark its code viewed, and does not resolve a flag or a discussion.
 
