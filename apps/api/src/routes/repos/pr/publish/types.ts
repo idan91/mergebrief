@@ -132,10 +132,9 @@ export interface PendingReviewHeldFailure {
 /** What GitHub says became of a review whose submit has no clear answer. */
 export const ReviewDeliveries = {
   LANDED: "landed",
-  /** Still pending, so it was deleted: a late submit has nothing to publish. */
-  DISCARDED: "discarded",
-  /** Still pending with a comment this review was not sent with, so it was kept. */
-  HELD: "held",
+  PENDING: "pending",
+  /** Deleted, so it never landed and never will. */
+  GONE: "gone",
   UNKNOWN: "unknown",
 } as const;
 export type ReviewDelivery =
@@ -143,11 +142,11 @@ export type ReviewDelivery =
       readonly kind: typeof ReviewDeliveries.LANDED;
       readonly delivered: DeliveredReview;
     }
-  | { readonly kind: typeof ReviewDeliveries.DISCARDED }
-  | { readonly kind: typeof ReviewDeliveries.HELD }
+  | { readonly kind: typeof ReviewDeliveries.PENDING }
+  | { readonly kind: typeof ReviewDeliveries.GONE }
   | { readonly kind: typeof ReviewDeliveries.UNKNOWN };
 
-/** The submit mutation failed and GitHub could not say whether it landed. */
+/** Nobody knows whether the review landed, or it is still open on GitHub. */
 export interface SubmitUnconfirmedFailure {
   readonly kind: "submit-unconfirmed";
 }
@@ -185,6 +184,7 @@ export interface PublishedReview {
   readonly reviewId: bigint;
   readonly commentsFolded: number;
   readonly commentsTotal: number;
+  readonly finishedOnGitHub?: boolean;
   /** Set when the submit's answer was lost and the review was read back. */
   readonly delivered?: DeliveredReview;
 }

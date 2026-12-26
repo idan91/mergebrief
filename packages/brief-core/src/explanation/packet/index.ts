@@ -134,11 +134,7 @@ export function buildExplanationPacket(
   const { baseSha, mergeBaseSha, headSha } = input;
   const safeDiff = hideUnsafeText(diff);
   const safeInput = { ...input, diff: safeDiff };
-  let comparison = readComparison(safeInput);
-  const nothingLeft = !comparison?.sourceMap.size && input.shortened?.length;
-  if (nothingLeft) {
-    comparison = readComparison({ ...safeInput, shortened: [] });
-  }
+  const comparison = readComparison(safeInput);
   if (!comparison) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }

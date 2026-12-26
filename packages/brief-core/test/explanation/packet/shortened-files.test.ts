@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildExplanationPacket,
   listShortenedFiles,
+  PacketFailures,
   type ExplanationPacketInput,
   type ShortenedPatch,
 } from "../../../src/explanation/packet";
@@ -97,17 +98,16 @@ Shortened: [{"file":"${SNAPSHOT}","added":2,"removed":0}]
     expect(shortened).toEqual([]);
   });
 
-  it("reads generated files in full when nothing else changed", () => {
-    const { packet, sourceMap, shortened } = buildPacket({
-      diff: SNAPSHOT_PATCH,
-      expectedFileCount: 1,
-      additions: 2,
-      deletions: 0,
-    });
+  it("sends nothing when only generated files changed", () => {
+    const build = () =>
+      buildPacket({
+        diff: SNAPSHOT_PATCH,
+        expectedFileCount: 1,
+        additions: 2,
+        deletions: 0,
+      });
 
-    expect(packet).toContain("+{\n");
-    expect(sourceMap.size).toBe(2);
-    expect(shortened).toEqual([]);
+    expect(build).toThrow(PacketFailures.NO_SOURCE_ROWS);
   });
 });
 

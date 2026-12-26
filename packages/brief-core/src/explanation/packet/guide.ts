@@ -1,3 +1,4 @@
+import { sanitizeUntrustedText } from "../../generation/untrusted-text";
 import type { GuideTerm } from "./types";
 
 const MAX_TERMS = 12;
@@ -31,9 +32,15 @@ function readEntries(guide: string): GuideTerm[] {
   return lines.flatMap((line, index) => {
     const [start = "", term] = ENTRY_START.exec(line) ?? [];
     const rest = line.slice(start.length).trim() || (lines[index + 1] ?? "");
-    const meaning = cutEntry(rest).replaceAll(LINK, "$1").replaceAll("**", "");
+    const meaning = cutEntry(rest);
     return term && meaning ? [{ term, meaning }] : [];
   });
+}
+
+/** Secrets go before the marks: dropping a mark can join one to a word, where the redaction misses it. */
+function cleanMeaning(meaning: string): string {
+  const safe = sanitizeUntrustedText(meaning);
+  return safe.replaceAll(LINK, "$1").replaceAll("**", "");
 }
 
 function findPlace(words: string, term: string): number {
@@ -62,5 +69,8 @@ export function listGuideTerms(
     .filter(({ place }) => place >= 0)
     .toSorted((left, right) => left.place - right.place)
     .slice(0, MAX_TERMS)
-    .map(({ entry }) => entry);
+    .map(({ entry: { term, meaning } }) => ({
+      term,
+      meaning: cleanMeaning(meaning),
+    }));
 }

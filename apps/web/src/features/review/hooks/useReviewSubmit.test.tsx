@@ -238,6 +238,30 @@ describe("useReviewSubmit", () => {
     expect(rendered.result.current.error).toBeNull();
   });
 
+  it("keeps the text and drafts of a review finished on GitHub", async () => {
+    const {
+      rendered,
+      action,
+      consumeReviewComment,
+      markSubmitted,
+      invalidateConversation,
+    } = setup();
+    action.mockResolvedValue({
+      kind: "submitted",
+      reviewId: 5,
+      commentsFolded: 0,
+      commentsTotal: 0,
+      finishedOnGitHub: true,
+    });
+
+    act(() => rendered.result.current.submit(PREVIEW));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+
+    expect(consumeReviewComment).not.toHaveBeenCalled();
+    expect(markSubmitted).not.toHaveBeenCalled();
+    expect(invalidateConversation).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a persistent degradation note when anchors were folded", async () => {
     const { rendered, action } = setup();
     action.mockResolvedValue({
@@ -592,7 +616,10 @@ describe("useReviewSubmit", () => {
       });
       act(() => rendered.result.current.submit(PREVIEW));
       await waitFor(() => expect(markSubmitted).toHaveBeenCalledWith(["a"]));
-      expect(action).toHaveBeenLastCalledWith({ previewId: "bound" });
+      expect(action.mock.calls).toEqual([
+        [{ previewId: "bound" }],
+        [{ previewId: "bound", checkOnly: true }],
+      ]);
       expect(rendered.result.current.unconfirmedPreviewId).toBeUndefined();
     },
   );

@@ -199,6 +199,7 @@ export function useReviewSubmit(
       clickFlowActions.setSubmitNote("");
       // Captured at click time: exactly this set ships, exactly this set flips.
       const drafts = listDraftComments(comments);
+      const checkOnly = preview.previewId === unconfirmedPreviewId;
       const unplacedAtClick = listUnplacedDrafts(unplacedDrafts);
       const draftIds = [...drafts, ...unplacedAtClick].map((draft) => draft.id);
       const briefCurrent = () => currentBriefIdRef.current === briefId;
@@ -215,9 +216,13 @@ export function useReviewSubmit(
         // A delivered verdict is spent: never a repeat approval.
         const verdictDelivered = outcome !== ReviewOutcomes.COMMENT;
         if (briefCurrent()) {
-          // Consume first, or the next submit prefills already-posted text.
-          consumeReviewComment(reviewCommentAtClick);
-          markSubmitted(draftIds);
+          // One finished on GitHub never got the text and may lack comments:
+          // the refetch below marks the ones it holds.
+          if (!result.finishedOnGitHub) {
+            // Consume first, or the next submit prefills already-posted text.
+            consumeReviewComment(reviewCommentAtClick);
+            markSubmitted(draftIds);
+          }
           recordSubmittedReview(result.reviewId);
           if (verdictDelivered) {
             resetOutcome();
@@ -245,7 +250,10 @@ export function useReviewSubmit(
           // render as "nothing was posted".
           let result: SubmitReviewResult;
           try {
-            result = await action({ previewId: preview.previewId });
+            const { previewId } = preview;
+            result = await action(
+              checkOnly ? { previewId, checkOnly } : { previewId },
+            );
           } catch {
             result = { kind: SubmitReviewResultKinds.INDETERMINATE };
           }
@@ -286,6 +294,7 @@ export function useReviewSubmit(
       recordSubmittedReview,
       resetOutcome,
       trackWrite,
+      unconfirmedPreviewId,
       unplacedDrafts,
       t,
     ],

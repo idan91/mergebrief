@@ -302,6 +302,16 @@ describe("renderRequest", () => {
     expect(text).not.toContain(TOKEN);
   });
 
+  it("hides a secret that dropping Markdown marks joins to a word", () => {
+    const guide = `**File**: **word**${TOKEN} [word](./a.md)${TOKEN}`;
+    const description = `## **Screen**${TOKEN}\n\n![**New**${TOKEN}](${PICTURES}/new.png)`;
+    const request = { ...PLAIN, title: "Save the file", description };
+    const text = renderText(request, [guide]);
+    expect(readLines(text)["Pictures"]).toHaveLength(1);
+    expect(readLines(text)["Terms"]).toHaveLength(1);
+    expect(text).not.toContain(TOKEN);
+  });
+
   it("lists only the first pictures of a long description", () => {
     const links = Array.from(
       { length: PICTURE_CAP + 1 },

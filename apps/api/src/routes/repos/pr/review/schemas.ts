@@ -21,6 +21,7 @@ export const submitBodySchema = z.strictObject({
 
 export const confirmBodySchema = z.strictObject({
   previewId: z.uuid(),
+  checkOnly: z.boolean().exactOptional(),
 }) satisfies z.ZodType<ConfirmReviewBody>;
 
 export const sharedCommentsSchema = z.array(

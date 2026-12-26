@@ -5,6 +5,7 @@ import type { ReviewOutcome } from "types";
 import { useReviewActions } from "../../session/flow/provider";
 import { PREVIEW_FAILURE_KEYS } from "../../publication/consts";
 import type { PreviewReviewAction } from "../../publication/types";
+import { SubmitReviewResultKinds } from "../../utils/types";
 
 interface PreparedReview {
   words: string;
@@ -50,7 +51,16 @@ export function useReviewPreview(
     let message = t("review.submit.previewFailed");
     try {
       const result = await action({ outcome, body: words, includeReceipt });
+      const delivered =
+        !result.ok &&
+        result.error.kind === SubmitReviewResultKinds.ALREADY_DELIVERED;
       if (current.current !== token) {
+        // The server says this once, so going back must not lose it.
+        if (delivered) {
+          const told = t(PREVIEW_FAILURE_KEYS[result.error.kind]);
+          setSubmitError(told);
+          announce(told);
+        }
         return;
       }
       if (result.ok) {

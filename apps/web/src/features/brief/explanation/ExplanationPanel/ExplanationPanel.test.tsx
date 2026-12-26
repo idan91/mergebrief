@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { Button } from "@web/components/Button";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { makeExplanationResult } from "../../test-utils/fixtures";
+import { buildExplanationKey } from "../queries";
 import { ExplanationPanel } from ".";
 
 const scope = {
@@ -367,6 +374,20 @@ it("reads the view once when no automatic run is due", async () => {
   await screen.findByRole("button", { name: EXPLAIN });
   await new Promise((resolve) => setTimeout(resolve, LONGER_THAN_A_POLL_MS));
   expect(calls()).toEqual([["GET", ""]]);
+});
+
+it("offers a retry for a run that failed while the tab was hidden", async () => {
+  const running = { ...ordinary, attempt: waiting };
+  const failed = {
+    ...ordinary,
+    attempt: { ...waiting, state: "failed", reason: "validation" },
+  };
+  const { client } = mountPanel(Response.json(running), Response.json(failed));
+  await screen.findByTestId("explanation-progress");
+  const queryKey = buildExplanationKey(scope);
+  await act(() => client.refetchQueries({ queryKey }));
+  await screen.findByRole("button", { name: "Try again" });
+  expect(screen.queryByTestId("explanation-progress")).toBeNull();
 });
 
 it("picks up a run someone else started", async () => {

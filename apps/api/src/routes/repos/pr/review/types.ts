@@ -54,4 +54,6 @@ export type SettleReviewsResult = Result<void, SubmitReviewFailure>;
 export interface SubmitReviewRequest extends ReviewerAttempts {
   readonly span: BriefSpan;
   readonly previewId: string;
+  /** Asks where an earlier confirmation stands; never sends the review. */
+  readonly checkOnly: boolean;
 }
