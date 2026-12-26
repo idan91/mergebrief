@@ -3,6 +3,64 @@
 @use "layout";
 
 @layer components {
+  .grid[data-combined] {
+    @include layout.explanation-column;
+
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-4);
+  }
+
+  .reviewTitle {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    font-size: var(--font-size-2);
+    color: var(--color-text-2);
+
+    h2 {
+      color: var(--color-text-1);
+      font-size: var(--font-size-6);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+  }
+
+  .folds > .card {
+    border: 0;
+    background: transparent;
+
+    > section {
+      justify-content: flex-start;
+      padding: var(--space-5);
+      gap: var(--space-3);
+
+      @include mixins.for-phone {
+        padding: var(--space-4);
+      }
+    }
+
+    @container (width >= 48rem) {
+      > section:first-child:nth-last-child(3) {
+        flex-grow: 1.5;
+      }
+    }
+  }
+
+  .overview {
+    min-inline-size: 0;
+
+    > summary {
+      @include mixins.focus-visible;
+
+      inline-size: fit-content;
+      cursor: pointer;
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+      padding-block: var(--space-3);
+    }
+  }
+
   .gallery {
     grid-column: 1 / -1;
   }
@@ -32,7 +90,7 @@
     }
   }
 
-  .card {
+  .grid:not([data-combined]) .card {
     @include layout.when-story-stacks {
       display: none;
     }
@@ -55,6 +113,7 @@
   }
 
   @include mixins.for-phone {
+    :global(.main) .card > section:last-child,
     :global(.main) .generatedRow {
       display: none;
     }

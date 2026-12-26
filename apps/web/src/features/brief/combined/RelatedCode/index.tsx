@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CombinedResult, VerifiedCaller } from "contract";
-import { Button } from "@web/components/Button";
+import { Button, ButtonVariants } from "@web/components/Button";
 import { buildRelatedQueryOptions } from "../queries";
 import type { CombinedScope } from "../types";
 import { buildFileRangeQueryOptions, isFileRangeReadable } from "../../queries";
@@ -53,19 +53,42 @@ function CallerLines({ scope, use }: CallerLinesProps) {
   );
 }
 
-function RelatedResults({ scope, result }: RelatedCodeProps) {
+export interface RelatedResultsProps extends RelatedCodeProps {
+  term?: string;
+}
+
+export function RelatedResults({ scope, result, term }: RelatedResultsProps) {
   const { t } = useTranslation();
-  const query = useQuery(buildRelatedQueryOptions(scope, result));
+  const query = useQuery({
+    ...buildRelatedQueryOptions(scope, result),
+    enabled: term !== "",
+  });
   const [active, setActive] = useState<string>();
+  if (term === "") {
+    if (active !== undefined) {
+      setActive(undefined);
+    }
+    return null;
+  }
   if (query.isPending) {
     return <p role="status">{t("combined.related.loading")}</p>;
   }
   if (!query.isSuccess) {
     return <p role="status">{t("combined.related.unavailable")}</p>;
   }
+  const callers = term
+    ? query.data.callers.filter(({ use, symbol, after }) =>
+        [use.path, symbol, after.path].some((value) =>
+          value.toLowerCase().includes(term),
+        ),
+      )
+    : query.data.callers;
+  if (active !== undefined && !callers.some(({ use }) => use.path === active)) {
+    setActive(undefined);
+  }
   return (
-    <>
-      {query.data.callers.map(({ symbol, before, after, use }) => {
+    <div className={styles["related"]}>
+      {callers.map(({ symbol, before, after, use }) => {
         const selected = active === use.path;
         return (
           <div key={use.path}>
@@ -88,11 +111,14 @@ function RelatedResults({ scope, result }: RelatedCodeProps) {
         );
       })}
       <div role="status">
+        {callers.length === 0 && !query.data.gaps.length ? (
+          <p>{t("combined.related.empty")}</p>
+        ) : null}
         {query.data.gaps.map((gap) => (
           <p key={gap}>{t(`combined.related.${gap}`)}</p>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -101,7 +127,11 @@ export function RelatedCodePanel(props: RelatedCodeProps) {
   const [open, setOpen] = useState(false);
   return (
     <div className={styles["related"]}>
-      <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button
+        variant={ButtonVariants.GHOST}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         {t("combined.related.title")}
       </Button>
       {open ? <RelatedResults {...props} /> : null}

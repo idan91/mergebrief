@@ -13,6 +13,7 @@ export interface PlanItemProps {
   toggleId: string;
   title: string | undefined;
   jumpToGroup: (id: string) => void;
+  onLeave: () => void;
 }
 
 export function PlanItem({
@@ -22,6 +23,7 @@ export function PlanItem({
   toggleId,
   title,
   jumpToGroup,
+  onLeave,
 }: PlanItemProps) {
   const { t } = useTranslation();
   const decidedAt = plan.decidedAtRevision;
@@ -45,7 +47,12 @@ export function PlanItem({
       {historical ? (
         <span>{t("review.plans.earlier", { index: decidedAt.headIndex })}</span>
       ) : null}
-      <PlanDetails plan={plan} title={title} jumpToGroup={jumpToGroup} />
+      <PlanDetails
+        onLeave={onLeave}
+        plan={plan}
+        title={title}
+        jumpToGroup={jumpToGroup}
+      />
       {unsupported ? (
         <span>{t("review.plans.unknown")}</span>
       ) : (

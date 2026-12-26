@@ -155,6 +155,7 @@ export function buildRelatedQueryOptions(
       result.id,
       "related",
     ],
+    staleTime: ENTRY_FRESH_MS,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,

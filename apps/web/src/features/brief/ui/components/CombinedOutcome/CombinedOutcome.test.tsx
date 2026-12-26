@@ -57,8 +57,10 @@ describe("CombinedOutcomeView", () => {
     expect(screen.getByText("Enter").tagName).toBe("CODE");
     expect(screen.getByText("1 related passage is unavailable.")).toBeTruthy();
     expect(screen.queryByText("return;")).toBeNull();
-    const actions = screen.getAllByRole("button");
-    expect(actions[0]).toBe(screen.getByRole("button", { name: "Revisit" }));
+    const revisit = screen.getByRole("button", { name: "Revisit" });
+    expect(revisit.parentElement).toBe(
+      screen.getByRole("button", { name: "Snippet" }).parentElement,
+    );
     fireEvent.click(screen.getByRole("button", { name: "View code" }));
     expect(open).toHaveBeenCalledWith(first);
     expect(toggle).not.toHaveBeenCalled();

@@ -81,3 +81,8 @@ $sidebar-overlay-max: 1644px;
 }
 
 $compact-chunk-footer-width: 480px;
+
+@mixin explanation-column {
+  inline-size: min(100%, functions.to-rem(1144px));
+  margin-inline: auto;
+}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MediaKinds, type MediaKey } from "brief-core/media";
 import { SummaryMediaPositions } from "brief-core/types";
@@ -17,7 +18,11 @@ import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import { expect, it, vi } from "vitest";
 
 import { appI18n } from "@web/i18n/I18nProvider";
-import { briefFixture, makeChunk } from "../../../test-utils/fixtures";
+import {
+  briefFixture,
+  makeChunk,
+  makeCombinedResult,
+} from "../../../test-utils/fixtures";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
 import { CombinedInventory } from ".";
 import { InventoryLinks } from "./InventoryLinks";
@@ -361,4 +366,75 @@ it("keeps a copied binary file reachable by keyboard in the sheet", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
   expect(document.activeElement).toBe(screen.getByRole("searchbox"));
+});
+
+it("finds unchanged callers separately without searching GitHub per key", async () => {
+  const scope = {
+    repoId: "7",
+    prNumber: 23,
+    base: "a".repeat(40),
+    head: "b".repeat(40),
+    viewerId: "8",
+  };
+  const result = makeCombinedResult(scope, "2026-12-20T12:00:00.000Z");
+  const use = { ref: scope.head, path: "src/Brief.tsx", from: 5, to: 5 };
+  const before = { ...use, ref: scope.base, path: "src/time.ts", value: 30000 };
+  const after = { ...before, ref: scope.head, value: 10000 };
+  const relatedCode = {
+    callers: [{ symbol: "POLL_MS", before, after, use }],
+    gaps: [],
+  };
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(
+      Response.json({ ...result, resultId: result.id, relatedCode }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ...use, lines: ["run(POLL_MS);"], totalLines: 5 }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const inventory: Inventory = {
+      files: [],
+      groups: [],
+      overview: [],
+      flagsByOutcome: new Map(),
+      complete: true,
+      related: { scope, result },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CombinedInventory
+          inventory={inventory}
+          jumpToGroup={vi.fn()}
+          jumpToChunk={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    searchFor("brief.TSX");
+    const caller = await screen.findByRole("button", {
+      name: /src\/Brief.tsx/,
+    });
+    expect(screen.getByText("Related code")).toBeTruthy();
+    expect(screen.getByText(/30000.*10000/)).toBeTruthy();
+    expect(screen.queryByText(/changed file/)).toBeNull();
+    fireEvent.click(caller);
+    await screen.findByText("run(POLL_MS);");
+    searchFor("different");
+    expect(caller.isConnected).toBe(false);
+    searchFor("poll_ms");
+    expect(
+      screen
+        .getByRole("button", { name: /src\/Brief.tsx/ })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+    searchFor("");
+    expect(screen.queryByText("Related code")).toBeNull();
+    searchFor("poll_ms");
+    expect(screen.getByRole("button", { name: /src\/Brief.tsx/ })).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

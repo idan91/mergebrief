@@ -13,7 +13,7 @@ async function openPlans(page: Page): Promise<void> {
     .getByRole("button", { name: /My review/i })
     .first()
     .click();
-  const review = page.getByRole("region", { name: "My review" });
+  const review = page.getByRole("dialog", { name: "My review" });
   await expect(
     review.getByRole("button", { name: "New question" }),
   ).toBeVisible();

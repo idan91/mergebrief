@@ -2,6 +2,7 @@
 @use "mixins";
 
 @layer components {
+  .tools,
   .controls,
   .history {
     display: flex;
@@ -29,25 +30,82 @@
     }
   }
 
+  .tools {
+    gap: var(--space-1);
+
+    &:empty {
+      display: none;
+    }
+  }
+
   .controls {
+    flex-basis: 100%;
+
+    &[data-compact] {
+      flex-basis: auto;
+      padding-block-end: 0;
+      border: 0;
+
+      .summary {
+        display: none;
+      }
+    }
+
     justify-content: space-between;
-    padding: var(--space-5);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-1);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--color-line);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     font-variant-numeric: tabular-nums;
 
-    > div {
-      flex: 1 1 functions.to-rem(320px);
+    h2 {
+      margin: 0;
+      font-size: var(--font-size-3);
+      font-weight: 600;
+      color: var(--color-text-1);
     }
 
-    h2 {
-      font-size: var(--font-size-3);
-      font-weight: 500;
-      color: var(--color-text-1);
+    p {
+      margin: 0;
+    }
+  }
+
+  .summary {
+    display: flex;
+    flex: 1 1 functions.to-rem(400px);
+    align-items: center;
+    min-inline-size: 0;
+    gap: var(--space-4);
+  }
+
+  .copy {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    max-inline-size: 72ch;
+  }
+
+  .details {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .estimate {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-text-1);
+    font-weight: 500;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+
+    &:empty {
+      display: none;
     }
   }
 }

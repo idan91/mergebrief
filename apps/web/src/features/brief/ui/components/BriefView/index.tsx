@@ -230,6 +230,13 @@ function BriefViewContent(props: BriefViewProps) {
     () => deriveInventory(t, model, reading.inventoryDiff, selectedResult),
     [t, model, reading.inventoryDiff, selectedResult],
   );
+  const sidebarInventory =
+    selectedResult?.current && combinedScope
+      ? {
+          ...inventory,
+          related: { scope: combinedScope, result: selectedResult },
+        }
+      : inventory;
   const firstChunk = session.readingOrderedChunks[0];
   const openReview = firstChunk
     ? () => jumpToChunkFromSidebar(firstChunk.id, true)
@@ -244,14 +251,15 @@ function BriefViewContent(props: BriefViewProps) {
       ref={intentBarRef}
     />
   ) : null;
-  const productDiffBar = brief.productDiff ? (
-    <ProductDiffBar
-      groupTitles={groupTitles}
-      key={`product-diff-${briefId}`}
-      jumpToGroup={(groupId) => queueJumpFromChanges(groupId, false)}
-      productDiff={brief.productDiff}
-    />
-  ) : null;
+  const productDiffBar =
+    brief.productDiff && !selectedResult?.current ? (
+      <ProductDiffBar
+        groupTitles={groupTitles}
+        key={`product-diff-${briefId}`}
+        jumpToGroup={(groupId) => queueJumpFromChanges(groupId, false)}
+        productDiff={brief.productDiff}
+      />
+    ) : null;
   const conversationSection =
     regions.conversation && conversationPlan !== undefined ? (
       <RegionBoundary
@@ -282,6 +290,7 @@ function BriefViewContent(props: BriefViewProps) {
   const myReview =
     planTarget !== undefined ? (
       <MyReview
+        revisionPending={props.address.revisionPending}
         outsideGroups={overlay.outsideGroups}
         displayedResult={selectedResult}
         key={briefId}
@@ -372,6 +381,7 @@ function BriefViewContent(props: BriefViewProps) {
                     <Header
                       toggleShortcuts={session.toggleShortcuts}
                       focusMode={session.focusMode}
+                      myReview={myReview}
                       largeTitle={largeTitle}
                       landscapeRow={landscapeRow}
                       brief={brief}
@@ -541,15 +551,27 @@ function BriefViewContent(props: BriefViewProps) {
                           />
                         </div>
                       ) : null}
-                      {myReview ? (
-                        <div hidden={!regions.summary}>{myReview}</div>
-                      ) : null}
                       {storyPaneMounted && regions.summary ? (
                         <Activity
                           mode={regions.overview ? "visible" : "hidden"}
                         >
                           <Masthead
-                            linkSummaryMedia={linked?.repeats === true}
+                            inventoryLinks={
+                              <InventoryLinks
+                                groups={inventory.overview}
+                                jumpToGroup={(groupId, event) =>
+                                  queueJumpFromChanges(
+                                    groupId,
+                                    event.detail === 0,
+                                  )
+                                }
+                              />
+                            }
+                            combined={selectedResult?.current === true}
+                            linkSummaryMedia={
+                              selectedResult?.current === true ||
+                              linked?.repeats === true
+                            }
                             hasToolbar={regions.toolbar}
                             totals={session.totals}
                             ownDraft={ownDraftActive}
@@ -560,15 +582,6 @@ function BriefViewContent(props: BriefViewProps) {
                             {productDiffBar}
                             {intentBar}
                             {conversationSection}
-                            <InventoryLinks
-                              groups={inventory.overview}
-                              jumpToGroup={(groupId, event) =>
-                                queueJumpFromChanges(
-                                  groupId,
-                                  event.detail === 0,
-                                )
-                              }
-                            />
                           </Masthead>
                         </Activity>
                       ) : null}
@@ -682,7 +695,7 @@ function BriefViewContent(props: BriefViewProps) {
                     </main>
                     {regions.sidebar ? (
                       <Sidebar
-                        inventory={inventory}
+                        inventory={sidebarInventory}
                         key={`sidebar-${briefId}`}
                         band={band}
                         groupThreadCounts={conversationWiring.groupThreadCounts}

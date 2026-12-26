@@ -1,4 +1,10 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { CombinedOutcome, CombinedPassage } from "types/combined";
 
@@ -14,6 +20,7 @@ import styles from "./OutcomeEvidence.module.scss";
 
 export interface OutcomeEvidenceProps {
   headingId: string;
+  planActions?: ReactNode;
   outcome: CombinedOutcome;
   expanded: boolean;
   onToggle: () => void;
@@ -23,6 +30,7 @@ export interface OutcomeEvidenceProps {
 
 export function OutcomeEvidence({
   headingId,
+  planActions,
   outcome,
   expanded,
   onToggle,
@@ -88,6 +96,7 @@ export function OutcomeEvidence({
           {t(`brief.outcome.view.${passage.kind}`)}
           <Icon name={IconNames.ARROW_UP_RIGHT} size={IconSizes.MD} />
         </Button>
+        {planActions}
       </div>
       <div id={snippet} hidden={!expanded}>
         {options.length > 0 ? (

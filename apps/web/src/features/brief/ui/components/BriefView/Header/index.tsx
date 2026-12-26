@@ -79,6 +79,7 @@ export interface HeaderProps {
   largeTitle: HTMLElement | null;
   /** A sideways phone's one row; CSS shows it in place of the identity row. */
   landscapeRow?: ReactNode | undefined;
+  myReview?: ReactNode;
 }
 
 const SETTLE_MS = 200;
@@ -157,6 +158,7 @@ export function Header({
   focusMode,
   largeTitle,
   landscapeRow,
+  myReview,
 }: HeaderProps) {
   const { t } = useTranslation();
   const headerRef = useRef<HTMLElement>(null);
@@ -309,6 +311,7 @@ export function Header({
           </div>
         </div>
         <span aria-hidden="true" className={styles["spacer"]} />
+        {myReview ? <div className={styles["review"]}>{myReview}</div> : null}
         {ownDraft !== undefined ? (
           <MarkReadyCta
             className={styles["terminalSlot"]}

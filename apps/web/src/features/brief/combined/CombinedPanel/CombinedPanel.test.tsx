@@ -111,6 +111,8 @@ it("discloses the recipient and CLI limits on a priced subscription", async () =
   const description = document.getElementById(
     button.getAttribute("aria-describedby") ?? "",
   );
+  expect(description?.textContent).toContain("Estimated reservation");
+  expect(description?.textContent).toContain("any configured daily limits");
   expect(description?.textContent).toContain("Claude Code");
   expect(description?.textContent).toContain("sonnet[1m]");
   expect(description?.textContent).toContain("high");
@@ -167,7 +169,8 @@ it("confirms the estimate once on double activation", async () => {
     Response.json(waiting),
   );
   await activate("Check cost and limits");
-  await screen.findByText(/107 input tokens.*500 output tokens.*260 micros/);
+  await screen.findByText(/107 input tokens.*500 output tokens/);
+  expect(screen.getByText(/0.00026/)).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fetch.mock.calls[1]?.[0]).toBe(path + "/estimate" + span);
   const submit = await activate("Request explanation");
@@ -195,7 +198,11 @@ it("shows elapsed time and waits for a deliberate open", async () => {
   await activate("Check cost and limits");
   const submit = await activate("Request explanation");
   await screen.findByText(/Queued.*3 s/);
+  expect(screen.getByTestId("explanation-progress").dataset["tone"]).toBe(
+    "brand",
+  );
   await screen.findByText("Open explanation", {}, { timeout: 5500 });
+  expect(screen.queryByTestId("explanation-progress")).toBeNull();
   expect(document.activeElement).toBe(submit);
   expect(screen.queryByText("Polling changes.")).toBeNull();
   expect(fetch.mock.calls[3]?.[0]).toBe(path + "/requests/4" + span);
@@ -276,6 +283,7 @@ it("pauses a long wait and checks the same attempt manually", async () => {
     Response.json({ ...slow, state: "uncertain" }),
   );
   await screen.findByText(/Automatic checks paused/);
+  expect(screen.queryByTestId("explanation-progress")).toBeNull();
   await activate("Check status");
   await screen.findByText(/may have incurred a charge/);
   expect(fetch.mock.calls.map(([url]) => url)).toEqual([
@@ -496,3 +504,15 @@ it("explains disabled generation only to the operator", async () => {
   ).toBeTruthy();
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it.each(["dispatching", "validating"])(
+  "shows the animated mark while %s",
+  async (state) => {
+    mountPanel(Response.json({ ...ordinary, attempt: { ...waiting, state } }));
+    const loader = await screen.findByTestId("explanation-progress");
+    expect(loader.getAttribute("aria-hidden")).toBe("true");
+    expect(loader.dataset["size"]).toBe("lg");
+    expect(loader.querySelectorAll("svg")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Review code" })).toBeTruthy();
+  },
+);

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 
 import { BarGroup } from "@web/components/CollapsibleBar/BarGroup";
@@ -20,6 +21,8 @@ import { computeConcernShares, hasConcernSplit } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
+  combined?: boolean;
+  inventoryLinks?: ReactNode;
   linkSummaryMedia?: boolean;
   hasToolbar: boolean;
   totals: ProgressTotals;
@@ -32,6 +35,8 @@ export interface MastheadProps {
 }
 
 export function Masthead({
+  combined = false,
+  inventoryLinks,
   linkSummaryMedia,
   hasToolbar,
   totals,
@@ -41,6 +46,7 @@ export function Masthead({
   repoConfig,
   children,
 }: MastheadProps) {
+  const { t } = useTranslation();
   const { gridRef, stackRef } = useOpenPanelReserve();
   const gallery = useMediaGallery(brief);
   const layout = deriveSummaryLayout(brief, gallery.entries);
@@ -60,39 +66,71 @@ export function Masthead({
     />
   );
 
+  const summary = (
+    <Summary
+      brief={brief}
+      gallery={gallery}
+      statsCard={combined ? undefined : statsCard}
+      layout={layout}
+    />
+  );
   return (
     <div
+      data-combined={combined || undefined}
       ref={gridRef}
       className={styles["grid"]}
       data-testid="masthead"
       data-toolbar={hasToolbar}
     >
-      <Summary
-        brief={brief}
-        gallery={gallery}
-        statsCard={statsCard}
-        layout={layout}
-      />
+      {combined ? inventoryLinks : null}
+      {combined && layout.delta ? summary : null}
+      {combined ? (
+        <div className={styles["reviewTitle"]}>
+          <h2>{t("combined.explanation.review")}</h2>
+          <span>
+            {t("combined.explanation.groups", {
+              count: brief.changeGroups.length,
+            })}{" "}
+            · {t("combined.explanation.chunks", { count: totals.chunkTotal })}
+          </span>
+        </div>
+      ) : (
+        summary
+      )}
       <div ref={stackRef} className={styles["stack"]}>
-        <BarGroup className={styles["facts"]} testId="masthead-facts">
-          <div className={styles["generatedRow"]}>
-            <GeneratedBar brief={brief} model={model} repoConfig={repoConfig} />
-          </div>
-          {showSplit ? (
-            <div className={styles["splitRow"]}>
-              <SplitBar shares={shares} />
+        {combined ? null : (
+          <BarGroup className={styles["facts"]} testId="masthead-facts">
+            <div className={styles["generatedRow"]}>
+              <GeneratedBar
+                brief={brief}
+                model={model}
+                repoConfig={repoConfig}
+              />
             </div>
-          ) : null}
-        </BarGroup>
+            {showSplit ? (
+              <div className={styles["splitRow"]}>
+                <SplitBar shares={shares} />
+              </div>
+            ) : null}
+          </BarGroup>
+        )}
         <BarGroup className={styles["folds"]} testId="masthead-folds">
+          {combined ? statsCard : null}
           {linkSummaryMedia ? (
             <InventoryMedia brief={brief} gallery={gallery} />
           ) : null}
           {children}
+          {combined ? null : inventoryLinks}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />
           </MediaLightboxScope>
         </BarGroup>
+        {combined && !layout.delta ? (
+          <details className={styles["overview"]}>
+            <summary>{t("combined.explanation.overview")}</summary>
+            {summary}
+          </details>
+        ) : null}
       </div>
       <MediaStrip
         className={styles["gallery"]}

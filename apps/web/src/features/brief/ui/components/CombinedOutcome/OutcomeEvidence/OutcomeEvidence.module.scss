@@ -1,3 +1,4 @@
+@use "functions";
 @use "../controls";
 @use "mixins";
 
@@ -5,8 +6,13 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2-5);
     margin-block-start: var(--space-3-5);
+
+    > [role="group"] {
+      margin-block-start: 0;
+    }
 
     button {
       @include controls.action;
@@ -57,8 +63,21 @@
     gap: var(--space-3);
     margin-block-start: var(--space-3);
 
+    @include mixins.for-phone {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      overflow: clip;
+      padding: var(--space-2);
+      margin-inline: calc(-1 * var(--space-2));
+    }
+
     select {
       @include controls.picker;
+
+      @include mixins.for-phone {
+        inline-size: 100%;
+        block-size: functions.to-rem(44px);
+      }
     }
   }
 }

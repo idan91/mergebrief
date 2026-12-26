@@ -70,7 +70,7 @@ async function openMyReview(page: Page) {
     .getByRole("button", { name: /My review/ })
     .first()
     .click();
-  const review = page.getByRole("region", { name: "My review" });
+  const review = page.getByRole("dialog", { name: "My review" });
   await expect(
     review.getByRole("button", { name: "New question" }),
   ).toBeVisible();
@@ -165,6 +165,30 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
         answer: { outcomes: [TITLE_OUTCOME] },
       },
     });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({
+        width,
+        height: width === 1440 ? 1000 : 844,
+      });
+      await expect(
+        page.getByRole("switch", { name: "Show snippets" }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`reader-${width}.png`),
+      });
+      await page
+        .getByRole("heading", { name: "Code review", exact: true })
+        .evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+      await page.screenshot({
+        path: testInfo.outputPath(`review-${width}.png`),
+      });
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
     const plan = await revisitTitle(page, id);
 
     await expectNoSeriousAxeViolations(page, testInfo, "Saved outcome");
@@ -189,6 +213,7 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     await expect(
       item.getByRole("button", { name: "Revisit", pressed: true }),
     ).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("my-review-390.png") });
     await expectNoSeriousAxeViolations(page, testInfo, "Phone private plan");
     const enough = item.getByRole("button", { name: "Enough for now" });
     await item.getByRole("button", { name: "More plan actions" }).click();
@@ -220,3 +245,110 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     removeSavedCombined(id);
   }
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`Combined keeps the ordinary brief usable during generation at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+    await page
+      .context()
+      .addCookies(buildStorageState(E2E_OPERATOR.cookie).cookies);
+    const quoteId = "d".repeat(64);
+    let requests = 0;
+    let estimates = 0;
+    const attempt = {
+      id: "4",
+      state: "dispatching",
+      startedAt: new Date().toISOString(),
+      elapsedMs: 3000,
+    };
+    await page.route(
+      (url) => url.pathname.startsWith(COMBINED),
+      async (route) => {
+        const request = route.request();
+        const { pathname } = new URL(request.url());
+        if (pathname === COMBINED) {
+          return route.fulfill({
+            json: { state: "ordinary-only", enabled: true, canRequest: true },
+          });
+        }
+        if (pathname === COMBINED + "/estimate") {
+          estimates++;
+          return route.fulfill({
+            json: {
+              available: true,
+              quoteId,
+              expiresAt: "2099-12-20T12:00:00.000Z",
+              route: {
+                provider: "claude-code",
+                model: "claude-opus-5-5",
+                effort: "medium",
+              },
+              inputTokens: 12700,
+              maxOutputTokens: 8192,
+            },
+          });
+        }
+        if (request.method() === HttpMethods.POST) {
+          expect(pathname).toBe(COMBINED + "/requests");
+          expect(request.postDataJSON()).toEqual({ quoteId });
+          requests++;
+        }
+        return route.fulfill({ json: attempt });
+      },
+    );
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const review = page
+      .getByRole("banner")
+      .getByRole("button", { name: "My review" });
+    await expect(review).toBeVisible();
+    await expect(page.getByRole("main").getByText("Private plans")).toHaveCount(
+      0,
+    );
+    // Refetch the server-prefetched policy through the browser route.
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("visibilitychange")),
+    );
+    const estimate = page.getByRole("button", {
+      name: "Check cost and limits",
+    });
+    await expect(estimate).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`offer-${width}.png`) });
+    expect(estimates).toBe(0);
+    await estimate.click();
+    const submit = page.getByRole("button", { name: "Request explanation" });
+    await expect(submit).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`quote-${width}.png`) });
+    expect(requests).toBe(0);
+    await submit.click();
+    const mark = page.getByTestId("explanation-progress");
+    await expect(mark).toBeVisible();
+    await expect(page.getByText(/Generating explanation/)).toBeVisible();
+    await expect(page.getByTestId("masthead")).toBeVisible();
+    expect(
+      await mark.evaluate(
+        (node) => node.getAnimations({ subtree: true }).length,
+      ),
+    ).toBeGreaterThan(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`progress-${width}.png`),
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await review.click();
+    const dialog = page.getByRole("dialog", { name: "My review" });
+    await expect(
+      dialog.getByRole("button", { name: "New question" }),
+    ).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await expect(
+      dialog.getByRole("button", { name: "New question" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(review).toBeFocused();
+    expect(estimates).toBe(1);
+    expect(requests).toBe(1);
+  });
+}

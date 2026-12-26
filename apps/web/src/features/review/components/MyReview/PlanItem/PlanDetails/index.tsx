@@ -8,13 +8,20 @@ export interface PlanDetailsProps {
   plan: PrivatePlan;
   title: string | undefined;
   jumpToGroup: (id: string) => void;
+  onLeave: () => void;
 }
 
-export function PlanDetails({ plan, title, jumpToGroup }: PlanDetailsProps) {
+export function PlanDetails({
+  plan,
+  title,
+  jumpToGroup,
+  onLeave,
+}: PlanDetailsProps) {
   const { t } = useTranslation();
   const { original, lastVerified, status, attribution } = plan;
   const { target } = lastVerified;
   function jump() {
+    onLeave();
     if (target.kind === ReviewPlanTargetKinds.OUTCOME) {
       document.getElementById(`combined-outcome-${target.id}`)?.focus();
       return;

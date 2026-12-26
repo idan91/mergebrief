@@ -65,7 +65,17 @@ export function CombinedOutcomeView({
               {t("brief.outcome.gap", { count: gapCount })}
             </p>
           ) : null}
-          {planActions}
+          {warnings}
+          <OutcomeEvidence
+            planActions={planActions}
+            key={evidenceKey}
+            headingId={heading}
+            outcome={outcome}
+            expanded={expanded}
+            hasDraft={hasDraft}
+            onToggle={onToggle}
+            onOpenCode={onOpenCode}
+          />
         </div>
         {showSupplement ? (
           <div>
@@ -82,16 +92,6 @@ export function CombinedOutcomeView({
           </div>
         ) : null}
       </div>
-      {warnings}
-      <OutcomeEvidence
-        key={evidenceKey}
-        headingId={heading}
-        outcome={outcome}
-        expanded={expanded}
-        hasDraft={hasDraft}
-        onToggle={onToggle}
-        onOpenCode={onOpenCode}
-      />
     </article>
   );
 }

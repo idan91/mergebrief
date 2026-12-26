@@ -5,6 +5,15 @@
   .example {
     min-inline-size: 0;
     font-size: var(--font-size-2);
+    border: 1px solid var(--color-line);
+    background: var(--color-well);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-6);
+
+    @include mixins.for-phone {
+      padding: var(--space-3);
+    }
+
     line-height: var(--line-height-body);
 
     select {
@@ -22,8 +31,6 @@
     table {
       table-layout: fixed;
       inline-size: 100%;
-      border: 1px solid var(--color-line);
-      border-radius: var(--radius-md);
       border-spacing: 0;
       text-align: start;
       overflow: hidden;
@@ -33,7 +40,7 @@
     td {
       text-align: start;
       vertical-align: top;
-      padding: var(--space-3-5);
+      padding: var(--space-3) var(--space-2);
 
       @include mixins.for-phone {
         padding: var(--space-3) var(--space-2);
