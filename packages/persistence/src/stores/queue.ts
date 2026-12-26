@@ -9,10 +9,12 @@ import type { AppDrizzle } from "../db/handle";
 import {
   ExplanationOrigins,
   JobKeyModes,
+  JobPriorities,
   type ExplanationOrigin,
   type ConnectionId,
   type GrantRowId,
   type JobKeyMode,
+  type JobPriority,
 } from "../types";
 import type { RowScope } from "./scope";
 import {
@@ -46,10 +48,6 @@ export const ENTRY_SYNC_MAX_ATTEMPTS = 10;
  */
 export const CONNECTION_CHECK_MAX_ATTEMPTS = 5;
 
-const NORMAL_PRIORITY = 0;
-/** Behind every brief that waits, since nobody asked for it. */
-const AUTOMATIC_PRIORITY = 10;
-
 type QueueExecutor = Pick<AppDrizzle, "execute">;
 type QueueReader = Pick<AppDrizzle, "select">;
 
@@ -64,8 +62,8 @@ export interface QueueJob {
   readonly keyMode: JobKeyMode;
   /** Defaults to `MAX_GENERATION_ATTEMPTS`. */
   readonly maxAttempts?: number;
-  /** graphile runs lower numbers first. Defaults to 0. */
-  readonly priority?: number;
+  /** Defaults to `JobPriorities.NORMAL`. */
+  readonly priority?: JobPriority;
 }
 
 /**
@@ -145,7 +143,7 @@ export async function addQueueJob(
       run_at => now() + make_interval(secs => ${job.delaySeconds}),
       max_attempts => ${job.maxAttempts ?? MAX_GENERATION_ATTEMPTS},
       job_key_mode => ${job.keyMode},
-      priority => ${job.priority ?? NORMAL_PRIORITY}
+      priority => ${job.priority ?? JobPriorities.NORMAL}
     )
   `);
 }
@@ -282,8 +280,8 @@ export async function addExplanationJob(
     keyMode: JobKeyModes.REPLACE,
     priority:
       origin === ExplanationOrigins.AUTOMATIC
-        ? AUTOMATIC_PRIORITY
-        : NORMAL_PRIORITY,
+        ? JobPriorities.AUTOMATIC
+        : JobPriorities.NORMAL,
   });
 }
 

@@ -42,6 +42,8 @@ const ROOT_EXPORTS = [
   "HunkSpansSchema",
   "IMAGE_MIGRATE_COMMAND",
   "InvalidArtifactBodyError",
+  "JobKeyModes",
+  "JobPriorities",
   "KEY_REF_PATTERN",
   "KeyErrorCodes",
   "LIVE_STATES",
