@@ -180,6 +180,9 @@ export interface SetReviewOutcomeResponse {
   readonly outcome: ReviewOutcome;
 }
 
+/** Refuse a browser operation if another tab changed accounts. */
+export const EXPECTED_VIEWER_HEADER = "mergebrief-expected-viewer";
+
 export interface ReadReviewPlansResponse {
   readonly plans: readonly ReviewPlan[];
 }

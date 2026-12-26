@@ -1,0 +1,32 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .form {
+    display: grid;
+    gap: var(--space-4);
+
+    label {
+      display: grid;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    select,
+    textarea {
+      @include mixins.focus-visible;
+      @include mixins.touch-field-text;
+
+      font-family: inherit;
+      color: var(--color-text-1);
+      background: var(--color-well);
+      border: 1px solid var(--color-control-edge);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      min-block-size: functions.to-rem(44px);
+      min-inline-size: 0;
+      inline-size: 100%;
+      resize: vertical;
+    }
+  }
+}

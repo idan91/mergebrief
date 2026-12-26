@@ -86,6 +86,7 @@ const SESSION_WRITE_FAILURE_KEYS = {
 
 /** Every session operation, one method each. */
 export interface SessionWrites {
+  readonly planTarget?: SessionWriteTarget;
   setRead(chunkId: string, read: boolean): Promise<SessionWriteResult>;
   reclassify(
     groupId: string,
@@ -123,14 +124,19 @@ function resolveFailure(kind: SessionWriteFailureKind): SessionWriteFailure {
  * 2xx whose body will not read is the same indeterminate failure as a thrown
  * fetch: the reviewer is told, and the action stays available.
  */
-async function settleSessionWrite<Value>(
+export async function settleSessionWrite<Value>(
   send: () => Promise<Value>,
+  classify?: (
+    error: unknown,
+    failure: SessionWriteFailure,
+  ) => SessionWriteFailure,
 ): Promise<SessionWriteResult<Value>> {
   try {
     return { ok: true, value: await send() };
   } catch (error) {
     const kind = readFailureKind(error, SessionWriteKinds);
-    return { ok: false, failure: resolveFailure(kind) };
+    const failure = resolveFailure(kind);
+    return { ok: false, failure: classify?.(error, failure) ?? failure };
   }
 }
 
@@ -158,6 +164,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
   const query = { base: target.base, head: target.head };
 
   return {
+    planTarget: target,
     setRead(chunkId, read) {
       const operation = read
         ? ProductActionIds.MARK_CHUNK_READ

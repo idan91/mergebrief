@@ -1,0 +1,52 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .plans {
+    display: grid;
+    gap: var(--space-5);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
+
+    fieldset {
+      min-inline-size: 0;
+      padding: 0;
+      margin: 0;
+      border: 0;
+    }
+
+    legend {
+      color: var(--color-text-1);
+      font-size: var(--font-size-3);
+      font-weight: 600;
+      margin-block-end: var(--space-3);
+      padding: 0;
+    }
+
+    button {
+      max-inline-size: 100%;
+      white-space: normal;
+
+      @include mixins.for-phone {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+
+    > button {
+      justify-self: start;
+    }
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+
+    [aria-pressed="true"] svg {
+      margin-inline-end: var(--space-2);
+    }
+  }
+}

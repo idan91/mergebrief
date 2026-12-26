@@ -13,7 +13,7 @@ import { useHeldCardPosition } from "./reading/useHeldCardPosition";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { ConversationSection } from "@web/features/conversation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
-import { SubmitModal } from "@web/features/review";
+import { MyReview, SubmitModal } from "@web/features/review";
 import {
   ReviewFlowProvider,
   ReviewSessionProvider,
@@ -198,6 +198,7 @@ function BriefViewContent(props: BriefViewProps) {
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
+  const planTarget = props.review?.writes?.planTarget;
   const intentBar = brief.intentCheck ? (
     <IntentBar
       groupTitles={groupTitles}
@@ -420,6 +421,14 @@ function BriefViewContent(props: BriefViewProps) {
                           {productDiffBar}
                           {intentBar}
                           {conversationSection}
+                          {planTarget !== undefined ? (
+                            <MyReview
+                              key={briefId}
+                              groups={brief.changeGroups}
+                              target={planTarget}
+                              readOnly={writesDisabled}
+                            />
+                          ) : null}
                         </Masthead>
                       ) : null}
 

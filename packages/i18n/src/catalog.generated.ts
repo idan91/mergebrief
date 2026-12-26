@@ -353,6 +353,16 @@ export type Catalog = typeof en & {
     };
   };
   review: (typeof en)["review"] & {
+    plans: (typeof en)["review"]["plans"] & {
+      original: "Originally on revision {{index}} ({{base}} → {{head}}), {{target}}";
+      earlier: "Enough for now on revision {{index}}";
+      before: "Original conditions · {{conditions}}";
+      now: "Current conditions · {{conditions}}";
+      evidence: "Original evidence · {{evidence}}";
+      checker: "Checked by {{name}}";
+      decisionMaker: "Decided by {{name}}";
+      recorder: "Recorded by {{name}}";
+    };
     summary: (typeof en)["review"]["summary"] & {
       shortenedFilesPackages_one: "{{count}} file as package changes";
       shortenedFilesPackages_other: "{{count}} files as package changes";
