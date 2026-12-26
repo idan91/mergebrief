@@ -245,6 +245,15 @@ const ONE_LETTER_COUNTER = `export function countOne(): number {
 }
 `;
 
+const LOAD_TIME_DAY = `import { readDayBounds } from "./days";
+
+export const DAY = readDayBounds(new Date());
+`;
+
+const RETIRED_PLAN = `export const privatePlan = "saved";
+export const combinedAnswer = "explained";
+`;
+
 const TOP_LEVEL_ARROW = `export const formatCount = (count: number): string =>
   String(count);
 `;
@@ -297,6 +306,9 @@ const MATRIX_FILES = {
   "apps/worker/src/boot-report.ts": LOGS_ERR_FIELD,
   "packages/brief-core/src/counter.ts": ONE_LETTER_COUNTER,
   "packages/brief-core/test/counter.ts": ONE_LETTER_COUNTER,
+  "packages/brief-core/src/day.ts": LOAD_TIME_DAY,
+  "packages/brief-core/test/day.test.ts": LOAD_TIME_DAY,
+  "packages/brief-core/src/plan.ts": RETIRED_PLAN,
   "packages/brief-core/src/format.ts": TOP_LEVEL_ARROW,
   "packages/brief-core/src/types.ts": TOP_LEVEL_ARROW,
 };
@@ -539,6 +551,29 @@ describe("one-letter locals", () => {
     expect(
       rulesFor(lintMatrix(), "packages/brief-core/test/counter.ts"),
     ).toEqual([]);
+  });
+});
+
+describe("a day read at load", () => {
+  it("reports one in a test file", () => {
+    expect(
+      rulesFor(lintMatrix(), "packages/brief-core/test/day.test.ts"),
+    ).toEqual(["house/no-load-time-day@error"]);
+  });
+
+  it("leaves the same read alone in source", () => {
+    expect(rulesFor(lintMatrix(), "packages/brief-core/src/day.ts")).toEqual(
+      [],
+    );
+  });
+});
+
+describe("retired terms", () => {
+  it("reports the old names of a saved item and an explanation", () => {
+    expect(rulesFor(lintMatrix(), "packages/brief-core/src/plan.ts")).toEqual([
+      "house/no-retired-term@error",
+      "house/no-retired-term@error",
+    ]);
   });
 });
 
