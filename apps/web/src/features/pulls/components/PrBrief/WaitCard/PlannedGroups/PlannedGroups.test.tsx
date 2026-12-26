@@ -82,6 +82,12 @@ function readTitles(): (string | null)[] {
     .map((title) => title.textContent);
 }
 
+/** Opens the groups the reader is offered. */
+async function openGroups(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: /^Show \d/ }));
+  return screen.getByRole("region", { name: HEADING });
+}
+
 /** Lets a read that would draw something land before a test says nothing drew. */
 async function settleReads(): Promise<void> {
   await act(async () => {
@@ -105,60 +111,68 @@ describe("PlannedGroups", () => {
     vi.resetAllMocks();
   });
 
-  it("lists the groups in the order sent, marked as still open", async () => {
-    answerGroups({ groups: makeGroups(2) });
+  it("adds only its control until the reader opens the groups", async () => {
+    answerGroups({ groups: makeGroups(12) });
+    const view = render(makePage(client));
+    const before = view.container.innerHTML;
+
+    const toggle = await screen.findByRole("button", {
+      name: "Show 12 groups",
+    });
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(view.container.innerHTML.replace(toggle.outerHTML, "")).toBe(before);
+  });
+
+  it("lists every group in the order sent, marked as still open", async () => {
+    answerGroups({ groups: makeGroups(12) });
     render(makePage(client));
 
-    await screen.findByText(NOTE);
+    const section = await openGroups();
 
-    expect(readTitles()).toEqual(["Group 1", "Group 2"]);
+    expect(within(section).getByText(NOTE)).toBeTruthy();
+    expect(readTitles()).toEqual(makeGroups(12).map(({ title }) => title));
     expect(screen.getByText("What Group 2 does")).toBeTruthy();
+    expect(within(section).queryByRole("link")).toBeNull();
+    expect(within(section).queryByRole("button")).toBeNull();
     expect(listGroupReads()).toEqual([
       `/api/repos/42/pulls/7/planned-groups?head=${WAIT_SPAN.head}`,
     ]);
   });
 
-  it("holds no link and no control on a short list", async () => {
-    answerGroups({ groups: makeGroups(5) });
+  it("closes from the control that opened it, which keeps focus", async () => {
+    answerGroups({ groups: makeGroups(2) });
     render(makePage(client));
+    const section = await openGroups();
 
-    const section = await screen.findByRole("region", { name: HEADING });
-
-    expect(within(section).queryByRole("link")).toBeNull();
-    expect(within(section).queryByRole("button")).toBeNull();
-  });
-
-  it("shows five of a long list until the reader asks for all", async () => {
-    answerGroups({ groups: makeGroups(12) });
-    render(makePage(client));
-
-    const toggle = await screen.findByRole("button", {
-      name: "Show all 12 groups",
-    });
-    expect(readTitles()).toHaveLength(5);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-
+    const toggle = screen.getByRole("button", { name: "Hide groups" });
+    toggle.focus();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.getAttribute("aria-controls")).toBe(section.id);
     fireEvent.click(toggle);
 
-    expect(readTitles()).toHaveLength(12);
-    expect(toggle.textContent).toBe("Show fewer groups");
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Show 2 groups");
   });
 
   it("stays out of every live region", async () => {
     answerGroups({ groups: makeGroups(2) });
     render(makePage(client));
 
-    const section = await screen.findByRole("region", { name: HEADING });
+    const section = await openGroups();
+    const toggle = screen.getByRole("button", { name: "Hide groups" });
 
-    expect(section.closest("[aria-live], [role=status]")).toBeNull();
-    expect(section.querySelector("[aria-live], [role=status]")).toBeNull();
+    for (const part of [section, toggle]) {
+      expect(part.closest("[aria-live], [role=status]")).toBeNull();
+      expect(part.querySelector("[aria-live], [role=status]")).toBeNull();
+    }
   });
 
   it("reads once while the finished parts count up", async () => {
     answerGroups({ groups: makeGroups(2) });
     const view = render(makePage(client));
-    await screen.findByText(NOTE);
+    await openGroups();
 
     for (const done of [2, 3, 4]) {
       view.rerender(makePage(client, { parts: { done, total: 4 } }));
@@ -182,7 +196,7 @@ describe("PlannedGroups", () => {
     await settleReads();
 
     expect(listGroupReads()).toEqual([]);
-    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
   });
 
   it.each<[string, object, number]>([
@@ -217,7 +231,7 @@ describe("PlannedGroups", () => {
   it("keeps the groups through a retry, then shows what it planned", async () => {
     answerGroups({ groups: makeGroups(2) });
     const view = render(makePage(client));
-    await screen.findByText(NOTE);
+    await openGroups();
 
     answerGroups({ groups: makeGroups(3, "Replanned") });
     view.rerender(
@@ -237,16 +251,26 @@ describe("PlannedGroups", () => {
   it("drops the groups at once when a new push replaces the head", async () => {
     answerGroups({ groups: makeGroups(2) });
     const view = render(makePage(client));
-    await screen.findByText(NOTE);
+    await openGroups();
 
+    const nextPush = { span: NEXT_SPAN, startedAt: SECOND_ATTEMPT };
+    view.rerender(makePage(client, { ...nextPush, parts: undefined }));
+
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
+  });
+
+  it("offers a new head's groups closed", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    const view = render(makePage(client));
+    await openGroups();
+
+    answerGroups({ groups: makeGroups(3) });
     view.rerender(
-      makePage(client, {
-        parts: undefined,
-        span: NEXT_SPAN,
-        startedAt: SECOND_ATTEMPT,
-      }),
+      makePage(client, { span: NEXT_SPAN, startedAt: SECOND_ATTEMPT }),
     );
 
+    await screen.findByRole("button", { name: "Show 3 groups" });
     expect(screen.queryByText(HEADING)).toBeNull();
   });
 });

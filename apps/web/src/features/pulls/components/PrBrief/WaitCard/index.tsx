@@ -118,19 +118,20 @@ export function WaitCard({
             phase={phase}
             startedAt={startedAt}
             status={status}
-          />
+          >
+            {span === undefined ? null : (
+              <PlannedGroups
+                head={span.head}
+                isPlanned={status === "running" && parts !== undefined}
+                prNumber={prNumber}
+                repoId={repoId}
+                startedAt={startedAt}
+              />
+            )}
+          </TrackBar>
         )}
         {detail === undefined ? null : (
           <p className={styles["detail"]}>{detail}</p>
-        )}
-        {stalled || span === undefined ? null : (
-          <PlannedGroups
-            head={span.head}
-            isPlanned={status === "running" && parts !== undefined}
-            prNumber={prNumber}
-            repoId={repoId}
-            startedAt={startedAt}
-          />
         )}
         {reading.state === FilesReadStates.IDLE ? null : (
           <div className={styles["diff"]} ref={reading.listWidthRef}>

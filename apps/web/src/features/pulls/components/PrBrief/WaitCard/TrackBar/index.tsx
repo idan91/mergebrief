@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { MarkLoader } from "@web/components/MarkLoader";
@@ -21,6 +21,8 @@ export interface TrackBarProps extends PhaseTrackInput {
   startedAt: string | undefined;
   /** The bar itself, for the page that scrolls its files under it. */
   barRef: RefObject<HTMLDivElement | null>;
+  /** What the progress line offers beside its text, outside its live region. */
+  children?: ReactNode;
 }
 
 /**
@@ -38,6 +40,7 @@ export function TrackBar({
   parts,
   startedAt,
   barRef,
+  children,
 }: TrackBarProps) {
   const { t, i18n } = useTranslation();
   const hydrated = useHydrated();
@@ -73,17 +76,25 @@ export function TrackBar({
           </span>
         )}
       </div>
-      <p
-        aria-atomic="true"
-        aria-live="polite"
-        className={styles["note"]}
-        data-testid="wait-progress"
-      >
-        {progress.parts === undefined ? null : <span>{progress.parts}</span>}{" "}
+      <div className={styles["line"]}>
+        <p
+          aria-atomic="true"
+          aria-live="polite"
+          className={styles["note"]}
+          data-testid="wait-progress"
+        >
+          {progress.parts === undefined ? null : <span>{progress.parts}</span>}{" "}
+          {progress.started === undefined ? null : (
+            <span className="sr-only">{progress.started}</span>
+          )}
+        </p>
+        {children}
         {progress.started === undefined ? null : (
-          <span className={styles["started"]}>{progress.started}</span>
+          <span aria-hidden="true" className={styles["started"]}>
+            {progress.started}
+          </span>
         )}
-      </p>
+      </div>
     </>
   );
 }
