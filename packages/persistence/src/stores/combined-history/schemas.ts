@@ -1,4 +1,5 @@
 import { COMBINED_LIMITS } from "brief-core/combined-answer";
+import { isStoredMediaKey } from "brief-core/types";
 import { DiffSides, PassageKinds } from "types";
 import {
   CombinedChangeTypes,
@@ -72,6 +73,7 @@ const Step = z.strictObject({
   label: Text,
   detail: Text.exactOptional(),
 });
+const MediaKey = z.string().refine(isStoredMediaKey);
 const Visual = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal(CombinedVisualKinds.COMPARISON),
@@ -83,6 +85,12 @@ const Visual = z.discriminatedUnion("kind", [
     kind: z.literal(CombinedVisualKinds.CASES),
     caption: Text,
     rows: z.array(Case).min(MIN_CHOICES).max(COMBINED_LIMITS.ROWS),
+  }),
+  z.strictObject({
+    kind: z.literal(CombinedVisualKinds.PICTURES),
+    caption: Text,
+    before: MediaKey.exactOptional(),
+    after: MediaKey,
   }),
   z.strictObject({
     kind: z.literal(CombinedVisualKinds.RESULTS),

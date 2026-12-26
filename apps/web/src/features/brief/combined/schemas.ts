@@ -106,6 +106,14 @@ const visual = z.discriminatedUnion("kind", [
     })
     .readonly(),
   z
+    .object({
+      kind: z.literal(CombinedVisualKinds.PICTURES),
+      caption,
+      before: reference.exactOptional(),
+      after: reference,
+    })
+    .readonly(),
+  z
     .object({ kind: z.literal(CombinedVisualKinds.RESULTS), caption, rows })
     .readonly(),
   z

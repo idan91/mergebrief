@@ -132,6 +132,7 @@ async function validateEvidence(
     base: packet.mergeBaseSha,
     head: packet.headSha,
     files,
+    pictures: packet.pictures,
     response,
   });
 }

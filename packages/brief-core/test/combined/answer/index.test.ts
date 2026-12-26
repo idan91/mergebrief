@@ -20,7 +20,7 @@ it("pins the prompt bytes and the reader version", () => {
     "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "63c9d1f21c08f752c0d99c7726d8e3fc0b80a3211725eff56c7088e6ce754ff4",
+    "c76f14a41f49664ff082e3d6da671eecf6d91e2ce2a13cd61585446b796919a3",
   );
 });
 
@@ -409,6 +409,7 @@ describe("visuals", () => {
         columns: ["Booking", "Fee"],
         rows: [["Paid", "None"]],
       },
+      { kind: "pictures", caption, before: 1, after: 2 },
     ];
     for (const visual of visuals) {
       expect(parseVisual(visual)).toEqual(visual);
@@ -438,6 +439,13 @@ describe("visuals", () => {
     });
   });
 
+  it("keeps the changed screen without an earlier one it cannot read", () => {
+    const pictures = { kind: "pictures", caption, after: 2 };
+    for (const before of [undefined, 0, "first"]) {
+      expect(parseVisual({ ...pictures, before })).toEqual(pictures);
+    }
+  });
+
   it.each([
     ["an unknown kind", { kind: "chart", rows: [row, row] }],
     ["a blank caption", { kind: "results", caption: "", rows: [row, row] }],
@@ -459,6 +467,7 @@ describe("visuals", () => {
     ],
     ["an empty side", { kind: "comparison", before: [], after: [] }],
     ["one state", { kind: "states", states: [{ label: "Paid", rows: [row] }] }],
+    ["pictures without the changed screen", { kind: "pictures", before: 1 }],
     ["one step", { kind: "steps", steps: [{ label: "Choose" }] }],
     [
       "six steps",

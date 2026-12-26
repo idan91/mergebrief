@@ -1,8 +1,10 @@
-import type {
-  CombinedAnswer,
-  CombinedOutcome,
-  CombinedPassage,
-  CombinedSmallerChange,
+import {
+  CombinedVisualKinds,
+  type CombinedAnswer,
+  type CombinedOutcome,
+  type CombinedPassage,
+  type CombinedSmallerChange,
+  type CombinedVisual,
 } from "types/combined";
 import type { Mutable } from "types/utils";
 import {
@@ -10,6 +12,7 @@ import {
   parseCombinedAnswer,
   type ParsedCombinedAnswer,
   type ParsedOutcome,
+  type ParsedVisual,
   type PassageRequest,
 } from "../answer";
 import { indexPacket } from "./packet";
@@ -45,13 +48,32 @@ function bounded(input: CombinedReadInput) {
   return true;
 }
 
+/** Pictures stand only while the changed screen is one the packet listed. */
+function resolveVisual(
+  visual: ParsedVisual,
+  pictures: readonly string[],
+): CombinedVisual | undefined {
+  if (visual.kind !== CombinedVisualKinds.PICTURES) {
+    return visual;
+  }
+  const { kind, caption } = visual;
+  const after = pictures[visual.after - 1];
+  const before = visual.before && pictures[visual.before - 1];
+  if (!after) {
+    return undefined;
+  }
+  return before && before !== after
+    ? { kind, caption, before, after }
+    : { kind, caption, after };
+}
+
 const FIRST_GAP = "invalid-first";
 const RELATED_GAP = "invalid-related";
 
 /** The first verified passage leads, whichever one the reply put there. */
 function resolveOutcome(
   source: Omit<EvidenceContext, "used">,
-  { first: request, related, ...content }: ParsedOutcome,
+  { first: request, related, visual, ...content }: ParsedOutcome,
 ): Omit<CombinedOutcome, "id"> | undefined {
   const context = { ...source, used: new Set<number>() };
   const passages: CombinedPassage[] = [];
@@ -69,7 +91,20 @@ function resolveOutcome(
     keepPassage(item, RELATED_GAP);
   }
   const [first, ...rest] = passages;
-  return first && { ...content, first, related: rest, gaps };
+  if (!first) {
+    return undefined;
+  }
+  const outcome: Mutable<Omit<CombinedOutcome, "id">> = {
+    ...content,
+    first,
+    related: rest,
+    gaps,
+  };
+  const drawn = visual && resolveVisual(visual, source.input.pictures);
+  if (drawn) {
+    outcome.visual = drawn;
+  }
+  return outcome;
 }
 
 /** `undefined` stands for a change whose passage could not be verified. */

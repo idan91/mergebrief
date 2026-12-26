@@ -15,6 +15,8 @@ export interface CombinedReadInput {
   readonly base: string;
   readonly head: string;
   readonly files: readonly CombinedSource[];
+  /** The Media keys of the pictures the packet lists, in its order. */
+  readonly pictures: readonly string[];
   readonly response: string;
 }
 

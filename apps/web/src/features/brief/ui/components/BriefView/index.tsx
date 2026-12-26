@@ -38,6 +38,7 @@ import {
 import { deriveInventory } from "../CombinedInventory/utils";
 import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
 import { CombinedExplanation } from "../CombinedExplanation";
+import { OutcomePictures } from "./OutcomePictures";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { useExplanation } from "../../../combined/useExplanation";
 import { mayArrive } from "../../../combined/utils";
@@ -508,6 +509,12 @@ function BriefViewContent(props: BriefViewProps) {
                                     />
                                   ) : null
                                 }
+                                renderPictures={(visual) => (
+                                  <OutcomePictures
+                                    brief={brief}
+                                    visual={visual}
+                                  />
+                                )}
                                 onOpen={(passage, { title }) => {
                                   const target = resolvePassage(
                                     session.readingOrderedChunks,

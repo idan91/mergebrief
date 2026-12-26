@@ -59,7 +59,9 @@ export async function enableCombined(
 
 export const baseSha = "a".repeat(40);
 export const headSha = "b".repeat(40);
-const body = '{"pr":{"title":"Retry","description":"When offline"}}';
+const body = JSON.stringify({
+  pr: { title: "Retry", description: "When offline", repo: REPO_SLUG },
+});
 const repoId = brandRepoId(BigInt(REPO_ID));
 const pull = {
   repoId,

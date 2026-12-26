@@ -1,6 +1,10 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { CombinedOutcome, CombinedPassage } from "types/combined";
+import {
+  CombinedVisualKinds,
+  type CombinedOutcome,
+  type CombinedPassage,
+} from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { TermText } from "../TermText";
@@ -17,6 +21,8 @@ export interface CombinedOutcomeViewProps {
   onToggle: () => void;
   onOpenCode: (passage: CombinedPassage) => boolean | void;
   hasDraft?: ((passage: CombinedPassage) => boolean) | undefined;
+  /** The author's own pictures, drawn across the full width. */
+  pictures?: ReactNode;
   warnings?: ReactNode;
   save?: ReactNode;
 }
@@ -29,10 +35,12 @@ export function CombinedOutcomeView({
   onToggle,
   hasDraft,
   onOpenCode,
+  pictures,
   warnings,
   save,
 }: CombinedOutcomeViewProps) {
   const { t } = useTranslation();
+  const { visual } = outcome;
   const fallback = useId();
   const heading = headingId ?? fallback;
   const evidenceKey = `${outcome.first.ref}:${outcome.id}`;
@@ -65,10 +73,11 @@ export function CombinedOutcomeView({
             onOpenCode={onOpenCode}
           />
         </div>
-        {outcome.visual ? (
-          <OutcomeVisual key={evidenceKey} visual={outcome.visual} />
+        {visual && visual.kind !== CombinedVisualKinds.PICTURES ? (
+          <OutcomeVisual key={evidenceKey} visual={visual} />
         ) : null}
       </div>
+      {pictures}
     </article>
   );
 }

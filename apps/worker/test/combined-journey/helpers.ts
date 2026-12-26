@@ -114,7 +114,11 @@ async function seedTarget(handle: AppDatabase) {
     liveRead: { readAt: new Date(), headSha },
   });
   const store = createArtifactStore(handle, ctx);
-  const pr = { title: pull.title, description: pull.body };
+  const pr = {
+    title: pull.title,
+    description: pull.body,
+    repo: pull.repoFullName,
+  };
   const { id: briefId } = await store.briefs.write({
     pullRequestId,
     baseSha,

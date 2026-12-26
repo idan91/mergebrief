@@ -135,6 +135,13 @@ it("reads what each case did before and does now", () => {
   expect(readOutcome({ visual })?.visual).toEqual(visual);
 });
 
+it("reads the author's pictures with or without an earlier one", () => {
+  const visual = { kind: "pictures", caption: "The header", after: "asset:b" };
+  expect(readOutcome({ visual })?.visual).toEqual(visual);
+  const pair = { ...visual, before: "asset:a" };
+  expect(readOutcome({ visual: pair })?.visual).toEqual(pair);
+});
+
 it("reads an unknown change as none", () => {
   const entry = { text: "Poll", change: "moved" };
   const sides = { before: [entry], after: [entry] };

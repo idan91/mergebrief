@@ -210,4 +210,6 @@ export {
   type CombinedCheck,
   type CombinedSmallerChange,
   type CombinedAnswer,
+  type CombinedVisual,
+  type PicturesVisual,
 } from "./combined";

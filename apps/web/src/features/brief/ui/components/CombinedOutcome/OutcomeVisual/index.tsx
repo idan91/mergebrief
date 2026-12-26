@@ -1,5 +1,9 @@
 import { useId } from "react";
-import { CombinedVisualKinds, type CombinedVisual } from "types/combined";
+import {
+  CombinedVisualKinds,
+  type CombinedVisual,
+  type PicturesVisual,
+} from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CaseTable } from "./CaseTable";
@@ -11,7 +15,7 @@ import { VisualTable } from "./VisualTable";
 import styles from "./OutcomeVisual.module.scss";
 
 export interface OutcomeVisualProps {
-  visual: CombinedVisual;
+  visual: Exclude<CombinedVisual, PicturesVisual>;
 }
 
 function VisualBody({ visual }: OutcomeVisualProps) {

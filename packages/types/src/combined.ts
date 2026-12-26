@@ -35,6 +35,7 @@ export type PassageKind = ValueOf<typeof PassageKinds>;
 export const CombinedVisualKinds = {
   COMPARISON: "comparison",
   CASES: "cases",
+  PICTURES: "pictures",
   RESULTS: "results",
   STATES: "states",
   STEPS: "steps",
@@ -151,9 +152,18 @@ export interface TableVisual extends CaptionedVisual<
   readonly rows: readonly (readonly string[])[];
 }
 
+/** The author's own pictures of a screen. Each names an image of the description by its Media key. */
+export interface PicturesVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.PICTURES
+> {
+  readonly before?: string;
+  readonly after: string;
+}
+
 export type CombinedVisual =
   | ComparisonVisual
   | CasesVisual
+  | PicturesVisual
   | ResultsVisual
   | StatesVisual
   | StepsVisual
