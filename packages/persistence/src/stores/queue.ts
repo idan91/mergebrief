@@ -3,6 +3,7 @@
 // table (graphile owns its schema; this package never imports it). Ids cross as STRINGS, since JSON cannot carry
 // bigint; the worker re-brands them through `TenantContextSchema`.
 import { sql } from "drizzle-orm";
+import { JobVersions, type CombinedJobPayload } from "types/jobs";
 import { readActiveTraceparent } from "logging";
 import type { AppDrizzle } from "../db/handle";
 import {
@@ -48,7 +49,10 @@ type QueueReader = Pick<AppDrizzle, "select">;
 
 export interface QueueJob {
   readonly identifier: QueueTask;
-  readonly payload: GenerateJobPayload | CheckConnectionJobPayload;
+  readonly payload:
+    | GenerateJobPayload
+    | CheckConnectionJobPayload
+    | CombinedJobPayload;
   readonly key: string;
   readonly delaySeconds: number;
   readonly keyMode: JobKeyMode;
@@ -240,4 +244,20 @@ export async function readQueueJob(
     .where(sql`job.key = ${jobKey}`)
     .limit(1);
   return rows[0];
+}
+
+const COMBINED_MAX_ATTEMPTS = 1;
+
+export async function addCombinedJob(
+  executor: QueueExecutor,
+  attemptId: bigint,
+): Promise<void> {
+  await addQueueJob(executor, {
+    identifier: QueueTasks.COMBINED,
+    payload: { version: JobVersions.COMBINED, attempt_id: String(attemptId) },
+    key: `${QueueTasks.COMBINED}:${attemptId}`,
+    delaySeconds: 0,
+    keyMode: JobKeyModes.REPLACE,
+    maxAttempts: COMBINED_MAX_ATTEMPTS,
+  });
 }

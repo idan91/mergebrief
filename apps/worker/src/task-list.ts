@@ -1,5 +1,6 @@
 import type { Task, TaskList } from "graphile-worker";
 import { QueueTasks } from "types/jobs";
+import { createCombinedTask, type ConsumeCombined } from "./task/combined";
 import { traceJob } from "./task/job-span";
 import { RECONCILE_WEBHOOK_DELIVERIES_TASK } from "./task/reconcile-webhook-deliveries/consts";
 import { SWEEP_AUDIT_TASK } from "./task/sweep-audit";
@@ -10,6 +11,7 @@ import { SWEEP_SESSIONS_TASK } from "./task/sweep-sessions";
 import { SWEEP_WEBHOOK_DELIVERIES_TASK } from "./task/sweep-webhook-deliveries";
 
 export interface WorkerTasks {
+  readonly consumeCombined?: ConsumeCombined | undefined;
   readonly generate: Task;
   readonly recoverGeneration: Task;
   readonly syncEntry: Task;
@@ -44,6 +46,10 @@ export function buildLargePoolTaskList(tasks: LargePoolTasks): TaskList {
 
 export function buildTaskList(tasks: WorkerTasks): TaskList {
   return {
+    [QueueTasks.COMBINED]: traceJob(
+      QueueTasks.COMBINED,
+      createCombinedTask(tasks.consumeCombined),
+    ),
     [QueueTasks.GENERATE]: traceJob(QueueTasks.GENERATE, tasks.generate),
     [QueueTasks.RECOVER_GENERATION]: traceJob(
       QueueTasks.RECOVER_GENERATION,
