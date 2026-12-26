@@ -14,6 +14,7 @@ import {
   parseTenantContext,
   parseUnmetConditions,
   TriggerOnDemandOutcomes,
+  type RecheckHeadsAtShaInput,
   type RepoId,
   type ScopeContext,
 } from "../src/index";
@@ -30,7 +31,9 @@ import {
   GenerationFailureCodes,
   GenerationStatuses,
   PrStates,
+  type ReviewBot,
   type UnmetCondition,
+  type UnmetPlainCondition,
 } from "types";
 import {
   GATE_CTX,
@@ -1057,6 +1060,253 @@ describe("recheckHeadsAtSha", () => {
 
     expect((await recheckAtSha()).rechecked).toEqual([]);
     expect(await countQueuedJobs(shared)).toBe(0);
+  });
+
+  describe("with what reported on the head", () => {
+    const EARLY_DELAY_SECONDS = 2;
+    const CI: UnmetPlainCondition = {
+      kind: "ci",
+      setBy: "repo",
+      failed: ["lint"],
+      running: ["build"],
+      missing: ["e2e"],
+      permissionMissing: false,
+    };
+    const BOT: UnmetPlainCondition = {
+      kind: "bots",
+      setBy: "repo",
+      bot: "coderabbit",
+      verdict: "finished",
+      state: "running",
+    };
+    const LABELS: UnmetPlainCondition = {
+      kind: "labels",
+      setBy: "repo",
+      labels: ["needs-brief"],
+    };
+    const ALL_CI = ["lint", "build", "e2e"];
+
+    function reportAtSha(
+      passed: readonly string[],
+      finishedBots: readonly ReviewBot[] = [],
+      headSha = GATE_HEAD_SHA,
+    ) {
+      const input: RecheckHeadsAtShaInput = {
+        repoId: GATE_REPO_ID,
+        headSha,
+        reported: {
+          passed: new Set(passed),
+          finishedBots: new Set(finishedBots),
+        },
+      };
+      return createIngestRoutines(shared.handle, GATE_CTX).recheckHeadsAtSha(
+        input,
+      );
+    }
+
+    function readJobs() {
+      return shared.harness.raw(
+        "select task_identifier as task, payload->>'recheck_if_held' as marker, round(extract(epoch from run_at - now()))::int as delay from graphile_worker.jobs order by id",
+      );
+    }
+
+    const EARLY_JOB = {
+      task: "generate",
+      marker: "true",
+      delay: EARLY_DELAY_SECONDS,
+    };
+    const DELAYED_JOB = {
+      task: "generate",
+      marker: null,
+      delay: STATUS_CHECK_RECHECK_DELAY_SECONDS,
+    };
+
+    interface HoldCase {
+      readonly name: string;
+      readonly unmet: readonly UnmetCondition[];
+      readonly passed: readonly string[];
+      readonly bots?: readonly ReviewBot[];
+      readonly early: boolean;
+    }
+
+    it.each<HoldCase>([
+      {
+        name: "every ci name passed",
+        unmet: [CI],
+        passed: ALL_CI,
+        early: true,
+      },
+      {
+        name: "one ci name is still out",
+        unmet: [CI],
+        passed: ["lint", "build"],
+        early: false,
+      },
+      {
+        name: "the checks read lacks its permission",
+        unmet: [{ ...CI, permissionMissing: true }],
+        passed: ALL_CI,
+        early: false,
+      },
+      {
+        name: "the stored list was cut at its limit",
+        unmet: [
+          {
+            ...CI,
+            running: Array.from(
+              { length: OVERLONG_LIST_LENGTH },
+              (_, index) => `check-${index}`,
+            ),
+          },
+        ],
+        passed: [
+          ...ALL_CI,
+          ...Array.from(
+            { length: OVERLONG_LIST_LENGTH },
+            (_, index) => `check-${index}`,
+          ),
+        ],
+        early: false,
+      },
+      {
+        name: "the awaited bot finished",
+        unmet: [BOT],
+        passed: [],
+        bots: ["coderabbit"],
+        early: true,
+      },
+      {
+        name: "another bot finished",
+        unmet: [BOT],
+        passed: [],
+        bots: ["claude"],
+        early: false,
+      },
+      {
+        name: "the bot finished but owes an approval",
+        unmet: [{ ...BOT, verdict: "approved", state: "not-approved" }],
+        passed: [],
+        bots: ["coderabbit"],
+        early: false,
+      },
+      {
+        name: "ci passed while the bot still runs",
+        unmet: [CI, BOT],
+        passed: ALL_CI,
+        early: false,
+      },
+      {
+        name: "ci passed and the bot finished",
+        unmet: [CI, BOT],
+        passed: ALL_CI,
+        bots: ["coderabbit"],
+        early: true,
+      },
+      {
+        name: "ci passed while a label is still missing",
+        unmet: [CI, LABELS],
+        passed: ALL_CI,
+        early: false,
+      },
+      {
+        name: "one member of the any group passed",
+        unmet: [{ kind: "any", conditions: [LABELS, CI, BOT] }],
+        passed: [],
+        bots: ["coderabbit"],
+        early: true,
+      },
+      {
+        name: "no member of the any group passed",
+        unmet: [{ kind: "any", conditions: [LABELS, CI, BOT] }],
+        passed: ["lint"],
+        early: false,
+      },
+      {
+        name: "the any group passed and an item outside it did not",
+        unmet: [BOT, { kind: "any", conditions: [LABELS, CI] }],
+        passed: ALL_CI,
+        early: false,
+      },
+    ])("runs early: $early, when $name", async (hold) => {
+      const pullRequestId = await seedHeldAt({ unmet: hold.unmet });
+      await clearQueue();
+
+      const outcome = await reportAtSha(hold.passed, hold.bots);
+
+      expect(outcome).toEqual({
+        rechecked: [pullRequestId],
+        recheckedEarly: hold.early ? [pullRequestId] : [],
+      });
+      expect(await readJobs()).toEqual([hold.early ? EARLY_JOB : DELAYED_JOB]);
+    });
+
+    it("keeps the delay on a stored item this build cannot read", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await shared.harness.raw(
+        `update generation set unmet_conditions = '[{"kind":"deploy-window","setBy":"repo"},${JSON.stringify(CI)}]'`,
+      );
+      await clearQueue();
+
+      expect((await reportAtSha(ALL_CI)).recheckedEarly).toEqual([]);
+      expect(await readJobs()).toEqual([DELAYED_JOB]);
+    });
+
+    it("brings the waiting delayed job forward and adds none", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await recheckAtSha();
+
+      await reportAtSha(ALL_CI);
+
+      expect(await readJobs()).toEqual([EARLY_JOB]);
+    });
+
+    it.each([
+      ["another task", "task_identifier = 'generate-large'"],
+      ["a retry's backoff", "attempts = 1"],
+      ["a due start", "run_at = now() - interval '1 second'"],
+    ])("leaves a job waiting on %s as it is", async (_name, change) => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await recheckAtSha();
+      await shared.harness.raw(`update graphile_worker.jobs set ${change}`);
+      const readRows = () =>
+        shared.harness.raw("select * from graphile_worker.jobs");
+      const before = await readRows();
+
+      expect((await reportAtSha(ALL_CI)).rechecked).toEqual([]);
+      expect(await readRows()).toEqual(before);
+    });
+
+    it("keeps the delay beside a job a worker holds", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await shared.harness.raw(
+        "update graphile_worker.jobs set locked_at = now()",
+      );
+
+      expect((await reportAtSha(ALL_CI)).recheckedEarly).toEqual([]);
+      expect((await readJobs()).at(-1)).toEqual(DELAYED_JOB);
+    });
+
+    it("leaves a new push's debounce alone when the old head reports", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await createIngestRoutines(shared.handle, GATE_CTX).triggerGeneration({
+        pullRequest: {
+          repoId: GATE_REPO_ID,
+          prNumber: 7,
+          state: PrStates.OPEN,
+        },
+        headSha: NEXT_HEAD_SHA,
+      });
+      const before = await readJobs();
+
+      expect((await reportAtSha(ALL_CI)).rechecked).toEqual([]);
+      expect(
+        (await reportAtSha(ALL_CI, [], NEXT_HEAD_SHA)).recheckedEarly,
+      ).toEqual([]);
+      expect(await readJobs()).toEqual(before);
+    });
   });
 
   it("queues nothing in the url-box owner world", async () => {

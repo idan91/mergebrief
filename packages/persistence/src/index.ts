@@ -496,6 +496,8 @@ export type {
   RecheckHeadsOutcome,
   TriggerGenerationInput,
 } from "./stores/ingest";
+export { STATUS_CHECK_RECHECK_DELAY_SECONDS } from "./stores/ingest";
+export type { ReportedChecks } from "./stores/unmet-conditions";
 
 // Purge + retention routines: the tenant-scoped deletion boundary, plus the
 // instance-wide sweeps (operator settings, so they have no ctx to bind to).

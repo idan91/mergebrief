@@ -3,7 +3,12 @@ import {
   resolveStoredTriggerConditions,
   type EffectiveTriggerConditions,
 } from "generators/trigger-conditions";
-import { readConditionStamps, type ConditionStamps } from "persistence";
+import {
+  STATUS_CHECK_RECHECK_DELAY_SECONDS,
+  createIngestRoutines,
+  readConditionStamps,
+  type ConditionStamps,
+} from "persistence";
 import type { Mutable } from "types/utils";
 import {
   addPathsMatch,
@@ -163,6 +168,31 @@ async function writeOwedStamps(
 }
 
 /**
+ * A report brought this job forward over the head's delayed re-check, so a hold
+ * GitHub still answers with puts that re-check back. A job already waiting,
+ * such as a new push's, stands.
+ */
+async function queueRecheckOwed(context: RunContext): Promise<void> {
+  const { deps, payload, log } = context;
+  const { ctx, pullRequestId, headSha } = payload;
+  const isOwed = payload.grantId === undefined && payload.recheckIfHeld;
+  if (!isOwed) {
+    return;
+  }
+  const requeued = await createIngestRoutines(
+    deps.handle,
+    ctx,
+  ).requeueGenerateJob({
+    pullRequestId,
+    headSha,
+    delaySeconds: STATUS_CHECK_RECHECK_DELAY_SECONDS,
+  });
+  log.info("generate: reported checks not confirmed, head still held", {
+    recheckQueued: requeued.queued,
+  });
+}
+
+/**
  * Whether the run may go on to its claim. The instance's and the default
  * branch's conditions merge per kind (`resolveStoredTriggerConditions`); a
  * repo settings read a retry may clear is retried in the run. An unmet
@@ -209,6 +239,7 @@ export async function applyConditionCheck(
     evt: "generation.hold",
     kinds: unmet.map((item) => item.kind),
   });
+  await queueRecheckOwed(context);
   await postHeldEntry(context, repoConfig, unmet);
   return HELD;
 }
