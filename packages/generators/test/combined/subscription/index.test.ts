@@ -83,6 +83,8 @@ it("sends the packet once through Claude Code and screens its raw answer", async
     "1",
     "--model",
     claude.model,
+    "--effort",
+    claude.effort,
   ]);
 });
 
@@ -230,10 +232,6 @@ it.each([
     name: "over the output limit",
     envelopeFields: { usage: { input_tokens: 10, output_tokens: 201 } },
   },
-  {
-    name: "over the input limit",
-    envelopeFields: { usage: { input_tokens: 501, output_tokens: 20 } },
-  },
 ])(
   "rejects a Claude answer $name without requesting a replacement",
   async ({ envelopeFields }) => {
@@ -257,6 +255,23 @@ it.each([
     expect(expectEmptyRemovedCwds(shim.log, "combined-")).toHaveLength(1);
   },
 );
+
+it("keeps a finished Claude answer that read more than the estimate", async () => {
+  const usage = { input_tokens: request.inputTokens + 1, output_tokens: 20 };
+  const shim = makeShim("claude", { envelopeFields: { usage } });
+  const result = await sendCombinedSubscription(
+    { ...request, route: claude },
+    {
+      config: { ...claude, command: shim.command },
+      env: shim.env,
+      isOutputSafe: shim.isOutputSafe,
+    },
+  );
+  expect(result).toMatchObject({
+    ok: true,
+    value: { usage: { inputTokens: request.inputTokens + 1 } },
+  });
+});
 
 it("declines missing routes and pre-cancelled attempts before launch", async () => {
   const shim = makeShim("codex");

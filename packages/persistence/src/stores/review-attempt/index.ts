@@ -4,14 +4,23 @@ import {
 } from "brief-core/artifact";
 import { countReceipt } from "./receipt";
 import { createHash } from "node:crypto";
-import { and, eq, desc, inArray, lt, isNull, isNotNull } from "drizzle-orm";
+import {
+  and,
+  eq,
+  desc,
+  getTableColumns,
+  inArray,
+  lt,
+  isNull,
+  isNotNull,
+} from "drizzle-orm";
 import { DraftCommentStatuses } from "types/comments";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
 import { reviewAttempt } from "../../schema/review-attempt";
 import { reviewSession } from "../../schema/review-session";
 import { pullRequest } from "../../schema/pull-request";
-import { ReviewAttemptStatuses } from "../../types";
+import { ReviewAttemptStatuses, type PullRequestRowId } from "../../types";
 import {
   PUBLISH_CLAIM_LEASE_MS,
   createReviewSessionRepository,
@@ -25,6 +34,8 @@ import type { ReviewAttempts, ReviewAttemptKey, ReviewState } from "./types";
 
 const VERSION = 1;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
+/** Past this, even a preview confirmed at its last moment has had a full lease. */
+const RECOVERY_AFTER_MS = PREVIEW_TTL_MS + PUBLISH_CLAIM_LEASE_MS;
 const STALE = {
   ok: false,
   error: {
@@ -39,6 +50,10 @@ const IN_DOUBT = {
     message: "review delivery is unconfirmed",
   },
 } as const;
+
+function isLeaseOver(createdAt: Date): boolean {
+  return Date.now() >= createdAt.getTime() + RECOVERY_AFTER_MS;
+}
 
 function fingerprintSession(view: ReviewSessionView): string {
   const json = JSON.stringify(view, (_key, value: unknown) =>
@@ -74,6 +89,16 @@ export function createReviewAttempts(
       scope.matchesWorld(reviewAttempt.installationId),
       eq(reviewAttempt.briefId, key.briefId),
       eq(reviewAttempt.reviewerId, key.reviewerId),
+    );
+  }
+
+  /** The reviewer's attempts across every Brief of one PR. */
+  function ownedOnPull(key: ReviewAttemptKey, pullId: PullRequestRowId) {
+    return and(
+      scope.matchesWorld(reviewAttempt.installationId),
+      scope.matchesChild(brief.installationId, brief.pullRequestId),
+      eq(reviewAttempt.reviewerId, key.reviewerId),
+      eq(brief.pullRequestId, pullId),
     );
   }
 
@@ -195,7 +220,78 @@ export function createReviewAttempts(
     return true;
   }
 
+  /**
+   * Frees every reservation that would make a new preview unsafe. False while
+   * one may still be delivering: a sent review on any Brief of the PR, or a
+   * claim on this one that has not had its full lease.
+   */
+  async function releaseAbandoned(
+    tx: Tx,
+    key: ReviewAttemptKey,
+    pullId: PullRequestRowId,
+  ): Promise<boolean> {
+    const active = await tx
+      .select({
+        briefId: reviewAttempt.briefId,
+        account: reviewAttempt.account,
+        claim: reviewAttempt.publishClaim,
+        status: reviewAttempt.status,
+        createdAt: reviewAttempt.createdAt,
+      })
+      .from(reviewAttempt)
+      .innerJoin(brief, eq(brief.id, reviewAttempt.briefId))
+      .where(
+        and(
+          ownedOnPull(key, pullId),
+          inArray(reviewAttempt.status, [
+            ReviewAttemptStatuses.CLAIMED,
+            ReviewAttemptStatuses.DISPATCHED,
+          ]),
+        ),
+      );
+    for (const { briefId, account, claim, status, createdAt } of active) {
+      if (status === ReviewAttemptStatuses.DISPATCHED || claim === null) {
+        return false;
+      }
+      // Fencing the old claim makes any later dispatch by its sender fail.
+      const leased = !isLeaseOver(createdAt);
+      if (leased && briefId !== key.briefId) {
+        continue;
+      }
+      const holder = { ...key, briefId, account };
+      if (leased || !(await rejectHeld(tx, holder, claim, "interrupted"))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   const attempts: ReviewAttempts = {
+    async listDispatched(key) {
+      const [target] = await db
+        .select({ pullId: brief.pullRequestId })
+        .from(brief)
+        .where(
+          and(
+            scope.matchesChild(brief.installationId, brief.pullRequestId),
+            eq(brief.id, key.briefId),
+          ),
+        );
+      if (!target) {
+        return [];
+      }
+      return db
+        .select(getTableColumns(reviewAttempt))
+        .from(reviewAttempt)
+        .innerJoin(brief, eq(brief.id, reviewAttempt.briefId))
+        .where(
+          and(
+            ownedOnPull(key, target.pullId),
+            eq(reviewAttempt.status, ReviewAttemptStatuses.DISPATCHED),
+          ),
+        )
+        .orderBy(reviewAttempt.id);
+    },
     async progress(key, previewId) {
       const [row] = await db
         .select({
@@ -278,13 +374,13 @@ export function createReviewAttempts(
         await rejectHeld(tx, key, claim, reason);
       });
     },
-    async confirm(key, claim, reviewId) {
+    async confirm(key, claim, reviewId, delivered) {
       // A failure settling session rows must not erase proof of publication.
       const found = await db.transaction(async (tx) => {
         await lockTarget(tx, key);
         return tx
           .update(reviewAttempt)
-          .set({ status: ReviewAttemptStatuses.CONFIRMED })
+          .set({ ...delivered, status: ReviewAttemptStatuses.CONFIRMED })
           .where(
             and(
               held(key, claim),
@@ -332,37 +428,8 @@ export function createReviewAttempts(
     preview(key, project, includeReceipt = false) {
       return db.transaction(async (tx) => {
         const target = await lockTarget(tx, key);
-        const [active] = await tx
-          .select({
-            claim: reviewAttempt.publishClaim,
-            status: reviewAttempt.status,
-            createdAt: reviewAttempt.createdAt,
-          })
-          .from(reviewAttempt)
-          .where(
-            and(
-              owned(key),
-              inArray(reviewAttempt.status, [
-                ReviewAttemptStatuses.CLAIMED,
-                ReviewAttemptStatuses.DISPATCHED,
-              ]),
-            ),
-          );
-        if (active) {
-          // Even a last-moment confirmation has had a full lease. Fencing
-          // the old claim here makes any later dispatch by that sender fail.
-          const earliestRecovery =
-            active.createdAt.getTime() +
-            PREVIEW_TTL_MS +
-            PUBLISH_CLAIM_LEASE_MS;
-          if (
-            active.status !== ReviewAttemptStatuses.CLAIMED ||
-            !active.claim ||
-            Date.now() < earliestRecovery ||
-            !(await rejectHeld(tx, key, active.claim, "interrupted"))
-          ) {
-            return IN_DOUBT;
-          }
+        if (!(await releaseAbandoned(tx, key, target.pullId))) {
+          return IN_DOUBT;
         }
         const view = await lockState(tx, key, target, includeReceipt);
         if (!view.ok) {
@@ -423,7 +490,14 @@ export function createReviewAttempts(
           return STALE;
         }
         if (row.status !== ReviewAttemptStatuses.PREVIEW) {
-          return { ok: true, value: row } as const;
+          const { status, publishClaim, createdAt } = row;
+          const abandoned =
+            status === ReviewAttemptStatuses.CLAIMED &&
+            publishClaim !== null &&
+            isLeaseOver(createdAt) &&
+            (await rejectHeld(tx, key, publishClaim, "interrupted"));
+          const settled = abandoned ? ReviewAttemptStatuses.REJECTED : status;
+          return { ok: true, value: { ...row, status: settled } } as const;
         }
         const view = await lockState(tx, key, target);
         if (!view.ok) {

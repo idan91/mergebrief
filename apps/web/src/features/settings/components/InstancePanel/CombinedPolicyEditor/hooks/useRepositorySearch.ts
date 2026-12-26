@@ -22,7 +22,9 @@ export function useRepositorySearch(shown: boolean): RepositorySearch {
   const { t } = useTranslation();
   const query = useQuery({ ...buildReposQueryOptions(), enabled: shown });
   const [text, setText] = useState("");
-  const repos = query.isSuccess ? query.data.repos : undefined;
+  // A list already read stays through a refresh that fails.
+  const repos = query.data?.repos;
+  const unread = query.isError && repos === undefined;
 
   function nameRepository(repoId: string): string {
     const repo = repos?.find((item) => item.repoId === repoId);
@@ -32,8 +34,8 @@ export function useRepositorySearch(shown: boolean): RepositorySearch {
   return {
     text,
     repos,
-    loading: query.isPending || (query.isError && query.isFetching),
-    failed: query.isError,
+    loading: query.isPending || (unread && query.isFetching),
+    failed: unread,
     type: setText,
     retry: () => void query.refetch(),
     nameRepository,

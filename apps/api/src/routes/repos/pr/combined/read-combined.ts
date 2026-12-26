@@ -20,27 +20,9 @@ import type { CombinedContext, CombinedReading } from "./types";
 /** The worker reads GitHub between finishing a Brief's run and queueing its explanation. */
 const QUEUE_GRACE_MS = 60_000;
 
-function createSourceCheck(
-  ctx: CombinedContext,
-  access: PullRequestAccess,
-  reading: CombinedReading,
-) {
-  return async ({ kind, reference, version }: ObservationIdentity) => {
-    if (kind === ObservationKinds.REQUEST) {
-      return true;
-    }
-    if (
-      kind !== ObservationKinds.DISCUSSION ||
-      !ctx.combined?.canReadDiscussion
-    ) {
-      return false;
-    }
-    return ctx.combined.canReadDiscussion(access, reading.target, {
-      kind,
-      reference,
-      version,
-    });
-  };
+/** An explanation rests on the stored request alone; any other source withholds it. */
+async function checkSource({ kind }: ObservationIdentity): Promise<boolean> {
+  return kind === ObservationKinds.REQUEST;
 }
 
 export async function readResults(
@@ -52,8 +34,7 @@ export async function readResults(
     return [];
   }
   const history = createCombinedHistory(ctx.handle, access.rowScope);
-  const check = createSourceCheck(ctx, access, reading);
-  const results = await history.results(reading.target, check);
+  const results = await history.results(reading.target, checkSource);
   const digest = sha256Hex(reading.brief.body);
   return results.map((item, index) => {
     const current =
@@ -67,8 +48,12 @@ export function shapeCombined(
   results: readonly CombinedResult[],
 ): CombinedResponse {
   const enabled = reading.policy !== undefined;
-  const { canRequest } = reading;
+  const { canRequest, offForInstance } = reading;
   const [result] = results;
+  if (offForInstance) {
+    const state = CombinedViewStates.DISABLED;
+    return { state, enabled, canRequest, offForInstance };
+  }
   if (!result) {
     const state = enabled
       ? CombinedViewStates.ORDINARY_ONLY
@@ -91,11 +76,10 @@ export async function readAttempt(
     return undefined;
   }
   const requests = createCombinedRequests(ctx.handle, access.rowScope);
-  const check = createSourceCheck(ctx, access, reading);
   return requests.status(
     reading.target,
     id ?? { briefDigest: sha256Hex(reading.brief.body) },
-    check,
+    checkSource,
   );
 }
 

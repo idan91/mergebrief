@@ -5,7 +5,7 @@ export const COMBINED_SETTING_KEYS = [
   GENERATOR_SETTING_KEY,
 ];
 export const MAX_REPOSITORIES = 1000;
-/** One token per byte of the request, so real use is well under half of this. */
+/** An API request counts one token per byte, so its real use is well under half of this. */
 export const COMBINED_INPUT_TOKENS = 272_000;
 const ANSWER_TOKENS = 8_000;
 const REASONING_TOKENS = 8_000;

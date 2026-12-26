@@ -15,6 +15,9 @@ export const SubmitReviewResultKinds = {
   PENDING_REVIEW_HELD: "pending-review-held",
   PUBLISH_PENDING: "publish-pending",
   PUBLISH_IN_DOUBT: "publish-in-doubt",
+  NOT_DELIVERED: "not-delivered",
+  ALREADY_DELIVERED: "already-delivered",
+  DELIVERY_UNCONFIRMED: "delivery-unconfirmed",
 } as const;
 export type SubmitReviewResultKind = ValueOf<typeof SubmitReviewResultKinds>;
 
@@ -55,7 +58,13 @@ export type SubmitReviewResult =
   /** 409, a comment in the review is still being posted by another attempt. */
   | { kind: typeof SubmitReviewResultKinds.PUBLISH_PENDING }
   /** 409, a comment in the review may already be on GitHub; settle it first. */
-  | { kind: typeof SubmitReviewResultKinds.PUBLISH_IN_DOUBT };
+  | { kind: typeof SubmitReviewResultKinds.PUBLISH_IN_DOUBT }
+  /** 409, GitHub never got the review; its comments are drafts again. */
+  | { kind: typeof SubmitReviewResultKinds.NOT_DELIVERED }
+  /** 409, an earlier review with a lost answer did land. */
+  | { kind: typeof SubmitReviewResultKinds.ALREADY_DELIVERED }
+  /** 502, GitHub cannot say yet; the same preview can be checked again. */
+  | { kind: typeof SubmitReviewResultKinds.DELIVERY_UNCONFIRMED };
 
 export const UnresolvedItemKinds = {
   OPEN_RISK: "open-risk",

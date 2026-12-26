@@ -9,3 +9,8 @@ export function isFocusLost(active: Element | null): boolean {
     active.isConnected;
   return !held;
 }
+
+/** For a notice that leaves on dismiss: focus lands on the content it sat above. */
+export function focusMainContent(): void {
+  document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+}

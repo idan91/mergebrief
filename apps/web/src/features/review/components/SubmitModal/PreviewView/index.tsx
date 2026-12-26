@@ -35,7 +35,7 @@ export function PreviewView({
   const failed = status.error !== null;
   const checkGithub = failed && preview !== undefined;
   const pending = !failed && !preview;
-  const canConfirm = preview !== undefined && !failed;
+  const canConfirm = preview !== undefined && (submit.checking || !failed);
   const mayFold = Boolean(preview?.comments.length);
   const url = buildGithubPullUrl(receipt.subject.repo, receipt.subject.number);
   return (

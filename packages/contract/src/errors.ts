@@ -44,6 +44,9 @@ export const ApiErrorCodes = {
   DRAFT_PUBLISH_IN_DOUBT: "draft-publish-in-doubt",
   ATTACHMENT_LIMIT_REACHED: "attachment-limit-reached",
   PENDING_REVIEW_HELD: "pending-review-held",
+  REVIEW_NOT_DELIVERED: "review-not-delivered",
+  REVIEW_ALREADY_DELIVERED: "review-already-delivered",
+  REVIEW_DELIVERY_UNCONFIRMED: "review-delivery-unconfirmed",
   PR_CHANGED_SINCE_READ: "pr-changed-since-read",
   PR_REWRITTEN_SINCE_READ: "pr-rewritten-since-read",
   GENERATION_RUNNING: "generation-running",
@@ -157,6 +160,9 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.ATTACHMENT_LIMIT_REACHED]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.PENDING_REVIEW_HELD]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_NOT_DELIVERED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_ALREADY_DELIVERED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED]: HttpStatuses.BAD_GATEWAY,
   [ApiErrorCodes.PR_CHANGED_SINCE_READ]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.GENERATION_RUNNING]: HttpStatuses.CONFLICT,
@@ -259,6 +265,12 @@ export const ApiErrorEnglishByCode = {
     "attachment limit reached, try again later",
   [ApiErrorCodes.PENDING_REVIEW_HELD]:
     "an unsubmitted review of yours is open on GitHub for this pull request",
+  [ApiErrorCodes.REVIEW_NOT_DELIVERED]:
+    "this review was not submitted to github, preview it again",
+  [ApiErrorCodes.REVIEW_ALREADY_DELIVERED]:
+    "your earlier review of this pull request did reach github",
+  [ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED]:
+    "github could not confirm whether this review was submitted",
   [ApiErrorCodes.PR_CHANGED_SINCE_READ]:
     "pull request changed since it was read",
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]:

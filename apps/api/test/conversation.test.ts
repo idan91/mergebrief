@@ -14,7 +14,6 @@ import {
 } from "github/testing";
 import {
   createArtifactStore,
-  createCombinedHistory,
   createTenantRepository,
   type AppDatabase,
   type KeyProvider,
@@ -330,11 +329,11 @@ describe("conversation surface", () => {
   }
 
   describe("GET conversation on an Installation row", () => {
-    it("records the published discussion against the observed Brief", async () => {
+    it("stores nothing of the discussion it reads", async () => {
       arrangeFakeGate(fake, { repoId: REPO_ID });
       const { cookie } = await seedSignIn(harness.handle, kp);
       const repo = createTenantRepository(harness.handle, CTX);
-      const pr = await repo.pullRequests.upsert({
+      await repo.pullRequests.upsert({
         repoId: brandRepoId(BigInt(REPO_ID)),
         prNumber: PR_NUMBER,
         repoSlug: REPO_SLUG,
@@ -343,28 +342,12 @@ describe("conversation surface", () => {
         liveRead: { readAt: new Date(), headSha: HEAD_SHA },
       });
       await seedBrief(harness.handle, false);
-      const store = createArtifactStore(harness.handle, CTX);
-      const brief = await store.briefs.get(pr.id, BASE_SHA, HEAD_SHA);
-      if (!brief) {
-        throw new Error("Missing Brief");
-      }
       const res = await getConversation(makeApp(), cookie);
       expect(res.status).toBe(200);
-      const history = createCombinedHistory(harness.handle, CTX);
-      const target = { briefId: brief.id, pullRequestId: pr.id };
-      const sources = await history.observations(target, async () => true);
-      expect(sources).toContainEqual(
-        expect.objectContaining({
-          reference: "review:4647663464",
-          text: "needs work",
-        }),
+      const stored = await harness.raw(
+        "select source_key from combined_observation where source_key <> 'request'",
       );
-      expect(sources).toContainEqual(
-        expect.objectContaining({
-          reference: "comment:" + ROOT_COMMENT_ID,
-          text: "human note",
-        }),
-      );
+      expect(stored).toEqual([]);
     });
 
     it("returns no-store conversation data on the App with one row read", async () => {

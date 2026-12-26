@@ -83,7 +83,6 @@ function openCommentReview(world: FakeWorld, pull: PullRequestState): bigint {
     reviewNodeId: `PRR_${reviewId}`,
     state: PullRequestReviewStates.COMMENTED,
     body: "",
-    commentCount: 1,
   });
   return reviewId;
 }
@@ -92,7 +91,7 @@ type ReviewerReads = Pick<
   ReviewerRepoClient,
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
-  | "countPendingReviewComments"
+  | "listPendingReviewComments"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -127,16 +126,16 @@ function buildReviewerReads(
           }),
       });
     },
-    countPendingReviewComments(reviewNodeId) {
+    listPendingReviewComments(reviewNodeId) {
       return run({
-        operation: "countPendingReviewComments",
+        operation: "listPendingReviewComments",
         input: { reviewNodeId },
         answer: () => {
           const match = findPendingByNodeId(world, repo, reviewNodeId);
           if (match === undefined) {
-            return answerNotFound("count pending review comments");
+            return answerNotFound("list pending review comments");
           }
-          return answerOk(match.review.commentCount ?? 0);
+          return answerOk(match.review.comments ?? []);
         },
       });
     },
@@ -216,7 +215,6 @@ function buildReviewerCreates(
             state: PullRequestReviewStates.PENDING,
             commitId: review.commitId,
             body: "",
-            commentCount: 0,
           };
           if (reviewerId !== undefined) {
             pending.authorId = reviewerId;
@@ -238,8 +236,9 @@ function buildReviewerCreates(
           if (match.pull.rejectedAnchorPaths.has(thread.path)) {
             return answerAnchorRejected("add pull request review thread");
           }
-          const commentCount = (match.review.commentCount ?? 0) + 1;
-          replaceReview(match, { ...match.review, commentCount });
+          const { path, body } = thread;
+          const comments = [...(match.review.comments ?? []), { path, body }];
+          replaceReview(match, { ...match.review, comments });
           return answerOk({ threadId: `PRRT_${world.claimId("THREAD")}` });
         },
       });

@@ -67,7 +67,7 @@ Five task ids cross from `persistence` to the worker, all in
 
 | Task                  | Enqueued by                                                  | Job key                                | Payload                                                                                     |
 | --------------------- | ------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `generate`            | The webhook ingest and the URL paste, through `persistence`. | `generate:{pull_request_id}`           | `installation_id` or `owner_user_id` + `grant_id`, with `pull_request_id` and `head_sha`.   |
+| `generate`            | The webhook ingest, the URL paste, and a run that finds its PR on a newer head, through `persistence`. | `generate:{pull_request_id}`           | `installation_id` or `owner_user_id` + `grant_id`, with `pull_request_id` and `head_sha`.   |
 | `recover-generation`  | Every Claim, in the claim's own transaction.                 | `recover-generation:{pull_request_id}:{head_sha}` | The same payload.                                                                 |
 | `generate-large`      | The worker, when a `generate` run's PR read predicts a multi-call run, through `persistence`'s `routeToLargePool`. The large pool drains it with its own slots. | `generate:{pull_request_id}`, the same key | The same payload. |
 | `recover-generation-large` | The worker, when a `recover-generation` run takes over a claim and predicts a multi-call run. | `recover-generation:{pull_request_id}:{head_sha}`, the same key | The same payload. |

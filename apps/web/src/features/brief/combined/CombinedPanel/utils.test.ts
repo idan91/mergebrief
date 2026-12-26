@@ -40,6 +40,10 @@ it.each([
   ["provider", "provider"],
   ["budget", "limit"],
   ["input-limit", "tooLarge"],
+  ["too-large", "tooLarge"],
+  ["no-source-rows", "noCode"],
+  ["invalid-comparison", "unavailable"],
+  ["unavailable", "unavailable"],
   ["subscription-unavailable", "setup"],
   ["disabled", "disabled"],
   ["settings-changed", "settings"],
@@ -140,5 +144,5 @@ it("offers another try only where it can end differently", () => {
   const final = Object.values(RunFailures).filter(
     (failure) => !canRetry(failure),
   );
-  expect(final.toSorted()).toEqual(["denied", "tooLarge"]);
+  expect(final.toSorted()).toEqual(["denied", "noCode", "tooLarge"]);
 });

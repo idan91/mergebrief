@@ -7,6 +7,7 @@ import {
 import {
   buildCombinedPacket,
   createWireMeter,
+  listShortenedFiles,
   selectCombinedWireRoute,
   matchesCombinedHost,
   type CombinedRequestText,
@@ -30,7 +31,7 @@ import { describeRequest } from "../combined-history/observations";
 import { createConnectionStore } from "../connections";
 import { createInstanceSettingsStore } from "../instance-settings";
 import { resolveScope } from "../scope";
-import { BriefRequestSchema } from "./schemas";
+import { BriefRequestSchema, type BriefRequest } from "./schemas";
 import type {
   CombinedRoute,
   ComparisonReader,
@@ -107,6 +108,15 @@ async function readComparison(
   };
 }
 
+/** The order the brief page lists them in: its reading order, or as stored without one. */
+function orderGroups({ changeGroups, readingOrder }: BriefRequest) {
+  const places = new Map(
+    readingOrder.map(({ groupId }, place) => [groupId, place]),
+  );
+  const readPlace = (id: string) => places.get(id) ?? places.size;
+  return changeGroups.toSorted((a, b) => readPlace(a.id) - readPlace(b.id));
+}
+
 async function readDependencies(
   handle: AppDatabase,
   target: PreparationTarget,
@@ -147,9 +157,14 @@ async function readDependencies(
   const kind = ObservationKinds.REQUEST;
   const { sourceKey: reference, sourceVersion: version } = expected;
   const { pr, intentCheck } = stored.data;
-  const request: CombinedRequestText = { ...pr, intent: intentCheck };
+  const request: CombinedRequestText = {
+    ...pr,
+    intent: intentCheck,
+    groups: orderGroups(stored.data),
+  };
   return {
     request,
+    shortened: listShortenedFiles(stored.data.chunks),
     bindings: {
       briefDigest: hash("sha256", row.body),
       sources: [{ kind, reference, version }],
@@ -217,7 +232,12 @@ export async function prepareCombined(
   );
   // The stored brief's copy of the request, and the guides as they were before it. Neither private work nor discussion enters the prompt.
   const built = buildCombinedPacket(
-    { ...comparison, ...deps.request, prompt: COMBINED_PROMPT },
+    {
+      ...comparison,
+      ...deps.request,
+      shortened: deps.shortened,
+      prompt: COMBINED_PROMPT,
+    },
     COMBINED_PROMPT_SHA256,
     meter,
   );

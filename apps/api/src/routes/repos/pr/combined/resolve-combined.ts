@@ -1,4 +1,8 @@
-import { CombinedModes, readCombinedPolicy } from "brief-core/combined-policy";
+import {
+  CombinedModes,
+  isCombinedTurnedOff,
+  readCombinedPolicy,
+} from "brief-core/combined-policy";
 import { createArtifactStore } from "persistence";
 import { AccessLevels, PrStates } from "types";
 import {
@@ -47,6 +51,7 @@ export async function resolveCombined(
     current,
     canRequest,
     automatic,
+    offForInstance: isCombinedTurnedOff(settings),
     target: { pullRequestId, briefId: brief.id },
   };
 }

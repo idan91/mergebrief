@@ -68,7 +68,17 @@ import {
   REPO,
   VIEWER_TOKEN,
 } from "../generate/helpers";
-import { GUIDE_TEXT, intentCheck, policy, pull } from "./consts";
+import {
+  changeGroups,
+  chunks,
+  GENERATED_FILE,
+  GENERATED_ROW,
+  GUIDE_TEXT,
+  intentCheck,
+  policy,
+  pull,
+  readingOrder,
+} from "./consts";
 
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
@@ -89,6 +99,13 @@ index 1111111..2222222 100644
 -${before}
 +${after}
  keep();
+diff --git a/${GENERATED_FILE} b/${GENERATED_FILE}
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/${GENERATED_FILE}
+@@ -0,0 +1 @@
++${GENERATED_ROW}
 `;
   github.addPullRequest(PR_REF, { info: pull });
   github.addCompare(
@@ -127,7 +144,13 @@ async function seedTarget(handle: AppDatabase) {
     pullRequestId,
     baseSha,
     headSha,
-    body: JSON.stringify({ pr, intentCheck }),
+    body: JSON.stringify({
+      pr,
+      intentCheck,
+      changeGroups,
+      readingOrder,
+      chunks,
+    }),
     headIndex: 1,
     commitCount: pull.commitCount,
     ...policy.route,
@@ -381,15 +404,6 @@ export async function seedJourney(
     membership,
     authorize,
     inputs,
-    addDiscussion: () =>
-      history.observeDiscussion(
-        target,
-        Array.from({ length: 100 }, (_, i) => ({
-          reference: "review:" + String(i),
-          text: "Unrelated",
-          limited: false,
-        })),
-      ),
     async requestFresh() {
       const fresh = await prepareCombined(handle, target, reader, routes);
       if (!fresh.ok) {

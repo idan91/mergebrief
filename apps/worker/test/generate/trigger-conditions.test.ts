@@ -45,8 +45,10 @@ import {
   makeTask,
   type ReadCount,
   openPerTestHarness,
+  pushHeadAfterFirstRead,
   PR_REF,
   readLiveBodies,
+  readQueuedPayloads,
   readRowStatus,
   REPO,
   SECOND_ATTEMPT,
@@ -756,6 +758,43 @@ describe("generate task, trigger conditions", () => {
     expect(writes[0]).toMatch(/^edit:/);
     expect(writes.filter((call) => call === "post")).toHaveLength(1);
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
+  it("generates the draft's newer push a Generate click was meant for", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { draft: true });
+    const readyForReview = makeInstanceConditions({ readyForReview: "on" });
+    const task = makeTask({ github, triggerConditions: readyForReview });
+    await task(payload);
+    github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
+    await createIngestRoutines(harness.handle, ctx).triggerOnDemand({
+      pullRequestId: pr.id,
+      approverId: makeReviewerId(900n),
+    });
+
+    await task(payload);
+    const [queued] = await readQueuedPayloads();
+    await task(queued);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUPERSEDED);
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
+  it("holds a draft's push that lands after the Generate click's run began", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    const readyForReview = makeInstanceConditions({ readyForReview: "on" });
+    const task = makeTask({ github, triggerConditions: readyForReview });
+    await harness.raw("update generation set generate_requested_at = now()");
+    pushHeadAfterFirstRead(github, HEAD_2);
+
+    await task(payload);
+    github.updatePullRequest(PR_REF, { draft: true });
+    const [queued] = await readQueuedPayloads();
+    await task(queued);
+
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.HELD);
   });
 
   it("edits a released hold's Entry on the retry after a failed attempt", async () => {

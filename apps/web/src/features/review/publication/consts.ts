@@ -28,10 +28,18 @@ export const CONFIRM_FAILURE_KEYS = {
     "pulls.briefError.review-dispatch-disabled",
   [SubmitReviewResultKinds.UPSTREAM]: "review.submitResult.upstream",
   [SubmitReviewResultKinds.INDETERMINATE]: "review.submitResult.indeterminate",
+  [SubmitReviewResultKinds.DELIVERY_UNCONFIRMED]:
+    "review.submitResult.indeterminate",
+  [SubmitReviewResultKinds.NOT_DELIVERED]:
+    "pulls.briefError.review-not-delivered",
+  [SubmitReviewResultKinds.ALREADY_DELIVERED]:
+    "pulls.briefError.review-already-delivered",
 } as const satisfies Record<FailureKind, TranslationKey>;
 
 export const PREVIEW_FAILURE_KEYS = {
   ...CONFIRM_FAILURE_KEYS,
   [SubmitReviewResultKinds.UPSTREAM]: "review.submit.previewFailed",
   [SubmitReviewResultKinds.INDETERMINATE]: "review.submit.previewFailed",
+  [SubmitReviewResultKinds.DELIVERY_UNCONFIRMED]:
+    "pulls.briefError.review-delivery-unconfirmed",
 } as const satisfies Record<FailureKind, TranslationKey>;

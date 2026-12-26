@@ -222,6 +222,9 @@ describe("submitReview", () => {
     for (const [code, kind] of [
       ["draft-publish-pending", "publish-pending"],
       ["draft-publish-in-doubt", "publish-in-doubt"],
+      ["review-not-delivered", "not-delivered"],
+      ["review-already-delivered", "already-delivered"],
+      ["review-delivery-unconfirmed", "delivery-unconfirmed"],
     ] as const) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify({ error: "conflict", code }), {
@@ -237,10 +240,13 @@ describe("submitReview", () => {
     await expect(run()).resolves.toEqual({ kind: "not-found" });
   });
 
-  it("maps 502 and other upstream failures to upstream", async () => {
-    apiFetchMock.mockResolvedValue(new Response("{}", { status: 502 }));
-    await expect(run()).resolves.toEqual({ kind: "upstream" });
-  });
+  it.each([500, 502, 503])(
+    "leaves the delivery open on a %i that names no cause",
+    async (status) => {
+      apiFetchMock.mockResolvedValue(new Response("{}", { status }));
+      await expect(run()).resolves.toEqual({ kind: "indeterminate" });
+    },
+  );
 
   it("maps every previously-swallowed coded failure deliberately", async () => {
     for (const [code, kind] of [
@@ -256,7 +262,7 @@ describe("submitReview", () => {
       ["human-only", "upstream"],
       ["draft-already-published", "upstream"],
       ["github-unavailable", "upstream"],
-      ["internal-error", "upstream"],
+      ["internal-error", "indeterminate"],
     ] as const) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify({ error: "refused", code }), {

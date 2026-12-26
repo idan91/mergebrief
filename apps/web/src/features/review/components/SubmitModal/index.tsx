@@ -47,6 +47,8 @@ export interface SubmitModalProps {
     | undefined;
   /** The last submit failure, announced assertively. */
   submitError?: string | null;
+  /** The sent preview whose delivery is unknown: its button checks again. */
+  unconfirmedPreviewId?: string | undefined;
   /** Persistent post-submit note (anchoring degradation). */
   submitNote?: string | null;
 
@@ -74,6 +76,7 @@ export function SubmitModal({
   blockedReasonWith,
   submitError = null,
   submitNote = null,
+  unconfirmedPreviewId,
   previewReview,
   staleHead = false,
   mentionSource,
@@ -89,6 +92,7 @@ export function SubmitModal({
     blockedReasonWith,
     submitError,
     submitNote,
+    unconfirmedPreviewId,
     staleHead,
   });
   const { view, headingRef, reasonShown, submitAffordance } = facade;

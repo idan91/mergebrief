@@ -72,6 +72,7 @@ export function useCombinedPanelFacade({
   return {
     region,
     off: off && !stopped,
+    offForInstance: view?.offForInstance === true,
     result,
     arrived: asked,
     outdated: outdated && !!older,

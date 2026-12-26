@@ -84,6 +84,8 @@ Open a row to read its brief. Under the header, the page starts with the **Overv
 
 An explanation says in plain words what the pull request changes for the people who use it. It shows at the top of **Full brief** when an Operator has [turned it on](../self-host/spend-cap.md#high-level-explanations).
 
+While explanations are off for the whole instance, a line in that place says so. An Operator can open the setting from it. Click **Dismiss** to hide the line until you close the browser tab.
+
 To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
 It opens with up to five facts:
@@ -92,7 +94,7 @@ It opens with up to five facts:
 - **Area** names the part of the product and says what it is.
 - **Why** gives the reason for the change. When the title, the description and the ticket give none, it says so.
 - **Check first** names the one thing to confirm first. Click **Go to it** to jump to the change it is about.
-- **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention. The counts come from the Brief's Intent check. Click **See Intent check** to open it.
+- **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention, and names up to three of those. They come from the Brief's Intent check. Click **See Intent check** to open it.
 
 A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. A change to how parts of a system work together also gets one diagram of the flow, with the new and changed steps marked.
 
@@ -100,10 +102,10 @@ Each main change then has a short text and, where it helps, one line on how it w
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
-3. A line at the end counts the changes left out because they could not be tied to the code.
+3. A line at the end counts the changes left out because they could not be tied to the code. Another names the generated files whose contents the explanation did not read. Open those in the diff if you need to check them.
 4. Click **Continue to code review** to go to the first chunk.
 
-An explanation covers the main changes, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Save a change for later
 
@@ -313,7 +315,7 @@ When GitHub has commits the brief you are reading does not cover, a **Newer comm
 5. Choose **Preview review**. Check the account, pull request, commit, outcome, text, comments and fallback body. A comment GitHub cannot anchor can appear in the body with its path.
 6. Choose **Submit review** to send the preview to GitHub. If the review changes or the ten-minute preview expires, preview again.
 
-An Operator can allow previews while sending is disabled. Preview alone never posts anything or moves **Your last review**. If delivery is uncertain, check GitHub and the [original attempt](./cli.md#check-a-delivery) before doing anything else. Keep your drafts and avoid a second submission.
+An Operator can allow previews while sending is disabled. Preview alone never posts anything or moves **Your last review**. If GitHub does not confirm the delivery, the button reads **Check again**. Click it: MergeBrief asks GitHub what happened to that review and never submits it twice. The comments in it stay locked until GitHub answers. If the review never got there, they are drafts again and you can preview it once more.
 
 GitHub does not let you approve or request changes on your own pull request. On your own, choose **Comment**.
 

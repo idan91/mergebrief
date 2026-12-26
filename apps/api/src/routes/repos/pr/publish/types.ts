@@ -12,6 +12,7 @@ import type {
 } from "github";
 import type { Logger } from "logging";
 import type {
+  DeliveredReview,
   ReleaseClaimInput,
   ReviewDraftCommentRow,
   SettleClaimInput,
@@ -128,10 +129,25 @@ export interface PendingReviewHeldFailure {
   readonly kind: "pending-review-held";
 }
 
-/**
- * The submit mutation failed and the review list could not be read, so
- * whether the review went out is unknown.
- */
+/** What GitHub says became of a review whose submit has no clear answer. */
+export const ReviewDeliveries = {
+  LANDED: "landed",
+  /** Still pending, so it was deleted: a late submit has nothing to publish. */
+  DISCARDED: "discarded",
+  /** Still pending with a comment this review was not sent with, so it was kept. */
+  HELD: "held",
+  UNKNOWN: "unknown",
+} as const;
+export type ReviewDelivery =
+  | {
+      readonly kind: typeof ReviewDeliveries.LANDED;
+      readonly delivered: DeliveredReview;
+    }
+  | { readonly kind: typeof ReviewDeliveries.DISCARDED }
+  | { readonly kind: typeof ReviewDeliveries.HELD }
+  | { readonly kind: typeof ReviewDeliveries.UNKNOWN };
+
+/** The submit mutation failed and GitHub could not say whether it landed. */
 export interface SubmitUnconfirmedFailure {
   readonly kind: "submit-unconfirmed";
 }
@@ -169,6 +185,8 @@ export interface PublishedReview {
   readonly reviewId: bigint;
   readonly commentsFolded: number;
   readonly commentsTotal: number;
+  /** Set when the submit's answer was lost and the review was read back. */
+  readonly delivered?: DeliveredReview;
 }
 
 export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
@@ -177,7 +195,8 @@ export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
   readonly body: string;
-  readonly commentsFolded: number;
+  /** The comments GitHub took as threads. */
+  readonly landed: readonly PublishComment[];
 }
 
 export type PendingReviewResult = Result<

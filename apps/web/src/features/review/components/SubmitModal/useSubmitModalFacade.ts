@@ -23,6 +23,7 @@ export interface SubmitModalFacadeParams {
     | undefined;
   submitError: string | null;
   submitNote: string | null;
+  unconfirmedPreviewId: string | undefined;
   staleHead: boolean;
 }
 
@@ -38,6 +39,7 @@ export function useSubmitModalFacade({
   blockedReasonWith,
   submitError,
   submitNote,
+  unconfirmedPreviewId,
   staleHead,
 }: SubmitModalFacadeParams) {
   const { t } = useTranslation();
@@ -54,7 +56,11 @@ export function useSubmitModalFacade({
     reviewComment,
   );
   const previewing = view === "preview";
-  const staleUnacked = staleHead && !ackStale;
+  const checking =
+    publication.preview !== undefined &&
+    publication.preview.previewId === unconfirmedPreviewId;
+  // The review is already sent, so a head that moved since has no say in it.
+  const staleUnacked = staleHead && !ackStale && !checking;
   const gate = deriveSubmitGate({
     reviewComment,
     blockedReasonOverride,
@@ -83,7 +89,7 @@ export function useSubmitModalFacade({
       } else if (!previewing) {
         setView("preview");
         void publication.prepare();
-      } else if (publication.preview && !submitError) {
+      } else if (publication.preview && (checking || !submitError)) {
         submit(publication.preview);
       }
     } else if (refusal !== undefined) {
@@ -105,6 +111,7 @@ export function useSubmitModalFacade({
     staleAck: { head: staleHead, acked: ackStale, setAcked: setAckStale },
     submitAffordance: {
       preview: previewReview !== undefined && !previewing,
+      checking,
       disabled: gate.disabled,
       pending: submitPending,
       describedBy: gate.describedBy,

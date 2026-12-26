@@ -78,11 +78,30 @@ export interface UseReviewSubmitValue {
   ) => string | undefined;
   /** The current failure copy; announced assertively where rendered. */
   error: string | null;
+  /** The sent preview whose delivery is unknown; submitting it again checks it. */
+  unconfirmedPreviewId: string | undefined;
   /** Persistent receipt note (anchoring degradation), survives the toast. */
   note: string | null;
   submit: (preview: PreviewReviewResponse) => void;
   clearError: () => void;
 }
+
+function isDeliveryUnknown({ kind }: SubmitReviewResult): boolean {
+  return (
+    kind === SubmitReviewResultKinds.INDETERMINATE ||
+    kind === SubmitReviewResultKinds.DELIVERY_UNCONFIRMED
+  );
+}
+
+/** Answers that say nothing about where a sent review stands. */
+const UNSETTLED_CHECKS: ReadonlySet<SubmitReviewResult["kind"]> = new Set([
+  SubmitReviewResultKinds.UPSTREAM,
+  SubmitReviewResultKinds.UNAUTHORIZED,
+  SubmitReviewResultKinds.PENDING_REVIEW_HELD,
+  SubmitReviewResultKinds.NOT_FOUND,
+  SubmitReviewResultKinds.GITHUB_PERMISSION,
+  SubmitReviewResultKinds.NO_WRITE_ACCESS,
+]);
 
 export function useReviewSubmit(
   input: UseReviewSubmitInput,
@@ -108,6 +127,7 @@ export function useReviewSubmit(
     viewerIsAuthor,
   } = input;
   const [pending, setPending] = useState(false);
+  const [unconfirmedPreviewId, setUnconfirmedPreviewId] = useState<string>();
   const submitError = useStore(flowStore, (state) => state.submitError);
   const submitNote = useStore(flowStore, (state) => state.submitNote);
   // Synchronous double-click guard: state updates are async, a ref is not.
@@ -210,13 +230,19 @@ export function useReviewSubmit(
         try {
           // Once GitHub reports the review created, a local failure must never
           // render as "nothing was posted".
-          let result: Awaited<ReturnType<typeof action>>;
+          let result: SubmitReviewResult;
           try {
             result = await action({ previewId: preview.previewId });
           } catch {
-            fail(t("review.submitResult.indeterminate"));
-            return;
+            result = { kind: SubmitReviewResultKinds.INDETERMINATE };
           }
+          setUnconfirmedPreviewId((checked) => {
+            const unsettled =
+              isDeliveryUnknown(result) ||
+              (checked === preview.previewId &&
+                UNSETTLED_CHECKS.has(result.kind));
+            return unsettled ? preview.previewId : undefined;
+          });
           if (result.kind === SubmitReviewResultKinds.SUBMITTED) {
             settleSubmitted(result);
           } else {
@@ -262,6 +288,7 @@ export function useReviewSubmit(
     pending,
     blockedReasonWith,
     error: submitError === "" ? null : submitError,
+    unconfirmedPreviewId,
     note: submitNote === "" ? null : submitNote,
     submit,
     clearError,

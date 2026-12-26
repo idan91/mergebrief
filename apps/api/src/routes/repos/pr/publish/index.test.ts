@@ -21,7 +21,7 @@ import {
   makeDraftCommentRow,
 } from "../../../../../test/fixtures";
 import { arrangeFakePullRequest } from "../../../../../test/reviewer-github";
-import { isReviewUnsent, publishComment, publishReview } from "./index";
+import { publishComment, publishReview } from "./index";
 import type { ReviewPublishInput } from "./types";
 
 const log: Logger = {
@@ -227,10 +227,6 @@ describe("publishReview", () => {
     );
 
     expect(result).toEqual({ ok: false, error: { kind: "publish-expired" } });
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(isReviewUnsent(result.error)).toBe(true);
     expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
     expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
     expect(await repo.findPendingPullRequestReview(PR_NUMBER)).toEqual({

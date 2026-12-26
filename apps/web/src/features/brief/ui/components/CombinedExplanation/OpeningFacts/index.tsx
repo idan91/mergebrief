@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { IntentCheck } from "brief-core/types";
 import type { CombinedAnswer } from "types/combined";
 
+import { InlineCodeText } from "@web/components/InlineCodeText";
 import { LinkButton } from "@web/components/LinkButton";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
@@ -9,6 +10,8 @@ import { TYPE_LABEL_KEYS } from "./consts";
 import { Fact } from "./Fact";
 import styles from "./OpeningFacts.module.scss";
 import { describeGoals } from "./utils";
+
+const MAX_UNSTATED = 3;
 
 export interface OpeningFactsProps {
   answer: Pick<CombinedAnswer, "type" | "area" | "why" | "check">;
@@ -29,6 +32,8 @@ export function OpeningFacts({
 }: OpeningFactsProps) {
   const { t } = useTranslation();
   const goals = intentCheck && describeGoals(t, intentCheck);
+  // In the brief's own words, so a change the explanation left out still shows.
+  const unstated = intentCheck?.doneButUnstated.slice(0, MAX_UNSTATED) ?? [];
   // Answers saved before `area` never asked for a reason, so none is missing.
   const whyUnknown = !why && area !== undefined;
   if (!type && !area && !why && !check && !goals) {
@@ -79,6 +84,15 @@ export function OpeningFacts({
             >
               {t("combined.explanation.seeIntentCheck")}
             </LinkButton>
+          ) : null}
+          {unstated.length ? (
+            <ul className={styles["unstated"]}>
+              {unstated.map(({ intent }, index) => (
+                <li key={`${index}:${intent}`}>
+                  <InlineCodeText text={intent} />
+                </li>
+              ))}
+            </ul>
           ) : null}
         </Fact>
       ) : null}

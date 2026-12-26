@@ -47,10 +47,11 @@ it("finds the last of 170 files without an explanation", () => {
     ...briefFixture,
     chunks: [...briefFixture.chunks, last],
   });
-  const inventory = deriveInventory(appI18n.t, model, {
-    patches: splitUnifiedDiffByFile(diff),
-    complete: true,
-  });
+  const inventory = deriveInventory(
+    appI18n.t,
+    model,
+    splitUnifiedDiffByFile(diff),
+  );
   const jump = vi.fn();
   render(
     <CombinedInventory
@@ -90,10 +91,7 @@ it("shows eight group uses under one renamed file", () => {
   const patches = splitUnifiedDiffByFile(
     "diff --git a/old.ts b/src/a.ts\nrename from old.ts\nrename to src/a.ts",
   );
-  const inventory = deriveInventory(appI18n.t, model, {
-    patches,
-    complete: true,
-  });
+  const inventory = deriveInventory(appI18n.t, model, patches);
   const jump = vi.fn();
   render(
     <CombinedInventory
@@ -171,12 +169,7 @@ it("links a flag once on its old side and keeps other groups searchable", () => 
   const patches = splitUnifiedDiffByFile(
     "diff --git a/legacy.ts b/src/a.ts\nrename from legacy.ts\nrename to src/a.ts\n@@ -20,2 +20,2 @@",
   );
-  const inventory = deriveInventory(
-    appI18n.t,
-    model,
-    { patches, complete: true },
-    current,
-  );
+  const inventory = deriveInventory(appI18n.t, model, patches, current);
   const jump = vi.fn();
   const groupJump = vi.fn();
   const session = {
@@ -330,10 +323,7 @@ it("keeps a copied binary file reachable by keyboard in the sheet", () => {
   const patches = splitUnifiedDiffByFile(
     "diff --git a/icon.png b/next.png\ncopy from icon.png\ncopy to next.png\nBinary files a/icon.png and b/next.png differ",
   );
-  const inventory = deriveInventory(appI18n.t, model, {
-    patches,
-    complete: false,
-  });
+  const inventory = deriveInventory(appI18n.t, model, patches);
   render(
     <BottomSheet label="This PR" closeLabel="Close" close={vi.fn()}>
       <CombinedInventory

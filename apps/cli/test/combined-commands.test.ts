@@ -183,6 +183,7 @@ describe("Combined for people", () => {
       },
     ],
     omitted: 1,
+    shortened: ["meta/snap\u202eshot.json"],
     outcomes: [
       {
         title: "Quota",
@@ -231,7 +232,7 @@ describe("Combined for people", () => {
       "One request\n  Allowed | Used\n  100 | 4[U+202E]2\n",
     );
     expect(run.out).toContain(
-      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1",
+      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1\nGenerated file, contents not read · meta/snap[U+202E]shot.json",
     );
     expect(run.out).toContain("Gap · missing test");
     expect(run.out).not.toContain("it()");

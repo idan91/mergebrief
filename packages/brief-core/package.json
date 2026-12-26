@@ -40,14 +40,11 @@
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",
-    "postcss": "8.5.32",
-    "postcss-scss": "4.0.9",
     "rehype-raw": "7.0.0",
     "rehype-sanitize": "6.0.0",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
     "remark-rehype": "11.1.2",
-    "typescript": "^5.7.0",
     "types": "workspace:*",
     "unified": "11.0.5",
     "yaml": "^2.9.0",
@@ -56,6 +53,7 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@vitest/coverage-v8": "^4.1.12",
+    "typescript": "^5.7.0",
     "vitest": "^4.1.12"
   }
 }

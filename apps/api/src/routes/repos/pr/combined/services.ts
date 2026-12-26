@@ -15,7 +15,10 @@ import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import type { CombinedServices } from "./types";
 
+/** How long an estimate can be confirmed. */
 const VALID_MS = 300_000;
+/** How long a confirmed request may wait for the worker, as an automatic one may. */
+const QUEUE_MS = 3_600_000;
 const KEY_BYTES = 32;
 const TIME_DIGITS = 12;
 const QUOTE_DIGITS = 64;
@@ -112,7 +115,7 @@ export function createCombinedServices(
         reviewerId,
         grantId,
         credential: { id, channel },
-        expiresAt: new Date(expiry),
+        expiresAt: new Date(now + QUEUE_MS),
       });
     },
     async quote(access, target, span) {

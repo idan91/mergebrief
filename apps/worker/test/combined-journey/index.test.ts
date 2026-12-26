@@ -7,7 +7,7 @@ import {
   COMBINED_SETTING_KEY,
   CombinedModes,
 } from "brief-core/combined-policy";
-import { policy, pull } from "./consts";
+import { GENERATED_FILE, GENERATED_ROW, policy, pull } from "./consts";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { CombinedAttemptStates } from "types/combined";
 import { expect, it } from "vitest";
@@ -27,9 +27,14 @@ function expectCombinedBody(body: unknown, inputTokens: number) {
   const goal =
     '{"status":"met","goal":"Export the new name.","quote":"export it as after"}';
   const term = '{"term":"Export","meaning":"A name other code can import."}';
+  const changes =
+    '{"title":"Rename the export","summary":"before is now after."},' +
+    '{"title":"Update the callers","summary":"Callers use after."}';
+  const shortened = `{"file":"${GENERATED_FILE}","added":1,"removed":0}`;
+  expect(body).not.toContain(JSON.stringify(GENERATED_ROW).slice(1, -1));
   expect(sent).toMatchObject({
     input: expect.stringContaining(
-      `Title: ${title}\nDescription: ${description}\nGoals: [${goal}]\nTerms: [${term}]\n\n1 diff --git`,
+      `Title: ${title}\nDescription: ${description}\nGoals: [${goal}]\nTerms: [${term}]\nChanges: [${changes}]\nShortened: [${shortened}]\n\n1 diff --git`,
     ),
   });
 }
@@ -72,6 +77,7 @@ it.skipIf(!url)(
           headline: "The exported name changes.",
           area: "Exports: the names other code imports.",
           why: "The old name was misleading.",
+          shortened: [GENERATED_FILE],
           outcomes: [
             {
               first: {
@@ -150,19 +156,6 @@ it.skipIf(!url)(
     expect(await readAnswers()).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
     expect(await countCharges()).toEqual(reserved);
-  },
-);
-
-it.skipIf(!url)(
-  "keeps the original request reachable after 100 newer discussions",
-  async () => {
-    const { request, addDiscussion, drain, fetch, readAnswers } =
-      await openJourney(url);
-    const { id } = await request();
-    await addDiscussion();
-    expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(await readAnswers()).toHaveLength(1);
   },
 );
 

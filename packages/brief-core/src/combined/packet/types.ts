@@ -1,7 +1,7 @@
 import type { Result, ValueOf } from "types/utils";
 import type { CombinedChangeType } from "types/combined";
 import type { PatchRow } from "../../diff/patch-rows";
-import type { IntentCheck } from "../../types";
+import type { ChangeGroup, IntentCheck } from "../../types";
 
 interface CombinedRefs {
   readonly baseSha: string;
@@ -31,6 +31,9 @@ export type RequestIntent = Pick<
   | "alignment"
 >;
 
+/** What one change group of the brief does. */
+export type RequestGroup = Pick<ChangeGroup, "title" | "summary">;
+
 /** What the pull request and its ticket say, as the stored brief holds it. */
 export interface CombinedRequestText {
   readonly title: string;
@@ -38,12 +41,21 @@ export interface CombinedRequestText {
   /** `owner/name`: a link in the description to a picture in it counts as a picture. */
   readonly repo: string;
   readonly intent?: RequestIntent | undefined;
+  /** In the order the brief page lists them. */
+  readonly groups?: readonly RequestGroup[] | undefined;
 }
 
 /** A product term and what the repository's own guide says it means. */
 export interface GuideTerm {
   readonly term: string;
   readonly meaning: string;
+}
+
+/** A generated file by its new path, with the changed lines the brief counted in it. */
+export interface ShortenedPatch {
+  readonly path: string;
+  readonly added: number;
+  readonly removed: number;
 }
 
 export interface CombinedPacketInput extends CombinedRefs, CombinedRequestText {
@@ -56,6 +68,8 @@ export interface CombinedPacketInput extends CombinedRefs, CombinedRequestText {
   readonly additions: number;
   readonly deletions: number;
   readonly diff: string;
+  /** Files to name without their rows. One whose counts differ from the patch keeps them. */
+  readonly shortened?: readonly ShortenedPatch[] | undefined;
 }
 
 /** Only supply a meter for an enforceable route. Both bounds include uncached tokens. */
@@ -77,6 +91,8 @@ export interface CombinedPacket extends CombinedRefs {
   readonly packet: string;
   /** The Media keys of the pictures the packet lists, in its order. */
   readonly pictures: readonly string[];
+  /** The paths of the files whose rows the packet leaves out. */
+  readonly shortened: readonly string[];
   /** The kind of change the title names; absent, the reply says. */
   readonly type?: CombinedChangeType;
   readonly digest: string;
@@ -88,6 +104,8 @@ export const PacketFailures = {
   UNSAFE_INPUT: "unsafe-input",
   TOO_LARGE: "too-large",
   INVALID_COMPARISON: "invalid-comparison",
+  /** Nothing in the comparison is a line of a file: only renames, modes, binaries or links. */
+  NO_SOURCE_ROWS: "no-source-rows",
   UNMEASURABLE: "unmeasurable",
 } as const;
 type PacketFailure = ValueOf<typeof PacketFailures>;

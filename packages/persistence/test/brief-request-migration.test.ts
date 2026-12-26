@@ -158,3 +158,28 @@ it(
     }
   },
 );
+
+it(
+  "removes stored discussion and keeps the request record",
+  { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
+  async () => {
+    const { db, storeBrief, readRecords, upgrade } = await openOldDatabase();
+    const pr = { title: TITLE, description: DESCRIPTIONS.plain };
+    const row = await storeBrief({ pr });
+    const reference = "comment:1";
+    const text = "Someone's words, since deleted on GitHub";
+    await db.insert(combinedObservation).values({
+      installationId: row.installationId,
+      pullRequestId: row.pullRequestId,
+      briefId: row.id,
+      sourceKey: reference,
+      sourceVersion: "v1",
+      body: JSON.stringify({ kind: "discussion", reference, text }),
+    });
+
+    await upgrade();
+
+    const records = await readRecords(row.id);
+    expect(records.map((record) => record.sourceKey)).toEqual(["request"]);
+  },
+);

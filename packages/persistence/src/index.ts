@@ -486,6 +486,7 @@ export type {
   ReleaseApprovedHoldInput,
   TriggerOnDemandInput,
   GenerateEveryPushInput,
+  QueueMovedHeadInput,
   RequeueGenerateJobInput,
   RouteToLargePoolInput,
   RequeueOutcome,
@@ -624,7 +625,6 @@ export {
 export { createCombinedHistory } from "./stores/combined-history";
 export {
   ObservationKinds,
-  type Observation,
   type CombinedHistory,
   type HistoryTarget,
   type ObservationIdentity,
@@ -638,4 +638,5 @@ export type {
   ReviewAttempts,
   ReviewAttemptKey,
   ClaimedReview,
+  DeliveredReview,
 } from "./stores/review-attempt/types";

@@ -1,4 +1,4 @@
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { createGrantAuth } from "../src";
 import {
   createCombinedRequests,
@@ -178,15 +178,13 @@ it("refuses a changed head, retarget or rewritten Brief before enqueue", async (
 });
 
 it("refuses erased sources and raw packet material", async () => {
-  const { request, requests, history } = await seedCombinedRequest(
-    shared.handle,
-  );
+  const { request, requests } = await seedCombinedRequest(shared.handle);
   const inputs = { ...request.inputs, packet: "raw" };
   expect(await requests.request({ ...request, inputs })).toEqual({
     ok: false,
     error: "invalid",
   });
-  await history.eraseSource(request.pullRequestId, "request");
+  await shared.harness.raw("delete from combined_observation");
   expect(await requests.request(request)).toEqual({
     ok: false,
     error: "stale",
@@ -196,7 +194,7 @@ it("refuses erased sources and raw packet material", async () => {
 
 it("resolves a job by id and limits status to permitted readers", async () => {
   const ctx = { ownerUserId: GATE_REVIEWER };
-  const { request, requests, target, history } = await seedCombinedRequest(
+  const { request, requests, target } = await seedCombinedRequest(
     shared.handle,
     ctx,
   );
@@ -216,7 +214,7 @@ it("resolves a job by id and limits status to permitted readers", async () => {
     repoSlug: "org/repo",
     prNumber: 7,
     requestKey: expect.any(String),
-    sourceIds: [expect.any(String), expect.any(String)],
+    sourceIds: [expect.any(String)],
   });
   expect(await readCombinedJob(shared.handle, id)).toEqual(stored);
   const other = createCombinedRequests(shared.handle, {
@@ -231,8 +229,26 @@ it("resolves a job by id and limits status to permitted readers", async () => {
     startedAt,
     state: "waiting",
   });
-  await history.eraseSource(target.pullRequestId, "request");
+  await shared.harness.raw("delete from combined_observation");
   expect(await requests.status(target, id, allow)).toBeUndefined();
+});
+
+it("reports a request that expired in the queue as failed", async () => {
+  const { request, requests, target } = await seedCombinedRequest(
+    shared.handle,
+  );
+  const expiresAt = new Date(Date.now() + 200);
+  const queued = await requests.request({ ...request, expiresAt });
+  const { id } = requireReceipt(queued);
+  const allow = async () => true;
+  await vi.waitFor(async () => {
+    expect(await requests.status(target, id, allow)).toMatchObject({
+      state: "failed",
+      reason: "timeout",
+    });
+  });
+  const again = requireReceipt(await requests.request(request));
+  expect(again.id).not.toBe(id);
 });
 
 it("skips unknown stored versions and dispatched jobs", async () => {

@@ -15,6 +15,7 @@ import type { IntentItem } from "../../../src/types";
 const DESCRIPTION_CAP = 6_000;
 const GOAL_CAP = 16;
 const PICTURE_CAP = 20;
+const GROUP_CAP = 24;
 const TERM_CAP = 12;
 const ENTRY_CAP = 2_000;
 const LONG_LINE = 200_000;
@@ -139,11 +140,6 @@ describe("renderRequest", () => {
     });
     const { Goals: goals } = readLines(renderText({ ...PLAIN, intent }));
     expect(goals).toEqual([
-      {
-        status: "met",
-        goal: "Save the place",
-        quote: "Save the place, please",
-      },
       expect.objectContaining({ status: "missing", goal: "Sync it" }),
       expect.objectContaining({ status: "opposed", goal: "Keep the old key" }),
       expect.objectContaining({
@@ -155,6 +151,11 @@ describe("renderRequest", () => {
         goal: "Stop the crash",
       }),
       { status: "not-stated", goal: "Rename the hook", quote: "" },
+      {
+        status: "met",
+        goal: "Save the place",
+        quote: "Save the place, please",
+      },
     ]);
   });
 
@@ -165,6 +166,45 @@ describe("renderRequest", () => {
     const intent = makeIntent({ accomplished });
     const { Goals: goals } = readLines(renderText({ ...PLAIN, intent }));
     expect(goals).toHaveLength(GOAL_CAP);
+  });
+
+  it("cuts met goals before one that needs a word", () => {
+    const accomplished = Array.from({ length: GOAL_CAP }, (_, index) =>
+      makeItem(`Goal ${index}`),
+    );
+    const doneButUnstated = [makeItem("Rename the hook")];
+    const intent = makeIntent({ accomplished, doneButUnstated });
+    const text = renderText({ ...PLAIN, intent });
+    expect(text).toContain("Rename the hook");
+    expect(text).not.toContain(`Goal ${GOAL_CAP - 1}`);
+  });
+
+  it("lists the change groups in the order it is given them", () => {
+    const groups = [
+      { title: "Save the place", summary: "Keeps the line a reader left." },
+      { title: "Rename the hook", summary: `Drops ${TOKEN} from the name.` },
+    ];
+    const text = renderText({ ...PLAIN, groups });
+    expect(readLines(text)["Changes"]).toEqual([
+      groups[0],
+      { title: "Rename the hook", summary: expect.stringMatching(/^Drops /) },
+    ]);
+    expect(text).not.toContain(TOKEN);
+  });
+
+  it("shows a bounded number of change groups, and no empty list", () => {
+    const group = { title: "Save the place", summary: "" };
+    const groups = Array.from({ length: GROUP_CAP + 1 }, () => group);
+    const lines = readLines(renderText({ ...PLAIN, groups }));
+    expect(lines["Changes"]).toHaveLength(GROUP_CAP);
+    expect(renderText({ ...PLAIN, groups: [] })).not.toContain("Changes: ");
+  });
+
+  it("explains no term that only a change group uses", () => {
+    const groups = [{ title: "Move the settlement", summary: "" }];
+    const guide = "**Settlement**: Money leaves the hotel.";
+    const lines = readLines(renderText({ ...PLAIN, groups }, [guide]));
+    expect(lines).not.toHaveProperty("Terms");
   });
 
   it.each([

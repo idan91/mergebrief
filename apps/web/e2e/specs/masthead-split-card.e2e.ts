@@ -126,6 +126,7 @@ test("full review progress stops at the sidebar edge", async ({ page }) => {
   await expectAligned();
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(page.getByRole("tab", { name: "This PR" })).toBeVisible();
+  await expect(page.getByText(/file list is incomplete/)).toHaveCount(0);
   await expectAligned();
   await page.setViewportSize({
     width: LAPTOP_WIDTHS[0],

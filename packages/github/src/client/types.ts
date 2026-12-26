@@ -65,6 +65,7 @@ import type {
 } from "../operations/review-comment-list";
 import type {
   AuthoredReview,
+  PendingReviewComment,
   DeletePendingPullRequestReviewInput,
   ListReviewsByAuthorInput,
 } from "../operations/review-pending";
@@ -278,7 +279,9 @@ export interface ReviewerRepoClient extends RepoReader {
   findPendingPullRequestReview(
     prNumber: number,
   ): GitHubCall<PendingReview | undefined>;
-  countPendingReviewComments(reviewNodeId: string): GitHubCall<number>;
+  listPendingReviewComments(
+    reviewNodeId: string,
+  ): GitHubCall<readonly PendingReviewComment[]>;
   hasPullRequestReviewPublished(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
   ): GitHubCall<boolean>;

@@ -304,7 +304,7 @@ it.each([
   ["src/test/page.tsx", "const el = <a/>;", 17, 17, "test"],
   ["src/tests/file.ts", "/*\n value();\n*/", 18, 18, "comment"],
   ["src/index.ts", "/* text */ go();", 17, 17, "code"],
-  ["src/index.ts", "const note = `text\n// next\n`;", 18, 18, "code"],
+  ["src/index.ts", "/*\n text\n*/ go();", 19, 19, "code"],
   ["src/page.e2e.ts", "// check\nrun();", 17, 18, "test"],
   [
     "src/page.test.ts",
@@ -326,11 +326,24 @@ it.each([
   ["cmd/main.go", "// Check.\nrun()", 17, 17, "comment"],
   ["drizzle/1.sql", "-- Check.\nselect 1;", 17, 17, "comment"],
   ["src/page.mjs", "/*\n value();\n*/", 18, 18, "comment"],
+  [".gitignore", "/*.log\ndist/", 17, 18, "code"],
+  ["CODEOWNERS", "/*.md @docs\n/src/ @core", 18, 18, "code"],
 ])("classifies %s in the full pinned file", (path, text, start, end, kind) => {
   const input = makeAdded(path, text, start, end);
   const result = readCombinedAnswer(input);
   expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
     { path, hunk: 2, kind },
+  ]);
+});
+
+it("reads a deeply nested file in time that grows with its size", () => {
+  const depth = 400;
+  const nested = `${"async(".repeat(depth)}0${")".repeat(depth)}`;
+  const started = performance.now();
+  const result = readCombinedAnswer(makeAdded("src/deep.ts", nested, 17));
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(result.ok && result.value.outcomes[0]?.related).toMatchObject([
+    { path: "src/deep.ts", kind: "code" },
   ]);
 });
 
@@ -515,4 +528,22 @@ it("takes the kind of change from the title over the reply", () => {
   expect(replied.ok && replied.value.type).toBe("feature");
   const named = readCombinedAnswer({ ...input, type: "bug-fix" });
   expect(named.ok && named.value.type).toBe("bug-fix");
+});
+
+it("cites rows after a shortened file and names it", () => {
+  const header = `diff --git a/snapshot.json b/snapshot.json
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/snapshot.json`;
+  const skipped = header.split("\n").length;
+  const response = makeReply([makeRows("new", 8 + skipped)]);
+  const input = makeInput(`${header}\n${PATCH}`, response);
+
+  const result = readCombinedAnswer({ ...input, shortened: ["snapshot.json"] });
+
+  expect(result.ok && result.value).toMatchObject({
+    shortened: ["snapshot.json"],
+    outcomes: [{ first: { path: "new.ts", startLine: 1 } }],
+  });
 });

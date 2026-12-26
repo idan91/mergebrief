@@ -11,11 +11,20 @@ import {
   type ReviewerRepoClient,
 } from "github";
 import { traceStep, type Logger } from "logging";
-import { PUBLISH_CLAIM_LEASE_MS, type ClaimStamp } from "persistence";
+import {
+  PUBLISH_CLAIM_LEASE_MS,
+  type ClaimStamp,
+  type DeliveredReview,
+} from "persistence";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
 import { FailureKinds } from "../../../../shared-errors/failures";
-import { OutcomeToEvent, WRITE_DEADLINE_MARGIN_MS } from "./consts";
+import {
+  OutcomeToEvent,
+  REFUSED_CODES,
+  REFUSED_STATUSES,
+  WRITE_DEADLINE_MARGIN_MS,
+} from "./consts";
 import { shapeInlineCommentInput, shapePublishComment } from "./logic/anchor";
 import { foldCommentsIntoBody } from "./logic/fold";
 import {
@@ -29,27 +38,28 @@ import {
   discardPendingReview,
   isPendingReviewHeld,
   openPendingReview,
-  readSubmitLanded,
+  resolveReviewDelivery,
   submitPendingReview,
 } from "./logic/pending-review";
 import { postReviewThreads } from "./logic/threads";
-import type {
-  ClaimLedger,
-  CommentPin,
-  CommentPublishFailure,
-  CommentPublishResult,
-  PostedCommentLookupResult,
-  PostedCommentQuery,
-  PostThreadsFailure,
-  PreparedSubmit,
-  PublishableDraft,
-  PublishComment,
-  PublishDeps,
-  PublishedReview,
-  ReviewPublishFailure,
-  ReviewPublishInput,
-  ReviewPublishResult,
-  ViewerReviewListResult,
+import {
+  ReviewDeliveries,
+  type ClaimLedger,
+  type CommentPin,
+  type CommentPublishFailure,
+  type CommentPublishResult,
+  type PostedCommentLookupResult,
+  type PostedCommentQuery,
+  type PostThreadsFailure,
+  type PreparedSubmit,
+  type PublishableDraft,
+  type PublishComment,
+  type PublishDeps,
+  type PublishedReview,
+  type ReviewPublishFailure,
+  type ReviewPublishInput,
+  type ReviewPublishResult,
+  type ViewerReviewListResult,
 } from "./types";
 
 /** A GitHub refusal of a publish call, riding the failure whole. */
@@ -84,33 +94,40 @@ export function publishComment(
   });
 }
 
+/**
+ * Whether GitHub answered that it did not run the submit. GraphQL refuses with
+ * a code and no HTTP status, so either one settles it.
+ */
+function isSubmitRefused(error: GitHubCallFailure): boolean {
+  const refusedByStatus =
+    "status" in error && REFUSED_STATUSES.has(error.status);
+  return refusedByStatus || REFUSED_CODES.has(error.code);
+}
+
 async function checkFailedSubmit(
   deps: PublishDeps,
   input: ReviewPublishInput,
-  pending: PendingReview,
-  body: string,
+  sent: PendingReview & Pick<PreparedSubmit, "landed">,
   error: GitHubCallFailure,
-): Promise<Result<void, ReviewPublishFailure>> {
-  const refused =
-    error.code === CredentialFailureCodes.CREDENTIAL_UNREADABLE ||
-    error.status === HttpStatuses.BAD_REQUEST ||
-    error.status === HttpStatuses.UNAUTHORIZED ||
-    error.status === HttpStatuses.FORBIDDEN ||
-    error.status === HttpStatuses.NOT_FOUND ||
-    error.status === HttpStatuses.UNPROCESSABLE_CONTENT;
-  if (refused) {
-    await discardPendingReview(deps, input.pin.prNumber, pending);
+): Promise<Result<DeliveredReview, ReviewPublishFailure>> {
+  const { prNumber } = input.pin;
+  if (isSubmitRefused(error)) {
+    await discardPendingReview(deps, prNumber, sent);
     return shapeMutationDenied(error);
   }
-  const landed = await readSubmitLanded(deps.repo, {
-    ...input.pin,
-    reviewId: pending.reviewId,
+  const { reviewId, reviewNodeId, landed } = sent;
+  const delivery = await resolveReviewDelivery(deps.repo, {
+    reviewId,
+    reviewNodeId,
+    prNumber,
+    comments: landed.map(({ anchor, body }) => ({ path: anchor.path, body })),
     reviewerId: input.reviewerId,
-    outcome: input.outcome,
-    body,
   });
-  if (landed) {
-    return { ok: true, value: undefined };
+  if (delivery.kind === ReviewDeliveries.LANDED) {
+    return { ok: true, value: delivery.delivered };
+  }
+  if (delivery.kind === ReviewDeliveries.DISCARDED) {
+    return shapeMutationDenied(error);
   }
   return { ok: false, error: { kind: "submit-unconfirmed" } };
 }
@@ -178,23 +195,23 @@ async function attachThreads(
     return shapeThreadsFailure(threads.error);
   }
 
-  const { rejected } = threads.value;
+  const { landed, rejected } = threads.value;
   const body = foldCommentsIntoBody(input.body, rejected, comments.length);
   if (hasWriteDeadlinePassed(input.writeDeadline)) {
     await discardPendingReview(deps, prNumber, pending);
     return { ok: false, error: { kind: "publish-expired" } };
   }
-  const landed = input.drafts.filter((_draft, index) => {
+  const landedDrafts = input.drafts.filter((_draft, index) => {
     const comment = comments[index];
-    return comment !== undefined && threads.value.landed.includes(comment);
+    return comment !== undefined && landed.includes(comment);
   });
   const recorded =
-    body !== undefined && (await input.recordDispatch(body, landed));
+    body !== undefined && (await input.recordDispatch(body, landedDrafts));
   if (!recorded || hasWriteDeadlinePassed(input.writeDeadline)) {
     await discardPendingReview(deps, prNumber, pending);
     return { ok: false, error: { kind: "publish-expired" } };
   }
-  return { ok: true, value: { body, commentsFolded: rejected.length } };
+  return { ok: true, value: { body, landed } };
 }
 
 /**
@@ -242,24 +259,24 @@ async function postReview(
     event,
     prepared.value.body,
   );
+  const { landed } = prepared.value;
+  const value: PublishedReview = {
+    reviewId: pending.value.reviewId,
+    commentsFolded: comments.length - landed.length,
+    commentsTotal: comments.length,
+  };
   if (!submitted.ok) {
     const checked = await checkFailedSubmit(
       deps,
       input,
-      pending.value,
-      prepared.value.body,
+      { ...pending.value, landed },
       submitted.error,
     );
     if (!checked.ok) {
       return checked;
     }
+    return { ok: true, value: { ...value, delivered: checked.value } };
   }
-
-  const value: PublishedReview = {
-    reviewId: pending.value.reviewId,
-    commentsFolded: prepared.value.commentsFolded,
-    commentsTotal: comments.length,
-  };
   return { ok: true, value };
 }
 
@@ -370,11 +387,6 @@ export function isCommentUnsent(failure: CommentPublishFailure): boolean {
   }
   const { status } = error;
   return status !== undefined && status < HttpStatuses.INTERNAL_SERVER_ERROR;
-}
-
-/** Every review failure is unsent except a submit nobody could confirm. */
-export function isReviewUnsent(failure: ReviewPublishFailure): boolean {
-  return failure.kind !== "submit-unconfirmed";
 }
 
 /**

@@ -166,6 +166,19 @@ export async function readCombinedJob(
   return request;
 }
 
+/** The worker refuses a request past its expiry, so one still waiting then has failed. */
+function readOutcome({ state, reason, expiresAt }: StoredCombinedRequest) {
+  const expired =
+    state === CombinedAttemptStates.WAITING &&
+    expiresAt.getTime() <= Date.now();
+  return expired
+    ? {
+        state: CombinedAttemptStates.FAILED,
+        reason: CombinedCompletionReasons.TIMEOUT,
+      }
+    : { state, reason };
+}
+
 const RUNNING_STATES = [
   CombinedAttemptStates.WAITING,
   CombinedAttemptStates.DISPATCHING,
@@ -249,7 +262,7 @@ async function findEquivalent(
       .set({
         state: CombinedAttemptStates.FAILED,
         runId: null,
-        failure: CombinedCompletionReasons.STALE,
+        failure: CombinedCompletionReasons.TIMEOUT,
         completedAt: sql`clock_timestamp()`,
       })
       .where(
@@ -312,7 +325,8 @@ export function createCombinedRequests(
       ) {
         return undefined;
       }
-      const { id, state, startedAt, reason, finishedAt } = row;
+      const { id, startedAt, finishedAt } = row;
+      const { state, reason } = readOutcome(row);
       const status: Mutable<CombinedStatus> = { id, state, startedAt };
       if (reason) {
         status.reason = reason;

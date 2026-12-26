@@ -4,6 +4,8 @@ import type { UnresolvedItemKind } from "../../utils/types";
 /** Everything the Submit control needs, including why it is off. */
 export interface SubmitAffordance {
   preview?: boolean;
+  /** The review was sent and its answer lost: the button checks on it. */
+  checking?: boolean;
   disabled: boolean;
   pending: boolean;
   describedBy: string | undefined;

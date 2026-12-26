@@ -37,6 +37,18 @@ function coversRepository(
     : policy.repositories.includes(repoId);
 }
 
+/** Whether explanations are off for the whole Instance. An unreadable value is not: nobody chose it. */
+export function isCombinedTurnedOff(
+  settings: ReadonlyMap<string, unknown>,
+): boolean {
+  const stored = settings.get(COMBINED_SETTING_KEY);
+  if (stored === undefined) {
+    return true;
+  }
+  const parsed = combinedPolicySchema.safeParse(stored);
+  return parsed.success && parsed.data.mode === CombinedModes.OFF;
+}
+
 /** The Operator's policy for one repository. Undefined shows and generates nothing. */
 export function readCombinedPolicy(
   settings: ReadonlyMap<string, unknown>,

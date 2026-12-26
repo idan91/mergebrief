@@ -117,6 +117,7 @@ const answer = z.object({
   outcomes: z.array(outcome),
   smaller: z.array(smallerChange).optional().catch(undefined),
   omitted: z.number().optional(),
+  shortened: z.array(displayText).optional().catch(undefined),
 });
 const result = z.object({
   id: displayText,
@@ -155,6 +156,12 @@ function listOmitted({ omitted }: z.infer<typeof answer>): readonly string[] {
   return omitted ? [`Changes left out, no verified code · ${omitted}`] : [];
 }
 
+function listShortened({
+  shortened = [],
+}: z.infer<typeof answer>): readonly string[] {
+  return shortened.map((path) => `Generated file, contents not read · ${path}`);
+}
+
 function formatResult(view: z.infer<typeof result>): string {
   return `Result ${view.id} · ${view.baseSha}..${view.headSha}`;
 }
@@ -182,6 +189,7 @@ const show = z
         ...saved.outcomes.map(formatOutcome),
         ...(saved.smaller ?? []).map(formatSmaller),
         ...listOmitted(saved),
+        ...listShortened(saved),
       );
     }
     return lines.join("\n");
@@ -206,7 +214,7 @@ const evidence = z
     for (const item of view.answer.smaller ?? []) {
       lines.push(formatSmaller(item), item.passage);
     }
-    lines.push(...listOmitted(view.answer));
+    lines.push(...listOmitted(view.answer), ...listShortened(view.answer));
     return lines.join("\n");
   });
 
