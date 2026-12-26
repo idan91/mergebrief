@@ -15,6 +15,7 @@ export interface CombinedOutcomeViewProps {
   onToggle: () => void;
   onOpenCode: (passage: CombinedPassage) => boolean | void;
   hasDraft?: ((passage: CombinedPassage) => boolean) | undefined;
+  warnings?: ReactNode;
   planActions?: ReactNode;
   examples?: readonly OutcomeComparison[];
   /** Only provide a verified relationship with authorised passages at this revision. */
@@ -27,6 +28,7 @@ export function CombinedOutcomeView({
   onToggle,
   hasDraft,
   onOpenCode,
+  warnings,
   planActions,
   examples,
   diagram,
@@ -76,6 +78,7 @@ export function CombinedOutcomeView({
           </div>
         ) : null}
       </div>
+      {warnings}
       <OutcomeEvidence
         key={evidenceKey}
         headingId={heading}

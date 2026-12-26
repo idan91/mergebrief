@@ -14,11 +14,13 @@ import { useMediaGallery } from "./MediaStrip/useMediaGallery";
 import { OriginalDescription } from "./OriginalDescription";
 import { SplitBar } from "./SplitBar";
 import { StatsCard } from "./StatsCard";
+import { InventoryMedia } from "../../CombinedInventory/InventoryMedia";
 import { Summary } from "./Summary";
 import { computeConcernShares, hasConcernSplit } from "./utils";
 import styles from "./Masthead.module.scss";
 
 export interface MastheadProps {
+  linkSummaryMedia?: boolean;
   hasToolbar: boolean;
   totals: ProgressTotals;
   ownDraft: boolean;
@@ -30,6 +32,7 @@ export interface MastheadProps {
 }
 
 export function Masthead({
+  linkSummaryMedia,
   hasToolbar,
   totals,
   ownDraft,
@@ -82,6 +85,9 @@ export function Masthead({
           ) : null}
         </BarGroup>
         <BarGroup className={styles["folds"]} testId="masthead-folds">
+          {linkSummaryMedia ? (
+            <InventoryMedia brief={brief} gallery={gallery} />
+          ) : null}
           {children}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />

@@ -52,3 +52,37 @@ it("toggles snippets and recovers when code is unavailable", () => {
   expect(screen.getByText(/exact range is unavailable/)).toBeTruthy();
   expect(screen.getByText("poll();")).toBeTruthy();
 });
+
+it("releases linked context on result changes and removal", () => {
+  const display = vi.fn();
+  const { rerender, unmount } = render(
+    <CombinedExplanation
+      result={result}
+      onDisplay={display}
+      summary={result.answer.lead}
+    />,
+  );
+  expect(display).toHaveBeenLastCalledWith({ result, repeats: true });
+  const next = { ...result, id: "999" };
+  rerender(
+    <CombinedExplanation
+      result={next}
+      onDisplay={display}
+      summary="Another change."
+    />,
+  );
+  expect(display).toHaveBeenLastCalledWith({ result: next, repeats: false });
+  unmount();
+  expect(display).toHaveBeenLastCalledWith(undefined);
+});
+
+it("keeps a linked warning visible when snippets are closed", () => {
+  render(
+    <CombinedExplanation
+      result={result}
+      renderWarnings={(id) => <span>Check {id}</span>}
+    />,
+  );
+  expect(screen.getByText("Check 1")).toBeTruthy();
+  expect(screen.queryByText("poll();")).toBeNull();
+});

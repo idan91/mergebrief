@@ -2,7 +2,7 @@ import { splitBriefSummary } from "brief-core/sanitized-markdown";
 import type { CombinedPassage } from "types/combined";
 import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
-import { useMemo } from "react";
+import { useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@web/components/Button";
 import { InlineCodeText } from "@web/components/InlineCodeText";
@@ -10,9 +10,16 @@ import { SHORT_SHA_LENGTH } from "../BriefView/consts";
 import { CombinedOutcomeView } from "../CombinedOutcome";
 import styles from "./CombinedExplanation.module.scss";
 
+export interface DisplayedExplanation {
+  result: CombinedResult;
+  repeats: boolean;
+}
+
 export interface CombinedExplanationProps {
   result: CombinedResult;
   summary?: string;
+  onDisplay?: (value: DisplayedExplanation | undefined) => void;
+  renderWarnings?: (id: string) => ReactNode;
   onOpen?: (passage: CombinedPassage) => boolean;
   hasDraft?: (passage: CombinedPassage) => boolean;
   onReview?: (() => void) | undefined;
@@ -21,6 +28,8 @@ export interface CombinedExplanationProps {
 export function CombinedExplanation({
   result,
   summary,
+  onDisplay,
+  renderWarnings,
   onOpen,
   hasDraft,
   onReview,
@@ -32,10 +41,15 @@ export function CombinedExplanation({
     () => summary && splitBriefSummary(summary).lede,
     [summary],
   );
+  const repeats = lede === answer.lead;
+  useLayoutEffect(() => {
+    onDisplay?.({ result, repeats });
+    return () => onDisplay?.(undefined);
+  }, [result, repeats, onDisplay]);
   return (
     <section
       className={styles["explanation"]}
-      data-repeats-lede={lede === answer.lead || undefined}
+      data-repeats-lede={repeats || undefined}
     >
       <h2>
         <InlineCodeText text={answer.lead} />
@@ -94,6 +108,7 @@ export function CombinedExplanation({
           expanded={snippets.expanded.has(outcome.id)}
           onToggle={() => snippets.toggle(outcome.id)}
           hasDraft={hasDraft}
+          warnings={renderWarnings?.(outcome.id)}
           onOpenCode={(passage) => onOpen?.(passage) ?? false}
         />
       ))}

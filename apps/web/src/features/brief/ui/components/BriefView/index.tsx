@@ -1,5 +1,5 @@
 import { useViewerId } from "@web/features/account";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -34,7 +34,11 @@ import {
 } from "../CombinedExplanation/passage-target";
 import { InventoryLinks } from "../CombinedInventory/InventoryLinks";
 import { deriveInventory } from "../CombinedInventory/utils";
-import { CombinedExplanation } from "../CombinedExplanation";
+import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
+import {
+  CombinedExplanation,
+  type DisplayedExplanation,
+} from "../CombinedExplanation";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
@@ -211,9 +215,18 @@ function BriefViewContent(props: BriefViewProps) {
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
+  const [displayed, setDisplayed] = useState<DisplayedExplanation>();
+  const linked =
+    displayed &&
+    combinedScope &&
+    displayed.result.headSha === combinedScope.head &&
+    displayed.result.baseSha === combinedScope.base
+      ? displayed
+      : undefined;
+  const selectedResult = linked?.result;
   const inventory = useMemo(
-    () => deriveInventory(t, model, reading.inventoryDiff),
-    [t, model, reading.inventoryDiff],
+    () => deriveInventory(t, model, reading.inventoryDiff, selectedResult),
+    [t, model, reading.inventoryDiff, selectedResult],
   );
   const firstChunk = session.readingOrderedChunks[0];
   const openReview = firstChunk
@@ -440,6 +453,21 @@ function BriefViewContent(props: BriefViewProps) {
                               key={result.id}
                               result={result}
                               summary={brief.summary}
+                              onDisplay={setDisplayed}
+                              renderWarnings={(id) =>
+                                result === selectedResult ? (
+                                  <OutcomeWarnings
+                                    inventory={inventory}
+                                    outcomeId={id}
+                                    jumpToChunk={(chunkId, event) =>
+                                      jumpToChunkFromSidebar(
+                                        chunkId,
+                                        event.detail === 0,
+                                      )
+                                    }
+                                  />
+                                ) : null
+                              }
                               onOpen={(passage) => {
                                 const target = resolvePassage(
                                   session.readingOrderedChunks,
@@ -480,6 +508,7 @@ function BriefViewContent(props: BriefViewProps) {
                       ) : null}
                       {regions.summary ? (
                         <Masthead
+                          linkSummaryMedia={linked?.repeats === true}
                           hasToolbar={regions.toolbar}
                           totals={session.totals}
                           ownDraft={ownDraftActive}
