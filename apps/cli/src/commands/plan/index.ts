@@ -5,6 +5,7 @@ import {
   type ClearReviewPlanBody,
 } from "contract";
 import type { BriefSpan, CommandContext } from "../../types";
+import { addPinnedSpan } from "../options";
 import { buildRequestPath } from "../request-path";
 import { passthroughGet } from "../session-read/run";
 import { runSessionOperation } from "../session-write/run";
@@ -15,17 +16,10 @@ import {
   parseExpectedVersion,
   parsePlanId,
   parseQuestion,
-  parseSpanRef,
   parseWording,
   PLAN_CHOICES,
   type SetPlanOptions,
 } from "./schemas";
-
-function addPlanSpan(command: Command): Command {
-  return command
-    .requiredOption("--base <sha>", "brief base SHA (required)", parseSpanRef)
-    .requiredOption("--head <sha>", "brief head SHA (required)", parseSpanRef);
-}
 
 export function registerPlanCommands(
   program: Command,
@@ -39,7 +33,7 @@ export function registerPlanCommands(
     .command("list")
     .description("read your private plans for one brief")
     .argument("<number>", "PR number");
-  addPlanSpan(list).action(async (raw: string, { base, head }: BriefSpan) => {
+  addPinnedSpan(list).action(async (raw: string, { base, head }: BriefSpan) => {
     const prNumber = parsePrNumber(raw);
     const { client, repoId, io } = await resolveRepoTarget(context);
     const path = buildRequestPath(
@@ -74,7 +68,7 @@ function registerPlanSet(plan: Command, context: CommandContext): void {
       parseExpectedVersion,
     )
     .option("--wording <text>", "your private wording", parseWording);
-  addPlanSpan(set).action(
+  addPinnedSpan(set).action(
     async (raw: string, id: string, options: BriefSpan & SetPlanOptions) => {
       const prNumber = parsePrNumber(raw);
       const payload = buildSetPlanBody(options);
@@ -104,7 +98,7 @@ function registerPlanClear(plan: Command, context: CommandContext): void {
       "clear this plan version",
       parseExpectedVersion,
     );
-  addPlanSpan(clear).action(
+  addPinnedSpan(clear).action(
     async (
       raw: string,
       id: string,

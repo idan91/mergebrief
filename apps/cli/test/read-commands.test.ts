@@ -36,7 +36,7 @@ import { createApiClient } from "../src/client";
 import { ExitCodes } from "../src/exit";
 import { runDelta } from "../src/commands/read/run";
 import { KEY_REF, startCliApiHarness, type CliApiHarness } from "./harness/api";
-import { BASE_URL, FIXTURE_BODY_VERSION } from "./harness/consts";
+import { BASE_URL, FIXTURE_BODY_VERSION, SPAN_FLAGS } from "./harness/consts";
 import { STUB_INSTALLATION_ID } from "./harness/github-stub";
 import {
   OFFLINE_REPO_ID,
@@ -347,6 +347,20 @@ describe("read commands over the real api app", () => {
         headSha: HEAD_SHA,
         headIndex: 1,
       });
+    });
+
+    it("relays Combined availability for the stored span with requests off", async () => {
+      await login();
+      const token = await seedToken();
+      const response = await reference(token).request({
+        path: `/api/repos/${REPO_A}/pulls/7/combined?base=${BASE_SHA}&head=${HEAD_SHA}`,
+      });
+      const args = ["combined", "show", "7", ...SPAN_FLAGS, "--json"];
+      const result = await run(args);
+
+      expect(result.code).toBe(ExitCodes.OK);
+      expect(result.out).toBe(response.bodyText);
+      expect(JSON.parse(result.out)).toMatchObject({ canRequest: false });
     });
 
     it("groups --json is the brief artifact body, verbatim", async () => {

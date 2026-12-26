@@ -15,6 +15,7 @@ import {
 } from "./version";
 import { registerAuthCommands, registerReposCommand } from "./commands/auth";
 import { registerCapabilitiesCommand } from "./commands/capabilities";
+import { registerCombinedCommands } from "./commands/combined";
 import { registerPlanCommands } from "./commands/plan";
 import { registerSpendCommand } from "./commands/spend";
 import {
@@ -93,6 +94,7 @@ export function buildProgram(deps: CliDeps): Command {
   registerGenerationCommand(program, context);
   registerGroupsCommand(program, context);
   registerProductDiffCommand(program, context);
+  registerCombinedCommands(program, context);
   registerConversationCommand(program, context);
   registerDiffCommand(program, context);
   registerReplyCommand(program, context);

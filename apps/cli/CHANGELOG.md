@@ -11,6 +11,7 @@ version (`auth status` → `server.version`).
 
 ## 0.1.0 (unreleased)
 
+- `combined` reads shared answers, history and evidence for a stored Brief.
 - Initial surface: `auth login`, `auth status`, `repos`, `pr [n]`,
   `generation <n>`, `groups <n>`, `conversation <n>`, `diff <n>`
   (`--base/--head`, `--group <id>`), `delta <n>` (`--baseline/--head`),

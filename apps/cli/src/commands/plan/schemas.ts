@@ -15,10 +15,6 @@ function createParser<Value>(schema: z.ZodType<Value>, message: string) {
   };
 }
 
-export const parseSpanRef = createParser(
-  z.string().regex(/\S/),
-  "--base and --head must name a brief",
-);
 export const parsePlanId = createParser(z.uuid(), "plan id must be a UUID");
 export const parseExpectedVersion = createParser(
   z

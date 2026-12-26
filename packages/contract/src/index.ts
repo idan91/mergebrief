@@ -345,8 +345,13 @@ export {
 export { SECURITY_RESPONSE_HEADERS } from "./security-headers";
 export type { DismissVersionNoticeBody, VersionResponse } from "./version";
 export type { AuthSessionResponse, ViewerView } from "./viewer";
-export type {
-  CombinedSource,
-  CombinedResult,
-  CombinedResponse,
+export {
+  CombinedViewStates,
+  type CombinedViewState,
+  type CombinedSource,
+  type CombinedResultSummary,
+  type CombinedHistoryResponse,
+  type CombinedEvidenceResponse,
+  type CombinedResult,
+  type CombinedResponse,
 } from "./combined";

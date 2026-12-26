@@ -197,6 +197,15 @@
   "read-generation-claims": {
     "command": "mergebrief generation <number>"
   },
+  "read-combined": {
+    "command": "mergebrief combined show <number> --base <sha> --head <sha>"
+  },
+  "read-combined-history": {
+    "command": "mergebrief combined history <number> --base <sha> --head <sha>"
+  },
+  "read-combined-evidence": {
+    "command": "mergebrief combined evidence <number> --result <id> --base <sha> --head <sha>"
+  },
   "read-combined-policy": {
     "webOnly": {
       "reason": "Combined policy is managed from the Operator settings in a browser session",
