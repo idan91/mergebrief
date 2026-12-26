@@ -15,7 +15,7 @@ interface ReminderLineProps {
 function ReminderLine({ scope, close }: ReminderLineProps) {
   const { t } = useTranslation();
   const { setSavedListOpen } = useReviewActions();
-  const { items = [], failed } = useSavedItems(scope);
+  const { items = [], failed } = useSavedItems(scope, { readOnMount: true });
   const count = items.length;
   if (failed) {
     return (

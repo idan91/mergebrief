@@ -4,6 +4,9 @@ import { request } from "@web/data/request";
 import { savedItemsSchema } from "./schemas";
 import type { SavedItemsScope } from "./types";
 
+/** How long a list just read, or just written, serves the steps after it. */
+export const SAVED_ITEMS_FRESH_MS = 15_000;
+
 export function buildSavedItemsQueryOptions(scope: SavedItemsScope) {
   const { repoId, prNumber, base, head, viewerId } = scope;
   return queryOptions({
@@ -21,5 +24,9 @@ export function buildSavedItemsQueryOptions(scope: SavedItemsScope) {
         },
         savedItemsSchema,
       ),
+    // Every step through the brief redraws a bookmark or writes the address.
+    staleTime: SAVED_ITEMS_FRESH_MS,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
 }

@@ -12,11 +12,21 @@ export interface SavedItemsRead {
   failed: boolean;
 }
 
+export interface SavedItemsReadOptions {
+  enabled?: boolean;
+  /** Read the list as this control appears, however fresh the held one is. */
+  readOnMount?: boolean;
+}
+
 export function useSavedItems(
   scope: SavedItemsScope,
-  enabled = true,
+  { enabled = true, readOnMount = false }: SavedItemsReadOptions = {},
 ): SavedItemsRead {
-  const query = useQuery({ ...buildSavedItemsQueryOptions(scope), enabled });
+  const options = { ...buildSavedItemsQueryOptions(scope), enabled };
+  if (readOnMount) {
+    options.refetchOnMount = "always";
+  }
+  const query = useQuery(options);
   const denied = isSavedItemsAccessDenied(query.error);
   return {
     items: denied ? undefined : query.data?.items,

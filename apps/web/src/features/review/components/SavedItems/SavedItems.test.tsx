@@ -4,6 +4,7 @@ import type {
   ReadSavedItemsResponse,
   SetSavedItemResponse,
 } from "contract";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -31,6 +32,7 @@ import type {
   savedItemsSchema,
   setSavedItemSchema,
 } from "../../session/saved-items/schemas";
+import { SAVED_ITEMS_FRESH_MS } from "../../session/saved-items/queries";
 import {
   makeSavedResult,
   makeViewer,
@@ -38,6 +40,7 @@ import {
   mountExplainedBrief,
   mountSavedBrief,
   stubSavedItemsServer,
+  type SavedItemsServer,
 } from "../../session/saved-items/test-utils";
 import type { WireSavedItem } from "../../session/saved-items/types";
 
@@ -365,5 +368,156 @@ describe("SavedItems", () => {
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     const submit = openSubmit();
     expect(submit.queryByText(/saved for later/)).toBeNull();
+  });
+});
+
+describe("the saved list between steps", () => {
+  const SAVE = `Save “${GROUP_TITLE}” for later`;
+  const SAVED = `Saved for later: ${GROUP_TITLE}`;
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    vi.restoreAllMocks();
+  });
+
+  function countReads(server: SavedItemsServer) {
+    return server.calls.filter(({ method }) => method === "GET").length;
+  }
+
+  async function pressFocusKey(active: boolean) {
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "z" });
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("focus-indicator") !== null).toBe(active),
+    );
+  }
+
+  /** Leaving focus mode draws the change's card again, and its bookmark with it. */
+  async function redrawCard() {
+    await pressFocusKey(true);
+    await pressFocusKey(false);
+  }
+
+  async function findBookmark(name: string) {
+    const bookmark = await screen.findByRole("button", { name });
+    await waitFor(() =>
+      expect(bookmark.getAttribute("aria-disabled")).not.toBe("true"),
+    );
+    return bookmark;
+  }
+
+  async function openPanel(name: string) {
+    fireEvent.click(await findBookmark(name));
+    return within(
+      await screen.findByRole("dialog", { name: "Saved for later" }),
+    );
+  }
+
+  function passFreshness() {
+    const later = Date.now() + SAVED_ITEMS_FRESH_MS;
+    vi.spyOn(Date, "now").mockImplementation(() => later);
+  }
+
+  it("is read once for all of them", async () => {
+    const server = stubSavedItemsServer([groupItem]);
+    await mountSavedBrief();
+    const before = await findBookmark(SAVED);
+    await redrawCard();
+    expect(await findBookmark(SAVED)).not.toBe(before);
+    expect(countReads(server)).toBe(1);
+  });
+
+  it("is not read again by a step that writes the address", async () => {
+    const server = stubSavedItemsServer([groupItem]);
+    const view = await mountSavedBrief();
+    await findBookmark(SAVED);
+    view.rerender({ revisionPending: true });
+    view.rerender({ revisionPending: false });
+    expect(await findOpener()).toBeTruthy();
+    await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+    expect(countReads(server)).toBe(1);
+  });
+
+  it("is read again when the connection returns", async () => {
+    const server = stubSavedItemsServer();
+    await mountSavedBrief();
+    await findBookmark(SAVE);
+    server.items = [groupItem];
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    expect(await findBookmark(SAVED)).toBeTruthy();
+  });
+
+  it("shows each of the reader's own writes at once", async () => {
+    const server = stubSavedItemsServer();
+    await mountSavedBrief();
+    const panel = await openPanel(SAVE);
+    await panel.findByText("Saved for later");
+    const note = panel.getByRole("textbox", { name: "Note (optional)" });
+    fireEvent.change(note, { target: { value: "Ask why" } });
+    fireEvent.submit(note);
+    await waitFor(() => expect(queryList()).toBeNull());
+
+    await redrawCard();
+    const again = await openPanel(SAVED);
+    const kept = again.getByRole<HTMLInputElement>("textbox", {
+      name: "Note (optional)",
+    });
+    expect(kept.value).toBe("Ask why");
+    fireEvent.click(again.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(queryList()).toBeNull());
+
+    await redrawCard();
+    expect(await findBookmark(SAVE)).toBeTruthy();
+    expect(countReads(server)).toBe(1);
+  });
+
+  it("is read again by a control that appears once it is old", async () => {
+    const server = stubSavedItemsServer();
+    await mountSavedBrief();
+    await findBookmark(SAVE);
+    server.items = [groupItem];
+    passFreshness();
+    await redrawCard();
+    expect(await findBookmark(SAVED)).toBeTruthy();
+    expect(countReads(server)).toBe(2);
+  });
+
+  it("is read again by the next control after a read that failed", async () => {
+    const server = stubSavedItemsServer([groupItem]);
+    const view = await mountSavedBrief();
+    await findBookmark(SAVED);
+    server.intercept = () => new Response(null, { status: 500 });
+    await act(() => view.queryClient.refetchQueries());
+    server.intercept = undefined;
+    const failed = countReads(server);
+    await redrawCard();
+    await waitFor(() => expect(countReads(server)).toBe(failed + 1));
+  });
+
+  it("is read again when the reader returns to the page", async () => {
+    const server = stubSavedItemsServer();
+    await mountSavedBrief();
+    await findBookmark(SAVE);
+    server.items = [groupItem];
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await findBookmark(SAVED)).toBeTruthy();
+  });
+
+  it("is read again by Submit, which counts what is saved", async () => {
+    const server = stubSavedItemsServer([groupItem]);
+    await mountSavedBrief({ submitReview: vi.fn() });
+    await findBookmark(SAVED);
+    server.items = [groupItem, outcomeItem];
+    const submit = openSubmit();
+    const reminder = await submit.findByText(/2 changes saved for later\./);
+    expect(reminder).toBeTruthy();
+    expect(countReads(server)).toBe(2);
   });
 });

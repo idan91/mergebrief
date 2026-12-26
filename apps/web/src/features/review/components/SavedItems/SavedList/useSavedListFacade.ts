@@ -38,7 +38,9 @@ export function useSavedListFacade({
   const heading = useRef<HTMLHeadingElement>(null);
   const { setSavedListOpen } = useReviewActions();
   const asked = useReviewFlow((state) => state.savedListOpen);
-  const { items = [], failed } = useSavedItems(scope, !revisionPending);
+  const { items = [], failed } = useSavedItems(scope, {
+    enabled: !revisionPending,
+  });
   const { reportWriteFailure } = useReviewSessionActions();
   const failureTold = useRef(false);
   const { pending, remove } = useSavedItemWrite(scope);
