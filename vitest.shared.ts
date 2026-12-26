@@ -45,11 +45,8 @@ const LIST_MAX_BYTES = 64 * 1024 * 1024;
 const DIGEST_LENGTH = 16;
 const RESOLUTION_CONFIG = /(^|\/)(package|tsconfig[^/]*)\.json$/;
 
-/**
- * Covers what an import path can resolve to: which files exist, and the
- * manifests and tsconfigs. `undefined` outside a git checkout. A deleted file
- * is listed a second time, so a removal counts before it is staged.
- */
+/** `-d` lists a deleted file a second time, so a removal counts before it is
+ * staged. */
 export function digestImportTargets(root: string): string | undefined {
   const listed = spawnSync("git", ["ls-files", "-cdoz", "--exclude-standard"], {
     cwd: root,
@@ -98,9 +95,8 @@ function openModuleCache(): string | undefined {
 
 const moduleCachePath = openModuleCache();
 
-/** Keeps transformed modules on disk between runs. Vitest's own key covers a
- * module's text but not where its imports lead, so each set of import targets
- * gets its own cache. */
+/** Vitest's own key covers a module's text but not where its imports lead, so
+ * each set of import targets gets its own cache. */
 export const moduleCache =
   moduleCachePath === undefined
     ? { fsModuleCache: false }
