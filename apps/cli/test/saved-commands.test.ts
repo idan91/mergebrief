@@ -9,11 +9,11 @@ import {
   runCliOffline,
 } from "./harness/offline";
 
-const PLANS = `/api/repos/${OFFLINE_REPO_ID}/pulls/7/session/plans`;
+const SAVED_ITEMS = `/api/repos/${OFFLINE_REPO_ID}/pulls/7/session/saved-items`;
 const SPAN = `?base=${BASE_SHA}&head=${HEAD_SHA}`;
 
 const SAVED_ID = "e051cd60-f0ca-438d-b120-2bc5aa76f712";
-const SAVED_PATH = `${PLANS}/${SAVED_ID}${SPAN}`;
+const SAVED_PATH = `${SAVED_ITEMS}/${SAVED_ID}${SPAN}`;
 const SET = ["saved", "set", "7"];
 const CLEAR = ["saved", "clear", "7"];
 const SET_SAVED = [...SET, SAVED_ID, ...SPAN_FLAGS];
@@ -25,8 +25,8 @@ describe("saved", () => {
   it("lists only the named span's saved changes verbatim", async () => {
     const route = {
       method: "GET",
-      path: PLANS + SPAN,
-      body: '{ "plans": [], "future": true }',
+      path: SAVED_ITEMS + SPAN,
+      body: '{ "items": [], "future": true }',
     };
     const run = await runCliOffline(
       ["saved", "list", "7", ...SPAN_FLAGS, "--json"],
@@ -43,7 +43,7 @@ describe("saved", () => {
     const route = {
       method: "PUT",
       path: SAVED_PATH,
-      body: `{ "plan": { "id": "${SAVED_ID}", "version": 1 } }`,
+      body: `{ "item": { "id": "${SAVED_ID}", "version": 1 } }`,
     };
     const run = await runCliOffline(
       [...SET_SAVED, ...GROUP, "--note", "Check after the fix", "--json"],
@@ -66,7 +66,7 @@ describe("saved", () => {
     const route = {
       method: "PUT",
       path: SAVED_PATH,
-      body: '{"plan":{"version":1}}',
+      body: '{"item":{"version":1}}',
     };
     const run = await runCliOffline(
       [...SET_SAVED, "--outcome", "9007199254740993:2", "--json"],
@@ -86,7 +86,7 @@ describe("saved", () => {
     const route = {
       method: "PUT",
       path: SAVED_PATH,
-      body: '{"plan":{"version":3}}',
+      body: '{"item":{"version":3}}',
     };
     const run = await runCliOffline([...SET_SAVED, "--expected-version", "2"], {
       routes: [OFFLINE_REPOS_ROUTE, route],
@@ -157,7 +157,7 @@ describe("saved", () => {
       method: "DELETE",
       path: SAVED_PATH,
       status: 409,
-      body: '{"error":"Plan changed"}',
+      body: '{"error":"Saved item changed"}',
     };
     const run = await runCliOffline(
       [...CLEAR_SAVED, "--expected-version", "1"],
@@ -168,7 +168,7 @@ describe("saved", () => {
 
     expect(run.code).toBe(ExitCodes.SERVER_REJECTED);
     expect(run.out).toBe("");
-    expect(run.err).toEqual(["Plan changed (HTTP 409)"]);
+    expect(run.err).toEqual(["Saved item changed (HTTP 409)"]);
     expectRelayedRequest(run, route, '{"expectedVersion":1}');
   });
 });

@@ -1,25 +1,25 @@
 import { queryOptions } from "@tanstack/react-query";
 import { EXPECTED_VIEWER_HEADER, ProductQueryIds } from "contract";
 import { request } from "@web/data/request";
-import { plansSchema } from "./schemas";
-import type { PlanScope } from "./types";
+import { savedItemsSchema } from "./schemas";
+import type { SavedItemsScope } from "./types";
 
-export function buildReviewPlansQueryOptions(scope: PlanScope) {
+export function buildSavedItemsQueryOptions(scope: SavedItemsScope) {
   const { repoId, prNumber, base, head, viewerId } = scope;
   return queryOptions({
-    queryKey: ["review-plans", viewerId, repoId, prNumber, base, head],
+    queryKey: ["saved-items", viewerId, repoId, prNumber, base, head],
     gcTime: 0,
     retry: false,
     queryFn: ({ signal }) =>
       request(
-        ProductQueryIds.READ_REVIEW_PLANS,
+        ProductQueryIds.READ_SAVED_ITEMS,
         {
           params: { repoId, prNumber },
           query: { base, head },
           headers: { [EXPECTED_VIEWER_HEADER]: scope.viewerId },
           signal,
         },
-        plansSchema,
+        savedItemsSchema,
       ),
   });
 }

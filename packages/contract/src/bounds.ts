@@ -3,7 +3,7 @@
  * deterministic 400, and a client resubmitting the same state would loop.
  */
 export const RequestBounds = {
-  REVIEW_PLAN_WORDING: 2000,
+  SAVED_ITEM_WORDING: 2000,
   /** A comment, reply, review body, dismiss reason or evidence note; GitHub's own cap. */
   BODY_LENGTH: 65_536,
   /** An anchor's or a risk flag's file path. */

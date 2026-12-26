@@ -1,9 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ExplanationResult } from "contract";
-import {
-  ReviewPlanTargetKinds,
-  type ReviewPlanTargetKind,
-} from "types/reviews";
+import { SavedItemTargetKinds, type SavedItemTargetKind } from "types/reviews";
 import { vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
@@ -21,15 +18,15 @@ export const savedTarget = {
   base: "base",
   head: "head",
 };
-export const PLANS_PATH = "/api/repos/42/pulls/7/session/plans";
-export const PLANS_SPAN = "?base=base&head=head";
+export const SAVED_ITEMS_PATH = "/api/repos/42/pulls/7/session/saved-items";
+export const SAVED_ITEMS_SPAN = "?base=base&head=head";
 
 const revision = { baseSha: "base", headSha: "head", headIndex: 2 };
 
 interface WireItemOptions {
   id?: string;
   version?: number;
-  kind?: ReviewPlanTargetKind;
+  kind?: SavedItemTargetKind;
   targetId?: string;
   wording?: string | undefined;
   status?: string;
@@ -39,7 +36,7 @@ interface WireItemOptions {
 export function makeWireItem({
   id = "first",
   version = 3,
-  kind = ReviewPlanTargetKinds.QUESTION,
+  kind = SavedItemTargetKinds.QUESTION,
   targetId = "g1",
   wording,
   status = "original",
@@ -63,28 +60,31 @@ export function makeWireItem({
 
 export type WireItem = ReturnType<typeof makeWireItem>;
 
-interface PlansCallBody {
+interface SavedItemsCallBody {
   target?: WireItem["original"]["target"];
   wording?: string;
   expectedVersion?: number;
 }
 
-export interface PlansCall {
+export interface SavedItemsCall {
   method: string;
   url: string;
   id: string;
   viewer: string | null;
-  body: PlansCallBody | undefined;
+  body: SavedItemsCallBody | undefined;
 }
 
-export interface PlansServer {
+export interface SavedItemsServer {
   items: WireItem[];
-  calls: PlansCall[];
+  calls: SavedItemsCall[];
   /** Answers a call in place of the server; undefined lets the server answer. */
-  intercept: ((call: PlansCall) => Response | undefined) | undefined;
+  intercept: ((call: SavedItemsCall) => Response | undefined) | undefined;
 }
 
-function applySet(server: PlansServer, { id, body }: PlansCall): Response {
+function applySet(
+  server: SavedItemsServer,
+  { id, body }: SavedItemsCall,
+): Response {
   const held = server.items.find((item) => item.id === id);
   const target = body?.target;
   const wording = body?.wording;
@@ -93,52 +93,58 @@ function applySet(server: PlansServer, { id, body }: PlansCall): Response {
     : makeWireItem({
         id,
         version: 1,
-        kind: target?.kind ?? ReviewPlanTargetKinds.QUESTION,
+        kind: target?.kind ?? SavedItemTargetKinds.QUESTION,
         targetId: target?.id ?? "",
         wording,
       });
   server.items = held
     ? server.items.map((other) => (other.id === id ? item : other))
     : [...server.items, item];
-  return Response.json({ plan: item });
+  return Response.json({ item });
 }
 
-function applyClear(server: PlansServer, { id }: PlansCall): Response {
+function applyClear(
+  server: SavedItemsServer,
+  { id }: SavedItemsCall,
+): Response {
   const held = server.items.find((item) => item.id === id);
   server.items = server.items.filter((item) => item.id !== id);
   return Response.json({ version: (held?.version ?? 0) + 1 });
 }
 
 /** Does what the call asks, as the real server would, whatever reply the reader then gets. */
-export function applyCall(server: PlansServer, call: PlansCall): Response {
+export function applyCall(
+  server: SavedItemsServer,
+  call: SavedItemsCall,
+): Response {
   switch (call.method) {
     case "PUT":
       return applySet(server, call);
     case "DELETE":
       return applyClear(server, call);
     default:
-      return Response.json({ plans: server.items });
+      return Response.json({ items: server.items });
   }
 }
 
-function readCall(url: string, init: RequestInit): PlansCall {
+function readCall(url: string, init: RequestInit): SavedItemsCall {
   const [address = ""] = url.split("?");
   const body = typeof init.body === "string" ? init.body : undefined;
   return {
     method: init.method ?? "GET",
     url,
-    id: address.slice(PLANS_PATH.length + 1),
+    id: address.slice(SAVED_ITEMS_PATH.length + 1),
     viewer: new Headers(init.headers).get("mergebrief-expected-viewer"),
     body: body === undefined ? undefined : JSON.parse(body),
   };
 }
 
 /** Stubs `fetch` with a server that keeps saved items, and an explanation when one is given. */
-export function stubPlansServer(
+export function stubSavedItemsServer(
   items: readonly WireItem[] = [],
   result?: ExplanationResult,
-): PlansServer {
-  const server: PlansServer = {
+): SavedItemsServer {
+  const server: SavedItemsServer = {
     items: [...items],
     calls: [],
     intercept: undefined,
@@ -152,7 +158,7 @@ export function stubPlansServer(
         result,
       });
     }
-    if (!url.startsWith(PLANS_PATH)) {
+    if (!url.startsWith(SAVED_ITEMS_PATH)) {
       return new Response(null, { status: 404 });
     }
     const call = readCall(url, init);

@@ -17,15 +17,15 @@ import {
 } from "./columns";
 import { reviewSession } from "./review-session";
 
-export const reviewPlan = pgTable(
-  "review_plan",
+export const savedItem = pgTable(
+  "saved_item",
   {
     ...tenantColumns(),
     reviewSessionId: bigint("review_session_id", { mode: "bigint" })
       .$type<ReviewSessionId>()
       .notNull()
       .references(() => reviewSession.id, { onDelete: "cascade" }),
-    planId: text("plan_id").notNull(),
+    itemId: text("item_id").notNull(),
     version: integer("version").notNull(),
     bodyVersion: bodyVersionColumn(),
     // A clear retains the ID and version to reject a delayed creation.
@@ -33,8 +33,8 @@ export const reviewPlan = pgTable(
     ...stampColumns(),
   },
   (table) => [
-    unique("review_plan_natural_key").on(table.reviewSessionId, table.planId),
-    check("review_plan_version_check", sql`${table.version} > 0`),
-    check("review_plan_body_check", isJsonObject(table.body)),
+    unique("saved_item_natural_key").on(table.reviewSessionId, table.itemId),
+    check("saved_item_version_check", sql`${table.version} > 0`),
+    check("saved_item_body_check", isJsonObject(table.body)),
   ],
 );

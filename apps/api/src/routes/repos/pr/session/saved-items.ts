@@ -1,10 +1,10 @@
 import {
-  type ClearReviewPlanResponse,
-  type ReadReviewPlansResponse,
-  type SetReviewPlanResponse,
+  type ClearSavedItemResponse,
+  type ReadSavedItemsResponse,
+  type SetSavedItemResponse,
 } from "contract";
 import type { Context, Handler } from "hono";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemTargetKinds } from "types/reviews";
 import { HttpStatuses } from "types/http";
 import type { PullRequestEnv } from "../../../../access/types";
 import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
@@ -16,19 +16,23 @@ import type { ExplanationContext } from "../explanation/types";
 import { checkReviewer, resolveSessionWrite } from "./logic/write-seam";
 import { throwSessionWriteFailure } from "./logic/wire-failures";
 
-import { clearPlanSchema, setPlanSchema, planIdSchema } from "./schemas";
+import {
+  clearSavedItemSchema,
+  setSavedItemSchema,
+  savedItemIdSchema,
+} from "./schemas";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
-export function readPlans(deps: AuthRouteDeps): Handler<PullRequestEnv> {
+export function readSavedItems(deps: AuthRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {
     checkReviewer(c);
     const { work } = await resolveSessionWrite(deps, c);
-    const result = await work.listPlans();
+    const result = await work.listSavedItems();
     if (!result.ok) {
       throwSessionWriteFailure(result.error);
     }
-    const body: ReadReviewPlansResponse = { plans: result.value };
+    const body: ReadSavedItemsResponse = { items: result.value };
     return c.json(body, HttpStatuses.OK, NO_STORE);
   };
 }
@@ -55,14 +59,14 @@ async function authorizeOutcome(
   return { authorizedResultId: result.id };
 }
 
-export function setPlan(
+export function setSavedItem(
   deps: AuthRouteDeps,
   explanation: ExplanationContext,
 ): Handler<PullRequestEnv> {
   return async (c) => {
     checkReviewer(c);
-    const id = planIdSchema.safeParse(c.req.param("id"));
-    const input = setPlanSchema.safeParse(
+    const id = savedItemIdSchema.safeParse(c.req.param("id"));
+    const input = setSavedItemSchema.safeParse(
       await c.req.json().catch(() => undefined),
     );
     if (!id.success || !input.success) {
@@ -79,11 +83,11 @@ export function setPlan(
     const selected = input.data;
     const outcome =
       "target" in selected &&
-      selected.target.kind === ReviewPlanTargetKinds.OUTCOME;
+      selected.target.kind === SavedItemTargetKinds.OUTCOME;
     const authorization = outcome
       ? await authorizeOutcome(c, explanation, selected.target.id)
       : {};
-    const result = await work.setPlan({
+    const result = await work.setSavedItem({
       ...authorization,
       id: id.data,
       ...input.data,
@@ -92,27 +96,27 @@ export function setPlan(
     if (!result.ok) {
       throwSessionWriteFailure(result.error);
     }
-    const body: SetReviewPlanResponse = { plan: result.value };
+    const body: SetSavedItemResponse = { item: result.value };
     return c.json(body, HttpStatuses.OK, NO_STORE);
   };
 }
 
-export function clearPlan(deps: AuthRouteDeps): Handler<PullRequestEnv> {
+export function clearSavedItem(deps: AuthRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {
     checkReviewer(c);
-    const id = planIdSchema.safeParse(c.req.param("id"));
-    const input = clearPlanSchema.safeParse(
+    const id = savedItemIdSchema.safeParse(c.req.param("id"));
+    const input = clearSavedItemSchema.safeParse(
       await c.req.json().catch(() => undefined),
     );
     if (!id.success || !input.success) {
       throw new BadRequest();
     }
     const { work } = await resolveSessionWrite(deps, c);
-    const result = await work.clearPlan({ id: id.data, ...input.data });
+    const result = await work.clearSavedItem({ id: id.data, ...input.data });
     if (!result.ok) {
       throwSessionWriteFailure(result.error);
     }
-    const body: ClearReviewPlanResponse = { version: result.value };
+    const body: ClearSavedItemResponse = { version: result.value };
     return c.json(body, HttpStatuses.OK, NO_STORE);
   };
 }

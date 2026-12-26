@@ -9,8 +9,8 @@ import {
   type ReanchorDraftCommentBody,
   type ReclassifyGroupBody,
   type ReopenRiskBody,
-  type SetReviewPlanBody,
-  type ClearReviewPlanBody,
+  type SetSavedItemBody,
+  type ClearSavedItemBody,
   type SetReviewOutcomeBody,
   type UpdateDraftCommentBody,
 } from "contract";
@@ -21,7 +21,7 @@ import {
   DiffSides,
   type DispositionEvidence,
   DispositionEvidenceKinds,
-  ReviewPlanTargetKinds,
+  SavedItemTargetKinds,
   ReviewOutcomes,
 } from "types";
 import { z } from "zod/v4";
@@ -195,35 +195,35 @@ export const outcomeSchema = z.object({
   ]),
 }) satisfies z.ZodType<SetReviewOutcomeBody>;
 
-export const planIdSchema = z.uuid();
-const planDecision = {
+export const savedItemIdSchema = z.uuid();
+const savedItemDecision = {
   wording: z
     .string()
     .trim()
     .min(1)
-    .max(RequestBounds.REVIEW_PLAN_WORDING)
+    .max(RequestBounds.SAVED_ITEM_WORDING)
     .exactOptional(),
 };
-const planVersion = z.int().positive().lt(MAX_INT4);
-export const clearPlanSchema = z.strictObject({
-  expectedVersion: planVersion,
-}) satisfies z.ZodType<ClearReviewPlanBody>;
+const savedItemVersion = z.int().positive().lt(MAX_INT4);
+export const clearSavedItemSchema = z.strictObject({
+  expectedVersion: savedItemVersion,
+}) satisfies z.ZodType<ClearSavedItemBody>;
 const outcomeIds = z.tuple([wireIdSchema, wireIdSchema]);
-export const setPlanSchema = z.union([
+export const setSavedItemSchema = z.union([
   z.strictObject({
-    ...planDecision,
+    ...savedItemDecision,
     target: z.discriminatedUnion("kind", [
       z.strictObject({
-        kind: z.literal(ReviewPlanTargetKinds.QUESTION),
+        kind: z.literal(SavedItemTargetKinds.QUESTION),
         id: briefLocalIdSchema,
       }),
       z.strictObject({
-        kind: z.literal(ReviewPlanTargetKinds.OUTCOME),
+        kind: z.literal(SavedItemTargetKinds.OUTCOME),
         id: briefLocalIdSchema.refine(
           (raw) => outcomeIds.safeParse(raw.split(":")).success,
         ),
       }),
     ]),
   }),
-  z.strictObject({ ...planDecision, expectedVersion: planVersion }),
-]) satisfies z.ZodType<SetReviewPlanBody>;
+  z.strictObject({ ...savedItemDecision, expectedVersion: savedItemVersion }),
+]) satisfies z.ZodType<SetSavedItemBody>;

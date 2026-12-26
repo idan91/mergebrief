@@ -90,7 +90,7 @@ const SESSION_WRITE_FAILURE_KEYS = {
 
 /** Every session operation, one method each. */
 export interface SessionWrites {
-  readonly planTarget?: SessionWriteTarget;
+  readonly savedItemTarget?: SessionWriteTarget;
   setRead(chunkId: string, read: boolean): Promise<SessionWriteResult>;
   reclassify(
     groupId: string,
@@ -168,7 +168,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
   const query = { base: target.base, head: target.head };
 
   return {
-    planTarget: target,
+    savedItemTarget: target,
     setRead(chunkId, read) {
       const operation = read
         ? ProductActionIds.MARK_CHUNK_READ

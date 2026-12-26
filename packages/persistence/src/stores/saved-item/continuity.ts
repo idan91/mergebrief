@@ -1,10 +1,10 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { AnchorStates } from "types/generations";
 import {
-  ReviewPlanTargetKinds,
-  type ReviewPlanPlacement,
-  type ReviewPlanRevision,
-  type ReviewPlanTarget,
+  SavedItemTargetKinds,
+  type SavedItemPlacement,
+  type SavedItemRevision,
+  type SavedItemTarget,
 } from "types/reviews";
 import { z } from "zod/v4";
 import type { Tx } from "../../db/handle";
@@ -24,7 +24,7 @@ const sourceSchema = z.object({
     })
     .optional(),
 });
-interface SourceRow extends ReviewPlanRevision {
+interface SourceRow extends SavedItemRevision {
   readonly body: string;
   readonly carriedChunkIds: readonly string[] | null;
   readonly anchorState: string | null;
@@ -32,8 +32,8 @@ interface SourceRow extends ReviewPlanRevision {
 
 export interface QuestionSource {
   readonly carried: ReadonlySet<string>;
-  readonly revision: ReviewPlanRevision;
-  readonly placements: ReadonlyMap<string, ReviewPlanPlacement>;
+  readonly revision: SavedItemRevision;
+  readonly placements: ReadonlyMap<string, SavedItemPlacement>;
   readonly chunks: ReadonlyMap<string, string>;
 }
 
@@ -61,7 +61,7 @@ function readSource(row: SourceRow): QuestionSource | undefined {
     owners.set(ref, changeGroupId);
     groups.get(changeGroupId)?.push(ref);
   }
-  const placements = new Map<string, ReviewPlanPlacement>();
+  const placements = new Map<string, SavedItemPlacement>();
   for (const [id, evidence] of groups) {
     if (!evidence.length) {
       continue;
@@ -72,7 +72,7 @@ function readSource(row: SourceRow): QuestionSource | undefined {
       .map((change) => change.when);
     placements.set(id, {
       revision,
-      target: { kind: ReviewPlanTargetKinds.QUESTION, id },
+      target: { kind: SavedItemTargetKinds.QUESTION, id },
       evidence,
       assumptions,
     });
@@ -89,8 +89,8 @@ export async function readQuestionPlacement(
   tx: Tx,
   scope: RowScope,
   briefId: BriefRowId,
-  target: ReviewPlanTarget,
-): Promise<ReviewPlanPlacement | undefined> {
+  target: SavedItemTarget,
+): Promise<SavedItemPlacement | undefined> {
   const scoped = scope.matchesChild(brief.installationId, brief.pullRequestId);
   const [row] = await tx
     .select({
@@ -104,16 +104,16 @@ export async function readQuestionPlacement(
     .from(brief)
     .where(and(scoped, eq(brief.id, briefId)))
     .for("share");
-  if (!row || target.kind !== ReviewPlanTargetKinds.QUESTION) {
+  if (!row || target.kind !== SavedItemTargetKinds.QUESTION) {
     return undefined;
   }
   return readSource(row)?.placements.get(target.id);
 }
 
 export function followQuestion(
-  from: ReviewPlanPlacement,
+  from: SavedItemPlacement,
   source: QuestionSource,
-): ReviewPlanPlacement | undefined {
+): SavedItemPlacement | undefined {
   const first = from.evidence[0];
   if (first === undefined) {
     return undefined;

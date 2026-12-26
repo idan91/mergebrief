@@ -1,6 +1,6 @@
 import type { ExplanationResult } from "contract";
 
-import { useSavedItemsAccess } from "../../session/plans/provider";
+import { useSavedItemsAccess } from "../../session/saved-items/provider";
 import { SavedList } from "./SavedList";
 import type { SavedGroup } from "./types";
 

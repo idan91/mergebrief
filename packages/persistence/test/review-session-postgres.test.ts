@@ -218,9 +218,9 @@ async function readDraftBodies(
 describe.skipIf(databaseUrl === undefined)(
   "session operations on real Postgres",
   () => {
-    it("serializes an old tab plan edit against two first writers", async () => {
+    it("serializes an old tab item edit against two first writers", async () => {
       await runInWorld(async ({ sessions, older, newer }) => {
-        const plan = {
+        const item = {
           id: "selection",
           original: {
             revision: { baseSha: "base", headSha: "head-1", headIndex: 1 },
@@ -229,11 +229,13 @@ describe.skipIf(databaseUrl === undefined)(
             assumptions: [],
           },
         } as const;
-        expect(await sessions.setPlan(older, plan)).toMatchObject({ ok: true });
+        expect(await sessions.setSavedItem(older, item)).toMatchObject({
+          ok: true,
+        });
 
         const [edit, first, second] = await Promise.all([
-          sessions.setPlan(older, {
-            id: plan.id,
+          sessions.setSavedItem(older, {
+            id: item.id,
             expectedVersion: 1,
             wording: "Check the arrow keys",
           }),
@@ -246,21 +248,21 @@ describe.skipIf(databaseUrl === undefined)(
         expect(acceptedOrFrozen).toBe(true);
         const note = edit.ok ? { wording: "Check the arrow keys" } : {};
         const version = edit.ok ? 2 : 1;
-        expect(await sessions.listPlans(newer)).toMatchObject({
+        expect(await sessions.listSavedItems(newer)).toMatchObject({
           ok: true,
-          value: [{ ...plan, ...note, version, status: "provisional" }],
+          value: [{ ...item, ...note, version, status: "provisional" }],
         });
-        const clear = { id: plan.id, expectedVersion: version };
+        const clear = { id: item.id, expectedVersion: version };
         const attempts = await Promise.all([
-          sessions.clearPlan(newer, clear),
-          sessions.clearPlan(newer, clear),
+          sessions.clearSavedItem(newer, clear),
+          sessions.clearSavedItem(newer, clear),
         ]);
         expect(attempts).toContainEqual({ ok: true, value: version + 1 });
         expect(attempts).toContainEqual(
           expect.objectContaining({
             ok: false,
             error: expect.objectContaining({
-              code: ReviewSessionErrorCodes.PLAN_CONFLICT,
+              code: ReviewSessionErrorCodes.SAVED_ITEM_CONFLICT,
             }),
           }),
         );

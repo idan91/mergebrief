@@ -1,4 +1,4 @@
-import { ReviewPlanTargetKinds, ReviewPlanStatuses } from "types/reviews";
+import { SavedItemTargetKinds, SavedItemStatuses } from "types/reviews";
 import { z } from "zod/v4";
 
 const reference = z.string().min(1);
@@ -10,17 +10,17 @@ const revision = z.strictObject({
 const placement = z.strictObject({
   revision,
   target: z.strictObject({
-    kind: z.enum(ReviewPlanTargetKinds),
+    kind: z.enum(SavedItemTargetKinds),
     id: reference,
   }),
   evidence: z.array(reference),
   assumptions: z.array(reference),
 });
 
-export const ReviewPlanBodySchema = z.strictObject({
+export const SavedItemBodySchema = z.strictObject({
   original: placement,
   lastVerified: placement,
-  status: z.enum(ReviewPlanStatuses),
+  status: z.enum(SavedItemStatuses),
   decidedAtRevision: revision,
   wording: z.string().exactOptional(),
   attribution: z

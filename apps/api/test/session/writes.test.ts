@@ -210,7 +210,7 @@ describe("the Review Session writes", () => {
     return Number(rows[0]?.["n"] ?? -1);
   }
 
-  it("refuses private plan reads and writes after an account switch", async () => {
+  it("refuses saved item reads and writes after an account switch", async () => {
     await seedBrief(harness.handle, 1);
     const headers = {
       ...SAME_ORIGIN_HEADERS,
@@ -218,11 +218,11 @@ describe("the Review Session writes", () => {
       "MergeBrief-Expected-Viewer": String(OTHER_REVIEWER),
       "content-type": "application/json",
     };
-    const path = pathFor("/plans", "head-1");
+    const path = pathFor("/saved-items", "head-1");
     const list = await app.request(path, { headers });
     expect(list.status).toBe(404);
     const put = await app.request(
-      pathFor("/plans/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
+      pathFor("/saved-items/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
       {
         headers,
         method: "PUT",
@@ -235,7 +235,7 @@ describe("the Review Session writes", () => {
     expect(await countRows("review_session")).toBe(0);
   });
 
-  it("edits only a selected plan at its current version", async () => {
+  it("edits only a selected item at its current version", async () => {
     await seedBrief(
       harness.handle,
       1,
@@ -244,14 +244,14 @@ describe("the Review Session writes", () => {
         chunks: [{ id: "c1", file: "a.ts", changeGroupId: "g1" }],
       }),
     );
-    const item = "/plans/f05fd505-cbf8-45c8-893f-269e7d48a25d";
+    const item = "/saved-items/f05fd505-cbf8-45c8-893f-269e7d48a25d";
     const selected = {
       target: { kind: "question", id: "g1" },
       wording: "Verify the queue",
     };
-    const list = await write("GET", "/plans", "head-1");
+    const list = await write("GET", "/saved-items", "head-1");
     expect(list.status).toBe(200);
-    expect(await list.json()).toEqual({ plans: [] });
+    expect(await list.json()).toEqual({ items: [] });
     expect(await countRows("review_session")).toBe(0);
     const forged = await write("PUT", item, "head-1", {
       ...selected,
@@ -266,7 +266,7 @@ describe("the Review Session writes", () => {
     expect(created.status).toBe(200);
     expect(created.headers.get("cache-control")).toContain("no-store");
     expect(await created.json()).toMatchObject({
-      plan: {
+      item: {
         version: 1,
         original: { target: selected.target, evidence: ["chunk:c1"] },
       },
@@ -275,7 +275,7 @@ describe("the Review Session writes", () => {
       expectedVersion: 1,
     });
     expect(edit.status).toBe(200);
-    expect(await edit.json()).not.toHaveProperty("plan.wording");
+    expect(await edit.json()).not.toHaveProperty("item.wording");
     const stale = await write("DELETE", item, "head-1", { expectedVersion: 1 });
     expect(stale.status).toBe(409);
     expect(await readWireCode(stale)).toBe("saved-item-changed");
@@ -283,17 +283,19 @@ describe("the Review Session writes", () => {
       expectedVersion: 2,
     });
     expect(await cleared.json()).toEqual({ version: 3 });
-    expect(await (await write("GET", "/plans", "head-1")).json()).toEqual({
-      plans: [],
-    });
+    expect(await (await write("GET", "/saved-items", "head-1")).json()).toEqual(
+      {
+        items: [],
+      },
+    );
     expect(await countRows("review_read_mark")).toBe(0);
   });
 
-  it("refuses a private plan write by a read-only token", async () => {
+  it("refuses a saved item write by a read-only token", async () => {
     await seedBrief(harness.handle, 1);
     const bearer = await seedApiToken(harness.handle, kp, AccessLevels.READ);
     const response = await app.request(
-      pathFor("/plans/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
+      pathFor("/saved-items/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
       {
         method: "PUT",
         headers: {

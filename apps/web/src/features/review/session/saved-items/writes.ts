@@ -1,9 +1,9 @@
 import {
   EXPECTED_VIEWER_HEADER,
   ProductActionIds,
-  type SetReviewPlanBody,
-  type ClearReviewPlanBody,
-  type ClearReviewPlanResponse,
+  type SetSavedItemBody,
+  type ClearSavedItemBody,
+  type ClearSavedItemResponse,
 } from "contract";
 import type { TranslationKey } from "i18n";
 import { HttpStatuses } from "types/http";
@@ -14,11 +14,11 @@ import {
   type SessionWriteFailure,
   type SessionWriteResult,
 } from "../writes";
-import { setPlanSchema, clearPlanSchema } from "./schemas";
-import type { PlanScope, PrivatePlan } from "./types";
+import { setSavedItemSchema, clearSavedItemSchema } from "./schemas";
+import type { SavedItemsScope, WireSavedItem } from "./types";
 
 /** The server no longer shows this reviewer their saved items. */
-export function isPlanAccessDenied(error: unknown): boolean {
+export function isSavedItemsAccessDenied(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.status === HttpStatuses.FORBIDDEN ||
@@ -27,12 +27,12 @@ export function isPlanAccessDenied(error: unknown): boolean {
   );
 }
 
-function resolvePlanFailure(
+function resolveSavedItemFailure(
   error: unknown,
   failure: SessionWriteFailure,
   failedCopy: TranslationKey,
 ): SessionWriteFailure {
-  if (isPlanAccessDenied(error)) {
+  if (isSavedItemsAccessDenied(error)) {
     return { ...failure, copy: "review.saved.unavailable" };
   }
   return failure.copy === "review.writeError.failed"
@@ -40,11 +40,11 @@ function resolvePlanFailure(
     : failure;
 }
 
-export function setReviewPlan(
-  scope: PlanScope,
+export function setSavedItem(
+  scope: SavedItemsScope,
   id: string,
-  body: SetReviewPlanBody,
-): Promise<SessionWriteResult<PrivatePlan>> {
+  body: SetSavedItemBody,
+): Promise<SessionWriteResult<WireSavedItem>> {
   const { repoId, prNumber, base, head } = scope;
   const failedCopy =
     body.target === undefined
@@ -53,40 +53,40 @@ export function setReviewPlan(
   return settleSessionWrite(
     async () => {
       const response = await request(
-        ProductActionIds.SET_REVIEW_PLAN,
+        ProductActionIds.SET_SAVED_ITEM,
         {
           params: { repoId, prNumber, id },
           query: { base, head },
           headers: { [EXPECTED_VIEWER_HEADER]: scope.viewerId },
           body,
         },
-        setPlanSchema.refine(({ plan }) => plan.id === id),
+        setSavedItemSchema.refine(({ item }) => item.id === id),
       );
-      return response.plan;
+      return response.item;
     },
-    (error, failure) => resolvePlanFailure(error, failure, failedCopy),
+    (error, failure) => resolveSavedItemFailure(error, failure, failedCopy),
   );
 }
 
-export function clearReviewPlan(
-  scope: PlanScope,
+export function clearSavedItem(
+  scope: SavedItemsScope,
   id: string,
-  body: ClearReviewPlanBody,
-): Promise<SessionWriteResult<ClearReviewPlanResponse>> {
+  body: ClearSavedItemBody,
+): Promise<SessionWriteResult<ClearSavedItemResponse>> {
   const { repoId, prNumber, base, head } = scope;
   return settleSessionWrite(
     () =>
       request(
-        ProductActionIds.CLEAR_REVIEW_PLAN,
+        ProductActionIds.CLEAR_SAVED_ITEM,
         {
           params: { repoId, prNumber, id },
           query: { base, head },
           headers: { [EXPECTED_VIEWER_HEADER]: scope.viewerId },
           body,
         },
-        clearPlanSchema,
+        clearSavedItemSchema,
       ),
     (error, failure) =>
-      resolvePlanFailure(error, failure, "review.saved.removeFailed"),
+      resolveSavedItemFailure(error, failure, "review.saved.removeFailed"),
   );
 }

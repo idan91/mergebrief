@@ -75,7 +75,7 @@ export function SavedNote({
         <input
           aria-describedby={failed ? failedId : undefined}
           autoComplete="off"
-          maxLength={RequestBounds.REVIEW_PLAN_WORDING}
+          maxLength={RequestBounds.SAVED_ITEM_WORDING}
           readOnly={readOnly}
           type="text"
           value={note}

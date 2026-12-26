@@ -14,8 +14,8 @@ import type {
   DispositionEvidenceStatus,
   DiffSide,
   DraftCommentStatus,
-  ReviewPlan,
-  ReviewPlanTarget,
+  SavedItem,
+  SavedItemTarget,
   ReviewOutcome,
 } from "types";
 import type { AttentionItem } from "./attention";
@@ -182,25 +182,25 @@ export interface SetReviewOutcomeResponse {
 /** Refuse a browser operation if another tab changed accounts. */
 export const EXPECTED_VIEWER_HEADER = "mergebrief-expected-viewer";
 
-export interface ReadReviewPlansResponse {
-  readonly plans: readonly ReviewPlan[];
+export interface ReadSavedItemsResponse {
+  readonly items: readonly SavedItem[];
 }
 
-export interface ClearReviewPlanBody {
+export interface ClearSavedItemBody {
   readonly expectedVersion: number;
 }
-export interface ClearReviewPlanResponse {
+export interface ClearSavedItemResponse {
   readonly version: number;
 }
 
-export type SetReviewPlanBody = {
+export type SetSavedItemBody = {
   /** An update without one removes the note the item had. */
   readonly wording?: string;
 } & (
-  | { readonly target: ReviewPlanTarget; readonly expectedVersion?: never }
+  | { readonly target: SavedItemTarget; readonly expectedVersion?: never }
   | { readonly target?: never; readonly expectedVersion: number }
 );
 
-export interface SetReviewPlanResponse {
-  readonly plan: ReviewPlan;
+export interface SetSavedItemResponse {
+  readonly item: SavedItem;
 }

@@ -3,7 +3,10 @@ import type { ExplanationAnswer } from "types/explanation";
 import { locateTerms, splitTerms } from "./utils";
 
 const BRIEF = { term: "brief", meaning: "What the reviewer reads." };
-const PLAN = { term: "review plan", meaning: "What to check later." };
+const SESSION = {
+  term: "review session",
+  meaning: "Your work on one pull request.",
+};
 const REVIEW = { term: "review", meaning: "One reading of a change." };
 const passage: ExplanationAnswer["outcomes"][number]["first"] = {
   kind: "code",
@@ -18,7 +21,7 @@ const passage: ExplanationAnswer["outcomes"][number]["first"] = {
   lines: ["a();"],
 };
 
-function readMarks(text: string, terms = [BRIEF, REVIEW, PLAN]) {
+function readMarks(text: string, terms = [BRIEF, REVIEW, SESSION]) {
   const segments = splitTerms(text, terms);
   expect(segments.map((segment) => segment.text).join("")).toBe(text);
   return segments
@@ -32,13 +35,17 @@ describe("splitTerms", () => {
     ["any casing and a plural", "Briefs open.", [[0, "Briefs"]]],
     ["no part of a longer word", "Briefly, a debrief or brief-like.", []],
     ["nothing inside code", "Runs `brief` for a brief.", [[19, "brief"]]],
-    ["the longer of two that overlap", "A review plan.", [[2, "review plan"]]],
+    [
+      "the longer of two that overlap",
+      "A review session.",
+      [[2, "review session"]],
+    ],
     [
       "both where they stand apart",
-      "A review has a review plan.",
+      "A review has a review session.",
       [
         [2, "review"],
-        [15, "review plan"],
+        [15, "review session"],
       ],
     ],
     ["nothing in an empty text", "", []],
@@ -61,14 +68,14 @@ describe("locateTerms", () => {
       summary: "",
       why: "People waited.",
       check: { text: "The brief that failed." },
-      terms: [BRIEF, REVIEW, PLAN],
-      smaller: [{ title: "Plan", text: "A review plan stays.", passage }],
+      terms: [BRIEF, REVIEW, SESSION],
+      smaller: [{ title: "Session", text: "A review session stays.", passage }],
       outcomes: [
         {
           id: "1",
           title: "A review",
           explanation: "The brief opens.",
-          how: "Each review plan needs a review.",
+          how: "Each review session needs a review.",
           first: passage,
           related: [],
           gaps: [],
@@ -77,8 +84,8 @@ describe("locateTerms", () => {
     };
     expect([...locateTerms(answer)]).toEqual([
       ["The brief that failed.", [BRIEF]],
-      ["A review plan stays.", [PLAN]],
-      ["Each review plan needs a review.", [REVIEW]],
+      ["A review session stays.", [SESSION]],
+      ["Each review session needs a review.", [REVIEW]],
     ]);
   });
 });

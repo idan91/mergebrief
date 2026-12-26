@@ -1,38 +1,38 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import {
-  ReviewPlanTargetKinds,
-  ReviewPlanStatuses,
-  type ReviewPlan,
-  type ReviewPlanRevision,
+  SavedItemTargetKinds,
+  SavedItemStatuses,
+  type SavedItem,
+  type SavedItemRevision,
 } from "types/reviews";
 import type { Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
 import { reviewSession } from "../../schema/review-session";
-import { reviewPlan } from "../../schema/review-plan";
+import { savedItem } from "../../schema/saved-item";
 import type { ReviewSessionId } from "../../types";
 import type { RowScope } from "../scope";
 import type {
   ReviewSessionKey,
   SessionOperationResult,
 } from "../review-session";
-import { carryPlan } from "./carry-plan";
+import { carrySavedItem } from "./carry-saved-item";
 import { readQuestionPlacement, verifyQuestions } from "./continuity";
 import { readOutcomePlacement } from "./outcome-placement";
-import { ReviewPlanBodySchema } from "./schemas";
+import { SavedItemBodySchema } from "./schemas";
 import {
-  ReviewPlanErrorCodes,
-  type ClearReviewPlanInput,
-  type SetReviewPlanInput,
-  type ReviewPlanCarry,
+  SavedItemErrorCodes,
+  type ClearSavedItemInput,
+  type SetSavedItemInput,
+  type SavedItemCarry,
 } from "./types";
 
 const BODY_VERSION = 2;
 const INITIAL_VERSION = 1;
 // Include cleared IDs. A stale creation must never replace a tombstone.
-const MAX_PLAN_RECORDS = 1024;
+const MAX_SAVED_ITEMS = 1024;
 
-function selectPlans(tx: Tx, scope: RowScope, sessionId: ReviewSessionId) {
+function selectSavedItems(tx: Tx, scope: RowScope, sessionId: ReviewSessionId) {
   const parent = tx
     .select({ id: reviewSession.id })
     .from(reviewSession)
@@ -45,17 +45,17 @@ function selectPlans(tx: Tx, scope: RowScope, sessionId: ReviewSessionId) {
       ),
     );
   return and(
-    scope.matchesWorld(reviewPlan.installationId),
-    inArray(reviewPlan.reviewSessionId, parent),
+    scope.matchesWorld(savedItem.installationId),
+    inArray(savedItem.reviewSessionId, parent),
   );
 }
 
-function refusePlan(): SessionOperationResult<never> {
+function refuseSavedItem(): SessionOperationResult<never> {
   return {
     ok: false,
     error: {
-      code: ReviewPlanErrorCodes.PLAN_INCOMPATIBLE,
-      message: "Unsupported review plan",
+      code: SavedItemErrorCodes.SAVED_ITEM_INCOMPATIBLE,
+      message: "Unsupported saved item",
     },
   };
 }
@@ -64,100 +64,103 @@ function refuseConflict(): SessionOperationResult<never> {
   return {
     ok: false,
     error: {
-      code: ReviewPlanErrorCodes.PLAN_CONFLICT,
-      message: "Review plan or revision changed",
+      code: SavedItemErrorCodes.SAVED_ITEM_CONFLICT,
+      message: "Saved item or revision changed",
     },
   };
 }
 
-export function checkPlanWriter(
+export function checkSavedItemWriter(
   key: ReviewSessionKey,
 ): SessionOperationResult<void> {
-  const version = key.planWriterVersion ?? BODY_VERSION;
+  const version = key.savedItemWriterVersion ?? BODY_VERSION;
   if (version < BODY_VERSION) {
-    return refusePlan();
+    return refuseSavedItem();
   }
   return { ok: true, value: undefined };
 }
 
-export async function checkPlanClaim(
+export async function checkSavedItemClaim(
   tx: Tx,
   scope: RowScope,
   sessionId: ReviewSessionId,
   key: ReviewSessionKey,
 ): Promise<SessionOperationResult<void>> {
-  const version = Math.min(key.planWriterVersion ?? BODY_VERSION, BODY_VERSION);
-  const owned = selectPlans(tx, scope, sessionId);
+  const version = Math.min(
+    key.savedItemWriterVersion ?? BODY_VERSION,
+    BODY_VERSION,
+  );
+  const owned = selectSavedItems(tx, scope, sessionId);
   const rows = await tx
-    .select({ id: reviewPlan.id })
-    .from(reviewPlan)
-    .where(and(owned, gt(reviewPlan.bodyVersion, version)))
+    .select({ id: savedItem.id })
+    .from(savedItem)
+    .where(and(owned, gt(savedItem.bodyVersion, version)))
     .limit(1);
   if (rows.length > 0) {
-    return refusePlan();
+    return refuseSavedItem();
   }
   return { ok: true, value: undefined };
 }
 
-function parsePlan(
-  row: typeof reviewPlan.$inferSelect,
-): SessionOperationResult<ReviewPlan> {
+function parseSavedItem(
+  row: typeof savedItem.$inferSelect,
+): SessionOperationResult<SavedItem> {
   if (row.bodyVersion !== BODY_VERSION || row.body === null) {
-    return refusePlan();
+    return refuseSavedItem();
   }
-  const parsed = ReviewPlanBodySchema.safeParse(JSON.parse(row.body));
+  const parsed = SavedItemBodySchema.safeParse(JSON.parse(row.body));
   if (!parsed.success) {
-    return refusePlan();
+    return refuseSavedItem();
   }
   return {
     ok: true,
-    value: { id: row.planId, version: row.version, ...parsed.data },
+    value: { id: row.itemId, version: row.version, ...parsed.data },
   };
 }
 
-export async function readPlans(
+export async function readSavedItems(
   tx: Tx,
   scope: RowScope,
   sessionId: ReviewSessionId,
-  carry?: ReviewPlanCarry,
-): Promise<SessionOperationResult<ReviewPlan[]>> {
+  carry?: SavedItemCarry,
+): Promise<SessionOperationResult<SavedItem[]>> {
   const rows = await tx
     .select()
-    .from(reviewPlan)
-    .where(selectPlans(tx, scope, sessionId))
-    .orderBy(asc(reviewPlan.id))
-    .limit(MAX_PLAN_RECORDS + 1);
-  if (rows.length > MAX_PLAN_RECORDS) {
-    return refusePlan();
+    .from(savedItem)
+    .where(selectSavedItems(tx, scope, sessionId))
+    .orderBy(asc(savedItem.id))
+    .limit(MAX_SAVED_ITEMS + 1);
+  if (rows.length > MAX_SAVED_ITEMS) {
+    return refuseSavedItem();
   }
-  const plans: ReviewPlan[] = [];
-  const copies: (typeof reviewPlan.$inferInsert)[] = [];
+  const items: SavedItem[] = [];
+  const copies: (typeof savedItem.$inferInsert)[] = [];
   if (rows.length > 0 && carry?.destination !== undefined) {
-    const capable = checkPlanWriter(carry.key);
+    const capable = checkSavedItemWriter(carry.key);
     if (!capable.ok) {
       return capable;
     }
   }
-  const active = new Map<string, ReviewPlan>();
+  const active = new Map<string, SavedItem>();
   for (const row of rows) {
     if (row.bodyVersion !== BODY_VERSION) {
-      return refusePlan();
+      return refuseSavedItem();
     }
     if (row.body === null) {
       continue;
     }
-    const plan = parsePlan(row);
-    if (!plan.ok) {
-      return plan;
+    const item = parseSavedItem(row);
+    if (!item.ok) {
+      return item;
     }
-    active.set(row.planId, plan.value);
+    active.set(row.itemId, item.value);
   }
   if (!carry) {
     return { ok: true, value: [...active.values()] };
   }
   const needsHistory = Array.from(active.values()).some(
     ({ lastVerified }) =>
-      lastVerified.target.kind === ReviewPlanTargetKinds.QUESTION &&
+      lastVerified.target.kind === SavedItemTargetKinds.QUESTION &&
       lastVerified.evidence.length > 0 &&
       lastVerified.revision.headIndex === carry.chain.start,
   );
@@ -166,10 +169,10 @@ export async function readPlans(
     : [];
   for (const row of rows) {
     let body = row.body;
-    const plan = active.get(row.planId);
-    if (plan) {
-      const placed = carryPlan(plan, carry.chain, matches);
-      plans.push(placed);
+    const item = active.get(row.itemId);
+    if (item) {
+      const placed = carrySavedItem(item, carry.chain, matches);
+      items.push(placed);
       if (carry.destination !== undefined) {
         const { id: _id, version: _version, ...data } = placed;
         body = JSON.stringify(data);
@@ -179,7 +182,7 @@ export async function readPlans(
       copies.push({
         installationId: scope.installationId,
         reviewSessionId: carry.destination,
-        planId: row.planId,
+        itemId: row.itemId,
         version: row.version,
         bodyVersion: BODY_VERSION,
         body,
@@ -187,22 +190,22 @@ export async function readPlans(
     }
   }
   if (copies.length > 0) {
-    await tx.insert(reviewPlan).values(copies);
+    await tx.insert(savedItem).values(copies);
   }
-  return { ok: true, value: plans };
+  return { ok: true, value: items };
 }
 
-async function findPlan(
+async function findSavedItem(
   tx: Tx,
   scope: RowScope,
   sessionId: ReviewSessionId,
-  input: SetReviewPlanInput | ClearReviewPlanInput,
-): Promise<SessionOperationResult<ReviewPlan | undefined>> {
-  const owned = selectPlans(tx, scope, sessionId);
+  input: SetSavedItemInput | ClearSavedItemInput,
+): Promise<SessionOperationResult<SavedItem | undefined>> {
+  const owned = selectSavedItems(tx, scope, sessionId);
   const rows = await tx
     .select()
-    .from(reviewPlan)
-    .where(and(owned, eq(reviewPlan.planId, input.id)));
+    .from(savedItem)
+    .where(and(owned, eq(savedItem.itemId, input.id)));
   const row = rows[0];
   if (row?.version !== input.expectedVersion || row?.body === null) {
     return refuseConflict();
@@ -210,19 +213,19 @@ async function findPlan(
   if (row === undefined) {
     return { ok: true, value: undefined };
   }
-  return parsePlan(row);
+  return parseSavedItem(row);
 }
 
 async function resolveOriginal(
   tx: Tx,
   scope: RowScope,
   key: ReviewSessionKey,
-  input: SetReviewPlanInput,
+  input: SetSavedItemInput,
 ) {
   if (!input.target) {
     return input.original;
   }
-  if (input.target.kind === ReviewPlanTargetKinds.OUTCOME) {
+  if (input.target.kind === SavedItemTargetKinds.OUTCOME) {
     return readOutcomePlacement(
       tx,
       scope,
@@ -234,15 +237,15 @@ async function resolveOriginal(
   return readQuestionPlacement(tx, scope, key.briefId, input.target);
 }
 
-export async function setPlan(
+export async function setSavedItem(
   tx: Tx,
   scope: RowScope,
   sessionId: ReviewSessionId,
-  revision: ReviewPlanRevision,
+  revision: SavedItemRevision,
   key: ReviewSessionKey,
-  input: SetReviewPlanInput,
-): Promise<SessionOperationResult<ReviewPlan>> {
-  const held = await findPlan(tx, scope, sessionId, input);
+  input: SetSavedItemInput,
+): Promise<SessionOperationResult<SavedItem>> {
+  const held = await findSavedItem(tx, scope, sessionId, input);
   if (!held.ok) {
     return held;
   }
@@ -266,15 +269,15 @@ export async function setPlan(
     original: _original,
     ...decision
   } = input;
-  const parsed = ReviewPlanBodySchema.safeParse({
+  const parsed = SavedItemBodySchema.safeParse({
     original: previous?.original ?? original,
     ...decision,
     lastVerified: previous?.lastVerified ?? original,
-    status: previous?.status ?? ReviewPlanStatuses.ORIGINAL,
+    status: previous?.status ?? SavedItemStatuses.ORIGINAL,
     decidedAtRevision: revision,
   });
   if (!parsed.success) {
-    return refusePlan();
+    return refuseSavedItem();
   }
   const version =
     expectedVersion === undefined ? INITIAL_VERSION : expectedVersion + 1;
@@ -284,17 +287,17 @@ export async function setPlan(
     body: JSON.stringify(parsed.data),
   };
   if (previous === undefined) {
-    const owned = selectPlans(tx, scope, sessionId);
-    if (original?.target.kind === ReviewPlanTargetKinds.OUTCOME) {
+    const owned = selectSavedItems(tx, scope, sessionId);
+    if (original?.target.kind === SavedItemTargetKinds.OUTCOME) {
       // The session write lock serialises independent creation IDs from two tabs.
       const [duplicate] = await tx
-        .select({ id: reviewPlan.id })
-        .from(reviewPlan)
+        .select({ id: savedItem.id })
+        .from(savedItem)
         .where(
           and(
             owned,
-            sql`${reviewPlan.body}::json #>> '{original,target,kind}' = ${original.target.kind}`,
-            sql`${reviewPlan.body}::json #>> '{original,target,id}' = ${original.target.id}`,
+            sql`${savedItem.body}::json #>> '{original,target,kind}' = ${original.target.kind}`,
+            sql`${savedItem.body}::json #>> '{original,target,id}' = ${original.target.id}`,
           ),
         )
         .limit(1);
@@ -303,43 +306,43 @@ export async function setPlan(
       }
     }
     const [full] = await tx
-      .select({ id: reviewPlan.id })
-      .from(reviewPlan)
+      .select({ id: savedItem.id })
+      .from(savedItem)
       .where(owned)
-      .offset(MAX_PLAN_RECORDS - 1)
+      .offset(MAX_SAVED_ITEMS - 1)
       .limit(1);
     if (full) {
       return {
         ok: false,
         error: {
           code: "session-record-limit-reached",
-          message: "Review plan limit reached",
+          message: "Saved item limit reached",
         },
       };
     }
-    await tx.insert(reviewPlan).values({
+    await tx.insert(savedItem).values({
       installationId: scope.installationId,
       reviewSessionId: sessionId,
-      planId: id,
+      itemId: id,
       ...values,
     });
   } else {
-    const owned = selectPlans(tx, scope, sessionId);
+    const owned = selectSavedItems(tx, scope, sessionId);
     await tx
-      .update(reviewPlan)
+      .update(savedItem)
       .set(values)
-      .where(and(owned, eq(reviewPlan.planId, id)));
+      .where(and(owned, eq(savedItem.itemId, id)));
   }
   return { ok: true, value: { id, version, ...parsed.data } };
 }
 
-export async function clearPlan(
+export async function clearSavedItem(
   tx: Tx,
   scope: RowScope,
   sessionId: ReviewSessionId,
-  input: ClearReviewPlanInput,
+  input: ClearSavedItemInput,
 ): Promise<SessionOperationResult<number>> {
-  const held = await findPlan(tx, scope, sessionId, input);
+  const held = await findSavedItem(tx, scope, sessionId, input);
   if (!held.ok) {
     return held;
   }
@@ -347,10 +350,10 @@ export async function clearPlan(
     return refuseConflict();
   }
   const version = held.value.version + 1;
-  const owned = selectPlans(tx, scope, sessionId);
+  const owned = selectSavedItems(tx, scope, sessionId);
   await tx
-    .update(reviewPlan)
+    .update(savedItem)
     .set({ version, body: null })
-    .where(and(owned, eq(reviewPlan.planId, input.id)));
+    .where(and(owned, eq(savedItem.itemId, input.id)));
   return { ok: true, value: version };
 }

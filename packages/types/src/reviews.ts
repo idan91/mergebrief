@@ -25,55 +25,55 @@ export const ChangeGroupCategories = {
 } as const;
 export type ChangeGroupCategory = ValueOf<typeof ChangeGroupCategories>;
 
-export const ReviewPlanTargetKinds = {
+export const SavedItemTargetKinds = {
   OUTCOME: "outcome",
   QUESTION: "question",
 } as const;
-export type ReviewPlanTargetKind = ValueOf<typeof ReviewPlanTargetKinds>;
+export type SavedItemTargetKind = ValueOf<typeof SavedItemTargetKinds>;
 
-export interface ReviewPlanRevision {
+export interface SavedItemRevision {
   readonly baseSha: string;
   readonly headSha: string;
   readonly headIndex: number;
 }
 
-export interface ReviewPlanTarget {
-  readonly kind: ReviewPlanTargetKind;
+export interface SavedItemTarget {
+  readonly kind: SavedItemTargetKind;
   readonly id: string;
 }
 
-export interface ReviewPlanPlacement {
-  readonly revision: ReviewPlanRevision;
-  readonly target: ReviewPlanTarget;
+export interface SavedItemPlacement {
+  readonly revision: SavedItemRevision;
+  readonly target: SavedItemTarget;
   /** Exact source references, never source excerpts. */
   readonly evidence: readonly string[];
   readonly assumptions: readonly string[];
 }
 
-export interface ReviewPlanAttribution {
+export interface SavedItemAttribution {
   readonly checker?: string;
   readonly decisionMaker?: string;
   readonly recorder?: string;
 }
 
-export interface ReviewPlanDecision {
+export interface SavedItemDecision {
   readonly wording?: string;
-  readonly attribution?: ReviewPlanAttribution;
+  readonly attribution?: SavedItemAttribution;
 }
 
-export const ReviewPlanStatuses = {
+export const SavedItemStatuses = {
   ORIGINAL: "original",
   PROVISIONAL: "provisional",
   VERIFIED: "verified",
   PREMISE_CHANGED: "premise-changed",
 } as const;
-export type ReviewPlanStatus = ValueOf<typeof ReviewPlanStatuses>;
+export type SavedItemStatus = ValueOf<typeof SavedItemStatuses>;
 
-export interface ReviewPlan extends ReviewPlanDecision {
-  readonly status: ReviewPlanStatus;
-  readonly lastVerified: ReviewPlanPlacement;
+export interface SavedItem extends SavedItemDecision {
+  readonly status: SavedItemStatus;
+  readonly lastVerified: SavedItemPlacement;
   readonly id: string;
   readonly version: number;
-  readonly original: ReviewPlanPlacement;
-  readonly decidedAtRevision: ReviewPlanRevision;
+  readonly original: SavedItemPlacement;
+  readonly decidedAtRevision: SavedItemRevision;
 }

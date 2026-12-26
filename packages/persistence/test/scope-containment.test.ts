@@ -68,11 +68,11 @@ const WORLD_SITES: readonly WorldSite[] = [
     reason: "the same predicate semi-joins the attempt's generation row",
   },
   {
-    file: "stores/review-plan/index.ts",
-    enclosing: "selectPlans",
+    file: "stores/saved-item/index.ts",
+    enclosing: "selectSavedItems",
     calls: 2,
     parentCheck: "matchesChild",
-    checkedIn: ["selectPlans"],
+    checkedIn: ["selectSavedItems"],
     reason: "the session subquery joins the Brief under the child predicate",
   },
   {
@@ -177,7 +177,7 @@ const WORLD_SITES: readonly WorldSite[] = [
     checkedIn: [
       "readPendingFacts",
       "preview",
-      "listPlans",
+      "listSavedItems",
       "readBriefCarrySliceInScope",
     ],
     reason: "facts come from a brief read in scope, and it filters on that PR",

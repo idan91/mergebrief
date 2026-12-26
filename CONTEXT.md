@@ -188,8 +188,8 @@ The private (per reviewer × PR) workspace where the reviewer thinks, drafts, di
 _Avoid_: Mind-Map Space (retired), workspace, scratchpad, draft space
 
 **Saved item**:
-A **Change-group** or an outcome of the high-level explanation that a reviewer saved for later, with an optional private note, stored on the **Review Session**. It keeps the revision it was saved on and is carried onto a new **Brief**. Saving one leaves Read marks, Flags and the review outcome alone. The API and the code call it a review plan.
-_Avoid_: private plan, Revisit, Enough for now (retired)
+A **Change-group** or an outcome of the high-level explanation that a reviewer saved for later, with an optional private note, stored on the **Review Session**. It keeps the revision it was saved on and is carried onto a new **Brief**. Saving one leaves Read marks, Flags and the review outcome alone.
+_Avoid_: private plan, review plan, Revisit, Enough for now (retired)
 
 **Read mark**:
 A reviewer's mark that one **Chunk** is read, stored on the **Review Session**; presence is the mark, there is no unread row. Carried onto a new **Brief** only for chunks **Anchored generation** carried unchanged. The **Receipt** counts them as chunks read.

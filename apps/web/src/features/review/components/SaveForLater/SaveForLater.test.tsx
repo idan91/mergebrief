@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemTargetKinds } from "types/reviews";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
@@ -18,17 +18,17 @@ import {
   makeWireItem,
   mountExplainedBrief,
   mountSavedBrief,
-  PLANS_PATH,
-  PLANS_SPAN,
-  stubPlansServer,
-  type PlansServer,
-} from "../../session/plans/test-utils";
+  SAVED_ITEMS_PATH,
+  SAVED_ITEMS_SPAN,
+  stubSavedItemsServer,
+  type SavedItemsServer,
+} from "../../session/saved-items/test-utils";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const SAVE_GROUP = "Save “Fix the cross-param leak” for later";
 const SAVED_GROUP = "Saved for later: Fix the cross-param leak";
-const GROUP_TARGET = { kind: ReviewPlanTargetKinds.QUESTION, id: "g1" };
-const OUTCOME_TARGET = { kind: ReviewPlanTargetKinds.OUTCOME, id: "15:1" };
+const GROUP_TARGET = { kind: SavedItemTargetKinds.QUESTION, id: "g1" };
+const OUTCOME_TARGET = { kind: SavedItemTargetKinds.OUTCOME, id: "15:1" };
 
 beforeEach(() => {
   setMediaQueryMatches(REDUCED_MOTION, true);
@@ -53,7 +53,7 @@ function getNote() {
   });
 }
 
-function listWrites(server: PlansServer) {
+function listWrites(server: SavedItemsServer) {
   return server.calls.filter(({ method }) => method !== "GET");
 }
 
@@ -90,7 +90,7 @@ describe("SaveForLater", () => {
     "saves on the first press with phone layout set to %s",
     async (phone) => {
       setMediaQueryMatches(MOBILE_QUERY, phone);
-      const server = stubPlansServer();
+      const server = stubSavedItemsServer();
       await mountSavedBrief();
       const button = await pressSave();
 
@@ -100,10 +100,10 @@ describe("SaveForLater", () => {
       expect(rest).toEqual([]);
       expect(write?.method).toBe("PUT");
       expect(write?.url).toMatch(
-        /^\/api\/repos\/42\/pulls\/7\/session\/plans\/[a-f0-9-]{36}\?base=base&head=head$/,
+        /^\/api\/repos\/42\/pulls\/7\/session\/saved-items\/[a-f0-9-]{36}\?base=base&head=head$/,
       );
       expect(write?.body).toEqual({ target: GROUP_TARGET });
-      expect(server.calls[0]?.url).toBe(PLANS_PATH + PLANS_SPAN);
+      expect(server.calls[0]?.url).toBe(SAVED_ITEMS_PATH + SAVED_ITEMS_SPAN);
       for (const { viewer } of server.calls) {
         expect(viewer).toBe("reader");
       }
@@ -117,7 +117,7 @@ describe("SaveForLater", () => {
   );
 
   it("keeps a note on Enter and gives focus back to the button", async () => {
-    const server = stubPlansServer();
+    const server = stubSavedItemsServer();
     await mountSavedBrief();
     const button = await pressSave();
     typeNote("  Does the timer stop?  ");
@@ -136,7 +136,7 @@ describe("SaveForLater", () => {
   });
 
   it("keeps a note when Escape closes the panel", async () => {
-    const server = stubPlansServer();
+    const server = stubSavedItemsServer();
     await mountSavedBrief();
     const button = await pressSave();
     typeNote("Check the retry");
@@ -150,7 +150,7 @@ describe("SaveForLater", () => {
   });
 
   it("keeps a note when the brief leaves the page", async () => {
-    const server = stubPlansServer([makeWireItem()]);
+    const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     typeNote("Check the retry");
@@ -162,7 +162,7 @@ describe("SaveForLater", () => {
   });
 
   it("opens a saved change with its note and writes nothing", async () => {
-    const server = stubPlansServer([makeWireItem({ wording: "Ask why" })]);
+    const server = stubSavedItemsServer([makeWireItem({ wording: "Ask why" })]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     expect(getNote().value).toBe("Ask why");
@@ -174,7 +174,7 @@ describe("SaveForLater", () => {
   });
 
   it("removes a note that is emptied and keeps the change", async () => {
-    const server = stubPlansServer([makeWireItem({ wording: "Ask why" })]);
+    const server = stubSavedItemsServer([makeWireItem({ wording: "Ask why" })]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     typeNote("");
@@ -188,7 +188,7 @@ describe("SaveForLater", () => {
   });
 
   it("removes the change at its saved version", async () => {
-    const server = stubPlansServer([makeWireItem()]);
+    const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();
     const button = await pressSave(SAVED_GROUP);
     fireEvent.click(getPanel().getByRole("button", { name: "Remove" }));
@@ -202,7 +202,7 @@ describe("SaveForLater", () => {
   });
 
   it("shows what another tab wrote before a second try removes it", async () => {
-    const server = stubPlansServer([makeWireItem()]);
+    const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     const noted = makeWireItem({ version: 4, wording: "Ask why" });
@@ -232,7 +232,7 @@ describe("SaveForLater", () => {
   });
 
   it("saves an outcome and describes the button by its heading", async () => {
-    const server = stubPlansServer([], makeSavedResult());
+    const server = stubSavedItemsServer([], makeSavedResult());
     await mountExplainedBrief();
     const card = within(
       await screen.findByRole("article", { name: "Refresh" }),
@@ -253,7 +253,7 @@ describe("SaveForLater", () => {
   });
 
   it("keeps the note and says so when it cannot be saved", async () => {
-    const server = stubPlansServer([makeWireItem()]);
+    const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     server.intercept = ({ method }) =>
@@ -275,7 +275,7 @@ describe("SaveForLater", () => {
   });
 
   it("says a note was lost after the panel closed, and keeps it", async () => {
-    const server = stubPlansServer([makeWireItem()]);
+    const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     server.intercept = ({ method }) =>
@@ -289,7 +289,7 @@ describe("SaveForLater", () => {
   });
 
   it("treats a save whose reply was lost as saved", async () => {
-    const server = stubPlansServer();
+    const server = stubSavedItemsServer();
     server.intercept = (call) => {
       if (call.method === "PUT") {
         applyCall(server, call);
@@ -309,7 +309,7 @@ describe("SaveForLater", () => {
   });
 
   it("tries again under the same id when a save never landed", async () => {
-    const server = stubPlansServer();
+    const server = stubSavedItemsServer();
     server.intercept = ({ method }) => {
       if (method === "PUT") {
         throw new Error("Connection closed");
@@ -330,7 +330,7 @@ describe("SaveForLater", () => {
   });
 
   it("saves under a new id after a removal loses its reply", async () => {
-    const server = stubPlansServer([makeWireItem()]);
+    const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();
     const button = await pressSave(SAVED_GROUP);
     server.intercept = (call) => {
@@ -351,7 +351,7 @@ describe("SaveForLater", () => {
   });
 
   it("stops saving once the pull request moved on", async () => {
-    const server = stubPlansServer([makeWireItem({ wording: "Ask why" })]);
+    const server = stubSavedItemsServer([makeWireItem({ wording: "Ask why" })]);
     await mountSavedBrief();
     await pressSave(SAVED_GROUP);
     server.intercept = ({ method }) =>
@@ -372,7 +372,7 @@ describe("SaveForLater", () => {
   it.each([403, 404, 500])(
     "offers nothing when saved items answer %s",
     async (status) => {
-      const server = stubPlansServer();
+      const server = stubSavedItemsServer();
       server.intercept = () => new Response(null, { status });
       await mountSavedBrief();
       await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
@@ -387,7 +387,7 @@ describe("SaveForLater", () => {
   );
 
   it("offers nothing new on a brief that is read only", async () => {
-    stubPlansServer();
+    stubSavedItemsServer();
     await mountSavedBrief({ readOnly: { reason: "Closed" } });
     await screen.findByRole("heading", { name: "Fix the cross-param leak" });
     await waitFor(() =>
@@ -396,7 +396,7 @@ describe("SaveForLater", () => {
   });
 
   it("does not take another revision's item for this change", async () => {
-    stubPlansServer([makeWireItem({ status: "provisional" })]);
+    stubSavedItemsServer([makeWireItem({ status: "provisional" })]);
     await mountSavedBrief();
     expect(await findReady(SAVE_GROUP)).toBeTruthy();
   });

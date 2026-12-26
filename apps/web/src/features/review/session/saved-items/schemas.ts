@@ -1,4 +1,4 @@
-import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
+import { SavedItemStatuses, SavedItemTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 
@@ -15,7 +15,7 @@ const placement = z
     revision,
     target: z
       .object({
-        kind: buildOpenEnumSchema(ReviewPlanTargetKinds),
+        kind: buildOpenEnumSchema(SavedItemTargetKinds),
         id: reference,
       })
       .readonly(),
@@ -23,14 +23,14 @@ const placement = z
     assumptions: z.array(reference).readonly(),
   })
   .readonly();
-export const planSchema = z
+export const savedItemSchema = z
   .object({
     id: reference,
     version: z.int().positive(),
     original: placement,
     lastVerified: placement,
     decidedAtRevision: revision,
-    status: buildOpenEnumSchema(ReviewPlanStatuses),
+    status: buildOpenEnumSchema(SavedItemStatuses),
     wording: z.string().exactOptional(),
     attribution: z
       .object({
@@ -42,6 +42,6 @@ export const planSchema = z
       .exactOptional(),
   })
   .readonly();
-export const plansSchema = z.object({ plans: z.array(planSchema) });
-export const setPlanSchema = z.object({ plan: planSchema });
-export const clearPlanSchema = z.object({ version: z.int().positive() });
+export const savedItemsSchema = z.object({ items: z.array(savedItemSchema) });
+export const setSavedItemSchema = z.object({ item: savedItemSchema });
+export const clearSavedItemSchema = z.object({ version: z.int().positive() });
