@@ -1,0 +1,281 @@
+import { describe, expect, it } from "vitest";
+import { Efforts, Providers } from "types/generator-config";
+import {
+  readCombinedPolicy,
+  quoteCombined,
+  type CombinedMeter,
+  type CombinedRequest,
+} from "../../../src/combined/policy";
+
+const caps = { runs: 10, tokens: 10_000, micros: 5_000 };
+const route = {
+  provider: Providers.OPENAI,
+  model: "gpt-6.3-astra",
+  effort: Efforts.MEDIUM,
+} as const;
+const limits = {
+  inputTokens: 700,
+  outputTokens: 300,
+  totalTokens: 1_000,
+  timeoutMs: 8000,
+};
+const policy = {
+  display: true,
+  initial: true,
+  updates: false,
+  route,
+  limits,
+  answerTokens: 200,
+  reasoningTokens: 100,
+  tariff: {
+    inputMicrosPerMillion: 2_000_000,
+    outputMicrosPerMillion: 5_000_000,
+  },
+  allowUnpricedSubscription: false,
+  daily: {
+    instance: caps,
+    repository: caps,
+    caller: caps,
+    pullRequest: caps,
+    provider: caps,
+  },
+  repositories: [{ repoId: "42" }],
+};
+const empty = { runs: 0, tokens: 0, micros: 0 };
+const meter: CombinedMeter = {
+  instance: empty,
+  repository: empty,
+  caller: empty,
+  pullRequest: empty,
+  provider: empty,
+};
+const request: CombinedRequest = {
+  inputTokens: 700,
+  update: false,
+  meter,
+  transport: {
+    ...route,
+    limits,
+    singleAttempt: true,
+    inclusiveOutput: true,
+    hardDeadline: true,
+    subscription: false,
+  },
+};
+
+describe("Combined policy", () => {
+  it("disables generation unless the instance and repository allow it", () => {
+    for (const value of [
+      undefined,
+      {},
+      { ...policy, initial: false },
+      { ...policy, repositories: [] },
+    ]) {
+      const reading = readCombinedPolicy(value, "42");
+      expect(quoteCombined(reading, request)).toEqual({
+        ok: false,
+        error: "disabled",
+      });
+    }
+  });
+
+  it("reserves the entire output including reasoning only once", () => {
+    expect(quoteCombined(readCombinedPolicy(policy, "42"), request)).toEqual({
+      ok: true,
+      value: {
+        inputTokens: 700,
+        maxOutputTokens: 300,
+        totalTokens: 1000,
+        timeoutMs: 8000,
+        reservedMicros: 2900,
+      },
+    });
+  });
+});
+
+function decide(value: unknown, input: CombinedRequest = request) {
+  return quoteCombined(readCombinedPolicy(value, "42"), input);
+}
+
+describe("independent request limits", () => {
+  it.each([
+    ["inputTokens", 699, "input-limit"],
+    ["outputTokens", 299, "output-limit"],
+    ["totalTokens", 999, "total-limit"],
+  ] as const)(
+    "refuses one token over %s at each authority",
+    (key, limit, error) => {
+      const lower = { ...limits, [key]: limit };
+      const refused = { ok: false, error };
+      expect(decide({ ...policy, limits: lower })).toEqual(refused);
+      expect(
+        decide({ ...policy, repositories: [{ repoId: "42", limits: lower }] }),
+      ).toEqual(refused);
+      expect(
+        decide(policy, {
+          ...request,
+          transport: { ...request.transport, limits: lower },
+        }),
+      ).toEqual(refused);
+    },
+  );
+
+  it("allows narrowing but never lets the repository lift a ceiling", () => {
+    const repositories = [
+      {
+        repoId: "42",
+        initial: true,
+        updates: true,
+        display: true,
+        limits: { inputTokens: 800, timeoutMs: 2000 },
+      },
+    ];
+    const narrowed = { ...policy, repositories };
+    expect(decide(narrowed)).toMatchObject({
+      ok: true,
+      value: { timeoutMs: 2000 },
+    });
+    expect(decide(narrowed, { ...request, update: true })).toEqual({
+      ok: false,
+      error: "disabled",
+    });
+    expect(decide({ ...narrowed, initial: false })).toEqual({
+      ok: false,
+      error: "disabled",
+    });
+    expect(decide({ ...narrowed, display: false })).toEqual({
+      ok: false,
+      error: "disabled",
+    });
+    expect(decide(narrowed, { ...request, inputTokens: 701 })).toEqual({
+      ok: false,
+      error: "input-limit",
+    });
+    expect(
+      decide({ ...narrowed, repositories: [{ repoId: "42", initial: false }] }),
+    ).toEqual({ ok: false, error: "disabled" });
+  });
+
+  it("keeps saved display independent of initial and update requests", () => {
+    const read = readCombinedPolicy(
+      { ...policy, initial: false, updates: true },
+      "42",
+    );
+    expect(read?.display).toBe(true);
+    expect(quoteCombined(read, request).ok).toBe(false);
+    expect(quoteCombined(read, { ...request, update: true }).ok).toBe(true);
+  });
+
+  it("declines unbounded transports and applies the shorter deadline", () => {
+    for (const key of ["singleAttempt", "inclusiveOutput", "hardDeadline"]) {
+      const transport = { ...request.transport, [key]: false };
+      expect(decide(policy, { ...request, transport })).toEqual({
+        ok: false,
+        error: "unavailable",
+      });
+    }
+    const transport = {
+      ...request.transport,
+      limits: { ...limits, timeoutMs: 500 },
+    };
+    expect(decide(policy, { ...request, transport })).toMatchObject({
+      ok: true,
+      value: { timeoutMs: 500 },
+    });
+  });
+
+  it("refuses invalid, ambiguous or unsafe numeric inputs", () => {
+    for (const invalid of [
+      { ...policy, repositories: [{ repoId: "42" }, { repoId: "42" }] },
+      { ...policy, route: { ...route, model: "other" } },
+      { ...policy, display: "true" },
+      { ...policy, tariff: { ...policy.tariff, inputMicrosPerMillion: 0 } },
+    ]) {
+      expect(readCombinedPolicy(invalid, "42")).toBeUndefined();
+    }
+    for (const inputTokens of [
+      0,
+      -1,
+      0.5,
+      NaN,
+      Infinity,
+      Number.MAX_SAFE_INTEGER + 1,
+    ]) {
+      expect(decide(policy, { ...request, inputTokens }).ok).toBe(false);
+    }
+  });
+});
+
+describe("daily limits including outstanding reservations", () => {
+  it.each([
+    "instance",
+    "repository",
+    "caller",
+    "pullRequest",
+    "provider",
+  ] as const)("holds the last unit at %s", (scope) => {
+    const last = { runs: 9, tokens: 9000, micros: 2100 };
+    const measured = { ...request, meter: { ...meter, [scope]: last } };
+    expect(decide(policy, measured).ok).toBe(true);
+    for (const key of ["runs", "tokens", "micros"] as const) {
+      const used = { ...last, [key]: last[key] + 1 };
+      expect(
+        decide(policy, { ...request, meter: { ...meter, [scope]: used } }),
+      ).toEqual({ ok: false, error: "budget" });
+    }
+  });
+
+  it("requires explicit subscription permission with bounded usage", () => {
+    const { tariff, ...unpriced } = policy;
+    const allowed = { ...unpriced, allowUnpricedSubscription: true };
+    const subscription = {
+      ...request,
+      transport: { ...request.transport, subscription: true },
+    };
+    expect(decide(unpriced, subscription)).toEqual({
+      ok: false,
+      error: "price-unknown",
+    });
+    expect(decide(allowed)).toEqual({ ok: false, error: "price-unknown" });
+    expect(decide(allowed, subscription)).toEqual({
+      ok: true,
+      value: {
+        inputTokens: 700,
+        maxOutputTokens: 300,
+        totalTokens: 1000,
+        timeoutMs: 8000,
+      },
+    });
+    expect(
+      decide(
+        {
+          ...allowed,
+          daily: { ...policy.daily, caller: { ...caps, tokens: 999 } },
+        },
+        subscription,
+      ).ok,
+    ).toBe(false);
+    expect(tariff).toBeDefined();
+  });
+
+  it("rounds up a fractional micro and rejects impossible charges", () => {
+    const tariff = { inputMicrosPerMillion: 1, outputMicrosPerMillion: 1 };
+    expect(decide({ ...policy, tariff })).toMatchObject({
+      value: { reservedMicros: 1 },
+    });
+    expect(
+      decide({
+        ...policy,
+        tariff: { ...tariff, inputMicrosPerMillion: Number.MAX_SAFE_INTEGER },
+      }),
+    ).toEqual({ ok: false, error: "budget" });
+  });
+
+  it("respects the repository's tighter or zero daily caps", () => {
+    const repositories = [{ repoId: "42", daily: { runs: 0 } }];
+    expect(decide({ ...policy, repositories })).toEqual({
+      ok: false,
+      error: "budget",
+    });
+  });
+});

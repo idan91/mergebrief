@@ -137,6 +137,10 @@ const EXPECTED_POLICY = {
   [ProductQueryIds.READ_DIFF]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_FILE_RANGE]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_GENERATION_CLAIMS]: ["requiresStoredPullRequest"],
+  [ProductQueryIds.READ_COMBINED_POLICY]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
   [ProductQueryIds.READ_INSTANCE_CONFIG]: [
     "browserSessionOnly",
     "requiresOperator",
@@ -190,6 +194,10 @@ const EXPECTED_POLICY = {
   [ProductActionIds.REVOKE_SESSIONS]: [],
   [ProductActionIds.REVOKE_TOKEN]: [],
   [ProductActionIds.SAVE_CONNECTION]: [
+    "browserSessionOnly",
+    "requiresOperator",
+  ],
+  [ProductActionIds.SET_COMBINED_POLICY]: [
     "browserSessionOnly",
     "requiresOperator",
   ],

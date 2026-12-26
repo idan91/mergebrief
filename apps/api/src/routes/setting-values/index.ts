@@ -5,7 +5,7 @@
 // key from a constant, judges the effect against the value in effect, and
 // saves through `saveSettingForRequest` (`saveSettingsForRequest` for the
 // form).
-import { ProductActionIds } from "contract";
+import { ProductActionIds, ProductQueryIds } from "contract";
 import { listRunnableProviders } from "generators/generator-settings";
 import {
   createConnectionStore,
@@ -19,10 +19,15 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import {
+  createReadCombinedPolicyHandler,
+  createSaveCombinedPolicyHandler,
+} from "./combined-policy";
 import { createSaveAttachmentLimitsHandler } from "./attachment-limits";
 import {
   ATTACHMENTS_PATH,
   AUDIT_RETENTION_PATH,
+  COMBINED_POLICY_PATH,
   DAILY_CAP_PATH,
   DRAFT_DEBOUNCE_PATH,
   GENERATOR_PATH,
@@ -68,6 +73,7 @@ export function settingValuesRoute(
   // Scoped to this router's own paths: it mounts beside the `allowed`
   // router under the same prefix, which runs its own session layer.
   for (const path of [
+    COMBINED_POLICY_PATH,
     DAILY_CAP_PATH,
     DRAFT_DEBOUNCE_PATH,
     GENERATOR_PATH,
@@ -79,6 +85,16 @@ export function settingValuesRoute(
   ]) {
     app.use(path, sessionLayer(deps), accessStampLayer());
   }
+  app.query(
+    { id: ProductQueryIds.READ_COMBINED_POLICY, ...OPERATOR_POLICY },
+    COMBINED_POLICY_PATH,
+    createReadCombinedPolicyHandler(route),
+  );
+  app.action(
+    { id: ProductActionIds.SET_COMBINED_POLICY, ...OPERATOR_POLICY },
+    COMBINED_POLICY_PATH,
+    createSaveCombinedPolicyHandler(route),
+  );
   app.action(
     { id: ProductActionIds.SET_DAILY_CAP, ...OPERATOR_POLICY },
     DAILY_CAP_PATH,

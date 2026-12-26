@@ -206,6 +206,122 @@ describe("the daily cap and the draft wait", () => {
     });
   });
 
+  describe("Combined policy", () => {
+    const path = `${ROOT}/combined-policy`;
+    const caps = { runs: 3, tokens: 10000, micros: 1000 };
+    const value = {
+      display: true,
+      initial: true,
+      updates: false,
+      route: { provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
+      limits: {
+        inputTokens: 6000,
+        outputTokens: 4000,
+        totalTokens: 10000,
+        timeoutMs: 15000,
+      },
+      answerTokens: 2000,
+      reasoningTokens: 2000,
+      allowUnpricedSubscription: false,
+      daily: {
+        instance: caps,
+        repository: caps,
+        caller: caps,
+        pullRequest: caps,
+        provider: caps,
+      },
+      repositories: [{ repoId: "123" }],
+    };
+    it("reads a disabled setting and rejects malformed routes without writing", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+      const res = await app.request(path, {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await res.json()).toEqual({ revision: "0", value: null });
+      const refused = await save(app, path, {
+        cookie,
+        body: { value: { ...value, apiKey: "forbidden" }, readRevision: "0" },
+      });
+      expect(refused.status).toBe(400);
+      expect(await readRevision()).toBe("0");
+    });
+    it("guards enabling, permits disabling and rejects stale changes", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      const body = { value, readRevision: "0" };
+      const refused = await save(app, path, { cookie, body });
+      expect(await readCode(refused)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      const enabled = await save(app, path, {
+        cookie,
+        body,
+        passphrase: PASSPHRASE,
+      });
+      expect(enabled.status).toBe(200);
+      expect(await enabled.json()).toEqual({ revision: "1", value });
+      const res = await app.request(path, {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      expect(await res.json()).toEqual({ revision: "1", value });
+      const disabled = { ...value, initial: false };
+      const stale = await save(app, path, {
+        cookie,
+        body: { value: disabled, readRevision: "0" },
+      });
+      expect(stale.status).toBe(409);
+      const off = await save(app, path, {
+        cookie,
+        body: { value: disabled, readRevision: "1" },
+      });
+      expect(off.status).toBe(200);
+      expect(await readStored("combined-policy")).toEqual(disabled);
+      const audit = await readAuditRows();
+      expect(JSON.stringify(audit)).not.toContain("repositories");
+    });
+    it("lets an Operator reduce limits while loosening saves are locked", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      const original = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+        passphrase: PASSPHRASE,
+      });
+      expect(original.status).toBe(200);
+      const reduced = {
+        ...value,
+        limits: { ...value.limits, totalTokens: 5000 },
+      };
+      const lower = await save(app, path, {
+        cookie,
+        body: { value: reduced, readRevision: "1" },
+      });
+      expect(lower.status).toBe(200);
+      const raise = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "2" },
+      });
+      expect(await readCode(raise)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+    });
+    it("denies both reading and saving to non-Operators", async () => {
+      const app = buildApp({ operatorIds: new Set() });
+      const cookie = await signInOperator();
+      const read = await app.request(path, {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      expect(read.status).toBe(403);
+      const write = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+      });
+      expect(write.status).toBe(403);
+    });
+  });
+
   describe("saving the daily cap", () => {
     it("stores a cap and answers the new revision and value", async () => {
       const app = buildApp();

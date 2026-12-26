@@ -22,6 +22,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-20)
 
+- Operators can read and save Combined request and display policy through browser-only `GET` and `PUT /api/instance-settings/combined-policy`. An absent policy enables no repository. Saves use the Instance settings revision and passphrase guard.
 - `shared-span` returns the base, head and index of the latest stored Brief. It omits personal comparisons. `groups` also accepts an explicit base and head.
 - `plan list`, `plan set` and `plan clear` work on individual private review plans. Changes name an explicit Brief, and updating or clearing an item requires its current version. A conflict returns 409 and leaves the plan intact.
 - `submit --preview` shows the exact review and returns a short-lived ID. Counts are opt-in with `--include-receipt`. Publish with `submit --confirm <id>`. The legacy single-step request returns 409 so older clients cannot bypass confirmation.

@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./artifact": "./src/artifact/index.ts",
+    "./combined-policy": "./src/combined/policy/index.ts",
     "./pr-stack": "./src/pr-stack/index.ts",
     "./pr-url": "./src/github/pr-url.ts",
     "./gh-exec": "./src/github/exec.ts",
