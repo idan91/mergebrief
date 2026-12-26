@@ -382,6 +382,7 @@ async function main(): Promise<void> {
         connections,
         fetch,
         secrets: envSecrets,
+        failureDir: FAILURE_DUMP_DIR,
         authorize: (request, verifyInstallation) =>
           openCombinedReader(
             appClient,

@@ -1,9 +1,9 @@
 /** Names the rules that turn a reply into an answer. Any change to what they accept, drop or shorten takes a new number. */
-export const COMBINED_FILTER = "combined-json-1";
+export const COMBINED_FILTER = "combined-json-2";
 export const COMBINED_FILTER_SHA256 =
-  "e0eb4fe82a0765affd19a181e79c63d4cf273d6c4152a5e0517a9dcd6fbb04ae";
+  "211d48f123049a478f356885b7081a4fc7d7ba13e3b33464218abea66197e08f";
 export const COMBINED_PROMPT_SHA256 =
-  "f864320f9f69a7d3ea4dba2e969f30f6cf609f0f0632047c2e7282bde2c77d4d";
+  "3b0411e1bc1eba5c36b2e2f7804406f02e039659a343adcb583b77a755e5bab2";
 
 /** The most characters of each text and entries of each list an answer keeps. */
 export const COMBINED_LIMITS = {
@@ -30,17 +30,17 @@ export const COMBINED_PROMPT = `Explain this pull request to a reviewer who has 
 
 HEADLINE AND SUMMARY
 - headline: one plain sentence of at most 10 words with the main consequence for the people or callers affected, such as "Guests can move a booking without calling." No status codes, setting names or identifiers.
-- summary: one sentence on why it matters or what happened before. No jargon.
+- summary: one sentence of at most 25 words on why it matters or what happened before. No jargon.
 
 OUTCOMES
 Give two to four, the most consequential first even when it is a small part of the patch. Keep independent changes apart.
 - title: the conclusion in at most 9 words, such as "Paid bookings keep their price". Never a topic such as "Pricing" or "Error handling".
-- explanation: two or three short sentences. Say what now happens, then how it works or the exception that matters. Use an identifier only when the reader needs it, in backticks.
+- explanation: two short sentences, three at most, and never more than 40 words. Say what now happens, then how it works or the one exception that matters most. Leave every other condition to the visual or the code. Use an identifier only when the reader needs it, in backticks.
 
-Before writing, check the defaults, permissions, what is sent or left out, what happens on failure and on retry, saved work versus pending work, both sides of a boundary, and what already worked and still does. For an interaction, check what stays selected, open or saved and where keyboard focus lands. Say so where it changes what the reader should expect. Do not list codes or files, narrate tests, or claim a motive, gain or guarantee the patch does not show.
+Before writing, check the defaults, permissions, what is sent or left out, what happens on failure and on retry, saved work versus pending work, both sides of a boundary, and what already worked and still does. For an interaction, check what stays selected, open or saved and where keyboard focus lands. Use this to pick what to say, not as a list to cover. Do not list codes or files, narrate tests, or claim a motive, gain or guarantee the patch does not show.
 
 VISUALS
-Put one beside most outcomes, chosen by the question it answers. Leave visual out when the sentences already say it all. Do not repeat the sentences word for word. caption gives the fixed setup, such as "A paid booking, one day before arrival". Labels are a few words. Results are the exact final result. No empty strings. tone is positive, negative or neutral. change is added, removed or changed; leave it out on a line that stays the same.
+Put one beside most outcomes, chosen by the question it answers. Leave visual out when the sentences already say it all. Do not repeat the sentences in it. Prefer three or four entries and drop the obvious ones. caption gives the fixed setup, such as "A paid booking, one day before arrival". Labels and results are at most 5 words each, and a result is the exact final result. No empty strings. tone is positive, negative or neutral. change is added, removed or changed; leave it out on a line that stays the same.
 - What changed? One to six lines a side:
 {"kind":"comparison","caption":"","before":[{"text":"Call the front desk","change":"removed"}],"after":[{"text":"Pick a new date online","change":"added"}]}
 - What happens in each case? Two to six rows:

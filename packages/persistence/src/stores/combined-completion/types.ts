@@ -1,4 +1,9 @@
-import type { CombinedAnswer, CombinedAttemptStates } from "types/combined";
+import { AnswerFailures } from "brief-core/combined-answer";
+import type {
+  CombinedAnswer,
+  CombinedAttemptState,
+  CombinedAttemptStates,
+} from "types/combined";
 import type { ValueOf } from "types/utils";
 import { CombinedRequestErrors } from "../combined-request/types";
 
@@ -14,6 +19,22 @@ export type CombinedCompletionReason = ValueOf<
   typeof CombinedCompletionReasons
 >;
 
+/** Why an answer was refused. The attempt row keeps it, and a caller reads `validation` instead. */
+export const CombinedRejections = {
+  ...AnswerFailures,
+  UNSTORABLE_ANSWER: "unstorable-answer",
+  WRONG_REVISION: "wrong-revision",
+} as const;
+export type CombinedRejection = ValueOf<typeof CombinedRejections>;
+
+export type CombinedFailure = CombinedCompletionReason | CombinedRejection;
+
+/** How an attempt ended on its row, which may be a failure the caller did not name. */
+export interface FinishedCombined {
+  readonly state: CombinedAttemptState;
+  readonly failure?: CombinedFailure;
+}
+
 interface CombinedRun {
   readonly runId: string;
   readonly usage?: {
@@ -26,7 +47,7 @@ interface CombinedRun {
 
 interface FailedCompletion {
   readonly state: typeof CombinedAttemptStates.FAILED;
-  readonly reason: CombinedCompletionReason;
+  readonly reason: CombinedFailure;
 }
 
 export type CombinedCompletion =
@@ -40,6 +61,6 @@ export type CombinedCompletion =
           }
         | {
             readonly state: typeof CombinedAttemptStates.UNCERTAIN;
-            readonly reason?: CombinedCompletionReason;
+            readonly reason?: CombinedFailure;
           }
       ));

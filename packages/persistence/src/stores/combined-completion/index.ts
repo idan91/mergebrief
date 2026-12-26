@@ -1,9 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
-import {
-  CombinedAttemptStates,
-  type CombinedAttemptState,
-} from "types/combined";
+import { CombinedAttemptStates } from "types/combined";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
@@ -14,9 +11,12 @@ import type { StoredCombinedRequest } from "../combined-request/types";
 import { resolveScope, type RowScope } from "../scope";
 import { buildResult } from "./result";
 import { BilledMicrosSchema, RunIdSchema, UsageSchema } from "./schemas";
-import { CombinedCompletionReasons, type CombinedCompletion } from "./types";
-
-const SAFE_REASONS = new Set(Object.values(CombinedCompletionReasons));
+import { readFailure } from "./reasons";
+import {
+  CombinedCompletionReasons,
+  type CombinedCompletion,
+  type FinishedCombined,
+} from "./types";
 
 async function lockAttempt(
   tx: Tx,
@@ -156,8 +156,11 @@ async function prepareCompletion(
 ) {
   if (outcome.state !== CombinedAttemptStates.COMPLETED) {
     const { reason } = outcome;
-    const safe = reason === undefined || SAFE_REASONS.has(reason);
-    const failure = safe ? reason : CombinedCompletionReasons.UNAVAILABLE;
+    if (reason === undefined) {
+      return { state: outcome.state };
+    }
+    const failure =
+      readFailure(reason) ?? CombinedCompletionReasons.UNAVAILABLE;
     return { state: outcome.state, failure };
   }
   if (!reachable) {
@@ -178,7 +181,7 @@ export async function finishCombined(
   request: StoredCombinedRequest,
   outcome: CombinedCompletion,
   measurementId?: string,
-): Promise<CombinedAttemptState | undefined> {
+): Promise<FinishedCombined | undefined> {
   const stage = matchStage(outcome, measurementId);
   if (!stage) {
     return undefined;
@@ -225,6 +228,6 @@ export async function finishCombined(
         throw new Error("Combined result write failed");
       }
     }
-    return state;
+    return failure ? { state, failure } : { state };
   });
 }

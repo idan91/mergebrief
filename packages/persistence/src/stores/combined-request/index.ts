@@ -15,6 +15,7 @@ import {
 } from "../../db/handle";
 import { combinedAttempt, combinedResult } from "../../schema/combined";
 import { pullRequest } from "../../schema/pull-request";
+import { readPublicReason } from "../combined-completion/reasons";
 import { CombinedCompletionReasons } from "../combined-completion/types";
 import type { HistoryTarget } from "../combined-history/types";
 import { checkRequest, readSourceIds } from "./eligibility";
@@ -108,9 +109,7 @@ export async function readAttempt(
   }
   const { grantId, expiresAt, inputs } = parsed.data;
   const { failure, completedAt, ...fields } = row;
-  const reason = Object.values(CombinedCompletionReasons).find(
-    (item) => item === failure,
-  );
+  const reason = readPublicReason(failure);
   const request: Mutable<StoredCombinedRequest> = {
     ...fields,
     ctx: scope.ctx,

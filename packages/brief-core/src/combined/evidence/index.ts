@@ -5,6 +5,7 @@ import type {
 } from "types/combined";
 import type { Mutable } from "types/utils";
 import {
+  AnswerFailures,
   parseCombinedAnswer,
   type ParsedOutcome,
   type PassageRequest,
@@ -12,18 +13,13 @@ import {
 import { indexPacket } from "./packet";
 import { resolvePassage } from "./passage";
 import {
-  EvidenceFailures,
   type CombinedRead,
   type CombinedReadInput,
   type EvidenceContext,
 } from "./types";
 
-export {
-  EvidenceFailures,
-  type CombinedReadInput,
-  type CombinedSource,
-  type EvidenceFailure,
-} from "./types";
+export { type CombinedReadInput, type CombinedSource } from "./types";
+export { MAX_CITED_ROWS } from "./passage";
 
 const MAX_PACKET_CHARS = 8_000_000;
 const MAX_FILE_CHARS = 1_048_576;
@@ -61,7 +57,7 @@ function resolveOutcome(
   const keepPassage = (wanted: PassageRequest | undefined, gap: string) => {
     const resolved = wanted && resolvePassage(context, wanted);
     if (resolved) {
-      passages.push(...resolved);
+      passages.push(resolved);
     } else {
       gaps.push(gap);
     }
@@ -76,7 +72,7 @@ function resolveOutcome(
 
 export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
   if (!bounded(input)) {
-    return { ok: false, error: EvidenceFailures.INVALID_PACKET };
+    return { ok: false, error: AnswerFailures.INVALID_PACKET };
   }
   const parsed = parseCombinedAnswer(input.response);
   if (!parsed.ok) {
@@ -84,7 +80,7 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
   }
   const rows = indexPacket(input);
   if (!rows) {
-    return { ok: false, error: EvidenceFailures.INVALID_PACKET };
+    return { ok: false, error: AnswerFailures.INVALID_PACKET };
   }
 
   const source = { input, rows, analyses: new Map() };
@@ -96,7 +92,7 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
     }
   }
   if (!outcomes.length) {
-    return { ok: false, error: EvidenceFailures.NO_VERIFIED_PASSAGE };
+    return { ok: false, error: AnswerFailures.NO_VERIFIED_PASSAGE };
   }
 
   const { headline, summary } = parsed.value;

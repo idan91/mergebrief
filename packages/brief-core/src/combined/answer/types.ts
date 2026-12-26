@@ -28,11 +28,14 @@ export interface ParsedCombinedAnswer extends Pick<
   readonly outcomes: readonly ParsedOutcome[];
 }
 
+/** Every reason a reply is refused, by its reader here or by the evidence check after it. */
 export const AnswerFailures = {
   REPLY_TOO_LONG: "reply-too-long",
   NO_JSON: "no-json",
   NO_HEADLINE: "no-headline",
   NO_OUTCOMES: "no-outcomes",
+  INVALID_PACKET: "invalid-packet",
+  NO_VERIFIED_PASSAGE: "no-verified-passage",
 } as const;
 export type AnswerFailure = ValueOf<typeof AnswerFailures>;
 export type AnswerParse = Result<ParsedCombinedAnswer, AnswerFailure>;

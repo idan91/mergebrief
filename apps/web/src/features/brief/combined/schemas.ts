@@ -18,7 +18,7 @@ import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import type { CombinedScope } from "./types";
 
 const MAX_OUTCOMES = 8;
-const MAX_PASSAGE_ROWS = 12;
+const MAX_PASSAGE_ROWS = 20;
 const reference = z.string().regex(/\S/);
 const rowId = z.string().regex(ALLOWED_ID_PATTERN);
 const timestamp = z.iso.datetime({ offset: true });
@@ -41,7 +41,7 @@ const passage = z
     const length = value.lines.length;
     const complete =
       value.endLine - value.startLine + 1 === length &&
-      value.endId - value.startId + 1 === length;
+      value.endId - value.startId + 1 >= length;
     return complete;
   })
   .readonly();

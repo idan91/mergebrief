@@ -139,7 +139,9 @@ async function queueAttempt(
 it("ends a waiting attempt once and leaves retries to a fresh request", async () => {
   const { request, requests } = await queueAttempt();
   const failure = { state: "failed", reason: "stale" } as const;
-  expect(await finishCombined(shared.handle, request, failure)).toBe("failed");
+  expect(await finishCombined(shared.handle, request, failure)).toMatchObject({
+    state: "failed",
+  });
   expect(await finishCombined(shared.handle, request, failure)).toBeUndefined();
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
   expect(await requests.read(request.id)).toMatchObject({ state: "failed" });
@@ -166,9 +168,9 @@ it("keeps an uncertain dispatch active and refuses redelivery", async () => {
   expect(await finishCombined(shared.handle, request, waiting)).toBeUndefined();
   const other = { ...outcome, runId: randomUUID() };
   expect(await finishCombined(shared.handle, request, other)).toBeUndefined();
-  expect(await finishCombined(shared.handle, request, outcome)).toBe(
-    "uncertain",
-  );
+  expect(await finishCombined(shared.handle, request, outcome)).toMatchObject({
+    state: "uncertain",
+  });
   const failed = { ...waiting, runId };
   expect(await finishCombined(shared.handle, request, failed)).toBeUndefined();
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
@@ -209,7 +211,7 @@ it("records inclusive usage on validation failure", async () => {
     usage: { inputTokens: 73, outputTokens: 42, reasoningTokens: 15 },
     billedMicros: 4,
   });
-  expect(result).toBe("failed");
+  expect(result).toMatchObject({ state: "failed" });
   expect(await history.results(target, allow)).toEqual([]);
   const costs = await shared.harness.raw(
     "select failure,reserved_micros,billed_micros,input_tokens,output_tokens,completed_at is not null as finished from combined_attempt",
@@ -292,9 +294,9 @@ it("keeps a late answer with its original revision and sources", async () => {
     headIndex: 2,
   });
   const success = { state: "completed", runId, answer } as const;
-  expect(await finishCombined(shared.handle, request, success)).toBe(
-    "completed",
-  );
+  expect(await finishCombined(shared.handle, request, success)).toMatchObject({
+    state: "completed",
+  });
   const duplicate = {
     ...success,
     answer: { ...answer, headline: "Overwritten" },
@@ -394,7 +396,9 @@ it.each([
       break;
   }
   const success = { state: "completed", runId, answer } as const;
-  expect(await finishCombined(shared.handle, request, success)).toBe("failed");
+  expect(await finishCombined(shared.handle, request, success)).toMatchObject({
+    state: "failed",
+  });
   expect(await requests.read(request.id)).toMatchObject({ state: "failed" });
   expect(await history.results(target, allow)).toEqual([]);
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
@@ -427,9 +431,9 @@ it("rejects a different owner, attempt, request key, grant or inputs", async () 
   expect(await markCombinedValidating(shared.handle, request, runId)).toBe(
     true,
   );
-  expect(await finishCombined(shared.handle, request, success)).toBe(
-    "completed",
-  );
+  expect(await finishCombined(shared.handle, request, success)).toMatchObject({
+    state: "completed",
+  });
 });
 
 it("never persists arbitrary failure text from a provider", async () => {
@@ -441,32 +445,52 @@ it("never persists arbitrary failure text from a provider", async () => {
       reason,
       runId,
     }),
-  ).toBe("failed");
+  ).toEqual({ state: "failed", failure: "unavailable" });
   expect(
     await shared.harness.raw("select failure from combined_attempt"),
   ).toEqual([{ failure: "unavailable" }]);
 });
 
-it.each(["an extra private field", "a passage from another revision"])(
-  "rejects an answer containing %s",
-  async (defect) => {
-    const { request, runId, history, target, requests } =
-      await dispatchAttempt();
-    const [outcome] = answer.outcomes;
-    const first = { ...outcome.first, ref: "d".repeat(40) };
-    const wrongRevision = { ...answer, outcomes: [{ ...outcome, first }] };
-    const invalid =
-      defect === "an extra private field"
-        ? { ...answer, privateNote: "Do not persist" }
-        : wrongRevision;
-    const success = { state: "completed", runId, answer: invalid } as const;
-    expect(await finishCombined(shared.handle, request, success)).toBe(
-      "failed",
-    );
-    expect(await history.results(target, allow)).toEqual([]);
-    expect(await requests.read(request.id)).toMatchObject({ state: "failed" });
-  },
-);
+it("keeps the exact refusal on the row and tells callers a broader one", async () => {
+  const { request, runId, requests } = await dispatchAttempt();
+  const finished = await finishCombined(shared.handle, request, {
+    state: "failed",
+    reason: "no-headline",
+    runId,
+  });
+  expect(finished).toEqual({ state: "failed", failure: "no-headline" });
+  expect(
+    await shared.harness.raw("select failure from combined_attempt"),
+  ).toEqual([{ failure: "no-headline" }]);
+  expect(await requests.read(request.id)).toMatchObject({
+    state: "failed",
+    reason: "validation",
+  });
+});
+
+it.each([
+  ["an extra private field", "unstorable-answer"],
+  ["a passage from another revision", "wrong-revision"],
+])("rejects an answer containing %s", async (defect, failure) => {
+  const { request, runId, history, target, requests } = await dispatchAttempt();
+  const [outcome] = answer.outcomes;
+  const first = { ...outcome.first, ref: "d".repeat(40) };
+  const wrongRevision = { ...answer, outcomes: [{ ...outcome, first }] };
+  const invalid =
+    defect === "an extra private field"
+      ? { ...answer, privateNote: "Do not persist" }
+      : wrongRevision;
+  const success = { state: "completed", runId, answer: invalid } as const;
+  expect(await finishCombined(shared.handle, request, success)).toEqual({
+    state: "failed",
+    failure,
+  });
+  expect(await history.results(target, allow)).toEqual([]);
+  expect(await requests.read(request.id)).toMatchObject({
+    state: "failed",
+    reason: "validation",
+  });
+});
 
 it("rolls back completion on a result conflict without exposing evidence", async () => {
   const { request, runId, requests } = await dispatchAttempt();
@@ -505,9 +529,9 @@ it("keeps an uncertain dispatch when usage is unrepresentable", async () => {
     usage: { inputTokens: Number.MAX_SAFE_INTEGER, outputTokens: 1 },
     billedMicros: -1,
   } as const;
-  expect(await finishCombined(shared.handle, request, outcome)).toBe(
-    "uncertain",
-  );
+  expect(await finishCombined(shared.handle, request, outcome)).toMatchObject({
+    state: "uncertain",
+  });
   const costs = await shared.harness.raw(
     "select input_tokens,output_tokens,billed_micros,reserved_micros from combined_attempt",
   );
@@ -554,7 +578,7 @@ it.skipIf(!serverUrl)(
         runId,
         answer,
       });
-      expect(result).toBe("failed");
+      expect(result).toMatchObject({ state: "failed" });
     } finally {
       await closeDb(handle);
     }

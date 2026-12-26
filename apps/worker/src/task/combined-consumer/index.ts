@@ -1,7 +1,7 @@
 import { AnswerFailures } from "brief-core/combined-answer";
-import { EvidenceFailures } from "brief-core/combined-evidence";
 import { buildToolAccessWarning } from "../../tool-access";
 import { selectCombinedWireRoute } from "brief-core/combined-packet";
+import { dumpFailure } from "generators";
 import { verifyCombinedSubscription } from "generators/combined-subscription";
 import {
   checkCombinedInput,
@@ -60,9 +60,9 @@ function classifyFailure(
     case AnswerFailures.NO_JSON:
     case AnswerFailures.NO_HEADLINE:
     case AnswerFailures.NO_OUTCOMES:
-    case EvidenceFailures.INVALID_PACKET:
-    case EvidenceFailures.NO_VERIFIED_PASSAGE:
-      return CombinedCompletionReasons.VALIDATION;
+    case AnswerFailures.INVALID_PACKET:
+    case AnswerFailures.NO_VERIFIED_PASSAGE:
+      return outcome.reason;
     case CombinedFailureReasons.TIMEOUT:
       return CombinedCompletionReasons.TIMEOUT;
     case CombinedFailureReasons.UNAVAILABLE:
@@ -326,18 +326,25 @@ function bindAttempt(
       return { ok: true, value };
     },
     async settle(attemptId, runId, outcome) {
-      const state = await finishCombined(
+      const finished = await finishCombined(
         handle,
         request,
         completion(runId, outcome),
       );
-      if (state && "reason" in outcome) {
+      if (finished?.failure) {
         options.logger.warn("High-level explanation failed", {
+          evt: "combined.fail",
           attemptId,
-          reason: outcome.reason,
+          prId: String(request.pullRequestId),
+          headSha: inputs.headSha,
+          reason: "reason" in outcome ? outcome.reason : finished.failure,
           dispatch: outcome.dispatch,
         });
       }
+    },
+    keepRejected(attemptId, reply) {
+      const label = `combined-${attemptId}`;
+      dumpFailure(options.failureDir, { label, ...reply });
     },
     async stop(_id, reason) {
       const failure =

@@ -319,6 +319,32 @@ it.each([
   expect(deps.settle.mock.calls).toEqual([
     [ID, RUN, { dispatch: "terminal", reason, usage }],
   ]);
+  expect(deps.keepRejected.mock.calls).toEqual([
+    [ID, { raw: text, error: reason }],
+  ]);
+});
+
+it.each([
+  ["a unicode escape", String.raw`s\u0079nthetic-guard-value`],
+  ["an escaped slash", String.raw`synthetic\/guard\/path`],
+])("never keeps a rejected reply hiding a secret in %s", async (_, hidden) => {
+  const deps = makeDeps();
+  const secrets = [
+    ...connection.secrets,
+    { envVar: "PATH_KEY", value: "synthetic/guard/path" },
+  ];
+  deps.openConnection.mockResolvedValue({
+    ok: true,
+    value: { ...connection, secrets },
+  });
+  deps.fetch.mockResolvedValue(makeResponse(`{"headline":"${hidden}"`));
+
+  await runCombinedExplanation(ID, deps);
+
+  expect(deps.keepRejected).not.toHaveBeenCalled();
+  expect(deps.settle.mock.calls[0]?.[2]).toMatchObject({
+    reason: "output-secret",
+  });
 });
 
 it("reads the files of the passages it can locate", async () => {

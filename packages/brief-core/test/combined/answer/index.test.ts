@@ -17,10 +17,10 @@ it("pins the prompt bytes and the reader version", () => {
   expect(digest(COMBINED_PROMPT)).toBe(COMBINED_PROMPT_SHA256);
   expect(digest(COMBINED_FILTER)).toBe(COMBINED_FILTER_SHA256);
   expect(COMBINED_PROMPT_SHA256).toBe(
-    "f864320f9f69a7d3ea4dba2e969f30f6cf609f0f0632047c2e7282bde2c77d4d",
+    "3b0411e1bc1eba5c36b2e2f7804406f02e039659a343adcb583b77a755e5bab2",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "e0eb4fe82a0765affd19a181e79c63d4cf273d6c4152a5e0517a9dcd6fbb04ae",
+    "211d48f123049a478f356885b7081a4fc7d7ba13e3b33464218abea66197e08f",
   );
 });
 
@@ -109,6 +109,23 @@ it.each([
   ["too long a reply", " ".repeat(65_537), "reply-too-long"],
 ])("names the reason %s fails", (_reason, reply, error) => {
   expect(parseCombinedAnswer(reply)).toEqual({ ok: false, error });
+});
+
+it("reads a reply that closes one bracket too many", () => {
+  const outcome = {
+    title: "Tokens keep working",
+    explanation: "A `}]}` in text stays.",
+    first: { side: "new", start: 1, end: 2 },
+  };
+  const reply = JSON.stringify({
+    headline: "One action ends every session.",
+    summary: "",
+    outcomes: [outcome, outcome],
+  });
+  const broken = reply.replace("}},{", "}}},{");
+  expect(broken).not.toBe(reply);
+  expect(parseCombinedAnswer(broken)).toEqual(parseCombinedAnswer(reply));
+  expect(parseCombinedAnswer(broken).ok).toBe(true);
 });
 
 it("keeps an answer without its summary", () => {

@@ -1,16 +1,19 @@
 import { parse } from "postcss-scss";
 import ts from "typescript";
 import { PassageKinds, type PassageKind } from "types/combined";
-import type {
-  CombinedSource,
-  EvidenceContext,
-  SourceAnalysis,
-  StatementRange,
-} from "./types";
+import type { CombinedSource, EvidenceContext, SourceAnalysis } from "./types";
 
+const LINE_BREAK = /\r?\n/u;
+const DOCUMENT_PATH = /\.(?:mdx?|rst|txt)$/u;
+const SCRIPT_PATH = /\.[cm]?[jt]sx?$/u;
+const STYLE_PATH = /\.s?css$/u;
+/** How a comment line starts in the languages read without a parser. */
+const COMMENT_START =
+  /^(?:#(?:[\s!]|$)|\/\/|\/\*|\*(?:[\s/]|$)|--(?:\s|$)|<!--)/u;
 const TEST_PATH = /\.test\.|\.e2e\.|\/tests?\/|\/e2e\//u;
 
-function readTypeScript(file: CombinedSource) {
+/** The lines that hold code, or undefined when the file does not parse cleanly. */
+function readScriptSyntax(file: CombinedSource): Set<number> | undefined {
   const source = ts.createSourceFile(
     file.path,
     file.text,
@@ -27,21 +30,12 @@ function readTypeScript(file: CombinedSource) {
   }
 
   const syntax = new Set<number>();
-  const statements: StatementRange[][] = [];
   const lineAt = (position: number) =>
     source.getLineAndCharacterOfPosition(position).line + 1;
   function visit(node: ts.Node) {
     const skip = ts.isJSDoc(node) || node.kind === ts.SyntaxKind.EndOfFileToken;
     if (skip) {
       return;
-    }
-    const list = ts.isBlock(node) || ts.isSourceFile(node);
-    if (list) {
-      const siblings = node.statements.map((statement) => ({
-        start: lineAt(statement.getStart(source)),
-        end: lineAt(statement.end - 1),
-      }));
-      statements.push(siblings);
     }
     if (ts.isToken(node)) {
       const end = lineAt(node.end - 1);
@@ -55,7 +49,7 @@ function readTypeScript(file: CombinedSource) {
     }
   }
   visit(source);
-  return { syntax, statements };
+  return syntax;
 }
 
 function stripScssComments(text: string) {
@@ -75,49 +69,54 @@ function stripScssComments(text: string) {
   return chars.join("");
 }
 
-function analyseSource(file: CombinedSource): SourceAnalysis | undefined {
+/** Lines that are neither blank nor, by how they start, a comment. */
+function listCodeLines(lines: readonly string[]): Set<number> {
+  const syntax = new Set<number>();
+  lines.forEach((line, index) => {
+    const text = line.trim();
+    if (text && !COMMENT_START.test(text)) {
+      syntax.add(index + 1);
+    }
+  });
+  return syntax;
+}
+
+function readSyntax(
+  file: CombinedSource,
+  lines: readonly string[],
+): Set<number> {
   const { path, text } = file;
-  const lines = text.split("\n");
-  if (text.endsWith("\n")) {
+  try {
+    if (SCRIPT_PATH.test(path)) {
+      return readScriptSyntax(file) ?? listCodeLines(lines);
+    }
+    if (STYLE_PATH.test(path)) {
+      return listCodeLines(stripScssComments(text).split(LINE_BREAK));
+    }
+  } catch {
+    // A file the parser refuses is still quoted, and read line by line below.
+  }
+  return listCodeLines(lines);
+}
+
+function analyseSource(file: CombinedSource): SourceAnalysis {
+  const lines = file.text.split(LINE_BREAK);
+  if (file.text.endsWith("\n")) {
     lines.pop();
   }
-  if (path.endsWith(".md")) {
-    return { lines, syntax: new Set() };
-  }
-  try {
-    if (/\.tsx?$/u.test(path)) {
-      const analysis = readTypeScript(file);
-      return analysis ? { lines, ...analysis } : undefined;
-    }
-    let code: string;
-    if (path.endsWith(".json")) {
-      JSON.parse(text);
-      code = text;
-    } else if (path.endsWith(".scss")) {
-      code = stripScssComments(text);
-    } else {
-      return undefined;
-    }
-    const syntax = new Set<number>();
-    code.split("\n").forEach((line, index) => {
-      if (line.trim()) {
-        syntax.add(index + 1);
-      }
-    });
-    return { lines, syntax };
-  } catch {
-    return undefined;
-  }
+  const syntax = DOCUMENT_PATH.test(file.path)
+    ? new Set<number>()
+    : readSyntax(file, lines);
+  return { lines, syntax };
 }
 
 export function readSource(
-  context: EvidenceContext,
+  { analyses }: EvidenceContext,
   file: CombinedSource,
-): SourceAnalysis | undefined {
-  if (!context.analyses.has(file)) {
-    context.analyses.set(file, analyseSource(file));
-  }
-  return context.analyses.get(file);
+): SourceAnalysis {
+  const analysis = analyses.get(file) ?? analyseSource(file);
+  analyses.set(file, analysis);
+  return analysis;
 }
 
 export function classifyPassage(
@@ -126,7 +125,7 @@ export function classifyPassage(
   start: number,
   end: number,
 ): PassageKind {
-  if (path.endsWith(".md")) {
+  if (DOCUMENT_PATH.test(path)) {
     return PassageKinds.DOCUMENTATION;
   }
   for (let line = start; line <= end; line++) {
