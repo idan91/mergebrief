@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { makeCombinedResult } from "../../../test-utils/fixtures";
 import { CombinedExplanation } from ".";
@@ -9,19 +9,17 @@ const result = makeCombinedResult(
   "2026-12-20T12:00:00.000Z",
 );
 
-it("shows the headline, summary and outcomes before jumping to code", () => {
-  const jump = vi.fn();
-  render(<CombinedExplanation result={result} onReview={jump} />);
+it("shows the headline, the summary and a counted list of main changes", () => {
+  render(<CombinedExplanation result={result} />);
   expect(
     screen.getByRole("heading", { level: 2, name: result.answer.headline }),
   ).toBeTruthy();
   expect(screen.getByText(result.answer.summary)).toBeTruthy();
-  expect(screen.getByRole("article", { name: "Refresh" })).toBeTruthy();
+  const main = screen.getByRole("region", { name: "Main changes" });
+  const title = within(main).getByRole("heading", { level: 3 });
+  expect(title.nextElementSibling?.textContent).toBe("1");
+  expect(within(main).getByRole("article", { name: "Refresh" })).toBeTruthy();
   expect(screen.getByText("Poll sooner.")).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Continue to code review" }),
-  );
-  expect(jump).toHaveBeenCalledOnce();
 });
 
 it("opens with the area and reason of a newer answer", () => {
@@ -63,9 +61,6 @@ it("keeps revision hashes, counts and gap codes out of the reader", () => {
     />,
   );
   expect(container.textContent).not.toMatch(/[ab]{7}|invalid-related|outcome/);
-  expect(
-    screen.queryByRole("button", { name: "Continue to code review" }),
-  ).toBeNull();
 });
 
 it("says how many changes were left out and drops an empty summary", () => {
@@ -99,7 +94,9 @@ it("toggles snippets and recovers when code is unavailable", () => {
   fireEvent.click(all);
   expect(all.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText("poll();")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Hide snippet" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Snippet", expanded: true }),
+  );
   expect(screen.queryByText("poll();")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View code" }));
   expect(screen.getByText(/could not be matched/)).toBeTruthy();

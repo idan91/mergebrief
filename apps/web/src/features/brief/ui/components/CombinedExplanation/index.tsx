@@ -9,22 +9,17 @@ import {
 } from "types/combined";
 import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
-import { useMemo, useLayoutEffect, type ReactNode } from "react";
+import { useId, useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ButtonVariants } from "@web/components/Button";
-import { Icon } from "@web/components/Icon";
-import {
-  IconNames,
-  IconRotations,
-  IconSizes,
-} from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CombinedOutcomeView } from "../CombinedOutcome";
 import { locateTerms } from "../TermText/utils";
 import { FlowDiagram } from "./FlowDiagram";
 import { OpeningFacts } from "./OpeningFacts";
+import { SectionHeading } from "./SectionHeading";
 import { ShortenedFiles } from "./ShortenedFiles";
 import { SmallerChanges } from "./SmallerChanges";
+import { SnippetSwitch } from "./SnippetSwitch";
 import { buildHeadingId, showHeading } from "./utils";
 import styles from "./CombinedExplanation.module.scss";
 
@@ -43,7 +38,6 @@ export interface CombinedExplanationProps {
     change: CombinedOutcome | CombinedSmallerChange,
   ) => boolean;
   hasDraft?: (passage: CombinedPassage) => boolean;
-  onReview?: (() => void) | undefined;
 }
 
 export function CombinedExplanation({
@@ -57,9 +51,9 @@ export function CombinedExplanation({
   renderPictures,
   onOpen,
   hasDraft,
-  onReview,
 }: CombinedExplanationProps) {
   const { t } = useTranslation();
+  const mainId = useId();
   const { answer } = result;
   const snippets = useSnippets(answer.outcomes);
   const terms = useMemo(() => locateTerms(answer), [answer]);
@@ -86,18 +80,6 @@ export function CombinedExplanation({
       className={styles["explanation"]}
       data-repeats-lede={repeats || undefined}
     >
-      <div className={styles["toolbar"]}>
-        <Button
-          variant={ButtonVariants.GHOST}
-          role="switch"
-          tabIndex={0}
-          aria-checked={snippets.all}
-          onClick={snippets.toggleAll}
-        >
-          {t("brief.outcome.showAll")}
-          <span aria-hidden="true" className={styles["track"]} />
-        </Button>
-      </div>
       <h2>
         <InlineCodeText text={answer.headline} />
       </h2>
@@ -114,59 +96,52 @@ export function CombinedExplanation({
         onShowIntentCheck={onShowIntentCheck}
       />
       {answer.flow ? <FlowDiagram flow={answer.flow} /> : null}
-      <div className={styles["outcomes"]}>
-        {answer.outcomes.map((outcome) => {
-          const headingId = buildHeadingId(result.id, outcome.id);
-          const { visual } = outcome;
-          const pictures =
-            visual?.kind === CombinedVisualKinds.PICTURES
-              ? renderPictures?.(visual)
-              : undefined;
-          return (
-            <CombinedOutcomeView
-              key={outcome.id}
-              headingId={headingId}
-              outcome={outcome}
-              terms={terms}
-              pictures={pictures}
-              expanded={snippets.expanded.has(outcome.id)}
-              onToggle={() => snippets.toggle(outcome.id)}
-              hasDraft={hasDraft}
-              save={renderSave?.(outcome.id, headingId)}
-              warnings={renderWarnings?.(outcome.id)}
-              onOpenCode={(passage) => onOpen?.(passage, outcome) ?? false}
-            />
-          );
-        })}
-        {answer.smaller ? (
-          <SmallerChanges
-            changes={answer.smaller}
-            terms={terms}
-            onOpenCode={(change) => onOpen?.(change.passage, change) ?? false}
-          />
-        ) : null}
-      </div>
-      {omitted || answer.shortened || onReview ? (
-        <div className={styles["footer"]}>
-          <div className={styles["notes"]}>
-            {omitted ? <p>{omitted}</p> : null}
-            {answer.shortened ? (
-              <ShortenedFiles paths={answer.shortened} />
-            ) : null}
-          </div>
-          {onReview ? (
-            <Button
-              className={styles["continue"]}
-              variant={ButtonVariants.GHOST}
-              onClick={onReview}
-            >
-              {t("combined.explanation.continue")}
-              <Icon
-                name={IconNames.ARROW_UP}
-                rotation={IconRotations.HALF}
-                size={IconSizes.MD}
+      <section className={styles["main"]} aria-labelledby={mainId}>
+        <SectionHeading
+          id={mainId}
+          title={t("combined.explanation.main")}
+          count={answer.outcomes.length}
+        >
+          <SnippetSwitch checked={snippets.all} onToggle={snippets.toggleAll} />
+        </SectionHeading>
+        <div className={styles["outcomes"]}>
+          {answer.outcomes.map((outcome) => {
+            const headingId = buildHeadingId(result.id, outcome.id);
+            const { visual } = outcome;
+            const pictures =
+              visual?.kind === CombinedVisualKinds.PICTURES
+                ? renderPictures?.(visual)
+                : undefined;
+            return (
+              <CombinedOutcomeView
+                key={outcome.id}
+                headingId={headingId}
+                outcome={outcome}
+                terms={terms}
+                pictures={pictures}
+                expanded={snippets.expanded.has(outcome.id)}
+                onToggle={() => snippets.toggle(outcome.id)}
+                hasDraft={hasDraft}
+                save={renderSave?.(outcome.id, headingId)}
+                warnings={renderWarnings?.(outcome.id)}
+                onOpenCode={(passage) => onOpen?.(passage, outcome) ?? false}
               />
-            </Button>
+            );
+          })}
+        </div>
+      </section>
+      {answer.smaller ? (
+        <SmallerChanges
+          changes={answer.smaller}
+          terms={terms}
+          onOpenCode={(change) => onOpen?.(change.passage, change) ?? false}
+        />
+      ) : null}
+      {omitted || answer.shortened ? (
+        <div className={styles["notes"]}>
+          {omitted ? <p>{omitted}</p> : null}
+          {answer.shortened ? (
+            <ShortenedFiles paths={answer.shortened} />
           ) : null}
         </div>
       ) : null}

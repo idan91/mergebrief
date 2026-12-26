@@ -98,12 +98,11 @@ It opens with up to five facts:
 
 A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. When the main change is a new order of steps between parts of a system, the explanation also gets one diagram of them, with the new and changed steps marked.
 
-Each main change then has a short text and, where it helps, a **How it works** line that opens on a click and a small comparison, list, table or order of steps. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one line each with a link to the code. Check it against the code before relying on it:
+Each main change then has a short text and, where it helps, a small comparison, list, table or order of steps. **How it works** opens a line on how the code does it. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one row each with a link to the code; on a phone, tap a row to open it. Check it against the code before relying on it:
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
-2. Click **View code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
-3. A line at the end counts the changes left out because they could not be tied to the code. Another names the generated files whose contents the explanation did not read. Open those in the diff if you need to check them.
-4. Click **Continue to code review** to go to the first chunk.
+2. Click a link beside **In the code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
+3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the generated files whose contents the explanation did not read; click it for their names. Open those in the diff if you need to check them.
 
 An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 

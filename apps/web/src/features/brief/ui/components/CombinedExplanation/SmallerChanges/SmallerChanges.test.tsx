@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CombinedSmallerChange } from "types/combined";
 
 import { makeCombinedResult } from "../../../../test-utils/fixtures";
@@ -25,6 +25,8 @@ function getLink(name: string) {
 }
 
 describe("SmallerChanges", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("lists each change with a link to its code", () => {
     const open = vi.fn(() => true);
     render(<SmallerChanges changes={CHANGES} onOpenCode={open} />);
@@ -36,6 +38,23 @@ describe("SmallerChanges", () => {
     ]);
     fireEvent.click(getLink("Option name"));
     expect(open).toHaveBeenCalledExactlyOnceWith(CHANGES[1]);
+  });
+
+  it("folds each row to its title on a phone", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    render(<SmallerChanges changes={CHANGES} onOpenCode={() => true} />);
+    const row = getLink("Shorter wait");
+    const detail = document.getElementById(row.getAttribute("aria-controls")!);
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(detail?.hidden).toBe(true);
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(detail?.hidden).toBe(false);
+    expect(detail?.textContent).toBe("Two seconds, not five.View code");
   });
 
   it("says so when the code is not in the diff below", () => {

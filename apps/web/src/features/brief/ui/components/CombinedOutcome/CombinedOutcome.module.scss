@@ -1,5 +1,4 @@
 @use "functions";
-@use "mixins";
 
 $two-column-width: functions.to-rem(860px);
 
@@ -7,13 +6,9 @@ $two-column-width: functions.to-rem(860px);
   .outcome {
     container-type: inline-size;
     min-inline-size: 0;
-    padding-block: calc(var(--space-6) + var(--space-2));
+    padding-block: var(--space-6);
     border-block-start: 1px solid var(--color-line);
     overflow-wrap: anywhere;
-
-    @include mixins.for-phone {
-      padding-block: var(--space-6);
-    }
   }
 
   .row {
@@ -36,24 +31,20 @@ $two-column-width: functions.to-rem(860px);
   .answer {
     min-inline-size: 0;
 
-    h3 {
-      font-size: var(--font-size-overview-title);
+    h4 {
+      font-size: var(--font-size-4);
       font-weight: 600;
-      letter-spacing: -0.015em;
-      line-height: var(--line-height-group-title);
+      letter-spacing: -0.01em;
+      line-height: var(--line-height-compact);
       text-wrap: balance;
       scroll-margin-block-start: calc(
         var(--sticky-stack-h, 0px) + var(--space-4)
       );
-
-      @include mixins.for-phone {
-        font-size: var(--font-size-5);
-      }
     }
 
     > p {
       max-inline-size: 65ch;
-      margin-block-start: var(--space-2-5);
+      margin-block-start: var(--space-2);
       color: var(--color-text-soft);
       font-size: var(--font-size-overview-body);
       line-height: var(--line-height-body);

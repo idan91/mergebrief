@@ -8,7 +8,6 @@ import {
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { TermText } from "../TermText";
 import type { TermUses } from "../TermText/types";
-import { HowItWorks } from "./HowItWorks";
 import { OutcomeEvidence } from "./OutcomeEvidence";
 import { OutcomeVisual } from "./OutcomeVisual";
 import styles from "./CombinedOutcome.module.scss";
@@ -48,26 +47,19 @@ export function CombinedOutcomeView({
     <article className={styles["outcome"]} aria-labelledby={heading}>
       <div className={styles["row"]}>
         <div className={styles["answer"]}>
-          <h3 id={heading} tabIndex={-1}>
+          <h4 id={heading} tabIndex={-1}>
             <InlineCodeText text={outcome.title} />
-          </h3>
+          </h4>
           <p>
             <TermText text={outcome.explanation} uses={terms} />
           </p>
-          {outcome.how ? (
-            <HowItWorks
-              headingId={heading}
-              key={outcome.how}
-              terms={terms}
-              text={outcome.how}
-            />
-          ) : null}
           <OutcomeEvidence
             warnings={warnings}
             save={save}
             key={evidenceKey}
             headingId={heading}
             outcome={outcome}
+            terms={terms}
             expanded={expanded}
             hasDraft={hasDraft}
             onToggle={onToggle}
