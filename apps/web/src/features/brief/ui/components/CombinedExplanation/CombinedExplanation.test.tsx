@@ -40,3 +40,15 @@ it("keeps eight featured outcomes and reports gaps before expansion", () => {
   );
   expect(screen.queryByRole("button", { name: "Code review" })).toBeNull();
 });
+
+it("toggles snippets and recovers when code is unavailable", () => {
+  render(<CombinedExplanation result={result} />);
+  expect(screen.queryByText("poll();")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show snippets" }));
+  expect(screen.getByText("poll();")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Hide snippet" }));
+  expect(screen.queryByText("poll();")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View code" }));
+  expect(screen.getByText(/exact range is unavailable/)).toBeTruthy();
+  expect(screen.getByText("poll();")).toBeTruthy();
+});

@@ -28,6 +28,10 @@ import { FocusShortcuts } from "./FocusShortcuts";
 import { LargeTitle } from "./LargeTitle";
 import { DiffTimeoutNotice } from "../DiffTimeoutNotice";
 import { LineLinkNotice } from "./LineLinkNotice";
+import {
+  resolvePassage,
+  hasPassageDraft,
+} from "../CombinedExplanation/passage-target";
 import { CombinedExplanation } from "../CombinedExplanation";
 import { CombinedPanel } from "../../../combined/CombinedPanel";
 import { Masthead } from "./Masthead";
@@ -160,6 +164,7 @@ function BriefViewContent(props: BriefViewProps) {
     cardTrack,
     conversationPlan,
     expansionSource,
+    openPassage,
     lineLinkMissed,
     dismissLineLinkMiss,
     shareChunk,
@@ -429,6 +434,39 @@ function BriefViewContent(props: BriefViewProps) {
                               key={result.id}
                               result={result}
                               summary={brief.summary}
+                              onOpen={(passage) => {
+                                const target = resolvePassage(
+                                  session.readingOrderedChunks,
+                                  combinedScope,
+                                  result,
+                                  passage,
+                                );
+                                return (
+                                  target !== undefined && openPassage(target)
+                                );
+                              }}
+                              hasDraft={(passage) => {
+                                if (
+                                  !session.reviewComments.length ||
+                                  !props.review?.session
+                                ) {
+                                  return false;
+                                }
+                                const target = resolvePassage(
+                                  session.readingOrderedChunks,
+                                  combinedScope,
+                                  result,
+                                  passage,
+                                );
+                                return (
+                                  target !== undefined &&
+                                  hasPassageDraft(
+                                    session.reviewComments,
+                                    passage,
+                                    target,
+                                  )
+                                );
+                              }}
                               onReview={openReview}
                             />
                           )}

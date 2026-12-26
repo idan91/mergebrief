@@ -49,6 +49,7 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
   const shareChunk = useChunkShare(t, addressHandle, flow.flowStore);
 
   return {
+    openPassage: lineLinkScroll.scrollToLine,
     lineLinkMissed: lineLinkScroll.missed,
     dismissLineLinkMiss: lineLinkScroll.dismissMiss,
     shareChunk,

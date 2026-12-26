@@ -5,12 +5,16 @@ import type { CombinedOutcome, CombinedPassage } from "types/combined";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { OutcomeDiagram } from "./OutcomeDiagram";
 import type { OutcomeComparison, OutcomeRelationship } from "./types";
+import { OutcomeEvidence } from "./OutcomeEvidence";
 import { OutcomeExample } from "./OutcomeExample";
 import styles from "./CombinedOutcome.module.scss";
 
 export interface CombinedOutcomeViewProps {
   outcome: CombinedOutcome;
-  onOpenCode?: (passage: CombinedPassage) => void;
+  expanded: boolean;
+  onToggle: () => void;
+  onOpenCode: (passage: CombinedPassage) => boolean | void;
+  hasDraft?: ((passage: CombinedPassage) => boolean) | undefined;
   planActions?: ReactNode;
   examples?: readonly OutcomeComparison[];
   /** Only provide a verified relationship with authorised passages at this revision. */
@@ -19,6 +23,9 @@ export interface CombinedOutcomeViewProps {
 
 export function CombinedOutcomeView({
   outcome,
+  expanded,
+  onToggle,
+  hasDraft,
   onOpenCode,
   planActions,
   examples,
@@ -34,7 +41,7 @@ export function CombinedOutcomeView({
         ...supplementary,
       ]
     : supplementary;
-  const showDiagram = diagram && onOpenCode && diagram.steps.length > 1;
+  const showDiagram = diagram && diagram.steps.length > 1;
   const showSupplement = comparisons.length > 0 || showDiagram;
   const gapCount = outcome.gaps.length;
 
@@ -69,6 +76,15 @@ export function CombinedOutcomeView({
           </div>
         ) : null}
       </div>
+      <OutcomeEvidence
+        key={evidenceKey}
+        headingId={heading}
+        outcome={outcome}
+        expanded={expanded}
+        hasDraft={hasDraft}
+        onToggle={onToggle}
+        onOpenCode={onOpenCode}
+      />
       {planActions}
     </article>
   );

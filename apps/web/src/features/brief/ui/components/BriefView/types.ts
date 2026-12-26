@@ -559,6 +559,7 @@ export interface UseAddressSyncInput {
 }
 
 export interface AddressSync {
+  openPassage: (target: LineLinkTarget) => boolean;
   lineLinkMissed: boolean;
   dismissLineLinkMiss: () => void;
   shareChunk: ChunkShare;

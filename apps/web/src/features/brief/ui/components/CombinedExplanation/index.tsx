@@ -1,4 +1,6 @@
 import { splitBriefSummary } from "brief-core/sanitized-markdown";
+import type { CombinedPassage } from "types/combined";
+import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,16 +13,21 @@ import styles from "./CombinedExplanation.module.scss";
 export interface CombinedExplanationProps {
   result: CombinedResult;
   summary?: string;
+  onOpen?: (passage: CombinedPassage) => boolean;
+  hasDraft?: (passage: CombinedPassage) => boolean;
   onReview?: (() => void) | undefined;
 }
 
 export function CombinedExplanation({
   result,
   summary,
+  onOpen,
+  hasDraft,
   onReview,
 }: CombinedExplanationProps) {
   const { t } = useTranslation();
   const { answer } = result;
+  const snippets = useSnippets(answer.outcomes);
   const lede = useMemo(
     () => summary && splitBriefSummary(summary).lede,
     [summary],
@@ -44,6 +51,11 @@ export function CombinedExplanation({
             head: result.headSha.slice(0, SHORT_SHA_LENGTH),
           })}
         </span>
+        <Button onClick={snippets.toggleAll}>
+          {snippets.all
+            ? t("brief.outcome.hideAll")
+            : t("brief.outcome.showAll")}
+        </Button>
         {onReview ? (
           <Button onClick={onReview}>{t("combined.explanation.review")}</Button>
         ) : null}
@@ -76,7 +88,14 @@ export function CombinedExplanation({
         </ul>
       </details>
       {answer.outcomes.map((outcome) => (
-        <CombinedOutcomeView key={outcome.id} outcome={outcome} />
+        <CombinedOutcomeView
+          key={outcome.id}
+          outcome={outcome}
+          expanded={snippets.expanded.has(outcome.id)}
+          onToggle={() => snippets.toggle(outcome.id)}
+          hasDraft={hasDraft}
+          onOpenCode={(passage) => onOpen?.(passage) ?? false}
+        />
       ))}
     </section>
   );

@@ -171,6 +171,9 @@ export type Catalog = typeof en & {
       gap_other: "{{count}} related passages are unavailable.";
       example: "Example · {{condition}}";
       comparisonFor: "Comparison for {{title}}";
+      evidenceFor: "Evidence for {{title}}";
+      choice: "{{role}} · {{position}} of {{total}} · {{description}}";
+      description: "{{side}} · {{kind}} · {{path}}:{{range}}";
     };
     header: (typeof en)["brief"]["header"] & {
       ariaLabelSubmitReview_one: "Submit review, {{count}} draft comment";
