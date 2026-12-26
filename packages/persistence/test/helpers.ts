@@ -25,6 +25,7 @@ import {
   type TenantContext,
   type InboxFilters,
   type InboxListInput,
+  type UtcDay,
 } from "../src/index";
 import {
   InboxArchivedFilters,
@@ -570,5 +571,20 @@ export function captureLogLines(): CapturedLog {
         }
         return parsed;
       }),
+  };
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * A spend window a day wide on each side of now, so a run that crosses
+ * midnight keeps its attempts inside it.
+ */
+export function makeDayAroundNow(): UtcDay {
+  const now = Date.now();
+  return {
+    from: new Date(now - MS_PER_DAY),
+    to: new Date(now + MS_PER_DAY),
+    label: "around-now",
   };
 }

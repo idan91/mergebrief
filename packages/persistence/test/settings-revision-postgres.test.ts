@@ -10,7 +10,6 @@ import {
   createArtifactStore,
   createGenerationProjection,
   createTenantRepository,
-  utcDayBounds,
 } from "../src/index";
 import { readTestPostgresUrl, TEST_RUN_MODEL } from "../src/testing";
 import { PrStates } from "types/pull-requests";
@@ -18,6 +17,7 @@ import {
   connectMigrated,
   deleteTenantRows,
   makeBriefTarget,
+  makeDayAroundNow,
   makeFixture,
   registerOwnPostgres,
 } from "./helpers";
@@ -25,7 +25,7 @@ import {
 const databaseUrl = readTestPostgresUrl(process.env);
 const own = registerOwnPostgres(databaseUrl);
 const LEASE_MS = 120_000;
-const DAY = utcDayBounds(new Date());
+const DAY = makeDayAroundNow();
 /** Past what a 32-bit column holds. */
 const WIDE_REVISION = 5_000_000_000n;
 
