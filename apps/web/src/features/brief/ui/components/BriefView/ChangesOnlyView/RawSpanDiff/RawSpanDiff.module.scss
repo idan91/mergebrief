@@ -61,6 +61,17 @@
     cursor: pointer;
   }
 
+  /* Tracks a row of DiffRows: find scrolls to a match in this text, and the
+     table that replaces it must put that line at the same height. */
+  .closedText {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-reading);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .meta {
     color: var(--color-text-3);
     font-size: var(--font-size-2);
