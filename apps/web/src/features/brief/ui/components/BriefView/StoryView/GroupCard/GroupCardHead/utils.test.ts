@@ -31,3 +31,36 @@ it.each([
     expect(currentTarget.scrollIntoView).toHaveBeenCalledTimes(calls);
   },
 );
+
+it("keeps keyboard focus above the bar after the group window mounts", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) =>
+    frames.push(next),
+  );
+  const currentTarget = document.createElement("div");
+  const target = document.createElement("button");
+  currentTarget.append(target);
+  document.body.append(currentTarget);
+  currentTarget.scrollIntoView = vi.fn();
+  const position = vi.spyOn(currentTarget, "getBoundingClientRect");
+  position
+    .mockReturnValueOnce(new DOMRect(0, 760))
+    .mockReturnValue(new DOMRect(0, 1100));
+  target.focus();
+  vi.spyOn(target, "matches").mockReturnValue(true);
+  try {
+    revealGroupMeta({ currentTarget, target });
+    frames.shift()?.(0);
+    frames.shift()?.(16);
+    expect(currentTarget.scrollIntoView).toHaveBeenCalledTimes(2);
+
+    revealGroupMeta({ currentTarget, target });
+    target.blur();
+    frames.shift()?.(32);
+    frames.shift()?.(48);
+    expect(currentTarget.scrollIntoView).toHaveBeenCalledTimes(3);
+  } finally {
+    currentTarget.remove();
+  }
+});

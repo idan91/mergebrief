@@ -11,7 +11,7 @@ import {
   type ResolveProfileInput,
   type StoredProfile,
 } from "../profile/config";
-import type { ProfileCache } from "../profile/read-revisions";
+import type { ProfileCache } from "../profile/cache-records";
 import { resolveRepoId } from "../profile/repos";
 import { recordServerVersion } from "../version";
 import type {

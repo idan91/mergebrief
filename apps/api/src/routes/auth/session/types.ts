@@ -32,6 +32,7 @@ export interface AuthDeps {
 /** The slice of app deps the auth surface needs. `AppDeps` satisfies it. */
 export interface AuthRouteDeps {
   readonly handle: AppDatabase;
+  readonly reviewDispatchEnabled?: boolean;
   readonly auth: AuthDeps;
   /**
    * The URL fallback token's Connection, opened per call for its owner only.

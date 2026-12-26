@@ -31,9 +31,17 @@ export function useFocusTrap(
     const first = nodes[0];
     const last = nodes[nodes.length - 1];
     const active = document.activeElement;
+    // A programmatically focused title can precede every tab stop.
+    const beforeFirst =
+      active &&
+      first &&
+      containerRef.current?.contains(active) &&
+      (active.compareDocumentPosition(first) &
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0;
     if (
       event.shiftKey &&
-      (active === first || active === containerRef.current)
+      (active === first || active === containerRef.current || beforeFirst)
     ) {
       event.preventDefault();
       last?.focus();

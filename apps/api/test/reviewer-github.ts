@@ -75,6 +75,7 @@ export function makeFakePullRequestInfo(
 }
 
 export interface FakePullRequestArrangement {
+  readonly info?: PullRequestInfo;
   readonly repoId: number;
   readonly prNumber?: number;
   /** The slug GitHub holds the PR under; the gate's verified slug by default. */
@@ -95,7 +96,9 @@ export function arrangeFakePullRequest(
     "/",
   );
   const pull: Mutable<FakePullRequest> = {
-    info: makeFakePullRequestInfo({ repoId: arrangement.repoId }),
+    info:
+      arrangement.info ??
+      makeFakePullRequestInfo({ repoId: arrangement.repoId }),
   };
   if (arrangement.conversation !== undefined) {
     pull.conversation = arrangement.conversation;

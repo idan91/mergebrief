@@ -328,3 +328,33 @@ test.describe("revision callouts", () => {
     await expect(triggers).toHaveCount(0);
   });
 });
+
+test("a direct thread leaves incompatible Focus and Changes by replace", async ({
+  page,
+}) => {
+  const id = FIXTURE_BRIEFED_ANCHOR_THREAD_ID;
+  await page.goto(
+    `${FIXTURE_ROUTE_REV2}&view=changes&compare=previous-brief&focus=true&l=c2&thread=${id}`,
+  );
+  await expectLandedOn(page, id);
+  await expect(page).not.toHaveURL(/[?&](?:focus=true|l=|view=changes)/);
+  await expect(page).toHaveURL(/compare=previous-brief/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/repos\//);
+});
+
+test("Back from an earlier revision restores the thread jump button", async ({
+  page,
+}) => {
+  await gotoSettledBrief(page, COMPARED_SPLIT);
+  await expandThread(page, FIXTURE_BRIEFED_ANCHOR_THREAD_ID);
+  const button = getJumpButton(page, FIXTURE_REV1_HEAD);
+  await button.focus();
+  const start = page.url();
+  await button.press("Enter");
+  await expectLandedOn(page, FIXTURE_BRIEFED_ANCHOR_THREAD_ID);
+  await page.goBack();
+  await expect(page).toHaveURL(start);
+  await expect(button).toBeFocused();
+  await expect(button).toBeInViewport();
+});

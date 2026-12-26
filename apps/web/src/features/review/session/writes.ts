@@ -56,6 +56,8 @@ const SessionWriteKinds: WriteKindTable<SessionWriteFailureKind> = {
   [ApiErrorCodes.DRAFT_LIMIT_REACHED]: SessionWriteFailureKinds.DRAFT_LIMIT,
   [ApiErrorCodes.SESSION_RECORD_LIMIT_REACHED]:
     SessionWriteFailureKinds.RECORD_LIMIT,
+  [ApiErrorCodes.SAVED_ITEM_CHANGED]:
+    SessionWriteFailureKinds.SAVED_ITEM_CHANGED,
   [ApiErrorCodes.DRAFT_ALREADY_PUBLISHED]:
     SessionWriteFailureKinds.ALREADY_PUBLISHED,
   [ApiErrorCodes.DRAFT_PUBLISH_PENDING]:
@@ -72,6 +74,8 @@ const SESSION_WRITE_FAILURE_KEYS = {
   [SessionWriteFailureKinds.FROZEN]: "review.writeError.frozen",
   [SessionWriteFailureKinds.DRAFT_LIMIT]: "review.writeError.draftLimit",
   [SessionWriteFailureKinds.RECORD_LIMIT]: "review.writeError.recordLimit",
+  [SessionWriteFailureKinds.SAVED_ITEM_CHANGED]:
+    "review.writeError.savedItemChanged",
   [SessionWriteFailureKinds.ALREADY_PUBLISHED]:
     "review.writeError.alreadyPublished",
   [SessionWriteFailureKinds.PUBLISH_PENDING]:
@@ -86,6 +90,7 @@ const SESSION_WRITE_FAILURE_KEYS = {
 
 /** Every session operation, one method each. */
 export interface SessionWrites {
+  readonly savedItemTarget?: SessionWriteTarget;
   setRead(chunkId: string, read: boolean): Promise<SessionWriteResult>;
   reclassify(
     groupId: string,
@@ -123,14 +128,19 @@ function resolveFailure(kind: SessionWriteFailureKind): SessionWriteFailure {
  * 2xx whose body will not read is the same indeterminate failure as a thrown
  * fetch: the reviewer is told, and the action stays available.
  */
-async function settleSessionWrite<Value>(
+export async function settleSessionWrite<Value>(
   send: () => Promise<Value>,
+  classify?: (
+    error: unknown,
+    failure: SessionWriteFailure,
+  ) => SessionWriteFailure,
 ): Promise<SessionWriteResult<Value>> {
   try {
     return { ok: true, value: await send() };
   } catch (error) {
     const kind = readFailureKind(error, SessionWriteKinds);
-    return { ok: false, failure: resolveFailure(kind) };
+    const failure = resolveFailure(kind);
+    return { ok: false, failure: classify?.(error, failure) ?? failure };
   }
 }
 
@@ -158,6 +168,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
   const query = { base: target.base, head: target.head };
 
   return {
+    savedItemTarget: target,
     setRead(chunkId, read) {
       const operation = read
         ? ProductActionIds.MARK_CHUNK_READ

@@ -106,6 +106,18 @@ export const RiskSurfaceAttributes = {
 } as const;
 
 /**
+ * Floor risk attributes: a repository's policy can neither suppress nor
+ * de-emphasize one, and a file that carries one is never shortened.
+ */
+export const FLOOR_ATTRIBUTES = [
+  RiskSurfaceAttributes.TOUCHES_AUTH,
+  RiskSurfaceAttributes.REMOVES_VALIDATION,
+  RiskSurfaceAttributes.RELAXES_PERMISSIONS,
+  RiskSurfaceAttributes.ADDS_SECRET,
+  RiskSurfaceAttributes.CHANGES_PACKAGE_SOURCE,
+] as const;
+
+/**
  * Custom-attribute names double as json_schema enum tokens and prompt text,
  * so their charset is a security control, not a style preference: kebab-case
  * identifiers only, ≤ 50 chars. `repo-config` enforces the same shape at the

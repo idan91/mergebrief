@@ -67,6 +67,7 @@ export function useSidebarState(
   band: ViewportBand,
   visible: boolean,
   briefId: string,
+  compact = false,
 ): SidebarState {
   // Both first renders read the cookie, so the server draws the sidebar the
   // way the reader left it and hydration agrees with it.
@@ -91,12 +92,19 @@ export function useSidebarState(
   const [lastBand, setLastBand] = useState(band);
   const [lastVisible, setLastVisible] = useState(visible);
   const [sheetClosedByBrief, setSheetClosedByBrief] = useState(false);
-  const narrow = band === ViewportBands.NARROW;
+  // Changes borrows the compact controls without changing the Full brief layout.
+  const [lastCompact, setLastCompact] = useState(compact);
+  const [compactTab, setCompactTab] = useState<SidebarTab>();
+  const temporary = compact || band === ViewportBands.NARROW;
   const sheetOpen = sheetOpenFor === briefId;
 
   // Crossing the breakpoint, or the sidebar leaving and returning, starts
   // from a closed sheet: a modal never reopens on its own.
-  if (lastBand !== band || lastVisible !== visible) {
+  const layoutChanged =
+    lastBand !== band || lastVisible !== visible || lastCompact !== compact;
+  if (layoutChanged) {
+    setLastCompact(compact);
+    setCompactTab(undefined);
     setLastBand(band);
     setLastVisible(visible);
     setSheetOpenFor(undefined);
@@ -141,7 +149,7 @@ export function useSidebarState(
 
   const setExpanded = useCallback(
     (expanded: boolean, instantly = false) => {
-      if (narrow) {
+      if (temporary) {
         setSheetOpenFor(expanded ? briefId : undefined);
         return;
       }
@@ -149,10 +157,10 @@ export function useSidebarState(
       setSliding(motionReady && !instantly && !prefersReducedMotion());
       update({ expanded });
     },
-    [briefId, motionReady, narrow, update],
+    [briefId, motionReady, temporary, update],
   );
 
-  const expanded = narrow ? sheetOpen : preference.expanded;
+  const expanded = temporary ? sheetOpen : preference.expanded;
 
   useEffect(() => {
     if (!sliding) {
@@ -166,8 +174,8 @@ export function useSidebarState(
   }, [expanded, sliding]);
 
   const readNextExpanded = useCallback(
-    () => !(narrow ? sheetOpen : latest.current.expanded),
-    [narrow, sheetOpen],
+    () => !(temporary ? sheetOpen : latest.current.expanded),
+    [temporary, sheetOpen],
   );
   const toggle = useCallback(
     () => setExpanded(readNextExpanded()),
@@ -204,13 +212,13 @@ export function useSidebarState(
     expanded,
     panelShown,
     slide: sliding ? slideDirection : undefined,
-    tab: preference.tab,
+    tab: compactTab ?? preference.tab,
     toggle,
     toggleInstantly,
     expand,
     collapse,
     collapseInstantly,
-    selectTab,
+    selectTab: compact ? setCompactTab : selectTab,
     requestRevisionRefocus,
     takeRevisionRefocus,
   };
