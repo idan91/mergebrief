@@ -114,12 +114,7 @@ async function receiveMessage(data: unknown): Promise<void> {
   self.postMessage(reply);
 }
 
-/**
- * `undefined` where the reader has already scrolled past this chunk. The
- * queue is FIFO and tokenizing is synchronous, so without the yield below a
- * cancel posted during a long chunk could not be read until after the next
- * one had already been tokenized.
- */
+/** `undefined` where the reader has already scrolled past this chunk. */
 async function shapeTokenizeReply(
   request: TokenizeRequest,
 ): Promise<WorkerReply | undefined> {
@@ -136,16 +131,18 @@ async function shapeTokenizeReply(
 async function runTokenize(
   request: TokenizeRequest,
 ): Promise<WorkerReply | undefined> {
-  await drainMessageQueue();
-  if (readCancelled(request.requestId)) {
-    return undefined;
-  }
-
   const highlighter = await loadHighlighterForGrammar(request.grammar);
   if (highlighter === undefined) {
     return shapeFailure(request, TokenFailureReasons.GRAMMAR_LOAD);
   }
 
+  return runInTurn(() => tokenizeRequest(highlighter, request));
+}
+
+function tokenizeRequest(
+  highlighter: HighlighterCore,
+  request: TokenizeRequest,
+): WorkerReply | undefined {
   if (readCancelled(request.requestId)) {
     return undefined;
   }
@@ -235,9 +232,27 @@ function readPruneFloor(requestId: number): number {
   return lowest ?? requestId + 1;
 }
 
+let lastJob: Promise<unknown> = Promise.resolve();
+
+// Tokenizing is synchronous, so each job starts in a task of its own, queued
+// once the one before it is done: cancels that arrived meanwhile are read first.
+function runInTurn<Outcome>(job: () => Outcome): Promise<Outcome> {
+  const turn = lastJob.then(drainMessageQueue).then(job);
+  lastJob = turn;
+
+  return turn;
+}
+
+// A port, not a timer: browsers hold chained timers back 4 ms each.
 function drainMessageQueue(): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, 0);
+    const { port1, port2 } = new MessageChannel();
+    port1.addEventListener("message", () => {
+      port1.close();
+      resolve();
+    });
+    port1.start();
+    port2.postMessage(undefined);
   });
 }
 

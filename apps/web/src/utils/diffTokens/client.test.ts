@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getDiffTokenWorker,
+  hasWorkerAnswered,
   planBriefGrammars,
   requestChunkTokens,
   requestSnippetTokens,
@@ -144,6 +145,26 @@ describe("warmDiffTokenWorker", () => {
         grammars: [GrammarNames.TYPESCRIPT],
       },
     ]);
+  });
+});
+
+describe("hasWorkerAnswered", () => {
+  it("reads false until the first reply, whatever has been posted", async () => {
+    warmDiffTokenWorker("brief-a", [GrammarNames.TYPESCRIPT]);
+    const handle = requestChunkTokens(makeRequest());
+
+    expect(hasWorkerAnswered()).toBe(false);
+    deliverReply(makeTokensReply(readSentRequestId(1)));
+    await handle.promise;
+
+    expect(hasWorkerAnswered()).toBe(true);
+  });
+
+  it("stays false when the worker fails before it answers", () => {
+    requestChunkTokens(makeRequest());
+    readWorker().listeners.get("error")?.(undefined);
+
+    expect(hasWorkerAnswered()).toBe(false);
   });
 });
 

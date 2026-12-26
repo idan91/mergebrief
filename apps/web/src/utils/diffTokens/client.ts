@@ -72,6 +72,7 @@ const recordsByRequest = new Map<number, ChunkRequestRecord>();
 
 let workerHandle: DiffTokenWorkerHandle;
 let workerFailed = false;
+let workerAnswered = false;
 let currentBriefKey: string | undefined;
 let nextRequestId = 0;
 
@@ -88,6 +89,11 @@ let nextRequestId = 0;
  */
 export function canTokenizeChunks(): boolean {
   return typeof Worker !== "undefined" && !workerFailed;
+}
+
+/** False until the page's first reply, which waits for the engine and a grammar to load. */
+export function hasWorkerAnswered(): boolean {
+  return workerAnswered;
 }
 
 export function getDiffTokenWorker(): DiffTokenWorkerHandle {
@@ -234,6 +240,7 @@ export function resetDiffTokenWorker(): void {
   workerHandle?.terminate();
   workerHandle = undefined;
   workerFailed = false;
+  workerAnswered = false;
   currentBriefKey = undefined;
   settledResults.clear();
   recordsBySource.clear();
@@ -384,6 +391,7 @@ function receiveReply(data: unknown): void {
     return;
   }
 
+  workerAnswered = true;
   const record = recordsByRequest.get(envelope.data.requestId);
   if (record === undefined) {
     return;

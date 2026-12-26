@@ -72,12 +72,40 @@ function sendToWorker(message: unknown): void {
   scope?.listeners.get("message")?.({ data: message });
 }
 
+function sendTokenize(requestId: number): void {
+  sendToWorker({
+    kind: TokenMessageKinds.TOKENIZE,
+    requestId,
+    sourceId: `chunk-${String(requestId)}`,
+    grammar: GrammarNames.TYPESCRIPT,
+    mode: TokenizeModes.HUNK,
+    rows: TSX_ROWS,
+  });
+}
+
+/** Queues messages behind the running task, as the page's own posts are. */
+function queueToWorker(messages: readonly unknown[]): void {
+  const { port1, port2 } = new MessageChannel();
+  port1.addEventListener("message", () => {
+    port1.close();
+    messages.forEach((message) => {
+      sendToWorker(message);
+    });
+  });
+  port1.start();
+  port2.postMessage(undefined);
+}
+
 async function readOneReply(): Promise<unknown> {
   await vi.waitFor(() => {
     expect(sent).toHaveLength(1);
   });
 
   return sent[0];
+}
+
+function listRepliedIds(): number[] {
+  return sent.map((message) => workerReplySchema.parse(message).requestId);
 }
 
 type TokensByRow = TokensReply["tokensByRow"];
@@ -98,6 +126,7 @@ function readRowTokens(tokensByRow: TokensByRow, row: number): unknown {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   scope = undefined;
 });
 
@@ -174,6 +203,28 @@ describe("diff token worker", () => {
     const reply = workerReplySchema.parse(await readOneReply());
 
     expect(reply.requestId).toBe(5);
+  });
+
+  it("never colours queued chunks cancelled while the one before them ran", async () => {
+    await startWorkerModule();
+    const cancels = [2, 3].map((requestId) => ({
+      kind: TokenMessageKinds.CANCEL,
+      requestId,
+    }));
+    // The worker reads the clock as it starts a chunk.
+    vi.spyOn(performance, "now").mockImplementationOnce(() => {
+      queueToWorker(cancels);
+      return 0;
+    });
+
+    [1, 2, 3, 4].forEach((requestId) => {
+      sendTokenize(requestId);
+    });
+    await vi.waitFor(() => {
+      expect(listRepliedIds()).toContain(4);
+    });
+
+    expect(listRepliedIds()).toEqual([1, 4]);
   });
 
   it("serves the next request after a cancel that came too late", async () => {

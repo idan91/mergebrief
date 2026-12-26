@@ -13,13 +13,15 @@ import {
   type GrammarName,
 } from "@web/utils/diffTokens/types";
 
-const { requestChunkTokens, cancel } = vi.hoisted(() => ({
+const { hasWorkerAnswered, requestChunkTokens, cancel } = vi.hoisted(() => ({
+  hasWorkerAnswered: vi.fn(),
   requestChunkTokens: vi.fn(),
   cancel: vi.fn(),
 }));
 
 vi.mock("@web/utils/diffTokens/client", () => ({
   canTokenizeChunks: () => true,
+  hasWorkerAnswered,
   requestChunkTokens,
 }));
 
@@ -61,6 +63,7 @@ function makeReadyResult(): ChunkTokensResult {
 }
 
 beforeEach(() => {
+  hasWorkerAnswered.mockReturnValue(true);
   requestChunkTokens.mockReset();
   cancel.mockReset();
 });
