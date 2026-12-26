@@ -37,6 +37,7 @@ import {
 } from "./access/operator-token";
 import { createApp } from "./app";
 import { createBootLogger, exitOnConfigError, loadBootConfig } from "./boot";
+import { DATABASE_IDLE_TIMEOUT_MS } from "./boot/consts";
 import { loadEnvFiles } from "./boot/env-file";
 import { resolveLocalBriefsDir } from "./boot/local-briefs-dir";
 import { ExitCodes } from "./boot/types";
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
   const handle: AppDatabase = createDb(databaseUrl, {
     onError: (error) => logger.warn("postgres client error", { err: error }),
     maxConnections: boot.persistence.poolMax,
+    idleTimeoutMs: DATABASE_IDLE_TIMEOUT_MS,
   });
 
   // Before anything serves: the one copy of each moved key out of the file.
