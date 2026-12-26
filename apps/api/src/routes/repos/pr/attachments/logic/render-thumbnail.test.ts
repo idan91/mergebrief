@@ -1,3 +1,6 @@
+import { setTimeout as wait } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeNeverAbortingSignal } from "../../../../../../test/signals";
@@ -62,6 +65,28 @@ async function makePng(width = 800, height = 400): Promise<Uint8Array> {
   })
     .png()
     .toBuffer();
+}
+
+/** The body alone, as the attachment reads hand it on: nothing keeps its Response. */
+async function fetchBody(png: Uint8Array): Promise<ReadableStream<Uint8Array>> {
+  const encoded = Buffer.from(png).toString("base64");
+  const response = await fetch(`data:image/png;base64,${encoded}`);
+  if (response.body === null) {
+    throw new Error("the fetched image has no body");
+  }
+  return response.body;
+}
+
+async function collectGarbage(): Promise<void> {
+  setFlagsFromString("--expose-gc");
+  const collect: unknown = runInNewContext("gc");
+  if (typeof collect !== "function") {
+    throw new Error("this runtime cannot force a collection");
+  }
+  // The first turn lets the fetch's own references go, the second runs the cleanup.
+  await wait(20);
+  collect();
+  await wait(20);
 }
 
 describe("renderThumbnail", () => {
@@ -160,6 +185,24 @@ describe("renderThumbnail", () => {
     expect(await rendered).toEqual({ ok: false, error: { kind: "busy" } });
     expect(tracked.isCancelled()).toBe(true);
     held?.release();
+  });
+
+  it("reads an original whose response was collected while it waited", async () => {
+    const budget = makeBudget();
+    const held = await budget.resizeTurns.waitForTurn(
+      makeNeverAbortingSignal(),
+    );
+    const body = await fetchBody(await makePng());
+
+    const rendered = renderThumbnail(
+      budget,
+      makeOriginal(body),
+      makeNeverAbortingSignal(),
+    );
+    await collectGarbage();
+    held?.release();
+
+    expect(await rendered).toMatchObject({ ok: true });
   });
 
   it("fails an original that is no image and frees its turn", async () => {
