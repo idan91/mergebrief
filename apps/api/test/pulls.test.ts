@@ -8,6 +8,7 @@ import {
   type FakeGitHub,
 } from "github/testing";
 import {
+  type BriefWriteInput,
   createArtifactStore,
   createTenantRepository,
   createGenerationProjection,
@@ -31,6 +32,7 @@ import {
   setTestDraftDebounce,
   succeedTestRun,
 } from "persistence/testing";
+import { ExplanationModes } from "brief-core/explanation-policy";
 import { WaitReasons } from "contract";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -46,6 +48,7 @@ import {
   buildOperatorToken,
   createKeyProvider,
 } from "./fixtures";
+import { enableExplanation } from "./explanation/fixtures";
 import { spyPullRequestLookups } from "./pull-request-lookups";
 import {
   LISTED_REVIEWER_DEPS,
@@ -380,7 +383,17 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     headIndex: number,
     ctx: ScopeContext = OWNER_CTX,
   ): Promise<void> {
-    await createArtifactStore(harness.handle, ctx).briefs.write({
+    await createArtifactStore(harness.handle, ctx).briefs.write(
+      makeHeadBrief(pullRequestId, headSha, headIndex),
+    );
+  }
+
+  function makeHeadBrief(
+    pullRequestId: PullRequestRowId,
+    headSha: string,
+    headIndex: number,
+  ): BriefWriteInput {
+    return {
       pullRequestId,
       baseSha: "base-1",
       headSha,
@@ -392,8 +405,71 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       bodyVersion: STORED_BODY_VERSION,
       body: "{}",
       usedGroupIds: [],
-    });
+    };
   }
+
+  async function readMeta(cookie: string, prNumber: number): Promise<unknown> {
+    const res = await get(`/api/repos/${REPO_A}/pulls/${prNumber}`, cookie);
+    expect(res.status).toBe(200);
+    return res.json();
+  }
+
+  it("meta: keeps a brief to itself until its explanation is written", async () => {
+    stubGate();
+    const cookie = await signIn();
+    const { id } = await triggerPendingBrief(0);
+    await writeHeadBrief(id, "head-0", 1, CTX);
+    const { briefs } = createArtifactStore(harness.handle, CTX);
+    const held = await briefs.write({
+      ...makeHeadBrief(id, "head-1", 2),
+      opensInMs: 60_000,
+    });
+
+    const waiting = await readMeta(cookie, 7);
+    await briefs.open(id, held.id);
+    const opened = await readMeta(cookie, 7);
+
+    expect(waiting).toMatchObject({
+      headSha: "head-1",
+      headBriefStored: false,
+      briefAvailable: false,
+      revisions: [{ headSha: "head-0" }],
+    });
+    expect(opened).toMatchObject({
+      headBriefStored: true,
+      revisions: [{ headSha: "head-0" }, { headSha: "head-1" }],
+    });
+  });
+
+  it("meta: says every brief is explained only in automatic mode", async () => {
+    stubGate();
+    const cookie = await signIn();
+    await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
+    const repositories = [String(REPO_A)];
+
+    await enableExplanation(harness.handle, { repositories });
+    const onDemand = await readMeta(cookie, 7);
+    const mode = ExplanationModes.AUTOMATIC;
+    await enableExplanation(harness.handle, { repositories, mode });
+    const automatic = await readMeta(cookie, 7);
+
+    expect(onDemand).not.toHaveProperty("explainsEveryBrief");
+    expect(automatic).toMatchObject({ explainsEveryBrief: true });
+  });
+
+  it("meta: says nothing of the kind on a url row", async () => {
+    stubUrlWorld();
+    arrangeLiveHead(8, "head-1");
+    const cookie = await signIn();
+    const row = { ctx: OWNER_CTX, repoId: REPO_A, prNumber: 8 };
+    await seedPr(harness.handle, row);
+    await enableExplanation(harness.handle, {
+      repositories: [String(REPO_A)],
+      mode: ExplanationModes.AUTOMATIC,
+    });
+
+    expect(await readMeta(cookie, 8)).not.toHaveProperty("explainsEveryBrief");
+  });
 
   async function readBehind(cookie: string, prNumber = 8): Promise<unknown> {
     const res = await get(`/api/repos/${REPO_A}/pulls/${prNumber}`, cookie);

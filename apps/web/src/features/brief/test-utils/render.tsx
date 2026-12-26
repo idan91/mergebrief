@@ -87,6 +87,7 @@ function buildFixtureAddress(overrides: BriefViewOverrides): BriefAddress {
 function buildFixtureReview(overrides: BriefViewOverrides): ReviewCapability {
   return {
     submitReview: overrides.submitReview,
+    previewReview: overrides.previewReview,
     readOnly: overrides.readOnly,
     staleHead: overrides.staleHead ?? false,
     ownDraft: overrides.ownDraft,
@@ -117,6 +118,7 @@ function buildFixtureViewProps(
       livePrState: overrides.livePrState ?? FIXTURE_LIVE_STATE,
       authorLogin: overrides.authorLogin,
       repoId: overrides.repoId ?? FIXTURE_REPO_ID,
+      explanationScope: overrides.explanationScope,
       openComparison: overrides.openComparison ?? ignoreWrite,
       headerControls: overrides.headerControls,
       diffTimeout: overrides.diffTimeout,
@@ -146,6 +148,7 @@ function BriefViewOverFixture({
     brief: overrides.brief ?? briefFixture,
     briefId: overrides.briefId ?? briefSummaryFixture.id,
     fileRows: overrides.fileRows,
+    filePatches: overrides.filePatches,
     comparisonPlan: overrides.comparisonPlan,
     repoConfig: overrides.repoConfig,
     revisions: overrides.revisions,

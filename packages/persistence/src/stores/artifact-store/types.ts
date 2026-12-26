@@ -102,6 +102,8 @@ export interface BriefWriteInput extends Origin, BodyVersionStamp {
    * only for a writer that is not a run; the worker always stamps.
    */
   readonly settingsRevision?: bigint;
+  /** Hides the brief from readers for this long, or until `open`. Omit to show it at once. */
+  readonly opensInMs?: number;
 }
 
 export interface DeltaWriteInput extends Origin, BodyVersionStamp {
@@ -166,6 +168,8 @@ export interface ComparisonMarksWriteInput {
 
 export interface BriefStore {
   write(input: BriefWriteInput): Promise<BriefRow>;
+  /** Shows readers a brief written with `opensInMs` now. */
+  open(pullRequestId: PullRequestRowId, briefId: BriefRowId): Promise<void>;
   get(
     pullRequestId: PullRequestRowId,
     baseSha: string,
@@ -183,12 +187,18 @@ export interface BriefStore {
    * briefed head = the highest-index row whose head differs. Deliberately a
    * LEAN projection (key/index columns only, never `body`): the caller wants
    * span metadata, and a long-lived PR can hold many multi-hundred-KB bodies.
+   * It includes a brief that is not open yet; a reader's list is
+   * `listOpenForPullRequest`.
    */
   listForPullRequest(pullRequestId: PullRequestRowId): Promise<BriefSpanRow[]>;
+  /** `listForPullRequest` without a brief that is not open to readers yet. */
+  listOpenForPullRequest(
+    pullRequestId: PullRequestRowId,
+  ): Promise<BriefSpanRow[]>;
   /**
-   * The LATEST brief (highest `head_index`) per PR, batched for the list and
+   * The LATEST open brief (highest `head_index`) per PR, batched for the list and
    * PR-meta endpoints' "current span" derivation. Lean rows (never `body`);
-   * PRs with no brief are simply absent from the map.
+   * PRs with no open brief are simply absent from the map.
    */
   latestForPullRequests(
     pullRequestIds: readonly PullRequestRowId[],

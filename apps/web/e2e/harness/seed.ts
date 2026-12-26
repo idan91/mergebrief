@@ -4,7 +4,7 @@
 // `graphile_worker` schema is not this script's to install: the API installs
 // it at boot, which happens before any test can enqueue.
 import { createHash } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { ingestBriefDirectory, type IngestSummary } from "ingest-briefs";
 import { stageCommittedBriefs } from "ingest-briefs/testing";
@@ -39,6 +39,8 @@ import {
   INBOX_INSTALLATIONS,
   INBOX_ROWS,
   MEDIA_PR_NUMBER,
+  REVIEW_PULL,
+  REVIEW_REPO,
   InboxSeedStates,
   type InboxFixtureRow,
 } from "../fixtures/inbox";
@@ -55,6 +57,8 @@ import {
   E2E_SESSION_KEY,
   E2E_STATE_VIEWERS,
   FIXTURE_DIR,
+  REVIEW_PUSH_HEAD,
+  REVIEW_HEAD_PATH,
   type StateViewer,
 } from "./env";
 import { buildSeedBrief, MEDIA_REPO_CONFIG, SEED_ORIGIN } from "./seed-brief";
@@ -353,6 +357,22 @@ async function ingestFixtureBriefs(
   }
 }
 
+async function pushReviewRevision(handle: AppDatabase): Promise<void> {
+  const { installationId, repoId, prNumber, title } = REVIEW_PULL;
+  const ctx = resolveInstallationContext(installationId);
+  const tenant = createTenantRepository(handle, ctx);
+  const pull = await tenant.pullRequests.getByNumber(
+    brandRepo(repoId),
+    prNumber,
+  );
+  if (!pull) {
+    throw new Error("review fixture was not seeded");
+  }
+  const next = { id: pull.id, repoSlug: REVIEW_REPO.slug, prNumber, title };
+  await writeBrief(handle, ctx, next, REVIEW_PUSH_HEAD, 2);
+  await writeFile(REVIEW_HEAD_PATH, REVIEW_PUSH_HEAD);
+}
+
 async function main(): Promise<void> {
   const ensured = await ensureAppSchema(E2E_DATABASE_URL, {
     autoMigrate: true,
@@ -363,6 +383,11 @@ async function main(): Promise<void> {
 
   const handle = createDb(E2E_DATABASE_URL);
   try {
+    if (process.argv.includes("--push-review")) {
+      await pushReviewRevision(handle);
+      return;
+    }
+    await writeFile(REVIEW_HEAD_PATH, E2E_SEED_LATEST_HEAD);
     const owner = brandReviewer(E2E_OWNER_USER_ID);
     const repoId = BigInt(E2E_REPO_ID);
     if (!isRepoId(repoId)) {

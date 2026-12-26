@@ -2,6 +2,9 @@
 // RESULT KINDS the section renders inline, a 200 parses through the boundary
 // guard (route tests that seed the cache bypass it), and only a malformed 200
 // throws typed.
+import type { Equals } from "types/utils";
+import type { z } from "zod/v4";
+import type { sharedReviewsSchema, SharedReviews } from "../review/publication";
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../data/apiFetch";
@@ -13,10 +16,12 @@ vi.mock("../../data/apiFetch", async (importOriginal) => {
 
 import { apiFetch, ApiError } from "../../data/apiFetch";
 import {
+  buildSharedReviewsQueryOptions,
   buildConversationQueryOptions,
   buildMentionSuggestionsQueryOptions,
 } from "./queries";
 
+true satisfies Equals<z.output<typeof sharedReviewsSchema>, SharedReviews>;
 const apiFetchMock = vi.mocked(apiFetch);
 
 function run(): Promise<unknown> {
@@ -38,6 +43,35 @@ function emptyConversation(): unknown {
     hasMorePrComments: false,
   };
 }
+
+it("reads only public review fields for the selected span", async () => {
+  const options = buildSharedReviewsQueryOptions(
+    "42",
+    7,
+    "base",
+    "head",
+    "alice",
+  );
+  expect(options.queryKey).not.toEqual(
+    buildSharedReviewsQueryOptions("42", 7, "base", "head", "bob").queryKey,
+  );
+  const shared = {
+    reviewId: 5,
+    account: "sam",
+    head: "old",
+    body: "shared",
+    outcome: "approve",
+    comments: [{ filePath: "a.ts", body: "words" }],
+  };
+  apiFetchMock.mockResolvedValue(
+    Response.json({ reviews: [{ ...shared, privateNote: "never" }] }),
+  );
+  const read = options.queryFn as () => Promise<unknown>;
+  await expect(read()).resolves.toEqual({ reviews: [shared] });
+  expect(apiFetchMock.mock.calls.at(-1)?.[0]).toBe(
+    "/api/repos/42/pulls/7/reviews/shared?base=base&head=head",
+  );
+});
 
 describe("buildConversationQueryOptions queryFn", () => {
   it("parses a 200 into the ready conversation", async () => {

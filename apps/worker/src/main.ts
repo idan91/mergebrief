@@ -3,6 +3,10 @@
 // library modules stay env-INJECTED. A misconfigured worker must fail LOUDLY
 // at boot, never limp into draining jobs it cannot complete.
 import {
+  listRunnableProviders,
+  readProviderRouting,
+} from "generators/generator-settings";
+import {
   createBuiltInContextProviders,
   JiraTransports,
   NotionTransports,
@@ -48,10 +52,13 @@ import { prepareConnections } from "./connections/boot";
 import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
+import { createSettingsPushPolicy } from "./push-policy";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
 import {
+  openAutomaticReader,
+  openExplanationReader,
   createAppGitHubBinders,
   createGitHubPort,
   type UrlBoxAuthDeps,
@@ -62,6 +69,8 @@ import {
   createSyncEntryTask,
   type GenerateTaskDeps,
 } from "./task/generate";
+import { createBriefExplainer } from "./task/explanation-automatic";
+import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
@@ -235,21 +244,44 @@ async function main(): Promise<void> {
     }),
   };
   const settingsReader = createInstanceSettingsReader(settingsStore);
+  const connections = createConnectionSource({
+    store: connectionStore,
+    keyProvider,
+    fileGenerator: config.value.generator,
+    requestCheck: requestConnectionCheck,
+    log: logger,
+  });
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
-    connections: createConnectionSource({
-      store: connectionStore,
-      keyProvider,
-      fileGenerator: config.value.generator,
-      requestCheck: requestConnectionCheck,
-      log: logger,
-    }),
+    connections,
     envSecrets,
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
+  const explanationRoute = {
+    providerRouting: readProviderRouting(config.value.generator),
+    providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
+  };
+  const consumeExplanation = createExplanationConsumer({
+    route: explanationRoute,
+    subscription: { file: config.value.generator, env },
+    logger,
+    handle,
+    connections,
+    fetch,
+    secrets: envSecrets,
+    failureDir: FAILURE_DUMP_DIR,
+    authorize: (request, verifyInstallation) =>
+      openExplanationReader(
+        appClient,
+        urlBoxDeps,
+        request,
+        verifyInstallation,
+        logger,
+      ),
+  });
   const generateDeps: GenerateTaskDeps = {
     handle,
     runSettings,
@@ -261,6 +293,16 @@ async function main(): Promise<void> {
     requestConnectionCheck,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
+    pushPolicy: createSettingsPushPolicy(
+      settingsReader,
+      config.value.operatorIds,
+    ),
+    explainer: createBriefExplainer({
+      handle,
+      route: explanationRoute,
+      openReader: (brief) => openAutomaticReader(appClient, brief),
+      consume: consumeExplanation,
+    }),
     log: logger,
   };
 
@@ -331,7 +373,7 @@ async function main(): Promise<void> {
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
     afterMigrations: async () => {
       await seedInstanceSettings(handle, config.value, logger);
-      const connections = await prepareConnections({
+      const preparedConnections = await prepareConnections({
         connections: connectionStore,
         settings: settingsStore,
         env,
@@ -342,9 +384,9 @@ async function main(): Promise<void> {
         fileKeys: config.value.fileKeys,
         log: logger,
       });
-      if (!connections.ok) {
+      if (!preparedConnections.ok) {
         exitOnConfigError(
-          `worker composition: ${connections.error.issues.join("; ")}`,
+          `worker composition: ${preparedConnections.error.issues.join("; ")}`,
         );
       }
       await takeBootReading(runSettings, logger);
@@ -364,6 +406,7 @@ async function main(): Promise<void> {
     // kill grace into a stuck job lock. helpers.job carries the attempt counts
     // the failure events read.
     taskList: buildTaskList({
+      consumeExplanation,
       generate: (payload, helpers) => generate(payload, helpers),
       recoverGeneration: (payload, helpers) =>
         recoverGeneration(payload, helpers),

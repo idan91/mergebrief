@@ -1,3 +1,4 @@
+import { explanationPolicySchema } from "brief-core/explanation-policy";
 import { TriggerConditionsTryOutcomes } from "contract";
 import { z } from "zod/v4";
 import {
@@ -19,6 +20,21 @@ import { unmetPlainConditionSchema } from "@web/features/pulls/schemas";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import { isRecord } from "@web/utils/typeGuards";
+
+export const listReposSchema = z
+  .object({
+    repos: z
+      .array(
+        z
+          .object({
+            repoId: explanationPolicySchema.shape.repositories.element,
+            fullName: z.string().min(1),
+          })
+          .readonly(),
+      )
+      .readonly(),
+  })
+  .readonly();
 
 export const spendViewSchema = z
   .object({
@@ -380,4 +396,19 @@ export const trackerSavedSchema = z
 
 export const trackerRemovedSchema = z
   .object({ revision: z.string() })
+  .readonly();
+
+export const explanationSavedSchema = z
+  .object({
+    revision: z.string().regex(/^(0|[1-9][0-9]*)$/),
+    value: explanationPolicySchema,
+  })
+  .readonly();
+export const explanationReadingSchema = explanationSavedSchema
+  .unwrap()
+  .extend({
+    value: explanationPolicySchema
+      .nullable()
+      .transform((value) => value ?? undefined),
+  })
   .readonly();
