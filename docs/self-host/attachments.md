@@ -75,7 +75,7 @@ Limits per api process:
 
 The Media strip's previews are one WebP size, fitting 496x156, never enlarged, with metadata dropped; an animated GIF gives its first frame.
 
-Images in the description, the Summary and comments load as a smaller WebP too: at most 1600 pixels wide in the Summary and at most 2560 in the description and comments. Only a PNG or JPEG over 100 KB that is wider than that is resized. Every other image, and every GIF, is served as the original. The lightbox always loads the original.
+Images in the description, the Summary, an explanation and comments load as a smaller WebP too: at most 1600 pixels wide in the Summary and an explanation, and at most 2560 in the description and comments. Only a PNG or JPEG over 100 KB that is wider than that is resized. Every other image, and every GIF, is served as the original. The lightbox always loads the original.
 
 The Docker image carries the notices and licence texts of the libvips the resizer uses in `/app/THIRD_PARTY_NOTICES/`.
 
