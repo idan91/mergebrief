@@ -345,7 +345,7 @@ describe("conversation surface", () => {
       const res = await getConversation(makeApp(), cookie);
       expect(res.status).toBe(200);
       const stored = await harness.raw(
-        "select source_key from combined_observation where source_key <> 'request'",
+        "select source_key from explanation_observation where source_key <> 'request'",
       );
       expect(stored).toEqual([]);
     });

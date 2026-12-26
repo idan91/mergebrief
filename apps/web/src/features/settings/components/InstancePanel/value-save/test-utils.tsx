@@ -18,7 +18,7 @@ import { InstancePanel } from "..";
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
 export const REPOS_PATH = "/api/repos";
-export const COMBINED_PATH = "/api/instance-settings/combined-policy";
+export const EXPLANATION_PATH = "/api/instance-settings/explanation-policy";
 export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
@@ -47,7 +47,7 @@ export interface SentRequest {
 
 export interface StubSettingsServer {
   repos?: () => Response | Promise<Response>;
-  combined?: (request: SentRequest) => Response | Promise<Response>;
+  explanation?: (request: SentRequest) => Response | Promise<Response>;
   cap: number | "unlimited";
   /** Seconds, or `null` for no wait, as the wire says it. */
   wait: number | null;
@@ -589,8 +589,8 @@ function route(
       })
     );
   }
-  if (request.path === COMBINED_PATH && server.combined) {
-    return server.combined(request);
+  if (request.path === EXPLANATION_PATH && server.explanation) {
+    return server.explanation(request);
   }
   if (request.path === CONFIG_PATH) {
     const hold = server.configHold;

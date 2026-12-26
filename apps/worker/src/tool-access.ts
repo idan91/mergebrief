@@ -2,7 +2,7 @@ import { Providers, type Provider } from "types/generator-config";
 
 /**
  * What a harness CLI that keeps built-in tools can still reach, reported at
- * boot and when Combined verifies its independently selected CLI. Mirrors the "What stays open"
+ * boot and when an explanation verifies its independently selected CLI. Mirrors the "What stays open"
  * section of `docs/self-host/generators.md`.
  */
 const TOOL_ACCESS_NOTES: Readonly<Partial<Record<Provider, string>>> = {

@@ -35,13 +35,13 @@ import {
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { Logger } from "logging";
 import {
-  CombinedOrigins,
+  ExplanationOrigins,
   createGrantAuth,
   decryptToken,
   GrantSealedColumns,
   type AppDatabase,
   type GrantRowId,
-  type StoredCombinedRequest,
+  type StoredExplanationRequest,
   type InstallationId,
   type KeyProvider,
   type ReviewerId,
@@ -417,7 +417,7 @@ function openOperatorSource(
  */
 export async function openAutomaticReader(
   app: AppClient,
-  { ctx, repoSlug: slug }: Pick<StoredCombinedRequest, "ctx" | "repoSlug">,
+  { ctx, repoSlug: slug }: Pick<StoredExplanationRequest, "ctx" | "repoSlug">,
 ): Promise<RepoReader | undefined> {
   const repo = slug && splitRepoSlug(slug);
   if (!repo || !("installationId" in ctx)) {
@@ -432,15 +432,15 @@ export async function openAutomaticReader(
 }
 
 /** A reviewer's request reads with that reviewer's grant alone. No operator or App fallback. */
-export async function openCombinedReader(
+export async function openExplanationReader(
   app: AppClient,
   auth: UrlBoxAuthDeps,
-  request: StoredCombinedRequest,
+  request: StoredExplanationRequest,
   verifyInstallation: boolean,
   log: Logger,
 ): Promise<RepoReader | undefined> {
   const { caller, repoSlug: slug, ctx } = request;
-  if (caller.origin === CombinedOrigins.AUTOMATIC) {
+  if (caller.origin === ExplanationOrigins.AUTOMATIC) {
     return openAutomaticReader(app, request);
   }
   const repo = slug && splitRepoSlug(slug);

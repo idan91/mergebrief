@@ -123,6 +123,10 @@ _Avoid_: description, explanation, story, narrative
 The lede and optional changelog at the top of a **Brief**. Not a Change-group's **Summary**.
 _Avoid_: summary (alone, that is the Change-group's), overview, lede (one part of it)
 
+**High-level explanation**:
+The generated account of a pull request that opens a **Brief**: what the change is, why it was made, and its outcomes, each with the code that shows it. It has its own run, model setting and stored results, and every reviewer of the Brief reads the same one. Code calls it an explanation. The descriptive text of one **Change-group** is its **Summary**.
+_Avoid_: combined, Combined answer (retired), overview
+
 **LoC**:
 Added and deleted line counts, shown non-prominently per **Change-group** and per **Concern** in the **Split**. An attention-routing distribution, never a size verdict: "where is the real change", not "how big is this". Any adjustment excludes only mechanically detectable lines (moves, `generated`), never hand-judged significance, so two labelers and the categorizer reproduce it identically.
 _Avoid_: diff size, churn, lines-changed-as-quality-metric, weighted LoC

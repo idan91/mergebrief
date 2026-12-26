@@ -4,7 +4,10 @@
 // retention windows, the update check's switch and the high-level
 // explanation's mode, with the provider key variables the worker read for the last time. Read before each use, so a
 // save reaches the next read with no restart.
-import { CombinedModes, readCombinedPolicy } from "brief-core/combined-policy";
+import {
+  ExplanationModes,
+  readExplanationPolicy,
+} from "brief-core/explanation-policy";
 import type { AttachmentLimitsForm } from "contract";
 import {
   GENERATOR_SETTING_KEY,
@@ -163,8 +166,8 @@ export function createSettingsSettingValues(
         updateCheckEnabled: updateCheck.enabled,
         explainsEveryBrief: (repoId) => {
           const repository = { repoId, installed: true };
-          const policy = readCombinedPolicy(reading.settings, repository);
-          return policy?.mode === CombinedModes.AUTOMATIC;
+          const policy = readExplanationPolicy(reading.settings, repository);
+          return policy?.mode === ExplanationModes.AUTOMATIC;
         },
         keyVariablesRead: new Set(
           reading.entries

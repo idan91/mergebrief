@@ -133,7 +133,7 @@ A brief with no Product diff prints `{}`, exit 0: one generated before the
 section existed, or one whose Product diff call failed or wrote no change
 that could be kept. `--revision <n>` names the brief, as on `groups`.
 
-### `combined show|history|evidence|estimate|status|request <n>`
+### `explanation show|history|evidence|estimate|status|request <n>`
 
 Use `shared-span <n> --json` to find the stored Brief's `baseSha` and
 `headSha`. Pass both as `--base <sha> --head <sha>` on every command.
@@ -262,7 +262,7 @@ read or change private work. A shared investigation needs none of them.
   supply. Take the group's ID from `groups --json`.
 - `set <n> <id> --outcome <resultId>:<outcomeId>` saves one outcome of the
   current explanation. Use the result and outcome IDs from
-  `combined show --json` on the same brief.
+  `explanation show --json` on the same brief.
 - `set <n> <id> --expected-version <n> --note <text>` replaces the note.
   Leaving out `--note` removes it and keeps the change saved.
 - `clear <n> <id> --expected-version <n>` removes only that saved change.
@@ -523,7 +523,7 @@ Commands:
   shared-span <number>                        the latest stored Brief span without private review history
   groups [options] <number>                   the PR's brief: change groups (default: the latest revision)
   product-diff [options] <number>             the brief's Product diff: behaviour before and after the PR (default: the latest revision)
-  combined                                    read or request a shared Combined answer for one Brief
+  explanation                                 read or request the shared high-level explanation of one Brief
   conversation <number>                       the PR's review conversation
   diff [options] <number>                     the PR's unified diff (its raw text IS the machine format)
   reply [options] <commentId>                 reply to a review comment (the viewer's own voice)
@@ -691,10 +691,10 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief combined show`
+### `mergebrief explanation show`
 
 ```
-Usage: mergebrief combined show [options] <number>
+Usage: mergebrief explanation show [options] <number>
 
 show the current answer
 
@@ -709,10 +709,10 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief combined history`
+### `mergebrief explanation history`
 
 ```
-Usage: mergebrief combined history [options] <number>
+Usage: mergebrief explanation history [options] <number>
 
 list saved results
 
@@ -727,10 +727,10 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief combined evidence`
+### `mergebrief explanation evidence`
 
 ```
-Usage: mergebrief combined evidence [options] <number>
+Usage: mergebrief explanation evidence [options] <number>
 
 read the passages supporting a saved result
 
@@ -746,10 +746,10 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief combined estimate`
+### `mergebrief explanation estimate`
 
 ```
-Usage: mergebrief combined estimate [options] <number>
+Usage: mergebrief explanation estimate [options] <number>
 
 check limits and get a quote without starting a request
 
@@ -764,10 +764,10 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief combined status`
+### `mergebrief explanation status`
 
 ```
-Usage: mergebrief combined status [options] <number>
+Usage: mergebrief explanation status [options] <number>
 
 check an attempt
 
@@ -783,12 +783,12 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief combined request`
+### `mergebrief explanation request`
 
 ```
-Usage: mergebrief combined request [options] <number>
+Usage: mergebrief explanation request [options] <number>
 
-request a Combined answer (external write, may incur cost)
+request a high-level explanation (external write, may incur cost)
 
 Arguments:
   number        PR number

@@ -2,8 +2,8 @@
 import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
-  combined: (typeof en)["combined"] & {
-    explanation: (typeof en)["combined"]["explanation"] & {
+  explanation: (typeof en)["explanation"] & {
+    page: (typeof en)["explanation"]["page"] & {
       omitted_one: "{{count}} more change could not be tied to the code, so it is not shown.";
       omitted_other: "{{count}} more changes could not be tied to the code, so they are not shown.";
       shortened_one: "{{count}} generated file was not read";
@@ -19,7 +19,7 @@ export type Catalog = typeof en & {
       unstated_one: "{{count}} change wasn’t mentioned in the description.";
       unstated_other: "{{count}} changes weren’t mentioned in the description.";
     };
-    stage: (typeof en)["combined"]["stage"] & {
+    stage: (typeof en)["explanation"]["stage"] & {
       seconds: "{{seconds}} s so far. You can keep reviewing.";
       minutes: "{{minutes}} min {{seconds}} s so far. You can keep reviewing.";
     };
@@ -470,19 +470,19 @@ export type Catalog = typeof en & {
       failing_one: "{{count}} failing";
       failing_other: "{{count}} failing";
     };
-    combined: (typeof en)["instance"]["combined"] & {
+    explanation: (typeof en)["instance"]["explanation"] & {
       removeRepository: "Remove {{name}}";
       repo: "Repository {{id}}";
-      picker: (typeof en)["instance"]["combined"]["picker"] & {
+      picker: (typeof en)["instance"]["explanation"]["picker"] & {
         matches_one: "{{count}} matching repository.";
         matches_other: "{{count}} matching repositories.";
         more: "Showing the first {{limit}} matches. Type more to narrow the list.";
       };
-      model: (typeof en)["instance"]["combined"]["model"] & {
+      model: (typeof en)["instance"]["explanation"]["model"] & {
         brief: "Same provider and model as briefs: {{choice}}.";
       };
       summary: "High-level explanations from {{from}} to {{to}}";
-      describe: (typeof en)["instance"]["combined"]["describe"] & {
+      describe: (typeof en)["instance"]["explanation"]["describe"] & {
         onDemand: "on demand for {{repositories}} with {{recipient}}";
         automatic: "automatic for {{repositories}} with {{recipient}}";
         repositories_one: "{{count}} repository";

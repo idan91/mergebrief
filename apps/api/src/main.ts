@@ -136,7 +136,7 @@ async function main(): Promise<void> {
     }),
   });
   const app = createApp({
-    combinedRoute: {
+    explanationRoute: {
       providerRouting: readProviderRouting(
         boot.instanceConfig.config.generator,
       ),

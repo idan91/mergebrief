@@ -265,12 +265,12 @@ it(
     expect(
       await briefs.get(stored.pullRequestId, stored.baseSha, stored.headSha),
     ).toEqual({ ...stored, opensAt: null });
-    const combined = await reopened.query(`
-    select brief_id::text, source_key from combined_observation union all
-    select brief_id::text, 'attempt' from combined_attempt union all
-    select brief_id::text, 'result' from combined_result
+    const explanation = await reopened.query(`
+    select brief_id::text, source_key from explanation_observation union all
+    select brief_id::text, 'attempt' from explanation_attempt union all
+    select brief_id::text, 'result' from explanation_result
   `);
-    expect(combined.rows).toEqual([
+    expect(explanation.rows).toEqual([
       { brief_id: String(writer.briefId), source_key: "request" },
     ]);
   },

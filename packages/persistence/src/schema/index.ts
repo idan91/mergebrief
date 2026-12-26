@@ -33,8 +33,8 @@ export { settingsPassphraseLock } from "./settings-passphrase-lock";
 export { userSettings } from "./user-settings";
 export { webhookDelivery } from "./webhook-delivery";
 export {
-  combinedAttempt,
-  combinedResult,
-  combinedObservation,
-} from "./combined";
+  explanationAttempt,
+  explanationResult,
+  explanationObservation,
+} from "./explanation";
 export { reviewAttempt } from "./review-attempt";

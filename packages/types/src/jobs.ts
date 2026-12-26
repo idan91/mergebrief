@@ -2,7 +2,7 @@ import type { ValueOf } from "./utils";
 
 /** The graphile task ids persistence enqueues and the worker registers. */
 export const QueueTasks = {
-  COMBINED: "combined",
+  EXPLANATION: "explanation",
   GENERATE: "generate",
   RECOVER_GENERATION: "recover-generation",
   /** The large pool's `generate`: a run the PR read predicts multi-call. */
@@ -56,9 +56,9 @@ export interface CheckConnectionJobPayload extends JobTraceContext {
   readonly connection_id: string;
 }
 
-export const JobVersions = { COMBINED: 1 } as const;
+export const JobVersions = { EXPLANATION: 1 } as const;
 
-export interface CombinedJobPayload {
-  readonly version: typeof JobVersions.COMBINED;
+export interface ExplanationJobPayload {
+  readonly version: typeof JobVersions.EXPLANATION;
   readonly attempt_id: string;
 }

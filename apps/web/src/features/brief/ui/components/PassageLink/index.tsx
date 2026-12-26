@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import type { CombinedPassage } from "types/combined";
+import type { ExplanationPassage } from "types/explanation";
 
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
@@ -9,13 +9,13 @@ import { readFileName } from "./utils";
 import styles from "./PassageLink.module.scss";
 
 export interface PassageLinkProps {
-  passage: CombinedPassage;
+  passage: ExplanationPassage;
   /** Absent, the file names the link. */
   label: string | undefined;
   /** The change's own passage; the rest read quieter. */
   main?: boolean;
   describedBy: string;
-  onOpen: (passage: CombinedPassage) => void;
+  onOpen: (passage: ExplanationPassage) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
 }
 

@@ -1,4 +1,4 @@
-import type { CombinedResult } from "contract";
+import type { ExplanationResult } from "contract";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ReviewPlanTargetKinds } from "types/reviews";
@@ -15,7 +15,7 @@ export interface SavedListFacadeParams {
   scope: PlanScope;
   revisionPending: boolean;
   groups: readonly SavedGroup[];
-  displayedResult: CombinedResult | undefined;
+  displayedResult: ExplanationResult | undefined;
   jumpToGroup: (id: string) => void;
 }
 
@@ -54,7 +54,7 @@ export function useSavedListFacade({
     const { kind, id } = item.lastVerified.target;
     close();
     if (kind === ReviewPlanTargetKinds.OUTCOME) {
-      document.getElementById(`combined-outcome-${id}`)?.focus();
+      document.getElementById(`explanation-outcome-${id}`)?.focus();
     } else {
       jumpToGroup(id);
     }

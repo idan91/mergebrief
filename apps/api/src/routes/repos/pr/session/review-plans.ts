@@ -9,10 +9,10 @@ import { HttpStatuses } from "types/http";
 import type { PullRequestEnv } from "../../../../access/types";
 import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
-import { readResults } from "../combined/read-combined";
-import { resolveCombined } from "../combined/resolve-combined";
-import { combinedQuerySchema } from "../combined/schemas";
-import type { CombinedContext } from "../combined/types";
+import { readResults } from "../explanation/read-explanation";
+import { resolveExplanation } from "../explanation/resolve-explanation";
+import { explanationQuerySchema } from "../explanation/schemas";
+import type { ExplanationContext } from "../explanation/types";
 import { checkReviewer, resolveSessionWrite } from "./logic/write-seam";
 import { throwSessionWriteFailure } from "./logic/wire-failures";
 
@@ -35,15 +35,15 @@ export function readPlans(deps: AuthRouteDeps): Handler<PullRequestEnv> {
 
 async function authorizeOutcome(
   c: Context<PullRequestEnv>,
-  ctx: CombinedContext,
+  ctx: ExplanationContext,
   id: string,
 ) {
-  const span = combinedQuerySchema.safeParse(c.req.queries());
+  const span = explanationQuerySchema.safeParse(c.req.queries());
   if (!span.success) {
     throw new BadRequest();
   }
   const access = c.get("pullRequestAccess");
-  const reading = await resolveCombined(ctx, access, span.data);
+  const reading = await resolveExplanation(ctx, access, span.data);
   if (!reading?.current) {
     throw new NotFound();
   }
@@ -57,7 +57,7 @@ async function authorizeOutcome(
 
 export function setPlan(
   deps: AuthRouteDeps,
-  combined: CombinedContext,
+  explanation: ExplanationContext,
 ): Handler<PullRequestEnv> {
   return async (c) => {
     checkReviewer(c);
@@ -81,7 +81,7 @@ export function setPlan(
       "target" in selected &&
       selected.target.kind === ReviewPlanTargetKinds.OUTCOME;
     const authorization = outcome
-      ? await authorizeOutcome(c, combined, selected.target.id)
+      ? await authorizeOutcome(c, explanation, selected.target.id)
       : {};
     const result = await work.setPlan({
       ...authorization,

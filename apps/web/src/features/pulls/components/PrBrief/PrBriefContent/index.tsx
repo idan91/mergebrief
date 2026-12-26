@@ -350,7 +350,7 @@ export function PrBriefContent({
     sessionUnavailableReason: t("brief.screen.sessionUnavailable"),
     meta,
   });
-  const combinedScope =
+  const explanationScope =
     viewerId === undefined
       ? undefined
       : { repoId, prNumber, base: span.base, head: span.head, viewerId };
@@ -401,8 +401,8 @@ export function PrBriefContent({
         // Live webhook state, the badge never shows the artifact's stale
         // snapshot.
         pr={{
-          combinedReadOnly: readOnly !== undefined || staleHead === true,
-          combinedScope,
+          explanationReadOnly: readOnly !== undefined || staleHead === true,
+          explanationScope,
           livePrState,
           authorLogin: meta.authorLogin,
           repoId,

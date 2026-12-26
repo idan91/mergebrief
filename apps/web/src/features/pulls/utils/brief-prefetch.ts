@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { buildCombinedQueryOptions } from "../../brief";
+import { buildExplanationQueryOptions } from "../../brief";
 import { buildViewerQueryOptions } from "../../account/queries";
 import { ViewerStates } from "../../account/types";
 import {
@@ -32,9 +32,9 @@ export const EXPLANATION_READ_CAP_MS = 300;
  */
 async function prefetchExplanation(
   queryClient: QueryClient,
-  scope: Parameters<typeof buildCombinedQueryOptions>[0],
+  scope: Parameters<typeof buildExplanationQueryOptions>[0],
 ): Promise<void> {
-  const options = buildCombinedQueryOptions(scope);
+  const options = buildExplanationQueryOptions(scope);
   const read = queryClient.prefetchQuery({
     ...options,
     gcTime: PREFETCHED_SESSION_FRESH_MS,

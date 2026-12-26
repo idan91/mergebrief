@@ -23,7 +23,7 @@ import {
 import { BadRequest } from "../../../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { rowIdSchema } from "../../../wire-bounds";
-import type { CombinedContext } from "../combined/types";
+import type { ExplanationContext } from "../explanation/types";
 import { addressRisk } from "./address-risk";
 import { createDraftComment } from "./create-draft-comment";
 import { deleteDraftComment } from "./delete-draft-comment";
@@ -346,7 +346,7 @@ function createSetOutcomeHandler(deps: AuthRouteDeps): Handler<PullRequestEnv> {
 
 export function sessionRoutes(
   deps: AuthRouteDeps,
-  combined: CombinedContext,
+  explanation: ExplanationContext,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
 
@@ -508,7 +508,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/plans/:id",
-    setPlan(deps, combined),
+    setPlan(deps, explanation),
   );
   app.action(
     {

@@ -1,4 +1,4 @@
-import type { CombinedResult, LocalBriefSummary } from "contract";
+import type { ExplanationResult, LocalBriefSummary } from "contract";
 import { ChangeGroupCategories } from "types";
 import {
   BeforeSources,
@@ -243,10 +243,10 @@ export function makeProductDiff(
   };
 }
 
-export function makeCombinedResult(
+export function makeExplanationResult(
   scope: { base: string; head: string },
   now: string,
-): CombinedResult {
+): ExplanationResult {
   return {
     current: true,
     id: "15",

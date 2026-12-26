@@ -2,7 +2,7 @@ import { RequestBounds, type SetReviewPlanBody } from "contract";
 import { ReviewPlanTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 import { CliError, ExitCodes } from "../../exit";
-import { isCombinedId } from "../combined/ids";
+import { isExplanationId } from "../explanation/ids";
 
 const MAX_GROUP_ID_LENGTH = 256;
 
@@ -33,8 +33,8 @@ export const parseGroup = createParser(
   `--group must name a change group (up to ${MAX_GROUP_ID_LENGTH} characters)`,
 );
 
-const combinedId = z.string().refine(isCombinedId);
-const outcomeIds = z.tuple([combinedId, combinedId]);
+const explanationId = z.string().refine(isExplanationId);
+const outcomeIds = z.tuple([explanationId, explanationId]);
 
 export function parseOutcome(raw: string, previous?: string): string {
   const ids = outcomeIds.safeParse(raw.split(":"));

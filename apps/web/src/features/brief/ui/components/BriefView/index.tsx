@@ -1,6 +1,6 @@
 import { useViewerId } from "@web/features/account";
 import { Activity, memo, useMemo, useState } from "react";
-import type { CombinedResult } from "contract";
+import type { ExplanationResult } from "contract";
 import { ReviewPlanTargetKinds } from "types/reviews";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -31,17 +31,14 @@ import { FocusShortcuts } from "./FocusShortcuts";
 import { LargeTitle } from "./LargeTitle";
 import { DiffTimeoutNotice } from "../DiffTimeoutNotice";
 import { LineLinkNotice } from "./LineLinkNotice";
-import {
-  resolvePassage,
-  hasPassageDraft,
-} from "../CombinedExplanation/passage-target";
-import { deriveInventory } from "../CombinedInventory/utils";
-import { OutcomeWarnings } from "../CombinedInventory/OutcomeWarnings";
-import { CombinedExplanation } from "../CombinedExplanation";
+import { resolvePassage, hasPassageDraft } from "../Explanation/passage-target";
+import { deriveInventory } from "../ChangeInventory/utils";
+import { OutcomeWarnings } from "../ChangeInventory/OutcomeWarnings";
+import { Explanation } from "../Explanation";
 import { OutcomePictures } from "./OutcomePictures";
-import { CombinedPanel } from "../../../combined/CombinedPanel";
-import { useExplanation } from "../../../combined/useExplanation";
-import { mayArrive } from "../../../combined/utils";
+import { ExplanationPanel } from "../../../explanation/ExplanationPanel";
+import { useExplanation } from "../../../explanation/useExplanation";
+import { mayArrive } from "../../../explanation/utils";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
 import { ProductDiffBar } from "./ProductDiffBar";
@@ -199,7 +196,7 @@ function BriefViewContent(props: BriefViewProps) {
     riskAttrCycle,
   } = useBriefViewFacade(props);
 
-  const combinedScope = pr?.combinedScope;
+  const explanationScope = pr?.explanationScope;
   // The provider memoizes on this identity, so it has to be stable itself.
   const chunkSizes = useMemo(() => {
     const chunks = model.groups.flatMap((group) => group.chunks);
@@ -210,7 +207,7 @@ function BriefViewContent(props: BriefViewProps) {
     chunkLayout?.codePending === true,
     chunkWindowsRef.current,
   );
-  const explanation = useExplanation(combinedScope);
+  const explanation = useExplanation(explanationScope);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
   // its owner, a Changes guest table anchors a row to it.
@@ -233,13 +230,13 @@ function BriefViewContent(props: BriefViewProps) {
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
-  const [displayed, setDisplayed] = useState<CombinedResult>();
+  const [displayed, setDisplayed] = useState<ExplanationResult>();
   const selectedResult =
     regions.overview &&
     displayed &&
-    combinedScope &&
-    displayed.headSha === combinedScope.head &&
-    displayed.baseSha === combinedScope.base
+    explanationScope &&
+    displayed.headSha === explanationScope.head &&
+    displayed.baseSha === explanationScope.base
       ? displayed
       : undefined;
   const inventory = useMemo(
@@ -467,15 +464,15 @@ function BriefViewContent(props: BriefViewProps) {
                         />
                       ) : null}
 
-                      {storyPaneMounted && combinedScope ? (
+                      {storyPaneMounted && explanationScope ? (
                         <div hidden={!regions.overview}>
-                          <CombinedPanel
-                            key={JSON.stringify(combinedScope)}
-                            readOnly={pr?.combinedReadOnly === true}
+                          <ExplanationPanel
+                            key={JSON.stringify(explanationScope)}
+                            readOnly={pr?.explanationReadOnly === true}
                             announce={announce}
-                            scope={combinedScope}
+                            scope={explanationScope}
                             renderResult={(result) => (
-                              <CombinedExplanation
+                              <Explanation
                                 key={result.id}
                                 result={result}
                                 summary={brief.summary}
@@ -520,7 +517,7 @@ function BriefViewContent(props: BriefViewProps) {
                                     {
                                       chunks: session.readingOrderedChunks,
                                       files: inventory.files,
-                                      scope: combinedScope,
+                                      scope: explanationScope,
                                       result,
                                     },
                                     passage,
@@ -541,7 +538,7 @@ function BriefViewContent(props: BriefViewProps) {
                                     {
                                       chunks: session.readingOrderedChunks,
                                       files: inventory.files,
-                                      scope: combinedScope,
+                                      scope: explanationScope,
                                       result,
                                     },
                                     passage,

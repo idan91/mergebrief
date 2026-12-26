@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { CombinedVisualKinds, type PicturesVisual } from "types/combined";
+import { ExplanationVisualKinds, type PicturesVisual } from "types/explanation";
 import { describe, expect, it } from "vitest";
 
 import { AttachmentScopeProvider } from "@web/components/Markdown/context";
@@ -25,7 +25,7 @@ const BRIEF = {
   },
 };
 const CHANGED: PicturesVisual = {
-  kind: CombinedVisualKinds.PICTURES,
+  kind: ExplanationVisualKinds.PICTURES,
   caption: "The header",
   after: COMMITTED_IMAGE_NORMALISED_URL,
 };

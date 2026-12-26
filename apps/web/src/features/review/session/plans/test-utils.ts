@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import type { CombinedResult } from "contract";
+import type { ExplanationResult } from "contract";
 import {
   ReviewPlanTargetKinds,
   type ReviewPlanTargetKind,
@@ -9,7 +9,7 @@ import { vi } from "vitest";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import {
-  makeCombinedResult,
+  makeExplanationResult,
   mountBriefView,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
@@ -136,7 +136,7 @@ function readCall(url: string, init: RequestInit): PlansCall {
 /** Stubs `fetch` with a server that keeps saved items, and an explanation when one is given. */
 export function stubPlansServer(
   items: readonly WireItem[] = [],
-  result?: CombinedResult,
+  result?: ExplanationResult,
 ): PlansServer {
   const server: PlansServer = {
     items: [...items],
@@ -144,7 +144,7 @@ export function stubPlansServer(
     intercept: undefined,
   };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
-    if (result !== undefined && url.includes("/combined?")) {
+    if (result !== undefined && url.includes("/explanation?")) {
       return Response.json({
         state: "current",
         enabled: true,
@@ -185,11 +185,11 @@ export function mountSavedBrief(overrides: BriefViewOverrides = {}) {
 export function mountExplainedBrief(overrides: BriefViewOverrides = {}) {
   return mountSavedBrief({
     repoId: savedTarget.repoId,
-    combinedScope: { ...savedTarget, viewerId: "reader" },
+    explanationScope: { ...savedTarget, viewerId: "reader" },
     ...overrides,
   });
 }
 
-export function makeSavedResult(): CombinedResult {
-  return makeCombinedResult(savedTarget, "2026-12-20T12:00:00.000Z");
+export function makeSavedResult(): ExplanationResult {
+  return makeExplanationResult(savedTarget, "2026-12-20T12:00:00.000Z");
 }

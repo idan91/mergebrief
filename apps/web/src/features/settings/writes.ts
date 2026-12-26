@@ -5,7 +5,7 @@
 // generator provider or model, a wider link fetching, a shorter retention
 // window, every Connection write) carries the host passphrase where one is set: in its header, never
 // the address or the body.
-import type { CombinedPolicy } from "brief-core/combined-policy";
+import type { ExplanationPolicy } from "brief-core/explanation-policy";
 import {
   AllowedListQueryKeys,
   TrackerQueryKeys,
@@ -50,7 +50,7 @@ import {
   allowedEntryAddedSchema,
   allowedEntryRemovedSchema,
   attachmentLimitsSavedSchema,
-  combinedSavedSchema,
+  explanationSavedSchema,
   connectionSchema,
   connectionsSchema,
   dailyCapSavedSchema,
@@ -66,7 +66,7 @@ import {
 } from "./schemas";
 import type {
   AllowedEntryRemoval,
-  CombinedReading,
+  ExplanationReading,
   ConnectionEntry,
   ConnectionsReadout,
   GeneratorSavedReceipt,
@@ -377,14 +377,14 @@ export function removeTracker(
   );
 }
 
-export function setCombinedPolicy(
-  value: CombinedPolicy,
+export function setExplanationPolicy(
+  value: ExplanationPolicy,
   readRevision: string,
   passphrase: string | undefined,
-): Promise<CombinedReading> {
+): Promise<ExplanationReading> {
   return request(
-    ProductActionIds.SET_COMBINED_POLICY,
+    ProductActionIds.SET_EXPLANATION_POLICY,
     withPassphrase({ params: {}, body: { value, readRevision } }, passphrase),
-    combinedSavedSchema,
+    explanationSavedSchema,
   );
 }

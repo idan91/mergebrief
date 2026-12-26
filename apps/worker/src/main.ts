@@ -58,7 +58,7 @@ import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
 import {
   openAutomaticReader,
-  openCombinedReader,
+  openExplanationReader,
   createAppGitHubBinders,
   createGitHubPort,
   type UrlBoxAuthDeps,
@@ -69,8 +69,8 @@ import {
   createSyncEntryTask,
   type GenerateTaskDeps,
 } from "./task/generate";
-import { createBriefExplainer } from "./task/combined-automatic";
-import { createCombinedConsumer } from "./task/combined-consumer";
+import { createBriefExplainer } from "./task/explanation-automatic";
+import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
@@ -260,12 +260,12 @@ async function main(): Promise<void> {
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
-  const combinedRoute = {
+  const explanationRoute = {
     providerRouting: readProviderRouting(config.value.generator),
     providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
   };
-  const consumeCombined = createCombinedConsumer({
-    route: combinedRoute,
+  const consumeExplanation = createExplanationConsumer({
+    route: explanationRoute,
     subscription: { file: config.value.generator, env },
     logger,
     handle,
@@ -274,7 +274,7 @@ async function main(): Promise<void> {
     secrets: envSecrets,
     failureDir: FAILURE_DUMP_DIR,
     authorize: (request, verifyInstallation) =>
-      openCombinedReader(
+      openExplanationReader(
         appClient,
         urlBoxDeps,
         request,
@@ -299,9 +299,9 @@ async function main(): Promise<void> {
     ),
     explainer: createBriefExplainer({
       handle,
-      route: combinedRoute,
+      route: explanationRoute,
       openReader: (brief) => openAutomaticReader(appClient, brief),
-      consume: consumeCombined,
+      consume: consumeExplanation,
     }),
     log: logger,
   };
@@ -406,7 +406,7 @@ async function main(): Promise<void> {
     // kill grace into a stuck job lock. helpers.job carries the attempt counts
     // the failure events read.
     taskList: buildTaskList({
-      consumeCombined,
+      consumeExplanation,
       generate: (payload, helpers) => generate(payload, helpers),
       recoverGeneration: (payload, helpers) =>
         recoverGeneration(payload, helpers),

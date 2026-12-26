@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BriefRowId } from "persistence";
 import { GenerationPhases } from "types/generations";
-import type { StoredBriefTarget } from "../../combined-automatic/types";
+import type { StoredBriefTarget } from "../../explanation-automatic/types";
 import { EXPLANATION_TIMES } from "../consts";
 import type { BriefRef, FreshRun, RunContext } from "../types";
 import { bindRunStops } from "./step-span";

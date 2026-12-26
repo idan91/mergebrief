@@ -1,4 +1,4 @@
-import type { CombinedResult } from "contract";
+import type { ExplanationResult } from "contract";
 import type { TFunction } from "i18next";
 import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
 
@@ -11,7 +11,7 @@ export interface SavedItemLookup {
   scope: PlanScope;
   groups: readonly SavedGroup[];
   /** The explanation on screen, whose outcomes lend their titles. */
-  displayedResult: CombinedResult | undefined;
+  displayedResult: ExplanationResult | undefined;
 }
 
 /** A saved item in the words of the screen it is read on. */
@@ -57,7 +57,7 @@ export function describeSavedItem(
 
 /** An outcome is saved as `<result>:<outcome>`, so another explanation's never matches. */
 function findOutcomeTitle(
-  result: CombinedResult | undefined,
+  result: ExplanationResult | undefined,
   target: string,
 ): string | undefined {
   const outcomes = result?.answer.outcomes ?? [];

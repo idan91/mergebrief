@@ -30,7 +30,7 @@ export function ReturnBar({ opener, raised, title, onReturn }: ReturnBarProps) {
     >
       <Button className={styles["action"]} onClick={onReturn}>
         <Icon name={IconNames.ARROW_UP} size={IconSizes.MD} />
-        {t("combined.explanation.back")}{" "}
+        {t("explanation.page.back")}{" "}
         <span className={styles["title"]}>
           <InlineCodeText text={title} />
         </span>

@@ -7,7 +7,7 @@ import {
   type InstanceConfigEntry,
   type TriggerView,
 } from "../../../types";
-import { CombinedPolicyEditor } from "../CombinedPolicyEditor";
+import { ExplanationPolicyEditor } from "../ExplanationPolicyEditor";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigSkeleton } from "../ConfigSkeleton";
 import {
@@ -111,7 +111,7 @@ export function SectionBody({
         />
       ))}
       {generation ? (
-        <CombinedPolicyEditor
+        <ExplanationPolicyEditor
           revision={revision}
           generator={generator}
           providerAddress={providerAddress}

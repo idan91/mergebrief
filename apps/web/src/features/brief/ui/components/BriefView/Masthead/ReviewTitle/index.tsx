@@ -12,10 +12,10 @@ export function ReviewTitle({ groupCount, chunkCount }: ReviewTitleProps) {
 
   return (
     <div className={styles["title"]}>
-      <h2>{t("combined.explanation.review")}</h2>
+      <h2>{t("explanation.page.review")}</h2>
       <span>
-        {t("combined.explanation.groups", { count: groupCount })} ·{" "}
-        {t("combined.explanation.chunks", { count: chunkCount })}
+        {t("explanation.page.groups", { count: groupCount })} ·{" "}
+        {t("explanation.page.chunks", { count: chunkCount })}
       </span>
     </div>
   );

@@ -20,14 +20,14 @@ import {
   type ProductRouter,
 } from "../../product-operations/product-router";
 import {
-  createReadCombinedPolicyHandler,
-  createSaveCombinedPolicyHandler,
-} from "./combined-policy";
+  createReadExplanationPolicyHandler,
+  createSaveExplanationPolicyHandler,
+} from "./explanation-policy";
 import { createSaveAttachmentLimitsHandler } from "./attachment-limits";
 import {
   ATTACHMENTS_PATH,
   AUDIT_RETENTION_PATH,
-  COMBINED_POLICY_PATH,
+  EXPLANATION_POLICY_PATH,
   DAILY_CAP_PATH,
   DRAFT_DEBOUNCE_PATH,
   GENERATOR_PATH,
@@ -73,7 +73,7 @@ export function settingValuesRoute(
   // Scoped to this router's own paths: it mounts beside the `allowed`
   // router under the same prefix, which runs its own session layer.
   for (const path of [
-    COMBINED_POLICY_PATH,
+    EXPLANATION_POLICY_PATH,
     DAILY_CAP_PATH,
     DRAFT_DEBOUNCE_PATH,
     GENERATOR_PATH,
@@ -86,14 +86,14 @@ export function settingValuesRoute(
     app.use(path, sessionLayer(deps), accessStampLayer());
   }
   app.query(
-    { id: ProductQueryIds.READ_COMBINED_POLICY, ...OPERATOR_POLICY },
-    COMBINED_POLICY_PATH,
-    createReadCombinedPolicyHandler(route),
+    { id: ProductQueryIds.READ_EXPLANATION_POLICY, ...OPERATOR_POLICY },
+    EXPLANATION_POLICY_PATH,
+    createReadExplanationPolicyHandler(route),
   );
   app.action(
-    { id: ProductActionIds.SET_COMBINED_POLICY, ...OPERATOR_POLICY },
-    COMBINED_POLICY_PATH,
-    createSaveCombinedPolicyHandler(route),
+    { id: ProductActionIds.SET_EXPLANATION_POLICY, ...OPERATOR_POLICY },
+    EXPLANATION_POLICY_PATH,
+    createSaveExplanationPolicyHandler(route),
   );
   app.action(
     { id: ProductActionIds.SET_DAILY_CAP, ...OPERATOR_POLICY },
