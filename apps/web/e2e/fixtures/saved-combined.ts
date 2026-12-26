@@ -82,12 +82,19 @@ export const TITLE_OUTCOME = {
   explanation: "Heading navigation now reaches the title at level one.",
   how: "The header renders the title as an h1 instead of a plain span.",
   visual: {
-    kind: CombinedVisualKinds.TABLE,
+    kind: CombinedVisualKinds.CASES,
     caption: "A screen reader on the pull request page",
-    columns: ["Navigation", "Destination"],
     rows: [
-      ["Next heading", "Pull request title"],
-      ["Heading level", "Level 1"],
+      {
+        label: "Next heading",
+        before: "Skips the title",
+        after: "Reaches the title",
+      },
+      {
+        label: "Reading in order",
+        before: "Reads the title",
+        after: "Reads the title",
+      },
     ],
   },
   first: readTitlePassage(),

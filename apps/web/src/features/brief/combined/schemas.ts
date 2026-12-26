@@ -10,7 +10,6 @@ import {
   CombinedRequestDispositions,
   CombinedVisualChanges,
   CombinedVisualKinds,
-  CombinedVisualTones,
   PassageKinds,
 } from "types/combined";
 import { z } from "zod/v4";
@@ -59,17 +58,16 @@ const entries = z
   )
   .min(1)
   .readonly();
-const tone = z.enum(CombinedVisualTones);
-const rows = z
+const cases = z
   .array(
     z
-      .object({
-        label: reference,
-        result: reference,
-        tone: tone.catch(CombinedVisualTones.NEUTRAL),
-      })
+      .object({ label: reference, before: reference, after: reference })
       .readonly(),
   )
+  .min(1)
+  .readonly();
+const rows = z
+  .array(z.object({ label: reference, result: reference }).readonly())
   .min(1)
   .readonly();
 const states = z
@@ -82,14 +80,9 @@ const states = z
   .readonly();
 const steps = z
   .array(
-    dropInvalidKeys(
-      z.object({
-        label: reference,
-        detail: reference.exactOptional(),
-        tone: tone.exactOptional(),
-      }),
-      ["tone"],
-    ).readonly(),
+    z
+      .object({ label: reference, detail: reference.exactOptional() })
+      .readonly(),
   )
   .min(1)
   .readonly();
@@ -103,6 +96,13 @@ const visual = z.discriminatedUnion("kind", [
       caption,
       before: entries,
       after: entries,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal(CombinedVisualKinds.CASES),
+      caption,
+      rows: cases,
     })
     .readonly(),
   z

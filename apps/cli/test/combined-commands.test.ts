@@ -218,7 +218,7 @@ describe("Combined for people", () => {
     expect(run.out).not.toContain("it()");
   });
 
-  const row = { label: "Upload", result: "Refused", tone: "negative" };
+  const row = { label: "Upload", result: "Refused" };
   it.each([
     [
       "a comparison",
@@ -231,6 +231,17 @@ describe("Combined for people", () => {
         ],
       },
       "Limits\n  Before\n    One limit\n  - Files\n  After\n  ~ Files\n  + Pages\n",
+    ],
+    [
+      "cases",
+      {
+        kind: "cases",
+        rows: [
+          { label: "Read", before: "Allowed", after: "Allowed" },
+          { label: "Upload", before: "Allowed", after: "Refused" },
+        ],
+      },
+      "Limits\n    Read · Allowed\n  ~ Upload · Allowed → Refused\n",
     ],
     [
       "results",

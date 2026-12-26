@@ -683,6 +683,7 @@
       "draft": "You have a draft here",
       "missing": "These lines could not be matched to the diff below.",
       "how": "How it works:",
+      "case": "Case",
       "before": "Before PR",
       "after": "In this PR",
       "view": {
@@ -695,10 +696,6 @@
         "added": "Added:",
         "removed": "Removed:",
         "changed": "Changed:"
-      },
-      "tone": {
-        "positive": "(positive)",
-        "negative": "(negative)"
       }
     },
     "header": {

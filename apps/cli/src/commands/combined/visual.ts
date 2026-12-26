@@ -1,4 +1,4 @@
-import { CombinedVisualKinds } from "types/combined";
+import { CombinedVisualChanges, CombinedVisualKinds } from "types/combined";
 import { z } from "zod/v4";
 import { changeSchema, markLine } from "./marks";
 import { displayText } from "./utils";
@@ -13,6 +13,18 @@ const rows = z.array(
     .object({ label: displayText, result: displayText })
     .transform(({ label, result }) => `${label} → ${result}`),
 );
+const cases = z.array(
+  z
+    .object({ label: displayText, before: displayText, after: displayText })
+    .transform(({ label, before, after }) =>
+      before === after
+        ? markLine(undefined, `${label} · ${after}`)
+        : markLine(
+            CombinedVisualChanges.CHANGED,
+            `${label} · ${before} → ${after}`,
+          ),
+    ),
+);
 const caption = displayText;
 
 /** A kind this version does not know reads as no visual. */
@@ -23,6 +35,11 @@ export const visualSchema = z
       caption,
       before: entries,
       after: entries,
+    }),
+    z.object({
+      kind: z.literal(CombinedVisualKinds.CASES),
+      caption,
+      rows: cases,
     }),
     z.object({ kind: z.literal(CombinedVisualKinds.RESULTS), caption, rows }),
     z.object({
@@ -54,6 +71,7 @@ function listLines(visual: VisualView): readonly string[] {
   switch (visual.kind) {
     case CombinedVisualKinds.COMPARISON:
       return ["Before", ...visual.before, "After", ...visual.after];
+    case CombinedVisualKinds.CASES:
     case CombinedVisualKinds.RESULTS:
       return visual.rows;
     case CombinedVisualKinds.STATES:

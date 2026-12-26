@@ -3,7 +3,6 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   CombinedVisualChanges,
   CombinedVisualKinds,
-  CombinedVisualTones,
   PassageKinds,
   type CombinedOutcome,
   type CombinedPassage,
@@ -221,22 +220,42 @@ describe("CombinedOutcomeView", () => {
       kind: CombinedVisualKinds.RESULTS,
       caption: "Using only a token",
       rows: [
-        {
-          label: "Read",
-          result: "Allowed",
-          tone: CombinedVisualTones.POSITIVE,
-        },
-        { label: "End", result: "Denied", tone: CombinedVisualTones.NEGATIVE },
+        { label: "Read", result: "Allowed" },
+        { label: "End", result: "Denied" },
       ],
     });
     expect(figure.getByText("Read").closest("dt")).toBeTruthy();
-    expect(figure.getByText("Denied").closest("dd")?.textContent).toBe(
-      "Denied (negative)",
-    );
+    expect(figure.getByText("Denied").closest("dd")).toBeTruthy();
+  });
+
+  it("sets each case before the change beside the same case after it", () => {
+    const figure = renderVisual({
+      kind: CombinedVisualKinds.CASES,
+      caption: "Using only a token",
+      rows: [
+        { label: "Read", before: "Allowed", after: "Allowed" },
+        { label: "End", before: "Allowed", after: "Denied" },
+      ],
+    });
+    const table = figure.getByRole("table", { name: "Using only a token" });
+    const heads = within(table).getAllByRole("columnheader");
+    expect(heads.map((head) => head.textContent)).toEqual([
+      "Case",
+      "Before PR",
+      "In this PR",
+    ]);
+    const kept = within(table).getByRole("row", {
+      name: "Read Allowed Allowed",
+    });
+    const changed = within(table).getByRole("row", {
+      name: "End Allowed Denied",
+    });
+    expect(kept.dataset["same"]).toBe("true");
+    expect(changed.dataset["same"]).toBeUndefined();
   });
 
   it("shows one state at a time and switches between them", () => {
-    const row = { label: "Menu", tone: CombinedVisualTones.NEUTRAL };
+    const row = { label: "Menu" };
     const figure = renderVisual({
       kind: CombinedVisualKinds.STATES,
       caption: "After the request",

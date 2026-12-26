@@ -22,6 +22,7 @@ import { insertOldBrief } from "./old-brief";
 
 const LAST_OLD_SHAPE = "0018_combined_answer_visual";
 const BEFORE_VISUALS = "0017_combined_reservation";
+const WITH_TONES = "0025_brief_opens_at";
 const ROUTE = { provider: "openai", model: "gpt-6.3-astra", effort: "medium" };
 const REPO = "11";
 const OTHER_REPO = "12";
@@ -299,6 +300,70 @@ const OLD_OUTCOME = {
   gaps: [],
 };
 
+async function saveOldResult(
+  client: PGlite,
+  attemptId: string,
+  { version, answer }: { version: number; answer: object },
+) {
+  const body = {
+    ...DIGESTS,
+    ...OTHER_ROUTE,
+    sources: ROUTED_INPUTS.sources.map((source) => ({
+      ...source,
+      observedAt: "2026-12-01T00:00:00.000Z",
+    })),
+    answer,
+  };
+  await client.query(
+    `insert into combined_result
+       (installation_id, brief_id, pull_request_id, attempt_id, body_version, body)
+     select installation_id, brief_id, pull_request_id, id, $3, $2
+       from combined_attempt where id = $1`,
+    [attemptId, JSON.stringify(body), version],
+  );
+}
+
+it(
+  "takes the tone off a saved visual and leaves its words alone",
+  { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
+  async () => {
+    const { client, db } = await openOldDatabase(WITH_TONES);
+    const seeded = await seedBrief(db);
+    const id = await saveOldAttempt(client, seeded, "completed", ROUTED_INPUTS);
+    const quoted = 'Says {"a":1,"tone":"positive"} \u0000';
+    const row = { label: quoted, result: "Sent" };
+    const step = { label: "Send", detail: quoted };
+    function buildAnswer(tone: object) {
+      const visuals = [
+        { kind: "results", caption: "Now", rows: [{ ...row, ...tone }] },
+        {
+          kind: "states",
+          caption: "Each",
+          states: ["On", "Off"].map((label) => ({
+            label,
+            rows: [{ ...row, ...tone }],
+          })),
+        },
+        { kind: "steps", caption: "Run", steps: [{ ...step, ...tone }, step] },
+      ];
+      const outcomes = visuals.map((visual, index) => ({
+        ...OLD_OUTCOME,
+        id: String(index + 1),
+        visual,
+      }));
+      return { headline: "Saves are retried.", summary: "", outcomes };
+    }
+    const old = { version: 2, answer: buildAnswer({ tone: "negative" }) };
+    await saveOldResult(client, id, old);
+
+    await migrate(db, { migrationsFolder: MIGRATIONS });
+
+    const history = createCombinedHistory(fromDrizzle(db), GATE_CTX);
+    const [result] = await history.results(seeded, async () => true);
+    expect(result?.answer).toEqual(buildAnswer({}));
+  },
+);
+
 it(
   "carries an old answer, request and policy through every step",
   { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
@@ -307,13 +372,8 @@ it(
     const seeded = await seedBrief(db);
     await storePolicy(client, OLD_POLICY);
     const id = await saveOldAttempt(client, seeded, "completed", ROUTED_INPUTS);
-    const body = {
-      ...DIGESTS,
-      ...OTHER_ROUTE,
-      sources: ROUTED_INPUTS.sources.map((source) => ({
-        ...source,
-        observedAt: "2026-12-01T00:00:00.000Z",
-      })),
+    await saveOldResult(client, id, {
+      version: 1,
       answer: {
         lead: "Saves are retried. Before, they were lost.",
         outcomes: [
@@ -326,14 +386,7 @@ it(
           },
         ],
       },
-    };
-    await client.query(
-      `insert into combined_result
-         (installation_id, brief_id, pull_request_id, attempt_id, body_version, body)
-       select installation_id, brief_id, pull_request_id, id, 1, $2
-         from combined_attempt where id = $1`,
-      [id, JSON.stringify(body)],
-    );
+    });
 
     await migrate(db, { migrationsFolder: MIGRATIONS });
 

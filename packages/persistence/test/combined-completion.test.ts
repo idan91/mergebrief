@@ -288,12 +288,12 @@ const answer = {
         states: [
           {
             label: "Queued",
-            rows: [{ label: "Delivery", result: "Waiting", tone: "neutral" }],
+            rows: [{ label: "Delivery", result: "Waiting" }],
             note: "Nothing is sent yet",
           },
           {
             label: "Refused",
-            rows: [{ label: "Delivery", result: "Stopped", tone: "negative" }],
+            rows: [{ label: "Delivery", result: "Stopped" }],
           },
         ],
       },

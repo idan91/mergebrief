@@ -183,6 +183,13 @@
       "when": 1798031025319,
       "tag": "0025_brief_opens_at",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798037397923,
+      "tag": "0026_visual_without_tone",
+      "breakpoints": true
     }
   ]
 }

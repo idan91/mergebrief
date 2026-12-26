@@ -4,7 +4,6 @@ import {
   CombinedChangeTypes,
   CombinedVisualChanges,
   CombinedVisualKinds,
-  CombinedVisualTones,
 } from "types/combined";
 import { z } from "zod/v4";
 import { ObservationKinds } from "./types";
@@ -60,15 +59,10 @@ const Side = z
   .min(1)
   .max(COMBINED_LIMITS.ROWS);
 const Rows = z
-  .array(
-    z.strictObject({
-      label: Text,
-      result: Text,
-      tone: z.enum(CombinedVisualTones),
-    }),
-  )
+  .array(z.strictObject({ label: Text, result: Text }))
   .min(1)
   .max(COMBINED_LIMITS.ROWS);
+const Case = z.strictObject({ label: Text, before: Text, after: Text });
 const State = z.strictObject({
   label: Text,
   rows: Rows,
@@ -77,7 +71,6 @@ const State = z.strictObject({
 const Step = z.strictObject({
   label: Text,
   detail: Text.exactOptional(),
-  tone: z.enum(CombinedVisualTones).exactOptional(),
 });
 const Visual = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -85,6 +78,11 @@ const Visual = z.discriminatedUnion("kind", [
     caption: Text,
     before: Side,
     after: Side,
+  }),
+  z.strictObject({
+    kind: z.literal(CombinedVisualKinds.CASES),
+    caption: Text,
+    rows: z.array(Case).min(MIN_CHOICES).max(COMBINED_LIMITS.ROWS),
   }),
   z.strictObject({
     kind: z.literal(CombinedVisualKinds.RESULTS),

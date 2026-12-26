@@ -3,7 +3,6 @@ import {
   CombinedChangeTypes,
   CombinedVisualChanges,
   CombinedVisualKinds,
-  CombinedVisualTones,
   type ComparisonEntry,
   type FlowNode,
   type FlowPath,
@@ -53,11 +52,8 @@ const entry = z
   );
 const side = z.array(entry).min(1).max(COMBINED_LIMITS.ROWS);
 
-const result = z.object({
-  label,
-  result: detail,
-  tone: z.enum(CombinedVisualTones).catch(CombinedVisualTones.NEUTRAL),
-});
+const visualCase = z.object({ label, before: detail, after: detail });
+const result = z.object({ label, result: detail });
 
 const state = z
   .object({
@@ -70,21 +66,13 @@ const state = z
   );
 
 const step = z
-  .object({
-    label,
-    detail: optionalDetail,
-    tone: z.enum(CombinedVisualTones).optional().catch(undefined),
-  })
-  .transform((value): VisualStep => {
-    const kept: Mutable<VisualStep> = { label: value.label };
-    if (value.detail) {
-      kept.detail = value.detail;
-    }
-    if (value.tone) {
-      kept.tone = value.tone;
-    }
-    return kept;
-  });
+  .object({ label, detail: optionalDetail })
+  .transform(
+    (value): VisualStep =>
+      value.detail
+        ? { label: value.label, detail: value.detail }
+        : { label: value.label },
+  );
 
 const visual = z.discriminatedUnion("kind", [
   z.object({
@@ -92,6 +80,11 @@ const visual = z.discriminatedUnion("kind", [
     caption,
     before: side,
     after: side,
+  }),
+  z.object({
+    kind: z.literal(CombinedVisualKinds.CASES),
+    caption,
+    rows: z.array(visualCase).min(2).max(COMBINED_LIMITS.ROWS),
   }),
   z.object({
     kind: z.literal(CombinedVisualKinds.RESULTS),
