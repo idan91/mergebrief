@@ -35,6 +35,7 @@ export interface ConfigError {
 }
 
 export interface ApiConfig {
+  readonly reviewDispatchEnabled?: boolean;
   readonly host: string;
   readonly port: number;
   /** The origin the OAuth callback URL is built from. */
@@ -83,6 +84,9 @@ const SETTINGS_PASSPHRASE_TOO_LONG = `must be ${String(SETTINGS_PASSPHRASE_MAX_L
 
 const ConfigSchema = z.object({
   MERGEBRIEF_API_HOST: z.string().min(1).optional(),
+  MERGEBRIEF_REVIEW_DISPATCH: z
+    .stringbool({ truthy: ["true"], falsy: ["false"], case: "sensitive" })
+    .optional(),
   MERGEBRIEF_API_PORT: PortSchema.optional(),
   PUBLIC_BASE_URL: z
     .string({ error: PUBLIC_BASE_URL_REQUIRED })
@@ -173,6 +177,9 @@ export function loadConfig(
     settingsKeyRef: settingsKeyRef.value,
   };
 
+  if (value.MERGEBRIEF_REVIEW_DISPATCH === true) {
+    config.reviewDispatchEnabled = true;
+  }
   const settingsPassphrase = readSettingsPassphrase(value.SETTINGS_PASSPHRASE);
   if (settingsPassphrase !== undefined) {
     config.settingsPassphrase = settingsPassphrase;

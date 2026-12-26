@@ -13,6 +13,7 @@ import { reviewSession } from "../../schema/review-session";
 import { pullRequest } from "../../schema/pull-request";
 import { ReviewAttemptStatuses } from "../../types";
 import {
+  PUBLISH_CLAIM_LEASE_MS,
   createReviewSessionRepository,
   ReviewSessionErrorCodes,
   type ReviewSessionView,
@@ -163,6 +164,37 @@ export function createReviewAttempts(
     );
   }
 
+  async function rejectHeld(
+    tx: Tx,
+    key: ReviewAttemptKey,
+    claim: string,
+    reason: "interrupted" | "unsent",
+  ): Promise<boolean> {
+    const releasable =
+      reason === "interrupted"
+        ? eq(reviewAttempt.status, ReviewAttemptStatuses.CLAIMED)
+        : inArray(reviewAttempt.status, [
+            ReviewAttemptStatuses.CLAIMED,
+            ReviewAttemptStatuses.DISPATCHED,
+          ]);
+    const rows = await tx
+      .update(reviewAttempt)
+      .set({ status: ReviewAttemptStatuses.REJECTED })
+      .where(and(held(key, claim), releasable))
+      .returning({ id: reviewAttempt.id });
+    if (!rows.length) {
+      return false;
+    }
+    const released = await createReviewSessionRepository(
+      tx,
+      scope,
+    ).releaseClaim(key, { claim });
+    if (!released.ok) {
+      throw new Error("rejected review lost its session");
+    }
+    return true;
+  }
+
   const attempts: ReviewAttempts = {
     async progress(key, previewId) {
       const [row] = await db
@@ -241,30 +273,9 @@ export function createReviewAttempts(
     async reject(key, claim, reason) {
       // After a throw, only a reservation that never crossed the durable
       // dispatch boundary is safe to release.
-      const releasable =
-        reason === "interrupted"
-          ? eq(reviewAttempt.status, ReviewAttemptStatuses.CLAIMED)
-          : inArray(reviewAttempt.status, [
-              ReviewAttemptStatuses.CLAIMED,
-              ReviewAttemptStatuses.DISPATCHED,
-            ]);
       await db.transaction(async (tx) => {
         await lockTarget(tx, key);
-        const rows = await tx
-          .update(reviewAttempt)
-          .set({ status: ReviewAttemptStatuses.REJECTED })
-          .where(and(held(key, claim), releasable))
-          .returning({ id: reviewAttempt.id });
-        if (!rows.length) {
-          return;
-        }
-        const released = await createReviewSessionRepository(
-          tx,
-          scope,
-        ).releaseClaim(key, { claim });
-        if (!released.ok) {
-          throw new Error("rejected review lost its session");
-        }
+        await rejectHeld(tx, key, claim, reason);
       });
     },
     async confirm(key, claim, reviewId) {
@@ -322,7 +333,11 @@ export function createReviewAttempts(
       return db.transaction(async (tx) => {
         const target = await lockTarget(tx, key);
         const [active] = await tx
-          .select({ id: reviewAttempt.id })
+          .select({
+            claim: reviewAttempt.publishClaim,
+            status: reviewAttempt.status,
+            createdAt: reviewAttempt.createdAt,
+          })
           .from(reviewAttempt)
           .where(
             and(
@@ -334,7 +349,20 @@ export function createReviewAttempts(
             ),
           );
         if (active) {
-          return IN_DOUBT;
+          // Even a last-moment confirmation has had a full lease. Fencing
+          // the old claim here makes any later dispatch by that sender fail.
+          const earliestRecovery =
+            active.createdAt.getTime() +
+            PREVIEW_TTL_MS +
+            PUBLISH_CLAIM_LEASE_MS;
+          if (
+            active.status !== ReviewAttemptStatuses.CLAIMED ||
+            !active.claim ||
+            Date.now() < earliestRecovery ||
+            !(await rejectHeld(tx, key, active.claim, "interrupted"))
+          ) {
+            return IN_DOUBT;
+          }
         }
         const view = await lockState(tx, key, target, includeReceipt);
         if (!view.ok) {

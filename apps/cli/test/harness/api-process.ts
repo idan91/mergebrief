@@ -89,6 +89,7 @@ function buildEnv(options: ApiProcessOptions): NodeJS.ProcessEnv {
     DATABASE_URL: options.databaseUrl,
     SESSION_KEY_V1: options.sessionKey,
     PUBLIC_BASE_URL: options.publicBaseUrl,
+    MERGEBRIEF_REVIEW_DISPATCH: "true",
     MERGEBRIEF_API_HOST: "127.0.0.1",
     MERGEBRIEF_API_PORT: String(options.port),
     MERGEBRIEF_GITHUB_STUB_ORIGIN: options.githubStubOrigin,

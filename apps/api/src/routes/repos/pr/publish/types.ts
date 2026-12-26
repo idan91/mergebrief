@@ -126,7 +126,6 @@ export type CommentPublishResult = Result<
  */
 export interface PendingReviewHeldFailure {
   readonly kind: "pending-review-held";
-  readonly commentCount: number;
 }
 
 /**
@@ -152,6 +151,12 @@ export type ReviewPublishFailure =
   | PublishExpiredFailure;
 
 export interface ReviewPublishInput {
+  readonly reviewerId: bigint;
+  recordPending(pending: PendingReview): Promise<boolean>;
+  recordDispatch(
+    body: string,
+    landed: readonly PublishableDraft[],
+  ): Promise<boolean>;
   readonly pin: CommentPin;
   readonly outcome: ReviewOutcome;
   readonly body: string | undefined;
@@ -171,7 +176,7 @@ export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
 /** A pending review with its threads attached, ready for the submit. */
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
-  readonly body: string | undefined;
+  readonly body: string;
   readonly commentsFolded: number;
 }
 

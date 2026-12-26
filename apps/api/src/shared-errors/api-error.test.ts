@@ -68,6 +68,7 @@ describe("ApiError classes", () => {
     new TooManyRequests(ApiErrorCodes.MODEL_REFRESH_TOO_SOON),
     new BadRequest(ApiErrorCodes.GENERATOR_MODEL_INVALID),
     new Conflict(ApiErrorCodes.MODEL_NOT_LISTED),
+    new Conflict(ApiErrorCodes.REVIEW_DISPATCH_DISABLED),
     new Conflict(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE),
     new BadRequest(ApiErrorCodes.DETAIL_CONCURRENCY_INVALID),
     new BadRequest(ApiErrorCodes.HUGE_SPAN_RATIO_INVALID),

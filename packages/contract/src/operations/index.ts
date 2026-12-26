@@ -256,11 +256,29 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/local-briefs/:briefId/revision-narrative",
   },
+  [ProductQueryIds.READ_REVIEW_ATTEMPT]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/review/attempts/:id",
+  },
+  [ProductQueryIds.READ_SHARED_REVIEWS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/reviews/shared",
+  },
   [ProductActionIds.PREVIEW_REVIEW]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.POST,
     path: "/api/repos/:repoId/pulls/:prNumber/review/preview",
+  },
+  [ProductActionIds.CONFIRM_REVIEW]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.EXTERNAL_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/repos/:repoId/pulls/:prNumber/review/confirm",
   },
   [ProductActionIds.SUBMIT_REVIEW]: {
     kind: OperationKinds.ACTION,

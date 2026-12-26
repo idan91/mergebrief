@@ -69,8 +69,11 @@ function makeReviewInput(
 ): ReviewPublishInput {
   return {
     pin: PIN,
+    reviewerId: 42n,
+    recordPending: async () => true,
+    recordDispatch: async () => true,
     outcome: ReviewOutcomes.COMMENT,
-    body: undefined,
+    body: "Submitted with MergeBrief",
     drafts,
     writeDeadline,
   };
@@ -388,7 +391,7 @@ describe("publishReview when a call throws", () => {
     fake.failOn("submitPullRequestReview", FakeFailures.SERVER_ERROR);
     const checkThrow = new Error("landed check threw");
     const repo = bindOverriddenClient(fake, () => ({
-      async hasPullRequestReviewPublished() {
+      async listReviewsByAuthor() {
         throw checkThrow;
       },
     }));

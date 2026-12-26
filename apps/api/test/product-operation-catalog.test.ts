@@ -259,7 +259,10 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductQueryIds.READ_REVIEW_ATTEMPT]: ["requiresStoredPullRequest"],
+  [ProductQueryIds.READ_SHARED_REVIEWS]: ["requiresStoredPullRequest"],
   [ProductActionIds.PREVIEW_REVIEW]: ["requiresStoredPullRequest"],
+  [ProductActionIds.CONFIRM_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],
   [ProductActionIds.TURN_ON_GENERATE_EVERY_PUSH]: [

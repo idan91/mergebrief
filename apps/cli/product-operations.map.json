@@ -458,6 +458,21 @@
   "preview-review": {
     "command": "mergebrief submit <number> --preview"
   },
+  "confirm-review": {
+    "command": "mergebrief submit <number> --confirm <previewId>"
+  },
+  "read-review-attempt": {
+    "webOnly": {
+      "reason": "The browser can read recovery status without confirming. The CLI recovers by confirming the original preview again.",
+      "owner": "maintainer"
+    }
+  },
+  "read-shared-reviews": {
+    "webOnly": {
+      "reason": "The author reads the shared review history from the reviewed revision in the browser",
+      "owner": "maintainer"
+    }
+  },
   "submit-review": {
     "command": "mergebrief submit <number>"
   },

@@ -4,6 +4,7 @@
 // an owner row, and the reply and the review submit through the reviewer
 // binding; the gate still answers over `fetch`. The github suite owns the
 // wire-to-domain mapping.
+import { EXPECTED_VIEWER_HEADER, type PreviewReviewResponse } from "contract";
 import type { PrConversation } from "github";
 import {
   CredentialKinds,
@@ -41,6 +42,7 @@ import { spyPullRequestLookups } from "./pull-request-lookups";
 import {
   ROTATED_ACCESS_TOKEN,
   arrangeFakePullRequest,
+  makeFakePullRequestInfo,
   arrangeFakeRepository,
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
@@ -269,6 +271,7 @@ async function postReply(
 ): Promise<Response> {
   const headers: Record<string, string> = {
     ...SAME_ORIGIN_HEADERS,
+    [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
     "content-type": "application/json",
   };
 
@@ -314,6 +317,7 @@ describe("conversation surface", () => {
 
   function makeApp(operatorToken?: string): ApiApp {
     return createApp({
+      reviewDispatchEnabled: true,
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -657,6 +661,7 @@ describe("conversation surface", () => {
       await seedPullRequest(harness.handle);
       await seedBriefSession(harness.handle);
       const app = createApp({
+        reviewDispatchEnabled: true,
         logger: testLogger(),
         handle: harness.handle,
         webhookSecret: SECRET,
@@ -858,6 +863,7 @@ describe("conversation surface", () => {
       await seedPullRequest(own.handle);
       const capture = testLogging();
       const app = createApp({
+        reviewDispatchEnabled: true,
         logger: capture.logger,
         handle: own.handle,
         webhookSecret: SECRET,
@@ -959,17 +965,28 @@ describe("conversation surface", () => {
       const app = makeApp();
       await getConversation(app, cookie);
       expect(listConversationReads(fake)).toHaveLength(1);
-      const submitted = await app.request(
-        `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review?base=${BASE_SHA}&head=${HEAD_SHA}`,
-        {
-          method: "POST",
-          headers: {
-            ...SAME_ORIGIN_HEADERS,
-            "content-type": "application/json",
-            cookie: `__Host-mergebrief_session=${cookie}`,
-          },
-          body: JSON.stringify({ outcome: "approve" }),
+      arrangeFakePullRequest(fake, {
+        repoId: REPO_ID,
+        info: {
+          ...makeFakePullRequestInfo({ repoId: REPO_ID }),
+          headSha: HEAD_SHA,
+          authorLogin: "author",
         },
+      });
+      const root = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review`;
+      const span = `?base=${BASE_SHA}&head=${HEAD_SHA}`;
+      const preview = await postReply(
+        app,
+        cookie,
+        { outcome: "approve" },
+        `${root}/preview${span}`,
+      );
+      const { previewId } = (await preview.json()) as PreviewReviewResponse;
+      const submitted = await postReply(
+        app,
+        cookie,
+        { previewId },
+        `${root}/confirm${span}`,
       );
       expect(submitted.status).toBe(201);
       await getConversation(app, cookie);

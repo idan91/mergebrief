@@ -292,6 +292,10 @@ export function repoAuthzLayer(
           { deps, installations, context: c, bound },
           { repoId, requestedPr },
         );
+        c.set(
+          "viewerRepoVerified",
+          proof.access.footing === AccessFootings.REVIEWER,
+        );
         positiveCache.set(cacheKey, proof.access, proof.expiresAt);
         return { grant: proof.access, decision: proof.decision };
       },

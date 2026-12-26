@@ -51,6 +51,9 @@ export function throwSubmitFailure(
   if (failure.kind === "draft-anchor-orphaned") {
     throw new Conflict(ApiErrorCodes.DRAFT_ANCHOR_ORPHANED);
   }
+  if (failure.kind === "review-stale") {
+    throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
+  }
   if (failure.kind === "submit-invalid") {
     throw new BadRequest();
   }
