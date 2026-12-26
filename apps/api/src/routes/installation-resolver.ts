@@ -23,21 +23,19 @@ import type {
 import type { ViewerPrincipal } from "./auth/session/types";
 import { AUTHZ_CACHE_TTL_MS } from "../access/consts";
 import type { RequestGitHub } from "../access/reviewer-binding";
-import { runInBatches } from "./batches";
 import { isGitHubDenial } from "../shared-errors/failures";
 import { createTtlCache } from "./ttl-cache";
+import {
+  createWalkBudget,
+  NARROW_WALK_CALLS,
+  type WalkLane,
+} from "./walk-budget";
 
 /**
  * Cap on cached allowed sets (one per live principal). Session hashes are
  * never reused, so an unbounded map would grow for the process lifetime.
  */
 const ALLOWED_SET_CACHE_MAX_ENTRIES = 5_000;
-/**
- * Installations walked at once. Each walk paginates its listing on the
- * viewer's token, so an unbounded fan-out over many installations would
- * trip GitHub's secondary rate limit and fail the whole set.
- */
-const WALK_CONCURRENCY = 3;
 
 /** One repository the viewer may read through an installation. */
 export interface AllowedRepo {
@@ -117,6 +115,7 @@ type InstallationListing = Result<
 
 type ListInstallation = (
   installationId: InstallationId,
+  lane: WalkLane,
 ) => Promise<InstallationListing>;
 
 interface InstallationWalk {
@@ -130,6 +129,7 @@ interface RunningWalk {
   /** The reachable set's own expiry, which every listing was asked after. */
   readonly expiresAt: number;
   readonly listInstallation: ListInstallation;
+  readonly lane: WalkLane;
   readonly whole: Promise<AllowedRepoResolution>;
 }
 
@@ -200,36 +200,45 @@ function mergeAllowedRepos(
 /** Each installation is asked once, however many readers want its listing. */
 function listEachOnce(request: RequestGitHub): ListInstallation {
   const asked = new Map<InstallationId, Promise<InstallationListing>>();
-  return (installationId) => {
+  return (installationId, lane) => {
     const listing =
       asked.get(installationId) ??
-      request.github.listInstallationRepositories(installationId);
+      request.github.listInstallationRepositories(installationId, lane);
     asked.set(installationId, listing);
     return listing;
   };
 }
 
 /**
- * One failed walk fails the whole set, so the walks after it are never
- * started: a dead token or a GitHub outage costs one batch, not every one.
+ * One failed walk fails the whole set, so nothing still waiting is asked
+ * after it: a dead token or a GitHub outage costs what was in flight.
  * A denied installation (suspended, SAML-gated) is left out instead, which
  * is less access, never more. Every walk rides the request's one binding, so
  * an expired token renews once and every later walk runs on the new one.
  */
 async function walkInstallations(
-  listInstallation: ListInstallation,
-  installations: readonly UserInstallation[],
+  { installations, listInstallation, lane }: Omit<RunningWalk, "whole">,
   log: Logger,
 ): Promise<InstallationWalk[]> {
-  const walks = await runInBatches(
-    installations,
-    WALK_CONCURRENCY,
-    async ({ installationId }) => {
-      const repos = await listInstallation(installationId);
-      return { installationId, repos };
-    },
-    (walk) => !walk.repos.ok && !isDeniedWalk(walk),
+  let isStopped = false;
+  const asked = installations.map(({ installationId }) =>
+    lane.run(async () => {
+      if (isStopped) {
+        return undefined;
+      }
+      // Stopped unless it ends well, so a throw stops the others too.
+      let isSettled = false;
+      try {
+        const repos = await listInstallation(installationId, lane);
+        const walk = { installationId, repos };
+        isSettled = repos.ok || isDeniedWalk(walk);
+        return walk;
+      } finally {
+        isStopped ||= !isSettled;
+      }
+    }),
   );
+  const walks = (await Promise.all(asked)).flatMap((walk) => walk ?? []);
   for (const walk of walks) {
     if (!walk.repos.ok && isDeniedWalk(walk)) {
       log.warn("installation walk denied, left out of the reachable set", {
@@ -264,17 +273,14 @@ export function createInstallationResolver(
   // One walk per credential at a time: a cold brief page fans out several
   // gated reads at once, and each would otherwise paginate the same listings.
   const walks = new Map<string, OpenedWalk["started"]>();
+  const budget = createWalkBudget();
 
   async function fetchAllowedSet(
     request: RequestGitHub,
     reachable: Omit<RunningWalk, "whole">,
     log: Logger,
   ): Promise<AllowedRepoResolution> {
-    const walked = await walkInstallations(
-      reachable.listInstallation,
-      reachable.installations,
-      log,
-    );
+    const walked = await walkInstallations(reachable, log);
     const failed = walked.find((walk) => !walk.repos.ok && !isDeniedWalk(walk));
     if (failed !== undefined && !failed.repos.ok) {
       const status = resolveWalkFailureStatus(failed.repos.error);
@@ -309,6 +315,7 @@ export function createInstallationResolver(
       installations: resolved.value.installations,
       expiresAt: resolved.value.expiresAt,
       listInstallation: listEachOnce(request),
+      lane: budget.openLane(),
     };
     const whole = fetchAllowedSet(request, reachable, log);
     return { ok: true, value: { ...reachable, whole } };
@@ -359,6 +366,7 @@ export function createInstallationResolver(
     if (!walk.ok) {
       return walk;
     }
+    walk.value.lane.widen();
     const ended = await walk.value.whole;
     const hasLapsed =
       isJoined && ended.ok && ended.value.expiresAt <= Date.now();
@@ -394,7 +402,7 @@ export function createInstallationResolver(
     ownerId: bigint,
   ): Promise<ResolvedRepoWorld | undefined> {
     const walk = await started;
-    if (!walk.ok || walk.value.installations.length <= WALK_CONCURRENCY) {
+    if (!walk.ok || walk.value.installations.length <= NARROW_WALK_CALLS) {
       return undefined;
     }
     const { listInstallation, expiresAt } = walk.value;
@@ -404,7 +412,11 @@ export function createInstallationResolver(
     }
 
     const { installationId } = owner;
-    const listing = await listInstallation(installationId);
+    const lane = budget.openLane();
+    lane.widen();
+    const listing = await lane.run(() =>
+      listInstallation(installationId, lane),
+    );
     const isNamed = listing.ok && listing.value.has(repoId);
     const hasLapsed = isJoined && expiresAt <= Date.now();
     if (!isNamed || hasLapsed) {
