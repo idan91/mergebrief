@@ -17,10 +17,10 @@ it("pins the prompt bytes and the reader version", () => {
   expect(digest(COMBINED_PROMPT)).toBe(COMBINED_PROMPT_SHA256);
   expect(digest(COMBINED_FILTER)).toBe(COMBINED_FILTER_SHA256);
   expect(COMBINED_PROMPT_SHA256).toBe(
-    "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce",
+    "4c1aa7cf7f07fa8afd9b7afac7b330d59bc5afa5cd63872b3493ad243589f167",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "c76f14a41f49664ff082e3d6da671eecf6d91e2ce2a13cd61585446b796919a3",
+    "9cd7f300ce374796ff2c09bd63bc29f8d6bed3bcfc3cca93ce3e346d42d88e7e",
   );
 });
 

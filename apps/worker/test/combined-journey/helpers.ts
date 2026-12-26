@@ -68,7 +68,7 @@ import {
   REPO,
   VIEWER_TOKEN,
 } from "../generate/helpers";
-import { intentCheck, policy, pull } from "./consts";
+import { GUIDE_TEXT, intentCheck, policy, pull } from "./consts";
 
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
@@ -100,6 +100,10 @@ index 1111111..2222222 100644
   const newFile = buildRepoFile(`${after}\nkeep();\n`, "2".repeat(40));
   github.addRepoFile(REPO, { path, ref: FORK_POINT }, oldFile);
   github.addRepoFile(REPO, { path, ref: headSha }, newFile);
+  const guide = buildRepoFile(GUIDE_TEXT, "3".repeat(40));
+  github.addRepoFile(REPO, { path: "CONTEXT.md", ref: baseSha }, guide);
+  const edited = buildRepoFile("**Export**: Edited.", "4".repeat(40));
+  github.addRepoFile(REPO, { path: "CONTEXT.md", ref: headSha }, edited);
   return github.bindInstallationGitHub(ctx.installationId).forRepo(REPO);
 }
 

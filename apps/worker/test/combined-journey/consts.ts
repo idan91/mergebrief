@@ -11,6 +11,13 @@ export const pull = {
   deletions: 1,
 };
 
+/** What the repository says about its own words before the pull request. */
+export const GUIDE_TEXT = `# Words
+
+**Export**: A name other code can import.
+**Digest**: Never mentioned by the pull request.
+`;
+
 const model = {
   provider: Providers.OPENAI,
   model: CombinedModels.ASTRA,

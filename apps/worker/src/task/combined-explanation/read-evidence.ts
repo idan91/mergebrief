@@ -133,6 +133,7 @@ async function validateEvidence(
     head: packet.headSha,
     files,
     pictures: packet.pictures,
+    type: packet.type,
     response,
   });
 }

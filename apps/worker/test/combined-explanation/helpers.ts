@@ -36,6 +36,7 @@ function buildPacket() {
       title: "Names",
       description: "Change the exported name.",
       repo: "octo/hello",
+      guides: [],
       baseSha: "a".repeat(40),
       headSha: "b".repeat(40),
       mergeBaseSha: "c".repeat(40),

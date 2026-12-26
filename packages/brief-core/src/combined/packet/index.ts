@@ -1,5 +1,6 @@
 import { isSubscriptionProvider } from "../policy/subscription";
 import { Providers, type Provider } from "types/generator-config";
+import type { Mutable } from "types/utils";
 import type { CombinedPolicyRoute } from "../policy/types";
 import {
   matchesCombinedOrigin,
@@ -12,9 +13,11 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readSourceMap } from "./comparison";
 import { listPictures, renderRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
+import { readTitleType } from "./title-type";
 import {
   PacketFailures,
   type CombinedInputMeter,
+  type CombinedPacket,
   type CombinedPacketInput,
   type CombinedPacketResult,
 } from "./types";
@@ -130,24 +133,26 @@ export function buildCombinedPacket(
     .split("\n")
     .map((line, index) => `${index + 1} ${line}\n`);
   const pictures = listPictures(input);
-  const request = renderRequest(input, pictures);
+  const request = renderRequest(input, pictures, input.guides);
   const packet = `${prompt}\n${request}\n\n${numbered.join("")}`;
   const inputTokens = measureInput(packet, meter);
   if (inputTokens === undefined) {
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
 
-  return {
-    ok: true,
-    value: {
-      baseSha,
-      mergeBaseSha,
-      headSha,
-      sourceMap,
-      packet,
-      pictures: pictures.map(({ key }) => key),
-      digest: digestText(packet),
-      inputTokens,
-    },
+  const value: Mutable<CombinedPacket> = {
+    baseSha,
+    mergeBaseSha,
+    headSha,
+    sourceMap,
+    packet,
+    pictures: pictures.map(({ key }) => key),
+    digest: digestText(packet),
+    inputTokens,
   };
+  const type = readTitleType(title);
+  if (type) {
+    value.type = type;
+  }
+  return { ok: true, value };
 }

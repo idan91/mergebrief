@@ -30,6 +30,7 @@ const input: CombinedPacketInput = {
   title: "Update",
   description: "A change.",
   repo: "octo/hello",
+  guides: [],
   baseSha: "a".repeat(40),
   mergeBaseSha: "b".repeat(40),
   headSha: "c".repeat(40),
@@ -295,7 +296,7 @@ Description: "A change."
   });
 
   it.each([
-    { prompt: "x".repeat(8_193) },
+    { prompt: "x".repeat(12_289) },
     { diff: DIFF.replace("+after", "+" + "x".repeat(65_536)) },
     { diff: DIFF + "x".repeat(4_000_001) },
     { diff: DIFF + "+\n".repeat(100_001) },
@@ -395,6 +396,21 @@ index 3456789..0000000
     // @ts-expect-error a caller without a title cannot supply the frozen metadata
     const result = buildCombinedPacket(missing, PROMPT_DIGEST, meter);
     expect(result).toEqual({ ok: false, error: PacketFailures.UNSAFE_INPUT });
+  });
+
+  it.each([
+    ["fix: Keep the place", "bug-fix"],
+    ["[APP-1] feat(reader)!: Keep the place", "feature"],
+    ["CI: Cache the build", "chore"],
+    ["perf: Load faster", undefined],
+    ["Fix the reader: keep the place", undefined],
+  ])("reads the kind of change from the title %s", (title, type) => {
+    const result = buildCombinedPacket(
+      { ...input, title },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect(result.ok && result.value.type).toBe(type);
   });
 });
 

@@ -26,9 +26,10 @@ function expectCombinedBody(body: unknown, inputTokens: number) {
   const description = JSON.stringify(pull.body);
   const goal =
     '{"status":"met","goal":"Export the new name.","quote":"export it as after"}';
+  const term = '{"term":"Export","meaning":"A name other code can import."}';
   expect(sent).toMatchObject({
     input: expect.stringContaining(
-      `Title: ${title}\nDescription: ${description}\nGoals: [${goal}]\n\n1 diff --git`,
+      `Title: ${title}\nDescription: ${description}\nGoals: [${goal}]\nTerms: [${term}]\n\n1 diff --git`,
     ),
   });
 }
