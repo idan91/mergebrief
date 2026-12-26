@@ -214,6 +214,17 @@ function mapListedPullRequest(
   };
 }
 
+/** `undefined` when the answer is not a list of pull requests. */
+export function parseOpenPullRequests(
+  listed: unknown,
+): OpenPullRequest[] | undefined {
+  const parsed = openPullRequestListSchema.safeParse(listed);
+  if (!parsed.success) {
+    return undefined;
+  }
+  return parsed.data.flatMap((item) => mapListedPullRequest(item) ?? []);
+}
+
 export async function listOpenPullRequests(
   octokit: Octokit,
   repo: RepositoryRef,
@@ -225,19 +236,12 @@ export async function listOpenPullRequests(
       state: "open",
       per_page: 100,
     });
-    const parsed = openPullRequestListSchema.safeParse(listed);
-    if (!parsed.success) {
+    const value = parseOpenPullRequests(listed);
+    if (value === undefined) {
       return {
         ok: false,
         error: unexpectedResponseError("list open pull requests"),
       };
-    }
-    const value: OpenPullRequest[] = [];
-    for (const item of parsed.data) {
-      const mapped = mapListedPullRequest(item);
-      if (mapped !== undefined) {
-        value.push(mapped);
-      }
     }
     return {
       ok: true,

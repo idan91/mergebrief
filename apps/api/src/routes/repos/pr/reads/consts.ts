@@ -1,4 +1,8 @@
-import type { LargeDiffCacheLimits, SpanDiffCacheLimits } from "./types";
+import type {
+  HeldOpenPullsLimits,
+  LargeDiffCacheLimits,
+  SpanDiffCacheLimits,
+} from "./types";
 
 const MEBIBYTE = 1024 * 1024;
 const MINUTE_MS = 60 * 1000;
@@ -38,3 +42,10 @@ export const FILE_BLOB_CACHE_MAX_ENTRIES = 64;
 export const OPEN_PULLS_CACHE_MAX_ENTRIES = 200;
 /** The web stack chip polls every 30s on top of this, so a stack change shows within ~40s. */
 export const PR_STACK_OPEN_PULLS_CACHE_TTL_MS = 10 * 1000;
+/** Held past the web tier's slowest poll, five minutes apart in an outage, so
+ * the next poll can still ask GitHub only what changed. */
+export const HELD_OPEN_PULLS_LIMITS = {
+  maxBytes: 64 * MEBIBYTE,
+  maxEntries: 1_000,
+  ttlMs: 10 * MINUTE_MS,
+} as const satisfies HeldOpenPullsLimits;
