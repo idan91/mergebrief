@@ -1,16 +1,16 @@
 import type { Command } from "commander";
-import type { Mutable } from "types";
-import { CliError, ExitCodes } from "../../exit";
 import type { CommandContext } from "../../types";
-import { readBodySource, readPayload } from "../inputs";
+import { readBodySource } from "../inputs";
 import {
   addPayloadExample,
   addPayloadOption,
+  addSpanOptions,
   FULL_PAYLOAD_DESCRIPTION,
   REVIEW_OUTCOME_CHOICES,
 } from "../options";
 import { SUBMIT_REVIEW_EXAMPLE } from "../payload-examples";
-import { parseSpanFlags, runSubmitWrite } from "../span";
+import type { SpanFlags } from "../span/types";
+import { parseSpanFlags, runSpanRead, runSubmitWrite } from "../span";
 import {
   isPrNumberArgument,
   parsePrNumber,
@@ -18,14 +18,15 @@ import {
   resolveRepoTarget,
 } from "../target";
 import {
-  buildSubmitPayload,
+  readSubmitRequest,
   runGenerate,
   runReady,
   runRegenerate,
   runReply,
   runSubmit,
+  runSharedReviews,
   runThreadResolution,
-  type SubmitInput,
+  type SubmitOptions,
 } from "./run";
 
 export function registerReplyCommand(
@@ -61,64 +62,65 @@ export function registerSubmitCommand(
   program: Command,
   context: CommandContext,
 ): void {
+  const reviews = program
+    .command("reviews")
+    .description(
+      "read reviews shared on GitHub through MergeBrief for a brief revision",
+    )
+    .argument("<number>", "PR number");
+  reviews.option(
+    "--attempt <id>",
+    "check private delivery status without submitting",
+  );
+  addSpanOptions(reviews).action(
+    async (raw: string, options: SpanFlags & { attempt?: string }) => {
+      const prNumber = parsePrNumber(raw);
+      const selection = parseSpanFlags(options);
+      const target = await resolveRepoTarget(context);
+      await runSpanRead(target, prNumber, selection, async (span) => {
+        await runSharedReviews(
+          target.client,
+          target.repoId,
+          prNumber,
+          span,
+          target.io,
+          options.attempt,
+        );
+        return undefined;
+      });
+    },
+  );
+
   const submit = program
     .command("submit")
     .description(
-      "submit a review of the brief you are on (its saved drafts go with it)",
+      "preview a review with its saved drafts, then confirm the preview to publish",
     )
     .argument("<number>", "PR number");
   addPayloadOption(submit, FULL_PAYLOAD_DESCRIPTION);
   addPayloadExample(submit, SUBMIT_REVIEW_EXAMPLE);
   submit
+    .option("--preview", "preview without publishing to GitHub")
+    .option(
+      "--confirm <id>",
+      "publish exactly the review returned by --preview",
+    )
+    .option("--include-receipt", "share aggregate counts in this preview")
     .option("--file <path>", "the same as --payload")
     .option("--outcome <outcome>", `${REVIEW_OUTCOME_CHOICES} (flag form)`)
     .option("--body <text>", "review body (flag form)")
     .option("--revision <n>", "the brief revision you reviewed")
     .option("--base <sha>", "span base of the brief you reviewed")
     .option("--head <sha>", "span head of the brief you reviewed")
-    .action(
-      async (
-        raw: string,
-        options: {
-          payload?: string;
-          file?: string;
-          outcome?: string;
-          body?: string;
-          revision?: string;
-          base?: string;
-          head?: string;
-        },
-      ) => {
-        if (options.payload !== undefined && options.file !== undefined) {
-          throw new CliError(
-            ExitCodes.USAGE,
-            "--payload and --file name the same input: pass one",
-          );
-        }
-        const input: Mutable<SubmitInput> = {
-          outcome: options.outcome,
-          body: options.body,
-        };
-
-        const payloadPath = options.payload ?? options.file;
-        if (payloadPath !== undefined) {
-          input.payload = await readPayload(context.deps, payloadPath);
-        }
-
-        // Usage validation BEFORE any network work: a malformed PR number or
-        // a bad span flag must exit 2 even when target resolution would fail
-        // with exit 4.
-        const prNumber = parsePrNumber(raw);
-        const selection = parseSpanFlags(options);
-        const payload = buildSubmitPayload(input);
-
-        const target = await resolveRepoTarget(context);
-        const { client, repoId, io } = target;
-        await runSubmitWrite(target, prNumber, selection, (span) =>
-          runSubmit(client, repoId, prNumber, span, payload, io),
-        );
-      },
-    );
+    .action(async (raw: string, options: SubmitOptions) => {
+      const prNumber = parsePrNumber(raw);
+      const selection = parseSpanFlags(options);
+      const request = await readSubmitRequest(context.deps, options);
+      const target = await resolveRepoTarget(context);
+      await runSubmitWrite(target, prNumber, selection, (span) =>
+        runSubmit(target, prNumber, span, request),
+      );
+    });
 }
 
 function createThreadAction(

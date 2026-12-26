@@ -54,6 +54,7 @@ export interface BriefControlsSheetProps {
         | "riskAttrCycle"
         | "supportingCollapse"
         | "toggleCollapseSupporting"
+        | "focusChunk"
         | "startReadThrough"
         | "comparison"
         | "revisionNav"
@@ -95,6 +96,10 @@ export function BriefControlsSheet({
     close();
     toolbar?.jumpToGroup(groupId);
   };
+  const focusFromSheet =
+    toolbar?.focusChunk === undefined
+      ? undefined
+      : makeCloseThenRun(toolbar.focusChunk);
   const startReadThroughFromSheet = makeCloseThenRun(() =>
     toolbar?.startReadThrough?.(),
   );
@@ -193,6 +198,11 @@ export function BriefControlsSheet({
               </div>
             )}
             <div className={styles["actionRow"]}>
+              {focusFromSheet === undefined ? null : (
+                <ToolbarButton onClick={focusFromSheet}>
+                  {t("brief.toolbar.focusChunk")}
+                </ToolbarButton>
+              )}
               {toolbar.startReadThrough === undefined ? null : (
                 <ToolbarButton onClick={startReadThroughFromSheet}>
                   {t("brief.toolbar.startReadThrough")}

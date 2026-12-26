@@ -243,7 +243,19 @@ export {
 } from "./operations/types";
 export type { PullMetaView } from "./pull-meta";
 export type { ListReposResponse, RepoView } from "./repos";
-export type { SubmitReviewBody, SubmitReviewResponse } from "./review";
+export { EXPECTED_VIEWER_HEADER } from "./session";
+export type {
+  PreviewReviewBody,
+  PreviewReviewResponse,
+  ConfirmReviewBody,
+  ReviewAttemptResponse,
+  SharedReviewsResponse,
+  SharedReview,
+  ReviewProjection,
+  ReviewDestination,
+  SubmitReviewBody,
+  SubmitReviewResponse,
+} from "./review";
 export type {
   AddressRiskBody,
   CarriedFromPayload,
@@ -266,6 +278,11 @@ export type {
   ReopenRiskBody,
   RiskWriteResponse,
   SessionPayload,
+  ReadSavedItemsResponse,
+  ClearSavedItemBody,
+  ClearSavedItemResponse,
+  SetSavedItemBody,
+  SetSavedItemResponse,
   SetReviewOutcomeBody,
   SetReviewOutcomeResponse,
   UpdateDraftCommentBody,
@@ -328,3 +345,16 @@ export {
 export { SECURITY_RESPONSE_HEADERS } from "./security-headers";
 export type { DismissVersionNoticeBody, VersionResponse } from "./version";
 export type { AuthSessionResponse, ViewerView } from "./viewer";
+export {
+  ExplanationViewStates,
+  type ExplanationViewState,
+  type ExplanationEstimateResponse,
+  type ExplanationAttemptResponse,
+  type RequestExplanationBody,
+  type ExplanationSource,
+  type ExplanationResultSummary,
+  type ExplanationHistoryResponse,
+  type ExplanationEvidenceResponse,
+  type ExplanationResult,
+  type ExplanationResponse,
+} from "./explanation";

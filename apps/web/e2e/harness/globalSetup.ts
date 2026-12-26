@@ -85,9 +85,8 @@ export default async function globalSetup(): Promise<void> {
   // container belonging to whichever run is actually using it.
   mkdirSync(dirname(CONTAINER_ID_PATH), { recursive: true });
   writeFileSync(CONTAINER_ID_PATH, containerId);
-  // Readiness from the HOST side: the postgres image's init phase runs a
-  // temporary in-container server, so an in-container pg_isready can pass
-  // while the mapped port still refuses connections.
+  // Docker can accept host connections during init, when only the temporary
+  // Unix socket is up. Require Postgres to answer on TCP as well.
   const deadline = Date.now() + 60_000;
   for (;;) {
     const reachable = await new Promise<boolean>((resolve) => {
@@ -100,7 +99,15 @@ export default async function globalSetup(): Promise<void> {
     });
     if (reachable) {
       try {
-        docker(["exec", E2E_PG_CONTAINER, "pg_isready", "-U", "e2e"]);
+        docker([
+          "exec",
+          E2E_PG_CONTAINER,
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "e2e",
+        ]);
         break;
       } catch {
         // Port open but the server is still initializing. Keep waiting.

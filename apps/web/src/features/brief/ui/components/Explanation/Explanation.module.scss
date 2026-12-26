@@ -1,0 +1,49 @@
+@use "mixins";
+
+@layer components {
+  .explanation {
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+
+    h2 {
+      @include mixins.lead-heading;
+
+      max-inline-size: 64ch;
+      text-wrap: balance;
+
+      code {
+        font-size: var(--font-size-group-title);
+        vertical-align: baseline;
+
+        @include mixins.for-phone {
+          font-size: var(--font-size-5);
+        }
+      }
+    }
+  }
+
+  .summary {
+    max-inline-size: 72ch;
+    margin-block-start: var(--space-3);
+    color: var(--color-text-soft);
+    font-size: var(--font-size-overview-body);
+    line-height: var(--line-height-body);
+    text-wrap: pretty;
+  }
+
+  .main {
+    margin-block-start: calc(var(--space-6) + var(--space-4));
+  }
+
+  .outcomes {
+    margin-block-start: var(--space-3);
+  }
+
+  .notes {
+    display: grid;
+    gap: var(--space-2);
+    padding-block-end: var(--space-5);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+  }
+}

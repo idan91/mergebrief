@@ -49,6 +49,7 @@ export {
 } from "./fresh-database";
 export { seedGrant, type SeedGrantInput } from "./seed-grant";
 export { seedConnection, type SeedConnectionInput } from "./seed-connection";
+export { readRequestSources } from "./request-sources";
 export { seedProviderModels } from "./seed-provider-models";
 export {
   setTestDailyCap,
@@ -75,22 +76,24 @@ create table graphile_worker.jobs (
   id bigserial primary key, task_identifier text not null, payload json,
   key text unique, run_at timestamptz not null default now(), locked_at timestamptz,
   attempts int not null default 0, max_attempts int not null default 25,
+  priority int not null default 0,
   created_at timestamptz not null default now());
 create or replace function graphile_worker.add_job(
   identifier text, payload json default null, job_key text default null,
   run_at timestamptz default now(), max_attempts int default null,
-  job_key_mode text default 'replace')
+  job_key_mode text default 'replace', priority int default 0)
 returns graphile_worker.jobs language sql as $$
   update graphile_worker.jobs set key = null
     where key = add_job.job_key and locked_at is not null;
-  insert into graphile_worker.jobs(task_identifier, payload, key, run_at, max_attempts)
+  insert into graphile_worker.jobs(task_identifier, payload, key, run_at, max_attempts, priority)
     values (add_job.identifier, add_job.payload, add_job.job_key, add_job.run_at,
-            coalesce(add_job.max_attempts, 25))
+            coalesce(add_job.max_attempts, 25), add_job.priority)
   on conflict (key) do update
     set task_identifier = excluded.task_identifier,
         payload = excluded.payload,
         max_attempts = excluded.max_attempts,
         attempts = 0,
+        priority = excluded.priority,
         run_at = case when add_job.job_key_mode = 'preserve_run_at'
                       then graphile_worker.jobs.run_at else excluded.run_at end
   returning *;

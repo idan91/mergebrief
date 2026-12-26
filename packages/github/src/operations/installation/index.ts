@@ -12,12 +12,13 @@ import {
   unexpectedResponseError,
   type GitHubApiError,
 } from "../../errors";
-import { repoIdSchema } from "../../ids";
+import { installationIdSchema, repoIdSchema } from "../../ids";
 import {
   CONFIRMATION_READ_TIMEOUT_MS,
   runWithinDeadline,
   type ConfirmationReadOptions,
 } from "../deadline";
+import type { RepositoryRef } from "../pull-request/types";
 import { INSTALLATION_REPOSITORIES_PAGE_SIZE } from "../repo";
 import { InstallationPresences, type InstallationPresence } from "./types";
 
@@ -100,5 +101,39 @@ export async function listInstallationRepoIds(
       ok: false,
       error: mapRequestError(error, "list installation repo ids"),
     };
+  }
+}
+
+const repositoryInstallation = z.object({
+  id: installationIdSchema,
+  suspended_at: z.string().nullable(),
+});
+
+/** Use the App only to check membership. Repository data still requires the reviewer. */
+export async function verifyRepositoryInstallation(
+  app: AppClient,
+  repo: RepositoryRef,
+  installationId: InstallationId,
+): Promise<Result<boolean, GitHubApiError>> {
+  const operation = "verify repository installation";
+  try {
+    const response = await runWithinDeadline(
+      (signal) =>
+        app.octokit.request("GET /repos/{owner}/{repo}/installation", {
+          owner: repo.owner,
+          repo: repo.repo,
+          request: { retries: 0, signal },
+        }),
+      CONFIRMATION_READ_TIMEOUT_MS,
+    );
+    const parsed = repositoryInstallation.safeParse(response.data);
+    if (!parsed.success) {
+      return { ok: false, error: unexpectedResponseError(operation) };
+    }
+    const active =
+      parsed.data.suspended_at === null && parsed.data.id === installationId;
+    return { ok: true, value: active };
+  } catch (error) {
+    return { ok: false, error: mapRequestError(error, operation) };
   }
 }
