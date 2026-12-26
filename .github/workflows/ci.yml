@@ -8,8 +8,8 @@ name: CI
 # A draft runs the light half: lint, typecheck, build, docs check and secret
 # scan. Marking it ready runs everything on the same commit, and so does each
 # push after that. The `full-ci` label gives a draft the full run from its
-# next push, over every package: on the top of a stack that covers the drafts
-# below it.
+# next push. That run takes every package, so on the top of a stack it covers
+# the drafts below it.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -21,9 +21,10 @@ on:
 # a write-scoped token.
 permissions: {}
 
-# One group per pull request, where a newer push cancels the older run.
+# A newer push cancels the older run. Light and full runs are grouped apart, so
+# a draft's run started again by hand cannot cancel the full one.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number }}-${{ github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'light' || 'full' }}
   cancel-in-progress: true
 
 env:
@@ -162,6 +163,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       packages: ${{ steps.resolve.outputs.packages }}
       test_shards: ${{ steps.resolve.outputs.test_shards }}
@@ -174,6 +176,9 @@ jobs:
         env:
           READY: ${{ !github.event.pull_request.draft }}
           LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -182,7 +187,18 @@ jobs:
           else
             echo "full_run=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "every_package=$LABELLED" >> "$GITHUB_OUTPUT"
+
+          # A draft below had no tests of its own, and changing this pull
+          # request's base starts no run, so its code is tested here. A failed
+          # lookup counts as a draft.
+          every_package="$LABELLED"
+          if [ "$READY" = "true" ] && [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            base_is_draft="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$BASE_REF" \
+              --jq 'any(.[]; .draft)' || true)"
+            [ "$base_is_draft" = "false" ] || every_package=true
+          fi
+          echo "every_package=$every_package" >> "$GITHUB_OUTPUT"
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -390,7 +406,7 @@ jobs:
   test:
     name: test (${{ matrix.shard.name }})
     needs: select
-    if: needs.select.outputs.full_run == 'true' && needs.select.outputs.test_shards != '[]'
+    if: needs.select.outputs.full_run != 'false' && needs.select.outputs.test_shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -480,7 +496,7 @@ jobs:
     # The suite drives apps/web AND starts the real `api` executable. `web`
     # stands for both: `select` adds it whenever `api` is affected.
     needs: select
-    if: needs.select.outputs.full_run == 'true' && contains(fromJSON(needs.select.outputs.packages), 'web')
+    if: needs.select.outputs.full_run != 'false' && contains(fromJSON(needs.select.outputs.packages), 'web')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -530,7 +546,7 @@ jobs:
   image:
     name: Image build
     needs: select
-    if: needs.select.outputs.full_run == 'true' && needs.select.outputs.packaging != 'false'
+    if: needs.select.outputs.full_run != 'false' && needs.select.outputs.packaging != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

@@ -156,7 +156,8 @@ Development happens in this repository, so your pull request is merged here:
 2. **CI must be green.** The `required-checks-passed` check gates every merge. A draft
    runs lint, typecheck, build and the secret scan only, and reports
    `draft-checks-passed`. Marking it ready for review starts the tests and the browser
-   suite.
+   suite. A maintainer can add the `full-ci` label to run them on a draft from its next
+   push.
 3. **Every pull request is squash-merged**, the maintainer's included, so `main` holds one
    commit per pull request.
 
