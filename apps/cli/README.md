@@ -257,8 +257,11 @@ needs none of them.
 - `list <n>` reads your plans on this brief.
 - `set <n> <id> --question <groupId> --choice revisit` creates a plan with a
   UUID you supply. Use the selected change group's ID for the question.
+- `set <n> <id> --outcome <resultId>:<outcomeId> --choice revisit` creates a
+  plan for one outcome of the current saved Combined result. Use the result
+  and outcome IDs from `combined show --json` on the same brief.
 - `set <n> <id> --expected-version <n> --choice enough-for-now` updates that
-  plan. Both forms accept either choice and optional `--wording <text>`.
+  plan. All three forms accept either choice and optional `--wording <text>`.
 - `clear <n> <id> --expected-version <n>` clears only that plan.
 
 Use the version of the plan you saw. A conflict stops the command (exit 5).
@@ -946,20 +949,21 @@ Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help
 ```
 Usage: mergebrief plan set [options] <number> <id>
 
-record a private choice with either --question or --expected-version
+record a private choice with --question, --outcome or --expected-version
 
 Arguments:
-  number                  PR number
-  id                      stable plan UUID
+  number                            PR number
+  id                                stable plan UUID
 
 Options:
-  --choice <choice>       revisit | enough-for-now
-  --question <groupId>    create for this change group
-  --expected-version <n>  update this plan version
-  --wording <text>        your private wording
-  --base <sha>            brief base SHA (required)
-  --head <sha>            brief head SHA (required)
-  -h, --help              display help for command
+  --choice <choice>                 revisit | enough-for-now
+  --question <groupId>              create for this change group
+  --outcome <resultId>:<outcomeId>  create for this saved Combined outcome
+  --expected-version <n>            update this plan version
+  --wording <text>                  your private wording
+  --base <sha>                      brief base SHA (required)
+  --head <sha>                      brief head SHA (required)
+  -h, --help                        display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```

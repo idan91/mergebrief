@@ -31,4 +31,5 @@ export {
 export type { DismissTarget, EvidenceTarget } from "./utils/state";
 export { ReviewPublication } from "./components/ReviewPublication";
 export { SubmitModal, type SubmitModalProps } from "./components/SubmitModal";
+export { OutcomePlan } from "./components/MyReview/OutcomePlan";
 export { MyReview } from "./components/MyReview";

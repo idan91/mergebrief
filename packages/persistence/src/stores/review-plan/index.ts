@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import {
   ReviewPlanTargetKinds,
   ReviewPlanStatuses,
@@ -18,6 +18,7 @@ import type {
 } from "../review-session";
 import { carryPlan } from "./carry-plan";
 import { readQuestionPlacement, verifyQuestions } from "./continuity";
+import { readOutcomePlacement } from "./outcome-placement";
 import { ReviewPlanBodySchema } from "./schemas";
 import {
   ReviewPlanErrorCodes,
@@ -212,6 +213,27 @@ async function findPlan(
   return parsePlan(row);
 }
 
+async function resolveOriginal(
+  tx: Tx,
+  scope: RowScope,
+  key: ReviewSessionKey,
+  input: SetReviewPlanInput,
+) {
+  if (!input.target) {
+    return input.original;
+  }
+  if (input.target.kind === ReviewPlanTargetKinds.OUTCOME) {
+    return readOutcomePlacement(
+      tx,
+      scope,
+      key.briefId,
+      input.target,
+      input.authorizedResultId,
+    );
+  }
+  return readQuestionPlacement(tx, scope, key.briefId, input.target);
+}
+
 export async function setPlan(
   tx: Tx,
   scope: RowScope,
@@ -225,9 +247,7 @@ export async function setPlan(
     return held;
   }
   const previous = held.value;
-  const original = input.target
-    ? await readQuestionPlacement(tx, scope, key.briefId, input.target)
-    : input.original;
+  const original = await resolveOriginal(tx, scope, key, input);
   if (
     previous === undefined &&
     !isDeepStrictEqual(original?.revision, revision)
@@ -242,6 +262,7 @@ export async function setPlan(
     id,
     expectedVersion,
     target: _target,
+    authorizedResultId: _authorizedResultId,
     original: _original,
     ...decision
   } = input;
@@ -267,6 +288,23 @@ export async function setPlan(
   };
   if (previous === undefined) {
     const owned = selectPlans(tx, scope, sessionId);
+    if (original?.target.kind === ReviewPlanTargetKinds.OUTCOME) {
+      // The session write lock serialises independent creation IDs from two tabs.
+      const [duplicate] = await tx
+        .select({ id: reviewPlan.id })
+        .from(reviewPlan)
+        .where(
+          and(
+            owned,
+            sql`${reviewPlan.body}::json #>> '{original,target,kind}' = ${original.target.kind}`,
+            sql`${reviewPlan.body}::json #>> '{original,target,id}' = ${original.target.id}`,
+          ),
+        )
+        .limit(1);
+      if (duplicate) {
+        return refuseConflict();
+      }
+    }
     const [full] = await tx
       .select({ id: reviewPlan.id })
       .from(reviewPlan)

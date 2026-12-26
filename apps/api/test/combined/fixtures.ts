@@ -1,5 +1,6 @@
 import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import type { CombinedOutcome, CombinedPassage } from "types/combined";
 import { PrStates } from "types/pull-requests";
 import { PR_NUMBER, REPO_SLUG, brandRepoId, hashSha256Hex } from "../fixtures";
 import type { SharedPglite } from "../shared-pglite";
@@ -118,7 +119,7 @@ export async function seedRevision(
   return { pullRequestId: pr.id, briefId: brief.id };
 }
 
-const first = {
+const first: CombinedPassage = {
   kind: "code",
   side: "new",
   path: "worker.ts",
@@ -130,7 +131,7 @@ const first = {
   endLine: 4,
   lines: ["retry();"],
 };
-const outcome = {
+export const outcome: CombinedOutcome = {
   id: "1",
   title: "Retry",
   explanation: "It retries.",
@@ -157,6 +158,7 @@ export async function seedResult(
   harness: SharedPglite,
   target: HistoryTarget,
   discussion = false,
+  outcomes: readonly CombinedOutcome[] = [outcome],
 ): Promise<string> {
   const sources = discussion
     ? [request, { ...request, kind: "discussion", reference: "review:5" }]
@@ -165,7 +167,7 @@ export async function seedResult(
     ...provenance,
     ...policy.route,
     sources,
-    answer: { lead: "Offline", outcomes: [outcome] },
+    answer: { lead: "Offline", outcomes },
   };
   const [row] = await harness.raw(
     `with attempt as (

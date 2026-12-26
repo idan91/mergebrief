@@ -26,7 +26,7 @@ import {
   ReviewOutcomes,
 } from "types";
 import { z } from "zod/v4";
-import { MAX_ID_LENGTH, MAX_INT4 } from "../../../wire-bounds";
+import { MAX_ID_LENGTH, MAX_INT4, wireIdSchema } from "../../../wire-bounds";
 
 const shaSchema = z.string().min(1);
 /** The span every session request names: the same pair the read takes. */
@@ -210,13 +210,22 @@ const planVersion = z.int().positive().lt(MAX_INT4);
 export const clearPlanSchema = z.strictObject({
   expectedVersion: planVersion,
 }) satisfies z.ZodType<ClearReviewPlanBody>;
+const outcomeIds = z.tuple([wireIdSchema, wireIdSchema]);
 export const setPlanSchema = z.union([
   z.strictObject({
     ...planDecision,
-    target: z.strictObject({
-      kind: z.literal(ReviewPlanTargetKinds.QUESTION),
-      id: briefLocalIdSchema,
-    }),
+    target: z.discriminatedUnion("kind", [
+      z.strictObject({
+        kind: z.literal(ReviewPlanTargetKinds.QUESTION),
+        id: briefLocalIdSchema,
+      }),
+      z.strictObject({
+        kind: z.literal(ReviewPlanTargetKinds.OUTCOME),
+        id: briefLocalIdSchema.refine(
+          (raw) => outcomeIds.safeParse(raw.split(":")).success,
+        ),
+      }),
+    ]),
   }),
   z.strictObject({ ...planDecision, expectedVersion: planVersion }),
 ]) satisfies z.ZodType<SetReviewPlanBody>;

@@ -10,7 +10,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
-import { combinedRoutes } from "./combined";
+import { combinedRoutes, createCombinedContext } from "./combined";
 import type { CombinedRouteDeps } from "./combined/types";
 import { commentWriteRoutes } from "./comments";
 import { conversationRoute, type ConversationRoutes } from "./conversation";
@@ -55,8 +55,9 @@ export function prRoutes(
   app.route("/", readsRoutes(deps));
   app.route("/", deletePullRoute(deps));
   app.route("/", archivePullRoutes(deps));
-  app.route("/combined", combinedRoutes(deps, instanceAccess));
-  app.route("/session", sessionRoutes(deps));
+  const combined = createCombinedContext(deps);
+  app.route("/combined", combinedRoutes(combined, instanceAccess));
+  app.route("/session", sessionRoutes(deps, combined));
   app.route("/", reviewSubmitRoute(deps, evictConversation));
   app.route("/ready", markReadyRoute(deps));
   app.route("/regenerate", regenerateRoute(deps, instanceAccess));
