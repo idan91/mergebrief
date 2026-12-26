@@ -1,6 +1,8 @@
 import type { DiffSide } from "./comments";
 import type { ValueOf } from "./utils";
 
+export const CombinedModels = { ASTRA: "gpt-6.3-astra" } as const;
+
 export const CombinedAttemptStates = {
   WAITING: "waiting",
   DISPATCHING: "dispatching",

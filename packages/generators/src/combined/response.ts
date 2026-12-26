@@ -1,0 +1,117 @@
+import { constants } from "node:http2";
+import { EnvelopeSchema, ResponseSchema, TerminalSchema } from "./schemas";
+import {
+  CombinedDispatches,
+  CombinedFailureReasons,
+  type CombinedAttempt,
+  type CombinedAttemptResult,
+} from "./types";
+import { failAttempt } from "./utils";
+
+const MAX_RESPONSE_BYTES = 1_048_576;
+const REJECTIONS = new Set<number>([
+  constants.HTTP_STATUS_BAD_REQUEST,
+  constants.HTTP_STATUS_UNAUTHORIZED,
+  constants.HTTP_STATUS_FORBIDDEN,
+  constants.HTTP_STATUS_NOT_FOUND,
+  constants.HTTP_STATUS_UNPROCESSABLE_ENTITY,
+  constants.HTTP_STATUS_TOO_MANY_REQUESTS,
+]);
+
+export async function readAnswer(
+  response: Response,
+  signal: AbortSignal,
+  request: CombinedAttempt,
+): Promise<CombinedAttemptResult> {
+  const refused =
+    response.status !== constants.HTTP_STATUS_OK || response.redirected;
+  if (refused || signal.aborted) {
+    void response.body?.cancel().catch(() => undefined);
+    const dispatch = REJECTIONS.has(response.status)
+      ? CombinedDispatches.TERMINAL
+      : CombinedDispatches.UNCERTAIN;
+    return failAttempt(CombinedFailureReasons.HTTP, dispatch);
+  }
+  if (!response.body) {
+    return failAttempt(
+      CombinedFailureReasons.INVALID_RESPONSE,
+      CombinedDispatches.UNCERTAIN,
+    );
+  }
+
+  const reader = response.body.getReader();
+  function cancel() {
+    void reader.cancel().catch(() => undefined);
+  }
+  signal.addEventListener("abort", cancel, { once: true });
+  const buffer = new Uint8Array(MAX_RESPONSE_BYTES);
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      const next = length + value.byteLength;
+      if (next > MAX_RESPONSE_BYTES) {
+        cancel();
+        return failAttempt(
+          CombinedFailureReasons.RESPONSE_TOO_LARGE,
+          CombinedDispatches.UNCERTAIN,
+        );
+      }
+      buffer.set(value, length);
+      length = next;
+    }
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    reader.releaseLock();
+  }
+  signal.throwIfAborted();
+  const bytes = buffer.subarray(0, length);
+  let envelope: unknown;
+  try {
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    envelope = JSON.parse(decoder.decode(bytes));
+  } catch {
+    return failAttempt(
+      CombinedFailureReasons.INVALID_RESPONSE,
+      CombinedDispatches.UNCERTAIN,
+    );
+  }
+  return parseAnswer(envelope, request);
+}
+
+function parseAnswer(
+  envelope: unknown,
+  request: CombinedAttempt,
+): CombinedAttemptResult {
+  const terminal = TerminalSchema.safeParse(envelope).success;
+  const dispatch = terminal
+    ? CombinedDispatches.TERMINAL
+    : CombinedDispatches.UNCERTAIN;
+  const parsed = EnvelopeSchema.safeParse(envelope);
+  if (!parsed.success) {
+    return failAttempt(CombinedFailureReasons.INVALID_RESPONSE, dispatch);
+  }
+  const usage = parsed.data.usage ?? undefined;
+  const exceeded =
+    usage &&
+    (usage.inputTokens > request.inputTokens ||
+      usage.outputTokens > request.maxOutputTokens);
+  if (exceeded) {
+    return failAttempt(CombinedFailureReasons.LIMIT_EXCEEDED, dispatch, usage);
+  }
+
+  const result = ResponseSchema.safeParse(envelope);
+  if (!result.success) {
+    return failAttempt(
+      CombinedFailureReasons.INVALID_RESPONSE,
+      dispatch,
+      usage,
+    );
+  }
+  const text = result.data.output.content[0].text;
+  const value = usage ? { text, usage } : { text };
+  return { ok: true, value };
+}
