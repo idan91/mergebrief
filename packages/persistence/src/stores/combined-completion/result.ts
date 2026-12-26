@@ -172,13 +172,16 @@ export async function buildResult(
   if (!result.success) {
     return { ok: false, error: CombinedRejections.UNSTORABLE_ANSWER };
   }
-  for (const outcome of result.data.answer.outcomes) {
-    for (const passage of [outcome.first, ...outcome.related]) {
-      const expected =
-        passage.side === DiffSides.OLD ? mergeBaseSha : request.inputs.headSha;
-      if (passage.ref !== expected) {
-        return { ok: false, error: CombinedRejections.WRONG_REVISION };
-      }
+  const { outcomes, smaller = [] } = result.data.answer;
+  const passages = [
+    ...outcomes.flatMap(({ first, related }) => [first, ...related]),
+    ...smaller.map(({ passage }) => passage),
+  ];
+  for (const passage of passages) {
+    const expected =
+      passage.side === DiffSides.OLD ? mergeBaseSha : request.inputs.headSha;
+    if (passage.ref !== expected) {
+      return { ok: false, error: CombinedRejections.WRONG_REVISION };
     }
   }
   return { ok: true, value: JSON.stringify(result.data) };

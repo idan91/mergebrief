@@ -1,7 +1,9 @@
 import type {
   CombinedAnswer,
+  CombinedCheck,
   CombinedOutcome,
   CombinedPassage,
+  CombinedSmallerChange,
   Result,
   ValueOf,
 } from "types";
@@ -21,11 +23,24 @@ export interface ParsedOutcome extends Pick<
   readonly related: readonly (PassageRequest | undefined)[];
 }
 
+export interface ParsedCheck extends Pick<CombinedCheck, "text"> {
+  readonly outcome?: ParsedOutcome;
+}
+
+export interface ParsedSmallerChange extends Omit<
+  CombinedSmallerChange,
+  "passage"
+> {
+  readonly passage: PassageRequest | undefined;
+}
+
 export interface ParsedCombinedAnswer extends Pick<
   CombinedAnswer,
-  "headline" | "area" | "why"
+  "headline" | "type" | "area" | "why" | "terms" | "flow"
 > {
+  readonly check?: ParsedCheck;
   readonly outcomes: readonly ParsedOutcome[];
+  readonly smaller: readonly ParsedSmallerChange[];
 }
 
 /** Every reason a reply is refused, by its reader here or by the evidence check after it. */

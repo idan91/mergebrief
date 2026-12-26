@@ -16,7 +16,11 @@ import {
   FIXTURE_REV2_HEAD,
   FIXTURE_ROUTE_REV2,
 } from "../fixtures/ids";
-import { buildCurrentView, TITLE_OUTCOME } from "../fixtures/saved-combined";
+import {
+  ANSWER,
+  buildCurrentView,
+  TITLE_OUTCOME,
+} from "../fixtures/saved-combined";
 import {
   E2E_BASE_URL,
   E2E_OPERATOR,
@@ -170,7 +174,7 @@ test("a reviewer saves a change for later from a current explanation", async ({
         current: true,
         baseSha: SPAN.base,
         headSha: SPAN.head,
-        answer: { outcomes: [TITLE_OUTCOME] },
+        answer: ANSWER,
       },
     });
     for (const width of [1440, 390]) {

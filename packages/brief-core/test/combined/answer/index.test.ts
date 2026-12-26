@@ -20,7 +20,7 @@ it("pins the prompt bytes and the reader version", () => {
     "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "508c636380d0006b5a25480457843917f78f307421dd9586d5b67cb18d491644",
+    "328586a84359b04e1515c6a5fbcb8dd9cb61948bf0bddb76b6f2af12ff5be8f6",
   );
 });
 
@@ -81,7 +81,98 @@ it("reads the opening, outcomes and requested rows", () => {
           related: [],
         },
       ],
+      smaller: [],
     },
+  });
+});
+
+function parseReply(change: object) {
+  const result = parse({ ...REPLY, ...change });
+  return result.ok ? result.value : undefined;
+}
+
+it("reads the type of change and drops an unknown one", () => {
+  expect(parseReply({ type: "bug-fix" })?.type).toBe("bug-fix");
+  expect(parseReply({ type: "hotfix" })).not.toHaveProperty("type");
+});
+
+it("ties the check to its outcome by the reply's own count", () => {
+  const wanted = { ...OUTCOME, title: "Position expires" };
+  const outcomes = [{ title: "No explanation" }, OUTCOME, wanted];
+  const check = { text: "The limit of 30 days.", outcome: 3 };
+  const answer = parseReply({ outcomes, check });
+  expect(answer?.outcomes).toHaveLength(2);
+  expect(answer?.check?.outcome).toBe(answer?.outcomes[1]);
+});
+
+it.each([1, 9, "first"])(
+  "keeps the words of a check that points at a missing outcome, %s",
+  (outcome) => {
+    const outcomes = [{ title: "No explanation" }, OUTCOME];
+    const check = { text: "Limits", outcome };
+    expect(parseReply({ outcomes, check })?.check).toEqual({ text: "Limits" });
+  },
+);
+
+it("keeps the usable terms and smaller changes", () => {
+  const terms = [
+    { term: "**Guide**", meaning: "A how-to page." },
+    { term: "Tool" },
+  ];
+  const smaller = [
+    { title: "Shorter names", text: "Labels fit.", passage: FIRST },
+    { title: "No sentence", passage: FIRST },
+    { title: "No code", text: "Cited badly.", passage: { side: "left" } },
+  ];
+  const answer = parseReply({ terms, smaller });
+  expect(answer?.terms).toEqual([{ term: "Guide", meaning: "A how-to page." }]);
+  expect(answer?.smaller).toEqual([
+    {
+      title: "Shorter names",
+      text: "Labels fit.",
+      passage: { side: "new", startId: 8, endId: 9 },
+    },
+    { title: "No code", text: "Cited badly.", passage: undefined },
+  ]);
+});
+
+describe("the flow", () => {
+  const caption = "How a page opens";
+
+  it("keeps paths, marks and branches as sent", () => {
+    const start = { label: "Start at the top" };
+    const branch = { when: "None saved", steps: [start] };
+    const found = { label: "Find the line", change: "added", branch };
+    const open = { label: "Open the page", detail: "From a link" };
+    const paths = [
+      { name: "Before", steps: [open, start] },
+      { steps: [open, found] },
+    ];
+    const flow = { caption, paths };
+    expect(parseReply({ flow })?.flow).toEqual(flow);
+  });
+
+  it("drops an unknown mark and an empty detail", () => {
+    const open = { label: "Open", detail: "", change: "moved" };
+    const flow = { caption, paths: [{ steps: [open, { label: "Read" }] }] };
+    expect(parseReply({ flow })?.flow?.paths).toEqual([
+      { steps: [{ label: "Open" }, { label: "Read" }] },
+    ]);
+  });
+
+  it.each([
+    ["a path of one step", [{ label: "Open" }]],
+    ["a step without a name", [{ label: "Open" }, { detail: "Nameless" }]],
+    [
+      "a branch that leads nowhere",
+      [
+        { label: "Open", branch: { when: "Closed", steps: [] } },
+        { label: "Read" },
+      ],
+    ],
+  ])("drops the whole flow for %s", (_name, steps) => {
+    const flow = { caption, paths: [{ steps }] };
+    expect(parseReply({ flow })).not.toHaveProperty("flow");
   });
 });
 
@@ -149,6 +240,7 @@ it.each([
           related: [],
         },
       ],
+      smaller: [],
     },
   });
 });

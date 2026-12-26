@@ -229,11 +229,52 @@ it("records inclusive usage on validation failure", async () => {
   ]);
 });
 
+const queueCall = {
+  label: "Queue call",
+  kind: "code",
+  path: "worker.ts",
+  ref: headSha,
+  side: "new",
+  hunk: 0,
+  startId: 6,
+  endId: 6,
+  startLine: 2,
+  endLine: 2,
+  lines: ["queue();"],
+} as const;
+
 const answer = {
   headline: "The worker queues delivery.",
   summary: "",
+  type: "bug-fix",
   area: "Delivery: how reports reach their readers.",
   why: "Reports were lost when the mail server was down.",
+  check: { text: "A report queued twice.", outcomeId: "1" },
+  terms: [{ term: "Report", meaning: "The daily summary email." }],
+  flow: {
+    caption: "How a report is sent",
+    paths: [
+      {
+        name: "In this PR",
+        steps: [
+          {
+            label: "Save it",
+            detail: "Before the first try",
+            change: "added",
+            branch: { when: "No space", steps: [{ label: "Tell the owner" }] },
+          },
+          { label: "Send it" },
+        ],
+      },
+    ],
+  },
+  smaller: [
+    {
+      title: "Shorter wait",
+      text: "Retries start sooner.",
+      passage: queueCall,
+    },
+  ],
   omitted: 1,
   outcomes: [
     {
@@ -256,19 +297,7 @@ const answer = {
           },
         ],
       },
-      first: {
-        label: "Queue call",
-        kind: "code",
-        path: "worker.ts",
-        ref: headSha,
-        side: "new",
-        hunk: 0,
-        startId: 6,
-        endId: 6,
-        startLine: 2,
-        endLine: 2,
-        lines: ["queue();"],
-      },
+      first: queueCall,
       related: [],
       gaps: [],
     },
@@ -502,18 +531,27 @@ it("keeps the exact refusal on the row and tells callers a broader one", async (
   });
 });
 
+const [savedPosition] = answer.outcomes;
+const [smallerChange] = answer.smaller;
+const strayCall = { ...queueCall, ref: "d".repeat(40) };
 it.each([
-  ["an extra private field", "unstorable-answer"],
-  ["a passage from another revision", "wrong-revision"],
-])("rejects an answer containing %s", async (defect, failure) => {
+  [
+    "an extra private field",
+    "unstorable-answer",
+    { ...answer, privateNote: "Do not persist" },
+  ],
+  [
+    "a passage from another revision",
+    "wrong-revision",
+    { ...answer, outcomes: [{ ...savedPosition, first: strayCall }] },
+  ],
+  [
+    "a smaller change from another revision",
+    "wrong-revision",
+    { ...answer, smaller: [{ ...smallerChange, passage: strayCall }] },
+  ],
+])("rejects an answer containing %s", async (_defect, failure, invalid) => {
   const { request, runId, history, target, requests } = await dispatchAttempt();
-  const [outcome] = answer.outcomes;
-  const first = { ...outcome.first, ref: "d".repeat(40) };
-  const wrongRevision = { ...answer, outcomes: [{ ...outcome, first }] };
-  const invalid =
-    defect === "an extra private field"
-      ? { ...answer, privateNote: "Do not persist" }
-      : wrongRevision;
   const success = { state: "completed", runId, answer: invalid } as const;
   expect(await finishCombined(shared.handle, request, success)).toEqual({
     state: "failed",

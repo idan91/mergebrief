@@ -431,3 +431,41 @@ it("bounds the full pinned files before parsing their syntax", () => {
   }));
   expect(readCombinedAnswer({ ...makeInput(), files }).ok).toBe(false);
 });
+
+it("names the checked outcome by its final id and verifies smaller changes", () => {
+  const missing = makeRows("new", 900);
+  const smaller = [
+    { title: "Kept call", text: "It still runs.", passage: makeRows("new", 9) },
+    { title: "Lost call", text: "No such row.", passage: missing },
+  ];
+  const reply: object = JSON.parse(makeReply([missing], [NEW_NAME]));
+  const response = JSON.stringify({
+    ...reply,
+    smaller,
+    check: { text: "The new name.", outcome: 2 },
+  });
+  const result = readCombinedAnswer(makeInput(PATCH, response));
+  expect(result).toMatchObject({
+    ok: true,
+    value: {
+      check: { text: "The new name.", outcomeId: "1" },
+      outcomes: [{ id: "1", title: "Outcome 2" }],
+      smaller: [{ title: "Kept call", passage: { lines: ["keep();"] } }],
+      omitted: 2,
+    },
+  });
+});
+
+it("keeps the words of a check whose outcome was left out", () => {
+  const reply: object = JSON.parse(
+    makeReply([makeRows("new", 900)], [NEW_NAME]),
+  );
+  const check = { text: "The old name.", outcome: 1 };
+  const response = JSON.stringify({ ...reply, check });
+  const result = readCombinedAnswer(makeInput(PATCH, response));
+  expect(result).toMatchObject({
+    ok: true,
+    value: { check: { text: "The old name." } },
+  });
+  expect(result.ok && result.value.check).not.toHaveProperty("outcomeId");
+});

@@ -5,7 +5,7 @@ import type {
 } from "contract";
 import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CombinedView, CombinedAttempt } from "./types";
 import { makeCombinedResult } from "../test-utils/fixtures";
 import {
@@ -76,6 +76,50 @@ it("reads the area, reason and how, and drops one it cannot read", () => {
   });
   expect(readOutcome({ how })?.how).toBe(how);
   expect(readOutcome({ how: 5 })).toEqual(RESULT.answer.outcomes[0]);
+});
+
+describe("the parts beside the outcomes", () => {
+  const passage = RESULT.answer.outcomes[0]?.first;
+  const step = { label: "Ask again", change: "added" };
+  const parts = {
+    type: "bug-fix",
+    check: { text: "The first poll.", outcomeId: "1" },
+    terms: [{ term: "Poll", meaning: "Asking the server again." }],
+    flow: {
+      caption: "One poll",
+      paths: [
+        {
+          name: "In this PR",
+          steps: [{ ...step, branch: { when: "Offline", steps: [step] } }],
+        },
+      ],
+    },
+    smaller: [{ title: "Shorter wait", text: "Two seconds.", passage }],
+  };
+
+  it("reads each of them", () => {
+    expect(readAnswer(parts)).toEqual({ ...RESULT.answer, ...parts });
+  });
+
+  it.each([
+    ["type", "hotfix"],
+    ["check", { outcomeId: "1" }],
+    ["terms", [{ term: "Poll" }]],
+    ["flow", { caption: "One poll", paths: [] }],
+    ["smaller", [{ title: "Shorter wait", text: "Two seconds." }]],
+  ])("drops a %s it cannot read and keeps the rest", (key, value) => {
+    const rest = Object.entries(parts).filter(([name]) => name !== key);
+    expect(readAnswer({ ...parts, [key]: value })).toEqual({
+      ...RESULT.answer,
+      ...Object.fromEntries(rest),
+    });
+  });
+
+  it("refuses a smaller change from another revision", () => {
+    const stray = { ...passage, ref: "c".repeat(40) };
+    const smaller = [{ ...parts.smaller[0], passage: stray }];
+    expect(() => readAnswer({ smaller })).toThrow("Invalid input");
+  });
 });
 
 it("keeps the words of an outcome whose visual it cannot draw", () => {

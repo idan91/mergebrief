@@ -47,12 +47,15 @@ function listFiles(packet: CombinedPacket, response: string) {
     return parsed;
   }
   const files = new Map<string, Pick<CombinedSource, "ref" | "path">>();
-  for (const outcome of parsed.value.outcomes) {
-    for (const request of [outcome.first, ...outcome.related]) {
-      const file = request && findFile(packet, request);
-      if (file) {
-        files.set(`${file.ref}:${file.path}`, file);
-      }
+  const { outcomes, smaller } = parsed.value;
+  const requests = [
+    ...outcomes.flatMap(({ first, related }) => [first, ...related]),
+    ...smaller.map(({ passage }) => passage),
+  ];
+  for (const request of requests) {
+    const file = request && findFile(packet, request);
+    if (file) {
+      files.set(`${file.ref}:${file.path}`, file);
     }
   }
   return { ok: true, value: files.values() } as const;

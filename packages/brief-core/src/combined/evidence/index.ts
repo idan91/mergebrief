@@ -2,11 +2,13 @@ import type {
   CombinedAnswer,
   CombinedOutcome,
   CombinedPassage,
+  CombinedSmallerChange,
 } from "types/combined";
 import type { Mutable } from "types/utils";
 import {
   AnswerFailures,
   parseCombinedAnswer,
+  type ParsedCombinedAnswer,
   type ParsedOutcome,
   type PassageRequest,
 } from "../answer";
@@ -70,6 +72,16 @@ function resolveOutcome(
   return first && { ...content, first, related: rest, gaps };
 }
 
+/** `undefined` stands for a change whose passage could not be verified. */
+function resolveSmaller(
+  source: Omit<EvidenceContext, "used">,
+  { passage: request, ...content }: ParsedCombinedAnswer["smaller"][number],
+): CombinedSmallerChange | undefined {
+  const context = { ...source, used: new Set<number>() };
+  const passage = request && resolvePassage(context, request);
+  return passage && { ...content, passage };
+}
+
 export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
   if (!bounded(input)) {
     return { ok: false, error: AnswerFailures.INVALID_PACKET };
@@ -85,19 +97,34 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
 
   const source = { input, rows, analyses: new Map() };
   const outcomes: CombinedOutcome[] = [];
+  const ids = new Map<ParsedOutcome, string>();
   for (const item of parsed.value.outcomes) {
     const outcome = resolveOutcome(source, item);
     if (outcome) {
-      outcomes.push({ id: String(outcomes.length + 1), ...outcome });
+      const id = String(outcomes.length + 1);
+      outcomes.push({ id, ...outcome });
+      ids.set(item, id);
     }
   }
   if (!outcomes.length) {
     return { ok: false, error: AnswerFailures.NO_VERIFIED_PASSAGE };
   }
 
-  const { outcomes: requested, ...opening } = parsed.value;
+  const { outcomes: requested, smaller, check, ...opening } = parsed.value;
   const answer: Mutable<CombinedAnswer> = { ...opening, summary: "", outcomes };
-  const omitted = requested.length - outcomes.length;
+  if (check) {
+    const outcomeId = check.outcome && ids.get(check.outcome);
+    const { text } = check;
+    answer.check = outcomeId ? { text, outcomeId } : { text };
+  }
+  const verified = smaller
+    .map((item) => resolveSmaller(source, item))
+    .filter((item) => item !== undefined);
+  if (verified.length) {
+    answer.smaller = verified;
+  }
+  const asked = requested.length + smaller.length;
+  const omitted = asked - outcomes.length - verified.length;
   if (omitted > 0) {
     answer.omitted = omitted;
   }

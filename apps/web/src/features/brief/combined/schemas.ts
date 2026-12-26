@@ -6,6 +6,7 @@ import {
 import { DiffSides } from "types/comments";
 import {
   CombinedAttemptStates,
+  CombinedChangeTypes,
   CombinedRequestDispositions,
   CombinedVisualChanges,
   CombinedVisualKinds,
@@ -123,6 +124,34 @@ const visual = z.discriminatedUnion("kind", [
     .readonly(),
 ]);
 
+const nodeShape = {
+  label: reference,
+  detail: reference.exactOptional(),
+  change: z.enum(CombinedVisualChanges).exactOptional(),
+};
+const branch = z
+  .object({
+    when: reference,
+    steps: z
+      .array(dropInvalidKeys(z.object(nodeShape), ["change"]).readonly())
+      .min(1)
+      .readonly(),
+  })
+  .readonly();
+const flowStep = dropInvalidKeys(
+  z.object({ ...nodeShape, branch: branch.exactOptional() }),
+  ["change"],
+).readonly();
+const flowPath = z
+  .object({
+    name: reference.exactOptional(),
+    steps: z.array(flowStep).min(1).readonly(),
+  })
+  .readonly();
+const flow = z
+  .object({ caption, paths: z.array(flowPath).min(1).readonly() })
+  .readonly();
+
 // A newer server may send a kind of visual this page cannot draw. The words still read.
 const outcome = dropInvalidKeys(
   z.object({
@@ -168,22 +197,31 @@ const summary = z.object({
 });
 
 function matchesEvidence(result: CombinedResult) {
-  const ids = new Set<string>();
-  for (const item of result.answer.outcomes) {
-    if (ids.has(item.id)) {
-      return false;
-    }
-    ids.add(item.id);
-    for (const excerpt of [item.first, ...item.related]) {
-      const sha =
-        excerpt.side === DiffSides.OLD ? result.mergeBaseSha : result.headSha;
-      if (excerpt.ref !== sha) {
-        return false;
-      }
-    }
+  const { outcomes, smaller = [] } = result.answer;
+  const ids = new Set(outcomes.map(({ id }) => id));
+  if (ids.size !== outcomes.length) {
+    return false;
   }
-  return true;
+  const passages = [
+    ...outcomes.flatMap(({ first, related }) => [first, ...related]),
+    ...smaller.map((item) => item.passage),
+  ];
+  return passages.every(({ side, ref }) => {
+    const sha = side === DiffSides.OLD ? result.mergeBaseSha : result.headSha;
+    return ref === sha;
+  });
 }
+
+const check = dropInvalidKeys(
+  z.object({ text: reference, outcomeId: reference.exactOptional() }),
+  ["outcomeId"],
+).readonly();
+const terms = z
+  .array(z.object({ term: reference, meaning: reference }).readonly())
+  .readonly();
+const smaller = z
+  .array(z.object({ title: reference, text: reference, passage }).readonly())
+  .readonly();
 
 const resultSchema = summary
   .extend({
@@ -191,12 +229,17 @@ const resultSchema = summary
       z.object({
         headline: reference,
         summary: z.string(),
+        type: z.enum(CombinedChangeTypes).exactOptional(),
         area: reference.exactOptional(),
         why: reference.exactOptional(),
+        check: check.exactOptional(),
+        terms: terms.exactOptional(),
+        flow: flow.exactOptional(),
+        smaller: smaller.exactOptional(),
         outcomes: z.array(outcome).min(1).max(MAX_OUTCOMES).readonly(),
         omitted: z.int().positive().exactOptional(),
       }),
-      ["area", "why"],
+      ["type", "area", "why", "check", "terms", "flow", "smaller"],
     ).readonly(),
   })
   .refine(matchesEvidence)

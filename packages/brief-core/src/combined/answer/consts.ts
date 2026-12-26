@@ -1,7 +1,7 @@
 /** Names the rules that turn a reply into an answer. Any change to what they accept, drop or shorten takes a new number. */
-export const COMBINED_FILTER = "combined-json-4";
+export const COMBINED_FILTER = "combined-json-5";
 export const COMBINED_FILTER_SHA256 =
-  "508c636380d0006b5a25480457843917f78f307421dd9586d5b67cb18d491644";
+  "328586a84359b04e1515c6a5fbcb8dd9cb61948bf0bddb76b6f2af12ff5be8f6";
 export const COMBINED_PROMPT_SHA256 =
   "9c166fbe4124330069b11893517bd000eb9d45ad827602393fb08c903268f2ce";
 
@@ -22,6 +22,11 @@ export const COMBINED_LIMITS = {
   STEPS: 5,
   COLUMNS: 6,
   TABLE_ROWS: 12,
+  TERM: 60,
+  TERMS: 4,
+  SMALLER: 5,
+  PATHS: 2,
+  BRANCH_STEPS: 2,
 } as const;
 
 export const COMBINED_PROMPT = `Explain this pull request to a new team member who can read code but has never seen this product. Reply with one JSON object in this shape and nothing else. No text around it, no code fence, no links.

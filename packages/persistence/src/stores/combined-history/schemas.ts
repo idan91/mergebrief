@@ -1,6 +1,7 @@
 import { COMBINED_LIMITS } from "brief-core/combined-answer";
 import { DiffSides, PassageKinds } from "types";
 import {
+  CombinedChangeTypes,
   CombinedVisualChanges,
   CombinedVisualKinds,
   CombinedVisualTones,
@@ -111,6 +112,31 @@ const Visual = z.discriminatedUnion("kind", [
       rows.every((row) => row.length === columns.length),
     ),
 ]);
+const Node = z.strictObject({
+  label: Text,
+  detail: Text.exactOptional(),
+  change: z.enum(CombinedVisualChanges).exactOptional(),
+});
+const FlowStep = Node.extend({
+  branch: z
+    .strictObject({
+      when: Text,
+      steps: z.array(Node).min(1).max(COMBINED_LIMITS.BRANCH_STEPS),
+    })
+    .exactOptional(),
+});
+const Flow = z.strictObject({
+  caption: Text,
+  paths: z
+    .array(
+      z.strictObject({
+        name: Text.exactOptional(),
+        steps: z.array(FlowStep).min(MIN_CHOICES).max(COMBINED_LIMITS.STEPS),
+      }),
+    )
+    .min(1)
+    .max(COMBINED_LIMITS.PATHS),
+});
 const Outcome = z.strictObject({
   id: NonEmpty,
   title: Text,
@@ -121,6 +147,7 @@ const Outcome = z.strictObject({
   related: z.array(Passage),
   gaps: z.array(z.string()),
 });
+const Smaller = z.strictObject({ title: Text, text: Text, passage: Passage });
 const Source = z.strictObject({
   kind: z.enum(ObservationKinds),
   reference: NonEmpty,
@@ -142,9 +169,24 @@ export const StoredResultSchema = z.strictObject({
   answer: z.strictObject({
     headline: Text,
     summary: z.string().max(MAX_TEXT_LENGTH),
+    type: z.enum(CombinedChangeTypes).exactOptional(),
     area: Text.exactOptional(),
     why: Text.exactOptional(),
+    check: z
+      .strictObject({ text: Text, outcomeId: NonEmpty.exactOptional() })
+      .exactOptional(),
+    terms: z
+      .array(z.strictObject({ term: Text, meaning: Text }))
+      .min(1)
+      .max(COMBINED_LIMITS.TERMS)
+      .exactOptional(),
+    flow: Flow.exactOptional(),
     outcomes: z.array(Outcome).min(1).max(COMBINED_LIMITS.OUTCOMES),
+    smaller: z
+      .array(Smaller)
+      .min(1)
+      .max(COMBINED_LIMITS.SMALLER)
+      .exactOptional(),
     omitted: z.int().positive().exactOptional(),
   }),
 });
