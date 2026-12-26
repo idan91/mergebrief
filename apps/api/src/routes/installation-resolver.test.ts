@@ -16,7 +16,7 @@ import {
   isReviewerId,
   type InstallationId,
 } from "persistence";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KEY_REF, createKeyProvider } from "../../test/fixtures";
 import { buildFakeAuthDeps } from "../../test/reviewer-github";
 import {
@@ -60,8 +60,7 @@ function brand<T extends bigint>(
 const ACME_ID = brand(10n, isInstallationId);
 const OCTO_ID = brand(20n, isInstallationId);
 const HOOLI_ID = brand(30n, isInstallationId);
-const WALKS_PER_ROUND = 10;
-const BACKGROUND_WALKS_PER_ROUND = 6;
+const INITECH_ID = brand(40n, isInstallationId);
 const ACME_REPO = brand(101n, isRepoId);
 const OCTO_REPO = brand(201n, isRepoId);
 const OUTSIDE_REPO = brand(301n, isRepoId);
@@ -150,6 +149,29 @@ function failWalkOf(
   };
 }
 
+/** Every listing waits for `release`, except those of `answered`. */
+function holdListings(
+  request: RequestGitHub,
+  answered: readonly InstallationId[] = [],
+): { readonly held: RequestGitHub; readonly release: () => void } {
+  const { github } = request;
+  const released = Promise.withResolvers<void>();
+  const held: RequestGitHub = {
+    ...request,
+    github: {
+      ...github,
+      async listInstallationRepositories(id) {
+        const listed = await github.listInstallationRepositories(id);
+        if (!answered.includes(id)) {
+          await released.promise;
+        }
+        return listed;
+      },
+    },
+  };
+  return { held, release: released.resolve };
+}
+
 function stubReachable(
   ids: readonly InstallationId[],
   expiresIn = AUTHZ_CACHE_TTL_MS,
@@ -182,16 +204,18 @@ function arrangeInstallations(): void {
   );
 }
 
-function makeInstallationIds(count: number): InstallationId[] {
-  return Array.from({ length: count }, (_, index) =>
-    brand(BigInt(1_000 + index), isInstallationId),
-  );
-}
-
 function listWalkedInstallations(): unknown[] {
   return fake
     .listCalls("listInstallationRepositories")
     .map((call) => (call.input as { installationId: unknown }).installationId);
+}
+
+/** How often each installation was asked, whatever the order. */
+function countListingsEach(): number[] {
+  const walked = listWalkedInstallations();
+  return EVERY_INSTALLATION.map(
+    (id) => walked.filter((asked) => asked === id).length,
+  );
 }
 
 /** More installations than a round of walks, with acme's asked last. */
@@ -219,6 +243,8 @@ const EMPTY_IDS = Array.from({ length: 12 }, (_, index) =>
   brand(BigInt(500 + index), isInstallationId),
 );
 const EVERY_INSTALLATION = [OCTO_ID, ...EMPTY_IDS, ACME_ID];
+const ONCE_EACH = EVERY_INSTALLATION.map(() => 1);
+const TWICE_EACH = EVERY_INSTALLATION.map(() => 2);
 const IN_ACME = { kind: "installation", installationId: ACME_ID };
 
 beforeEach(() => {
@@ -350,55 +376,15 @@ describe("the installation resolver", () => {
 
   it("never starts the walks after the batch with the failed one", async () => {
     arrangeInstallations();
-    const ids = makeInstallationIds(WALKS_PER_ROUND + 1);
-    const resolver = createInstallationResolver(stubReachable(ids));
+    const resolver = createInstallationResolver(
+      stubReachable([ACME_ID, OCTO_ID, HOOLI_ID, INITECH_ID]),
+    );
     fake.failOn("listInstallationRepositories", FakeFailures.SERVER_ERROR);
 
     const failed = await resolver.listAllowedRepos(await bindRequest(), log);
 
     expect(failed.ok).toBe(false);
-    expect(listWalkedInstallations()).toEqual(ids.slice(0, WALKS_PER_ROUND));
-  });
-
-  it.each([
-    { asked: "listAllowedRepos", width: WALKS_PER_ROUND },
-    { asked: "warmAllowedRepos", width: BACKGROUND_WALKS_PER_ROUND },
-  ] as const)("walks $width at once for $asked", async ({ asked, width }) => {
-    const ids = makeInstallationIds(WALKS_PER_ROUND + 2);
-    for (const [index, installationId] of ids.entries()) {
-      fake.addInstallation(
-        { installationId, accountLogin: `org-${index}` },
-        new Map([[brand(BigInt(500 + index), isRepoId), ACME_ONE]]),
-      );
-    }
-    const bound = await bindRequest();
-    const { github } = bound;
-    const answerSlow = Promise.withResolvers<void>();
-    const request: RequestGitHub = {
-      ...bound,
-      github: {
-        ...github,
-        async listInstallationRepositories(id) {
-          const listed = await github.listInstallationRepositories(id);
-          if (id === ids[0]) {
-            await answerSlow.promise;
-          }
-          return listed;
-        },
-      },
-    };
-    const resolver = createInstallationResolver(stubReachable(ids));
-
-    const walking = resolver[asked](request, log);
-    await vi.waitFor(() => {
-      expect(listWalkedInstallations()).toEqual(ids.slice(0, width));
-    });
-    answerSlow.resolve();
-    await walking;
-    const walked = await resolver.listAllowedRepos(request, log);
-
-    expect(walked.ok && walked.value.allowed.size).toBe(ids.length);
-    expect(listWalkedInstallations()).toEqual(ids);
+    expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID, HOOLI_ID]);
   });
 
   it("answers 401 on a walk whose token GitHub keeps refusing", async () => {
@@ -468,74 +454,90 @@ describe("the installation resolver", () => {
 });
 
 describe("placing a repo by its owner", () => {
-  it("asks only the owner's installation", async () => {
+  it("answers on the owner's listing while the others are unread", async () => {
     arrangeManyInstallations();
+    const resolver = buildResolver();
+    const { held, release } = holdListings(await bindRequest(), [ACME_ID]);
 
-    const placed = await buildResolver().resolveInstallationForRepo(
-      await bindRequest(),
+    const placed = await resolver.resolveInstallationForRepo(
+      held,
       ACME_REPO,
       log,
       ACME_ACCOUNT,
     );
+    const askedByThen = listWalkedInstallations();
+    release();
+    const listed = await resolver.listAllowedRepos(held, log);
 
     expect(placed.ok && placed.value.world).toEqual(IN_ACME);
-    expect(listWalkedInstallations()).toEqual([ACME_ID]);
+    expect(askedByThen).toEqual([...EVERY_INSTALLATION.slice(0, 3), ACME_ID]);
+    expect(listed.ok && listed.value.allowed.has(OCTO_REPO)).toBe(true);
+    expect(countListingsEach()).toEqual(ONCE_EACH);
     expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
   });
 
-  it("shares one listing between the reads of one page and the next page", async () => {
+  it("asks each installation once for the reads of several pages", async () => {
     arrangeManyInstallations();
     const resolver = buildResolver();
-    const request = await bindRequest();
-    const place = () =>
-      resolver.resolveInstallationForRepo(
-        request,
-        ACME_REPO,
-        log,
-        ACME_ACCOUNT,
-      );
+    const { held, release } = holdListings(await bindRequest(), [
+      ACME_ID,
+      OCTO_ID,
+    ]);
+    const placeAcme = () =>
+      resolver.resolveInstallationForRepo(held, ACME_REPO, log, ACME_ACCOUNT);
 
-    await Promise.all([place(), place(), place()]);
-    await place();
-
-    expect(listWalkedInstallations()).toEqual([ACME_ID]);
-  });
-
-  it("reads a second owner's installation for that owner's repo", async () => {
-    arrangeManyInstallations();
-    const resolver = buildResolver();
-    const request = await bindRequest();
-
+    await Promise.all([placeAcme(), placeAcme(), placeAcme()]);
     await resolver.resolveInstallationForRepo(
-      request,
-      ACME_REPO,
-      log,
-      ACME_ACCOUNT,
-    );
-    await resolver.resolveInstallationForRepo(
-      request,
+      held,
       OCTO_REPO,
       log,
       OCTO_ACCOUNT,
     );
+    release();
+    await resolver.listAllowedRepos(held, log);
+    await placeAcme();
 
-    expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID]);
+    expect(countListingsEach()).toEqual(ONCE_EACH);
+  });
+
+  it("joins the walk a list already started", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const { held, release } = holdListings(await bindRequest(), [ACME_ID]);
+
+    const listing = resolver.listAllowedRepos(held, log);
+    const placed = await resolver.resolveInstallationForRepo(
+      held,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+    release();
+    await listing;
+
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(countListingsEach()).toEqual(ONCE_EACH);
   });
 
   it("never answers one viewer from another's listing", async () => {
     arrangeManyInstallations();
     const resolver = buildResolver();
 
-    for (const request of [await bindRequest(), await bindRequest()]) {
-      await resolver.resolveInstallationForRepo(
-        request,
-        ACME_REPO,
-        log,
-        ACME_ACCOUNT,
-      );
-    }
+    const viewers = [await bindRequest(), await bindRequest()];
 
-    expect(listWalkedInstallations()).toEqual([ACME_ID, ACME_ID]);
+    await Promise.all(
+      viewers.map(async (request) => {
+        await resolver.resolveInstallationForRepo(
+          request,
+          ACME_REPO,
+          log,
+          ACME_ACCOUNT,
+        );
+        await resolver.listAllowedRepos(request, log);
+      }),
+    );
+
+    expect(countListingsEach()).toEqual(TWICE_EACH);
   });
 
   it("walks every installation when one round covers them all", async () => {
@@ -551,6 +553,21 @@ describe("placing a repo by its owner", () => {
 
     expect(placed.ok && placed.value.world).toEqual(IN_ACME);
     expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID]);
+  });
+
+  it("fails with any listing when one round covers them all", async () => {
+    arrangeInstallations();
+    fake.addInstallation(ACME, new Map([[ACME_REPO, ACME_ONE]]));
+    const request = failWalkOf(await bindRequest(), OCTO_ID, UPSTREAM_DOWN);
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(!placed.ok && placed.error.status).toBe(502);
   });
 
   it("answers from a held set without asking GitHub", async () => {
@@ -598,6 +615,20 @@ describe("placing a repo by its owner", () => {
     expect(listWalkedInstallations()).toEqual(EVERY_INSTALLATION);
   });
 
+  it("settles nothing early for an owner two installations claim", async () => {
+    arrangeManyInstallations({ ...ACME, accountId: OCTO_ACCOUNT });
+    const request = failWalkOf(await bindRequest(), ACME_ID, UPSTREAM_DOWN);
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      request,
+      OCTO_REPO,
+      log,
+      OCTO_ACCOUNT,
+    );
+
+    expect(!placed.ok && placed.error.status).toBe(502);
+  });
+
   it("takes the full walk when the owner's listing does not name the repo", async () => {
     arrangeManyInstallations();
 
@@ -609,7 +640,7 @@ describe("placing a repo by its owner", () => {
     );
 
     expect(placed.ok && placed.value.world).toEqual(IN_ACME);
-    expect(listWalkedInstallations()).toEqual([OCTO_ID, ...EVERY_INSTALLATION]);
+    expect(listWalkedInstallations()).toEqual(EVERY_INSTALLATION);
   });
 
   it("leaves a repo no listing names in the owner world", async () => {
@@ -693,75 +724,87 @@ describe("placing a repo by its owner", () => {
   });
 });
 
-describe("filling the set after a placement", () => {
-  it("is one walk, shared with an Inbox that arrives while it runs", async () => {
+describe("a walk its readers left behind", () => {
+  it("logs a failure GitHub answered, and the next list asks again", async () => {
     arrangeManyInstallations();
     const resolver = buildResolver();
     const request = await bindRequest();
-    await resolver.resolveInstallationForRepo(
-      request,
+    vi.mocked(log.warn).mockClear();
+
+    const placed = await resolver.resolveInstallationForRepo(
+      failWalkOf(request, OCTO_ID, UPSTREAM_DOWN),
       ACME_REPO,
       log,
       ACME_ACCOUNT,
     );
-
-    const [listed] = await Promise.all([
-      resolver.listAllowedRepos(request, log),
-      resolver.warmAllowedRepos(request, log),
-      resolver.warmAllowedRepos(request, log),
-    ]);
-    await resolver.warmAllowedRepos(request, log);
-
-    expect(listed.ok && listed.value.allowed.has(OCTO_REPO)).toBe(true);
-    expect(listWalkedInstallations()).toEqual([ACME_ID, ...EVERY_INSTALLATION]);
-  });
-
-  it("logs and drops a walk GitHub fails, and the Inbox asks again", async () => {
-    arrangeManyInstallations();
-    const resolver = buildResolver();
-    const request = await bindRequest();
-    vi.mocked(log.warn).mockClear();
-
-    await resolver.warmAllowedRepos(
-      failWalkOf(request, OCTO_ID, UPSTREAM_DOWN),
-      log,
-    );
+    await vi.waitFor(() => {
+      expect(log.warn).toHaveBeenCalledWith("installation walk failed", {
+        status: 502,
+      });
+    });
     const listed = await resolver.listAllowedRepos(request, log);
 
-    expect(log.warn).toHaveBeenCalledWith(
-      "background installation walk failed",
-      { status: 502 },
-    );
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(log.warn).toHaveBeenCalledTimes(1);
     expect(listed.ok).toBe(true);
   });
 
-  it("logs and drops a walk that throws", async () => {
+  it("logs a throw, and the next list asks again", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const request = await bindRequest();
+    const { github } = request;
     const error = new Error("socket gone");
-    const throwing: AccessibleInstallationsResolver = {
-      resolve: () => Promise.reject(error),
+    const throwing: RequestGitHub = {
+      ...request,
+      github: {
+        ...github,
+        listInstallationRepositories: async (id) => {
+          if (id === OCTO_ID) {
+            throw error;
+          }
+          return github.listInstallationRepositories(id);
+        },
+      },
     };
     vi.mocked(log.warn).mockClear();
 
-    const warmed = createInstallationResolver(throwing).warmAllowedRepos(
-      await bindRequest(),
+    const placed = await resolver.resolveInstallationForRepo(
+      throwing,
+      ACME_REPO,
       log,
+      ACME_ACCOUNT,
     );
+    await vi.waitFor(() => {
+      expect(log.warn).toHaveBeenCalledWith("installation walk failed", {
+        err: error,
+      });
+    });
+    const listed = await resolver.listAllowedRepos(request, log);
 
-    await expect(warmed).resolves.toBeUndefined();
-    expect(log.warn).toHaveBeenCalledWith(
-      "background installation walk failed",
-      { err: error },
-    );
+    expect(placed.ok && placed.value.world).toEqual(IN_ACME);
+    expect(listed.ok).toBe(true);
   });
 });
 
-describe("joining a walk slower than the window", () => {
+describe("the window of a walk", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function advance(byMs: number): void {
+    vi.setSystemTime(Date.now() + byMs);
+  }
+
   it.each([
     {
       joined: "the full walk",
       ask: (resolver: InstallationResolver, request: RequestGitHub) =>
         resolver.listAllowedRepos(request, log),
-      asked: [...EVERY_INSTALLATION, ...EVERY_INSTALLATION],
     },
     {
       joined: "the owner's listing",
@@ -772,85 +815,56 @@ describe("joining a walk slower than the window", () => {
           log,
           ACME_ACCOUNT,
         ),
-      asked: [ACME_ID, ACME_ID],
     },
-  ])("asks again instead of taking $joined", async ({ ask, asked }) => {
-    vi.useFakeTimers();
+  ])("asks again when $joined outlasts it", async ({ ask }) => {
     arrangeManyInstallations();
     const resolver = buildResolver();
-    const bound = await bindRequest();
-    const walkBegan = Promise.withResolvers<void>();
-    const gitHubAnswers = Promise.withResolvers<void>();
-    const { github } = bound;
-    const slow: RequestGitHub = {
-      ...bound,
-      github: {
-        ...github,
-        async listInstallationRepositories(id) {
-          const listed = await github.listInstallationRepositories(id);
-          walkBegan.resolve();
-          await gitHubAnswers.promise;
-          return listed;
-        },
-      },
-    };
+    const { held, release } = holdListings(await bindRequest());
 
-    const first = ask(resolver, slow);
-    await walkBegan.promise;
-    vi.advanceTimersByTime(AUTHZ_CACHE_TTL_MS);
-    const second = ask(resolver, bound);
-    // Lets the second read reach the walk it joins.
-    await vi.advanceTimersByTimeAsync(0);
-    gitHubAnswers.resolve();
+    const first = ask(resolver, held);
+    await vi.waitFor(() => {
+      expect(listWalkedInstallations()).toContain(OCTO_ID);
+    });
+    advance(AUTHZ_CACHE_TTL_MS);
+    const second = ask(resolver, held);
+    release();
     await first;
     const answered = await second;
 
     expect(answered.ok && answered.value.expiresAt).toBe(
       Date.now() + AUTHZ_CACHE_TTL_MS,
     );
-    expect(listWalkedInstallations()).toEqual(asked);
+    await resolver.listAllowedRepos(held, log);
+    expect(countListingsEach()).toEqual(TWICE_EACH);
   });
-});
 
-describe("the window of an owner's listing", () => {
-  it("ends with the listing when the installations were read again", async () => {
-    vi.useFakeTimers();
+  it("holds for a listing a later page asked for", async () => {
+    const LATER_MS = 30_000;
     arrangeManyInstallations();
-    const HELD_BEFORE_MS = 30_000;
-    const SLOW_ANSWER_MS = 9_000;
     const resolver = buildResolver();
-    const bound = await bindRequest();
-    const { github } = bound;
-    const slow: RequestGitHub = {
-      ...bound,
-      github: {
-        ...github,
-        listInstallationRepositories(id) {
-          vi.advanceTimersByTime(SLOW_ANSWER_MS);
-          return github.listInstallationRepositories(id);
-        },
-      },
-    };
-    const place = () =>
-      resolver.resolveInstallationForRepo(slow, ACME_REPO, log, ACME_ACCOUNT);
+    const { held, release } = holdListings(await bindRequest(), [
+      ACME_ID,
+      OCTO_ID,
+    ]);
+    const askedAt = Date.now();
 
     await resolver.resolveInstallationForRepo(
-      slow,
+      held,
       OCTO_REPO,
       log,
       OCTO_ACCOUNT,
     );
-    vi.advanceTimersByTime(HELD_BEFORE_MS);
-    const listingAskedAt = Date.now();
-    await place();
-    vi.setSystemTime(listingAskedAt + AUTHZ_CACHE_TTL_MS - 1);
-    const placed = await place();
+    advance(LATER_MS);
+    const placed = await resolver.resolveInstallationForRepo(
+      held,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+    release();
 
     expect(placed.ok && placed.value.expiresAt).toBe(
-      listingAskedAt + AUTHZ_CACHE_TTL_MS,
+      askedAt + AUTHZ_CACHE_TTL_MS,
     );
-    expect(listWalkedInstallations()).toEqual([OCTO_ID, ACME_ID]);
-    expect(fake.listCalls("listUserInstallations")).toHaveLength(2);
-    vi.useRealTimers();
   });
 });

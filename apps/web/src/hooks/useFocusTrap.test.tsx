@@ -27,6 +27,7 @@ function Trap({
     >
       {empty ? null : (
         <>
+          <h2 tabIndex={-1}>Title</h2>
           <Button>first</Button>
           <Button>last</Button>
           {roving ? <Button tabIndex={-1}>off stop</Button> : null}
@@ -62,6 +63,16 @@ describe("useFocusTrap", () => {
     const trap = screen.getByTestId("trap");
     trap.focus();
     fireEvent.keyDown(trap, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "last" }),
+    );
+  });
+
+  it("wraps Shift+Tab from a heading before the first control", () => {
+    render(<Trap />);
+    const heading = screen.getByRole("heading");
+    heading.focus();
+    fireEvent.keyDown(heading, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "last" }),
     );

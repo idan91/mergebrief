@@ -1,3 +1,4 @@
+import { CURSOR_DEFAULT_MODEL_TOKEN } from "../config/generator-config";
 import type { Effort } from "types/generator-config";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
@@ -13,6 +14,7 @@ import {
   type FloorAttempt,
   type RunWithSchemaFloorArgs,
 } from "../validation/enforceSchema";
+import { findJsonObject } from "../validation/json-object";
 import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type {
   GenerateRequest,
@@ -47,13 +49,11 @@ import { joinUserText } from "./utils";
 // config is the lockdown.
 // The stream stays silent until exit, so inactivity defaults to the hard limit.
 
-const CURSOR_DEFAULT_MODEL_TOKEN = "cursor-default";
-
 /**
  * The transport's answer-shape contract, stitched at the END of every
  * prompt: plan-mode models (grok, composer) narrate around or instead of
  * the answer, and omit empty required arrays. Recovery exists
- * (extractJsonCandidate + the floor), but compliance beats salvage.
+ * (findJsonObject + the floor), but compliance beats salvage.
  */
 const CURSOR_OUTPUT_CONTRACT =
   "Respond with ONLY the JSON object conforming to the schema above — no narration, no plan, no code fences, no text before or after the object. " +
@@ -491,72 +491,11 @@ function interpretCursorRun(args: InterpretCursorRunArgs): FloorAttempt {
   // first balanced JSON object as a CANDIDATE, the floor still validates
   // it and falls back to the raw text; extraction is never the mechanism.
   const attempt: FloorAttempt = { raw: envelope.result };
-  const candidate = extractJsonCandidate(envelope.result);
+  const candidate = findJsonObject(envelope.result);
   if (candidate !== undefined) {
     attempt.parsed = candidate;
   }
   return attempt;
-}
-
-/**
- * LAST parseable balanced top-level JSON object in the text, respecting strings
- * and escapes; undefined when none parses. Last, not first, because the answer
- * follows the narration and a model may echo the schema object before it. The
- * floor still validates the pick. Bounded single pass, no regex.
- */
-function extractJsonCandidate(text: string): unknown {
-  let candidate: unknown;
-  let found = false;
-  let start = text.indexOf("{");
-  // Span-attempt bound: narration carries a handful of braces; a hostile
-  // many-brace flood must not turn the rescan quadratic against the 16M
-  // stdout cap. Past the bound the floor's raw path still judges the text.
-  let attempts = 0;
-  while (start !== -1 && attempts < 32) {
-    attempts++;
-    const end = findBalancedEnd(text, start);
-    if (end === -1) {
-      start = text.indexOf("{", start + 1);
-      continue;
-    }
-    try {
-      candidate = JSON.parse(text.slice(start, end + 1));
-      found = true;
-      start = text.indexOf("{", end + 1);
-    } catch {
-      start = text.indexOf("{", start + 1);
-    }
-  }
-  return found ? candidate : undefined;
-}
-
-/** Index of the brace closing the object opened at `start`, or -1. */
-function findBalancedEnd(text: string, start: number): number {
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let position = start; position < text.length; position++) {
-    const ch = text[position];
-    if (escaped) {
-      escaped = false;
-    } else if (inString) {
-      if (ch === "\\") {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-    } else if (ch === '"') {
-      inString = true;
-    } else if (ch === "{") {
-      depth++;
-    } else if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        return position;
-      }
-    }
-  }
-  return -1;
 }
 
 /**

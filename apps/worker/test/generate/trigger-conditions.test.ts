@@ -45,8 +45,10 @@ import {
   makeTask,
   type ReadCount,
   openPerTestHarness,
+  pushHeadAfterFirstRead,
   PR_REF,
   readLiveBodies,
+  readQueuedPayloads,
   readRowStatus,
   REPO,
   SECOND_ATTEMPT,
@@ -150,7 +152,7 @@ triggerConditions:
     reviewRequested: on
     labels: [needs-brief]
 `;
-const PAYMENTS_GLOBS = ["src/payments/**"];
+const PAYMENTS_PATHS = { include: ["src/payments/**"], exclude: [] };
 const REFUSE_REVIEW_STAMP_SQL = [
   `create function refuse_review_stamp() returns trigger language plpgsql as $$
 begin
@@ -758,6 +760,43 @@ describe("generate task, trigger conditions", () => {
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
+  it("generates the draft's newer push a Generate click was meant for", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { draft: true });
+    const readyForReview = makeInstanceConditions({ readyForReview: "on" });
+    const task = makeTask({ github, triggerConditions: readyForReview });
+    await task(payload);
+    github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
+    await createIngestRoutines(harness.handle, ctx).triggerOnDemand({
+      pullRequestId: pr.id,
+      approverId: makeReviewerId(900n),
+    });
+
+    await task(payload);
+    const [queued] = await readQueuedPayloads();
+    await task(queued);
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUPERSEDED);
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
+  it("holds a draft's push that lands after the Generate click's run began", async () => {
+    const { pr, payload } = await trigger(HEAD_1);
+    const github = makeGitHub(HEAD_1);
+    const readyForReview = makeInstanceConditions({ readyForReview: "on" });
+    const task = makeTask({ github, triggerConditions: readyForReview });
+    await harness.raw("update generation set generate_requested_at = now()");
+    pushHeadAfterFirstRead(github, HEAD_2);
+
+    await task(payload);
+    github.updatePullRequest(PR_REF, { draft: true });
+    const [queued] = await readQueuedPayloads();
+    await task(queued);
+
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.HELD);
+  });
+
   it("edits a released hold's Entry on the retry after a failed attempt", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
@@ -854,6 +893,13 @@ describe("generate task, trigger conditions", () => {
       held: { labels: ["bug"] },
       released: { labels: ["bug", "Needs-Brief"] },
       unmet: { kind: "labels", setBy: "instance", labels: ["needs-brief"] },
+    },
+    {
+      kind: "labels.exclude",
+      block: { labels: { exclude: ["wip"] } },
+      held: { labels: ["WIP"] },
+      released: { labels: ["bug"] },
+      unmet: { kind: "excluded-labels", setBy: "instance", labels: ["wip"] },
     },
     {
       kind: "titleKeywords",
@@ -1140,7 +1186,7 @@ describe("generate task, trigger conditions", () => {
     await makeTask({ github })(payload);
 
     const row = await readPullRequest(pr);
-    expect(row?.pathsMetDigest).toBe(digestPathGlobs(PAYMENTS_GLOBS));
+    expect(row?.pathsMetDigest).toBe(digestPathGlobs(PAYMENTS_PATHS));
     expect(row?.pathsMetAt).toBeInstanceOf(Date);
   });
 
@@ -1149,7 +1195,7 @@ describe("generate task, trigger conditions", () => {
     await createTenantRepository(
       harness.handle,
       ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_GLOBS));
+    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_PATHS));
     const github = makeDocsOnlyGitHub();
     addSettings(github, PAYMENTS_PATHS_SETTINGS);
 
@@ -1164,7 +1210,7 @@ describe("generate task, trigger conditions", () => {
     await createTenantRepository(
       harness.handle,
       ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_GLOBS));
+    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_PATHS));
     const github = makeDocsOnlyGitHub();
     addSettings(github, PAYMENTS_PATHS_SETTINGS);
     github.failOn("fetchPullRequestFiles", FakeFailures.SERVER_ERROR);
@@ -1182,7 +1228,10 @@ describe("generate task, trigger conditions", () => {
     await createTenantRepository(
       harness.handle,
       ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(["docs/**"]));
+    ).pullRequests.stampPathsMet(
+      pr.id,
+      digestPathGlobs({ include: ["docs/**"], exclude: [] }),
+    );
     const github = makeDocsOnlyGitHub();
     addSettings(github, PAYMENTS_PATHS_SETTINGS);
 

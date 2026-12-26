@@ -1,0 +1,26 @@
+@use "functions";
+@use "mixins";
+
+$label-width: functions.to-rem(84px);
+
+@layer components {
+  .fact {
+    display: grid;
+    grid-template-columns: $label-width minmax(0, 1fr);
+    gap: var(--space-1) var(--space-4);
+
+    @include mixins.for-phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    dt {
+      color: var(--color-text-2);
+    }
+
+    dd {
+      margin: 0;
+      color: var(--color-text-soft);
+      text-wrap: pretty;
+    }
+  }
+}

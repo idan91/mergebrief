@@ -32,7 +32,6 @@ import {
   type RepoWorld,
 } from "../routes/installation-resolver";
 import { repoAuthzLayer } from "./index";
-import type { RequestGitHub } from "./reviewer-binding";
 import { AUTHZ_CACHE_TTL_MS } from "./consts";
 import { AccessFootings, type AuthzEnv } from "./types";
 import { createErrorHandler } from "../shared-errors/on-error";
@@ -108,7 +107,6 @@ function stubInstallations(): InstallationResolver {
     ],
   ]);
   return {
-    warmAllowedRepos: vi.fn(async () => undefined),
     listAllowedRepos: vi.fn<InstallationResolver["listAllowedRepos"]>(
       async (request) => ({
         ok: true,
@@ -142,7 +140,6 @@ function stubInstallations(): InstallationResolver {
 function stubFailingInstallations(status: 401 | 502): InstallationResolver {
   const failure = { ok: false, error: { status } } as const;
   return {
-    warmAllowedRepos: vi.fn(async () => undefined),
     listAllowedRepos: vi.fn(async () => failure),
     resolveInstallationForRepo: vi.fn(async () => failure),
   };
@@ -354,6 +351,21 @@ describe("repoAuthzLayer repo world", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, world: "owner" });
+  });
+
+  it("names the owner GitHub gave to the installation lookup", async () => {
+    arrangeAcme(1);
+    const installations = stubInstallations();
+    const app = await buildGateApp({ installations });
+
+    await app.request(`/${ACME_REPO}/probe`);
+
+    expect(installations.resolveInstallationForRepo).toHaveBeenCalledWith(
+      expect.anything(),
+      ACME_REPO,
+      expect.anything(),
+      ACME.accountId,
+    );
   });
 
   it("treats a Bearer principal outside its installation the same", async () => {
@@ -583,59 +595,6 @@ function holdInAcme(repoIds: readonly bigint[]): void {
   const entries = repoIds.map((id) => [brand(id, isRepoId), repo] as const);
   fake.addInstallation(ACME, new Map(entries));
 }
-
-describe("repoAuthzLayer background walk", () => {
-  const OTHERS = 12;
-  const EVERY_INSTALLATION = OTHERS + 1;
-
-  function countListings(): number {
-    return fake.listCalls("listInstallationRepositories").length;
-  }
-
-  it("answers on the owner's listing, then reads the rest for the Inbox", async () => {
-    arrangeAcme(OTHERS);
-    const resolver = createInstallationResolver(
-      createAccessibleInstallationsResolver(),
-    );
-    const app = await buildGateApp({ installations: resolver });
-    const inbox: RequestGitHub[] = [];
-    app.get("/:repoId/listings", (c) => {
-      inbox.push(c.get("repoAccess"));
-      return c.json({ listings: countListings() });
-    });
-
-    const res = await app.request(`/${ACME_REPO}/listings`);
-    expect(await res.json()).toEqual({ listings: 1 });
-    for (const request of inbox) {
-      await resolver.listAllowedRepos(request, log);
-    }
-
-    expect(inbox).toHaveLength(1);
-    expect(countListings()).toBe(1 + EVERY_INSTALLATION);
-  });
-
-  it("starts one for a pass it proved, and none for a replayed one", async () => {
-    const installations = stubInstallations();
-    const app = await buildGateApp({ installations });
-    arrangeRepo(REPO_IN_INSTALLATION, "acme/inside");
-
-    await app.request(`/${REPO_IN_INSTALLATION}/probe`);
-    await app.request(`/${REPO_IN_INSTALLATION}/probe`);
-
-    expect(installations.warmAllowedRepos).toHaveBeenCalledTimes(1);
-  });
-
-  it("starts none for a repository GitHub refused", async () => {
-    const installations = stubInstallations();
-    const app = await buildGateApp({ installations });
-    denyViewer(REPO_IN_INSTALLATION, "acme/inside");
-
-    const res = await app.request(`/${REPO_IN_INSTALLATION}/probe`);
-
-    expect(res.status).toBe(404);
-    expect(installations.warmAllowedRepos).not.toHaveBeenCalled();
-  });
-});
 
 const REVOCATIONS = [
   {

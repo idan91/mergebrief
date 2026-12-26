@@ -21,7 +21,7 @@ export interface SpanDiffPrefetch {
   brief?: Promise<Brief>;
 }
 
-function isServerRender(): boolean {
+export function isServerRender(): boolean {
   return typeof window === "undefined";
 }
 

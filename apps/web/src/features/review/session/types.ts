@@ -15,6 +15,7 @@ export const SessionWriteFailureKinds = {
   FROZEN: "frozen",
   DRAFT_LIMIT: "draft-limit",
   RECORD_LIMIT: "record-limit",
+  SAVED_ITEM_CHANGED: "saved-item-changed",
   ALREADY_PUBLISHED: "already-published",
   PUBLISH_PENDING: "publish-pending",
   PUBLISH_IN_DOUBT: "publish-in-doubt",

@@ -6,20 +6,7 @@ import {
   type Effort,
   type Provider,
 } from "types";
-
-import { IconNames } from "@web/components/Icon/types";
 import type { ValueSaveCopy } from "../value-save/types";
-import type { ProviderBrand } from "./types";
-
-/** Codex publishes no mark of its own, so a terminal stands in, as on a brief's provenance. */
-export const PROVIDER_BRANDS: Readonly<Record<Provider, ProviderBrand>> = {
-  [Providers.ANTHROPIC]: { name: "Anthropic", mark: IconNames.ANTHROPIC },
-  [Providers.CLAUDE_CODE]: { name: "Claude Code", mark: IconNames.CLAUDE_CODE },
-  [Providers.CODEX]: { name: "Codex", mark: IconNames.TERMINAL },
-  [Providers.CURSOR]: { name: "Cursor", mark: IconNames.CURSOR },
-  [Providers.OPENAI]: { name: "OpenAI", mark: IconNames.OPENAI },
-  [Providers.OPENROUTER]: { name: "OpenRouter", mark: IconNames.OPENROUTER },
-};
 
 /** The providers a save must name a model for, mirroring the server's own rule. */
 export const MODEL_REQUIRED_PROVIDERS: readonly Provider[] = [
