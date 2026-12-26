@@ -66,7 +66,8 @@ export interface ApiTransportDeps {
   readonly uploadTimeoutMs: number;
 }
 
-const REVIEW_SUBMIT_PATH = /^\/api\/repos\/[^/]+\/pulls\/\d+\/review$/;
+const REVIEW_SUBMIT_PATH =
+  /^\/api\/repos\/[^/]+\/pulls\/\d+\/review(?:\/confirm)?$/;
 const ATTACHMENT_UPLOAD_PATH = /^\/api\/repos\/[^/]+\/pulls\/\d+\/attachments$/;
 
 /** Two routes' upstream time grows with the payload: the submit and the upload. */
