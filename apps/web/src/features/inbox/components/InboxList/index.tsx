@@ -399,6 +399,7 @@ export function InboxList({
     <section
       aria-labelledby="inbox-heading"
       className={styles["inbox"]}
+      onClickCapture={goneRows.stopSecondClick}
       onPointerDownCapture={goneRows.recordPress}
     >
       <div className={styles["head"]}>

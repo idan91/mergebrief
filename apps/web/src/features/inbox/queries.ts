@@ -292,7 +292,7 @@ export function dropInboxRows(
   });
   for (const list of lists) {
     writeInboxPage(queryClient, list.queryKey, (page) =>
-      dropPageRows(page, gone, archived),
+      dropPageRows(page, gone),
     );
   }
 }
@@ -315,9 +315,7 @@ export function dropInboxRowsFromLateReads(
   });
   for (const { queryKey, promise } of lateReads) {
     const dropAndReadAgain = (): void => {
-      writeInboxPage(queryClient, queryKey, (page) =>
-        dropPageRows(page, gone, archived),
-      );
+      writeInboxPage(queryClient, queryKey, (page) => dropPageRows(page, gone));
       void queryClient.invalidateQueries({ queryKey, exact: true });
     };
     void promise?.then(dropAndReadAgain, () => undefined);

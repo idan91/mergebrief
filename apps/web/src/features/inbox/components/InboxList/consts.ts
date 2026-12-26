@@ -13,3 +13,6 @@ export const ROW_SELECTOR = ":scope > ol > li";
 
 /** The longest pause between the clicks of a double click, at the common system default. */
 export const DOUBLE_CLICK_MS = 500;
+
+/** How far apart the two clicks may land, wide enough for a finger's double tap. */
+export const DOUBLE_CLICK_REACH_PX = 24;

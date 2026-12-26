@@ -10,7 +10,10 @@ import {
   type InboxListSnapshot,
 } from "../../queries";
 import type { InboxItem } from "../../types";
-import { useAfterPress } from "./useAfterPress";
+import {
+  useSecondClickGuard,
+  type SecondClickGuard,
+} from "./useSecondClickGuard";
 
 export interface GoneRowsInput extends InboxListSnapshot {
   readonly archived: InboxArchivedFilter;
@@ -19,7 +22,8 @@ export interface GoneRowsInput extends InboxListSnapshot {
 export interface GoneRows {
   /** The list on screen, for an Undo to put rows back into. */
   readonly shownList: RefObject<InboxListSnapshot>;
-  readonly recordPress: () => void;
+  readonly recordPress: SecondClickGuard["recordPress"];
+  readonly stopSecondClick: SecondClickGuard["stopSecondClick"];
   /** Takes rows the server let go out of the list, ahead of the re-read. */
   readonly dropRows: (gone: readonly InboxItem[]) => void;
   /** Puts rows an Undo brought back into the list they left, ahead of the re-read. */
@@ -37,21 +41,24 @@ export function useGoneRows({
 }: GoneRowsInput): GoneRows {
   const queryClient = useQueryClient();
   const shownList = useCommittedRef<InboxListSnapshot>({ params, items });
-  const { recordPress, runAfterPress } = useAfterPress();
+  const { recordPress, recordRowsMoved, stopSecondClick } =
+    useSecondClickGuard();
 
   const dropRows = useCallback(
     (gone: readonly InboxItem[]): void => {
       dropInboxRowsFromLateReads(queryClient, gone, archived);
-      runAfterPress(() => dropInboxRows(queryClient, gone, archived));
+      dropInboxRows(queryClient, gone, archived);
+      recordRowsMoved();
     },
-    [archived, queryClient, runAfterPress],
+    [archived, queryClient, recordRowsMoved],
   );
   const restoreRows = useCallback(
     (restored: readonly InboxItem[], before: InboxListSnapshot): void => {
-      runAfterPress(() => restoreInboxRows(queryClient, restored, before));
+      restoreInboxRows(queryClient, restored, before);
+      recordRowsMoved();
     },
-    [queryClient, runAfterPress],
+    [queryClient, recordRowsMoved],
   );
 
-  return { shownList, recordPress, dropRows, restoreRows };
+  return { shownList, recordPress, stopSecondClick, dropRows, restoreRows };
 }

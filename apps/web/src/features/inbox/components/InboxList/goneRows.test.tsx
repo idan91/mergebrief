@@ -19,7 +19,6 @@ import {
   type InboxState,
 } from "../../types";
 import { readInboxEmptiness } from "../../utils";
-import { DOUBLE_CLICK_MS } from "./consts";
 import { InboxList } from ".";
 
 const PAGE_SIZE = 3;
@@ -38,7 +37,6 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchMock.mockReset();
-  vi.useRealTimers();
 });
 
 interface FakeServer {
@@ -217,6 +215,17 @@ async function click(element: HTMLElement): Promise<void> {
   });
 }
 
+/** Presses and clicks with the pointer, as one click of a mouse or a finger. */
+async function press(
+  element: HTMLElement,
+  spot: { readonly clientX: number; readonly clientY: number },
+): Promise<void> {
+  fireEvent.pointerDown(element, spot);
+  await act(async () => {
+    fireEvent.click(element, { ...spot, detail: 1 });
+  });
+}
+
 /** Opens the row's menu and picks an action, by keyboard: no pointer presses. */
 async function pickRowAction(title: string, action: string): Promise<void> {
   const row = screen
@@ -243,7 +252,7 @@ async function archiveTicked(titles: readonly string[]): Promise<void> {
 }
 
 describe("rows that went, ahead of the re-read", () => {
-  it("drops an archived row and its counts before the one re-read lands", async () => {
+  it("drops an archived row before the one re-read lands", async () => {
     const server = startServer(7);
     await renderInbox();
     server.holdReads();
@@ -254,7 +263,8 @@ describe("rows that went, ahead of the re-read", () => {
     await waitFor(() => {
       expect(readTitles()).toEqual(["PR 2", "PR 3"]);
     });
-    expect(readTotals()).toBe("6 rows, 6 new");
+    // The review counts are the server's: they change with its answer.
+    expect(readTotals()).toBe("6 rows, 7 new");
     expect(server.countReads()).toBe(readsBefore + 1);
 
     await server.answerReads();
@@ -277,7 +287,7 @@ describe("rows that went, ahead of the re-read", () => {
     await waitFor(() => {
       expect(readTitles()).toEqual(["PR 1", "PR 3"]);
     });
-    expect(readTotals()).toBe("6 rows, 6 new");
+    expect(readTotals()).toBe("6 rows, 7 new");
   });
 
   it("drops an unarchived row from the archived view", async () => {
@@ -325,20 +335,18 @@ describe("rows that went, ahead of the re-read", () => {
     expect(server.countReads()).toBe(readsBefore);
   });
 
-  it("a failed re-read still shows once the row has dropped", async () => {
+  it("a list that could not be updated still says so once a row dropped", async () => {
     const server = startServer(7);
-    await renderInbox();
+    const queryClient = await renderInbox();
     server.failReads();
-    const [trigger] = screen.getAllByRole("button", { name: "More actions" });
-    await click(trigger as HTMLElement);
-    const archive = screen.getByRole("menuitem", { name: "Archive" });
-
-    fireEvent.pointerDown(archive);
-    await click(archive);
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["inbox"] });
+    });
     await waitFor(() => {
       expect(screen.getByTestId("read").textContent).toBe("failed");
     });
-    expect(readTitles()).toEqual(["PR 1", "PR 2", "PR 3"]);
+
+    await pickRowAction("PR 1", "Archive");
 
     await waitFor(() => {
       expect(readTitles()).toEqual(["PR 2", "PR 3"]);
@@ -360,7 +368,7 @@ describe("rows that went, ahead of the re-read", () => {
     await waitFor(() => {
       expect(readToast()).toContain("Archived 1 of 2; 1 failed");
     });
-    expect(readTotals()).toBe("6 rows, 6 new");
+    expect(readTotals()).toBe("6 rows, 7 new");
   });
 
   it("a poll asked before the write and answered after it brings no row back", async () => {
@@ -419,8 +427,10 @@ describe("rows that went, ahead of the re-read", () => {
     await waitFor(() => {
       expect(readTitles()).toEqual(["PR 1", "PR 2", "PR 3"]);
     });
-    expect(readTotals()).toBe("7 rows, 7 new");
     await server.answerReads();
+    await waitFor(() => {
+      expect(readTotals()).toBe("7 rows, 7 new");
+    });
     expect(readTitles()).toEqual(["PR 1", "PR 2", "PR 3"]);
   });
 
@@ -461,26 +471,26 @@ describe("rows that went, ahead of the re-read", () => {
     );
   });
 
-  it("moves no row under the pointer until a double click has passed", async () => {
+  it("a double click archives one row and never acts on the next", async () => {
     const server = startServer(7);
     await renderInbox();
     server.holdReads();
-    vi.useFakeTimers({ shouldAdvanceTime: false });
     const [trigger] = screen.getAllByRole("button", { name: "More actions" });
-    await click(trigger as HTMLElement);
-    const archive = screen.getByRole("menuitem", { name: "Archive" });
-
-    fireEvent.pointerDown(archive);
-    await click(archive);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(DOUBLE_CLICK_MS - 1);
+    await press(trigger as HTMLElement, { clientX: 700, clientY: 100 });
+    const spot = { clientX: 700, clientY: 140 };
+    await press(screen.getByRole("menuitem", { name: "Archive" }), spot);
+    await waitFor(() => {
+      expect(readTitles()).toEqual(["PR 2", "PR 3"]);
     });
-    expect(readToast()).toContain("Archived");
-    expect(readTitles()).toEqual(["PR 1", "PR 2", "PR 3"]);
+    const next = screen.getByRole("checkbox", { name: "Select PR 2" });
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10);
-    });
-    expect(readTitles()).toEqual(["PR 2", "PR 3"]);
+    await press(next, spot);
+    expect((next as HTMLInputElement).checked).toBe(false);
+
+    // Elsewhere, or from the keyboard, a click is a click.
+    await click(next);
+    expect((next as HTMLInputElement).checked).toBe(true);
+    await press(next, { clientX: 700, clientY: 400 });
+    expect((next as HTMLInputElement).checked).toBe(false);
   });
 });

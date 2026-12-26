@@ -353,16 +353,11 @@ describe("readFailedReadCode", () => {
 });
 
 describe("rows that leave or rejoin a page", () => {
-  const { HIDE, ONLY } = InboxArchivedFilters;
-  const HELD = {
-    status: "held",
-    updatedAt: "2026-09-20T10:00:00Z",
-  } as const;
   const first = makeItem({ prNumber: 1 });
   const second = makeItem({
     prNumber: 2,
     reviewState: InboxReviewStates.IN_PROGRESS,
-    generation: HELD,
+    generation: { status: "held", updatedAt: "2026-09-20T10:00:00Z" },
   });
   const third = makeItem({ prNumber: 3, state: "merged" });
 
@@ -384,61 +379,37 @@ describe("rows that leave or rejoin a page", () => {
     };
   }
 
-  it("takes the dropped rows off every total that counted them", () => {
-    expect(dropPageRows(makePage(), [second, third], HIDE)).toEqual(
-      makePage({
-        items: [first],
-        total: 5,
-        heldTotal: 1,
-        counts: { new: 4, inProgress: 1, reviewed: 1, updated: 0 },
-      }),
+  it("takes the rows and their number off, and no other count", () => {
+    expect(dropPageRows(makePage(), [second, third])).toEqual(
+      makePage({ items: [first], total: 5 }),
     );
   });
 
-  it("leaves the review counts alone in the archived view", () => {
-    const page = dropPageRows(makePage(), [first], ONLY);
-
-    expect(page?.total).toBe(6);
-    expect(page?.counts).toEqual(makePage().counts);
-  });
-
-  it("counts only the rows this page held", () => {
+  it("takes only the rows this page held off its total", () => {
     const elsewhere = makeItem({ prNumber: 40 });
 
-    expect(dropPageRows(makePage(), [first, elsewhere], HIDE)?.total).toBe(6);
-  });
-
-  it("never takes a count below zero", () => {
-    const page = makePage({
-      total: 0,
-      heldTotal: 0,
-      counts: { new: 0, inProgress: 0, reviewed: 0, updated: 0 },
-    });
-    const dropped = dropPageRows(page, [first, second], HIDE);
-
-    expect(dropped?.total).toBe(0);
-    expect(dropped?.heldTotal).toBe(0);
-    expect(dropped?.counts).toEqual(page.counts);
+    expect(dropPageRows(makePage(), [first, elsewhere])?.total).toBe(6);
   });
 
   it("changes nothing on a page that holds none of the rows, or only those", () => {
     const elsewhere = makeItem({ prNumber: 40 });
 
-    expect(dropPageRows(makePage(), [elsewhere], HIDE)).toBeUndefined();
-    expect(
-      dropPageRows(makePage(), [first, second, third], HIDE),
-    ).toBeUndefined();
+    expect(dropPageRows(makePage(), [elsewhere])).toBeUndefined();
+    expect(dropPageRows(makePage(), [first, second, third])).toBeUndefined();
   });
 
-  it("an Undo is the exact reverse of the drop", () => {
+  it("an Undo puts the rows back and leaves every count to the re-read", () => {
     const page = makePage();
     const gone = [first, second];
-    const dropped = dropPageRows(page, gone, HIDE);
+    const dropped = dropPageRows(page, gone);
     if (dropped === undefined) {
       throw new Error("nothing dropped");
     }
 
-    expect(restorePageRows(dropped, gone, page.items)).toEqual(page);
+    expect(restorePageRows(dropped, gone, page.items)).toEqual({
+      ...dropped,
+      items: page.items,
+    });
   });
 
   it("puts a row back after the one it followed, within the page size", () => {
@@ -448,7 +419,6 @@ describe("rows that leave or rejoin a page", () => {
     const restored = restorePageRows(page, [second], [first, second, third]);
 
     expect(restored?.items).toEqual([first, second, third]);
-    expect(restored?.total).toBe(8);
   });
 
   it("restores nothing on a page that has a row or never held it", () => {
