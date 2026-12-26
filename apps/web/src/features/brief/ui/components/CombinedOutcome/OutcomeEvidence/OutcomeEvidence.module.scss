@@ -1,83 +1,40 @@
-@use "functions";
 @use "../controls";
-@use "mixins";
 
 @layer components {
+  .evidence {
+    min-inline-size: 0;
+    font-size: var(--font-size-2);
+  }
+
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2-5);
-    margin-block-start: var(--space-3-5);
+    gap: var(--space-3) var(--space-5);
+    margin-block-start: var(--space-4);
 
+    > button[aria-controls] {
+      @include controls.action;
+
+      gap: var(--space-2-5);
+      padding-inline: var(--space-3-5) var(--space-4);
+      background: var(--color-surface-1);
+      font-weight: 500;
+    }
+
+    // The menu button's own padding already sets it apart from the last link.
     > [role="group"] {
       margin-block-start: 0;
-    }
-
-    button {
-      @include controls.action;
+      margin-inline-start: calc(-1 * var(--space-3));
     }
   }
 
-  .evidence {
-    min-inline-size: 0;
-    font-size: var(--font-size-2);
-
-    p {
-      margin-block: var(--space-3);
-      color: var(--color-text-2);
-    }
-
-    pre {
-      padding: var(--space-3);
-      border: 1px solid var(--color-line);
-      border-radius: var(--radius-md);
-      background: var(--color-well);
-      white-space: pre-wrap;
-      line-height: var(--line-height-reading);
-    }
-
-    code,
-    pre {
-      font-family: var(--font-mono);
-    }
-
-    pre > span {
-      display: grid;
-      grid-template-columns: 5ch minmax(0, 1fr);
-      gap: var(--space-4);
-    }
-
-    span[aria-hidden] {
-      color: var(--color-text-3);
-      text-align: end;
-
-      @include mixins.user-select(none);
-    }
-  }
-
-  .picker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
+  .note {
     margin-block-start: var(--space-3);
+    color: var(--color-text-2);
 
-    @include mixins.for-phone {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      overflow: clip;
-      padding: var(--space-2);
-      margin-inline: calc(-1 * var(--space-2));
-    }
-
-    select {
-      @include controls.picker;
-
-      @include mixins.for-phone {
-        inline-size: 100%;
-        block-size: functions.to-rem(44px);
-      }
+    &:empty {
+      margin: 0;
     }
   }
 }

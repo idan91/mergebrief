@@ -18,36 +18,32 @@ it("shows the headline, summary and outcomes before jumping to code", () => {
   expect(screen.getByText(result.answer.summary)).toBeTruthy();
   expect(screen.getByRole("article", { name: "Refresh" })).toBeTruthy();
   expect(screen.getByText("Poll sooner.")).toBeTruthy();
-  expect(screen.getByText("1 featured outcome")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Code review" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Continue to code review" }),
+  );
   expect(jump).toHaveBeenCalledOnce();
 });
 
-it("keeps eight featured outcomes and reports gaps before expansion", () => {
-  const outcomes = Array.from({ length: 8 }, (_, index) => ({
-    ...result.answer.outcomes[0]!,
-    id: String(index),
-    title: `Change ${index}`,
-    gaps: ["invalid-related"],
-  }));
-  render(
+it("keeps revision hashes, counts and gap codes out of the reader", () => {
+  const [outcome] = result.answer.outcomes;
+  const outcomes = [{ ...outcome!, gaps: ["invalid-related"] }];
+  const { container } = render(
     <CombinedExplanation
       result={{ ...result, answer: { ...result.answer, outcomes } }}
     />,
   );
-  expect(screen.getAllByRole("article")).toHaveLength(8);
-  expect(screen.getAllByText("1 related passage is unavailable.")).toHaveLength(
-    8,
-  );
-  expect(screen.queryByRole("button", { name: "Code review" })).toBeNull();
+  expect(container.textContent).not.toMatch(/[ab]{7}|invalid-related|outcome/);
+  expect(
+    screen.queryByRole("button", { name: "Continue to code review" }),
+  ).toBeNull();
 });
 
-it("counts the outcomes left out and leaves no gap for a missing summary", () => {
+it("says how many changes were left out and drops an empty summary", () => {
   const answer = { ...result.answer, summary: "", omitted: 2 };
   render(<CombinedExplanation result={{ ...result, answer }} />);
   expect(
     screen.getByText(
-      "2 outcomes were left out. Their code could not be confirmed.",
+      "2 more changes could not be tied to the code, so they are not shown.",
     ),
   ).toBeTruthy();
   expect(screen.queryByText(result.answer.summary)).toBeNull();
@@ -66,7 +62,7 @@ it("toggles snippets and recovers when code is unavailable", () => {
   fireEvent.click(screen.getByRole("button", { name: "Hide snippet" }));
   expect(screen.queryByText("poll();")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View code" }));
-  expect(screen.getByText(/exact range is unavailable/)).toBeTruthy();
+  expect(screen.getByText(/could not be matched/)).toBeTruthy();
   expect(screen.getByText("poll();")).toBeTruthy();
 });
 

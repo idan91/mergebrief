@@ -152,7 +152,7 @@ it("keeps the draft and outcome plan reads stable across scopes", async () => {
     { queryClient: client },
   );
   const card = within(await screen.findByRole("article", { name: "Refresh" }));
-  await card.findByRole("button", { name: "Revisit" });
+  await card.findByRole("button", { name: "Save for my review" });
   expect(screen.queryByRole("button", { name: /Product diff/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /My review/ }));
   const review = within(screen.getByRole("dialog", { name: "My review" }));
@@ -620,11 +620,12 @@ it("saves the chosen outcome and changes it by version", async () => {
     { queryClient: client },
   );
   const card = within(await screen.findByRole("article", { name: "Refresh" }));
-  const revisit = await card.findByRole("button", { name: "Revisit" });
-  fireEvent.click(revisit);
-  await waitFor(() =>
-    expect(revisit.getAttribute("aria-pressed")).toBe("true"),
+  expect(card.queryByRole("button", { name: "Revisit" })).toBeNull();
+  fireEvent.click(
+    await card.findByRole("button", { name: "Save for my review" }),
   );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Revisit" }));
+  await card.findByRole("button", { name: "Revisit", pressed: true });
   expect(writes).toEqual([{ target: original.target, choice: "revisit" }]);
   expect(card.queryByRole("button", { name: "Enough for now" })).toBeNull();
   const more = card.getByRole("button", { name: "More plan actions" });
@@ -702,12 +703,10 @@ it("creates a fresh plan after a clear loses its reply", async () => {
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
   fireEvent.click(await card.findByRole("button", { name: "Reload plans" }));
-  const revisit = await card.findByRole("button", {
-    name: "Revisit",
-    pressed: false,
-  });
-  await waitFor(() => expect(revisit.hasAttribute("disabled")).toBe(false));
-  fireEvent.click(revisit);
+  const save = await card.findByRole("button", { name: "Save for my review" });
+  await waitFor(() => expect(save.hasAttribute("aria-disabled")).toBe(false));
+  fireEvent.click(save);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Revisit" }));
   await waitFor(() => expect(creates).toHaveLength(1));
   expect(creates[0]).not.toBe(plan.id);
 });

@@ -31,7 +31,11 @@ function VisualBody({ visual }: OutcomeVisualProps) {
 export function OutcomeVisual({ visual }: OutcomeVisualProps) {
   const caption = useId();
   return (
-    <figure className={styles["visual"]} aria-labelledby={caption}>
+    <figure
+      className={styles["visual"]}
+      aria-labelledby={caption}
+      data-kind={visual.kind}
+    >
       <figcaption id={caption}>
         <InlineCodeText text={visual.caption} />
       </figcaption>

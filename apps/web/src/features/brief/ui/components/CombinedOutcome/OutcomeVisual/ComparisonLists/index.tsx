@@ -6,6 +6,8 @@ import {
 } from "types/combined";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
+import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+import styles from "./ComparisonLists.module.scss";
 
 const CHANGE_TAGS = {
   [CombinedVisualChanges.ADDED]: "ins",
@@ -26,14 +28,19 @@ export function ComparisonLists({ before, after }: ComparisonListsProps) {
   ];
 
   return (
-    <dl>
+    <dl className={styles["comparison"]}>
       {sides.map(({ name, entries }) => (
         <div key={name}>
           <dt>{name}</dt>
           {entries.map(({ text, change }, index) => {
             const Tag = change ? CHANGE_TAGS[change] : "span";
             return (
-              <dd key={index}>
+              <dd key={index} data-change={change}>
+                {change ? (
+                  <ScreenReaderOnly>
+                    {t(`brief.outcome.change.${change}`)}{" "}
+                  </ScreenReaderOnly>
+                ) : null}
                 <Tag>
                   <InlineCodeText text={text} />
                 </Tag>

@@ -1,0 +1,41 @@
+@use "../../controls";
+@use "mixins";
+
+@layer components {
+  // The attribute outranks the link button's own rules whichever sheet loads last.
+  .link[type] {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-text-2);
+    text-decoration: none;
+
+    @include controls.action;
+    @include mixins.user-select(none);
+
+    &[data-main] {
+      color: var(--color-text-1);
+
+      .text {
+        border-block-end-color: var(--color-control-edge);
+      }
+    }
+
+    @include mixins.hover {
+      &:hover {
+        color: var(--color-text-1);
+
+        .text {
+          border-block-end-color: currentcolor;
+        }
+      }
+    }
+  }
+
+  .text {
+    display: inline-flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding-block: var(--space-1);
+    border-block-end: 1px solid transparent;
+  }
+}

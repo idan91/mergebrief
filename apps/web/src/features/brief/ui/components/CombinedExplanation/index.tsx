@@ -4,9 +4,14 @@ import { useSnippets } from "./useSnippets";
 import type { CombinedResult } from "contract";
 import { useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ButtonVariants, ButtonSizes } from "@web/components/Button";
+import { Button, ButtonVariants } from "@web/components/Button";
+import { Icon } from "@web/components/Icon";
+import {
+  IconNames,
+  IconRotations,
+  IconSizes,
+} from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import { SHORT_SHA_LENGTH } from "../BriefView/consts";
 import { CombinedOutcomeView } from "../CombinedOutcome";
 import styles from "./CombinedExplanation.module.scss";
 
@@ -49,30 +54,17 @@ export function CombinedExplanation({
     onDisplay?.({ result, repeats });
     return () => onDisplay?.(undefined);
   }, [result, repeats, onDisplay]);
+  const omitted = answer.omitted
+    ? t("combined.explanation.omitted", { count: answer.omitted })
+    : undefined;
+
   return (
     <section
       className={styles["explanation"]}
       data-repeats-lede={repeats || undefined}
     >
       <div className={styles["toolbar"]}>
-        <span>
-          {t("combined.explanation.revision", {
-            revision: result.headIndex,
-            base: result.baseSha.slice(0, SHORT_SHA_LENGTH),
-            head: result.headSha.slice(0, SHORT_SHA_LENGTH),
-          })}
-        </span>
-        {onReview ? (
-          <Button
-            size={ButtonSizes.SM}
-            variant={ButtonVariants.GHOST}
-            onClick={onReview}
-          >
-            {t("combined.explanation.review")}
-          </Button>
-        ) : null}
         <Button
-          size={ButtonSizes.SM}
           variant={ButtonVariants.GHOST}
           role="switch"
           tabIndex={0}
@@ -91,56 +83,40 @@ export function CombinedExplanation({
           <InlineCodeText text={answer.summary} />
         </p>
       ) : null}
-      <div className={styles["meta"]}>
-        <span>
-          {t("combined.explanation.count", { count: answer.outcomes.length })}
-        </span>
-        {answer.omitted ? (
-          <span>
-            {t("combined.explanation.omitted", { count: answer.omitted })}
-          </span>
-        ) : null}
-        <details>
-          <summary>{t("combined.explanation.sources")}</summary>
-          <p>
-            {t("combined.explanation.generated", {
-              model: result.model,
-              date: result.generatedAt,
-            })}
-          </p>
-          <ul>
-            {result.sources.map((source) => (
-              <li
-                key={JSON.stringify([
-                  source.kind,
-                  source.reference,
-                  source.version,
-                ])}
-              >
-                {t("combined.explanation.source", {
-                  reference: source.reference,
-                  version: source.version,
-                  date: source.observedAt,
-                })}{" "}
-                {source.limitation}
-              </li>
-            ))}
-          </ul>
-        </details>
+      <div className={styles["outcomes"]}>
+        {answer.outcomes.map((outcome) => (
+          <CombinedOutcomeView
+            key={outcome.id}
+            headingId={`combined-outcome-${result.id}:${outcome.id}`}
+            outcome={outcome}
+            expanded={snippets.expanded.has(outcome.id)}
+            onToggle={() => snippets.toggle(outcome.id)}
+            hasDraft={hasDraft}
+            planActions={renderPlan?.(outcome.id)}
+            warnings={renderWarnings?.(outcome.id)}
+            onOpenCode={(passage) => onOpen?.(passage) ?? false}
+          />
+        ))}
       </div>
-      {answer.outcomes.map((outcome) => (
-        <CombinedOutcomeView
-          key={outcome.id}
-          headingId={`combined-outcome-${result.id}:${outcome.id}`}
-          outcome={outcome}
-          expanded={snippets.expanded.has(outcome.id)}
-          onToggle={() => snippets.toggle(outcome.id)}
-          hasDraft={hasDraft}
-          planActions={renderPlan?.(outcome.id)}
-          warnings={renderWarnings?.(outcome.id)}
-          onOpenCode={(passage) => onOpen?.(passage) ?? false}
-        />
-      ))}
+      {omitted || onReview ? (
+        <div className={styles["footer"]}>
+          {omitted ? <p>{omitted}</p> : null}
+          {onReview ? (
+            <Button
+              className={styles["continue"]}
+              variant={ButtonVariants.GHOST}
+              onClick={onReview}
+            >
+              {t("combined.explanation.continue")}
+              <Icon
+                name={IconNames.ARROW_UP}
+                rotation={IconRotations.HALF}
+                size={IconSizes.MD}
+              />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
