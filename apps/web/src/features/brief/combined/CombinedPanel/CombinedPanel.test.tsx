@@ -373,7 +373,7 @@ it("keeps the selected answer until the new one is opened", async () => {
 });
 
 it("requires a fresh quote and another confirmation after a failed run", async () => {
-  const failed = { ...waiting, state: "failed" };
+  const failed = { ...waiting, state: "failed", reason: "validation" };
   const { fetch } = mountPanel(
     Response.json(ordinary),
     Response.json(quote),
@@ -382,13 +382,58 @@ it("requires a fresh quote and another confirmation after a failed run", async (
   );
   await activate("Check cost and limits");
   await activate("Request explanation");
-  await screen.findByText(/Generation failed/);
-  await activate("Check cost and limits");
-  await screen.findByText("Request explanation");
+  const review = await screen.findByRole("button", {
+    name: "Review cost and limits",
+    description: /couldn’t verify the answer against the diff/i,
+  });
+  expect(document.activeElement).toBe(review);
+  expect(screen.queryByTestId("explanation-progress")).toBeNull();
+  expect(
+    screen.getByTestId("explanation-failure").getAttribute("aria-hidden"),
+  ).toBe("true");
+  expect(screen.getByRole("status").textContent).toContain(
+    "You can still review the code.",
+  );
+  expect(fetch).toHaveBeenCalledTimes(3);
+  fireEvent.click(review);
+  await screen.findByRole("button", { name: "Request explanation" });
+  const heading = screen.getByRole("heading", {
+    name: "High-level explanation",
+  });
+  expect(document.activeElement).toBe(heading);
+  expect(fetch.mock.calls[3]?.[0]).toBe(path + "/estimate" + span);
   const posts = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
   expect(posts).toHaveLength(1);
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it.each([
+  [
+    "unavailable",
+    "The evidence needed to verify the explanation is no longer available.",
+  ],
+  ["provider", "The provider request didn’t produce a usable explanation."],
+  ["timeout", "The request timed out before the explanation was ready."],
+  ["internal-details", "The explanation couldn’t be generated."],
+  [undefined, "The explanation couldn’t be generated."],
+] as const)(
+  "explains a failed attempt safely for reason %s",
+  async (reason, message) => {
+    const attempt = { ...waiting, state: "failed", reason };
+    const { fetch } = mountPanel(
+      Response.json({ ...current, attempt, canRequest: false }),
+    );
+    const failure = await screen.findByTestId("explanation-failure");
+    expect(failure.getAttribute("focusable")).toBe("false");
+    expect(screen.getByRole("status").textContent).toContain(message);
+    expect(screen.queryByText(/internal-details|charge/i)).toBeNull();
+    expect(screen.getByText("Polling changes.")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /cost and limits/i }),
+    ).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);
 
 it("retires the completion prompt once the new result is open", async () => {
   const { fetch } = mountPanel(

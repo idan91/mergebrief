@@ -1,6 +1,10 @@
 import type { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedAnswer } from "types/combined";
-import type { CombinedSource } from "brief-core/combined-evidence";
+import type { AnswerFailure } from "brief-core/combined-answer";
+import type {
+  EvidenceFailure,
+  CombinedSource,
+} from "brief-core/combined-evidence";
 import type {
   sendCombinedAttempt,
   CombinedDispatches,
@@ -85,4 +89,12 @@ interface Completion {
   readonly answer: CombinedAnswer;
 }
 
-export type CombinedSettlement = Failure | Completion;
+export type ValidationFailure = AnswerFailure | EvidenceFailure;
+export type CombinedSettlement =
+  | Failure
+  | Completion
+  | {
+      readonly dispatch: typeof CombinedDispatches.TERMINAL;
+      readonly usage?: CombinedUsage;
+      readonly reason: ValidationFailure;
+    };

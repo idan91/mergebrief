@@ -1,3 +1,5 @@
+import { AnswerFailures } from "brief-core/combined-answer";
+import { EvidenceFailures } from "brief-core/combined-evidence";
 import { buildToolAccessWarning } from "../../tool-access";
 import { selectCombinedWireRoute } from "brief-core/combined-packet";
 import { verifyCombinedSubscription } from "generators/combined-subscription";
@@ -50,6 +52,24 @@ const refused = {
   error: CombinedCompletionReasons.UNAVAILABLE,
 } as const;
 
+function classifyFailure(
+  outcome: Exclude<CombinedSettlement, { answer: unknown }>,
+) {
+  switch (outcome.reason) {
+    case AnswerFailures.INVALID_ANSWER:
+    case EvidenceFailures.INVALID_FIRST:
+    case EvidenceFailures.INVALID_PACKET:
+      return CombinedCompletionReasons.VALIDATION;
+    case CombinedFailureReasons.TIMEOUT:
+      return CombinedCompletionReasons.TIMEOUT;
+    case CombinedFailureReasons.UNAVAILABLE:
+    case CombinedFailureReasons.CANCELLED:
+      return CombinedCompletionReasons.UNAVAILABLE;
+    default:
+      return CombinedCompletionReasons.PROVIDER;
+  }
+}
+
 function completion(
   runId: string,
   outcome: CombinedSettlement,
@@ -62,10 +82,7 @@ function completion(
       answer: outcome.answer,
     };
   }
-  const reason =
-    outcome.reason === CombinedFailureReasons.TIMEOUT
-      ? CombinedCompletionReasons.TIMEOUT
-      : CombinedCompletionReasons.PROVIDER;
+  const reason = classifyFailure(outcome);
   const state =
     outcome.dispatch === CombinedDispatches.UNCERTAIN
       ? CombinedAttemptStates.UNCERTAIN
@@ -212,7 +229,8 @@ function bindAttempt(
         ) {
           return refused;
         }
-        const { env, logger } = options.subscription;
+        const { env } = options.subscription;
+        const { logger } = options;
         const verified = await verifyCombinedSubscription(
           block.value,
           env,
@@ -304,8 +322,19 @@ function bindAttempt(
           : undefined;
       return { ok: true, value };
     },
-    async settle(_id, runId, outcome) {
-      await finishCombined(handle, request, completion(runId, outcome));
+    async settle(attemptId, runId, outcome) {
+      const state = await finishCombined(
+        handle,
+        request,
+        completion(runId, outcome),
+      );
+      if (state && "reason" in outcome) {
+        options.logger.warn("High-level explanation failed", {
+          attemptId,
+          reason: outcome.reason,
+          dispatch: outcome.dispatch,
+        });
+      }
     },
     async stop(_id, reason) {
       const failure =

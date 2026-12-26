@@ -2,7 +2,15 @@
 
 @layer components {
   .panel {
-    @include layout.explanation-column;
+    &[data-ordinary] {
+      @include layout.brief-insets;
+
+      margin-inline: var(--brief-start) var(--brief-end);
+    }
+
+    &:not([data-ordinary]) {
+      @include layout.explanation-column;
+    }
 
     display: grid;
     grid-template-columns: minmax(0, 1fr);

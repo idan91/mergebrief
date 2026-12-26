@@ -19,9 +19,9 @@ export type CombinedReader = Pick<
 
 export interface ConsumerOptions {
   readonly handle: AppDatabase;
+  readonly logger: Pick<Logger, "warn">;
   readonly subscription?: {
     readonly file: GeneratorConfig;
-    readonly logger: Pick<Logger, "warn">;
     readonly env: Record<string, string | undefined>;
   };
   readonly route?: CombinedRoute;

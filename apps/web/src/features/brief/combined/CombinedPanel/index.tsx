@@ -51,7 +51,12 @@ export function CombinedPanel({
   }
   const key = JSON.stringify(scope);
   return (
-    <div className={styles["panel"]}>
+    <div
+      className={styles["panel"]}
+      data-ordinary={
+        view.state === CombinedViewStates.ORDINARY_ONLY || undefined
+      }
+    >
       <CombinedReader
         key={key}
         view={view}

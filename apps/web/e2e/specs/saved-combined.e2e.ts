@@ -257,6 +257,7 @@ for (const width of [320, 390, 1440]) {
     const quoteId = "d".repeat(64);
     let requests = 0;
     let estimates = 0;
+    let failed = false;
     const attempt = {
       id: "4",
       state: "dispatching",
@@ -295,7 +296,10 @@ for (const width of [320, 390, 1440]) {
           expect(request.postDataJSON()).toEqual({ quoteId });
           requests++;
         }
-        return route.fulfill({ json: attempt });
+        const status = failed
+          ? { ...attempt, state: "failed", reason: "validation" }
+          : attempt;
+        return route.fulfill({ json: status });
       },
     );
     await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
@@ -348,7 +352,35 @@ for (const width of [320, 390, 1440]) {
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(review).toBeFocused();
+    failed = true;
+    const recovery = page.getByRole("button", {
+      name: "Review cost and limits",
+    });
+    await expect(recovery).toBeVisible();
+    await expect(mark).toHaveCount(0);
+    await expect(review).toBeFocused();
+    await expect(page.getByTestId("masthead-folds")).not.toContainText(
+      "Unattributed remainder",
+    );
+    const panel = page.getByRole("region", { name: "High-level explanation" });
+    const overview = page.getByTestId("masthead");
+    const left = (element: Locator) =>
+      element.evaluate((node) => node.getBoundingClientRect().left);
+    expect(await left(panel)).toBeCloseTo(await left(overview), 0);
+    await recovery.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: testInfo.outputPath(`recovery-${width}.png`),
+    });
+    await expectNoSeriousAxeViolations(page, testInfo, "Explanation recovery", {
+      include: "[data-failed=true]",
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
     expect(estimates).toBe(1);
+    await recovery.click();
+    await expect(submit).toBeVisible();
+    expect(estimates).toBe(2);
     expect(requests).toBe(1);
   });
 }

@@ -305,20 +305,20 @@ it("retains an uncertain charge on deadline without another send", async () => {
   ]);
 });
 
-it.each(["invalid", ANSWER.replace("new | 7", "new | 7-999999999")])(
-  "rejects malformed evidence before file reads %#",
-  async (text) => {
-    const deps = makeDeps();
-    deps.fetch.mockResolvedValue(makeResponse(text));
+it.each([
+  ["invalid", "invalid-answer"],
+  [ANSWER.replace("new | 7", "new | 7-999999999"), "invalid-first"],
+])("rejects malformed evidence before file reads %#", async (text, reason) => {
+  const deps = makeDeps();
+  deps.fetch.mockResolvedValue(makeResponse(text));
 
-    await runCombinedExplanation(ID, deps);
+  await runCombinedExplanation(ID, deps);
 
-    expect(deps.readFile).not.toHaveBeenCalled();
-    expect(deps.settle.mock.calls).toEqual([
-      [ID, RUN, { dispatch: "terminal", reason: "invalid-response", usage }],
-    ]);
-  },
-);
+  expect(deps.readFile).not.toHaveBeenCalled();
+  expect(deps.settle.mock.calls).toEqual([
+    [ID, RUN, { dispatch: "terminal", reason, usage }],
+  ]);
+});
 
 it("bounds a stalled source read and preserves known usage", async () => {
   const deps = makeDeps();
