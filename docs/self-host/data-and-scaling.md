@@ -160,7 +160,7 @@ services:
     command: ["postgres", "-c", "max_connections=200"]
 ```
 
-Then run `docker compose up -d --wait`. On a managed database, the provider sets the limit. A pool that cannot get a connection waits up to 10 seconds, then the request or job fails ([Postgres refuses connections](./troubleshooting.md#postgres-refuses-connections)). A worker whose pool is smaller than `WORKER_CONCURRENCY` logs a `maxPoolSize` warning at start and still fills its slots: a brief holds a connection only while it reads or writes a row.
+Then run `docker compose up -d --wait`. On a managed database, the provider sets the limit: when it is under the total above, set `DATABASE_POOL_MAX=3`, which needs 14 connections with one `api` and one `worker`, at any `WORKER_CONCURRENCY`. With the default of 10, one slot may have stayed under a small limit that eight slots reach. A pool that cannot get a connection waits up to 10 seconds, then the request or job fails ([Postgres refuses connections](./troubleshooting.md#postgres-refuses-connections)). A worker whose pool is smaller than `WORKER_CONCURRENCY` logs a `maxPoolSize` warning at start and still fills its slots: a brief holds a connection only while it reads or writes a row.
 
 ## What else is deleted, and when
 
