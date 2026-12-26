@@ -10,7 +10,8 @@ import {
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readSourceMap } from "./comparison";
-import { fitsPacketLimits, hideUnsafeText, isSafeMetadata } from "./safety";
+import { renderRequest } from "./request";
+import { fitsPacketLimits, hideUnsafeText } from "./safety";
 import {
   PacketFailures,
   type CombinedInputMeter,
@@ -22,6 +23,7 @@ export type {
   CombinedInputMeter,
   CombinedPacket,
   CombinedPacketInput,
+  CombinedRequestText,
   PacketSourceRow,
 } from "./types";
 export { PacketFailures } from "./types";
@@ -117,9 +119,6 @@ export function buildCombinedPacket(
   if (digestText(prompt) !== frozenPromptDigest) {
     return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
   }
-  if (!isSafeMetadata(input)) {
-    return { ok: false, error: PacketFailures.UNSAFE_INPUT };
-  }
   const { baseSha, mergeBaseSha, headSha } = input;
   const safeDiff = hideUnsafeText(diff);
   const patch = safeDiff.slice(0, -1);
@@ -130,7 +129,8 @@ export function buildCombinedPacket(
   const numbered = patch
     .split("\n")
     .map((line, index) => `${index + 1} ${line}\n`);
-  const packet = `${prompt}\nTitle: ${title}\nDescription: ${description}\n\n${numbered.join("")}`;
+  const request = renderRequest(input);
+  const packet = `${prompt}\n${request}\n\n${numbered.join("")}`;
   const inputTokens = measureInput(packet, meter);
   if (inputTokens === undefined) {
     return { ok: false, error: PacketFailures.UNMEASURABLE };

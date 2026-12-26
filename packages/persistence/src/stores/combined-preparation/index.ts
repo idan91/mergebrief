@@ -9,6 +9,7 @@ import {
   createWireMeter,
   selectCombinedWireRoute,
   matchesCombinedHost,
+  type CombinedRequestText,
 } from "brief-core/combined-packet";
 import {
   COMBINED_OUTPUT_TOKENS,
@@ -29,6 +30,7 @@ import { describeRequest } from "../combined-history/observations";
 import { createConnectionStore } from "../connections";
 import { createInstanceSettingsStore } from "../instance-settings";
 import { resolveScope } from "../scope";
+import { BriefRequestSchema } from "./schemas";
 import type {
   CombinedRoute,
   ComparisonReader,
@@ -97,11 +99,12 @@ async function readDependencies(
     return undefined;
   }
   const expected = describeRequest(row.body);
-  if (!expected) {
+  const stored = BriefRequestSchema.safeParse(JSON.parse(row.body));
+  if (!expected || !stored.success) {
     return undefined;
   }
   const scope = resolveScope(ctx);
-  const [stored] = await internal(handle)
+  const [observed] = await internal(handle)
     .select({ id: combinedObservation.id })
     .from(combinedObservation)
     .where(
@@ -116,14 +119,19 @@ async function readDependencies(
         eq(combinedObservation.sourceVersion, expected.sourceVersion),
       ),
     );
-  if (!stored) {
+  if (!observed) {
     return undefined;
   }
   const kind = ObservationKinds.REQUEST;
   const { sourceKey: reference, sourceVersion: version } = expected;
+  const { pr, intentCheck } = stored.data;
+  const request: CombinedRequestText = { ...pr, intent: intentCheck };
   return {
-    briefDigest: hash("sha256", row.body),
-    sources: [{ kind, reference, version }],
+    request,
+    bindings: {
+      briefDigest: hash("sha256", row.body),
+      sources: [{ kind, reference, version }],
+    },
   };
 }
 
@@ -185,14 +193,9 @@ export async function prepareCombined(
     },
     selection,
   );
-  // The frozen comparison uses neutral metadata. Neither private work nor discussion enters the prompt.
+  // Only the stored brief's copy of the request. Neither private work nor discussion enters the prompt.
   const built = buildCombinedPacket(
-    {
-      ...comparison,
-      prompt: COMBINED_PROMPT,
-      title: "Maintenance update",
-      description: "Updates the project.",
-    },
+    { ...comparison, ...deps.request, prompt: COMBINED_PROMPT },
     COMBINED_PROMPT_SHA256,
     meter,
   );
@@ -210,7 +213,7 @@ export async function prepareCombined(
     maxOutputTokens: quote.value.maxOutputTokens,
   });
   const inputs: CombinedInputs = {
-    ...deps,
+    ...deps.bindings,
     ...quote.value,
     baseSha: packet.baseSha,
     headSha: packet.headSha,

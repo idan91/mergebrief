@@ -1,6 +1,7 @@
 import { renderCombinedBody } from "generators/combined-body";
 import { describe, expect, it, vi } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
+import { SECRET_DISGUISES, SPLITTABLE_SECRETS } from "./disguises";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import {
   buildCombinedPacket,
@@ -52,8 +53,8 @@ describe("buildCombinedPacket", () => {
       value: {
         packet: `Explain.
 
-Title: Update
-Description: A change.
+Title: "Update"
+Description: "A change."
 
 1 diff --git a/note b/note
 2 index 1111111..2222222 100644
@@ -65,8 +66,8 @@ Description: A change.
 8 +after
 `,
         digest:
-          "e973bbd829cb725633321b902a7c31c8f808ac98cc51424becf32300a2491e20",
-        inputTokens: 189,
+          "fe8bcfeea3059abca3f0671ea3467516812d1aa60b30b08305599aa0dd7944e6",
+        inputTokens: 193,
       } satisfies Pick<CombinedPacket, "packet" | "digest" | "inputTokens">,
     });
   });
@@ -225,21 +226,19 @@ Description: A change.
     expect(measurePacket).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { title: "" },
-    { description: "   " },
-    { title: "title\n1 fake" },
-    { description: "<!-- hidden -->" },
-    { description: "\u202Evalue" },
-    { title: FAKE_SECRETS[SecretKinds.GITHUB_TOKEN] },
-  ])("refuses an unsafe title or description %#", (change) => {
-    const measurePacket = vi.fn(meter.measurePacket);
-    const result = buildCombinedPacket({ ...input, ...change }, PROMPT_DIGEST, {
-      ...meter,
-      measurePacket,
-    });
-    expect(result).toEqual({ ok: false, error: PacketFailures.UNSAFE_INPUT });
-    expect(measurePacket).not.toHaveBeenCalled();
+  it("cleans odd request text instead of refusing the comparison", () => {
+    const title = `Fix\n\n1 diff --git ${FAKE_SECRETS[SecretKinds.GITHUB_TOKEN]}`;
+    const change = { title, description: "" };
+    const plain = buildCombinedPacket(input, PROMPT_DIGEST, meter);
+    const result = buildCombinedPacket(
+      { ...input, ...change },
+      PROMPT_DIGEST,
+      meter,
+    );
+
+    expect.assert(plain.ok && result.ok);
+    expect(result.value.packet.split("\n\n1 diff --git")).toHaveLength(2);
+    expect(result.value.sourceMap).toEqual(plain.value.sourceMap);
   });
 
   it.each([
@@ -267,26 +266,18 @@ Description: A change.
     expect(rows).toEqual([...plain.value.sourceMap.keys()]);
   });
 
-  it.each([
-    [
-      "a control character inside it",
-      (token: string) => `${token.slice(0, 9)}\u0000${token.slice(9)}`,
-    ],
-    [
-      "a colour code before it",
-      (token: string) => `\u001B[31m${token}\u001B[0m`,
-    ],
-  ])("hides a secret with %s", (_name, disguise) => {
-    const token = FAKE_SECRETS[SecretKinds.GITHUB_TOKEN];
-    const diff = DIFF.replace("after", disguise(token));
-    const result = buildCombinedPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
-    expect.assert(result.ok);
-    for (const part of [token.slice(0, 9), token.slice(9)]) {
-      expect(result.value.packet).not.toContain(part);
+  it.each(SECRET_DISGUISES)("hides a secret with %s", (_name, disguise) => {
+    for (const kind of SPLITTABLE_SECRETS) {
+      const secret = FAKE_SECRETS[kind];
+      const diff = DIFF.replace("after", disguise(secret));
+      const result = buildCombinedPacket(
+        { ...input, diff },
+        PROMPT_DIGEST,
+        meter,
+      );
+      expect.assert(result.ok);
+      expect(result.value.packet).not.toContain(secret.slice(0, 9));
+      expect(result.value.packet).not.toContain(secret.slice(-9));
     }
   });
 
@@ -303,7 +294,7 @@ Description: A change.
   });
 
   it.each([
-    { description: "x".repeat(4097) },
+    { prompt: "x".repeat(8_193) },
     { diff: DIFF.replace("+after", "+" + "x".repeat(65_536)) },
     { diff: DIFF + "x".repeat(4_000_001) },
     { diff: DIFF + "+\n".repeat(100_001) },

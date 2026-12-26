@@ -68,7 +68,7 @@ import {
   REPO,
   VIEWER_TOKEN,
 } from "../generate/helpers";
-import { policy, pull } from "./consts";
+import { intentCheck, policy, pull } from "./consts";
 
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
@@ -114,11 +114,12 @@ async function seedTarget(handle: AppDatabase) {
     liveRead: { readAt: new Date(), headSha },
   });
   const store = createArtifactStore(handle, ctx);
+  const pr = { title: pull.title, description: pull.body };
   const { id: briefId } = await store.briefs.write({
     pullRequestId,
     baseSha,
     headSha,
-    body: JSON.stringify({ pr: { title: pull.title, description: pull.body } }),
+    body: JSON.stringify({ pr, intentCheck }),
     headIndex: 1,
     commitCount: pull.commitCount,
     ...policy.route,

@@ -66,7 +66,7 @@ function makeInput(
   response = makeReply([NEW_NAME], [OLD_NAME]),
 ): CombinedReadInput {
   const rows = patch.split("\n").map((row, index) => `${index + 1} ${row}`);
-  const packet = `${COMBINED_PROMPT}\nTitle: Maintenance update\nDescription: Updates the project.\n\n${rows.join("\n")}\n`;
+  const packet = `${COMBINED_PROMPT}\nTitle: "Follow a move"\nDescription: "Renames a file."\n\n${rows.join("\n")}\n`;
   const packetSha256 = createHash("sha256").update(packet).digest("hex");
   return {
     packet,

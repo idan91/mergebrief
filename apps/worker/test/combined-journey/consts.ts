@@ -1,6 +1,7 @@
 import { CombinedModes, type CombinedPolicy } from "brief-core/combined-policy";
 import { CombinedModels } from "types/combined";
 import { Efforts, Providers } from "types/generator-config";
+import { Specificities, type IntentCheck } from "brief-core/types";
 import { HEAD_1, makePullRequestInfo } from "../generate/helpers";
 
 export const pull = {
@@ -21,3 +22,23 @@ export const policy = {
   repositories: [String(pull.repoId)],
   route: model,
 } satisfies CombinedPolicy;
+
+export const intentCheck: IntentCheck = {
+  ticketUrls: [],
+  ticketTitles: [],
+  specificity: Specificities.PRECISE,
+  scopeNote: "",
+  accomplished: [
+    {
+      intent: "Export the new name.",
+      quote: "export it as after",
+      sourceUrl: "",
+      groupIds: ["g1"],
+      acknowledged: false,
+    },
+  ],
+  statedButMissing: [],
+  doneButUnstated: [],
+  deviations: [],
+  maskedFixes: [],
+};

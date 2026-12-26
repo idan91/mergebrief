@@ -2,6 +2,13 @@
 export const HIDDEN_CHARS =
   /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/gu;
 
+/**
+ * Invisible plus: hidden to a reader, and unused in code and prose. Left where
+ * hidden text was taken out, it lets the secret redactor read across the gap
+ * and up to it, so that text can neither split a secret nor glue a word onto one.
+ */
+export const REMOVED_TEXT_MARK = "\u2064";
+
 /** The hidden set plus control characters and line separators, which a path may hold and a reader cannot see as themselves. */
 const PATH_HIDDEN_CHARS =
   /[\p{Cc}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/gu;

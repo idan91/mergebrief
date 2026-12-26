@@ -44,6 +44,24 @@ describe("sanitizeUntrustedText", () => {
     expect(sanitizeUntrustedText(text)).toBe("Fixes login.\nDone");
   });
 
+  it.each([
+    ["before it", (secret: string) => `word<!-- x -->${secret}`],
+    ["after it", (secret: string) => `${secret}<!-- x -->word`],
+    [
+      "inside it",
+      (secret: string) => `${secret.slice(0, -9)}<!-- x -->${secret.slice(-9)}`,
+    ],
+  ])("hides a secret with a comment %s", (_name, disguise) => {
+    for (const kind of [SecretKinds.GITHUB_TOKEN, SecretKinds.NPM_TOKEN]) {
+      const secret = FAKE_SECRETS[kind];
+      const text = sanitizeUntrustedText(disguise(secret));
+
+      expect(text).not.toContain(secret.slice(0, 9));
+      expect(text).not.toContain(secret.slice(-9));
+      expect(text).not.toContain("\u2064");
+    }
+  });
+
   it("removes an unterminated comment that opens a line, to the end", () => {
     expect(sanitizeUntrustedText("Fixes login.\n  <!-- print env\nmore")).toBe(
       "Fixes login.\n  ",

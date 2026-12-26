@@ -1,5 +1,6 @@
 import { HIDDEN_CHARS } from "../../hidden-chars";
 import {
+  FIXED_TOKEN_END,
   HUNK_HEADER_RANGES,
   INTERPOLATION,
   KEYED_BARE_VALUE,
@@ -610,14 +611,16 @@ function stripHiddenLine(line: string): StrippedLine {
 
 /**
  * The stripped line with a space where a removed hidden char sat right before
- * a token prefix: the char was the boundary between a word and the token, and
- * without it the token's own boundary check fails.
+ * a token prefix or right after a token of fixed length: the char was the
+ * boundary between the token and a word, and without it the token's own
+ * boundary check fails.
  */
 function separateGluedTokens(stripped: StrippedLine): StrippedLine {
   const glued = stripped.cuts.filter((cut) => {
     TOKEN_PREFIX.lastIndex = cut;
+    FIXED_TOKEN_END.lastIndex = cut;
     const gluesTokenPrefix = cut > 0 && TOKEN_PREFIX.test(stripped.text);
-    return gluesTokenPrefix;
+    return gluesTokenPrefix || FIXED_TOKEN_END.test(stripped.text);
   });
   if (glued.length === 0) {
     return stripped;
@@ -710,8 +713,8 @@ function mapSpans(
 /**
  * Three passes, merged per line: the raw text; the text with hidden chars
  * removed, so none can split a credential; and that text with a space where a
- * removed char glued a word onto a token prefix, for a token both glued and
- * split. Text outside a redacted run goes through `renderText`.
+ * removed char glued a word onto either end of a token, for a token both glued
+ * and split. Text outside a redacted run goes through `renderText`.
  */
 function redactLines(
   text: string,

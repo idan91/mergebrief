@@ -1,5 +1,6 @@
 import type { Result, ValueOf } from "types/utils";
 import type { PatchRow } from "../../diff/patch-rows";
+import type { IntentCheck } from "../../types";
 
 interface CombinedRefs {
   readonly baseSha: string;
@@ -7,10 +8,37 @@ interface CombinedRefs {
   readonly headSha: string;
 }
 
-export interface CombinedPacketInput extends CombinedRefs {
-  readonly prompt: string;
+/** How the patch relates to one goal, as the brief's intent check read it. */
+export const GoalStatuses = {
+  MET: "met",
+  MISSING: "missing",
+  OPPOSED: "opposed",
+  REVERSED: "reversed-on-purpose",
+  MASKED: "claimed-not-fixed",
+  UNSTATED: "not-stated",
+} as const;
+export type GoalStatus = ValueOf<typeof GoalStatuses>;
+
+export type RequestIntent = Pick<
+  IntentCheck,
+  | "accomplished"
+  | "statedButMissing"
+  | "doneButUnstated"
+  | "deviations"
+  | "maskedFixes"
+  | "primaryTicket"
+  | "alignment"
+>;
+
+/** What the pull request and its ticket say, as the stored brief holds it. */
+export interface CombinedRequestText {
   readonly title: string;
   readonly description: string;
+  readonly intent?: RequestIntent | undefined;
+}
+
+export interface CombinedPacketInput extends CombinedRefs, CombinedRequestText {
+  readonly prompt: string;
   /** Only a successful checked comparison of these refs can assert completeness. */
   readonly complete: boolean;
   readonly expectedFileCount: number;

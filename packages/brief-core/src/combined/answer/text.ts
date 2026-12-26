@@ -1,22 +1,7 @@
 import { z } from "zod/v4";
 import { stripHiddenCharacters } from "../../hidden-chars";
+import { truncateText } from "../truncate-text";
 import { dropHeadingMarks, dropInlineMarks } from "./plain-text";
-
-const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
-const ELLIPSIS = "…";
-
-function truncateText(text: string, max: number): string {
-  if (text.length <= max) {
-    return text;
-  }
-  const cut = text.slice(0, max - ELLIPSIS.length);
-  const space = cut.lastIndexOf(" ");
-  const kept =
-    space > max / 2
-      ? cut.slice(0, space)
-      : cut.replace(TRAILING_HIGH_SURROGATE, "");
-  return kept + ELLIPSIS;
-}
 
 function cleanText(text: string, max: number): string {
   const body = dropHeadingMarks(text.toWellFormed());
