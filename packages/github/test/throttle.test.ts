@@ -565,8 +565,10 @@ describe("createAppClient throttle", () => {
   it("gives each installation a minute's worth of queries of its own", async () => {
     const github = stubAnsweringGitHub(makeOkAnswer);
     const { own, other } = await connectApp(github, connectTwo);
+    sendQueries(own, 1);
+    await settleLimiters();
 
-    sendQueries(own, MAX_QUERIES_PER_WINDOW + 1);
+    sendQueries(own, MAX_QUERIES_PER_WINDOW);
     sendQueries(other, MAX_QUERIES_PER_WINDOW + 1);
     await vi.advanceTimersByTimeAsync(2 * LIMITER_HOPS_MS);
     const sentAtOnce = github.sent.length;
@@ -574,6 +576,31 @@ describe("createAppClient throttle", () => {
 
     expect(sentAtOnce).toBe(2 * MAX_QUERIES_PER_WINDOW);
     expect(github.sent).toHaveLength(2 * MAX_QUERIES_PER_WINDOW + 2);
+  });
+
+  it("keeps to one installation's share in all while GitHub is slow", async () => {
+    const slow = stubHoldingGitHub();
+    const quick = stubAnsweringGitHub(makeOkAnswer);
+    const github = { fetch: slow.fetch };
+    const { own, other } = await connectApp(
+      { fetch: (input, init) => github.fetch(input, init) },
+      connectTwo,
+    );
+    void own.graphql(QUERY);
+    await vi.waitFor(() => expect(slow.sent).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(2 * MS_PER_SECOND);
+    slow.answerNext();
+    await settleLimiters();
+
+    github.fetch = quick.fetch;
+    sendQueries(own, MAX_QUERIES_PER_WINDOW / 2);
+    sendQueries(other, MAX_QUERIES_PER_WINDOW);
+    await vi.advanceTimersByTimeAsync(2 * LIMITER_HOPS_MS);
+    const sentAtOnce = slow.sent.length + quick.sent.length;
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+    expect(sentAtOnce).toBe(MAX_QUERIES_PER_WINDOW);
+    expect(quick.sent).toHaveLength(1.5 * MAX_QUERIES_PER_WINDOW);
   });
 
   async function connectWebhookClient(

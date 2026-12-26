@@ -2,7 +2,12 @@ import type { Octokit as CoreOctokit } from "@octokit/core";
 import { Octokit } from "octokit";
 import { HttpMethods, HttpStatuses } from "types/http";
 import { z } from "zod/v4";
-import { openWrite, slowQueries, waitForQueryTurn } from "./query-pace";
+import {
+  openWrite,
+  recordAnswerTime,
+  slowQueries,
+  waitForQueryTurn,
+} from "./query-pace";
 
 const GRAPHQL_ROUTE = "/graphql";
 const MUTATION_KEYWORD = "mutation";
@@ -136,9 +141,14 @@ export function throttleQueriesApart(
     if (isGraphqlQuery(options)) {
       await waitForQueryTurn(queryId, id);
       const sendQuery = async () => {
-        const response = await request(options);
-        checkQueryLimits(id, response);
-        return response;
+        const sentAt = performance.now();
+        try {
+          const response = await request(options);
+          checkQueryLimits(id, response);
+          return response;
+        } finally {
+          recordAnswerTime(id, performance.now() - sentAt);
+        }
       };
       const asRead = { ...options, ...QUERY_AS_READ };
       return throttled.hook("request", sendQuery, asRead);
