@@ -32,6 +32,8 @@ interface GeneratePayloadTarget {
 export interface TenantGeneratePayload extends GeneratePayloadTarget {
   readonly ctx: TenantContext;
   readonly grantId?: undefined;
+  /** The head's next check is this run's to queue, should it find it still held. */
+  readonly recheckIfHeld: boolean;
 }
 
 /** A url-box job: owner ctx plus the grant the worker resolves lazily. */
@@ -55,6 +57,7 @@ const RawPayloadSchema = z.union([
     installation_id: buildNumericStringSchema("installation_id"),
     pull_request_id: buildNumericStringSchema("pull_request_id"),
     head_sha: z.string().min(1, "head_sha must not be empty"),
+    recheck_if_held: z.boolean().optional(),
   }),
   z.object({
     owner_user_id: buildNumericStringSchema("owner_user_id"),
@@ -78,6 +81,7 @@ void CONTRACT_PIN;
 function parseTenantPayload(
   installationId: string,
   target: GeneratePayloadTarget,
+  recheckIfHeld: boolean,
 ): Result<TenantGeneratePayload, string> {
   let ctx;
   try {
@@ -94,7 +98,7 @@ function parseTenantPayload(
     return { ok: false, error: "installation payload parsed as owner" };
   }
 
-  return { ok: true, value: { ...target, ctx } };
+  return { ok: true, value: { ...target, ctx, recheckIfHeld } };
 }
 
 function parseOwnerPayload(
@@ -150,7 +154,9 @@ export function parseGeneratePayload(
   };
 
   if ("installation_id" in raw.data) {
-    return parseTenantPayload(raw.data.installation_id, target);
+    const { installation_id: installationId, recheck_if_held: recheckIfHeld } =
+      raw.data;
+    return parseTenantPayload(installationId, target, recheckIfHeld === true);
   }
 
   return parseOwnerPayload(raw.data.owner_user_id, raw.data.grant_id, target);

@@ -35,6 +35,8 @@ export interface InstallationGenerateJobPayload extends JobTraceContext {
   readonly installation_id: string;
   readonly pull_request_id: string;
   readonly head_sha: string;
+  /** A run that finds the head still held queues its next check itself: a report brought this job forward. */
+  readonly recheck_if_held?: boolean;
 }
 
 export interface UrlBoxGenerateJobPayload extends JobTraceContext {

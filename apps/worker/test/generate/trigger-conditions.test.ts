@@ -1329,6 +1329,78 @@ describe("generate task, trigger conditions", () => {
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
+  describe("a run a report brought forward", () => {
+    const CI_SETTINGS =
+      "version: 1\ntriggerConditions:\n  ci:\n    checks: [build]\n";
+    const RECHECK_DELAY_SECONDS = 45;
+
+    async function makeForwardedRun(conclusion: string) {
+      const triggered = await trigger(HEAD_1);
+      const github = makeGitHub(HEAD_1);
+      addSettings(github, CI_SETTINGS);
+      github.addCheckRun(REPO, HEAD_1, {
+        checkRunId: 1n,
+        name: "build",
+        completed: true,
+        conclusion,
+      });
+      await harness.raw("update graphile_worker.jobs set locked_at = now()");
+      const { payload } = triggered;
+      if (typeof payload !== "object" || payload === null) {
+        throw new Error("expected the job's payload");
+      }
+      const forwarded = { ...payload, recheck_if_held: true };
+      return { ...triggered, github, forwarded };
+    }
+
+    function listWaitingJobs() {
+      return harness.raw(
+        "select payload->>'head_sha' as head, payload->>'recheck_if_held' as marker, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
+      );
+    }
+
+    it("puts the delayed re-check back when GitHub still holds the head", async () => {
+      const { pr, forwarded, github } = await makeForwardedRun("failure");
+
+      await makeTask({ github })(forwarded);
+
+      expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+      expect(await listWaitingJobs()).toEqual([
+        { head: HEAD_1, marker: null, delay: RECHECK_DELAY_SECONDS },
+      ]);
+    });
+
+    it("queues no re-check from an ordinary run that holds the head", async () => {
+      const { payload, github } = await makeForwardedRun("failure");
+
+      await makeTask({ github })(payload);
+
+      expect(await listWaitingJobs()).toEqual([]);
+    });
+
+    it("generates and queues nothing more when GitHub agrees", async () => {
+      const { pr, forwarded, github } = await makeForwardedRun("success");
+
+      await makeTask({ github })(forwarded);
+
+      expect(await readRowStatus(pr, HEAD_1)).toBe(
+        GenerationStatuses.SUCCEEDED,
+      );
+      expect(await listWaitingJobs()).toEqual([]);
+    });
+
+    it("leaves a new push's waiting job as the only one", async () => {
+      const { forwarded, github } = await makeForwardedRun("failure");
+      await trigger(HEAD_2);
+      const before = await listWaitingJobs();
+
+      await makeTask({ github })(forwarded);
+
+      expect(before).toHaveLength(1);
+      expect(await listWaitingJobs()).toEqual(before);
+    });
+  });
+
   it("holds on a failed required check from the base's rulesets", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);

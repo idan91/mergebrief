@@ -26,6 +26,22 @@ describe("parseGeneratePayload", () => {
     expect(parsed.value.pullRequestId).toBe(7n);
   });
 
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])("reads a recheck_if_held of %s as %s", (marker, expected) => {
+    const parsed = parseGeneratePayload({
+      installation_id: "42",
+      pull_request_id: "7",
+      head_sha: "a".repeat(40),
+      recheck_if_held: marker,
+    });
+    expect(
+      parsed.ok && parsed.value.grantId === undefined && parsed.value,
+    ).toMatchObject({ recheckIfHeld: expected });
+  });
+
   it("parses a url-box payload into an owner ctx carrying the grant", () => {
     const parsed = parseGeneratePayload({
       owner_user_id: "555",

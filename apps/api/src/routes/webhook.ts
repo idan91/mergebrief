@@ -49,7 +49,8 @@ import {
   TRUSTED_COLLABORATOR_PERMISSIONS,
   parseWebhookEvent,
   verifyWebhookSignature,
-  type ParsedStatusCheck,
+  type ParsedCheckRunEvent,
+  type ParsedStatusEvent,
   type ParsedGitHubAppAuthorizationEvent,
   type ParsedInstallationEvent,
   type ParsedInstallationRepositoriesEvent,
@@ -92,6 +93,10 @@ import {
   Unauthorized,
 } from "../shared-errors/api-error";
 import { readRawBodyWithinLimit } from "./read-body";
+import {
+  createReportedCheckStore,
+  type ReportedCheckStore,
+} from "./reported-checks";
 import { parseOwnerAndName } from "./repos/utils";
 import type {
   InstallationBinder,
@@ -112,6 +117,11 @@ export interface WebhookRouteDeps extends InstanceAccessPolicy {
   readonly readInstallationPresence: InstallationPresenceReader;
   /** Overrides the confirmation bound, so a test can time out in milliseconds. */
   readonly webhookConfirmationTimeoutMs?: number;
+}
+
+/** The route's own state beside the injected deps, one per mounted route. */
+interface WebhookDispatchDeps extends WebhookRouteDeps {
+  readonly reportedChecks: ReportedCheckStore;
 }
 
 /** GitHub did not answer a confirmation read; `error` is absent when the bound passed first. */
@@ -842,24 +852,31 @@ async function handleInstallationRepositories(
 
 /**
  * A fork PR's run names no PR and a status never does, so the SHA finds the
- * PRs; `recheckHeadsAtSha` owns which heads wake and when.
+ * PRs; `recheckHeadsAtSha` owns which heads wake and when. What the deliveries
+ * reported only times that wake: the worker still asks GitHub.
  */
 async function handleStatusCheck(
-  handle: AppDatabase,
+  { handle, reportedChecks }: WebhookDispatchDeps,
   ctx: TenantContext,
-  event: ParsedStatusCheck,
+  event: ParsedCheckRunEvent | ParsedStatusEvent,
   log: Logger,
 ): Promise<void> {
+  const reported = reportedChecks.record(event);
   const ingest = createIngestRoutines(handle, ctx);
-  const { rechecked } = await ingest.recheckHeadsAtSha({
+  const { rechecked, recheckedEarly } = await ingest.recheckHeadsAtSha({
     repoId: event.repoId,
     headSha: event.headSha,
+    reported,
   });
+  if (recheckedEarly.length > 0) {
+    reportedChecks.markUsed(event);
+  }
   if (rechecked.length > 0) {
     log.debug("status check woke heads", {
       repoId: String(event.repoId),
       headSha: event.headSha,
       prIds: rechecked.map(String),
+      earlyPrIds: recheckedEarly.map(String),
     });
   }
 }
@@ -946,7 +963,7 @@ async function recordUnlistedLifecycle(
 
 /** A destructive event's failure is the route's 502; every other event's work throws or completes. */
 async function dispatch(
-  deps: WebhookRouteDeps,
+  deps: WebhookDispatchDeps,
   event: ParsedWebhookEvent,
   log: Logger,
 ): Promise<Result<void, ConfirmationFailure>> {
@@ -977,7 +994,7 @@ async function dispatch(
       return handleInstallationRepositories(deps, ctx, event, log);
     case ParsedWebhookEventKinds.CHECK_RUN:
     case ParsedWebhookEventKinds.STATUS:
-      await handleStatusCheck(deps.handle, ctx, event, log);
+      await handleStatusCheck(deps, ctx, event, log);
       return DISPATCHED;
   }
 }
@@ -1014,7 +1031,7 @@ function logUnlistedDrop(log: Logger, delivery: RepositoryDelivery): void {
  * window, then record it. Every seen-set failure throws to the route's 500.
  */
 async function dispatchOnce(
-  deps: WebhookRouteDeps,
+  deps: WebhookDispatchDeps,
   event: ParsedWebhookEvent,
   delivery: VerifiedDelivery,
   log: Logger,
@@ -1080,7 +1097,11 @@ function readEventAttributes(event: ParsedWebhookEvent): SpanAttributes {
 }
 
 /** Mountable webhook route; deps injected so tests pass a PGlite handle. */
-export function webhookRoute(deps: WebhookRouteDeps): Hono<RequestLogEnv> {
+export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
+  const deps: WebhookDispatchDeps = {
+    ...routeDeps,
+    reportedChecks: createReportedCheckStore(),
+  };
   const app = new Hono<RequestLogEnv>();
 
   app.post("/github", async (c) => {

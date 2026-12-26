@@ -28,14 +28,18 @@ const PASSING_CONCLUSIONS: ReadonlySet<string> = new Set([
   CheckRunConclusions.SKIPPED,
 ]);
 
-const STATUS_OUTCOMES: Readonly<Record<CommitStatusState, CheckOutcome>> = {
+export const STATUS_OUTCOMES: Readonly<
+  Record<CommitStatusState, CheckOutcome>
+> = {
   [CommitStatusStates.SUCCESS]: CheckOutcomes.PASSED,
   [CommitStatusStates.PENDING]: CheckOutcomes.RUNNING,
   [CommitStatusStates.FAILURE]: CheckOutcomes.FAILED,
   [CommitStatusStates.ERROR]: CheckOutcomes.FAILED,
 };
 
-function readRunOutcome(run: CheckRun): CheckOutcome {
+export function readRunOutcome(
+  run: Pick<CheckRun, "completed" | "conclusion">,
+): CheckOutcome {
   if (!run.completed) {
     return CheckOutcomes.RUNNING;
   }

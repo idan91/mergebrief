@@ -116,7 +116,7 @@ webhook events (`packages/github/src/webhook/events.ts`):
   its `review_requested_met_at`, so `reviewRequested` stays met. Then it triggers a generation so the delta from that checkpoint can
   be pre-warmed. Any other reviewer gets no checkpoint and so costs no delta.
 - `check_run` (`completed`, or `created` already finished) and `status`
-  (every state): wake the open pull requests in the repository whose current head is that commit, through persistence's `recheckHeadsAtSha`, which decides which heads it moves and queues their checks about a minute out, once per burst of reports. A fork pull request's run names no pull request and a status never does, so the commit SHA finds them. Nothing else is written.
+  (every state): wake the open pull requests in the repository whose current head is that commit, through persistence's `recheckHeadsAtSha`, which decides which heads it moves and queues their checks about a minute out, once per burst of reports, or at once when the reports so far cover everything the head waits on. A fork pull request's run names no pull request and a status never does, so the commit SHA finds them. Nothing else is written.
 - `installation` (`deleted`) purges every row of that Installation;
   `installation_repositories` (`removed`) purges the removed repositories.
 - `github_app_authorization` (`revoked`) deletes that user's sessions, API

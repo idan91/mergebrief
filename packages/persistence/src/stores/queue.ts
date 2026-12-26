@@ -222,6 +222,9 @@ export async function addConnectionRecheckJob(
 
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
+  readonly task: string;
+  /** No attempt has failed, so `runAt` is the enqueue's delay and not graphile's backoff. */
+  readonly isFirstAttempt: boolean;
   readonly locked: boolean;
   /** How long a worker has held the lock; 0 while unlocked. */
   readonly lockAgeMs: number;
@@ -238,6 +241,8 @@ export async function readQueueJob(
 ): Promise<QueueJobState | undefined> {
   const rows = await reader
     .select({
+      task: sql<string>`job.task_identifier`,
+      isFirstAttempt: sql<boolean>`job.attempts = 0`,
       locked: sql<boolean>`job.locked_at is not null`,
       lockAgeMs:
         sql<number>`coalesce(extract(epoch from now() - job.locked_at) * 1000, 0)`.mapWith(
