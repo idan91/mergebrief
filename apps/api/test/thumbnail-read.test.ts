@@ -18,6 +18,7 @@ import sharp from "sharp";
 import { PrStates } from "types/pull-requests";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
+import { PREVIEW_TURN_LIMITS } from "../src/routes/repos/pr/attachments/consts";
 import {
   INSTALLATION_ID,
   PR_NUMBER,
@@ -138,7 +139,7 @@ async function makePhoto(width: number, height: number): Promise<Buffer> {
   return sharp({
     create: { width, height, channels: 3, background: "#22aa66", noise },
   })
-    .png()
+    .png({ compressionLevel: 1 })
     .toBuffer();
 }
 
@@ -382,6 +383,42 @@ describe("thumbnail reads", () => {
       const first = await reader?.read();
       expect(first?.value).toEqual(gifHead);
       await reader?.cancel();
+    });
+
+    it("answers the original from the same one read when resizes are busy", async () => {
+      const photo = await makePhoto(2880, 1800);
+      const openReads: ReadableStreamDefaultController<Uint8Array>[] = [];
+      const answerUnfinished = (): Response => {
+        const unfinished = new ReadableStream<Uint8Array>({
+          start(controller) {
+            openReads.push(controller);
+            controller.enqueue(photo.subarray(0, photo.byteLength / 2));
+          },
+        });
+        return new Response(unfinished, {
+          headers: { "content-type": "image/png" },
+        });
+      };
+      // Viewers share the resize of a pasted image, so only committed ones fill the queue.
+      stubUpstream(fake, answerCommittedFile(answerUnfinished));
+      const app = makeApp();
+      const { maxRunning, maxWaiting } = PREVIEW_TURN_LIMITS;
+      const requestCount = maxRunning + maxWaiting + 1;
+
+      const requests = Array.from({ length: requestCount }, async () =>
+        app.request(buildCommittedPath(COMMITTED_SOURCE, "summary"), {
+          headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+        }),
+      );
+      const past = await Promise.race(requests);
+
+      expect(past.status).toBe(200);
+      expect(past.headers.get("content-type")).toBe("image/png");
+      for (const openRead of openReads) {
+        openRead.error(new Error("socket hang up"));
+      }
+      await Promise.all(requests);
+      expect(openReads).toHaveLength(requestCount);
     });
 
     it("answers 404 for a corrupt image, so the page asks for the original", async () => {

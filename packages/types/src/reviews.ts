@@ -24,3 +24,56 @@ export const ChangeGroupCategories = {
   SCHEMA_CHANGE: "schema-change", // data-model / migration change
 } as const;
 export type ChangeGroupCategory = ValueOf<typeof ChangeGroupCategories>;
+
+export const SavedItemTargetKinds = {
+  OUTCOME: "outcome",
+  QUESTION: "question",
+} as const;
+export type SavedItemTargetKind = ValueOf<typeof SavedItemTargetKinds>;
+
+export interface SavedItemRevision {
+  readonly baseSha: string;
+  readonly headSha: string;
+  readonly headIndex: number;
+}
+
+export interface SavedItemTarget {
+  readonly kind: SavedItemTargetKind;
+  readonly id: string;
+}
+
+export interface SavedItemPlacement {
+  readonly revision: SavedItemRevision;
+  readonly target: SavedItemTarget;
+  /** Exact source references, never source excerpts. */
+  readonly evidence: readonly string[];
+  readonly assumptions: readonly string[];
+}
+
+export interface SavedItemAttribution {
+  readonly checker?: string;
+  readonly decisionMaker?: string;
+  readonly recorder?: string;
+}
+
+export interface SavedItemDecision {
+  readonly wording?: string;
+  readonly attribution?: SavedItemAttribution;
+}
+
+export const SavedItemStatuses = {
+  ORIGINAL: "original",
+  PROVISIONAL: "provisional",
+  VERIFIED: "verified",
+  PREMISE_CHANGED: "premise-changed",
+} as const;
+export type SavedItemStatus = ValueOf<typeof SavedItemStatuses>;
+
+export interface SavedItem extends SavedItemDecision {
+  readonly status: SavedItemStatus;
+  readonly lastVerified: SavedItemPlacement;
+  readonly id: string;
+  readonly version: number;
+  readonly original: SavedItemPlacement;
+  readonly decidedAtRevision: SavedItemRevision;
+}

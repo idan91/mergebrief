@@ -1,6 +1,6 @@
 import type { AttachmentThumbnail } from "contract";
 import { BODY_TOO_LARGE, readStreamWithinLimit } from "../../../../read-body";
-import { PREVIEW_TURN_WAIT_MS, THUMBNAIL_SOURCE_MAX_BYTES } from "../consts";
+import { THUMBNAIL_SOURCE_MAX_BYTES } from "../consts";
 import { isAttachmentMediaType } from "./media-type";
 import { isPreviewForm, resizeImage } from "./resize-image";
 import {
@@ -66,19 +66,21 @@ export function findThumbnailRefusal(
   return undefined;
 }
 
-function buildTurnSignal({ form, signal }: ThumbnailRender): AbortSignal {
-  if (!isPreviewForm(form)) {
-    return signal;
-  }
-  const patience = AbortSignal.timeout(PREVIEW_TURN_WAIT_MS);
-  return AbortSignal.any([signal, patience]);
+function waitForFormTurn(
+  { resizeTurns }: MediaStreamBudget,
+  { form, signal }: ThumbnailRender,
+): Promise<ResizeTurn | undefined> {
+  return isPreviewForm(form)
+    ? resizeTurns.waitForSpareTurn(signal)
+    : resizeTurns.waitForTurn(signal);
 }
 
 /**
  * The asked form of an original the read already fetched, whole and
  * without a stream permit. A raster under the bound waits for one of the
  * process's resize turns before its body is buffered, so at most that many
- * originals sit in memory at once; every refusal cancels the body.
+ * originals sit in memory at once. Every refusal cancels the body, but for a
+ * busy preview's: the caller answers that original instead.
  */
 export async function renderThumbnail(
   budget: MediaStreamBudget,
@@ -94,12 +96,12 @@ export async function renderThumbnail(
 
   // Fetch cancels a body no reader holds once its Response is garbage collected.
   const waitingReader = original.body.getReader();
-  const turnSignal = buildTurnSignal(render);
-  const turn: ResizeTurn | undefined =
-    await budget.resizeTurns.waitForTurn(turnSignal);
+  const turn = await waitForFormTurn(budget, render);
   waitingReader.releaseLock();
   if (turn === undefined) {
-    await original.body.cancel();
+    if (!isPreviewForm(render.form)) {
+      await original.body.cancel();
+    }
     return refuse(ThumbnailFailureKinds.BUSY);
   }
   try {

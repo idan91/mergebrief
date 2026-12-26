@@ -1,5 +1,4 @@
-// The submit route's request body, the review body the hook sends, and the
-// client-side refusal that mirrors the route's deterministic 400s. The fold
+// The client-side refusal mirrors the route's deterministic 400s. The fold
 // below rebuilds the exact string the route measures, so it must track
 // `foldCommentsIntoBody` in apps/api's publish module character for character.
 import {
@@ -9,11 +8,10 @@ import {
   ReviewCommentSides,
   ReviewOutcomes,
   type DiffSide,
-  type Mutable,
   type ReviewCommentSide,
   type ReviewOutcome,
 } from "types";
-import { RequestBounds, type SubmitReviewBody } from "contract";
+import { RequestBounds, type ConfirmReviewBody } from "contract";
 import type { TFunction } from "i18next";
 
 import type {
@@ -25,89 +23,16 @@ import {
   listDraftComments,
   type ReviewComment,
 } from "./comments";
-import type { Receipt } from "./receipt";
 import type { SubmitReviewResult } from "./types";
-
-export interface BuildSubmitPayloadInput {
-  outcome: ReviewOutcome;
-  /** The review body on the DB path: the reviewer's words, a rule, then the signature line. */
-  body?: string;
-}
 
 const SIDE_TO_WIRE: Record<DiffSide, ReviewCommentSide> = {
   [DiffSides.OLD]: ReviewCommentSides.LEFT,
   [DiffSides.NEW]: ReviewCommentSides.RIGHT,
 };
 
-/**
- * The submit route's body. The drafts are NOT in it: the session holds them
- * already, so a re-submit ships exactly the rows GitHub never saw.
- */
-export function buildSubmitPayload(
-  input: BuildSubmitPayloadInput,
-): SubmitReviewBody {
-  const payload: Mutable<SubmitReviewBody> = { outcome: input.outcome };
-
-  if (input.body !== undefined) {
-    payload.body = input.body;
-  }
-
-  return payload;
-}
-
-/** What the review screen hands the transport. The drafts are already saved. */
-export interface SubmitDraftInput {
-  outcome: ReviewOutcome;
-  body: string;
-}
-
-/** The DB route's submit action, injected into the review screen. */
 export type SubmitReviewAction = (
-  draft: SubmitDraftInput,
+  confirmation: ConfirmReviewBody,
 ) => Promise<SubmitReviewResult>;
-
-/**
- * The signature line closing the GitHub review body, under the reviewer's
- * words. Mechanical claims only; never empty, GitHub requires a body for
- * REQUEST_CHANGES, and this line satisfies it for every outcome.
- */
-export function buildSignatureLine(
-  receipt: Receipt,
-  draftCommentCount: number,
-): string {
-  const { progress, counts } = receipt;
-  const claims = [
-    `${progress.reviewedChunks}/${progress.chunkTotal} chunks read`,
-    `${counts.addressed} risks addressed`,
-    `${counts.dismissed} dismissed`,
-    `${counts.open} open`,
-    `${draftCommentCount} inline comments`,
-  ];
-  return `Reviewed with MergeBrief: ${claims.join(" · ")}`;
-}
-
-/**
- * Separator between the reviewer's own comment and the signature line,
- * GitHub renders `---` as a horizontal rule, fencing the tool's mechanical
- * claims off from the reviewer's words.
- */
-const REVIEW_BODY_SEPARATOR = "\n\n---\n\n";
-
-/**
- * The GitHub review body: the reviewer's free-text comment above the
- * signature line, separator-fenced; the signature alone when the comment is
- * empty (GitHub requires a nonempty body for REQUEST_CHANGES, the signature
- * satisfies it for every outcome).
- */
-export function buildReviewBody(
-  reviewComment: string,
-  signatureLine: string,
-): string {
-  const trimmed = reviewComment.trim();
-  return trimmed === ""
-    ? signatureLine
-    : `${trimmed}${REVIEW_BODY_SEPARATOR}${signatureLine}`;
-}
 
 interface FoldedRange {
   side: DiffSide;
@@ -222,7 +147,7 @@ export interface SubmitBlockInput {
   unplacedDrafts: readonly SessionDraftComment[];
   /** The reviewer's own words, before the signature line is added. */
   reviewComment: string;
-  /** What the route receives as `body`: `buildReviewBody` of the two. */
+  /** Use the exact outgoing body once the server has prepared it. */
   reviewBody: string;
 }
 
@@ -255,7 +180,10 @@ export function submitBlockedReason(
   const overlongPath = drafts.find(
     (draft) => draft.anchor.file.length > RequestBounds.PATH_LENGTH,
   );
-  if (overlongPath !== undefined) {
+  const unplacedTooLong = unplacedDrafts.some(
+    (draft) => draft.filePath.length > RequestBounds.PATH_LENGTH,
+  );
+  if (overlongPath !== undefined || unplacedTooLong) {
     return t("review.submit.pathTooLong");
   }
 

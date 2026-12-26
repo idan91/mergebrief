@@ -21,7 +21,6 @@ export interface ReceiptViewProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
   outcome: ReviewOutcome | undefined;
   receipt: Receipt;
-  signatureLine?: string | undefined;
   submit: SubmitAffordance;
   status: SubmitStatus;
   /** Someone has tried Submit, so its blocked reason shows. */
@@ -36,7 +35,6 @@ export function ReceiptView({
   headingRef,
   outcome,
   receipt,
-  signatureLine,
   submit,
   status,
   reasonShown,
@@ -67,12 +65,7 @@ export function ReceiptView({
         }
       />
       <div className={styles["receiptBody"]} data-testid="receipt-body">
-        <ReceiptBody
-          outcome={outcome}
-          rawLines={rawLines}
-          receipt={receipt}
-          signatureLine={signatureLine}
-        />
+        <ReceiptBody outcome={outcome} rawLines={rawLines} receipt={receipt} />
       </div>
       <Modal.Footer
         reason={

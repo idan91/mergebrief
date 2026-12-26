@@ -1,0 +1,72 @@
+@use "functions";
+
+$wide: functions.to-rem(960px);
+$column-gap: var(--space-7);
+$row-gap: var(--space-6);
+$arrow-start: var(--space-5);
+$stroke: 1.5px;
+$head: 6px;
+
+@mixin list {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@mixin columns {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 0 var(--space-7);
+}
+
+// The arrow that leads into a step: a line and a head in the gap before it.
+@mixin arrow {
+  &::before,
+  &::after {
+    position: absolute;
+    border: 0 solid var(--color-control-edge);
+    content: "";
+  }
+
+  &::after {
+    inline-size: $head;
+    block-size: $head;
+    border-block-end-width: $stroke;
+    border-inline-end-width: $stroke;
+  }
+}
+
+@mixin arrow-down {
+  @include arrow;
+
+  &::before {
+    inset-block-start: calc(-1 * #{$row-gap});
+    inset-inline-start: $arrow-start;
+    block-size: calc(#{$row-gap} - #{$stroke});
+    border-inline-start-width: $stroke;
+  }
+
+  &::after {
+    inset-block-start: calc(-1 * #{$head} - #{$stroke} * 2);
+    inset-inline-start: calc(#{$arrow-start} - #{$head} * 0.5);
+    transform: rotate(45deg);
+  }
+}
+
+@mixin arrow-across {
+  &::before {
+    inset-block-start: 50%;
+    inset-inline-start: calc(-1 * #{$column-gap} + 4px);
+    inline-size: calc(#{$column-gap} - 8px);
+    block-size: 0;
+    border-block-start-width: $stroke;
+    border-inline-start-width: 0;
+  }
+
+  &::after {
+    inset-block-start: calc(50% - #{$head} * 0.5);
+    inset-inline-start: calc(-1 * #{$head} - 5px);
+    transform: rotate(-45deg);
+  }
+}

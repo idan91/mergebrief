@@ -38,7 +38,7 @@ export interface RouteContext {
 }
 
 export interface ParsedBody {
-  readonly value: unknown;
+  readonly value: SettingValue;
   readonly readRevision: bigint;
 }
 
@@ -50,6 +50,7 @@ export interface CurrentReading {
 
 /** One single-value save, judged and ready for the store. */
 export interface ValueSave {
+  readonly dependsOn?: string | undefined;
   readonly key: string;
   readonly value: SettingValue;
   readonly effect: SaveEffect;

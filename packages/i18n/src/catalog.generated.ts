@@ -2,6 +2,28 @@
 import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
+  explanation: (typeof en)["explanation"] & {
+    page: (typeof en)["explanation"]["page"] & {
+      omitted_one: "{{count}} more change could not be tied to the code, so it is not shown.";
+      omitted_other: "{{count}} more changes could not be tied to the code, so they are not shown.";
+      shortened_one: "{{count}} generated file was not read";
+      shortened_other: "{{count}} generated files were not read";
+      groups_one: "{{count}} change group";
+      groups_other: "{{count}} change groups";
+      chunks_one: "{{count}} chunk";
+      chunks_other: "{{count}} chunks";
+      goalsMet_one: "{{count}} stated goal is met.";
+      goalsMet_other: "All {{count}} stated goals are met.";
+      goalsPartlyMet_one: "{{met}} of {{count}} stated goal is met.";
+      goalsPartlyMet_other: "{{met}} of {{count}} stated goals are met.";
+      unstated_one: "{{count}} change wasn’t mentioned in the description.";
+      unstated_other: "{{count}} changes weren’t mentioned in the description.";
+    };
+    stage: (typeof en)["explanation"]["stage"] & {
+      seconds: "{{seconds}} s so far. You can keep reviewing.";
+      minutes: "{{minutes}} min {{seconds}} s so far. You can keep reviewing.";
+    };
+  };
   entryComment: (typeof en)["entryComment"] & {
     capped: (typeof en)["entryComment"]["capped"] & {
       heading: "No brief for {{shortSha}}: this instance reached its daily generation cap.";
@@ -30,6 +52,7 @@ export type Catalog = typeof en & {
   triggerCondition: (typeof en)["triggerCondition"] & {
     condition: "{{reason}} ({{setBy}})";
     quotedName: "“{{name}}”";
+    joinedReasons: "{{first}} and {{second}}";
     moreChecks_one: "{{names}} and {{count}} more check";
     moreChecks_other: "{{names}} and {{count}} more checks";
     reason: (typeof en)["triggerCondition"]["reason"] & {
@@ -43,8 +66,18 @@ export type Catalog = typeof en & {
       "base-branches_other": "Targets {{base}}, not one of {{branches}}";
       baseUnnamed_one: "Needs {{branches}} as the base branch, and GitHub named none";
       baseUnnamed_other: "Needs one of {{branches}} as the base branch, and GitHub named none";
-      paths_one: "Changes no file matching {{paths}}";
-      paths_other: "Changes no file matching one of {{paths}}";
+      paths_one: "Found no changed file matching {{paths}}";
+      paths_other: "Found no changed file matching one of {{paths}}";
+      "excluded-labels_one": "Has the excluded label {{labels}}";
+      "excluded-labels_other": "Has the excluded labels {{labels}}";
+      "excluded-title-keywords_one": "Has the excluded word {{keywords}} in the title";
+      "excluded-title-keywords_other": "Has these excluded words in the title: {{keywords}}";
+      "excluded-base-branch": "Targets {{base}}, which is excluded";
+      excludedBaseUnnamed_one: "Must not target {{branches}}, and GitHub named no base branch";
+      excludedBaseUnnamed_other: "Must not target any of {{branches}}, and GitHub named no base branch";
+      "excluded-paths": "Found no changed file outside {{paths}}";
+      excludedPathsWithInclude_one: "Found no changed file that matches {{include}} and is outside {{paths}}";
+      excludedPathsWithInclude_other: "Found no changed file that matches one of {{include}} and is outside {{paths}}";
       bots: (typeof en)["triggerCondition"]["reason"]["bots"] & {
         "not-started": "Waiting for {{bot}} to start on this push";
         running: "Waiting for {{bot}} to finish";
@@ -135,6 +168,9 @@ export type Catalog = typeof en & {
     };
   };
   brief: (typeof en)["brief"] & {
+    outcome: (typeof en)["brief"]["outcome"] & {
+      snippetOf: "Snippet from {{path}}";
+    };
     header: (typeof en)["brief"]["header"] & {
       ariaLabelSubmitReview_one: "Submit review, {{count}} draft comment";
       ariaLabelSubmitReview_other: "Submit review, {{count}} draft comments";
@@ -270,6 +306,7 @@ export type Catalog = typeof en & {
       position: "{{position}} of {{count}}";
       status: "{{caption}}, {{position}} of {{count}}";
       pointer: "{{label}}, in Media below";
+      foldedPointer: "{{label}}, in Media";
     };
     markReadyBatch: (typeof en)["brief"]["markReadyBatch"] & {
       counts: "Posted {{posted}} of {{total}}.";
@@ -323,6 +360,15 @@ export type Catalog = typeof en & {
       changed_one: "{{count}} file changed since {{sha}}";
       changed_other: "{{count}} files changed since {{sha}}";
     };
+    inventory: (typeof en)["brief"]["inventory"] & {
+      renamed: "Renamed from {{path}}";
+      copied: "Copied from {{path}}";
+      openGroup: "Change group {{index}}: {{title}}";
+      matches_one: "{{count}} result";
+      matches_other: "{{count}} results";
+      noMatch: "Nothing matches “{{query}}”";
+      capped: "Showing the first {{count}} files. Type more of the name to narrow the list.";
+    };
     carryOver: (typeof en)["brief"]["carryOver"] & {
       receipt_one: "Your review carried forward · {{count}} item · {{span}} · {{verdict}}";
       receipt_other: "Your review carried forward · {{count}} items · {{span}} · {{verdict}}";
@@ -342,6 +388,17 @@ export type Catalog = typeof en & {
     };
   };
   review: (typeof en)["review"] & {
+    saved: (typeof en)["review"]["saved"] & {
+      saveNamed: "Save “{{title}}” for later";
+      isSavedNamed: "Saved for later: {{title}}";
+      removeNamed: "Remove “{{title}}”";
+      groupFacts_one: "Change group · {{count}} chunk";
+      groupFacts_other: "Change group · {{count}} chunks";
+      open_one: "Saved for later, {{count}} change";
+      open_other: "Saved for later, {{count}} changes";
+      reminder_one: "{{count}} change saved for later.";
+      reminder_other: "{{count}} changes saved for later.";
+    };
     summary: (typeof en)["review"]["summary"] & {
       shortenedFilesPackages_one: "{{count}} file as package changes";
       shortenedFilesPackages_other: "{{count}} files as package changes";
@@ -356,6 +413,7 @@ export type Catalog = typeof en & {
     };
     submit: (typeof en)["review"]["submit"] & {
       chunkLocation: "{{path}} · Chunk {{number}}";
+      reviewLink: "GitHub review #{{id}}";
     };
     comment: (typeof en)["review"]["comment"] & {
       anchorCross: "{{start}} → {{end}}";
@@ -412,6 +470,25 @@ export type Catalog = typeof en & {
       failing_one: "{{count}} failing";
       failing_other: "{{count}} failing";
     };
+    explanation: (typeof en)["instance"]["explanation"] & {
+      removeRepository: "Remove {{name}}";
+      repo: "Repository {{id}}";
+      picker: (typeof en)["instance"]["explanation"]["picker"] & {
+        matches_one: "{{count}} matching repository.";
+        matches_other: "{{count}} matching repositories.";
+        more: "Showing the first {{limit}} matches. Type more to narrow the list.";
+      };
+      model: (typeof en)["instance"]["explanation"]["model"] & {
+        brief: "Same provider and model as briefs: {{choice}}.";
+      };
+      summary: "High-level explanations from {{from}} to {{to}}";
+      describe: (typeof en)["instance"]["explanation"]["describe"] & {
+        onDemand: "on demand for {{repositories}} with {{recipient}}";
+        automatic: "automatic for {{repositories}} with {{recipient}}";
+        repositories_one: "{{count}} repository";
+        repositories_other: "{{count}} repositories";
+      };
+    };
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "Remove {{count}} obsolete config line";
       lead_other: "Remove {{count}} obsolete config lines";
@@ -455,10 +532,18 @@ export type Catalog = typeof en & {
         ciNamed_other: "The checks {{names}} have passed";
         labels_one: "It has the label {{names}}";
         labels_other: "It has one of the labels {{names}}";
+        labelsExcluded_one: "It does not have the label {{names}}";
+        labelsExcluded_other: "It has none of the labels {{names}}";
         titleKeywords_one: "Its title has the word {{names}}";
         titleKeywords_other: "Its title has one of the words {{names}}";
+        titleKeywordsExcluded_one: "Its title does not have the word {{names}}";
+        titleKeywordsExcluded_other: "Its title has none of the words {{names}}";
         baseBranches_one: "It targets {{names}}";
         baseBranches_other: "It targets one of {{names}}";
+        baseBranchesExcluded_one: "It does not target {{names}}";
+        baseBranchesExcluded_other: "It targets none of {{names}}";
+        butNot_one: "{{line}}, but not {{names}}";
+        butNot_other: "{{line}}, but none of {{names}}";
         size: "It has {{bounds}}";
       };
       bot: (typeof en)["instance"]["triggerConditions"]["bot"] & {
@@ -470,6 +555,11 @@ export type Catalog = typeof en & {
         atMost: "at most {{max}} {{measure}}";
         atLeast: "at least {{min}} {{measure}}";
         between: "{{min}} to {{max}} {{measure}}";
+      };
+      value: (typeof en)["instance"]["triggerConditions"]["value"] & {
+        excluded_one: "not {{names}}";
+        excluded_other: "none of {{names}}";
+        both: "{{included}}, but {{excluded}}";
       };
       editor: (typeof en)["instance"]["triggerConditions"]["editor"] & {
         botNeverApproves: "{{bot}} never approves a pull request.";
@@ -861,6 +951,8 @@ export type Catalog = typeof en & {
       held: (typeof en)["home"]["inbox"]["held"] & {
         anyGroup_one: "Needs {{count}} condition";
         anyGroup_other: "Needs one of {{count}} conditions";
+        anyGroupExcluded_one: "{{reason}}. {{count}} condition must change.";
+        anyGroupExcluded_other: "{{reason}}. One of {{count}} conditions must change.";
         more_one: "{{count}} more";
         more_other: "{{count}} more";
       };

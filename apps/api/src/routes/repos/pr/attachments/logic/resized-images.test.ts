@@ -11,6 +11,7 @@ import {
   buildResizedImageKey,
   createResizedImages,
   resizeOnce,
+  type SharedResize,
 } from "./resized-images";
 
 const KEY = "1:asset:strip";
@@ -36,6 +37,14 @@ function trackOriginal(): TrackedOriginal {
   return { original, isDropped: () => dropped };
 }
 
+function stripOf(original: AttachmentBytes, key = KEY): SharedResize {
+  return { key, form: AttachmentThumbnails.STRIP, original };
+}
+
+function previewOf(original: AttachmentBytes): SharedResize {
+  return { key: KEY, form: AttachmentThumbnails.INLINE, original };
+}
+
 function makeResized(byteLength: number): ThumbnailResult {
   return { ok: true, value: new Uint8Array(byteLength) };
 }
@@ -46,7 +55,9 @@ async function storeImage(
   byteLength: number,
 ): Promise<void> {
   const { original } = trackOriginal();
-  await resizeOnce(images, key, original, async () => makeResized(byteLength));
+  await resizeOnce(images, stripOf(original, key), async () =>
+    makeResized(byteLength),
+  );
 }
 
 describe("resizeOnce", () => {
@@ -57,7 +68,7 @@ describe("resizeOnce", () => {
 
     const results = await Promise.all(
       originals.map(({ original }) =>
-        resizeOnce(images, KEY, original, resize),
+        resizeOnce(images, stripOf(original), resize),
       ),
     );
 
@@ -68,13 +79,33 @@ describe("resizeOnce", () => {
     expect(images.inFlight.size).toBe(0);
   });
 
+  it.each([
+    ["keeps every waiting preview's original when busy", BUSY, false],
+    ["drops a waiting preview's original once resized", makeResized(8), true],
+  ])("%s", async (_name, outcome, dropsWaiting) => {
+    const images = createResizedImages(LIMITS);
+    const leader = trackOriginal();
+    const waiting = trackOriginal();
+    const resize = vi.fn(async () => outcome);
+
+    const results = await Promise.all([
+      resizeOnce(images, previewOf(leader.original), resize),
+      resizeOnce(images, previewOf(waiting.original), resize),
+    ]);
+
+    expect(results).toEqual([outcome, outcome]);
+    expect(resize).toHaveBeenCalledTimes(1);
+    expect(waiting.isDropped()).toBe(dropsWaiting);
+    expect(waiting.original.body.locked).toBe(false);
+  });
+
   it("answers a later caller from the kept copy", async () => {
     const images = createResizedImages(LIMITS);
     await storeImage(images, KEY, 8);
     const later = trackOriginal();
     const resize = vi.fn(async () => makeResized(8));
 
-    const resized = await resizeOnce(images, KEY, later.original, resize);
+    const resized = await resizeOnce(images, stripOf(later.original), resize);
 
     expect(resized).toEqual(makeResized(8));
     expect(resize).not.toHaveBeenCalled();
@@ -85,8 +116,12 @@ describe("resizeOnce", () => {
     const images = createResizedImages(LIMITS);
     const { original } = trackOriginal();
 
-    const refused = await resizeOnce(images, KEY, original, async () => BUSY);
-    const thrown = resizeOnce(images, KEY, original, async () => {
+    const refused = await resizeOnce(
+      images,
+      stripOf(original),
+      async () => BUSY,
+    );
+    const thrown = resizeOnce(images, stripOf(original), async () => {
       throw new Error("resize broke");
     });
 

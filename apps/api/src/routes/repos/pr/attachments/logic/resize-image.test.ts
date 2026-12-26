@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { AttachmentThumbnails, type AttachmentThumbnail } from "contract";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { resizeImage } from "./resize-image";
 import { sniffImageMediaType } from "./sniff-image";
 
@@ -38,7 +38,7 @@ async function makePhoto(width: number, height: number): Promise<Uint8Array> {
   return sharp({
     create: { width, height, channels: 3, background: RED, noise },
   })
-    .png()
+    .png({ compressionLevel: 1 })
     .toBuffer();
 }
 
@@ -255,31 +255,35 @@ describe("resizeImage", () => {
   });
 
   describe("a preview form", () => {
+    let photo: Uint8Array;
+
+    beforeAll(async () => {
+      photo = await makePhoto(3000, 1500);
+    });
+
     it.each([
       [AttachmentThumbnails.SUMMARY, 1600, 800],
       [AttachmentThumbnails.INLINE, 2560, 1280],
     ])("fits the width of the %s form alone", async (form, width, height) => {
-      const original = await makePhoto(3000, 1500);
-
-      const preview = await resizeOrFail(original, form);
+      const preview = await resizeOrFail(photo, form);
 
       expect(await readSize(preview)).toEqual({ width, height });
-      expect(preview.byteLength).toBeLessThan(original.byteLength);
+      expect(preview.byteLength).toBeLessThan(photo.byteLength);
     });
 
     it("keeps a tall image at the form's width", async () => {
-      const original = await makePhoto(1700, 5100);
+      const original = await makePhoto(1700, 2550);
 
       const preview = await resizeOrFail(
         original,
         AttachmentThumbnails.SUMMARY,
       );
 
-      expect(await readSize(preview)).toEqual({ width: 1600, height: 4800 });
+      expect(await readSize(preview)).toEqual({ width: 1600, height: 2400 });
     });
 
     it("refuses an image drawn no wider than the form", async () => {
-      const rotated = await sharp(await makePhoto(3000, 1500))
+      const rotated = await sharp(photo)
         .withMetadata({ orientation: EXIF_ROTATE_CLOCKWISE })
         .jpeg()
         .toBuffer();
@@ -302,7 +306,7 @@ describe("resizeImage", () => {
 
     it("refuses an animated png, which would stop moving", async () => {
       const resized = await resizeImage(
-        makeAnimatedPng(await makePhoto(3000, 1500)),
+        makeAnimatedPng(photo),
         AttachmentThumbnails.SUMMARY,
       );
 
@@ -322,10 +326,8 @@ describe("resizeImage", () => {
     });
 
     it("fails a corrupt image wider than the form", async () => {
-      const original = await makePhoto(3000, 1500);
-
       const resized = await resizeImage(
-        original.subarray(0, original.byteLength / 2),
+        photo.subarray(0, photo.byteLength / 2),
         AttachmentThumbnails.INLINE,
       );
 

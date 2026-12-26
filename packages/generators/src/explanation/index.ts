@@ -1,0 +1,154 @@
+import { Providers } from "types/generator-config";
+import { NO_REDIRECT_FETCH_OPTIONS } from "../adapters/utils";
+import {
+  findExplanationEndpoint,
+  OPENAI_EXPLANATION_ROUTE,
+  renderExplanationBody,
+} from "./body";
+import { sendWithEffort } from "./effort";
+import { readAnswer } from "./response";
+import { AttemptSchema } from "./schemas";
+import {
+  type ExplanationFailureReason,
+  ExplanationDispatches,
+  ExplanationFailureReasons,
+  type ExplanationAttempt,
+  type ExplanationTransport,
+  type ExplanationAttemptResult,
+} from "./types";
+import {
+  buildExplanationHeaders,
+  failAttempt,
+  hasExplanationConnection,
+} from "./utils";
+
+export { checkExplanationInput } from "./input";
+export {
+  ExplanationDispatches,
+  ExplanationFailureReasons,
+  type ExplanationUsage,
+} from "./types";
+
+export async function sendExplanationAttempt(
+  request: ExplanationAttempt,
+  transport: ExplanationTransport,
+): Promise<ExplanationAttemptResult> {
+  if (!AttemptSchema.safeParse(request).success) {
+    return failAttempt(
+      ExplanationFailureReasons.INVALID_REQUEST,
+      ExplanationDispatches.NOT_SENT,
+    );
+  }
+  const { provider } = request.route ?? OPENAI_EXPLANATION_ROUTE.transport;
+  const endpoint = findExplanationEndpoint(provider);
+  const available =
+    endpoint &&
+    hasExplanationConnection(provider, transport.connection) &&
+    typeof transport.fetch === "function" &&
+    typeof transport.isOutputSafe === "function";
+  if (!available) {
+    return failAttempt(
+      ExplanationFailureReasons.UNAVAILABLE,
+      ExplanationDispatches.NOT_SENT,
+    );
+  }
+
+  if (request.signal?.aborted) {
+    return failAttempt(
+      ExplanationFailureReasons.CANCELLED,
+      ExplanationDispatches.NOT_SENT,
+    );
+  }
+
+  const controller = new AbortController();
+  const stopped = Promise.withResolvers<ExplanationAttemptResult>();
+  function stop(reason: ExplanationFailureReason) {
+    stopped.resolve(failAttempt(reason, ExplanationDispatches.UNCERTAIN));
+    controller.abort();
+  }
+  const cancel = () => stop(ExplanationFailureReasons.CANCELLED);
+  const timer = setTimeout(
+    () => stop(ExplanationFailureReasons.TIMEOUT),
+    request.timeoutMs,
+  );
+  request.signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const pending = dispatchAttempt(
+      request,
+      transport,
+      controller.signal,
+      endpoint.url,
+    );
+    return await Promise.race([pending, stopped.promise]);
+  } catch {
+    return failAttempt(
+      ExplanationFailureReasons.TRANSPORT,
+      ExplanationDispatches.UNCERTAIN,
+    );
+  } finally {
+    clearTimeout(timer);
+    request.signal?.removeEventListener("abort", cancel);
+  }
+}
+
+async function dispatchAttempt(
+  request: ExplanationAttempt,
+  transport: ExplanationTransport,
+  signal: AbortSignal,
+  url: string,
+): Promise<ExplanationAttemptResult> {
+  const route = request.route ?? OPENAI_EXPLANATION_ROUTE.transport;
+  const body = renderExplanationBody(
+    request.packet,
+    request.maxOutputTokens,
+    route,
+  );
+  const exceedsLocalBound =
+    route.provider === Providers.OPENROUTER &&
+    Buffer.byteLength(body) > request.inputTokens;
+  if (exceedsLocalBound) {
+    return failAttempt(
+      ExplanationFailureReasons.LIMIT_EXCEEDED,
+      ExplanationDispatches.NOT_SENT,
+    );
+  }
+  const headers = buildExplanationHeaders(
+    route.provider,
+    transport.connection.apiKey,
+  );
+  const { packet, inputTokens, maxOutputTokens } = request;
+  const sent = await sendWithEffort(route, signal, (wire) =>
+    transport.fetch(url, {
+      method: "POST",
+      ...NO_REDIRECT_FETCH_OPTIONS,
+      headers,
+      body: renderExplanationBody(packet, maxOutputTokens, wire),
+      signal,
+    }),
+  );
+  const result = await readAnswer(sent.response, signal, {
+    inputTokens,
+    maxOutputTokens,
+    route: sent.route,
+  });
+  if (!result.ok) {
+    return result;
+  }
+
+  const { text, usage } = result.value;
+  try {
+    const safe =
+      !text.includes(transport.connection.apiKey) &&
+      Object.is(transport.isOutputSafe(text), true);
+    if (safe) {
+      return result;
+    }
+  } catch {
+    // The guard itself may throw an error containing protected output.
+  }
+  return failAttempt(
+    ExplanationFailureReasons.OUTPUT_SECRET,
+    ExplanationDispatches.TERMINAL,
+    usage,
+  );
+}

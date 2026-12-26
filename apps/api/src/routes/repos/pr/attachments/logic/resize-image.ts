@@ -2,7 +2,9 @@ import { AttachmentThumbnails, type AttachmentThumbnail } from "contract";
 import sharp from "sharp";
 import type { Result } from "types/utils";
 import {
+  PREVIEW_WEBP_EFFORT,
   RESIZE_TIMEOUT_SECONDS,
+  STRIP_WEBP_EFFORT,
   THUMBNAIL_BOXES,
   THUMBNAIL_MAX_INPUT_PIXELS,
   THUMBNAIL_WEBP_QUALITY,
@@ -75,7 +77,10 @@ export async function resizeImage(
         fit: "inside",
         withoutEnlargement: true,
       })
-      .webp({ quality: THUMBNAIL_WEBP_QUALITY })
+      .webp({
+        quality: THUMBNAIL_WEBP_QUALITY,
+        effort: isPreview ? PREVIEW_WEBP_EFFORT : STRIP_WEBP_EFFORT,
+      })
       .timeout({ seconds: RESIZE_TIMEOUT_SECONDS })
       .toBuffer();
     if (isPreview && thumbnail.byteLength >= bytes.byteLength) {

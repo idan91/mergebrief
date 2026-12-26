@@ -13,8 +13,9 @@ export interface TileImageProps {
 }
 
 /**
- * The image's thumbnail, or the failed tile once it fails. The caption
- * beneath names it, so the image itself is decorative.
+ * The image's thumbnail, or the failed tile once it fails; only the
+ * lightbox loads the original. The caption beneath names it, so the image
+ * itself is decorative.
  */
 export function TileImage({ entry }: TileImageProps) {
   const { t } = useTranslation();

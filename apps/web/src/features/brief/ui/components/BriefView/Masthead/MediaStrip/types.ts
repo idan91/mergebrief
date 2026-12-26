@@ -20,7 +20,7 @@ export interface ImageStripEntry extends AddressedStripEntry {
   readonly alt?: string;
   /** The read's resized copy for the tile; absent, the tile loads `source`. */
   readonly thumbnailSource?: string;
-  /** The read's copy at the Summary's size, also the lightbox's first paint; absent, both load `source`. */
+  /** The read's copy at the Summary's size; absent, the Summary loads `source`. */
   readonly previewSource?: string;
 }
 

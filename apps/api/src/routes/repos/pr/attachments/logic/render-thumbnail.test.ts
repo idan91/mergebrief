@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeNeverAbortingSignal } from "../../../../../../test/signals";
 import {
   MAX_WAITING_RESIZES,
+  PREVIEW_TURN_LIMITS,
   RESIZE_TURN_WAIT_MS,
   THUMBNAIL_SOURCE_MAX_BYTES,
 } from "../consts";
@@ -29,7 +30,12 @@ function makeBudget(maxFileBytes = MEDIA_MAX_BYTES): MediaStreamBudget {
   return {
     maxFileBytes,
     permits: createStreamPermits(1),
-    resizeTurns: createResizeTurns(1, RESIZE_TURN_WAIT_MS, MAX_WAITING_RESIZES),
+    resizeTurns: createResizeTurns(
+      1,
+      RESIZE_TURN_WAIT_MS,
+      MAX_WAITING_RESIZES,
+      PREVIEW_TURN_LIMITS,
+    ),
     resizedImages: createResizedImages({ maxEntries: 1, maxBytes: 1 }),
   };
 }
@@ -194,6 +200,27 @@ describe("renderThumbnail", () => {
 
     expect(await rendered).toEqual({ ok: false, error: { kind: "busy" } });
     expect(tracked.isCancelled()).toBe(true);
+    held?.release();
+  });
+
+  it("leaves a busy preview's original whole for the caller to answer", async () => {
+    vi.useFakeTimers();
+    const budget = makeBudget();
+    const held = await budget.resizeTurns.waitForTurn(
+      makeNeverAbortingSignal(),
+    );
+    const bytes = new Uint8Array([1, 2, 3]);
+    const { body } = trackBody(bytes);
+
+    const rendered = renderThumbnail(budget, makeOriginal(body), {
+      form: AttachmentThumbnails.INLINE,
+      signal: makeNeverAbortingSignal(),
+    });
+    await vi.advanceTimersByTimeAsync(PREVIEW_TURN_LIMITS.maxWaitMs);
+
+    expect(await rendered).toEqual({ ok: false, error: { kind: "busy" } });
+    const served = await new Response(body).arrayBuffer();
+    expect(new Uint8Array(served)).toEqual(bytes);
     held?.release();
   });
 

@@ -2,21 +2,14 @@ import { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Provider } from "types";
 
-import { Dropdown } from "@web/components/Dropdown";
-import {
-  SegmentedControl,
-  SegmentedDensities,
-} from "@web/components/SegmentedControl";
+import { GeneratorFields } from "../GeneratorFields";
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import { ProviderMark } from "../ProviderMark";
-import { ProviderMarkSizes } from "../ProviderMark/types";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueReading } from "../value-save/types";
 import { FieldColumn } from "./FieldColumn";
 import { ModelInput } from "./ModelInput";
 import { ModelPicker } from "./ModelPicker";
-import { PROVIDER_BRANDS } from "./consts";
 import { useGeneratorFormFacade } from "./useGeneratorFormFacade";
 import type { StoredChoice } from "./types";
 import { findConnectionType, isModelRequired } from "./utils";
@@ -44,8 +37,6 @@ export function GeneratorForm({
   refreshConfig,
 }: GeneratorFormProps) {
   const { t } = useTranslation();
-  const providerLabelId = useId();
-  const providerId = useId();
   const modelLabelId = useId();
   const modelId = useId();
   const modelHintId = useId();
@@ -70,7 +61,6 @@ export function GeneratorForm({
   const required = chosen !== undefined && isModelRequired(chosen);
   const problemShown = form.draftProblem !== undefined;
   const describedByProblem = problemShown ? problemId : undefined;
-  const providerLabel = t("instance.key.provider");
   const formNotes = [
     form.unreadable ? unreadableId : undefined,
     // The sentence goes with Save while a stale refusal shows its two values.
@@ -83,34 +73,6 @@ export function GeneratorForm({
   const modelDescribedBy = problemShown
     ? `${modelHintId} ${problemId}`
     : modelHintId;
-
-  const options = form.providerOptions.map(({ provider, unavailableKey }) => (
-    <Dropdown.Item
-      key={provider}
-      disabled={unavailableKey !== undefined}
-      glyph={
-        <ProviderMark
-          name={PROVIDER_BRANDS[provider].mark}
-          size={ProviderMarkSizes.INLINE}
-        />
-      }
-      value={provider}
-    >
-      <span className={styles["option"]}>
-        <span>{PROVIDER_BRANDS[provider].name}</span>
-        {unavailableKey === undefined ? null : (
-          <span className={styles["reason"]}>{t(unavailableKey)}</span>
-        )}
-      </span>
-    </Dropdown.Item>
-  ));
-  const providerContent = form.mobile ? (
-    <Dropdown.Content label={providerLabel} sheet>
-      {options}
-    </Dropdown.Content>
-  ) : (
-    <Dropdown.Content label={providerLabel}>{options}</Dropdown.Content>
-  );
 
   let model: ReactNode = (
     <FieldColumn
@@ -165,45 +127,17 @@ export function GeneratorForm({
           {t("instance.generator.unreadable")}
         </p>
       ) : null}
-      <div className={styles["fields"]}>
-        <FieldColumn
-          controlId={providerId}
-          label={providerLabel}
-          labelId={providerLabelId}
-        >
-          <Dropdown value={draft.provider} onValueChange={form.chooseProvider}>
-            <Dropdown.FieldTrigger
-              describedBy={describedByProblem}
-              glyph={
-                brand === undefined ? undefined : (
-                  <ProviderMark
-                    name={brand.mark}
-                    size={ProviderMarkSizes.INLINE}
-                  />
-                )
-              }
-              id={providerId}
-              labelId={providerLabelId}
-              placeholder={t("instance.generator.providerPlaceholder")}
-              ref={providerRef}
-            >
-              {brand?.name}
-            </Dropdown.FieldTrigger>
-            {providerContent}
-          </Dropdown>
-        </FieldColumn>
+      <GeneratorFields
+        provider={chosen}
+        effort={form.effort}
+        providerRef={providerRef}
+        problemId={describedByProblem}
+        providerOptions={form.providerOptions}
+        onProvider={form.chooseProvider}
+        onEffort={form.chooseEffort}
+      >
         {model}
-        <SegmentedControl
-          className={styles["effort"]}
-          density={SegmentedDensities.FIELD}
-          legend={t("instance.key.effort")}
-          name="generator-effort"
-          options={form.effortOptions}
-          showLegend
-          value={form.effort}
-          onChange={form.chooseEffort}
-        />
-      </div>
+      </GeneratorFields>
       {problemShown ? (
         <p aria-hidden className={styles["problem"]} id={problemId}>
           {form.draftProblem}

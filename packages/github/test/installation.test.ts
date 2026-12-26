@@ -2,7 +2,10 @@
 // cannot mint a token, so 404 is the answer "gone", never a failure.
 import { describe, expect, it } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
-import { readInstallationPresence } from "../src/operations/installation";
+import {
+  readInstallationPresence,
+  verifyRepositoryInstallation,
+} from "../src/operations/installation";
 import { InstallationPresences } from "../src/operations/installation/types";
 import {
   makeApp,
@@ -97,6 +100,46 @@ describe("readInstallationPresence", () => {
       expect(Date.now() - started).toBeLessThan(
         SHORT_DEADLINE_MS + TEST_SLACK_MS,
       );
+    },
+  );
+});
+
+describe("verifyRepositoryInstallation", () => {
+  const repo = { owner: "acme", repo: "widgets" };
+  it.each([
+    [{ id: 99, suspended_at: null }, true],
+    [{ id: 100, suspended_at: null }, false],
+    [{ id: 99, suspended_at: "2026-03-21T11:00:00Z" }, false],
+  ] as const)(
+    "checks only the named repository for %j",
+    async (body, expected) => {
+      const stub = answerPresence({ status: 200, body });
+      const result = await verifyRepositoryInstallation(
+        makeApp(stub),
+        repo,
+        INSTALLATION_ID,
+      );
+      expect(result).toEqual({ ok: true, value: expected });
+      expect(stub.requests).toEqual([
+        expect.objectContaining({
+          method: "GET",
+          path: "/repos/acme/widgets/installation",
+        }),
+      ]);
+    },
+  );
+
+  it.each([200, 403, 404, 502])(
+    "fails closed on an invalid reply with status %i",
+    async (status) => {
+      const stub = answerPresence({ status, body: { id: 99 } });
+      const result = await verifyRepositoryInstallation(
+        makeApp(stub),
+        repo,
+        INSTALLATION_ID,
+      );
+      expect(result.ok).toBe(false);
+      expect(stub.requests).toHaveLength(1);
     },
   );
 });

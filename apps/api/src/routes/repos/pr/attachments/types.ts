@@ -477,10 +477,18 @@ export interface ResizeTurn {
   release(): void;
 }
 
+export interface SpareTurnLimits {
+  readonly maxRunning: number;
+  readonly maxWaiting: number;
+  readonly maxWaitMs: number;
+}
+
 /** The per-process count of running resizes; past its limit a request waits its turn, then gives up. */
 export interface ResizeTurns {
   /** Undefined when no turn came inside the wait, the queue was full, or the request was aborted first. */
   waitForTurn(signal: AbortSignal): Promise<ResizeTurn | undefined>;
+  /** A turn no strip tile is waiting for; undefined on its own shorter wait and queue. */
+  waitForSpareTurn(signal: AbortSignal): Promise<ResizeTurn | undefined>;
   countRunning(): number;
   countWaiting(): number;
 }
