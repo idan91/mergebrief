@@ -2,7 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEnvKeyProvider } from "persistence";
-import { readTestPostgresUrl, seedConnection } from "persistence/testing";
+import {
+  readTestPostgresUrl,
+  seedConnection,
+  setTestDailyCap,
+} from "persistence/testing";
+import { DailyCaps } from "types/instance-settings";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { ANSWER } from "../combined-explanation/helpers";
 import { openJourney } from "./helpers";
@@ -62,6 +67,64 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
     expect(await journey.countCharges()).toBe(1);
   },
 );
+
+it.skipIf(!url).each([
+  [
+    "counts a second launch when the title's change is missing",
+    DailyCaps.UNLIMITED,
+    2,
+  ],
+  ["keeps the first answer at the daily cap", 1, 1],
+])("%s", async (_, cap, launches) => {
+  const root = await mkdtemp(join(tmpdir(), "combined-retry-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const command = join(root, "claude");
+  const log = join(root, "starts");
+  const reply = JSON.parse(ANSWER);
+  const [outcome] = reply.outcomes;
+  const answers = [2, 1].map((entry) =>
+    JSON.stringify({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      result: JSON.stringify({
+        ...reply,
+        headline: `Explains entry ${entry}.`,
+        outcomes: [{ ...outcome, entry }],
+      }),
+      usage: { input_tokens: 400, output_tokens: 100 },
+    }),
+  );
+  await writeFile(
+    command,
+    `#!${process.execPath}
+if (process.argv[2] === "--version") {console.log("2.1.307");process.exit(0)}
+if (process.argv[2] === "auth") {console.log(JSON.stringify({authMethod:"claude.ai"}));process.exit(0)}
+const fs=require("node:fs");
+const again=fs.readFileSync(0,"utf8").includes("no main point for Changes entry 1,");
+fs.appendFileSync(${JSON.stringify(log)}, "start\\n");
+console.log(${JSON.stringify(answers)}[again ? 1 : 0]);
+`,
+    { mode: 0o700 },
+  );
+  const journey = await openJourney(url, { ...route, command });
+  await setTestDailyCap(journey.handle, cap);
+  await journey.requestFresh();
+  await journey.drain();
+
+  const starts = (await readFile(log, "utf8")).trim().split("\n");
+  expect(starts).toHaveLength(launches);
+  expect(await journey.countCharges()).toBe(launches);
+  expect(await journey.readAnswers()).toMatchObject([
+    { answer: { headline: `Explains entry ${launches === 2 ? 1 : 2}.` } },
+  ]);
+  expect(journey.readLogs()).toContainEqual(
+    expect.objectContaining({
+      evt: "explanation.retry",
+      sent: launches === 2,
+    }),
+  );
+});
 
 it.skipIf(!url).each([
   ["old version", "0.1.0", "Logged in using ChatGPT"],

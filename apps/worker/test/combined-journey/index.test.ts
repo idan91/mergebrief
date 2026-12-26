@@ -1,8 +1,16 @@
-import { UNVERIFIED, makeResponse } from "../combined-explanation/helpers";
+import {
+  ANSWER,
+  UNVERIFIED,
+  makeResponse,
+} from "../combined-explanation/helpers";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { FAILURE_DUMP_SUFFIX } from "generators";
-import { dispatchCombined, readCombinedJob } from "persistence";
+import {
+  createConnectionStore,
+  dispatchCombined,
+  readCombinedJob,
+} from "persistence";
 import {
   COMBINED_SETTING_KEY,
   CombinedModes,
@@ -28,8 +36,8 @@ function expectCombinedBody(body: unknown, inputTokens: number) {
     '{"status":"met","goal":"Export the new name.","quote":"export it as after"}';
   const term = '{"term":"Export","meaning":"A name other code can import."}';
   const changes =
-    '{"title":"Rename the export","summary":"before is now after."},' +
-    '{"title":"Update the callers","summary":"Callers use after."}';
+    '{"number":1,"title":"Rename the export","summary":"before is now after."},' +
+    '{"number":2,"title":"Update the callers","summary":"Callers use after."}';
   const shortened = `{"file":"${GENERATED_FILE}","added":1,"removed":0}`;
   expect(body).not.toContain(JSON.stringify(GENERATED_ROW).slice(1, -1));
   expect(sent).toMatchObject({
@@ -134,6 +142,32 @@ it.skipIf(!url)(
     expect(await drain()).toEqual([again.id]);
     expect(await readAnswers()).toHaveLength(1);
     expect(await countCharges()).toBe(2);
+  },
+);
+
+it.skipIf(!url)(
+  "makes no second call on a Connection removed during the first",
+  async () => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    const count = journey.fetch.getMockImplementation();
+    const reply = JSON.parse(ANSWER);
+    const outcomes = [{ ...reply.outcomes[0], entry: 2 }];
+    const missed = JSON.stringify({ ...reply, outcomes });
+    const generations: unknown[] = [];
+    journey.fetch.mockImplementation(async (address, init) => {
+      if (address !== "https://api.openai.com/v1/responses") {
+        return count?.(address, init) ?? Response.error();
+      }
+      generations.push(init);
+      await createConnectionStore(journey.handle).remove("openai");
+      return makeResponse(missed);
+    });
+    await journey.replay(id);
+
+    expect(generations).toHaveLength(1);
+    expect(await journey.countCharges()).toBe(1);
+    expect(await journey.readAnswers()).toHaveLength(1);
   },
 );
 

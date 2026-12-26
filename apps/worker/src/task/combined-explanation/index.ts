@@ -3,6 +3,7 @@ import { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedInputs } from "persistence";
 import { readEvidence } from "./read-evidence";
 import { rejectReply } from "./reject-reply";
+import { retryTitle } from "./retry-title";
 import {
   sendCombinedAttempt,
   CombinedDispatches,
@@ -148,14 +149,20 @@ async function runAttempt(
       return failure;
     }
     const selected = wire ? { ...request, route: wire } : request;
-    const response = await send(
-      deps.signal ? { ...selected, signal: deps.signal } : selected,
-    );
+    const attempt = deps.signal
+      ? { ...selected, signal: deps.signal }
+      : selected;
+    const deadline = Date.now() + timeoutMs;
+    const response = await send(attempt);
     if (!response.ok) {
       return response.error;
     }
 
-    const { text, usage } = response.value;
+    const { text, usage } = await retryTitle(
+      response.value,
+      { id, runId, inputs, packet, request: attempt, send, deadline },
+      deps,
+    );
     const dispatch = CombinedDispatches.TERMINAL;
     const terminal = usage
       ? ({ dispatch, usage } as const)

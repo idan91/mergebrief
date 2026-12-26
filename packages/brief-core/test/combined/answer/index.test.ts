@@ -6,6 +6,8 @@ import {
   COMBINED_LIMITS,
   COMBINED_PROMPT,
   COMBINED_PROMPT_SHA256,
+  askForTitle,
+  missesTitle,
   parseCombinedAnswer,
 } from "../../../src/combined/answer";
 
@@ -17,10 +19,10 @@ it("pins the prompt bytes and the reader version", () => {
   expect(digest(COMBINED_PROMPT)).toBe(COMBINED_PROMPT_SHA256);
   expect(digest(COMBINED_FILTER)).toBe(COMBINED_FILTER_SHA256);
   expect(COMBINED_PROMPT_SHA256).toBe(
-    "aff9abbda07d85905e8ccaa1d5ceaf466b8dd80e4b34a7ea979dea600e82542c",
+    "f8582875bca3c90d1719d0304276bc32792bfa6a6d7db23d2d615ca1e3fbc9f0",
   );
   expect(COMBINED_FILTER_SHA256).toBe(
-    "4cf31d738d4d1c38998521242b0138388a67201b2d020659dc04bb15028486b4",
+    "245dd41173ea7ae0000fa588874808e62b40c5fc17d92729e3f643b16bb31327",
   );
 });
 
@@ -511,4 +513,32 @@ it.each([
   "One ** alone and one * alone",
 ])("keeps %j as written", (explanation) => {
   expect(parseOutcome({ explanation })?.explanation).toBe(explanation);
+});
+
+describe("the change the title names", () => {
+  function misses(entries: readonly unknown[], titleChanges: number[]) {
+    const outcomes = entries.map((entry) => ({ ...OUTCOME, entry }));
+    const result = parse({ ...REPLY, outcomes });
+    return result.ok && missesTitle(result.value, titleChanges);
+  }
+
+  it("is missing when every outcome explains another change", () => {
+    expect(misses([2, 5], [1])).toBe(true);
+    expect(misses([2, "1"], [1])).toBe(false);
+    expect(misses([3], [1, 3])).toBe(false);
+  });
+
+  it("is not judged without numbers on both sides", () => {
+    expect(misses([undefined, "none"], [1])).toBe(false);
+    expect(misses([2], [])).toBe(false);
+  });
+
+  it("is asked for ahead of the pull request's own text", () => {
+    const packet = `${COMBINED_PROMPT}\nTitle: "Faster refunds"\n`;
+    const asked = askForTitle(packet, COMBINED_PROMPT, [1, 3]);
+    expect(asked.startsWith(COMBINED_PROMPT)).toBe(true);
+    const added = asked.slice(COMBINED_PROMPT.length);
+    expect(added).toMatch(/^\n[^\n]*entry 1 or 3[^\n]*\nTitle: /u);
+    expect(added.endsWith('Title: "Faster refunds"\n')).toBe(true);
+  });
 });

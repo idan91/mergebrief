@@ -186,8 +186,12 @@ describe("renderRequest", () => {
     ];
     const text = renderText({ ...PLAIN, groups });
     expect(readLines(text)["Changes"]).toEqual([
-      groups[0],
-      { title: "Rename the hook", summary: expect.stringMatching(/^Drops /) },
+      { number: 1, ...groups[0] },
+      {
+        number: 2,
+        title: "Rename the hook",
+        summary: expect.stringMatching(/^Drops /),
+      },
     ]);
     expect(text).not.toContain(TOKEN);
   });

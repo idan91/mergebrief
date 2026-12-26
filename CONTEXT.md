@@ -276,7 +276,7 @@ The job queued with each **Claim** that wakes once the Claim's lease could have 
 _Avoid_: recovery (the task id `recover-generation` keeps it; in prose that word belongs to **Restore**), retry job
 
 **Started run**:
-One run the Instance started on a UTC day: every paid **Claim**, graphile retries, shutdown releases and no-call **Takeovers** included, plus a **Job** with a stored **Brief** at its first provider call. A pull request briefed in parts counts one more started run for each part, claimed together once its plan names the parts. The **Daily cap** counts started runs across every repository; the **Operator** reads the day's count against it.
+One run the Instance started on a UTC day: every paid **Claim**, graphile retries, shutdown releases and no-call **Takeovers** included, plus a **Job** with a stored **Brief** at its first provider call. A high-level explanation whose first answer leaves out the change the title names counts one more for its second call. A pull request briefed in parts counts one more started run for each part, claimed together once its plan names the parts. The **Daily cap** counts started runs across every repository; the **Operator** reads the day's count against it.
 _Avoid_: paid run (some started runs made no provider call), generation (the record, not one run of it)
 
 **Daily cap**:

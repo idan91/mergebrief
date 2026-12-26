@@ -19,10 +19,12 @@ import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { RepoFileKinds } from "github";
 import {
   canReadCombinedJob,
+  ChargeOutcomes,
   claimCombinedMeasurement,
   CombinedCompletionReasons,
   CombinedDispatchRefusals,
   createCombinedRequests,
+  createGenerationProjection,
   createInstanceSettingsStore,
   dispatchCombined,
   finishCombined,
@@ -31,6 +33,7 @@ import {
   prepareCombined,
   readCombinedJob,
   readSettingsRefusal,
+  utcDayBounds,
   type CombinedCompletion,
   type StoredCombinedRequest,
 } from "persistence";
@@ -150,6 +153,44 @@ async function readAccess(
     return undefined;
   }
   return options.authorize(request, verifyInstallation);
+}
+
+/** Removing a Connection leaves the settings revision as it was. */
+async function isConnectionOpen(
+  options: ConsumerOptions,
+  id: string,
+  { provider }: StoredCombinedRequest["inputs"]["route"],
+): Promise<boolean> {
+  const opened = await openConnection(options, id, provider, false);
+  return opened.ok;
+}
+
+/** Whether a second call may go out, counted against the daily cap first. */
+async function claimRetry(
+  options: ConsumerOptions,
+  request: StoredCombinedRequest,
+  runId: string,
+): Promise<boolean> {
+  const { handle, logger } = options;
+  const { connectionId, route } = request.inputs;
+  if (await readSettingsRefusal(handle, request)) {
+    return false;
+  }
+  if (connectionId && !(await isConnectionOpen(options, connectionId, route))) {
+    return false;
+  }
+  const { from, to } = utcDayBounds(new Date());
+  const projection = createGenerationProjection(handle, request.ctx);
+  const claim = await projection.claimUnits({ from, to, runId, units: 1 });
+  const claimed = claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+  logger.info("explanation left out what the title names", {
+    evt: "explanation.retry",
+    attemptId: String(request.id),
+    prId: String(request.pullRequestId),
+    headSha: request.inputs.headSha,
+    sent: claimed,
+  });
+  return claimed;
 }
 
 function bindAttempt(
@@ -306,6 +347,7 @@ function bindAttempt(
       capReached = sent.error === CombinedDispatchRefusals.BUDGET;
       return refused;
     },
+    claimRetry: (_id, runId) => claimRetry(options, request, runId),
     validating: (_id, runId) => markCombinedValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
       openConnection(options, connectionId, inputs.route.provider),

@@ -199,6 +199,7 @@ const passage = z
 
 const outcome = z
   .object({
+    entry: rowId.optional().catch(undefined),
     title: buildTextSchema(COMBINED_LIMITS.TITLE),
     explanation: buildTextSchema(COMBINED_LIMITS.EXPLANATION),
     how: sentence,
@@ -213,6 +214,9 @@ const outcome = z
       first: rest.first,
       related: rest.related.slice(0, COMBINED_LIMITS.RELATED),
     };
+    if (rest.entry) {
+      parsed.entry = rest.entry;
+    }
     if (rest.how) {
       parsed.how = rest.how;
     }

@@ -29,6 +29,8 @@ export interface CombinedExplanationDeps {
     inputs: CombinedInputs,
     packet: string,
   ): Promise<Result<{ readonly runId: string }, unknown>>;
+  /** Count one more started run for a second call. False at the daily cap, or once the settings changed. */
+  claimRetry(id: string, runId: string): Promise<boolean>;
   validating(id: string, runId: string): Promise<boolean>;
   openSubscription?(): Promise<
     | (Omit<Parameters<typeof sendCombinedSubscription>[1], "isOutputSafe"> & {

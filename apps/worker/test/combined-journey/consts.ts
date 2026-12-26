@@ -6,6 +6,7 @@ import { HEAD_1, makePullRequestInfo } from "../generate/helpers";
 
 export const pull = {
   ...makePullRequestInfo(HEAD_1),
+  title: "Rename the exported name",
   changedFiles: 2,
   additions: 2,
   deletions: 1,

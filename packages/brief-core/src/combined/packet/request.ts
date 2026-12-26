@@ -74,8 +74,17 @@ function describeGoals(intent: RequestIntent) {
     }));
 }
 
+/** The change groups a request has room for, in its order. */
+export function limitGroups(
+  groups: readonly RequestGroup[] = [],
+): readonly RequestGroup[] {
+  return groups.slice(0, REQUEST_LIMITS.GROUPS);
+}
+
+/** A reply names a group by its number here, from one. */
 function describeGroups(groups: readonly RequestGroup[]) {
-  return groups.slice(0, REQUEST_LIMITS.GROUPS).map(({ title, summary }) => ({
+  return limitGroups(groups).map(({ title, summary }, index) => ({
+    number: index + 1,
     title: cleanText(title, REQUEST_LIMITS.GROUP),
     summary: cleanText(summary, REQUEST_LIMITS.GROUP),
   }));

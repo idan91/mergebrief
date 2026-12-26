@@ -12,8 +12,9 @@ import {
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readComparison } from "./comparison";
-import { listPictures, renderRequest } from "./request";
+import { limitGroups, listPictures, renderRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
+import { listTitleChanges } from "./title-changes";
 import { readTitleType } from "./title-type";
 import {
   PacketFailures,
@@ -163,6 +164,7 @@ export function buildCombinedPacket(
     packet,
     pictures: pictures.map(({ key }) => key),
     shortened: shortened.map(({ path }) => path),
+    titleChanges: listTitleChanges(title, limitGroups(input.groups)),
     digest: digestText(packet),
     inputTokens,
   };

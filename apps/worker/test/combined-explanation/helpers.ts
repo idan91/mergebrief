@@ -171,6 +171,9 @@ export function makeDeps() {
         const name = ref === inputs.headSha ? "after" : "before";
         return { ok: true, value: `export const name = "${name}";\nkeep();\n` };
       }),
+    claimRetry: vi
+      .fn<CombinedExplanationDeps["claimRetry"]>()
+      .mockResolvedValue(true),
     validating: vi.fn().mockResolvedValue(true),
     settle: vi.fn(),
     keepRejected: vi.fn(),
