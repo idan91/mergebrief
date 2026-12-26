@@ -70,14 +70,6 @@ const rows = z
   .array(z.object({ label: reference, result: reference }).readonly())
   .min(1)
   .readonly();
-const states = z
-  .array(
-    z
-      .object({ label: reference, rows, note: reference.exactOptional() })
-      .readonly(),
-  )
-  .min(1)
-  .readonly();
 const steps = z
   .array(
     z
@@ -115,9 +107,6 @@ const visual = z.discriminatedUnion("kind", [
     .readonly(),
   z
     .object({ kind: z.literal(ExplanationVisualKinds.RESULTS), caption, rows })
-    .readonly(),
-  z
-    .object({ kind: z.literal(ExplanationVisualKinds.STATES), caption, states })
     .readonly(),
   z
     .object({ kind: z.literal(ExplanationVisualKinds.STEPS), caption, steps })
