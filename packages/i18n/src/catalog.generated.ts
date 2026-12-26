@@ -108,6 +108,10 @@ export type Catalog = typeof en & {
       track: (typeof en)["pulls"]["wait"]["track"] & {
         stepState: "{{step}}, {{state}}";
       };
+      plannedGroups: (typeof en)["pulls"]["wait"]["plannedGroups"] & {
+        show_one: "Show {{count}} group";
+        show_other: "Show {{count}} groups";
+      };
       files: (typeof en)["pulls"]["wait"]["files"] & {
         count_one: "{{count}} file";
         count_other: "{{count}} files";

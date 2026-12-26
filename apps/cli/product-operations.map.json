@@ -257,6 +257,12 @@
   "read-narrative": {
     "command": "mergebrief narrative <number>"
   },
+  "read-planned-groups": {
+    "webOnly": {
+      "reason": "The groups the wait page shows while a first brief is still being written; the CLI waits for the brief and prints its groups",
+      "owner": "maintainer"
+    }
+  },
   "read-shared-span": {
     "command": "mergebrief shared-span <number>"
   },

@@ -1,4 +1,5 @@
 import type { PartKey } from "brief-core";
+import type { StoredGrouping } from "brief-core/types";
 import type { ValueOf } from "types/utils";
 import type { RunModel } from "types/generations";
 import type { PullRequestRowId } from "../../types";
@@ -17,6 +18,9 @@ export interface GenerationSpan {
   readonly baseSha: string;
   readonly headSha: string;
 }
+
+/** A head whatever the base: a run writes parts under the base it fetched, which a reader of the head may not know. */
+export type GenerationHead = Pick<GenerationSpan, "pullRequestId" | "headSha">;
 
 export interface GenerationPartWriteInput extends GenerationSpan {
   readonly partKey: PartKey;
@@ -46,6 +50,8 @@ export interface GenerationPartStore {
   listForSpan(span: GenerationSpan): Promise<GenerationPartRow[]>;
   /** What wrote the span's grouping part, read without any body; `undefined` with no grouping part or none recorded on it. */
   readRunModel(span: GenerationSpan): Promise<RunModel | undefined>;
+  /** The head's grouping; `undefined` with none stored, or with one per base, since nothing says which a run reads. */
+  readGrouping(head: GenerationHead): Promise<StoredGrouping | undefined>;
   /** Every part of the span; answers how many went. */
   deleteForSpan(span: GenerationSpan): Promise<number>;
 }

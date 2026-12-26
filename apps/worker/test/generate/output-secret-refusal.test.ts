@@ -13,11 +13,14 @@ import {
   HEAD_1,
   HEAD_2,
   makeGitHub,
+  makeMultiCallGitHub,
+  MULTI_CALL_GROUPING,
   PR_REF,
   makeTarget,
   makeTask,
   setUpHarness,
   stubGenerator,
+  stubThreeGroupGenerator,
   trigger,
 } from "./helpers";
 
@@ -57,6 +60,39 @@ describe("generate task, secret in the output", () => {
     expect(JSON.stringify(readLines())).toContain("DATABASE_URL");
     expect(JSON.stringify(readLines())).not.toContain(DB_PASSWORD);
   });
+
+  it.each(["title", "summary"] as const)(
+    "stores no grouping whose group %s carries a secret",
+    async (field) => {
+      const { pr, payload } = await trigger(HEAD_1);
+      const generator = stubThreeGroupGenerator({
+        ...MULTI_CALL_GROUPING,
+        changeGroups: MULTI_CALL_GROUPING.changeGroups.map((group) => ({
+          ...group,
+          [field]: `Rotates ${DB_PASSWORD}`,
+        })),
+      });
+      const secrets = collectOutputSecrets({
+        DATABASE_URL: `postgres://mergebrief:${DB_PASSWORD}@db:5432/app`,
+      });
+      const task = makeTask({
+        generator: guardGeneratorOutput(generator, secrets),
+        github: makeMultiCallGitHub(HEAD_1),
+        forceMultiCall: true,
+      });
+
+      await task(payload);
+
+      expect(generator.calls).toEqual(["grouping"]);
+      expect(await harness.raw("select * from generation_part")).toHaveLength(
+        0,
+      );
+      const row = await createGenerationProjection(harness.handle, ctx).get(
+        makeTarget(pr, HEAD_1),
+      );
+      expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_SECRET);
+    },
+  );
 
   it("drops a narrative carrying a secret and keeps the Brief", async () => {
     const first = await trigger(HEAD_1);
