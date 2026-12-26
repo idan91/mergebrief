@@ -1,5 +1,7 @@
+import { ProviderConnectionTypes } from "types/connections";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 import { ProductActionIds, ProductQueryIds } from "contract";
+import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { buildSkewError } from "../../utils";
 
@@ -13,6 +15,7 @@ const estimate = z.object({
   inputTokens: z.number().optional(),
   maxOutputTokens: z.number().optional(),
   reservedMicros: z.number().optional(),
+  route: z.object({ provider: text, model: text, effort: text }).optional(),
 });
 
 function formatEstimate(view: z.infer<typeof estimate>): string {
@@ -26,17 +29,36 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
   if (view.expiresAt) {
     details.push(`expires ${view.expiresAt}`);
   }
+  const selected = view.route;
+  if (selected) {
+    details.push(
+      [selected.provider, selected.model, selected.effort].join(" / "),
+    );
+  }
+  const provider = z.enum(Providers).safeParse(selected?.provider);
+  const local =
+    provider.success &&
+    !z.enum(ProviderConnectionTypes).safeParse(provider.data).success;
   const limits = [];
   if (view.inputTokens !== undefined) {
     limits.push(`${view.inputTokens} input tokens`);
   }
   if (view.maxOutputTokens !== undefined) {
-    limits.push(`${view.maxOutputTokens} max output tokens`);
+    limits.push(
+      local
+        ? `${view.maxOutputTokens} output tokens reserved`
+        : `${view.maxOutputTokens} max output tokens`,
+    );
   }
   if (view.reservedMicros !== undefined) {
     limits.push(`${view.reservedMicros} micros reserved`);
   }
-  return [details.join(" · "), limits.join(" · ")].filter(Boolean).join("\n");
+  const notice = local
+    ? "One local CLI launch. Actual token use and internal retries may vary."
+    : undefined;
+  return [details.join(" · "), limits.join(" · "), notice]
+    .filter(Boolean)
+    .join("\n");
 }
 
 const attempt = z

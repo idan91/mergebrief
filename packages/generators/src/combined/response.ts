@@ -1,5 +1,7 @@
 import { constants } from "node:http2";
-import { EnvelopeSchema, ResponseSchema, TerminalSchema } from "./schemas";
+import { Providers, type Provider } from "types/generator-config";
+import { OPENAI_COMBINED_ROUTE } from "./body";
+import { AnthropicSchemas, OpenAiSchemas, OpenRouterSchemas } from "./schemas";
 import {
   CombinedDispatches,
   CombinedFailureReasons,
@@ -82,15 +84,30 @@ export async function readAnswer(
   return parseAnswer(envelope, request);
 }
 
+function getResponseSchemas(provider: Provider) {
+  switch (provider) {
+    case Providers.ANTHROPIC:
+      return AnthropicSchemas;
+    case Providers.OPENROUTER:
+      return OpenRouterSchemas;
+    case Providers.OPENAI:
+      return OpenAiSchemas;
+    default:
+      throw new TypeError("Combined route has no HTTP response");
+  }
+}
+
 function parseAnswer(
   envelope: unknown,
   request: CombinedAttempt,
 ): CombinedAttemptResult {
-  const terminal = TerminalSchema.safeParse(envelope).success;
+  const route = request.route ?? OPENAI_COMBINED_ROUTE.transport;
+  const schemas = getResponseSchemas(route.provider);
+  const terminal = schemas.terminal.safeParse(envelope).success;
   const dispatch = terminal
     ? CombinedDispatches.TERMINAL
     : CombinedDispatches.UNCERTAIN;
-  const parsed = EnvelopeSchema.safeParse(envelope);
+  const parsed = schemas.envelope.safeParse(envelope);
   if (!parsed.success) {
     return failAttempt(CombinedFailureReasons.INVALID_RESPONSE, dispatch);
   }
@@ -103,15 +120,19 @@ function parseAnswer(
     return failAttempt(CombinedFailureReasons.LIMIT_EXCEEDED, dispatch, usage);
   }
 
-  const result = ResponseSchema.safeParse(envelope);
-  if (!result.success) {
+  const result = schemas.answer.safeParse(envelope);
+  const matches =
+    result.success &&
+    result.data.model === route.model &&
+    (!("effort" in result.data) || result.data.effort === route.effort);
+  if (!matches) {
     return failAttempt(
       CombinedFailureReasons.INVALID_RESPONSE,
       dispatch,
       usage,
     );
   }
-  const text = result.data.output.content[0].text;
+  const text = result.data.text;
   const value = usage ? { text, usage } : { text };
   return { ok: true, value };
 }

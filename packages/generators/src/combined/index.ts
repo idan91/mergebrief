@@ -1,8 +1,12 @@
+import { Providers } from "types/generator-config";
 import { NO_REDIRECT_FETCH_OPTIONS } from "../adapters/utils";
-import { DEFAULT_OPENAI_BASE_URL } from "../config/consts";
-import { renderCombinedBody } from "./body";
+import {
+  findCombinedEndpoint,
+  OPENAI_COMBINED_ROUTE,
+  renderCombinedBody,
+} from "./body";
 import { readAnswer } from "./response";
-import { AttemptSchema, ConnectionSchema } from "./schemas";
+import { AttemptSchema } from "./schemas";
 import {
   type CombinedFailureReason,
   CombinedDispatches,
@@ -11,7 +15,11 @@ import {
   type CombinedTransport,
   type CombinedAttemptResult,
 } from "./types";
-import { failAttempt } from "./utils";
+import {
+  buildCombinedHeaders,
+  failAttempt,
+  hasCombinedConnection,
+} from "./utils";
 
 export { checkCombinedInput } from "./input";
 export {
@@ -30,8 +38,11 @@ export async function sendCombinedAttempt(
       CombinedDispatches.NOT_SENT,
     );
   }
+  const { provider } = request.route ?? OPENAI_COMBINED_ROUTE.transport;
+  const endpoint = findCombinedEndpoint(provider);
   const available =
-    ConnectionSchema.safeParse(transport.connection).success &&
+    endpoint &&
+    hasCombinedConnection(provider, transport.connection) &&
     typeof transport.fetch === "function" &&
     typeof transport.isOutputSafe === "function";
   if (!available) {
@@ -61,7 +72,12 @@ export async function sendCombinedAttempt(
   );
   request.signal?.addEventListener("abort", cancel, { once: true });
   try {
-    const pending = dispatchAttempt(request, transport, controller.signal);
+    const pending = dispatchAttempt(
+      request,
+      transport,
+      controller.signal,
+      endpoint.url,
+    );
     return await Promise.race([pending, stopped.promise]);
   } catch {
     return failAttempt(
@@ -78,20 +94,30 @@ async function dispatchAttempt(
   request: CombinedAttempt,
   transport: CombinedTransport,
   signal: AbortSignal,
+  url: string,
 ): Promise<CombinedAttemptResult> {
-  const response = await transport.fetch(
-    `${DEFAULT_OPENAI_BASE_URL}/responses`,
-    {
-      method: "POST",
-      ...NO_REDIRECT_FETCH_OPTIONS,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${transport.connection.apiKey}`,
-      },
-      body: renderCombinedBody(request.packet, request.maxOutputTokens),
-      signal,
-    },
+  const route = request.route ?? OPENAI_COMBINED_ROUTE.transport;
+  const body = renderCombinedBody(
+    request.packet,
+    request.maxOutputTokens,
+    route,
   );
+  const exceedsLocalBound =
+    route.provider === Providers.OPENROUTER &&
+    Buffer.byteLength(body) > request.inputTokens;
+  if (exceedsLocalBound) {
+    return failAttempt(
+      CombinedFailureReasons.LIMIT_EXCEEDED,
+      CombinedDispatches.NOT_SENT,
+    );
+  }
+  const response = await transport.fetch(url, {
+    method: "POST",
+    ...NO_REDIRECT_FETCH_OPTIONS,
+    headers: buildCombinedHeaders(route.provider, transport.connection.apiKey),
+    body,
+    signal,
+  });
   const result = await readAnswer(response, signal, request);
   if (!result.ok) {
     return result;

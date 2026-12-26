@@ -1,3 +1,7 @@
+import {
+  isSubscriptionProvider,
+  combinedPolicySchema,
+} from "brief-core/combined-policy";
 import { z } from "zod/v4";
 import { AuditChannels, isConnectionId, isGrantRowId } from "../../types";
 import { ObservationKinds } from "../combined-history/types";
@@ -12,24 +16,30 @@ const source = z.strictObject({
   version: digest,
 });
 
-export const CombinedInputsSchema = z.strictObject({
-  baseSha: sha,
-  headSha: sha,
-  mergeBaseSha: sha,
-  briefDigest: digest,
-  packetDigest: digest,
-  configurationDigest: digest,
-  promptDigest: digest,
-  filterDigest: digest,
-  settingsRevision: z.string().regex(/^(0|[1-9]\d{0,18})$/),
-  connectionId: z.string().refine(isConnectionId),
-  inputTokens: z.int32().positive(),
-  maxOutputTokens: z.int32().positive(),
-  timeoutMs: z.int32().positive(),
-  reservedMicros: z.int().nonnegative().exactOptional(),
-  update: z.boolean(),
-  sources: z.array(source).min(1).max(MAX_SOURCES),
-});
+export const CombinedInputsSchema = z
+  .strictObject({
+    baseSha: sha,
+    headSha: sha,
+    mergeBaseSha: sha,
+    briefDigest: digest,
+    packetDigest: digest,
+    configurationDigest: digest,
+    promptDigest: digest,
+    filterDigest: digest,
+    settingsRevision: z.string().regex(/^(0|[1-9]\d{0,18})$/),
+    route: combinedPolicySchema.shape.route.exactOptional(),
+    connectionId: z.string().refine(isConnectionId).exactOptional(),
+    inputTokens: z.int32().positive(),
+    maxOutputTokens: z.int32().positive(),
+    timeoutMs: z.int32().positive(),
+    reservedMicros: z.int().nonnegative().exactOptional(),
+    update: z.boolean(),
+    sources: z.array(source).min(1).max(MAX_SOURCES),
+  })
+  .refine(({ route, connectionId }) => {
+    const local = route !== undefined && isSubscriptionProvider(route.provider);
+    return local === (connectionId === undefined);
+  });
 
 export const INPUT_VERSION = 1;
 export const CredentialSchema = z.strictObject({

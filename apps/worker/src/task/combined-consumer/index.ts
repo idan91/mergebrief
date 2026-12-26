@@ -1,14 +1,29 @@
+import { buildToolAccessWarning } from "../../tool-access";
+import { selectCombinedWireRoute } from "brief-core/combined-packet";
+import { verifyCombinedSubscription } from "generators/combined-subscription";
 import {
   checkCombinedInput,
   CombinedDispatches,
   CombinedFailureReasons,
 } from "generators/combined";
+import {
+  composeGeneratorConfig,
+  readGeneratorSettings,
+} from "generators/generator-settings";
+import { collectGuardSecrets } from "../../run-settings/utils";
+import type { Provider } from "types/generator-config";
+
+import {
+  isSubscriptionProvider,
+  type CombinedRequest,
+} from "brief-core/combined-policy";
 import { RepoFileKinds } from "github";
 import {
   canReadCombinedJob,
   claimCombinedMeasurement,
   CombinedCompletionReasons,
   createCombinedRequests,
+  createInstanceSettingsStore,
   dispatchCombined,
   finishCombined,
   markCombinedValidating,
@@ -19,7 +34,7 @@ import {
   type StoredCombinedRequest,
 } from "persistence";
 import { CombinedAttemptStates } from "types/combined";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { ConnectionStates } from "types/connections";
 import { PrStates } from "types/pull-requests";
 import type { ConsumeCombined } from "../combined";
 import { runCombinedExplanation } from "../combined-explanation";
@@ -28,7 +43,6 @@ import {
   type CombinedSettlement,
   type CombinedExplanationDeps,
 } from "../combined-explanation/types";
-import { buildOutputSecrets } from "../generate/logic/output-secret";
 import type { CombinedReader, ConsumerOptions } from "./types";
 
 const refused = {
@@ -62,24 +76,23 @@ function completion(
 async function openConnection(
   options: ConsumerOptions,
   id: string,
+  provider: Provider | undefined,
   guardOutput = true,
 ) {
-  const { opened, unopenable } = await options.connections.read();
+  const reading = await options.connections.read();
+  const { opened, unopenable } = reading;
   const active = opened.find(
     (row) =>
       row.id === id &&
-      row.type === ConnectionTypes.OPENAI &&
+      row.type === provider &&
       row.state === ConnectionStates.ACTIVE,
   );
   if (!active || unopenable.length) {
     return refused;
   }
   const secrets = guardOutput
-    ? opened.flatMap((row) => buildOutputSecrets(row.type, row.secret))
+    ? collectGuardSecrets(options.secrets ?? [], reading)
     : [];
-  if (guardOutput) {
-    secrets.push(...(options.secrets ?? []));
-  }
   return {
     ok: true,
     value: {
@@ -119,6 +132,10 @@ function bindAttempt(
 ): CombinedExplanationDeps {
   const { handle, route } = options;
   const { inputs, prNumber, repoId } = request;
+  let transport: CombinedRequest["transport"] | undefined;
+  let local: Awaited<
+    ReturnType<NonNullable<CombinedExplanationDeps["openSubscription"]>>
+  >;
   let reader: CombinedReader | undefined;
   let measurementId: string | undefined;
   async function checkAccess() {
@@ -139,6 +156,7 @@ function bindAttempt(
 
   return {
     signal,
+    providerRouting: route?.providerRouting,
     fetch: options.fetch,
     readQueued: async () => inputs,
     async reprepare() {
@@ -154,29 +172,102 @@ function bindAttempt(
         baseSha: inputs.baseSha,
         headSha: inputs.headSha,
       };
-      return prepareCombined(handle, target, reader, route);
+      const prepared = await prepareCombined(handle, target, reader, route);
+      if (prepared.ok) {
+        transport = prepared.value.transport;
+      }
+      return prepared;
     },
     checkAccess,
     async dispatch(_id, quoted, packet) {
       if (!route) {
         return refused;
       }
-      const opened = await openConnection(options, quoted.connectionId, false);
-      if (!opened.ok) {
+      const selected = quoted.route;
+      if (
+        !transport ||
+        !selected ||
+        !route.providers.includes(selected.provider)
+      ) {
         return refused;
       }
-      measurementId = await claimCombinedMeasurement(handle, request);
-      if (!measurementId) {
-        return refused;
-      }
-      const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
-      const count = { packet, inputTokens, maxOutputTokens, timeoutMs };
-      const measured = await checkCombinedInput(
-        signal ? { ...count, signal } : count,
-        { connection: opened.value, fetch: options.fetch },
-      );
-      if (!measured || signal?.aborted) {
-        return refused;
+      if (isSubscriptionProvider(selected.provider)) {
+        if (!options.subscription || quoted.connectionId !== undefined) {
+          return refused;
+        }
+        const reading = await createInstanceSettingsStore(handle).read();
+        const stored = readGeneratorSettings(reading.settings);
+        const block = composeGeneratorConfig(
+          options.subscription.file,
+          stored.values,
+          selected,
+        );
+        if (
+          !block.ok ||
+          stored.unreadableKeys.length ||
+          String(reading.revision) !== quoted.settingsRevision
+        ) {
+          return refused;
+        }
+        const { env, logger } = options.subscription;
+        const verified = await verifyCombinedSubscription(
+          block.value,
+          env,
+          (message) => logger.warn(message),
+          signal,
+        );
+        if (!verified || signal?.aborted) {
+          return refused;
+        }
+        const toolAccess = buildToolAccessWarning(block.value.provider);
+        if (toolAccess) {
+          logger.warn(toolAccess.message, toolAccess.fields);
+        }
+        const credentials = await options.connections.read();
+        if (credentials.unopenable.length) {
+          return refused;
+        }
+        local = {
+          config: block.value,
+          env,
+          secrets: collectGuardSecrets(options.secrets ?? [], credentials),
+        };
+      } else {
+        if (!quoted.connectionId) {
+          return refused;
+        }
+        const opened = await openConnection(
+          options,
+          quoted.connectionId,
+          selected.provider,
+          false,
+        );
+        if (!opened.ok) {
+          return refused;
+        }
+        measurementId = await claimCombinedMeasurement(handle, request);
+        if (!measurementId) {
+          return refused;
+        }
+        const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
+        const wire = selectCombinedWireRoute(selected, route.providerRouting);
+        if (!wire) {
+          return refused;
+        }
+        const count = {
+          packet,
+          inputTokens,
+          maxOutputTokens,
+          timeoutMs,
+          route: wire,
+        };
+        const measured = await checkCombinedInput(
+          signal ? { ...count, signal } : count,
+          { connection: opened.value, fetch: options.fetch },
+        );
+        if (!measured || signal?.aborted) {
+          return refused;
+        }
       }
       const access = await checkAccess().catch(() => refused);
       if (!access.ok || !access.value.current || signal?.aborted) {
@@ -185,14 +276,15 @@ function bindAttempt(
       const runId = await dispatchCombined(
         handle,
         request,
-        route.transport,
+        transport,
         measurementId,
       );
       return runId ? { ok: true, value: { runId } } : refused;
     },
     validating: (_id, runId) => markCombinedValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
-      openConnection(options, connectionId),
+      openConnection(options, connectionId, inputs.route?.provider),
+    openSubscription: async () => local,
     async readFile(_id, file) {
       const { path, ref, maxBytes } = file;
       if (!reader || file.signal.aborted) {

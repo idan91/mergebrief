@@ -187,7 +187,7 @@ describe("independent request limits", () => {
   it("refuses invalid, ambiguous or unsafe numeric inputs", () => {
     for (const invalid of [
       { ...policy, repositories: [{ repoId: "42" }, { repoId: "42" }] },
-      { ...policy, route: { ...route, model: "other" } },
+      { ...policy, route: { ...route, model: "--flag" } },
       { ...policy, display: "true" },
       { ...policy, tariff: { ...policy.tariff, inputMicrosPerMillion: 0 } },
     ]) {
@@ -227,16 +227,24 @@ describe("daily limits including outstanding reservations", () => {
 
   it("requires explicit subscription permission with bounded usage", () => {
     const { tariff, ...unpriced } = policy;
-    const allowed = { ...unpriced, allowUnpricedSubscription: true };
+    const configured = { ...route, provider: Providers.CLAUDE_CODE };
+    const allowed = {
+      ...unpriced,
+      route: configured,
+      allowUnpricedSubscription: true,
+    };
     const subscription = {
       ...request,
-      transport: { ...request.transport, subscription: true },
+      transport: { ...request.transport, ...configured, subscription: true },
     };
-    expect(decide(unpriced, subscription)).toEqual({
+    expect(decide({ ...unpriced, route: configured }, subscription)).toEqual({
       ok: false,
       error: "price-unknown",
     });
-    expect(decide(allowed)).toEqual({ ok: false, error: "price-unknown" });
+    expect(decide({ ...allowed, route })).toEqual({
+      ok: false,
+      error: "price-unknown",
+    });
     expect(decide(allowed, subscription)).toEqual({
       ok: true,
       value: {
@@ -278,4 +286,52 @@ describe("daily limits including outstanding reservations", () => {
       error: "budget",
     });
   });
+});
+
+describe("permitted generator routes", () => {
+  it.each(Object.values(Providers))(
+    "binds the quote to the chosen %s model and effort",
+    (provider) => {
+      const chosen = {
+        provider,
+        model: "vendor/model-42",
+        effort: Efforts.HIGH,
+      };
+      const config = {
+        ...policy,
+        route: chosen,
+        allowUnpricedSubscription: true,
+      };
+      const subscription =
+        provider === Providers.CLAUDE_CODE ||
+        provider === Providers.CODEX ||
+        provider === Providers.CURSOR;
+      const transport = { ...request.transport, ...chosen, subscription };
+      expect(decide(config, { ...request, transport }).ok).toBe(true);
+      expect(
+        decide(config, {
+          ...request,
+          transport: { ...transport, model: "another" },
+        }).ok,
+      ).toBe(false);
+      expect(
+        decide(config, {
+          ...request,
+          transport: { ...transport, effort: Efforts.LOW },
+        }).ok,
+      ).toBe(false);
+      expect(
+        decide(config, {
+          ...request,
+          transport: { ...transport, subscription: !subscription },
+        }).ok,
+      ).toBe(false);
+      expect(
+        decide(
+          { ...config, allowUnpricedSubscription: false },
+          { ...request, transport },
+        ).ok,
+      ).toBe(!subscription);
+    },
+  );
 });

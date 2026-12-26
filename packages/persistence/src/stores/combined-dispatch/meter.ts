@@ -1,12 +1,13 @@
 import { z } from "zod/v4";
 import type { CombinedMeter } from "brief-core/combined-policy";
 import { and, eq, gte, isNotNull, lt, sql, type SQL } from "drizzle-orm";
-import { Providers } from "types/generator-config";
+import type { Provider } from "types/generator-config";
 import { internal, type AppDatabase, type AppDrizzle } from "../../db/handle";
 import { generationAttempt } from "../../schema/generation-attempt";
 import type { RepoId, ReviewerId } from "../../types";
 
 export interface MeterTarget {
+  readonly provider: Provider;
   readonly repoId: RepoId;
   readonly prNumber: number;
   readonly reviewerId: ReviewerId;
@@ -64,7 +65,7 @@ export async function measureCombined(
   const [meter] = await db
     .select({
       instance: usage(sql`true`),
-      provider: usage(eq(generationAttempt.provider, Providers.OPENAI)),
+      provider: usage(eq(generationAttempt.provider, target.provider)),
       caller: usage(
         eq(generationAttempt.combinedReviewerId, target.reviewerId),
       ),

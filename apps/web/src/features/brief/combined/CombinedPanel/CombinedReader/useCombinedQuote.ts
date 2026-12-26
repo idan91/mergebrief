@@ -1,6 +1,8 @@
+import { isSubscriptionProvider } from "brief-core/combined-policy";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isProvider, PROVIDER_BRANDS } from "@web/utils/provider-brand";
 import { buildCombinedEstimateQueryOptions } from "../../queries";
 import type { CombinedReaderProps } from ".";
 import { describeRefusal } from "./utils";
@@ -30,6 +32,19 @@ export function useCombinedQuote({ scope, view }: CombinedReaderProps) {
 
   const expired = deadline !== undefined && deadline <= clock;
   const valid = quote && !expired && !estimate.isFetching ? quote : undefined;
+  const route = valid?.route;
+  const provider = route?.provider;
+  const known = isProvider(provider);
+  const name = known ? PROVIDER_BRANDS[provider].name : undefined;
+  const recipient = route
+    ? t("combined.request.recipient", {
+        provider: name ?? route.provider,
+        model: route.model,
+        effort: route.effort,
+      })
+    : t("combined.request.unspecified");
+  const direct = known && !isSubscriptionProvider(provider);
+  const limitation = direct ? undefined : t("combined.request.subscription");
   const usage =
     valid &&
     t("combined.request.usage", {
@@ -46,5 +61,13 @@ export function useCombinedQuote({ scope, view }: CombinedReaderProps) {
       : undefined;
   const failure = expired ? t("combined.reason.expired") : refusal;
   const notice = estimate.isError ? t("combined.reason.unavailable") : failure;
-  return { estimate, quote: valid, usage, price, notice };
+  return {
+    estimate,
+    quote: valid,
+    recipient,
+    limitation,
+    usage,
+    price,
+    notice,
+  };
 }

@@ -1,12 +1,18 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@web/components/Checkbox";
+import { isProvider } from "@web/utils/provider-brand";
+import { GeneratorFields } from "../GeneratorFields";
+import { FieldColumn } from "../GeneratorForm/FieldColumn";
+import { ModelInput } from "../GeneratorForm/ModelInput";
+import type { StoredChoice } from "../GeneratorForm/types";
 import { SaveActions } from "../SaveActions";
 import type { SettingSaver } from "../setting-save/types";
 import { Repositories } from "./Repositories";
 import { PolicyNumbers } from "./PolicyNumbers";
 import {
   EMPTY_PRICES,
+  PROVIDER_OPTIONS,
   PERMISSIONS,
   LIMITS,
   RESERVES,
@@ -18,14 +24,27 @@ import { useCombinedPolicyEditorFacade } from "./useCombinedPolicyEditorFacade";
 import styles from "./CombinedPolicyEditor.module.scss";
 
 export interface CombinedPolicyEditorProps {
+  generator: StoredChoice;
   saver: SettingSaver;
   shown: boolean;
 }
 export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
   const { t } = useTranslation();
   const heading = useId();
+  const modelId = useId();
+  const modelLabelId = useId();
+  const modelHintId = useId();
+  const subscriptionHintId = useId();
   const form = useCombinedPolicyEditorFacade(props);
-  const { draft, change, problem } = form;
+  const { draft, change, changeRoute, problem, subscription } = form;
+  const { route } = draft;
+  function chooseProvider(value: string) {
+    const changed = isProvider(value) && value !== route.provider;
+    if (changed) {
+      const model = route.provider === undefined ? route.model : "";
+      changeRoute({ ...route, provider: value, model });
+    }
+  }
   if (form.failed) {
     return <p role="status">{t("instance.combined.unavailable")}</p>;
   }
@@ -38,6 +57,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
         {t("instance.combined.heading")}
       </h2>
       <form
+        noValidate
         aria-labelledby={heading}
         className={styles["card"]}
         onSubmit={(event) => {
@@ -46,8 +66,54 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
         }}
       >
         <div className={styles["group"]} inert={form.sending}>
-          {form.unset ? <p>{t("instance.combined.unsaved")}</p> : undefined}
-          <p>{t("instance.combined.intro")}</p>
+          <p>
+            {form.unset
+              ? t("instance.combined.unsaved")
+              : t("instance.combined.intro")}
+          </p>
+          {!form.unset && <p>{t("instance.combined.reset")}</p>}
+          <GeneratorFields
+            provider={route.provider}
+            effort={route.effort}
+            providerOptions={PROVIDER_OPTIONS}
+            onProvider={chooseProvider}
+            onEffort={(effort) => changeRoute({ ...route, effort })}
+          >
+            <FieldColumn
+              controlId={modelId}
+              label={t("instance.key.model")}
+              labelId={modelLabelId}
+            >
+              <ModelInput
+                id={modelId}
+                describedBy={form.invalidModel ? modelHintId : undefined}
+                invalid={form.invalidModel}
+                required
+                value={route.model}
+                onChange={(model) => changeRoute({ ...route, model })}
+              />
+            </FieldColumn>
+          </GeneratorFields>
+          {form.invalidModel && (
+            <p id={modelHintId}>{t("instance.combined.modelHint")}</p>
+          )}
+          {subscription ? (
+            <>
+              <p id={subscriptionHintId}>
+                {t("instance.combined.subscriptionHint")}
+              </p>
+              <Checkbox
+                describedBy={subscriptionHintId}
+                checked={draft.allowUnpricedSubscription}
+                onChange={(checked) =>
+                  change({ ...draft, allowUnpricedSubscription: checked })
+                }
+              >
+                {t("instance.combined.subscription")}
+              </Checkbox>
+            </>
+          ) : null}
+          {form.api ? <p>{t("instance.combined.apiHint")}</p> : null}
           {PERMISSIONS.map((key) => (
             <Checkbox
               key={key}
@@ -61,9 +127,6 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
           <details>
             <summary>{t("instance.combined.request")}</summary>
             <div className={styles["group"]}>
-              <p>
-                {t("instance.combined.route", { model: draft.route.model })}
-              </p>
               <PolicyNumbers
                 label={t("instance.combined.limits")}
                 fields={LIMITS}
@@ -96,14 +159,6 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
                   onEdit={(tariff) => change({ ...draft, tariff })}
                 />
               ) : undefined}
-              <Checkbox
-                checked={draft.allowUnpricedSubscription}
-                onChange={(checked) =>
-                  change({ ...draft, allowUnpricedSubscription: checked })
-                }
-              >
-                {t("instance.combined.unpriced")}
-              </Checkbox>
               <p>{t("instance.combined.priceHint")}</p>
             </div>
           </details>

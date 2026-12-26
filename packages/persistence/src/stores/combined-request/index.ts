@@ -1,3 +1,4 @@
+import { isLegacyCombinedRoute } from "brief-core/combined-policy";
 import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, inArray, or, sql, isNull } from "drizzle-orm";
@@ -40,6 +41,10 @@ function deriveRequestKey(scope: RowScope, request: CombinedRequestInput) {
   const { pullRequestId, briefId, inputs } = request;
   // Initial and update permissions gate spending, not the identity of the answer.
   const { update: _update, ...dependencies } = inputs;
+  // The original stored request had this exact route implicitly.
+  if (dependencies.route && isLegacyCombinedRoute(dependencies.route)) {
+    delete dependencies.route;
+  }
   const sources = inputs.sources.map((source) => JSON.stringify(source));
   const identity = JSON.stringify({
     version: INPUT_VERSION,

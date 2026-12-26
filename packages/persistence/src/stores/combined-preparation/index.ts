@@ -7,19 +7,22 @@ import {
 import {
   buildCombinedPacket,
   createWireMeter,
+  selectCombinedWireRoute,
   matchesCombinedHost,
 } from "brief-core/combined-packet";
 import {
   COMBINED_SETTING_KEY,
   quoteCombined,
+  resolveCombinedTransport,
   readCombinedPolicy,
 } from "brief-core/combined-policy";
 import { and, eq } from "drizzle-orm";
-import { ConnectionStates, ConnectionTypes } from "types/connections";
+import { ConnectionStates } from "types/connections";
 import { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 import { internal, type AppDatabase } from "../../db/handle";
 import { combinedObservation, combinedResult } from "../../schema/combined";
+import type { CombinedInputs } from "../combined-request/types";
 import { createArtifactStore } from "../artifact-store";
 import { readCombinedMeter } from "../combined-dispatch/meter";
 import { ObservationKinds } from "../combined-history/types";
@@ -35,6 +38,8 @@ import type {
 } from "./types";
 
 const UNAVAILABLE = { ok: false, error: "unavailable" } as const;
+// A local CLI adds its own instructions. This is reserved headroom, not a provider count.
+const SUBSCRIPTION_FRAMING_ALLOWANCE = 8_192;
 const DIFF_DEADLINE_MS = 30_000;
 
 async function readComparison(
@@ -151,9 +156,6 @@ export async function prepareCombined(
   reader: ComparisonReader,
   route: CombinedRoute,
 ): Promise<Result<PreparedCombined, string>> {
-  if (!route.enforcesInputLimit) {
-    return UNAVAILABLE;
-  }
   const reading = await createInstanceSettingsStore(handle).read();
   const policy = readCombinedPolicy(
     reading.settings.get(COMBINED_SETTING_KEY),
@@ -166,14 +168,32 @@ export async function prepareCombined(
   if (!(update ? policy.updates : policy.initial)) {
     return { ok: false, error: "disabled" };
   }
-  const rows = await createConnectionStore(handle).list();
+  const transport = resolveCombinedTransport(policy);
+  const { provider, subscription } = transport;
+  if (
+    !route.providers.includes(provider) ||
+    (subscription && !policy.allowUnpricedSubscription)
+  ) {
+    return {
+      ok: false,
+      error: subscription ? "subscription-unavailable" : "unavailable",
+    };
+  }
+  const selection = selectCombinedWireRoute(
+    policy.route,
+    route.providerRouting,
+  );
+  if (!selection) {
+    return UNAVAILABLE;
+  }
+  const rows = subscription ? [] : await createConnectionStore(handle).list();
   const connection = rows.find(
     (row) =>
-      row.type === ConnectionTypes.OPENAI &&
+      row.type === provider &&
       row.state === ConnectionStates.ACTIVE &&
-      matchesCombinedHost(row.host),
+      matchesCombinedHost(provider, row.host),
   );
-  if (!connection) {
+  if (!subscription && !connection) {
     return UNAVAILABLE;
   }
   const deps = await readDependencies(handle, target);
@@ -184,9 +204,14 @@ export async function prepareCombined(
   if (!comparison) {
     return UNAVAILABLE;
   }
+  const framingTokens = subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0;
   const meter = createWireMeter(
     policy.answerTokens + policy.reasoningTokens,
-    route,
+    {
+      enforcesInputLimit: true,
+      framingTokens,
+    },
+    selection,
   );
   // The frozen comparison uses neutral metadata. Neither private work nor discussion enters the prompt.
   const built = buildCombinedPacket(
@@ -203,18 +228,26 @@ export async function prepareCombined(
     return built;
   }
   const packet = built.value;
-  const usage = await readCombinedMeter(handle, target);
+  const usage = await readCombinedMeter(handle, { ...target, provider });
   const quote = quoteCombined(policy, {
     inputTokens: packet.inputTokens,
     update,
     meter: usage,
-    transport: route.transport,
+    transport,
   });
   if (!quote.ok) {
     return quote;
   }
   const { totalTokens: _total, ...budget } = quote.value;
-  const inputs = {
+  // Preserve the serialized route of existing requests across a rolling upgrade.
+  const wire = {
+    transport,
+    framingTokens,
+    enforcesInputLimit: true,
+    providerRouting: selection.providerRouting,
+  };
+  const configuration = JSON.stringify({ policy, route: wire });
+  const inputs: CombinedInputs = {
     ...deps,
     ...budget,
     update,
@@ -222,11 +255,14 @@ export async function prepareCombined(
     headSha: packet.headSha,
     mergeBaseSha: packet.mergeBaseSha,
     packetDigest: packet.digest,
-    configurationDigest: hash("sha256", JSON.stringify({ policy, route })),
+    configurationDigest: hash("sha256", configuration),
     promptDigest: COMBINED_PROMPT_SHA256,
     filterDigest: COMBINED_FILTER_SHA256,
     settingsRevision: String(reading.revision),
-    connectionId: connection.id,
+    route: policy.route,
   };
-  return { ok: true, value: { packet, inputs } };
+  if (connection) {
+    inputs.connectionId = connection.id;
+  }
+  return { ok: true, value: { packet, inputs, transport } };
 }

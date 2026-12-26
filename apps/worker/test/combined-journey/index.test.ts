@@ -1,6 +1,10 @@
+import { hash } from "node:crypto";
 import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
-import { dispatchCombined, readCombinedJob } from "persistence";
-import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
+import { dispatchCombined, finishCombined, readCombinedJob } from "persistence";
+import {
+  readCombinedPolicy,
+  COMBINED_SETTING_KEY,
+} from "brief-core/combined-policy";
 import { policy } from "./consts";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { CombinedAttemptStates } from "types/combined";
@@ -218,5 +222,91 @@ it.skipIf(!url)(
     expect(await drain()).toEqual([id]);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(await readAnswers()).toHaveLength(1);
+  },
+);
+
+it.skipIf(!url)(
+  "joins a pre-upgrade uncertain Astra request without spending again",
+  async () => {
+    const journey = await openJourney(url);
+    const effective = readCombinedPolicy(
+      policy,
+      policy.repositories[0]!.repoId,
+    );
+    const { route: _selected, ...inputs } = journey.inputs;
+    const configurationDigest = hash(
+      "sha256",
+      JSON.stringify({ policy: effective, route: OPENAI_COMBINED_ROUTE }),
+    );
+    const { id } = await journey.request({ ...inputs, configurationDigest });
+    const waiting = await readCombinedJob(journey.handle, id);
+    if (!waiting) {
+      throw new Error("Missing legacy attempt");
+    }
+    const runId = await dispatchCombined(
+      journey.handle,
+      waiting,
+      OPENAI_COMBINED_ROUTE.transport,
+    );
+    if (!runId) {
+      throw new Error("Missing legacy reservation");
+    }
+    await finishCombined(journey.handle, waiting, {
+      state: "uncertain",
+      runId,
+    });
+    expect(await journey.request()).toMatchObject({
+      id,
+      disposition: "joined",
+      state: "uncertain",
+    });
+    await journey.drain();
+    expect(journey.fetch).not.toHaveBeenCalled();
+    expect((await journey.readMeter()).instance.runs).toBe(1);
+  },
+);
+
+async function queueRoutedRequest() {
+  const providerRouting = { zdr: true, only: ["permitted"] };
+  const model = "openai/gpt-5.4";
+  const journey = await openJourney(url, {
+    provider: "openrouter",
+    model,
+    providerRouting,
+  });
+  const { id } = await journey.request();
+  return { journey, providerRouting, model, id };
+}
+it.skipIf(!url)(
+  "refuses changed OpenRouter restrictions after confirmation",
+  async () => {
+    const { journey, providerRouting, id } = await queueRoutedRequest();
+    providerRouting.only[0] = "different";
+    expect(await journey.drain()).toEqual([id]);
+    expect(journey.fetch).not.toHaveBeenCalled();
+    expect((await journey.readMeter()).instance.runs).toBe(0);
+  },
+);
+
+it.skipIf(!url)(
+  "keeps OpenRouter restrictions on the measured dispatch",
+  async () => {
+    const { journey, providerRouting, id, model } = await queueRoutedRequest();
+    expect(await journey.drain()).toEqual([id]);
+    expect(journey.fetch).toHaveBeenCalledTimes(1);
+    const body = journey.fetch.mock.calls[0]?.[1]?.body;
+    if (typeof body !== "string") {
+      throw new Error("Missing OpenRouter body");
+    }
+    expect(Buffer.byteLength(body)).toBe(journey.inputs.inputTokens);
+    expect(JSON.parse(body)).toMatchObject({
+      model,
+      provider: {
+        ...providerRouting,
+        require_parameters: true,
+        data_collection: "deny",
+        allow_fallbacks: false,
+      },
+    });
   },
 );

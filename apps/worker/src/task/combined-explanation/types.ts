@@ -1,3 +1,4 @@
+import type { sendCombinedSubscription } from "generators/combined-subscription";
 import type { CombinedAnswer } from "types/combined";
 import type { CombinedSource } from "brief-core/combined-evidence";
 import type {
@@ -27,12 +28,19 @@ export interface CombinedExplanationDeps {
     packet: string,
   ): Promise<Result<{ readonly runId: string }, unknown>>;
   validating(id: string, runId: string): Promise<boolean>;
+  openSubscription?(): Promise<
+    | (Omit<Parameters<typeof sendCombinedSubscription>[1], "isOutputSafe"> & {
+        secrets: readonly OutputSecret[];
+      })
+    | undefined
+  >;
   openConnection(
     id: string,
     connectionId: string,
   ): Promise<Result<CombinedConnection, unknown>>;
   /** Single attempt only, with no transport retries. */
   readonly fetch: typeof fetch;
+  readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
   /** Read with the original grant, enforcing the byte ceiling and signal before buffering. */
   readFile(
     id: string,

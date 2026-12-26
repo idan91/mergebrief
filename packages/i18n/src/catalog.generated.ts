@@ -15,8 +15,9 @@ export type Catalog = typeof en & {
       source: "{{reference}} · version {{version}} · observed {{date}}";
     };
     request: (typeof en)["combined"]["request"] & {
-      usage: "Up to {{input}} input tokens and {{output}} output tokens including reasoning.";
-      price: "Up to {{amount}} micros reserved.";
+      recipient: "{{provider}} receives the full comparison for {{model}} with {{effort}} effort.";
+      usage: "Estimated budget for this request is {{input}} input tokens and {{output}} output tokens including reasoning.";
+      price: "A request would reserve {{amount}} micros.";
     };
     status: (typeof en)["combined"]["status"] & {
       elapsed: "{{state}} · {{seconds}} s elapsed";
@@ -482,7 +483,7 @@ export type Catalog = typeof en & {
       failing_other: "{{count}} failing";
     };
     combined: (typeof en)["instance"]["combined"] & {
-      route: "OpenAI · {{model}} · medium effort";
+      summary: "Save the Combined policy for {{recipient}}";
       range: "Enter a whole number from {{min}} to {{max}}.";
       repositories: "Repositories ({{total}})";
       repo: "Repository {{id}}";

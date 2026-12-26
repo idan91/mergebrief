@@ -14,6 +14,8 @@ export {
   type CombinedRequest,
   type EffectiveCombinedPolicy,
 } from "./types";
+export { isSubscriptionProvider } from "./subscription";
+export { resolveCombinedTransport, isLegacyCombinedRoute } from "./transport";
 export { quoteCombined } from "./quote";
 
 function lower(value: number, override: number | undefined) {
@@ -93,6 +95,9 @@ function widens(
   }
   if (!next.initial && !next.updates) {
     return false;
+  }
+  if (JSON.stringify(previous.route) !== JSON.stringify(next.route)) {
+    return true;
   }
   if (next.allowUnpricedSubscription && !previous.allowUnpricedSubscription) {
     return true;

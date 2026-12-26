@@ -1,4 +1,6 @@
-import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
+import { readProviderRouting } from "generators/generator-settings";
+import type { GeneratorConfig } from "generators";
+import { Providers } from "types/generator-config";
 import { randomBytes } from "node:crypto";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
@@ -128,20 +130,26 @@ async function seedTarget(handle: AppDatabase) {
   };
 }
 
-async function seedAccess(handle: AppDatabase) {
+async function seedAccess(
+  handle: AppDatabase,
+  local?: GeneratorConfig & { model: string },
+) {
   const keyRef = "SETTINGS_KEY_V1";
   const keyProvider = createEnvKeyProvider({
     [keyRef]: randomBytes(32).toString("base64"),
   });
-  await seedConnection(handle, {
-    type: ConnectionTypes.OPENAI,
-    state: ConnectionStates.ACTIVE,
-    host: connection.host,
-    secret: connection.apiKey,
-    lastCheckAt: new Date(),
-    keyProvider,
-    keyRef,
-  });
+  const routed = local?.provider === Providers.OPENROUTER;
+  if (!local || routed) {
+    await seedConnection(handle, {
+      type: routed ? ConnectionTypes.OPENROUTER : ConnectionTypes.OPENAI,
+      state: ConnectionStates.ACTIVE,
+      host: routed ? "https://openrouter.ai" : connection.host,
+      secret: connection.apiKey,
+      lastCheckAt: new Date(),
+      keyProvider,
+      keyRef,
+    });
+  }
   const connections = createConnectionSource({
     store: createConnectionStore(handle),
     keyProvider,
@@ -190,17 +198,32 @@ async function drainQueue(connectionString: string, consume: ConsumeCombined) {
   return delivered;
 }
 
-async function seedJourney(handle: AppDatabase, connectionString: string) {
-  await setTestSettingValue(handle, COMBINED_SETTING_KEY, policy);
+async function seedJourney(
+  handle: AppDatabase,
+  connectionString: string,
+  local?: GeneratorConfig & { model: string },
+) {
+  const { tariff: _tariff, ...unpriced } = policy;
+  const route = local
+    ? {
+        provider: local.provider,
+        model: local.model,
+        effort: policy.route.effort,
+      }
+    : policy.route;
+  const routes = {
+    providers: Object.values(Providers),
+    providerRouting: readProviderRouting(local),
+  };
+  const settings =
+    local && local.provider !== Providers.OPENROUTER
+      ? { ...unpriced, route, allowUnpricedSubscription: true }
+      : { ...policy, route };
+  await setTestSettingValue(handle, COMBINED_SETTING_KEY, settings);
   const target = await seedTarget(handle);
-  const { caller, connections } = await seedAccess(handle);
+  const { caller, connections } = await seedAccess(handle, local);
   const reader = makeReader();
-  const prepared = await prepareCombined(
-    handle,
-    target,
-    reader,
-    OPENAI_COMBINED_ROUTE,
-  );
+  const prepared = await prepareCombined(handle, target, reader, routes);
   if (!prepared.ok) {
     throw new Error(prepared.error);
   }
@@ -209,8 +232,12 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
     consumerAvailable: true,
   });
   const history = createCombinedHistory(handle, ctx);
-  async function request() {
-    const result = await requests.request({ ...target, ...caller, inputs });
+  async function request(queued = inputs) {
+    const result = await requests.request({
+      ...target,
+      ...caller,
+      inputs: queued,
+    });
     if (!result.ok) {
       throw new Error(result.error);
     }
@@ -225,10 +252,16 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
   const authorize = vi.fn(
     async (): Promise<typeof reader | undefined> => reader,
   );
+  const warnings = captureLogger();
   const makeConsumer = () =>
     createCombinedConsumer({
       handle,
-      route: OPENAI_COMBINED_ROUTE,
+      route: routes,
+      subscription: {
+        file: local ?? policy.route,
+        logger: warnings.logger,
+        env: { PATH: "/usr/bin:/bin" },
+      },
       authorize,
       connections,
       fetch,
@@ -236,6 +269,7 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
   return {
     handle,
     request,
+    readLogs: warnings.readLines,
     authorize,
     inputs,
     addDiscussion: () =>
@@ -248,12 +282,7 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
         })),
       ),
     async requestFresh() {
-      const fresh = await prepareCombined(
-        handle,
-        target,
-        reader,
-        OPENAI_COMBINED_ROUTE,
-      );
+      const fresh = await prepareCombined(handle, target, reader, routes);
       if (!fresh.ok) {
         return fresh;
       }
@@ -265,15 +294,19 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
     },
     drain: () => drainQueue(connectionString, makeConsumer()),
     fetch,
-    replay: (id: bigint) => makeConsumer()(id),
-    readMeter: () => readCombinedMeter(handle, target),
+    replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
+    readMeter: () =>
+      readCombinedMeter(handle, { ...target, provider: route.provider }),
     readAnswers: () => history.results(target, async () => true),
   };
 }
 
 type Journey = Awaited<ReturnType<typeof seedJourney>>;
 
-export async function openJourney(url: string | undefined): Promise<Journey> {
+export async function openJourney(
+  url: string | undefined,
+  local?: GeneratorConfig & { model: string },
+): Promise<Journey> {
   if (!url) {
     throw new Error("Missing test Postgres URL");
   }
@@ -290,5 +323,5 @@ export async function openJourney(url: string | undefined): Promise<Journey> {
   }
   const handle = createDb(database.url);
   onTestFinished(() => closeDb(handle));
-  return seedJourney(handle, database.url);
+  return seedJourney(handle, database.url, local);
 }

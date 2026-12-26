@@ -1,3 +1,4 @@
+import { anthropic } from "./helpers";
 import { expect, it, vi } from "vitest";
 import { checkCombinedInput } from "../../src/combined";
 import { renderCombinedBody } from "../../src/combined/body";
@@ -83,3 +84,62 @@ it("bounds a stalled count even when the transport ignores cancellation", async 
   expect(await pending).toBe(false);
   expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
 }, 500);
+
+it("counts the entire Anthropic message on the pinned host", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(Response.json({ input_tokens: request.inputTokens }));
+  const deps = {
+    connection: { ...connection, host: "https://api.anthropic.com" },
+    fetch,
+  };
+  expect(await checkCombinedInput({ ...request, route: anthropic }, deps)).toBe(
+    true,
+  );
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    "https://api.anthropic.com/v1/messages/count_tokens",
+    {
+      method: "POST",
+      redirect: "error",
+      signal: expect.any(AbortSignal),
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": connection.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: expect.any(String),
+    },
+  );
+  const body = fetch.mock.calls[0]?.[1]?.body;
+  if (typeof body !== "string") {
+    throw new Error("Missing count body");
+  }
+  expect(JSON.parse(body)).toEqual({
+    model: anthropic.model,
+    messages: [{ role: "user", content: request.packet }],
+    output_config: { effort: "low" },
+    thinking: { type: "adaptive" },
+  });
+});
+
+it.each([
+  { input_tokens: request.inputTokens + 1 },
+  { input_tokens: 0 },
+  { input_tokens: 1.5 },
+  { input_tokens: 1, error: { message: "private" } },
+])(
+  "rejects unsafe Anthropic input counts without retrying %#",
+  async (body) => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(Response.json(body));
+    const deps = {
+      connection: { ...connection, host: "https://api.anthropic.com" },
+      fetch,
+    };
+    expect(
+      await checkCombinedInput({ ...request, route: anthropic }, deps),
+    ).toBe(false);
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);

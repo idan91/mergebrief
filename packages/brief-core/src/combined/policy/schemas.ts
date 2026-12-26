@@ -4,7 +4,6 @@ import {
   Providers,
 } from "types/generator-config";
 import { z } from "zod/v4";
-import { CombinedModels } from "types/combined";
 import { MAX_REPOSITORIES } from "./consts";
 
 const count = z.int().nonnegative();
@@ -16,9 +15,9 @@ const limits = z.strictObject({
   timeoutMs: positive.max(GeneratorKnobLimits.MAX_TIMEOUT_MS),
 });
 const route = z.strictObject({
-  provider: z.literal(Providers.OPENAI),
-  model: z.literal(CombinedModels.ASTRA),
-  effort: z.literal(Efforts.MEDIUM),
+  provider: z.enum(Providers),
+  model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/@+[\]-]{0,255}$/),
+  effort: z.enum(Efforts),
 });
 const tariff = z.strictObject({
   inputMicrosPerMillion: positive,

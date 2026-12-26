@@ -1,4 +1,5 @@
-import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
+import { Providers } from "types/generator-config";
+import type { CombinedRoute } from "persistence";
 import {
   baseSha,
   headSha,
@@ -45,7 +46,7 @@ const SPAN = `?base=${baseSha}&head=${headSha}`;
 
 async function openCombined(
   combined?: CombinedServices,
-  combinedRoute?: typeof OPENAI_COMBINED_ROUTE,
+  combinedRoute?: CombinedRoute,
 ) {
   const { handle } = harness;
   const provider = createKeyProvider();
@@ -199,18 +200,22 @@ it("keeps a pushed revision in history with its exact evidence", async () => {
   });
 });
 
-async function openVerified() {
-  const opened = await openCombined(undefined, OPENAI_COMBINED_ROUTE);
-  const { fake, provider } = opened;
-  await enableCombined(harness.handle);
-  await seedConnection(harness.handle, {
-    type: ConnectionTypes.OPENAI,
-    state: ConnectionStates.ACTIVE,
-    host: "https://api.openai.com",
-    secret: "fixture",
-    keyProvider: provider,
-    keyRef: KEY_REF,
+async function openVerified(subscription = false) {
+  const opened = await openCombined(undefined, {
+    providers: Object.values(Providers),
   });
+  const { fake, provider } = opened;
+  await enableCombined(harness.handle, true, subscription);
+  if (!subscription) {
+    await seedConnection(harness.handle, {
+      type: ConnectionTypes.OPENAI,
+      state: ConnectionStates.ACTIVE,
+      host: "https://api.openai.com",
+      secret: "fixture",
+      keyProvider: provider,
+      keyRef: KEY_REF,
+    });
+  }
   const facts = { repoId: REPO_ID };
   arrangeFakePullRequest(fake, {
     ...facts,
@@ -249,9 +254,34 @@ it("quotes a checked comparison without queuing a run or revealing source", asyn
     inputTokens: expect.any(Number),
     maxOutputTokens: 4000,
     reservedMicros: expect.any(Number),
+    route: { provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
   });
   expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(1);
   expect(await harness.raw("select id from combined_attempt", [])).toEqual([]);
+});
+
+it("quotes a host subscription without an API key or token prices", async () => {
+  const { get, post } = await openVerified(true);
+  const response = await get("/estimate");
+  const estimate = await response.json();
+  expect(estimate).toMatchObject({
+    available: true,
+    route: {
+      provider: "claude-code",
+      model: "claude-opus-5-5",
+      effort: "medium",
+    },
+  });
+  expect(estimate).not.toHaveProperty("reservedMicros");
+  const quoteId = await getEstimate(get);
+  const confirmed = await post({ quoteId });
+  expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
+  await enableCombined(harness.handle);
+  const changed = await post({ quoteId });
+  expect(changed.status).toBe(409);
+  expect(await harness.raw("select id from combined_attempt", [])).toHaveLength(
+    1,
+  );
 });
 
 async function getEstimate(

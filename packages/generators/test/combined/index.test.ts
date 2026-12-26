@@ -1,7 +1,12 @@
+import { anthropic } from "./helpers";
 import { expect, it, vi } from "vitest";
-import { renderCombinedBody } from "../../src/combined/body";
+import {
+  matchesCombinedOrigin,
+  renderCombinedBody,
+} from "../../src/combined/body";
 import {
   sendCombinedAttempt,
+  checkCombinedInput,
   CombinedFailureReasons,
   CombinedDispatches,
   type CombinedUsage,
@@ -354,3 +359,369 @@ it.each(["secret", "guard failure", "key echo"])(
     expect(deps.fetch).toHaveBeenCalledOnce();
   },
 );
+
+it("counts and sends the selected OpenAI model at the quoted effort", async () => {
+  const route = {
+    provider: "openai",
+    model: "gpt-5.4",
+    effort: "high",
+  } as const;
+  const reasoning = { effort: route.effort };
+  const deps = stubTransport({ ...response, model: route.model, reasoning });
+  deps.fetch.mockResolvedValueOnce(
+    Response.json({
+      object: "response.input_tokens",
+      input_tokens: request.inputTokens,
+    }),
+  );
+  const attempt = { ...request, route };
+  expect(await checkCombinedInput(attempt, deps)).toBe(true);
+  expect(await sendCombinedAttempt(attempt, deps)).toEqual({
+    ok: true,
+    value: { text: answer, usage },
+  });
+  expect(deps.fetch).toHaveBeenCalledTimes(2);
+  for (const [, init] of deps.fetch.mock.calls) {
+    const body = init?.body;
+    if (typeof body !== "string") {
+      throw new Error("Missing request body");
+    }
+    expect(JSON.parse(body)).toMatchObject({
+      model: route.model,
+      reasoning,
+      input: packet,
+      truncation: "disabled",
+    });
+  }
+  expect(deps.fetch.mock.calls[1]?.[1]?.body).toBe(
+    renderCombinedBody(packet, maxOutputTokens, route),
+  );
+});
+
+const anthropicResponse = {
+  model: anthropic.model,
+  type: "message",
+  role: "assistant",
+  stop_reason: "end_turn",
+  content: [
+    { type: "thinking", thinking: "private" },
+    { type: "text", text: answer },
+  ],
+  usage: {
+    input_tokens: 470,
+    cache_creation_input_tokens: 20,
+    cache_read_input_tokens: 10,
+    output_tokens: 200,
+    output_tokens_details: { thinking_tokens: 150 },
+  },
+};
+
+it("caps Anthropic thinking and text together and counts cached input", async () => {
+  const deps = stubTransport(anthropicResponse);
+  deps.connection = { ...connection, host: "https://api.anthropic.com" };
+  const result = await sendCombinedAttempt(
+    { ...request, route: anthropic },
+    deps,
+  );
+  expect(result).toEqual({
+    ok: true,
+    value: {
+      text: answer,
+      usage,
+    },
+  });
+  const body = renderCombinedBody(packet, maxOutputTokens, anthropic);
+  expect(JSON.parse(body)).toEqual({
+    model: anthropic.model,
+    messages: [{ role: "user", content: packet }],
+    output_config: { effort: "low" },
+    thinking: { type: "adaptive" },
+    max_tokens: 200,
+    stream: false,
+  });
+  expect(deps.fetch).toHaveBeenCalledExactlyOnceWith(
+    "https://api.anthropic.com/v1/messages",
+    {
+      method: "POST",
+      redirect: "error",
+      signal: expect.any(AbortSignal),
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": connection.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body,
+    },
+  );
+  expect(deps.isOutputSafe).toHaveBeenCalledExactlyOnceWith(answer);
+});
+
+const openRouter = {
+  provider: "openrouter",
+  model: "openai/gpt-5.4",
+  effort: "high",
+} as const;
+const routerMessage = {
+  role: "assistant",
+  content: answer,
+  reasoning: "private",
+};
+const routerResponse = {
+  model: openRouter.model,
+  choices: [{ finish_reason: "stop", message: routerMessage }],
+  usage: {
+    prompt_tokens: 500,
+    completion_tokens: 200,
+    total_tokens: 700,
+    completion_tokens_details: { reasoning_tokens: 150 },
+  },
+};
+
+it("checks OpenRouter locally and disables fallback and transforms", async () => {
+  const deps = stubTransport(routerResponse);
+  deps.connection = { ...connection, host: "https://openrouter.ai" };
+  const body = renderCombinedBody(packet, maxOutputTokens, openRouter);
+  const inputTokens = Buffer.byteLength(body);
+  const attempt = { ...request, route: openRouter, inputTokens };
+  expect(await checkCombinedInput(attempt, deps)).toBe(true);
+  expect(
+    await checkCombinedInput(
+      { ...attempt, inputTokens: inputTokens - 1 },
+      deps,
+    ),
+  ).toBe(false);
+  expect(deps.fetch).not.toHaveBeenCalled();
+  expect(JSON.parse(body)).toEqual({
+    model: openRouter.model,
+    messages: [{ role: "user", content: packet }],
+    reasoning: { effort: "high" },
+    max_tokens: 200,
+    stream: false,
+    transforms: [],
+    plugins: [],
+    provider: {
+      allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: "deny",
+    },
+  });
+  const result = await sendCombinedAttempt(
+    { ...request, route: openRouter },
+    deps,
+  );
+  expect(deps.fetch).toHaveBeenCalledExactlyOnceWith(
+    "https://openrouter.ai/api/v1/chat/completions",
+    {
+      method: "POST",
+      redirect: "error",
+      signal: expect.any(AbortSignal),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer synthetic-key",
+      },
+      body,
+    },
+  );
+  expect(result).toEqual({ ok: true, value: { text: answer, usage } });
+  expect(deps.isOutputSafe).toHaveBeenCalledExactlyOnceWith(answer);
+});
+
+it.each([
+  { route: anthropic, host: connection.host },
+  { route: openRouter, host: "https://api.anthropic.com" },
+  { route: openRouter, host: "https://openrouter.ai.invalid" },
+  { route: anthropic, host: "https://api.anthropic.com:8080" },
+  { route: anthropic, host: "http://api.anthropic.com" },
+  {
+    route: { ...openRouter, provider: "openai" as const },
+    host: "https://openrouter.ai",
+  },
+  {
+    route: { ...openRouter, provider: "codex" as const },
+    host: connection.host,
+  },
+])(
+  "rejects a Connection for a different origin before either POST %#",
+  async ({ route, host }) => {
+    const deps = stubTransport();
+    deps.connection = { ...connection, host };
+    const attempt = { ...request, route };
+    expect(matchesCombinedOrigin(route.provider, host)).toBe(false);
+    expect(await checkCombinedInput(attempt, deps)).toBe(false);
+    expect(await sendCombinedAttempt(attempt, deps)).toMatchObject({
+      ok: false,
+      error: { dispatch: "not-sent" },
+    });
+    expect(deps.fetch).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  { model: "different" },
+  { stop_reason: "max_tokens" },
+  { stop_reason: "refusal" },
+  { content: [{ type: "tool_use" }, { type: "text", text: answer }] },
+])(
+  "rejects a substituted or unfinished Anthropic answer %#",
+  async (override) => {
+    const deps = stubTransport({ ...anthropicResponse, ...override });
+    deps.connection = { ...connection, host: "https://api.anthropic.com" };
+    const result = await sendCombinedAttempt(
+      { ...request, route: anthropic },
+      deps,
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: { reason: "invalid-response", dispatch: "terminal", usage },
+    });
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(deps.isOutputSafe).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  { model: "different" },
+  { choices: [{ finish_reason: "length", message: routerMessage }] },
+  {
+    choices: [
+      {
+        finish_reason: "stop",
+        message: { ...routerMessage, tool_calls: [{}] },
+      },
+    ],
+  },
+  {
+    choices: [
+      {
+        finish_reason: "stop",
+        message: { ...routerMessage, refusal: "private" },
+      },
+    ],
+  },
+])(
+  "rejects a substituted or unfinished OpenRouter answer %#",
+  async (override) => {
+    const deps = stubTransport({ ...routerResponse, ...override });
+    deps.connection = { ...connection, host: "https://openrouter.ai" };
+    const result = await sendCombinedAttempt(
+      { ...request, route: openRouter },
+      deps,
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: { reason: "invalid-response", dispatch: "terminal", usage },
+    });
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(deps.isOutputSafe).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  { route: openRouter, host: "https://openrouter.ai", body: routerResponse },
+  {
+    route: anthropic,
+    host: "https://api.anthropic.com",
+    body: anthropicResponse,
+  },
+])(
+  "withholds $route.provider answers past the quoted limits",
+  async ({ route, host, body }) => {
+    for (const limit of [{ inputTokens: 499 }, { maxOutputTokens: 199 }]) {
+      const deps = stubTransport(body);
+      deps.connection = { ...connection, host };
+      const result = await sendCombinedAttempt(
+        { ...request, route, ...limit },
+        deps,
+      );
+      expect(result).toEqual({
+        ok: false,
+        error: { reason: "limit-exceeded", dispatch: "terminal", usage },
+      });
+      expect(deps.isOutputSafe).not.toHaveBeenCalled();
+    }
+  },
+);
+
+it.each([
+  "",
+  "a\nb",
+  "openai/gpt-5.4:online",
+  "openrouter/auto",
+  "openrouter/free",
+  "@preset/test",
+])(
+  "refuses invalid model ids and implicit tools or routing %#",
+  async (model) => {
+    const deps = stubTransport();
+    deps.connection = { ...connection, host: "https://openrouter.ai" };
+    const attempt = { ...request, route: { ...openRouter, model } };
+    expect(await checkCombinedInput(attempt, deps)).toBe(false);
+    expect(await sendCombinedAttempt(attempt, deps)).toEqual({
+      ok: false,
+      error: { reason: "invalid-request", dispatch: "not-sent" },
+    });
+    expect(deps.fetch).not.toHaveBeenCalled();
+  },
+);
+
+it("does not send an OpenRouter body that exceeds its allowance", async () => {
+  const deps = stubTransport(routerResponse);
+  deps.connection = { ...connection, host: "https://openrouter.ai" };
+  const body = renderCombinedBody(packet, maxOutputTokens, openRouter);
+  const attempt = {
+    ...request,
+    route: openRouter,
+    inputTokens: Buffer.byteLength(body) - 1,
+  };
+  expect(await sendCombinedAttempt(attempt, deps)).toEqual({
+    ok: false,
+    error: { reason: "limit-exceeded", dispatch: "not-sent" },
+  });
+  expect(deps.fetch).not.toHaveBeenCalled();
+});
+
+it("measures and sends restricted OpenRouter requests", async () => {
+  const deps = stubTransport({
+    ...routerResponse,
+    usage: { prompt_tokens: 100, completion_tokens: 200 },
+  });
+  deps.connection = { ...connection, host: "https://openrouter.ai" };
+  const providerRouting = {
+    zdr: true,
+    only: ["allowed"],
+    data_collection: "allow",
+    require_parameters: false,
+    allow_fallbacks: true,
+  };
+  const route = { ...openRouter, providerRouting };
+  const body = renderCombinedBody(packet, maxOutputTokens, route);
+  expect(JSON.parse(body).provider).toEqual({
+    zdr: true,
+    only: ["allowed"],
+    data_collection: "deny",
+    require_parameters: true,
+    allow_fallbacks: false,
+  });
+  const inputTokens = Buffer.byteLength(body);
+  const attempt = { ...request, route, inputTokens };
+  expect(
+    await checkCombinedInput(
+      { ...attempt, inputTokens: inputTokens - 1 },
+      deps,
+    ),
+  ).toBe(false);
+  expect(await checkCombinedInput(attempt, deps)).toBe(true);
+  expect((await sendCombinedAttempt(attempt, deps)).ok).toBe(true);
+  expect(deps.fetch.mock.calls[0]?.[1]?.body).toBe(body);
+});
+
+it("rejects unknown OpenRouter restrictions before sending any comparison", async () => {
+  const deps = stubTransport(routerResponse);
+  deps.connection = { ...connection, host: "https://openrouter.ai" };
+  const route = { ...openRouter, providerRouting: { unknown: true } };
+  expect(await checkCombinedInput({ ...request, route }, deps)).toBe(false);
+  expect((await sendCombinedAttempt({ ...request, route }, deps)).ok).toBe(
+    false,
+  );
+  expect(deps.fetch).not.toHaveBeenCalled();
+});

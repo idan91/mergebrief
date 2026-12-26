@@ -18,7 +18,8 @@ interface Submission {
 export function useCombinedRequest(props: CombinedReaderProps) {
   const { t } = useTranslation();
   const { scope, view, announce, readOnly, refreshing } = props;
-  const { estimate, quote, usage, price, notice } = useCombinedQuote(props);
+  const { estimate, quote, recipient, limitation, usage, price, notice } =
+    useCombinedQuote(props);
   const lock = useRef(false);
   const [dismissed, setDismissed] = useState<string>();
   const submission = useMutation({
@@ -86,6 +87,8 @@ export function useCombinedRequest(props: CombinedReaderProps) {
     denied,
     allowed,
     blocked,
+    recipient,
+    limitation,
     usage,
     price,
     check,

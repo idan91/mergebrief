@@ -6,6 +6,7 @@ import {
 } from "brief-core/combined-answer";
 import type { CombinedPolicy } from "brief-core/combined-policy";
 import type { CombinedResult } from "contract";
+import { Providers, Efforts } from "types/generator-config";
 import { DiffSides } from "types/comments";
 import {
   PassageKinds,
@@ -17,6 +18,11 @@ import { DISABLED_POLICY } from "../../src/features/settings/components/Instance
 import { FIXTURE_BASE_SHA, FIXTURE_REV2_HEAD } from "./ids";
 import patches from "./briefs/mergebrief-e2e-fixture-1_2_22222222.diffs.json" with { type: "json" };
 
+const ROUTE = {
+  provider: Providers.ANTHROPIC,
+  model: "claude-sonnet-4-5",
+  effort: Efforts.MEDIUM,
+};
 const HEADER = "apps/web/src/features/brief/components/Header/Header.tsx";
 const TITLE_LINE = 75;
 type SavedResult = Omit<
@@ -79,6 +85,7 @@ export const TITLE_OUTCOME = {
 export function buildDisplayPolicy(repoId: number): CombinedPolicy {
   return {
     ...DISABLED_POLICY,
+    route: ROUTE,
     display: true,
     initial: false,
     updates: false,
@@ -98,10 +105,10 @@ export function buildSavedResult(): SavedResult {
     observedAt: new Date().toISOString(),
   };
   return {
-    ...DISABLED_POLICY.route,
+    ...ROUTE,
     mergeBaseSha: FIXTURE_BASE_SHA,
     packetDigest: hashText(DIFF),
-    configurationDigest: hashText(JSON.stringify(DISABLED_POLICY.route)),
+    configurationDigest: hashText(JSON.stringify(ROUTE)),
     promptDigest: COMBINED_PROMPT_SHA256,
     filterDigest: COMBINED_FILTER_SHA256,
     sources: [source],

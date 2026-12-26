@@ -1,3 +1,4 @@
+import type { Mutable } from "types/utils";
 import type { CombinedEstimateResponse } from "contract";
 import type { PullRequestAccess } from "../../../../access/types";
 import type { BriefQuery } from "../reads/schemas";
@@ -25,13 +26,19 @@ export async function estimateCombined(
   }
   const { quoteId, expiresAt, inputTokens, maxOutputTokens, reservedMicros } =
     quote;
-  const response = {
+  const response: Mutable<
+    Extract<CombinedEstimateResponse, { available: true }>
+  > = {
     available: true as const,
     quoteId,
     expiresAt,
     inputTokens,
     maxOutputTokens,
   };
+  if (quote.route) {
+    const { provider, model, effort } = quote.route;
+    response.route = { provider, model, effort };
+  }
   if (reservedMicros === undefined) {
     return response;
   }
