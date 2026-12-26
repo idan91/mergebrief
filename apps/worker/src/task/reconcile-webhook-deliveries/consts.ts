@@ -1,10 +1,15 @@
+import { buildScheduledJobCrontab } from "../scheduled-job-crontab";
+
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 
 export const RECONCILE_WEBHOOK_DELIVERIES_TASK = "reconcile-webhook-deliveries";
 
 /** Every 15 minutes, away from the sweeps' minutes. */
-export const RECONCILE_WEBHOOK_DELIVERIES_CRONTAB = `7,22,37,52 * * * * ${RECONCILE_WEBHOOK_DELIVERIES_TASK}`;
+export const RECONCILE_WEBHOOK_DELIVERIES_CRONTAB = buildScheduledJobCrontab(
+  "7,22,37,52 * * * *",
+  RECONCILE_WEBHOOK_DELIVERIES_TASK,
+);
 
 /** How far back a tick reads. Stateless: the worker is down in the outages that matter. */
 export const LOOK_BACK_MS = 72 * HOUR_MS;
