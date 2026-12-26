@@ -11,7 +11,7 @@
   "scripts": {
     "generate:types": "node scripts/generate-catalog-types.mjs",
     "generate:types:check": "node scripts/generate-catalog-types.mjs --check",
-    "typecheck": "pnpm generate:types:check && tsc --noEmit",
+    "typecheck": "pnpm generate:types:check && node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "pnpm generate:types:check && vitest run --coverage"
   },
   "dependencies": {
