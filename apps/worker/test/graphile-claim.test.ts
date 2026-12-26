@@ -8,6 +8,7 @@ import {
   makeWorkerUtils,
   runMigrations,
   runOnce,
+  runTaskListOnce,
   type Task,
   type TaskList,
   type WorkerUtils,
@@ -291,6 +292,9 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
     );
     const claimed: unknown[] = [];
+    const taskList = buildRecordingTaskList((payload) => {
+      claimed.push(payload);
+    });
     try {
       const triggered = await createIngestRoutines(
         handle,
@@ -307,6 +311,18 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       });
       const pullRequestId = triggered.pullRequest.id;
       const holder = `worker-${installationId}`;
+      async function countClaims(): Promise<number> {
+        await utils.withPgClient(
+          (client) =>
+            runTaskListOnce(
+              { logger: SILENT_GRAPHILE_LOGGER },
+              taskList,
+              client,
+            ).promise,
+        );
+        const ids = listClaimedPullRequests(claimed);
+        return ids.filter((id) => id === String(pullRequestId)).length;
+      }
       await updateGenerateJob(
         utils,
         pullRequestId,
@@ -314,25 +330,25 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       );
 
       await requeueStrandedHeads(handle);
-      await runOnce({
-        connectionString: url,
-        logger: SILENT_GRAPHILE_LOGGER,
-        taskList: buildRecordingTaskList((payload) => {
-          claimed.push(payload);
-        }),
-      });
-
-      const ours = listClaimedPullRequests(claimed).filter(
-        (id) => id === String(pullRequestId),
-      );
-      expect(ours).toHaveLength(1);
-      const held = await utils.withPgClient((client) =>
-        client.query(
-          "select attempts = max_attempts as spent from graphile_worker.jobs where locked_by = $1",
+      expect(await countClaims()).toBe(1);
+      const jobs = "graphile_worker._private_jobs";
+      const aged = await utils.withPgClient((client) =>
+        client.query<{ id: string }>(
+          `update ${jobs} set locked_at = now() - interval '5 hours' where locked_by = $1 returning id`,
           [holder],
         ),
       );
-      expect(held.rows).toEqual([{ spent: true }]);
+      expect(aged.rows).toHaveLength(1);
+
+      // graphile frees a lock after four hours: the old job must not run then.
+      expect(await countClaims()).toBe(1);
+      const freed = await utils.withPgClient((client) =>
+        client.query(
+          `select locked_by, attempts = max_attempts as spent from ${jobs} where id = $1`,
+          [aged.rows[0]?.id],
+        ),
+      );
+      expect(freed.rows).toEqual([{ locked_by: null, spent: true }]);
     } finally {
       await utils.release();
       await closeDb(handle);
