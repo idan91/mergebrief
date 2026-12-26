@@ -87,6 +87,7 @@ function buildFixtureAddress(overrides: BriefViewOverrides): BriefAddress {
 function buildFixtureReview(overrides: BriefViewOverrides): ReviewCapability {
   return {
     submitReview: overrides.submitReview,
+    previewReview: overrides.previewReview,
     readOnly: overrides.readOnly,
     staleHead: overrides.staleHead ?? false,
     ownDraft: overrides.ownDraft,

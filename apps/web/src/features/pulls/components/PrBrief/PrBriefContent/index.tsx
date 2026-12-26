@@ -35,6 +35,7 @@ import {
   type ChunkLayoutState,
   type LivePrState,
 } from "@web/features/brief/model";
+import { useViewerId } from "@web/features/account";
 import { createSessionWrites } from "@web/features/review/session";
 import type { ThreadRevisionJump } from "@web/features/conversation";
 import type { Span } from "../../../utils/briefRouteState";
@@ -142,10 +143,18 @@ export function PrBriefContent({
   // Every later read reaches the Brief's store through `sessionReads`, which
   // the store's subscription keys on, so its identity holds per span.
   const queryClient = useQueryClient();
+  const viewerId = useViewerId();
   const sessionReads = useMemo(
     () =>
-      createSessionReads(queryClient, repoId, prNumber, span.base, span.head),
-    [prNumber, queryClient, repoId, span.base, span.head],
+      createSessionReads(
+        queryClient,
+        repoId,
+        prNumber,
+        span.base,
+        span.head,
+        viewerId,
+      ),
+    [prNumber, queryClient, repoId, span.base, span.head, viewerId],
   );
   const session = useQuery(
     buildSessionQueryOptions(
@@ -153,6 +162,7 @@ export function PrBriefContent({
       prNumber,
       span.base,
       span.head,
+      viewerId,
       sessionReads,
     ),
   );
@@ -196,6 +206,7 @@ export function PrBriefContent({
     lastReviewDisabledReason,
     previousBriefDisabledReason,
     submitAction,
+    previewAction,
     conversationPlan,
     ownDraft,
   } = usePrBriefPlans({ repoId, prNumber, span, meta, timeline, revisionJump });
@@ -321,6 +332,7 @@ export function PrBriefContent({
   // only an absent one closes the screen.
   const review = buildPrReview({
     submitReview: submitAction,
+    previewReview: previewAction,
     readOnly,
     postingDisabled,
     staleHead: staleHead === true,

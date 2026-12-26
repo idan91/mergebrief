@@ -377,6 +377,7 @@ export type Catalog = typeof en & {
     };
     submit: (typeof en)["review"]["submit"] & {
       chunkLocation: "{{path}} · Chunk {{number}}";
+      reviewLink: "GitHub review #{{id}}";
     };
     comment: (typeof en)["review"]["comment"] & {
       anchorCross: "{{start}} → {{end}}";

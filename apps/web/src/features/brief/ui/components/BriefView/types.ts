@@ -1,3 +1,5 @@
+import type { PreviewReviewResponse } from "contract";
+import type { PreviewReviewAction } from "@web/features/review/publication";
 import type { LineRange } from "brief-core/types";
 import type { TranslationKey } from "i18n";
 import type { TFunction } from "i18next";
@@ -260,6 +262,7 @@ export interface PullRequestContext {
 export interface ReviewCapability {
   /** Absent leaves Submit a local mockup. */
   submitReview?: SubmitReviewAction | undefined;
+  previewReview?: PreviewReviewAction | undefined;
   /** Base drift: anchors can land wrong, so nothing is written. */
   readOnly?: { reason: string } | undefined;
   /** Session writes stay open while everything that posts to GitHub is off. */
@@ -587,7 +590,7 @@ export interface ReviewCommands {
   markReady: UseMarkReadyFlowValue;
   intentBarRef: RefObject<IntentBarHandle | null>;
   posture: ReviewPosture;
-  submitFromModal: () => void;
+  submitFromModal: (preview?: PreviewReviewResponse) => void;
   jumpToSubmitItem: (item: Pick<UnresolvedItem, "targetId">) => void;
   markViewedFromShortcut: (chunkId: string) => void;
 }

@@ -6,6 +6,7 @@
 // creates the session and copies the carried work in one transaction. And a
 // frozen session refuses every write with `pr-changed-since-read`.
 import {
+  EXPECTED_VIEWER_HEADER,
   ProductActionIds,
   ProductQueryIds,
   type CreateDraftCommentResponse,
@@ -28,7 +29,7 @@ import { deleteDraftComment } from "./delete-draft-comment";
 import { dismissRisk } from "./dismiss-risk";
 import { shapeDraftAnchor, shapeNewDraft } from "./logic/draft-write";
 import { throwSessionFailure } from "./logic/wire-failures";
-import { parseSpanQuery } from "./logic/write-seam";
+import { checkReviewer, parseSpanQuery } from "./logic/write-seam";
 import { markChunkRead } from "./mark-chunk-read";
 import { markChunkUnread } from "./mark-chunk-unread";
 import { readPlans, setPlan, clearPlan } from "./review-plans";
@@ -69,6 +70,11 @@ function createReadSessionHandler(
   deps: AuthRouteDeps,
 ): Handler<PullRequestEnv> {
   return async (c) => {
+    // Older clients do not send a viewer. A bound read must never seed
+    // another account's cache when its cookie changes during navigation.
+    if (c.req.header(EXPECTED_VIEWER_HEADER) !== undefined) {
+      checkReviewer(c);
+    }
     const span = parseSpanQuery(c);
     if (span === undefined) {
       throw new BadRequest();

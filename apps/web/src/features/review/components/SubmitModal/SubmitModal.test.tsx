@@ -36,6 +36,7 @@ const ROW_STYLESHEET = join(
 function receipt(): Receipt {
   return {
     subject: { repo: "octo/hello", number: 7, sha: "a".repeat(40) },
+    readMarks: [],
     progress: { reviewedChunks: 1, chunkTotal: 1, flagTotal: 0 },
     counts: { addressed: 0, dismissed: 0, open: 0 },
     addressed: [],
@@ -113,6 +114,120 @@ function ackCheckbox() {
 }
 
 describe("SubmitModal views", () => {
+  it("shows the exact private-by-default preview before sending only its id", async () => {
+    const previewReview = vi.fn().mockResolvedValue({
+      ok: true,
+      value: {
+        previewId: "one",
+        account: "sam",
+        head: "a".repeat(40),
+        outcome: "comment",
+        body: "checked\n\n---\n\nSubmitted with MergeBrief",
+        fallbackBody: "Checked with inline feedback",
+        comments: [
+          {
+            startSide: "old",
+            filePath: "app.ts",
+            side: "new",
+            startLine: 2,
+            endLine: 4,
+            body: "handle empty input",
+          },
+        ],
+      },
+    });
+    const { submit } = renderModal({ previewReview });
+    const field = screen.getByRole("textbox", { name: /review comment/i });
+    fireEvent.change(field, { target: { value: "checked" } });
+    expect(screen.queryByRole("button", { name: "Submit review" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+    expect(await screen.findByText("@sam")).toBeTruthy();
+    expect(screen.getByText("a".repeat(40))).toBeTruthy();
+    expect(screen.getByText(/Submitted with MergeBrief/).textContent).toBe(
+      "checked\n\n---\n\nSubmitted with MergeBrief",
+    );
+    expect(screen.getByText("handle empty input")).toBeTruthy();
+    expect(screen.getByText(/app.ts/).textContent).toContain("-2-+4");
+    expect(screen.getByText("Checked with inline feedback")).toBeTruthy();
+    expect(previewReview).toHaveBeenCalledWith({
+      outcome: "comment",
+      body: "checked",
+      includeReceipt: false,
+    });
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(submitButton());
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ previewId: "one" }),
+    );
+  });
+
+  it("requires a fresh preview after opting out and resets on reopen", async () => {
+    const previewReview = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        value: {
+          previewId: "first",
+          account: "sam",
+          head: "a",
+          outcome: "comment",
+          body: "counts shared",
+          comments: [],
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        value: {
+          previewId: "second",
+          account: "sam",
+          head: "a",
+          outcome: "comment",
+          body: "Submitted with MergeBrief",
+          comments: [],
+        },
+      });
+    const { rerender, submit } = renderModal({ previewReview });
+    const consent = () =>
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "Include Receipt on GitHub",
+      });
+    const preview = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+    expect(consent().checked).toBe(false);
+    fireEvent.click(consent());
+    preview();
+    expect(await screen.findByText("counts shared")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "GitHub review preview" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(consent());
+    preview();
+    expect(await screen.findByText("Submitted with MergeBrief")).toBeTruthy();
+    expect(screen.queryByText("counts shared")).toBeNull();
+    expect(
+      previewReview.mock.calls.map(([body]) => body.includeReceipt),
+    ).toEqual([true, false]);
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(consent());
+    rerender({ open: false, previewReview });
+    rerender({ open: true, previewReview });
+    expect(consent().checked).toBe(false);
+  });
+  it("keeps confirmation unavailable after an orphaned draft refusal", async () => {
+    const previewReview = vi
+      .fn()
+      .mockResolvedValue({ ok: false, error: { kind: "orphaned-draft" } });
+    const { submit } = renderModal({ previewReview });
+    fireEvent.click(screen.getByRole("button", { name: "Preview review" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Re-place or delete",
+    );
+    expect(screen.queryByRole("button", { name: "Submit review" })).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("defaults to the verdict view: picker, comment field, submit", () => {
     renderModal();
     expect(screen.getByRole("radio", { name: "Comment" })).toBeTruthy();
@@ -175,7 +290,7 @@ describe("SubmitModal views", () => {
 
     expect(
       screen.getByText(
-        "Your review as it stands at submit. This receipt is not posted to GitHub; its counts go on the signature line in your review.",
+        "This Receipt is private. Only the counts can be shared, and only when you choose to include them.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/only the one-line signature/i)).toBeNull();

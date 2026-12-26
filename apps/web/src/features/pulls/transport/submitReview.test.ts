@@ -1,7 +1,13 @@
 // Submit mutation behavior: expected failure statuses map to typed result kinds
 // the submit flow renders (fail-closed reload copy, clean re-login, upstream
 // rejection); a malformed 2xx or a network throw reads as indeterminate.
-import type { SubmitReviewBody, SubmitReviewResponse } from "contract";
+import type { previewReviewSchema } from "@web/features/review/publication";
+import {
+  EXPECTED_VIEWER_HEADER,
+  type PreviewReviewResponse,
+  type ConfirmReviewBody,
+  type SubmitReviewResponse,
+} from "contract";
 import type { Equals } from "types/utils";
 import { describe, expect, it, vi } from "vitest";
 import type { z } from "zod/v4";
@@ -15,11 +21,15 @@ vi.mock("../../../data/apiFetch", async (importOriginal) => {
 
 import { apiFetch } from "../../../data/apiFetch";
 import type { SubmitReviewResult } from "@web/features/review/utils";
-import { submitReview, type submittedReviewSchema } from "./submitReview";
+import {
+  previewReview,
+  submitReview,
+  type submittedReviewSchema,
+} from "./submitReview";
 
 const apiFetchMock = vi.mocked(apiFetch);
 
-const SPAN = { base: "b".repeat(40), head: "c".repeat(40) };
+const SPAN = { viewerId: "101", base: "b".repeat(40), head: "c".repeat(40) };
 true satisfies Equals<
   z.output<typeof submittedReviewSchema>,
   Extract<SubmitReviewResult, { kind: "submitted" }>
@@ -34,9 +44,12 @@ true satisfies Equals<
   never
 >;
 
-const PAYLOAD: SubmitReviewBody = {
-  outcome: "approve",
-  body: "Reviewed with MergeBrief — signature",
+true satisfies Equals<
+  z.output<typeof previewReviewSchema>,
+  PreviewReviewResponse
+>;
+const PAYLOAD: ConfirmReviewBody = {
+  previewId: "approved",
 };
 
 function run(): ReturnType<typeof submitReview> {
@@ -44,6 +57,65 @@ function run(): ReturnType<typeof submitReview> {
 }
 
 describe("submitReview", () => {
+  it("previews only reviewer input on the rendered span", async () => {
+    const body = {
+      outcome: "approve",
+      body: "ok",
+      includeReceipt: false,
+    } as const;
+    const preview = {
+      previewId: "one",
+      account: "sam",
+      outcome: "approve",
+      head: SPAN.head,
+      body: "ok\n\n---\n\nSubmitted with MergeBrief",
+      fallbackBody: "fallback words",
+      comments: [
+        {
+          filePath: "two.ts",
+          body: "check",
+          startLine: 3,
+          endLine: 4,
+          side: "new",
+          startSide: "old",
+        },
+      ],
+    };
+    apiFetchMock.mockResolvedValue(Response.json(preview));
+    await expect(previewReview("424242", 7, SPAN, body)).resolves.toEqual({
+      ok: true,
+      value: preview,
+    });
+    expect(apiFetchMock).toHaveBeenCalledWith(
+      `/api/repos/424242/pulls/7/review/preview?base=${SPAN.base}&head=${SPAN.head}`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: expect.objectContaining({
+          [EXPECTED_VIEWER_HEADER]: SPAN.viewerId,
+        }),
+      }),
+    );
+  });
+
+  it("refuses a preview for another head without publishing", async () => {
+    apiFetchMock.mockClear();
+    apiFetchMock.mockResolvedValue(
+      Response.json({
+        head: "other",
+        account: "sam",
+        outcome: "approve",
+        body: "Submitted with MergeBrief",
+        comments: [],
+        previewId: "stale",
+      }),
+    );
+    await expect(
+      previewReview("424242", 7, SPAN, { outcome: "approve" }),
+    ).resolves.toEqual({ ok: false, error: { kind: "rewritten" } });
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("POSTs the payload to the submit route and parses the 201", async () => {
     apiFetchMock.mockResolvedValue(
       new Response(
@@ -65,10 +137,13 @@ describe("submitReview", () => {
       commentsTotal: 2,
     });
     expect(apiFetchMock).toHaveBeenCalledWith(
-      `/api/repos/424242/pulls/7/review?base=${SPAN.base}&head=${SPAN.head}`,
+      `/api/repos/424242/pulls/7/review/confirm?base=${SPAN.base}&head=${SPAN.head}`,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [EXPECTED_VIEWER_HEADER]: SPAN.viewerId,
+        },
         body: JSON.stringify(PAYLOAD),
       },
     );

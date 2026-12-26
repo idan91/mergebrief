@@ -1,3 +1,7 @@
+import type { ReviewOutcome } from "types";
+import type { PreviewReviewResponse } from "contract";
+import type { PreviewReviewAction } from "../../publication/types";
+import { useReviewPreview } from "./useReviewPreview";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,11 +13,13 @@ import { deriveSubmitGate } from "./utils";
 export interface SubmitModalFacadeParams {
   open: boolean;
   unresolvedItems: UnresolvedItem[];
-  submit: () => void;
+  submit: (preview?: PreviewReviewResponse) => void;
+  outcome: ReviewOutcome | undefined;
+  previewReview: PreviewReviewAction | undefined;
   submitPending: boolean;
   blockedReasonOverride: string | undefined;
   blockedReasonWith:
-    | ((reviewComment: string) => string | undefined)
+    | ((reviewComment: string, reviewBody?: string) => string | undefined)
     | undefined;
   submitError: string | null;
   submitNote: string | null;
@@ -25,6 +31,8 @@ export function useSubmitModalFacade({
   open,
   unresolvedItems,
   submit,
+  outcome,
+  previewReview,
   submitPending,
   blockedReasonOverride,
   blockedReasonWith,
@@ -39,14 +47,22 @@ export function useSubmitModalFacade({
   const perOpen = usePerOpenState(open, unresolvedItems, staleHead);
   const { view, setView, ackStale, setAckStale, setSubmitTried } = perOpen;
 
+  const publication = useReviewPreview(
+    open,
+    previewReview,
+    outcome,
+    reviewComment,
+  );
+  const previewing = view === "preview";
   const staleUnacked = staleHead && !ackStale;
   const gate = deriveSubmitGate({
     reviewComment,
     blockedReasonOverride,
-    blockedReasonWith,
+    blockedReasonWith: () =>
+      blockedReasonWith?.(reviewComment, publication.preview?.body),
     staleUnacked,
     submitPending,
-    submitError,
+    submitError: publication.error ?? submitError,
     submitNote,
     copy: {
       uploadPending: t("shell.attach.waitForUpload"),
@@ -56,13 +72,20 @@ export function useSubmitModalFacade({
     },
   });
   const refusal =
-    view === "receipt" ? gate.receiptRefusal : gate.verdictRefusal;
+    view !== "verdict" ? gate.receiptRefusal : gate.verdictRefusal;
 
   // A refused try says why each time; the shown reason is no live region.
   const attemptSubmit = () => {
     setSubmitTried(true);
     if (!gate.disabled) {
-      submit();
+      if (previewReview === undefined) {
+        submit();
+      } else if (!previewing) {
+        setView("preview");
+        void publication.prepare();
+      } else if (publication.preview && !submitError) {
+        submit(publication.preview);
+      }
     } else if (refusal !== undefined) {
       announceQuietly(refusal);
     }
@@ -71,6 +94,9 @@ export function useSubmitModalFacade({
   return {
     view,
     headingRef: perOpen.headingRef,
+    includeReceipt: publication.includeReceipt,
+    setIncludeReceipt: publication.setIncludeReceipt,
+    preview: publication.preview,
     advisoryItems: perOpen.advisoryItems,
     reasonShown: perOpen.submitTried,
     outcomeGroupName,
@@ -78,6 +104,7 @@ export function useSubmitModalFacade({
     setReviewComment,
     staleAck: { head: staleHead, acked: ackStale, setAcked: setAckStale },
     submitAffordance: {
+      preview: previewReview !== undefined && !previewing,
       disabled: gate.disabled,
       pending: submitPending,
       describedBy: gate.describedBy,
@@ -86,7 +113,10 @@ export function useSubmitModalFacade({
     verdictStatus: gate.verdictStatus,
     receiptStatus: gate.receiptStatus,
     receiptStaleWarning: gate.receiptStaleWarning,
-    showVerdict: () => setView("verdict"),
+    showVerdict: () => {
+      publication.discard();
+      setView("verdict");
+    },
     showReceipt: () => setView("receipt"),
   };
 }

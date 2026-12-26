@@ -1,3 +1,4 @@
+import { useViewerId } from "@web/features/account";
 import { memo, useMemo } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -75,6 +76,7 @@ export function BriefView({
   review,
   conversation,
 }: BriefViewProps) {
+  const viewerId = useViewerId();
   // Restored drafts resolve their lines against the rows; the screen keeps
   // the stable model, so a landed diff re-renders only the cards.
   const sessionModel = useMemo(
@@ -83,6 +85,7 @@ export function BriefView({
   );
   return (
     <ReviewSessionProvider
+      key={viewerId}
       briefId={reading.briefId}
       model={sessionModel}
       reads={review?.sessionReads}
@@ -593,6 +596,8 @@ function BriefViewContent(props: BriefViewProps) {
                     {ownDraftActive ? null : (
                       <>
                         <SubmitModal
+                          key={briefId}
+                          previewReview={props.review?.previewReview}
                           receipt={session.receipt}
                           open={submitOpen}
                           close={closeSubmit}
@@ -624,9 +629,6 @@ function BriefViewContent(props: BriefViewProps) {
                               : null
                           }
                           submitNote={liveSubmit ? submitFlow.note : null}
-                          signatureLine={
-                            liveSubmit ? submitFlow.signatureLine : undefined
-                          }
                           staleHead={staleHead}
                           mentionSource={
                             conversationWiring.conversationComposer

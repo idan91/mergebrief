@@ -39,6 +39,7 @@ import {
   buildPrDiffQueryOptions,
   buildPrMetaQueryOptions,
 } from "./queries";
+import { holdRead } from "./test-utils";
 import type { PrSummary } from "./types";
 
 // The client leg of `apiFetch` is `fetch`, stubbing it is what puts this
@@ -140,6 +141,7 @@ async function renderRoute() {
   // read starts; cached for the same reason.
   const viewer: ViewerState = {
     kind: ViewerStates.SIGNED_IN,
+    id: "42",
     login: "octocat",
     avatarUrl: "https://avatars.example/octocat.png",
     operator: false,
@@ -177,6 +179,33 @@ describe("the session read in the route loader", () => {
     // first render shows the mark and the draft.
     expect(viewedCheckboxes()[0]?.checked).toBe(true);
     expect(screen.getByText("the draft I already wrote")).toBeTruthy();
+  });
+
+  it("hides saved drafts and marks while another account's read fails", async () => {
+    fetchMock.mockImplementation(async () => Response.json(workedSession()));
+    const client = await renderRoute();
+    const draft = "the draft I already wrote";
+    expect(screen.getByText(draft)).toBeTruthy();
+    const pending = holdRead();
+    fetchMock.mockImplementation(() => pending.reply);
+    const next: ViewerState = {
+      kind: ViewerStates.SIGNED_IN,
+      id: "84",
+      avatarUrl: "",
+      operator: false,
+    };
+    await act(async () => {
+      client.setQueryData(buildViewerQueryOptions().queryKey, next);
+    });
+    await waitFor(() => expect(screen.queryByText(draft)).toBeNull());
+    expect(viewedCheckboxes()[0]?.checked).toBe(false);
+    expect(viewedCheckboxes()[0]?.disabled).toBe(true);
+    await act(async () => {
+      pending.answer(new Response(null, { status: 500 }));
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByText(draft)).toBeNull();
+    expect(viewedCheckboxes()[0]?.disabled).toBe(true);
   });
 
   it("degrades: a failed read renders the Brief with writes off", async () => {
