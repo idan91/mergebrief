@@ -277,8 +277,18 @@ function renderSection(
       view.rerender(ui(null));
     });
   };
+  const closeSection = () => view.rerender(ui({ ...props, open: false }));
   const openSection = () => view.rerender(ui({ ...props, open: true }));
-  return { client, props, view, announce, tap, unmountSection, openSection };
+  return {
+    client,
+    props,
+    view,
+    announce,
+    tap,
+    unmountSection,
+    openSection,
+    closeSection,
+  };
 }
 
 function ready(): ConversationResult {
@@ -286,6 +296,104 @@ function ready(): ConversationResult {
 }
 
 describe("ConversationSection", () => {
+  it("pauses shared history until Conversation reopens", async () => {
+    const queryFn = vi.fn().mockResolvedValue({ reviews: [] });
+    const queryKey = ["history"];
+    const { client, closeSection, openSection } = renderSection({
+      plan: {
+        ...plan([ready()]),
+        sharedReviews: { queryOptions: { queryKey, queryFn } },
+      },
+    });
+    expect(queryFn).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reviews shared through MergeBrief" }),
+    );
+    expect(await screen.findByText(/No shared reviews/)).toBeTruthy();
+    closeSection();
+    await act(async () => {
+      await client.invalidateQueries({ queryKey });
+    });
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    openSection();
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+  });
+
+  it("hides cached history when a refresh denies access", async () => {
+    const queryFn = vi
+      .fn()
+      .mockResolvedValueOnce({
+        reviews: [
+          {
+            reviewId: 15,
+            account: "sam",
+            head: "prior",
+            outcome: "approve",
+            body: "old words",
+            comments: [],
+          },
+        ],
+      })
+      .mockRejectedValue(new Error("private details"));
+    const { client } = renderSection({
+      plan: {
+        ...plan([ready()]),
+        sharedReviews: { queryOptions: { queryKey: ["history"], queryFn } },
+      },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reviews shared through MergeBrief" }),
+    );
+    expect(await screen.findByText("old words")).toBeTruthy();
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["history"] });
+    });
+    expect(
+      await screen.findByText(/could not load shared reviews/i),
+    ).toBeTruthy();
+    expect(screen.queryByText("old words")).toBeNull();
+    expect(screen.queryByText("private details")).toBeNull();
+  });
+
+  it("opens the original revision and text by GitHub review id", async () => {
+    const shared = {
+      reviewId: 519,
+      account: "sam",
+      head: "prior",
+      outcome: "comment",
+      body: "line one\n\nSubmitted with MergeBrief",
+      comments: [{ filePath: "gone.ts", body: "old file" }],
+    } as const;
+    renderSection({
+      plan: {
+        ...plan([ready()]),
+        sharedReviews: {
+          queryOptions: {
+            queryKey: ["history"],
+            queryFn: async () => ({ reviews: [shared] }),
+          },
+          url: "https://github.com/org/example/pull/7",
+        },
+      },
+    });
+    const toggle = screen.getByRole("button", {
+      name: "Reviews shared through MergeBrief",
+    });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    const link = await screen.findByRole("link", {
+      name: "GitHub review #519",
+    });
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/org/example/pull/7#pullrequestreview-519",
+    );
+    expect(screen.getByText("prior")).toBeTruthy();
+    expect(screen.getByText(/Submitted with MergeBrief/).textContent).toBe(
+      shared.body,
+    );
+    expect(screen.getByText("old file")).toBeTruthy();
+  });
+
   it("links only a displayed opening review and focuses its thread", async () => {
     const data = conversation();
     const human = data.threads[0]!;

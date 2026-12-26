@@ -13,6 +13,12 @@ Pick the path for your database: [bundled](#upgrade-on-the-bundled-database), [e
 3. **Skim [`docs/api-changelog.md`](../api-changelog.md)** if anything scripts against `/api/*` or the log's `evt` names.
 4. **Check `mergebrief.config.yaml` against the new release.** Config is never migrated for you, and an unknown key refuses boot ([configuration.md](./configuration.md#instance-config-mergebriefconfigyaml)).
 
+### Protect reviews during the change
+
+Block review submission to older API processes before starting a rolling upgrade. Drain in-flight requests and check GitHub for any unresolved delivery. Upgrade every writer, including the rollback release, before enabling review dispatch. A compatible writer must preserve private plans on first write, refuse single-step submissions and keep drafts and claims locked for an unresolved attempt even after its lease expires. A successful database migration alone does not establish compatibility.
+
+Leave `MERGEBRIEF_REVIEW_DISPATCH` unset on the API until you have rehearsed these checks on both releases against a restored copy. Preview remains available with dispatch off. Only set it to `true` on a verified deployment. Upgrade the CLI and reload old browser tabs to use preview and confirmation.
+
 ## Upgrade on the bundled database
 
 ```sh
@@ -93,7 +99,11 @@ The services keep reading the runtime DSN from `secrets/database-url` throughout
 
 ## Roll back
 
-A rollback runs an earlier release again. There is no down migration: one release back works because every release keeps the previous one working against its schema ([How migrations run](#how-migrations-run)). On an external database, fetch that release's `docker-compose.external-db.yml` beside the compose file in each step.
+A rollback runs an earlier release against the expanded schema. There is no down migration ([How migrations run](#how-migrations-run)). On an external database, fetch that release's `docker-compose.external-db.yml` beside the compose file in each step.
+
+**Before rolling back a review writer**, turn off dispatch, drain requests and [check compatibility](#protect-reviews-during-the-change). Keep the guarded writer in service if the target can drop a plan, release a pending claim or accept a legacy submission. Switching off the new flag cannot protect an old writer that ignores it.
+
+For an uncertain submission, the reviewer can run `mergebrief reviews <number> --revision <n> --attempt <preview-id>` on the original revision. Compare its status and GitHub review ID with GitHub. Preserve the claim and drafts if delivery cannot be established. Do not resubmit, edit the claim by hand or treat a timeout as a rejection. After rollback and upgrade, check that the same review IDs, plans and pending attempts remain.
 
 ### One release back
 

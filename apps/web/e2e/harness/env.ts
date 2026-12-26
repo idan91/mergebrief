@@ -7,6 +7,9 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   E2E_OTHER_LOGIN,
+  E2E_VIEWER_LOGIN,
+  REVIEW_PULL,
+  REVIEW_REPO,
   INBOX_BEHIND_ROW,
   INBOX_INSTALLATIONS,
 } from "../fixtures/inbox";
@@ -183,6 +186,9 @@ export const FIXTURE_DIR =
     : resolve(fixtureDirOverride);
 
 const ARTIFACTS_DIR = fileURLToPath(new URL("../.artifacts", import.meta.url));
+export const REVIEW_PUSH_HEAD = "5555555500001111222233334444555566667777";
+export const REVIEW_HEAD_PATH = `${ARTIFACTS_DIR}/review-head`;
+export const REVIEW_WRITES_PATH = `${ARTIFACTS_DIR}/review-writes.json`;
 export const STORAGE_STATE_PATH = `${ARTIFACTS_DIR}/storage-state.json`;
 export const GITHUB_APP_KEY_PATH = `${ARTIFACTS_DIR}/github-app-key.pem`;
 /**
@@ -260,11 +266,22 @@ export function buildApiServerEnv(): Record<string, string> {
     // The stub is preloaded into THIS process, so the fixture surface it
     // serves has to be described here and not on the web tier.
     MERGEBRIEF_E2E_FIXTURES: FIXTURE_DIR,
+    MERGEBRIEF_E2E_REVIEW: JSON.stringify({
+      repo: REVIEW_REPO,
+      installationId: REVIEW_PULL.installationId,
+      number: REVIEW_PULL.prNumber,
+      title: REVIEW_PULL.title,
+      reviewerToken: E2E_OPERATOR.token,
+      author: E2E_VIEWER_LOGIN,
+      headPath: REVIEW_HEAD_PATH,
+      writes: REVIEW_WRITES_PATH,
+    }),
     MERGEBRIEF_E2E_REPO_ID: String(E2E_REPO_ID),
     MERGEBRIEF_E2E_REPO_SLUG: E2E_REPO_SLUG,
     MERGEBRIEF_E2E_CODELESS_HEADS: JSON.stringify([
       E2E_SEED_OLDER_HEAD,
       E2E_SEED_LATEST_HEAD,
+      REVIEW_PUSH_HEAD,
     ]),
     MERGEBRIEF_E2E_OUTDATED_THREADS: JSON.stringify([
       {
