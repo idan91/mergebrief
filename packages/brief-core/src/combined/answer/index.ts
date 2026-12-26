@@ -12,6 +12,8 @@ export {
   COMBINED_FILTER_SHA256,
 } from "./consts";
 
+export type { AnswerFailure, PassageRequest } from "./types";
+
 const INVALID = { ok: false, error: AnswerFailures.INVALID_ANSWER } as const;
 // A single huge word or a long evidence list can still satisfy the prose limit.
 const MAX_RESPONSE_CHARS = 65_536;
