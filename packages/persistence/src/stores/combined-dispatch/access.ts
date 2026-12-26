@@ -22,7 +22,12 @@ import {
   isApiTokenRowId,
   isConnectionId,
 } from "../../types";
+import {
+  CombinedCompletionReasons,
+  type CombinedCompletionReason,
+} from "../combined-completion/types";
 import type { StoredCombinedRequest } from "../combined-request/types";
+import { createInstanceSettingsStore } from "../instance-settings";
 import { resolveScope } from "../scope";
 
 type PolicyRequest = Pick<
@@ -62,6 +67,25 @@ export async function lockPolicy(
     return undefined;
   }
   return policy;
+}
+
+/** Why a settings save refuses a request prepared before it, for the caller to be told. */
+export async function readSettingsRefusal(
+  handle: AppDatabase,
+  request: PolicyRequest,
+): Promise<CombinedCompletionReason | undefined> {
+  const store = createInstanceSettingsStore(handle);
+  const { settings, revision } = await store.read();
+  if (String(revision) === request.inputs.settingsRevision) {
+    return undefined;
+  }
+  const policy = readCombinedPolicy(settings, {
+    repoId: String(request.repoId),
+    installed: isInstalled(request),
+  });
+  return policy
+    ? CombinedCompletionReasons.SETTINGS_CHANGED
+    : CombinedCompletionReasons.DISABLED;
 }
 
 function isInstalled({ ctx }: Pick<StoredCombinedRequest, "ctx">) {

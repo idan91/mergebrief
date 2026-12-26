@@ -5,6 +5,7 @@ import type { Mutable } from "types/utils";
 import {
   CombinedAttemptStates,
   CombinedRequestDispositions,
+  type CombinedAttemptState,
 } from "types/combined";
 import {
   internal,
@@ -28,6 +29,7 @@ import { CombinedInputsSchema, INPUT_VERSION } from "./schemas";
 import {
   CombinedRequestErrors,
   type AttributedCombinedRequest,
+  type CombinedCaller,
   type CombinedStatus,
   type CombinedQueueOptions,
   type CombinedRequestDetails,
@@ -50,9 +52,19 @@ function deriveRequestKey(scope: RowScope, request: CombinedRequestDetails) {
   return createHash("sha256").update(identity).digest("hex");
 }
 
+/** Longer than a call and its checks can take, so only a dead worker leaves a run open past it. */
+const ABANDONED_AFTER = sql`interval '15 minutes'`;
+const isAbandoned = and(
+  inArray(combinedAttempt.state, [
+    CombinedAttemptStates.DISPATCHING,
+    CombinedAttemptStates.VALIDATING,
+  ]),
+  sql`${combinedAttempt.dispatchedAt} < clock_timestamp() - ${ABANDONED_AFTER}`,
+);
+
 const statusColumns = {
   id: combinedAttempt.id,
-  state: combinedAttempt.state,
+  state: sql<CombinedAttemptState>`case when ${isAbandoned} then ${CombinedAttemptStates.UNCERTAIN} else ${combinedAttempt.state} end`,
   startedAt: combinedAttempt.createdAt,
 };
 
@@ -154,13 +166,26 @@ export async function readCombinedJob(
   return request;
 }
 
+const RUNNING_STATES = [
+  CombinedAttemptStates.WAITING,
+  CombinedAttemptStates.DISPATCHING,
+  CombinedAttemptStates.VALIDATING,
+];
+
+/** An uncertain run may have been charged, so only a reviewer's own click pays for another. */
+function listJoinable({ origin }: CombinedCaller) {
+  return origin === CombinedOrigins.REVIEWER
+    ? RUNNING_STATES
+    : [...RUNNING_STATES, CombinedAttemptStates.UNCERTAIN];
+}
+
 async function findEquivalent(
   tx: Tx,
   scope: RowScope,
-  request: CombinedRequestDetails,
+  request: AttributedCombinedRequest,
   key: string,
 ) {
-  const { pullRequestId, briefId } = request;
+  const { pullRequestId, briefId, caller } = request;
   const scoped = scope.matchesChild(
     combinedAttempt.installationId,
     combinedAttempt.pullRequestId,
@@ -183,12 +208,21 @@ async function findEquivalent(
     eq(combinedAttempt.state, CombinedAttemptStates.COMPLETED),
     exists(retained),
   );
-  const active = inArray(combinedAttempt.state, [
-    CombinedAttemptStates.WAITING,
-    CombinedAttemptStates.DISPATCHING,
-    CombinedAttemptStates.VALIDATING,
-    CombinedAttemptStates.UNCERTAIN,
-  ]);
+  const joinable = inArray(combinedAttempt.state, listJoinable(caller));
+  await tx
+    .update(combinedAttempt)
+    .set({
+      state: CombinedAttemptStates.UNCERTAIN,
+      completedAt: sql`clock_timestamp()`,
+    })
+    .where(
+      and(
+        scoped,
+        eq(combinedAttempt.briefId, briefId),
+        eq(combinedAttempt.requestKey, key),
+        isAbandoned,
+      ),
+    );
   const [row] = await tx
     .select(statusColumns)
     .from(combinedAttempt)
@@ -198,7 +232,7 @@ async function findEquivalent(
         eq(combinedAttempt.pullRequestId, pullRequestId),
         eq(combinedAttempt.briefId, briefId),
         eq(combinedAttempt.requestKey, key),
-        or(active, reusable),
+        or(joinable, reusable),
       ),
     )
     .orderBy(desc(combinedAttempt.id))

@@ -26,11 +26,11 @@ export const RunFailures = {
   TOO_LARGE: "tooLarge",
   SETUP: "setup",
   DISABLED: "disabled",
+  SETTINGS: "settings",
   DENIED: "denied",
   UNAVAILABLE: "unavailable",
   UNCONFIRMED: "unconfirmed",
   LOST: "lost",
-  BLOCKED: "blocked",
   OTHER: "other",
 } as const;
 export type RunFailure = ValueOf<typeof RunFailures>;
@@ -56,4 +56,8 @@ export interface RunReading {
   readonly statusError: unknown;
   /** The finished run's explanation was looked for and is not there. */
   readonly missing: boolean;
+  /** The settings no longer let this repository have explanations. */
+  readonly turnedOff: boolean;
+  /** The run is out of reach and the settings that may say why are being read again. */
+  readonly checking: boolean;
 }

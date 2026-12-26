@@ -294,6 +294,17 @@ it("joins a reviewer's waiting request instead of queueing a second", async () =
   expect(await readAttempts()).toHaveLength(1);
 });
 
+it("never retries a reviewer's uncertain run on its own", async () => {
+  const { requests, request, queue } = await openAutomatic();
+  expect(await requests.request(request)).toMatchObject({ ok: true });
+  await shared.harness.raw("update combined_attempt set state='uncertain'");
+  expect(await queue()).toMatchObject({
+    ok: true,
+    value: { disposition: "joined", state: "uncertain" },
+  });
+  expect(await readAttempts()).toHaveLength(1);
+});
+
 it("ignores an automatic origin smuggled into a reviewer request", async () => {
   const { requests, request } = await openAutomatic();
   const caller = { origin: CombinedOrigins.AUTOMATIC };

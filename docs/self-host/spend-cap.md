@@ -117,7 +117,7 @@ Anyone whose push produces a Brief in a covered repository can therefore use a s
 
 Each generation counts as one run toward the daily cap above, claimed before the provider is called. At the cap, none starts, and the worker logs `explanation.skip` with the reason `budget` ([observability.md](./observability.md#event-vocabulary)). An automatic one skipped at the cap is not queued for later. Asking for an explanation that already exists for the same revision, or joining one in progress, counts nothing. The cap counts runs, not money, so set a spend limit at your provider too.
 
-MergeBrief makes one generation call for each explanation and never repeats it, so a failed or timed out call still counts and can still be billed. It sends at most 272,000 tokens, reserves 16,000 for the answer and its reasoning, and stops after 5 minutes. It counts one token for each byte it sends, so a request always measures larger than the provider will bill. A pull request over the limit gets no explanation: the comparison is never shortened to fit.
+MergeBrief makes one generation call for each request and never repeats it on its own, so a failed or timed out call still counts and can still be billed. It sends at most 272,000 tokens, reserves 16,000 for the answer and its reasoning, and stops after 5 minutes. It counts one token for each byte it sends, so a request always measures larger than the provider will bill. A pull request over the limit gets no explanation: the comparison is never shortened to fit.
 
 ### What leaves the instance
 
@@ -132,4 +132,4 @@ An estimate is bound to the reviewer, the revision and the settings for five min
 
 Choose **Off** to stop new explanations and hide the stored ones. A request still waiting when the setting changes stops without a provider call. Moving from **Automatic** to **On demand** stops the automatic ones still waiting. One already sent runs to its end and counts.
 
-Turning them off erases nothing. Deleting a pull request or its Brief removes its explanations. If the worker restarts during a call, the attempt is marked uncertain and never sent again. Check it against the provider's own record.
+Turning them off erases nothing. Deleting a pull request or its Brief removes its explanations. If the worker restarts during a call, the attempt counts as uncertain after 15 minutes and is not sent again on its own. The provider may have charged it, so check it against the provider's own record. A reviewer can ask again, which counts as another run.

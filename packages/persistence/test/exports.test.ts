@@ -138,6 +138,7 @@ const ROOT_EXPORTS = [
   "readCombinedJob",
   "readConditionStamps",
   "readSettingValues",
+  "readSettingsRefusal",
   "readSpendBreakdown",
   "readStoredRetention",
   "resolveMigrateCommand",

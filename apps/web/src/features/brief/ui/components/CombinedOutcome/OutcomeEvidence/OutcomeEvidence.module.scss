@@ -34,8 +34,9 @@
   // The menu's glyph wraps with the last link, never onto a line of its own.
   .tail {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-5);
+    gap: var(--space-3) var(--space-5);
     min-inline-size: 0;
 
     &:has([data-saved]) {

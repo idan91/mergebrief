@@ -1,8 +1,7 @@
 import { z } from "zod/v4";
 import { stripHiddenCharacters } from "../../hidden-chars";
+import { dropHeadingMarks, dropInlineMarks } from "./plain-text";
 
-// An index next to a call, `handlers[name](event)`, is code and stays whole.
-const MARKDOWN_LINK = /!?\[([^[\]]*)\]\((?:[a-z][a-z0-9+.-]*:|[/#])[^()]*\)/giu;
 const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 const ELLIPSIS = "…";
 
@@ -20,13 +19,14 @@ function truncateText(text: string, max: number): string {
 }
 
 function cleanText(text: string, max: number): string {
-  const spaced = text.toWellFormed().replace(/\s+/gu, " ");
+  const body = dropHeadingMarks(text.toWellFormed());
+  const spaced = body.replace(/\s+/gu, " ");
   const visible = stripHiddenCharacters(spaced);
-  const plain = visible.replace(MARKDOWN_LINK, "$1").replace(/ {2,}/gu, " ");
+  const plain = dropInlineMarks(visible).replace(/ {2,}/gu, " ");
   return truncateText(plain.trim(), max);
 }
 
-/** Text a reader can see, on one line and within `max`. Blank text fails. */
+/** Text a reader can see, without Markdown marks, on one line and within `max`. Blank text fails. */
 export function buildTextSchema(max: number) {
   return z
     .union([z.string(), z.number()])

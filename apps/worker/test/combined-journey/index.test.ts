@@ -104,6 +104,28 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
+  "charges a second run when a reviewer asks again after a broken one",
+  async () => {
+    const { request, drain, countCharges, fetch, readAnswers } =
+      await openJourney(url);
+    const counted = { object: "response.input_tokens", input_tokens: 700 };
+    fetch.mockResolvedValueOnce(Response.json(counted));
+    fetch.mockRejectedValueOnce(new Error("connection reset"));
+    const { id } = await request();
+    expect(await drain()).toEqual([id]);
+    expect(await readAnswers()).toEqual([]);
+    expect(await countCharges()).toBe(1);
+
+    const again = await request();
+    expect(again).toMatchObject({ disposition: "queued" });
+    expect(again.id).not.toBe(id);
+    expect(await drain()).toEqual([again.id]);
+    expect(await readAnswers()).toHaveLength(1);
+    expect(await countCharges()).toBe(2);
+  },
+);
+
+it.skipIf(!url)(
   "retains one charge and sends nothing when a worker restarts after dispatch but before the POST",
   async () => {
     const { handle, request, drain, countCharges, fetch, readAnswers } =

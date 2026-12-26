@@ -10,6 +10,7 @@ import {
   buildSessionQueryOptions,
 } from "../queries";
 import type { Span } from "./briefRouteState";
+import { isServerRender } from "./diff-prefetch";
 
 /** How long a prefetched session counts as fresh to the next prefetch. */
 const PREFETCHED_SESSION_FRESH_MS = 30_000;
@@ -19,6 +20,34 @@ const PREFETCHED_SESSION_FRESH_MS = 30_000;
  * and for repository policy on navigation.
  */
 export const SUPPORTING_READS_CAP_MS = 2_000;
+
+/** How long the server holds the page for the optional explanation. */
+export const EXPLANATION_READ_CAP_MS = 300;
+
+/**
+ * Reads the explanation beside the session. The server waits for it, because
+ * a read still running when the HTML is drawn reaches the browser with its
+ * answer and hydrates against HTML that lacks it. One that failed or ran past
+ * the cap leaves the cache, so the browser reads it after hydration.
+ */
+async function prefetchExplanation(
+  queryClient: QueryClient,
+  scope: Parameters<typeof buildCombinedQueryOptions>[0],
+): Promise<void> {
+  const options = buildCombinedQueryOptions(scope);
+  const read = queryClient.prefetchQuery({
+    ...options,
+    gcTime: PREFETCHED_SESSION_FRESH_MS,
+  });
+  if (!isServerRender()) {
+    return;
+  }
+  await settleWithin(read, EXPLANATION_READ_CAP_MS);
+  const { queryKey } = options;
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    queryClient.removeQueries({ queryKey, exact: true });
+  }
+}
 
 async function prefetchSession(
   queryClient: QueryClient,
@@ -46,19 +75,14 @@ async function prefetchSession(
     ),
     staleTime: PREFETCHED_SESSION_FRESH_MS,
   });
-  // Start the optional read after the session and never extend the route wait.
-  const scope = {
+  const explanation = prefetchExplanation(queryClient, {
     repoId,
     prNumber,
     base: span.base,
     head: span.head,
     viewerId: viewer.id,
-  };
-  void queryClient.prefetchQuery({
-    ...buildCombinedQueryOptions(scope),
-    gcTime: PREFETCHED_SESSION_FRESH_MS,
   });
-  return session;
+  await Promise.all([session, explanation]);
 }
 
 /**

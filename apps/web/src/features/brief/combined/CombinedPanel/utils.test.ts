@@ -21,6 +21,8 @@ const quiet: RunReading = {
   attempt: undefined,
   statusError: null,
   missing: false,
+  turnedOff: false,
+  checking: false,
 };
 
 it.each([
@@ -40,6 +42,7 @@ it.each([
   ["input-limit", "tooLarge"],
   ["subscription-unavailable", "setup"],
   ["disabled", "disabled"],
+  ["settings-changed", "settings"],
   ["a-newer-code", "other"],
   [undefined, "other"],
 ])("groups the server's %s under %s", (reason, failure) => {
@@ -79,10 +82,33 @@ it("stops the wait when the status can no longer be read", () => {
   expect(run).toEqual({ phase: "failed", failure: "lost" });
 });
 
+const gone = new ApiError(ApiErrorCodes.NOT_FOUND, 404, "/path");
+
+it("says explanations were turned off rather than out of reach", () => {
+  const off = { ...quiet, turnedOff: true };
+  const failure = "disabled";
+  expect(deriveRun({ ...off, attempt })).toMatchObject({ failure });
+  expect(deriveRun({ ...off, startError: gone })).toMatchObject({ failure });
+});
+
+it("looks at the settings before it says access is lost", () => {
+  const reading = { ...quiet, attempt, statusError: gone };
+  expect(deriveRun({ ...reading, checking: true })).toMatchObject({
+    phase: "running",
+  });
+  expect(deriveRun(reading)).toMatchObject({ failure: "denied" });
+});
+
 it("stops the wait for a run far past any time limit", () => {
-  const stuck = { ...attempt, elapsedMs: 1_200_000 };
+  const stuck = { ...attempt, elapsedMs: 4_800_000 };
   const run = deriveRun({ ...quiet, attempt: stuck });
   expect(run).toEqual({ phase: "failed", failure: "lost" });
+});
+
+it("keeps following a run that is still queued after half an hour", () => {
+  const queued = { ...attempt, elapsedMs: 1_800_000 };
+  const run = deriveRun({ ...quiet, attempt: queued });
+  expect(run).toMatchObject({ phase: "running", stage: "waiting" });
 });
 
 it("fails a finished run whose explanation is not there", () => {
@@ -97,7 +123,7 @@ it("fails a finished run whose explanation is not there", () => {
   });
 });
 
-it("says why an unconfirmed run ended, then that it blocks a new one", () => {
+it("says why an unconfirmed run ended and lets it be tried again", () => {
   const uncertain = {
     ...attempt,
     state: "uncertain",
@@ -107,16 +133,12 @@ it("says why an unconfirmed run ended, then that it blocks a new one", () => {
     phase: "failed",
     failure: "timeout",
   });
-  const joined = { ...uncertain, disposition: "joined" } as const;
-  expect(deriveRun({ ...quiet, attempt: joined })).toEqual({
-    phase: "failed",
-    failure: "blocked",
-  });
+  expect(canRetry("timeout")).toBe(true);
 });
 
 it("offers another try only where it can end differently", () => {
   const final = Object.values(RunFailures).filter(
     (failure) => !canRetry(failure),
   );
-  expect(final.toSorted()).toEqual(["blocked", "denied", "tooLarge"]);
+  expect(final.toSorted()).toEqual(["denied", "tooLarge"]);
 });

@@ -1,4 +1,5 @@
 export type { Disposition } from "./disposition";
+export { DispositionKinds } from "./types";
 export type { ReviewSessionActions } from "./store";
 export { serializeSnapshot, type SessionSnapshot } from "./snapshot";
 export { getChunkRegions } from "./anchors";

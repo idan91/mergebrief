@@ -197,7 +197,6 @@ it("links a flag once on its old side and keeps other groups searchable", () => 
   };
   const renderReader = (shown: Inventory) => (
     <ReviewSessionProvider briefId="test" model={model} session={session}>
-      <OutcomeWarnings inventory={shown} outcomeId="input" jumpToChunk={jump} />
       <CombinedInventory
         inventory={shown}
         jumpToGroup={groupJump}
@@ -206,10 +205,6 @@ it("links a flag once on its old side and keeps other groups searchable", () => 
     </ReviewSessionProvider>
   );
   const { rerender } = render(renderReader(inventory));
-  expect(screen.queryByText(/Touches auth/)).toBeNull();
-  const flag = screen.getByRole("button", { name: /No tests.*Dismissed/ });
-  fireEvent.click(flag);
-  expect(jump).toHaveBeenCalledWith("old", expect.anything());
   searchFor("placeholder");
   expect(screen.getByText("Additional changes")).toBeTruthy();
   fireEvent.click(
@@ -226,6 +221,55 @@ it("links a flag once on its old side and keeps other groups searchable", () => 
   searchFor("Edit hint");
   expect(screen.getByRole("button", { name: "Edit hint" })).toBeTruthy();
   expect(screen.queryByText("Additional changes")).toBeNull();
+});
+
+it("counts the open flags of an outcome and jumps to the first", () => {
+  const chunks = [10, 20, 30].map((start) => ({
+    ...makeChunk(),
+    id: `line-${start}`,
+    addedRanges: [{ start, end: start }],
+    riskSurface: ["no-tests"],
+  }));
+  const model = buildBriefViewModel({ ...briefFixture, chunks });
+  const [handled, ...open] = model.flags;
+  expect.assert(handled);
+  const inventory = {
+    ...deriveInventory(appI18n.t, model),
+    flagsByOutcome: new Map([
+      ["input", [handled, ...open]],
+      ["handled", [handled]],
+    ]),
+  };
+  const session = {
+    ...emptySessionPayload(),
+    dispositions: [
+      {
+        filePath: handled.file,
+        attribute: handled.attr,
+        regionStart: 10,
+        regionEnd: 10,
+        decision: DispositionDecisions.DISMISSED,
+        reason: "Covered",
+      },
+    ],
+  };
+  const jump = vi.fn();
+  render(
+    <ReviewSessionProvider briefId="test" model={model} session={session}>
+      {["input", "handled"].map((id) => (
+        <OutcomeWarnings
+          key={id}
+          inventory={inventory}
+          outcomeId={id}
+          jumpToChunk={jump}
+        />
+      ))}
+    </ReviewSessionProvider>,
+  );
+  const link = screen.getByRole("button");
+  expect(link.textContent).toBe("2 open flags");
+  fireEvent.click(link);
+  expect(jump).toHaveBeenCalledWith(open[0]?.chunkId, expect.anything());
 });
 
 it("keeps a flag-only file in the final group and phone search", () => {

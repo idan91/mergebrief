@@ -37,7 +37,9 @@ function mountPanel(...responses: Response[]) {
     fetch.mockResolvedValueOnce(response);
   }
   vi.stubGlobal("fetch", fetch);
-  const client = new QueryClient();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retryDelay: 1 } },
+  });
   const announce = vi.fn();
   render(
     <QueryClientProvider client={client}>
@@ -174,6 +176,131 @@ it("tells a scrolled-on reader of a failure and starts again", async () => {
   await screen.findByText("Waiting for a free slot…");
   const posts = calls().filter(([method]) => method === "POST");
   expect(posts).toHaveLength(2);
+});
+
+const LOST =
+  "Lost track of this run. Trying again picks it up if it’s still going.";
+const overdue = { ...waiting, state: "validating", elapsedMs: 4_800_000 };
+
+it("starts a new run after one that ended partway", async () => {
+  const uncertain = { ...waiting, state: "uncertain", reason: "provider" };
+  const { calls } = mountPanel(
+    Response.json({ ...ordinary, attempt: uncertain }),
+    Response.json(quote),
+    Response.json({ ...waiting, id: "5", disposition: "queued" }),
+  );
+  await screen.findByText("The AI provider didn’t return an answer.");
+  await press("Try again");
+  await screen.findByText("Waiting for a free slot…");
+  expect(calls().at(-1)).toEqual(["POST", "/requests"]);
+});
+
+const OFF = "Explanations were turned off for this repository.";
+const turnedOff = {
+  state: "disabled",
+  enabled: false,
+  canRequest: false,
+};
+
+function refuse(): Response {
+  return Response.json({ code: "not-found" }, { status: 404 });
+}
+
+it("says explanations were turned off during a run started elsewhere", async () => {
+  const { announce } = mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    refuse(),
+    refuse(),
+    refuse(),
+    Response.json(turnedOff),
+  );
+  stubPanelTop(-900);
+  await screen.findByText(OFF, {}, POLL_TIMEOUT);
+  expect(announce.mock.calls).toEqual([[OFF]]);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it("says explanations were turned off during a run started here", async () => {
+  mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(waiting),
+    refuse(),
+    refuse(),
+    refuse(),
+    Response.json(turnedOff),
+  );
+  await press(EXPLAIN);
+  await screen.findByText("Waiting for a free slot…");
+  await screen.findByText(OFF, {}, POLL_TIMEOUT);
+  expect(screen.queryByText(/no longer have access/)).toBeNull();
+});
+
+it("says access was lost when the pull request is out of reach too", async () => {
+  const { announce } = mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    refuse(),
+    refuse(),
+    refuse(),
+    refuse(),
+  );
+  stubPanelTop(-900);
+  const sentence = "You no longer have access to this explanation.";
+  await screen.findByText(sentence, {}, POLL_TIMEOUT);
+  expect(announce.mock.calls).toEqual([[sentence]]);
+});
+
+it("says the settings changed when a save stopped the run", async () => {
+  const stopped = { ...waiting, state: "failed", reason: "settings-changed" };
+  mountPanel(Response.json({ ...ordinary, attempt: stopped }));
+  const sentence = await screen.findByText(
+    "The settings on this server changed before the explanation started, so it was stopped.",
+  );
+  expect(sentence).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
+it("picks a lost run up again when it is still going", async () => {
+  const outage = () => Response.json({}, { status: 503 });
+  mountPanel(
+    Response.json({ ...ordinary, attempt: waiting }),
+    outage(),
+    outage(),
+    outage(),
+    Response.json(quote),
+    Response.json({ ...waiting, state: "validating", disposition: "joined" }),
+  );
+  await screen.findByText(LOST, {}, POLL_TIMEOUT);
+  await press("Try again");
+  await screen.findByText("Checking it against the code…");
+  expect(screen.queryByText(LOST)).toBeNull();
+});
+
+it("opens the explanation a lost run had finished", async () => {
+  mountPanel(
+    Response.json({ ...ordinary, attempt: overdue }),
+    Response.json(quote),
+    Response.json({ ...waiting, state: "completed", disposition: "reused" }),
+    Response.json(current),
+  );
+  await screen.findByText(LOST);
+  await press("Try again");
+  await screen.findByText("Polling changes.");
+  expect(screen.queryByText(LOST)).toBeNull();
+});
+
+it("says why a lost run could not be asked for again", async () => {
+  mountPanel(
+    Response.json({ ...ordinary, attempt: overdue }),
+    Response.json({ available: false, reason: "subscription-unavailable" }),
+    Response.json({ ...ordinary, attempt: overdue }),
+  );
+  await screen.findByText(LOST);
+  await press("Try again");
+  await screen.findByText(
+    "Explanations need to be set up on this server first.",
+  );
+  expect(screen.queryByText(LOST)).toBeNull();
 });
 
 it("follows the run a lost reply had started", async () => {

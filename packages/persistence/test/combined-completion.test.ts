@@ -167,7 +167,7 @@ async function dispatchAttempt(ctx?: ScopeContext) {
   return { ...queued, runId };
 }
 
-it("keeps an uncertain dispatch active and refuses redelivery", async () => {
+it("ends an uncertain dispatch for good and lets a reviewer ask again", async () => {
   const { input, request, runId, requests } = await dispatchAttempt();
   const outcome = { state: "uncertain", reason: "timeout", runId } as const;
   const waiting = { state: "failed", reason: "stale" } as const;
@@ -182,11 +182,11 @@ it("keeps an uncertain dispatch active and refuses redelivery", async () => {
   expect(await readCombinedJob(shared.handle, request.id)).toBeUndefined();
   expect(await requests.request(input)).toMatchObject({
     ok: true,
-    value: { disposition: "joined", id: request.id, state: "uncertain" },
+    value: { disposition: "queued", state: "waiting" },
   });
-  expect(await countQueuedJobs(shared)).toBe(1);
+  expect(await countQueuedJobs(shared)).toBe(2);
   const costs = await shared.harness.raw(
-    "select failure,input_tokens,output_tokens from combined_attempt",
+    `select failure,input_tokens,output_tokens from combined_attempt where id=${request.id}`,
   );
   expect(costs).toEqual([
     {

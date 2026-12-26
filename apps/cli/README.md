@@ -149,6 +149,9 @@ response passes through verbatim.
 | `request --quote <id>` | Attempt `id` and `state` |
 | `status --attempt <id>` | Attempt `id`, `state` and any elapsed time or reason |
 
+An `uncertain` attempt may have been charged. It is over, so another `request`
+starts a new one.
+
 Only `request` requires `external-write` and can start billable work. Check
 `canRequest` and review the estimate first. Use the exact 64-character
 lowercase hex `quoteId` for that span. To check progress, use `status` with

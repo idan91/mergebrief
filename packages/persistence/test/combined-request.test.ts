@@ -55,7 +55,7 @@ it("queues one versioned id only after consumer availability is confirmed", asyn
   ]);
 });
 
-it("joins reviewers without requeueing an uncertain dispatch", async () => {
+it("joins reviewers while the attempt waits or runs", async () => {
   const { request, requests } = await seedCombinedRequest(shared.handle);
   const reviewerId = makeFixtureReviewer();
   const grant = await makeGrant(shared.handle, reviewerId, future);
@@ -75,17 +75,64 @@ it("joins reviewers without requeueing an uncertain dispatch", async () => {
   expect(decisions.toSorted()).toEqual(["joined", "queued"]);
   expect(receipts[0]?.id).toEqual(receipts[1]?.id);
   expect(await readJobs()).toHaveLength(1);
-  await shared.harness.raw("update combined_attempt set state='uncertain'");
-  await shared.harness.raw("delete from graphile_worker.jobs");
-  expect(await requests.request(other)).toMatchObject({
-    ok: true,
-    value: { disposition: "joined", state: "uncertain", id: receipts[0]?.id },
-  });
-  expect(await readJobs()).toHaveLength(0);
+  for (const state of ["dispatching", "validating"]) {
+    await shared.harness.raw("update combined_attempt set state=$1", [state]);
+    expect(await requests.request(other)).toMatchObject({
+      ok: true,
+      value: { disposition: "joined", state, id: receipts[0]?.id },
+    });
+  }
+  expect(await readJobs()).toHaveLength(1);
   expect(
     await shared.harness.raw("select * from generation_attempt"),
   ).toHaveLength(0);
 });
+
+it.each(["failed", "uncertain"])(
+  "starts one new attempt once the last ended %s, however many ask",
+  async (state) => {
+    const { request, requests } = await seedCombinedRequest(shared.handle);
+    const first = requireReceipt(await requests.request(request));
+    await shared.harness.raw("update combined_attempt set state=$1", [state]);
+    const again = await Promise.all([
+      requests.request(request),
+      requests.request(request),
+    ]);
+    const receipts = again.map(requireReceipt);
+    const decisions = receipts.map((item) => item.disposition);
+    expect(decisions.toSorted()).toEqual(["joined", "queued"]);
+    expect(receipts[0]?.id).toEqual(receipts[1]?.id);
+    expect(receipts[0]?.id).not.toEqual(first.id);
+    expect(await readJobs()).toHaveLength(2);
+    expect(await requests.read(first.id)).toMatchObject({ state });
+  },
+);
+
+it.each(["dispatching", "validating"])(
+  "treats a %s attempt a dead worker left behind as uncertain",
+  async (state) => {
+    const { request, requests } = await seedCombinedRequest(shared.handle);
+    const first = requireReceipt(await requests.request(request));
+    const abandon = (minutes: number) =>
+      shared.harness.raw(
+        `update combined_attempt
+         set state = $1, dispatched_at = clock_timestamp() - make_interval(mins => $2)`,
+        [state, minutes],
+      );
+
+    await abandon(10);
+    expect(await requests.read(first.id)).toMatchObject({ state });
+    expect(await requests.request(request)).toMatchObject({
+      value: { id: first.id, disposition: "joined" },
+    });
+
+    await abandon(16);
+    expect(await requests.read(first.id)).toMatchObject({ state: "uncertain" });
+    const again = requireReceipt(await requests.request(request));
+    expect(again.disposition).toBe("queued");
+    expect(again.id).not.toEqual(first.id);
+  },
+);
 
 it("checks grant and expiry before joining a waiting attempt", async () => {
   const { request, requests } = await seedCombinedRequest(shared.handle);

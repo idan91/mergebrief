@@ -1,10 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { CombinedAttemptStates } from "types/combined";
 import { startCombined } from "../../mutations";
 import { buildCombinedStatusQueryOptions } from "../../queries";
 import type { CombinedScope, CombinedView } from "../../types";
-import { isWaiting } from "../../utils";
+import { isWaiting, lostAccess } from "../../utils";
 import { deriveRun } from "../utils";
 
 export interface CombinedRunInput {
@@ -16,7 +16,7 @@ export interface CombinedRunInput {
   refresh: () => Promise<unknown>;
 }
 
-/** Starts one run and follows it to its end; the server never starts a second for the same request. */
+/** Starts one run and follows it to its end; the server joins a request to a run still going. */
 export function useCombinedRun({
   scope,
   view,
@@ -24,12 +24,22 @@ export function useCombinedRun({
   refreshing,
   refresh,
 }: CombinedRunInput) {
+  const client = useQueryClient();
   const lock = useRef(false);
   const starter = useMutation({
     networkMode: "always",
     retry: false,
     gcTime: 0,
     mutationFn: () => startCombined(scope),
+    onSuccess: (started) => {
+      if (!("attempt" in started)) {
+        return;
+      }
+      const { attempt: joined } = started;
+      // A joined run is already cached, where `initialData` is ignored.
+      const { queryKey } = buildCombinedStatusQueryOptions(scope, joined);
+      client.setQueryData(queryKey, (cached) => cached && joined);
+    },
     onSettled: async (started) => {
       const accepted = started && "attempt" in started;
       if (!accepted) {
@@ -43,8 +53,14 @@ export function useCombinedRun({
     started && "attempt" in started ? started.attempt : undefined;
   const refusal = started && "refusal" in started ? started.refusal : undefined;
   const shared = view?.attempt;
+  // A view that is off or out of reach names no attempt; keep the one it named.
+  const [followed, setFollowed] = useState(shared);
+  if (shared && shared !== followed) {
+    setFollowed(shared);
+  }
+  const named = view?.enabled ? shared : (shared ?? followed);
   const status = useQuery(
-    buildCombinedStatusQueryOptions(scope, accepted ?? shared),
+    buildCombinedStatusQueryOptions(scope, accepted ?? named),
   );
   const attempt = status.data;
 
@@ -57,6 +73,13 @@ export function useCombinedRun({
     }
   }, [unseenId, refresh]);
 
+  const refused = lostAccess(status.error);
+  useEffect(() => {
+    if (refused) {
+      void refresh();
+    }
+  }, [refused, refresh]);
+
   const completed = attempt?.state === CombinedAttemptStates.COMPLETED;
   const looked = !refreshing && viewReadAt >= status.dataUpdatedAt;
   const run = deriveRun({
@@ -66,6 +89,8 @@ export function useCombinedRun({
     attempt,
     statusError: status.error,
     missing: completed && looked,
+    turnedOff: view?.enabled === false,
+    checking: refused && (refreshing || viewReadAt < status.errorUpdatedAt),
   });
 
   function start() {

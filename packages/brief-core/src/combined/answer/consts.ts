@@ -1,7 +1,7 @@
 /** Names the rules that turn a reply into an answer. Any change to what they accept, drop or shorten takes a new number. */
-export const COMBINED_FILTER = "combined-json-2";
+export const COMBINED_FILTER = "combined-json-3";
 export const COMBINED_FILTER_SHA256 =
-  "211d48f123049a478f356885b7081a4fc7d7ba13e3b33464218abea66197e08f";
+  "b29dfa81ffe01cf06666ae3349bbb765c6e8d4697747ded1b7d8ebff9c24228f";
 export const COMBINED_PROMPT_SHA256 =
   "3b0411e1bc1eba5c36b2e2f7804406f02e039659a343adcb583b77a755e5bab2";
 

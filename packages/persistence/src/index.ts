@@ -590,7 +590,10 @@ export type {
   CombinedStatus,
   StoredCombinedRequest,
 } from "./stores/combined-request/types";
-export { canReadCombinedJob } from "./stores/combined-dispatch/access";
+export {
+  canReadCombinedJob,
+  readSettingsRefusal,
+} from "./stores/combined-dispatch/access";
 export { prepareCombined } from "./stores/combined-preparation";
 export type { CombinedRoute } from "./stores/combined-preparation/types";
 export {

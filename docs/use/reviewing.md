@@ -84,7 +84,7 @@ Open a row to read its brief. The page has a header, a summary, the change group
 
 An explanation says in plain words what the pull request changes for the people who use it. It shows at the top of **Full brief** when an Operator has [turned it on](../self-host/spend-cap.md#high-level-explanations).
 
-To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while it runs: the explanation appears by itself and your place in the code stays where it was. If a run fails, the page says why and offers **Try again** when another try can help.
+To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while it runs: the explanation appears by itself and your place in the code stays where it was. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
 Each change has a short text and, where it helps, a small comparison, list, table or order of steps. Check it against the code before relying on it:
 

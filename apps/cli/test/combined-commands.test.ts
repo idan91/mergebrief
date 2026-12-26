@@ -154,7 +154,8 @@ describe("Combined for people", () => {
       "42",
     );
     expect(status.out).toBe(
-      "Attempt 42 · uncertain · 0 ms elapsed · late[U+000A][U+001B][2J\n",
+      "Attempt 42 · uncertain · 0 ms elapsed · late[U+000A][U+001B][2J\n" +
+        "The provider may have charged this run. Another request starts a new one.\n",
     );
     expect(status.requests).toHaveLength(2);
   });

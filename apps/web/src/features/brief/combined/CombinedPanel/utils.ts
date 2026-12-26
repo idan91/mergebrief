@@ -1,8 +1,5 @@
 import type { TFunction } from "i18next";
-import {
-  CombinedAttemptStates,
-  CombinedRequestDispositions,
-} from "types/combined";
+import { CombinedAttemptStates } from "types/combined";
 import { HttpStatuses } from "types/http";
 import { ApiError } from "@web/data/apiFetch";
 import type { CombinedAttempt } from "../types";
@@ -45,6 +42,8 @@ export function classifyReason(reason: string | undefined): RunFailure {
       return RunFailures.SETUP;
     case "disabled":
       return RunFailures.DISABLED;
+    case "settings-changed":
+      return RunFailures.SETTINGS;
     case "denied":
       return RunFailures.DENIED;
     case "unavailable":
@@ -78,11 +77,6 @@ function classifyEnded(attempt: CombinedAttempt): RunFailure {
       return RunFailures.LIMIT;
     case CombinedAttemptStates.SUPERSEDED:
       return RunFailures.CHANGED;
-    case CombinedAttemptStates.UNCERTAIN: {
-      // The server joins an unconfirmed run instead of risking a second charge.
-      const joined = attempt.disposition === CombinedRequestDispositions.JOINED;
-      return joined ? RunFailures.BLOCKED : classifyReason(attempt.reason);
-    }
     default:
       return classifyReason(attempt.reason);
   }
@@ -108,16 +102,18 @@ function buildFailed(failure: RunFailure): Run {
 export function deriveRun(reading: RunReading): Run {
   const { starting, refusal, startError, attempt, statusError, missing } =
     reading;
+  const { turnedOff, checking } = reading;
   if (starting) {
     return { phase: RunPhases.RUNNING, stage: RunStages.PREPARING };
   }
   const finished = attempt?.state === CombinedAttemptStates.COMPLETED;
   const following = isWaiting(attempt) || (finished && !missing);
-  if (attempt && following) {
-    if (statusError || isLost(attempt)) {
-      const denied = lostAccess(statusError);
-      return buildFailed(denied ? RunFailures.DENIED : RunFailures.LOST);
-    }
+  if (turnedOff && (following || lostAccess(startError))) {
+    return buildFailed(RunFailures.DISABLED);
+  }
+  const unread = !!statusError && !checking;
+  const lost = !!attempt && following && (unread || isLost(attempt));
+  if (attempt && following && !lost) {
     const stage = deriveStage(attempt);
     return {
       phase: RunPhases.RUNNING,
@@ -131,6 +127,10 @@ export function deriveRun(reading: RunReading): Run {
   if (startError) {
     return buildFailed(classifyStartError(startError));
   }
+  if (lost) {
+    const denied = lostAccess(statusError);
+    return buildFailed(denied ? RunFailures.DENIED : RunFailures.LOST);
+  }
   if (finished) {
     return buildFailed(RunFailures.UNAVAILABLE);
   }
@@ -142,7 +142,6 @@ export function deriveRun(reading: RunReading): Run {
 const FINAL_FAILURES: ReadonlySet<RunFailure> = new Set([
   RunFailures.TOO_LARGE,
   RunFailures.DENIED,
-  RunFailures.BLOCKED,
 ]);
 
 /** Whether asking again can end any other way. */
