@@ -167,7 +167,11 @@ export {
   fetchRepositoryById,
   listInstallationRepositoriesForUser,
 } from "./operations/repo";
-export type { InstallationRepository, RepositoryInfo } from "./operations/repo";
+export type {
+  InstallationRepository,
+  ListingBudget,
+  RepositoryInfo,
+} from "./operations/repo";
 // Installation presence, on the App's own JWT: 404 reads gone.
 export {
   listFailedHookDeliveries,

@@ -530,6 +530,8 @@ export interface UserOctokitOptions {
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
   readonly maxRetryAfterSeconds?: number;
+  /** Told of every rate-limit answer, also one octokit waits out in silence. */
+  readonly onRateLimit?: () => void;
   readonly fetch?: typeof fetch;
 }
 
@@ -545,7 +547,11 @@ export function createUserOctokit(
   // viewer shares one queue, with it the global cap of ten concurrent calls
   // is per token too, which is the ceiling GitHub itself meters per user.
   // `throttle` shallow-replaces octokit's defaults, so the handlers ride too.
-  const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
+  const shouldRetry = createRateLimitHandler(options.maxRetryAfterSeconds);
+  const onLimit: RateLimitHandler = (retryAfter, request) => {
+    options.onRateLimit?.();
+    return shouldRetry(retryAfter, request);
+  };
   const octokitOptions: OctokitOptions = {
     auth: accessToken,
     retry: options.retry === false ? { enabled: false } : retryOptions(),

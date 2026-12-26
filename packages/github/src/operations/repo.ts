@@ -90,6 +90,13 @@ const installationRepositoryItemSchema = z.object({
   permissions: permissionsSchema,
 });
 
+const installationRepositoriesPageSchema = z.object({
+  repositories: z.array(installationRepositoryItemSchema),
+});
+
+const NEXT_PAGE_LINK = 'rel="next"';
+const LAST_PAGE_LINK = /[?&]page=(\d+)[^>]*>;\s*rel="last"/;
+
 /** One repository of the installation∩user listing. */
 export interface InstallationRepository {
   /** GitHub-verified `owner/name`. */
@@ -98,6 +105,55 @@ export interface InstallationRepository {
   readonly viewerIsAdmin: boolean;
   /** The viewer's `permissions.push` on this repository; absent is `false`. */
   readonly viewerCanPush: boolean;
+}
+
+/** What one listing may take beyond the call it already holds. */
+export interface ListingBudget {
+  /** How many of `wanted` more calls it may make at once; given back later. */
+  borrow(wanted: number): number;
+  giveBack(count: number): void;
+  /** GitHub answered one of its calls with a rate limit. */
+  reportRateLimit(): void;
+}
+
+/**
+ * Every page of the listing. Page one names the last, so the rest go out as
+ * many at once as the budget spares, one by one with none; a listing that
+ * grew meanwhile, or that names no last page, is followed link by link.
+ */
+async function readInstallationRepositoryPages(
+  octokit: Octokit,
+  installationId: InstallationId,
+  budget: ListingBudget | undefined,
+): Promise<unknown[]> {
+  const readPage = (page: number) =>
+    octokit.request("GET /user/installations/{installation_id}/repositories", {
+      installation_id: Number(installationId),
+      per_page: INSTALLATION_REPOSITORIES_PAGE_SIZE,
+      page,
+    });
+
+  const first = await readPage(1);
+  const lastPage = LAST_PAGE_LINK.exec(first.headers.link ?? "")?.[1] ?? "1";
+  const pages = [first];
+  while (pages.length < Number(lastPage)) {
+    const left = Number(lastPage) - pages.length;
+    const borrowed = budget?.borrow(left - 1) ?? 0;
+    const together = Array.from({ length: borrowed + 1 }, (_, index) =>
+      readPage(pages.length + index + 1),
+    );
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- bounds what runs at once.
+      pages.push(...(await Promise.all(together)));
+    } finally {
+      budget?.giveBack(borrowed);
+    }
+  }
+  while (pages.at(-1)?.headers.link?.includes(NEXT_PAGE_LINK) === true) {
+    // oxlint-disable-next-line no-await-in-loop -- each page names the next.
+    pages.push(await readPage(pages.length + 1));
+  }
+  return pages.map((page) => page.data);
 }
 
 /**
@@ -110,20 +166,17 @@ export interface InstallationRepository {
 export async function listInstallationRepositoriesForUser(
   octokit: Octokit,
   installationId: InstallationId,
+  budget?: ListingBudget,
 ): Promise<
   Result<ReadonlyMap<RepoId, InstallationRepository>, GitHubApiError>
 > {
   try {
-    // `paginate` follows the Link header until exhaustion and normalizes the
-    // `repositories`-wrapped payload to a flat item array.
-    const items: unknown = await octokit.paginate(
-      "GET /user/installations/{installation_id}/repositories",
-      {
-        installation_id: Number(installationId),
-        per_page: INSTALLATION_REPOSITORIES_PAGE_SIZE,
-      },
+    const pages = await readInstallationRepositoryPages(
+      octokit,
+      installationId,
+      budget,
     );
-    const parsed = z.array(installationRepositoryItemSchema).safeParse(items);
+    const parsed = z.array(installationRepositoriesPageSchema).safeParse(pages);
     if (!parsed.success) {
       return {
         ok: false,
@@ -131,7 +184,8 @@ export async function listInstallationRepositoriesForUser(
       };
     }
     const repos = new Map<RepoId, InstallationRepository>();
-    for (const repo of parsed.data) {
+    const listed = parsed.data.flatMap((page) => page.repositories);
+    for (const repo of listed) {
       repos.set(repo.id, {
         fullName: repo.full_name,
         viewerIsAdmin: repo.permissions?.admin ?? false,

@@ -36,6 +36,7 @@ import {
 import { AccessLevels } from "types/access-levels";
 import { registerSharedPglite } from "../../test/shared-pglite";
 import { InternalError } from "../shared-errors/api-error";
+import { NARROW_WALK_CALLS, WIDE_WALK_CALLS } from "./walk-budget";
 
 const keyProvider = createKeyProvider();
 
@@ -60,7 +61,6 @@ function brand<T extends bigint>(
 const ACME_ID = brand(10n, isInstallationId);
 const OCTO_ID = brand(20n, isInstallationId);
 const HOOLI_ID = brand(30n, isInstallationId);
-const INITECH_ID = brand(40n, isInstallationId);
 const ACME_REPO = brand(101n, isRepoId);
 const OCTO_REPO = brand(201n, isRepoId);
 const OUTSIDE_REPO = brand(301n, isRepoId);
@@ -374,17 +374,47 @@ describe("the installation resolver", () => {
     );
   });
 
-  it("never starts the walks after the batch with the failed one", async () => {
-    arrangeInstallations();
-    const resolver = createInstallationResolver(
-      stubReachable([ACME_ID, OCTO_ID, HOOLI_ID, INITECH_ID]),
-    );
+  it("starts no walk after a failed one", async () => {
+    arrangeManyInstallations();
     fake.failOn("listInstallationRepositories", FakeFailures.SERVER_ERROR);
 
-    const failed = await resolver.listAllowedRepos(await bindRequest(), log);
+    const request = await bindRequest();
+    const failed = await buildResolver().listAllowedRepos(request, log);
 
     expect(failed.ok).toBe(false);
-    expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID, HOOLI_ID]);
+    expect(listWalkedInstallations().length).toBeLessThanOrEqual(
+      WIDE_WALK_CALLS,
+    );
+  });
+
+  it("goes on past an installation GitHub denies", async () => {
+    arrangeManyInstallations();
+    const request = failWalkOf(await bindRequest(), OCTO_ID, {
+      code: GitHubApiErrorCodes.FORBIDDEN,
+      status: 403,
+      message: "saml",
+    });
+
+    const listed = await buildResolver().listAllowedRepos(request, log);
+
+    expect(listed.ok && [...listed.value.allowed.keys()]).toEqual([ACME_REPO]);
+  });
+
+  it("starts no walk after one that threw", async () => {
+    arrangeManyInstallations();
+    const bound = await bindRequest();
+    const listInstallationRepositories = vi.fn(async () => {
+      throw new Error("unreadable");
+    });
+    const github = { ...bound.github, listInstallationRepositories };
+    const request: RequestGitHub = { ...bound, github };
+
+    const failing = buildResolver().listAllowedRepos(request, log);
+
+    await expect(failing).rejects.toThrow("unreadable");
+    expect(listInstallationRepositories.mock.calls.length).toBeLessThanOrEqual(
+      WIDE_WALK_CALLS,
+    );
   });
 
   it("answers 401 on a walk whose token GitHub keeps refusing", async () => {
@@ -721,6 +751,66 @@ describe("placing a repo by its owner", () => {
       askedAt + AUTHZ_CACHE_TTL_MS,
     );
     vi.useRealTimers();
+  });
+});
+
+describe("how wide a walk goes", () => {
+  it("asks three at once behind a placed repo, ten once a list waits", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const { held, release } = holdListings(await bindRequest(), [ACME_ID]);
+
+    await resolver.resolveInstallationForRepo(
+      held,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+    const behindThePlacement = listWalkedInstallations().length;
+    const listing = resolver.listAllowedRepos(held, log);
+    await vi.waitFor(() => {
+      expect(listWalkedInstallations().length).toBe(WIDE_WALK_CALLS + 1);
+    });
+    release();
+    const listed = await listing;
+
+    expect(behindThePlacement).toBe(NARROW_WALK_CALLS + 1);
+    expect(listed.ok && listed.value.allowed.size).toBe(2);
+    expect(countListingsEach()).toEqual(ONCE_EACH);
+  });
+
+  it("asks three at once after GitHub answered with a rate limit", async () => {
+    arrangeManyInstallations();
+    const resolver = buildResolver();
+    const bound = await bindRequest();
+    const { github } = bound;
+    const limited: RequestGitHub = {
+      ...bound,
+      github: {
+        ...github,
+        listInstallationRepositories(id, budget) {
+          budget?.reportRateLimit();
+          return github.listInstallationRepositories(id, budget);
+        },
+      },
+    };
+    await resolver.listAllowedRepos(limited, log);
+    const askedBefore = listWalkedInstallations().length;
+    const { held, release } = holdListings(await bindRequest());
+
+    const listing = resolver.listAllowedRepos(held, log);
+    await vi.waitFor(() => {
+      expect(listWalkedInstallations().length).toBeGreaterThan(askedBefore);
+    });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    const askedAtOnce = listWalkedInstallations().length - askedBefore;
+    release();
+    const listed = await listing;
+
+    expect(askedAtOnce).toBe(NARROW_WALK_CALLS);
+    expect(listed.ok && listed.value.allowed.size).toBe(2);
   });
 });
 
