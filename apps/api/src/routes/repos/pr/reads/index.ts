@@ -12,7 +12,7 @@ import {
 import type { Handler } from "hono";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { Logger } from "logging";
-import type { AppDatabase } from "persistence";
+import { createArtifactStore, type AppDatabase } from "persistence";
 import { HttpStatuses } from "types/http";
 import type { z } from "zod/v4";
 import { bindOperatorReader } from "../../../../access/operator-token";
@@ -156,10 +156,12 @@ async function selectLiveReadOperator(
 function createReadPullHandler(deps: ReadsRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {
     const access = c.get("pullRequestAccess");
-    const { draftDebounceSeconds } = await deps.settingValues.read();
+    const { draftDebounceSeconds, explainsEveryBrief } =
+      await deps.settingValues.read();
     const readDeps = {
       handle: deps.handle,
       draftPolicy: { debounceSeconds: draftDebounceSeconds },
+      explainsEveryBrief,
       operator: await selectLiveReadOperator(deps, access),
       log: c.get("logger"),
     };
@@ -307,6 +309,28 @@ export function readsRoutes(
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
   const diffReads = createDiffReads(deps.handle, deps.logger);
+  app.query(
+    {
+      id: ProductQueryIds.READ_SHARED_SPAN,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/shared-span",
+    async (c) => {
+      const { rowScope, row } = c.get("pullRequestAccess");
+      const { briefs } = createArtifactStore(deps.handle, rowScope);
+      const latest = await briefs.latestForPullRequests([row.id]);
+      const stored = latest.get(row.id);
+      if (!stored) {
+        throw new NotFound();
+      }
+      const { baseSha, headSha, headIndex } = stored;
+      return c.json({ baseSha, headSha, headIndex }, HttpStatuses.OK, NO_STORE);
+    },
+  );
   app.query(
     {
       id: ProductQueryIds.READ_PULL,

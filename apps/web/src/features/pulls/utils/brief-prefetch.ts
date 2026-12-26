@@ -1,5 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import { buildExplanationQueryOptions } from "../../brief";
+import { buildViewerQueryOptions } from "../../account/queries";
+import { ViewerStates } from "../../account/types";
 import {
   buildDbBriefContextQueryOptions,
   buildDbBriefLayoutQueryOptions,
@@ -7,6 +10,7 @@ import {
   buildSessionQueryOptions,
 } from "../queries";
 import type { Span } from "./briefRouteState";
+import { isServerRender } from "./diff-prefetch";
 
 /** How long a prefetched session counts as fresh to the next prefetch. */
 const PREFETCHED_SESSION_FRESH_MS = 30_000;
@@ -17,20 +21,70 @@ const PREFETCHED_SESSION_FRESH_MS = 30_000;
  */
 export const SUPPORTING_READS_CAP_MS = 2_000;
 
-function prefetchSession(
+/** How long the server holds the page for the optional explanation. */
+export const EXPLANATION_READ_CAP_MS = 300;
+
+/**
+ * Reads the explanation beside the session. The server waits for it, because
+ * a read still running when the HTML is drawn reaches the browser with its
+ * answer and hydrates against HTML that lacks it. One that failed or ran past
+ * the cap leaves the cache, so the browser reads it after hydration.
+ */
+async function prefetchExplanation(
+  queryClient: QueryClient,
+  scope: Parameters<typeof buildExplanationQueryOptions>[0],
+): Promise<void> {
+  const options = buildExplanationQueryOptions(scope);
+  const onServer = isServerRender();
+  const kept = { ...options, gcTime: PREFETCHED_SESSION_FRESH_MS };
+  // The browser asks a failed read again; the server's page cannot wait for that.
+  const read = queryClient.prefetchQuery(
+    onServer ? { ...kept, retry: false } : kept,
+  );
+  if (!onServer) {
+    return;
+  }
+  await settleWithin(read, EXPLANATION_READ_CAP_MS);
+  const { queryKey } = options;
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    queryClient.removeQueries({ queryKey, exact: true });
+  }
+}
+
+async function prefetchSession(
   queryClient: QueryClient,
   repoId: string,
   prNumber: number,
   span: Span,
 ): Promise<void> {
+  const viewer = await queryClient
+    .ensureQueryData({ ...buildViewerQueryOptions(), retry: false })
+    .catch(() => undefined);
+  if (viewer?.kind !== ViewerStates.SIGNED_IN || viewer.id === undefined) {
+    return;
+  }
   // The descriptor is stale-immediately so a window-focus refetch picks up a
   // CLI write; the LOADER wants the opposite. Without this override every
   // same-route search write (a filter chip, a View/Compare toggle) would block
   // the router on a session round-trip and dim the screen behind it.
-  return queryClient.prefetchQuery({
-    ...buildSessionQueryOptions(repoId, prNumber, span.base, span.head),
+  const session = queryClient.prefetchQuery({
+    ...buildSessionQueryOptions(
+      repoId,
+      prNumber,
+      span.base,
+      span.head,
+      viewer.id,
+    ),
     staleTime: PREFETCHED_SESSION_FRESH_MS,
   });
+  const explanation = prefetchExplanation(queryClient, {
+    repoId,
+    prNumber,
+    base: span.base,
+    head: span.head,
+    viewerId: viewer.id,
+  });
+  await Promise.all([session, explanation]);
 }
 
 /**

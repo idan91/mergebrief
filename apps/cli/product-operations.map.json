@@ -197,6 +197,30 @@
   "read-generation-claims": {
     "command": "mergebrief generation <number>"
   },
+  "read-explanation": {
+    "command": "mergebrief explanation show <number> --base <sha> --head <sha>"
+  },
+  "read-explanation-history": {
+    "command": "mergebrief explanation history <number> --base <sha> --head <sha>"
+  },
+  "read-explanation-evidence": {
+    "command": "mergebrief explanation evidence <number> --result <id> --base <sha> --head <sha>"
+  },
+  "estimate-explanation": {
+    "command": "mergebrief explanation estimate <number> --base <sha> --head <sha>"
+  },
+  "read-explanation-request": {
+    "command": "mergebrief explanation status <number> --attempt <id> --base <sha> --head <sha>"
+  },
+  "request-explanation": {
+    "command": "mergebrief explanation request <number> --quote <id> --base <sha> --head <sha>"
+  },
+  "read-explanation-policy": {
+    "webOnly": {
+      "reason": "Explanation policy is managed from the Operator settings in a browser session",
+      "owner": "maintainer"
+    }
+  },
   "read-instance-config": {
     "webOnly": {
       "reason": "The Operator's Instance tab; on the host the Operator reads the config file itself, and the CLI has no settings surface",
@@ -239,9 +263,15 @@
       "owner": "maintainer"
     }
   },
+  "read-shared-span": {
+    "command": "mergebrief shared-span <number>"
+  },
   "read-pull": {
     "command": "mergebrief pr <number>"
   },
+  "read-saved-items": { "command": "mergebrief saved list <number>" },
+  "set-saved-item": { "command": "mergebrief saved set <number> <id>" },
+  "clear-saved-item": { "command": "mergebrief saved clear <number> <id>" },
   "read-review-session": {
     "command": "mergebrief session <number>"
   },
@@ -356,6 +386,12 @@
       "owner": "maintainer"
     }
   },
+  "set-explanation-policy": {
+    "webOnly": {
+      "reason": "Explanation policy is managed from the Operator settings in a browser session",
+      "owner": "maintainer"
+    }
+  },
   "set-daily-cap": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",
@@ -455,8 +491,23 @@
       "owner": "maintainer"
     }
   },
+  "preview-review": {
+    "command": "mergebrief submit <number> --preview"
+  },
+  "confirm-review": {
+    "command": "mergebrief submit <number> --confirm <previewId>"
+  },
+  "read-review-attempt": {
+    "command": "mergebrief reviews <number> --attempt <id>"
+  },
+  "read-shared-reviews": {
+    "command": "mergebrief reviews <number>"
+  },
   "submit-review": {
-    "command": "mergebrief submit <number>"
+    "webOnly": {
+      "reason": "Compatibility refusal for cached Submit forms. New clients use preview and confirm.",
+      "owner": "maintainer"
+    }
   },
   "try-trigger-conditions": {
     "webOnly": {

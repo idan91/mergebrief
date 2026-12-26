@@ -1,0 +1,68 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .trigger[aria-haspopup] {
+    flex: none;
+    gap: var(--space-2);
+    min-block-size: var(--header-control-h);
+    padding-inline: var(--space-4);
+
+    @include mixins.for-phone {
+      min-inline-size: functions.to-rem(44px);
+      min-block-size: functions.to-rem(43px);
+      padding: 0;
+      border-color: transparent;
+      background: none;
+
+      &:focus-visible {
+        @include mixins.focus-ring;
+
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  .count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .panel:not([data-sheet]) {
+    z-index: functions.get-z-index("popover");
+    inline-size: min(functions.to-rem(400px), calc(100vw - var(--space-6)));
+    max-block-size: var(--popover-available-height);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .header {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+    justify-content: space-between;
+    padding-block: var(--space-4);
+    padding-inline: var(--space-4-5);
+    border-block-end: 1px solid var(--color-line-strong);
+  }
+
+  .heading {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+    outline: 0;
+  }
+
+  .private {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+  }
+
+  // Every row takes the height of the one with the most lines.
+  .list {
+    display: grid;
+    grid-auto-rows: 1fr;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+}

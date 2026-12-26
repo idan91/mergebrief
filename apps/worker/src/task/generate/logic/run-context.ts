@@ -13,7 +13,10 @@ import { GenerationStatuses } from "types/generations";
 import { PrStates, PullRequestSources } from "types/pull-requests";
 import { PermanentJobError } from "../../failure";
 import { splitRepoSlug, type PullRequestSource } from "../../github-port";
-import { scheduleUrlBoxRegeneration } from "../../url-box-regeneration";
+import {
+  queueInstallationMovedHead,
+  queueUrlBoxMovedHead,
+} from "../../moved-head";
 import { CLAIM_LEASE_MS, DEFAULT_HEAD_POLL_INTERVAL_MS } from "../consts";
 import type {
   AuditScope,
@@ -211,7 +214,7 @@ async function readLivePullRequest(scope: RunScope): Promise<PullRequestInfo> {
   }
 
   if (prInfo.headSha !== headSha) {
-    await scheduleUrlBoxRegenerationIfMoved(scope, prInfo);
+    await queueMovedHead(scope, prInfo);
     throw new SupersededSignal(
       `head advanced ${headSha.slice(0, 8)} → ${prInfo.headSha.slice(0, 8)}`,
     );
@@ -226,32 +229,37 @@ async function readLivePullRequest(scope: RunScope): Promise<PullRequestInfo> {
 }
 
 /**
- * Installation jobs rely on the newer push webhook; a url-box job may have
- * none, so every supersession path schedules the observed head before
- * standing down. A read the caller already has beats a fresh one. The
- * fallback read throws on failure on purpose: a transient failure must retry
- * the job rather than finalize `superseded` and drop the successor head.
+ * Every run that ends superseded queues the observed head first. A
+ * read the caller already has beats a fresh one. The fallback read throws on
+ * failure on purpose: a transient failure must retry the job rather than
+ * finalize `superseded` and drop the successor head.
  */
-export async function scheduleUrlBoxRegenerationIfMoved(
+export async function queueMovedHead(
   scope: RunScope,
   observed?: PullRequestInfo,
 ): Promise<void> {
   const { deps, payload, source, prRow, log } = scope;
-  const { grantId } = payload;
-  if (grantId === undefined) {
+  const info =
+    observed ?? throwOnGitHubFailure(await source.fetchPullRequest());
+  if (info.headSha === payload.headSha) {
+    return;
+  }
+  // The read goes by name, and a renamed repository's old name can be reused.
+  if (info.repoId !== prRow.repoId) {
+    log.warn("generate: the read answered for another repository");
     return;
   }
 
-  const observedPr =
-    observed ?? throwOnGitHubFailure(await source.fetchPullRequest());
-  if (observedPr.headSha === payload.headSha) {
+  const { grantId } = payload;
+  const moved = { repoId: prRow.repoId, prNumber: prRow.prNumber, info, log };
+  if (grantId !== undefined) {
+    await queueUrlBoxMovedHead(deps.handle, payload.ctx, { ...moved, grantId });
     return;
   }
-  await scheduleUrlBoxRegeneration(deps.handle, payload.ctx, {
-    prNumber: prRow.prNumber,
-    repoId: prRow.repoId,
-    grantId,
-    info: observedPr,
-    log,
+  await queueInstallationMovedHead(deps.handle, payload.ctx, {
+    ...moved,
+    pullRequestId: payload.pullRequestId,
+    leftHeadSha: payload.headSha,
+    pushPolicy: deps.pushPolicy,
   });
 }

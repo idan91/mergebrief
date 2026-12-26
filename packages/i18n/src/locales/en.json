@@ -3,6 +3,96 @@
     "opensInNewTab": " (opens in a new tab)",
     "nameSeparator": ","
   },
+  "explanation": {
+    "page": {
+      "omitted_one": "{{count}} more change could not be tied to the code, so it is not shown.",
+      "omitted_other": "{{count}} more changes could not be tied to the code, so they are not shown.",
+      "shortened_one": "{{count}} generated file was not read",
+      "shortened_other": "{{count}} generated files were not read",
+      "review": "Code review",
+      "groups_one": "{{count}} change group",
+      "groups_other": "{{count}} change groups",
+      "chunks_one": "{{count}} chunk",
+      "chunks_other": "{{count}} chunks",
+      "overview": "Brief overview",
+      "back": "Back to explanation",
+      "type": "Type",
+      "types": {
+        "bugFix": "Bug fix",
+        "feature": "New feature",
+        "refactor": "Refactor",
+        "documentation": "Documentation",
+        "chore": "Maintenance"
+      },
+      "area": "Area",
+      "why": "Why",
+      "whyUnknown": "The description doesn’t say why.",
+      "check": "Check first",
+      "goToCheck": "Go to it",
+      "main": "Main changes",
+      "smaller": "Smaller changes",
+      "goals": "Goals",
+      "goalsMet_one": "{{count}} stated goal is met.",
+      "goalsMet_other": "All {{count}} stated goals are met.",
+      "goalsPartlyMet_one": "{{met}} of {{count}} stated goal is met.",
+      "goalsPartlyMet_other": "{{met}} of {{count}} stated goals are met.",
+      "unstated_one": "{{count}} change wasn’t mentioned in the description.",
+      "unstated_other": "{{count}} changes weren’t mentioned in the description.",
+      "seeIntentCheck": "See Intent check",
+      "flow": {
+        "added": "New",
+        "changed": "Changed",
+        "removed": "Removed"
+      }
+    },
+    "off": {
+      "lead": "High-level explanations aren’t turned on.",
+      "detail": "They say in plain words what a pull request changes.",
+      "ask": "An operator can turn them on.",
+      "open": "Turn them on in Settings",
+      "dismiss": "Dismiss"
+    },
+    "request": {
+      "title": "High-level explanation",
+      "offer": "High-level explanation",
+      "cost": "One or two runs, shared with reviewers.",
+      "explain": "Explain this pull request",
+      "outdated": "This explanation may be out of date.",
+      "again": "Explain again",
+      "retry": "Try again"
+    },
+    "stage": {
+      "preparing": "Reading the changes…",
+      "waiting": "Waiting for a free slot…",
+      "writing": "Writing the explanation…",
+      "checking": "Checking it against the code…",
+      "opening": "Opening the explanation…",
+      "ready": "The explanation is ready.",
+      "continue": "You can keep reviewing while this runs.",
+      "seconds": "{{seconds}} s so far. You can keep reviewing.",
+      "minutes": "{{minutes}} min {{seconds}} s so far. You can keep reviewing."
+    },
+    "failure": {
+      "answer": "The answer couldn’t be checked against the code, so it wasn’t kept.",
+      "changed": "This pull request changed while it was being explained.",
+      "expired": "The estimate ran out before the explanation started.",
+      "timeout": "The explanation took too long, so it was stopped.",
+      "provider": "The AI provider didn’t return an answer.",
+      "limit": "A usage limit on this server has been reached.",
+      "tooLarge": "This pull request is too large to explain.",
+      "noCode": "This pull request changes no lines of code to explain.",
+      "setup": "Explanations need to be set up on this server first.",
+      "customAddress": "Explanations can’t use the custom provider address set on this server.",
+      "disabled": "Explanations were turned off for this repository.",
+      "settings": "The settings on this server changed before the explanation started, so it was stopped.",
+      "denied": "You no longer have access to this explanation.",
+      "unavailable": "The explanation couldn’t be made right now.",
+      "unconfirmed": "Couldn’t confirm that it started. Trying again picks it up if it’s still going.",
+      "lost": "Lost track of this run. Trying again picks it up if it’s still going.",
+      "other": "Something went wrong and no explanation was made.",
+      "continue": "You can still review the code below."
+    }
+  },
   "entryComment": {
     "capped": {
       "heading": "No brief for {{shortSha}}: this instance reached its daily generation cap.",
@@ -157,10 +247,16 @@
     "draft-anchor-orphaned": "this review holds a comment whose anchor no longer points at any code",
     "draft-limit-reached": "this review already holds as many unposted comments as it can carry",
     "session-record-limit-reached": "this review already holds a record for every item in the brief",
+    "saved-item-changed": "this saved item changed since it was read",
     "draft-publish-pending": "this comment is being posted to github",
     "draft-publish-in-doubt": "this comment may have reached github, which could not be confirmed",
     "attachment-limit-reached": "attachment limit reached, try again later",
     "pending-review-held": "an unsubmitted review of yours is open on GitHub for this pull request",
+    "review-not-delivered": "this review was not submitted to github, preview it again",
+    "review-preview-expired": "this review preview has expired, preview it again",
+    "review-already-delivered": "your earlier review of this pull request did reach github",
+    "review-delivery-unconfirmed": "github could not confirm whether this review was submitted",
+    "explanation-estimate-expired": "this estimate is no longer valid, ask for a new one",
     "pr-changed-since-read": "pull request changed since it was read",
     "pr-rewritten-since-read": "pull request was rewritten since it was read",
     "generation-running": "a brief is already generating for this push",
@@ -189,6 +285,7 @@
     "model-refresh-too-soon": "this provider was checked under a minute ago, try again shortly",
     "generator-model-invalid": "this provider does not take that model id",
     "model-not-listed": "this model is not in the provider's stored list",
+    "review-dispatch-disabled": "publishing reviews is disabled on this instance",
     "cli-providers-unavailable": "this instance runs the shipped image, which has no cli providers",
     "detail-concurrency-invalid": "detail concurrency invalid",
     "huge-span-ratio-invalid": "huge span ratio invalid",
@@ -234,7 +331,8 @@
         "fetching": "Fetching the pull request…",
         "redacting": "Redacting secrets…",
         "generating": "Generating the brief…",
-        "writing": "Saving the brief…"
+        "writing": "Saving the brief…",
+        "explaining": "Writing the explanation…"
       },
       "track": {
         "label": "Generation progress",
@@ -245,7 +343,8 @@
           "fetching": "Fetch",
           "redacting": "Redact",
           "generating": "Generate",
-          "writing": "Save"
+          "writing": "Save",
+          "explaining": "Explain"
         },
         "state": {
           "done": "done",
@@ -449,10 +548,17 @@
       "draft-anchor-orphaned": "One of your comments no longer points at any code in this revision. Re-place or delete it, then submit.",
       "draft-limit-reached": "This review holds as many unposted comments as it can. Submit or delete some before adding another.",
       "session-record-limit-reached": "This review already holds as many marks and decisions as this brief allows, so no more can be added.",
+      "saved-item-changed": "This saved change was edited somewhere else. Reload to see the latest, then try again.",
       "draft-publish-pending": "This comment is being posted. Wait a moment and try again.",
       "draft-publish-in-doubt": "We could not confirm this comment reached GitHub. Check the pull request on GitHub; if it is there, delete the draft.",
       "attachment-limit-reached": "You have attached as many images as this server allows for now. Try again in a few minutes.",
       "pending-review-held": "You have an unsubmitted review open on GitHub for this pull request. Submit or discard it there, then try again.",
+      "review-dispatch-disabled": "Publishing reviews is disabled on this instance. Your drafts are still private.",
+      "review-not-delivered": "This review was not submitted. Your comments are still drafts. Go back and preview it again.",
+      "review-preview-expired": "This preview expired, so nothing was submitted. Your comment and drafts are still here. Go back and preview again.",
+      "review-already-delivered": "Your earlier review did reach GitHub. Reload to see it before you submit another.",
+      "review-delivery-unconfirmed": "GitHub has not confirmed whether your last review was submitted. Its comments stay locked until it does. Try again in a moment.",
+      "explanation-estimate-expired": "This estimate is no longer valid. Nothing was sent. Try again.",
       "pr-changed-since-read": "This pull request changed since it was read. Reload to get the latest revision, then try again.",
       "pr-rewritten-since-read": "This pull request was rewritten since it was read. Reload to get the latest revision, then try again.",
       "generation-running": "A brief is already generating for this push. It shows here when it finishes.",
@@ -610,6 +716,29 @@
     }
   },
   "brief": {
+    "outcome": {
+      "showAll": "Show snippets",
+      "snippet": "Snippet",
+      "inCode": "In the code",
+      "snippetOf": "Snippet from {{path}}",
+      "draft": "You have a draft here",
+      "missing": "These lines could not be matched to the diff below.",
+      "how": "How it works",
+      "case": "Case",
+      "before": "Before PR",
+      "after": "In this PR",
+      "view": {
+        "code": "View code",
+        "test": "View test",
+        "documentation": "View docs",
+        "comment": "View comment"
+      },
+      "change": {
+        "added": "Added:",
+        "removed": "Removed:",
+        "changed": "Changed:"
+      }
+    },
     "header": {
       "markingReady": "Marking ready…",
       "markReady": "Mark ready for review",
@@ -812,6 +941,7 @@
       "ariaLabelNextChange": "Next change",
       "changeStepperWrappedToFirst": "Wrapped around to the first change.",
       "changeStepperWrappedToLast": "Wrapped around to the last change.",
+      "focusChunk": "Focus mode",
       "startReadThroughShort": "Read-through",
       "startReadThrough": "Start read-through",
       "collapseShort": "Collapse",
@@ -1116,7 +1246,8 @@
       "close": "Close",
       "showActualSize": "Show actual size",
       "fitToScreen": "Fit to screen",
-      "pointer": "{{label}}, in Media below"
+      "pointer": "{{label}}, in Media below",
+      "foldedPointer": "{{label}}, in Media"
     },
     "screen": {
       "sessionUnavailable": "Your review session couldn't be loaded, so this brief is read-only. Reload to try again; commenting now could duplicate drafts you already have.",
@@ -1324,6 +1455,25 @@
       "merged": "Merged",
       "closed": "Closed"
     },
+    "inventory": {
+      "renamed": "Renamed from {{path}}",
+      "copied": "Copied from {{path}}",
+      "binary": "Binary file",
+      "unclaimed": "Not in a change group",
+      "search": "Search this PR",
+      "hint": "Find files or change groups",
+      "clear": "Clear search",
+      "groups": "Change groups",
+      "files": "Files",
+      "inGroups": "In groups",
+      "openGroup": "Change group {{index}}: {{title}}",
+      "matches_one": "{{count}} result",
+      "matches_other": "{{count}} results",
+      "noMatch": "Nothing matches “{{query}}”",
+      "noMatchHint": "Try part of a file name or a change group title.",
+      "capped": "Showing the first {{count}} files. Type more of the name to narrow the list.",
+      "partial": "The file list is incomplete, so this search can miss some files."
+    },
     "unattributed": {
       "label": "Unattributed",
       "remainderTitle": "Unattributed remainder",
@@ -1384,6 +1534,39 @@
     }
   },
   "review": {
+    "saved": {
+      "title": "Saved for later",
+      "private": "Only you can see this.",
+      "save": "Save for later",
+      "isSaved": "Saved",
+      "saveNamed": "Save “{{title}}” for later",
+      "isSavedNamed": "Saved for later: {{title}}",
+      "saving": "Saving…",
+      "unsaved": "Not saved yet",
+      "note": "Note (optional)",
+      "done": "Done",
+      "retry": "Try again",
+      "remove": "Remove",
+      "removeNamed": "Remove “{{title}}”",
+      "removed": "Removed from saved for later.",
+      "changed": "Code changed since",
+      "groupFacts_one": "Change group · {{count}} chunk",
+      "groupFacts_other": "Change group · {{count}} chunks",
+      "group": "Change group",
+      "outcome": "Explanation point",
+      "noNote": "No note",
+      "unplaced": "Not found in the current version",
+      "hidden": "Part of an explanation that isn’t shown here",
+      "open_one": "Saved for later, {{count}} change",
+      "open_other": "Saved for later, {{count}} changes",
+      "reminder_one": "{{count}} change saved for later.",
+      "reminder_other": "{{count}} changes saved for later.",
+      "show": "Show list",
+      "unavailable": "Your saved changes are unavailable. You can still review this brief.",
+      "saveFailed": "Couldn’t save this for later. Try again.",
+      "noteFailed": "Couldn’t save your note. Try again.",
+      "removeFailed": "Couldn’t remove this. Try again."
+    },
     "outcome": {
       "requestChanges": "Request changes",
       "approve": "Approve",
@@ -1438,7 +1621,7 @@
     "submit": {
       "outcomeLegend": "Review outcome",
       "commentLabel": "Review comment",
-      "commentPlaceholder": "Summarize your review for the author",
+      "commentPlaceholder": "What did you check? What still needs attention?",
       "submitting": "Submitting…",
       "submitReview": "Submit review",
       "groupOpenRisk_one": "Open risk",
@@ -1455,7 +1638,29 @@
       "groupDraftComment_one": "Draft comment",
       "groupDraftComment_other": "Draft comments",
       "heading": "Submit review",
-      "intro": "MergeBrief adds a signature below your review.",
+      "intro": "Preview what will appear on GitHub before you submit.",
+      "previewReview": "Preview review",
+      "readMarks": "Read marks",
+      "previewReady": "Review preview ready. Check the details before submitting.",
+      "previewHeading": "GitHub review preview",
+      "previewPending": "Preparing preview…",
+      "previewFailed": "Could not prepare the review. Go back and preview again. Nothing was submitted.",
+      "previewChanged": "Your review changed. Go back and preview it again.",
+      "previewDetail": "Only the words and comments below will be submitted. Earlier discussions stay separate.",
+      "includeReceipt": "Include Receipt on GitHub",
+      "includeHelp": "Share counts for chunks read, flags addressed, dismissed and open, and comments. Your private notes stay here.",
+      "fallback": "Review body if GitHub rejects every location",
+      "foldNotice": "If GitHub rejects a comment’s location, its path and text will be included in the review body.",
+      "noComments": "No new comments.",
+      "unknownOutcome": "Review",
+      "sharedReviews": "Reviews shared through MergeBrief",
+      "reviewLink": "GitHub review #{{id}}",
+      "historyFailed": "Could not load shared reviews. Check your access and try again.",
+      "historyEmpty": "No shared reviews for this revision.",
+      "checkGithub": "Check the pull request on GitHub",
+      "checkDelivery": "Check again",
+      "checkingDelivery": "Checking…",
+      "historyPending": "Loading shared reviews…",
       "staleWarning": "This pull request has newer commits. Comments will anchor to the revision you reviewed and may appear as outdated on GitHub.",
       "staleAck": "Submit against the reviewed revision anyway",
       "receiptStaleWarning": "This pull request has newer commits. Go Back to confirm you are submitting against the revision you reviewed.",
@@ -1468,11 +1673,10 @@
       "continueAction": "Continue",
       "receiptHeading": "Verification receipt",
       "notAnApproval": "Not an approval",
-      "receiptSub": "Your review as it stands at submit. This receipt is not posted to GitHub; its counts go on the signature line in your review.",
+      "receiptSub": "This Receipt is private. Only the counts can be shared, and only when you choose to include them.",
       "back": "Back",
       "receiptPostedTag": "posted",
       "receiptSections": "Receipt sections",
-      "receiptTabSignature": "Signature",
       "receiptTabRisks": "Open risks",
       "receiptTabComments": "Comments",
       "receiptTabRaw": "Raw",
@@ -1578,16 +1782,17 @@
       "upstream": "GitHub rejected the review or is unreachable. Try again shortly.",
       "githubPermission": "GitHub refused the review because your account lacks permission to review this pull request. Check your access on GitHub. Your drafts are saved.",
       "ownPr": "GitHub does not let an author approve or request changes on their own pull request. Switch the outcome to Comment to post this review.",
-      "indeterminate": "Something went wrong submitting the review. It may or may not have posted. Check the pull request on GitHub before retrying.",
+      "indeterminate": "GitHub did not confirm whether this review was submitted. Trying again is safe. It never submits the review twice.",
       "pendingReviewHeld": "You have an unsubmitted review open on GitHub for this pull request. Submit or discard it there, then try again. Your drafts are saved locally.",
-      "publishPending": "A comment in this review is still being posted to GitHub. Wait a moment, then submit again.",
-      "publishInDoubt": "We could not confirm a comment in this review reached GitHub. Post it on its own to check, or delete it if it is already there, then submit."
+      "publishPending": "A review is still being posted to GitHub. Wait for it to finish before trying again.",
+      "publishInDoubt": "Delivery is uncertain. Check the pull request on GitHub before taking any further action."
     },
     "writeError": {
       "frozen": "This pull request has new commits and your review moved to the newer brief, so this view is read-only. Open the newest brief to continue.",
       "failed": "That change wasn't saved. It may or may not have reached the server. Try the same action again.",
       "draftLimit": "This review holds as many unposted comments as it can. Submit or delete one before adding another.",
       "recordLimit": "This review already holds as many marks and decisions as this brief allows, so that one can't be added.",
+      "savedItemChanged": "This was changed somewhere else. Check it, then try again.",
       "alreadyPublished": "This comment is already on GitHub, so it can no longer be edited or deleted here.",
       "publishPending": "This comment is being posted. Wait a moment and try again.",
       "publishInDoubt": "We could not confirm this comment reached GitHub. Check the pull request on GitHub; if it is there, delete the draft.",
@@ -1770,6 +1975,73 @@
       "links": "Link fetching",
       "attachments": "Attachments",
       "retention": "Retention"
+    },
+    "explanation": {
+      "heading": "High-level explanation",
+      "modeLabel": "When to generate",
+      "mode": {
+        "off": "Off",
+        "onDemand": "On demand",
+        "automatic": "Automatic"
+      },
+      "modeHint": {
+        "off": "No explanations are generated or shown.",
+        "onDemand": "Reviewers ask for one on a pull request.",
+        "automatic": "Every brief comes with one. The brief opens once it is written, and each one uses an extra run."
+      },
+      "scopeLabel": "Repositories",
+      "scope": {
+        "all": "All",
+        "selected": "Selected"
+      },
+      "scopeHint": {
+        "all": "Every repository with the GitHub App installed.",
+        "selected": "Only the repositories you add here."
+      },
+      "removeRepository": "Remove {{name}}",
+      "repo": "Repository {{id}}",
+      "picker": {
+        "label": "Search repositories",
+        "clear": "Clear search",
+        "loading": "Loading repositories…",
+        "failed": "Couldn’t load repositories.",
+        "retry": "Retry",
+        "full": "Remove a repository before adding another.",
+        "empty": "No repositories available to add.",
+        "noMatches": "No matching repositories.",
+        "matches_one": "{{count}} matching repository.",
+        "matches_other": "{{count}} matching repositories.",
+        "more": "Showing the first {{limit}} matches. Type more to narrow the list."
+      },
+      "model": {
+        "label": "Provider and model",
+        "brief": "Same provider and model as briefs: {{choice}}.",
+        "briefUnread": "Same provider and model as briefs.",
+        "own": "Explanations use the provider and model chosen here.",
+        "customAddress": "Explanations can’t use the custom provider address set on the host. Choose another provider for them.",
+        "choose": "Use a different model",
+        "follow": "Use the brief model",
+        "hint": "Enter a model ID of up to 256 characters. Start with a letter or digit and use only letters, digits or . _ : / @ + [ ] -."
+      },
+      "runNote": "Each explanation uses one run from the daily cap, or two when the first answer leaves out what the title names.",
+      "unavailable": "Explanation settings are unavailable. Reload to try again.",
+      "loading": "Loading explanation settings…",
+      "summary": "High-level explanations from {{from}} to {{to}}",
+      "changes": "What changes",
+      "describe": {
+        "off": "off",
+        "onDemand": "on demand for {{repositories}} with {{recipient}}",
+        "automatic": "automatic for {{repositories}} with {{recipient}}",
+        "allRepositories": "all repositories",
+        "repositories_one": "{{count}} repository",
+        "repositories_other": "{{count}} repositories"
+      },
+      "problem": {
+        "route": "Choose a provider and a valid model before saving.",
+        "noGenerator": "The brief generator could not be read. Choose a provider and model here instead.",
+        "noRepository": "Add at least one repository, or choose All.",
+        "searching": "Choose a repository or clear the search before saving."
+      }
     },
     "host": {
       "heading": "Set on the host",
@@ -2742,6 +3014,7 @@
   },
   "spend": {
     "heading": "Daily runs",
+    "explanations": "Starting a high-level explanation counts as one run toward the same daily cap as briefs, or two when the first answer leaves out what the title names. Reusing an answer uses none.",
     "usedOfCap_one": "{{started}} of {{count}} run",
     "usedOfCap_other": "{{started}} of {{count}} runs",
     "remaining": "{{runs}} remaining",

@@ -205,6 +205,18 @@ describe("JSON document columns", () => {
       },
       { name: "delta_body_check", definition: "CHECK ((body IS JSON OBJECT))" },
       {
+        name: "explanation_attempt_inputs_check",
+        definition: "CHECK ((inputs IS JSON OBJECT))",
+      },
+      {
+        name: "explanation_observation_body_check",
+        definition: "CHECK ((body IS JSON OBJECT))",
+      },
+      {
+        name: "explanation_result_body_check",
+        definition: "CHECK ((body IS JSON OBJECT))",
+      },
+      {
         name: "generation_part_body_check",
         definition: "CHECK ((body IS JSON OBJECT))",
       },
@@ -229,7 +241,15 @@ describe("JSON document columns", () => {
         definition: "CHECK ((value IS JSON))",
       },
       {
+        name: "review_attempt_comments_check",
+        definition: "CHECK ((comments IS JSON ARRAY))",
+      },
+      {
         name: "revision_narrative_body_check",
+        definition: "CHECK ((body IS JSON OBJECT))",
+      },
+      {
+        name: "saved_item_body_check",
         definition: "CHECK ((body IS JSON OBJECT))",
       },
     ]);

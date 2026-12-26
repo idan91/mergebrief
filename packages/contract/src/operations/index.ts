@@ -52,6 +52,42 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/repos/:repoId/pulls/:prNumber/conversation",
   },
+  [ProductQueryIds.READ_EXPLANATION]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/explanation",
+  },
+  [ProductQueryIds.READ_EXPLANATION_HISTORY]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/explanation/history",
+  },
+  [ProductQueryIds.READ_EXPLANATION_EVIDENCE]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/explanation/:resultId/evidence",
+  },
+  [ProductQueryIds.ESTIMATE_EXPLANATION]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/explanation/estimate",
+  },
+  [ProductQueryIds.READ_EXPLANATION_REQUEST]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/explanation/requests/:id",
+  },
+  [ProductQueryIds.READ_SHARED_SPAN]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/shared-span",
+  },
   [ProductQueryIds.READ_PULL]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -69,6 +105,12 @@ export const ProductOperations = {
     classification: AccessLevels.READ,
     method: HttpMethods.GET,
     path: "/api/spend",
+  },
+  [ProductQueryIds.READ_EXPLANATION_POLICY]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/instance-settings/explanation-policy",
   },
   [ProductQueryIds.READ_INSTANCE_CONFIG]: {
     kind: OperationKinds.QUERY,
@@ -178,6 +220,12 @@ export const ProductOperations = {
     method: HttpMethods.GET,
     path: "/api/repos/:repoId/pulls/:prNumber/diff",
   },
+  [ProductQueryIds.READ_SAVED_ITEMS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items",
+  },
   [ProductQueryIds.READ_REVIEW_SESSION]: {
     kind: OperationKinds.QUERY,
     classification: AccessLevels.READ,
@@ -249,6 +297,36 @@ export const ProductOperations = {
     classification: AccessLevels.READ,
     method: HttpMethods.GET,
     path: "/api/local-briefs/:briefId/revision-narrative",
+  },
+  [ProductQueryIds.READ_REVIEW_ATTEMPT]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/review/attempts/:id",
+  },
+  [ProductQueryIds.READ_SHARED_REVIEWS]: {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path: "/api/repos/:repoId/pulls/:prNumber/reviews/shared",
+  },
+  [ProductActionIds.REQUEST_EXPLANATION]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.EXTERNAL_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/repos/:repoId/pulls/:prNumber/explanation/requests",
+  },
+  [ProductActionIds.PREVIEW_REVIEW]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/repos/:repoId/pulls/:prNumber/review/preview",
+  },
+  [ProductActionIds.CONFIRM_REVIEW]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.EXTERNAL_WRITE,
+    method: HttpMethods.POST,
+    path: "/api/repos/:repoId/pulls/:prNumber/review/confirm",
   },
   [ProductActionIds.SUBMIT_REVIEW]: {
     kind: OperationKinds.ACTION,
@@ -424,6 +502,18 @@ export const ProductOperations = {
     method: HttpMethods.POST,
     path: "/api/repos/:repoId/pulls/:prNumber/session/risks/reopen",
   },
+  [ProductActionIds.SET_SAVED_ITEM]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items/:id",
+  },
+  [ProductActionIds.CLEAR_SAVED_ITEM]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.DELETE,
+    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items/:id",
+  },
   [ProductActionIds.SET_REVIEW_OUTCOME]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.PRIVATE_WRITE,
@@ -459,6 +549,12 @@ export const ProductOperations = {
     classification: AccessLevels.PRIVATE_WRITE,
     method: HttpMethods.DELETE,
     path: "/api/instance-settings/allowed/accounts/:entryId",
+  },
+  [ProductActionIds.SET_EXPLANATION_POLICY]: {
+    kind: OperationKinds.ACTION,
+    classification: AccessLevels.PRIVATE_WRITE,
+    method: HttpMethods.PUT,
+    path: "/api/instance-settings/explanation-policy",
   },
   [ProductActionIds.SET_DAILY_CAP]: {
     kind: OperationKinds.ACTION,

@@ -2,6 +2,28 @@
 import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
+  explanation: (typeof en)["explanation"] & {
+    page: (typeof en)["explanation"]["page"] & {
+      omitted_one: "{{count}} more change could not be tied to the code, so it is not shown.";
+      omitted_other: "{{count}} more changes could not be tied to the code, so they are not shown.";
+      shortened_one: "{{count}} generated file was not read";
+      shortened_other: "{{count}} generated files were not read";
+      groups_one: "{{count}} change group";
+      groups_other: "{{count}} change groups";
+      chunks_one: "{{count}} chunk";
+      chunks_other: "{{count}} chunks";
+      goalsMet_one: "{{count}} stated goal is met.";
+      goalsMet_other: "All {{count}} stated goals are met.";
+      goalsPartlyMet_one: "{{met}} of {{count}} stated goal is met.";
+      goalsPartlyMet_other: "{{met}} of {{count}} stated goals are met.";
+      unstated_one: "{{count}} change wasn’t mentioned in the description.";
+      unstated_other: "{{count}} changes weren’t mentioned in the description.";
+    };
+    stage: (typeof en)["explanation"]["stage"] & {
+      seconds: "{{seconds}} s so far. You can keep reviewing.";
+      minutes: "{{minutes}} min {{seconds}} s so far. You can keep reviewing.";
+    };
+  };
   entryComment: (typeof en)["entryComment"] & {
     capped: (typeof en)["entryComment"]["capped"] & {
       heading: "No brief for {{shortSha}}: this instance reached its daily generation cap.";
@@ -150,6 +172,9 @@ export type Catalog = typeof en & {
     };
   };
   brief: (typeof en)["brief"] & {
+    outcome: (typeof en)["brief"]["outcome"] & {
+      snippetOf: "Snippet from {{path}}";
+    };
     header: (typeof en)["brief"]["header"] & {
       ariaLabelSubmitReview_one: "Submit review, {{count}} draft comment";
       ariaLabelSubmitReview_other: "Submit review, {{count}} draft comments";
@@ -285,6 +310,7 @@ export type Catalog = typeof en & {
       position: "{{position}} of {{count}}";
       status: "{{caption}}, {{position}} of {{count}}";
       pointer: "{{label}}, in Media below";
+      foldedPointer: "{{label}}, in Media";
     };
     markReadyBatch: (typeof en)["brief"]["markReadyBatch"] & {
       counts: "Posted {{posted}} of {{total}}.";
@@ -338,6 +364,15 @@ export type Catalog = typeof en & {
       changed_one: "{{count}} file changed since {{sha}}";
       changed_other: "{{count}} files changed since {{sha}}";
     };
+    inventory: (typeof en)["brief"]["inventory"] & {
+      renamed: "Renamed from {{path}}";
+      copied: "Copied from {{path}}";
+      openGroup: "Change group {{index}}: {{title}}";
+      matches_one: "{{count}} result";
+      matches_other: "{{count}} results";
+      noMatch: "Nothing matches “{{query}}”";
+      capped: "Showing the first {{count}} files. Type more of the name to narrow the list.";
+    };
     carryOver: (typeof en)["brief"]["carryOver"] & {
       receipt_one: "Your review carried forward · {{count}} item · {{span}} · {{verdict}}";
       receipt_other: "Your review carried forward · {{count}} items · {{span}} · {{verdict}}";
@@ -357,6 +392,17 @@ export type Catalog = typeof en & {
     };
   };
   review: (typeof en)["review"] & {
+    saved: (typeof en)["review"]["saved"] & {
+      saveNamed: "Save “{{title}}” for later";
+      isSavedNamed: "Saved for later: {{title}}";
+      removeNamed: "Remove “{{title}}”";
+      groupFacts_one: "Change group · {{count}} chunk";
+      groupFacts_other: "Change group · {{count}} chunks";
+      open_one: "Saved for later, {{count}} change";
+      open_other: "Saved for later, {{count}} changes";
+      reminder_one: "{{count}} change saved for later.";
+      reminder_other: "{{count}} changes saved for later.";
+    };
     summary: (typeof en)["review"]["summary"] & {
       shortenedFilesPackages_one: "{{count}} file as package changes";
       shortenedFilesPackages_other: "{{count}} files as package changes";
@@ -371,6 +417,7 @@ export type Catalog = typeof en & {
     };
     submit: (typeof en)["review"]["submit"] & {
       chunkLocation: "{{path}} · Chunk {{number}}";
+      reviewLink: "GitHub review #{{id}}";
     };
     comment: (typeof en)["review"]["comment"] & {
       anchorCross: "{{start}} → {{end}}";
@@ -426,6 +473,25 @@ export type Catalog = typeof en & {
     sections: (typeof en)["instance"]["sections"] & {
       failing_one: "{{count}} failing";
       failing_other: "{{count}} failing";
+    };
+    explanation: (typeof en)["instance"]["explanation"] & {
+      removeRepository: "Remove {{name}}";
+      repo: "Repository {{id}}";
+      picker: (typeof en)["instance"]["explanation"]["picker"] & {
+        matches_one: "{{count}} matching repository.";
+        matches_other: "{{count}} matching repositories.";
+        more: "Showing the first {{limit}} matches. Type more to narrow the list.";
+      };
+      model: (typeof en)["instance"]["explanation"]["model"] & {
+        brief: "Same provider and model as briefs: {{choice}}.";
+      };
+      summary: "High-level explanations from {{from}} to {{to}}";
+      describe: (typeof en)["instance"]["explanation"]["describe"] & {
+        onDemand: "on demand for {{repositories}} with {{recipient}}";
+        automatic: "automatic for {{repositories}} with {{recipient}}";
+        repositories_one: "{{count}} repository";
+        repositories_other: "{{count}} repositories";
+      };
     };
     leftovers: (typeof en)["instance"]["leftovers"] & {
       lead_one: "Remove {{count}} obsolete config line";

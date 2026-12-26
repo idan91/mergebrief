@@ -15,7 +15,11 @@ import {
   createInstanceSettingsStore,
   type KeyProvider,
 } from "persistence";
-import { setTestDailyCap, setTestDraftDebounce } from "persistence/testing";
+import {
+  setTestDailyCap,
+  setTestDraftDebounce,
+  setTestSettingValue,
+} from "persistence/testing";
 import { AccessLevels, InstanceConfigKeys, DailyCaps } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -203,6 +207,155 @@ describe("the daily cap and the draft wait", () => {
       expect(wait.status).toBe(403);
       expect(await readCode(wait)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
+    });
+  });
+
+  describe("Explanation policy", () => {
+    const path = `${ROOT}/explanation-policy`;
+    const route = {
+      provider: "openai",
+      model: "gpt-6.3-astra",
+      effort: "medium",
+    };
+    const value = {
+      mode: "on-demand",
+      allRepositories: false,
+      repositories: ["123"],
+      route,
+    };
+    const following = {
+      mode: "on-demand",
+      allRepositories: false,
+      repositories: ["123"],
+    };
+
+    async function saveFirst(app: ApiApp, cookie: string) {
+      const first = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+        passphrase: PASSPHRASE,
+      });
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ revision: "1", value });
+    }
+
+    it("reads an unset policy and rejects unknown fields without writing", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+      const res = await app.request(path, {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await res.json()).toEqual({ revision: "0", value: null });
+      const refused = await save(app, path, {
+        cookie,
+        body: { value: { ...value, apiKey: "forbidden" }, readRevision: "0" },
+      });
+      expect(refused.status).toBe(400);
+      expect(await readRevision()).toBe("0");
+    });
+
+    it("stores no model while the policy follows the brief generator", async () => {
+      const app = buildApp();
+      const cookie = await signInOperator();
+      const response = await save(app, path, {
+        cookie,
+        body: { value: following, readRevision: "0" },
+      });
+      expect(await response.json()).toEqual({
+        revision: "1",
+        value: following,
+      });
+      expect(await readStored("explanation-policy")).toEqual(following);
+    });
+
+    it.each([
+      ["refuses", following, 409],
+      ["keeps", value, 200],
+    ])(
+      "%s a choice read before the brief generator changed",
+      async (_name, next, status) => {
+        const app = buildApp();
+        const cookie = await signInOperator();
+        await setTestSettingValue(harness.handle, "generator", {
+          provider: "anthropic",
+          model: "other",
+          effort: "medium",
+        });
+        const saved = await save(app, path, {
+          cookie,
+          body: { value: next, readRevision: "0" },
+        });
+        expect(saved.status).toBe(status);
+      },
+    );
+
+    it.each([
+      ["moving to automatic", { ...value, mode: "automatic" }],
+      ["covering every repository", { ...value, allRepositories: true }],
+      ["adding a repository", { ...value, repositories: ["123", "456"] }],
+      ["another model", { ...value, route: { ...route, effort: "high" } }],
+      ["the brief generator's model", following],
+    ])("asks for the passphrase before %s", async (_name, next) => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      await saveFirst(app, cookie);
+      const body = { value: next, readRevision: "1" };
+      const refused = await save(app, path, { cookie, body });
+      expect(await readCode(refused)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      expect(await readStored("explanation-policy")).toEqual(value);
+      const saved = await save(app, path, {
+        cookie,
+        body,
+        passphrase: PASSPHRASE,
+      });
+      expect(saved.status).toBe(200);
+      expect(await readStored("explanation-policy")).toEqual(next);
+    });
+
+    it("guards turning on, permits turning off and rejects stale changes", async () => {
+      const app = buildGuardedApp();
+      const cookie = await signInOperator();
+      const refused = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+      });
+      expect(await readCode(refused)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
+      );
+      await saveFirst(app, cookie);
+
+      const disabled = { ...value, mode: "off" };
+      const stale = await save(app, path, {
+        cookie,
+        body: { value: disabled, readRevision: "0" },
+      });
+      expect(stale.status).toBe(409);
+      const off = await save(app, path, {
+        cookie,
+        body: { value: disabled, readRevision: "1" },
+      });
+      expect(off.status).toBe(200);
+      expect(await readStored("explanation-policy")).toEqual(disabled);
+      const audit = JSON.stringify(await readAuditRows());
+      expect(audit).toContain("on-demand");
+      expect(audit).not.toContain("repositories");
+    });
+
+    it("denies both reading and saving to non-Operators", async () => {
+      const app = buildApp({ operatorIds: new Set() });
+      const cookie = await signInOperator();
+      const read = await app.request(path, {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      expect(read.status).toBe(403);
+      const write = await save(app, path, {
+        cookie,
+        body: { value, readRevision: "0" },
+      });
+      expect(write.status).toBe(403);
     });
   });
 

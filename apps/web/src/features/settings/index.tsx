@@ -6,6 +6,7 @@ export {
   SettingsTabs,
   type SettingsTabsProps,
 } from "./components/SettingsTabs";
+export { OPEN_GENERATION_SEARCH } from "./consts";
 export { SETTINGS_TABS } from "./tabs";
 export type {
   InstanceSectionId,

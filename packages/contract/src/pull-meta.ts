@@ -38,6 +38,8 @@ export interface PullMetaView {
   readonly appInstalled: boolean;
   /** Every push of this PR generates, trigger conditions or not; false on a url row. */
   readonly generateEveryPush: boolean;
+  /** Present only where the Operator asks for a high-level explanation with every brief, which then opens once it is written. */
+  readonly explainsEveryBrief?: true;
   /** The configured window a reader shows, never a hardcoded duration. */
   readonly draftPolicy: DraftPolicy;
   /** Every stored brief, ordered by `headIndex`; absent when none is stored. */

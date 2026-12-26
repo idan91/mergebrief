@@ -439,6 +439,7 @@
     --brief-max: #{functions.to-rem(2048px)};
     --masthead-panel-height: 0px;
     --masthead-changelog-height: 0px;
+    --brief-column-max: #{functions.to-rem(1288px)};
     --sidebar-w-collapsed: 3.5rem;
     --sidebar-w-expanded: 26.5rem;
     --sidebar-bar-h: calc(3.25rem + env(safe-area-inset-bottom));

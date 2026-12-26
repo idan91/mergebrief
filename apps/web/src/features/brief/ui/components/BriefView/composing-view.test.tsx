@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { QueryClient } from "@tanstack/react-query";
+import { buildViewerQueryOptions } from "@web/features/account/queries";
+import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import type { ConversationCommentView } from "contract";
 import {
   cleanup,
@@ -20,8 +23,7 @@ import {
 } from "@web/features/review/session";
 import {
   SubmitReviewResultKinds,
-  type SubmitDraftInput,
-  type SubmitReviewResult,
+  type SubmitReviewAction,
 } from "../../../../review/utils";
 import type { BriefSearchParams } from "../../../model/comparison/compare-state";
 import type { ComparisonMarks } from "../../../model/types";
@@ -154,7 +156,7 @@ function buildSessionPayload(
 }
 
 function stubSubmitReview() {
-  return vi.fn<(draft: SubmitDraftInput) => Promise<SubmitReviewResult>>(() =>
+  return vi.fn<SubmitReviewAction>(() =>
     Promise.resolve({
       kind: SubmitReviewResultKinds.SUBMITTED,
       reviewId: 1,
@@ -164,6 +166,42 @@ function stubSubmitReview() {
   );
 }
 
+it("clears unsent words when a second account opens the same revision", async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const key = buildViewerQueryOptions().queryKey;
+  const first: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "alice",
+    avatarUrl: "",
+    operator: false,
+  };
+  queryClient.setQueryData(key, first);
+  const previewReview = vi.fn();
+  await mountBriefView(
+    {
+      session: buildSessionPayload("comment"),
+      submitReview: stubSubmitReview(),
+      previewReview,
+    },
+    { queryClient },
+  );
+  function open() {
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    fireEvent.click(screen.getByRole("button", { name: CONTINUE_TO_VERDICT }));
+    return screen.getByLabelText(REVIEW_COMMENT_LABEL);
+  }
+  fireEvent.change(open(), { target: { value: "Only Alice should see this" } });
+  const second: ViewerState = { ...first, id: "bob" };
+  queryClient.setQueryData(key, second);
+  await waitFor(() =>
+    expect(screen.queryByDisplayValue("Only Alice should see this")).toBeNull(),
+  );
+  expect(open()).toHaveProperty("value", "");
+  expect(previewReview).not.toHaveBeenCalled();
+});
+
 async function openSubmitModal(
   reviewOutcome: ReviewSessionPayload["reviewOutcome"],
   viewerIsAuthor = false,
@@ -172,6 +210,17 @@ async function openSubmitModal(
   await mountBriefView({
     session: buildSessionPayload(reviewOutcome),
     submitReview,
+    previewReview: async ({ outcome }) => ({
+      ok: true,
+      value: {
+        outcome,
+        head: "head",
+        account: "sam",
+        previewId: "bound",
+        comments: [],
+        body: "Submitted with MergeBrief",
+      },
+    }),
     viewerIsAuthor,
   });
   fireEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -181,12 +230,12 @@ async function openSubmitModal(
 
 function readSubmitDisabled(): string | null {
   return screen
-    .getByRole("button", { name: /^submit review$/i })
+    .getByRole("button", { name: /^preview review$/i })
     .getAttribute("aria-disabled");
 }
 
 function clickSubmitReview(): void {
-  fireEvent.click(screen.getByRole("button", { name: /^submit review$/i }));
+  fireEvent.click(screen.getByRole("button", { name: /^preview review$/i }));
 }
 
 function listCheckedOutcomes(): HTMLInputElement[] {
@@ -446,8 +495,12 @@ describe("the submitted review outcome", () => {
       expect(readSubmitDisabled()).toBeNull();
       clickSubmitReview();
 
+      expect(submitReview).not.toHaveBeenCalled();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Submit review" }),
+      );
       await waitFor(() => expect(submitReview).toHaveBeenCalledTimes(1));
-      expect(submitReview.mock.calls[0]?.[0].outcome).toBe("approve");
+      expect(submitReview).toHaveBeenCalledWith({ previewId: "bound" });
     });
 
     it("starts a known stored outcome checked and submittable", async () => {
@@ -464,12 +517,8 @@ describe("the submitted review outcome", () => {
   describe("a verdict GitHub refuses", () => {
     it("points the pull request's author at Comment", async () => {
       const submitReview = await openSubmitModal("approve", true);
-      submitReview.mockResolvedValue({
-        kind: SubmitReviewResultKinds.UPSTREAM,
-      });
-
       clickSubmitReview();
-
+      expect(submitReview).not.toHaveBeenCalled();
       expect(
         await screen.findByText(/GitHub does not let an author approve/),
       ).toBeTruthy();
