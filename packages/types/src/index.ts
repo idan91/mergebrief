@@ -190,3 +190,12 @@ export {
   type LinkFetchMode,
   type LinkFetchPolicy,
 } from "./link-fetch";
+export {
+  CombinedAttemptStates,
+  PassageKinds,
+  type CombinedAttemptState,
+  type PassageKind,
+  type CombinedPassage,
+  type CombinedOutcome,
+  type CombinedAnswer,
+} from "./combined";

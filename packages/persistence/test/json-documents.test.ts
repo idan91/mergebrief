@@ -200,6 +200,18 @@ describe("JSON document columns", () => {
         definition: "CHECK ((body IS JSON OBJECT))",
       },
       {
+        name: "combined_attempt_inputs_check",
+        definition: "CHECK ((inputs IS JSON OBJECT))",
+      },
+      {
+        name: "combined_observation_body_check",
+        definition: "CHECK ((body IS JSON OBJECT))",
+      },
+      {
+        name: "combined_result_body_check",
+        definition: "CHECK ((body IS JSON OBJECT))",
+      },
+      {
         name: "comparison_marks_body_check",
         definition: "CHECK ((body IS JSON OBJECT))",
       },

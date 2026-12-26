@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./access-levels": "./src/access-levels.ts",
     "./comments": "./src/comments.ts",
+    "./combined": "./src/combined.ts",
     "./comparisons": "./src/comparisons.ts",
     "./connections": "./src/connections.ts",
     "./conversation": "./src/conversation.ts",
