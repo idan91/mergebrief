@@ -2,17 +2,16 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   ProductQueryIds,
   EXPECTED_VIEWER_HEADER,
-  ALLOWED_ID_PATTERN,
+  type CombinedResult,
 } from "contract";
 import { request } from "@web/data/request";
 import {
   buildHistorySchema,
   buildEvidenceSchema,
   buildCombinedSchema,
-  estimateSchema,
   attemptSchema,
 } from "./schemas";
-import { isWaiting, isPaused } from "./utils";
+import { derivePollInterval, isWaiting } from "./utils";
 import type { CombinedAttempt, CombinedScope, CombinedView } from "./types";
 
 const ENTRY_FRESH_MS = 15_000;
@@ -48,26 +47,7 @@ export function buildCombinedQueryOptions(scope: CombinedScope) {
   });
 }
 
-export function buildCombinedEstimateQueryOptions(
-  scope: CombinedScope,
-  resultId: string | undefined,
-) {
-  return queryOptions({
-    queryKey: [ProductQueryIds.ESTIMATE_COMBINED, scope, resultId],
-    enabled: false,
-    retry: false,
-    gcTime: 0,
-    queryFn: ({ signal }) =>
-      request(
-        ProductQueryIds.ESTIMATE_COMBINED,
-        buildRead(scope, signal),
-        estimateSchema,
-      ),
-  });
-}
-
-const POLL_INTERVAL_MS = 2_000;
-const MAX_CHECKS = 60;
+const STATUS_RETRIES = 2;
 export function buildCombinedStatusQueryOptions(
   scope: CombinedScope,
   initial: CombinedAttempt | undefined,
@@ -76,7 +56,7 @@ export function buildCombinedStatusQueryOptions(
   return queryOptions({
     queryKey: [ProductQueryIds.READ_COMBINED_REQUEST, scope, id],
     gcTime: 0,
-    retry: false,
+    retry: STATUS_RETRIES,
     initialData: initial,
     staleTime: Infinity,
     enabled: isWaiting(initial),
@@ -84,12 +64,8 @@ export function buildCombinedStatusQueryOptions(
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchInterval: ({ state }) => {
-      const active =
-        isWaiting(state.data) &&
-        !isPaused(state.data) &&
-        !state.error &&
-        state.dataUpdateCount < MAX_CHECKS;
-      return active ? POLL_INTERVAL_MS : false;
+      const active = isWaiting(state.data) && !state.error;
+      return active ? derivePollInterval(state.data) : false;
     },
     queryFn: ({ signal }): Promise<CombinedAttempt> => {
       const schema = attemptSchema.refine((attempt) => attempt.id === id);
@@ -103,7 +79,8 @@ export function buildCombinedStatusQueryOptions(
   });
 }
 
-export function buildCombinedHistoryQueryOptions(
+/** The newest saved explanation when none is current; `null` when nothing can be read. */
+export function buildSavedCombinedQueryOptions(
   scope: CombinedScope,
   enabled: boolean,
 ) {
@@ -112,31 +89,22 @@ export function buildCombinedHistoryQueryOptions(
     enabled,
     retry: false,
     gcTime: 0,
-    queryFn: ({ signal }) =>
-      request(
-        ProductQueryIds.READ_COMBINED_HISTORY,
-        buildRead(scope, signal),
-        buildHistorySchema(scope),
-      ),
-  });
-}
-
-export function buildCombinedEvidenceQueryOptions(
-  scope: CombinedScope,
-  resultId: string,
-) {
-  return queryOptions({
-    queryKey: [ProductQueryIds.READ_COMBINED_EVIDENCE, scope, resultId],
-    enabled: ALLOWED_ID_PATTERN.test(resultId),
-    gcTime: 0,
-    retry: false,
-    queryFn: ({ signal }) => {
-      const schema = buildEvidenceSchema(scope, resultId);
+    queryFn: async ({ signal }): Promise<CombinedResult | null> => {
       const args = buildRead(scope, signal);
+      const { results } = await request(
+        ProductQueryIds.READ_COMBINED_HISTORY,
+        args,
+        buildHistorySchema(scope),
+      );
+      const [newest] = results;
+      if (!newest) {
+        return null;
+      }
+      const { id: resultId } = newest;
       return request(
         ProductQueryIds.READ_COMBINED_EVIDENCE,
         { ...args, params: { ...args.params, resultId } },
-        schema,
+        buildEvidenceSchema(scope, resultId),
       );
     },
   });

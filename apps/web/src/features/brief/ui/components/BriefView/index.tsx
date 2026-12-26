@@ -1,4 +1,4 @@
-import { useViewerId, useViewerOperator } from "@web/features/account";
+import { useViewerId } from "@web/features/account";
 import { Activity, memo, useMemo, useState } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -183,7 +183,6 @@ function BriefViewContent(props: BriefViewProps) {
     riskAttrCycle,
   } = useBriefViewFacade(props);
 
-  const operator = useViewerOperator();
   const combinedScope = pr?.combinedScope;
   // The provider memoizes on this identity, so it has to be stable itself.
   const chunkSizes = useMemo(() => {
@@ -195,6 +194,8 @@ function BriefViewContent(props: BriefViewProps) {
     chunkLayout?.codePending === true,
     chunkWindowsRef.current,
   );
+  const [explaining, setExplaining] = useState(false);
+  useHeldCardPosition(explaining, chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
   // its owner, a Changes guest table anchors a row to it.
   const lineOwnersByFile = useMemo(
@@ -464,9 +465,10 @@ function BriefViewContent(props: BriefViewProps) {
                       {storyPaneMounted && combinedScope ? (
                         <div hidden={!regions.overview}>
                           <CombinedPanel
-                            operator={operator}
+                            key={JSON.stringify(combinedScope)}
                             readOnly={pr?.combinedReadOnly === true}
                             announce={announce}
+                            onWaiting={setExplaining}
                             scope={combinedScope}
                             renderResult={(result) => (
                               <CombinedExplanation

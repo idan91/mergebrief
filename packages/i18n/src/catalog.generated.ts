@@ -11,17 +11,9 @@ export type Catalog = typeof en & {
       chunks_one: "{{count}} chunk";
       chunks_other: "{{count}} chunks";
     };
-    request: (typeof en)["combined"]["request"] & {
-      recipient: "{{provider}} receives the full comparison for {{model}} with {{effort}} effort.";
-      usage: "Estimate · {{input}} input tokens · {{output}} output tokens including reasoning";
-      price: "Estimated reservation · {{amount}} in the configured currency";
-    };
-    status: (typeof en)["combined"]["status"] & {
-      elapsed: "{{state}} · {{seconds}} s elapsed";
-    };
-    history: (typeof en)["combined"]["history"] & {
-      entry: "Revision {{revision}} · #{{id}}";
-      original: "Historical explanation for revision {{revision}} ({{base}} to {{head}}).";
+    stage: (typeof en)["combined"]["stage"] & {
+      seconds: "{{seconds}} s so far. You can keep reviewing.";
+      minutes: "{{minutes}} min {{seconds}} s so far. You can keep reviewing.";
     };
   };
   entryComment: (typeof en)["entryComment"] & {

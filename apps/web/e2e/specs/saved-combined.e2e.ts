@@ -15,7 +15,7 @@ import {
   FIXTURE_REV2_HEAD,
   FIXTURE_ROUTE_REV2,
 } from "../fixtures/ids";
-import { TITLE_OUTCOME } from "../fixtures/saved-combined";
+import { buildSavedResult, TITLE_OUTCOME } from "../fixtures/saved-combined";
 import {
   E2E_BASE_URL,
   E2E_OPERATOR,
@@ -252,7 +252,7 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
 });
 
 for (const width of [320, 390, 1440]) {
-  test(`Combined keeps the ordinary brief usable during generation at ${width}px`, async ({
+  test(`one click explains the pull request while review goes on at ${width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
@@ -260,9 +260,13 @@ for (const width of [320, 390, 1440]) {
       .context()
       .addCookies(buildStorageState(E2E_OPERATOR.cookie).cookies);
     const quoteId = "d".repeat(64);
-    let requests = 0;
-    let estimates = 0;
-    let failed = false;
+    const calls: string[] = [];
+    let ended: Record<string, string> = {};
+    let view: Record<string, unknown> = {
+      state: "ordinary-only",
+      enabled: true,
+      canRequest: true,
+    };
     const attempt = {
       id: "4",
       state: "dispatching",
@@ -275,22 +279,15 @@ for (const width of [320, 390, 1440]) {
         const request = route.request();
         const { pathname } = new URL(request.url());
         if (pathname === COMBINED) {
-          return route.fulfill({
-            json: { state: "ordinary-only", enabled: true, canRequest: true },
-          });
+          return route.fulfill({ json: view });
         }
         if (pathname === COMBINED + "/estimate") {
-          estimates++;
+          calls.push("estimate");
           return route.fulfill({
             json: {
               available: true,
               quoteId,
               expiresAt: "2099-12-20T12:00:00.000Z",
-              route: {
-                provider: "claude-code",
-                model: "claude-opus-5-5",
-                effort: "medium",
-              },
               inputTokens: 12700,
               maxOutputTokens: 8192,
             },
@@ -299,93 +296,94 @@ for (const width of [320, 390, 1440]) {
         if (request.method() === HttpMethods.POST) {
           expect(pathname).toBe(COMBINED + "/requests");
           expect(request.postDataJSON()).toEqual({ quoteId });
-          requests++;
+          calls.push("request");
         }
-        const status = failed
-          ? { ...attempt, state: "failed", reason: "validation" }
-          : attempt;
-        return route.fulfill({ json: status });
+        return route.fulfill({ json: { ...attempt, ...ended } });
       },
     );
     await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-    const review = page
-      .getByRole("banner")
-      .getByRole("button", { name: "My review" });
-    await expect(review).toBeVisible();
-    await expect(page.getByRole("main").getByText("Private plans")).toHaveCount(
-      0,
-    );
-    // Refetch the server-prefetched policy through the browser route.
+    // Refetch the server-prefetched view through the browser route.
     await page.evaluate(() =>
       window.dispatchEvent(new Event("visibilitychange")),
     );
-    const estimate = page.getByRole("button", {
-      name: "Check cost and limits",
+    const panel = page.getByRole("region", { name: "High-level explanation" });
+    const explain = panel.getByRole("button", {
+      name: "Explain this pull request",
     });
-    await expect(estimate).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`offer-${width}.png`) });
-    expect(estimates).toBe(0);
-    await estimate.click();
-    const submit = page.getByRole("button", { name: "Request explanation" });
-    await expect(submit).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`quote-${width}.png`) });
-    expect(requests).toBe(0);
-    await submit.click();
+    await expect(explain).toBeVisible();
+    const readBox = () =>
+      panel.evaluate((node) => {
+        const { left, height } = node.getBoundingClientRect();
+        return { left, height };
+      });
+    const offered = await readBox();
+    const overview = await page
+      .getByTestId("masthead")
+      .evaluate((node) => node.getBoundingClientRect().left);
+    expect(offered.left).toBeCloseTo(overview, 0);
+    expect(calls).toEqual([]);
+
+    await explain.dblclick();
     const mark = page.getByTestId("explanation-progress");
     await expect(mark).toBeVisible();
-    await expect(page.getByText(/Generating explanation/)).toBeVisible();
+    await expect(panel.getByText("Writing the explanation…")).toBeVisible();
+    await expect(panel).toBeFocused();
     await expect(page.getByTestId("masthead")).toBeVisible();
+    await expect.poll(() => calls).toEqual(["estimate", "request"]);
     expect(
       await mark.evaluate(
         (node) => node.getAnimations({ subtree: true }).length,
       ),
     ).toBeGreaterThan(0);
-    await page.screenshot({
-      path: testInfo.outputPath(`progress-${width}.png`),
-    });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
-    await review.click();
-    const dialog = page.getByRole("dialog", { name: "My review" });
-    await expect(
-      dialog.getByRole("button", { name: "New question" }),
-    ).toBeVisible();
-    await page.keyboard.press("Shift+Tab");
-    await expect(
-      dialog.getByRole("button", { name: "New question" }),
-    ).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(review).toBeFocused();
-    failed = true;
-    const recovery = page.getByRole("button", {
-      name: "Review cost and limits",
-    });
-    await expect(recovery).toBeVisible();
+
+    ended = { state: "failed", reason: "validation" };
+    const retry = panel.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
     await expect(mark).toHaveCount(0);
-    await expect(review).toBeFocused();
-    await expect(page.getByTestId("masthead-folds")).not.toContainText(
-      "Unattributed remainder",
-    );
-    const panel = page.getByRole("region", { name: "High-level explanation" });
-    const overview = page.getByTestId("masthead");
-    const left = (element: Locator) =>
-      element.evaluate((node) => node.getBoundingClientRect().left);
-    expect(await left(panel)).toBeCloseTo(await left(overview), 0);
-    await recovery.scrollIntoViewIfNeeded();
-    await page.screenshot({
-      path: testInfo.outputPath(`recovery-${width}.png`),
-    });
-    await expectNoSeriousAxeViolations(page, testInfo, "Explanation recovery", {
-      include: "[data-failed=true]",
+    await expect(panel).toBeFocused();
+    await expect(page.getByText("validation")).toHaveCount(0);
+    await expectNoSeriousAxeViolations(page, testInfo, "Failed explanation", {
+      include: "[data-phase=failed]",
     });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
-    expect(estimates).toBe(1);
-    await recovery.click();
-    await expect(submit).toBeVisible();
-    expect(estimates).toBe(2);
-    expect(requests).toBe(1);
+
+    ended = {};
+    await retry.click();
+    await expect(mark).toBeVisible();
+    await expect
+      .poll(() => calls)
+      .toEqual(["estimate", "request", "estimate", "request"]);
+
+    const code = page.locator('[data-line-kind="add"]').first();
+    await code.evaluate((node) =>
+      node.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    const readTop = () =>
+      code.evaluate((node) => node.getBoundingClientRect().top);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).not.toBe(0);
+    const read = await readTop();
+    view = {
+      ...view,
+      state: "current",
+      result: {
+        ...buildSavedResult(),
+        id: "15",
+        baseSha: SPAN.base,
+        headSha: SPAN.head,
+        headIndex: 2,
+        briefDigest: "digest",
+        current: true,
+        generatedAt: attempt.startedAt,
+      },
+    };
+    ended = { state: "completed" };
+    await expect(
+      page.getByRole("switch", { name: "Show snippets" }),
+    ).toBeAttached();
+    await expect(panel.getByRole("button", { name: /Explain/ })).toHaveCount(0);
+    const moved = Math.abs((await readTop()) - read);
+    expect(moved).toBeLessThan(2);
   });
 }
