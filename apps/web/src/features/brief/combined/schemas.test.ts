@@ -7,12 +7,13 @@ import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
 import { expect, it } from "vitest";
 import type { CombinedView, CombinedAttempt } from "./types";
-import type {
+import { makeCombinedResult } from "../test-utils/fixtures";
+import {
   buildCombinedSchema,
-  attemptSchema,
-  estimateSchema,
-  buildHistorySchema,
-  buildEvidenceSchema,
+  type attemptSchema,
+  type estimateSchema,
+  type buildHistorySchema,
+  type buildEvidenceSchema,
 } from "./schemas";
 
 const schemas = {
@@ -40,4 +41,46 @@ const schemas = {
 
 it("keeps the web reader aligned with the shared wire contract", () => {
   expect(Object.values(schemas)).not.toContain(false);
+});
+
+const SCOPE = { base: "a".repeat(40), head: "b".repeat(40) };
+
+function readOutcome(change: object) {
+  const result = makeCombinedResult(SCOPE, "2026-12-20T12:00:00.000Z");
+  const [outcome] = result.answer.outcomes;
+  const outcomes = [{ ...outcome, ...change }];
+  const view = buildCombinedSchema({
+    ...SCOPE,
+    repoId: "7",
+    prNumber: 23,
+    viewerId: "8",
+  }).parse({
+    state: "current",
+    enabled: true,
+    canRequest: false,
+    result: { ...result, answer: { ...result.answer, outcomes } },
+  });
+  return view.result?.answer.outcomes[0];
+}
+
+it("keeps the words of an outcome whose visual it cannot draw", () => {
+  const visual = { kind: "map", caption: "Where requests go" };
+  const outcome = readOutcome({ visual });
+  expect(outcome?.title).toBe("Refresh");
+  expect(outcome).not.toHaveProperty("visual");
+});
+
+it("reads an unknown tone as neutral and an unknown change as none", () => {
+  const row = { label: "Poll", result: "Sooner", tone: "urgent" };
+  const results = { kind: "results", caption: "Every poll", rows: [row] };
+  expect(readOutcome({ visual: results })?.visual).toEqual({
+    ...results,
+    rows: [{ ...row, tone: "neutral" }],
+  });
+  const entry = { text: "Poll", change: "moved" };
+  const sides = { before: [entry], after: [entry] };
+  const comparison = { kind: "comparison", caption: "Every poll", ...sides };
+  expect(readOutcome({ visual: comparison })?.visual).toMatchObject({
+    before: [{ text: "Poll" }],
+  });
 });

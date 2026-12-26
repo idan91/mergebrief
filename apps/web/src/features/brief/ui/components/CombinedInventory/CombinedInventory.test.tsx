@@ -133,7 +133,8 @@ const current = {
   mergeBaseSha: first.ref,
   headSha: briefFixture.pr.sha,
   answer: {
-    lead: "Changed input",
+    headline: "Changed input",
+    summary: "",
     outcomes: [
       {
         id: "input",

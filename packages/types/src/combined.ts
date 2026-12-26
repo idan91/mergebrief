@@ -32,6 +32,29 @@ export const PassageKinds = {
 } as const;
 export type PassageKind = ValueOf<typeof PassageKinds>;
 
+export const CombinedVisualKinds = {
+  COMPARISON: "comparison",
+  RESULTS: "results",
+  STATES: "states",
+  STEPS: "steps",
+  TABLE: "table",
+} as const;
+export type CombinedVisualKind = ValueOf<typeof CombinedVisualKinds>;
+
+export const CombinedVisualTones = {
+  POSITIVE: "positive",
+  NEGATIVE: "negative",
+  NEUTRAL: "neutral",
+} as const;
+export type CombinedVisualTone = ValueOf<typeof CombinedVisualTones>;
+
+export const CombinedVisualChanges = {
+  ADDED: "added",
+  REMOVED: "removed",
+  CHANGED: "changed",
+} as const;
+export type CombinedVisualChange = ValueOf<typeof CombinedVisualChanges>;
+
 export interface CombinedPassage {
   readonly kind: PassageKind;
   readonly path: string;
@@ -43,19 +66,98 @@ export interface CombinedPassage {
   readonly startLine: number;
   readonly endLine: number;
   readonly lines: readonly string[];
+  /** A few words naming the link to this passage. */
+  readonly label?: string;
 }
+
+interface CaptionedVisual<Kind extends CombinedVisualKind> {
+  readonly kind: Kind;
+  /** The setup every row or step of the visual shares. */
+  readonly caption: string;
+}
+
+export interface ComparisonEntry {
+  readonly text: string;
+  readonly change?: CombinedVisualChange;
+}
+
+/** What changed. */
+export interface ComparisonVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.COMPARISON
+> {
+  readonly before: readonly ComparisonEntry[];
+  readonly after: readonly ComparisonEntry[];
+}
+
+export interface VisualResult {
+  readonly label: string;
+  readonly result: string;
+  readonly tone: CombinedVisualTone;
+}
+
+/** What happens in each case. */
+export interface ResultsVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.RESULTS
+> {
+  readonly rows: readonly VisualResult[];
+}
+
+export interface VisualState {
+  readonly label: string;
+  readonly rows: readonly VisualResult[];
+  readonly note?: string;
+}
+
+/** What differs between choices, one shown at a time. */
+export interface StatesVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.STATES
+> {
+  readonly states: readonly VisualState[];
+}
+
+export interface VisualStep {
+  readonly label: string;
+  readonly detail?: string;
+  readonly tone?: CombinedVisualTone;
+}
+
+/** What order things happen in. */
+export interface StepsVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.STEPS
+> {
+  readonly steps: readonly VisualStep[];
+}
+
+/** A small matrix. Every row holds one cell per column. */
+export interface TableVisual extends CaptionedVisual<
+  typeof CombinedVisualKinds.TABLE
+> {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+export type CombinedVisual =
+  | ComparisonVisual
+  | ResultsVisual
+  | StatesVisual
+  | StepsVisual
+  | TableVisual;
 
 export interface CombinedOutcome {
   readonly id: string;
   readonly title: string;
   readonly explanation: string;
-  readonly table?: readonly (readonly string[])[];
+  readonly visual?: CombinedVisual;
   readonly first: CombinedPassage;
   readonly related: readonly CombinedPassage[];
   readonly gaps: readonly string[];
 }
 
 export interface CombinedAnswer {
-  readonly lead: string;
+  readonly headline: string;
+  /** Empty when the reply gave none. */
+  readonly summary: string;
   readonly outcomes: readonly CombinedOutcome[];
+  /** Outcomes left out because no code passage of theirs could be verified. */
+  readonly omitted?: number;
 }

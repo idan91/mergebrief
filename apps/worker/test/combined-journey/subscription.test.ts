@@ -24,9 +24,7 @@ it.skipIf(!url)(
       type: "result",
       subtype: "success",
       is_error: false,
-      result: ANSWER.replace("1. New callers\n", "**1. New callers** ")
-        .replace("2. Prior callers", "## **2. Prior callers**")
-        .replace("## Evidence", "**Evidence:**"),
+      result: "```json\n" + ANSWER + "\n```",
       usage: { input_tokens: 400, output_tokens: 100 },
     };
     const script = `#!${process.execPath}
@@ -55,7 +53,7 @@ console.log(${JSON.stringify(JSON.stringify(envelope))});
     expect(launches).toHaveLength(1);
     expect(JSON.parse(launches[0] ?? "null")).toContain(route.model);
     expect(await journey.readAnswers()).toMatchObject([
-      { ...route, answer: { lead: "The exported name changes." } },
+      { ...route, answer: { headline: "The exported name changes." } },
     ]);
     expect((await journey.readMeter()).provider.runs).toBe(1);
     expect(await journey.requestFresh()).toMatchObject({

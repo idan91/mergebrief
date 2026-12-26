@@ -1,5 +1,14 @@
-import type { CombinedOutcome, CombinedPassage } from "types/combined";
-import { parseCombinedAnswer } from "../answer";
+import type {
+  CombinedAnswer,
+  CombinedOutcome,
+  CombinedPassage,
+} from "types/combined";
+import type { Mutable } from "types/utils";
+import {
+  parseCombinedAnswer,
+  type ParsedOutcome,
+  type PassageRequest,
+} from "../answer";
 import { indexPacket } from "./packet";
 import { resolvePassage } from "./passage";
 import {
@@ -38,7 +47,32 @@ function bounded(input: CombinedReadInput) {
   return true;
 }
 
+const FIRST_GAP = "invalid-first";
 const RELATED_GAP = "invalid-related";
+
+/** The first verified passage leads, whichever one the reply put there. */
+function resolveOutcome(
+  source: Omit<EvidenceContext, "used">,
+  { first: request, related, ...content }: ParsedOutcome,
+): Omit<CombinedOutcome, "id"> | undefined {
+  const context = { ...source, used: new Set<number>() };
+  const passages: CombinedPassage[] = [];
+  const gaps: string[] = [];
+  const keepPassage = (wanted: PassageRequest | undefined, gap: string) => {
+    const resolved = wanted && resolvePassage(context, wanted);
+    if (resolved) {
+      passages.push(...resolved);
+    } else {
+      gaps.push(gap);
+    }
+  };
+  keepPassage(request, FIRST_GAP);
+  for (const item of related) {
+    keepPassage(item, RELATED_GAP);
+  }
+  const [first, ...rest] = passages;
+  return first && { ...content, first, related: rest, gaps };
+}
 
 export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
   if (!bounded(input)) {
@@ -52,32 +86,24 @@ export function readCombinedAnswer(input: CombinedReadInput): CombinedRead {
   if (!rows) {
     return { ok: false, error: EvidenceFailures.INVALID_PACKET };
   }
-  const context: EvidenceContext = {
-    input,
-    rows,
-    used: new Set<number>(),
-    analyses: new Map(),
-  };
+
+  const source = { input, rows, analyses: new Map() };
   const outcomes: CombinedOutcome[] = [];
-  const firsts = parsed.value.outcomes.map((outcome) =>
-    resolvePassage(context, outcome.first),
-  );
-  for (const [index, outcome] of parsed.value.outcomes.entries()) {
-    const [first, ...extra] = firsts[index] ?? [];
-    if (!first) {
-      return { ok: false, error: EvidenceFailures.INVALID_FIRST };
+  for (const item of parsed.value.outcomes) {
+    const outcome = resolveOutcome(source, item);
+    if (outcome) {
+      outcomes.push({ id: String(outcomes.length + 1), ...outcome });
     }
-    const related: CombinedPassage[] = extra;
-    const gaps: string[] = [];
-    for (const request of outcome.related) {
-      const passage = request && resolvePassage(context, request);
-      if (passage) {
-        related.push(...passage);
-      } else {
-        gaps.push(RELATED_GAP);
-      }
-    }
-    outcomes.push({ ...outcome, first, related, gaps });
   }
-  return { ok: true, value: { lead: parsed.value.lead, outcomes } };
+  if (!outcomes.length) {
+    return { ok: false, error: EvidenceFailures.NO_VERIFIED_PASSAGE };
+  }
+
+  const { headline, summary } = parsed.value;
+  const answer: Mutable<CombinedAnswer> = { headline, summary, outcomes };
+  const omitted = parsed.value.outcomes.length - outcomes.length;
+  if (omitted > 0) {
+    answer.omitted = omitted;
+  }
+  return { ok: true, value: answer };
 }

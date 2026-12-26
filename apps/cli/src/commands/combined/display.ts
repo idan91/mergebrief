@@ -1,21 +1,22 @@
 import { ProviderConnectionTypes } from "types/connections";
-import { formatDisplayPath } from "brief-core/hidden-chars";
 import { ProductActionIds, ProductQueryIds } from "contract";
 import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
 import { buildSkewError } from "../../utils";
-
-const text = z.string().transform(formatDisplayPath);
+import { displayText } from "./utils";
+import { formatVisual, visualSchema } from "./visual";
 
 const estimate = z.object({
   available: z.boolean(),
-  reason: text.optional(),
-  quoteId: text.optional(),
-  expiresAt: text.optional(),
+  reason: displayText.optional(),
+  quoteId: displayText.optional(),
+  expiresAt: displayText.optional(),
   inputTokens: z.number().optional(),
   maxOutputTokens: z.number().optional(),
   reservedMicros: z.number().optional(),
-  route: z.object({ provider: text, model: text, effort: text }).optional(),
+  route: z
+    .object({ provider: displayText, model: displayText, effort: displayText })
+    .optional(),
 });
 
 function formatEstimate(view: z.infer<typeof estimate>): string {
@@ -63,11 +64,11 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
 
 const attempt = z
   .object({
-    id: text,
-    state: text,
-    disposition: text.optional(),
+    id: displayText,
+    state: displayText,
+    disposition: displayText.optional(),
     elapsedMs: z.number().optional(),
-    reason: text.optional(),
+    reason: displayText.optional(),
   })
   .transform(({ id, state, elapsedMs, reason, disposition }) => {
     const elapsed =
@@ -79,27 +80,39 @@ const attempt = z
 
 const passage = z
   .object({
-    kind: text,
-    side: text,
-    path: text,
+    kind: displayText,
+    side: displayText,
+    path: displayText,
     startLine: z.number(),
     endLine: z.number(),
-    lines: z.array(text),
+    lines: z.array(displayText),
+    label: displayText.optional(),
   })
-  .transform(({ kind, side, path, startLine, endLine, lines }) => {
-    const location = `${kind} · ${side} · ${path}:${startLine}-${endLine}`;
+  .transform(({ kind, side, path, startLine, endLine, lines, label }) => {
+    const location = [label, kind, side, `${path}:${startLine}-${endLine}`]
+      .filter(Boolean)
+      .join(" · ");
     return [location, ...lines.map((line) => `  ${line}`)].join("\n");
   });
 
 const outcome = z.object({
-  title: text,
-  explanation: text,
-  table: z.array(z.array(text)).optional(),
-  gaps: z.array(text).optional(),
+  title: displayText,
+  explanation: displayText,
+  visual: visualSchema,
+  gaps: z.array(displayText).optional(),
 });
 
-const answer = z.object({ lead: text, outcomes: z.array(outcome) });
-const result = z.object({ id: text, baseSha: text, headSha: text });
+const answer = z.object({
+  headline: displayText,
+  summary: displayText,
+  outcomes: z.array(outcome),
+  omitted: z.number().optional(),
+});
+const result = z.object({
+  id: displayText,
+  baseSha: displayText,
+  headSha: displayText,
+});
 const evidenceOutcome = outcome.extend({
   first: passage,
   related: z.array(passage),
@@ -107,13 +120,23 @@ const evidenceOutcome = outcome.extend({
 
 function formatOutcome(view: z.infer<typeof outcome>): string {
   const lines = [view.title, view.explanation];
-  for (const row of view.table ?? []) {
-    lines.push(row.join(" | "));
+  if (view.visual) {
+    lines.push(formatVisual(view.visual));
   }
   for (const gap of view.gaps ?? []) {
     lines.push(`Gap · ${gap}`);
   }
   return lines.join("\n");
+}
+
+type Opening = Pick<z.infer<typeof answer>, "headline" | "summary">;
+
+function listOpening({ headline, summary }: Opening): readonly string[] {
+  return summary ? [headline, summary] : [headline];
+}
+
+function listOmitted({ omitted }: z.infer<typeof answer>): readonly string[] {
+  return omitted ? [`Outcomes left out, no verified code · ${omitted}`] : [];
 }
 
 function formatResult(view: z.infer<typeof result>): string {
@@ -122,9 +145,9 @@ function formatResult(view: z.infer<typeof result>): string {
 
 const show = z
   .object({
-    state: text,
+    state: displayText,
     canRequest: z.boolean(),
-    limitation: text.optional(),
+    limitation: displayText.optional(),
     result: result.extend({ answer }).optional(),
   })
   .transform((view) => {
@@ -136,11 +159,12 @@ const show = z
       lines.push(view.limitation);
     }
     if (view.result) {
-      const { lead, outcomes } = view.result.answer;
+      const { answer: saved } = view.result;
       lines.push(
         formatResult(view.result),
-        lead,
-        ...outcomes.map(formatOutcome),
+        ...listOpening(saved),
+        ...saved.outcomes.map(formatOutcome),
+        ...listOmitted(saved),
       );
     }
     return lines.join("\n");
@@ -154,14 +178,15 @@ const history = z
 
 const evidence = z
   .object({
-    resultId: text,
+    resultId: displayText,
     answer: answer.extend({ outcomes: z.array(evidenceOutcome) }),
   })
   .transform((view) => {
-    const lines = [`Result ${view.resultId}`, view.answer.lead];
+    const lines = [`Result ${view.resultId}`, ...listOpening(view.answer)];
     for (const item of view.answer.outcomes) {
       lines.push(formatOutcome(item), item.first, ...item.related);
     }
+    lines.push(...listOmitted(view.answer));
     return lines.join("\n");
   });
 

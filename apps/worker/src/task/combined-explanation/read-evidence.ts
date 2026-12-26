@@ -5,7 +5,6 @@ import {
   type PassageRequest,
 } from "brief-core/combined-answer";
 import {
-  EvidenceFailures,
   readCombinedAnswer,
   type CombinedSource,
 } from "brief-core/combined-evidence";
@@ -20,7 +19,6 @@ import type { CombinedExplanationDeps, ValidationFailure } from "./types";
 
 const MAX_FILE_BYTES = 1_048_576;
 const MAX_TOTAL_BYTES = 16_777_216;
-const MAX_FILES = 256;
 const MAX_SPLIT_ROWS = 13;
 
 function findFile(packet: CombinedPacket, request: PassageRequest) {
@@ -61,14 +59,10 @@ function listFiles(packet: CombinedPacket, response: string) {
       const file = request && findFile(packet, request);
       if (file) {
         files.set(`${file.ref}:${file.path}`, file);
-      } else if (request === outcome.first) {
-        return { ok: false, error: EvidenceFailures.INVALID_FIRST } as const;
       }
     }
   }
-  return files.size <= MAX_FILES
-    ? ({ ok: true, value: files.values() } as const)
-    : ({ ok: false, error: EvidenceFailures.INVALID_PACKET } as const);
+  return { ok: true, value: files.values() } as const;
 }
 
 type EvidenceResult = Result<

@@ -98,18 +98,16 @@ function splitPassage(
   if (cut === undefined) {
     return undefined;
   }
-  const { startId, endId, side, kind } = passage;
-  const first = matchSource(context, {
-    startId,
-    endId: cut,
-    side,
-    kind,
-  })?.passage;
+  const { startId, endId, side, label } = passage;
+  const leading = { startId, endId: cut, side };
+  const first = matchSource(
+    context,
+    label ? { ...leading, label } : leading,
+  )?.passage;
   const next = matchSource(context, {
     startId: cut + 1,
     endId,
     side,
-    kind,
   })?.passage;
   if (!first || !next) {
     return undefined;

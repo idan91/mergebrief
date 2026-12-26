@@ -84,6 +84,7 @@ const LEAF_SUBPATH_FILES = [
   "^packages/brief-core/src/(pr-stack|artifact|combined/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
   "^packages/generators/src/combined/body\\.ts$",
+  "^packages/generators/src/validation/json-object\\.ts$",
   "^packages/generators/src/contract/generation\\.ts$",
   "^packages/generators/src/config/(instancePolicy|instance-config|generator-config|generator-settings|leftover-lines|stored-trackers|tracker-connections|trackers|render-key)\\.ts$",
   "^packages/generators/src/config/trigger-conditions/",

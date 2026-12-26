@@ -23,6 +23,7 @@ deprecation note here, removal only at a major.
 ## dev (2026-12-20)
 
 - `combined show`, `history`, `evidence`, `estimate` and `status` read a selected base and head. Check the returned state before using a result. Historical answers keep their original source versions.
+- **Changed** the `answer` of a Combined result. `headline` and `summary` replace `lead`, and `summary` may be an empty string. An outcome's `visual` replaces its `table`: every visual has a `kind` (`comparison`, `results`, `states`, `steps` or `table`) and a `caption`, and a client should skip a kind it does not know. A passage can carry a short `label`. `omitted` counts the outcomes left out because their code reference could not be verified, and is absent when there are none. Saved answers are converted on upgrade.
 - `combined request` requires `external-write` and the estimate's unexpired `quoteId`. A changed input, account, credential or API process can invalidate it. Concurrent matching requests can share an attempt. Use the returned ID for status.
 - A new private plan can now name a stored outcome using `--outcome <resultId>:<outcomeId>`. The server verifies the selection and binds it to its original evidence.
 - Operators can read and save Combined request and display policy through browser-only `GET` and `PUT /api/instance-settings/combined-policy`. An absent policy enables no repository. Saves use the Instance settings revision and passphrase guard.

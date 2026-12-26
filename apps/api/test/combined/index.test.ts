@@ -160,7 +160,8 @@ it("shows the original revision, generation and passage details", async () => {
       generatedAt: expect.any(String),
       sources: [{ kind: "request", reference: "request" }],
       answer: {
-        lead: "Offline",
+        headline: "Offline",
+        summary: "It retries later.",
         outcomes: [
           { first: { ref: headSha, side: "new", lines: ["retry();"] } },
         ],

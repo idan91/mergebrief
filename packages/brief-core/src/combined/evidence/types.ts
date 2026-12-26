@@ -20,7 +20,7 @@ export interface CombinedReadInput {
 
 export const EvidenceFailures = {
   INVALID_PACKET: "invalid-packet",
-  INVALID_FIRST: "invalid-first",
+  NO_VERIFIED_PASSAGE: "no-verified-passage",
 } as const;
 export type EvidenceFailure = ValueOf<typeof EvidenceFailures>;
 export type CombinedRead = Result<
@@ -34,6 +34,7 @@ export interface EvidenceRow extends PatchRow {
 
 export interface EvidenceContext {
   readonly input: CombinedReadInput;
+  /** Rows already cited by the same outcome. */
   readonly used: Set<number>;
   readonly analyses: Map<CombinedSource, SourceAnalysis | undefined>;
   readonly rows: ReadonlyMap<number, EvidenceRow>;

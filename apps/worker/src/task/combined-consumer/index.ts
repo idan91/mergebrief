@@ -56,9 +56,12 @@ function classifyFailure(
   outcome: Exclude<CombinedSettlement, { answer: unknown }>,
 ) {
   switch (outcome.reason) {
-    case AnswerFailures.INVALID_ANSWER:
-    case EvidenceFailures.INVALID_FIRST:
+    case AnswerFailures.REPLY_TOO_LONG:
+    case AnswerFailures.NO_JSON:
+    case AnswerFailures.NO_HEADLINE:
+    case AnswerFailures.NO_OUTCOMES:
     case EvidenceFailures.INVALID_PACKET:
+    case EvidenceFailures.NO_VERIFIED_PASSAGE:
       return CombinedCompletionReasons.VALIDATION;
     case CombinedFailureReasons.TIMEOUT:
       return CombinedCompletionReasons.TIMEOUT;

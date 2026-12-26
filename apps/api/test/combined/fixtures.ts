@@ -135,6 +135,11 @@ export const outcome: CombinedOutcome = {
   id: "1",
   title: "Retry",
   explanation: "It retries.",
+  visual: {
+    kind: "steps",
+    caption: "One delivery",
+    steps: [{ label: "Send" }, { label: "Retry", tone: "positive" }],
+  },
   first,
   related: [],
   gaps: [],
@@ -167,14 +172,14 @@ export async function seedResult(
     ...provenance,
     ...policy.route,
     sources,
-    answer: { lead: "Offline", outcomes },
+    answer: { headline: "Offline", summary: "It retries later.", outcomes },
   };
   const [row] = await harness.raw(
     `with attempt as (
  insert into combined_attempt(installation_id,brief_id,pull_request_id,request_key,reviewer_id,state,inputs)
  values ($1,$2,$3,'same',$4,'completed','{}') returning id)
  insert into combined_result(installation_id,brief_id,pull_request_id,attempt_id,body_version,body)
- select $1,$2,$3,id,1,$5 from attempt returning id`,
+ select $1,$2,$3,id,2,$5 from attempt returning id`,
     [
       CTX.installationId,
       target.briefId,

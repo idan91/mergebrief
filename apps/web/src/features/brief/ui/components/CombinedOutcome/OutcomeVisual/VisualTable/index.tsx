@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { CombinedOutcome } from "types/combined";
+import type { TableVisual } from "types/combined";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import {
@@ -10,22 +10,21 @@ import {
 } from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
-import styles from "./OutcomeExample.module.scss";
+import styles from "./VisualTable.module.scss";
 
-export interface OutcomeExampleProps {
-  title: string;
-  table: NonNullable<CombinedOutcome["table"]>;
+export interface VisualTableProps {
+  table: TableVisual;
 }
 
-export function OutcomeExample({ title, table }: OutcomeExampleProps) {
+export function VisualTable({ table }: VisualTableProps) {
   const { t } = useTranslation();
   const phone = useMobileViewport();
   const id = useId();
   const [choice, setChoice] = useState<boolean>();
   const expanded = choice ?? !phone;
   const rotation = expanded ? IconRotations.NONE : IconRotations.THREE_QUARTERS;
-  const [labels = [], ...rows] = table;
-  const [condition = "", ...results] = labels;
+  const { caption, columns, rows } = table;
+  const [condition = "", ...results] = columns;
 
   function dismissTable(event: KeyboardEvent<HTMLButtonElement>) {
     if (!expanded || event.key !== "Escape") {
@@ -55,10 +54,10 @@ export function OutcomeExample({ title, table }: OutcomeExampleProps) {
       </Button>
       <div id={id}>
         {expanded ? (
-          <table aria-label={title}>
+          <table aria-label={caption}>
             <thead>
               <tr>
-                {labels.map((label, index) => (
+                {columns.map((label, index) => (
                   <th key={index} scope="col">
                     <InlineCodeText text={label} />
                   </th>

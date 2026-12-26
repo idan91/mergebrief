@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
+  CombinedVisualChanges,
+  CombinedVisualKinds,
+  CombinedVisualTones,
   PassageKinds,
   type CombinedOutcome,
   type CombinedPassage,
+  type CombinedVisual,
 } from "types/combined";
 import { DiffSides } from "types/comments";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -134,11 +138,15 @@ describe("CombinedOutcomeView", () => {
     setMediaQueryMatches(MOBILE_QUERY, true);
     const item = {
       ...outcome,
-      table: [
-        ["Input", "Waiting", "Ready"],
-        ["Click", "Ignored", "Selects"],
-        ["Enter", "Waits", "Selects"],
-      ],
+      visual: {
+        kind: CombinedVisualKinds.TABLE,
+        caption: "While results load",
+        columns: ["Input", "Waiting", "Ready"],
+        rows: [
+          ["Click", "Ignored", "Selects"],
+          ["Enter", "Waits", "Selects"],
+        ],
+      },
     };
     render(
       <CombinedOutcomeView
@@ -159,7 +167,9 @@ describe("CombinedOutcomeView", () => {
     expect(screen.getAllByText("Selects")).toHaveLength(2);
 
     fireEvent.click(toggle);
-    expect(screen.getByRole("table", { name: outcome.title })).toBeTruthy();
+    expect(
+      screen.getByRole("table", { name: "While results load" }),
+    ).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Ready" })).toBeTruthy();
     expect(screen.getByRole("rowheader", { name: "Enter" })).toBeTruthy();
     expect(
@@ -168,6 +178,113 @@ describe("CombinedOutcomeView", () => {
     fireEvent.keyDown(toggle, { key: "Escape" });
     expect(screen.queryByRole("table")).toBeNull();
     expect(document.activeElement).toBe(toggle);
+  });
+
+  function renderVisual(visual: CombinedVisual) {
+    render(
+      <CombinedOutcomeView
+        outcome={{ ...outcome, visual }}
+        expanded={false}
+        onToggle={vi.fn()}
+        onOpenCode={vi.fn()}
+      />,
+    );
+    return within(screen.getByRole("figure", { name: visual.caption }));
+  }
+
+  it("names both sides of a comparison and marks what changed", () => {
+    const figure = renderVisual({
+      kind: CombinedVisualKinds.COMPARISON,
+      caption: "The account menu",
+      before: [
+        { text: "Sign out", change: CombinedVisualChanges.REMOVED },
+        { text: "Theme" },
+      ],
+      after: [
+        { text: "End `every` session", change: CombinedVisualChanges.ADDED },
+        { text: "Theme", change: CombinedVisualChanges.CHANGED },
+      ],
+    });
+    const terms = figure.getAllByRole("term").map((term) => term.textContent);
+    expect(terms).toEqual(["Before", "After"]);
+    expect(figure.getByText("Sign out").tagName).toBe("DEL");
+    expect(figure.getByText("every").closest("ins")?.textContent).toBe(
+      "End every session",
+    );
+    expect(figure.getAllByText("Theme").map((entry) => entry.tagName)).toEqual([
+      "SPAN",
+      "MARK",
+    ]);
+  });
+
+  it("pairs each case with its result", () => {
+    const figure = renderVisual({
+      kind: CombinedVisualKinds.RESULTS,
+      caption: "Using only a token",
+      rows: [
+        {
+          label: "Read",
+          result: "Allowed",
+          tone: CombinedVisualTones.POSITIVE,
+        },
+        { label: "End", result: "Denied", tone: CombinedVisualTones.NEGATIVE },
+      ],
+    });
+    expect(figure.getByText("Read").closest("dt")).toBeTruthy();
+    expect(figure.getByText("Denied").closest("dd")).toBeTruthy();
+  });
+
+  it("shows one state at a time and switches between them", () => {
+    const row = { label: "Menu", tone: CombinedVisualTones.NEUTRAL };
+    const figure = renderVisual({
+      kind: CombinedVisualKinds.STATES,
+      caption: "After the request",
+      states: [
+        { label: "Failed", rows: [{ ...row, result: "Stays open" }] },
+        {
+          label: "Done",
+          rows: [{ ...row, result: "Closes" }],
+          note: "Focus moves to sign in",
+        },
+      ],
+    });
+    expect(figure.getByText("Stays open")).toBeTruthy();
+    expect(figure.queryByText("Closes")).toBeNull();
+    fireEvent.click(figure.getByRole("radio", { name: "Done" }));
+    expect(figure.getByText("Closes")).toBeTruthy();
+    expect(figure.getByText("Focus moves to sign in")).toBeTruthy();
+    expect(figure.queryByText("Stays open")).toBeNull();
+  });
+
+  it("lists steps in order", () => {
+    const figure = renderVisual({
+      kind: CombinedVisualKinds.STEPS,
+      caption: "One request",
+      steps: [
+        { label: "Check the row", detail: "Inside the lock" },
+        { label: "Save" },
+      ],
+    });
+    const steps = figure.getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent)).toEqual([
+      "Check the rowInside the lock",
+      "Save",
+    ]);
+  });
+
+  it("names the code link after its passage", () => {
+    const open = vi.fn();
+    const labelled = { ...first, label: "Cookie check" };
+    render(
+      <CombinedOutcomeView
+        outcome={{ ...outcome, first: labelled }}
+        expanded={false}
+        onToggle={vi.fn()}
+        onOpenCode={open}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cookie check" }));
+    expect(open).toHaveBeenCalledWith(labelled);
   });
 
   it("shows a quiet edit as plain text with no invented extra evidence", () => {

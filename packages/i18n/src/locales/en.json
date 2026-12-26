@@ -7,6 +7,8 @@
     "explanation": {
       "count_one": "{{count}} featured outcome",
       "count_other": "{{count}} featured outcomes",
+      "omitted_one": "{{count}} outcome was left out. Its code could not be confirmed.",
+      "omitted_other": "{{count}} outcomes were left out. Their code could not be confirmed.",
       "review": "Code review",
       "revision": "Revision {{revision}} · {{base}} to {{head}}",
       "sources": "Sources and limits",

@@ -42,7 +42,7 @@ function mountPanel(...responses: Response[]) {
           resultId={resultId}
           announce={announce}
           renderResult={(selected) => (
-            <p key={selected.id}>{selected.answer.lead}</p>
+            <p key={selected.id}>{selected.answer.headline}</p>
           )}
         />
         <Button>Review code</Button>
@@ -357,7 +357,7 @@ it("keeps the selected answer until the new one is opened", async () => {
   const newer = {
     ...result,
     id: "30",
-    answer: { ...answer, lead: "Polling restored." },
+    answer: { ...answer, headline: "Polling restored." },
   };
   const { client } = mountPanel(
     Response.json(current),
