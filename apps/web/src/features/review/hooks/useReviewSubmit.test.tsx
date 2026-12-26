@@ -13,6 +13,7 @@ import {
   type ReviewFlowSessionActions,
   type ReviewFlowStore,
 } from "../session/flow/store";
+import type { PreviewReviewAction } from "../publication/types";
 import { foldDraftsIntoBody } from "../utils/submit";
 import type { SubmitReviewResult } from "../utils/types";
 import { useReviewSubmit, type UseReviewSubmitInput } from "./useReviewSubmit";
@@ -88,6 +89,7 @@ function setup(overrides: Partial<UseReviewSubmitInput> = {}) {
   const action = vi.fn<(draftInput: unknown) => Promise<SubmitReviewResult>>();
   const input: UseReviewSubmitInput = {
     action,
+    previewAction: undefined,
     briefId: "db:1:7:base:head",
     outcome: "approve",
     comments: [draft("a")],
@@ -612,6 +614,42 @@ describe("useReviewSubmit", () => {
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(action).toHaveBeenCalledTimes(2);
     expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
+  });
+
+  it("names the unconfirmed review in a new preview until it is settled", async () => {
+    const previewAction = vi.fn<PreviewReviewAction>();
+    const { rendered, action } = setup({ previewAction });
+    const request = { outcome: "approve", body: "" } as const;
+    const ask = async () => {
+      await act(async () => {
+        await rendered.result.current.previewReview?.(request);
+      });
+    };
+    action.mockResolvedValue({ kind: "indeterminate" });
+    act(() => rendered.result.current.submit(PREVIEW));
+    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
+
+    const named = { ...request, unconfirmedPreviewId: "bound" };
+    previewAction.mockRejectedValueOnce(new Error("offline"));
+    await expect(ask()).rejects.toThrow("offline");
+    previewAction.mockResolvedValue({
+      ok: false,
+      error: { kind: "upstream" },
+    });
+    await ask();
+    previewAction.mockResolvedValue({
+      ok: false,
+      error: { kind: "already-delivered" },
+    });
+    await ask();
+    await ask();
+
+    expect(previewAction.mock.calls).toEqual([
+      [named],
+      [named],
+      [named],
+      [request],
+    ]);
   });
 
   it("stops offering a check once the review is known not to have landed", async () => {

@@ -1,6 +1,7 @@
 // Owns pending/blocked/error/note state and the result-kind copy. The action
 // is injected by the DB route; absent action = the local demo path.
 import { CONFIRM_FAILURE_KEYS } from "../publication/consts";
+import type { PreviewResult, PreviewReviewAction } from "../publication/types";
 import { useTranslation } from "react-i18next";
 import { useCallback, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -32,6 +33,8 @@ type SubmittedReview = Extract<
 export interface UseReviewSubmitInput {
   /** The DB route's transport; `undefined` on the local demo path. */
   action: SubmitReviewAction | undefined;
+  /** The DB route's preview; `undefined` where there is nothing to submit to. */
+  previewAction: PreviewReviewAction | undefined;
   /** Keys the durable submitted-flip in sessionStorage on success. */
   briefId: string;
   outcome: ReviewOutcome | undefined;
@@ -83,6 +86,8 @@ export interface UseReviewSubmitValue {
   /** Persistent receipt note (anchoring degradation), survives the toast. */
   note: string | null;
   submit: (preview: PreviewReviewResponse) => void;
+  /** Prepares a review, asking first whether the unconfirmed one was posted. */
+  previewReview: PreviewReviewAction | undefined;
   clearError: () => void;
 }
 
@@ -103,12 +108,20 @@ const UNSETTLED_CHECKS: ReadonlySet<SubmitReviewResult["kind"]> = new Set([
   SubmitReviewResultKinds.NO_WRITE_ACCESS,
 ]);
 
+/** A new preview, or word that the old review was posted, ends the doubt. */
+function isUnconfirmedSettled(result: PreviewResult): boolean {
+  return (
+    result.ok || result.error.kind === SubmitReviewResultKinds.ALREADY_DELIVERED
+  );
+}
+
 export function useReviewSubmit(
   input: UseReviewSubmitInput,
 ): UseReviewSubmitValue {
   const { t } = useTranslation();
   const {
     action,
+    previewAction,
     briefId,
     outcome,
     comments,
@@ -278,6 +291,20 @@ export function useReviewSubmit(
     ],
   );
 
+  const previewReview: PreviewReviewAction | undefined =
+    previewAction &&
+    (async (request) => {
+      const result = await previewAction(
+        unconfirmedPreviewId === undefined
+          ? request
+          : { ...request, unconfirmedPreviewId },
+      );
+      if (isUnconfirmedSettled(result)) {
+        setUnconfirmedPreviewId(undefined);
+      }
+      return result;
+    });
+
   const clearError = useCallback(
     () => flowStore.getState().actions.setSubmitError(""),
     [flowStore],
@@ -291,6 +318,7 @@ export function useReviewSubmit(
     unconfirmedPreviewId,
     note: submitNote === "" ? null : submitNote,
     submit,
+    previewReview,
     clearError,
   };
 }

@@ -18,6 +18,12 @@ type Attempt = Parameters<typeof sendCombinedAttempt>[0];
 type Sent = Awaited<ReturnType<typeof sendCombinedAttempt>>;
 type Reply = Extract<Sent, { ok: true }>["value"];
 
+/** The first reply, with the cost of every call made. */
+interface TitledReply extends Reply {
+  /** A second reply that covers the title, before its evidence is checked. */
+  readonly retried?: string;
+}
+
 interface TitleRetry {
   readonly id: string;
   readonly runId: string;
@@ -114,13 +120,14 @@ async function claimRetryMs(
 
 /**
  * Asks once more when a reply left out the change the title names. The first
- * reply stays whenever the second is refused, fails or does no better.
+ * reply always comes back, so it still stands when the second is refused,
+ * fails, does no better or quotes code that is not there.
  */
 export async function retryTitle(
   first: Reply,
   retry: TitleRetry,
   deps: CombinedExplanationDeps,
-): Promise<Reply> {
+): Promise<TitledReply> {
   const { packet, send } = retry;
   const missed = readTitleGap(first.text, packet) === true;
   const timeoutMs = missed ? await claimRetryMs(retry, deps) : undefined;
@@ -131,7 +138,8 @@ export async function retryTitle(
   if (second.ok) {
     const { text, usage } = second.value;
     const covered = readTitleGap(text, packet) === false;
-    return keepReply(covered ? text : first.text, addUsage(first.usage, usage));
+    const reply = keepReply(first.text, addUsage(first.usage, usage));
+    return covered ? { ...reply, retried: text } : reply;
   }
   if (second.error.dispatch === CombinedDispatches.NOT_SENT) {
     return first;

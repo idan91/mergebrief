@@ -8,12 +8,14 @@ import { ModelInput } from "../../GeneratorForm/ModelInput";
 import type { StoredChoice } from "../../GeneratorForm/types";
 import { PROVIDER_OPTIONS } from "../consts";
 import type { RouteDraft } from "../types";
-import { describeModel } from "../utils";
+import { describeModel, needsCustomAddress } from "../utils";
 import styles from "./ModelChoice.module.scss";
 
 export interface ModelChoiceProps {
   /** The brief generator, which the sentence names. */
   generator: StoredChoice;
+  /** The custom address briefs reach their provider at, when the host sets one. */
+  providerAddress: string | undefined;
   followsGenerator: boolean;
   /** The route the fields hold while explanations have their own. */
   route: RouteDraft;
@@ -26,6 +28,7 @@ export interface ModelChoiceProps {
 /** Which model writes explanations: the brief model in a sentence, or another one in fields. */
 export function ModelChoice({
   generator,
+  providerAddress,
   followsGenerator,
   route,
   invalidModel,
@@ -42,6 +45,10 @@ export function ModelChoice({
   const switchLabel = followsGenerator
     ? t("instance.combined.model.choose")
     : t("instance.combined.model.follow");
+  const provider = followsGenerator ? generator?.provider : route.provider;
+  const unreachable =
+    provider === generator?.provider &&
+    needsCustomAddress(provider, providerAddress);
 
   return (
     <div aria-labelledby={labelId} className={styles["model"]} role="group">
@@ -63,6 +70,11 @@ export function ModelChoice({
           {switchLabel}
         </Button>
       </div>
+      {unreachable ? (
+        <p className={styles["hint"]} role="status">
+          {t("instance.combined.model.customAddress")}
+        </p>
+      ) : null}
       {followsGenerator ? null : (
         <GeneratorFields
           effort={route.effort}

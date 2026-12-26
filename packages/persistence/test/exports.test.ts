@@ -116,6 +116,7 @@ const ROOT_EXPORTS = [
   "isOwnerContext",
   "isPullRequestRowId",
   "isRepoId",
+  "isReviewLeftOpen",
   "isReviewSessionId",
   "isReviewerId",
   "listRetentionSeeds",

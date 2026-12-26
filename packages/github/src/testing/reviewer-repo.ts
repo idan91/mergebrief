@@ -29,7 +29,7 @@ const PENDING_REVIEW_EXISTS = {
     "failed to create pull request review: GitHub API returned status 422",
 } as const;
 
-interface PendingMatch {
+interface ReviewMatch {
   readonly pull: PullRequestState;
   readonly review: FakeReview;
 }
@@ -38,23 +38,32 @@ function isPending(review: FakeReview): boolean {
   return review.state === PullRequestReviewStates.PENDING;
 }
 
-function findPendingByNodeId(
+function findByNodeId(
   world: FakeWorld,
   repo: RepositoryRef,
   reviewNodeId: string,
-): PendingMatch | undefined {
+): ReviewMatch | undefined {
   for (const pull of world.findRepo(repo)?.pullRequests.values() ?? []) {
     const review = pull.reviews.find(
       (candidate) => candidate.reviewNodeId === reviewNodeId,
     );
-    if (review !== undefined && isPending(review)) {
+    if (review !== undefined) {
       return { pull, review };
     }
   }
   return undefined;
 }
 
-function replaceReview(match: PendingMatch, next: FakeReview): void {
+function findPendingByNodeId(
+  world: FakeWorld,
+  repo: RepositoryRef,
+  reviewNodeId: string,
+): ReviewMatch | undefined {
+  const match = findByNodeId(world, repo, reviewNodeId);
+  return match && isPending(match.review) ? match : undefined;
+}
+
+function replaceReview(match: ReviewMatch, next: FakeReview): void {
   match.pull.reviews = match.pull.reviews.map((review) =>
     review === match.review ? next : review,
   );
@@ -131,7 +140,7 @@ function buildReviewerReads(
         operation: "listPendingReviewComments",
         input: { reviewNodeId },
         answer: () => {
-          const match = findPendingByNodeId(world, repo, reviewNodeId);
+          const match = findByNodeId(world, repo, reviewNodeId);
           if (match === undefined) {
             return answerNotFound("list pending review comments");
           }

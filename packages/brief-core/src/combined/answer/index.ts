@@ -10,7 +10,7 @@ export {
   COMBINED_PROMPT,
   COMBINED_PROMPT_SHA256,
 } from "./consts";
-export { askForTitle, missesTitle } from "./title-gap";
+export { askForTitle, keepsTitle, missesTitle } from "./title-gap";
 export {
   AnswerFailures,
   type AnswerFailure,

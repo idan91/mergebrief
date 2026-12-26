@@ -107,10 +107,12 @@ export function reviewSubmitRoute(
       if (self && parsed.data.outcome !== ReviewOutcomes.COMMENT) {
         throw new BadRequest();
       }
-      const settled = await settleSentReviews(c.get("logger"), access, {
-        key,
-        attempts,
-      });
+      const settled = await settleSentReviews(
+        c.get("logger"),
+        access,
+        { key, attempts },
+        parsed.data.unconfirmedPreviewId,
+      );
       if (!settled.ok) {
         if (settled.error.kind === "review-already-delivered") {
           evictConversation(access.rowScope, access.repoId, access.prNumber);

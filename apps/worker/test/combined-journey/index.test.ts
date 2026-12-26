@@ -371,3 +371,16 @@ it.skipIf(!url).each([
     expect(await journey.countCharges()).toBe(1);
   },
 );
+
+it.skipIf(!url)(
+  "names a key sealed for a custom address instead of using it",
+  async () => {
+    const journey = await openJourney(url);
+    await journey.moveKey("https://llm.example.internal");
+    expect(await journey.requestFresh()).toEqual({
+      ok: false,
+      error: "custom-address",
+    });
+    expect(journey.fetch).not.toHaveBeenCalled();
+  },
+);

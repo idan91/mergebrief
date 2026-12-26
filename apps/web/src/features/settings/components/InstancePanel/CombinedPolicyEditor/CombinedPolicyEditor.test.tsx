@@ -38,17 +38,26 @@ interface PolicyServerOptions {
   /** The stored policy; null while nobody has saved one. */
   stored: object | null;
   passphraseOn?: boolean;
+  generator?: typeof GENERATOR;
+  /** `generator.baseUrl`, as the config read answers it. */
+  baseUrl?: string | undefined;
 }
 
 /** A server that stores whatever policy it is sent. */
 async function mountPolicy({
   stored,
   passphraseOn = false,
+  generator = GENERATOR,
+  baseUrl,
 }: PolicyServerOptions) {
   const server = stubSettingsServer();
   server.revision = 9;
   server.passphraseOn = passphraseOn;
-  server.generator = GENERATOR;
+  server.generator = generator;
+  if (baseUrl !== undefined) {
+    const value = { type: "scalar", scalar: baseUrl };
+    server.extraKeys = [{ key: "base-url", livesIn: "file", value }];
+  }
   let value = stored;
   server.combined = ({ method, body }) => {
     if (method === "PUT") {
@@ -332,5 +341,36 @@ it.each([404, 403, 200])(
       screen.queryByRole("form", { name: "High-level explanation" }),
     ).toBeNull();
     expect(screen.queryByText(/private detail/)).toBeNull();
+  },
+);
+
+const OWN_ADDRESS = "https://api.openai.com/v1";
+const GATEWAY = "https://llm.example.internal/v1";
+const FOLLOWS = { mode: "on-demand", allRepositories: true, repositories: [] };
+it.each([
+  ["a gateway", ROUTE, GATEWAY, FOLLOWS, true],
+  [
+    "the same provider chosen here",
+    ROUTE,
+    GATEWAY,
+    { ...FOLLOWS, route: ROUTE },
+    true,
+  ],
+  ["the provider's own address", ROUTE, OWN_ADDRESS, FOLLOWS, false],
+  ["no address", ROUTE, undefined, FOLLOWS, false],
+  [
+    "another provider than the gateway's",
+    ROUTE,
+    GATEWAY,
+    { ...FOLLOWS, route: { ...ROUTE, provider: "anthropic" } },
+    false,
+  ],
+  ["explanations off", ROUTE, GATEWAY, { ...FOLLOWS, mode: "off" }, false],
+])(
+  "says when explanations cannot use the address set on the host: %s",
+  async (_name, generator, baseUrl, stored, warned) => {
+    const { form } = await mountPolicy({ stored, generator, baseUrl });
+    const warning = form.queryByText(/can’t use the custom provider address/);
+    expect(warning !== null).toBe(warned);
   },
 );

@@ -13,7 +13,9 @@ import {
   isNotNull,
   lt,
   lte,
+  notInArray,
   or,
+  type SQL,
 } from "drizzle-orm";
 import { traceStore } from "./trace-store";
 import {
@@ -257,9 +259,20 @@ export interface SettleClaimInput {
   readonly githubReviewId?: bigint;
 }
 
+/** A draft that reached GitHub, by the file and words it is known by there. */
+export interface PostedDraft {
+  readonly filePath: string;
+  readonly body: string;
+}
+
 /** A claim whose drafts did not reach GitHub. */
 export interface ReleaseClaimInput {
   readonly claim: string;
+  /** A confirmed review that took only these drafts; they keep the claim. */
+  readonly partial?: {
+    readonly githubReviewId: bigint;
+    readonly posted: readonly PostedDraft[];
+  };
 }
 
 /** A decision on one risk flag, anchored by content coordinates. */
@@ -1428,18 +1441,61 @@ export function createReviewSessionRepository(
     );
   }
 
+  /**
+   * The claimed rows that stand for these posted comments, each comment once
+   * per session. GitHub gives back no draft id, so of two drafts with the same
+   * file and words the first one counts, the order they were sent in.
+   */
+  async function findPostedRows(
+    tx: Tx,
+    holders: SQL | undefined,
+    posted: readonly PostedDraft[],
+  ): Promise<bigint[]> {
+    const rows = await tx
+      .select({
+        id: reviewDraftComment.id,
+        sessionId: reviewDraftComment.reviewSessionId,
+        filePath: reviewDraftComment.filePath,
+        body: reviewDraftComment.body,
+      })
+      .from(reviewDraftComment)
+      .where(holders)
+      .orderBy(asc(reviewDraftComment.id));
+    const unmatched = new Map<bigint, PostedDraft[]>();
+    const found: bigint[] = [];
+    for (const row of rows) {
+      const left = unmatched.get(row.sessionId) ?? [...posted];
+      unmatched.set(row.sessionId, left);
+      const index = left.findIndex(
+        ({ filePath, body }) => filePath === row.filePath && body === row.body,
+      );
+      if (index !== -1) {
+        left.splice(index, 1);
+        found.push(row.id);
+      }
+    }
+    return found;
+  }
+
   /** Clear `claim` off every row holding it; answers how many it touched. */
   async function clearClaim(
     tx: Tx,
     session: ReviewSessionRow,
     claim: string,
     values: Partial<typeof reviewDraftComment.$inferInsert>,
+    posted: readonly PostedDraft[] = [],
   ): Promise<number> {
     const holders = await matchClaimHolders(tx, session, claim);
+    const kept =
+      posted.length > 0 ? await findPostedRows(tx, holders, posted) : [];
+    const freed =
+      kept.length > 0
+        ? and(holders, notInArray(reviewDraftComment.id, kept))
+        : holders;
     const rows = await tx
       .update(reviewDraftComment)
       .set({ ...values, publishClaim: null, publishClaimedAt: null })
-      .where(holders)
+      .where(freed)
       .returning({ id: reviewDraftComment.id });
     return rows.length;
   }
@@ -2406,11 +2462,17 @@ export function createReviewSessionRepository(
       return runInSessionTransaction(
         (tx) => openForPublishRecord(tx, key),
         async (tx, session) => {
-          const allowed = await checkReviewReservation(tx, input.claim);
+          const { claim, partial } = input;
+          const allowed = await checkReviewReservation(
+            tx,
+            claim,
+            partial?.githubReviewId,
+          );
           if (!allowed.ok) {
             return allowed;
           }
-          const released = await clearClaim(tx, session, input.claim, {});
+          const kept = partial?.posted;
+          const released = await clearClaim(tx, session, claim, {}, kept);
           return { ok: true, value: released };
         },
       );

@@ -81,13 +81,13 @@ function shapeCommentKey({ path, body }: PendingReviewComment): string {
   return JSON.stringify([path, words]);
 }
 
-/** Whether every comment held on GitHub is one that was sent, each at most once. */
-function holdsOnlySent(
-  held: readonly PendingReviewComment[],
-  sent: readonly PendingReviewComment[],
-): boolean {
-  const unmatched = sent.map(shapeCommentKey);
-  return held.every((comment) => {
+/** The comments of `wanted` that `present` also holds, each used once. */
+function matchComments<Comment extends PendingReviewComment>(
+  wanted: readonly Comment[],
+  present: readonly PendingReviewComment[],
+): Comment[] {
+  const unmatched = present.map(shapeCommentKey);
+  return wanted.filter((comment) => {
     const index = unmatched.indexOf(shapeCommentKey(comment));
     if (index === -1) {
       return false;
@@ -131,7 +131,10 @@ export async function resolveReviewDelivery(
   if (!held.ok && held.error.code !== GitHubApiErrorCodes.NOT_FOUND) {
     return { kind: ReviewDeliveries.UNKNOWN };
   }
-  if (held.ok && !holdsOnlySent(held.value, comments)) {
+  const holdsOnlySent =
+    !held.ok ||
+    matchComments(held.value, comments).length === held.value.length;
+  if (!holdsOnlySent) {
     return { kind: ReviewDeliveries.HELD };
   }
   const deleted = await repo.deletePendingPullRequestReview({
@@ -141,6 +144,16 @@ export async function resolveReviewDelivery(
   return {
     kind: deleted.ok ? ReviewDeliveries.DISCARDED : ReviewDeliveries.UNKNOWN,
   };
+}
+
+/** Which of these comments a review holds; a failed read answers `undefined`. */
+export async function findPostedComments<Comment extends PendingReviewComment>(
+  repo: ReviewerRepoClient,
+  reviewNodeId: string,
+  comments: readonly Comment[],
+): Promise<Comment[] | undefined> {
+  const held = await repo.listPendingReviewComments(reviewNodeId);
+  return held.ok ? matchComments(comments, held.value) : undefined;
 }
 
 export async function discardPendingReview(

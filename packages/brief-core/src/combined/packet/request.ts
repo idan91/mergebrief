@@ -33,6 +33,7 @@ const REQUEST_LIMITS = {
   GROUPS: 24,
   GROUP: 300,
   PICTURES: 20,
+  PICTURE_SOURCE: 12_000,
   PICTURE_TEXT: 120,
   TERM: 60,
   MEANING: 300,
@@ -110,7 +111,16 @@ function describeTicket({ primaryTicket, alignment }: RequestIntent) {
   };
 }
 
-/** The description's images the page can load, in its order. A reply names them by their place here, from one. */
+/** Reading Markdown can take time that grows with the square of its length. The cut falls between lines, so no address is halved. */
+function cutPictureSource(description: string): string {
+  if (description.length <= REQUEST_LIMITS.PICTURE_SOURCE) {
+    return description;
+  }
+  const start = description.slice(0, REQUEST_LIMITS.PICTURE_SOURCE);
+  return start.slice(0, start.lastIndexOf("\n") + 1);
+}
+
+/** The images the page can load from the start of the description, in its order. A reply names them by their place here, from one. */
 export function listPictures({
   description,
   repo,
@@ -118,7 +128,7 @@ export function listPictures({
   CombinedRequestText,
   "description" | "repo"
 >): readonly ImageMediaItem[] {
-  return extractMedia(description, { repoSlug: repo })
+  return extractMedia(cutPictureSource(description), { repoSlug: repo })
     .filter((item) => item.kind === MediaKinds.IMAGE)
     .filter(
       ({ key, address }) =>

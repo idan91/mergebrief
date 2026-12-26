@@ -315,6 +315,7 @@ export type {
   ClaimDraftsInput,
   ClaimStamp,
   DraftClaim,
+  PostedDraft,
   ReleaseClaimInput,
   SettleClaimInput,
   ReviewSessionRepository,
@@ -630,7 +631,10 @@ export {
   type ObservationIdentity,
 } from "./stores/combined-history/types";
 
-export { createReviewAttempts } from "./stores/review-attempt";
+export {
+  createReviewAttempts,
+  isReviewLeftOpen,
+} from "./stores/review-attempt";
 export { ReviewAttemptStatuses } from "./types";
 export type {
   ReviewState,

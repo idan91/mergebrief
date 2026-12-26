@@ -398,6 +398,24 @@ it("shows the newest saved explanation with a way to replace it", async () => {
   ]);
 });
 
+it("shows a run that finished out of date as outdated, not failed", async () => {
+  const finished = { ...waiting, state: "completed" };
+  mountPanel(
+    Response.json(ordinary),
+    Response.json(quote),
+    Response.json(waiting),
+    Response.json(finished),
+    Response.json({ ...ordinary, state: "historical", attempt: finished }),
+    Response.json({ results: [{ ...previous, id }] }),
+    Response.json({ ...previous, answer, resultId: id }),
+  );
+  await press(EXPLAIN);
+  await screen.findByText("Polling changes.", {}, POLL_TIMEOUT);
+  expect(screen.getByText("This explanation may be out of date.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Explain again" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 it("only says an explanation is out of date to someone who cannot ask", async () => {
   mountPanel(
     Response.json({ ...ordinary, state: "historical", canRequest: false }),

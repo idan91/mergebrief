@@ -55,13 +55,21 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
       ),
     );
   };
+  // Until the diff loads there is no line to land on, only the change's card.
+  const openCard = (chunkId: string) =>
+    jumpToChunkFromConversation(
+      chunkId,
+      undefined,
+      "instant",
+      ScrollHistories.REPLACE,
+    );
   const lineLinkScroll = useDeepLinks(input, addressHandle);
   const shareChunk = useChunkShare(t, addressHandle, flow.flowStore);
 
   return {
     openPassage: (target, title) =>
       detour(
-        () => lineLinkScroll.scrollToLine(target),
+        () => lineLinkScroll.scrollToLine(target) || openCard(target.chunkId),
         deriveLineLink(target),
         title,
       ),

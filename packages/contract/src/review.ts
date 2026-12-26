@@ -4,7 +4,7 @@ import type { DiffSide, ReviewOutcome } from "types";
 /** `submit-review`. The comments are the drafts the session holds, never sent. */
 export interface SubmitReviewBody {
   readonly outcome: ReviewOutcome;
-  /** Required and non-blank for `request-changes`. */
+  /** The reviewer's own words; the review also carries a signature line. */
   readonly body?: string;
 }
 
@@ -20,6 +20,8 @@ export interface SubmitReviewResponse {
 
 export interface PreviewReviewBody extends SubmitReviewBody {
   readonly includeReceipt?: boolean;
+  /** The preview confirmed last, when its answer never arrived. */
+  readonly unconfirmedPreviewId?: string;
 }
 
 export interface ReviewDestination {

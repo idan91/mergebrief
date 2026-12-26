@@ -6,8 +6,10 @@ import {
   type CombinedPolicy,
   type CombinedPolicyRoute,
 } from "brief-core/combined-policy";
+import { matchesCombinedOrigin } from "generators/combined-body";
 import type { TranslationKey } from "i18n";
 import type { TFunction } from "i18next";
+import type { Provider } from "types/generator-config";
 
 import type { StoredChoice } from "../GeneratorForm/types";
 import { describeChoice, readEffectiveEffort } from "../GeneratorForm/utils";
@@ -142,6 +144,18 @@ export function findNote(
   return draft.mode === CombinedModes.OFF
     ? undefined
     : "instance.combined.runNote";
+}
+
+/** Whether a provider is reached at an address of the host's own, where explanations are never sent. */
+export function needsCustomAddress(
+  provider: Provider | undefined,
+  address: string | undefined,
+): boolean {
+  if (provider === undefined || address === undefined) {
+    return false;
+  }
+  const origin = URL.parse(address)?.origin;
+  return origin === undefined || !matchesCombinedOrigin(provider, origin);
 }
 
 /** Which model writes explanations, in one sentence. */

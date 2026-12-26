@@ -1,6 +1,6 @@
 import { constants } from "node:http2";
 import { Providers, type Provider } from "types/generator-config";
-import { OPENAI_COMBINED_ROUTE } from "./body";
+import type { WireRoute } from "./body";
 import { AnthropicSchemas, OpenAiSchemas, OpenRouterSchemas } from "./schemas";
 import {
   CombinedDispatches,
@@ -20,10 +20,17 @@ const REJECTIONS = new Set<number>([
   constants.HTTP_STATUS_TOO_MANY_REQUESTS,
 ]);
 
+interface SentAttempt extends Pick<
+  CombinedAttempt,
+  "inputTokens" | "maxOutputTokens"
+> {
+  readonly route: WireRoute;
+}
+
 export async function readAnswer(
   response: Response,
   signal: AbortSignal,
-  request: CombinedAttempt,
+  request: SentAttempt,
 ): Promise<CombinedAttemptResult> {
   const refused =
     response.status !== constants.HTTP_STATUS_OK || response.redirected;
@@ -97,11 +104,19 @@ function getResponseSchemas(provider: Provider) {
   }
 }
 
+/** Only OpenAI repeats the effort it used, and a request without one has none to check. */
+function echoesEffort(answer: object, { effort }: WireRoute): boolean {
+  if (effort === undefined || !("effort" in answer)) {
+    return true;
+  }
+  return answer.effort === effort;
+}
+
 function parseAnswer(
   envelope: unknown,
-  request: CombinedAttempt,
+  request: SentAttempt,
 ): CombinedAttemptResult {
-  const route = request.route ?? OPENAI_COMBINED_ROUTE.transport;
+  const { route } = request;
   const schemas = getResponseSchemas(route.provider);
   const terminal = schemas.terminal.safeParse(envelope).success;
   const dispatch = terminal
@@ -124,7 +139,7 @@ function parseAnswer(
   const matches =
     result.success &&
     result.data.model === route.model &&
-    (!("effort" in result.data) || result.data.effort === route.effort);
+    echoesEffort(result.data, route);
   if (!matches) {
     return failAttempt(
       CombinedFailureReasons.INVALID_RESPONSE,

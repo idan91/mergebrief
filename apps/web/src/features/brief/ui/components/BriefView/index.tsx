@@ -517,9 +517,12 @@ function BriefViewContent(props: BriefViewProps) {
                                 )}
                                 onOpen={(passage, { title }) => {
                                   const target = resolvePassage(
-                                    session.readingOrderedChunks,
-                                    combinedScope,
-                                    result,
+                                    {
+                                      chunks: session.readingOrderedChunks,
+                                      files: inventory.files,
+                                      scope: combinedScope,
+                                      result,
+                                    },
                                     passage,
                                   );
                                   return (
@@ -535,9 +538,12 @@ function BriefViewContent(props: BriefViewProps) {
                                     return false;
                                   }
                                   const target = resolvePassage(
-                                    session.readingOrderedChunks,
-                                    combinedScope,
-                                    result,
+                                    {
+                                      chunks: session.readingOrderedChunks,
+                                      files: inventory.files,
+                                      scope: combinedScope,
+                                      result,
+                                    },
                                     passage,
                                   );
                                   return (
@@ -735,7 +741,7 @@ function BriefViewContent(props: BriefViewProps) {
                       <>
                         <SubmitModal
                           key={briefId}
-                          previewReview={props.review?.previewReview}
+                          previewReview={submitFlow.previewReview}
                           receipt={session.receipt}
                           open={submitOpen}
                           close={closeSubmit}

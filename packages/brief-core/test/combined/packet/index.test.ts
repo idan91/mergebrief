@@ -7,6 +7,12 @@ import {
   COMBINED_PROMPT,
   COMBINED_PROMPT_SHA256,
 } from "../../../src/combined/answer";
+import { splitDiffByFile } from "../../../src/diff/file-diff";
+import {
+  isAddedRow,
+  isRemovedRow,
+  parsePatchRows,
+} from "../../../src/diff/patch-rows";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import {
   buildCombinedPacket,
@@ -29,6 +35,26 @@ index 1111111..2222222 100644
 -before
 +after
 `;
+
+/** Git writes a file that changes kind as the old one deleted, then the new one added. */
+const GONE_FILE = `diff --git a/swap b/swap
+deleted file mode 100644
+index 1111111..0000000
+--- a/swap
++++ /dev/null
+@@ -1 +0,0 @@
+-old
+`;
+const NEW_FILE = `diff --git a/swap b/swap
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/swap
+@@ -0,0 +1 @@
++new
+`;
+const GONE_LINK = GONE_FILE.replace("100644", "120000");
+const NEW_LINK = NEW_FILE.replace("100644", "120000");
 
 const input: CombinedPacketInput = {
   prompt: "Explain.\n",
@@ -496,6 +522,80 @@ index 3456789..0000000
     expect.assert(result.ok);
     const rows = [...result.value.sourceMap.values()];
     expect(rows.map(({ newPath }) => newPath)).toEqual([path, path, path]);
+  });
+
+  it("reads a moved file whose lines only changed places", () => {
+    const diff = `diff --git a/old b/new
+similarity index 100%
+rename from old
+rename to new
+index 1111111..2222222 100644
+--- a/old
++++ b/new
+@@ -1,3 +1,3 @@
+-first
+ second
+ third
++first
+`;
+    const result = buildCombinedPacket(
+      { ...input, diff },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect.assert(result.ok);
+    const rows = [...result.value.sourceMap.values()];
+    expect(rows.map(({ newPath }) => newPath)).toEqual(Array(4).fill("new"));
+  });
+
+  it.each([
+    ["a file that became a symbolic link", GONE_FILE + NEW_LINK, ["-old"]],
+    ["a symbolic link that became a file", GONE_LINK + NEW_FILE, ["+new"]],
+  ])("counts %s once, as GitHub does", (_name, unusual, quotable) => {
+    const result = buildCombinedPacket(
+      {
+        ...input,
+        diff: unusual + DIFF,
+        expectedFileCount: 2,
+        additions: 2,
+        deletions: 2,
+      },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect.assert(result.ok);
+    const { packet, sourceMap } = result.value;
+    const swapped = [...sourceMap].filter(([, row]) => row.newPath === "swap");
+    const lines = packet.split("\n");
+    const shown = swapped.map(([id]) =>
+      lines.find((line) => line.startsWith(`${id} `))?.replace(`${id} `, ""),
+    );
+    expect(shown).toEqual(quotable);
+  });
+
+  it.each([
+    ["the same file deleted twice", GONE_FILE + GONE_FILE],
+    ["a file added before it is deleted", NEW_LINK + GONE_FILE],
+    ["a file replaced by the same kind", GONE_FILE + NEW_FILE],
+    ["a file between the two halves", GONE_FILE + DIFF + NEW_LINK],
+  ])("refuses %s", (_name, diff) => {
+    const patches = splitDiffByFile(diff);
+    const rows = patches.flatMap(({ patch }) => parsePatchRows(patch));
+    const result = buildCombinedPacket(
+      {
+        ...input,
+        diff,
+        expectedFileCount: new Set(patches.map(({ file }) => file)).size,
+        additions: rows.filter(isAddedRow).length,
+        deletions: rows.filter(isRemovedRow).length,
+      },
+      PROMPT_DIGEST,
+      meter,
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: PacketFailures.INVALID_COMPARISON,
+    });
   });
 
   it("says when a comparison has no line a passage could quote", () => {

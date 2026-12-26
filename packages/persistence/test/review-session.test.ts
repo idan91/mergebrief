@@ -1369,7 +1369,11 @@ describe("review attempts", () => {
       throw new Error("claim refused");
     }
     const { claim } = result.value.claim;
-    await attempts.pending(key, claim, { reviewId: 88n, reviewNodeId: "node" });
+    await attempts.pending(key, claim, {
+      reviewId: 88n,
+      reviewNodeId: "node",
+      comments: "[]",
+    });
     await attempts.dispatch(key, claim, {
       body: "Submitted with MergeBrief",
       comments: "[]",

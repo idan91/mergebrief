@@ -11,7 +11,7 @@ import {
   waitForShortcutsBound,
 } from "../support/page";
 
-const COMBINED_SEGMENT = "/combined";
+const COMBINED_PATH = `/api${FIXTURE_PR_PATH}/combined`;
 const PHONE_WIDTH = 390;
 const WIDTHS = [1440, 1024, PHONE_WIDTH] as const;
 const WIDE_WIDTH = 1920;
@@ -90,10 +90,10 @@ interface Answers {
 /** Answers every explanation read from `answers`, which a test changes as it goes. */
 async function mockExplanation(page: Page, answers: Answers): Promise<void> {
   await page.route(
-    ({ pathname }) => pathname.includes(COMBINED_SEGMENT),
+    ({ pathname }) => pathname.startsWith(COMBINED_PATH),
     (route) => {
       const { pathname } = new URL(route.request().url());
-      if (pathname.endsWith(COMBINED_SEGMENT)) {
+      if (pathname === COMBINED_PATH) {
         return route.fulfill({ json: answers.view });
       }
       if (pathname.endsWith("/history")) {
@@ -340,7 +340,7 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
     const answers: Answers = { view: OFFERED, attempt: ATTEMPT };
     await mockExplanation(page, answers);
-    await page.route(`**${COMBINED_SEGMENT}/estimate*`, (route) =>
+    await page.route(`**${COMBINED_PATH}/estimate*`, (route) =>
       route.fulfill({ json: QUOTE }),
     );
     await openBrief(page);

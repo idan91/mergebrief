@@ -15,6 +15,8 @@ import styles from "./CombinedPolicyEditor.module.scss";
 export interface CombinedPolicyEditorProps {
   /** The brief generator, which explanations follow unless told otherwise. */
   generator: StoredChoice;
+  /** The custom address briefs reach their provider at, when the host sets one. */
+  providerAddress: string | undefined;
   /** The revision the config was read at. */
   revision: string;
   /** The panel's one save. */
@@ -85,6 +87,7 @@ export function CombinedPolicyEditor(props: CombinedPolicyEditorProps) {
               <ModelChoice
                 followsGenerator={draft.followsGenerator}
                 generator={props.generator}
+                providerAddress={props.providerAddress}
                 invalidModel={form.invalidModel}
                 route={draft.route}
                 onEdit={form.editRoute}

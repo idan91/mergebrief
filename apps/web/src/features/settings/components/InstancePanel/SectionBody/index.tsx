@@ -10,7 +10,10 @@ import {
 import { CombinedPolicyEditor } from "../CombinedPolicyEditor";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigSkeleton } from "../ConfigSkeleton";
-import { readGeneratorChoice } from "../GeneratorForm/utils";
+import {
+  readGeneratorChoice,
+  readProviderAddress,
+} from "../GeneratorForm/utils";
 import { HostSettings } from "../HostSettings";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
@@ -88,6 +91,7 @@ export function SectionBody({
   const generator = generation
     ? readGeneratorChoice([...entries.values()])?.value
     : undefined;
+  const providerAddress = readProviderAddress([...entries.values()]);
   const hostRows = listPresentKeys(section.hostKeys, entries);
 
   return (
@@ -110,6 +114,7 @@ export function SectionBody({
         <CombinedPolicyEditor
           revision={revision}
           generator={generator}
+          providerAddress={providerAddress}
           refreshConfig={refreshConfig}
           saver={saver}
           shown={shown}
