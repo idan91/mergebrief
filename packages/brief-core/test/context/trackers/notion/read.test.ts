@@ -14,6 +14,7 @@ import {
   NotionTransports,
   type NotionHttpTransportOptions,
 } from "../../../../src/context/trackers/notion";
+import { ReadAheadBudget } from "../../../../src/context/trackers/notion/read-ahead-budget";
 import {
   ContextProviderTypes,
   type ContextProviderDeps,
@@ -283,7 +284,11 @@ const SHARED = {
 };
 
 function readWith(options: NotionHttpTransportOptions = {}) {
-  const read = createNotionRead(SHARED, NotionTransports.HTTP.create(options));
+  const read = createNotionRead(
+    SHARED,
+    NotionTransports.HTTP.create(options),
+    new ReadAheadBudget(),
+  );
   if (!read.ok) {
     throw new Error("unreachable");
   }
@@ -844,7 +849,7 @@ describe("createNotionRead", () => {
     });
   });
 
-  it("never retries a 429", async () => {
+  it("does not ask again after a 429 that names no wait", async () => {
     const { calls } = await readThroughProvider(
       {
         [`GET /v1/pages/${PAGE_ID}`]: [

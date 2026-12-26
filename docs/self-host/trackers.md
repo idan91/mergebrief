@@ -178,7 +178,9 @@ GitHub Issues are read with the credential the job already holds:
 
 - A Notion page URL is read only when the page sits directly in a board the repository's list names; a sub-page nested under a row is `not-found`.
 - The model sees one header line (`title · Status · Type · Priority · assignees · key`, whatever the row has) and the page body, one line per block, nested blocks indented. `Status`, `Type` and `Priority` are matched by property name, ignoring case; formulas, relations and rollups are left out.
-- Each read has a 10-second budget and at most 50 child-block requests; a deeper page keeps what was read. Redirects are not followed. Notion's rate limit, about three requests a second per integration, is never retried inside a generation.
+- Each read has a 10-second budget and takes its text from at most 50 child-block requests; a deeper page keeps what was read. Redirects are not followed.
+- Nested blocks are read a few at a time: beside the one request each ticket waits for, a worker keeps at most three more open across all the tickets it reads, and starts at most 45 of those a minute. A page cut at a limit can cost up to six requests whose answers are not used.
+- Notion allows an integration 180 requests a minute, or 600 on its Business and Enterprise plans ([request limits](https://developers.notion.com/reference/request-limits)). When it answers `429` or `529` and names a wait that ends inside the 10 seconds, the worker waits and asks again; with a longer wait or none, the read ends there.
 
 ### Jira
 
