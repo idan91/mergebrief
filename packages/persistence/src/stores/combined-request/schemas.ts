@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { isConnectionId, isGrantRowId } from "../../types";
+import { AuditChannels, isConnectionId, isGrantRowId } from "../../types";
 import { ObservationKinds } from "../combined-history/types";
 
 const MAX_SOURCES = 100;
@@ -32,8 +32,17 @@ export const CombinedInputsSchema = z.strictObject({
 });
 
 export const INPUT_VERSION = 1;
+export const CredentialSchema = z.strictObject({
+  channel: z.enum([AuditChannels.COOKIE, AuditChannels.BEARER]),
+  id: z
+    .string()
+    .regex(/^[1-9]\d{0,18}$/)
+    .transform(BigInt)
+    .pipe(z.int64()),
+});
 export const StoredRequestSchema = z.strictObject({
   version: z.literal(INPUT_VERSION),
+  credential: CredentialSchema,
   inputs: CombinedInputsSchema,
   grantId: z
     .string()

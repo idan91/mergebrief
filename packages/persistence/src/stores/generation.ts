@@ -764,8 +764,62 @@ async function findCapReached(
   return { cap, startedRuns };
 }
 
+/** Full natural-key predicate; `baseline_sha` matched with IS NULL when null. */
+function keyWhere(scope: RowScope, target: GenerationTarget) {
+  return and(
+    scope.matchesChild(generation.installationId, generation.pullRequestId),
+    eq(generation.pullRequestId, target.pullRequestId),
+    eq(generation.kind, target.kind),
+    eq(generation.headSha, target.headSha),
+    target.baselineSha === null
+      ? isNull(generation.baselineSha)
+      : eq(generation.baselineSha, target.baselineSha),
+  );
+}
+
+/** No row the key and guard both match: another run holds it, or it is gone. */
+function failClaimLost(
+  target: GenerationTarget,
+): Result<never, GenerationError> {
+  return fail(
+    GenerationErrorCodes.CLAIM_LOST,
+    `generation ${target.kind}@${target.headSha} is claimed by another run or gone`,
+  );
+}
+
+export async function chargeRow(
+  executor: GenerationExecutor,
+  scope: RowScope,
+  input: ChargeRunInput,
+): Promise<Result<ChargeRunOutcome, GenerationError>> {
+  const reached = await findCapReached(executor, input);
+  if (reached !== undefined) {
+    return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
+  }
+
+  const found = await executor
+    .select({ id: generation.id })
+    .from(generation)
+    .where(keyWhere(scope, input.target))
+    .limit(1);
+  const row = found[0];
+  if (row === undefined) {
+    return failClaimLost(input.target);
+  }
+  const runId = randomUUID();
+  await recordAttempt(executor, scope, {
+    generationId: row.id,
+    runId,
+    settingsRevision: input.settingsRevision,
+    runModel: input.runModel,
+  });
+  return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
+}
+
 /** Serializes every start on the instance, so the cap count cannot race. */
-async function lockInstanceCap(executor: GenerationExecutor): Promise<void> {
+export async function lockInstanceCap(
+  executor: GenerationExecutor,
+): Promise<void> {
   await executor.execute(
     sql`select pg_advisory_xact_lock(hashtext(${INSTANCE_CAP_LOCK_KEY}))`,
   );
@@ -1231,19 +1285,6 @@ export function createGenerationProjection(
     return inScope[0] !== undefined;
   }
 
-  /** Full natural-key predicate; `baseline_sha` matched with IS NULL when null. */
-  function keyWhere(target: GenerationTarget) {
-    return and(
-      scope.matchesChild(generation.installationId, generation.pullRequestId),
-      eq(generation.pullRequestId, target.pullRequestId),
-      eq(generation.kind, target.kind),
-      eq(generation.headSha, target.headSha),
-      target.baselineSha === null
-        ? isNull(generation.baselineSha)
-        : eq(generation.baselineSha, target.baselineSha),
-    );
-  }
-
   async function transition(
     target: GenerationTarget,
     set: GenerationSet,
@@ -1257,23 +1298,13 @@ export function createGenerationProjection(
     const rows = await executor
       .update(generation)
       .set(write)
-      .where(and(keyWhere(target), options.guard))
+      .where(and(keyWhere(scope, target), options.guard))
       .returning();
     const row = rows[0];
     if (row === undefined) {
       return failClaimLost(target);
     }
     return { ok: true, value: row };
-  }
-
-  /** No row the key and guard both match: another run holds it, or it is gone. */
-  function failClaimLost(
-    target: GenerationTarget,
-  ): Result<never, GenerationError> {
-    return fail(
-      GenerationErrorCodes.CLAIM_LOST,
-      `generation ${target.kind}@${target.headSha} is claimed by another run or gone`,
-    );
   }
 
   /** A transition only the claim holder may make. */
@@ -1395,7 +1426,7 @@ export function createGenerationProjection(
       const stamped = await tx
         .select({ at: generation.generateRequestedAt })
         .from(generation)
-        .where(keyWhere(target))
+        .where(keyWhere(scope, target))
         .limit(1);
       if (stamped[0]?.at !== undefined && stamped[0].at !== null) {
         return fail(
@@ -1416,7 +1447,7 @@ export function createGenerationProjection(
     const rows = await executor
       .select({ status: generation.status })
       .from(generation)
-      .where(keyWhere(target))
+      .where(keyWhere(scope, target))
       .limit(1);
     const status = rows[0]?.status;
     const kept = status !== undefined && KEPT_STATUSES.includes(status);
@@ -1450,7 +1481,7 @@ export function createGenerationProjection(
     const rows = await db
       .select()
       .from(generation)
-      .where(keyWhere(target))
+      .where(keyWhere(scope, target))
       .limit(1);
     return rows[0];
   }
@@ -1535,7 +1566,7 @@ export function createGenerationProjection(
       })
       .where(
         and(
-          keyWhere(target),
+          keyWhere(scope, target),
           ne(generation.status, GenerationStatuses.SUCCEEDED),
           not(isProjectionInFlight()),
           isWrittenBy(pickedUpAt),
@@ -1559,7 +1590,7 @@ export function createGenerationProjection(
         leaseRemainingMs: computeLeaseRemainingMs(),
       })
       .from(generation)
-      .where(keyWhere(target))
+      .where(keyWhere(scope, target))
       .limit(1)
       .for("update");
     const current = found[0];
@@ -1734,34 +1765,6 @@ export function createGenerationProjection(
     return { ok: true, value: { kind: ChargeOutcomes.CHARGED } };
   }
 
-  async function chargeRow(
-    executor: GenerationExecutor,
-    input: ChargeRunInput,
-  ): Promise<Result<ChargeRunOutcome, GenerationError>> {
-    const reached = await findCapReached(executor, input);
-    if (reached !== undefined) {
-      return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
-    }
-
-    const found = await executor
-      .select({ id: generation.id })
-      .from(generation)
-      .where(keyWhere(input.target))
-      .limit(1);
-    const row = found[0];
-    if (row === undefined) {
-      return failClaimLost(input.target);
-    }
-    const runId = randomUUID();
-    await recordAttempt(executor, scope, {
-      generationId: row.id,
-      runId,
-      settingsRevision: input.settingsRevision,
-      runModel: input.runModel,
-    });
-    return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
-  }
-
   return traceStore("generationProjection", {
     ctx,
 
@@ -1847,7 +1850,7 @@ export function createGenerationProjection(
     async chargeRun(input) {
       return db.transaction(async (tx) => {
         await lockInstanceCap(tx);
-        return chargeRow(tx, input);
+        return chargeRow(tx, scope, input);
       });
     },
 
@@ -1937,7 +1940,7 @@ export function createGenerationProjection(
           awaitsRecovery: generation.awaitsRecovery,
         })
         .from(generation)
-        .where(keyWhere(target))
+        .where(keyWhere(scope, target))
         .limit(1);
       return rows[0];
     },

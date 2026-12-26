@@ -1,108 +1,24 @@
-import { createHash, randomUUID } from "node:crypto";
-import { STORED_BODY_VERSION } from "brief-core/artifact";
-import { PrStates } from "types/pull-requests";
 import { expect, it, onTestFinished } from "vitest";
-import {
-  createArtifactStore,
-  createCombinedHistory,
-  createGrantAuth,
-  createTenantRepository,
-  type ScopeContext,
-} from "../src";
+import { createGrantAuth } from "../src";
 import {
   createCombinedRequests,
   readCombinedJob,
 } from "../src/stores/combined-request";
 import type { CombinedRequestResult } from "../src/stores/combined-request/types";
 import { createPgliteHarness } from "../src/testing";
+import { seedCombinedRequest } from "./combined-fixtures";
 import {
   GATE_CTX,
-  GATE_HEAD_SHA,
-  GATE_REPO_ID,
   GATE_REVIEWER,
+  GATE_REPO_ID,
   makeGrant,
   makeFixtureReviewer,
   makeFixture,
   registerSharedPglite,
 } from "./helpers";
-
 const shared = registerSharedPglite();
 const enabled = { consumerAvailable: true };
-const baseSha = "a".repeat(40);
-const headSha = GATE_HEAD_SHA;
-const body = '{"pr":{"title":"Request","description":"Keep rows"}}';
 const future = new Date("2099-01-01T00:00:00Z");
-
-async function seedRequest(
-  ctx: ScopeContext = GATE_CTX,
-  handle = shared.handle,
-) {
-  const repo = createTenantRepository(handle, ctx);
-  const pr = {
-    repoId: GATE_REPO_ID,
-    repoSlug: "org/repo",
-    prNumber: 7,
-    state: PrStates.OPEN,
-    baseSha,
-    liveRead: { readAt: new Date(), headSha },
-  };
-  const { id: pullRequestId } = await repo.pullRequests.upsert(pr);
-  const store = createArtifactStore(handle, ctx);
-  const artifact = {
-    pullRequestId,
-    baseSha,
-    headSha,
-    body,
-    headIndex: 1,
-    commitCount: 1,
-    provider: "anthropic",
-    model: "opus",
-    effort: "high",
-    bodyVersion: STORED_BODY_VERSION,
-    usedGroupIds: [],
-  };
-  const { id: briefId } = await store.briefs.write(artifact);
-  const target = { pullRequestId, briefId };
-  const history = createCombinedHistory(handle, ctx);
-  await history.observeDiscussion(artifact, [
-    { reference: "review:7", text: "Note", limited: false },
-  ]);
-  const observations = await history.observations(target, async () => true);
-  const inputs = {
-    baseSha,
-    headSha,
-    mergeBaseSha: baseSha,
-    briefDigest: createHash("sha256").update(body).digest("hex"),
-    packetDigest: "1".repeat(64),
-    configurationDigest: "2".repeat(64),
-    promptDigest: "3".repeat(64),
-    filterDigest: "4".repeat(64),
-    settingsRevision: "4",
-    connectionId: randomUUID(),
-    inputTokens: 100,
-    maxOutputTokens: 200,
-    timeoutMs: 5000,
-    reservedMicros: 9,
-    update: false,
-    sources: observations.map(({ kind, reference, version }) => ({
-      kind,
-      reference,
-      version,
-    })),
-  };
-  const reviewerId = GATE_REVIEWER;
-  const grant = await makeGrant(handle, reviewerId, future);
-  const request = {
-    ...target,
-    reviewerId,
-    grantId: grant.id,
-    inputs,
-    expiresAt: future,
-  };
-  const requests = createCombinedRequests(handle, ctx, enabled);
-  return { request, requests, target, repo, pr, store, artifact, history };
-}
-
 function requireReceipt(result: CombinedRequestResult) {
   if (!result.ok) {
     throw new Error(result.error);
@@ -117,7 +33,7 @@ function readJobs() {
 }
 
 it("queues one versioned id only after consumer availability is confirmed", async () => {
-  const { request, requests } = await seedRequest();
+  const { request, requests } = await seedCombinedRequest(shared.handle);
   const disabled = createCombinedRequests(shared.handle, GATE_CTX);
   expect(await disabled.request(request)).toEqual({
     ok: false,
@@ -140,7 +56,7 @@ it("queues one versioned id only after consumer availability is confirmed", asyn
 });
 
 it("joins reviewers without requeueing an uncertain dispatch", async () => {
-  const { request, requests } = await seedRequest();
+  const { request, requests } = await seedCombinedRequest(shared.handle);
   const reviewerId = makeFixtureReviewer();
   const grant = await makeGrant(shared.handle, reviewerId, future);
   const other = {
@@ -172,7 +88,7 @@ it("joins reviewers without requeueing an uncertain dispatch", async () => {
 });
 
 it("checks grant and expiry before joining a waiting attempt", async () => {
-  const { request, requests } = await seedRequest();
+  const { request, requests } = await seedCombinedRequest(shared.handle);
   expect(await requests.request(request)).toMatchObject({ ok: true });
   const denied = { ok: false, error: "denied" };
   const other = createCombinedRequests(
@@ -195,7 +111,8 @@ it("checks grant and expiry before joining a waiting attempt", async () => {
 });
 
 it("refuses a changed head, retarget or rewritten Brief before enqueue", async () => {
-  const { request, requests, pr, repo, store, artifact } = await seedRequest();
+  const { request, requests, pr, repo, store, artifact } =
+    await seedCombinedRequest(shared.handle);
   const stale = { ok: false, error: "stale" };
   await repo.pullRequests.upsert({
     ...pr,
@@ -214,7 +131,9 @@ it("refuses a changed head, retarget or rewritten Brief before enqueue", async (
 });
 
 it("refuses erased sources and raw packet material", async () => {
-  const { request, requests, history } = await seedRequest();
+  const { request, requests, history } = await seedCombinedRequest(
+    shared.handle,
+  );
   const inputs = { ...request.inputs, packet: "raw" };
   expect(await requests.request({ ...request, inputs })).toEqual({
     ok: false,
@@ -230,7 +149,10 @@ it("refuses erased sources and raw packet material", async () => {
 
 it("resolves a job by id and limits status to permitted readers", async () => {
   const ctx = { ownerUserId: GATE_REVIEWER };
-  const { request, requests, target, history } = await seedRequest(ctx);
+  const { request, requests, target, history } = await seedCombinedRequest(
+    shared.handle,
+    ctx,
+  );
   const receipt = requireReceipt(await requests.request(request));
   const { id, startedAt } = receipt;
   const stored = await requests.read(id);
@@ -263,7 +185,7 @@ it("resolves a job by id and limits status to permitted readers", async () => {
 });
 
 it("skips unknown stored versions and dispatched jobs", async () => {
-  const { request, requests } = await seedRequest();
+  const { request, requests } = await seedCombinedRequest(shared.handle);
   const receipt = requireReceipt(await requests.request(request));
   const { id } = receipt;
   await shared.harness.raw("update combined_attempt set state='dispatching'");
@@ -279,7 +201,7 @@ it("skips unknown stored versions and dispatched jobs", async () => {
 it("rolls back the attempt when the queue is unavailable", async () => {
   const own = await createPgliteHarness({ graphileStub: false });
   onTestFinished(() => own.close());
-  const { requests, request } = await seedRequest(GATE_CTX, own.handle);
+  const { requests, request } = await seedCombinedRequest(own.handle);
   await expect(requests.request(request)).rejects.toThrow(
     "graphile_worker.add_job",
   );
@@ -287,7 +209,7 @@ it("rolls back the attempt when the queue is unavailable", async () => {
 });
 
 it("reuses a retained result and never treats a purged one as available", async () => {
-  const { request, requests } = await seedRequest();
+  const { request, requests } = await seedCombinedRequest(shared.handle);
   const receipt = requireReceipt(await requests.request(request));
   await shared.harness.raw("update combined_attempt set state='completed'");
   await shared.harness

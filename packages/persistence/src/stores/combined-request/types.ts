@@ -7,7 +7,7 @@ import type {
   ObservationIdentity,
 } from "../combined-history/types";
 import type { ScopeContext } from "../scope-context";
-import type { CombinedInputsSchema } from "./schemas";
+import type { CombinedInputsSchema, CredentialSchema } from "./schemas";
 
 export interface CombinedInputs extends Omit<
   z.input<typeof CombinedInputsSchema>,
@@ -19,6 +19,7 @@ export interface CombinedInputs extends Omit<
 export interface CombinedRequestInput extends HistoryTarget {
   readonly reviewerId: ReviewerId;
   readonly grantId: GrantRowId;
+  readonly credential: z.output<typeof CredentialSchema>;
   readonly inputs: CombinedInputs;
   readonly expiresAt: Date;
 }
