@@ -7,7 +7,7 @@ import {
 } from "brief-core/explanation-answer";
 import { buildExplanationPacket } from "brief-core/explanation-packet";
 import { ObservationKinds, type ExplanationInputs } from "persistence";
-import { vi } from "vitest";
+import { vi, type Mock } from "vitest";
 import type { ExplanationDeps } from "../../src/task/explanation-run/types";
 
 export const ID = "attempt";
@@ -146,7 +146,22 @@ export function makeResponse(text = ANSWER, measured = true) {
   });
 }
 
-export function makeDeps() {
+export interface StubbedDeps {
+  readonly readQueued: Mock<ExplanationDeps["readQueued"]>;
+  readonly reprepare: Mock<ExplanationDeps["reprepare"]>;
+  readonly checkAccess: Mock<ExplanationDeps["checkAccess"]>;
+  readonly stop: Mock<ExplanationDeps["stop"]>;
+  readonly dispatch: Mock<ExplanationDeps["dispatch"]>;
+  readonly openConnection: Mock<ExplanationDeps["openConnection"]>;
+  readonly fetch: Mock;
+  readonly readFile: Mock<ExplanationDeps["readFile"]>;
+  readonly claimRetry: Mock<ExplanationDeps["claimRetry"]>;
+  readonly validating: Mock<ExplanationDeps["validating"]>;
+  readonly settle: Mock<ExplanationDeps["settle"]>;
+  readonly keepRejected: Mock<ExplanationDeps["keepRejected"]>;
+}
+
+export function makeDeps(): StubbedDeps {
   return {
     readQueued: vi
       .fn<ExplanationDeps["readQueued"]>()
@@ -157,7 +172,7 @@ export function makeDeps() {
     checkAccess: vi
       .fn<ExplanationDeps["checkAccess"]>()
       .mockResolvedValue({ ok: true, value: { current: true } }),
-    stop: vi.fn(),
+    stop: vi.fn<ExplanationDeps["stop"]>(),
     dispatch: vi
       .fn<ExplanationDeps["dispatch"]>()
       .mockResolvedValue({ ok: true, value: { runId: RUN } }),
@@ -172,8 +187,8 @@ export function makeDeps() {
         return { ok: true, value: `export const name = "${name}";\nkeep();\n` };
       }),
     claimRetry: vi.fn<ExplanationDeps["claimRetry"]>().mockResolvedValue(true),
-    validating: vi.fn().mockResolvedValue(true),
-    settle: vi.fn(),
-    keepRejected: vi.fn(),
+    validating: vi.fn<ExplanationDeps["validating"]>().mockResolvedValue(true),
+    settle: vi.fn<ExplanationDeps["settle"]>(),
+    keepRejected: vi.fn<ExplanationDeps["keepRejected"]>(),
   } satisfies ExplanationDeps;
 }

@@ -30,6 +30,7 @@ import { noLiteralZEnum } from "./rules/no-literal-z-enum.mjs";
 import { noOneLetterLocal } from "./rules/no-one-letter-local.mjs";
 import { noTopLevelArrow } from "./rules/no-top-level-arrow.mjs";
 import { descriptiveTypeParams } from "./rules/descriptive-type-params.mjs";
+import { namedReturnType } from "./rules/named-return-type.mjs";
 import { noLoadTimeDay } from "./rules/no-load-time-day.mjs";
 import { noSecretInLogMessage } from "./rules/no-secret-in-log-message.mjs";
 
@@ -69,6 +70,7 @@ const plugin = {
     "descriptive-type-params": descriptiveTypeParams,
     "no-secret-in-log-message": noSecretInLogMessage,
     "no-load-time-day": noLoadTimeDay,
+    "named-return-type": namedReturnType,
   },
 };
 

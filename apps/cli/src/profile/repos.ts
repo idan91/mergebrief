@@ -63,14 +63,17 @@ function readCache(
   }
 }
 
+export interface ListedRepos {
+  readonly body: ListReposResponse;
+  readonly bodyText: string;
+}
+
 /**
  * Fetch `GET /api/repos` and persist the VERBATIM body to the profile cache.
  * Returns both the parsed shape (for resolution) and the raw text (for
  * verbatim passthrough output).
  */
-export async function refreshRepos(
-  deps: RepoCacheDeps,
-): Promise<{ body: ListReposResponse; bodyText: string }> {
+export async function refreshRepos(deps: RepoCacheDeps): Promise<ListedRepos> {
   const response = await deps.client.request({
     path: buildOperationPath(ProductQueryIds.LIST_REPOS, {}),
   });
@@ -90,7 +93,7 @@ export async function refreshRepos(
 export async function loadRepos(
   deps: RepoCacheDeps,
   options: { readonly refresh: boolean },
-): Promise<{ body: ListReposResponse; bodyText: string }> {
+): Promise<ListedRepos> {
   if (!options.refresh) {
     const cached = readCache(deps);
     if (cached !== undefined) {
