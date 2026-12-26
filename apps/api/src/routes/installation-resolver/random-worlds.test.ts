@@ -349,7 +349,7 @@ describe("access taken away in random histories", () => {
       const history: AccessHistory = { world, provenAt: new Map() };
       const resolver = buildResolver();
       const request = stubRequest(world);
-      let running: Promise<void> | undefined;
+      let running: Promise<unknown> | undefined;
 
       for (let step = 0; step < STEPS_PER_HISTORY; step += 1) {
         recordProofs(history);
@@ -374,7 +374,7 @@ describe("access taken away in random histories", () => {
         if (random.isHit(0.5)) {
           // Left running into the next step, so the world and the clock move
           // between its reads.
-          running = resolver.warmAllowedRepos(request, log);
+          running = resolver.listAllowedRepos(request, log);
         }
         if (!resolution.ok || resolution.value.world.kind === "owner") {
           continue;
