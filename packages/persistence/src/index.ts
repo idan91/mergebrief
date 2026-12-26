@@ -473,7 +473,7 @@ export type {
 // `generation` projection + debounced graphile `generate` job, in ONE
 // transaction. Calls `graphile_worker.add_job` by name; no graphile-worker
 // npm dependency here.
-export { createIngestRoutines } from "./stores/ingest";
+export { createIngestRoutines, requeueStrandedHeads } from "./stores/ingest";
 // The claims a head takes between triggers, and the Entry sync's attempts.
 export {
   ENTRY_SYNC_MAX_ATTEMPTS,

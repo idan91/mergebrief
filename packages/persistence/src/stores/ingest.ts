@@ -6,7 +6,7 @@
 // is a LEADING-edge debounce: the first push fixes `run_at`, later pushes only
 // replace the payload head, a locked job gets its key detached and a fresh
 // job, and a head a live run holds is neither reset nor re-enqueued.
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { traceStore } from "./trace-store";
 import { isHeldOnStatusChecks } from "./unmet-conditions";
 import { type AppDatabase, internal } from "../db/handle";
@@ -44,6 +44,7 @@ import {
   addQueueJob,
   buildJobPayload,
   getRecoveryJobKey,
+  listLongLockedPullRequests,
   MAX_GENERATION_ATTEMPTS,
   readQueueJob,
   type QueueJobState,
@@ -84,6 +85,12 @@ export const TRIGGER_ON_DEMAND_DELAY_SECONDS = 10;
  * this window collapses into one re-check.
  */
 export const STATUS_CHECK_RECHECK_DELAY_SECONDS = 45;
+/**
+ * How long a job may stay locked with no claim on its head before the head is
+ * queued again. A run claims within seconds of its pickup, and a claimed run
+ * is its recovery job's to take over.
+ */
+const STRANDED_LOCK_MS = 2 * 60 * 1000;
 
 /**
  * A head a live read stamped, cleared when this newer event reports another:
@@ -380,6 +387,115 @@ async function recheckLockedHead(
     recheck.delaySeconds,
   );
   return true;
+}
+
+async function hasBriefAtHead(
+  tx: IngestTransaction,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+  headSha: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: brief.id })
+    .from(brief)
+    .where(
+      and(
+        scope.matchesChild(brief.installationId, brief.pullRequestId),
+        eq(brief.pullRequestId, pullRequestId),
+        eq(brief.headSha, headSha),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Queues an open PR's current head again beside the long-locked job that
+ * never claimed it. The lock stays: its worker may be paused, not dead, and
+ * the claim lets one of the two runs through. A head with a stored brief is
+ * left alone, since a run over one pays with no claim. The new job gets only
+ * the attempts the locked one had left, so a head that kills its worker ends.
+ */
+async function requeueStrandedHead(
+  tx: IngestTransaction,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+): Promise<boolean> {
+  const prRow = await lockPullRequestRow(tx, scope, pullRequestId);
+  if (prRow?.state !== PrStates.OPEN) {
+    return false;
+  }
+  const head = await readCurrentBriefHead(tx, scope, pullRequestId);
+  if (head === undefined || head.inFlight) {
+    return false;
+  }
+
+  const { row } = head;
+  const { headSha } = row;
+  const awaitsTakeover = row.runId !== null || row.awaitsRecovery;
+  const key = awaitsTakeover
+    ? getRecoveryJobKey(pullRequestId, headSha)
+    : getGenerateJobKey(pullRequestId);
+  const job = await readQueueJob(tx, key);
+  const stranded =
+    job !== undefined &&
+    job.lockAgeMs > STRANDED_LOCK_MS &&
+    job.hasAttemptsLeft;
+  if (!stranded) {
+    return false;
+  }
+  if (!awaitsTakeover) {
+    const owed = isRecheckOwed(job, row);
+    if (!owed || (await hasBriefAtHead(tx, scope, pullRequestId, headSha))) {
+      return false;
+    }
+  }
+
+  await addQueueJob(tx, {
+    identifier: job.task,
+    payload: buildJobPayload(scope, undefined, pullRequestId, headSha),
+    key,
+    delaySeconds: 0,
+    keyMode: JobKeyModes.REPLACE,
+    maxAttempts: job.attemptsLeft,
+  });
+  return true;
+}
+
+/**
+ * Instance-wide: queues again every installation head whose worker died
+ * between a job's pickup and its claim, which graphile alone would leave
+ * locked for four hours. An owner's pasted PR keeps that wait: its job names
+ * a grant only the queue holds. Answers how many heads were queued.
+ */
+export async function requeueStrandedHeads(
+  handle: AppDatabase,
+): Promise<number> {
+  const db = internal(handle);
+  const lockedIds = await listLongLockedPullRequests(db, STRANDED_LOCK_MS);
+  const candidates = await db
+    .select({ id: pullRequest.id, installationId: pullRequest.installationId })
+    .from(pullRequest)
+    .where(
+      and(
+        inArray(pullRequest.id, lockedIds),
+        isNotNull(pullRequest.installationId),
+      ),
+    )
+    .orderBy(pullRequest.id);
+
+  let requeued = 0;
+  for (const { id, installationId } of candidates) {
+    if (installationId === null) {
+      continue;
+    }
+    const scope = resolveScope({ installationId });
+    const queued = await db.transaction((tx) =>
+      requeueStrandedHead(tx, scope, id),
+    );
+    requeued += queued ? 1 : 0;
+  }
+  return requeued;
 }
 
 /**
