@@ -8,7 +8,7 @@ The usual path:
 2. Read the brief group by group, and tick **Viewed** on each chunk you read ([Read a brief](#read-a-brief)).
 3. Address or dismiss each flag in the group's **Risk surface** list ([Act on risk flags](#act-on-risk-flags)).
 4. Leave draft comments on the diff ([Comment](#comment)).
-5. Click **Submit**, choose **Comment**, **Approve** or **Request changes**, and click **Submit review** ([Submit your review](#submit-your-review)).
+5. Click **Submit**, choose **Comment**, **Approve** or **Request changes**, check **Preview review**, then click **Submit review** ([Submit your review](#submit-your-review)).
 
 A few actions write to GitHub at once instead of waiting for submit, and this page says so where they come up: replying to a thread, resolving one, attaching an image, and the actions on your own draft pull request. Words in bold are the labels you see on screen. The [glossary](../glossary.md) defines the product's terms.
 
@@ -78,7 +78,41 @@ MergeBrief reads the pull request with your own GitHub access and opens its page
 
 ## Read a brief
 
-Open a row to read its brief. The page has a header, a summary, the change groups with their chunks, and a sidebar.
+Open a row to read its brief. Under the header, the page starts with the **Overview**, the brief's own summary. A card beside it shows the split of changed lines, your review progress and how the brief was generated; on a narrow page these are rows under the Overview. Below are rows you can open for the **Product diff**, the **Intent check**, the **Conversation** and the **Original description**. Images, videos and diagrams from the description show as a line of thumbnails under the rows; click one to open it full size. The change groups with their chunks follow, with the sidebar beside them.
+
+### Read the high-level explanation
+
+An explanation says in plain words what the pull request changes for the people who use it. It shows at the top of **Full brief** when an Operator has [turned it on](../self-host/spend-cap.md#high-level-explanations).
+
+While explanations are off for the whole instance, a line in that place says so. An Operator can open the setting from it. Click **Dismiss** to hide the line until you close the browser tab.
+
+To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
+
+It opens with up to five facts:
+
+- **Type** says whether it is a bug fix, a feature or another kind of change.
+- **Area** names the part of the product and says what it is.
+- **Why** gives the reason for the change. When the title, the description and the ticket give none, it says so.
+- **Check first** names the one thing to confirm first. Click **Go to it** to jump to the change it is about.
+- **Goals** counts how many stated goals the change meets and how many changes the description doesn't mention, and names up to three of those. They come from the Brief's Intent check. Click **See Intent check** to open it.
+
+A word with a dotted underline is a product term: point at it, tab to it or tap it to read what it means. When the main change is a new order of steps between parts of a system, the explanation also gets one diagram of them, with the new and changed steps marked.
+
+Each main change then has a short text and, where it helps, a small comparison, list, table or order of steps. **How it works** opens a line on how the code does it. A change to a screen can show the before and after pictures from the pull request's description. **Smaller changes** lists the rest worth knowing, one row each with a link to the code; on a phone, tap a row to open it. Check it against the code before relying on it:
+
+1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
+2. Click a link beside **In the code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
+3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the generated files whose contents the explanation did not read; click it for their names. Open those in the diff if you need to check them.
+
+An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+
+### Save a change for later
+
+Click **Save for later** on a change in the explanation, or the bookmark on a change group. It is saved at once. Add a note in the box that opens if you want one, then press Enter or click away. Click the bookmark again to edit the note or choose **Remove**. Emptying the note keeps the change saved.
+
+Once something is saved, a bookmark with a count shows in the header. Click it to see the list with your notes, then click a title to go to that change. Only you can see the list and your notes. **Submit** reminds you how many changes are saved and never posts them.
+
+Saved changes stay with you when new commits arrive. The list says when the code changed since you saved it, and when a change is not in the current version. Saving a change does not mark its code viewed, and does not resolve a flag or a discussion.
 
 ### Read the header
 
@@ -89,11 +123,11 @@ The header names the pull request, its state, its author and its branches. Below
 - **Chunks** and **Flags** count the brief's chunks and risk flags.
 - **Submit** opens the submit dialog. Its count is your draft comments.
 
-The summary section shows who generated the brief, the summary itself, and the Conversation. Open **Brief details** for the commit range, the span, the line counts, the provider and model, and which repo config files applied.
+**Generated by**, beside your review progress, names the provider and model. On a phone it is under the title. Open **Brief details** beside it for the commit range, the span, the line counts, the provider and model, and which repo config files applied.
 
 ### Check the repo config
 
-A **Repo config** chip appears in the summary only when something went wrong with the repository's `.mergebrief/` files: a file that did not apply, a warning, or a custom attribute that collided with a built-in name. Open it to see each file, **Applied** or **Not applied**, and the reason. When all is well, the same list is under **Brief details**. Fixing the files is the code owner's job ([Configure your repository](../repo-config/README.md)).
+A **Repo config** chip appears beside **Brief details** only when something went wrong with the repository's `.mergebrief/` files: a file that did not apply, a warning, or a custom attribute that collided with a built-in name. Open it to see each file, **Applied** or **Not applied**, and the reason. When all is well, the same list is under **Brief details**. Fixing the files is the code owner's job ([Configure your repository](../repo-config/README.md)).
 
 ### Move through a stack
 
@@ -130,7 +164,7 @@ Viewed marks are yours alone. They count toward "chunks read" on your review, an
 
 Focus mode shows one group's chunks at a time on a wide column. The summary, toolbar, conversation and sidebar are hidden.
 
-1. Press `Z`, or click **Start read-through**.
+1. Use **Focus mode** to start at the selected chunk or **Start read-through** to begin at the first one. From **Changes only**, choose **Show in Full brief** first.
 2. Move with `J` and `K` by chunk, and `Shift`+`J` and `Shift`+`K` by group.
 3. Press `S` to show or hide the group's context: its concern, role and the active chunk's risks.
 4. Press `Esc` to close the context, then `Esc` again to leave. Or click **Exit focus mode (Esc)** on the **Focus** pill.
@@ -237,7 +271,9 @@ The header has two controls:
 
 A brief opens on **Full brief** with **Off**. With a comparison on in **Full brief**, changed lines are highlighted and a group card says how many of its files changed. In **Changes only**, click **Show in Full brief** to see a change in context.
 
-**Your last review** needs a submitted review: until then it is unavailable, and so is **Changes only** when there is no previous brief either. Only submitting a review moves the point it compares with. Reading does not.
+If a summary is missing, read the comparison directly. When you enter **Changes only** without choosing a comparison, MergeBrief prefers **Your last review**, then **Previous brief**.
+
+Once MergeBrief receives the submitted review from GitHub, **Your last review** can use its commit. If neither baseline exists, stay in **Full brief**. Reading or previewing a review leaves the checkpoint unchanged.
 
 ### Step through the changes
 
@@ -274,9 +310,11 @@ When GitHub has commits the brief you are reading does not cover, a **Newer comm
 1. Click **Submit** in the header.
 2. If anything is unresolved, **Before you submit** lists it. Click an item to jump to it, or click **Continue**. It is advice: you can submit with open items.
 3. Choose the outcome: **Comment**, **Approve** or **Request changes**. Write a review comment if you want one.
-4. Click **Preview receipt** to check what goes out, or **Submit review** to post it.
+4. Leave **Include Receipt on GitHub** off to keep counts private. Turn it on for this review only if you want to share them.
+5. Choose **Preview review**. Check the account, pull request, commit, outcome, text, comments and fallback body. A comment GitHub cannot anchor can appear in the body with its path.
+6. Choose **Submit review** to send the preview to GitHub. If the review changes or the ten-minute preview expires, preview again.
 
-The review posts to GitHub under your account, with your drafts as its inline comments. You see "Review posted to GitHub under your account."
+An Operator can allow previews while sending is disabled. Preview alone never posts anything or moves **Your last review**. If GitHub does not confirm the delivery, the button reads **Check again**. Click it: MergeBrief asks GitHub what happened to that review and never submits it twice. The comments in it stay locked until GitHub answers. If the review never got there, they are drafts again and you can preview it once more. If it is still open on GitHub, submit or discard it there, then click **Check again**. A review you submit there holds only its inline comments: your review comment and any comment that was to go in the body stay in MergeBrief as drafts.
 
 GitHub does not let you approve or request changes on your own pull request. On your own, choose **Comment**.
 
@@ -295,15 +333,15 @@ The list groups what is still open:
 
 ### Check the receipt
 
-**Verification receipt** shows your review as it stands: chunks read, flags addressed, dismissed and open, and your comments. It is **Not an approval**. Its tabs are **Signature**, **Open risks**, **Comments** and **Raw**.
+**Verification receipt** shows your review as it stands: chunks read, flags addressed, dismissed and open, and your comments. It is **Not an approval**. Its tabs are **Generation**, **Open risks**, **Read marks**, **Comments**, **Not checked** and **Raw**. **Generation** is left out when the brief does not record how it was made.
 
-The receipt itself stays in MergeBrief. Its counts go on one signature line under your review comment on GitHub, like this:
+The Receipt stays in MergeBrief. By default the signature just says “Submitted with MergeBrief”. If you opt in to sharing counts, the preview shows the signature that will appear on GitHub.
 
 ```text
-Reviewed with MergeBrief: 12/14 chunks read · 3 risks addressed · 1 dismissed · 0 open · 2 inline comments
+Submitted with MergeBrief: 12/14 chunks read · 3 flags addressed · 1 dismissed · 0 open · 2 comments
 ```
 
-The verdict and the words are yours. The signature line only states counts.
+Under **Reviews shared through MergeBrief**, the author can revisit confirmed reviews on the original revision, including the text, comments, any counts shared at the time and the GitHub link. A later push leaves that history intact. Drafts, unconfirmed previews, plan wording and private explanations for flag decisions stay out of it.
 
 ### Submit against an older revision
 

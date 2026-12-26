@@ -36,6 +36,7 @@ export function TrackBar({
   status,
   phase,
   parts,
+  explainsEveryBrief,
   startedAt,
   barRef,
 }: TrackBarProps) {
@@ -65,7 +66,12 @@ export function TrackBar({
           </div>
         </div>
         <div className={styles["track"]}>
-          <PhaseTrack parts={parts} phase={phase} status={status} />
+          <PhaseTrack
+            explainsEveryBrief={explainsEveryBrief}
+            parts={parts}
+            phase={phase}
+            status={status}
+          />
         </div>
         {progress.parts === undefined ? null : (
           <span aria-hidden="true" className={styles["pinnedParts"]}>

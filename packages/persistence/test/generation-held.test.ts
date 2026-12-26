@@ -51,6 +51,10 @@ function readStoredConditions(
   return parseUnmetConditions(stored ?? null)?.conditions;
 }
 const CAP_TEST_LEASE_MS = 120_000;
+const STORED_NAME_LENGTH = 255;
+const OVERLONG_NAME_LENGTH = 400;
+const STORED_NAMES_COUNT = 100;
+const OVERLONG_LIST_LENGTH = 150;
 
 const UNMET: readonly UnmetCondition[] = [
   { kind: "ready-for-review", setBy: "instance" },
@@ -184,8 +188,11 @@ describe("markHeld", () => {
     const triggered = await trigger();
     const gen = createGenerationProjection(shared.handle, GATE_CTX);
     const target = makeBriefTarget(triggered.pullRequest.id, GATE_HEAD_SHA);
-    const checks = Array.from({ length: 150 }, (_, index) => `check-${index}`);
-    const longName = "x".repeat(400);
+    const checks = Array.from(
+      { length: OVERLONG_LIST_LENGTH },
+      (_, index) => `check-${index}`,
+    );
+    const longName = "x".repeat(OVERLONG_NAME_LENGTH);
     const unmet: readonly UnmetCondition[] = [
       {
         kind: "ci",
@@ -204,8 +211,8 @@ describe("markHeld", () => {
     const [stored] = readStoredConditions(row?.unmetConditions) ?? [];
     expect(stored).toEqual({
       ...unmet[0],
-      failed: ["x".repeat(255)],
-      running: checks.slice(0, 100),
+      failed: ["x".repeat(STORED_NAME_LENGTH)],
+      running: checks.slice(0, STORED_NAMES_COUNT),
     });
   });
 
@@ -213,8 +220,11 @@ describe("markHeld", () => {
     const triggered = await trigger();
     const gen = createGenerationProjection(shared.handle, GATE_CTX);
     const target = makeBriefTarget(triggered.pullRequest.id, GATE_HEAD_SHA);
-    const labels = Array.from({ length: 150 }, (_, index) => `label-${index}`);
-    const longName = "y".repeat(400);
+    const labels = Array.from(
+      { length: OVERLONG_LIST_LENGTH },
+      (_, index) => `label-${index}`,
+    );
+    const longName = "y".repeat(OVERLONG_NAME_LENGTH);
     const unmet: readonly UnmetCondition[] = [
       {
         kind: "any",
@@ -233,13 +243,62 @@ describe("markHeld", () => {
       {
         kind: "any",
         conditions: [
-          { kind: "labels", setBy: "repo", labels: labels.slice(0, 100) },
+          {
+            kind: "labels",
+            setBy: "repo",
+            labels: labels.slice(0, STORED_NAMES_COUNT),
+          },
           {
             kind: "title-keywords",
             setBy: "repo",
-            keywords: ["y".repeat(255)],
+            keywords: ["y".repeat(STORED_NAME_LENGTH)],
           },
         ],
+      },
+    ]);
+  });
+
+  it("stores an exclude list's items, cutting their names too", async () => {
+    const triggered = await trigger();
+    const gen = createGenerationProjection(shared.handle, GATE_CTX);
+    const target = makeBriefTarget(triggered.pullRequest.id, GATE_HEAD_SHA);
+    const longName = "z".repeat(OVERLONG_NAME_LENGTH);
+    const cutName = "z".repeat(STORED_NAME_LENGTH);
+    const unmet: readonly UnmetCondition[] = [
+      { kind: "excluded-labels", setBy: "repo", labels: [longName] },
+      { kind: "excluded-title-keywords", setBy: "repo", keywords: [longName] },
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        base: longName,
+        branches: [longName],
+      },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: [longName],
+        include: [longName],
+      },
+    ];
+
+    const held = await gen.markHeld(target, unmet);
+
+    expect(held.ok).toBe(true);
+    const row = await gen.get(target);
+    expect(readStoredConditions(row?.unmetConditions)).toEqual([
+      { kind: "excluded-labels", setBy: "repo", labels: [cutName] },
+      { kind: "excluded-title-keywords", setBy: "repo", keywords: [cutName] },
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        base: cutName,
+        branches: [cutName],
+      },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: [cutName],
+        include: [cutName],
       },
     ]);
   });
@@ -252,7 +311,7 @@ describe("markHeld", () => {
       {
         kind: "base-branches",
         setBy: "repo",
-        base: "z".repeat(400),
+        base: "z".repeat(OVERLONG_NAME_LENGTH),
         branches: ["main"],
       },
     ];
@@ -262,7 +321,10 @@ describe("markHeld", () => {
     expect(held.ok).toBe(true);
     const row = await gen.get(target);
     const [stored] = readStoredConditions(row?.unmetConditions) ?? [];
-    expect(stored).toEqual({ ...unmet[0], base: "z".repeat(255) });
+    expect(stored).toEqual({
+      ...unmet[0],
+      base: "z".repeat(STORED_NAME_LENGTH),
+    });
   });
 
   it("refuses a head a live run holds", async () => {

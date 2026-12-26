@@ -1,8 +1,13 @@
-import type { RepoId, ScopeContext } from "persistence";
-import type { ReviewOutcome } from "types/reviews";
+import type {
+  RepoId,
+  ScopeContext,
+  ReviewAttempts,
+  ReviewAttemptKey,
+} from "persistence";
+
 import type { Result } from "types/utils";
 import type { PublishedReview, ReviewPublishFailure } from "../publish/types";
-import type { ResolvedSessionWrite } from "../session/logic/session-writes";
+import type { BriefSpan } from "../session/schemas";
 import type { SessionWriteFailure } from "../session/types";
 
 export type EvictConversation = (
@@ -29,15 +34,28 @@ export type SubmitReviewFailure =
   | SessionWriteFailure
   | DraftAnchorOrphanedFailure
   | SubmitInvalidFailure
+  | { readonly kind: "review-stale" }
+  /** The review never reached GitHub; its drafts are free for a new preview. */
+  | { readonly kind: "review-not-delivered" }
+  /** The preview ran out of time, or the review changed after it was made. */
+  | { readonly kind: "review-preview-expired" }
+  /** An earlier review reached GitHub after its answer was lost. */
+  | { readonly kind: "review-already-delivered" }
   | ReviewPublishFailure;
 
 export type SubmitReviewResult = Result<PublishedReview, SubmitReviewFailure>;
 
-export interface SubmitReviewRequest {
-  /** Bound to the Brief the request names; it answers before GitHub does. */
-  readonly session: ResolvedSessionWrite;
-  readonly outcome: ReviewOutcome;
-  readonly body: string | undefined;
-  /** The named Brief's head, the commit every thread pins to. */
-  readonly commitId: string;
+/** One reviewer's attempts on the Brief they are reviewing. */
+export interface ReviewerAttempts {
+  readonly attempts: ReviewAttempts;
+  readonly key: ReviewAttemptKey;
+}
+
+export type SettleReviewsResult = Result<void, SubmitReviewFailure>;
+
+export interface SubmitReviewRequest extends ReviewerAttempts {
+  readonly span: BriefSpan;
+  readonly previewId: string;
+  /** Asks where an earlier confirmation stands; never sends the review. */
+  readonly checkOnly: boolean;
 }

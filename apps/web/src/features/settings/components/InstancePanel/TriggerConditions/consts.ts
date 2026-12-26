@@ -1,4 +1,4 @@
-import { CiModes } from "generators/trigger-conditions";
+import { CiModes, type NameListSetting } from "generators/trigger-conditions";
 import type { TranslationKey } from "i18n";
 import { TriggerViews, type TriggerView } from "../../../types";
 import {
@@ -66,6 +66,8 @@ const NO_PLACEMENTS: Record<InstanceConditionKind, ConditionPlacement> = {
   [TriggerConditionKinds.SIZE]: ConditionPlacements.OFF,
 };
 
+const NO_NAMES: NameListSetting = { include: [], exclude: [] };
+
 /** A block with no condition set and nothing typed. */
 export const EMPTY_DRAFT: TriggerConditionsDraft = {
   mode: TriggerModes.CONDITIONS,
@@ -80,9 +82,9 @@ export const EMPTY_DRAFT: TriggerConditionsDraft = {
     sizeText: {},
     bots: {},
     names: {
-      [TriggerConditionKinds.LABELS]: [],
-      [TriggerConditionKinds.TITLE_KEYWORDS]: [],
-      [TriggerConditionKinds.BASE_BRANCHES]: [],
+      [TriggerConditionKinds.LABELS]: NO_NAMES,
+      [TriggerConditionKinds.TITLE_KEYWORDS]: NO_NAMES,
+      [TriggerConditionKinds.BASE_BRANCHES]: NO_NAMES,
     },
   },
 };
@@ -194,42 +196,52 @@ export const MEASURE_INLINE_KEYS = {
   [SizeMeasures.DELETIONS]: "triggerCondition.reason.sizeMeasure.deletions",
 } as const satisfies Record<SizeMeasure, TranslationKey>;
 
-/** A name list's read-back line, with one name or several, and with none yet. */
+/** A name list's read-back line: by its include list, by its exclude list alone, and with neither yet. */
 export const NAME_LIST_LINE_KEYS = {
   [TriggerConditionKinds.LABELS]: {
     named: "instance.triggerConditions.line.labels",
+    excluded: "instance.triggerConditions.line.labelsExcluded",
     empty: "instance.triggerConditions.line.labelsEmpty",
   },
   [TriggerConditionKinds.TITLE_KEYWORDS]: {
     named: "instance.triggerConditions.line.titleKeywords",
+    excluded: "instance.triggerConditions.line.titleKeywordsExcluded",
     empty: "instance.triggerConditions.line.titleKeywordsEmpty",
   },
   [TriggerConditionKinds.BASE_BRANCHES]: {
     named: "instance.triggerConditions.line.baseBranches",
+    excluded: "instance.triggerConditions.line.baseBranchesExcluded",
     empty: "instance.triggerConditions.line.baseBranchesEmpty",
   },
 } as const satisfies Record<
   NameListKind,
-  { named: TranslationKey; empty: TranslationKey }
+  { named: TranslationKey; excluded: TranslationKey; empty: TranslationKey }
 >;
 
-/** A name list's editor: its field label and the placeholder that says how to add. */
+/** A name list's editor: each list's field label and the placeholder that says how to add. */
 export const NAME_LIST_FIELD_KEYS = {
   [TriggerConditionKinds.LABELS]: {
-    label: "instance.triggerConditions.editor.labels",
+    include: "instance.triggerConditions.editor.labelsInclude",
+    exclude: "instance.triggerConditions.editor.labelsExclude",
     placeholder: "instance.triggerConditions.editor.labelsPlaceholder",
   },
   [TriggerConditionKinds.TITLE_KEYWORDS]: {
-    label: "instance.triggerConditions.editor.titleKeywords",
+    include: "instance.triggerConditions.editor.titleKeywordsInclude",
+    exclude: "instance.triggerConditions.editor.titleKeywordsExclude",
     placeholder: "instance.triggerConditions.editor.titleKeywordsPlaceholder",
   },
   [TriggerConditionKinds.BASE_BRANCHES]: {
-    label: "instance.triggerConditions.editor.baseBranches",
+    include: "instance.triggerConditions.editor.baseBranchesInclude",
+    exclude: "instance.triggerConditions.editor.baseBranchesExclude",
     placeholder: "instance.triggerConditions.editor.baseBranchesPlaceholder",
   },
 } as const satisfies Record<
   NameListKind,
-  { label: TranslationKey; placeholder: TranslationKey }
+  {
+    include: TranslationKey;
+    exclude: TranslationKey;
+    placeholder: TranslationKey;
+  }
 >;
 
 /** Typed names are joined as typed, never by a locale's list words. */

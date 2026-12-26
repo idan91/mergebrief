@@ -7,6 +7,7 @@ import {
   withCompare,
   withView,
   type BriefSearch,
+  type BriefAddressSearch,
   type CompareOptionFlags,
   type ViewParam,
 } from "../../../../model/comparison/compare-state";
@@ -36,10 +37,13 @@ export interface ComparisonControlsProps {
  * lines stay on the page.
  */
 function keepLink(
-  prev: { l?: string | undefined },
+  prev: Pick<BriefAddressSearch, "l" | "diff">,
   next: BriefSearch,
-): BriefSearch & { l?: string } {
-  const kept: BriefSearch & { l?: string } = { ...next };
+): BriefAddressSearch {
+  const kept: BriefAddressSearch = { ...next };
+  if (prev.diff !== undefined) {
+    kept.diff = prev.diff;
+  }
   if (prev.l !== undefined) {
     kept.l = prev.l;
   }
@@ -81,9 +85,17 @@ export function ComparisonControls({
         keepLink(prev, withCompare(compareState, compare, availability)),
     });
 
+  const changesUnavailable =
+    !availability.previousBrief && !availability.lastReview;
   const viewOptions: SegmentedOption<ViewParam>[] = [
     { value: "full", label: t("brief.timeline.fullBrief") },
-    { value: "changes", label: t("brief.timeline.changesOnly") },
+    changesUnavailable
+      ? {
+          value: "changes",
+          label: t("brief.timeline.changesOnly"),
+          unavailableReason: t("pulls.compare.changesNeedsBaseline"),
+        }
+      : { value: "changes", label: t("brief.timeline.changesOnly") },
   ];
   const offOption: SegmentedOption<CompareParam> =
     compareState.view === "changes"

@@ -9,6 +9,11 @@
     margin-block-start: var(--space-3);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
+
+    // A bookmark renders nothing where nothing can be saved.
+    &:empty {
+      display: none;
+    }
   }
 
   .lines {

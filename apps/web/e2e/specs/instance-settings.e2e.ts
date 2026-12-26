@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { buildStorageState, E2E_OPERATOR } from "../harness/env";
 import { clickUntilLanded } from "../support/page";
+import { expectNoSeriousAxeViolations } from "../support/axe";
 
 const SETTINGS_API_PREFIX = "/api/instance-settings/";
 const REPOSITORY = "octo/hello";
@@ -299,3 +300,90 @@ test("the narrow section picker follows deep links and returns focus", async ({
     page.getByRole("region", { name: "Access", exact: true }),
   ).toBeVisible();
 });
+
+for (const { width, hasTouch } of [
+  { width: 320, hasTouch: true },
+  { width: 390, hasTouch: true },
+  { width: 1380, hasTouch: false },
+]) {
+  test.describe(() => {
+    test.use({ hasTouch });
+    test(`Explanation settings can be edited without saving at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      const writes = recordSettingsWrites(page);
+      await page.setViewportSize({ width, height: 900 });
+      const explanation =
+        "Starting a high-level explanation counts as one run toward the same daily cap as briefs, or two when the first answer leaves out what the title names. Reusing an answer uses none.";
+      await page.goto("/settings?tab=instance&section=overview");
+      const daily = page.getByRole("region", {
+        name: "Daily runs",
+        exact: true,
+      });
+      await expect(daily).toContainText(explanation);
+      await daily.screenshot({
+        path: testInfo.outputPath(`overview-${width}.png`),
+      });
+
+      await page.goto("/settings?tab=instance&section=generation");
+      const form = page.getByRole("form", {
+        name: "High-level explanation",
+        exact: true,
+      });
+      const mode = form.getByRole("radio", { name: "On demand" });
+      await expect(form.getByRole("radio", { name: "Off" })).toBeChecked();
+      await form.getByText("On demand", { exact: true }).click();
+      await expect(mode).toBeChecked();
+      const scope = form.getByRole("group", { name: "Repositories" });
+      const all = scope.getByRole("radio", { name: "All" });
+      await expect(all).toBeChecked();
+      await all.press("ArrowRight");
+      await expect(
+        scope.getByRole("radio", { name: "Selected" }),
+      ).toBeFocused();
+      const search = form.getByRole("combobox", {
+        name: "Search repositories",
+      });
+      const name = "acme/payments";
+      await search.fill("acme");
+      const option = form.getByRole("option", { name, exact: true });
+      await expect(option).toBeVisible();
+      if (hasTouch) {
+        const target = await option.boundingBox();
+        expect(target?.height).toBeGreaterThanOrEqual(TOUCH_TARGET_HEIGHT);
+        await option.tap();
+      } else {
+        await search.fill(name);
+        await expect(option).toHaveAttribute("aria-selected", "true");
+        await search.press("Enter");
+      }
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+      await expect(form.getByRole("listbox")).toHaveCount(0);
+      await expect(form.getByText(name, { exact: true })).toBeVisible();
+      await form
+        .getByRole("button", { name: "Use a different model" })
+        .press("Enter");
+      await expect(
+        form.getByRole("button", { name: "Use the brief model" }),
+      ).toBeFocused();
+      const picker = form.getByRole("button", { name: /^Provider/ });
+      await picker.click();
+      const providers = page.getByRole("listbox");
+      await expect(providers.getByRole("option")).toHaveCount(6);
+      await providers
+        .getByRole("option", { name: "Claude Code", exact: true })
+        .click();
+      await expect(picker).toHaveAccessibleName("Provider Claude Code");
+      const model = form.getByLabel("Model", { exact: true });
+      await model.fill("claude-opus-5-5");
+      await expectNoSeriousAxeViolations(page, testInfo, "explanations", {
+        include: 'form[aria-labelledby]:has(input[value="claude-opus-5-5"])',
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      expect(writes).toEqual([]);
+    });
+  });
+}

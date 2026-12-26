@@ -18,14 +18,7 @@ const cardRules = readRules("./StatsCard.module.scss");
 const splitRules = readRules("../SplitBar/SplitBar.module.scss");
 
 describe("StatsCard stylesheet", () => {
-  it("shares spare height between sections", () => {
-    const split = readDeclarations(cardRules, ".card > section");
-
-    expect(split.get("flex")).toBe("auto");
-    expect(split.get("padding-block")).toBe("var(--space-5)");
-  });
-
-  it("sets no height of its own, so the masthead grid decides it", () => {
+  it("sets no height of its own, so its content decides it", () => {
     for (const selector of [".card", ".section", ".card > section"]) {
       const declarations = readDeclarations(cardRules, selector);
       expect(declarations.has("block-size")).toBe(false);

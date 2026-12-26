@@ -5,6 +5,10 @@ export const gitHubRepoSchema = z.object({
   owner: z.object({ login: z.string().min(1) }),
 });
 
+export const gitHubRepoOwnerSchema = z.object({
+  owner: z.object({ id: z.number().int().positive() }),
+});
+
 export const openPullRequestSchema = z.object({
   number: z.number().int(),
   title: z.string(),

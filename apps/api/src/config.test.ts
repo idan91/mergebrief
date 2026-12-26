@@ -230,3 +230,17 @@ describe("loadConfig SETTINGS_PASSPHRASE", () => {
     expect(JSON.stringify(loaded)).not.toContain("zzzz");
   });
 });
+
+it("delivers reviews unless the operator turns delivery off", () => {
+  const env = { PUBLIC_BASE_URL: "https://brief.example.test" };
+  expect(loadConfig(env)).toMatchObject({
+    ok: true,
+    value: { reviewDispatchEnabled: true },
+  });
+  expect(
+    loadConfig({ ...env, MERGEBRIEF_REVIEW_DISPATCH: "false" }),
+  ).toMatchObject({ ok: true, value: { reviewDispatchEnabled: false } });
+  expect(loadConfig({ ...env, MERGEBRIEF_REVIEW_DISPATCH: "yes" }).ok).toBe(
+    false,
+  );
+});

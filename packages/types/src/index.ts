@@ -114,6 +114,16 @@ export {
 export {
   ChangeGroupCategories,
   ReviewOutcomes,
+  SavedItemTargetKinds,
+  SavedItemStatuses,
+  type SavedItemStatus,
+  type SavedItem,
+  type SavedItemAttribution,
+  type SavedItemDecision,
+  type SavedItemPlacement,
+  type SavedItemRevision,
+  type SavedItemTarget,
+  type SavedItemTargetKind,
   type ChangeGroupCategory,
   type ReviewOutcome,
 } from "./reviews";
@@ -162,6 +172,7 @@ export {
 export {
   BotStates,
   BotVerdicts,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   SizeMeasures,
@@ -170,6 +181,7 @@ export {
   UnmetConditionKinds,
   type BotState,
   type BotVerdict,
+  type ExcludedConditionKind,
   type ReviewBot,
   type SizeBoundSide,
   type SizeMeasure,
@@ -188,3 +200,16 @@ export {
   type LinkFetchMode,
   type LinkFetchPolicy,
 } from "./link-fetch";
+export {
+  ExplanationAttemptStates,
+  PassageKinds,
+  type ExplanationAttemptState,
+  type PassageKind,
+  type ExplanationPassage,
+  type ExplanationOutcome,
+  type ExplanationCheck,
+  type ExplanationSmallerChange,
+  type ExplanationAnswer,
+  type ExplanationVisual,
+  type PicturesVisual,
+} from "./explanation";

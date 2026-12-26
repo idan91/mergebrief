@@ -1,11 +1,15 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { parseBriefSearchParams } from "@web/features/brief/model";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPrMetaQueryOptions } from "../../queries";
-import { readExplicitSpan, readRevisionRequest } from "../../search";
+import {
+  buildPrSearch,
+  readExplicitSpan,
+  readRevisionRequest,
+} from "../../search";
 import {
   resolveMetaPollMs,
   selectBriefRouteState,
@@ -91,9 +95,32 @@ export function usePrBriefPage({
     () => derivePostingDisabledReason(t, isDemoBuild()),
     [t],
   );
+  // A thread link opens in the full brief. Once the reader picks another view
+  // the link has done its work, and leaves so that a reload keeps their view.
+  const [arrived, setArrived] = useState<number>();
+  const { thread } = search;
+  const arrival = thread !== undefined && arrived !== thread;
+  const ownView = !!focus || view === "changes" || search.l !== undefined;
+  useEffect(() => {
+    if (thread === undefined || !ownView) {
+      setArrived(thread);
+      return;
+    }
+    const left = arrival
+      ? { view: undefined, focus: undefined, l: undefined }
+      : { thread: undefined };
+    void navigate({
+      search: (previous) => buildPrSearch(previous, left),
+      replace: true,
+      resetScroll: false,
+    });
+  }, [arrival, ownView, thread, navigate]);
   const searchParams = useMemo(
-    () => parseBriefSearchParams({ view, compare, diff, focus }),
-    [compare, diff, focus, view],
+    () =>
+      parseBriefSearchParams(
+        arrival ? { compare, diff } : { view, compare, diff, focus },
+      ),
+    [arrival, compare, diff, focus, view],
   );
 
   const filter = useConversationFilterParams(search, navigate);
@@ -110,7 +137,8 @@ export function usePrBriefPage({
     searchParams,
     conversationFilter: filter.conversationFilter,
     onConversationFilterChange: filter.onConversationFilterChange,
-    conversationFocusThreadId: search.thread,
+    conversationFocusThreadId:
+      writes.revisionJump?.returnTo?.threadId ?? search.thread,
     onSelectRevision: writes.selectRevision,
     revisionJump: writes.revisionJump,
     onGoToNewest: posture.newerRevisionSelectable

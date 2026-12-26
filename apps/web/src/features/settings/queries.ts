@@ -15,6 +15,7 @@ import {
   type AllowedAccountCandidatesView,
   type AllowedListsView,
   type AllowedPersonView,
+  type ListReposResponse,
   type SpendView,
   type TrackersView,
   type TriggerConditionsPullsView,
@@ -27,8 +28,10 @@ import {
   allowedAccountCandidatesSchema,
   allowedListsSchema,
   allowedPersonSchema,
+  explanationReadingSchema,
   connectionsSchema,
   instanceConfigSchema,
+  listReposSchema,
   providerModelsSchema,
   spendViewSchema,
   trackersViewSchema,
@@ -37,6 +40,7 @@ import {
   triggerConditionsViewSchema,
 } from "./schemas";
 import type {
+  ExplanationReading,
   ConnectionsReadout,
   InstanceConfigReadout,
   ProviderModelsPage,
@@ -360,6 +364,38 @@ export function buildTrackersQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "trackers"],
     queryFn: readTrackers,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function listRepos(): Promise<ListReposResponse> {
+  return request(ProductQueryIds.LIST_REPOS, { params: {} }, listReposSchema);
+}
+
+export function buildReposQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "repos"],
+    queryFn: listRepos,
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function readExplanationPolicy(): Promise<ExplanationReading> {
+  return request(
+    ProductQueryIds.READ_EXPLANATION_POLICY,
+    { params: {} },
+    explanationReadingSchema,
+  );
+}
+
+export function buildExplanationPolicyQueryOptions() {
+  return queryOptions({
+    queryKey: ["instance-settings", "explanation-policy"],
+    queryFn: readExplanationPolicy,
+    retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
