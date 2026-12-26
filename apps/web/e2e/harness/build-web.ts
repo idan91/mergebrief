@@ -1,5 +1,3 @@
-// The browser suite's build step, run by the Playwright config ahead of the
-// production process.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { digestWebInputs, digestWebOutput, refreshWebBuild } from "./web-build";

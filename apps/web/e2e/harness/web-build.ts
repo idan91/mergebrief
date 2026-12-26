@@ -12,7 +12,6 @@ import { dirname, join } from "node:path";
 
 const WEB_DIR = "apps/web";
 const DIST_DIR = `${WEB_DIR}/dist`;
-/** What the build can read: its own tree, every workspace package, the lockfile. */
 const INPUT_PATHS = [
   WEB_DIR,
   "packages",
@@ -25,7 +24,6 @@ const INLINED_ENV_NAME = /^(VITE_|ENABLE_|NODE_ENV$)/;
 const LIST_MAX_BYTES = 64 * 1024 * 1024;
 
 export interface WebBuild {
-  /** Holds the digests of the last finished build. */
   readonly stampPath: string;
   readonly digestInputs: () => string;
   readonly digestOutput: () => string;
@@ -41,7 +39,6 @@ function addFile(hash: Hash, root: string, path: string): void {
   }
 }
 
-/** One digest over the paths and contents; a listed file that is gone counts. */
 export function digestFiles(root: string, paths: readonly string[]): string {
   const hash = createHash("sha256");
   for (const path of paths.toSorted()) {
@@ -50,7 +47,6 @@ export function digestFiles(root: string, paths: readonly string[]): string {
   return hash.digest("hex");
 }
 
-/** Tracked and new files alike, so an uncommitted edit changes the digest. */
 function listSourceFiles(repoRoot: string): string[] {
   const listed = execFileSync(
     "git",
@@ -100,10 +96,8 @@ export function digestWebOutput(repoRoot: string): string {
   return digestFiles(dist, files);
 }
 
-/**
- * Builds unless `dist/` is still the output of these exact inputs. The output
- * is digested too, so a build another command left there is never served.
- */
+/** The output is digested too, so a build another command left in `dist/` is
+ * never served. */
 export function refreshWebBuild(webBuild: WebBuild): "built" | "reused" {
   const { stampPath, digestInputs, digestOutput, build } = webBuild;
   const inputs = digestInputs();
