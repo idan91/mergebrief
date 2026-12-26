@@ -10,7 +10,10 @@ import {
   failRead,
   type ReadResult,
 } from "../../../../src/context/trackers/read-failure";
-import type { TicketReference } from "../../../../src/context/trackers/types";
+import type {
+  PrimaryRead,
+  TicketReference,
+} from "../../../../src/context/trackers/types";
 import { TicketUnreadReasons } from "../../../../src/types";
 
 export const PAGE_ID = "c".repeat(32);
@@ -83,11 +86,22 @@ async function waitForAnswer(ms: number, signal: AbortSignal) {
   }
 }
 
+export interface NotionStub {
+  readonly transport: NotionTransport;
+  /** Every list asked for, in order, as `blockId` or `blockId@cursor`. */
+  readonly asked: readonly string[];
+  readonly state: {
+    readonly inFlight: number;
+    readonly peak: number;
+    readonly givenUp: number;
+  };
+}
+
 /** A Notion that holds one page, pages its lists by 100 and records what it is asked. */
 export function stubNotion(
   body: readonly Node[],
   options: StubNotionOptions = {},
-) {
+): NotionStub {
   const childrenById = new Map<string, readonly Node[]>([[PAGE_ID, body]]);
   indexNodes(body, childrenById);
   const asked: string[] = [];
@@ -148,13 +162,20 @@ const REFERENCE: TicketReference = {
   closing: false,
 };
 
+export interface NotionTicketRead {
+  readonly result: Awaited<ReturnType<PrimaryRead["readPrimary"]>>;
+  /** Absent when the read failed. */
+  readonly text: string | undefined;
+  readonly logs: readonly string[];
+}
+
 export async function readTicket(
   transport: NotionTransport,
   {
     budget = new ReadAheadBudget(),
     signal = new AbortController().signal,
   }: { budget?: ReadAheadBudget; signal?: AbortSignal } = {},
-) {
+): Promise<NotionTicketRead> {
   const read = createNotionRead(
     {
       env: {},
@@ -188,8 +209,13 @@ function renderLine(node: Node): string {
   return `${PREFIXES[node.type] ?? ""}${node.text ?? ""}`;
 }
 
+export interface NotionPageText {
+  readonly text: string;
+  readonly lists: number;
+}
+
 /** What one list at a time, in page order, writes for a page: the text every read must equal. */
-export function renderOneByOne(body: readonly Node[]) {
+export function renderOneByOne(body: readonly Node[]): NotionPageText {
   const lines: string[] = [];
   let length = 0;
   let lists = 0;
