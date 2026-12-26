@@ -1,8 +1,12 @@
 // The first brief's short window gives way to the usual one in a repository
 // whose new pull requests keep getting a second push between the two.
 import { beforeEach, describe, expect, it } from "vitest";
+import type { Mutable } from "types";
 import { PrStates } from "types/pull-requests";
-import { createIngestRoutines } from "../src/stores/ingest";
+import {
+  createIngestRoutines,
+  type TriggerGenerationInput,
+} from "../src/stores/ingest";
 import { parseTenantContext } from "../src/stores/scope-context";
 import type { PgliteHarness } from "../src/testing";
 import { isRepoId } from "../src/types";
@@ -40,7 +44,7 @@ describe("the first brief's window", () => {
     openingDebounceSeconds?: number,
   ): Promise<void> {
     const ctx = parseTenantContext({ installationId });
-    await createIngestRoutines(harness.handle, ctx).triggerGeneration({
+    const input: Mutable<TriggerGenerationInput> = {
       pullRequest: {
         repoId: brandWith(isRepoId, repoId),
         prNumber: number,
@@ -49,10 +53,11 @@ describe("the first brief's window", () => {
         state: PrStates.OPEN,
       },
       headSha: makeSha(number, push),
-      ...(openingDebounceSeconds === undefined
-        ? {}
-        : { openingDebounceSeconds }),
-    });
+    };
+    if (openingDebounceSeconds !== undefined) {
+      input.openingDebounceSeconds = openingDebounceSeconds;
+    }
+    await createIngestRoutines(harness.handle, ctx).triggerGeneration(input);
   }
 
   async function storeOpenings(openings: readonly PastOpening[]) {
