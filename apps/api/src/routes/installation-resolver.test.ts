@@ -555,6 +555,21 @@ describe("placing a repo by its owner", () => {
     expect(listWalkedInstallations()).toEqual([ACME_ID, OCTO_ID]);
   });
 
+  it("fails with any listing when one round covers them all", async () => {
+    arrangeInstallations();
+    fake.addInstallation(ACME, new Map([[ACME_REPO, ACME_ONE]]));
+    const request = failWalkOf(await bindRequest(), OCTO_ID, UPSTREAM_DOWN);
+
+    const placed = await buildResolver().resolveInstallationForRepo(
+      request,
+      ACME_REPO,
+      log,
+      ACME_ACCOUNT,
+    );
+
+    expect(!placed.ok && placed.error.status).toBe(502);
+  });
+
   it("answers from a held set without asking GitHub", async () => {
     arrangeManyInstallations();
     const resolver = buildResolver();

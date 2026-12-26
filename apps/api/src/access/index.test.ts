@@ -353,6 +353,21 @@ describe("repoAuthzLayer repo world", () => {
     expect(await res.json()).toEqual({ ok: true, world: "owner" });
   });
 
+  it("names the owner GitHub gave to the installation lookup", async () => {
+    arrangeAcme(1);
+    const installations = stubInstallations();
+    const app = await buildGateApp({ installations });
+
+    await app.request(`/${ACME_REPO}/probe`);
+
+    expect(installations.resolveInstallationForRepo).toHaveBeenCalledWith(
+      expect.anything(),
+      ACME_REPO,
+      expect.anything(),
+      ACME.accountId,
+    );
+  });
+
   it("treats a Bearer principal outside its installation the same", async () => {
     const app = await buildGateApp({ channel: AuthChannels.BEARER });
     arrangeRepo(7777n, "other/public");
