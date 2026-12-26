@@ -279,14 +279,13 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   postEntryComment: answerOk({ id: 1001 }),
   deleteComment: answerOk({}),
   editComment: answerOk({ id: 1001, body: "Entry, edited" }),
-  // Every git-data step of the commit reads the field it needs from this one
-  // body: the blob, tree and commit `sha`, the ref's `object`, the `tree`.
+  // The ref read and the one write read the field they need from this one
+  // body: the ref's `object` and the written `commit`.
   commitAttachment: {
     status: 201,
     body: {
-      sha: ATTACHMENT_COMMIT_SHA,
       object: { sha: "d".repeat(40) },
-      tree: { sha: "e".repeat(40) },
+      commit: { sha: ATTACHMENT_COMMIT_SHA },
     },
   },
   deleteAttachmentBranch: answerOk({}),

@@ -276,9 +276,16 @@ describe("draft attach over the real api app", () => {
     const gitCalls = world.github.requested.filter((path) =>
       path.includes("/git/"),
     );
-    expect(gitCalls.map((path) => path.split("?")[0])).toEqual([
-      "/repos/octo/hello/git/blobs",
-      "/repos/octo/hello/git/ref/heads%2Fmergebrief%2Fattachments",
+    const gitPaths = gitCalls.map((path) => path.split("?")[0]);
+    // The blob and the branch lookup start together, so either may arrive first.
+    const startedTogether = new Set(gitPaths.slice(0, 2));
+    expect(startedTogether).toEqual(
+      new Set([
+        "/repos/octo/hello/git/blobs",
+        "/repos/octo/hello/git/ref/heads%2Fmergebrief%2Fattachments",
+      ]),
+    );
+    expect(gitPaths.slice(2)).toEqual([
       "/repos/octo/hello/git/trees",
       "/repos/octo/hello/git/commits",
       "/repos/octo/hello/git/refs",
