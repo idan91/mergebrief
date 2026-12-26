@@ -6,6 +6,7 @@
 // scope stamp and the in-transaction parent check; a store here names only
 // its table, its columns and its own body rules.
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { captureBriefRequest } from "../combined-history/observations";
 import { traceStore } from "../trace-store";
 import {
   isDeltaSkipRecord,
@@ -178,13 +179,15 @@ export function createArtifactStore(
           ...columns,
         },
         set: columns,
-        writeDependents: (tx, row) =>
-          replaceChunkLayout(
+        writeDependents: async (tx, row) => {
+          await captureBriefRequest(tx, row);
+          await replaceChunkLayout(
             tx,
             scope,
             { pullRequestId: input.pullRequestId, briefId: row.id },
             layout,
-          ),
+          );
+        },
       });
     },
 

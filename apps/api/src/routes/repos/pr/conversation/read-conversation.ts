@@ -7,6 +7,7 @@ import type { PullRequestAccess } from "../../../../access/types";
 import { FailureKinds } from "../../../../shared-errors/failures";
 import { parseOwnerAndName } from "../../utils";
 import { CONVERSATION_CACHE_TTL_MS } from "./consts";
+import { captureDiscussion } from "./logic/capture-discussion";
 import { stripEntryComment } from "./logic/entry-comment";
 import {
   ConversationCredentials,
@@ -97,6 +98,7 @@ export async function readConversation(
     fetched.value,
     entryCommentId,
   );
+  await captureDiscussion(deps.handle, access, conversation);
   const body = JSON.stringify(conversation);
   deps.cache.set(key, body, now + CONVERSATION_CACHE_TTL_MS, now);
   return { ok: true, value: body };
