@@ -2,15 +2,17 @@ import { z } from "zod/v4";
 import {
   BotStates,
   BotVerdicts,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   SizeMeasures,
   TriggerConditionKinds,
   TriggerConditionSetters,
   UnmetConditionKinds,
-  type TriggerConditionKind,
   type UnmetBaseBranches,
   type UnmetCondition,
+  type UnmetConditionKind,
+  type UnmetExcludedBaseBranch,
   type UnmetPlainCondition,
 } from "types/trigger-conditions";
 import type { Mutable } from "types/utils";
@@ -61,6 +63,24 @@ const plainConditionSchema = z.discriminatedUnion("kind", [
     paths: namesSchema,
   }),
   buildSetBySchema({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_LABELS),
+    labels: namesSchema,
+  }),
+  buildSetBySchema({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS),
+    keywords: namesSchema,
+  }),
+  buildSetBySchema({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_BASE_BRANCH),
+    base: z.string().max(MAX_STORED_NAME_CHARS).exactOptional(),
+    branches: namesSchema,
+  }),
+  buildSetBySchema({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_PATHS),
+    paths: namesSchema,
+    include: namesSchema,
+  }),
+  buildSetBySchema({
     kind: z.literal(TriggerConditionKinds.BOTS),
     bot: z.enum(Object.values(ReviewBots)),
     verdict: z.enum(Object.values(BotVerdicts)),
@@ -106,8 +126,10 @@ function truncateNames(names: readonly string[]): readonly string[] {
   return names.slice(0, MAX_STORED_NAMES).map(truncateName);
 }
 
-function truncateBaseBranches(condition: UnmetBaseBranches): UnmetBaseBranches {
-  const truncated: Mutable<UnmetBaseBranches> = {
+function truncateBaseBranches<
+  Condition extends UnmetBaseBranches | UnmetExcludedBaseBranch,
+>(condition: Condition): Condition {
+  const truncated: Mutable<Condition> = {
     ...condition,
     branches: truncateNames(condition.branches),
   };
@@ -121,17 +143,27 @@ function truncatePlainCondition(
   condition: UnmetPlainCondition,
 ): UnmetPlainCondition {
   switch (condition.kind) {
-    case TriggerConditionKinds.LABELS: {
+    case TriggerConditionKinds.LABELS:
+    case ExcludedConditionKinds.EXCLUDED_LABELS: {
       return { ...condition, labels: truncateNames(condition.labels) };
     }
-    case TriggerConditionKinds.TITLE_KEYWORDS: {
+    case TriggerConditionKinds.TITLE_KEYWORDS:
+    case ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS: {
       return { ...condition, keywords: truncateNames(condition.keywords) };
     }
-    case TriggerConditionKinds.BASE_BRANCHES: {
+    case TriggerConditionKinds.BASE_BRANCHES:
+    case ExcludedConditionKinds.EXCLUDED_BASE_BRANCH: {
       return truncateBaseBranches(condition);
     }
     case TriggerConditionKinds.PATHS: {
       return { ...condition, paths: truncateNames(condition.paths) };
+    }
+    case ExcludedConditionKinds.EXCLUDED_PATHS: {
+      return {
+        ...condition,
+        paths: truncateNames(condition.paths),
+        include: truncateNames(condition.include),
+      };
     }
     case TriggerConditionKinds.CI: {
       return {
@@ -211,7 +243,7 @@ function readStoredItem(item: unknown): StoredItemRead {
 }
 
 /** The kinds a check run or status can move: only they read the head's reports. */
-const STATUS_CHECK_KINDS: ReadonlySet<TriggerConditionKind> = new Set([
+const STATUS_CHECK_KINDS: ReadonlySet<UnmetConditionKind> = new Set([
   TriggerConditionKinds.BOTS,
   TriggerConditionKinds.CI,
 ]);

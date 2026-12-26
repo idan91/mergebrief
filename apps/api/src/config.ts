@@ -35,6 +35,8 @@ export interface ConfigError {
 }
 
 export interface ApiConfig {
+  /** False stops reviewers submitting to GitHub while previews keep working. */
+  readonly reviewDispatchEnabled: boolean;
   readonly host: string;
   readonly port: number;
   /** The origin the OAuth callback URL is built from. */
@@ -83,6 +85,9 @@ const SETTINGS_PASSPHRASE_TOO_LONG = `must be ${String(SETTINGS_PASSPHRASE_MAX_L
 
 const ConfigSchema = z.object({
   MERGEBRIEF_API_HOST: z.string().min(1).optional(),
+  MERGEBRIEF_REVIEW_DISPATCH: z
+    .stringbool({ truthy: ["true"], falsy: ["false"], case: "sensitive" })
+    .optional(),
   MERGEBRIEF_API_PORT: PortSchema.optional(),
   PUBLIC_BASE_URL: z
     .string({ error: PUBLIC_BASE_URL_REQUIRED })
@@ -171,6 +176,7 @@ export function loadConfig(
     serverVersion: serverVersion.value,
     sessionKeyRef: value.SESSION_KEY_REF,
     settingsKeyRef: settingsKeyRef.value,
+    reviewDispatchEnabled: value.MERGEBRIEF_REVIEW_DISPATCH ?? true,
   };
 
   const settingsPassphrase = readSettingsPassphrase(value.SETTINGS_PASSPHRASE);

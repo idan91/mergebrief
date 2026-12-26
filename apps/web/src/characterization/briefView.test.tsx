@@ -346,12 +346,10 @@ describe("brief screen characterization", () => {
       Node.DOCUMENT_POSITION_FOLLOWING;
     expect(following).toBeTruthy();
     expect(intentBar?.parentElement).toBe(screen.getByTestId("masthead-folds"));
-    const generatedBar = screen.getByTestId("generated-bar");
-    expect(screen.getByTestId("masthead").contains(generatedBar)).toBe(true);
-    const afterGenerated =
-      generatedBar.compareDocumentPosition(intentBar!) &
+    const afterStats =
+      screen.getByTestId("stats-card").compareDocumentPosition(intentBar!) &
       Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(afterGenerated).toBeTruthy();
+    expect(afterStats).toBeTruthy();
   });
 
   it("focus mode empties the region: summary + toolbar leave", async () => {

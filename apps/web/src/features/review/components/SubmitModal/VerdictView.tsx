@@ -11,6 +11,7 @@ import { useMentionSuggestions } from "@web/features/conversation/hooks";
 import type { MentionSource } from "@web/features/conversation/types";
 import { useReviewActions } from "../../session/flow/provider";
 import { reviewOutcomeLabel } from "../../utils/state";
+import { SavedReminder } from "./SavedReminder";
 import { SubmitButton } from "./SubmitButton";
 import { SubmitStatusLines } from "./SubmitStatusLines";
 import type { SubmitAffordance, SubmitStatus } from "./types";
@@ -37,6 +38,8 @@ export interface VerdictViewProps {
   setOutcome: (outcome: ReviewOutcome) => void;
   reviewComment: string;
   setReviewComment: (comment: string) => void;
+  includeReceipt: boolean;
+  setIncludeReceipt: (checked: boolean) => void;
   stale: StaleAck;
   submit: SubmitAffordance;
   status: SubmitStatus;
@@ -55,6 +58,8 @@ export function VerdictView({
   reviewComment,
   setReviewComment,
   stale,
+  includeReceipt,
+  setIncludeReceipt,
   submit,
   status,
   reasonShown,
@@ -135,6 +140,14 @@ export function VerdictView({
             {attachError}
           </p>
         ) : null}
+        {submit.preview ? (
+          <div className={styles["consent"]}>
+            <Checkbox checked={includeReceipt} onChange={setIncludeReceipt}>
+              {t("review.submit.includeReceipt")}
+            </Checkbox>
+            <p>{t("review.submit.includeHelp")}</p>
+          </div>
+        ) : null}
         {stale.head ? (
           <div className={styles["staleWarning"]}>
             {/* The live region and describedby target is the TEXT alone,
@@ -152,7 +165,12 @@ export function VerdictView({
         ) : null}
       </div>
       <Modal.Footer
-        reason={<SubmitStatusLines reasonShown={reasonShown} status={status} />}
+        reason={
+          <>
+            <SavedReminder close={close} />
+            <SubmitStatusLines reasonShown={reasonShown} status={status} />
+          </>
+        }
       >
         <div className={styles["verdictActions"]}>
           <Button

@@ -6,12 +6,15 @@ import {
 } from "@web/utils/css-vars";
 import type { ChunkWindowRegistry } from "./chunk-windows";
 import {
-  findScreenAnchor,
+  findReadingAnchor,
   isAnchorCurrent,
   readAnchorDrift,
   type ScreenAnchor,
 } from "./hold-card-position";
 import { CHUNK_WINDOW_INDEX_ATTR } from "./useGroupWindow";
+
+/** Marks the block whose group of rows can hold the reader's place. */
+export const PANEL_ROWS_ATTR = "data-panel-rows";
 
 /** Frames the hold keeps correcting after the landing commit: measurement passes resize cards for a few more. */
 export const HOLD_FRAMES = 12;
@@ -26,8 +29,13 @@ function listWindowedCards(): Element[] {
   return [...document.querySelectorAll(`[${CHUNK_WINDOW_INDEX_ATTR}]`)];
 }
 
+function listPanelRows(): Element[] {
+  return [...document.querySelectorAll(`[${PANEL_ROWS_ATTR}] > * > section`)];
+}
+
 function recordAnchor(slot: { current: ScreenAnchor | undefined }): void {
-  slot.current = findScreenAnchor(
+  slot.current = findReadingAnchor(
+    listPanelRows(),
     listWindowedCards(),
     window.innerHeight,
     window.scrollY,
@@ -96,14 +104,26 @@ function startHold(
 }
 
 /**
- * Keeps the card on screen in place when the code lands: the anchor is
- * re-read on every scroll, layout change and commit while the code is
- * pending, the landing commit scrolls the page by its drift before paint and
- * keeps correcting for a few frames, and a scroll the reader makes ends the
- * hold. The windows'
- * compensation is held off meanwhile: twenty groups each correcting against
- * a stale list offset throw the page tens of thousands of pixels. A landing
- * during a programmatic smooth scroll holds nothing: a correction cancels it.
+ * Whether the page may scroll to keep the anchor. At the top the reviewer is
+ * reading the overview: a late explanation must not move it under the sticky
+ * toolbar.
+ */
+function canHold(
+  anchor: ScreenAnchor | undefined,
+  windows: ChunkWindowRegistry | undefined,
+): anchor is ScreenAnchor {
+  return (
+    window.scrollY > 0 &&
+    anchor !== undefined &&
+    windows?.isSmoothScrolling() !== true &&
+    isAnchorCurrent(anchor, window.scrollY)
+  );
+}
+
+/**
+ * Keeps the row or card on screen in place when the code or an explanation
+ * lands. The windows' own compensation is held off meanwhile: twenty groups
+ * each correcting against a stale list offset throw the page far away.
  */
 export function useHeldCardPosition(
   codePending: boolean,
@@ -157,12 +177,7 @@ export function useHeldCardPosition(
     hold.current = undefined;
     const held = anchor.current;
     anchor.current = undefined;
-    const smoothScrolling = windows?.isSmoothScrolling() === true;
-    const holdsCard =
-      held !== undefined &&
-      !smoothScrolling &&
-      isAnchorCurrent(held, window.scrollY);
-    if (!holdsCard) {
+    if (!canHold(held, windows)) {
       releaseCompensation();
       return;
     }

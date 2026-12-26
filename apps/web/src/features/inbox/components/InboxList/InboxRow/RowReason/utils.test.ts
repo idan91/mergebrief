@@ -12,6 +12,7 @@ const {
   BOT_RUNNING,
   CI_FAILED,
   CI_RUNNING,
+  EXCLUDED_LABELS,
   LABELS,
   READY_FOR_REVIEW,
   SIZE_OVER,
@@ -52,6 +53,52 @@ describe("readHeldReason", () => {
     expect(readHeldReason(t, makeHeld([group]), "open")).toEqual({
       text: "Needs one of 2 conditions",
       more: 0,
+    });
+  });
+
+  it("counts every item of one condition as one of an any group", () => {
+    const group = makeAnyGroup(BOT_NOT_APPROVED, CI_FAILED, BOT_RUNNING);
+    const reason = readHeldReason(t, makeHeld([group]), "open");
+
+    expect(reason?.text).toBe("Needs one of 2 conditions");
+  });
+
+  it("leads with what excluded the push, not the include it also misses", () => {
+    const held = makeHeld([READY_FOR_REVIEW, LABELS, EXCLUDED_LABELS]);
+
+    expect(readHeldReason(t, held, "open")).toEqual({
+      text: "Has the excluded label wip",
+      more: 2,
+    });
+  });
+
+  it("names the exclusion inside an any group, then what the group offers", () => {
+    const group = makeAnyGroup(SIZE_OVER, LABELS, EXCLUDED_LABELS);
+    const held = makeHeld([group]);
+
+    expect(readHeldReason(t, held, "open")).toEqual({
+      text: "Has the excluded label wip. One of 2 conditions must change.",
+      more: 0,
+    });
+  });
+
+  it("leads with an excluding any group over a plain blocker", () => {
+    const group = makeAnyGroup(SIZE_OVER, EXCLUDED_LABELS);
+    const held = makeHeld([READY_FOR_REVIEW, group]);
+
+    expect(readHeldReason(t, held, "open")).toEqual({
+      text: "Has the excluded label wip. One of 2 conditions must change.",
+      more: 1,
+    });
+  });
+
+  it("reads an any group holding one condition's two lists as both reasons", () => {
+    const group = makeAnyGroup(LABELS, EXCLUDED_LABELS);
+    const held = makeHeld([group]);
+
+    expect(readHeldReason(t, held, "open")).toEqual({
+      text: "Has the excluded label wip",
+      more: 1,
     });
   });
 

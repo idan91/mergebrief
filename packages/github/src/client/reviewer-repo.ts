@@ -7,7 +7,7 @@ import { setReviewThreadResolution } from "../operations/resolve-thread";
 import { createPullRequestReview } from "../operations/review";
 import { listReviewCommentsSince } from "../operations/review-comment-list";
 import {
-  countPendingReviewComments,
+  listPendingReviewComments,
   deletePendingPullRequestReview,
   findPendingPullRequestReview,
   hasPullRequestReviewPublished,
@@ -23,7 +23,7 @@ type ReviewerReads = Pick<
   ReviewerRepoClient,
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
-  | "countPendingReviewComments"
+  | "listPendingReviewComments"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -47,10 +47,10 @@ function buildReviewerReads(
         "find pending pull request review",
       );
     },
-    countPendingReviewComments(reviewNodeId) {
+    listPendingReviewComments(reviewNodeId) {
       return own(
-        (octokit) => countPendingReviewComments(octokit, reviewNodeId),
-        "count pending review comments",
+        (octokit) => listPendingReviewComments(octokit, reviewNodeId),
+        "list pending review comments",
       );
     },
     hasPullRequestReviewPublished(review) {

@@ -3,10 +3,13 @@
 // table (graphile owns its schema; this package never imports it). Ids cross as STRINGS, since JSON cannot carry
 // bigint; the worker re-brands them through `TenantContextSchema`.
 import { sql } from "drizzle-orm";
+import { JobVersions, type ExplanationJobPayload } from "types/jobs";
 import { readActiveTraceparent } from "logging";
 import type { AppDrizzle } from "../db/handle";
 import {
+  ExplanationOrigins,
   JobKeyModes,
+  type ExplanationOrigin,
   type ConnectionId,
   type GrantRowId,
   type JobKeyMode,
@@ -43,17 +46,26 @@ export const ENTRY_SYNC_MAX_ATTEMPTS = 10;
  */
 export const CONNECTION_CHECK_MAX_ATTEMPTS = 5;
 
+const NORMAL_PRIORITY = 0;
+/** Behind every brief that waits, since nobody asked for it. */
+const AUTOMATIC_PRIORITY = 10;
+
 type QueueExecutor = Pick<AppDrizzle, "execute">;
 type QueueReader = Pick<AppDrizzle, "select">;
 
 export interface QueueJob {
   readonly identifier: QueueTask;
-  readonly payload: GenerateJobPayload | CheckConnectionJobPayload;
+  readonly payload:
+    | GenerateJobPayload
+    | CheckConnectionJobPayload
+    | ExplanationJobPayload;
   readonly key: string;
   readonly delaySeconds: number;
   readonly keyMode: JobKeyMode;
   /** Defaults to `MAX_GENERATION_ATTEMPTS`. */
   readonly maxAttempts?: number;
+  /** graphile runs lower numbers first. Defaults to 0. */
+  readonly priority?: number;
 }
 
 /**
@@ -132,7 +144,8 @@ export async function addQueueJob(
       job_key => ${job.key},
       run_at => now() + make_interval(secs => ${job.delaySeconds}),
       max_attempts => ${job.maxAttempts ?? MAX_GENERATION_ATTEMPTS},
-      job_key_mode => ${job.keyMode}
+      job_key_mode => ${job.keyMode},
+      priority => ${job.priority ?? NORMAL_PRIORITY}
     )
   `);
 }
@@ -240,4 +253,81 @@ export async function readQueueJob(
     .where(sql`job.key = ${jobKey}`)
     .limit(1);
   return rows[0];
+}
+
+const EXPLANATION_MAX_ATTEMPTS = 1;
+
+function buildExplanationJob(attemptId: bigint) {
+  return {
+    identifier: QueueTasks.EXPLANATION,
+    payload: {
+      version: JobVersions.EXPLANATION,
+      attempt_id: String(attemptId),
+    },
+    key: `${QueueTasks.EXPLANATION}:${attemptId}`,
+    delaySeconds: 0,
+    maxAttempts: EXPLANATION_MAX_ATTEMPTS,
+  };
+}
+
+export async function addExplanationJob(
+  executor: QueueExecutor,
+  attemptId: bigint,
+  origin: ExplanationOrigin,
+  delaySeconds = 0,
+): Promise<void> {
+  await addQueueJob(executor, {
+    ...buildExplanationJob(attemptId),
+    delaySeconds,
+    keyMode: JobKeyModes.REPLACE,
+    priority:
+      origin === ExplanationOrigins.AUTOMATIC
+        ? AUTOMATIC_PRIORITY
+        : NORMAL_PRIORITY,
+  });
+}
+
+/**
+ * Longer than the reads and the input count before a call take. A worker that
+ * is only slow loses nothing but its turn, since it has sent nothing yet.
+ */
+const EXPLANATION_PICKUP_LIMIT_MS = 600_000;
+
+/**
+ * Whether nothing will run a waiting attempt any more: its job is gone or
+ * spent, or the worker holding it died. A young one may still be running
+ * inside its brief's own job.
+ */
+export async function hasLostExplanationJob(
+  reader: QueueReader,
+  attemptId: bigint,
+  queuedAt: Date,
+): Promise<boolean> {
+  if (Date.now() - queuedAt.getTime() < EXPLANATION_PICKUP_LIMIT_MS) {
+    return false;
+  }
+  const job = await readQueueJob(reader, buildExplanationJob(attemptId).key);
+  if (job?.locked) {
+    return job.lockAgeMs >= EXPLANATION_PICKUP_LIMIT_MS;
+  }
+  return !job?.hasAttemptsLeft;
+}
+
+/**
+ * Moves a waiting job up to normal priority. A locked or spent job is left
+ * alone: graphile would add a second one beside it, or run it again.
+ */
+export async function promoteExplanationJob(
+  executor: QueueExecutor & QueueReader,
+  attemptId: bigint,
+): Promise<void> {
+  const job = buildExplanationJob(attemptId);
+  const queued = await readQueueJob(executor, job.key);
+  if (!queued || queued.locked || !queued.hasAttemptsLeft) {
+    return;
+  }
+  await addQueueJob(executor, {
+    ...job,
+    keyMode: JobKeyModes.PRESERVE_RUN_AT,
+  });
 }

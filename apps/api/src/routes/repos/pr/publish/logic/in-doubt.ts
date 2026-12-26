@@ -23,7 +23,7 @@ import { shapeFoldedCommentBlock } from "./fold";
 
 const LINE_ENDINGS = /\r\n/g;
 
-function normalizeLineEndings(body: string): string {
+export function normalizeLineEndings(body: string): string {
   return body.replace(LINE_ENDINGS, "\n");
 }
 

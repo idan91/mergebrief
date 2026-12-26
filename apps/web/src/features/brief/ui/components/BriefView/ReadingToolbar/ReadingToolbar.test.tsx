@@ -250,6 +250,15 @@ describe("ReadingToolbar risk-attrs disclosure", () => {
 });
 
 describe("ReadingToolbar read-through entry", () => {
+  it("offers Focus at the current Chunk separately from read-through", () => {
+    const focusChunk = vi.fn();
+    const startReadThrough = vi.fn();
+    renderToolbar({ focusChunk, startReadThrough });
+    fireEvent.click(screen.getByRole("button", { name: "Focus mode" }));
+    expect(focusChunk).toHaveBeenCalledOnce();
+    expect(startReadThrough).not.toHaveBeenCalled();
+  });
+
   it("starts the read-through from the nav cluster, after collapse", () => {
     const startReadThrough = vi.fn();
     renderToolbar({ startReadThrough });

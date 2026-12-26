@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { internal } from "../src/db/handle";
 import {
   createArtifactStore,
+  createReviewAttempts,
   createTenantRepository,
   ReviewSessionErrorCodes,
 } from "../src/index";
@@ -41,6 +42,7 @@ const DRAFT_CAP = 64;
 
 interface World {
   readonly handle: AppDatabase;
+  readonly attempts: ReturnType<typeof createReviewAttempts>;
   readonly sessions: TenantRepository["reviewSessions"];
   readonly older: ReviewSessionKey;
   readonly newer: ReviewSessionKey;
@@ -99,6 +101,7 @@ async function seedWorld(
   const newer = await seedBrief(handle, fixture, pr.id, 2);
   return {
     handle,
+    attempts: createReviewAttempts(handle, fixture.ctx),
     sessions: repo.reviewSessions,
     older: { briefId: older, reviewerId: REVIEWER },
     newer: { briefId: newer, reviewerId: REVIEWER },
@@ -215,6 +218,84 @@ async function readDraftBodies(
 describe.skipIf(databaseUrl === undefined)(
   "session operations on real Postgres",
   () => {
+    it("serializes an old tab item edit against two first writers", async () => {
+      await runInWorld(async ({ sessions, older, newer }) => {
+        const item = {
+          id: "selection",
+          original: {
+            revision: { baseSha: "base", headSha: "head-1", headIndex: 1 },
+            target: { kind: "question", id: "keyboard" },
+            evidence: ["selection-handler"],
+            assumptions: [],
+          },
+        } as const;
+        expect(await sessions.setSavedItem(older, item)).toMatchObject({
+          ok: true,
+        });
+
+        const [edit, first, second] = await Promise.all([
+          sessions.setSavedItem(older, {
+            id: item.id,
+            expectedVersion: 1,
+            wording: "Check the arrow keys",
+          }),
+          sessions.setOutcome(newer, ReviewOutcomes.COMMENT),
+          sessions.setOutcome(newer, ReviewOutcomes.COMMENT),
+        ]);
+        expect(first.ok && second.ok).toBe(true);
+        const acceptedOrFrozen =
+          edit.ok || edit.error.code === ReviewSessionErrorCodes.SESSION_FROZEN;
+        expect(acceptedOrFrozen).toBe(true);
+        const note = edit.ok ? { wording: "Check the arrow keys" } : {};
+        const version = edit.ok ? 2 : 1;
+        expect(await sessions.listSavedItems(newer)).toMatchObject({
+          ok: true,
+          value: [{ ...item, ...note, version, status: "provisional" }],
+        });
+        const clear = { id: item.id, expectedVersion: version };
+        const attempts = await Promise.all([
+          sessions.clearSavedItem(newer, clear),
+          sessions.clearSavedItem(newer, clear),
+        ]);
+        expect(attempts).toContainEqual({ ok: true, value: version + 1 });
+        expect(attempts).toContainEqual(
+          expect.objectContaining({
+            ok: false,
+            error: expect.objectContaining({
+              code: ReviewSessionErrorCodes.SAVED_ITEM_CONFLICT,
+            }),
+          }),
+        );
+      });
+    });
+
+    it("reserves an empty review once across concurrent confirmations", async () => {
+      await runInWorld(async (world) => {
+        const key = { ...world.newer, account: "reviewer" };
+        const preview = await world.attempts.preview(key, () => ({
+          ok: true,
+          value: {
+            body: "Submitted with MergeBrief",
+            outcome: ReviewOutcomes.APPROVE,
+          },
+        }));
+        if (!preview.ok) {
+          throw new Error("preview refused");
+        }
+        const { previewId } = preview.value;
+        const results = await Promise.all([
+          world.attempts.claim(key, previewId),
+          world.attempts.claim(key, previewId),
+        ]);
+        expect(
+          results.filter((result) => result.ok && "claim" in result.value),
+        ).toHaveLength(1);
+        expect(
+          results.filter((result) => result.ok && "status" in result.value),
+        ).toHaveLength(1);
+      });
+    });
+
     it("a write to the previous session waits behind a materialization", async () => {
       await runInWorld(async (world) => {
         const gates = { entered: makeGate(), release: makeGate() };
