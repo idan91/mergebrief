@@ -1,0 +1,35 @@
+@use "functions";
+@use "mixins";
+
+@mixin action {
+  gap: var(--space-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: functions.to-rem(32px);
+  white-space: normal;
+  touch-action: manipulation;
+
+  @include mixins.for-phone {
+    min-block-size: functions.to-rem(44px);
+  }
+
+  @media (pointer: coarse) {
+    min-block-size: functions.to-rem(44px);
+  }
+}
+
+@mixin picker {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+  color: var(--color-text-1);
+
+  @include mixins.touch-field-text;
+
+  @include mixins.for-phone {
+    min-block-size: functions.to-rem(44px);
+  }
+}

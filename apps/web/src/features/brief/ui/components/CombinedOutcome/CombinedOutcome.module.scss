@@ -1,0 +1,55 @@
+@use "mixins";
+
+@layer components {
+  .outcome {
+    container-type: inline-size;
+    min-inline-size: 0;
+    padding-block: var(--space-6);
+    border-block-start: 1px solid var(--color-line);
+    overflow-wrap: anywhere;
+
+    @include mixins.for-phone {
+      padding-block: var(--space-5);
+    }
+  }
+
+  .answer {
+    h3 {
+      font-size: var(--font-size-overview-title);
+      line-height: var(--line-height-group-title);
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+      scroll-margin-block-start: calc(
+        var(--sticky-stack-h, 0px) + var(--space-4)
+      );
+    }
+
+    p {
+      max-inline-size: 78ch;
+      margin-block-start: var(--space-3);
+      color: var(--color-text-soft);
+      font-size: var(--font-size-overview-body);
+      line-height: var(--line-height-body);
+      text-wrap: pretty;
+      white-space: pre-line;
+    }
+
+    .gap {
+      color: var(--color-warning);
+      font-size: var(--font-size-2);
+    }
+  }
+
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) 4%;
+    align-items: start;
+
+    @container (min-width: 820px) {
+      &:has(> :nth-child(2)) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+}

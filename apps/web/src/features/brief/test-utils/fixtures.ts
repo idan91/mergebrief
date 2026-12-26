@@ -1,4 +1,4 @@
-import type { LocalBriefSummary } from "contract";
+import type { CombinedResult, LocalBriefSummary } from "contract";
 import { ChangeGroupCategories } from "types";
 import {
   BeforeSources,
@@ -240,5 +240,55 @@ export function makeProductDiff(
     changes: [makeProductChange()],
     hasMore: false,
     ...overrides,
+  };
+}
+
+export function makeCombinedResult(
+  scope: { base: string; head: string },
+  now: string,
+): CombinedResult {
+  return {
+    current: true,
+    id: "15",
+    baseSha: scope.base,
+    headSha: scope.head,
+    mergeBaseSha: scope.base,
+    headIndex: 2,
+    generatedAt: now,
+    provider: "openai",
+    model: "astra",
+    effort: "medium",
+    briefDigest: "b",
+    packetDigest: "p",
+    configurationDigest: "c",
+    promptDigest: "q",
+    filterDigest: "f",
+    sources: [
+      { kind: "request", reference: "request", version: "1", observedAt: now },
+    ],
+    answer: {
+      lead: "Polling changes.",
+      outcomes: [
+        {
+          id: "1",
+          title: "Refresh",
+          explanation: "Poll sooner.",
+          related: [],
+          gaps: [],
+          first: {
+            path: "refresh.ts",
+            ref: scope.head,
+            side: "new",
+            kind: "code",
+            hunk: 0,
+            startId: 1,
+            endId: 1,
+            startLine: 4,
+            endLine: 4,
+            lines: ["poll();"],
+          },
+        },
+      ],
+    },
   };
 }

@@ -3,7 +3,7 @@ import { Button } from "@web/components/Button";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { CombinedResult } from "contract";
+import { makeCombinedResult } from "../../test-utils/fixtures";
 import { CombinedPanel } from ".";
 
 const scope = {
@@ -17,50 +17,7 @@ const path = "/api/repos/7/pulls/23/combined";
 const span = `?base=${scope.base}&head=${scope.head}`;
 const ordinary = { state: "ordinary-only", enabled: true, canRequest: true };
 const now = "2026-12-20T12:00:00.000Z";
-const result: CombinedResult = {
-  current: true,
-  id: "15",
-  baseSha: scope.base,
-  headSha: scope.head,
-  mergeBaseSha: scope.base,
-  headIndex: 2,
-  generatedAt: now,
-  provider: "openai",
-  model: "astra",
-  effort: "medium",
-  briefDigest: "b",
-  packetDigest: "p",
-  configurationDigest: "c",
-  promptDigest: "q",
-  filterDigest: "f",
-  sources: [
-    { kind: "request", reference: "request", version: "1", observedAt: now },
-  ],
-  answer: {
-    lead: "Polling changes.",
-    outcomes: [
-      {
-        id: "1",
-        title: "Refresh",
-        explanation: "Poll sooner.",
-        related: [],
-        gaps: [],
-        first: {
-          path: "refresh.ts",
-          ref: scope.head,
-          side: "new",
-          kind: "code",
-          hunk: 0,
-          startId: 1,
-          endId: 1,
-          startLine: 4,
-          endLine: 4,
-          lines: ["poll();"],
-        },
-      },
-    ],
-  },
-};
+const result = makeCombinedResult(scope, now);
 const current = { ...ordinary, state: "current", result };
 
 function mountPanel(...responses: Response[]) {
