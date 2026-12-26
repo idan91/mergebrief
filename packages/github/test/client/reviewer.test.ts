@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createUserOctokit } from "../../src/auth/oauth";
 import { bindReviewerGitHub } from "../../src/client/reviewer";
 import { GitHubApiErrorCodes } from "../../src/errors";
 import { RenewalFailureCodes } from "../../src/client/types";
@@ -13,6 +14,7 @@ import {
   formatTokenAuthorization,
   makeLogger,
   makeOctokitFactory,
+  requireInstallationId,
   requireRepoId,
   stubCredential,
   stubGitHubFetch,
@@ -188,5 +190,50 @@ describe("bindReviewerGitHub creates", () => {
       retry: false,
       maxRetryAfterSeconds: 20,
     });
+  });
+});
+
+describe("bindReviewerGitHub rate limits", () => {
+  const RETRY_AFTER_SECONDS = 60;
+  const WAITED_OUT_MS = 2 * RETRY_AFTER_SECONDS * 1_000;
+  const LIMITED = {
+    status: 403,
+    body: { message: "You have exceeded a secondary rate limit" },
+    headers: { "retry-after": String(RETRY_AFTER_SECONDS) },
+  };
+  const LISTED = { status: 200, body: { total_count: 0, repositories: [] } };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    { name: "a limit octokit waits out", answers: [LIMITED], reports: 1 },
+    { name: "no limit", answers: [], reports: 0 },
+  ])("tells the listing's budget of $name", async ({ answers, reports }) => {
+    const waiting = [...answers];
+    const stub = stubGitHubFetch(() => waiting.shift() ?? LISTED);
+    const github = bindReviewerGitHub(stubCredential(OLD_TOKEN, undefined), {
+      log: makeLogger(),
+      octokitFactory: (token, options) =>
+        createUserOctokit(token, { ...options, fetch: stub.fetch }),
+    });
+    const reportRateLimit = vi.fn();
+    const budget = { borrow: () => 0, giveBack: () => {}, reportRateLimit };
+
+    const listing = github.listInstallationRepositories(
+      requireInstallationId(99n),
+      budget,
+    );
+    await vi.advanceTimersByTimeAsync(WAITED_OUT_MS);
+    const listed = await listing;
+
+    expect(listed.ok).toBe(true);
+    expect(reportRateLimit).toHaveBeenCalledTimes(reports);
+    expect(stub.requests).toHaveLength(answers.length + 1);
   });
 });

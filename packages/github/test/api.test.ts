@@ -4,7 +4,6 @@
 // leaks NO token/header/body.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
-import { createUserOctokit } from "../src/auth/oauth";
 import {
   deleteComment,
   editComment,
@@ -663,13 +662,12 @@ describe("listInstallationRepositoriesForUser", () => {
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
-  it("asks for every page after the first at once", async () => {
-    const PAGES = 5;
-    const answer = stubPages(
-      Array.from({ length: PAGES }, (_, index) => [
-        { id: index + 1, full_name: `octo/repo-${index}` },
-      ]),
-    );
+  /** Holds every page past the first, so the calls in flight can be seen. */
+  function holdLaterPages(count: number) {
+    const pages = Array.from({ length: count }, (_, index) => [
+      { id: index + 1, full_name: `octo/repo-${index}` },
+    ]);
+    const answer = stubPages(pages);
     const releases: Array<() => void> = [];
     const request = vi.fn(async (route: string, params: { page: number }) => {
       if (params.page > 1) {
@@ -679,26 +677,62 @@ describe("listInstallationRepositoriesForUser", () => {
       }
       return answer(route, params);
     });
+    return { request, releases };
+  }
+
+  /** A budget with `spare` calls left on top of the one a listing holds. */
+  function stubBudget(spare: number) {
+    let left = spare;
+    return {
+      borrow: vi.fn((wanted: number) => {
+        const borrowed = Math.min(wanted, left);
+        left -= borrowed;
+        return borrowed;
+      }),
+      giveBack: vi.fn((count: number) => {
+        left += count;
+      }),
+      reportRateLimit: vi.fn(),
+      countLeft: () => left,
+    };
+  }
+
+  it.each([
+    { name: "one by one without a budget", spare: undefined, rounds: [1, 1] },
+    { name: "one by one when nothing is spare", spare: 0, rounds: [1, 1] },
+    { name: "as many at once as are spare", spare: 2, rounds: [3, 2] },
+    { name: "all at once when enough are spare", spare: 9, rounds: [5] },
+  ])("reads the later pages $name", async ({ spare, rounds }) => {
+    const LATER_PAGES = 5;
+    const { request, releases } = holdLaterPages(1 + LATER_PAGES);
+    const budget = spare === undefined ? undefined : stubBudget(spare);
 
     const listing = listInstallationRepositoriesForUser(
       mockOctokit({ request }),
       INSTALLATION,
+      budget,
     );
-    await vi.waitFor(() => {
-      expect(releases).toHaveLength(PAGES - 1);
-    });
-    for (const release of releases.toReversed()) {
-      release();
+    const seen: number[] = [];
+    let answered = 0;
+    while (answered < LATER_PAGES) {
+      await vi.waitFor(() => {
+        expect(releases.length).toBeGreaterThan(0);
+      });
+      const round = releases.splice(0);
+      seen.push(round.length);
+      answered += round.length;
+      for (const release of round.toReversed()) {
+        release();
+      }
     }
     const result = await listing;
 
-    const names = result.ok
-      ? [...result.value.values()].map((repo) => repo.fullName)
-      : [];
-    expect(names).toEqual(
-      Array.from({ length: PAGES }, (_, index) => `octo/repo-${index}`),
+    expect(seen.slice(0, rounds.length)).toEqual(rounds);
+    expect(result.ok && [...result.value.keys()]).toEqual(
+      Array.from({ length: 1 + LATER_PAGES }, (_, index) => BigInt(index + 1)),
     );
-    expect(request).toHaveBeenCalledTimes(PAGES);
+    expect(request).toHaveBeenCalledTimes(1 + LATER_PAGES);
+    expect(budget?.countLeft()).toBe(spare);
   });
 
   it("follows a listing that grew past the last page it named", async () => {
@@ -727,6 +761,8 @@ describe("listInstallationRepositoriesForUser", () => {
   });
 
   it("fails the whole listing when one later page fails", async () => {
+    const SPARE = 4;
+    const budget = stubBudget(SPARE);
     const answer = stubPages([
       [{ id: 1, full_name: "octo/one" }],
       [{ id: 2, full_name: "octo/two" }],
@@ -742,58 +778,11 @@ describe("listInstallationRepositoriesForUser", () => {
     const result = await listInstallationRepositoriesForUser(
       mockOctokit({ request }),
       INSTALLATION,
+      budget,
     );
 
     expect(!result.ok && result.error.status).toBe(502);
-  });
-
-  it("never holds more than ten calls in flight for one token", async () => {
-    const LISTINGS = 12;
-    const PAGES = 6;
-    const CAP = 10;
-    const SETTLE_MS = 30;
-    const answer = stubPages(
-      Array.from({ length: PAGES }, (_, index) => [
-        { id: index + 1, full_name: `octo/repo-${index}` },
-      ]),
-    );
-    const opened = Promise.withResolvers<void>();
-    let inFlight = 0;
-    let peak = 0;
-    const octokit = createUserOctokit("ghu_ten_in_flight", {
-      fetch: async (input) => {
-        inFlight += 1;
-        peak = Math.max(peak, inFlight);
-        await opened.promise;
-        const { searchParams } = new URL(new Request(input).url);
-        const page = Number(searchParams.get("page"));
-        const { data, headers } = await answer("", { page });
-        inFlight -= 1;
-        return Response.json(data, {
-          headers: headers.link === undefined ? {} : { link: headers.link },
-        });
-      },
-    });
-
-    const listing = Promise.all(
-      Array.from({ length: LISTINGS }, () =>
-        listInstallationRepositoriesForUser(octokit, INSTALLATION),
-      ),
-    );
-    await vi.waitFor(() => {
-      expect(inFlight).toBe(CAP);
-    });
-    await new Promise((resolve) => {
-      setTimeout(resolve, SETTLE_MS);
-    });
-    expect(inFlight).toBe(CAP);
-    opened.resolve();
-    const listings = await listing;
-
-    const sizes = listings.map((listed) => listed.ok && listed.value.size);
-    expect(sizes).toEqual(Array.from({ length: LISTINGS }, () => PAGES));
-    expect(answer).toHaveBeenCalledTimes(LISTINGS * PAGES);
-    expect(peak).toBe(CAP);
+    expect(budget.countLeft()).toBe(SPARE);
   });
 });
 

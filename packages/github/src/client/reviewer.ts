@@ -71,10 +71,14 @@ export function bindReviewerGitHub(
         "list user installations",
       );
     },
-    listInstallationRepositories(installationId) {
-      return own(
+    listInstallationRepositories(installationId, budget) {
+      const onRateLimit = () => budget?.reportRateLimit();
+      const list = createTokenRunner(state, (token) =>
+        createOctokit(token, { onRateLimit }),
+      );
+      return list(
         (octokit) =>
-          listInstallationRepositoriesForUser(octokit, installationId),
+          listInstallationRepositoriesForUser(octokit, installationId, budget),
         "list installation repositories",
       );
     },

@@ -48,6 +48,7 @@ import type {
 } from "../operations/pull-request/types";
 import type {
   InstallationRepository,
+  ListingBudget,
   RepositoryInfo,
 } from "../operations/repo";
 import type { GetRepoFileInput, RepoFileResult } from "../operations/repo-file";
@@ -376,6 +377,7 @@ export interface ReviewerGitHub extends GitHubReader {
   /** The installation's repositories this reviewer can also reach. */
   listInstallationRepositories(
     installationId: InstallationId,
+    budget?: ListingBudget,
   ): GitHubCall<ReadonlyMap<RepoId, InstallationRepository>>;
   /** `undefined` when the login names nobody, or an organization or a bot. */
   fetchPersonByLogin(login: string): GitHubCall<PersonProfile | undefined>;

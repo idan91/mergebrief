@@ -107,14 +107,24 @@ export interface InstallationRepository {
   readonly viewerCanPush: boolean;
 }
 
+/** What one listing may take beyond the call it already holds. */
+export interface ListingBudget {
+  /** How many of `wanted` more calls it may make at once; given back later. */
+  borrow(wanted: number): number;
+  giveBack(count: number): void;
+  /** GitHub answered one of its calls with a rate limit. */
+  reportRateLimit(): void;
+}
+
 /**
- * Every page of the listing. Page one names the last, so the rest go out
- * together, still at most ten in flight per token; a listing that grew
- * meanwhile, or that names no last page, is followed link by link to its end.
+ * Every page of the listing. Page one names the last, so the rest go out as
+ * many at once as the budget spares, one by one with none; a listing that
+ * grew meanwhile, or that names no last page, is followed link by link.
  */
 async function readInstallationRepositoryPages(
   octokit: Octokit,
   installationId: InstallationId,
+  budget: ListingBudget | undefined,
 ): Promise<unknown[]> {
   const readPage = (page: number) =>
     octokit.request("GET /user/installations/{installation_id}/repositories", {
@@ -125,11 +135,20 @@ async function readInstallationRepositoryPages(
 
   const first = await readPage(1);
   const lastPage = LAST_PAGE_LINK.exec(first.headers.link ?? "")?.[1] ?? "1";
-  const laterPages = Array.from(
-    { length: Number(lastPage) - 1 },
-    (_, index) => index + 2,
-  );
-  const pages = [first, ...(await Promise.all(laterPages.map(readPage)))];
+  const pages = [first];
+  while (pages.length < Number(lastPage)) {
+    const left = Number(lastPage) - pages.length;
+    const borrowed = budget?.borrow(left - 1) ?? 0;
+    const together = Array.from({ length: borrowed + 1 }, (_, index) =>
+      readPage(pages.length + index + 1),
+    );
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- bounds what runs at once.
+      pages.push(...(await Promise.all(together)));
+    } finally {
+      budget?.giveBack(borrowed);
+    }
+  }
   while (pages.at(-1)?.headers.link?.includes(NEXT_PAGE_LINK) === true) {
     // oxlint-disable-next-line no-await-in-loop -- each page names the next.
     pages.push(await readPage(pages.length + 1));
@@ -147,6 +166,7 @@ async function readInstallationRepositoryPages(
 export async function listInstallationRepositoriesForUser(
   octokit: Octokit,
   installationId: InstallationId,
+  budget?: ListingBudget,
 ): Promise<
   Result<ReadonlyMap<RepoId, InstallationRepository>, GitHubApiError>
 > {
@@ -154,6 +174,7 @@ export async function listInstallationRepositoriesForUser(
     const pages = await readInstallationRepositoryPages(
       octokit,
       installationId,
+      budget,
     );
     const parsed = z.array(installationRepositoriesPageSchema).safeParse(pages);
     if (!parsed.success) {
