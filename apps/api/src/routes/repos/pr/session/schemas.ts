@@ -9,6 +9,8 @@ import {
   type ReanchorDraftCommentBody,
   type ReclassifyGroupBody,
   type ReopenRiskBody,
+  type SetReviewPlanBody,
+  type ClearReviewPlanBody,
   type SetReviewOutcomeBody,
   type UpdateDraftCommentBody,
 } from "contract";
@@ -19,6 +21,8 @@ import {
   DiffSides,
   type DispositionEvidence,
   DispositionEvidenceKinds,
+  ReviewPlanChoices,
+  ReviewPlanTargetKinds,
   ReviewOutcomes,
 } from "types";
 import { z } from "zod/v4";
@@ -191,3 +195,28 @@ export const outcomeSchema = z.object({
     z.literal(ReviewOutcomes.REQUEST_CHANGES),
   ]),
 }) satisfies z.ZodType<SetReviewOutcomeBody>;
+
+export const planIdSchema = z.uuid();
+const planDecision = {
+  choice: z.enum(ReviewPlanChoices),
+  wording: z
+    .string()
+    .trim()
+    .min(1)
+    .max(RequestBounds.REVIEW_PLAN_WORDING)
+    .exactOptional(),
+};
+const planVersion = z.int().positive().lt(MAX_INT4);
+export const clearPlanSchema = z.strictObject({
+  expectedVersion: planVersion,
+}) satisfies z.ZodType<ClearReviewPlanBody>;
+export const setPlanSchema = z.union([
+  z.strictObject({
+    ...planDecision,
+    target: z.strictObject({
+      kind: z.literal(ReviewPlanTargetKinds.QUESTION),
+      id: briefLocalIdSchema,
+    }),
+  }),
+  z.strictObject({ ...planDecision, expectedVersion: planVersion }),
+]) satisfies z.ZodType<SetReviewPlanBody>;

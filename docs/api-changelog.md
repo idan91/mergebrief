@@ -20,6 +20,11 @@ deprecation note here, removal only at a major.
 - **Added** `{ include, exclude }` as a value of `labels`, `titleKeywords` and `baseBranches` in the block `GET` and `PUT /api/instance-settings/trigger-conditions` carry. Either list may be left out. A plain list still means `include`, and the server answers a value without `exclude` as a plain list.
 - **Added** four kinds of `unmetConditions` item for a push an `exclude` list holds: `excluded-labels` (`labels`, the ones the pull request carries), `excluded-title-keywords` (`keywords`, the ones in the title), `excluded-base-branch` (`base`, absent when GitHub named none, and `branches`) and `excluded-paths` (`paths`, the exclude globs, and `include`, empty when none is set). A client that does not know a kind should drop the item and treat the list as partial. Inside an `any` item, a condition's own kind and its `excluded-` kind are one condition: both must clear, and together they are one alternative.
 
+## dev (2026-12-20)
+
+- `shared-span` returns the base, head and index of the latest stored Brief. It omits personal comparisons. `groups` also accepts an explicit base and head.
+- `plan list`, `plan set` and `plan clear` work on individual private review plans. Changes name an explicit Brief, and updating or clearing an item requires its current version. A conflict returns 409 and leaves the plan intact.
+
 ## dev (2026-12-11)
 
 - **Changed** the English lines of `operator-only` to `only an operator of this instance can do this` and of `human-only` to `only a signed-in reviewer can do this`: a settings save answers both, as well as a read and a clear.

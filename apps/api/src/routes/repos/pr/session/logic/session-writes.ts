@@ -6,6 +6,8 @@ import type { Logger } from "logging";
 import {
   createTenantRepository,
   ReviewSessionErrorCodes,
+  type SetReviewPlanInput,
+  type ClearReviewPlanInput,
   type ChunkReadInput,
   type DispositionAnchor,
   type DispositionInput,
@@ -24,7 +26,7 @@ import {
   type SessionOperationResult,
   type SettleClaimInput,
 } from "persistence";
-import type { ReviewOutcome } from "types/reviews";
+import type { ReviewOutcome, ReviewPlan } from "types/reviews";
 import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../../access/types";
 import { FailureKinds } from "../../../../../shared-errors/failures";
@@ -65,6 +67,9 @@ export interface SessionWorkWrites {
   reopenRisks(
     anchors: readonly DispositionAnchor[],
   ): Promise<SessionWriteResult<number>>;
+  listPlans(): Promise<SessionWriteResult<readonly ReviewPlan[]>>;
+  setPlan(input: SetReviewPlanInput): Promise<SessionWriteResult<ReviewPlan>>;
+  clearPlan(input: ClearReviewPlanInput): Promise<SessionWriteResult<number>>;
   setOutcome(
     outcome: ReviewOutcome,
   ): Promise<SessionWriteResult<ReviewSessionRow>>;
@@ -180,6 +185,9 @@ function bindWorkWrites({
       settle(await sessions.decideRisks(key, decisions)),
     reopenRisks: async (anchors) =>
       settle(await sessions.reopenRisks(key, anchors)),
+    listPlans: async () => settle(await sessions.listPlans(key)),
+    setPlan: async (input) => settle(await sessions.setPlan(key, input)),
+    clearPlan: async (input) => settle(await sessions.clearPlan(key, input)),
     setOutcome: async (outcome) =>
       settle(await sessions.setOutcome(key, outcome)),
   };

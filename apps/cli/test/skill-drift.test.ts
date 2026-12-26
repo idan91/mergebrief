@@ -17,6 +17,10 @@ const contractText = readFileSync(join(SKILL_DIR, "contract.md"), "utf8");
 const fullText = `${skillText}\n${contractText}`;
 
 const EXPECTED_OP_IDS = [
+  "read-review-plans",
+  "set-review-plan",
+  "clear-review-plan",
+  "read-shared-span",
   "read-pull",
   "read-brief",
   "read-brief-context",
@@ -176,6 +180,19 @@ function readExternalWriteSentence(): string {
 }
 
 describe("skill drift", () => {
+  it("limits investigation to shared reads and a report", () => {
+    const section = readSection(skillText, "Investigate this");
+    expect(collectInvocations(section)).toEqual([
+      "capabilities",
+      "shared-span",
+      "groups",
+      "diff",
+      "conversation",
+    ]);
+    expect(section).toContain("Stop after the report");
+    expect(skillText).not.toContain("Do them freely");
+  });
+
   it("every flag a skill invocation spells is one its command takes", async () => {
     const flags = collectInvocationFlags(fullText);
     expect(flags.length).toBeGreaterThan(0);

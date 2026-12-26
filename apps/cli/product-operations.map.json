@@ -233,9 +233,15 @@
   "read-narrative": {
     "command": "mergebrief narrative <number>"
   },
+  "read-shared-span": {
+    "command": "mergebrief shared-span <number>"
+  },
   "read-pull": {
     "command": "mergebrief pr <number>"
   },
+  "read-review-plans": { "command": "mergebrief plan list <number>" },
+  "set-review-plan": { "command": "mergebrief plan set <number> <id>" },
+  "clear-review-plan": { "command": "mergebrief plan clear <number> <id>" },
   "read-review-session": {
     "command": "mergebrief session <number>"
   },

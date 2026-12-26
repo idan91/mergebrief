@@ -225,6 +225,22 @@ required (exit 2).
 The brief's repo-config snapshot (`{"repoConfig":…}`), verbatim. Chooses its
 brief as `session` does.
 
+### `plan list|set|clear <n> [id]`
+
+Every plan command requires `--base <sha> --head <sha>`. Use these commands only
+when the reviewer asks to read or change private work. A shared investigation
+needs none of them.
+
+- `list <n>` reads your plans on this brief.
+- `set <n> <id> --question <groupId> --choice revisit` creates a plan with a
+  UUID you supply. Use the selected change group's ID for the question.
+- `set <n> <id> --expected-version <n> --choice enough-for-now` updates that
+  plan. Both forms accept either choice and optional `--wording <text>`.
+- `clear <n> <id> --expected-version <n>` clears only that plan.
+
+Use the version of the plan you saw. A conflict stops the command (exit 5).
+The CLI never reads a newer version or retries the change for you.
+
 ### `draft create|update|reanchor|delete|attach <n> [draftId]`
 
 Draft inline comments in your session; they post at `submit`. Every draft
@@ -458,6 +474,7 @@ Commands:
   repos [options]                             repositories visible to the profile's token (cached; see --refresh)
   pr [number]                                 your PRs (no argument), or one PR's metadata
   generation <number>                         the PR head's generation claims, last failure and takeover job
+  shared-span <number>                        the latest stored Brief span without private review history
   groups [options] <number>                   the PR's brief: change groups (default: the latest revision)
   product-diff [options] <number>             the brief's Product diff: behaviour before and after the PR (default: the latest revision)
   conversation <number>                       the PR's review conversation
@@ -468,6 +485,7 @@ Commands:
   marks [options] <number>                    comparison marks (coordinates only) for a baseline..head span
   narrative [options] <number>                the revision narrative for a prevHead..head hop
   context [options] <number>                  the brief's repo-config snapshot (default: the latest revision)
+  plan                                        manage your private review plans
   draft                                       draft review comments in your session (posted at submit)
   chunk-read [options] <number> [chunkId...]  mark brief chunks read (--unread clears the marks)
   risk                                        disposition the brief's risk flags in your session
@@ -600,6 +618,8 @@ Arguments:
 
 Options:
   --revision <n>  a brief revision by number (`pr <n> --json` lists them)
+  --base <sha>    span base (with --head)
+  --head <sha>    span head (with --base)
   -h, --help      display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
@@ -747,6 +767,67 @@ Options:
   --base <sha>    span base (with --head)
   --head <sha>    span head (with --base)
   -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief plan list`
+
+```
+Usage: mergebrief plan list [options] <number>
+
+read your private plans for one brief
+
+Arguments:
+  number        PR number
+
+Options:
+  --base <sha>  brief base SHA (required)
+  --head <sha>  brief head SHA (required)
+  -h, --help    display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief plan set`
+
+```
+Usage: mergebrief plan set [options] <number> <id>
+
+record a private choice with either --question or --expected-version
+
+Arguments:
+  number                  PR number
+  id                      stable plan UUID
+
+Options:
+  --choice <choice>       revisit | enough-for-now
+  --question <groupId>    create for this change group
+  --expected-version <n>  update this plan version
+  --wording <text>        your private wording
+  --base <sha>            brief base SHA (required)
+  --head <sha>            brief head SHA (required)
+  -h, --help              display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief plan clear`
+
+```
+Usage: mergebrief plan clear [options] <number> <id>
+
+clear one private plan
+
+Arguments:
+  number                  PR number
+  id                      stable plan UUID
+
+Options:
+  --expected-version <n>  clear this plan version
+  --base <sha>            brief base SHA (required)
+  --head <sha>            brief head SHA (required)
+  -h, --help              display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```

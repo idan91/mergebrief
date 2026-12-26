@@ -338,6 +338,17 @@ describe("read commands over the real api app", () => {
       expect(tty.out.startsWith("{")).toBe(false);
     });
 
+    it("investigation returns only the stored span", async () => {
+      await login();
+      const result = await run(["shared-span", "7", "--json"]);
+      expect(result.code).toBe(ExitCodes.OK);
+      expect(JSON.parse(result.out)).toEqual({
+        baseSha: BASE_SHA,
+        headSha: HEAD_SHA,
+        headIndex: 1,
+      });
+    });
+
     it("groups --json is the brief artifact body, verbatim", async () => {
       await login();
       const result = await run(["groups", "7", "--json"]);
@@ -387,6 +398,39 @@ describe("read commands over the real api app", () => {
 
     afterEach(async () => {
       await world.close();
+    });
+
+    it("saves, reads and clears one private plan on the exact span", async () => {
+      await seedBriefedPr(harness.handle);
+      await login();
+      const id = "f05fd505-cbf8-45c8-893f-269e7d48a25d";
+      const span = ["--base", BASE_SHA, "--head", HEAD_SHA, "--json"];
+      const saved = await run([
+        "plan",
+        "set",
+        "7",
+        id,
+        "--choice",
+        "revisit",
+        "--question",
+        "grp-1",
+        ...span,
+      ]);
+      expect(saved.code).toBe(ExitCodes.OK);
+      const listed = await run(["plan", "list", "7", ...span]);
+      expect(JSON.parse(listed.out)).toMatchObject({
+        plans: [{ id, version: 1, choice: "revisit" }],
+      });
+      const cleared = await run([
+        "plan",
+        "clear",
+        "7",
+        id,
+        "--expected-version",
+        "1",
+        ...span,
+      ]);
+      expect(JSON.parse(cleared.out)).toEqual({ version: 2 });
     });
 
     it("generation --json is verbatim and TTY renders the claims line", async () => {
@@ -479,6 +523,25 @@ describe("read commands over the real api app", () => {
 });
 
 describe("groups over a scripted api", () => {
+  it("reads the exact shared Brief without consulting personal PR metadata", async () => {
+    const path = `/api/repos/${OFFLINE_REPO_ID}/pulls/7/brief?base=${BASE_SHA}&head=${HEAD_SHA}`;
+    const result = await runCliOffline(
+      ["groups", "7", "--json", "--base", BASE_SHA, "--head", HEAD_SHA],
+      {
+        routes: [
+          OFFLINE_REPOS_ROUTE,
+          { method: "GET", path, body: BRIEF_BODY },
+        ],
+      },
+    );
+    expect(result.code).toBe(ExitCodes.OK);
+    expect(result.requests.map((request) => request.path)).toEqual([
+      "/api/repos",
+      path,
+    ]);
+    expect(result.out).toBe(BRIEF_BODY);
+  });
+
   it("exits 4 with an honest line while the brief is not generated", async () => {
     const result = await runCliOffline(["groups", "7", "--json"], {
       routes: [

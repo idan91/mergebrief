@@ -148,6 +148,8 @@ const EXPECTED_POLICY = {
   [ProductQueryIds.READ_MARKS]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_NARRATIVE]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_PULL]: ["requiresStoredPullRequest"],
+  [ProductQueryIds.READ_SHARED_SPAN]: ["requiresStoredPullRequest"],
+  [ProductQueryIds.READ_REVIEW_PLANS]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_REVIEW_SESSION]: ["requiresStoredPullRequest"],
   [ProductQueryIds.READ_SPEND]: ["requiresOperator"],
   [ProductQueryIds.READ_STACK]: ["requiresStoredPullRequest"],
@@ -250,6 +252,8 @@ const EXPECTED_POLICY = {
     "browserSessionOnly",
     "requiresOperator",
   ],
+  [ProductActionIds.SET_REVIEW_PLAN]: ["requiresStoredPullRequest"],
+  [ProductActionIds.CLEAR_REVIEW_PLAN]: ["requiresStoredPullRequest"],
   [ProductActionIds.SET_REVIEW_OUTCOME]: ["requiresStoredPullRequest"],
   [ProductActionIds.SET_TRIGGER_CONDITIONS]: [
     "browserSessionOnly",
