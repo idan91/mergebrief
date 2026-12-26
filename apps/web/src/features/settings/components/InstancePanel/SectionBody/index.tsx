@@ -2,7 +2,12 @@ import { useCallback, useState } from "react";
 import type { InstanceConfigKey, Provider } from "types";
 
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import type { InstanceConfigEntry, TriggerView } from "../../../types";
+import {
+  InstanceSectionIds,
+  type InstanceConfigEntry,
+  type TriggerView,
+} from "../../../types";
+import { CombinedPolicyEditor } from "../CombinedPolicyEditor";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigSkeleton } from "../ConfigSkeleton";
 import { HostSettings } from "../HostSettings";
@@ -78,6 +83,7 @@ export function SectionBody({
   if (entries === undefined || revision === undefined) {
     return <ConfigSkeleton section={section} />;
   }
+  const generation = section.id === InstanceSectionIds.GENERATION;
   const hostRows = listPresentKeys(section.hostKeys, entries);
 
   return (
@@ -96,6 +102,9 @@ export function SectionBody({
           onTriggerViewChange={onTriggerViewChange}
         />
       ))}
+      {generation ? (
+        <CombinedPolicyEditor saver={saver} shown={shown} />
+      ) : undefined}
       {hostRows.length > 0 ? <HostSettings rows={hostRows} /> : undefined}
     </div>
   );

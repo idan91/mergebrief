@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+import { encodeSettingsPassphrase } from "contract";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { InstanceSectionIds } from "../../../types";
+import {
+  COMBINED_PATH,
+  listSaves,
+  refuse,
+  mountInstance,
+  stubSettingsServer,
+} from "../value-save/test-utils";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function findPolicy() {
+  const form = await screen.findByRole("form", { name: "Combined" });
+  return within(form);
+}
+
+it("starts with display and requests off for an unset policy", async () => {
+  const server = stubSettingsServer();
+  server.combined = () => Response.json({ revision: "0", value: null });
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  for (const name of [
+    "Show saved answers",
+    "Allow initial requests",
+    "Allow update requests",
+  ]) {
+    expect(form.getByRole<HTMLInputElement>("checkbox", { name }).checked).toBe(
+      false,
+    );
+  }
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+});
+
+const caps = { runs: 2, tokens: 10000, micros: 500 };
+const policy = {
+  display: true,
+  initial: true,
+  updates: false,
+  route: { provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
+  limits: {
+    inputTokens: 6000,
+    outputTokens: 4000,
+    totalTokens: 10000,
+    timeoutMs: 15000,
+  },
+  answerTokens: 2000,
+  reasoningTokens: 2000,
+  allowUnpricedSubscription: false,
+  tariff: { inputMicrosPerMillion: 10000, outputMicrosPerMillion: 20000 },
+  daily: {
+    instance: caps,
+    repository: caps,
+    provider: caps,
+    caller: caps,
+    pullRequest: caps,
+  },
+  repositories: [{ repoId: "101", initial: false }],
+};
+
+async function mountPolicy(value: object, passphrase = true) {
+  const server = stubSettingsServer();
+  server.passphraseOn = passphrase;
+  server.combined = ({ method }) =>
+    Response.json(
+      method === "GET"
+        ? { value: policy, revision: "9" }
+        : { value, revision: "10" },
+    );
+  mountInstance(InstanceSectionIds.GENERATION);
+  const form = await findPolicy();
+  return { form, server };
+}
+
+it("sends the passphrase only in the header when enabling updates", async () => {
+  const value = { ...policy, updates: true };
+  const { form, server } = await mountPolicy(value);
+  const display = form.getByRole("checkbox", { name: "Show saved answers" });
+  fireEvent.click(
+    form.getByRole("checkbox", { name: "Allow update requests" }),
+  );
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Enter the host passphrase to save",
+  });
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+  fireEvent.change(within(dialog).getByLabelText("Host passphrase"), {
+    target: { value: "sample phrase" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)).toEqual([
+    {
+      path: COMBINED_PATH,
+      method: "PUT",
+      search: "",
+      body: { value, readRevision: "9" },
+      passphrase: encodeSettingsPassphrase("sample phrase"),
+    },
+  ]);
+  expect(document.activeElement).toBe(display);
+});
+
+it("blocks invalid limits and narrows budgets without a passphrase", async () => {
+  const value = {
+    ...policy,
+    limits: { ...policy.limits, inputTokens: 4000 },
+    daily: { ...policy.daily, instance: { ...caps, runs: 0 } },
+  };
+  const { form, server } = await mountPolicy(value);
+  fireEvent.click(form.getByText("Request limits and pricing"));
+  const limits = form.getByRole("group", { name: "Maximum per request" });
+  const input = within(limits).getByLabelText("Input tokens");
+  const save = form.getByRole("button", { name: "Save" });
+  fireEvent.change(input, { target: { value: "-1" } });
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(save);
+  expect(listSaves(server, COMBINED_PATH)).toEqual([]);
+  fireEvent.change(input, { target: { value: "4000" } });
+  fireEvent.click(form.getByText("Daily budgets"));
+  const instance = form.getByRole("group", { name: "Whole instance" });
+  fireEvent.change(within(instance).getByLabelText("Runs"), {
+    target: { value: "0" },
+  });
+  fireEvent.click(save);
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value,
+    readRevision: "9",
+  });
+  expect(listSaves(server, COMBINED_PATH)[0]?.passphrase).toBeUndefined();
+});
+
+it("preserves other repositories when adding an ID and local limits", async () => {
+  const repoId = "998877665544332211";
+  const value = {
+    ...policy,
+    repositories: [
+      ...policy.repositories,
+      {
+        repoId,
+        updates: false,
+        limits: { inputTokens: 3000 },
+        daily: { runs: 1 },
+      },
+    ],
+  };
+  const { form, server } = await mountPolicy(value, false);
+  const id = form.getByLabelText("GitHub repository ID");
+  const add = form.getByRole("button", { name: "Add repository" });
+  fireEvent.change(id, { target: { value: "101" } });
+  expect(add.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.change(id, { target: { value: repoId } });
+  fireEvent.click(add);
+  const name = "Repository " + repoId;
+  fireEvent.click(form.getByText(name));
+  const row = within(form.getByRole("group", { name }));
+  const block = await row.findByRole("checkbox", {
+    name: "Block update requests",
+  });
+  fireEvent.click(block);
+  fireEvent.change(row.getByLabelText("Input tokens"), {
+    target: { value: "3000" },
+  });
+  fireEvent.change(row.getByLabelText("Runs"), { target: { value: "1" } });
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toEqual({
+    value,
+    readRevision: "9",
+  });
+});
+
+it("preserves an instance limit when adding a repository", async () => {
+  const { form, server } = await mountPolicy(policy, false);
+  fireEvent.change(form.getByLabelText("Input tokens"), {
+    target: { value: "5500" },
+  });
+  fireEvent.change(form.getByLabelText("GitHub repository ID"), {
+    target: { value: "102" },
+  });
+  fireEvent.click(form.getByRole("button", { name: "Add repository" }));
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText("Saved");
+  expect(listSaves(server, COMBINED_PATH)[0]?.body).toMatchObject({
+    value: {
+      limits: { inputTokens: 5500 },
+      repositories: [...policy.repositories, { repoId: "102" }],
+    },
+  });
+});
+
+it("keeps a stale draft until Cancel loads the newer policy", async () => {
+  const { form, server } = await mountPolicy(policy);
+  const display = form.getByRole<HTMLInputElement>("checkbox", {
+    name: "Show saved answers",
+  });
+  fireEvent.click(display);
+  server.combined = ({ method }) =>
+    method === "PUT"
+      ? refuse("setting-changed-since-read", 409)
+      : Response.json({ revision: "12", value: { ...policy, updates: true } });
+  const save = form.getByRole("button", { name: "Save" });
+  fireEvent.click(save);
+  await form.findByText(/The settings changed/);
+  expect(display.checked).toBe(false);
+  fireEvent.click(save);
+  expect(listSaves(server, COMBINED_PATH)).toHaveLength(1);
+  fireEvent.click(form.getByRole("button", { name: "Cancel" }));
+  expect(display.checked).toBe(true);
+  expect(
+    form.getByRole<HTMLInputElement>("checkbox", {
+      name: "Allow update requests",
+    }).checked,
+  ).toBe(true);
+});
+
+it.each([404, 403, 200])(
+  "withholds the editor on an unusable %s reply",
+  async (status) => {
+    const server = stubSettingsServer();
+    server.combined = () =>
+      Response.json(
+        { revision: "1", value: { display: true }, error: "private detail" },
+        { status },
+      );
+    mountInstance(InstanceSectionIds.GENERATION);
+    await screen.findByText(/Combined settings are unavailable/);
+    expect(screen.queryByRole("form", { name: "Combined" })).toBeNull();
+    expect(screen.queryByText(/private detail/)).toBeNull();
+  },
+);
+
+it("never confirms a malformed save receipt", async () => {
+  const { form } = await mountPolicy({ display: false });
+  fireEvent.click(form.getByRole("checkbox", { name: "Show saved answers" }));
+  fireEvent.click(form.getByRole("button", { name: "Save" }));
+  await form.findByText(/could not confirm this was saved/);
+  expect(form.queryByText("Saved")).toBeNull();
+});
