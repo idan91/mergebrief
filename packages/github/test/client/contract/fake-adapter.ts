@@ -187,11 +187,6 @@ function arrangeRepository(github: FakeGitHub, operation: GitHubOperation) {
     viewerIsAdmin: false,
   });
   github.addCompare(REPO, { base: BASE_SHA, head: HEAD_SHA }, { diff: DIFF });
-  github.addRepoTree(REPO, {
-    ref: HEAD_SHA,
-    paths: ["src/inbox.tsx"],
-    truncated: false,
-  });
   github.addRepoFile(
     REPO,
     { path: ".mergebrief.yml", ref: HEAD_SHA },

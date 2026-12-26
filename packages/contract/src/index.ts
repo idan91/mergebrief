@@ -71,13 +71,6 @@ export {
   type ApiErrorBody,
   type ApiErrorCode,
 } from "./errors";
-export {
-  CallerGaps,
-  type CallerGap,
-  type ChangedExport,
-  type VerifiedCaller,
-  type RelatedCode,
-} from "./combined/callers";
 export type { FileRangeView } from "./file-range";
 export {
   InboxQueryBounds,

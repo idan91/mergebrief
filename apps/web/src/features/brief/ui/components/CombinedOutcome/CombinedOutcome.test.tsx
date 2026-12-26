@@ -170,59 +170,6 @@ describe("CombinedOutcomeView", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("switches only the local comparison and opens named diagram evidence", () => {
-    const open = vi.fn();
-    const item = {
-      ...outcome,
-      table: [
-        ["Input", "Now"],
-        ["Enter", "Waits"],
-      ],
-    };
-    const examples = [
-      {
-        label: "Previous brief",
-        table: [
-          ["Input", "Previously"],
-          ["Enter", "Selected"],
-        ],
-      },
-    ];
-    const caller = { ...first, path: "src/Picker.tsx" };
-    const diagram = {
-      caption: "The picker supplies the pending state.",
-      steps: [
-        { label: "Picker", passage: caller },
-        { label: "Dropdown", passage: first },
-      ],
-    };
-    render(
-      <CombinedOutcomeView
-        outcome={item}
-        expanded={false}
-        onToggle={vi.fn()}
-        onOpenCode={open}
-        examples={examples}
-        diagram={diagram}
-      />,
-    );
-    expect(screen.getByRole("cell", { name: "Waits" })).toBeTruthy();
-    fireEvent.change(
-      screen.getByRole("combobox", {
-        name: "Comparison for Keyboard selection",
-      }),
-      { target: { value: "1" } },
-    );
-    expect(screen.getByRole("cell", { name: "Selected" })).toBeTruthy();
-    expect(screen.queryByRole("cell", { name: "Waits" })).toBeNull();
-    expect(screen.getByRole("figure", { name: diagram.caption })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Picker" }));
-    expect(open).toHaveBeenCalledWith(caller);
-    expect(
-      screen.getByRole("button", { name: "Snippet", expanded: false }),
-    ).toBeTruthy();
-  });
-
   it("shows a quiet edit as plain text with no invented extra evidence", () => {
     const comment = {
       ...first,

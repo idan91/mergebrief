@@ -6,7 +6,6 @@ import type {
   JumpChunkFromSidebar,
   JumpFromSidebar,
 } from "../BriefView/Sidebar/types";
-import { RelatedResults } from "../../../combined/RelatedCode";
 import { InventoryDisclosure } from "./InventoryDisclosure";
 import { InventoryLinks } from "./InventoryLinks";
 import { InventoryFile } from "./InventoryFile";
@@ -39,10 +38,7 @@ export function CombinedInventory({
     ? inventory.groups.filter((group) => group.search.includes(term))
     : inventory.groups;
   const count = files.length + groups.length;
-  const countLabel = inventory.related
-    ? "brief.inventory.changedMatches"
-    : "brief.inventory.matches";
-  const status = searching ? t(countLabel, { count }) : "";
+  const status = searching ? t("brief.inventory.matches", { count }) : "";
   const showFiles = files.length > 0;
   const showGroups = searching || children === undefined;
 
@@ -105,17 +101,6 @@ export function CombinedInventory({
           jumpToGroup={jumpToGroup}
           searching={searching}
         />
-        {inventory.related ? (
-          <section hidden={!searching} aria-label={t("combined.related.title")}>
-            {searching ? <h3>{t("combined.related.title")}</h3> : null}
-            <RelatedResults
-              key={inventory.related.result.id}
-              scope={inventory.related.scope}
-              result={inventory.related.result}
-              term={term}
-            />
-          </section>
-        ) : null}
       </div>
       {showGroups ? null : children}
     </>

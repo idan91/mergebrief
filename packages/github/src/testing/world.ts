@@ -20,7 +20,6 @@ import type {
   RepositoryInfo,
 } from "../operations/repo";
 import type { RepoFileResult } from "../operations/repo-file";
-import type { RepoTree } from "../operations/repo-tree/types";
 import type { ReviewCommentListing } from "../operations/review-comment-list";
 import type {
   CheckRun,
@@ -57,7 +56,6 @@ export interface PullRequestState {
 export interface RepoState {
   readonly pullRequests: Map<number, PullRequestState>;
   readonly compares: Map<string, FakeCompare>;
-  readonly trees: Map<string, RepoTree>;
   readonly files: Map<string, RepoFileResult>;
   readonly fileFailures: Map<string, FakeFailure>;
   readonly comments: Map<bigint, string>;
@@ -145,7 +143,6 @@ function createRepoState(): RepoState {
   return {
     pullRequests: new Map(),
     compares: new Map(),
-    trees: new Map(),
     files: new Map(),
     fileFailures: new Map(),
     comments: new Map(),
@@ -255,9 +252,6 @@ function buildArrange(state: WorldState): WorldArrange {
     addCompare(repo, span, compare) {
       const key = getCompareKey(span.base, span.head);
       ensureRepo(state, repo).compares.set(key, compare);
-    },
-    addRepoTree(repo, tree) {
-      ensureRepo(state, repo).trees.set(tree.ref, tree);
     },
     addRepoFile(repo, file, result) {
       const key = getFileKey(file.path, file.ref);

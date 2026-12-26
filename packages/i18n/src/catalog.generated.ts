@@ -3,10 +3,6 @@ import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
   combined: (typeof en)["combined"] & {
-    related: (typeof en)["combined"]["related"] & {
-      change: "{{symbol}} changed from {{from}} to {{to}} in {{path}}.";
-      use: "Unchanged caller · {{path}}:{{line}}";
-    };
     explanation: (typeof en)["combined"]["explanation"] & {
       count_one: "{{count}} featured outcome";
       count_other: "{{count}} featured outcomes";
@@ -179,7 +175,6 @@ export type Catalog = typeof en & {
       gap_one: "{{count}} related passage is unavailable.";
       gap_other: "{{count}} related passages are unavailable.";
       example: "Example · {{condition}}";
-      comparisonFor: "Comparison for {{title}}";
       evidenceFor: "Evidence for {{title}}";
       choice: "{{role}} · {{position}} of {{total}} · {{description}}";
       description: "{{side}} · {{kind}} · {{path}}:{{range}}";
@@ -382,8 +377,6 @@ export type Catalog = typeof en & {
       copied: "Copied from {{path}}";
       files_one: "{{count}} changed file";
       files_other: "{{count}} changed files";
-      changedMatches_one: "{{count}} matching file or group";
-      changedMatches_other: "{{count}} matching files or groups";
       matches_one: "{{count}} result";
       matches_other: "{{count}} results";
     };

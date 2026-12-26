@@ -1,5 +1,4 @@
 import {
-  CallerGaps,
   ALLOWED_ID_PATTERN,
   CombinedViewStates,
   type CombinedResult,
@@ -186,43 +185,4 @@ export function buildEvidenceSchema(scope: CombinedScope, id: string) {
     .refine(
       (value) => value.baseSha === scope.base && value.headSha === scope.head,
     );
-}
-
-export function buildRelatedCodeSchema(
-  scope: CombinedScope,
-  result: CombinedResult,
-) {
-  const range = z.object({
-    ref: z.literal(scope.head),
-    path: reference,
-    from: line,
-    to: line,
-  });
-  const value = range.extend({ value: z.int() });
-  const caller = z
-    .object({
-      symbol: reference,
-      before: value.extend({ ref: z.literal(result.mergeBaseSha) }),
-      after: value,
-      use: range,
-    })
-    .refine(
-      ({ before, after, use }) =>
-        before.path === after.path &&
-        before.value !== after.value &&
-        use.path !== after.path &&
-        use.from === use.to,
-    );
-  return z
-    .object({
-      resultId: z.literal(result.id),
-      current: z.literal(true),
-      baseSha: z.literal(scope.base),
-      headSha: z.literal(scope.head),
-      relatedCode: z.object({
-        callers: z.array(caller),
-        gaps: z.array(z.enum(CallerGaps)),
-      }),
-    })
-    .transform((response) => response.relatedCode);
 }
