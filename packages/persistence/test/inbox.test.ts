@@ -1218,6 +1218,91 @@ describe("createInboxStore.list, filters", () => {
       page.repositories.find((repository) => repository.repoId === REPO_A),
     ).toEqual({ repoId: REPO_A, repoSlug: `org/repo-${REPO_A}` });
   });
+
+  it.each([
+    { older: "org/alpha", newer: "org/beta" },
+    { older: "org/beta", newer: "org/alpha" },
+  ])(
+    "shows the current name, renamed from $older to $newer",
+    async ({ older, newer }) => {
+      const pullRequests = createTenantRepository(
+        shared.handle,
+        CTX_ACME,
+      ).pullRequests;
+      await pullRequests.upsert({
+        repoId: REPO_A,
+        prNumber: 1,
+        repoSlug: newer,
+        state: PrStates.MERGED,
+        closedAt: EARLIER,
+        githubUpdatedAt: LATER,
+      });
+      await pullRequests.upsert({
+        repoId: REPO_A,
+        prNumber: 2,
+        repoSlug: older,
+        state: PrStates.OPEN,
+        githubUpdatedAt: EARLIER,
+      });
+
+      const page = await createInboxStore(shared.handle).list(makeListInput());
+
+      expect(page.repositories).toEqual([{ repoId: REPO_A, repoSlug: newer }]);
+    },
+  );
+
+  it("takes the name a live read refreshed over a newer event's", async () => {
+    const pullRequests = createTenantRepository(
+      shared.handle,
+      CTX_ACME,
+    ).pullRequests;
+    await pullRequests.upsert({
+      repoId: REPO_A,
+      prNumber: 1,
+      repoSlug: "org/before",
+      state: PrStates.OPEN,
+      githubUpdatedAt: LATER,
+    });
+    await pullRequests.upsert({
+      repoId: REPO_A,
+      prNumber: 2,
+      repoSlug: "org/after",
+      state: PrStates.OPEN,
+      githubUpdatedAt: EARLIER,
+      liveRead: { readAt: new Date("2026-09-03T00:00:00Z"), headSha: "head" },
+    });
+
+    const page = await createInboxStore(shared.handle).list(makeListInput());
+
+    expect(page.repositories).toEqual([
+      { repoId: REPO_A, repoSlug: "org/after" },
+    ]);
+  });
+
+  it("a repository only an archived row names keeps that name", async () => {
+    const handle = shared.handle;
+    const archivedId = await seedRow(handle, {
+      ctx: CTX_ACME,
+      repoId: REPO_A,
+      prNumber: 1,
+    });
+    await createTenantRepository(handle, CTX_ACME).archives.set(
+      archivedId,
+      VIEWER,
+    );
+    await createTenantRepository(handle, CTX_ACME).pullRequests.upsert({
+      repoId: REPO_A,
+      prNumber: 2,
+      authorLogin: VIEWER_LOGIN,
+      state: PrStates.OPEN,
+    });
+
+    const page = await createInboxStore(handle).list(makeListInput());
+
+    expect(page.repositories).toEqual([
+      { repoId: REPO_A, repoSlug: `org/repo-${REPO_A}` },
+    ]);
+  });
 });
 
 describe("createInboxStore.list, held heads", () => {

@@ -159,11 +159,13 @@ export interface InboxStore {
   list(input: InboxListInput): Promise<InboxPage>;
 }
 
-/** One pass over the viewable rows, both views, grouped by state and repository. */
+/** One pass over the viewable rows, both views, grouped by state, repository and stored name. */
 interface ViewableGroup {
   readonly state: string | null;
   readonly repoId: RepoId;
   readonly repoSlug: string | null;
+  /** When GitHub last answered for a row carrying this name, in epoch seconds. */
+  readonly namedAt: number | null;
   /** Open, not a draft, not archived. */
   readonly open: number;
   /** In the requested view and matching the filters. */
@@ -200,27 +202,41 @@ function shapeCounts(groups: readonly ViewableGroup[]): InboxCounts {
   return counts;
 }
 
-/** Each repository with a row in view once, a named slug winning over none, sorted by slug and capped. */
+/** Whether `group` names its repository more recently than `known`; a name always beats none. */
+function isNewerName(group: ViewableGroup, known: ViewableGroup): boolean {
+  if (group.repoSlug === null || known.repoSlug === null) {
+    return known.repoSlug === null;
+  }
+  const groupTime = group.namedAt ?? 0;
+  const knownTime = known.namedAt ?? 0;
+  if (groupTime === knownTime) {
+    return group.repoSlug > known.repoSlug;
+  }
+  return groupTime > knownTime;
+}
+
+/**
+ * Each repository with a row in view once, sorted by slug and capped. The rows
+ * of a renamed repository can disagree on its name: the newest one wins,
+ * whichever row carries it.
+ */
 function shapeRepositories(
   groups: readonly ViewableGroup[],
 ): readonly InboxRepository[] {
-  const byId = new Map<RepoId, InboxRepository>();
+  const inView = new Set<RepoId>();
+  const newest = new Map<RepoId, ViewableGroup>();
   for (const group of groups) {
-    if (group.inView === 0) {
-      continue;
+    if (group.inView > 0) {
+      inView.add(group.repoId);
     }
-    const known = byId.get(group.repoId);
-    if (
-      known === undefined ||
-      (known.repoSlug === null && group.repoSlug !== null)
-    ) {
-      byId.set(group.repoId, {
-        repoId: group.repoId,
-        repoSlug: group.repoSlug,
-      });
+    const known = newest.get(group.repoId);
+    if (known === undefined || isNewerName(group, known)) {
+      newest.set(group.repoId, group);
     }
   }
-  return [...byId.values()]
+  return [...newest.values()]
+    .filter(({ repoId }) => inView.has(repoId))
+    .map(({ repoId, repoSlug }) => ({ repoId, repoSlug }))
     .toSorted((first, second) =>
       readRepositoryLabel(first).localeCompare(readRepositoryLabel(second)),
     )
@@ -237,8 +253,8 @@ function isInboxReviewState(value: string): value is InboxReviewState {
 
 type InboxDb = ReturnType<typeof internal>;
 
-/** The row's latest open Brief, joined laterally so the sort and the state can read it. */
-function buildLatestBrief(db: InboxDb) {
+/** The row's latest open Brief, joined laterally so the sort and the state can read it. Looked up only where `needed` holds. */
+function buildLatestBrief(db: InboxDb, needed: SQL | undefined) {
   // Aliased by hand: a subquery column keeps its table name, and `id`,
   // `base_sha` and `created_at` all collide with the pull request's.
   return db
@@ -255,7 +271,9 @@ function buildLatestBrief(db: InboxDb) {
         .as("latest_created_at"),
     })
     .from(brief)
-    .where(and(eq(brief.pullRequestId, pullRequest.id), isOpenToReaders()))
+    .where(
+      and(eq(brief.pullRequestId, pullRequest.id), isOpenToReaders(), needed),
+    )
     .orderBy(desc(brief.headIndex), desc(brief.id))
     .limit(1)
     .as("latest");
@@ -265,11 +283,15 @@ type LatestBrief = ReturnType<typeof buildLatestBrief>;
 /**
  * The viewer's last-reviewed SHA on the row: the head of the newest Brief
  * a review of theirs was submitted from after their Checkpoint, else the
- * Checkpoint's. A tie goes to the Checkpoint. One row always: the
- * aggregates answer NULL over no Checkpoint, and the subquery's `max`
- * reads that outer row.
+ * Checkpoint's. A tie goes to the Checkpoint. One row wherever `needed`
+ * holds: the aggregates answer NULL over no Checkpoint, and the subquery's
+ * `max` reads that outer row. Elsewhere no row, and no lookup.
  */
-function buildLastReviewed(db: InboxDb, reviewerId: ReviewerId) {
+function buildLastReviewed(
+  db: InboxDb,
+  reviewerId: ReviewerId,
+  needed: SQL | undefined,
+) {
   const submittedHead = sql`(
     select b.head_sha from ${reviewSubmittedReview} rsr
     join ${reviewSession} rs on rs.id = rsr.review_session_id
@@ -294,6 +316,7 @@ function buildLastReviewed(db: InboxDb, reviewerId: ReviewerId) {
         eq(checkpoint.reviewerId, reviewerId),
       ),
     )
+    .having(needed)
     .as("reviewed");
 }
 type LastReviewed = ReturnType<typeof buildLastReviewed>;
@@ -311,10 +334,25 @@ interface RowFacts {
   readonly held: SQL<boolean>;
 }
 
-function buildRowFacts(db: InboxDb, input: InboxListInput): RowFacts {
-  const latest = buildLatestBrief(db);
+/**
+ * With `counted`, the review state is right only on the rows it holds for:
+ * the others skip the lookups behind it. `archived` is right on every row, so
+ * one the viewer has an archive for still looks up its latest Brief.
+ */
+function buildRowFacts(
+  db: InboxDb,
+  input: InboxListInput,
+  counted?: SQL,
+): RowFacts {
   const reviewerId = input.reviewerId;
-  const reviewed = buildLastReviewed(db, reviewerId);
+  const hasArchive = sql`exists (
+    select 1 from ${inboxArchive} ia
+    where ia.pull_request_id = ${pullRequest.id} and ia.reviewer_id = ${reviewerId}
+  )`;
+  const briefNeeded =
+    counted === undefined ? undefined : or(counted, hasArchive);
+  const latest = buildLatestBrief(db, briefNeeded);
+  const reviewed = buildLastReviewed(db, reviewerId, counted);
   const lastReviewedSha = reviewed.lastReviewedSha;
   const sessionOnLatest = sql`exists (
     select 1 from ${reviewSession} rs
@@ -664,7 +702,13 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
       // One pass over every viewable row of both views answers the four
       // state counts, the filtered, archived and held totals and the
       // repository vocabulary together, whatever page was asked for.
-      const viewable = buildViewable(db, input, facts, rowFilters, {
+      // Only an open row or one the filters match is ever counted by its state.
+      const counted = or(
+        buildOpenPredicate(pullRequest.state, pullRequest.draft),
+        and(...rowFilters) ?? sql`true`,
+      );
+      const countFacts = buildRowFacts(db, input, counted);
+      const viewable = buildViewable(db, input, countFacts, rowFilters, {
         filtered: false,
         inView: false,
       });
@@ -695,7 +739,10 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
         .select({
           state: viewable.reviewState,
           repoId: viewable.repoId,
-          repoSlug: sql<string | null>`max(${viewable.repoSlug})`,
+          repoSlug: viewable.repoSlug,
+          namedAt: sql<
+            number | null
+          >`extract(epoch from max(greatest(${viewable.githubUpdatedAt}, ${viewable.githubReadAt})))::float8`,
           open: sql<number>`count(*) filter (where ${open})::int`,
           matching: sql<number>`count(*) filter (where ${matches})::int`,
           inView: sql<number>`count(*) filter (where ${inView})::int`,
@@ -705,7 +752,7 @@ export function createInboxStore(handle: AppDatabase): InboxStore {
           heldMatching: sql<number>`count(*) filter (where ${heldMatching})::int`,
         })
         .from(viewable)
-        .groupBy(viewable.reviewState, viewable.repoId);
+        .groupBy(viewable.reviewState, viewable.repoId, viewable.repoSlug);
 
       const [rows, grouped] = await Promise.all([listQuery, groupsQuery]);
       const total = grouped.reduce((sum, group) => sum + group.matching, 0);
