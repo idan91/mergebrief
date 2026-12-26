@@ -1,5 +1,9 @@
 import { stripKnownFences, stripKnownProseFences } from "./fences";
-import { escapeHiddenCharacters, HIDDEN_CHARS } from "../hidden-chars";
+import {
+  escapeHiddenCharacters,
+  HIDDEN_CHARS,
+  REMOVED_TEXT_MARK,
+} from "../hidden-chars";
 import { redactDiffSecrets, redactProseSecrets } from "./redaction";
 import type {
   ChangeGroup,
@@ -192,7 +196,8 @@ export function findPossiblyHiddenMarkup(text: string): TextRange[] {
   return ranges;
 }
 
-function removeHiddenMarkup(text: string): string {
+/** Leaves an invisible mark for each removal, which goes with the hidden characters. */
+function markHiddenMarkup(text: string): string {
   const kept: string[] = [];
   let cursor = 0;
   for (const range of findHiddenMarkup(text)) {
@@ -201,7 +206,7 @@ function removeHiddenMarkup(text: string): string {
   }
 
   kept.push(text.slice(cursor));
-  return kept.join("");
+  return kept.join(REMOVED_TEXT_MARK);
 }
 
 export function removeHiddenCharacters(text: string): string {
@@ -215,8 +220,8 @@ export function normalizeLineBreaks(text: string): string {
 
 /** For prose, the prompt and the quote corpus alike. */
 export function sanitizeUntrustedText(text: string): string {
-  const visible = removeHiddenMarkup(normalizeLineBreaks(text));
-  const redacted = redactProseSecrets(visible, removeHiddenCharacters);
+  const marked = markHiddenMarkup(normalizeLineBreaks(text));
+  const redacted = redactProseSecrets(marked, removeHiddenCharacters);
   return stripKnownProseFences(redacted.text);
 }
 

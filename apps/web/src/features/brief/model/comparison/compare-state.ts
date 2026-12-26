@@ -15,6 +15,10 @@ import { CompareParams, type CompareParam } from "./types";
  */
 export type ViewParam = "full" | "changes";
 
+export interface ResolvedBriefSearch extends BriefSearch {
+  unavailable?: Exclude<CompareParam, typeof CompareParams.OFF>;
+}
+
 export interface BriefSearch {
   view: ViewParam;
   compare: CompareParam;
@@ -232,9 +236,10 @@ export function normalizeBriefSearch(
   search: BriefSearch,
   availability: CompareOptionFlags,
 ): BriefSearch {
-  const compare = isAvailable(search.compare, availability)
-    ? search.compare
-    : CompareParams.OFF;
+  const { compare } = search;
+  if (!isAvailable(compare, availability)) {
+    return { view: "full", compare: CompareParams.OFF };
+  }
 
   if (search.view === "full") {
     return { view: "full", compare };
@@ -256,14 +261,12 @@ export function normalizeBriefSearch(
 export function resolveBriefSearch(
   params: BriefSearchParams,
   availability: CompareOptionFlags,
-): BriefSearch {
-  return normalizeBriefSearch(
-    {
-      view: params.view ?? "full",
-      compare: params.compare ?? CompareParams.OFF,
-    },
-    availability,
-  );
+): ResolvedBriefSearch {
+  const view = params.view ?? "full";
+  const compare = params.compare ?? CompareParams.OFF;
+  const resolved = normalizeBriefSearch({ view, compare }, availability);
+  const missing = compare !== CompareParams.OFF && resolved.compare !== compare;
+  return missing ? { ...resolved, unavailable: compare } : resolved;
 }
 
 /** Next normalized state after the user picks a View, from the current state. */

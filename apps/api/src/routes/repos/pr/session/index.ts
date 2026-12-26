@@ -6,6 +6,7 @@
 // creates the session and copies the carried work in one transaction. And a
 // frozen session refuses every write with `pr-changed-since-read`.
 import {
+  EXPECTED_VIEWER_HEADER,
   ProductActionIds,
   ProductQueryIds,
   type CreateDraftCommentResponse,
@@ -22,15 +23,17 @@ import {
 import { BadRequest } from "../../../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { rowIdSchema } from "../../../wire-bounds";
+import type { ExplanationContext } from "../explanation/types";
 import { addressRisk } from "./address-risk";
 import { createDraftComment } from "./create-draft-comment";
 import { deleteDraftComment } from "./delete-draft-comment";
 import { dismissRisk } from "./dismiss-risk";
 import { shapeDraftAnchor, shapeNewDraft } from "./logic/draft-write";
 import { throwSessionFailure } from "./logic/wire-failures";
-import { parseSpanQuery } from "./logic/write-seam";
+import { checkReviewer, parseSpanQuery } from "./logic/write-seam";
 import { markChunkRead } from "./mark-chunk-read";
 import { markChunkUnread } from "./mark-chunk-unread";
+import { readSavedItems, setSavedItem, clearSavedItem } from "./saved-items";
 import { readReviewSession } from "./read-review-session";
 import { reanchorDraftComment } from "./reanchor-draft-comment";
 import { reclassifyGroup } from "./reclassify-group";
@@ -68,6 +71,11 @@ function createReadSessionHandler(
   deps: AuthRouteDeps,
 ): Handler<PullRequestEnv> {
   return async (c) => {
+    // Older clients do not send a viewer. A bound read must never seed
+    // another account's cache when its cookie changes during navigation.
+    if (c.req.header(EXPECTED_VIEWER_HEADER) !== undefined) {
+      checkReviewer(c);
+    }
     const span = parseSpanQuery(c);
     if (span === undefined) {
       throw new BadRequest();
@@ -338,9 +346,22 @@ function createSetOutcomeHandler(deps: AuthRouteDeps): Handler<PullRequestEnv> {
 
 export function sessionRoutes(
   deps: AuthRouteDeps,
+  explanation: ExplanationContext,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
 
+  app.query(
+    {
+      id: ProductQueryIds.READ_SAVED_ITEMS,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/saved-items",
+    readSavedItems(deps),
+  );
   app.query(
     {
       id: ProductQueryIds.READ_REVIEW_SESSION,
@@ -476,6 +497,30 @@ export function sessionRoutes(
     },
     "/risks/reopen",
     createReopenRiskHandler(deps),
+  );
+  app.action(
+    {
+      id: ProductActionIds.SET_SAVED_ITEM,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/saved-items/:id",
+    setSavedItem(deps, explanation),
+  );
+  app.action(
+    {
+      id: ProductActionIds.CLEAR_SAVED_ITEM,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/saved-items/:id",
+    clearSavedItem(deps),
   );
   app.action(
     {

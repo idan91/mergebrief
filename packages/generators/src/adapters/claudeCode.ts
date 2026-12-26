@@ -1,3 +1,4 @@
+import { DEFAULT_ANTHROPIC_MODEL } from "../config/generator-config";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Effort } from "types/generator-config";
@@ -106,7 +107,6 @@ function renderCategory(category: string): string {
 }
 
 /** Same default as the SDK adapter, the stamp must name a real model. */
-const DEFAULT_MODEL = "claude-opus-5-5";
 /** The CLI's own output cap, set only for a request that names one. */
 const OUTPUT_CAP_VAR = "CLAUDE_CODE_MAX_OUTPUT_TOKENS";
 const CUT_STOP_REASON = "max_tokens";
@@ -186,7 +186,7 @@ export class ClaudeCodeGenerator implements Generator {
 
   constructor(options: ClaudeCodeGeneratorOptions) {
     this.command = options.command;
-    this.model = options.model ?? DEFAULT_MODEL;
+    this.model = options.model ?? DEFAULT_ANTHROPIC_MODEL;
     this.failureDir = options.failureDir;
     this.timeouts = resolveHarnessTimeouts(options.timeouts);
     this.onModelMismatch = options.onModelMismatch;

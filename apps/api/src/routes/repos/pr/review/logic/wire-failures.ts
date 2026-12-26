@@ -51,6 +51,21 @@ export function throwSubmitFailure(
   if (failure.kind === "draft-anchor-orphaned") {
     throw new Conflict(ApiErrorCodes.DRAFT_ANCHOR_ORPHANED);
   }
+  if (failure.kind === "review-stale") {
+    throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
+  }
+  if (failure.kind === "review-not-delivered") {
+    throw new Conflict(ApiErrorCodes.REVIEW_NOT_DELIVERED);
+  }
+  if (failure.kind === "review-preview-expired") {
+    throw new Conflict(ApiErrorCodes.REVIEW_PREVIEW_EXPIRED);
+  }
+  if (failure.kind === "review-already-delivered") {
+    throw new Conflict(ApiErrorCodes.REVIEW_ALREADY_DELIVERED);
+  }
+  if (failure.kind === "submit-unconfirmed") {
+    throw new BadGateway(ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED);
+  }
   if (failure.kind === "submit-invalid") {
     throw new BadRequest();
   }

@@ -1,6 +1,7 @@
 // Chips need text as well as color; digest rows use button disclosures.
 // Keep expansion keyed by thread id across refetches. Refresh on focus/navigation
 // and manual request, without background polling.
+import { SharedReviewHistory } from "./SharedReviewHistory";
 import { ReviewSummaries } from "./ReviewSummaries";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -116,6 +117,12 @@ export function ConversationSection(props: ConversationSectionProps) {
     >
       {visited ? (
         <div className={styles["body"]}>
+          {plan.sharedReviews ? (
+            <SharedReviewHistory
+              plan={plan.sharedReviews}
+              conversationOpen={open}
+            />
+          ) : null}
           <div className={styles["actions"]}>
             {empty ? (
               <p className={rowStyles["note"]}>

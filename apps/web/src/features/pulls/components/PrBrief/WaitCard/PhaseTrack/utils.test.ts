@@ -26,6 +26,29 @@ describe("deriveTrackSteps across the phases", () => {
     expect(readStepStates(running)).toEqual(states);
   });
 
+  it("ends on the explanation for a run that writes one", () => {
+    const running = {
+      ...makeRunningInput("writing"),
+      explainsEveryBrief: true,
+    };
+    const last = deriveTrackSteps(running).at(-1);
+
+    expect(readStepStates(running)).toEqual([
+      DONE,
+      DONE,
+      DONE,
+      ACTIVE,
+      NOT_STARTED,
+    ]);
+    expect(last?.phase).toBe("explaining");
+  });
+
+  it("shows the explanation's step to a page that did not expect one", () => {
+    const running = makeRunningInput("explaining");
+
+    expect(readStepStates(running)).toEqual([DONE, DONE, DONE, DONE, ACTIVE]);
+  });
+
   it("lists the steps in run order", () => {
     const phases = deriveTrackSteps(makeRunningInput("fetching")).map(
       (step) => step.phase,

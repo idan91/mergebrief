@@ -25,6 +25,7 @@ const OUTCOME_ARGV = ["outcome", "7", "comment"];
 const SUBMIT_ARGV = [
   "submit",
   "7",
+  "--preview",
   "--outcome",
   "comment",
   "--body",
@@ -46,7 +47,7 @@ function makeOutcomeRoute(headIndex: number): ScriptedRoute {
 function makeSubmitRoute(headIndex: number): ScriptedRoute {
   return {
     method: "POST",
-    path: `${PULL_PATH}/review?${makeSpanQuery(headIndex)}`,
+    path: `${PULL_PATH}/review/preview?${makeSpanQuery(headIndex)}`,
     body: '{"reviewId":"1","commentsDegraded":false}',
   };
 }

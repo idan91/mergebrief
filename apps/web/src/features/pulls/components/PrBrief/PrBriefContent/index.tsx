@@ -35,6 +35,7 @@ import {
   type ChunkLayoutState,
   type LivePrState,
 } from "@web/features/brief/model";
+import { useViewerId } from "@web/features/account";
 import { createSessionWrites } from "@web/features/review/session";
 import type { ThreadRevisionJump } from "@web/features/conversation";
 import type { Span } from "../../../utils/briefRouteState";
@@ -142,10 +143,18 @@ export function PrBriefContent({
   // Every later read reaches the Brief's store through `sessionReads`, which
   // the store's subscription keys on, so its identity holds per span.
   const queryClient = useQueryClient();
+  const viewerId = useViewerId();
   const sessionReads = useMemo(
     () =>
-      createSessionReads(queryClient, repoId, prNumber, span.base, span.head),
-    [prNumber, queryClient, repoId, span.base, span.head],
+      createSessionReads(
+        queryClient,
+        repoId,
+        prNumber,
+        span.base,
+        span.head,
+        viewerId,
+      ),
+    [prNumber, queryClient, repoId, span.base, span.head, viewerId],
   );
   const session = useQuery(
     buildSessionQueryOptions(
@@ -153,6 +162,7 @@ export function PrBriefContent({
       prNumber,
       span.base,
       span.head,
+      viewerId,
       sessionReads,
     ),
   );
@@ -174,12 +184,18 @@ export function PrBriefContent({
   // attaches its own rows through the cache.
   // A failed diff settles as an empty cache, so a line link stops waiting
   // for rows that will not come and lands on its owner's card instead.
+  const filePatches = useMemo(() => {
+    if (diff.isError || diff.isPlaceholderData || diff.data === undefined) {
+      return undefined;
+    }
+    return splitUnifiedDiffByFile(diff.data);
+  }, [diff.data, diff.isError, diff.isPlaceholderData]);
   const fileRows = useMemo(() => {
-    if (diff.data !== undefined) {
-      return createFileRowsCache(splitUnifiedDiffByFile(diff.data));
+    if (filePatches) {
+      return createFileRowsCache(filePatches);
     }
     return diff.isError ? createFileRowsCache(new Map()) : undefined;
-  }, [diff.data, diff.isError]);
+  }, [filePatches, diff.isError]);
   const diffLanding = useDiffRetryLanding(diff, findMainContent);
   const layoutCounts = useMemo(
     () => buildChunkLayoutCounts(layout.data?.body),
@@ -196,6 +212,7 @@ export function PrBriefContent({
     lastReviewDisabledReason,
     previousBriefDisabledReason,
     submitAction,
+    previewAction,
     conversationPlan,
     ownDraft,
   } = usePrBriefPlans({ repoId, prNumber, span, meta, timeline, revisionJump });
@@ -305,6 +322,7 @@ export function PrBriefContent({
   const reading = useBriefReading({
     brief,
     briefId,
+    filePatches,
     fileRows,
     chunkLayout,
     comparisonPlan,
@@ -321,6 +339,7 @@ export function PrBriefContent({
   // only an absent one closes the screen.
   const review = buildPrReview({
     submitReview: submitAction,
+    previewReview: previewAction,
     readOnly,
     postingDisabled,
     staleHead: staleHead === true,
@@ -331,6 +350,10 @@ export function PrBriefContent({
     sessionUnavailableReason: t("brief.screen.sessionUnavailable"),
     meta,
   });
+  const explanationScope =
+    viewerId === undefined
+      ? undefined
+      : { repoId, prNumber, base: span.base, head: span.head, viewerId };
   const conversation: ConversationCapability = {
     plan: conversationPlan,
     focusThreadId: conversationFocusThreadId,
@@ -378,6 +401,8 @@ export function PrBriefContent({
         // Live webhook state, the badge never shows the artifact's stale
         // snapshot.
         pr={{
+          explanationReadOnly: readOnly !== undefined || staleHead === true,
+          explanationScope,
           livePrState,
           authorLogin: meta.authorLogin,
           repoId,

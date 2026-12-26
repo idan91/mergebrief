@@ -265,6 +265,13 @@ export const AuditChannels = {
 } as const;
 export type AuditChannel = ValueOf<typeof AuditChannels>;
 
+/** `explanation_attempt.origin`: who asked, a signed-in reviewer or the Operator's policy. */
+export const ExplanationOrigins = {
+  REVIEWER: "reviewer",
+  AUTOMATIC: "automatic",
+} as const;
+export type ExplanationOrigin = ValueOf<typeof ExplanationOrigins>;
+
 /** `audit_log.outcome`: how the audited action ended. */
 export const AuditOutcomes = {
   OK: "ok",
@@ -291,3 +298,12 @@ export interface FileDraftAnchor extends DraftAnchorBase {
 }
 
 export type DraftAnchor = LineDraftAnchor | FileDraftAnchor;
+
+export const ReviewAttemptStatuses = {
+  PREVIEW: "preview",
+  CLAIMED: "claimed",
+  DISPATCHED: "dispatched",
+  CONFIRMED: "confirmed",
+  REJECTED: "rejected",
+} as const;
+export type ReviewAttemptStatus = ValueOf<typeof ReviewAttemptStatuses>;

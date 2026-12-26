@@ -10,6 +10,7 @@ export interface PhaseTrackProps {
   status: PhaseTrackInput["status"];
   phase: PhaseTrackInput["phase"];
   parts: PhaseTrackInput["parts"];
+  explainsEveryBrief?: PhaseTrackInput["explainsEveryBrief"];
 }
 
 /**
@@ -17,9 +18,14 @@ export interface PhaseTrackProps {
  * a live region and never focused: the page's own polite regions announce a
  * change.
  */
-export function PhaseTrack({ status, phase, parts }: PhaseTrackProps) {
+export function PhaseTrack({
+  status,
+  phase,
+  parts,
+  explainsEveryBrief,
+}: PhaseTrackProps) {
   const { t } = useTranslation();
-  const steps = deriveTrackSteps({ status, phase, parts });
+  const steps = deriveTrackSteps({ status, phase, parts, explainsEveryBrief });
   const hasActiveStep = steps.some((step) => step.state === StepStates.ACTIVE);
   const fallbackKey =
     status === GenerationStatuses.PENDING

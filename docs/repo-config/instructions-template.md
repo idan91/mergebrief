@@ -13,6 +13,7 @@ Copy this into `.mergebrief/instructions.md` on your default branch and replace 
 
 - "The ledger" = `services/billing/ledger`; never call it the database.
 - A "tenant" here is an *installation*, not a user.
+- **Settlement**: the day's card payments, sent to the bank in one batch.
 
 ## Noise
 

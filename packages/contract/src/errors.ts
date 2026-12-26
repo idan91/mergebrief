@@ -39,10 +39,16 @@ export const ApiErrorCodes = {
   DRAFT_ANCHOR_ORPHANED: "draft-anchor-orphaned",
   DRAFT_LIMIT_REACHED: "draft-limit-reached",
   SESSION_RECORD_LIMIT_REACHED: "session-record-limit-reached",
+  SAVED_ITEM_CHANGED: "saved-item-changed",
   DRAFT_PUBLISH_PENDING: "draft-publish-pending",
   DRAFT_PUBLISH_IN_DOUBT: "draft-publish-in-doubt",
   ATTACHMENT_LIMIT_REACHED: "attachment-limit-reached",
   PENDING_REVIEW_HELD: "pending-review-held",
+  REVIEW_NOT_DELIVERED: "review-not-delivered",
+  REVIEW_PREVIEW_EXPIRED: "review-preview-expired",
+  REVIEW_ALREADY_DELIVERED: "review-already-delivered",
+  REVIEW_DELIVERY_UNCONFIRMED: "review-delivery-unconfirmed",
+  EXPLANATION_ESTIMATE_EXPIRED: "explanation-estimate-expired",
   PR_CHANGED_SINCE_READ: "pr-changed-since-read",
   PR_REWRITTEN_SINCE_READ: "pr-rewritten-since-read",
   GENERATION_RUNNING: "generation-running",
@@ -71,6 +77,7 @@ export const ApiErrorCodes = {
   MODEL_REFRESH_TOO_SOON: "model-refresh-too-soon",
   GENERATOR_MODEL_INVALID: "generator-model-invalid",
   MODEL_NOT_LISTED: "model-not-listed",
+  REVIEW_DISPATCH_DISABLED: "review-dispatch-disabled",
   CLI_PROVIDERS_UNAVAILABLE: "cli-providers-unavailable",
   DETAIL_CONCURRENCY_INVALID: "detail-concurrency-invalid",
   HUGE_SPAN_RATIO_INVALID: "huge-span-ratio-invalid",
@@ -150,10 +157,16 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.DRAFT_ANCHOR_ORPHANED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DRAFT_LIMIT_REACHED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.SESSION_RECORD_LIMIT_REACHED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.SAVED_ITEM_CHANGED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DRAFT_PUBLISH_PENDING]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.ATTACHMENT_LIMIT_REACHED]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.PENDING_REVIEW_HELD]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_NOT_DELIVERED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_PREVIEW_EXPIRED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_ALREADY_DELIVERED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED]: HttpStatuses.BAD_GATEWAY,
+  [ApiErrorCodes.EXPLANATION_ESTIMATE_EXPIRED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.PR_CHANGED_SINCE_READ]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.GENERATION_RUNNING]: HttpStatuses.CONFLICT,
@@ -182,6 +195,7 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.MODEL_REFRESH_TOO_SOON]: HttpStatuses.TOO_MANY_REQUESTS,
   [ApiErrorCodes.GENERATOR_MODEL_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.MODEL_NOT_LISTED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.REVIEW_DISPATCH_DISABLED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DETAIL_CONCURRENCY_INVALID]: HttpStatuses.BAD_REQUEST,
   [ApiErrorCodes.HUGE_SPAN_RATIO_INVALID]: HttpStatuses.BAD_REQUEST,
@@ -245,6 +259,8 @@ export const ApiErrorEnglishByCode = {
     "this review already holds as many unposted comments as it can carry",
   [ApiErrorCodes.SESSION_RECORD_LIMIT_REACHED]:
     "this review already holds a record for every item in the brief",
+  [ApiErrorCodes.SAVED_ITEM_CHANGED]:
+    "this saved item changed since it was read",
   [ApiErrorCodes.DRAFT_PUBLISH_PENDING]:
     "this comment is being posted to github",
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]:
@@ -253,6 +269,16 @@ export const ApiErrorEnglishByCode = {
     "attachment limit reached, try again later",
   [ApiErrorCodes.PENDING_REVIEW_HELD]:
     "an unsubmitted review of yours is open on GitHub for this pull request",
+  [ApiErrorCodes.REVIEW_NOT_DELIVERED]:
+    "this review was not submitted to github, preview it again",
+  [ApiErrorCodes.REVIEW_PREVIEW_EXPIRED]:
+    "this review preview has expired, preview it again",
+  [ApiErrorCodes.REVIEW_ALREADY_DELIVERED]:
+    "your earlier review of this pull request did reach github",
+  [ApiErrorCodes.REVIEW_DELIVERY_UNCONFIRMED]:
+    "github could not confirm whether this review was submitted",
+  [ApiErrorCodes.EXPLANATION_ESTIMATE_EXPIRED]:
+    "this estimate is no longer valid, ask for a new one",
   [ApiErrorCodes.PR_CHANGED_SINCE_READ]:
     "pull request changed since it was read",
   [ApiErrorCodes.PR_REWRITTEN_SINCE_READ]:
@@ -297,6 +323,8 @@ export const ApiErrorEnglishByCode = {
     "this provider does not take that model id",
   [ApiErrorCodes.MODEL_NOT_LISTED]:
     "this model is not in the provider's stored list",
+  [ApiErrorCodes.REVIEW_DISPATCH_DISABLED]:
+    "publishing reviews is disabled on this instance",
   [ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE]:
     "this instance runs the shipped image, which has no cli providers",
   [ApiErrorCodes.DETAIL_CONCURRENCY_INVALID]: "detail concurrency invalid",

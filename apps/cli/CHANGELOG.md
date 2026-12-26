@@ -11,6 +11,9 @@ version (`auth status` → `server.version`).
 
 ## 0.1.0 (unreleased)
 
+- `explanation` reads shared answers, history, evidence, estimates and attempt
+  status for an explicit Brief span. Only `explanation request --quote <id>`
+  can start generation.
 - Initial surface: `auth login`, `auth status`, `repos`, `pr [n]`,
   `generation <n>`, `groups <n>`, `conversation <n>`, `diff <n>`
   (`--base/--head`, `--group <id>`), `delta <n>` (`--baseline/--head`),
@@ -18,8 +21,8 @@ version (`auth status` → `server.version`).
   `draft create|update|reanchor|delete|attach`, `chunk-read`,
   `risk dismiss|address|reopen`, `reclassify`, `outcome`,
   `thread resolve|unresolve`, `ready`, `generate <url>`, `collaborators`,
-  `spend`, `reply <commentId> --pr <n>`, `submit <n>` (`-F` | convenience
-  flags), `capabilities` (`--require <ids...>` fail-closed preflight, exit 6
+  `spend`, `reply <commentId> --pr <n>`, `submit <n>` (`--preview`, then
+  `--confirm <id>`), `capabilities` (`--require <ids...>` fail-closed preflight, exit 6
   INCOMPATIBLE).
 - The exit-code contract (0-7, additive-only) and the stream/exit
   invariant: exit 0 prints the documented output (JSON, the raw diff, or
