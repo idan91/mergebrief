@@ -65,6 +65,7 @@ import type {
 } from "../operations/review-comment-list";
 import type {
   AuthoredReview,
+  PendingReviewComment,
   DeletePendingPullRequestReviewInput,
   ListReviewsByAuthorInput,
 } from "../operations/review-pending";
@@ -240,7 +241,10 @@ export interface ReviewerRunners {
  */
 export interface RepoReader {
   /** Operator fallback: only for `operatorReads.prNumber`. */
-  fetchPullRequest(prNumber: number): GitHubCall<PullRequestInfo>;
+  fetchPullRequest(
+    prNumber: number,
+    signal?: AbortSignal,
+  ): GitHubCall<PullRequestInfo>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
   fetchPullRequestFiles(prNumber: number): GitHubCall<PullRequestFile[]>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
@@ -276,7 +280,9 @@ export interface ReviewerRepoClient extends RepoReader {
   findPendingPullRequestReview(
     prNumber: number,
   ): GitHubCall<PendingReview | undefined>;
-  countPendingReviewComments(reviewNodeId: string): GitHubCall<number>;
+  listPendingReviewComments(
+    reviewNodeId: string,
+  ): GitHubCall<readonly PendingReviewComment[]>;
   hasPullRequestReviewPublished(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
   ): GitHubCall<boolean>;

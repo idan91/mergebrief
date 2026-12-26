@@ -49,7 +49,24 @@ describe("formatHeldLine", () => {
     expect(line).toBe(
       "held: Waiting for CI: build, lint, test, e2e still running (this repository's setting); " +
         "Needs this pull request marked ready for review (this MergeBrief instance's setting); " +
-        "Needs one of these: Needs the label needs-brief (this repository's setting)\n",
+        "One of these must change: Needs the label needs-brief (this repository's setting)\n",
+    );
+  });
+
+  it("words an exclude list's hold", () => {
+    const line = formatHeldLine("held", [
+      { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: ["docs/**"],
+        include: [],
+      },
+    ]);
+
+    expect(line).toBe(
+      "held: Has the excluded label wip (this repository's setting); " +
+        "Found no changed file outside docs/** (this repository's setting)\n",
     );
   });
 
@@ -92,6 +109,25 @@ describe("formatHeldLine", () => {
     );
   });
 
+  it("reads both lists of one condition as one any group member", () => {
+    const line = formatHeldLine("held", [
+      {
+        kind: "any",
+        conditions: [
+          { kind: "labels", setBy: "repo", labels: ["ready"] },
+          { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
+          { kind: "review-requested", setBy: "repo" },
+        ],
+      },
+    ]);
+
+    expect(line).toBe(
+      "held: One of these must change: " +
+        "Needs the label ready and Has the excluded label wip (this repository's setting) or " +
+        "Needs a review requested from someone (this repository's setting)\n",
+    );
+  });
+
   it("prints an any group's unknown member raw inside the group", () => {
     const line = formatHeldLine("held", [
       {
@@ -104,7 +140,7 @@ describe("formatHeldLine", () => {
     ]);
 
     expect(line).toBe(
-      "held: Needs one of these: Generates only when someone presses Generate (this repository's setting) or moon-phase\n",
+      "held: One of these must change: Generates only when someone presses Generate (this repository's setting) or moon-phase\n",
     );
   });
 

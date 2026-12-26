@@ -1,5 +1,5 @@
 // Hono-free. Held drafts reach GitHub one of two ways: post-now sends one
-// REST comment, Submit opens a PENDING review, attaches a GraphQL thread
+// REST comment, Submit opens a PENDING review, attaches one GraphQL thread
 // per comment and submits it with the verdict. Both shape the anchor through
 // `readGitHubAnchor`, and every create rides the bound repo client's
 // retry-off runner, because a replayed POST or mutation is a duplicate.
@@ -11,12 +11,19 @@ import {
   type ReviewerRepoClient,
 } from "github";
 import { traceStep, type Logger } from "logging";
-import { PUBLISH_CLAIM_LEASE_MS, type ClaimStamp } from "persistence";
+import {
+  PUBLISH_CLAIM_LEASE_MS,
+  type ClaimStamp,
+  type DeliveredReview,
+} from "persistence";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
 import { FailureKinds } from "../../../../shared-errors/failures";
 import {
   OutcomeToEvent,
+  REFUSED_CODES,
+  REFUSED_STATUSES,
+  MIN_THREADS_TO_SHARE,
   THREADS_PER_REQUEST,
   THREADS_PER_RETRY_REQUEST,
   WRITE_DEADLINE_MARGIN_MS,
@@ -32,32 +39,41 @@ import {
 import {
   createThreadPoster,
   discardPendingReview,
+  discardUnsentReview,
   isPendingReviewHeld,
   openPendingReview,
-  readSubmitLanded,
+  readReviewDelivery,
   submitPendingReview,
 } from "./logic/pending-review";
 import { postReviewThreads } from "./logic/threads";
-import type {
-  ClaimLedger,
-  CommentPin,
-  CommentPublishFailure,
-  CommentPublishResult,
-  OpenedReview,
-  PostedCommentLookupResult,
-  PostedCommentQuery,
-  PostThreadsFailure,
-  PreparedSubmit,
-  PublishableDraft,
-  PublishComment,
-  PublishDeps,
-  PublishedReview,
-  ReviewPublishFailure,
-  ReviewPublishInput,
-  ReviewPublishResult,
-  ThreadsUnansweredFailure,
-  ViewerReviewListResult,
+import {
+  ReviewDeliveries,
+  type ClaimLedger,
+  type CommentPin,
+  type CommentPublishFailure,
+  type CommentPublishResult,
+  type OpenedReview,
+  type PostedCommentLookupResult,
+  type PostedCommentQuery,
+  type PostThreadsFailure,
+  type PreparedSubmit,
+  type PublishableDraft,
+  type PublishComment,
+  type PublishDeps,
+  type PublishedReview,
+  type ReviewPublishFailure,
+  type ReviewPublishInput,
+  type ReviewPublishResult,
+  type SubmitUnconfirmedFailure,
+  type ThreadsUnansweredFailure,
+  type ViewerReviewListResult,
 } from "./types";
+
+const EXPIRED = { ok: false, error: { kind: "publish-expired" } } as const;
+const UNCONFIRMED = {
+  ok: false,
+  error: { kind: "submit-unconfirmed" },
+} as const;
 
 /** A GitHub refusal of a publish call, riding the failure whole. */
 function shapeMutationDenied(
@@ -92,47 +108,71 @@ export function publishComment(
 }
 
 /**
- * The submit mutation failed: the review published anyway (its listing says
- * so), or it did not and its pending review goes, or the listing could not
- * be read and nobody knows. A credential that never decrypted sent nothing.
+ * Whether GitHub answered that it did not run the submit. GraphQL refuses with
+ * a code and no HTTP status, so either one settles it.
  */
+function isSubmitRefused(error: GitHubCallFailure): boolean {
+  const refusedByStatus =
+    "status" in error && REFUSED_STATUSES.has(error.status);
+  return refusedByStatus || REFUSED_CODES.has(error.code);
+}
+
 async function checkFailedSubmit(
   deps: PublishDeps,
-  prNumber: number,
-  pending: PendingReview,
+  input: ReviewPublishInput,
+  sent: PendingReview & Pick<PreparedSubmit, "landed">,
   error: GitHubCallFailure,
-): Promise<Result<void, ReviewPublishFailure>> {
-  if (error.code === CredentialFailureCodes.CREDENTIAL_UNREADABLE) {
-    await discardPendingReview(deps, prNumber, pending);
+): Promise<Result<DeliveredReview, ReviewPublishFailure>> {
+  const { prNumber } = input.pin;
+  if (isSubmitRefused(error)) {
+    const refused = shapeMutationDenied(error);
+    return abandonReview(deps, prNumber, sent, refused);
+  }
+  const { reviewId, reviewNodeId, landed } = sent;
+  const review = { reviewId, reviewNodeId, prNumber };
+  const delivery = await readReviewDelivery(deps.repo, {
+    ...review,
+    reviewerId: input.reviewerId,
+  });
+  if (delivery.kind === ReviewDeliveries.LANDED) {
+    return { ok: true, value: delivery.delivered };
+  }
+  if (delivery.kind === ReviewDeliveries.GONE) {
     return shapeMutationDenied(error);
   }
-  const landed = await readSubmitLanded(deps.repo, prNumber, pending);
-  if (landed.ok && landed.value) {
-    return { ok: true, value: undefined };
+  if (delivery.kind === ReviewDeliveries.PENDING) {
+    const comments = landed.map(({ anchor, body }) => ({
+      path: anchor.path,
+      body,
+    }));
+    const discarded = await discardUnsentReview(deps, { ...review, comments });
+    return discarded ? shapeMutationDenied(error) : UNCONFIRMED;
   }
-
-  await discardPendingReview(deps, prNumber, pending);
-  if (!landed.ok) {
-    return { ok: false, error: { kind: "submit-unconfirmed" } };
-  }
-  return shapeMutationDenied(error);
+  return UNCONFIRMED;
 }
 
 /**
- * Unanswered threads are worth another review only once the one that may hold
- * some of them is `discarded`; until then they are GitHub's failure.
+ * Delete a review that will not be submitted, then answer `failure`. One that
+ * could not be deleted keeps its drafts held: the reviewer can still submit it
+ * on GitHub, and freed drafts would then post twice.
  */
+async function abandonReview<Failure>(
+  deps: PublishDeps,
+  prNumber: number,
+  pending: PendingReview,
+  failure: Result<never, Failure>,
+): Promise<Result<never, Failure | SubmitUnconfirmedFailure>> {
+  const discarded = await discardPendingReview(deps, prNumber, pending);
+  return discarded ? failure : UNCONFIRMED;
+}
+
 function shapeThreadsFailure(
   error: PostThreadsFailure,
-  discarded: boolean,
 ): Result<never, ReviewPublishFailure | ThreadsUnansweredFailure> {
-  if (!("kind" in error)) {
-    return shapeMutationDenied(error);
+  if ("kind" in error) {
+    return { ok: false, error };
   }
-  if (error.kind === "threads-unanswered" && !discarded) {
-    return shapeMutationDenied(error.error);
-  }
-  return { ok: false, error };
+  return shapeMutationDenied(error);
 }
 
 /**
@@ -148,10 +188,8 @@ function isPublishFault(error: ReviewPublishFailure): boolean {
 
 /**
  * Post the held drafts as one review on the viewer's retry-off creates. A
- * thread GitHub rejects is folded into the body. Any failure after the
- * pending review exists deletes it before returning, so the client's retry
- * starts clean; a throw does too until the submit is sent, and never after,
- * because a sent submit may have published the review.
+ * thread GitHub rejects is folded into the body. An ambiguous submission
+ * keeps both the pending review and its durable reservation.
  */
 export function publishReview(
   deps: PublishDeps,
@@ -179,6 +217,10 @@ async function attachThreads(
   Result<PreparedSubmit, ReviewPublishFailure | ThreadsUnansweredFailure>
 > {
   const { prNumber } = input.pin;
+  if (!(await input.recordPending(pending))) {
+    await discardPendingReview(deps, prNumber, pending);
+    return EXPIRED;
+  }
   const threads = await postReviewThreads(
     createThreadPoster(deps.repo),
     pending.reviewNodeId,
@@ -189,22 +231,31 @@ async function attachThreads(
     },
   );
   if (!threads.ok) {
-    const discarded = await discardPendingReview(deps, prNumber, pending);
-    return shapeThreadsFailure(threads.error, discarded);
+    const failure = shapeThreadsFailure(threads.error);
+    return abandonReview(deps, prNumber, pending, failure);
   }
 
-  const { rejected } = threads.value;
+  const { landed, rejected } = threads.value;
   const body = foldCommentsIntoBody(input.body, rejected, comments.length);
   if (hasWriteDeadlinePassed(input.writeDeadline)) {
-    await discardPendingReview(deps, prNumber, pending);
-    return { ok: false, error: { kind: "publish-expired" } };
+    return abandonReview(deps, prNumber, pending, EXPIRED);
   }
-  return { ok: true, value: { body, commentsFolded: rejected.length } };
+  const landedDrafts = input.drafts.filter((_draft, index) => {
+    const comment = comments[index];
+    return comment !== undefined && landed.includes(comment);
+  });
+  const recorded =
+    body !== undefined && (await input.recordDispatch(body, landedDrafts));
+  if (!recorded || hasWriteDeadlinePassed(input.writeDeadline)) {
+    return abandonReview(deps, prNumber, pending, EXPIRED);
+  }
+  return { ok: true, value: { body, landed } };
 }
 
 /**
  * Open the pending review and take every step before its submit. A throw
- * deletes the review, which nothing has submitted yet, and rethrows. The
+ * deletes the review, which nothing has submitted yet, and rethrows; a
+ * review it cannot delete answers unconfirmed, so its drafts stay held. The
  * delete never throws, so it runs at most once on any exit.
  */
 async function openReview(
@@ -237,8 +288,12 @@ async function openReview(
     }
     return { ok: true, value: { pending, prepared: prepared.value } };
   } catch (error) {
-    await discardPendingReview(deps, input.pin.prNumber, pending);
-    throw error;
+    const { prNumber } = input.pin;
+    if (await discardPendingReview(deps, prNumber, pending)) {
+      throw error;
+    }
+    deps.log.error("review submit stopped before it was sent", { err: error });
+    return UNCONFIRMED;
   }
 }
 
@@ -252,7 +307,9 @@ async function openReviewWithRetry(
   input: ReviewPublishInput,
   comments: readonly PublishComment[],
 ): Promise<Result<OpenedReview, ReviewPublishFailure>> {
-  const together = await openReview(deps, input, comments, THREADS_PER_REQUEST);
+  const threadsPerRequest =
+    comments.length < MIN_THREADS_TO_SHARE ? 1 : THREADS_PER_REQUEST;
+  const together = await openReview(deps, input, comments, threadsPerRequest);
   if (together.ok) {
     return together;
   }
@@ -297,23 +354,24 @@ async function postReview(
     event,
     prepared.body,
   );
+  const { landed } = prepared;
+  const value: PublishedReview = {
+    reviewId: pending.reviewId,
+    commentsFolded: comments.length - landed.length,
+    commentsTotal: comments.length,
+  };
   if (!submitted.ok) {
     const checked = await checkFailedSubmit(
       deps,
-      input.pin.prNumber,
-      pending,
+      input,
+      { ...pending, landed },
       submitted.error,
     );
     if (!checked.ok) {
       return checked;
     }
+    return { ok: true, value: { ...value, delivered: checked.value } };
   }
-
-  const value: PublishedReview = {
-    reviewId: pending.reviewId,
-    commentsFolded: prepared.commentsFolded,
-    commentsTotal: comments.length,
-  };
   return { ok: true, value };
 }
 
@@ -424,11 +482,6 @@ export function isCommentUnsent(failure: CommentPublishFailure): boolean {
   }
   const { status } = error;
   return status !== undefined && status < HttpStatuses.INTERNAL_SERVER_ERROR;
-}
-
-/** Every review failure is unsent except a submit nobody could confirm. */
-export function isReviewUnsent(failure: ReviewPublishFailure): boolean {
-  return failure.kind !== "submit-unconfirmed";
 }
 
 /**

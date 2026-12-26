@@ -1,5 +1,6 @@
 import type { Command } from "commander";
 import { ChangeGroupCategories, ReviewOutcomes } from "types";
+import { CliError, ExitCodes } from "../exit";
 
 export const REVIEW_OUTCOME_CHOICES = Object.values(ReviewOutcomes).join(" | ");
 
@@ -26,6 +27,19 @@ export function addSpanOptions(command: Command): Command {
   return addRevisionOption(command)
     .option("--base <sha>", "span base (with --head)")
     .option("--head <sha>", "span head (with --base)");
+}
+
+function parseSpanRef(raw: string): string {
+  if (raw.trim() === "") {
+    throw new CliError(ExitCodes.USAGE, "--base and --head must name a brief");
+  }
+  return raw;
+}
+
+export function addPinnedSpan(command: Command): Command {
+  return command
+    .requiredOption("--base <sha>", "brief base SHA (required)", parseSpanRef)
+    .requiredOption("--head <sha>", "brief head SHA (required)", parseSpanRef);
 }
 
 export function addPayloadOption(

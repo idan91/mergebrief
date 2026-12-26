@@ -179,8 +179,16 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   }),
   listOpenPullRequests: answerOk([OPEN_PULL]),
   findPendingPullRequestReview: answerOk(REVIEW_LIST),
-  countPendingReviewComments: answerGraphql({
-    node: { comments: { totalCount: 2 } },
+  listPendingReviewComments: answerGraphql({
+    node: {
+      comments: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [
+          { path: "src/a.ts", body: "why" },
+          { path: "src/b.ts", body: "rename" },
+        ],
+      },
+    },
   }),
   hasPullRequestReviewPublished: answerOk(REVIEW_LIST),
   listReviewsByAuthor: answerOk(REVIEW_LIST),

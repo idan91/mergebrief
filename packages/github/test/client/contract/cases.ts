@@ -299,10 +299,13 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
     expected: { reviewId: 77n, reviewNodeId: "PRR_77" },
   }),
   defineCase({
-    operation: "countPendingReviewComments",
+    operation: "listPendingReviewComments",
     call: (client: ReviewerRepoClient) =>
-      client.countPendingReviewComments("PRR_77"),
-    expected: 2,
+      client.listPendingReviewComments("PRR_77"),
+    expected: [
+      { path: "src/a.ts", body: "why" },
+      { path: "src/b.ts", body: "rename" },
+    ],
   }),
   defineCase({
     operation: "hasPullRequestReviewPublished",
@@ -320,6 +323,7 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
         reviewId: 78n,
         state: "COMMENTED",
         body: "Looks fine",
+        commitId: HEAD_SHA,
         submittedAt: UPDATED_AT,
       },
     ],

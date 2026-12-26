@@ -1,7 +1,7 @@
 import { HttpStatuses } from "types/http";
 import type { Mutable } from "types/utils";
 import type { ReviewerRepoClient } from "../client/types";
-import { GitHubApiErrorCodes, unexpectedResponseError } from "../errors";
+import { GitHubApiErrorCodes } from "../errors";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { PullRequestReviewStates } from "../operations/review";
 import type { AuthoredReview } from "../operations/review-pending";
@@ -33,7 +33,7 @@ const PENDING_REVIEW_EXISTS = {
     "failed to create pull request review: GitHub API returned status 422",
 } as const;
 
-interface PendingMatch {
+interface ReviewMatch {
   readonly pull: PullRequestState;
   readonly review: FakeReview;
 }
@@ -42,23 +42,32 @@ function isPending(review: FakeReview): boolean {
   return review.state === PullRequestReviewStates.PENDING;
 }
 
-function findPendingByNodeId(
+function findByNodeId(
   world: FakeWorld,
   repo: RepositoryRef,
   reviewNodeId: string,
-): PendingMatch | undefined {
+): ReviewMatch | undefined {
   for (const pull of world.findRepo(repo)?.pullRequests.values() ?? []) {
     const review = pull.reviews.find(
       (candidate) => candidate.reviewNodeId === reviewNodeId,
     );
-    if (review !== undefined && isPending(review)) {
+    if (review !== undefined) {
       return { pull, review };
     }
   }
   return undefined;
 }
 
-function replaceReview(match: PendingMatch, next: FakeReview): void {
+function findPendingByNodeId(
+  world: FakeWorld,
+  repo: RepositoryRef,
+  reviewNodeId: string,
+): ReviewMatch | undefined {
+  const match = findByNodeId(world, repo, reviewNodeId);
+  return match && isPending(match.review) ? match : undefined;
+}
+
+function replaceReview(match: ReviewMatch, next: FakeReview): void {
   match.pull.reviews = match.pull.reviews.map((review) =>
     review === match.review ? next : review,
   );
@@ -70,6 +79,9 @@ function shapeAuthoredReview(review: FakeReview): AuthoredReview {
     state: review.state,
     body: review.body,
   };
+  if (review.commitId !== undefined) {
+    authored.commitId = review.commitId;
+  }
   if (review.submittedAt !== undefined) {
     authored.submittedAt = review.submittedAt;
   }
@@ -79,14 +91,15 @@ function shapeAuthoredReview(review: FakeReview): AuthoredReview {
 /** `undefined` when GitHub rejects the anchor. */
 function attachThread(
   world: FakeWorld,
-  { pull, review }: PendingMatch,
+  { pull, review }: ReviewMatch,
   thread: AddReviewThreadInput,
 ): ReviewThread | undefined {
   if (pull.rejectedAnchorPaths.has(thread.path)) {
     return undefined;
   }
-  const commentCount = (review.commentCount ?? 0) + 1;
-  replaceReview({ pull, review }, { ...review, commentCount });
+  const { path, body } = thread;
+  const comments = [...(review.comments ?? []), { path, body }];
+  replaceReview({ pull, review }, { ...review, comments });
   return { threadId: `PRRT_${world.claimId("THREAD")}` };
 }
 
@@ -98,7 +111,6 @@ function openCommentReview(world: FakeWorld, pull: PullRequestState): bigint {
     reviewNodeId: `PRR_${reviewId}`,
     state: PullRequestReviewStates.COMMENTED,
     body: "",
-    commentCount: 1,
   });
   return reviewId;
 }
@@ -107,7 +119,7 @@ type ReviewerReads = Pick<
   ReviewerRepoClient,
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
-  | "countPendingReviewComments"
+  | "listPendingReviewComments"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -142,16 +154,16 @@ function buildReviewerReads(
           }),
       });
     },
-    countPendingReviewComments(reviewNodeId) {
+    listPendingReviewComments(reviewNodeId) {
       return run({
-        operation: "countPendingReviewComments",
+        operation: "listPendingReviewComments",
         input: { reviewNodeId },
         answer: () => {
-          const match = findPendingByNodeId(world, repo, reviewNodeId);
+          const match = findByNodeId(world, repo, reviewNodeId);
           if (match === undefined) {
-            return answerNotFound("count pending review comments");
+            return answerNotFound("list pending review comments");
           }
-          return answerOk(match.review.commentCount ?? 0);
+          return answerOk(match.review.comments ?? []);
         },
       });
     },
@@ -160,17 +172,13 @@ function buildReviewerReads(
       return run({
         operation: "hasPullRequestReviewPublished",
         input,
-        answer: () => {
-          const pull = world.findPullRequest(input);
-          const found = pull?.reviews.find(
-            (listed) => listed.reviewId === review.reviewId,
-          );
-          if (found === undefined) {
-            const context = "check pull request review state";
-            return { ok: false, error: unexpectedResponseError(context) };
-          }
-          return answerOk(!isPending(found));
-        },
+        answer: () =>
+          readPullRequest(world, input, (pull) =>
+            pull.reviews.some(
+              (listed) =>
+                listed.reviewId === review.reviewId && !isPending(listed),
+            ),
+          ),
       });
     },
     listReviewsByAuthor(author) {
@@ -212,6 +220,7 @@ function buildReviewerCreates(
   world: FakeWorld,
   repo: RepositoryRef,
   run: FakeRunner,
+  reviewerId: bigint | undefined,
 ): ReviewerCreates {
   return {
     createPullRequestReview(review) {
@@ -229,13 +238,17 @@ function buildReviewerCreates(
           }
           const reviewId = world.claimId("REVIEW");
           const reviewNodeId = `PRR_${reviewId}`;
-          pull.reviews.push({
+          const pending: Mutable<FakeReview> = {
             reviewId,
             reviewNodeId,
             state: PullRequestReviewStates.PENDING,
+            commitId: review.commitId,
             body: "",
-            commentCount: 0,
-          });
+          };
+          if (reviewerId !== undefined) {
+            pending.authorId = reviewerId;
+          }
+          pull.reviews.push(pending);
           return answerOk({ reviewId, reviewNodeId });
         },
       });
@@ -407,6 +420,7 @@ function buildReviewerConvergingWrites(
 }
 
 export interface ReviewerRepoRunners {
+  readonly reviewerId: bigint | undefined;
   /** Reads with the operator fallback, when the binding has one. */
   readonly read: FakeRunner;
   readonly own: FakeRunner;
@@ -421,7 +435,7 @@ export function buildReviewerRepoClient(
   return {
     ...buildRepoReader(world, repo, runners.read),
     ...buildReviewerReads(world, repo, runners.own),
-    ...buildReviewerCreates(world, repo, runners.own),
+    ...buildReviewerCreates(world, repo, runners.own, runners.reviewerId),
     ...buildReviewerConvergingWrites(world, repo, runners.own),
     ...buildReviewerMentionReads(world, repo, runners.own),
   };

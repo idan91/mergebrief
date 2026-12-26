@@ -5,6 +5,8 @@ export const PopoverFocusTargets = {
   TRIGGER: "trigger",
   /** A panel with controls: the first tabbable one takes focus. */
   CONTENT: "content",
+  /** A dialog that opens no phone keyboard: the panel itself takes focus. */
+  PANEL: "panel",
   /** A navigable list: its own navigation focuses the row, the manager stays out. */
   LIST: "list",
 } as const;

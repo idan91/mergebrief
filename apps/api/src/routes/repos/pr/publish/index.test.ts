@@ -22,7 +22,7 @@ import {
 } from "../../../../../test/fixtures";
 import { arrangeFakePullRequest } from "../../../../../test/reviewer-github";
 import { THREADS_PER_REQUEST } from "./consts";
-import { isReviewUnsent, publishComment, publishReview } from "./index";
+import { publishComment, publishReview } from "./index";
 import type { ReviewPublishInput } from "./types";
 
 const log: Logger = {
@@ -70,8 +70,11 @@ function makeReviewInput(
 ): ReviewPublishInput {
   return {
     pin: PIN,
+    reviewerId: 42n,
+    recordPending: async () => true,
+    recordDispatch: async () => true,
     outcome: ReviewOutcomes.COMMENT,
-    body: undefined,
+    body: "Submitted with MergeBrief",
     drafts,
     writeDeadline,
   };
@@ -225,10 +228,6 @@ describe("publishReview", () => {
     );
 
     expect(result).toEqual({ ok: false, error: { kind: "publish-expired" } });
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(isReviewUnsent(result.error)).toBe(true);
     expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
     expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
     expect(await repo.findPendingPullRequestReview(PR_NUMBER)).toEqual({
@@ -271,6 +270,7 @@ describe("publishReview", () => {
 
 describe("publishReview when a call throws", () => {
   const threadThrow = new Error("thread post threw");
+  const UNCONFIRMED = { ok: false, error: { kind: "submit-unconfirmed" } };
 
   function makeWarnLog(): Logger {
     const warnLog: Logger = {
@@ -387,7 +387,7 @@ describe("publishReview when a call throws", () => {
     fake.failOn("submitPullRequestReview", FakeFailures.SERVER_ERROR);
     const checkThrow = new Error("landed check threw");
     const repo = bindOverriddenClient(fake, () => ({
-      async hasPullRequestReviewPublished() {
+      async listReviewsByAuthor() {
         throw checkThrow;
       },
     }));
@@ -401,7 +401,7 @@ describe("publishReview when a call throws", () => {
     expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
   });
 
-  it("rethrows the thread error when GitHub refuses the delete", async () => {
+  it("stays unconfirmed when GitHub refuses the delete", async () => {
     const fake = makeFakeWithPullRequest();
     fake.failOn("deletePendingPullRequestReview", FakeFailures.SERVER_ERROR);
     const repo = bindOverriddenClient(fake, stubThrowingThreadPost);
@@ -412,12 +412,12 @@ describe("publishReview when a call throws", () => {
       makeReviewInput([makeDraftCommentRow()]),
     );
 
-    await expect(published).rejects.toBe(threadThrow);
+    expect(await published).toEqual(UNCONFIRMED);
     expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
     expect(warnLog.warn).toHaveBeenCalledTimes(1);
   });
 
-  it("rethrows the thread error when the delete throws too", async () => {
+  it("stays unconfirmed when the delete throws too", async () => {
     const fake = makeFakeWithPullRequest();
     const deleteThrow = new Error("delete threw");
     let deleteAttempts = 0;
@@ -435,12 +435,12 @@ describe("publishReview when a call throws", () => {
       makeReviewInput([makeDraftCommentRow()]),
     );
 
-    await expect(published).rejects.toBe(threadThrow);
+    expect(await published).toEqual(UNCONFIRMED);
     expect(deleteAttempts).toBe(1);
     expect(warnLog.warn).toHaveBeenCalledTimes(1);
   });
 
-  it("answers the thread refusal once when its delete throws", async () => {
+  it("stays unconfirmed when a refused thread's delete throws", async () => {
     const fake = makeFakeWithPullRequest();
     fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
     let deleteAttempts = 0;
@@ -456,10 +456,7 @@ describe("publishReview when a call throws", () => {
       makeReviewInput([makeDraftCommentRow()]),
     );
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { kind: "github-denied", phase: "mutation" },
-    });
+    expect(result).toEqual(UNCONFIRMED);
     expect(deleteAttempts).toBe(1);
   });
 

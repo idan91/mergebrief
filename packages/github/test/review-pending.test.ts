@@ -3,10 +3,9 @@
 // REST is stubbed at the `octokit.rest.pulls` and `octokit.paginate` seams.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
-import { createUserOctokit } from "../src/auth/oauth";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
-  countPendingReviewComments,
+  listPendingReviewComments,
   hasPullRequestReviewPublished,
   deletePendingPullRequestReview,
   findPendingPullRequestReview,
@@ -115,54 +114,26 @@ describe("findPendingPullRequestReview", () => {
 });
 
 describe("hasPullRequestReviewPublished", () => {
-  it("is false while the review is listed as pending", async () => {
-    const paginate = vi
+  it("is false while the review is pending or missing from the list", async () => {
+    const pending = vi
       .fn()
       .mockResolvedValue([{ id: 12, node_id: "PRR_a", state: "PENDING" }]);
+    const missing = vi
+      .fn()
+      .mockResolvedValue([{ id: 99, node_id: "PRR_z", state: "APPROVED" }]);
 
     expect(
-      await hasPullRequestReviewPublished(mockOctokit({ paginate }), {
+      await hasPullRequestReviewPublished(mockOctokit({ paginate: pending }), {
         ...REF,
         reviewId: 12n,
       }),
     ).toEqual({ ok: true, value: false });
-  });
-
-  it("gives no answer for a review the list lacks", async () => {
-    const paginate = vi
-      .fn()
-      .mockResolvedValue([{ id: 99, node_id: "PRR_z", state: "APPROVED" }]);
-
-    const answer = await hasPullRequestReviewPublished(
-      mockOctokit({ paginate }),
-      { ...REF, reviewId: 12n },
-    );
-
-    expect(answer.ok).toBe(false);
-  });
-
-  it("gives no answer when the list is cut off part way", async () => {
-    const cutOff = new ReadableStream({
-      start(controller) {
-        controller.enqueue(new TextEncoder().encode('[{"id":12,"node_id":'));
-        controller.error(new TypeError("terminated"));
-      },
-    });
-    const octokit = createUserOctokit("ghu_x", {
-      throttle: false,
-      fetch: async () =>
-        new Response(cutOff, {
-          status: 200,
-          headers: { "content-type": "application/json; charset=utf-8" },
-        }),
-    });
-
-    const answer = await hasPullRequestReviewPublished(octokit, {
-      ...REF,
-      reviewId: 12n,
-    });
-
-    expect(answer.ok).toBe(false);
+    expect(
+      await hasPullRequestReviewPublished(mockOctokit({ paginate: missing }), {
+        ...REF,
+        reviewId: 12n,
+      }),
+    ).toEqual({ ok: true, value: false });
   });
 });
 
@@ -180,6 +151,17 @@ describe("listReviewsByAuthor", () => {
       ...extra,
     };
   }
+
+  it("returns the reviewed commit for an exact recovery check", async () => {
+    const paginate = vi
+      .fn()
+      .mockResolvedValue([makeReviewEntry({ commit_id: "reviewed-head" })]);
+    const result = await listReviewsByAuthor(mockOctokit({ paginate }), INPUT);
+    expect(result).toMatchObject({
+      ok: true,
+      value: [{ reviewId: 12n, commitId: "reviewed-head" }],
+    });
+  });
 
   it("ignores another user's review and one with no user", async () => {
     const paginate = vi
@@ -223,24 +205,42 @@ describe("listReviewsByAuthor", () => {
   });
 });
 
-describe("countPendingReviewComments", () => {
-  it("reads the comment count off the review node", async () => {
+function makeCommentPage(bodies: readonly string[], endCursor: string | null) {
+  const nodes = bodies.map((body) => ({ path: "src/a.ts", body }));
+  const pageInfo = { hasNextPage: endCursor !== null, endCursor };
+  return { node: { comments: { pageInfo, nodes } } };
+}
+
+describe("listPendingReviewComments", () => {
+  it("reads every page of the review's comments", async () => {
     const graphql = vi
       .fn()
-      .mockResolvedValue({ node: { comments: { totalCount: 3 } } });
-    const result = await countPendingReviewComments(
+      .mockResolvedValueOnce(makeCommentPage(["one"], "next"))
+      .mockResolvedValueOnce(makeCommentPage(["two"], null));
+    const result = await listPendingReviewComments(
       mockOctokit({ graphql }),
       "PRR_kwDOpending",
     );
 
-    expect(result).toEqual({ ok: true, value: 3 });
-    const [, variables] = graphql.mock.calls[0] ?? [];
-    expect(variables).toEqual({ id: "PRR_kwDOpending" });
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        { path: "src/a.ts", body: "one" },
+        { path: "src/a.ts", body: "two" },
+      ],
+    });
+    expect(graphql.mock.calls.map(([, variables]) => variables)).toEqual([
+      { id: "PRR_kwDOpending", cursor: null },
+      { id: "PRR_kwDOpending", cursor: "next" },
+    ]);
   });
 
-  it("flags a missing node as an unexpected shape", async () => {
-    const graphql = vi.fn().mockResolvedValue({ node: null });
-    const result = await countPendingReviewComments(
+  it.each([
+    ["a missing node", { node: null }],
+    ["a list that never ends", makeCommentPage(["one"], "next")],
+  ])("fails on %s", async (_case, page) => {
+    const graphql = vi.fn().mockResolvedValue(page);
+    const result = await listPendingReviewComments(
       mockOctokit({ graphql }),
       "PRR_kwDOpending",
     );

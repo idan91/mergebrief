@@ -218,29 +218,20 @@ describe("makeFakeGitHub pending review", () => {
       path: "src/a.ts",
       body: "why",
     });
-    const counted = await client.countPendingReviewComments(reviewNodeId);
+    const held = await client.listPendingReviewComments(reviewNodeId);
     await client.submitPullRequestReview({
       reviewNodeId,
       event: ReviewEvents.COMMENT,
       body: "done",
     });
 
-    expect(counted).toEqual({ ok: true, value: 1 });
+    expect(held).toEqual({
+      ok: true,
+      value: [{ path: "src/a.ts", body: "why" }],
+    });
     expect(
       await client.hasPullRequestReviewPublished({ prNumber: 7, reviewId }),
     ).toEqual({ ok: true, value: true });
-  });
-
-  it("cannot say whether a review the PR lacks was published", async () => {
-    const github = makeGitHubWithPullRequest();
-    const client = bindReviewer(github).forRepo(REPO);
-
-    const answer = await client.hasPullRequestReviewPublished({
-      prNumber: 7,
-      reviewId: 1n,
-    });
-
-    expect(answer.ok).toBe(false);
   });
 
   it("refuses a second pending review on the same PR", async () => {
@@ -303,9 +294,9 @@ describe("makeFakeGitHub pending review", () => {
       error: expect.objectContaining({ code: "anchor-rejected", status: 422 }),
     });
     expect(await postThread("src/a.ts")).toMatchObject({ ok: true });
-    expect(await client.countPendingReviewComments(reviewNodeId)).toEqual({
+    expect(await client.listPendingReviewComments(reviewNodeId)).toEqual({
       ok: true,
-      value: 1,
+      value: [expect.objectContaining({ path: "src/a.ts" })],
     });
   });
 
@@ -340,9 +331,12 @@ describe("makeFakeGitHub pending review", () => {
       ],
     });
     expect(github.listCalls("addPullRequestReviewThreads")).toHaveLength(1);
-    expect(await client.countPendingReviewComments(reviewNodeId)).toEqual({
+    expect(await client.listPendingReviewComments(reviewNodeId)).toEqual({
       ok: true,
-      value: 2,
+      value: [
+        { path: "src/a.ts", body: "why" },
+        { path: "src/a.ts", body: "why" },
+      ],
     });
   });
 });

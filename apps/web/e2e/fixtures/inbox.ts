@@ -22,6 +22,8 @@ export interface InboxFixtureInstallation {
   readonly repos: readonly InboxFixtureRepo[];
 }
 
+export const REVIEW_REPO = { id: 424245, slug: "halden/ledger" } as const;
+
 export const INBOX_INSTALLATIONS: readonly InboxFixtureInstallation[] = [
   {
     id: 7001,
@@ -34,7 +36,7 @@ export const INBOX_INSTALLATIONS: readonly InboxFixtureInstallation[] = [
   {
     id: 7002,
     account: "halden",
-    repos: [{ id: 424245, slug: "halden/ledger" }],
+    repos: [REVIEW_REPO],
   },
 ];
 
@@ -81,6 +83,16 @@ export const MEDIA_DESCRIPTION = `![Before](${MEDIA_SOURCE}/before.png)\n\n![Aft
 export const MEDIA_SUMMARY =
   "The review now shows product changes and intent findings in separate sections. Reviewers can compare the previous behaviour with the new behaviour and inspect the evidence for each claim. The first screenshot shows the previous section headings. The second shows how each finding now sits next to its evidence. Both examples use the same pull request.";
 
+export const REVIEW_PULL = {
+  installationId: 7002,
+  repoId: REVIEW_REPO.id,
+  prNumber: 106,
+  title: "Let operators pause a payout batch",
+  state: InboxSeedStates.YOURS,
+  updatedMinutesAgo: 420,
+  createdDaysAgo: 3,
+} as const satisfies InboxFixtureRow;
+
 export const INBOX_ROWS: readonly InboxFixtureRow[] = [
   {
     installationId: 7001,
@@ -119,15 +131,7 @@ export const INBOX_ROWS: readonly InboxFixtureRow[] = [
     updatedMinutesAgo: 340,
     createdDaysAgo: 14,
   },
-  {
-    installationId: 7002,
-    repoId: 424245,
-    prNumber: 106,
-    title: "Let operators pause a payout batch",
-    state: InboxSeedStates.YOURS,
-    updatedMinutesAgo: 420,
-    createdDaysAgo: 3,
-  },
+  REVIEW_PULL,
   {
     installationId: 7001,
     repoId: 424243,

@@ -76,7 +76,10 @@ const PENDING_REVIEW: FakeReview = {
   state: "PENDING",
   body: "",
   authorId: AUTHOR_ID,
-  commentCount: 2,
+  comments: [
+    { path: "src/a.ts", body: "why" },
+    { path: "src/b.ts", body: "rename" },
+  ],
 };
 
 const PUBLISHED_REVIEW: FakeReview = {

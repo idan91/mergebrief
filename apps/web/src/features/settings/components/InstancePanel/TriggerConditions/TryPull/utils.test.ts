@@ -124,7 +124,7 @@ describe("findTrialBlock", () => {
       {
         names: {
           ...EMPTY_DRAFT.values.names,
-          [TriggerConditionKinds.LABELS]: names,
+          [TriggerConditionKinds.LABELS]: { include: names, exclude: [] },
         },
       },
     );

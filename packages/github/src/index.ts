@@ -177,8 +177,12 @@ export {
 export type {
   HookDelivery,
   HookDeliveryPage,
+  UnreadableDelivery,
 } from "./operations/hook-deliveries";
-export { readInstallationPresence } from "./operations/installation";
+export {
+  readInstallationPresence,
+  verifyRepositoryInstallation,
+} from "./operations/installation";
 // The accounts the App is installed on, on the App's own JWT.
 export { listAppInstallationAccounts } from "./operations/app-installations";
 export type { AppInstallationAccount } from "./operations/app-installations";
@@ -249,7 +253,7 @@ export type {
   ReviewSubjectType,
 } from "./operations/review-thread";
 export {
-  countPendingReviewComments,
+  listPendingReviewComments,
   hasPullRequestReviewPublished,
   findPendingPullRequestReview,
   deletePendingPullRequestReview,
@@ -260,6 +264,7 @@ export type {
   DeletePendingPullRequestReviewInput,
   ListReviewsByAuthorInput,
   AuthoredReview,
+  PendingReviewComment,
 } from "./operations/review-pending";
 export { listReviewCommentsSince } from "./operations/review-comment-list";
 export type {
