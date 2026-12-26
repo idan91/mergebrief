@@ -40,10 +40,19 @@ function buildReviewerReads(
   { own }: ReviewerRunners,
 ): ReviewerReads {
   return {
-    async fetchRepoTree(ref) {
+    async fetchRepoTree(ref, requestSignal) {
       const context = "fetch repo tree";
       const read = (signal: AbortSignal) =>
-        own((octokit) => fetchRepoTree(octokit, repo, ref, signal), context);
+        own(
+          (octokit) =>
+            fetchRepoTree(
+              octokit,
+              repo,
+              ref,
+              requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
+            ),
+          context,
+        );
       try {
         return await runWithinDeadline(read, TREE_TIMEOUT_MS);
       } catch (error) {

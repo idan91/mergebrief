@@ -3,6 +3,10 @@ import type en from "./locales/en.json";
 
 export type Catalog = typeof en & {
   combined: (typeof en)["combined"] & {
+    related: (typeof en)["combined"]["related"] & {
+      change: "{{symbol}} changed from {{from}} to {{to}} in {{path}}.";
+      use: "Unchanged caller · {{path}}:{{line}}";
+    };
     explanation: (typeof en)["combined"]["explanation"] & {
       count_one: "{{count}} featured outcome";
       count_other: "{{count}} featured outcomes";

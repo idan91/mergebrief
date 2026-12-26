@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./artifact": "./src/artifact/index.ts",
+    "./combined-callers": "./src/combined/callers/index.ts",
     "./combined-policy": "./src/combined/policy/index.ts",
     "./combined-evidence": "./src/combined/evidence/index.ts",
     "./combined-answer": "./src/combined/answer/index.ts",

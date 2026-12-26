@@ -4,6 +4,17 @@
     "nameSeparator": ","
   },
   "combined": {
+    "related": {
+      "title": "Related code",
+      "loading": "Checking related code…",
+      "unavailable": "Related code is unavailable.",
+      "unverified": "Some uses could not be verified against both revisions.",
+      "unsupported": "Only direct TypeScript imports of numeric constants can be checked.",
+      "truncated": "Only part of the repository was checked.",
+      "ambiguous": "Some imports have more than one possible match.",
+      "change": "{{symbol}} changed from {{from}} to {{to}} in {{path}}.",
+      "use": "Unchanged caller · {{path}}:{{line}}"
+    },
     "explanation": {
       "count_one": "{{count}} featured outcome",
       "count_other": "{{count}} featured outcomes",

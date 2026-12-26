@@ -2,10 +2,12 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   ProductQueryIds,
   EXPECTED_VIEWER_HEADER,
+  type CombinedResult,
   ALLOWED_ID_PATTERN,
 } from "contract";
 import { request } from "@web/data/request";
 import {
+  buildRelatedCodeSchema,
   buildHistorySchema,
   buildEvidenceSchema,
   buildCombinedSchema,
@@ -137,6 +139,35 @@ export function buildCombinedEvidenceQueryOptions(
         ProductQueryIds.READ_COMBINED_EVIDENCE,
         { ...args, params: { ...args.params, resultId } },
         schema,
+      );
+    },
+  });
+}
+
+export function buildRelatedQueryOptions(
+  scope: CombinedScope,
+  result: CombinedResult,
+) {
+  return queryOptions({
+    queryKey: [
+      ProductQueryIds.READ_COMBINED_EVIDENCE,
+      scope,
+      result.id,
+      "related",
+    ],
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => {
+      const args = buildRead(scope, signal);
+      return request(
+        ProductQueryIds.READ_COMBINED_EVIDENCE,
+        {
+          ...args,
+          params: { ...args.params, resultId: result.id },
+          query: { ...args.query, related: "1" },
+        },
+        buildRelatedCodeSchema(scope, result),
       );
     },
   });

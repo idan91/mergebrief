@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Button, ButtonVariants } from "@web/components/Button";
 import type { CombinedView } from "../../types";
 import type { CombinedPanelProps } from "..";
+import { RelatedCodePanel } from "../../RelatedCode";
 import { useCombinedReaderFacade } from "./useCombinedReaderFacade";
 import styles from "./CombinedReader.module.scss";
 
@@ -43,6 +44,13 @@ export function CombinedReader(props: CombinedReaderProps) {
         <p role="status">{t("combined.history.missing")}</p>
       ) : null}
       {selected ? props.renderResult(selected) : null}
+      {selected?.current ? (
+        <RelatedCodePanel
+          key={`related-${selected.id}`}
+          scope={props.scope}
+          result={selected}
+        />
+      ) : null}
       {controls ? (
         <section
           className={styles["controls"]}

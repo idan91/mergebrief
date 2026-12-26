@@ -9,6 +9,7 @@ export interface PullRequestRef {
 }
 
 export interface CompareDiffRef {
+  readonly signal?: AbortSignal;
   readonly owner: string;
   readonly repo: string;
   /** The span endpoints, any two refs (SHAs/branches) GitHub can compare. */
