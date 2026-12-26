@@ -1,8 +1,6 @@
 // The pool against real backends: PGlite has one connection, no server to end
 // it and no network to drop it. Runs only against MERGEBRIEF_TEST_POSTGRES_URL: skipped locally when
 // unset, red under CI.
-import { once } from "node:events";
-import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,54 +16,15 @@ import {
   readTestPostgresUrl,
   waitUntil,
 } from "../src/testing";
+import { openFaultyLink } from "./faulty-link";
 
 const databaseUrl = readTestPostgresUrl(process.env);
 const POOL_APPLICATION = "idle-pool";
 const PAGE_READS = 10;
+const KEPT_CONNECTIONS = 3;
 const IDLE_TIMEOUT_MS = 180_000;
 const READER_PAUSE_MS = 120_000;
 const CLIENT_END_WAIT_MS = 5_000;
-const POSTGRES_PORT = 5432;
-
-interface DroppableLink {
-  readonly url: string;
-  /** Swallows everything the open connections send, and tells neither end. */
-  dropSilently(): void;
-  close(): void;
-}
-
-async function openDroppableLink(target: string): Promise<DroppableLink> {
-  const { hostname, port } = new URL(target);
-  const sockets = new Set<Socket>();
-  const server = createServer((near) => {
-    const far = connect(Number(port || POSTGRES_PORT), hostname);
-    near.pipe(far).pipe(near);
-    for (const socket of [near, far]) {
-      socket.on("error", () => undefined);
-      sockets.add(socket);
-    }
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address() as AddressInfo;
-  const url = new URL(target);
-  url.host = `127.0.0.1:${address.port}`;
-  return {
-    url: url.toString(),
-    dropSilently: () => {
-      for (const socket of sockets) {
-        socket.unpipe();
-        socket.resume();
-      }
-    },
-    close: () => {
-      server.close();
-      for (const socket of sockets) {
-        socket.destroy();
-      }
-    },
-  };
-}
 
 describe.skipIf(databaseUrl === undefined)("idle pool on real Postgres", () => {
   const url = databaseUrl ?? "";
@@ -114,16 +73,19 @@ describe.skipIf(databaseUrl === undefined)("idle pool on real Postgres", () => {
     await admin.client.end();
   });
 
-  it("serves the page after a pause on the connections it already holds", async () => {
+  it("serves the page after a pause on the three connections it kept", async () => {
     const handle = openPool({ idleTimeoutMs: IDLE_TIMEOUT_MS });
     await readPage(handle);
     const held = await listBackends();
 
     await vi.advanceTimersByTimeAsync(READER_PAUSE_MS);
+    await expect.poll(listBackends).toHaveLength(KEPT_CONNECTIONS);
+    const kept = await listBackends();
     await readPage(handle);
 
     expect(held).toHaveLength(PAGE_READS);
-    expect(await listBackends()).toEqual(held);
+    expect(held).toEqual(expect.arrayContaining(kept));
+    expect(await listBackends()).toEqual(expect.arrayContaining(kept));
   });
 
   it("lets every connection go once the idle time passes", async () => {
@@ -157,7 +119,7 @@ describe.skipIf(databaseUrl === undefined)("idle pool on real Postgres", () => {
   });
 
   it("serves the next page on new connections after the link drops silently", async () => {
-    const link = await openDroppableLink(url);
+    const link = await openFaultyLink(url);
     try {
       const handle = openPool({ idleTimeoutMs: IDLE_TIMEOUT_MS }, link.url);
       await readPage(handle);
@@ -169,7 +131,7 @@ describe.skipIf(databaseUrl === undefined)("idle pool on real Postgres", () => {
 
       const reopened = await listBackends();
       const fresh = reopened.filter((pid) => !held.includes(pid));
-      expect(fresh).toHaveLength(PAGE_READS);
+      expect(fresh).toHaveLength(PAGE_READS - KEPT_CONNECTIONS);
     } finally {
       link.close();
     }
