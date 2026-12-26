@@ -331,6 +331,7 @@ export class AnthropicGenerator implements Generator {
     } = { current: null };
     stream.on("streamEvent", (event) => {
       if (event.type === "message_start") {
+        req.onResponseStart?.();
         streamUsage.current = {
           input: event.message.usage.input_tokens,
           output: event.message.usage.output_tokens,
