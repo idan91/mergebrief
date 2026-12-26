@@ -71,7 +71,9 @@ async function openMyReview(page: Page) {
     .first()
     .click();
   const review = page.getByRole("region", { name: "My review" });
-  await expect(review.getByRole("group", { name: "New plan" })).toBeVisible();
+  await expect(
+    review.getByRole("button", { name: "New question" }),
+  ).toBeVisible();
   return review;
 }
 
@@ -178,7 +180,7 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     await page.setViewportSize(PHONE);
     const review = await openMyReview(page);
     const item = review.getByRole("group", {
-      name: plan.original.target.id,
+      name: TITLE_OUTCOME.title,
       exact: true,
     });
     await expect(
@@ -189,22 +191,30 @@ test("a reviewer saves a private plan from a current Combined outcome", async ({
     ).toBeVisible();
     await expectNoSeriousAxeViolations(page, testInfo, "Phone private plan");
     const enough = item.getByRole("button", { name: "Enough for now" });
-    const changed = await writePlan(enough, HttpMethods.PUT);
+    await item.getByRole("button", { name: "More plan actions" }).click();
+    const changed = await writePlan(
+      page.getByRole("menuitem", { name: "Enough for now" }),
+      HttpMethods.PUT,
+    );
     expect(await changed.json()).toMatchObject({
       plan: { id: plan.id, choice: "enough-for-now", original: plan.original },
     });
-    await expect(enough).toHaveAttribute("aria-pressed", "true");
+    await expect(enough).toBeVisible();
 
     await disableCombinedDisplay(page.request);
     await openMyReview(page);
     await checkDisabledDisplay(page);
-    await expect(item.getByText(/No verified match/)).toBeVisible();
-    await expect(enough).toHaveAttribute("aria-pressed", "true");
+    const unplaced = review.getByRole("group", {
+      name: plan.original.target.id,
+      exact: true,
+    });
+    await expect(unplaced.getByText(/No verified match/)).toBeVisible();
+    await unplaced.getByRole("button", { name: "Enough for now" }).click();
     await writePlan(
-      item.getByRole("button", { name: "Clear plan" }),
+      page.getByRole("menuitem", { name: "Clear plan" }),
       HttpMethods.DELETE,
     );
-    await expect(item).toHaveCount(0);
+    await expect(unplaced).toHaveCount(0);
     expect(await readFor(page.request, viewer, PLANS)).toEqual({ plans: [] });
   } finally {
     removeSavedCombined(id);

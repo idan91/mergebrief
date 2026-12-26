@@ -17,11 +17,38 @@ export function usePlanWrite(scope: PlanScope) {
   const { queryKey } = buildReviewPlansQueryOptions(scope);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState<{ id: string; copy: TranslationKey }>();
+  const [failed, setFailed] = useState<{
+    id: string | undefined;
+    copy: TranslationKey;
+  }>();
   const resetFailure = () => setFailed(undefined);
+
+  async function reload() {
+    if (busy.current) {
+      return undefined;
+    }
+    busy.current = true;
+    setPending(true);
+    await client.refetchQueries({ queryKey });
+    busy.current = false;
+    setPending(false);
+    const state = client.getQueryState(queryKey);
+    if (state?.status === "success") {
+      const recovered = state.data?.plans.find(
+        (plan) => plan.id === failed?.id,
+      );
+      // Only an interrupted create needs its original id if the reload beats the write.
+      if (recovered || failed?.id === undefined) {
+        resetFailure();
+      }
+      return recovered;
+    }
+    return undefined;
+  }
 
   async function apply(
     id: string,
+    creating: boolean,
     write: () => Promise<
       SessionWriteResult<PrivatePlan | ClearReviewPlanResponse>
     >,
@@ -37,7 +64,7 @@ export function usePlanWrite(scope: PlanScope) {
       busy.current = false;
       setPending(false);
       const failure = result.failure;
-      setFailed({ id, copy: failure.copy });
+      setFailed({ id: creating ? id : undefined, copy: failure.copy });
       if (failure.copy === "review.plans.unavailable") {
         void client.resetQueries({ queryKey });
       }
@@ -79,12 +106,12 @@ export function usePlanWrite(scope: PlanScope) {
     return true;
   }
   function save(id: string, body: SetReviewPlanBody) {
-    return apply(id, () => setReviewPlan(scope, id, body));
+    return apply(id, "target" in body, () => setReviewPlan(scope, id, body));
   }
   function clear(plan: PrivatePlan) {
-    return apply(plan.id, () =>
+    return apply(plan.id, false, () =>
       clearReviewPlan(scope, plan.id, { expectedVersion: plan.version }),
     );
   }
-  return { pending, failed, resetFailure, save, clear };
+  return { pending, failed, resetFailure, save, clear, reload };
 }

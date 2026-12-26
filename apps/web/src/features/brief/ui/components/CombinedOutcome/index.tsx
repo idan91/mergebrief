@@ -65,6 +65,7 @@ export function CombinedOutcomeView({
               {t("brief.outcome.gap", { count: gapCount })}
             </p>
           ) : null}
+          {planActions}
         </div>
         {showSupplement ? (
           <div>
@@ -91,7 +92,6 @@ export function CombinedOutcomeView({
         onToggle={onToggle}
         onOpenCode={onOpenCode}
       />
-      {planActions}
     </article>
   );
 }

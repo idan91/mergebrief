@@ -2,6 +2,7 @@
 // This is the ONE place env is read and real dependencies are wired, the
 // library modules stay env-INJECTED. A misconfigured worker must fail LOUDLY
 // at boot, never limp into draining jobs it cannot complete.
+import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import {
   createBuiltInContextProviders,
   JiraTransports,
@@ -367,9 +368,8 @@ async function main(): Promise<void> {
     // kill grace into a stuck job lock. helpers.job carries the attempt counts
     // the failure events read.
     taskList: buildTaskList({
-      // No live route attests an input ceiling and retry-free transport yet.
-      // A waiting job from a differently configured release must decline safely.
       consumeCombined: createCombinedConsumer({
+        route: OPENAI_COMBINED_ROUTE,
         handle,
         connections,
         fetch,

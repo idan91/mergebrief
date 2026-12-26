@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ReviewPlanStatuses, ReviewPlanTargetKinds } from "types/reviews";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { Button } from "@web/components/Button";
+import { Button, ButtonSizes } from "@web/components/Button";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Icon } from "@web/components/Icon";
@@ -108,10 +108,10 @@ export function MyReview({
       toggleId={toggleId}
       headingLevel={BarHeadingLevels.H2}
       title={
-        <>
+        <span className={styles["title"]}>
           <Icon name={IconNames.LIST_CHECKS} size={IconSizes.LG} />
           {t("review.plans.title")}
-        </>
+        </span>
       }
       summary={t("review.plans.private")}
       open={open}
@@ -134,20 +134,24 @@ export function MyReview({
                 {outside}
               </section>
             )}
-            {!readOnly ? (
-              <PlanForm
-                plans={query.data.plans}
-                key={viewerId}
-                groups={groups}
-                scope={scope}
-              />
-            ) : null}
           </>
         ) : null}
-        {open ? (
+        {!readOnly ? (
+          <PlanForm
+            plans={ready ? query.data.plans : undefined}
+            key={viewerId}
+            groups={groups}
+            scope={scope}
+          />
+        ) : null}
+        {open && query.isError ? (
           <Button
+            size={ButtonSizes.SM}
             disabled={query.isFetching}
-            onClick={() => void query.refetch()}
+            onClick={() => {
+              document.getElementById(toggleId)?.focus();
+              void query.refetch();
+            }}
           >
             {t("review.plans.reload")}
           </Button>

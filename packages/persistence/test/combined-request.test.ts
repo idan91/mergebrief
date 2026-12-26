@@ -226,3 +226,18 @@ it("reuses a retained result and never treats a purged one as available", async 
     value: { disposition: "queued" },
   });
 });
+
+it("replaces a stranded count only on fresh confirmation after expiry", async () => {
+  const { request, requests } = await seedCombinedRequest(shared.handle);
+  const first = requireReceipt(await requests.request(request));
+  await shared.harness.raw(
+    `update combined_attempt set run_id=gen_random_uuid(),
+      inputs=jsonb_set(inputs::jsonb,'{expiresAt}','"2001-01-01T00:00:00.000Z"')::text
+      where id=$1`,
+    [String(first.id)],
+  );
+  const next = requireReceipt(await requests.request(request));
+  expect(next.disposition).toBe("queued");
+  expect(next.id).not.toBe(first.id);
+  expect(await requests.read(first.id)).toMatchObject({ state: "failed" });
+});

@@ -12,6 +12,7 @@ export interface CombinedPanelProps {
   scope: CombinedScope;
   resultId?: string | undefined;
   readOnly?: boolean;
+  operator?: boolean;
   announce: (message: string) => void;
   renderResult: (result: CombinedResult) => ReactNode;
 }
@@ -21,10 +22,19 @@ export function CombinedPanel({
   announce,
   resultId,
   readOnly = false,
+  operator = false,
 }: CombinedPanelProps) {
   const { t } = useTranslation();
   const query = useQuery(buildCombinedQueryOptions(scope));
   const view = query.isSuccess ? query.data : undefined;
+  const disabled = view?.state === CombinedViewStates.DISABLED && !view.enabled;
+  if (operator && disabled && !resultId) {
+    return (
+      <div className={styles["panel"]}>
+        <p role="status">{t("combined.reason.operatorDisabled")}</p>
+      </div>
+    );
+  }
   if (
     !view?.enabled ||
     view.state === CombinedViewStates.DISABLED ||

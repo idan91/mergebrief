@@ -98,6 +98,29 @@ async function openReview(
   return { review, request, view };
 }
 
+it("shows saved work first and keeps a private draft when folded", async () => {
+  const { review } = await openReview(() => Response.json({ plans: [saved] }));
+  await review.findByText("Failed refreshes");
+  expect(review.queryByRole("textbox")).toBeNull();
+  expect(review.queryByRole("button", { name: "Reload plans" })).toBeNull();
+  const add = review.getByRole("button", {
+    name: "New question",
+    expanded: false,
+  });
+  fireEvent.click(add);
+  expect(document.activeElement).toBe(review.getByRole("combobox"));
+  const text = "What happens on retry?";
+  fireEvent.change(review.getByRole("textbox"), { target: { value: text } });
+  fireEvent.click(review.getByRole("button", { name: "Hide question" }));
+  expect(document.activeElement).toBe(add);
+  expect(review.queryByRole("textbox")).toBeNull();
+  const toggle = review.getByRole("button", { name: /My review/ });
+  fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  fireEvent.click(await review.findByRole("button", { name: "New question" }));
+  expect(review.getByRole("textbox")).toBe(review.getByDisplayValue(text));
+});
+
 it("keeps the draft and outcome plan reads stable across scopes", async () => {
   const client = createViewerClient();
   const result = makeCombinedResult(target, "2026-12-20T12:00:00.000Z");
@@ -127,6 +150,7 @@ it("keeps the draft and outcome plan reads stable across scopes", async () => {
   await card.findByRole("button", { name: "Revisit" });
   fireEvent.click(screen.getByRole("button", { name: /My review/ }));
   const review = within(screen.getByRole("region", { name: "My review" }));
+  fireEvent.click(await review.findByRole("button", { name: "New question" }));
   const field = await review.findByRole("textbox");
   await waitFor(() =>
     expect(client.isFetching({ queryKey: ["review-plans"] })).toBe(0),
@@ -225,16 +249,23 @@ it.each([true, false])(
         },
       });
     });
+    fireEvent.click(
+      await review.findByRole("button", { name: "New question" }),
+    );
     const question = await review.findByRole("textbox", {
       name: "Question (optional)",
     });
     fireEvent.change(review.getByRole("combobox"), { target: { value: "g1" } });
     fireEvent.change(question, { target: { value: "Keyboard selection" } });
-    const add = review.getByRole("group", { name: "New plan" });
-    fireEvent.click(
-      within(add).getByRole("button", { name: "Enough for now" }),
-    );
+    const add = review.getByRole("group", { name: "New question" });
+    const save = within(add).getByRole("button", { name: "Enough for now" });
+    save.focus();
+    fireEvent.click(save);
     await review.findByText("Keyboard selection");
+    expect(review.queryByRole("textbox")).toBeNull();
+    expect(document.activeElement).toBe(
+      review.getByRole("button", { name: "New question" }),
+    );
     expect(review.getByText("Failed refreshes")).toBeTruthy();
     for (const [, init] of request.mock.calls) {
       expect(new Headers(init.headers).get("mergebrief-expected-viewer")).toBe(
@@ -275,18 +306,25 @@ it("changes and clears only the selected question at its saved version", async (
   });
   const item = await review.findByRole("group", { name: "Failed refreshes" });
   const row = within(item);
+  fireEvent.click(review.getByRole("button", { name: "New question" }));
+  const draft = "Check retry after a timeout";
+  fireEvent.change(review.getByRole("textbox"), { target: { value: draft } });
   expect(
     row.getByRole("button", { name: "Revisit", pressed: true }),
   ).toBeTruthy();
-  fireEvent.click(row.getByRole("button", { name: "Enough for now" }));
-  await row.findByRole("button", { name: "Enough for now", pressed: true });
-  const clear = row.getByRole("button", { name: "Clear plan" });
+  fireEvent.click(row.getByRole("button", { name: "More plan actions" }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Enough for now" }),
+  );
+  fireEvent.click(await row.findByRole("button", { name: "Enough for now" }));
+  const clear = await screen.findByRole("menuitem", { name: "Clear plan" });
   clear.focus();
   fireEvent.click(clear);
   await waitFor(() =>
     expect(review.queryByText("Failed refreshes")).toBeNull(),
   );
   expect(review.getByText("Keyboard selection")).toBeTruthy();
+  expect(review.getByDisplayValue(draft)).toBeTruthy();
   expect(document.activeElement).toBe(
     review.getByRole("button", { name: /My review/ }),
   );
@@ -349,7 +387,13 @@ it("keeps earlier decisions and unverified questions on their revision", async (
   expect(changedRow.getByText(/Polling enabled/)).toBeTruthy();
   expect(changedRow.getByText(/Enough for now on revision 1/)).toBeTruthy();
   expect(
-    changedRow.getByRole("button", { name: "Enough for now", pressed: false }),
+    changedRow.queryByRole("button", { name: "Enough for now" }),
+  ).toBeNull();
+  fireEvent.click(
+    changedRow.getByRole("button", { name: "More plan actions" }),
+  );
+  expect(
+    await screen.findByRole("menuitem", { name: "Enough for now" }),
   ).toBeTruthy();
   expect(
     changedRow.getByRole("button", { name: /Fix the cross-param leak/ }),
@@ -375,12 +419,17 @@ it("freezes writes across the brief after a revision conflict", async () => {
           { status: 409 },
         ),
   );
-  fireEvent.click(await review.findByRole("button", { name: "Clear plan" }));
+  fireEvent.click(
+    await review.findByRole("button", { name: "More plan actions" }),
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
   await waitFor(() =>
-    expect(review.queryByRole("group", { name: "New plan" })).toBeNull(),
+    expect(review.queryByRole("button", { name: "New question" })).toBeNull(),
   );
   expect(review.getByText("Failed refreshes")).toBeTruthy();
-  expect(review.queryByRole("button", { name: "Clear plan" })).toBeNull();
+  expect(
+    review.queryByRole("button", { name: "More plan actions" }),
+  ).toBeNull();
 });
 
 it("drops private data and closes the panel when the viewer changes", async () => {
@@ -411,7 +460,10 @@ it("drops previously saved text when the server revokes access", async () => {
       ? Response.json({ plans: [saved] })
       : new Response(null, { status: 403 }),
   );
-  const clear = await review.findByRole("button", { name: "Clear plan" });
+  fireEvent.click(
+    await review.findByRole("button", { name: "More plan actions" }),
+  );
+  const clear = await screen.findByRole("menuitem", { name: "Clear plan" });
   allowed = false;
   fireEvent.click(clear);
   await review.findByText(/Your plans are unavailable/);
@@ -424,21 +476,23 @@ it("keeps ordinary review available without the plans endpoint", async () => {
   );
   await review.findByText(/Your plans are unavailable/);
   expect(review.queryByRole("textbox")).toBeNull();
+  expect(review.getByRole("button", { name: "Reload plans" })).toBeTruthy();
   expect(
     screen.getByRole("button", { name: /Start read-through/ }),
   ).toBeTruthy();
 });
 
-it("recovers an interrupted save without creating a second plan", async () => {
+async function interruptSave(commit = true) {
   let id: string | undefined;
   const { review, request } = await openReview((url, init) => {
     if (init.method === "GET") {
-      const plans = id === undefined ? [] : [{ ...saved, id }];
+      const plans = id === undefined || !commit ? [] : [{ ...saved, id }];
       return Response.json({ plans });
     }
     id = url.slice(path.length + 1, -span.length);
     throw new Error("Connection closed");
   });
+  fireEvent.click(await review.findByRole("button", { name: "New question" }));
   const question = await review.findByRole("textbox");
   expect(question.getAttribute("maxlength")).toBe("2000");
   fireEvent.change(review.getByRole("combobox"), { target: { value: "g1" } });
@@ -446,10 +500,39 @@ it("recovers an interrupted save without creating a second plan", async () => {
   fireEvent.click(review.getByRole("button", { name: "Revisit" }));
   await review.findByText(/Couldn’t confirm/);
   expect(review.getByDisplayValue("Failed refreshes")).toBeTruthy();
+  return { review, request, question };
+}
+
+it("recovers an interrupted save without creating a second plan", async () => {
+  const { review, request } = await interruptSave();
   fireEvent.click(review.getByRole("button", { name: "Reload plans" }));
   await review.findByRole("group", { name: "Failed refreshes" });
-  expect(review.queryByDisplayValue("Failed refreshes")).toBeNull();
+  expect(review.queryByRole("textbox")).toBeNull();
+  expect(document.activeElement).toBe(
+    review.getByRole("button", { name: "New question" }),
+  );
+  expect(review.queryByRole("button", { name: "Reload plans" })).toBeNull();
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("keeps a draft edited after an interrupted save", async () => {
+  const { review, question } = await interruptSave();
+  fireEvent.change(review.getByRole("combobox"), { target: { value: "" } });
+  fireEvent.click(review.getByRole("button", { name: "Reload plans" }));
+  await review.findByRole("group", { name: "Failed refreshes" });
+  expect(review.getByDisplayValue("Failed refreshes")).toBe(question);
+  expect(review.queryByRole("button", { name: "Reload plans" })).toBeNull();
+});
+
+it("reuses the question id when reload beats an interrupted write", async () => {
+  const { review, request } = await interruptSave(false);
+  fireEvent.click(review.getByRole("button", { name: "Reload plans" }));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  const revisit = review.getByRole("button", { name: "Revisit" });
+  await waitFor(() => expect(revisit.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(revisit);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+  expect(request.mock.calls[3]?.[0]).toBe(request.mock.calls[1]?.[0]);
 });
 
 const PINS = {
@@ -537,7 +620,13 @@ it("saves the chosen outcome and changes it by version", async () => {
     expect(revisit.getAttribute("aria-pressed")).toBe("true"),
   );
   expect(writes).toEqual([{ target: original.target, choice: "revisit" }]);
-  fireEvent.click(card.getByRole("button", { name: "Enough for now" }));
+  expect(card.queryByRole("button", { name: "Enough for now" })).toBeNull();
+  const more = card.getByRole("button", { name: "More plan actions" });
+  fireEvent.click(more);
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Enough for now" }),
+  );
+  await waitFor(() => expect(document.activeElement).toBe(more));
   await waitFor(() =>
     expect(writes[1]).toEqual({
       expectedVersion: 1,
@@ -546,7 +635,12 @@ it("saves the chosen outcome and changes it by version", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: /My review/ }));
   const review = within(screen.getByRole("region", { name: "My review" }));
-  await review.findByText("Originally on revision 2 (base → head), 15:1");
+  const item = within(await review.findByRole("group", { name: "Refresh" }));
+  const revisionDetails = item.getByText("Revision 2");
+  fireEvent.click(revisionDetails);
+  expect(
+    item.getByText("Originally on revision 2 (base → head), 15:1"),
+  ).toBeTruthy();
   await waitFor(() =>
     expect(client.isFetching({ queryKey: ["review-plans"] })).toBe(0),
   );
@@ -556,4 +650,58 @@ it("saves the chosen outcome and changes it by version", async () => {
   expect(document.activeElement).toBe(
     card.getByRole("heading", { name: "Refresh" }),
   );
+});
+
+it("creates a fresh plan after a clear loses its reply", async () => {
+  const client = createViewerClient();
+  const result = makeCombinedResult(target, "2026-12-20T12:00:00.000Z");
+  const original = { ...placement, target: { kind: "outcome", id: "15:1" } };
+  const plan = { ...saved, original, lastVerified: original };
+  let cleared = false;
+  const creates: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("/combined?")) {
+      return Response.json({
+        state: "current",
+        enabled: true,
+        canRequest: false,
+        result,
+      });
+    }
+    if (!url.startsWith(path)) {
+      return new Response(null, { status: 404 });
+    }
+    if (init.method === "GET") {
+      return Response.json({ plans: cleared ? [] : [plan] });
+    }
+    if (init.method === "DELETE") {
+      cleared = true;
+      throw new Error("Lost clear response");
+    }
+    const id = url.slice(path.length + 1, -span.length);
+    creates.push(id);
+    return Response.json({ plan: { ...plan, id } });
+  });
+  await mountBriefView(
+    {
+      repoId: target.repoId,
+      combinedScope: { ...target, viewerId: "reader" },
+      writes: createSessionWrites(target),
+    },
+    { queryClient: client },
+  );
+  const card = within(await screen.findByRole("article", { name: "Refresh" }));
+  fireEvent.click(
+    await card.findByRole("button", { name: "More plan actions" }),
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Clear plan" }));
+  fireEvent.click(await card.findByRole("button", { name: "Reload plans" }));
+  const revisit = await card.findByRole("button", {
+    name: "Revisit",
+    pressed: false,
+  });
+  await waitFor(() => expect(revisit.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(revisit);
+  await waitFor(() => expect(creates).toHaveLength(1));
+  expect(creates[0]).not.toBe(plan.id);
 });

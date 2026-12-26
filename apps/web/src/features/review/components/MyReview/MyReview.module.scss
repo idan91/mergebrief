@@ -2,9 +2,17 @@
 @use "mixins";
 
 @layer components {
+  .title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
   .plans {
     display: grid;
-    gap: var(--space-5);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    max-inline-size: functions.to-rem(680px);
     color: var(--color-text-soft);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
@@ -20,18 +28,9 @@
     legend {
       color: var(--color-text-1);
       font-size: var(--font-size-3);
-      font-weight: 600;
-      margin-block-end: var(--space-3);
+      font-weight: 500;
+      margin-block-end: var(--space-2);
       padding: 0;
-    }
-
-    button {
-      max-inline-size: 100%;
-      white-space: normal;
-
-      @include mixins.for-phone {
-        min-block-size: functions.to-rem(44px);
-      }
     }
 
     > button {
@@ -39,14 +38,34 @@
     }
   }
 
+  .plans button,
+  .actions button {
+    gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: functions.to-rem(32px);
+    white-space: normal;
+    touch-action: manipulation;
+
+    @include mixins.for-phone {
+      min-block-size: functions.to-rem(44px);
+    }
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
   .actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+    font-size: var(--font-size-2);
+  }
 
-    [aria-pressed="true"] svg {
-      margin-inline-end: var(--space-2);
-    }
+  .plans .actions {
+    margin-block-start: 0;
   }
 }

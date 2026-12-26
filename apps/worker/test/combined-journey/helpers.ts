@@ -1,3 +1,4 @@
+import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import { randomBytes } from "node:crypto";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { COMBINED_SETTING_KEY } from "brief-core/combined-policy";
@@ -52,7 +53,7 @@ import {
   REPO,
   VIEWER_TOKEN,
 } from "../generate/helpers";
-import { policy, pull, route } from "./consts";
+import { policy, pull } from "./consts";
 
 const logger = new GraphileLogger(() => () => undefined);
 const reviewerId = makeReviewerId(42n);
@@ -194,7 +195,12 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
   const target = await seedTarget(handle);
   const { caller, connections } = await seedAccess(handle);
   const reader = makeReader();
-  const prepared = await prepareCombined(handle, target, reader, route);
+  const prepared = await prepareCombined(
+    handle,
+    target,
+    reader,
+    OPENAI_COMBINED_ROUTE,
+  );
   if (!prepared.ok) {
     throw new Error(prepared.error);
   }
@@ -211,18 +217,26 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
     return result.value;
   }
 
-  const fetch = vi.fn<typeof globalThis.fetch>(async () => makeResponse());
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+    url === "https://api.openai.com/v1/responses/input_tokens"
+      ? Response.json({ object: "response.input_tokens", input_tokens: 700 })
+      : makeResponse(),
+  );
+  const authorize = vi.fn(
+    async (): Promise<typeof reader | undefined> => reader,
+  );
   const makeConsumer = () =>
     createCombinedConsumer({
       handle,
-      route,
-      authorize: async () => reader,
+      route: OPENAI_COMBINED_ROUTE,
+      authorize,
       connections,
       fetch,
     });
   return {
     handle,
     request,
+    authorize,
     inputs,
     addDiscussion: () =>
       history.observeDiscussion(
@@ -234,7 +248,12 @@ async function seedJourney(handle: AppDatabase, connectionString: string) {
         })),
       ),
     async requestFresh() {
-      const fresh = await prepareCombined(handle, target, reader, route);
+      const fresh = await prepareCombined(
+        handle,
+        target,
+        reader,
+        OPENAI_COMBINED_ROUTE,
+      );
       if (!fresh.ok) {
         return fresh;
       }

@@ -24,6 +24,7 @@ export interface CombinedExplanationDeps {
   dispatch(
     id: string,
     inputs: CombinedInputs,
+    packet: string,
   ): Promise<Result<{ readonly runId: string }, unknown>>;
   validating(id: string, runId: string): Promise<boolean>;
   openConnection(

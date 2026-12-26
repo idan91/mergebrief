@@ -13,7 +13,10 @@ import {
   createGenerationProjection,
 } from "../src";
 import { seedCombinedRequest } from "./combined-fixtures";
-import { dispatchCombined } from "../src/stores/combined-dispatch";
+import {
+  claimCombinedMeasurement,
+  dispatchCombined,
+} from "../src/stores/combined-dispatch";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { readCombinedMeter } from "../src/stores/combined-dispatch/meter";
@@ -158,9 +161,15 @@ async function prepareDispatch(
 
 it("charges the last permitted run once across concurrent deliveries", async () => {
   const { row } = await prepareDispatch();
-  const send = () => dispatchCombined(shared.handle, row, transport);
+  const id = await claimCombinedMeasurement(shared.handle, row);
+  expect(id).toBeTypeOf("string");
+  expect(
+    await dispatchCombined(shared.handle, row, transport, randomUUID()),
+  ).toBeUndefined();
+  const send = () => dispatchCombined(shared.handle, row, transport, id);
   const results = await Promise.all([send(), send()]);
   expect(results.filter(Boolean)).toHaveLength(1);
+  expect(await claimCombinedMeasurement(shared.handle, row)).toBeUndefined();
   expect((await readCombinedMeter(shared.handle, target)).instance).toEqual(
     allowance,
   );
@@ -179,7 +188,12 @@ it.each([
 ])("refuses dispatch without charging after %s", async (change) => {
   const { row } = await prepareDispatch();
   await shared.harness.raw(change);
-  expect(await dispatchCombined(shared.handle, row, transport)).toBeUndefined();
+  const stillEligible = change === "delete from generation";
+  const id = await claimCombinedMeasurement(shared.handle, row);
+  expect(Boolean(id)).toBe(stillEligible);
+  expect(
+    await dispatchCombined(shared.handle, row, transport, id),
+  ).toBeUndefined();
   expect((await readCombinedMeter(shared.handle, target)).instance).toEqual(
     none,
   );

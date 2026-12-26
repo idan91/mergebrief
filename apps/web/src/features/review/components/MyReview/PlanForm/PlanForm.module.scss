@@ -4,6 +4,8 @@
 @layer components {
   .form {
     display: grid;
+    max-inline-size: functions.to-rem(560px);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
 
     label {

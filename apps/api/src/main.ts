@@ -2,6 +2,7 @@
 // the ONE place env is read and real dependencies are wired; every module
 // below stays env-INJECTED. A misconfigured API must fail LOUDLY at boot
 // rather than serve a half-wired surface.
+import { OPENAI_COMBINED_ROUTE } from "generators/combined-body";
 import { serve, type ServerType } from "@hono/node-server";
 import { listRunnableProviders } from "generators/generator-settings";
 import {
@@ -133,6 +134,7 @@ async function main(): Promise<void> {
     }),
   });
   const app = createApp({
+    combinedRoute: OPENAI_COMBINED_ROUTE,
     handle,
     webhookSecret: boot.github.webhookSecret,
     logger,

@@ -1,0 +1,16 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .menu[role="menu"] {
+    min-inline-size: min(functions.to-rem(168px), 90vw);
+    max-inline-size: 90vw;
+    overflow-wrap: anywhere;
+
+    button {
+      @include mixins.for-phone {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+  }
+}

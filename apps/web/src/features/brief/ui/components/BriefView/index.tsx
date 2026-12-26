@@ -1,4 +1,4 @@
-import { useViewerId } from "@web/features/account";
+import { useViewerId, useViewerOperator } from "@web/features/account";
 import { Activity, memo, useMemo, useState } from "react";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
@@ -183,6 +183,7 @@ function BriefViewContent(props: BriefViewProps) {
     riskAttrCycle,
   } = useBriefViewFacade(props);
 
+  const operator = useViewerOperator();
   const combinedScope = pr?.combinedScope;
   // The provider memoizes on this identity, so it has to be stable itself.
   const chunkSizes = useMemo(() => {
@@ -460,6 +461,7 @@ function BriefViewContent(props: BriefViewProps) {
                       {storyPaneMounted && combinedScope ? (
                         <div hidden={!regions.overview}>
                           <CombinedPanel
+                            operator={operator}
                             readOnly={pr?.combinedReadOnly === true}
                             announce={announce}
                             scope={combinedScope}

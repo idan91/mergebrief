@@ -1,10 +1,12 @@
 import {
+  checkCombinedInput,
   CombinedDispatches,
   CombinedFailureReasons,
 } from "generators/combined";
 import { RepoFileKinds } from "github";
 import {
   canReadCombinedJob,
+  claimCombinedMeasurement,
   CombinedCompletionReasons,
   createCombinedRequests,
   dispatchCombined,
@@ -57,7 +59,11 @@ function completion(
   return { ...stamp, state, reason };
 }
 
-async function openConnection(options: ConsumerOptions, id: string) {
+async function openConnection(
+  options: ConsumerOptions,
+  id: string,
+  guardOutput = true,
+) {
   const { opened, unopenable } = await options.connections.read();
   const active = opened.find(
     (row) =>
@@ -68,10 +74,12 @@ async function openConnection(options: ConsumerOptions, id: string) {
   if (!active || unopenable.length) {
     return refused;
   }
-  const secrets = opened.flatMap((row) =>
-    buildOutputSecrets(row.type, row.secret),
-  );
-  secrets.push(...(options.secrets ?? []));
+  const secrets = guardOutput
+    ? opened.flatMap((row) => buildOutputSecrets(row.type, row.secret))
+    : [];
+  if (guardOutput) {
+    secrets.push(...(options.secrets ?? []));
+  }
   return {
     ok: true,
     value: {
@@ -112,6 +120,23 @@ function bindAttempt(
   const { handle, route } = options;
   const { inputs, prNumber, repoId } = request;
   let reader: CombinedReader | undefined;
+  let measurementId: string | undefined;
+  async function checkAccess() {
+    reader = await readAccess(options, request);
+    if (!reader) {
+      return refused;
+    }
+    const live = await reader.fetchPullRequest(prNumber);
+    if (!live.ok || live.value.repoId !== repoId) {
+      return refused;
+    }
+    const current =
+      live.value.baseSha === inputs.baseSha &&
+      live.value.headSha === inputs.headSha &&
+      live.value.state === PrStates.OPEN;
+    return { ok: true, value: { current } } as const;
+  }
+
   return {
     signal,
     fetch: options.fetch,
@@ -131,26 +156,38 @@ function bindAttempt(
       };
       return prepareCombined(handle, target, reader, route);
     },
-    async checkAccess() {
-      reader = await readAccess(options, request);
-      if (!reader) {
-        return refused;
-      }
-      const live = await reader.fetchPullRequest(prNumber);
-      if (!live.ok || live.value.repoId !== repoId) {
-        return refused;
-      }
-      const current =
-        live.value.baseSha === inputs.baseSha &&
-        live.value.headSha === inputs.headSha &&
-        live.value.state === PrStates.OPEN;
-      return { ok: true, value: { current } };
-    },
-    async dispatch() {
+    checkAccess,
+    async dispatch(_id, quoted, packet) {
       if (!route) {
         return refused;
       }
-      const runId = await dispatchCombined(handle, request, route.transport);
+      const opened = await openConnection(options, quoted.connectionId, false);
+      if (!opened.ok) {
+        return refused;
+      }
+      measurementId = await claimCombinedMeasurement(handle, request);
+      if (!measurementId) {
+        return refused;
+      }
+      const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
+      const count = { packet, inputTokens, maxOutputTokens, timeoutMs };
+      const measured = await checkCombinedInput(
+        signal ? { ...count, signal } : count,
+        { connection: opened.value, fetch: options.fetch },
+      );
+      if (!measured || signal?.aborted) {
+        return refused;
+      }
+      const access = await checkAccess().catch(() => refused);
+      if (!access.ok || !access.value.current || signal?.aborted) {
+        return refused;
+      }
+      const runId = await dispatchCombined(
+        handle,
+        request,
+        route.transport,
+        measurementId,
+      );
       return runId ? { ok: true, value: { runId } } : refused;
     },
     validating: (_id, runId) => markCombinedValidating(handle, request, runId),
@@ -179,10 +216,15 @@ function bindAttempt(
         reason === CombinedStops.SUPERSEDED
           ? CombinedCompletionReasons.STALE
           : CombinedCompletionReasons.UNAVAILABLE;
-      await finishCombined(handle, request, {
-        state: CombinedAttemptStates.FAILED,
-        reason: failure,
-      });
+      await finishCombined(
+        handle,
+        request,
+        {
+          state: CombinedAttemptStates.FAILED,
+          reason: failure,
+        },
+        measurementId,
+      );
     },
   };
 }

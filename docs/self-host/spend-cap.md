@@ -85,17 +85,23 @@ The count is exact across slots and worker processes: every start takes one inst
 
 A Combined explanation is an optional shared reading of one stored Brief. A push, a page view and an estimate do not start a run. Ordinary Brief generation can continue with Combined disabled.
 
-**Availability in this build.** The API and worker have no production route configured for Combined. The integration requires a verified OpenAI Connection, a bound on request framing and an enforceable input limit for the frozen model. An ordinary generator key or a policy save alone cannot enable it. Keep new requests off until both processes support the same verified route and the [upgrade checks](./upgrade.md#roll-out-combined-in-stages) pass.
+### What leaves the instance
+
+The API estimates a conservative input allowance locally from the complete serialized request in UTF-8 bytes. Opening a Brief or checking cost sends nothing to OpenAI. After a reviewer confirms, the worker sends the frozen instructions and complete numbered comparison to the [OpenAI input count endpoint](https://developers.openai.com/api/docs/guides/token-counting). If the count is missing, invalid or above the allowance, the worker stops without reserving a Started run. A waiting attempt claims the count once. The worker checks GitHub access, revision and limits again before reserving one generation. If a worker exits during counting, a fresh confirmation after the original quote expires can replace the waiting attempt. It cannot replace a dispatched attempt. Only then can it send the same input to the Responses API. Neither request retries automatically.
+
+Both processes use [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) at medium reasoning effort. The route caps the input allowance at 272,000 tokens to stay within the standard pricing tier. It allows up to 128,000 output tokens including reasoning, 400,000 total tokens and five minutes for generation. The count has its own deadline of at most 15 seconds. Lower Operator limits apply.
+
+Use a verified OpenAI Connection for `https://api.openai.com` with access to this model. The ordinary Brief can keep using its existing provider. A Claude Code or Codex sign-in cannot authorize this API request. Complete the [upgrade checks](./upgrade.md#roll-out-combined-in-stages) before permitting requests.
 
 ### Set limits before permitting requests
 
 1. As an Operator, open **Settings → Instance → Generation → Combined**. An absent policy starts with display and requests off. List permitted repository IDs. Repository limits can tighten instance limits. Remove a repository to withdraw access through that policy.
 2. Start with **Show saved answers** only. **Allow initial requests** and **Allow update requests** are separate. Updates still require a deliberate request. Turning off display blocks both kinds of request. Saving uses the current Instance settings revision and the host passphrase when required. Reload after a conflict.
 3. Set per-request input, output, total token and timeout ceilings. Reserve space for both the answer and reasoning. Reported output already includes reasoning. The complete comparison and request must fit. An incomplete or oversized comparison cannot be shortened to fit.
-4. Enter input and output prices in millionths of a currency unit per million tokens. Use the same currency for the cost budgets. An explicitly allowed unpriced subscription has unknown cost. Keep that option off if you require a known price.
+4. Enter input and output prices in millionths of a currency unit per million tokens. Use the same currency for the cost budgets. The OpenAI API route requires both prices even if the policy permits unpriced subscriptions.
 5. Check runs, tokens and cost for the instance, each repository, each caller, each pull request and each provider per UTC day. A zero allowance blocks that resource. Leave room for ordinary generation. A displayed estimate does not reserve capacity.
 
-The API binds a quote to the requester, credential, revision and prepared inputs for five minutes. Restarting an API process or routing the confirmation to a different process can invalidate the quote. Refresh the estimate and check it again. Concurrent matching requests can join one attempt or reuse a permitted result. A running attempt reserves capacity before contacting the provider. A timeout can cost money even if no answer appears.
+The API binds a quote to the requester, credential, revision and prepared inputs for five minutes. Restarting an API process or routing the confirmation to a different process can invalidate the quote. Refresh the estimate and check it again. Concurrent matching requests can join one attempt or reuse a permitted result. A running attempt reserves capacity before the generation request. A timeout can cost money even if no answer appears.
 
 ### Observe and stop
 

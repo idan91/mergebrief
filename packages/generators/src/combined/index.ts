@@ -13,6 +13,7 @@ import {
 } from "./types";
 import { failAttempt } from "./utils";
 
+export { checkCombinedInput } from "./input";
 export {
   CombinedDispatches,
   CombinedFailureReasons,

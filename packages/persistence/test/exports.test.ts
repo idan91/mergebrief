@@ -60,6 +60,7 @@ const ROOT_EXPORTS = [
   "UncoveredWorks",
   "auditRetentionSchema",
   "canReadCombinedJob",
+  "claimCombinedMeasurement",
   "closeDb",
   "compareSemver",
   "createArtifactStore",
