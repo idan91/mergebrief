@@ -11,6 +11,7 @@ import { useMentionSuggestions } from "@web/features/conversation/hooks";
 import type { MentionSource } from "@web/features/conversation/types";
 import { useReviewActions } from "../../session/flow/provider";
 import { reviewOutcomeLabel } from "../../utils/state";
+import { SavedReminder } from "./SavedReminder";
 import { SubmitButton } from "./SubmitButton";
 import { SubmitStatusLines } from "./SubmitStatusLines";
 import type { SubmitAffordance, SubmitStatus } from "./types";
@@ -164,7 +165,12 @@ export function VerdictView({
         ) : null}
       </div>
       <Modal.Footer
-        reason={<SubmitStatusLines reasonShown={reasonShown} status={status} />}
+        reason={
+          <>
+            <SavedReminder close={close} />
+            <SubmitStatusLines reasonShown={reasonShown} status={status} />
+          </>
+        }
       >
         <div className={styles["verdictActions"]}>
           <Button

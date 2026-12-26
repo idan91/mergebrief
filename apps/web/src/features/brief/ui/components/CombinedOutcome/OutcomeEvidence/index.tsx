@@ -16,7 +16,7 @@ import styles from "./OutcomeEvidence.module.scss";
 export interface OutcomeEvidenceProps {
   headingId: string;
   warnings?: ReactNode;
-  planActions?: ReactNode;
+  save?: ReactNode;
   outcome: CombinedOutcome;
   expanded: boolean;
   onToggle: () => void;
@@ -61,7 +61,6 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
       />
     )),
   ];
-  const lastLink = links.pop();
 
   return (
     <div className={styles["evidence"]}>
@@ -83,11 +82,8 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
           {toggleLabel}
         </Button>
         {links}
-        <span className={styles["tail"]}>
-          {lastLink}
-          {props.warnings}
-          {props.planActions}
-        </span>
+        {props.warnings}
+        {props.save}
       </div>
       <p className={styles["note"]} role="status">
         {missedNote}

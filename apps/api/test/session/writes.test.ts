@@ -279,6 +279,7 @@ describe("the Review Session writes", () => {
     expect(edit.status).toBe(200);
     const stale = await write("DELETE", item, "head-1", { expectedVersion: 1 });
     expect(stale.status).toBe(409);
+    expect(await readWireCode(stale)).toBe("saved-item-changed");
     const cleared = await write("DELETE", item, "head-1", {
       expectedVersion: 2,
     });

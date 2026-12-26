@@ -39,6 +39,7 @@ export const ApiErrorCodes = {
   DRAFT_ANCHOR_ORPHANED: "draft-anchor-orphaned",
   DRAFT_LIMIT_REACHED: "draft-limit-reached",
   SESSION_RECORD_LIMIT_REACHED: "session-record-limit-reached",
+  SAVED_ITEM_CHANGED: "saved-item-changed",
   DRAFT_PUBLISH_PENDING: "draft-publish-pending",
   DRAFT_PUBLISH_IN_DOUBT: "draft-publish-in-doubt",
   ATTACHMENT_LIMIT_REACHED: "attachment-limit-reached",
@@ -151,6 +152,7 @@ export const ApiErrorStatusByCode = {
   [ApiErrorCodes.DRAFT_ANCHOR_ORPHANED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DRAFT_LIMIT_REACHED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.SESSION_RECORD_LIMIT_REACHED]: HttpStatuses.CONFLICT,
+  [ApiErrorCodes.SAVED_ITEM_CHANGED]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DRAFT_PUBLISH_PENDING]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]: HttpStatuses.CONFLICT,
   [ApiErrorCodes.ATTACHMENT_LIMIT_REACHED]: HttpStatuses.TOO_MANY_REQUESTS,
@@ -247,6 +249,8 @@ export const ApiErrorEnglishByCode = {
     "this review already holds as many unposted comments as it can carry",
   [ApiErrorCodes.SESSION_RECORD_LIMIT_REACHED]:
     "this review already holds a record for every item in the brief",
+  [ApiErrorCodes.SAVED_ITEM_CHANGED]:
+    "this saved item changed since it was read",
   [ApiErrorCodes.DRAFT_PUBLISH_PENDING]:
     "this comment is being posted to github",
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]:

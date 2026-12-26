@@ -1,10 +1,11 @@
 import { Trans, useTranslation } from "react-i18next";
 import { memo } from "react";
+import { ReviewPlanTargetKinds } from "types/reviews";
 
 import { Button } from "@web/components/Button";
+import { SaveForLater } from "@web/features/review";
 import { ChunkStrip } from "../../../ChunkStrip";
 import { GroupCardHead } from "../GroupCardHead";
-import { GroupMenu } from "../GroupMenu";
 import { SinceMarker } from "../SinceMarker";
 import styles from "../GroupCard.module.scss";
 import { deriveGroupHeadingId } from "../../../utils";
@@ -33,7 +34,6 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
   sinceChangedFileCount,
   sinceBaselineShortSha,
   openComparison,
-  askQuestion,
 }: AttributedGroupCardProps) {
   const { t } = useTranslation();
   const {
@@ -69,13 +69,13 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
         openComparison={openComparison}
       />
     );
-  const menu = askQuestion ? (
-    <GroupMenu
-      groupId={group.id}
-      headingId={headingId}
-      askQuestion={askQuestion}
+  const save = (
+    <SaveForLater
+      className={styles["save"]}
+      target={{ kind: ReviewPlanTargetKinds.QUESTION, id: group.id }}
+      title={group.group.title}
     />
-  ) : undefined;
+  );
 
   return (
     <article
@@ -90,7 +90,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
           group={group}
           headingId={headingId}
           isReclassified={isReclassified}
-          menu={menu}
+          save={save}
           sinceMarker={sinceMarker}
           total={model.groups.length}
         >

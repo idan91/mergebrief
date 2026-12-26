@@ -25,6 +25,7 @@ import {
   type RefObject,
 } from "react";
 
+import { useCommittedRef } from "../../hooks/useCommittedRef";
 import {
   readNumericCssVar,
   STICKY_STACK_HEIGHT_VAR,
@@ -51,6 +52,8 @@ export interface PopoverOptions {
   focusOnOpen?: PopoverFocusTarget | undefined;
   /** Fires once per opening, whatever opened it: click, Enter, or an arrow key. */
   onOpen?: (() => void) | undefined;
+  /** Fires once per closing, whatever closed it. */
+  onClose?: (() => void) | undefined;
   /** The box the panel is placed against, when not the trigger's: a split button's whole edge. */
   anchor?: RefObject<Element | null> | undefined;
 }
@@ -143,9 +146,11 @@ export function usePopover({
   portal = true,
   focusOnOpen = PopoverFocusTargets.TRIGGER,
   onOpen,
+  onClose,
   anchor,
 }: PopoverOptions): PopoverState {
   const [open, setOpen] = useState(false);
+  const latestOnClose = useCommittedRef(onClose);
   const fallbackId = useId();
   const {
     refs,
@@ -161,6 +166,8 @@ export function usePopover({
       setOpen(next);
       if (next) {
         onOpen?.();
+      } else {
+        onClose?.();
       }
       if (!next && reason === "escape-key") {
         reclaimFocus(refs.domReference.current, refs.floating);
@@ -222,6 +229,7 @@ export function usePopover({
       setOpen,
       close() {
         setOpen(false);
+        latestOnClose.current?.();
         focusElement(refs.domReference.current);
       },
       context,
@@ -249,6 +257,7 @@ export function usePopover({
       focusOnOpen,
       click,
       dismiss,
+      latestOnClose,
     ],
   );
 }

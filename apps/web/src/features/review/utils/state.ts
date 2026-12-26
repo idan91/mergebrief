@@ -49,13 +49,6 @@ export interface EvidenceTarget {
   label: string;
 }
 
-/** My review while open: at a new question about one change group, or at the list. */
-export interface PlanPanel {
-  /** Where focus returns on close. */
-  opener: HTMLElement;
-  groupId?: string;
-}
-
 export interface RiskEvidence {
   kind: DispositionEvidenceKind;
   commentId?: string;

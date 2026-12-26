@@ -18,8 +18,8 @@ export interface GroupCardHeadProps {
   headingId: string;
   /** The changed-since marker, when a checkpoint exists. */
   sinceMarker?: ReactNode;
-  /** The card's menu, at the end of the meta line. */
-  menu?: ReactNode;
+  /** The bookmark, at the end of the meta line. */
+  save?: ReactNode;
   dominant?: ChangeGroupCategory | undefined;
   isReclassified?: boolean;
   /** The card's own parts under the chips. */
@@ -32,19 +32,19 @@ export function GroupCardHead({
   total,
   headingId,
   sinceMarker,
-  menu,
+  save,
   dominant,
   isReclassified = false,
   children,
 }: GroupCardHeadProps) {
   const showsMeta =
-    hasLineTotal(group) || sinceMarker !== undefined || menu !== undefined;
+    hasLineTotal(group) || sinceMarker !== undefined || save !== undefined;
   const position = <GroupPosition group={group} total={total} card />;
   const meta = showsMeta ? (
     <div className={styles["meta"]} onFocusCapture={revealGroupMeta}>
       <GroupLineTotal className={styles["lines"]} group={group} />
       {sinceMarker}
-      {menu}
+      {save}
     </div>
   ) : undefined;
 

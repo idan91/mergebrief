@@ -1,6 +1,7 @@
 import { useViewerId } from "@web/features/account";
-import { Activity, memo, useCallback, useMemo, useState } from "react";
+import { Activity, memo, useMemo, useState } from "react";
 import type { CombinedResult } from "contract";
+import { ReviewPlanTargetKinds } from "types/reviews";
 
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import { ExpansionProvider } from "../../../model/expansion/useExpansion";
@@ -16,10 +17,11 @@ import { useHeldCardPosition } from "./reading/useHeldCardPosition";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { ConversationSection } from "@web/features/conversation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
-import { MyReview, SubmitModal, OutcomePlan } from "@web/features/review";
+import { SavedItems, SaveForLater, SubmitModal } from "@web/features/review";
 import {
   ReviewFlowProvider,
   ReviewSessionProvider,
+  SavedItemsProvider,
 } from "@web/features/review/session";
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
@@ -58,7 +60,6 @@ import { ConnectionNotice } from "@web/features/settings";
 import { BRIEF_SHORTCUT_SECTIONS } from "./consts";
 import { Sidebar } from "./Sidebar";
 import { StickyGroupTitle } from "./StickyGroupTitle";
-import type { AskQuestion } from "./StoryView/GroupCard/types";
 import { StoryView } from "./StoryView";
 import { CONTENT_START_ATTR, deriveChunkSizes } from "./utils";
 import { buildLineOwnersByFile } from "../../../model/utils/line-owner";
@@ -104,20 +105,25 @@ export function BriefView({
       session={review?.session}
       writes={review?.writes}
     >
-      <BriefViewContent
-        reading={reading}
-        address={address}
-        pr={pr}
-        review={review}
-        conversation={conversation}
-      />
+      <SavedItemsProvider
+        readOnly={review?.readOnly !== undefined}
+        revisionPending={address.revisionPending}
+        target={review?.writes?.planTarget}
+      >
+        <BriefViewContent
+          reading={reading}
+          address={address}
+          pr={pr}
+          review={review}
+          conversation={conversation}
+        />
+      </SavedItemsProvider>
     </ReviewSessionProvider>
   );
 }
 
 function BriefViewContent(props: BriefViewProps) {
   const { reading, pr, conversation } = props;
-  const viewerId = useViewerId();
   const { brief, briefId, model, fileRows, repoConfig, chunkLayout } = reading;
   const {
     t,
@@ -238,17 +244,6 @@ function BriefViewContent(props: BriefViewProps) {
     ? () => jumpToChunkFromSidebar(firstChunk.id, true)
     : undefined;
   const planTarget = props.review?.writes?.planTarget;
-  const { setPlanPanel } = flowStore.getState().actions;
-  const writeQuestion = useCallback<AskQuestion>(
-    (groupId, opener) => setPlanPanel({ opener, groupId }),
-    [setPlanPanel],
-  );
-  const canPlan =
-    planTarget !== undefined &&
-    viewerId !== undefined &&
-    !writesDisabled &&
-    !props.address.revisionPending;
-  const askQuestion = canPlan ? writeQuestion : undefined;
   const intentBar = brief.intentCheck ? (
     <IntentBar
       groupTitles={groupTitles}
@@ -293,19 +288,14 @@ function BriefViewContent(props: BriefViewProps) {
         />
       </RegionBoundary>
     ) : null;
-  const myReview =
-    planTarget !== undefined ? (
-      <MyReview
-        revisionPending={props.address.revisionPending}
-        outsideGroups={overlay.outsideGroups}
-        displayedResult={selectedResult}
-        key={briefId}
-        groups={brief.changeGroups}
-        target={planTarget}
-        readOnly={writesDisabled}
-        jumpToGroup={(groupId) => queueJumpFromChanges(groupId, true)}
-      />
-    ) : null;
+  const savedItems = (
+    <SavedItems
+      displayedResult={selectedResult}
+      groups={brief.changeGroups}
+      jumpToGroup={(groupId) => queueJumpFromChanges(groupId, true)}
+      key={briefId}
+    />
+  );
   const readThroughAvailable =
     overlay.compareState.view === "full" && session.chunkIds.length > 0;
   const toolbarFilter =
@@ -387,7 +377,7 @@ function BriefViewContent(props: BriefViewProps) {
                     <Header
                       toggleShortcuts={session.toggleShortcuts}
                       focusMode={session.focusMode}
-                      myReview={myReview}
+                      savedItems={savedItems}
                       largeTitle={largeTitle}
                       landscapeRow={landscapeRow}
                       brief={brief}
@@ -490,20 +480,16 @@ function BriefViewContent(props: BriefViewProps) {
                                 intentCheck={brief.intentCheck}
                                 onShowIntentCheck={showIntentBar}
                                 onDisplay={setDisplayed}
-                                renderPlan={(outcomeId) =>
-                                  planTarget &&
+                                renderSave={(outcomeId, headingId) =>
                                   result.current &&
-                                  !writesDisabled &&
-                                  !pr?.combinedReadOnly &&
-                                  planTarget.repoId === combinedScope.repoId &&
-                                  planTarget.prNumber ===
-                                    combinedScope.prNumber &&
-                                  planTarget.base === result.baseSha &&
+                                  planTarget?.base === result.baseSha &&
                                   planTarget.head === result.headSha ? (
-                                    <OutcomePlan
-                                      scope={combinedScope}
-                                      resultId={result.id}
-                                      outcomeId={outcomeId}
+                                    <SaveForLater
+                                      target={{
+                                        kind: ReviewPlanTargetKinds.OUTCOME,
+                                        id: `${result.id}:${outcomeId}`,
+                                      }}
+                                      headingId={headingId}
                                     />
                                   ) : null
                                 }
@@ -658,7 +644,6 @@ function BriefViewContent(props: BriefViewProps) {
                                 sidebar={sidebarLayout}
                                 cardTrack={cardTrack}
                                 openComparison={pr?.openComparison}
-                                askQuestion={askQuestion}
                                 sinceMarkers={sinceMarkers}
                                 openChunks={session.openChunks}
                                 addressedReviewComments={brief.reviewComments}

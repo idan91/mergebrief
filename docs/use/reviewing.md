@@ -101,11 +101,13 @@ Each change then has a short text and, where it helps, one line on how it works 
 
 An explanation covers the main changes, so search **This PR** in the sidebar for the rest. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
-### Keep a private plan
+### Save a change for later
 
-Open the **…** menu on an outcome and choose **Revisit** or **Enough for now**. For your own question, open the **…** menu on a change group and choose **Write a private question**. Once something is saved, **My review** appears in the header and lists it. Different questions can have different answers. Open the menu on an item to change its choice or **Clear plan**. If another tab changed it first, reload and check the saved choice.
+Click **Save for later** on a change in the explanation, or the bookmark on a change group. It is saved at once. Add a note in the box that opens if you want one, then press Enter or click away. Click the bookmark again to edit the note or choose **Remove**.
 
-After a push, compare the original question and evidence with the new revision. Check provisional matches and changed assumptions yourself. Work outside the comparison stays in **My review**. If display is switched off, a private choice can remain without the generated title. A plan neither marks code viewed nor resolves a Flag or discussion. Submit keeps it private.
+Once something is saved, a bookmark with a count shows in the header. Click it to see the list, then click a title to go to that change. Only you can see the list and your notes. **Submit** reminds you how many changes are saved and never posts them.
+
+Saved changes stay with you when new commits arrive. The list says when the code changed since you saved it, and when a change is not in the current version. Saving a change does not mark its code viewed, and does not resolve a flag or a discussion.
 
 ### Read the header
 
