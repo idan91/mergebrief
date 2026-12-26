@@ -64,11 +64,6 @@ const Rows = z
   .min(1)
   .max(EXPLANATION_LIMITS.ROWS);
 const Case = z.strictObject({ label: Text, before: Text, after: Text });
-const State = z.strictObject({
-  label: Text,
-  rows: Rows,
-  note: Text.exactOptional(),
-});
 const Step = z.strictObject({
   label: Text,
   detail: Text.exactOptional(),
@@ -96,11 +91,6 @@ const Visual = z.discriminatedUnion("kind", [
     kind: z.literal(ExplanationVisualKinds.RESULTS),
     caption: Text,
     rows: Rows,
-  }),
-  z.strictObject({
-    kind: z.literal(ExplanationVisualKinds.STATES),
-    caption: Text,
-    states: z.array(State).min(MIN_CHOICES).max(EXPLANATION_LIMITS.STATES),
   }),
   z.strictObject({
     kind: z.literal(ExplanationVisualKinds.STEPS),

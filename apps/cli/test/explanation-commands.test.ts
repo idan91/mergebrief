@@ -269,17 +269,6 @@ describe("Explanation for people", () => {
       "Limits\n  Upload → Refused\n  Read → Refused\n",
     ],
     [
-      "states",
-      {
-        kind: "states",
-        states: [
-          { label: "Over", rows: [row], note: "Try tomorrow" },
-          { label: "Under", rows: [{ ...row, result: "Saved" }] },
-        ],
-      },
-      "Limits\n  [Over]\n  Upload → Refused\n  Try tomorrow\n  [Under]\n  Upload → Saved\n",
-    ],
-    [
       "steps",
       {
         kind: "steps",
