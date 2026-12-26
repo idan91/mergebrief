@@ -20,6 +20,7 @@ import {
 import { pullRequest } from "../../schema/pull-request";
 import { ExplanationOrigins } from "../../types";
 import { readPublicReason } from "../explanation-completion/reasons";
+import { insertResult } from "../explanation-completion/result";
 import { ExplanationCompletionReasons } from "../explanation-completion/types";
 import type { HistoryTarget } from "../explanation-history/types";
 import { checkRequest, readSourceIds } from "./eligibility";
@@ -32,6 +33,7 @@ import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
 import { describeStoredRequest, readStoredRequest } from "./caller";
+import { copyEqualAnswer } from "./reuse";
 import { ExplanationInputsSchema, INPUT_VERSION } from "./schemas";
 import {
   ExplanationRequestErrors,
@@ -406,6 +408,15 @@ export async function enqueueRequest(
     return { ok: true, value: { ...existing, disposition } };
   }
 
+  const attributed = { ...request, sourceIds };
+  const copied = await copyEqualAnswer(tx, scope, attributed);
+  const start =
+    copied === undefined
+      ? { state: ExplanationAttemptStates.WAITING }
+      : {
+          state: ExplanationAttemptStates.COMPLETED,
+          completedAt: sql`clock_timestamp()`,
+        };
   const [row] = await tx
     .insert(explanationAttempt)
     .values({
@@ -413,12 +424,17 @@ export async function enqueueRequest(
       pullRequestId,
       briefId,
       requestKey,
-      state: ExplanationAttemptStates.WAITING,
+      ...start,
       ...describeStoredRequest(request, sourceIds),
     })
     .returning(statusColumns);
   if (!row) {
     throw new Error("Explanation attempt insert returned no row");
+  }
+  if (copied !== undefined) {
+    await insertResult(tx, scope, attributed, row.id, copied);
+    const disposition = ExplanationRequestDispositions.REUSED;
+    return { ok: true, value: { ...row, disposition } };
   }
   await addExplanationJob(tx, row.id, caller.origin, delaySeconds);
   return {
