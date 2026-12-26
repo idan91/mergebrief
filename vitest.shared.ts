@@ -28,11 +28,18 @@ export const testIsolation = {
 
 const MAX_TEST_WORKERS = 6;
 
-/** Past six workers a suite gains memory, not speed. A smaller machine keeps
- * vitest's own default of one core left free. */
-export const testWorkers = {
-  maxWorkers: Math.max(
-    1,
-    Math.min(MAX_TEST_WORKERS, availableParallelism() - 1),
-  ),
-};
+interface TestWorkerOptions {
+  readonly maxWorkers?: number;
+}
+
+/** Past six workers a suite gains memory, not speed. Vitest starts one worker
+ * per core less one, or per two cores in watch mode, and a config cannot see
+ * which. So the cap is set only where it raises neither. */
+export function capTestWorkers(coreCount: number): TestWorkerOptions {
+  const watchModeDefault = Math.floor(coreCount / 2);
+  return watchModeDefault >= MAX_TEST_WORKERS
+    ? { maxWorkers: MAX_TEST_WORKERS }
+    : {};
+}
+
+export const testWorkers = capTestWorkers(availableParallelism());
