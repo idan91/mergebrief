@@ -122,24 +122,15 @@ function readStatus(error: unknown): number | undefined {
 }
 
 /**
- * A refusal the Git data path would only meet again: a rule on the branch,
- * which the contents endpoint words as a 409 or a 422, the App's permission,
- * or a rate limit.
+ * A 409 that reads as a lost race. The wording is not documented, so it only
+ * decides whether a second write is worth making, never what a person is told.
  */
-function readOneWriteRefusal(error: unknown): GitHubApiError | undefined {
-  const status = readStatus(error);
-  const conflicted =
-    error instanceof RequestError && status === HttpStatuses.CONFLICT;
-  if (conflicted && RULE_REJECTION.test(error.message)) {
-    return refusedError(CONTEXT);
-  }
-  if (isRuleRejection(error)) {
-    return refusedError(CONTEXT);
-  }
-  const refused =
-    status === HttpStatuses.FORBIDDEN ||
-    status === HttpStatuses.TOO_MANY_REQUESTS;
-  return refused ? mapRequestError(error, CONTEXT) : undefined;
+function isLostRace(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.status === HttpStatuses.CONFLICT &&
+    !RULE_REJECTION.test(error.message)
+  );
 }
 
 /** The commit that put the file on the branch; absent when none did, or GitHub did not say. */
@@ -167,7 +158,9 @@ async function findCommitOfPath(
 /**
  * One write in which GitHub builds the commit and moves the branch itself.
  * Absent when it settled nothing, for the Git data path to take over: the
- * same path and bytes again leave one file on the branch, never two.
+ * same path and bytes again leave one file on the branch, never two. No
+ * refusal is read here, so the Git data path words every one. A rate limit
+ * alone is final, because GitHub asks for no more requests after it.
  */
 async function commitInOneWrite(
   octokit: Octokit,
@@ -194,11 +187,11 @@ async function commitInOneWrite(
       }
       break;
     } catch (error) {
-      const refusal = readOneWriteRefusal(error);
-      if (refusal !== undefined) {
-        return { ok: false, error: refusal };
+      const failure = mapRequestError(error, CONTEXT);
+      if (failure.code === GitHubApiErrorCodes.RATE_LIMITED) {
+        return { ok: false, error: failure };
       }
-      if (readStatus(error) !== HttpStatuses.CONFLICT) {
+      if (!isLostRace(error)) {
         break;
       }
     }

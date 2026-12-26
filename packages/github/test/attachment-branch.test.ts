@@ -250,20 +250,22 @@ describe("commitAttachment on a branch that exists", () => {
   });
 
   it.each([
-    ["a rule, as a 409", 409, "Repository rule violations found"],
-    ["a rule, as a 422", 422, "Repository rule violations found"],
-    ["branch protection", 409, "Protected branch update failed"],
-  ])("answers %s as a rule refusal", async (_case, status, message) => {
+    ["a rule, as a 409", 409, "Repository rule violations found", 1],
+    ["a rule, as a 422", 422, "Repository rule violations found", 1],
+    ["a rule in words nobody knows", 409, "Not today", 2],
+    ["a permission the App lacks", 403, "Resource not accessible", 1],
+    ["a refusal of the token", 401, "Bad credentials", 1],
+    ["a status nobody expects", 418, "I am a teapot", 1],
+  ])("lets the Git data path answer %s", async (_case, status, text, tries) => {
+    const refuseWrite = makeRequestError(status, text);
+    const refuseRef = makeRequestError(422, "Repository rule violations found");
+    const updateRef = vi.fn().mockRejectedValue(refuseRef);
     const { octokit, git, repos } = stubGit(
-      {},
-      {
-        createOrUpdateFileContents: vi
-          .fn()
-          .mockRejectedValue(makeRequestError(status, message)),
-      },
+      { updateRef },
+      { createOrUpdateFileContents: vi.fn().mockRejectedValue(refuseWrite) },
     );
     const { octokit: gitDataOctokit } = stubGit({
-      updateRef: vi.fn().mockRejectedValue(makeRequestError(422, message)),
+      updateRef: vi.fn().mockRejectedValue(refuseRef),
     });
 
     const result = await commitAttachment(octokit, INPUT);
@@ -274,32 +276,54 @@ describe("commitAttachment on a branch that exists", () => {
       ok: false,
       error: { code: GitHubApiErrorCodes.RULE_REFUSED },
     });
-    expect(repos.createOrUpdateFileContents).toHaveBeenCalledTimes(1);
-    expect(countGitWrites(git)).toBe(0);
+    expect(repos.createOrUpdateFileContents).toHaveBeenCalledTimes(tries);
+    // The Git data path runs once: blob, tree, commit, ref.
+    expect(countGitWrites(git)).toBe(4);
   });
 
-  it.each([
-    ["a permission the App lacks", 403, GitHubApiErrorCodes.FORBIDDEN],
-    ["a rate limit", 429, GitHubApiErrorCodes.RATE_LIMITED],
-  ])("answers %s as the Git data path does", async (_case, status, code) => {
-    const { octokit, git } = stubGit(
+  it("lands a file one write is refused and the Git data path is not", async () => {
+    const { octokit } = stubGit(
       {},
       {
         createOrUpdateFileContents: vi
           .fn()
-          .mockRejectedValue(makeRequestError(status)),
+          .mockRejectedValue(
+            makeRequestError(409, "Repository rule violations found"),
+          ),
+      },
+    );
+
+    const result = await commitAttachment(octokit, INPUT);
+
+    expect(result).toEqual({ ok: true, value: { commitSha: "commit1" } });
+  });
+
+  it.each([
+    ["429", 429, "Too many requests"],
+    ["403", 403, "You have exceeded a secondary rate limit"],
+  ])("sends nothing more after a %s rate limit", async (_c, status, text) => {
+    const { octokit, git, repos } = stubGit(
+      {},
+      {
+        createOrUpdateFileContents: vi
+          .fn()
+          .mockRejectedValue(makeRequestError(status, text)),
       },
     );
     const { octokit: gitDataOctokit } = stubGit({
-      createBlob: vi.fn().mockRejectedValue(makeRequestError(status)),
+      createBlob: vi.fn().mockRejectedValue(makeRequestError(status, text)),
     });
 
     const result = await commitAttachment(octokit, INPUT);
     const throughGitData = await commitAttachment(gitDataOctokit, LARGE_INPUT);
 
     expect(result).toEqual(throughGitData);
-    expect(result).toMatchObject({ ok: false, error: { code } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.RATE_LIMITED },
+    });
     expect(JSON.stringify(result)).not.toContain(LEAKED_TOKEN);
+    expect(repos.listCommits).not.toHaveBeenCalled();
     expect(countGitWrites(git)).toBe(0);
   });
 
