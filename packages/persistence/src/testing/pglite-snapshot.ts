@@ -2,7 +2,7 @@
 // `dumpDataDir()` the migrated cluster, and boot every instance from that
 // snapshot via `loadDataDir` (~0.12s against ~0.6s for a virgin migrate).
 // Per-test isolation is unchanged; only the migration work is shared. Two
-// levels, since vitest gives each test FILE its own process: an in-process
+// levels, since vitest loads this module anew for each test FILE: a per-file
 // memo, and a content-addressed file in `os.tmpdir()` that every other worker,
 // package and run reuses. The key digests every input the snapshot derives
 // from, so a stale one is never read; test/pglite-snapshot.test.ts pins that.
@@ -108,7 +108,7 @@ export async function warmPgliteSnapshot(): Promise<void> {
 }
 
 /**
- * Process-wide memo. A rejected promise stays memoized on purpose: a broken
+ * Per-file memo. A rejected promise stays memoized on purpose: a broken
  * migration set is an infra error, and re-running it per caller would only
  * multiply the failure output.
  */

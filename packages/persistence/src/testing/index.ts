@@ -36,7 +36,7 @@ import {
 import { createMigratedPglite } from "./pglite-snapshot";
 
 // For consumers' vitest `globalSetup`: builds the migrated snapshot once,
-// before workers fork, so a cold cache is paid sequentially instead of by
+// before workers start, so a cold cache is paid sequentially instead of by
 // every worker at once under coverage instrumentation.
 export { warmPgliteSnapshot } from "./pglite-snapshot";
 // One instance per test file: reset between tests instead of booting anew.
