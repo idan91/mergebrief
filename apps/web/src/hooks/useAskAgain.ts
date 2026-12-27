@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { QUICK_READ, type ApiFetchInit } from "../data/apiFetch";
-import { useLatestRef } from "./useLatestRef";
+import { useCommittedRef } from "./useCommittedRef";
 
 /**
  * The wait before each new ask, counted from the failure before it. Together
@@ -23,7 +23,7 @@ export type AskAgain = (
  * any other read, so the asks end by themselves. For reads only.
  */
 export function useAskAgain(gaveUpEarly: boolean, ask: AskAgain): void {
-  const askRef = useLatestRef(ask);
+  const askRef = useCommittedRef(ask);
 
   useEffect(() => {
     if (!gaveUpEarly) {

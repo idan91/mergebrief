@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { QUICK_READ } from "../data/apiFetch";
@@ -80,5 +81,28 @@ describe("useAskAgain", () => {
 
     expect(ask).toHaveBeenCalledTimes(1);
     expect(ask.mock.calls[0]?.[1].aborted).toBe(true);
+  });
+
+  it("asks for the list on screen when a timer fires before passive effects", async () => {
+    const asked: string[] = [];
+    const { rerender } = renderHook(
+      ({ list }) => {
+        useAskAgain(true, async () => {
+          asked.push(list);
+          return false;
+        });
+        useLayoutEffect(() => {
+          if (list === "second") {
+            vi.advanceTimersByTime(FIRST_DELAY_MS);
+          }
+        }, [list]);
+      },
+      { initialProps: { list: "first" } },
+    );
+
+    rerender({ list: "second" });
+    await wait(0);
+
+    expect(asked).toEqual(["second"]);
   });
 });
