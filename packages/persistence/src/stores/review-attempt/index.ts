@@ -56,6 +56,9 @@ const IN_DOUBT = {
   },
 } as const;
 
+/** The body of an attempt that stopped before its review had one to send. */
+export const UNSENT_BODY = "";
+
 function isLeaseOver(createdAt: Date): boolean {
   return Date.now() >= createdAt.getTime() + RECOVERY_AFTER_MS;
 }
@@ -413,7 +416,7 @@ export function createReviewAttempts(
         await lockTarget(tx, key);
         await tx
           .update(reviewAttempt)
-          .set({ status: ReviewAttemptStatuses.DISPATCHED })
+          .set({ status: ReviewAttemptStatuses.DISPATCHED, body: UNSENT_BODY })
           .where(
             and(
               held(key, claim),

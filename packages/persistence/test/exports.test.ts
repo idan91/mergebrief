@@ -60,6 +60,7 @@ const ROOT_EXPORTS = [
   "TenantContextSchema",
   "TokenMintErrorCodes",
   "TriggerOnDemandOutcomes",
+  "UNSENT_BODY",
   "UncoveredWorks",
   "auditRetentionSchema",
   "canReadExplanationJob",

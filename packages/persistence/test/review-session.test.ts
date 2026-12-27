@@ -14,6 +14,7 @@ import {
   ClaimStates,
   createArtifactStore,
   createReviewAttempts,
+  UNSENT_BODY,
   createTenantRepository,
   deriveClaimState,
   PUBLISH_CLAIM_LEASE_MS,
@@ -1414,7 +1415,7 @@ describe("review attempts", () => {
     await attempts.leaveOpen(key, claim);
 
     expect(await attempts.listUnsettled(key)).toMatchObject([
-      { publishClaim: claim, reviewId: 88n },
+      { publishClaim: claim, reviewId: 88n, body: UNSENT_BODY },
     ]);
   });
 

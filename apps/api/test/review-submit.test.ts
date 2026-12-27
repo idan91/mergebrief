@@ -834,7 +834,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   }
 
   /** The reviewer submits on GitHub the review a dead submit left there. */
-  async function submitLeftOpen(): Promise<void> {
+  async function submitLeftOpen(body = ""): Promise<void> {
     const github = bindProbeClient(fake);
     const left = await github.findPendingPullRequestReview(PR_NUMBER);
     if (!left.ok || left.value === undefined) {
@@ -843,7 +843,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await github.submitPullRequestReview({
       reviewNodeId: left.value.reviewNodeId,
       event: ReviewEvents.COMMENT,
-      body: "",
+      body,
     });
   }
 
@@ -931,7 +931,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
   describe("right after a submit left its review on GitHub", () => {
     /** The first of two comments attached, and the review not deletable. */
-    async function leaveReviewOpen(): Promise<string> {
+    async function leaveReviewOpen() {
       arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
       await seedPullRequest(harness.handle);
@@ -949,13 +949,26 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
           return { ok: false, error: LOST_ANSWER };
         },
       }));
-      const sent = await postSubmit(failing, cookie, makeValidBody());
+      const previewed = await postReview(
+        failing,
+        cookie,
+        makeValidBody(),
+        PREVIEW_PATH,
+      );
+      const preview = (await previewed.json()) as PreviewReviewResponse;
+      const { previewId } = preview;
+      const sent = await postReview(
+        failing,
+        cookie,
+        { previewId },
+        CONFIRM_PATH,
+      );
       expect(await readWireCode(sent)).toBe("review-delivery-unconfirmed");
-      return cookie;
+      return { cookie, preview };
     }
 
     it("sends the reviewer to GitHub to finish it", async () => {
-      const cookie = await leaveReviewOpen();
+      const { cookie } = await leaveReviewOpen();
 
       const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
 
@@ -964,7 +977,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     });
 
     it("frees the drafts once the reviewer discards it", async () => {
-      const cookie = await leaveReviewOpen();
+      const { cookie } = await leaveReviewOpen();
       await discardLeftOpen();
 
       const again = await postSubmit(app, cookie, makeValidBody());
@@ -972,16 +985,31 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(again.status).toBe(201);
     });
 
-    it("keeps the drafts it does not hold once the reviewer submits it", async () => {
-      const cookie = await leaveReviewOpen();
-      await submitLeftOpen();
+    it.each([
+      { words: "no words", readBody: () => "" },
+      {
+        words: "the previewed words",
+        readBody: (preview: PreviewReviewResponse) => preview.body,
+      },
+    ])(
+      "keeps the drafts it does not hold once submitted with $words",
+      async ({ readBody }) => {
+        const { cookie, preview } = await leaveReviewOpen();
+        await submitLeftOpen(readBody(preview));
 
-      const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
+        const told = await postReview(
+          app,
+          cookie,
+          makeValidBody(),
+          PREVIEW_PATH,
+        );
 
-      expect(await readWireCode(told)).toBe("review-already-delivered");
-      expect(await readDraftStatuses(harness)).toEqual(["submitted", "draft"]);
-      expect(await readClaims()).toEqual([null, null]);
-    });
+        expect(await readWireCode(told)).toBe("review-already-delivered");
+        const statuses = await readDraftStatuses(harness);
+        expect(statuses).toEqual(["submitted", "draft"]);
+        expect(await readClaims()).toEqual([null, null]);
+      },
+    );
   });
 
   it("keeps the unposted one of two drafts with the same words", async () => {

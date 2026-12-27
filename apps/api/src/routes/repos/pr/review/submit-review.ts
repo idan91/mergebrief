@@ -5,6 +5,7 @@ import {
   isReviewLeftOpen,
   ReviewAttemptStatuses,
   ReviewSessionErrorCodes,
+  UNSENT_BODY,
   type DeliveredReview,
   type ReviewAttempt,
   type ClaimedReview,
@@ -87,7 +88,7 @@ interface OpenedReview {
   readonly reviewNodeId: string;
   readonly claim: string;
   readonly comments: readonly ReviewDestination[];
-  /** Absent when its sender died before sending it. */
+  /** Absent when its sender stopped before sending it. */
   readonly body?: string;
 }
 
@@ -106,7 +107,8 @@ function readOpenedReview(row: ReviewAttempt): OpenedReview | undefined {
   }
   const parsed = sharedCommentsSchema.parse(JSON.parse(comments));
   const sent = { reviewId, reviewNodeId, claim, comments: parsed };
-  return leftOpen ? sent : { ...sent, body: row.body };
+  const isBodyUnsent = leftOpen || row.body === UNSENT_BODY;
+  return isBodyUnsent ? sent : { ...sent, body: row.body };
 }
 
 function isSameText(sent: string | undefined, held: string): boolean {
