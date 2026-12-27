@@ -99,6 +99,13 @@ function shapePendingComment({
   return { path: input.path, body: input.body };
 }
 
+function listReviewComments({
+  comments = [],
+  threads = [],
+}: FakeReview): PendingReviewComment[] {
+  return [...comments, ...threads.map(shapePendingComment)];
+}
+
 /** GitHub names the side of every thread, a file comment's included. */
 function shapePendingThread(thread: AddReviewThreadInput): PendingReviewThread {
   const { reviewNodeId: _reviewNodeId, ...held } = thread;
@@ -137,6 +144,7 @@ type ReviewerReads = Pick<
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "listPendingReviewComments"
+  | "listCommentsForReview"
   | "readPendingReviewThreads"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
@@ -181,8 +189,23 @@ function buildReviewerReads(
           if (match === undefined) {
             return answerNotFound("list pending review comments");
           }
-          const { comments = [], threads = [] } = match.review;
-          return answerOk([...comments, ...threads.map(shapePendingComment)]);
+          return answerOk(listReviewComments(match.review));
+        },
+      });
+    },
+    listCommentsForReview(input) {
+      return run({
+        operation: "listCommentsForReview",
+        input: { ...input, ...repo },
+        answer: () => {
+          const pull = world.findPullRequest({ ...input, ...repo });
+          const review = pull?.reviews.find(
+            ({ reviewId }) => reviewId === input.reviewId,
+          );
+          if (review === undefined) {
+            return answerNotFound("list comments for a review");
+          }
+          return answerOk(listReviewComments(review));
         },
       });
     },

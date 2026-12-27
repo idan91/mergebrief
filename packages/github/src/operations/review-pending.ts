@@ -249,6 +249,53 @@ export async function listPendingReviewComments(
   return { ok: false, error: unexpectedResponseError(context) };
 }
 
+const REST_COMMENTS_PER_PAGE = 100;
+
+const restCommentsSchema = z.array(
+  z.object({ path: z.string(), body: z.string() }),
+);
+
+/**
+ * Every comment a review carries, over REST, whose rate limit is counted apart
+ * from GraphQL's. It fails as `listPendingReviewComments` does. Paged by hand:
+ * octokit's own paging drops `request`, and with it the no-replay rule.
+ */
+export async function listCommentsForReview(
+  octokit: Octokit,
+  input: DeletePendingPullRequestReviewInput,
+): Promise<Result<readonly PendingReviewComment[], GitHubApiError>> {
+  const context = "list comments for a review";
+  const comments: PendingReviewComment[] = [];
+
+  for (let page = 1; page <= MAX_COMMENT_PAGES; page += 1) {
+    let data: unknown;
+    try {
+      const response = await octokit.rest.pulls.listCommentsForReview({
+        owner: input.owner,
+        repo: input.repo,
+        pull_number: input.prNumber,
+        review_id: Number(input.reviewId),
+        per_page: REST_COMMENTS_PER_PAGE,
+        page,
+        request: { replayOnRateLimit: false },
+      });
+      data = response.data;
+    } catch (error) {
+      return { ok: false, error: mapRequestError(error, context) };
+    }
+
+    const parsed = restCommentsSchema.safeParse(data);
+    if (!parsed.success) {
+      break;
+    }
+    comments.push(...parsed.data);
+    if (parsed.data.length < REST_COMMENTS_PER_PAGE) {
+      return { ok: true, value: comments };
+    }
+  }
+  return { ok: false, error: unexpectedResponseError(context) };
+}
+
 /** Delete a pending review; one already gone (404) is a success. */
 export async function deletePendingPullRequestReview(
   octokit: Octokit,

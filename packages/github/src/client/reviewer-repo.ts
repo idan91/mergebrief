@@ -7,6 +7,7 @@ import { setReviewThreadResolution } from "../operations/resolve-thread";
 import { createPullRequestReview } from "../operations/review";
 import { listReviewCommentsSince } from "../operations/review-comment-list";
 import {
+  listCommentsForReview,
   listPendingReviewComments,
   deletePendingPullRequestReview,
   findPendingPullRequestReview,
@@ -28,6 +29,7 @@ type ReviewerReads = Pick<
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "listPendingReviewComments"
+  | "listCommentsForReview"
   | "readPendingReviewThreads"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
@@ -56,6 +58,12 @@ function buildReviewerReads(
       return own(
         (octokit) => listPendingReviewComments(octokit, reviewNodeId),
         "list pending review comments",
+      );
+    },
+    listCommentsForReview(review) {
+      return own(
+        (octokit) => listCommentsForReview(octokit, { ...review, ...repo }),
+        "list comments for a review",
       );
     },
     // Read inside a submit's claim, which an uncapped rate-limit wait outlasts.

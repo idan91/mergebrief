@@ -335,7 +335,7 @@ async function openVerifiedReview(
   }
 
   const next = planNextAttempt(attempt, failure, input.writeDeadline);
-  // The look before the delete would meet the same rate limit.
+  // The limit may refuse the look and the delete as well.
   if (next !== undefined && failure.resumeAt !== undefined) {
     await waitUntil(failure.resumeAt);
   }

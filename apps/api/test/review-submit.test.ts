@@ -2175,6 +2175,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
         async listPendingReviewComments() {
           return held;
         },
+        async listCommentsForReview() {
+          return { ok: false, error: LOST_ANSWER };
+        },
       }));
 
       const sent = await postSubmit(failing, cookie, makeValidBody());
@@ -2832,7 +2835,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(listPublishedThreads()).toEqual(expectThreads(bodies));
     });
 
-    it("holds the review when a rate limit outlasts the submit", async () => {
+    it("frees the drafts when a rate limit outlasts the submit", async () => {
       const cookie = await seedReviewer(makeBodies(3));
 
       const res = await postSubmit(
@@ -2842,11 +2845,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       );
 
       expect(res.status).toBe(502);
-      expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
+      expect(await readWireCode(res)).toBe("github-unavailable");
       expect(countCalls(fake, "createPullRequestReview")).toBe(1);
-      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
-      expect(await findPendingReview(fake)).toBeDefined();
-      expect(await readClaims()).not.toContain(null);
+      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(await readClaims()).toEqual([null, null, null]);
     });
 
     it("opens no second review while the first may still be there", async () => {

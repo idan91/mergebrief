@@ -285,6 +285,11 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
     message: "no answer",
   };
   const REFUSED = { code: GitHubApiErrorCodes.FORBIDDEN, message: "refused" };
+  const HOUR_LIMIT = {
+    code: GitHubApiErrorCodes.RATE_LIMITED,
+    message: "limited",
+    retryAfterSeconds: 3600,
+  };
   const TYPED = "typed on GitHub";
 
   type ReviewStop = (
@@ -293,6 +298,13 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
   ) => {
     readonly calls?: Partial<ReviewerRepoClient>;
     readonly input?: Partial<ReviewPublishInput>;
+  };
+
+  /** A spent GraphQL limit refuses the look before the delete as well. */
+  const LIMITED_LOOK: Partial<ReviewerRepoClient> = {
+    async listPendingReviewComments() {
+      return { ok: false, error: HOUR_LIMIT };
+    },
   };
 
   const STOPS: Record<string, ReviewStop> = {
@@ -326,6 +338,34 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
         async addPullRequestReviewThreads() {
           await typeOnGitHub();
           throw new Error("thread post threw");
+        },
+      },
+    }),
+    "a shared request meets a rate limit": (client, typeOnGitHub) => ({
+      calls: {
+        ...LIMITED_LOOK,
+        async addPullRequestReviewThreads(inputs) {
+          await client.addPullRequestReviewThreads(inputs.slice(0, 2));
+          await typeOnGitHub();
+          return { ok: false, error: HOUR_LIMIT };
+        },
+      },
+    }),
+    "the read-back meets a rate limit": (_client, typeOnGitHub) => ({
+      calls: {
+        ...LIMITED_LOOK,
+        async readPendingReviewThreads() {
+          await typeOnGitHub();
+          return { ok: false, error: HOUR_LIMIT };
+        },
+      },
+    }),
+    "the submit meets a rate limit": (_client, typeOnGitHub) => ({
+      calls: {
+        ...LIMITED_LOOK,
+        async submitPullRequestReview() {
+          await typeOnGitHub();
+          return { ok: false, error: HOUR_LIMIT };
         },
       },
     }),
@@ -392,6 +432,25 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
     },
   );
 
+  it.each(Object.entries(STOPS))(
+    "deletes the review it sent when %s",
+    async (_case, stop) => {
+      const fake = makeFakeWithPullRequest();
+      const client = bindFakeRepoClient(fake);
+      const { calls, input } = stop(client, async () => undefined);
+      const drafts = Array.from({ length: 3 }, () => makeDraftCommentRow());
+
+      const publishing = publishReview(
+        { repo: { ...client, ...calls }, log },
+        { ...makeReviewInput(drafts), ...input },
+      );
+
+      await publishing.catch(() => undefined);
+      const pending = await client.findPendingPullRequestReview(PR_NUMBER);
+      expect(pending).toEqual({ ok: true, value: undefined });
+    },
+  );
+
   it.each([
     [
       "answers a failure",
@@ -410,6 +469,7 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
       fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
       const repo = bindOverriddenClient(fake, () => ({
         listPendingReviewComments,
+        listCommentsForReview: listPendingReviewComments,
       }));
 
       const result = await publishReview(

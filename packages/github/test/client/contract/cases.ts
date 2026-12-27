@@ -308,6 +308,15 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
     ],
   }),
   defineCase({
+    operation: "listCommentsForReview",
+    call: (client: ReviewerRepoClient) =>
+      client.listCommentsForReview({ prNumber: 7, reviewId: 77n }),
+    expected: [
+      { path: "src/a.ts", body: "why" },
+      { path: "src/b.ts", body: "rename" },
+    ],
+  }),
+  defineCase({
     operation: "readPendingReviewThreads",
     call: (client: ReviewerRepoClient) =>
       client.readPendingReviewThreads({

@@ -259,6 +259,7 @@ export type {
   PendingReviewThreadsInput,
 } from "./operations/pending-review-threads";
 export {
+  listCommentsForReview,
   listPendingReviewComments,
   hasPullRequestReviewPublished,
   findPendingPullRequestReview,

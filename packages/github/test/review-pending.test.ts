@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createUserOctokit } from "../src/auth/oauth";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
+  listCommentsForReview,
   listPendingReviewComments,
   hasPullRequestReviewPublished,
   deletePendingPullRequestReview,
@@ -17,6 +18,7 @@ import { LEAKED_TOKEN } from "./fixtures/graphql-error";
 function mockOctokit(overrides: {
   paginate?: ReturnType<typeof vi.fn>;
   deletePendingReview?: ReturnType<typeof vi.fn>;
+  listCommentsForReview?: ReturnType<typeof vi.fn>;
   graphql?: ReturnType<typeof vi.fn>;
 }): Octokit {
   const listReviews = vi.fn();
@@ -27,6 +29,7 @@ function mockOctokit(overrides: {
       pulls: {
         listReviews,
         deletePendingReview: overrides.deletePendingReview ?? vi.fn(),
+        listCommentsForReview: overrides.listCommentsForReview ?? vi.fn(),
       },
     },
   };
@@ -251,8 +254,88 @@ describe("listPendingReviewComments", () => {
   });
 });
 
-describe("listPendingReviewComments on a rate limit", () => {
-  it("fails at once, because a submit holds its claim meanwhile", async () => {
+describe("listCommentsForReview", () => {
+  const PAGE_SIZE = 100;
+
+  function makeRestPage(bodies: readonly string[]) {
+    const data = bodies.map((body, index) => ({
+      id: index,
+      path: "src/a.ts",
+      body,
+    }));
+    return { data };
+  }
+
+  const FULL_PAGE = makeRestPage(Array(PAGE_SIZE).fill("one"));
+
+  it("reads every page of the review's comments", async () => {
+    const listPage = vi
+      .fn()
+      .mockResolvedValueOnce(FULL_PAGE)
+      .mockResolvedValueOnce(makeRestPage(["two"]));
+
+    const result = await listCommentsForReview(
+      mockOctokit({ listCommentsForReview: listPage }),
+      { ...REF, reviewId: 512n },
+    );
+
+    expect.assert(result.ok);
+    expect(result.value).toHaveLength(PAGE_SIZE + 1);
+    expect(result.value.at(-1)).toEqual({ path: "src/a.ts", body: "two" });
+    const review = {
+      owner: "o",
+      repo: "r",
+      pull_number: 7,
+      review_id: 512,
+      per_page: PAGE_SIZE,
+      request: { replayOnRateLimit: false },
+    };
+    expect(listPage.mock.calls).toEqual([
+      [{ ...review, page: 1 }],
+      [{ ...review, page: 2 }],
+    ]);
+  });
+
+  it.each([
+    ["a list that never ends", FULL_PAGE],
+    ["a comment without words", { data: [{ path: "src/a.ts" }] }],
+  ])("fails on %s", async (_case, page) => {
+    const result = await listCommentsForReview(
+      mockOctokit({ listCommentsForReview: vi.fn().mockResolvedValue(page) }),
+      { ...REF, reviewId: 512n },
+    );
+
+    expect(result.ok).toBe(false);
+  });
+
+  it("answers not found for a review that is gone", async () => {
+    const listPage = vi.fn().mockRejectedValue(makeRequestError(404));
+
+    const result = await listCommentsForReview(
+      mockOctokit({ listCommentsForReview: listPage }),
+      { ...REF, reviewId: 512n },
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.NOT_FOUND },
+    });
+  });
+});
+
+describe("reading a review's comments on a rate limit", () => {
+  it.each([
+    {
+      api: "GraphQL",
+      read: (octokit: Octokit) =>
+        listPendingReviewComments(octokit, "PRR_kwDOpending"),
+    },
+    {
+      api: "REST",
+      read: (octokit: Octokit) =>
+        listCommentsForReview(octokit, { ...REF, reviewId: 512n }),
+    },
+  ])("fails at once over $api, a submit is waiting", async ({ read }) => {
     const headers = {
       "content-type": "application/json",
       "x-ratelimit-remaining": "0",
@@ -268,7 +351,7 @@ describe("listPendingReviewComments on a rate limit", () => {
     const token = `ghu_${crypto.randomUUID()}`;
     const octokit = createUserOctokit(token, { fetch: fetchImpl });
 
-    const result = await listPendingReviewComments(octokit, "PRR_kwDOpending");
+    const result = await read(octokit);
 
     expect(result).toMatchObject({
       ok: false,

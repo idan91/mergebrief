@@ -287,6 +287,9 @@ export interface ReviewerRepoClient extends RepoReader {
   listPendingReviewComments(
     reviewNodeId: string,
   ): GitHubCall<readonly PendingReviewComment[]>;
+  listCommentsForReview(
+    review: RepoScoped<DeletePendingPullRequestReviewInput>,
+  ): GitHubCall<readonly PendingReviewComment[]>;
   readPendingReviewThreads(
     input: PendingReviewThreadsInput,
   ): GitHubCall<PendingReviewThreads>;

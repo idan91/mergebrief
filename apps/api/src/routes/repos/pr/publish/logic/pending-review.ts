@@ -186,6 +186,18 @@ async function deleteReview(
   }
 }
 
+/** GitHub counts GraphQL and REST limits apart, so REST may still answer. */
+async function readHeldComments(
+  repo: ReviewerRepoClient,
+  { reviewId, reviewNodeId, prNumber }: SentReview,
+): GitHubCall<readonly PendingReviewComment[]> {
+  const held = await repo.listPendingReviewComments(reviewNodeId);
+  if (held.ok || held.error.code === GitHubApiErrorCodes.NOT_FOUND) {
+    return held;
+  }
+  return repo.listCommentsForReview({ prNumber, reviewId });
+}
+
 /** False as well when GitHub does not say what the review holds. Never throws. */
 async function holdsOnlySentComments(
   deps: PublishDeps,
@@ -193,7 +205,7 @@ async function holdsOnlySentComments(
 ): Promise<boolean> {
   const reviewId = String(sent.reviewId);
   try {
-    const held = await deps.repo.listPendingReviewComments(sent.reviewNodeId);
+    const held = await readHeldComments(deps.repo, sent);
     if (held.ok) {
       const ownComments = matchComments(held.value, sent.comments);
       return ownComments.length === held.value.length;

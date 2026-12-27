@@ -190,6 +190,10 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
       },
     },
   }),
+  listCommentsForReview: answerOk([
+    { id: 901, path: "src/a.ts", body: "why" },
+    { id: 902, path: "src/b.ts", body: "rename" },
+  ]),
   readPendingReviewThreads: answerGraphql({
     node: {
       comments: {
