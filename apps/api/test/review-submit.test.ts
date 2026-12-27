@@ -2556,11 +2556,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
           value: [{ threadId: "PRRT_lost" }, ...posted.value],
         };
       },
-      async "doubles a comment"(client, inputs) {
-        const posted = await client.addPullRequestReviewThreads(inputs);
-        await client.addPullRequestReviewThreads(inputs.slice(0, 1));
-        return posted;
-      },
       async "reorders the comments"(client, inputs) {
         const posted = await client.addPullRequestReviewThreads(
           inputs.toReversed(),
@@ -2659,33 +2654,106 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       const res = await postSubmit(keeping, cookie, makeValidBody());
 
       expect(res.status).toBe(502);
-      expect(await readWireCode(res)).toBe("github-unavailable");
+      expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
       expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
-      expect(await findPendingReview(fake)).toBeUndefined();
       expect(new Set(await readDraftStatuses(harness))).toEqual(
         new Set(["draft"]),
       );
     });
 
-    it("leaves a comment the reviewer adds on GitHub meanwhile to them", async () => {
-      const cookie = await seedReviewer(makeBodies(12));
-      const adding = buildOverriddenApp((client) => ({
+    /** What the reviewer does to the open review once `inputs` are on it. */
+    const REVIEWER_WRITES: Record<
+      string,
+      (
+        client: ReviewerRepoClient,
+        inputs: readonly AddReviewThreadInput[],
+      ) => ReturnType<ReviewerRepoClient["addPullRequestReviewThreads"]>
+    > = {
+      async "adds a comment"(client, inputs) {
+        const posted = await client.addPullRequestReviewThreads(inputs);
+        await client.addPullRequestReviewThreads(
+          inputs.slice(0, 1).map((thread) => ({ ...thread, body: "mine" })),
+        );
+        return posted;
+      },
+      async "copies a comment to another line"(client, inputs) {
+        const posted = await client.addPullRequestReviewThreads(inputs);
+        await client.addPullRequestReviewThreads(
+          inputs.slice(0, 1).map((thread) => ({ ...thread, line: 40 })),
+        );
+        return posted;
+      },
+      "edits a comment"(client, [first, ...rest]) {
+        const edited = first === undefined ? [] : [{ ...first, body: "mine" }];
+        return client.addPullRequestReviewThreads([...edited, ...rest]);
+      },
+    };
+
+    it.each(Object.entries(REVIEWER_WRITES))(
+      "leaves the review to a reviewer who %s on GitHub meanwhile",
+      async (_case, attach) => {
+        const cookie = await seedReviewer(makeBodies(12));
+        const writing = buildOverriddenApp((client) => ({
+          addPullRequestReviewThreads: (inputs) => attach(client, inputs),
+        }));
+
+        const res = await postSubmit(writing, cookie, makeValidBody());
+
+        expect(res.status).toBe(502);
+        expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
+        expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
+        expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
+        expect(await findPendingReview(fake)).toBeDefined();
+      },
+    );
+
+    /** GitHub keeps the words and spells the space around them its own way. */
+    function respell(thread: AddReviewThreadInput): AddReviewThreadInput {
+      const lines = thread.body.split("\n").map((line) => line.trimEnd());
+      return { ...thread, body: lines.join("\r\n").trim() };
+    }
+
+    const SPACED_BODIES = [
+      "first line  \nsecond line\t\n\n    indented\n",
+      "  padded  ",
+      "```suggestion\n  return 1; \n```\n\n",
+    ];
+
+    it("submits comments GitHub respells in one go", async () => {
+      const cookie = await seedReviewer(SPACED_BODIES);
+      const respelling = buildOverriddenApp((client) => ({
+        addPullRequestReviewThreads: (inputs) =>
+          client.addPullRequestReviewThreads(inputs.map(respell)),
+      }));
+
+      const res = await postSubmit(respelling, cookie, makeValidBody());
+
+      expect(res.status).toBe(201);
+      expect(countCalls(fake, "createPullRequestReview")).toBe(1);
+      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
+    });
+
+    it("starts over a review whose comments GitHub respelled", async () => {
+      const cookie = await seedReviewer(SPACED_BODIES);
+      let answered = false;
+      const losing = buildOverriddenApp((client) => ({
         async addPullRequestReviewThreads(inputs) {
-          const posted = await client.addPullRequestReviewThreads(inputs);
-          await client.addPullRequestReviewThreads(
-            inputs.slice(0, 1).map((thread) => ({ ...thread, body: "mine" })),
+          const posted = await client.addPullRequestReviewThreads(
+            inputs.map(respell),
           );
-          return posted;
+          if (answered) {
+            return posted;
+          }
+          answered = true;
+          return { ok: false, error: LOST_ANSWER };
         },
       }));
 
-      const res = await postSubmit(adding, cookie, makeValidBody());
+      const res = await postSubmit(losing, cookie, makeValidBody());
 
-      expect(res.status).toBe(502);
-      expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
-      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
-      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
-      expect(await findPendingReview(fake)).toBeDefined();
+      expect(res.status).toBe(201);
+      expect(countCalls(fake, "createPullRequestReview")).toBe(2);
+      expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
     });
 
     it("halves the requests before it sends the threads one by one", async () => {
@@ -2720,17 +2788,26 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(listPublishedThreads()).toEqual(expectThreads(bodies));
     });
 
-    /** An app GitHub limits once, after two threads of a request landed. */
+    /**
+     * An app GitHub limits once, after two threads of a request landed. Every
+     * GraphQL read meets the same limit until it is over.
+     */
     function buildLimitedApp(retryAfterSeconds: number): ApiApp {
-      let limited = false;
+      let limitedUntil: number | undefined;
       return buildOverriddenApp((client) => ({
         async addPullRequestReviewThreads(inputs) {
-          if (limited) {
+          if (limitedUntil !== undefined) {
             return client.addPullRequestReviewThreads(inputs);
           }
-          limited = true;
+          limitedUntil = performance.now() + retryAfterSeconds * 1000;
           await client.addPullRequestReviewThreads(inputs.slice(0, 2));
           return { ok: false, error: { ...RATE_LIMITED, retryAfterSeconds } };
+        },
+        async listPendingReviewComments(reviewNodeId) {
+          if (performance.now() < (limitedUntil ?? 0)) {
+            return { ok: false, error: RATE_LIMITED };
+          }
+          return client.listPendingReviewComments(reviewNodeId);
         },
       }));
     }
@@ -2755,7 +2832,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(listPublishedThreads()).toEqual(expectThreads(bodies));
     });
 
-    it("keeps the drafts when a rate limit outlasts the submit", async () => {
+    it("holds the review when a rate limit outlasts the submit", async () => {
       const cookie = await seedReviewer(makeBodies(3));
 
       const res = await postSubmit(
@@ -2765,10 +2842,11 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       );
 
       expect(res.status).toBe(502);
-      expect(await readWireCode(res)).toBe("github-unavailable");
+      expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
       expect(countCalls(fake, "createPullRequestReview")).toBe(1);
-      expect(await findPendingReview(fake)).toBeUndefined();
-      expect(await readClaims()).toEqual([null, null, null]);
+      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
+      expect(await findPendingReview(fake)).toBeDefined();
+      expect(await readClaims()).not.toContain(null);
     });
 
     it("opens no second review while the first may still be there", async () => {

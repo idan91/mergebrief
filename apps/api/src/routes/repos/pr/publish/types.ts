@@ -6,6 +6,7 @@ import type {
   InlineReviewCommentResult,
   ListedReviewComment,
   PendingReview,
+  PendingReviewComment,
   ReviewerRepoClient,
   ReviewSubjectTypes,
   ReviewThread,
@@ -192,6 +193,13 @@ export interface PublishedReview {
 
 export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
 
+/** A review this submit opened, and all it may have put there. */
+export interface SentReview extends PendingReview {
+  readonly prNumber: number;
+  /** The inline comments it was sent with; any other is the reviewer's own. */
+  readonly comments: readonly PendingReviewComment[];
+}
+
 /** A pending review with its threads attached, ready for the submit. */
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
@@ -245,7 +253,10 @@ export const UnsettledCauses = {
 } as const;
 export type UnsettledCause = ValueOf<typeof UnsettledCauses>;
 
-/** What the pending review holds is unknown or wrong, so it cannot be submitted. */
+/**
+ * What the pending review holds is unknown or wrong, so it cannot be submitted.
+ * It is still open on GitHub.
+ */
 export interface ThreadsUnsettledFailure {
   readonly kind: "threads-unsettled";
   readonly cause: UnsettledCause;

@@ -6,6 +6,7 @@ import {
   type GitHubCallFailure,
   type PendingReviewComment,
   type PendingReviewThread,
+  type PendingReviewThreads,
   type ReviewerRepoClient,
 } from "github";
 import type { Result } from "types/utils";
@@ -17,7 +18,11 @@ import {
   type ThreadsUnsettledFailure,
 } from "../types";
 import { isFileGitHubAnchor, shapePendingComment } from "./anchor";
-import { shapeCommentKey } from "./pending-review";
+import {
+  matchComments,
+  normalizeCommentBody,
+  shapeCommentKey,
+} from "./pending-review";
 
 type LineRange = Pick<
   PendingReviewThread,
@@ -80,18 +85,36 @@ type CheckResult = Result<
 >;
 
 /**
- * Words this submit never sent are the reviewer's own, written on GitHub
- * meanwhile. Deleting the review would lose them.
+ * Whether the reviewer wrote on the review meanwhile. They can edit only the
+ * words of a thread the submit attached, so one in the wrong place is GitHub's
+ * doing. Any other comment is theirs unless it is a sent one still missing.
  */
+function holdsReviewersWords(
+  { threads, otherComments }: PendingReviewThreads,
+  comments: readonly PublishComment[],
+): boolean {
+  const sentBodies = new Set(
+    comments.map(({ body }) => normalizeCommentBody(body)),
+  );
+  const hasEditedThread = threads.some(
+    ({ body }) => !sentBodies.has(normalizeCommentBody(body)),
+  );
+
+  const held: readonly PendingReviewComment[] = [...threads, ...otherComments];
+  const sent = comments.map(shapePendingComment);
+  const sentAndHeld = new Set(matchComments(held, sent));
+  const hasAddedComment = otherComments.some(
+    (comment) => !sentAndHeld.has(comment),
+  );
+  return hasEditedThread || hasAddedComment;
+}
+
+/** Deleting a review with the reviewer's words in it would lose them. */
 function shapeDifference(
-  strays: readonly PendingReviewComment[],
+  read: PendingReviewThreads,
   comments: readonly PublishComment[],
 ): CheckResult {
-  const sent = new Set(
-    comments.map((comment) => shapeCommentKey(shapePendingComment(comment))),
-  );
-  const isOwn = strays.every((stray) => sent.has(shapeCommentKey(stray)));
-  return isOwn ? DIFFERENT_THREADS : UNCONFIRMED;
+  return holdsReviewersWords(read, comments) ? UNCONFIRMED : DIFFERENT_THREADS;
 }
 
 /**
@@ -111,7 +134,8 @@ async function verifyLoneThreads(
     return shapeUnread(held.error);
   }
   if (held.value.length !== landed.length) {
-    return shapeDifference(held.value, comments);
+    const read = { threads: [], otherComments: held.value };
+    return shapeDifference(read, comments);
   }
   return { ok: true, value: undefined };
 }
@@ -133,7 +157,7 @@ async function verifySharedThreads(
     return thread !== undefined && isThreadOfComment(thread, comment);
   });
   if (!isExact || otherComments.length > 0) {
-    return shapeDifference(otherComments, comments);
+    return shapeDifference(read.value, comments);
   }
   return { ok: true, value: undefined };
 }

@@ -575,7 +575,7 @@ export function deriveThrottleKey(accessToken: string): string {
 interface ThrottledRequest {
   readonly request: {
     readonly retryCount: number;
-    /** False on a request GitHub may have applied in part before the limit. */
+    /** False where a replay could apply twice, or the caller cannot wait. */
     readonly replayOnRateLimit?: boolean;
   };
 }

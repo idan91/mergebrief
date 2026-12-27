@@ -3,6 +3,7 @@
 // REST is stubbed at the `octokit.rest.pulls` and `octokit.paginate` seams.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
+import { createUserOctokit } from "../src/auth/oauth";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
   listPendingReviewComments,
@@ -229,9 +230,10 @@ describe("listPendingReviewComments", () => {
         { path: "src/a.ts", body: "two" },
       ],
     });
+    const request = { replayOnRateLimit: false };
     expect(graphql.mock.calls.map(([, variables]) => variables)).toEqual([
-      { id: "PRR_kwDOpending", cursor: null },
-      { id: "PRR_kwDOpending", cursor: "next" },
+      { id: "PRR_kwDOpending", cursor: null, request },
+      { id: "PRR_kwDOpending", cursor: "next", request },
     ]);
   });
 
@@ -246,6 +248,33 @@ describe("listPendingReviewComments", () => {
     );
 
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("listPendingReviewComments on a rate limit", () => {
+  it("fails at once, because a submit holds its claim meanwhile", async () => {
+    const headers = {
+      "content-type": "application/json",
+      "x-ratelimit-remaining": "0",
+      "x-ratelimit-reset": "0",
+    };
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: "limited" }), {
+          status: 403,
+          headers,
+        }),
+    );
+    const token = `ghu_${crypto.randomUUID()}`;
+    const octokit = createUserOctokit(token, { fetch: fetchImpl });
+
+    const result = await listPendingReviewComments(octokit, "PRR_kwDOpending");
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.RATE_LIMITED },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 

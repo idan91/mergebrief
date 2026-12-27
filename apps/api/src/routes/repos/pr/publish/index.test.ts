@@ -268,9 +268,188 @@ describe("publishReview", () => {
   });
 });
 
+/** The fake's client with one or more calls replaced. */
+function bindOverriddenClient(
+  fake: FakeGitHub,
+  overrides: (client: ReviewerRepoClient) => Partial<ReviewerRepoClient>,
+): ReviewerRepoClient {
+  const client = bindFakeRepoClient(fake);
+  return { ...client, ...overrides(client) };
+}
+
+const UNCONFIRMED = { ok: false, error: { kind: "submit-unconfirmed" } };
+
+describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
+  const LOST_ANSWER = {
+    code: GitHubApiErrorCodes.REQUEST_FAILED,
+    message: "no answer",
+  };
+  const REFUSED = { code: GitHubApiErrorCodes.FORBIDDEN, message: "refused" };
+  const TYPED = "typed on GitHub";
+
+  type ReviewStop = (
+    client: ReviewerRepoClient,
+    typeOnGitHub: () => Promise<void>,
+  ) => {
+    readonly calls?: Partial<ReviewerRepoClient>;
+    readonly input?: Partial<ReviewPublishInput>;
+  };
+
+  const STOPS: Record<string, ReviewStop> = {
+    "the claim is lost at once": (_client, typeOnGitHub) => ({
+      input: {
+        async recordPending() {
+          await typeOnGitHub();
+          return false;
+        },
+      },
+    }),
+    "a shared request fails": (client, typeOnGitHub) => ({
+      calls: {
+        async addPullRequestReviewThreads(inputs) {
+          await client.addPullRequestReviewThreads(inputs);
+          await typeOnGitHub();
+          return { ok: false, error: LOST_ANSWER };
+        },
+      },
+    }),
+    "a shared request is refused": (_client, typeOnGitHub) => ({
+      calls: {
+        async addPullRequestReviewThreads() {
+          await typeOnGitHub();
+          return { ok: false, error: REFUSED };
+        },
+      },
+    }),
+    "a shared request throws": (_client, typeOnGitHub) => ({
+      calls: {
+        async addPullRequestReviewThreads() {
+          await typeOnGitHub();
+          throw new Error("thread post threw");
+        },
+      },
+    }),
+    "the read-back fails": (_client, typeOnGitHub) => ({
+      calls: {
+        async readPendingReviewThreads() {
+          await typeOnGitHub();
+          return { ok: false, error: LOST_ANSWER };
+        },
+      },
+    }),
+    "the claim is lost after the read-back": (_client, typeOnGitHub) => ({
+      input: {
+        async recordDispatch() {
+          await typeOnGitHub();
+          return false;
+        },
+      },
+    }),
+    "the submit is refused": (_client, typeOnGitHub) => ({
+      calls: {
+        async submitPullRequestReview() {
+          await typeOnGitHub();
+          return { ok: false, error: REFUSED };
+        },
+      },
+    }),
+  };
+
+  it.each(Object.entries(STOPS))(
+    "keeps their comment when %s",
+    async (_case, stop) => {
+      const fake = makeFakeWithPullRequest();
+      const client = bindFakeRepoClient(fake);
+      async function typeOnGitHub(): Promise<void> {
+        const pending = await client.findPendingPullRequestReview(PR_NUMBER);
+        expect.assert(pending.ok && pending.value);
+        const { reviewNodeId } = pending.value;
+        const subjectType = ReviewSubjectTypes.FILE;
+        await client.addPullRequestReviewThread({
+          reviewNodeId,
+          subjectType,
+          path: "src/a.ts",
+          body: TYPED,
+        });
+      }
+      const { calls, input } = stop(client, typeOnGitHub);
+      const drafts = Array.from({ length: 3 }, () => makeDraftCommentRow());
+
+      await publishReview(
+        { repo: { ...client, ...calls }, log },
+        { ...makeReviewInput(drafts), ...input },
+      );
+
+      expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+      const pending = await client.findPendingPullRequestReview(PR_NUMBER);
+      expect.assert(pending.ok && pending.value);
+      const { reviewNodeId } = pending.value;
+      const held = await client.listPendingReviewComments(reviewNodeId);
+      expect(held).toMatchObject({
+        ok: true,
+        value: expect.arrayContaining([{ path: "src/a.ts", body: TYPED }]),
+      });
+    },
+  );
+
+  it.each([
+    [
+      "answers a failure",
+      async () => ({ ok: false, error: LOST_ANSWER }) as const,
+    ],
+    [
+      "throws",
+      async () => {
+        throw new Error("look threw");
+      },
+    ],
+  ])(
+    "keeps a review it cannot look into, when the look %s",
+    async (_case, listPendingReviewComments) => {
+      const fake = makeFakeWithPullRequest();
+      fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
+      const repo = bindOverriddenClient(fake, () => ({
+        listPendingReviewComments,
+      }));
+
+      const result = await publishReview(
+        { repo, log },
+        makeReviewInput([makeDraftCommentRow()]),
+      );
+
+      expect(result).toEqual(UNCONFIRMED);
+      expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+    },
+  );
+
+  it("frees the drafts when the reviewer discarded the review", async () => {
+    const fake = makeFakeWithPullRequest();
+    const repo = bindOverriddenClient(fake, (client) => ({
+      async createPullRequestReview(pin) {
+        const opened = await client.createPullRequestReview(pin);
+        if (opened.ok) {
+          const { reviewId } = opened.value;
+          const prNumber = PR_NUMBER;
+          await client.deletePendingPullRequestReview({ prNumber, reviewId });
+        }
+        return opened;
+      },
+    }));
+
+    const result = await publishReview(
+      { repo, log },
+      makeReviewInput([makeDraftCommentRow()]),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { error: { code: GitHubApiErrorCodes.NOT_FOUND } },
+    });
+  });
+});
+
 describe("publishReview when a call throws", () => {
   const threadThrow = new Error("thread post threw");
-  const UNCONFIRMED = { ok: false, error: { kind: "submit-unconfirmed" } };
 
   function makeWarnLog(): Logger {
     const warnLog: Logger = {
@@ -281,15 +460,6 @@ describe("publishReview when a call throws", () => {
       child: () => warnLog,
     };
     return warnLog;
-  }
-
-  /** The fake's client with one or more calls replaced. */
-  function bindOverriddenClient(
-    fake: FakeGitHub,
-    overrides: (client: ReviewerRepoClient) => Partial<ReviewerRepoClient>,
-  ): ReviewerRepoClient {
-    const client = bindFakeRepoClient(fake);
-    return { ...client, ...overrides(client) };
   }
 
   function stubThrowingThreadPost(): Partial<ReviewerRepoClient> {

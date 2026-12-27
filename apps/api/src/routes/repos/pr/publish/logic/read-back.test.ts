@@ -112,7 +112,7 @@ describe("verifyPendingReview", () => {
   it("passes a body and a single line GitHub spells its own way", async () => {
     const respelled = {
       ...LINE,
-      body: "line\r\n",
+      body: "line  \r\n",
       startLine: 3,
       startSide: "RIGHT",
     } as const;
@@ -125,8 +125,8 @@ describe("verifyPendingReview", () => {
   it.each([
     { held: "a comment missing", threads: [LINE, FILE] },
     {
-      held: "a second copy of a comment",
-      threads: [LINE, FILE, RANGE],
+      held: "a comment under another thread",
+      threads: [FILE, RANGE],
       others: [OWN_COPY],
     },
     { held: "a thread twice", threads: [LINE, LINE, FILE, RANGE] },
@@ -137,7 +137,10 @@ describe("verifyPendingReview", () => {
       held: "the other side",
       threads: [{ ...LINE, side: "LEFT" as const }, FILE, RANGE],
     },
-    { held: "other words", threads: [{ ...LINE, body: "lin" }, FILE, RANGE] },
+    {
+      held: "the words of another comment",
+      threads: [{ ...LINE, body: "file" }, FILE, RANGE],
+    },
     {
       held: "a shorter range",
       threads: [LINE, FILE, { ...RANGE, startLine: 9 }],
@@ -154,12 +157,34 @@ describe("verifyPendingReview", () => {
   });
 
   it.each([
-    { sent: "together", attempt: TOGETHER, threads: [LINE, FILE, RANGE] },
-    { sent: "one by one", attempt: ALONE_AGAIN, threads: [] },
+    {
+      own: "a comment",
+      attempt: TOGETHER,
+      threads: [LINE, FILE, RANGE],
+      others: [REVIEWERS_OWN],
+    },
+    {
+      own: "a second copy of a comment",
+      attempt: TOGETHER,
+      threads: [LINE, FILE, RANGE],
+      others: [OWN_COPY],
+    },
+    {
+      own: "an edit of a comment",
+      attempt: TOGETHER,
+      threads: [{ ...LINE, body: "line, reworded" }, FILE, RANGE],
+      others: [],
+    },
+    {
+      own: "a comment, after a restart one by one",
+      attempt: ALONE_AGAIN,
+      threads: [],
+      others: [REVIEWERS_OWN],
+    },
   ])(
-    "leaves the reviewer a review with their own comment, sent $sent",
-    async ({ attempt, threads }) => {
-      const { repo } = stubRepo(threads, [REVIEWERS_OWN]);
+    "leaves the reviewer a review that holds $own of theirs",
+    async ({ attempt, threads, others }) => {
+      const { repo } = stubRepo(threads, others);
 
       expect(await verifyPendingReview(repo, makeCheck(attempt))).toEqual({
         ok: false,

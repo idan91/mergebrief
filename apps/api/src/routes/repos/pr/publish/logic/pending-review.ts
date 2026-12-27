@@ -19,14 +19,16 @@ import type { Mutable } from "types";
 import { StateToOutcome } from "../consts";
 import {
   ReviewDeliveries,
+  UnsettledCauses,
   type CommentPin,
   type PendingReviewHeldFailure,
   type PendingReviewResult,
   type PublishDeps,
   type ReviewDelivery,
+  type SentReview,
   type ThreadPoster,
+  type UnsettledCause,
 } from "../types";
-import { normalizeLineEndings } from "./in-doubt";
 
 export function isPendingReviewHeld(
   error: GitHubCallFailure | PendingReviewHeldFailure,
@@ -77,19 +79,23 @@ interface ReviewLookup extends PendingReview {
   readonly reviewerId: bigint;
 }
 
-interface SentReview extends PendingReview {
-  readonly prNumber: number;
-  /** The inline comments it was sent with; any other is the reviewer's own. */
-  readonly comments: readonly PendingReviewComment[];
+const LINE_BREAK = /\r\n?|\n/;
+
+/**
+ * A body without what GitHub may respell: line breaks, and the space at the
+ * end of a line or around the whole.
+ */
+export function normalizeCommentBody(body: string): string {
+  const lines = body.split(LINE_BREAK).map((line) => line.trimEnd());
+  return lines.join("\n").trim();
 }
 
 export function shapeCommentKey({ path, body }: PendingReviewComment): string {
-  const words = normalizeLineEndings(body).trim();
-  return JSON.stringify([path, words]);
+  return JSON.stringify([path, normalizeCommentBody(body)]);
 }
 
 /** The comments of `wanted` that `present` also holds, each used once. */
-function matchComments<Comment extends PendingReviewComment>(
+export function matchComments<Comment extends PendingReviewComment>(
   wanted: readonly Comment[],
   present: readonly PendingReviewComment[],
 ): Comment[] {
@@ -154,25 +160,52 @@ export async function findPostedComments<Comment extends PendingReviewComment>(
   return held.ok ? matchComments(comments, held.value) : undefined;
 }
 
-/** False when the review may still be on GitHub. Never throws. */
-export async function discardPendingReview(
+const LEFT_BEHIND = "pending review left behind after a failed submit";
+
+/**
+ * Delete a review known to hold nothing of the reviewer's own. False when it
+ * may still be on GitHub. Never throws.
+ */
+async function deleteReview(
   deps: PublishDeps,
-  prNumber: number,
-  pending: PendingReview,
+  sent: SentReview,
 ): Promise<boolean> {
-  const message = "pending review left behind after a failed submit";
-  const reviewId = String(pending.reviewId);
+  const reviewId = String(sent.reviewId);
   try {
     const deleted = await deps.repo.deletePendingPullRequestReview({
-      prNumber,
-      reviewId: pending.reviewId,
+      prNumber: sent.prNumber,
+      reviewId: sent.reviewId,
     });
     if (!deleted.ok) {
-      deps.log.warn(message, { reviewId, kind: deleted.error.code });
+      deps.log.warn(LEFT_BEHIND, { reviewId, kind: deleted.error.code });
     }
     return deleted.ok;
   } catch (deleteError) {
-    deps.log.warn(message, { reviewId, err: deleteError });
+    deps.log.warn(LEFT_BEHIND, { reviewId, err: deleteError });
+    return false;
+  }
+}
+
+/** False as well when GitHub does not say what the review holds. Never throws. */
+async function holdsOnlySentComments(
+  deps: PublishDeps,
+  sent: SentReview,
+): Promise<boolean> {
+  const reviewId = String(sent.reviewId);
+  try {
+    const held = await deps.repo.listPendingReviewComments(sent.reviewNodeId);
+    if (held.ok) {
+      const ownComments = matchComments(held.value, sent.comments);
+      return ownComments.length === held.value.length;
+    }
+    // The reviewer discarded it on GitHub, so nothing is left to lose.
+    if (held.error.code === GitHubApiErrorCodes.NOT_FOUND) {
+      return true;
+    }
+    deps.log.warn(LEFT_BEHIND, { reviewId, kind: held.error.code });
+    return false;
+  } catch (readError) {
+    deps.log.warn(LEFT_BEHIND, { reviewId, err: readError });
     return false;
   }
 }
@@ -180,17 +213,28 @@ export async function discardPendingReview(
 /**
  * Only the request that sent a review may delete it. GitHub refuses to delete
  * a submitted one, so a delete it accepts proves the submit never landed. One
- * that holds a comment it was not sent with is the reviewer's to finish.
+ * that holds a comment it was not sent with is the reviewer's to finish. False
+ * when the review may still be on GitHub. Never throws.
  */
 export async function discardUnsentReview(
   deps: PublishDeps,
   sent: SentReview,
 ): Promise<boolean> {
-  const held = await deps.repo.listPendingReviewComments(sent.reviewNodeId);
-  if (!held.ok) {
-    return false;
-  }
-  const ownComments = matchComments(held.value, sent.comments);
-  const holdsOnlySent = ownComments.length === held.value.length;
-  return holdsOnlySent && discardPendingReview(deps, sent.prNumber, sent);
+  const holdsOnlySent = await holdsOnlySentComments(deps, sent);
+  return holdsOnlySent && deleteReview(deps, sent);
+}
+
+/**
+ * Delete a review whose threads are unsettled. An unverified one was read just
+ * now and holds nothing of the reviewer's, though GitHub may have put a comment
+ * where a second look would not know it.
+ */
+export function discardUnsettledReview(
+  deps: PublishDeps,
+  sent: SentReview,
+  cause: UnsettledCause,
+): Promise<boolean> {
+  return cause === UnsettledCauses.UNVERIFIED
+    ? deleteReview(deps, sent)
+    : discardUnsentReview(deps, sent);
 }

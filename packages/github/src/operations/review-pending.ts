@@ -209,7 +209,8 @@ export interface PendingReviewComment {
 /**
  * Every comment a pending review carries. A viewer reads their own pending
  * review through GraphQL. A list that cannot be read whole fails the answer:
- * a comment left out could be work the viewer has not sent.
+ * a comment left out could be work the viewer has not sent. A rate limit fails
+ * it at once: a submit asks under its claim, which a long wait outlasts.
  */
 export async function listPendingReviewComments(
   octokit: Octokit,
@@ -225,6 +226,7 @@ export async function listPendingReviewComments(
       response = await octokit.graphql(PENDING_COMMENTS_QUERY, {
         id: reviewNodeId,
         cursor,
+        request: { replayOnRateLimit: false },
       });
     } catch (error) {
       return { ok: false, error: mapGraphqlError(error, context) };
