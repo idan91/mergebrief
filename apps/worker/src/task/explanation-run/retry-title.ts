@@ -6,7 +6,10 @@ import {
   missesTitle,
   parseExplanationAnswer,
 } from "brief-core/explanation-answer";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import {
+  createWireMeter,
+  type ExplanationPacket,
+} from "brief-core/explanation-packet";
 import {
   ExplanationDispatches,
   type ExplanationUsage,
@@ -129,13 +132,18 @@ function renderSecondPacket({ packet }: TitleRetry): string {
   return askForTitle(packet.packet, EXPLANATION_PROMPT, packet.titleChanges);
 }
 
-/** Counts a token for each byte the second request adds, so it never adds more. */
+/** Sizes the longer request as the first one was, before a run is counted for it. */
 function fitsSecondPacket(retry: TitleRetry): boolean {
-  const { inputs, packet, request } = retry;
-  const before = JSON.stringify(packet.packet);
-  const after = JSON.stringify(renderSecondPacket(retry));
-  const added = Buffer.byteLength(after) - Buffer.byteLength(before);
-  return inputs.inputTokens + added <= request.maxInputTokens;
+  const { packet, request } = retry;
+  const { maxInputTokens, maxOutputTokens, route } = request;
+  const framing = { enforcesInputLimit: true, framingTokens: 0 };
+  const meter = createWireMeter(maxOutputTokens, framing, route);
+  const first = meter.measurePacket(packet.packet);
+  const second = meter.measurePacket(renderSecondPacket(retry));
+  if (first === undefined || second === undefined) {
+    return false;
+  }
+  return packet.inputTokens + second - first <= maxInputTokens;
 }
 
 /** The time the second call has once it is paid for, or `undefined` for none. */
