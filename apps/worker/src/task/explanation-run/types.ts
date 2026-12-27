@@ -47,6 +47,7 @@ export interface ExplanationDeps {
   ): Promise<Result<ExplanationConnection, unknown>>;
   /** Single attempt only, with no transport retries. */
   readonly fetch: typeof fetch;
+  readonly gate?: Transport["gate"];
   readonly providerRouting?: Readonly<Record<string, unknown>> | undefined;
   /** Read with the original grant, enforcing the byte ceiling and signal before buffering. */
   readFile(

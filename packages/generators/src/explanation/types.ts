@@ -9,8 +9,19 @@ export interface ExplanationAttempt {
   readonly inputTokens: number;
   /** Reasoning and evidence share this allowance. */
   readonly maxOutputTokens: number;
+  /** The most one request may take to answer, and the most it may wait to be sent. */
   readonly timeoutMs: number;
+  readonly window?: AnswerWindow;
   readonly signal?: AbortSignal;
+  /** Called each time a request goes out. */
+  readonly onSend?: () => void;
+}
+
+export interface AnswerWindow {
+  /** When the answer has to be in, in epoch milliseconds. */
+  readonly endsAt: number;
+  /** With less time than this left, nothing more is sent. */
+  readonly minMs: number;
 }
 
 export interface ExplanationTransport {
@@ -20,6 +31,8 @@ export interface ExplanationTransport {
     readonly apiKey: string;
   };
   readonly fetch: typeof fetch;
+  /** Holds each request back until the provider's rate limit lets it through. */
+  readonly gate?: ((send: typeof fetch) => typeof fetch) | undefined;
   readonly isOutputSafe: (text: string) => boolean;
 }
 

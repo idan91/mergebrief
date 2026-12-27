@@ -42,9 +42,9 @@ interface TitleRetry {
 }
 
 /** Shares of the time one explanation has. */
-const TimeShares = {
-  /** Less than this for a second call, and it is not made. */
-  MIN_RETRY: 0.4,
+export const TimeShares = {
+  /** With less than this left for a call, it is not made. */
+  MIN_CALL: 0.4,
   /** Kept for the evidence, which reads files after the last call. */
   EVIDENCE: 0.1,
 } as const;
@@ -94,11 +94,18 @@ async function checkTitle(
   }
 }
 
-/** The time a second call may take, or `undefined` when too little is left. */
-function measureRetryMs({ request, deadline }: TitleRetry): number | undefined {
+/** The time a second call has, the wait for its turn included. */
+function buildRetryWindow({ request, deadline }: TitleRetry) {
   const kept = request.timeoutMs * TimeShares.EVIDENCE;
-  const left = Math.floor(deadline - Date.now() - kept);
-  return left < request.timeoutMs * TimeShares.MIN_RETRY ? undefined : left;
+  const minMs = request.timeoutMs * TimeShares.MIN_CALL;
+  return { endsAt: deadline - kept, minMs };
+}
+
+/** The time a second call may take, or `undefined` when too little is left. */
+function measureRetryMs(retry: TitleRetry): number | undefined {
+  const { endsAt, minMs } = buildRetryWindow(retry);
+  const left = Math.floor(endsAt - Date.now());
+  return left < minMs ? undefined : left;
 }
 
 /** An unmeasured call leaves the total unknown. */
@@ -125,10 +132,8 @@ function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
   return usage ? { text, usage } : { text };
 }
 
-function buildRequest(
-  { packet, request }: TitleRetry,
-  timeoutMs: number,
-): Attempt {
+function buildRequest(retry: TitleRetry, timeoutMs: number): Attempt {
+  const { packet, request } = retry;
   const asked = askForTitle(
     packet.packet,
     EXPLANATION_PROMPT,
@@ -142,6 +147,7 @@ function buildRequest(
     packet: asked,
     inputTokens: request.inputTokens + added,
     timeoutMs,
+    window: buildRetryWindow(retry),
   };
 }
 

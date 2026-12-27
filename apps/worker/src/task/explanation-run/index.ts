@@ -3,7 +3,7 @@ import { sendExplanationSubscription } from "generators/explanation-subscription
 import type { ExplanationInputs } from "persistence";
 import { readBestEvidence } from "./read-evidence";
 import { rejectReply } from "./reject-reply";
-import { retryTitle } from "./retry-title";
+import { retryTitle, TimeShares } from "./retry-title";
 import {
   sendExplanationAttempt,
   ExplanationDispatches,
@@ -13,6 +13,7 @@ import {
   buildOutputSecrets,
   findOutputSecret,
 } from "../generate/logic/output-secret";
+import type { Mutable } from "types/utils";
 import { isDeepStrictEqual } from "node:util";
 import { hash } from "node:crypto";
 import {
@@ -137,10 +138,6 @@ async function runAttempt(
     }
     const { secrets, send } = delivery;
     const { inputTokens, maxOutputTokens, timeoutMs, route } = inputs;
-    failure = {
-      dispatch: ExplanationDispatches.UNCERTAIN,
-      reason: ExplanationFailureReasons.TRANSPORT,
-    };
     const request = {
       packet: packet.packet,
       inputTokens,
@@ -153,18 +150,21 @@ async function runAttempt(
       return failure;
     }
     const selected = wire ? { ...request, route: wire } : request;
-    const attempt = deps.signal
-      ? { ...selected, signal: deps.signal }
-      : selected;
-    const deadline = Math.min(
-      Date.now() + timeoutMs,
-      deps.deadline ?? Infinity,
-    );
+    let sentAt = Date.now();
+    function onSend() {
+      sentAt = Date.now();
+    }
+    const attempt = limitToRun({ ...selected, onSend }, deps);
+    failure = {
+      dispatch: ExplanationDispatches.UNCERTAIN,
+      reason: ExplanationFailureReasons.TRANSPORT,
+    };
     const response = await send(attempt);
     if (!response.ok) {
       return response.error;
     }
 
+    const deadline = Math.min(sentAt + timeoutMs, deps.deadline ?? Infinity);
     const {
       text,
       usage,
@@ -216,6 +216,22 @@ async function runAttempt(
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
 
+/** Keeps the call inside the run around this one, if any. */
+function limitToRun(
+  request: Attempt,
+  { signal, deadline }: ExplanationDeps,
+): Attempt {
+  const limited: Mutable<Attempt> = { ...request };
+  if (signal) {
+    limited.signal = signal;
+  }
+  if (deadline) {
+    const minMs = request.timeoutMs * TimeShares.MIN_CALL;
+    limited.window = { endsAt: deadline, minMs };
+  }
+  return limited;
+}
+
 async function openDelivery(
   id: string,
   inputs: ExplanationInputs,
@@ -256,6 +272,7 @@ async function openDelivery(
       sendExplanationAttempt(request, {
         connection,
         fetch: deps.fetch,
+        gate: deps.gate,
         isOutputSafe,
       }),
   };

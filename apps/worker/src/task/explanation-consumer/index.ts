@@ -218,6 +218,18 @@ function logRefusal(
   logger.info("explanation not sent", fields);
 }
 
+function gateCalls(
+  { rateLimits }: ConsumerOptions,
+  { id, inputs }: StoredExplanationRequest,
+): ExplanationDeps["gate"] {
+  const { connectionId, route } = inputs;
+  if (!connectionId) {
+    return undefined;
+  }
+  const gate = rateLimits.forCalls(connectionId, route.model);
+  return (send) => gateFetch(send, gate, `explanation ${id}`);
+}
+
 function bindAttempt(
   options: ConsumerOptions,
   request: StoredExplanationRequest,
@@ -259,13 +271,8 @@ function bindAttempt(
     signal,
     deadline,
     providerRouting: route?.providerRouting,
-    fetch: inputs.connectionId
-      ? gateFetch(
-          options.fetch,
-          options.rateLimits.forCalls(inputs.connectionId, inputs.route.model),
-          `explanation ${request.id}`,
-        )
-      : options.fetch,
+    fetch: options.fetch,
+    gate: gateCalls(options, request),
     readQueued: async () => inputs,
     async reprepare() {
       if (!route) {

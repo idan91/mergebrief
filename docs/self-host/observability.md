@@ -434,9 +434,9 @@ These say the run itself failed. No reply is kept, and the row holds the broader
 | --- | --- |
 | `invalid-response` | The provider answered in a shape MergeBrief does not read, or cut the reply off at its output limit. |
 | `limit-exceeded` | The call used more input or output tokens than were reserved for it. With Claude Code, Codex or Cursor only the output counts. |
-| `http`, `transport`, `response-too-large` | The provider refused the call, the connection failed, or the response was too large to read. |
+| `http`, `transport`, `response-too-large` | The provider refused the call, its rate limit did not clear in time, the connection failed, or the response was too large to read. |
 | `output-secret` | The reply held one of the instance's secrets. |
-| `invalid-request`, `unavailable`, `cancelled`, `timeout` | The call or a check after it could not be made, was stopped, or ran past its time limit. |
+| `invalid-request`, `unavailable`, `cancelled`, `timeout` | The call or a check after it could not be made, was stopped, ran past its time limit, or had too little of it left to be sent. |
 | `denied` | The reader who asked, or the pull request itself, lost access before the answer was saved. |
 
 ### What a trace holds
