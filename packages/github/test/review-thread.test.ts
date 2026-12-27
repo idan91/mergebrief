@@ -390,6 +390,15 @@ describe("addPullRequestReviewThreads", () => {
       body: { message: "API rate limit exceeded" },
     };
     const UNTIMED_LIMIT = { ...SECONDARY_LIMIT, headers: {} };
+    const RESET_SECONDS = 120;
+    const TIMED_PART_WAY = {
+      ...LIMITED_PART_WAY,
+      headers: {
+        "x-ratelimit-reset": String(
+          Math.floor(Date.now() / 1000) + RESET_SECONDS,
+        ),
+      },
+    };
 
     interface StubbedAnswer {
       readonly status: number;
@@ -423,7 +432,10 @@ describe("addPullRequestReviewThreads", () => {
 
       const result = await addPullRequestReviewThreads(octokit, INPUTS);
 
-      expect(result.ok).toBe(false);
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: GitHubApiErrorCodes.RATE_LIMITED },
+      });
       expect(fetchImpl).toHaveBeenCalledTimes(1);
     });
 
@@ -442,6 +454,17 @@ describe("addPullRequestReviewThreads", () => {
       });
       const wait = !result.ok && result.error.retryAfterSeconds;
       expect(wait).toBe(seconds);
+    });
+
+    it("passes on the reset of a limit answered with status 200", async () => {
+      const octokit = buildThrottledOctokit(stubAnswer(TIMED_PART_WAY));
+
+      const result = await addPullRequestReviewThreads(octokit, INPUTS);
+
+      expect.assert(!result.ok);
+      const { retryAfterSeconds = 0 } = result.error;
+      expect(retryAfterSeconds).toBeGreaterThan(RESET_SECONDS - 30);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(RESET_SECONDS + 1);
     });
   });
 });
