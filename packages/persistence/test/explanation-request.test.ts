@@ -378,3 +378,20 @@ it.each(["dispatching", "validating"])(
     });
   },
 );
+
+it.each([
+  { stored: 199, disposition: "joined" },
+  { stored: 200, disposition: "joined" },
+  { stored: 198, disposition: "queued" },
+])(
+  "answers $disposition to one stored at $stored bytes, now 100 tokens",
+  async ({ stored, disposition }) => {
+    const { request, requests } = await seedExplanationRequest(shared.handle);
+    const inputs = { ...request.inputs, inputTokens: stored };
+    requireReceipt(await requests.request({ ...request, inputs }));
+
+    const again = requireReceipt(await requests.request(request));
+
+    expect(again.disposition).toBe(disposition);
+  },
+);

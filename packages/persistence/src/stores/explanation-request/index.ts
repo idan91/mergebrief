@@ -59,6 +59,18 @@ function deriveRequestKey(scope: RowScope, request: ExplanationRequestDetails) {
   return createHash("sha256").update(identity).digest("hex");
 }
 
+/** An API request used to be stored at its size in bytes, which halving rounds up. */
+function listEquivalentKeys(
+  scope: RowScope,
+  request: ExplanationRequestDetails,
+) {
+  const { inputs } = request;
+  const bytes = inputs.inputTokens * 2;
+  return [inputs.inputTokens, bytes, bytes - 1].map((inputTokens) =>
+    deriveRequestKey(scope, { ...request, inputs: { ...inputs, inputTokens } }),
+  );
+}
+
 /** Longer than a call and its checks can take, so only a dead worker leaves a run open past it. */
 const ABANDONED_AFTER = sql`interval '15 minutes'`;
 const isAbandoned = and(
@@ -211,9 +223,9 @@ async function findEquivalent(
   tx: Tx,
   scope: RowScope,
   request: AttributedExplanationRequest,
-  key: string,
 ) {
   const { pullRequestId, briefId, caller } = request;
+  const keys = listEquivalentKeys(scope, request);
   const scoped = scope.matchesChild(
     explanationAttempt.installationId,
     explanationAttempt.pullRequestId,
@@ -247,7 +259,7 @@ async function findEquivalent(
       and(
         scoped,
         eq(explanationAttempt.briefId, briefId),
-        eq(explanationAttempt.requestKey, key),
+        inArray(explanationAttempt.requestKey, keys),
         isAbandoned,
       ),
     );
@@ -259,7 +271,7 @@ async function findEquivalent(
         scoped,
         eq(explanationAttempt.pullRequestId, pullRequestId),
         eq(explanationAttempt.briefId, briefId),
-        eq(explanationAttempt.requestKey, key),
+        inArray(explanationAttempt.requestKey, keys),
         or(joinable, reusable),
       ),
     )
@@ -393,7 +405,7 @@ export async function enqueueRequest(
   if (typeof sourceIds === "string") {
     return { ok: false, error: sourceIds };
   }
-  const existing = await findEquivalent(tx, scope, request, requestKey);
+  const existing = await findEquivalent(tx, scope, request);
   if (existing) {
     const asked = caller.origin === ExplanationOrigins.REVIEWER;
     if (asked && existing.state === ExplanationAttemptStates.WAITING) {

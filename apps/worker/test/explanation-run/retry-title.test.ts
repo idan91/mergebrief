@@ -1,5 +1,6 @@
 import { once } from "node:events";
 import { EXPLANATION_PROMPT } from "brief-core/explanation-answer";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
 import { describe, expect, it } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
 import {
@@ -135,6 +136,21 @@ describe("an answer that leaves out what the title names", () => {
     const settled = readSettled(deps);
     expect(settled).toMatchObject({ answer: { headline: "First answer." } });
     expect(settled).not.toHaveProperty("usage");
+  });
+
+  it("is kept, and no run counted, with no room for the second", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    const full = { ...inputs, inputTokens: EXPLANATION_INPUT_TOKENS };
+    deps.readQueued.mockResolvedValue(full);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      usage,
+      answer: { headline: "First answer." },
+    });
   });
 
   it("is kept at the daily cap", async () => {

@@ -125,16 +125,17 @@ function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
   return usage ? { text, usage } : { text };
 }
 
-function buildRequest(
-  { packet, request }: TitleRetry,
-  timeoutMs: number,
-): Attempt {
-  const asked = askForTitle(
-    packet.packet,
-    EXPLANATION_PROMPT,
-    packet.titleChanges,
-  );
-  return { ...request, packet: asked, timeoutMs };
+function renderSecondPacket({ packet }: TitleRetry): string {
+  return askForTitle(packet.packet, EXPLANATION_PROMPT, packet.titleChanges);
+}
+
+/** Counts a token for each byte the second request adds, so it never adds more. */
+function fitsSecondPacket(retry: TitleRetry): boolean {
+  const { inputs, packet, request } = retry;
+  const before = JSON.stringify(packet.packet);
+  const after = JSON.stringify(renderSecondPacket(retry));
+  const added = Buffer.byteLength(after) - Buffer.byteLength(before);
+  return inputs.inputTokens + added <= request.maxInputTokens;
 }
 
 /** The time the second call has once it is paid for, or `undefined` for none. */
@@ -143,6 +144,9 @@ async function claimRetryMs(
   deps: ExplanationDeps,
 ): Promise<number | undefined> {
   const { id, runId, inputs } = retry;
+  if (!fitsSecondPacket(retry)) {
+    return undefined;
+  }
   try {
     const access = await deps.checkAccess(id, inputs);
     const wanted = access.ok && access.value.current && !deps.signal?.aborted;
@@ -160,8 +164,9 @@ async function askAgain(
   retry: TitleRetry,
   timeoutMs: number,
 ): Promise<TitledReply> {
-  const { packet, send } = retry;
-  const second = await send(buildRequest(retry, timeoutMs));
+  const { packet, request, send } = retry;
+  const asked = renderSecondPacket(retry);
+  const second = await send({ ...request, packet: asked, timeoutMs });
   if (second.ok) {
     const { text, usage } = second.value;
     const reply = keepReply(first.text, addUsage(first.usage, usage));

@@ -44,7 +44,6 @@ it.each([
   { baseSha: packet.headSha },
   { mergeBaseSha: packet.baseSha },
   { headSha: packet.baseSha },
-  { inputTokens: packet.inputTokens + 1 },
   { digest: inputs.briefDigest },
 ])(
   "rejects a rebuilt packet inconsistent with the quote %#",
@@ -61,6 +60,18 @@ it.each([
     expect(deps.dispatch).not.toHaveBeenCalled();
   },
 );
+
+it("sends a request that was queued under another estimate", async () => {
+  const deps = makeDeps();
+  const queued = { ...inputs, inputTokens: inputs.inputTokens * 2 };
+  deps.readQueued.mockResolvedValue(queued);
+
+  await runExplanation(ID, deps);
+
+  expect(deps.stop).not.toHaveBeenCalled();
+  expect(deps.dispatch).toHaveBeenCalledWith(ID, queued, packet.packet);
+  expect(deps.fetch).toHaveBeenCalledOnce();
+});
 
 it.each([
   { ok: false, error: "revoked" },

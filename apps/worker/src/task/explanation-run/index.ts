@@ -37,8 +37,7 @@ function matchesPacket(inputs: ExplanationInputs, packet: ExplanationPacket) {
   const pinned =
     inputs.baseSha === packet.baseSha &&
     inputs.mergeBaseSha === packet.mergeBaseSha &&
-    inputs.headSha === packet.headSha &&
-    inputs.inputTokens === packet.inputTokens;
+    inputs.headSha === packet.headSha;
   const frozen =
     inputs.promptDigest === EXPLANATION_PROMPT_SHA256 &&
     inputs.filterDigest === EXPLANATION_FILTER_SHA256 &&
@@ -104,8 +103,11 @@ async function prepareAttempt(
       return unavailable;
     }
     const { inputs, packet } = fresh.value;
+    // The digest pins the packet, and an upgrade can change how its size is estimated.
+    const { inputTokens } = queued;
     const matches =
-      isDeepStrictEqual(queued, inputs) && matchesPacket(queued, packet);
+      isDeepStrictEqual(queued, { ...inputs, inputTokens }) &&
+      matchesPacket(queued, packet);
     if (!matches) {
       return stale;
     }
