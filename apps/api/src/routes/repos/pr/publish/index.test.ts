@@ -497,13 +497,15 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
       const fake = makeFakeWithPullRequest();
       const client = bindFakeRepoClient(fake);
       const retryAfterSeconds = 0.05;
+      // A timer can fire just under its delay, so the limit ends before then.
+      const limitMs = 40;
       let limitedUntil: number | undefined;
       const repo = new Proxy(client, {
         get(target, name, receiver) {
           const call: unknown = Reflect.get(target, name, receiver);
           return async (...input: unknown[]) => {
             if (name === limited) {
-              limitedUntil ??= performance.now() + retryAfterSeconds * 1000;
+              limitedUntil ??= performance.now() + limitMs;
             }
             if (performance.now() < (limitedUntil ?? 0)) {
               return { ok: false, error: { ...HOUR_LIMIT, retryAfterSeconds } };
