@@ -1,5 +1,6 @@
 export {
   addPathsMatch,
+  canLaterLabelHold,
   deriveOwedStamps,
   digestPathGlobs,
   evaluateTriggerConditions,

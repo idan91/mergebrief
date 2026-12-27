@@ -185,6 +185,8 @@ triggerConditions:
   baseBranches: { exclude: [release] }
 ```
 
+Under a `labels` `exclude` list, a new pull request's first brief starts no sooner than about 60 seconds after it opens, instead of 10, so a bot has time to add an excluded label. One added later does not stop a brief that already started.
+
 One match in an `exclude` list holds the push. Removing the label, editing the title or retargeting the pull request generates the latest push. A held push shows **Has the excluded label wip**, **Has the excluded word wip in the title** or **Targets release, which is excluded**.
 
 To ask for one label and refuse another, set both lists:

@@ -614,6 +614,8 @@ export const ConditionCheckKinds = {
   PROCEED: "proceed",
   /** A trigger condition is unmet, or the hold stood down; the run ends here. */
   HELD: "held",
+  /** Every condition is met, but a label may still come; a queued job checks again. */
+  WAITING: "waiting",
 } as const;
 
 /** What the gates before the claim read, so the run's inputs never read it twice. */
@@ -637,7 +639,14 @@ export interface ConditionsHeldRun {
   readonly kind: typeof ConditionCheckKinds.HELD;
 }
 
-export type ConditionCheckOutcome = ConditionsMetRun | ConditionsHeldRun;
+export interface ConditionsWaitingRun {
+  readonly kind: typeof ConditionCheckKinds.WAITING;
+}
+
+export type ConditionCheckOutcome =
+  | ConditionsMetRun
+  | ConditionsHeldRun
+  | ConditionsWaitingRun;
 
 export type GeneratingRun = FreshRun | StoredBriefRun;
 export type RunDecision = GeneratingRun | CappedRun | StandDownRun;

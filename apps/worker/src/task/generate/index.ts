@@ -404,7 +404,7 @@ async function runGeneration(
     return;
   }
   const conditions = await applyConditionCheck(context, authorGate.repoConfig);
-  if (conditions.kind === ConditionCheckKinds.HELD) {
+  if (conditions.kind !== ConditionCheckKinds.PROCEED) {
     return;
   }
   const routed = await traceRunStep(

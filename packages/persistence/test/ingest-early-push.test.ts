@@ -9,7 +9,7 @@ import {
 } from "../src/stores/ingest";
 import { parseTenantContext } from "../src/stores/scope-context";
 import type { PgliteHarness } from "../src/testing";
-import { isRepoId } from "../src/types";
+import { isPullRequestRowId, isRepoId } from "../src/types";
 import { brandWith, registerSharedPglite } from "./helpers";
 
 const INSTALLATION = 100n;
@@ -127,6 +127,83 @@ describe("the first brief's window", () => {
     await storeOpenings([...early, ...quiet]);
 
     expect(await openAndReadWait()).toBe(OPENING_SECONDS);
+  });
+
+  describe("waitForUsualWindow", () => {
+    const OPENED = { number: NEW_NUMBER, pushedAfter: [] };
+    const HEAD_SHA = makeSha(NEW_NUMBER, 0);
+
+    /** Opens the pull request and starts its job `seconds` later. */
+    async function openAndStartAfter(seconds: number) {
+      await trigger(OPENED, 0, OPENING_SECONDS);
+      await passSeconds(seconds);
+      await harness.raw("update graphile_worker.jobs set locked_at = now()");
+    }
+
+    async function passSeconds(seconds: number): Promise<void> {
+      await harness.raw(
+        `update generation set created_at = created_at - interval '${seconds} seconds'`,
+      );
+    }
+
+    async function waitForWindow(installationId = INSTALLATION) {
+      const ctx = parseTenantContext({ installationId });
+      const [row] = await harness.raw("select id from pull_request");
+      return createIngestRoutines(harness.handle, ctx).waitForUsualWindow({
+        pullRequestId: brandWith(
+          isPullRequestRowId,
+          BigInt(String(row?.["id"])),
+        ),
+        headSha: HEAD_SHA,
+      });
+    }
+
+    async function readWaitingJobs() {
+      return harness.raw(
+        "select payload ->> 'head_sha' as head, round(extract(epoch from run_at - created_at))::int as wait from graphile_worker.jobs where locked_at is null",
+      );
+    }
+
+    it("queues the head again for the end of the window", async () => {
+      await openAndStartAfter(OPENING_SECONDS);
+
+      expect(await waitForWindow()).toEqual({ waits: true });
+      expect(await readWaitingJobs()).toEqual([
+        { head: HEAD_SHA, wait: USUAL_SECONDS - OPENING_SECONDS },
+      ]);
+    });
+
+    it("counts from the first push, not the newest", async () => {
+      await openAndStartAfter(USUAL_SECONDS);
+      await trigger(OPENED, 1);
+      await harness.raw("delete from graphile_worker.jobs");
+
+      expect(await waitForWindow()).toEqual({ waits: false });
+    });
+
+    it("leaves a newer push's waiting job as it is", async () => {
+      await openAndStartAfter(OPENING_SECONDS);
+      await trigger(OPENED, 1);
+
+      expect(await waitForWindow()).toEqual({ waits: true });
+      expect(await readWaitingJobs()).toEqual([
+        { head: makeSha(NEW_NUMBER, 1), wait: USUAL_SECONDS },
+      ]);
+    });
+
+    it("queues nothing once the window ended", async () => {
+      await openAndStartAfter(USUAL_SECONDS);
+
+      expect(await waitForWindow()).toEqual({ waits: false });
+      expect(await readWaitingJobs()).toEqual([]);
+    });
+
+    it("queues nothing for another installation", async () => {
+      await openAndStartAfter(OPENING_SECONDS);
+
+      expect(await waitForWindow(101n)).toEqual({ waits: false });
+      expect(await readWaitingJobs()).toEqual([]);
+    });
   });
 
   it("rejects a negative or non-finite openingDebounceSeconds", async () => {

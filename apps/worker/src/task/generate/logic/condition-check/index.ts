@@ -3,11 +3,16 @@ import {
   resolveStoredTriggerConditions,
   type EffectiveTriggerConditions,
 } from "generators/trigger-conditions";
-import { readConditionStamps, type ConditionStamps } from "persistence";
+import {
+  createIngestRoutines,
+  readConditionStamps,
+  type ConditionStamps,
+} from "persistence";
 import type { Mutable } from "types/utils";
 import {
   addPathsMatch,
   buildConditionFacts,
+  canLaterLabelHold,
   deriveOwedStamps,
   evaluateTriggerConditions,
   isVerdictOnPaths,
@@ -28,6 +33,7 @@ import { isBoundForLargePool } from "../pool-routing";
 import { postHeldEntry } from "./held-entry";
 
 const HELD: ConditionCheckOutcome = { kind: ConditionCheckKinds.HELD };
+const WAITING: ConditionCheckOutcome = { kind: ConditionCheckKinds.WAITING };
 
 function buildProceedOutcome(
   repoConfig: AcquiredRepoConfig | undefined,
@@ -163,13 +169,39 @@ async function writeOwedStamps(
 }
 
 /**
+ * A bot often labels a pull request seconds after it opens, later than the
+ * short window of a first brief. True when this run ends here because an
+ * excluded label may still land before the usual window ends.
+ */
+async function waitForLaterLabel(
+  context: RunContext,
+  effective: EffectiveTriggerConditions,
+  facts: ConditionFacts,
+): Promise<boolean> {
+  if (!canLaterLabelHold(effective, facts)) {
+    return false;
+  }
+  const { deps, payload, log } = context;
+  const ingest = createIngestRoutines(deps.handle, payload.ctx);
+  const { waits } = await ingest.waitForUsualWindow({
+    pullRequestId: payload.pullRequestId,
+    headSha: payload.headSha,
+  });
+  if (waits) {
+    log.info("generate: waiting out the usual window for an excluded label");
+  }
+  return waits;
+}
+
+/**
  * Whether the run may go on to its claim. The instance's and the default
  * branch's conditions merge per kind (`resolveStoredTriggerConditions`); a
  * repo settings read a retry may clear is retried in the run. An unmet
  * condition holds the row and ends the run: no claim, no attempt, no model. A
  * hold the store refuses (a Generate click, a live claim, a kept status) stands
  * the run down; the click's job runs the head, but a PR turned to every push
- * goes on to the claim. A held head gets the held Entry.
+ * goes on to the claim. A held head gets the held Entry. A met one an excluded
+ * label could still hold waits for the usual window, at no cost.
  */
 export async function applyConditionCheck(
   context: RunContext,
@@ -194,7 +226,8 @@ export async function applyConditionCheck(
   const unmet = evaluateTriggerConditions(effective, facts);
   await writeOwedStamps(context, effective, facts);
   if (unmet.length === 0) {
-    return buildProceedOutcome(repoConfig, files);
+    const waits = await waitForLaterLabel(context, effective, facts);
+    return waits ? WAITING : buildProceedOutcome(repoConfig, files);
   }
 
   const held = await projection.markHeld(target, unmet);

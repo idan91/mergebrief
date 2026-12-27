@@ -206,6 +206,48 @@ async function readUnmet(pr: PullRequestRow) {
   return parseUnmetConditions(row?.unmetConditions ?? null)?.conditions;
 }
 
+const OPENING_SECONDS = 10;
+const USUAL_SECONDS = 60;
+/** The queue counts whole seconds, and the test's own steps take a moment. */
+const DELAY_SLACK_SECONDS = 2;
+const EXCLUDED_LABEL_SETTINGS =
+  "version: 1\ntriggerConditions:\n  labels: { exclude: [wip] }\n";
+
+/** A pull request opened ready, as the webhook triggers it, its job due after the short window. */
+function openReady() {
+  return trigger(HEAD_1, {
+    debounceSeconds: USUAL_SECONDS,
+    openingDebounceSeconds: OPENING_SECONDS,
+  });
+}
+
+/** Moves the queue and the pull request's first trigger as if `seconds` went by. */
+async function passSeconds(seconds: number): Promise<void> {
+  const elapsed = `interval '${seconds} seconds'`;
+  await harness.raw(
+    `update generation set created_at = created_at - ${elapsed}`,
+  );
+  await harness.raw(
+    `update graphile_worker.jobs set run_at = run_at - ${elapsed}`,
+  );
+}
+
+/** Locks the one waiting job, as a worker that starts it does. */
+async function startWaitingJob(): Promise<unknown> {
+  const started = await harness.raw(
+    "update graphile_worker.jobs set locked_at = now() where locked_at is null returning payload",
+  );
+  expect(started).toHaveLength(1);
+  return started[0]?.["payload"];
+}
+
+async function readWaitingDelays(): Promise<number[]> {
+  const jobs = await harness.raw(
+    "select extract(epoch from run_at - now())::float8 as delay from graphile_worker.jobs where locked_at is null",
+  );
+  return jobs.map((job) => Number(job["delay"]));
+}
+
 const SETTINGS_READS_PER_RUN = SETTINGS_READ_RETRY_DELAYS_MS.length + 1;
 const BURST_PR_NUMBER = 8;
 
@@ -933,6 +975,7 @@ describe("generate task, trigger conditions", () => {
     },
   ])("holds on $kind, then generates once the fact changes", async (row) => {
     const { pr, payload } = await trigger(HEAD_1);
+    await passSeconds(USUAL_SECONDS);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, row.held);
     const conditions = makeInstanceConditions(row.block);
@@ -1626,5 +1669,119 @@ describe("generate task, trigger conditions", () => {
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(await readUnmet(pr)).toBeUndefined();
     expect(generator.calls).toEqual([]);
+  });
+});
+
+describe("generate task, an excluded label that lands after opening", () => {
+  it.each([
+    { setBy: "instance", instanceBlock: { labels: { exclude: ["wip"] } } },
+    {
+      setBy: "repo",
+      instanceBlock: { readyForReview: "on" },
+      settings: EXCLUDED_LABEL_SETTINGS,
+    },
+  ])(
+    "holds on a label added at 30 seconds, excluded by the $setBy settings",
+    async (source) => {
+      const { pr } = await openReady();
+      const github = makeGitHub(HEAD_1);
+      if (source.settings !== undefined) {
+        addSettings(github, source.settings);
+      }
+      const generator = stubGenerator();
+      const task = makeTask({
+        github,
+        generator,
+        triggerConditions: makeInstanceConditions(source.instanceBlock),
+      });
+
+      await passSeconds(OPENING_SECONDS);
+      await task(await startWaitingJob());
+
+      const row = await createGenerationProjection(harness.handle, ctx).get(
+        makeTarget(pr, HEAD_1),
+      );
+      expect(row).toMatchObject({
+        status: GenerationStatuses.PENDING,
+        attempts: 0,
+        claims: 0,
+      });
+      const [delay] = await readWaitingDelays();
+      const left = USUAL_SECONDS - OPENING_SECONDS;
+      expect(delay).toBeGreaterThan(left - DELAY_SLACK_SECONDS);
+      expect(delay).toBeLessThanOrEqual(left);
+      expect(listCommentCalls(github)).toEqual([]);
+
+      github.updatePullRequest(PR_REF, { labels: ["wip"] });
+      await passSeconds(left);
+      await task(await startWaitingJob());
+
+      expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+      expect(await readUnmet(pr)).toEqual([
+        { kind: "excluded-labels", setBy: source.setBy, labels: ["wip"] },
+      ]);
+      expect(generator.calls).toEqual([]);
+      expect(await countStartedRuns()).toBe(0);
+    },
+  );
+
+  it("briefs once when no label came by 60 seconds", async () => {
+    const { pr } = await openReady();
+    const github = makeGitHub(HEAD_1);
+    addSettings(github, EXCLUDED_LABEL_SETTINGS);
+    const generator = stubGenerator();
+    const task = makeTask({ github, generator });
+
+    await passSeconds(OPENING_SECONDS);
+    await task(await startWaitingJob());
+    expect(generator.calls).toEqual([]);
+
+    await passSeconds(USUAL_SECONDS - OPENING_SECONDS);
+    await task(await startWaitingJob());
+
+    expect(generator.calls.filter((call) => call === "brief")).toHaveLength(1);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await countStartedRuns()).toBe(1);
+  });
+
+  it("stands down for a push that landed while it ran", async () => {
+    await openReady();
+    const github = makeGitHub(HEAD_1);
+    addSettings(github, EXCLUDED_LABEL_SETTINGS);
+    const generator = stubGenerator();
+    await passSeconds(OPENING_SECONDS);
+    const running = await startWaitingJob();
+    await trigger(HEAD_2, { debounceSeconds: USUAL_SECONDS });
+
+    await makeTask({ github, generator })(running);
+
+    expect(generator.calls).toEqual([]);
+    expect(await readQueuedPayloads()).toEqual([
+      expect.objectContaining({ head_sha: HEAD_2 }),
+    ]);
+  });
+
+  it.each([
+    { conditions: "no condition", settings: undefined },
+    {
+      conditions: "a met condition on something else",
+      settings: "version: 1\ntriggerConditions:\n  readyForReview: on\n",
+    },
+    {
+      conditions: "a required label it carries",
+      settings: "version: 1\ntriggerConditions:\n  labels: [needs-brief]\n",
+    },
+  ])("starts at 10 seconds under $conditions", async ({ settings }) => {
+    const { pr } = await openReady();
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, { labels: ["needs-brief"] });
+    if (settings !== undefined) {
+      addSettings(github, settings);
+    }
+
+    await passSeconds(OPENING_SECONDS);
+    await makeTask({ github })(await startWaitingJob());
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 });
