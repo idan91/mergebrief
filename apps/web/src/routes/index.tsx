@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { GhostMark } from "@web/components/GhostMark";
@@ -167,7 +167,8 @@ function Home() {
   const params = readInboxParams(search);
   const inbox = useSuspenseQuery(buildInboxQueryOptions(params));
   const state = inbox.data;
-  const gaveUpEarly = state.kind === InboxStates.FAILED && state.gaveUpEarly;
+  const failed = state.kind === InboxStates.FAILED;
+  const gaveUpEarly = failed && state.gaveUpEarly;
   useAskAgain(gaveUpEarly, async (init) => {
     const answer = await queryClient
       .fetchQuery({ ...buildInboxQueryOptions(params, init), staleTime: 0 })
@@ -180,6 +181,10 @@ function Home() {
   useReloadOnChange(signedOut);
   // The hosted demo has no generator behind it, so the box would only refuse.
   const canGenerate = !isDemoBuild();
+  const [urlBoxUsed, setUrlBoxUsed] = useState(false);
+  // A box the reader has used stays mounted when the list arrives, with its
+  // text, focus and submit; the list then offers no second one.
+  const urlBoxShown = canGenerate && (failed || urlBoxUsed);
 
   async function retryRead(): Promise<boolean> {
     const result = await inbox.refetch();
@@ -196,35 +201,37 @@ function Home() {
     );
   }
 
-  let content: ReactNode;
-  if (state.kind === InboxStates.FAILED) {
-    content = (
-      <div className={styles["lead"]}>
-        <FailedInbox code={state.code} onRetry={retryRead} />
-        {canGenerate ? (
-          <div className={styles["afterFailure"]}>
-            <UrlBox />
-          </div>
-        ) : null}
-      </div>
-    );
-  } else {
-    content = (
-      <SignedInHome
-        canGenerate={canGenerate}
-        failedRead={readFailedReadCode(inbox.error)}
-        page={state.page}
-        search={search}
-        onRetry={retryRead}
-      />
-    );
-  }
+  const urlBox = urlBoxShown ? (
+    <div
+      className={styles["urlBox"]}
+      onChange={() => setUrlBoxUsed(true)}
+      onFocus={() => setUrlBoxUsed(true)}
+    >
+      <UrlBox />
+    </div>
+  ) : null;
 
   // One shell for every signed-in state, so the main landmark survives a
   // state change and focus handed to it after a retry lands on a node that stays.
   return (
     <HomeShell shortcuts={listShown ? shortcuts : undefined}>
-      {content}
+      {failed || urlBoxShown ? (
+        <div className={styles["lead"]}>
+          {failed ? (
+            <FailedInbox code={state.code} onRetry={retryRead} />
+          ) : null}
+          {urlBox}
+        </div>
+      ) : null}
+      {failed ? null : (
+        <SignedInHome
+          canGenerate={canGenerate && !urlBoxShown}
+          failedRead={readFailedReadCode(inbox.error)}
+          page={state.page}
+          search={search}
+          onRetry={retryRead}
+        />
+      )}
     </HomeShell>
   );
 }
@@ -278,7 +285,7 @@ function HomeShell({ children, shortcuts }: HomeShellProps) {
 export interface SignedInHomeProps {
   page: InboxPage;
   search: InboxSearch;
-  /** False in the hosted demo, which cannot generate. */
+  /** False in the hosted demo, which cannot generate, and while Home shows its own paste box. */
   canGenerate: boolean;
   /** Why the last read of the page on screen failed; absent while it is current. */
   failedRead: ApiErrorCode | undefined;

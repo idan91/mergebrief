@@ -7,7 +7,13 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { QUICK_ANSWER_HEADER } from "contract";
 import { HttpMethods } from "types/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +26,7 @@ import { wireInboxPageFixture } from "../inbox/test-utils";
 
 const META_PATH = "/api/repos/424242/pulls/7";
 const INBOX_PATH = "/api/inbox";
+const GENERATE_PATH = "/api/generate";
 /** Past every ask. */
 const LONG_AFTER_MS = 30_000;
 const EVERY_ASK = 1 + ASK_AGAIN_DELAYS_MS.length;
@@ -82,6 +89,22 @@ function stubOutage({ path, failures, answer, isRateLimit }: Outage): void {
     const body = { error: "refused", code: "github-unavailable" };
     return Response.json(body, { status: 502, headers });
   });
+}
+
+/** Holds the paste box's submit until the returned function refuses it. */
+function holdSubmit(): () => void {
+  const answerOthers = fetchMock.getMockImplementation();
+  let refuse: (response: Response) => void = () => {};
+  const refusal = new Promise<Response>((resolve) => {
+    refuse = resolve;
+  });
+  fetchMock.mockImplementation(async (input, init) => {
+    if (input === GENERATE_PATH) {
+      return refusal;
+    }
+    return answerOthers?.(input, init) ?? new Response(null, { status: 404 });
+  });
+  return () => refuse(Response.json({ code: "not-a-pr-url" }, { status: 400 }));
 }
 
 function countReads(path: string): number {
@@ -184,5 +207,68 @@ describe("an Inbox opened during a GitHub outage", () => {
 
     expect(screen.getByText(FAILURE)).toBeDefined();
     expect(countReads(INBOX_PATH)).toBe(EVERY_ASK);
+  });
+
+  describe("with the paste box under the failure", () => {
+    const TYPED_URL = "https://github.com/octo/hello/pull/7";
+    const LIST_ROW = "Retry failed webhook deliveries";
+
+    function getUrlField(): HTMLInputElement {
+      return screen.getByRole("textbox", { name: "Pull request URL" });
+    }
+
+    function typeUrl(): HTMLInputElement {
+      const field = getUrlField();
+      act(() => field.focus());
+      fireEvent.change(field, { target: { value: TYPED_URL } });
+      return field;
+    }
+
+    beforeEach(() => {
+      const answer = wireInboxPageFixture;
+      stubOutage({ path: INBOX_PATH, failures: 2, answer });
+    });
+
+    it("brings the list and keeps the typed URL and its focus", async () => {
+      await openPage("/");
+      const field = typeUrl();
+
+      await wait(LONG_AFTER_MS);
+
+      expect(screen.queryByText(FAILURE)).toBeNull();
+      expect(screen.getByText(LIST_ROW)).toBeDefined();
+      expect(getUrlField().value).toBe(TYPED_URL);
+      expect(document.activeElement).toBe(field);
+      expect(screen.queryByRole("button", { name: "New brief" })).toBeNull();
+    });
+
+    it("shows a refusal that arrives after the list", async () => {
+      const refuseSubmit = holdSubmit();
+      await openPage("/");
+      const field = typeUrl();
+      fireEvent.submit(field.closest("form")!);
+
+      await wait(LONG_AFTER_MS);
+      expect(screen.getByText(LIST_ROW)).toBeDefined();
+      expect(getUrlField().readOnly).toBe(true);
+      await act(async () => refuseSubmit());
+
+      expect(screen.getByRole("alert").textContent).toMatch(
+        /look like a GitHub pull request URL/,
+      );
+      expect(getUrlField().value).toBe(TYPED_URL);
+    });
+
+    it("leaves an unused box behind for the list's New brief", async () => {
+      await openPage("/");
+
+      await wait(LONG_AFTER_MS);
+
+      const urlField = screen.queryByRole("textbox", {
+        name: "Pull request URL",
+      });
+      expect(urlField).toBeNull();
+      expect(screen.getByRole("button", { name: "New brief" })).toBeDefined();
+    });
   });
 });
