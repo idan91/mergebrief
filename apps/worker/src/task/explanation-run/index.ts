@@ -1,4 +1,7 @@
-import { isSubscriptionProvider } from "brief-core/explanation-policy";
+import {
+  EXPLANATION_INPUT_TOKENS,
+  isSubscriptionProvider,
+} from "brief-core/explanation-policy";
 import { sendExplanationSubscription } from "generators/explanation-subscription";
 import type { ExplanationInputs } from "persistence";
 import { readBestEvidence } from "./read-evidence";
@@ -136,14 +139,14 @@ async function runAttempt(
       return failure;
     }
     const { secrets, send } = delivery;
-    const { inputTokens, maxOutputTokens, timeoutMs, route } = inputs;
+    const { maxOutputTokens, timeoutMs, route } = inputs;
     failure = {
       dispatch: ExplanationDispatches.UNCERTAIN,
       reason: ExplanationFailureReasons.TRANSPORT,
     };
     const request = {
       packet: packet.packet,
-      inputTokens,
+      maxInputTokens: EXPLANATION_INPUT_TOKENS,
       maxOutputTokens,
       timeoutMs,
     };

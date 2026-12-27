@@ -134,15 +134,7 @@ function buildRequest(
     EXPLANATION_PROMPT,
     packet.titleChanges,
   );
-  const before = JSON.stringify(packet.packet);
-  const after = JSON.stringify(asked);
-  const added = Buffer.byteLength(after) - Buffer.byteLength(before);
-  return {
-    ...request,
-    packet: asked,
-    inputTokens: request.inputTokens + added,
-    timeoutMs,
-  };
+  return { ...request, packet: asked, timeoutMs };
 }
 
 /** The time the second call has once it is paid for, or `undefined` for none. */

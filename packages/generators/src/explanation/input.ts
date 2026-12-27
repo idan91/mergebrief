@@ -8,6 +8,7 @@ import {
   readShortText,
 } from "./utils";
 import {
+  estimateExplanationTokens,
   findExplanationEndpoint,
   OPENAI_EXPLANATION_ROUTE,
   renderExplanationBody,
@@ -18,7 +19,12 @@ import {
   AnthropicCountSchema,
   InputCountSchema,
 } from "./schemas";
-import type { ExplanationAttempt, ExplanationTransport } from "./types";
+import {
+  ExplanationInputChecks,
+  type ExplanationAttempt,
+  type ExplanationInputCheck,
+  type ExplanationTransport,
+} from "./types";
 
 const MAX_COUNT_MS = 15_000;
 
@@ -47,18 +53,18 @@ async function readCount(
 export async function checkExplanationInput(
   request: ExplanationAttempt,
   transport: Pick<ExplanationTransport, "connection" | "fetch">,
-): Promise<boolean> {
+): Promise<ExplanationInputCheck> {
   const { provider } = request.route ?? OPENAI_EXPLANATION_ROUTE.transport;
   const valid =
     AttemptSchema.safeParse(request).success &&
     hasExplanationConnection(provider, transport.connection);
   if (!valid || request.signal?.aborted) {
-    return false;
+    return ExplanationInputChecks.UNCOUNTED;
   }
   const controller = new AbortController();
-  const stopped = Promise.withResolvers<boolean>();
+  const stopped = Promise.withResolvers<ExplanationInputCheck>();
   function stop() {
-    stopped.resolve(false);
+    stopped.resolve(ExplanationInputChecks.UNCOUNTED);
     controller.abort();
   }
   const timer = setTimeout(stop, Math.min(request.timeoutMs, MAX_COUNT_MS));
@@ -67,11 +73,20 @@ export async function checkExplanationInput(
     const pending = measureInput(request, transport, controller.signal);
     return await Promise.race([pending, stopped.promise]);
   } catch {
-    return false;
+    return ExplanationInputChecks.UNCOUNTED;
   } finally {
     clearTimeout(timer);
     request.signal?.removeEventListener("abort", stop);
   }
+}
+
+function compareWithLimit(
+  tokens: number,
+  { maxInputTokens }: ExplanationAttempt,
+): ExplanationInputCheck {
+  return tokens <= maxInputTokens
+    ? ExplanationInputChecks.FITS
+    : ExplanationInputChecks.TOO_LARGE;
 }
 
 /** Without a route the count names no effort, so there is none to refuse. */
@@ -94,7 +109,7 @@ async function measureInput(
   request: ExplanationAttempt,
   transport: Pick<ExplanationTransport, "connection" | "fetch">,
   signal: AbortSignal,
-) {
+): Promise<ExplanationInputCheck> {
   const { provider } = request.route ?? OPENAI_EXPLANATION_ROUTE.transport;
   if (provider === Providers.OPENROUTER) {
     const body = renderExplanationBody(
@@ -102,11 +117,12 @@ async function measureInput(
       request.maxOutputTokens,
       request.route,
     );
-    return Buffer.byteLength(body) <= request.inputTokens;
+    const estimate = estimateExplanationTokens(body);
+    return compareWithLimit(estimate, request);
   }
   const url = findExplanationEndpoint(provider)?.countUrl;
   if (!url) {
-    return false;
+    return ExplanationInputChecks.UNCOUNTED;
   }
   const headers = buildExplanationHeaders(
     provider,
@@ -123,6 +139,7 @@ async function measureInput(
   const { packet, route } = request;
   const response = await sendCount(packet, route, signal, send);
   const count = await readCount(response, signal, provider);
-  const fits = count !== undefined && count <= request.inputTokens;
-  return fits && !signal.aborted;
+  return count === undefined || signal.aborted
+    ? ExplanationInputChecks.UNCOUNTED
+    : compareWithLimit(count, request);
 }

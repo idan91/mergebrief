@@ -1,9 +1,9 @@
 import { isSubscriptionProvider } from "../policy/subscription";
 import { Providers, type Provider } from "types/generator-config";
-import { BYTES_PER_TOKEN } from "../../generation/size/consts";
 import type { Mutable } from "types/utils";
 import type { ExplanationPolicyRoute } from "../policy/types";
 import {
+  estimateExplanationTokens,
   matchesExplanationOrigin,
   acceptsExplanationRouting,
   type ExplanationRoute,
@@ -58,9 +58,7 @@ export function matchesExplanationHost(
   return matchesExplanationOrigin(provider, host);
 }
 
-/** An API request counts one token per UTF-8 byte, a safe bound for a byte-level
- * tokenizer. A CLI plan bills no tokens, so its request takes the measured rate.
- * The caller separately attests the service framing and hard input ceiling. */
+/** The caller separately attests the service framing and hard input ceiling. */
 export function createWireMeter(
   maxOutputTokens: number,
   route: Pick<ExplanationInputMeter, "enforcesInputLimit" | "framingTokens">,
@@ -71,11 +69,10 @@ export function createWireMeter(
     framingTokens: route.framingTokens,
     measurePacket(packet) {
       if (selection && isSubscriptionProvider(selection.provider)) {
-        const bytes = utf8ToBytes(packet).byteLength;
-        return Math.ceil(bytes / BYTES_PER_TOKEN.DIFF);
+        return estimateExplanationTokens(packet);
       }
       const wire = renderExplanationBody(packet, maxOutputTokens, selection);
-      return utf8ToBytes(wire).byteLength;
+      return estimateExplanationTokens(wire);
     },
   };
 }

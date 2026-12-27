@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Efforts, Providers } from "types/generator-config";
 import {
-  EXPLANATION_INPUT_TOKENS,
   EXPLANATION_SETTING_KEY,
   ExplanationModes,
   explanationPolicySchema,
@@ -123,8 +122,8 @@ describe("the limits of one request", () => {
 
   it("refuses an input one token over the limit", () => {
     const policy = read(onDemand);
-    expect(quoteExplanation(policy, EXPLANATION_INPUT_TOKENS).ok).toBe(true);
-    expect(quoteExplanation(policy, EXPLANATION_INPUT_TOKENS + 1)).toEqual({
+    expect(quoteExplanation(policy, 400_000).ok).toBe(true);
+    expect(quoteExplanation(policy, 400_001)).toEqual({
       ok: false,
       error: "input-limit",
     });
