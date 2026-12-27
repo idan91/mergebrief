@@ -8,11 +8,11 @@ import {
 } from "../consts";
 import {
   UnsettledCauses,
-  type ReviewAttempt,
+  type PendingReviewAttempt,
   type ThreadsUnsettledFailure,
 } from "../types";
 
-export function planFirstAttempt(commentCount: number): ReviewAttempt {
+export function planFirstAttempt(commentCount: number): PendingReviewAttempt {
   const shares = commentCount >= MIN_THREADS_TO_SHARE;
   return {
     threadsPerRequest: shares ? THREADS_PER_REQUEST : 1,
@@ -27,10 +27,10 @@ export function planFirstAttempt(commentCount: number): ReviewAttempt {
  * A rate limit is waited out once, and only with time left to send it all.
  */
 export function planNextAttempt(
-  last: ReviewAttempt,
+  last: PendingReviewAttempt,
   failure: ThreadsUnsettledFailure,
   writeDeadline: Date,
-): ReviewAttempt | undefined {
+): PendingReviewAttempt | undefined {
   if (last.threadsPerRequest === 1) {
     return undefined;
   }

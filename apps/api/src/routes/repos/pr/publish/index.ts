@@ -56,7 +56,7 @@ import {
   type CommentPin,
   type CommentPublishFailure,
   type CommentPublishResult,
-  type OpenedReview,
+  type PendingReviewAttempt,
   type PostedCommentLookupResult,
   type PostedCommentQuery,
   type PostThreadsFailure,
@@ -65,11 +65,11 @@ import {
   type PublishComment,
   type PublishDeps,
   type PublishedReview,
-  type ReviewAttempt,
   type ReviewPublishFailure,
   type ReviewPublishInput,
   type ReviewPublishResult,
   type SentReview,
+  type SubmittableReview,
   type SubmitUnconfirmedFailure,
   type ThreadsUnsettledFailure,
   type ViewerReviewListResult,
@@ -219,7 +219,7 @@ async function attachThreads(
   input: ReviewPublishInput,
   sent: SentReview,
   comments: readonly PublishComment[],
-  attempt: ReviewAttempt,
+  attempt: PendingReviewAttempt,
 ): Promise<
   Result<PreparedSubmit, ReviewPublishFailure | ThreadsUnsettledFailure>
 > {
@@ -281,7 +281,7 @@ async function prepareReview(
   input: ReviewPublishInput,
   sent: SentReview,
   comments: readonly PublishComment[],
-  attempt: ReviewAttempt,
+  attempt: PendingReviewAttempt,
 ): Promise<
   Result<PreparedSubmit, ReviewPublishFailure | ThreadsUnsettledFailure>
 > {
@@ -309,8 +309,8 @@ async function openVerifiedReview(
   deps: PublishDeps,
   input: ReviewPublishInput,
   comments: readonly PublishComment[],
-  attempt: ReviewAttempt,
-): Promise<Result<OpenedReview, ReviewPublishFailure>> {
+  attempt: PendingReviewAttempt,
+): Promise<Result<SubmittableReview, ReviewPublishFailure>> {
   const opened = await openPendingReview(deps.repo, input.pin);
   if (!opened.ok) {
     if (isPendingReviewHeld(opened.error)) {

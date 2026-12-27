@@ -271,7 +271,7 @@ export type PostThreadsFailure =
   | ThreadsUnsettledFailure;
 
 /** One pending review's worth of threads: how they are sent, and after what. */
-export interface ReviewAttempt {
+export interface PendingReviewAttempt {
   readonly threadsPerRequest: number;
   /** Another review was deleted before this one. */
   readonly isRestart: boolean;
@@ -282,14 +282,14 @@ export interface ReviewAttempt {
 /** What the review was meant to hold, and how it was filled. */
 export interface PendingReviewCheck {
   readonly pending: PendingReview;
-  readonly attempt: ReviewAttempt;
+  readonly attempt: PendingReviewAttempt;
   /** Every comment of the submit, the rejected ones included. */
   readonly comments: readonly PublishComment[];
   readonly landed: readonly LandedThread[];
 }
 
 /** A pending review ready for the submit, and what the submit sends. */
-export interface OpenedReview {
+export interface SubmittableReview {
   readonly pending: PendingReview;
   readonly prepared: PreparedSubmit;
 }

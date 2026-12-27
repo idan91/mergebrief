@@ -10,7 +10,7 @@ import {
   type GitHubAnchor,
   type LandedThread,
   type PendingReviewCheck,
-  type ReviewAttempt,
+  type PendingReviewAttempt,
 } from "../types";
 import { planFirstAttempt } from "./attempts";
 import { verifyPendingReview } from "./read-back";
@@ -18,7 +18,7 @@ import { verifyPendingReview } from "./read-back";
 const PENDING = { reviewId: 1n, reviewNodeId: "PRR_1" };
 const TOGETHER = planFirstAttempt(10);
 const ALONE = planFirstAttempt(1);
-const ALONE_AGAIN: ReviewAttempt = { ...ALONE, isRestart: true };
+const ALONE_AGAIN: PendingReviewAttempt = { ...ALONE, isRestart: true };
 
 function makeLanded(anchor: GitHubAnchor, body: string): LandedThread {
   return { threadId: `PRRT_${body}`, comment: { anchor, body } };
@@ -83,7 +83,7 @@ function stubRepo(
   return { reads, repo: reads as unknown as ReviewerRepoClient };
 }
 
-function makeCheck(attempt: ReviewAttempt): PendingReviewCheck {
+function makeCheck(attempt: PendingReviewAttempt): PendingReviewCheck {
   const comments = LANDED.map(({ comment }) => comment);
   return { pending: PENDING, attempt, comments, landed: LANDED };
 }
