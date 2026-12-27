@@ -68,6 +68,19 @@ async function recordSuccess(
   }
 }
 
+/** Without this record the review is settled only once the lease is over. */
+async function recordLeftOpen(
+  log: Logger,
+  { key, attempts }: ReviewerAttempts,
+  claim: string,
+): Promise<void> {
+  try {
+    await attempts.leaveOpen(key, claim);
+  } catch (error) {
+    log.error("review left on GitHub went unrecorded", { err: error });
+  }
+}
+
 /** A review GitHub was asked to open, and the comments it goes out with. */
 interface OpenedReview {
   readonly reviewId: bigint;
@@ -336,7 +349,9 @@ export async function submitReview(
     throw error;
   }
   if (!sent.ok) {
-    if (sent.error.kind !== "submit-unconfirmed") {
+    if (sent.error.kind === "submit-unconfirmed") {
+      await recordLeftOpen(log, request, claim);
+    } else {
       await attempts.reject(key, claim, "unsent");
     }
     return sent;

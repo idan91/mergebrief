@@ -929,6 +929,61 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     });
   });
 
+  describe("right after a submit left its review on GitHub", () => {
+    /** The first of two comments attached, and the review not deletable. */
+    async function leaveReviewOpen(): Promise<string> {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      arrangeGitHub(fake);
+      await seedPullRequest(harness.handle);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedSessionDrafts(harness.handle);
+      let attached = 0;
+      const failing = buildOverriddenApp((client) => ({
+        async addPullRequestReviewThread(input) {
+          attached += 1;
+          return attached === 1
+            ? client.addPullRequestReviewThread(input)
+            : { ok: false, error: LOST_ANSWER };
+        },
+        async deletePendingPullRequestReview() {
+          return { ok: false, error: LOST_ANSWER };
+        },
+      }));
+      const sent = await postSubmit(failing, cookie, makeValidBody());
+      expect(await readWireCode(sent)).toBe("review-delivery-unconfirmed");
+      return cookie;
+    }
+
+    it("sends the reviewer to GitHub to finish it", async () => {
+      const cookie = await leaveReviewOpen();
+
+      const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
+
+      expect(await readWireCode(told)).toBe("pending-review-held");
+      expect(await readClaims()).not.toContain(null);
+    });
+
+    it("frees the drafts once the reviewer discards it", async () => {
+      const cookie = await leaveReviewOpen();
+      await discardLeftOpen();
+
+      const again = await postSubmit(app, cookie, makeValidBody());
+
+      expect(again.status).toBe(201);
+    });
+
+    it("keeps the drafts it does not hold once the reviewer submits it", async () => {
+      const cookie = await leaveReviewOpen();
+      await submitLeftOpen();
+
+      const told = await postReview(app, cookie, makeValidBody(), PREVIEW_PATH);
+
+      expect(await readWireCode(told)).toBe("review-already-delivered");
+      expect(await readDraftStatuses(harness)).toEqual(["submitted", "draft"]);
+      expect(await readClaims()).toEqual([null, null]);
+    });
+  });
+
   it("keeps the unposted one of two drafts with the same words", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);

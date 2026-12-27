@@ -408,6 +408,22 @@ export function createReviewAttempts(
         return rows.length === 1;
       });
     },
+    async leaveOpen(key, claim) {
+      await db.transaction(async (tx) => {
+        await lockTarget(tx, key);
+        await tx
+          .update(reviewAttempt)
+          .set({ status: ReviewAttemptStatuses.DISPATCHED })
+          .where(
+            and(
+              held(key, claim),
+              eq(reviewAttempt.status, ReviewAttemptStatuses.CLAIMED),
+              isNotNull(reviewAttempt.reviewId),
+              isNotNull(reviewAttempt.comments),
+            ),
+          );
+      });
+    },
     async reject(key, claim, reason) {
       // After a throw, only a reservation that never crossed the durable
       // dispatch boundary is safe to release.

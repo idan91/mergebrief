@@ -88,6 +88,11 @@ export interface ReviewAttempts {
     claim: string,
     content: ReviewDispatch,
   ): Promise<boolean>;
+  /**
+   * The sender stopped and its review may still be on GitHub: another request
+   * may settle it now, without waiting for the lease.
+   */
+  leaveOpen(key: ReviewAttemptKey, claim: string): Promise<void>;
   reject(
     key: ReviewAttemptKey,
     claim: string,

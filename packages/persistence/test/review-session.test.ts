@@ -1390,6 +1390,34 @@ describe("review attempts", () => {
     expect(await attempts.shared(briefId)).toEqual([]);
   });
 
+  it("lists a review its sender left open at once", async () => {
+    const briefId = await seedBrief(shared.handle, CTX_A);
+    const key = { briefId, reviewerId: REVIEWER, account: "reviewer" };
+    const attempts = createReviewAttempts(shared.handle, CTX_A);
+    const content = { outcome: ReviewOutcomes.COMMENT, body: "Looks fine" };
+    const preview = await attempts.preview(key, () => ({
+      ok: true,
+      value: content,
+    }));
+    expect.assert(preview.ok);
+    const reserved = await attempts.claim(key, preview.value.previewId);
+    expect.assert(reserved.ok && "claim" in reserved.value);
+    const { claim } = reserved.value.claim;
+
+    // Nothing is on GitHub yet, so there is no review to settle.
+    await attempts.leaveOpen(key, claim);
+    expect(await attempts.listUnsettled(key)).toEqual([]);
+
+    const opened = { reviewId: 88n, reviewNodeId: "node", comments: "[]" };
+    expect(await attempts.pending(key, claim, opened)).toBe(true);
+    expect(await attempts.listUnsettled(key)).toEqual([]);
+    await attempts.leaveOpen(key, claim);
+
+    expect(await attempts.listUnsettled(key)).toMatchObject([
+      { publishClaim: claim, reviewId: 88n },
+    ]);
+  });
+
   it("reserves an empty preview once and only opens a session on claim", async () => {
     const briefId = await seedBrief(shared.handle, CTX_A);
     const key = { briefId, reviewerId: REVIEWER, account: "reviewer" };
