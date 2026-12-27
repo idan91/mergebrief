@@ -276,13 +276,18 @@ describe("addPullRequestReviewThreads", () => {
 
   it.each([
     {
-      shape: "a null thread",
+      shape: "an UNPROCESSABLE entry beside a null thread",
       arrange: (graphql: ReturnType<typeof vi.fn>) =>
-        graphql.mockResolvedValue({
-          thread0: LANDED,
-          thread1: { thread: null },
-          thread2: LANDED,
-        }),
+        graphql.mockRejectedValue(
+          makePartialError(
+            {
+              thread0: LANDED,
+              thread1: { thread: null },
+              thread2: LANDED,
+            },
+            [{ ...REJECTION, path: ["thread1"] }],
+          ),
+        ),
     },
     {
       shape: "an UNPROCESSABLE entry",
@@ -315,6 +320,49 @@ describe("addPullRequestReviewThreads", () => {
       code: GitHubApiErrorCodes.REQUEST_FAILED,
       arrange: (graphql: ReturnType<typeof vi.fn>) =>
         graphql.mockResolvedValue({ thread0: LANDED, thread1: LANDED }),
+    },
+    {
+      shape: "a null thread no error explains",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockResolvedValue({
+          thread0: LANDED,
+          thread1: { thread: null },
+          thread2: LANDED,
+        }),
+    },
+    {
+      shape: "a null thread beside another's rejection",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockRejectedValue(
+          makePartialError(
+            { thread0: LANDED, thread1: null, thread2: { thread: null } },
+            [{ ...REJECTION, path: ["thread1"] }],
+          ),
+        ),
+    },
+    {
+      shape: "a thread over GitHub's resource limit",
+      code: GitHubApiErrorCodes.REQUEST_FAILED,
+      arrange: (graphql: ReturnType<typeof vi.fn>) =>
+        graphql.mockRejectedValue(
+          makePartialError(
+            { thread0: LANDED, thread1: { thread: null }, thread2: null },
+            [
+              {
+                type: "RESOURCE_LIMITS_EXCEEDED",
+                message: "Resource limits for this query exceeded.",
+                path: ["thread1", "thread"],
+              },
+              {
+                type: "RESOURCE_LIMITS_EXCEEDED",
+                message: "Resource limits for this query exceeded.",
+                path: ["thread2"],
+              },
+            ],
+          ),
+        ),
     },
     {
       shape: "a null payload no error explains",

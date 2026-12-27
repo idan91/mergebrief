@@ -273,10 +273,19 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   addPullRequestReviewThread: answerGraphql({
     addPullRequestReviewThread: { thread: { id: "PRRT_1" } },
   }),
-  addPullRequestReviewThreads: answerGraphql({
-    thread0: { thread: { id: "PRRT_1" } },
-    thread1: { thread: null },
-    thread2: { thread: { id: "PRRT_2" } },
+  addPullRequestReviewThreads: answerOk({
+    data: {
+      thread0: { thread: { id: "PRRT_1" } },
+      thread1: null,
+      thread2: { thread: { id: "PRRT_2" } },
+    },
+    errors: [
+      {
+        type: "UNPROCESSABLE",
+        path: ["thread1"],
+        message: "Pull request review thread line must be part of the diff",
+      },
+    ],
   }),
   submitPullRequestReview: answerGraphql({
     submitPullRequestReview: { pullRequestReview: { id: "PRR_77" } },

@@ -1,7 +1,7 @@
 // Review threads attached to a PENDING review through GraphQL: the only
 // surface that anchors a FILE comment (REST's grouped comments[] drops
-// subject_type). A rejected anchor arrives two ways and both fold: HTTP 200
-// with `thread: null`, or a thrown GraphQL error typed UNPROCESSABLE.
+// subject_type). A rejected anchor arrives as a thrown GraphQL error typed
+// UNPROCESSABLE. For a thread sent alone, HTTP 200 with `thread: null` is one too.
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
@@ -212,14 +212,15 @@ function readThreadOutcomes(
   const outcomes: (ReviewThread | undefined)[] = [];
   for (const alias of aliases) {
     const payload = parsed.data[alias];
-    if (answer.rejected.has(alias) || payload?.thread === null) {
+    if (answer.rejected.has(alias)) {
       outcomes.push(undefined);
       continue;
     }
-    if (payload === undefined || payload === null) {
+    const thread = payload?.thread ?? undefined;
+    if (thread === undefined) {
       return refused;
     }
-    outcomes.push({ threadId: payload.thread.id });
+    outcomes.push({ threadId: thread.id });
   }
   return { ok: true, value: outcomes };
 }
