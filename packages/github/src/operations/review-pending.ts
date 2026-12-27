@@ -200,6 +200,12 @@ const pendingCommentsResponseSchema = z.object({
 
 const MAX_COMMENT_PAGES = 10;
 
+/**
+ * The throttling plugin reads the first, the retry plugin the second, which
+ * would otherwise send a 429 again.
+ */
+const NEVER_REPLAYED = { replayOnRateLimit: false, retries: 0 } as const;
+
 /** One comment a pending review holds, by the words and file it is known by. */
 export interface PendingReviewComment {
   readonly path: string;
@@ -226,7 +232,7 @@ export async function listPendingReviewComments(
       response = await octokit.graphql(PENDING_COMMENTS_QUERY, {
         id: reviewNodeId,
         cursor,
-        request: { replayOnRateLimit: false },
+        request: NEVER_REPLAYED,
       });
     } catch (error) {
       return { ok: false, error: mapGraphqlError(error, context) };
@@ -277,7 +283,7 @@ export async function listCommentsForReview(
         review_id: Number(input.reviewId),
         per_page: REST_COMMENTS_PER_PAGE,
         page,
-        request: { replayOnRateLimit: false },
+        request: NEVER_REPLAYED,
       });
       data = response.data;
     } catch (error) {

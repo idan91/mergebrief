@@ -233,7 +233,7 @@ describe("listPendingReviewComments", () => {
         { path: "src/a.ts", body: "two" },
       ],
     });
-    const request = { replayOnRateLimit: false };
+    const request = { replayOnRateLimit: false, retries: 0 };
     expect(graphql.mock.calls.map(([, variables]) => variables)).toEqual([
       { id: "PRR_kwDOpending", cursor: null, request },
       { id: "PRR_kwDOpending", cursor: "next", request },
@@ -288,7 +288,7 @@ describe("listCommentsForReview", () => {
       pull_number: 7,
       review_id: 512,
       per_page: PAGE_SIZE,
-      request: { replayOnRateLimit: false },
+      request: { replayOnRateLimit: false, retries: 0 },
     };
     expect(listPage.mock.calls).toEqual([
       [{ ...review, page: 1 }],
@@ -323,7 +323,7 @@ describe("listCommentsForReview", () => {
   });
 });
 
-describe("reading a review's comments on a rate limit", () => {
+describe.each([403, 429])("reading comments on a %i rate limit", (status) => {
   it.each([
     {
       api: "GraphQL",
@@ -344,7 +344,7 @@ describe("reading a review's comments on a rate limit", () => {
     const fetchImpl = vi.fn(
       async () =>
         new Response(JSON.stringify({ message: "limited" }), {
-          status: 403,
+          status,
           headers,
         }),
     );
