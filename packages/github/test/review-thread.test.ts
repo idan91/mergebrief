@@ -389,6 +389,14 @@ describe("addPullRequestReviewThreads", () => {
       },
       body: { message: "API rate limit exceeded" },
     };
+    const RETRY_AFTER_SECONDS = 5;
+    const RETRY_PART_WAY = {
+      ...LIMITED_PART_WAY,
+      headers: {
+        "retry-after": String(RETRY_AFTER_SECONDS),
+        "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) + 3600),
+      },
+    };
     const UNTIMED_LIMIT = { ...SECONDARY_LIMIT, headers: {} };
     const RESET_SECONDS = 120;
     const TIMED_PART_WAY = {
@@ -441,6 +449,11 @@ describe("addPullRequestReviewThreads", () => {
 
     it.each([
       { limit: "retry-after", answer: SECONDARY_LIMIT, seconds: 1 },
+      {
+        limit: "retry-after under status 200",
+        answer: RETRY_PART_WAY,
+        seconds: RETRY_AFTER_SECONDS,
+      },
       { limit: "the reset", answer: SPENT_LIMIT, seconds: 1 },
       { limit: "nothing", answer: UNTIMED_LIMIT, seconds: undefined },
     ])("passes on the wait $limit names", async ({ answer, seconds }) => {

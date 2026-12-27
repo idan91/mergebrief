@@ -119,18 +119,15 @@ function readSecondsToReset(headers: ResponseHeaders): number | undefined {
  */
 export function readRetryAfterSeconds(error: unknown): number | undefined {
   const throttledHeaders = readThrottledGraphqlHeaders(error);
-  if (throttledHeaders !== undefined) {
-    return readSecondsToReset(throttledHeaders);
-  }
-  if (!(error instanceof RequestError)) {
-    return undefined;
-  }
-  const headers = error.response?.headers ?? {};
+  const isRequestError = error instanceof RequestError;
+  const refusedHeaders = isRequestError ? error.response?.headers : undefined;
+  const headers: ResponseHeaders = throttledHeaders ?? refusedHeaders ?? {};
   const retryAfter = Number(headers["retry-after"]);
   if (retryAfter > 0) {
     return retryAfter;
   }
-  const isSpent = headers["x-ratelimit-remaining"] === "0";
+  const isSpent =
+    throttledHeaders !== undefined || headers["x-ratelimit-remaining"] === "0";
   return isSpent ? readSecondsToReset(headers) : undefined;
 }
 
