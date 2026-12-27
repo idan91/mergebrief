@@ -48,6 +48,19 @@ async function dropBody(original: AttachmentBytes): Promise<void> {
   await original.body.cancel().catch(() => undefined);
 }
 
+/** The kept copy, for a viewer whose own fetch answered `original`, which is dropped unread. */
+export async function takeKeptImage(
+  images: ResizedImages,
+  key: string,
+  original: AttachmentBytes,
+): Promise<ResizedBytes | undefined> {
+  const kept = images.cache.get(key);
+  if (kept !== undefined) {
+    await dropBody(original);
+  }
+  return kept;
+}
+
 async function resizeAndStore(
   images: ResizedImages,
   key: string,
@@ -94,10 +107,9 @@ export async function resizeOnce(
   { key, form, original }: SharedResize,
   resize: () => Promise<ThumbnailResult>,
 ): Promise<ThumbnailResult> {
-  const stored = images.cache.get(key);
-  if (stored !== undefined) {
-    await dropBody(original);
-    return { ok: true, value: stored };
+  const kept = await takeKeptImage(images, key, original);
+  if (kept !== undefined) {
+    return { ok: true, value: kept };
   }
   const running = images.inFlight.get(key);
   if (running !== undefined && isPreviewForm(form)) {

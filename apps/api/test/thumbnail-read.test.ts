@@ -45,6 +45,7 @@ const REPO_ID = 424242;
 const REPO = { owner: "octo", repo: "hello" };
 const ASSET_ID = "3e5dffc4-bd05-4a01-98e8-1c519ba4cf00";
 const SIGNED_URL = `https://private-user-images.githubusercontent.com/1/2-${ASSET_ID}.png?jwt=abc`;
+const BARE_URL = `https://github.com/user-attachments/assets/${ASSET_ID}`;
 const SIGNED_VIDEO_URL = SIGNED_URL.replace(".png", ".mp4");
 const MP4_HEAD = [0, 0, 0, 0x20, ...new TextEncoder().encode("ftypisom")];
 const PR_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`;
@@ -69,12 +70,52 @@ interface UpstreamCall {
   readonly range: string | undefined;
 }
 
-type UpstreamAnswer = (url: URL) => Response;
+type UpstreamAnswer = (url: URL, signal?: AbortSignal | null) => Response;
+
+interface OpenUpstream {
+  readonly answer: UpstreamAnswer;
+  finish(rest: Uint8Array): void;
+  isCancelled(): boolean;
+}
+
+/** An image whose body stays open after `head`; ending the request that fetched it fails the body, as fetch does. */
+function openUpstream(head: Uint8Array): OpenUpstream {
+  let cancelled = false;
+  let failed = false;
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const body = new ReadableStream<Uint8Array>({
+    start(started) {
+      controller = started;
+      started.enqueue(head);
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  return {
+    answer: (_url, signal) => {
+      signal?.addEventListener("abort", () => {
+        failed = true;
+        controller?.error(signal.reason);
+      });
+      return new Response(body, { headers: { "content-type": "image/png" } });
+    },
+    finish: (rest) => {
+      if (failed) {
+        return;
+      }
+      controller?.enqueue(rest);
+      controller?.close();
+    },
+    isCancelled: () => cancelled,
+  };
+}
 
 function isUpstreamFetch(url: string): boolean {
   return (
     url.startsWith("https://private-user-images.githubusercontent.com/") ||
     url.startsWith("https://raw.githubusercontent.com/") ||
+    url.startsWith("https://github.com/user-attachments/") ||
     url.includes("/git/matching-refs/") ||
     url.includes("/contents/")
   );
@@ -119,7 +160,7 @@ function stubUpstream(
       }
       const range = new Headers(init?.headers).get("range") ?? undefined;
       calls.push({ url: new URL(url), range });
-      return answer(new URL(url));
+      return answer(new URL(url), init?.signal);
     }),
   );
   return calls;
@@ -483,12 +524,21 @@ describe("thumbnail reads", () => {
       app: ApiApp,
       path: string,
       viewerCookie?: string,
+      init: RequestInit = {},
     ): Promise<Response> {
       if (viewerCookie === undefined) {
         return app.request(path);
       }
       const headers = { Cookie: `__Host-mergebrief_session=${viewerCookie}` };
-      return app.request(path, { headers });
+      return app.request(path, { ...init, headers });
+    }
+
+    /** The bare address answers 404, as GitHub does for an image the viewer may not see. */
+    function answerSignedOnly(signed: UpstreamAnswer): UpstreamAnswer {
+      return (url, signal) =>
+        url.href === BARE_URL
+          ? new Response("Not Found", { status: 404 })
+          : signed(url, signal);
     }
 
     /** One app whose store already holds the image, and the upstream reads that took. */
@@ -503,9 +553,11 @@ describe("thumbnail reads", () => {
       return { app, calls };
     }
 
-    it("answers another allowed viewer with no upstream read", async () => {
-      const { app, calls } = await warmApp();
+    it("answers another viewer once their own read of the source succeeds", async () => {
+      const { app } = await warmApp();
       const other = await seedSignIn(harness.handle, kp);
+      const unfinished = openUpstream(PNG_HEAD);
+      const calls = stubUpstream(fake, unfinished.answer);
 
       const response = await readAs(app, stripPath, other.cookie);
 
@@ -516,7 +568,64 @@ describe("thumbnail reads", () => {
       );
       expect((await readThumbnail(response)).format).toBe(WEBP_TAG);
       expect(calls).toHaveLength(1);
-      expect(fake.listCalls("fetchRenderedMediaSources")).toHaveLength(2);
+      expect(unfinished.isCancelled()).toBe(true);
+    });
+
+    it.each(["strip", "summary", "inline"])(
+      "never answers the %s form where the viewer's own read is refused",
+      async (form) => {
+        const path = stripPath.replace("strip", form);
+        const photo = await makePhoto(2880, 1800);
+        stubUpstream(fake, answerSignedOnly(answerBytes(photo, "image/png")));
+        arrangeRenderedSources([SIGNED_URL]);
+        const app = makeApp();
+        const allowed = await readAs(app, path, cookie);
+        arrangeRenderedSources([BARE_URL]);
+        const refused = await seedSignIn(harness.handle, kp);
+
+        const response = await readAs(app, path, refused.cookie);
+
+        expect(allowed.headers.get("content-type")).toBe("image/webp");
+        expect(response.status).toBe(404);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+      },
+    );
+
+    it.each([
+      ["a page", new TextEncoder().encode("<html>sign in</html>"), "text/html"],
+      ["a video", new Uint8Array(MP4_HEAD), "video/mp4"],
+    ])(
+      "never answers a viewer whose source is %s",
+      async (_name, bytes, contentType) => {
+        const { app } = await warmApp();
+        stubUpstream(fake, answerBytes(bytes, contentType));
+        const other = await seedSignIn(harness.handle, kp);
+
+        const response = await readAs(app, stripPath, other.cookie);
+
+        expect(response.status).toBe(404);
+      },
+    );
+
+    it("never shares a running resize with a viewer whose own read is refused", async () => {
+      const png = await makePng(1600, 800);
+      const upstream = openUpstream(png.subarray(0, 100));
+      const calls = stubUpstream(fake, answerSignedOnly(upstream.answer));
+      arrangeRenderedSources([SIGNED_URL]);
+      const app = makeApp();
+      const running = readAs(app, stripPath, cookie);
+      await vi.waitFor(() => {
+        expect(calls).toHaveLength(1);
+      });
+      arrangeRenderedSources([BARE_URL]);
+      const refused = await seedSignIn(harness.handle, kp);
+
+      const response = await readAs(app, stripPath, refused.cookie);
+      upstream.finish(png.subarray(100));
+      const allowed = await running;
+
+      expect(response.status).toBe(404);
+      expect(allowed.status).toBe(200);
     });
 
     it("reads upstream again for the other form", async () => {

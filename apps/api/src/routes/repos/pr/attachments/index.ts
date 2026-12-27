@@ -97,6 +97,7 @@ import {
   buildResizedImageKey,
   createResizedImages,
   resizeOnce,
+  takeKeptImage,
 } from "./logic/resized-images";
 import { sliceStream } from "./logic/slice-stream";
 import { sniffImageMediaType } from "./logic/sniff-image";
@@ -109,7 +110,7 @@ import {
   throwUploadAttachmentFailure,
 } from "./logic/wire-failures";
 import { listVideoAssets } from "./list-video-assets";
-import { readAttachment, resolveAssetSource } from "./read-attachment";
+import { readAttachment } from "./read-attachment";
 import { readCommittedFile } from "./read-committed-file";
 import { committedFileQuerySchema, thumbnailQuerySchema } from "./schemas";
 import {
@@ -321,7 +322,16 @@ async function answerThumbnail(
   thumbnail: ThumbnailRequest,
   budget: MediaStreamBudget,
 ): Promise<Response> {
-  const { form, bytes, liftDeadline, sharedKey } = thumbnail;
+  const { form, bytes, liftDeadline } = thumbnail;
+  const isResizable = findThumbnailRefusal(budget, source) === undefined;
+  const sharedKey = isResizable ? thumbnail.sharedKey : undefined;
+  if (sharedKey !== undefined) {
+    const kept = await takeKeptImage(budget.resizedImages, sharedKey, source);
+    if (kept !== undefined) {
+      return answerResized(c, kept);
+    }
+  }
+
   const planned = await planThumbnail(budget, source, form);
   if (!planned.ok) {
     throwThumbnailFailure(planned.error);
@@ -552,19 +562,6 @@ function createReadAttachmentHandler(
     const github = await bindGrantedPullRequestGitHub(deps, repoAccess, log);
     // Before the upstream read, so no open body waits on the settings.
     const budget = await readRequestBudget(deps.readAttachmentLimits, streams);
-    if (thumbnail?.sharedKey !== undefined && pastedAssetId !== undefined) {
-      const asset = { prNumber: prNumber.data, assetId: pastedAssetId };
-      const access = { ...repoAccess, github };
-      // This viewer's own read must find the asset before a kept copy is looked up.
-      const source = await resolveAssetSource(sources, access, asset);
-      if (!source.ok) {
-        return answerReadFailure(c, source.error);
-      }
-      const kept = budget.resizedImages.cache.get(thumbnail.sharedKey);
-      if (kept !== undefined) {
-        return answerResized(c, kept);
-      }
-    }
     const read = await readAttachment(
       { sources, fetch: globalThis.fetch },
       { ...repoAccess, github },

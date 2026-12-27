@@ -108,12 +108,9 @@ export interface ReadAttachmentInput {
 }
 
 /** A GitHub asset, looked up in the sources its pull request renders. */
-export interface AssetRef {
+export interface AssetReadInput {
   readonly prNumber: number;
   readonly assetId: AttachmentAssetId;
-}
-
-export interface AssetReadInput extends AssetRef {
   readonly bytes: BytesReadOptions;
 }
 
@@ -466,7 +463,7 @@ export interface ResizedImagesLimits {
   readonly maxBytes: number;
 }
 
-/** Resized images and the resizes now running, both by repository, asset and form. Never read before the viewer's own access is proven. */
+/** Resized images and the resizes now running, both by repository, asset and form. Answered only to a viewer whose own read of the original succeeded. */
 export interface ResizedImages {
   readonly cache: TtlCache<Uint8Array<ArrayBuffer>>;
   readonly inFlight: Map<string, Promise<ThumbnailResult>>;
