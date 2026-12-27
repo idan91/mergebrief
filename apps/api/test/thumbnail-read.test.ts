@@ -628,6 +628,38 @@ describe("thumbnail reads", () => {
       expect(allowed.status).toBe(200);
     });
 
+    it("still answers a waiting viewer once the first viewer leaves", async () => {
+      const png = await makePng(1600, 800);
+      const resized = openUpstream(png.subarray(0, 100));
+      const waiting = openUpstream(PNG_HEAD);
+      const answers = [resized.answer, waiting.answer];
+      const calls = stubUpstream(fake, (url, signal) => {
+        const answer = answers.shift() ?? answerBytes(png, "image/png");
+        return answer(url, signal);
+      });
+      arrangeRenderedSources([SIGNED_URL]);
+      const app = makeApp();
+      const other = await seedSignIn(harness.handle, kp);
+      const leaving = new AbortController();
+      const { signal } = leaving;
+
+      const first = readAs(app, stripPath, cookie, { signal });
+      await vi.waitFor(() => {
+        expect(calls).toHaveLength(1);
+      });
+      const second = readAs(app, stripPath, other.cookie);
+      await vi.waitFor(() => {
+        expect(waiting.isCancelled()).toBe(true);
+      });
+      leaving.abort();
+      resized.finish(png.subarray(100));
+      const [, response] = await Promise.all([first, second]);
+
+      expect(response.status).toBe(200);
+      expect((await readThumbnail(response)).format).toBe(WEBP_TAG);
+      expect(calls).toHaveLength(2);
+    });
+
     it("reads upstream again for the other form", async () => {
       const { app, calls } = await warmApp();
 
