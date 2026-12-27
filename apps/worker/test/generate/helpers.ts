@@ -195,6 +195,17 @@ export function makeRateLimitError(): GeneratorError {
   );
 }
 
+/** A stub whose every generation is one provider request, run as an API adapter runs its own. */
+export function stubAdapter(generator: Generator): Generator {
+  return {
+    origin: generator.origin,
+    generate(req) {
+      const send = () => generator.generate(req);
+      return req.runRequest ? req.runRequest(send) : send();
+    },
+  };
+}
+
 function makeAbortError(): Error {
   return Object.assign(new Error("Request was aborted."), {
     name: "APIUserAbortError",

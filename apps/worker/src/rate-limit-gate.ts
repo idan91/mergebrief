@@ -208,6 +208,7 @@ export function createRateLimitGates(
   return { forCalls: openIn(calls), forCounts: openIn(counts) };
 }
 
+/** Gates each provider request, so an answer already paid for is not asked for again when the one after it is refused. */
 export function gateGenerator(
   generator: Generator,
   gate: RateLimitGate,
@@ -215,10 +216,14 @@ export function gateGenerator(
   return {
     origin: (effort) => generator.origin(effort),
     generate: (req) =>
-      gate.run({
-        label: req.label,
-        signal: req.signal ?? NEVER_ABORTED,
-        send: () => generator.generate(req),
+      generator.generate({
+        ...req,
+        runRequest: (send) =>
+          gate.run({
+            label: req.label,
+            signal: req.signal ?? NEVER_ABORTED,
+            send,
+          }),
       }),
   };
 }

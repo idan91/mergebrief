@@ -30,6 +30,7 @@ import {
   redactProviderMessage,
   REFUSED_REDIRECT_MESSAGE,
   sanitizeProviderCause,
+  sendRequest,
 } from "./utils";
 
 /**
@@ -212,11 +213,8 @@ export class OpenAiCompatibleCore implements Generator {
               { role: "user", content: schemaFeedbackMessage(feedback.error) },
             ]
           : baseMessages;
-        const outcome = await this.request(
-          req,
-          openAiWireSchema,
-          messages,
-          log,
+        const outcome = await sendRequest(req, () =>
+          this.request(req, openAiWireSchema, messages, log),
         );
         if (outcome.refusal !== null) {
           throw new GeneratorError(

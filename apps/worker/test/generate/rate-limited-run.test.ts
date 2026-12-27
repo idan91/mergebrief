@@ -29,6 +29,7 @@ import {
   PR_REF,
   readRowStatus,
   setUpHarness,
+  stubAdapter,
   stubGenerator,
   stubThreeGroupGenerator,
   trigger,
@@ -49,7 +50,7 @@ const PROVIDER_STREAMS = 2;
 
 function openGate(generator: Generator, waits = WAITS): Generator {
   const gate = createRateLimitGate(captureLogger().logger, waits);
-  return gateGenerator(generator, gate);
+  return gateGenerator(stubAdapter(generator), gate);
 }
 
 /** Refuses its first `count` calls for their rate, running `onRefusal` before each. */

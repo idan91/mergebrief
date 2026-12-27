@@ -31,6 +31,7 @@ import {
   SPEND_CAP_ERROR_CODE,
   sanitizeProviderCause,
   SDK_LOG_LEVEL,
+  sendRequest,
   isRefusedRedirect,
 } from "./utils";
 
@@ -213,7 +214,9 @@ export class AnthropicGenerator implements Generator {
             ]
           : baseMessages;
 
-        const outcome = await this.request(req, wireSchema, messages, log);
+        const outcome = await sendRequest(req, () =>
+          this.request(req, wireSchema, messages, log),
+        );
         if ("sdkParseFailure" in outcome) {
           // The SDK's eager JSON.parse rejected (non-JSON output): hand the
           // delta-accumulated raw to the pipeline as a failed attempt so

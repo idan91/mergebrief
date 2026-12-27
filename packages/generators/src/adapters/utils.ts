@@ -16,6 +16,14 @@ export const CHECK_KEY_VARIABLE_ADVICE =
 export const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
 export const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
 
+/** Sends one provider request, through the caller's `runRequest` when it gave one. */
+export function sendRequest<Output>(
+  { runRequest }: Pick<GenerateRequest<z.ZodType>, "runRequest">,
+  send: () => Promise<Output>,
+): Promise<Output> {
+  return runRequest ? runRequest(send) : send();
+}
+
 export function redactProviderMessage(message: string): string {
   return redactSecrets(message).slice(0, PROVIDER_MESSAGE_MAX_CHARS);
 }

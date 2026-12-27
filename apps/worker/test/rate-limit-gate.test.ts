@@ -1,17 +1,20 @@
 // The gate over a provider that allows some streams at once, its waits shrunk
 // to milliseconds. What is pinned is counts: who got through, how many calls
 // the provider was sent, and which error a call that gave up carries.
+import { tmpdir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  createGenerator,
   GeneratorError,
   GeneratorErrorKinds,
   type GenerateRequest,
   type Generator,
+  type GeneratorConfig,
   type GeneratorErrorKind,
 } from "generators";
 import { GenerationFailureCodes } from "types/generations";
-import { Efforts } from "types/generator-config";
-import { describe, expect, it, vi } from "vitest";
+import { Efforts, Providers } from "types/generator-config";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod/v4";
 import {
   createRateLimitGate,
@@ -22,7 +25,11 @@ import {
   type RateLimitWaits,
 } from "../src/rate-limit-gate";
 import { classifyFailure } from "../src/task/failure";
-import { captureLogger, makeRateLimitError } from "./generate/helpers";
+import {
+  captureLogger,
+  makeRateLimitError,
+  stubAdapter,
+} from "./generate/helpers";
 
 const WAITS: RateLimitWaits = {
   firstPauseMs: 4,
@@ -97,7 +104,8 @@ function listLabels(count: number): string[] {
 
 function openGate(provider: Generator, waits = WAITS) {
   const { logger, readLines } = captureLogger();
-  const gate = gateGenerator(provider, createRateLimitGate(logger, waits));
+  const adapter = stubAdapter(provider);
+  const gate = gateGenerator(adapter, createRateLimitGate(logger, waits));
   return { gate, readLines };
 }
 
@@ -286,6 +294,171 @@ describe("createRateLimitGate", () => {
   });
 });
 
+describe("gateGenerator over an API adapter", () => {
+  const LABEL_ANSWER = JSON.stringify({ label: "brief" });
+  const BROKEN_ANSWER = JSON.stringify({ label: 1 });
+  const EFFORT_REFUSED = "reasoning_effort is not supported by this model";
+
+  type ApiProvider = Extract<
+    GeneratorConfig["provider"],
+    "anthropic" | "openai" | "openrouter"
+  >;
+
+  function streamEvents(events: readonly object[]): Response {
+    const lines = events.map((event) => {
+      const name = "type" in event ? `event: ${String(event.type)}\n` : "";
+      return `${name}data: ${JSON.stringify(event)}\n\n`;
+    });
+    return new Response(lines.join(""), {
+      headers: { "content-type": "text/event-stream" },
+    });
+  }
+
+  function answerAnthropic(text: string): Response {
+    const usage = { input_tokens: 1, output_tokens: 1 };
+    return streamEvents([
+      {
+        type: "message_start",
+        message: {
+          id: "msg",
+          type: "message",
+          role: "assistant",
+          model: "m1",
+          content: [],
+          stop_reason: null,
+          usage,
+        },
+      },
+      {
+        type: "content_block_start",
+        index: 0,
+        content_block: { type: "text", text: "" },
+      },
+      {
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "text_delta", text },
+      },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "end_turn" }, usage },
+      { type: "message_stop" },
+    ]);
+  }
+
+  function answerChat(content: string): Response {
+    return streamEvents([
+      { choices: [{ index: 0, delta: { content }, finish_reason: "stop" }] },
+    ]);
+  }
+
+  function refuse(status: number, message: string): () => Response {
+    // Without the header each SDK sends a refused request twice more itself.
+    const headers = { "x-should-retry": "false" };
+    return () => Response.json({ error: { message } }, { status, headers });
+  }
+
+  /** Answers the calls in order; the start checks of a model are not calls. */
+  function stubProviderFetch(replies: (() => Response)[]) {
+    const turns: number[] = [];
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      if (init?.method?.toUpperCase() !== "POST") {
+        const listed = {
+          id: "vendor/m1",
+          supported_parameters: ["structured_outputs", "reasoning"],
+        };
+        return Response.json({ ...listed, data: [listed] });
+      }
+      const body = JSON.parse(await new Response(init.body).text());
+      turns.push(
+        body.messages.filter(({ role }: { role: string }) => role !== "system")
+          .length,
+      );
+      const reply = replies.shift();
+      if (!reply) {
+        throw new Error("one call too many");
+      }
+      return reply();
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    return turns;
+  }
+
+  async function openAdapter(provider: ApiProvider, waits = WAITS) {
+    const built = await createGenerator(
+      { provider, model: "vendor/m1" },
+      {
+        env: {},
+        failureDir: tmpdir(),
+        apiKey: { value: "synthetic-key", rejectedAdvice: "" },
+      },
+    );
+    if (!built.ok) {
+      throw new Error(built.error.issues.join("; "));
+    }
+    const { logger } = captureLogger();
+    return gateGenerator(built.value, createRateLimitGate(logger, waits));
+  }
+
+  const FIRST = 1;
+  const CORRECTION = 3;
+
+  it.each([
+    [Providers.ANTHROPIC, answerAnthropic],
+    [Providers.OPENAI, answerChat],
+    [Providers.OPENROUTER, answerChat],
+  ] as const)(
+    "sends only the refused schema correction again on %s",
+    async (provider, answer) => {
+      const turns = stubProviderFetch([
+        () => answer(BROKEN_ANSWER),
+        refuse(429, "slow down"),
+        refuse(429, "slow down"),
+        () => answer(LABEL_ANSWER),
+      ]);
+      const gate = await openAdapter(provider);
+
+      const output = await gate.generate(makeRequest("brief"));
+
+      expect(turns).toEqual([FIRST, CORRECTION, CORRECTION, CORRECTION]);
+      expect(output).toEqual({ label: "brief" });
+    },
+  );
+
+  it("pays once for an answer whose correction is never let through", async () => {
+    const replies = [() => answerChat(BROKEN_ANSWER)];
+    for (let left = 0; left < 100; left += 1) {
+      replies.push(refuse(429, "slow down"));
+    }
+    const turns = stubProviderFetch(replies);
+    const gate = await openAdapter(Providers.OPENAI, IMPATIENT);
+
+    const failure = await gate
+      .generate(makeRequest("brief"))
+      .catch((error: unknown) => error);
+
+    expect(classifyFailure(failure)).toEqual({
+      code: GenerationFailureCodes.PROVIDER_RATE_LIMIT,
+    });
+    expect(turns.filter((turn) => turn === FIRST)).toHaveLength(1);
+  });
+
+  it("does not ask for a refused effort again after a refusal for the rate", async () => {
+    const turns = stubProviderFetch([
+      refuse(400, EFFORT_REFUSED),
+      refuse(429, "slow down"),
+      () => answerChat(LABEL_ANSWER),
+    ]);
+    const gate = await openAdapter(Providers.OPENAI);
+
+    const output = await gate.generate(makeRequest("brief"));
+
+    expect(output).toEqual({ label: "brief" });
+    expect(turns).toHaveLength(3);
+  });
+});
+
 describe("gateFetch", () => {
   const url = "https://api.anthropic.com/v1/messages";
 
@@ -348,7 +521,8 @@ describe("gateFetch", () => {
     const { gates, fetch, gated } = openFetch(LONG_PAUSE);
     fetch.mockImplementation(async () => Response.json({}));
     const provider = stubProvider(REFUSE_ALL);
-    const brief = gateGenerator(provider, gates.forCalls("7", "m1"));
+    const adapter = stubAdapter(provider);
+    const brief = gateGenerator(adapter, gates.forCalls("7", "m1"));
     const waiting = brief.generate(makeRequest("brief"));
     await vi.waitFor(() => expect(provider.refused).toBe(1));
 

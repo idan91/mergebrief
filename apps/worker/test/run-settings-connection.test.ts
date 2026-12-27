@@ -61,6 +61,7 @@ import {
   captureLogger,
   makeRateLimitError,
   makeTrackerTransports,
+  stubAdapter,
   stubNoGitHubCheck,
 } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
@@ -143,7 +144,7 @@ function stubBuilder(): StubBuilder {
         },
         origin: (effort) => ({ provider: "stub", model: "stub-model", effort }),
       };
-      return Promise.resolve({ ok: true, value: generator });
+      return Promise.resolve({ ok: true, value: stubAdapter(generator) });
     },
   };
   return builder;
