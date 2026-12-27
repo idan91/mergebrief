@@ -69,11 +69,6 @@
       "count": 1
     }
   },
-  "packages/github/test/fixtures/graphql-error.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "packages/i18n/src/create.ts": {
     "house/no-em-dash": {
       "count": 2

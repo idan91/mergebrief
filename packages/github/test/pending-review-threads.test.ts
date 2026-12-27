@@ -2,7 +2,11 @@ import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { readPendingReviewThreads } from "../src/operations/pending-review-threads";
-import { graphqlResponseError, LEAKED_TOKEN } from "./fixtures/graphql-error";
+import {
+  graphqlResponseError,
+  LEAKED_TOKEN,
+  makeSecondaryLimitError,
+} from "./fixtures/graphql-error";
 
 const INPUT = { reviewNodeId: "PRR_1", threadIds: ["PRRT_1", "PRRT_2"] };
 
@@ -97,6 +101,18 @@ describe("readPendingReviewThreads", () => {
     expect(await readWith(graphql)).toMatchObject({
       ok: false,
       error: { code: GitHubApiErrorCodes.REQUEST_FAILED },
+    });
+  });
+
+  it("passes on the wait a rate limit names", async () => {
+    const graphql = vi.fn().mockRejectedValue(makeSecondaryLimitError(60));
+
+    expect(await readWith(graphql)).toMatchObject({
+      ok: false,
+      error: {
+        code: GitHubApiErrorCodes.RATE_LIMITED,
+        retryAfterSeconds: 60,
+      },
     });
   });
 

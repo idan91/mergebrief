@@ -43,8 +43,8 @@ export interface GitHubApiError {
    */
   readonly message: string;
   /**
-   * How long GitHub asked a rate-limited caller to wait. Only a call that is
-   * never replayed on a rate limit says so; every other one waits by itself.
+   * How long GitHub asked a rate-limited caller to wait. Only the calls a
+   * review submit makes under its claim say so; every other one waits by itself.
    */
   readonly retryAfterSeconds?: number;
 }
@@ -117,7 +117,7 @@ function readSecondsToReset(headers: ResponseHeaders): number | undefined {
  * The wait a rate-limited response names, in whole seconds: `retry-after`, or
  * the time to `x-ratelimit-reset` once the primary limit is spent.
  */
-export function readRetryAfterSeconds(error: unknown): number | undefined {
+function readRetryAfterSeconds(error: unknown): number | undefined {
   const throttledHeaders = readThrottledGraphqlHeaders(error);
   const isRequestError = error instanceof RequestError;
   const refusedHeaders = isRequestError ? error.response?.headers : undefined;
@@ -328,4 +328,18 @@ export function mapGraphqlError(
     code: GitHubApiErrorCodes.REQUEST_FAILED,
     message: `failed to ${context}: GitHub GraphQL request did not complete`,
   };
+}
+
+/** `mapGraphqlError` with the wait GitHub named, for a caller that decides on it. */
+export function mapGraphqlErrorWithWait(
+  error: unknown,
+  context: string,
+): GitHubApiError {
+  const failure = mapGraphqlError(error, context);
+  const retryAfterSeconds = readRetryAfterSeconds(error);
+  const isRateLimited = failure.code === GitHubApiErrorCodes.RATE_LIMITED;
+  if (!isRateLimited || retryAfterSeconds === undefined) {
+    return failure;
+  }
+  return { ...failure, retryAfterSeconds };
 }

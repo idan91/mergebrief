@@ -16,6 +16,7 @@ import {
   LEAKED_TOKEN,
   UPSTREAM_TEXT,
   graphqlResponseError,
+  makeSecondaryLimitError,
 } from "./fixtures/graphql-error";
 
 function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
@@ -178,6 +179,23 @@ describe("addPullRequestReviewThread", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
+  });
+
+  it("passes on the wait a rate limit names", async () => {
+    const graphql = vi.fn().mockRejectedValue(makeSecondaryLimitError(60));
+
+    const result = await addPullRequestReviewThread(
+      mockGraphqlOctokit(graphql),
+      LINE_INPUT,
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: GitHubApiErrorCodes.RATE_LIMITED,
+        retryAfterSeconds: 60,
+      },
+    });
   });
 
   it("maps a GraphQL error to a sanitized request failure, not a rejection", async () => {

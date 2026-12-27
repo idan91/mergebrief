@@ -6,7 +6,6 @@
 // per viewer, so the number of requests decides how long a submit takes.
 import { GitHubApiErrorCodes, type GitHubCallFailure } from "github";
 import type { Result } from "types/utils";
-import { DEFAULT_RATE_LIMIT_WAIT_SECONDS, MS_PER_SECOND } from "../consts";
 import {
   UnsettledCauses,
   type PostedThreads,
@@ -16,14 +15,9 @@ import {
   type ThreadPoster,
 } from "../types";
 import { shapeThreadInput } from "./anchor";
+import { deriveResumeTime } from "./rate-limit";
 
 const EXPIRED = { ok: false, error: { kind: "publish-expired" } } as const;
-
-function deriveResumeTime(error: GitHubCallFailure): Date {
-  const named = "retryAfterSeconds" in error && error.retryAfterSeconds;
-  const seconds = named || DEFAULT_RATE_LIMIT_WAIT_SECONDS;
-  return new Date(Date.now() + seconds * MS_PER_SECOND);
-}
 
 /**
  * A rate limit can stop a request part way, and a failure without a reason

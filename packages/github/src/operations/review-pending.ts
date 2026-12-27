@@ -7,7 +7,7 @@ import type { Octokit } from "octokit";
 import { RequestError } from "octokit";
 import { z } from "zod/v4";
 import {
-  mapGraphqlError,
+  mapGraphqlErrorWithWait,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
@@ -235,7 +235,7 @@ export async function listPendingReviewComments(
         request: NEVER_REPLAYED,
       });
     } catch (error) {
-      return { ok: false, error: mapGraphqlError(error, context) };
+      return { ok: false, error: mapGraphqlErrorWithWait(error, context) };
     }
 
     const parsed = pendingCommentsResponseSchema.safeParse(response);

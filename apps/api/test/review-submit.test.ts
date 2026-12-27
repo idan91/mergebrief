@@ -2096,7 +2096,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       async submitPullRequestReview() {
         const message = "GitHub GraphQL query failed";
         const code = GitHubApiErrorCodes.RATE_LIMITED;
-        return { ok: false, error: { code, message } };
+        const retryAfterSeconds = 0.05;
+        return { ok: false, error: { code, message, retryAfterSeconds } };
       },
       async listReviewsByAuthor() {
         return { ok: false, error: LOST_ANSWER };
@@ -2281,7 +2282,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       async submitPullRequestReview() {
         const message = "GitHub GraphQL query failed";
         const code = GitHubApiErrorCodes.RATE_LIMITED;
-        return { ok: false, error: { code, message } };
+        const retryAfterSeconds = 0.05;
+        return { ok: false, error: { code, message, retryAfterSeconds } };
       },
     }));
 

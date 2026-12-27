@@ -13,7 +13,10 @@ import {
   findPendingPullRequestReview,
   listReviewsByAuthor,
 } from "../src/operations/review-pending";
-import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import {
+  LEAKED_TOKEN,
+  makeSecondaryLimitError,
+} from "./fixtures/graphql-error";
 
 function mockOctokit(overrides: {
   paginate?: ReturnType<typeof vi.fn>;
@@ -238,6 +241,23 @@ describe("listPendingReviewComments", () => {
       { id: "PRR_kwDOpending", cursor: null, request },
       { id: "PRR_kwDOpending", cursor: "next", request },
     ]);
+  });
+
+  it("passes on the wait a rate limit names", async () => {
+    const graphql = vi.fn().mockRejectedValue(makeSecondaryLimitError(60));
+
+    const result = await listPendingReviewComments(
+      mockOctokit({ graphql }),
+      "PRR_kwDOpending",
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: GitHubApiErrorCodes.RATE_LIMITED,
+        retryAfterSeconds: 60,
+      },
+    });
   });
 
   it.each([

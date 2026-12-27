@@ -8,7 +8,7 @@ import {
 } from "types";
 import { z } from "zod/v4";
 import {
-  mapGraphqlError,
+  mapGraphqlErrorWithWait,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -152,7 +152,7 @@ export async function readPendingReviewThreads(
       threadIds: input.threadIds,
     });
   } catch (error) {
-    return { ok: false, error: mapGraphqlError(error, CONTEXT) };
+    return { ok: false, error: mapGraphqlErrorWithWait(error, CONTEXT) };
   }
 
   const parsed = responseSchema.safeParse(response);

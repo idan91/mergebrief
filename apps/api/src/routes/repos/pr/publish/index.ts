@@ -11,7 +11,6 @@ import {
   type ReviewerRepoClient,
 } from "github";
 import { traceStep, type Logger } from "logging";
-import { setTimeout as sleep } from "node:timers/promises";
 import {
   PUBLISH_CLAIM_LEASE_MS,
   type ClaimStamp,
@@ -48,6 +47,7 @@ import {
   readReviewDelivery,
   submitPendingReview,
 } from "./logic/pending-review";
+import { waitOutRateLimit } from "./logic/rate-limit";
 import { verifyPendingReview } from "./logic/read-back";
 import { postReviewThreads } from "./logic/threads";
 import {
@@ -131,6 +131,7 @@ async function checkFailedSubmit(
 ): Promise<Result<DeliveredReview, ReviewPublishFailure>> {
   const refused = shapeMutationDenied(error);
   if (isSubmitRefused(error)) {
+    await waitOutRateLimit(error, input.writeDeadline);
     return abandonReview(deps, sent, refused);
   }
   const { reviewId, reviewNodeId, prNumber } = sent;
@@ -170,10 +171,12 @@ async function abandonReview<Failure>(
 /** A review with unsettled threads stays open, for `openVerifiedReview` to judge. */
 async function abandonThreads(
   deps: PublishDeps,
+  input: ReviewPublishInput,
   sent: SentReview,
   error: PostThreadsFailure,
 ): Promise<Result<never, ReviewPublishFailure | ThreadsUnsettledFailure>> {
   if (!("kind" in error)) {
+    await waitOutRateLimit(error, input.writeDeadline);
     return abandonReview(deps, sent, shapeMutationDenied(error));
   }
   if (error.kind === "threads-unsettled") {
@@ -239,7 +242,7 @@ async function attachThreads(
     },
   );
   if (!threads.ok) {
-    return abandonThreads(deps, sent, threads.error);
+    return abandonThreads(deps, input, sent, threads.error);
   }
 
   const { rejected } = threads.value;
@@ -296,10 +299,6 @@ async function prepareReview(
   }
 }
 
-async function waitUntil(time: Date): Promise<void> {
-  await sleep(Math.max(time.getTime() - Date.now(), 0));
-}
-
 /**
  * Open the review the submit sends. One whose threads are unsettled is
  * deleted and opened again, sent in a way less can go wrong with, until
@@ -335,10 +334,7 @@ async function openVerifiedReview(
   }
 
   const next = planNextAttempt(attempt, failure, input.writeDeadline);
-  // The limit may refuse the look and the delete as well.
-  if (next !== undefined && failure.resumeAt !== undefined) {
-    await waitUntil(failure.resumeAt);
-  }
+  await waitOutRateLimit(failure.error, input.writeDeadline);
   if (!(await discardUnsettledReview(deps, sent, failure.cause))) {
     return UNCONFIRMED;
   }

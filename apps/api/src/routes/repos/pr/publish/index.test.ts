@@ -4,7 +4,12 @@ import {
   ReviewSubjectTypes,
   type ReviewerRepoClient,
 } from "github";
-import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
+import {
+  FakeFailures,
+  makeFakeGitHub,
+  type FakeGitHub,
+  type GitHubOperation,
+} from "github/testing";
 import type { Logger } from "logging";
 import { startTestTracing, type TestTracing } from "logging/testing";
 import type { ReviewDraftCommentRow } from "persistence";
@@ -479,6 +484,44 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
 
       expect(result).toEqual(UNCONFIRMED);
       expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
+    },
+  );
+
+  it.each<{ stop: string; count: number; limited: GitHubOperation }>([
+    { stop: "a lone thread", count: 1, limited: "addPullRequestReviewThread" },
+    { stop: "the submit", count: 1, limited: "submitPullRequestReview" },
+    { stop: "the read-back", count: 3, limited: "readPendingReviewThreads" },
+  ])(
+    "waits out a short rate limit on $stop before it looks",
+    async ({ count, limited }) => {
+      const fake = makeFakeWithPullRequest();
+      const client = bindFakeRepoClient(fake);
+      const retryAfterSeconds = 0.05;
+      let limitedUntil: number | undefined;
+      const repo = new Proxy(client, {
+        get(target, name, receiver) {
+          const call: unknown = Reflect.get(target, name, receiver);
+          return async (...input: unknown[]) => {
+            if (name === limited) {
+              limitedUntil ??= performance.now() + retryAfterSeconds * 1000;
+            }
+            if (performance.now() < (limitedUntil ?? 0)) {
+              return { ok: false, error: { ...HOUR_LIMIT, retryAfterSeconds } };
+            }
+            return (call as (...sent: unknown[]) => unknown)(...input);
+          };
+        },
+      });
+      const drafts = Array.from({ length: count }, () => makeDraftCommentRow());
+
+      const result = await publishReview(
+        { repo, log },
+        makeReviewInput(drafts),
+      );
+
+      expect(result).not.toEqual(UNCONFIRMED);
+      const pending = await client.findPendingPullRequestReview(PR_NUMBER);
+      expect(pending).toEqual({ ok: true, value: undefined });
     },
   );
 
