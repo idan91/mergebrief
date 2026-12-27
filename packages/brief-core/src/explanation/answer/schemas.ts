@@ -7,7 +7,6 @@ import {
   type FlowNode,
   type FlowPath,
   type FlowStep,
-  type VisualState,
   type VisualStep,
 } from "types/explanation";
 import type { Mutable } from "types/utils";
@@ -56,16 +55,6 @@ const side = z.array(entry).min(1).max(EXPLANATION_LIMITS.ROWS);
 const visualCase = z.object({ label, before: detail, after: detail });
 const result = z.object({ label, result: detail });
 
-const state = z
-  .object({
-    label,
-    rows: z.array(result).min(1).max(EXPLANATION_LIMITS.ROWS),
-    note: optionalDetail,
-  })
-  .transform(
-    ({ note, ...rest }): VisualState => (note ? { ...rest, note } : rest),
-  );
-
 const step = z
   .object({ label, detail: optionalDetail })
   .transform(
@@ -105,11 +94,6 @@ const visual = z.discriminatedUnion("kind", [
     kind: z.literal(ExplanationVisualKinds.RESULTS),
     caption,
     rows: z.array(result).min(2).max(EXPLANATION_LIMITS.ROWS),
-  }),
-  z.object({
-    kind: z.literal(ExplanationVisualKinds.STATES),
-    caption,
-    states: z.array(state).min(2).max(EXPLANATION_LIMITS.STATES),
   }),
   z.object({
     kind: z.literal(ExplanationVisualKinds.STEPS),

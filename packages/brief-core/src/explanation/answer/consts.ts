@@ -1,9 +1,9 @@
 /** Names the rules that turn a reply into an answer. Any change to what they accept, drop or shorten takes a new number. */
-export const EXPLANATION_FILTER = "explanation-json-10";
+export const EXPLANATION_FILTER = "explanation-json-11";
 export const EXPLANATION_FILTER_SHA256 =
-  "6401085cb0af6f1a187d46d6b4e4b7be589dee73ae45bca8be4af37736fa3c03";
+  "4a2dd21040966f37e3a0bf5bc669b99b2c0a0a1ebfd52254a3b513d39f5c28ff";
 export const EXPLANATION_PROMPT_SHA256 =
-  "f8582875bca3c90d1719d0304276bc32792bfa6a6d7db23d2d615ca1e3fbc9f0";
+  "3d205aad1cb7ea8b5edb4a265948c144af84a704e68ff1042bd1b7bfc533daff";
 
 /** The most an answer keeps. Plural names count entries, the others count characters. */
 export const EXPLANATION_LIMITS = {
@@ -18,7 +18,6 @@ export const EXPLANATION_LIMITS = {
   OUTCOMES: 4,
   RELATED_PASSAGES: 12,
   ROWS: 8,
-  STATES: 4,
   STEPS: 5,
   COLUMNS: 6,
   TABLE_ROWS: 12,
@@ -97,12 +96,10 @@ Pick the kind by the question it answers:
 {"kind":"pictures","caption":"","before":1,"after":2}
 - What happens in each case of something new? Two to six rows:
 {"kind":"results","caption":"","rows":[{"label":"Move it by a week","result":"No fee"},{"label":"Move it after arrival","result":"Refused"}]}
-- What differs between choices? Two to four states, shown one at a time:
-{"kind":"states","caption":"","states":[{"label":"Room is free","rows":[{"label":"Booking","result":"Moved"}],"note":"The old date opens up"},{"label":"Room is taken","rows":[{"label":"Booking","result":"Unchanged"}]}]}
 - In what order, when there is no flow? Two to five steps:
 {"kind":"steps","caption":"","steps":[{"label":"Hold the new date","detail":"The old one stays booked"},{"label":"Release the old date"}]}
-- How do two conditions combine? Two to five columns, up to six rows, one cell per column:
-{"kind":"table","caption":"","columns":["Booking","Fee"],"rows":[["Paid","None"],["Unpaid","Full price"]]}
+- What differs between choices, or how do two conditions combine? One column per choice after the first, one row per thing it affects, and one cell per column. Two to five columns, up to six rows. Include a row that is the same for every choice when a reader would wonder about it:
+{"kind":"table","caption":"","columns":["What is affected","Cancel","Move"],"rows":[["Booking","Removed","New date"],["Fee paid","Refunded","Kept"],["Other bookings","Unchanged","Unchanged"]]}
 
 EVIDENCE
 Patch rows start with their number. start and end are those numbers, inclusive. Repeat the number for a single row.

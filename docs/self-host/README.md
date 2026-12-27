@@ -36,6 +36,8 @@ Both run the same compose release, so you can move from the first to the second.
 
 You're done when the App's comment on that pull request reads **Read the brief for this push** and its link opens the brief in MergeBrief.
 
+That brief has no [high-level explanation](../use/reviewing.md#read-the-high-level-explanation) yet, because explanations are off on a new instance. To get them, open **Settings → Instance → Generation → High-level explanation** as an Operator and choose **On demand** or **Automatic** ([Turn them on](./spend-cap.md#turn-them-on)). Each one uses one or two runs from the daily cap.
+
 ## Sizing
 
 - **Generations decide the worker's size.** Concurrent generations are `WORKER_COUNT` times the sum of `WORKER_CONCURRENCY` and `WORKER_LARGE_CONCURRENCY`, two by default. An API provider holds one response stream per slot ([generators.md](./generators.md#worker-slots)).
@@ -57,7 +59,7 @@ Configure:
 
 1. [configuration.md](./configuration.md): every variable and config key, its default, what an empty or bad value does, and how to apply a change.
 2. [generators.md](./generators.md): choose the model provider and model, and check which one wrote a brief.
-3. [spend-cap.md](./spend-cap.md): cap how many briefs generate a day.
+3. [spend-cap.md](./spend-cap.md): cap how many briefs generate a day, and turn on high-level explanations.
 4. [repo-config.md](./repo-config.md): what a repository's own `.mergebrief/` files can change, and the conditions you set for every repository. Code owners read [Configure your repository](../repo-config/README.md).
 5. [trackers.md](./trackers.md): where the primary ticket is read from, and what the worker fetches from links in a pull request description.
 6. [attachments.md](./attachments.md): the one push the App makes, for images in review comments.

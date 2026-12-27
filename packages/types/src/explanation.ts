@@ -37,7 +37,6 @@ export const ExplanationVisualKinds = {
   CASES: "cases",
   PICTURES: "pictures",
   RESULTS: "results",
-  STATES: "states",
   STEPS: "steps",
   TABLE: "table",
 } as const;
@@ -119,19 +118,6 @@ export interface ResultsVisual extends CaptionedVisual<
   readonly rows: readonly VisualResult[];
 }
 
-export interface VisualState {
-  readonly label: string;
-  readonly rows: readonly VisualResult[];
-  readonly note?: string;
-}
-
-/** What differs between choices, one shown at a time. */
-export interface StatesVisual extends CaptionedVisual<
-  typeof ExplanationVisualKinds.STATES
-> {
-  readonly states: readonly VisualState[];
-}
-
 export interface VisualStep {
   readonly label: string;
   readonly detail?: string;
@@ -144,7 +130,7 @@ export interface StepsVisual extends CaptionedVisual<
   readonly steps: readonly VisualStep[];
 }
 
-/** A small matrix. Every row holds one cell per column. */
+/** What differs between choices, side by side. Every row holds one cell per column. */
 export interface TableVisual extends CaptionedVisual<
   typeof ExplanationVisualKinds.TABLE
 > {
@@ -165,7 +151,6 @@ export type ExplanationVisual =
   | CasesVisual
   | PicturesVisual
   | ResultsVisual
-  | StatesVisual
   | StepsVisual
   | TableVisual;
 

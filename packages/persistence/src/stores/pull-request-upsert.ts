@@ -28,12 +28,14 @@ export function buildNextRowVersion(): SQL {
   return sql`${pullRequest.rowVersion} + 1`;
 }
 
+export interface LiveReadColumns {
+  readonly githubReadAt: Date;
+  readonly githubHeadSha: string;
+  readonly githubUnreachableAt: null;
+}
+
 /** The three live-read columns a stamp writes; the unreachable mark clears. */
-export function buildLiveReadColumns(stamp: LiveReadStamp): {
-  githubReadAt: Date;
-  githubHeadSha: string;
-  githubUnreachableAt: null;
-} {
+export function buildLiveReadColumns(stamp: LiveReadStamp): LiveReadColumns {
   return {
     githubReadAt: stamp.readAt,
     githubHeadSha: stamp.headSha,
@@ -41,15 +43,19 @@ export function buildLiveReadColumns(stamp: LiveReadStamp): {
   };
 }
 
+export interface LifecycleColumns {
+  readonly state: PrState;
+  readonly closedAt: Date | null;
+}
+
 /**
  * Normalize a lifecycle to explicit column values from the discriminant:
  * OPEN always writes a NULL close time (drizzle skips `undefined`, and a
  * reopened PR must leave the retention sweep), terminal states write theirs.
  */
-export function buildLifecycleColumns(lc: PullRequestLifecycle): {
-  state: PrState;
-  closedAt: Date | null;
-} {
+export function buildLifecycleColumns(
+  lc: PullRequestLifecycle,
+): LifecycleColumns {
   if (lc.state === PrStates.OPEN) {
     return { state: lc.state, closedAt: null };
   }

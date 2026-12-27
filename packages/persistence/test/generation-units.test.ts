@@ -34,6 +34,7 @@ import {
   brandWith,
   createQueryLog,
   makeBriefTarget,
+  makeDayAroundNow,
   recordStatements,
   registerSharedPglite,
 } from "./helpers";
@@ -49,7 +50,7 @@ const OTHER_OWNER_CTX: OwnerContext = {
   ownerUserId: brandWith(isReviewerId, 3302n),
 };
 const LEASE_MS = 120_000;
-const DAY = utcDayBounds(new Date());
+const DAY = makeDayAroundNow();
 const BEFORE_MIDNIGHT = new Date("2026-10-27T23:58:00Z");
 const YESTERDAY = utcDayBounds(BEFORE_MIDNIGHT);
 const TODAY = utcDayBounds(new Date("2026-10-28T00:02:00Z"));

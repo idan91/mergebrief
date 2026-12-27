@@ -33,6 +33,8 @@ export {
   AuditOutcomes,
   ClaimStates,
   EntryCommentSwapErrorCodes,
+  JobKeyModes,
+  JobPriorities,
 } from "./types";
 export type {
   InstallationId,

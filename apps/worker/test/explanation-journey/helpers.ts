@@ -39,6 +39,11 @@ import {
   GenerationKinds,
   prepareExplanation,
   utcDayBounds,
+  type ChargeRunOutcome,
+  type ExplanationInputs,
+  type ExplanationStatus,
+  type GenerationError,
+  type SessionDeleteResult,
 } from "persistence";
 import {
   createFreshPostgresDatabase,
@@ -46,10 +51,10 @@ import {
   seedGrant,
   setTestSettingValue,
 } from "persistence/testing";
-import { PrStates } from "types";
+import { PrStates, type Result } from "types";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import { QueueTasks } from "types/jobs";
-import { expect, onTestFinished, vi } from "vitest";
+import { expect, onTestFinished, vi, type Mock } from "vitest";
 import { createConnectionSource } from "../../src/connections";
 import {
   createExplanationTask,
@@ -276,12 +281,55 @@ async function readStoredFailure(connectionString: string, id: bigint) {
   }
 }
 
+type ExplanationRequests = ReturnType<typeof createExplanationRequests>;
+type ExplanationHistory = ReturnType<typeof createExplanationHistory>;
+type RequestResult = Awaited<ReturnType<ExplanationRequests["request"]>>;
+type Receipt = Extract<RequestResult, { ok: true }>["value"];
+type RepoReader = ReturnType<typeof makeReader>;
+type LogLine = Record<string, unknown>;
+
+export interface Journey {
+  readonly handle: AppDatabase;
+  readonly failureDir: string;
+  readonly request: (queued?: ExplanationInputs) => Promise<Receipt>;
+  readonly openReader: Mock<() => Promise<RepoReader | undefined>>;
+  readonly setMode: (mode: ExplanationMode) => Promise<void>;
+  readonly explain: (
+    changes?: Partial<StoredBriefTarget>,
+  ) => Promise<LogLine[]>;
+  readonly explainNow: (signal?: AbortSignal) => Promise<LogLine[]>;
+  readonly isOwed: (changes?: Partial<StoredBriefTarget>) => Promise<boolean>;
+  readonly endSessions: () => Promise<SessionDeleteResult>;
+  readonly chargeBrief: () => Promise<
+    Result<ChargeRunOutcome, GenerationError>
+  >;
+  readonly readLatest: () => Promise<ExplanationStatus | undefined>;
+  readonly readLogs: () => LogLine[];
+  readonly moveKey: (host: string) => Promise<void>;
+  readonly readFailure: (id: bigint) => Promise<string | null | undefined>;
+  readonly status: (id: bigint) => Promise<ExplanationStatus | undefined>;
+  readonly membership: Mock<() => boolean>;
+  readonly authorize: Mock<
+    (
+      request: unknown,
+      verifyInstallation: boolean,
+    ) => Promise<RepoReader | undefined>
+  >;
+  readonly inputs: ExplanationInputs;
+  readonly requestFresh: () => Promise<Result<Receipt, string>>;
+  readonly drain: () => Promise<bigint[]>;
+  readonly fetch: Mock<typeof globalThis.fetch>;
+  readonly replay: (id: bigint, signal?: AbortSignal) => Promise<void>;
+  readonly countCharges: () => Promise<number>;
+  readonly readAnswers: () => ReturnType<ExplanationHistory["results"]>;
+}
+
 export async function seedJourney(
   handle: AppDatabase,
   connectionString: string,
   local?: GeneratorConfig & { model: string },
   follow = false,
-) {
+): Promise<Journey> {
   const route = local
     ? {
         provider: local.provider,
@@ -440,8 +488,6 @@ export async function seedJourney(
     readAnswers: () => history.results(target, async () => true),
   };
 }
-
-type Journey = Awaited<ReturnType<typeof seedJourney>>;
 
 export async function openJourney(
   url: string | undefined,

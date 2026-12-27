@@ -5,11 +5,15 @@
 // request's own cascade.
 import { sweepStaleGenerationParts, type AppDatabase } from "persistence";
 import type { Logger } from "logging";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 export const SWEEP_GENERATION_PARTS_TASK = "sweep-generation-parts";
 
 /** Daily, away from the other sweeps' minutes. */
-export const SWEEP_GENERATION_PARTS_CRONTAB = `29 4 * * * ${SWEEP_GENERATION_PARTS_TASK}`;
+export const SWEEP_GENERATION_PARTS_CRONTAB = buildScheduledJobCrontab(
+  "29 4 * * *",
+  SWEEP_GENERATION_PARTS_TASK,
+);
 
 export interface SweepGenerationPartsTaskDeps {
   readonly handle: AppDatabase;

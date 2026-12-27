@@ -291,19 +291,10 @@ const answer = {
       explanation: "Delivery remains unknown.",
       how: "The worker saves the report before it sends it.",
       visual: {
-        kind: "states",
+        kind: "table",
         caption: "One delivery",
-        states: [
-          {
-            label: "Queued",
-            rows: [{ label: "Delivery", result: "Waiting" }],
-            note: "Nothing is sent yet",
-          },
-          {
-            label: "Refused",
-            rows: [{ label: "Delivery", result: "Stopped" }],
-          },
-        ],
+        columns: ["What is affected", "Queued", "Refused"],
+        rows: [["Delivery", "Waiting", "Stopped"]],
       },
       first: queueCall,
       related: [],
