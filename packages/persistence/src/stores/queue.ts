@@ -255,14 +255,25 @@ export async function readQueueJob(
 
 const EXPLANATION_MAX_ATTEMPTS = 1;
 
-function buildExplanationJob(attemptId: bigint) {
+interface QueuedExplanation {
+  readonly id: bigint;
+  /** Only a worker of this release or a later one can run it. */
+  readonly isLarge: boolean;
+}
+
+/** Shared by both names, so an attempt never has two jobs. */
+function getExplanationJobKey(attemptId: bigint): string {
+  return `${QueueTasks.EXPLANATION}:${attemptId}`;
+}
+
+function buildExplanationJob({ id, isLarge }: QueuedExplanation) {
   return {
-    identifier: QueueTasks.EXPLANATION,
+    identifier: isLarge ? QueueTasks.EXPLANATION_LARGE : QueueTasks.EXPLANATION,
     payload: {
       version: JobVersions.EXPLANATION,
-      attempt_id: String(attemptId),
+      attempt_id: String(id),
     },
-    key: `${QueueTasks.EXPLANATION}:${attemptId}`,
+    key: getExplanationJobKey(id),
     delaySeconds: 0,
     maxAttempts: EXPLANATION_MAX_ATTEMPTS,
   };
@@ -270,12 +281,12 @@ function buildExplanationJob(attemptId: bigint) {
 
 export async function addExplanationJob(
   executor: QueueExecutor,
-  attemptId: bigint,
+  attempt: QueuedExplanation,
   origin: ExplanationOrigin,
   delaySeconds = 0,
 ): Promise<void> {
   await addQueueJob(executor, {
-    ...buildExplanationJob(attemptId),
+    ...buildExplanationJob(attempt),
     delaySeconds,
     keyMode: JobKeyModes.REPLACE,
     priority:
@@ -304,7 +315,7 @@ export async function hasLostExplanationJob(
   if (Date.now() - queuedAt.getTime() < EXPLANATION_PICKUP_LIMIT_MS) {
     return false;
   }
-  const job = await readQueueJob(reader, buildExplanationJob(attemptId).key);
+  const job = await readQueueJob(reader, getExplanationJobKey(attemptId));
   if (job?.locked) {
     return job.lockAgeMs >= EXPLANATION_PICKUP_LIMIT_MS;
   }
@@ -317,9 +328,9 @@ export async function hasLostExplanationJob(
  */
 export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
-  attemptId: bigint,
+  attempt: QueuedExplanation,
 ): Promise<void> {
-  const job = buildExplanationJob(attemptId);
+  const job = buildExplanationJob(attempt);
   const queued = await readQueueJob(executor, job.key);
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
     return;

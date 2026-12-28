@@ -1,4 +1,7 @@
-import { isSubscriptionProvider } from "brief-core/explanation-policy";
+import {
+  EXPLANATION_INPUT_TOKENS,
+  isSubscriptionProvider,
+} from "brief-core/explanation-policy";
 import { sendExplanationSubscription } from "generators/explanation-subscription";
 import type { ExplanationInputs } from "persistence";
 import { readBestEvidence } from "./read-evidence";
@@ -34,8 +37,7 @@ function matchesPacket(inputs: ExplanationInputs, packet: ExplanationPacket) {
   const pinned =
     inputs.baseSha === packet.baseSha &&
     inputs.mergeBaseSha === packet.mergeBaseSha &&
-    inputs.headSha === packet.headSha &&
-    inputs.inputTokens === packet.inputTokens;
+    inputs.headSha === packet.headSha;
   const frozen =
     inputs.promptDigest === EXPLANATION_PROMPT_SHA256 &&
     inputs.filterDigest === EXPLANATION_FILTER_SHA256 &&
@@ -136,14 +138,14 @@ async function runAttempt(
       return failure;
     }
     const { secrets, send } = delivery;
-    const { inputTokens, maxOutputTokens, timeoutMs, route } = inputs;
+    const { maxOutputTokens, timeoutMs, route } = inputs;
     failure = {
       dispatch: ExplanationDispatches.UNCERTAIN,
       reason: ExplanationFailureReasons.TRANSPORT,
     };
     const request = {
       packet: packet.packet,
-      inputTokens,
+      maxInputTokens: EXPLANATION_INPUT_TOKENS,
       maxOutputTokens,
       timeoutMs,
     };

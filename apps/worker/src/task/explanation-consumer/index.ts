@@ -7,6 +7,7 @@ import {
   checkExplanationInput,
   ExplanationDispatches,
   ExplanationFailureReasons,
+  ExplanationInputChecks,
 } from "generators/explanation";
 import {
   composeGeneratorConfig,
@@ -15,7 +16,10 @@ import {
 import { collectGuardSecrets } from "../../run-settings/utils";
 import type { Provider } from "types/generator-config";
 
-import { isSubscriptionProvider } from "brief-core/explanation-policy";
+import {
+  EXPLANATION_INPUT_TOKENS,
+  isSubscriptionProvider,
+} from "brief-core/explanation-policy";
 import { GitHubApiErrorCodes, RepoFileKinds } from "github";
 import {
   canReadExplanationJob,
@@ -87,7 +91,10 @@ function classifyFailure(
   }
 }
 
-function classifyStop(reason: ExplanationStop) {
+function classifyStop(reason: ExplanationStop, refusal: string | undefined) {
+  if (refusal === SendRefusals.INPUT_LIMIT) {
+    return ExplanationCompletionReasons.INPUT_LIMIT;
+  }
   return reason === ExplanationStops.SUPERSEDED
     ? ExplanationCompletionReasons.STALE
     : ExplanationCompletionReasons.UNAVAILABLE;
@@ -346,7 +353,7 @@ function bindAttempt(
         if (!measurementId) {
           return refuse(SendRefusals.CHANGED);
         }
-        const { inputTokens, maxOutputTokens, timeoutMs } = quoted;
+        const { maxOutputTokens, timeoutMs } = quoted;
         const wire = selectExplanationWireRoute(
           selected,
           route.providerRouting,
@@ -356,7 +363,7 @@ function bindAttempt(
         }
         const count = {
           packet,
-          inputTokens,
+          maxInputTokens: EXPLANATION_INPUT_TOKENS,
           maxOutputTokens,
           timeoutMs,
           route: wire,
@@ -365,7 +372,10 @@ function bindAttempt(
           signal ? { ...count, signal } : count,
           { connection: opened.value, fetch: options.fetch },
         );
-        if (!measured || signal?.aborted) {
+        if (measured === ExplanationInputChecks.TOO_LARGE) {
+          return refuse(SendRefusals.INPUT_LIMIT);
+        }
+        if (measured === ExplanationInputChecks.UNCOUNTED || signal?.aborted) {
           return refuse(SendRefusals.INPUT_COUNT);
         }
       }
@@ -437,7 +447,7 @@ function bindAttempt(
       const settings = await readSettingsRefusal(handle, request);
       const failure = capReached
         ? ExplanationCompletionReasons.BUDGET
-        : (settings ?? classifyStop(reason));
+        : (settings ?? classifyStop(reason, refusal));
       const finished = await finishExplanation(
         handle,
         request,

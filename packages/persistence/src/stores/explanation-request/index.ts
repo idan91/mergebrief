@@ -37,6 +37,7 @@ import {
   ExplanationRequestErrors,
   type AttributedExplanationRequest,
   type ExplanationCaller,
+  type ExplanationInputs,
   type ExplanationStatus,
   type ExplanationQueueOptions,
   type ExplanationRequestDetails,
@@ -44,6 +45,14 @@ import {
   type ExplanationRequestResult,
   type StoredExplanationRequest,
 } from "./types";
+
+/** The largest stored size the previous release sends. */
+const PREVIOUS_MAX_SIZE = 272_000;
+
+/** Whether a worker of the previous release would refuse the request. */
+function isLargeRequest({ inputTokens }: ExplanationInputs): boolean {
+  return inputTokens > PREVIOUS_MAX_SIZE;
+}
 
 function deriveRequestKey(scope: RowScope, request: ExplanationRequestDetails) {
   const { pullRequestId, briefId, inputs } = request;
@@ -393,11 +402,12 @@ export async function enqueueRequest(
   if (typeof sourceIds === "string") {
     return { ok: false, error: sourceIds };
   }
+  const isLarge = isLargeRequest(request.inputs);
   const existing = await findEquivalent(tx, scope, request, requestKey);
   if (existing) {
     const asked = caller.origin === ExplanationOrigins.REVIEWER;
     if (asked && existing.state === ExplanationAttemptStates.WAITING) {
-      await promoteExplanationJob(tx, existing.id);
+      await promoteExplanationJob(tx, { id: existing.id, isLarge });
     }
     const disposition =
       existing.state === ExplanationAttemptStates.COMPLETED
@@ -420,7 +430,12 @@ export async function enqueueRequest(
   if (!row) {
     throw new Error("Explanation attempt insert returned no row");
   }
-  await addExplanationJob(tx, row.id, caller.origin, delaySeconds);
+  await addExplanationJob(
+    tx,
+    { id: row.id, isLarge },
+    caller.origin,
+    delaySeconds,
+  );
   return {
     ok: true,
     value: { ...row, disposition: ExplanationRequestDispositions.QUEUED },

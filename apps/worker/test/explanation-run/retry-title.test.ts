@@ -1,6 +1,13 @@
 import { once } from "node:events";
-import { EXPLANATION_PROMPT } from "brief-core/explanation-answer";
-import { describe, expect, it } from "vitest";
+import { askForTitle, EXPLANATION_PROMPT } from "brief-core/explanation-answer";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import {
+  estimateExplanationTokens,
+  renderExplanationBody,
+} from "generators/explanation-body";
+import { sendExplanationSubscription } from "generators/explanation-subscription";
+import { Providers } from "types/generator-config";
+import { describe, expect, it, vi } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
 import {
   ANSWER,
@@ -12,6 +19,8 @@ import {
   packet,
   usage,
 } from "./helpers";
+
+vi.mock(import("generators/explanation-subscription"));
 
 const TITLE_ENTRY = 1;
 const titled = { ...packet, titleChanges: [TITLE_ENTRY] };
@@ -47,6 +56,28 @@ function makeTitledDeps(...replies: string[]) {
     deps.fetch.mockImplementationOnce(async () => makeResponse(reply));
   }
   return deps;
+}
+
+function measureTokens(text: string): number {
+  const { maxOutputTokens, route } = inputs;
+  const body = renderExplanationBody(text, maxOutputTokens, route);
+  return estimateExplanationTokens(body);
+}
+
+/** Tokens the line that asks for the title's change adds to the request. */
+const ADDED_TOKENS =
+  measureTokens(askForTitle(packet.packet, EXPLANATION_PROMPT, [TITLE_ENTRY])) -
+  measureTokens(packet.packet);
+
+/** Leaves `room` tokens under the input limit once the first request is sized. */
+function leaveRoom(deps: ReturnType<typeof makeDeps>, room: number) {
+  const inputTokens = EXPLANATION_INPUT_TOKENS - room;
+  const sized = { ...inputs, inputTokens };
+  deps.readQueued.mockResolvedValue(sized);
+  deps.reprepare.mockResolvedValue({
+    ok: true,
+    value: { inputs: sized, packet: { ...titled, inputTokens } },
+  });
 }
 
 function readSettled(deps: ReturnType<typeof makeDeps>) {
@@ -135,6 +166,56 @@ describe("an answer that leaves out what the title names", () => {
     const settled = readSettled(deps);
     expect(settled).toMatchObject({ answer: { headline: "First answer." } });
     expect(settled).not.toHaveProperty("usage");
+  });
+
+  it("is asked for once more when the second fits exactly", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    leaveRoom(deps, ADDED_TOKENS);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "Second answer." },
+    });
+  });
+
+  it("is asked for once more on a CLI plan", async () => {
+    const deps = makeTitledDeps();
+    const { connectionId: _, ...rest } = inputs;
+    const route = { ...inputs.route, provider: Providers.CLAUDE_CODE };
+    const planned = { ...rest, route };
+    deps.readQueued.mockResolvedValue(planned);
+    deps.reprepare.mockResolvedValue({
+      ok: true,
+      value: { inputs: planned, packet: titled },
+    });
+    const config = { provider: Providers.CLAUDE_CODE };
+    const openSubscription = async () => ({ secrets: [], env: {}, config });
+    vi.mocked(sendExplanationSubscription)
+      .mockResolvedValueOnce({ ok: true, value: { text: MISSED, usage } })
+      .mockResolvedValueOnce({ ok: true, value: { text: COVERED, usage } });
+
+    await runExplanation(ID, { ...deps, openSubscription });
+
+    expect(deps.claimRetry).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "Second answer." },
+    });
+  });
+
+  it("is kept, and no run counted, with no room for the second", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    leaveRoom(deps, ADDED_TOKENS - 1);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      usage,
+      answer: { headline: "First answer." },
+    });
   });
 
   it("is kept at the daily cap", async () => {

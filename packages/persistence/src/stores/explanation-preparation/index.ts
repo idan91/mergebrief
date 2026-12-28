@@ -8,6 +8,7 @@ import {
   buildExplanationPacket,
   createWireMeter,
   listShortenedFiles,
+  measureStoredSize,
   selectExplanationWireRoute,
   matchesExplanationHost,
   type ExplanationRequestText,
@@ -269,6 +270,11 @@ export async function prepareExplanation(
   const inputs: ExplanationInputs = {
     ...deps.bindings,
     ...quote.value,
+    inputTokens: measureStoredSize(
+      packet,
+      quote.value.maxOutputTokens,
+      selection,
+    ),
     baseSha: packet.baseSha,
     headSha: packet.headSha,
     mergeBaseSha: packet.mergeBaseSha,
@@ -287,6 +293,7 @@ export async function prepareExplanation(
     value: {
       packet,
       inputs,
+      estimatedTokens: quote.value.inputTokens,
       verifyInstallation: policy.allRepositories,
     },
   };

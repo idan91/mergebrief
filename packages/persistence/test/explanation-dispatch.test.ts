@@ -56,9 +56,12 @@ function replacePolicy(next: object) {
 async function prepareDispatch(
   handle: AppDatabase = shared.handle,
   bearer = false,
+  inputTokens?: number,
 ) {
   const db = internal(handle);
-  const { request, requests } = await seedExplanationRequest(handle);
+  const { request: seeded, requests } = await seedExplanationRequest(handle);
+  const sized = inputTokens ? { ...seeded.inputs, inputTokens } : seeded.inputs;
+  const request = { ...seeded, inputs: sized };
   const { inputs, grantId, reviewerId, pullRequestId } = request;
   const session = await createSessionAuth(handle).createSession({
     sessionTokenHash: "a".repeat(64),
@@ -290,3 +293,15 @@ function checkRevocationRace(bearer: boolean) {
 
 checkRevocationRace(false);
 checkRevocationRace(true);
+
+it.each([
+  { bytes: 800_000, charges: 1 },
+  { bytes: 800_001, charges: 0 },
+])(
+  "holds an API request of $bytes bytes to the token limit",
+  async ({ bytes, charges }) => {
+    const { row } = await prepareDispatch(shared.handle, false, bytes);
+    await dispatchExplanation(shared.handle, row);
+    expect(await countCharges()).toBe(charges);
+  },
+);

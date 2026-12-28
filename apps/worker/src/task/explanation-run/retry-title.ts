@@ -6,7 +6,10 @@ import {
   missesTitle,
   parseExplanationAnswer,
 } from "brief-core/explanation-answer";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import {
+  createWireMeter,
+  type ExplanationPacket,
+} from "brief-core/explanation-packet";
 import {
   ExplanationDispatches,
   type ExplanationUsage,
@@ -125,24 +128,24 @@ function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
   return usage ? { text, usage } : { text };
 }
 
-function buildRequest(
-  { packet, request }: TitleRetry,
-  timeoutMs: number,
-): Attempt {
-  const asked = askForTitle(
-    packet.packet,
-    EXPLANATION_PROMPT,
-    packet.titleChanges,
-  );
-  const before = JSON.stringify(packet.packet);
-  const after = JSON.stringify(asked);
-  const added = Buffer.byteLength(after) - Buffer.byteLength(before);
-  return {
-    ...request,
-    packet: asked,
-    inputTokens: request.inputTokens + added,
-    timeoutMs,
-  };
+function renderSecondPacket({ packet }: TitleRetry): string {
+  return askForTitle(packet.packet, EXPLANATION_PROMPT, packet.titleChanges);
+}
+
+/** Sizes the longer request as the first one was, before a run is counted for it. */
+function fitsSecondPacket(retry: TitleRetry): boolean {
+  const { packet, request } = retry;
+  const { maxInputTokens, maxOutputTokens, route } = request;
+  const framing = { enforcesInputLimit: true, framingTokens: 0 };
+  const meter = createWireMeter(maxOutputTokens, framing, route);
+  const first = meter.measurePacket(packet.packet);
+  const second = meter.measurePacket(renderSecondPacket(retry));
+  const isUnmeasured = first === undefined || second === undefined;
+  if (isUnmeasured) {
+    return false;
+  }
+  const longerTokens = packet.inputTokens + second - first;
+  return longerTokens <= maxInputTokens;
 }
 
 /** The time the second call has once it is paid for, or `undefined` for none. */
@@ -151,6 +154,9 @@ async function claimRetryMs(
   deps: ExplanationDeps,
 ): Promise<number | undefined> {
   const { id, runId, inputs } = retry;
+  if (!fitsSecondPacket(retry)) {
+    return undefined;
+  }
   try {
     const access = await deps.checkAccess(id, inputs);
     const wanted = access.ok && access.value.current && !deps.signal?.aborted;
@@ -168,8 +174,9 @@ async function askAgain(
   retry: TitleRetry,
   timeoutMs: number,
 ): Promise<TitledReply> {
-  const { packet, send } = retry;
-  const second = await send(buildRequest(retry, timeoutMs));
+  const { packet, request, send } = retry;
+  const asked = renderSecondPacket(retry);
+  const second = await send({ ...request, packet: asked, timeoutMs });
   if (second.ok) {
     const { text, usage } = second.value;
     const reply = keepReply(first.text, addUsage(first.usage, usage));

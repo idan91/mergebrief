@@ -44,7 +44,6 @@ it.each([
   { baseSha: packet.headSha },
   { mergeBaseSha: packet.baseSha },
   { headSha: packet.baseSha },
-  { inputTokens: packet.inputTokens + 1 },
   { digest: inputs.briefDigest },
 ])(
   "rejects a rebuilt packet inconsistent with the quote %#",

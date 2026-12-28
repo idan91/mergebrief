@@ -8,6 +8,7 @@ import {
   readExplanationJob,
 } from "persistence";
 import {
+  EXPLANATION_INPUT_TOKENS,
   EXPLANATION_SETTING_KEY,
   ExplanationModes,
 } from "brief-core/explanation-policy";
@@ -195,12 +196,11 @@ it.skipIf(!url)(
   "refuses an excessive provider input count before charging or generating",
   async () => {
     const journey = await openJourney(url);
-    const { request, drain, fetch, countCharges, inputs, readAnswers } =
-      journey;
+    const { request, drain, fetch, countCharges, readAnswers } = journey;
     fetch.mockResolvedValueOnce(
       Response.json({
         object: "response.input_tokens",
-        input_tokens: inputs.inputTokens + 1,
+        input_tokens: EXPLANATION_INPUT_TOKENS + 1,
       }),
     );
     const { id } = await request();
@@ -215,8 +215,42 @@ it.skipIf(!url)(
       expect.objectContaining({
         evt: "explanation.skip",
         attemptId: String(id),
-        reason: "input-count",
+        reason: "input-limit",
       }),
+    ]);
+    expect(await journey.readFailure(id)).toBe("input-limit");
+  },
+);
+
+it.skipIf(!url)(
+  "sends a request the provider counts above the estimate but under the limit",
+  async () => {
+    const { request, drain, fetch, countCharges, inputs, readAnswers } =
+      await openJourney(url);
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        object: "response.input_tokens",
+        input_tokens: inputs.inputTokens + 1,
+      }),
+    );
+    const { id } = await request();
+    expect(await drain()).toEqual([id]);
+    expect(await countCharges()).toBe(1);
+    expect(await readAnswers()).toHaveLength(1);
+  },
+);
+
+it.skipIf(!url)(
+  "names a count the provider did not give apart from one over the limit",
+  async () => {
+    const journey = await openJourney(url);
+    journey.fetch.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    const { id } = await journey.request();
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.readFailure(id)).toBe("unavailable");
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({ attemptId: String(id), reason: "input-count" }),
     ]);
   },
 );

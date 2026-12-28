@@ -29,6 +29,7 @@ export const ExplanationInputsSchema = z
     settingsRevision: z.string().regex(/^(0|[1-9]\d{0,18})$/),
     route: explanationRouteSchema,
     connectionId: z.string().refine(isConnectionId).exactOptional(),
+    /** Bytes for an API request, which `readStoredTokens` turns into tokens. */
     inputTokens: z.int32().positive(),
     maxOutputTokens: z.int32().positive(),
     timeoutMs: z.int32().positive(),

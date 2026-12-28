@@ -355,6 +355,21 @@ it("quotes a host subscription without an API key", async () => {
   ).toHaveLength(1);
 });
 
+it("quotes tokens for an API request, which is stored in bytes", async () => {
+  const { get, post } = await openVerified();
+  const response = await get("/estimate");
+  const estimate: unknown = await response.json();
+  const id = await getEstimate(get);
+  await post({ quoteId: id });
+  const [stored] = await harness.raw(
+    "select (inputs::jsonb->'inputs'->>'inputTokens')::int as bytes from explanation_attempt",
+    [],
+  );
+  expect(estimate).toMatchObject({
+    inputTokens: Math.ceil(Number(stored?.["bytes"]) / 2),
+  });
+});
+
 async function getEstimate(
   get: Awaited<ReturnType<typeof openVerified>>["get"],
 ) {

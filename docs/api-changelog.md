@@ -15,6 +15,10 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-28)
+
+- **Changed** `inputTokens` of `explanation estimate` for OpenAI, Anthropic and OpenRouter: one token is now counted for every two bytes, where every byte was one, so the same pull request shows about half as many. One call may now hold 400,000 tokens instead of 272,000.
+
 ## dev (2026-12-25)
 
 - **Added** `{ include, exclude }` as a value of `labels`, `titleKeywords` and `baseBranches` in the block `GET` and `PUT /api/instance-settings/trigger-conditions` carry. Either list may be left out. A plain list still means `include`, and the server answers a value without `exclude` as a plain list.
