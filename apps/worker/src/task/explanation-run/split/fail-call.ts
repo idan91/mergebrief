@@ -7,7 +7,11 @@ import {
 } from "generators/explanation";
 import type { ExplanationAnswer } from "types/explanation";
 import { findOutputSecret } from "../../generate/logic/output-secret";
-import type { CallFailure, CallResult, SplitCalls } from "./types";
+import type {
+  ExplanationCallFailure,
+  ExplanationCallResult,
+  ExplanationSplitCalls,
+} from "./types";
 
 const finalReasons = new Set<ExplanationFailureReason | AnswerFailure>([
   ExplanationFailureReasons.CANCELLED,
@@ -16,7 +20,7 @@ const finalReasons = new Set<ExplanationFailureReason | AnswerFailure>([
 
 interface FailedCall {
   readonly ok: false;
-  readonly error: CallFailure;
+  readonly error: ExplanationCallFailure;
 }
 
 /** A call that was answered, with an answer that cannot be used. */
@@ -42,8 +46,8 @@ export function failSent({ dispatch, reason }: ExplanationFailure): FailedCall {
 
 export function guardAnswer(
   answer: ExplanationAnswer,
-  { secrets }: Pick<SplitCalls, "secrets">,
-): CallResult {
+  { secrets }: Pick<ExplanationSplitCalls, "secrets">,
+): ExplanationCallResult {
   return findOutputSecret(answer, secrets)
     ? failAnswered(ExplanationFailureReasons.OUTPUT_SECRET)
     : { ok: true, value: answer };

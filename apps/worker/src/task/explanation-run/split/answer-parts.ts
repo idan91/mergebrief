@@ -19,14 +19,14 @@ import {
 import { claimAgain } from "./claim-again";
 import { ACCESS_LOST, failAnswered, failSent, guardAnswer } from "./fail-call";
 import {
-  RetryClaims,
-  type CallFailure,
-  type CallResult,
-  type SplitCalls,
+  ExplanationRetryClaims,
+  type ExplanationCallFailure,
+  type ExplanationCallResult,
+  type ExplanationSplitCalls,
 } from "./types";
 
 /** A part no call was made for before the time ran out. */
-const NOT_STARTED: CallFailure = {
+const NOT_STARTED: ExplanationCallFailure = {
   outcome: {
     dispatch: ExplanationDispatches.NOT_SENT,
     reason: ExplanationFailureReasons.TIMEOUT,
@@ -59,9 +59,9 @@ async function answerPart(
   packet: ExplanationPacket,
   until: number,
   isRetry: boolean,
-  calls: SplitCalls,
+  calls: ExplanationSplitCalls,
   deps: ExplanationDeps,
-): Promise<CallResult> {
+): Promise<ExplanationCallResult> {
   const { id, secrets, minCallMs, readAccess } = calls;
   const sent = await calls.ask(packet.packet, until, isRetry);
   if (!sent.ok) {
@@ -97,7 +97,7 @@ async function answerPart(
 export async function answerParts(
   packets: readonly ExplanationPacket[],
   until: number,
-  calls: SplitCalls,
+  calls: ExplanationSplitCalls,
   deps: ExplanationDeps,
 ): Promise<Result<AnsweredParts, ExplanationRunFailure>> {
   const limit = await calls.settleInTime(deps.readConcurrency());
@@ -105,11 +105,11 @@ export async function answerParts(
     return { ok: false, error: NO_LIMIT };
   }
   const mostFailed = Math.floor(packets.length / 2);
-  const results = new Map<ExplanationPacket, CallResult>();
-  let stopped: CallFailure | undefined;
+  const results = new Map<ExplanationPacket, ExplanationCallResult>();
+  let stopped: ExplanationCallFailure | undefined;
   let failedTwice = 0;
 
-  function end(failure: CallFailure) {
+  function end(failure: ExplanationCallFailure) {
     stopped ??= failure;
     calls.stop();
     return { stop: true };
@@ -136,10 +136,10 @@ export async function answerParts(
   async function askAgain(packet: ExplanationPacket) {
     const cause = ExplanationRetryCauses.PART;
     const claim = await claimAgain(cause, until, calls, deps);
-    if (claim === RetryClaims.DENIED) {
+    if (claim === ExplanationRetryClaims.DENIED) {
       return end(ACCESS_LOST.error);
     }
-    if (claim === RetryClaims.SKIPPED) {
+    if (claim === ExplanationRetryClaims.SKIPPED) {
       return { stop: true };
     }
     const asked = await ask(packet, true);

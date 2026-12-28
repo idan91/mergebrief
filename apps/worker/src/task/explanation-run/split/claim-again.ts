@@ -1,10 +1,14 @@
 import type { ExplanationDeps, ExplanationRetryCause } from "../types";
-import { RetryClaims, type RetryClaim, type SplitCalls } from "./types";
+import {
+  ExplanationRetryClaims,
+  type ExplanationRetryClaim,
+  type ExplanationSplitCalls,
+} from "./types";
 
 /** Gives back a run whose count came in too late for its call. */
 async function releaseLate(
   claim: Promise<boolean>,
-  { releaseRetry }: SplitCalls,
+  { releaseRetry }: ExplanationSplitCalls,
 ) {
   const claimed = await claim.catch(() => false);
   if (claimed) {
@@ -16,21 +20,21 @@ async function releaseLate(
 export async function claimAgain(
   cause: ExplanationRetryCause,
   until: number,
-  calls: SplitCalls,
+  calls: ExplanationSplitCalls,
   deps: ExplanationDeps,
-): Promise<RetryClaim> {
+): Promise<ExplanationRetryClaim> {
   const { id, runId, hasTime, readAccess, settleInTime } = calls;
   const access = await readAccess();
   // The call would wait for the other checks too, when its run is already counted.
   const isLost = !access || !(await calls.waitForAccess());
   if (isLost) {
-    return RetryClaims.DENIED;
+    return ExplanationRetryClaims.DENIED;
   }
   const isWanted = () => hasTime(until);
   // Measured after the access checks, which can wait on GitHub.
   const isOutdated = !access.current || !isWanted();
   if (isOutdated) {
-    return RetryClaims.SKIPPED;
+    return ExplanationRetryClaims.SKIPPED;
   }
   try {
     const claim = deps.claimRetry(id, runId, { cause, isWanted });
@@ -38,8 +42,10 @@ export async function claimAgain(
     if (claimed === undefined) {
       void releaseLate(claim, calls);
     }
-    return claimed ? RetryClaims.CLAIMED : RetryClaims.SKIPPED;
+    return claimed
+      ? ExplanationRetryClaims.CLAIMED
+      : ExplanationRetryClaims.SKIPPED;
   } catch {
-    return RetryClaims.SKIPPED;
+    return ExplanationRetryClaims.SKIPPED;
   }
 }

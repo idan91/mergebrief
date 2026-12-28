@@ -8,7 +8,10 @@ import type { ExplanationRunFailure, ExplanationSend } from "../types";
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
 
-export interface SplitRun extends Omit<ExplanationPackets, "isSplit"> {
+export interface ExplanationSplitRun extends Omit<
+  ExplanationPackets,
+  "isSplit"
+> {
   readonly id: string;
   readonly runId: string;
   readonly inputs: ExplanationInputs;
@@ -20,18 +23,18 @@ export interface SplitRun extends Omit<ExplanationPackets, "isSplit"> {
   readonly deadline: number;
 }
 
-export const RetryClaims = {
+export const ExplanationRetryClaims = {
   CLAIMED: "claimed",
   /** No time or no run is left for it, or the pull request moved on. */
   SKIPPED: "skipped",
   /** The repository may no longer be read, so no call at all may go out. */
   DENIED: "denied",
 } as const;
-export type RetryClaim = ValueOf<typeof RetryClaims>;
+export type ExplanationRetryClaim = ValueOf<typeof ExplanationRetryClaims>;
 
 /** What every call of one explanation in parts shares. */
-export interface SplitCalls extends Pick<
-  SplitRun,
+export interface ExplanationSplitCalls extends Pick<
+  ExplanationSplitRun,
   "id" | "runId" | "inputs" | "request" | "secrets"
 > {
   /** Sends one packet, which has until `until` to answer, and counts its usage. With too little time left it sends nothing, and gives back the run a retry was counted for. */
@@ -59,10 +62,13 @@ export interface SplitCalls extends Pick<
   readonly minCallMs: number;
 }
 
-export interface CallFailure {
+export interface ExplanationCallFailure {
   readonly outcome: ExplanationRunFailure;
   /** No other call may go out: a secret came back, access is gone or the run was stopped. */
   readonly final: boolean;
 }
 
-export type CallResult = Result<ExplanationAnswer, CallFailure>;
+export type ExplanationCallResult = Result<
+  ExplanationAnswer,
+  ExplanationCallFailure
+>;

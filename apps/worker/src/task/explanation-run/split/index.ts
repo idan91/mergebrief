@@ -1,5 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
-import { aborted } from "node:util";
 import { EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import {
   ExplanationDispatches,
@@ -16,7 +14,9 @@ import type {
 import { answerParts } from "./answer-parts";
 import { SplitShares } from "./consts";
 import { joinParts } from "./join-parts";
-import type { SplitCalls, SplitRun } from "./types";
+import { openAccessChecks } from "./open-access-checks";
+import { settleInTime } from "./settle-in-time";
+import type { ExplanationSplitCalls, ExplanationSplitRun } from "./types";
 
 const UNAVAILABLE: ExplanationRunFailure = {
   dispatch: ExplanationDispatches.TERMINAL,
@@ -41,58 +41,26 @@ interface SplitExplanationTiming {
 }
 
 function openCalls(
-  { id, runId, inputs, request, secrets, send }: SplitRun,
+  { id, runId, inputs, request, secrets, send }: ExplanationSplitRun,
   { totalMs, signal }: SplitExplanationTiming,
   stop: AbortController,
   deps: ExplanationDeps,
 ) {
   const usages: (ExplanationUsage | undefined)[] = [];
   const minCallMs = Math.floor(totalMs * SplitShares.MIN_CALL);
-  const maxCheckMs = Math.floor(totalMs * SplitShares.CHECK);
-  const checks = new Set<Promise<unknown>>();
-  let isAccessLost = false;
   function hasTime(until: number) {
     const leftMs = until - Date.now();
     const hasRoom = leftMs >= minCallMs;
     return hasRoom && !signal.aborted;
   }
-  async function settleInTime<Value>(work: Promise<Value>, until?: number) {
-    const settled = new AbortController();
-    const waits = [aborted(signal, deps).then(() => undefined)];
-    if (until !== undefined) {
-      const leftMs = Math.max(until - Date.now(), 0);
-      const late = sleep(leftMs, undefined, { signal: settled.signal });
-      waits.push(late.catch(() => undefined));
-    }
-    try {
-      return await Promise.race([work, ...waits]);
-    } finally {
-      settled.abort();
-    }
-  }
-  async function checkOnce() {
-    try {
-      const until = Date.now() + maxCheckMs;
-      const access = await settleInTime(deps.checkAccess(id, inputs), until);
-      const isReadable = access?.ok && !signal.aborted;
-      return isReadable ? access.value : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  /** One failed or slow answer from GitHub must not end an explanation that is mostly paid for. */
-  async function checkAccess() {
-    const access = await checkOnce();
-    return access || signal.aborted ? access : checkOnce();
-  }
-  /** Waits for every access check under way, since one of them may end the run. */
-  async function waitForAccess() {
-    while (checks.size) {
-      // oxlint-disable-next-line no-await-in-loop -- a check can start while others are waited for
-      await Promise.all(checks);
-    }
-    return !isAccessLost;
-  }
+  const settle: ExplanationSplitCalls["settleInTime"] = (work, until) =>
+    settleInTime(work, { signal, until });
+  const maxCheckMs = Math.floor(totalMs * SplitShares.CHECK);
+  const { readAccess, waitForAccess } = openAccessChecks(
+    { id, inputs },
+    { signal, maxCheckMs, settleInTime: settle },
+    deps,
+  );
   async function sendInTime(packet: string, until: number) {
     if (!(await waitForAccess())) {
       return { ok: false, error: HELD_BACK } as const;
@@ -107,7 +75,7 @@ function openCalls(
   function releaseRetry() {
     void deps.releaseRetry(id, runId).catch(() => undefined);
   }
-  const calls: SplitCalls = {
+  const calls: ExplanationSplitCalls = {
     id,
     runId,
     inputs,
@@ -115,18 +83,11 @@ function openCalls(
     secrets,
     minCallMs,
     hasTime,
-    settleInTime,
+    settleInTime: settle,
+    readAccess,
     waitForAccess,
     releaseRetry,
     stop: () => stop.abort(),
-    async readAccess() {
-      const check = checkAccess();
-      checks.add(check);
-      const access = await check;
-      isAccessLost ||= !access;
-      checks.delete(check);
-      return access;
-    },
     async ask(packet, until, isRetry) {
       const sent = await sendInTime(packet, until);
       const { usage } = sent.ok ? sent.value : sent.error;
@@ -148,8 +109,8 @@ function openCalls(
 }
 
 async function runCalls(
-  run: SplitRun,
-  calls: SplitCalls,
+  run: ExplanationSplitRun,
+  calls: ExplanationSplitCalls,
   totalMs: number,
   deps: ExplanationDeps,
 ): Promise<ExplanationSettlement> {
@@ -203,7 +164,7 @@ function nameEnding(
 
 /** Explains a pull request too large for one call: each part in its own call, then one that joins them. */
 export async function runSplitAttempt(
-  run: SplitRun,
+  run: ExplanationSplitRun,
   deps: ExplanationDeps,
 ): Promise<ExplanationSettlement> {
   const totalMs = run.deadline - Date.now();

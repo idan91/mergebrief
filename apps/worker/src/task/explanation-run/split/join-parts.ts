@@ -14,7 +14,11 @@ import { rejectReply } from "../reject-reply";
 import { ExplanationRetryCauses, type ExplanationDeps } from "../types";
 import { claimAgain } from "./claim-again";
 import { failAnswered, failSent, guardAnswer } from "./fail-call";
-import { RetryClaims, type CallResult, type SplitCalls } from "./types";
+import {
+  ExplanationRetryClaims,
+  type ExplanationCallResult,
+  type ExplanationSplitCalls,
+} from "./types";
 
 interface PartsToJoin extends Pick<
   ExplanationPackets,
@@ -25,7 +29,10 @@ interface PartsToJoin extends Pick<
   readonly missing: readonly PacketCoverage[];
 }
 
-function fitsOneCall(packet: string, { request }: SplitCalls): boolean {
+function fitsOneCall(
+  packet: string,
+  { request }: ExplanationSplitCalls,
+): boolean {
   const { maxInputTokens, maxOutputTokens, route } = request;
   const framing = { enforcesInputLimit: true, framingTokens: 0 };
   const meter = createWireMeter(maxOutputTokens, framing, route);
@@ -37,16 +44,16 @@ function fitsOneCall(packet: string, { request }: SplitCalls): boolean {
 export async function joinParts(
   { packets, requestText, answers, explained, missing }: PartsToJoin,
   until: number,
-  calls: SplitCalls,
+  calls: ExplanationSplitCalls,
   deps: ExplanationDeps,
-): Promise<CallResult> {
+): Promise<ExplanationCallResult> {
   const { id, secrets } = calls;
   const packet = buildJoinPacket(requestText, answers);
   if (!fitsOneCall(packet, calls)) {
     return failAnswered(ExplanationFailureReasons.LIMIT_EXCEEDED);
   }
 
-  async function ask(isRetry: boolean): Promise<CallResult> {
+  async function ask(isRetry: boolean): Promise<ExplanationCallResult> {
     const sent = await calls.ask(packet, until, isRetry);
     if (!sent.ok) {
       return failSent(sent.error);
@@ -74,5 +81,5 @@ export async function joinParts(
   }
   const cause = ExplanationRetryCauses.JOIN;
   const claim = await claimAgain(cause, until, calls, deps);
-  return claim === RetryClaims.CLAIMED ? ask(true) : first;
+  return claim === ExplanationRetryClaims.CLAIMED ? ask(true) : first;
 }
