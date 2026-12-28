@@ -97,6 +97,8 @@ export interface PacketCoverage {
   readonly groups: readonly RequestGroup[];
   /** Without this count every group was listed. */
   readonly listed?: number;
+  /** A path can belong to another group outside this request. */
+  readonly sharedPaths?: ReadonlySet<string>;
   /** Every file it shows, by its new path. */
   readonly files: readonly string[];
 }

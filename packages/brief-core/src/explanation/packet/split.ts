@@ -12,7 +12,7 @@ import {
 import { readFiles, type ShownFile } from "./part-files";
 import { measureLists } from "./measure-lists";
 import { MAX_PART_GROUPS, planParts, type PlannedPart } from "./plan-parts";
-import { PART_NOTE, renderPacket } from "./render";
+import { renderPacket } from "./render";
 import { listPictures, renderRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
@@ -47,7 +47,7 @@ function readCapacity(
     listPictures(input),
     input.guides,
   );
-  const repeated = `${input.prompt}\n${PART_NOTE}\n${request}\n\n`;
+  const repeated = `${input.prompt}\n${request}\n\n`;
   const scale = meter.measureBytes ? EXPLANATION_BYTES_PER_TOKEN : 1;
   const available = (maxTokens - meter.framingTokens) * scale;
   const bytes = measureWire(repeated, meter);
@@ -174,7 +174,7 @@ async function readParts(
     : { ok: true, value: parts };
 }
 
-/** A file that fills its part leaves no room for the note, and is worth more than it. */
+/** The note is optional so a group that just fits never costs another call. */
 function renderPart(
   input: ExplanationPacketInput,
   { groups, reading }: ReadPart,
@@ -187,6 +187,20 @@ function renderPart(
   return isFull
     ? renderPacket(own, reading, meter, { includeNote: false })
     : noted;
+}
+
+function findSharedPaths(groups: readonly RequestGroup[] = []) {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { files } of groups) {
+    for (const path of new Set(files)) {
+      if (seen.has(path)) {
+        shared.add(path);
+      }
+      seen.add(path);
+    }
+  }
+  return shared;
 }
 
 /** The pull request in parts, for one whose single packet is over the limit. */
@@ -209,6 +223,7 @@ export async function splitPacket(
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
 
+  const sharedPaths = findSharedPaths(input.groups);
   const packets: ExplanationPacket[] = [];
   const unread = bare.map(({ groups, reading }) => ({
     groups,
@@ -237,7 +252,9 @@ export async function splitPacket(
     if (built.value.inputTokens > maxTokens) {
       return { ok: false, error: PacketFailures.TOO_LARGE };
     }
-    const { covers } = built.value;
+    const covers = sharedPaths.size
+      ? { ...built.value.covers, sharedPaths }
+      : built.value.covers;
     const listed = covers.groups.length;
     const overflow = listed < part.groups.length;
     if (overflow) {
@@ -247,7 +264,7 @@ export async function splitPacket(
         covers: { ...covers, groups: part.groups, listed },
       });
     } else {
-      packets.push(built.value);
+      packets.push({ ...built.value, covers });
     }
   }
   return { ok: true, value: { packets, unread, isSplit: true } };

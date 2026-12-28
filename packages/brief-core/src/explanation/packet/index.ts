@@ -124,9 +124,12 @@ export async function buildExplanationPackets(
   const whole = buildExplanationPacket(input, frozenPromptDigest, meter);
   const fitsWhole = whole.ok && whole.value.inputTokens <= maxTokens;
   if (fitsWhole) {
+    const listed = whole.value.covers.groups.length;
+    const groups = input.groups?.slice(listed) ?? [];
+    const unread = groups.length ? [{ groups, files: [] }] : [];
     return {
       ok: true,
-      value: { packets: [whole.value], unread: [], isSplit: false },
+      value: { packets: [whole.value], unread, isSplit: false },
     };
   }
   if (!whole.ok && whole.error !== PacketFailures.TOO_LARGE) {

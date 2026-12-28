@@ -138,10 +138,11 @@ describe("buildExplanationPackets", () => {
       ["a.ts", "c.ts"],
       ["e.ts", "f.ts"],
     ]);
+    const sharedPaths = new Set(["b.ts"]);
     expect(packets.map(({ covers }) => covers)).toEqual([
-      { groups: [groups[0]], files: ["b.ts", "d.ts"] },
-      { groups: [groups[1]], files: ["a.ts", "c.ts"] },
-      { groups: [], files: ["e.ts", "f.ts"] },
+      { groups: [groups[0]], files: ["b.ts", "d.ts"], sharedPaths },
+      { groups: [groups[1]], files: ["a.ts", "c.ts"], sharedPaths },
+      { groups: [], files: ["e.ts", "f.ts"], sharedPaths },
     ]);
     for (const { inputTokens } of packets) {
       expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
@@ -587,4 +588,61 @@ it("accounts for a group with no matching file in the split", async () => {
   const files = [writeFile("a.ts", 440), writeFile("b.ts", 440)];
   const { unread } = await buildPackets(makeInput(files, { groups }));
   expect(unread).toEqual([{ groups, files: [] }]);
+});
+
+it("names overflow groups when the entire change fits a single call", async () => {
+  const groups = Array.from({ length: 25 }, (_, index) => ({
+    title: `Topic ${index + 1}`,
+    summary: "",
+    files: ["one.ts"],
+  }));
+  const input = makeInput([writeFile("one.ts", 1)], { groups });
+  const { packets, unread, isSplit } = await buildPackets(input);
+  expect(isSplit).toBe(false);
+  expect(packets).toHaveLength(1);
+  expect(packets[0]?.packet).not.toContain("Topic 25");
+  expect(unread).toEqual([{ groups: groups.slice(24), files: [] }]);
+});
+
+it("keeps a full group together without the optional part note", async () => {
+  const pair = [writeFile("first.ts", 200), writeFile("second.ts", 200)];
+  const group = {
+    title: "Both",
+    summary: "",
+    files: ["first.ts", "second.ts"],
+  };
+  const built = buildExplanationPacket(
+    makeInput(pair, { groups: [group] }),
+    EXPLANATION_PROMPT_SHA256,
+    meter,
+  );
+  expect.assert(built.ok);
+  const input = makeInput([...pair, writeFile("last.ts", 260)], {
+    groups: [group],
+  });
+  const result = await buildExplanationPackets(
+    input,
+    EXPLANATION_PROMPT_SHA256,
+    meter,
+    built.value.inputTokens,
+  );
+  expect.assert(result.ok);
+  expect(result.value.packets.map(({ covers }) => covers.files)).toEqual([
+    group.files,
+    ["last.ts"],
+  ]);
+  expect(result.value.packets[0]?.inputTokens).toEqual(built.value.inputTokens);
+});
+
+it("retains shared paths when their groups land in separate packets", async () => {
+  const groups = [
+    { title: "One", summary: "", files: ["x.ts"] },
+    { title: "Both", summary: "", files: ["y.ts", "x.ts"] },
+  ];
+  const input = makeInput([writeFile("x.ts", 440), writeFile("y.ts", 440)], {
+    groups,
+  });
+  const { packets } = await buildPackets(input);
+  expect(packets[0]?.covers.sharedPaths?.has("x.ts")).toBe(true);
+  expect(packets[1]?.covers.sharedPaths?.has("y.ts")).toBe(false);
 });
