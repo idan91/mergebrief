@@ -299,12 +299,28 @@ describe("buildExplanationPackets", () => {
     expect(built).toEqual({ ok: false, error: PacketFailures.TOO_LARGE });
   });
 
+  it.each([
+    ["in parts", [writeFile("a.ts", 400), writeFile("b.ts", 400)]],
+    ["in the one packet left without a large file", [writeFile("a.ts", 900)]],
+  ])("hides a secret in the diff %s", async (_, files) => {
+    const token = `ghp_${"Ab1".repeat(12)}`;
+    const leak = writeFile("leak.ts", 1, `const token = "${token}";`);
+    const { packets, isSplit } = await buildPackets(
+      makeInput([...files, leak]),
+    );
+    const texts = packets.map(({ packet }) => packet);
+    expect(isSplit).toBe(true);
+    expect(texts.some((text) => text.includes("+++ b/leak.ts"))).toBe(true);
+    expect(texts.filter((text) => text.includes(token))).toEqual([]);
+  });
+
   it("never scans a file for secrets that no packet could hold", async () => {
     const scan = vi.mocked(redactDiffSecrets).mockClear();
     const big = writeFile("big.ts", 100_001, "");
     const { packets } = await buildPackets(
       makeInput([big, writeFile("a.ts", 10)]),
     );
+    expect(scan).toHaveBeenCalled();
     const longest = Math.max(...scan.mock.calls.map(([text]) => text.length));
     expect(packets.map(({ shortened }) => shortened)).toEqual([["big.ts"]]);
     expect(longest).toBeLessThan(big.length);

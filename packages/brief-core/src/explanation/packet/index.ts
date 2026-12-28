@@ -107,7 +107,8 @@ export function buildExplanationPacket(
 
 /**
  * The whole pull request in one packet, or in parts when that is over
- * `maxTokens`. Too large only when it needs more parts than an answer keeps.
+ * `maxTokens`. Too large when it needs more parts than an answer keeps, or when
+ * every file with code is itself too large to read.
  */
 export async function buildExplanationPackets(
   input: ExplanationPacketInput,

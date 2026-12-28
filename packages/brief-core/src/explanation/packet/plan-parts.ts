@@ -5,18 +5,18 @@ import type { RequestGroup } from "./types";
 const MAX_PART_GROUPS = 10;
 
 /** Every patch of one path. */
-export interface PartFile {
+export interface PacketPartFile {
   readonly path: string;
   readonly tokens: number;
 }
 
-export interface PlannedPart<File extends PartFile> {
+export interface PlannedPart<File extends PacketPartFile> {
   readonly files: readonly File[];
   /** The groups it explains, in reading order. */
   readonly groups: readonly RequestGroup[];
 }
 
-interface GroupedFile<File extends PartFile> {
+interface GroupedFile<File extends PacketPartFile> {
   readonly file: File;
   /** The places of the groups the file brings into its part. */
   readonly groups: readonly number[];
@@ -42,7 +42,7 @@ export function placeGroups(
   return brought;
 }
 
-function groupFiles<File extends PartFile>(
+function groupFiles<File extends PacketPartFile>(
   files: readonly File[],
   groups: readonly RequestGroup[],
 ): readonly GroupedFile<File>[] {
@@ -58,7 +58,7 @@ function groupFiles<File extends PartFile>(
   );
 }
 
-function listPlaces<File extends PartFile>(
+function listPlaces<File extends PacketPartFile>(
   files: readonly GroupedFile<File>[],
 ): readonly number[] {
   const places = new Set(files.flatMap(({ groups }) => groups));
@@ -69,7 +69,7 @@ function listPlaces<File extends PartFile>(
  * Fills one part after another in reading order. A group stays whole when a
  * part can hold it, and is cut between files when none can.
  */
-export function planParts<File extends PartFile>(
+export function planParts<File extends PacketPartFile>(
   files: readonly File[],
   groups: readonly RequestGroup[],
   capacity: number,

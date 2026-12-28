@@ -3,7 +3,7 @@ import type { Result } from "types/utils";
 import { splitDiffByFile } from "../../diff/file-diff";
 import { describeCut, dropHunks, type ShortenedDiff } from "./comparison";
 import { groupBy } from "./group-by";
-import { placeGroups, type PartFile } from "./plan-parts";
+import { placeGroups, type PacketPartFile } from "./plan-parts";
 import { measureInput, numberRows } from "./render";
 import { fitsPatchLimits, hideUnsafeText } from "./safety";
 import {
@@ -27,12 +27,12 @@ export interface ShownPatch extends Pick<RawPatch, "cut"> {
   readonly text: string;
 }
 
-export interface ShownFile extends PartFile {
+export interface ShownFile extends PacketPartFile {
   readonly patches: readonly ShownPatch[];
 }
 
 /** The most one part holds, and how its size is counted. */
-export interface PartRoom {
+export interface PacketPartRoom {
   readonly meter: ExplanationInputMeter;
   readonly capacity: number;
   readonly groups: readonly RequestGroup[];
@@ -61,7 +61,7 @@ type ShownFileResult = Result<ShownFile, PacketFailure>;
 function showFile(
   path: string,
   raw: readonly RawPatch[],
-  { meter, capacity, groups, fitsAlone }: PartRoom,
+  { meter, capacity, groups, fitsAlone }: PacketPartRoom,
 ): ShownFileResult {
   const patches = raw.map(({ patch, cut }) => ({
     text: hideUnsafeText(`${patch}\n`),
@@ -82,7 +82,7 @@ function showFile(
 function readFile(
   path: string,
   raw: readonly RawPatch[],
-  room: PartRoom,
+  room: PacketPartRoom,
 ): ShownFileResult {
   const isReadable = raw.every(
     ({ patch, cut }) => cut || fitsPatchLimits(patch),
@@ -105,7 +105,7 @@ function readFile(
 /** Hiding the secrets of a large diff takes seconds, so other work gets a turn after each file. */
 export async function readFiles(
   { diff, cuts }: ShortenedDiff,
-  room: PartRoom,
+  room: PacketPartRoom,
 ): Promise<Result<readonly ShownFile[], PacketFailure>> {
   const patches = splitDiffByFile(diff.slice(0, -1)).map(
     ({ file, patch }, index) => ({ file, patch, cut: cuts.get(index) }),
