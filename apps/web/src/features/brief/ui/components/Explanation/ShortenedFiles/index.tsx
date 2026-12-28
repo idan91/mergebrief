@@ -2,6 +2,7 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 import { useTranslation } from "react-i18next";
 
 import { FoldedNote } from "../FoldedNote";
+import styles from "./ShortenedFiles.module.scss";
 
 export interface ShortenedFilesProps {
   paths: readonly string[];
@@ -17,7 +18,7 @@ export function ShortenedFiles({ paths }: ShortenedFilesProps) {
     >
       {paths.map((path) => (
         <li key={path}>
-          <code>{formatDisplayPath(path)}</code>
+          <code className={styles["path"]}>{formatDisplayPath(path)}</code>
         </li>
       ))}
     </FoldedNote>
