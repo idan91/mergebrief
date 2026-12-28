@@ -125,6 +125,8 @@ export interface ExplanationPackets {
   readonly packets: readonly ExplanationPacket[];
   /** Parts with no quotable line and groups that no part could list. */
   readonly unread: readonly PacketCoverage[];
+  /** What the pull request says about itself, for the call that joins the parts. */
+  readonly requestText: string;
   /** One request could not hold it whole. Also true when naming a file without its rows left a single packet. */
   readonly isSplit: boolean;
 }

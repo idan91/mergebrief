@@ -10,6 +10,7 @@ import {
 } from "generators/explanation-body";
 import { readComparison, shortenDiff } from "./comparison";
 import { digestText, renderPacket } from "./render";
+import { renderSharedRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
 import { splitPacket } from "./split";
 import {
@@ -127,9 +128,15 @@ export async function buildExplanationPackets(
     const listed = whole.value.covers.groups.length;
     const groups = input.groups?.slice(listed) ?? [];
     const unread = groups.length ? [{ groups, files: [] }] : [];
+    const requestText = renderSharedRequest(input);
     return {
       ok: true,
-      value: { packets: [whole.value], unread, isSplit: false },
+      value: {
+        packets: [whole.value],
+        unread,
+        requestText,
+        isSplit: false,
+      },
     };
   }
   if (!whole.ok && whole.error !== PacketFailures.TOO_LARGE) {

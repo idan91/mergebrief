@@ -105,7 +105,7 @@ export function limitGroups(
   return groups.slice(0, REQUEST_LIMITS.GROUPS);
 }
 
-function cleanGroupTitle(title: string): string {
+export function cleanGroupTitle(title: string): string {
   return cleanText(title, REQUEST_LIMITS.GROUP_TEXT);
 }
 
@@ -268,4 +268,15 @@ export function renderRequest(
     ([label, value]) => `${label}: ${JSON.stringify(value)}`,
   );
   return lines.join("\n");
+}
+
+/** The part of a request that says nothing of the change groups or files a packet holds. */
+export function renderSharedRequest(
+  input: ExplanationRequestText & { readonly guides: readonly string[] },
+): string {
+  return renderRequest(
+    { ...input, groups: [], shortened: [] },
+    listPictures(input),
+    input.guides,
+  );
 }
