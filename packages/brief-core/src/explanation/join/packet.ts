@@ -1,4 +1,5 @@
 import type { ExplanationAnswer, ExplanationTerm } from "types/explanation";
+import { sanitizeUntrustedText } from "../../generation/untrusted-text";
 import { JOIN_PROMPT } from "./consts";
 import { listPoints } from "./points";
 import type { ExplanationPoint } from "./types";
@@ -34,8 +35,13 @@ function listWords(
   return [...words.values()];
 }
 
+/** A model wrote these texts from the diff, so they can repeat what the diff holds. */
+function cleanValue(_key: string, value: unknown): unknown {
+  return typeof value === "string" ? sanitizeUntrustedText(value) : value;
+}
+
 function renderLines(label: string, items: readonly unknown[]): string {
-  const lines = items.map((item) => JSON.stringify(item));
+  const lines = items.map((item) => JSON.stringify(item, cleanValue));
   return [`${label}:`, ...lines].join("\n");
 }
 

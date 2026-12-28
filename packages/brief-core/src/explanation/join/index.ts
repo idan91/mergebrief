@@ -79,12 +79,15 @@ function placeChanges(
   };
 }
 
-/** Names what no part of the answer explains, once each. */
+/** Names every file no part read, and each group none of the parts explains. */
 export function nameMissing(
   answer: ExplanationAnswer,
   missing: readonly PacketCoverage[],
+  explained: readonly PacketCoverage[],
 ): ExplanationAnswer {
-  const groups = new Set(missing.flatMap((part) => part.groups));
+  const known = new Set(explained.flatMap((part) => part.groups));
+  const lost = missing.flatMap((part) => part.groups);
+  const groups = new Set(lost.filter((title) => !known.has(title)));
   const files = new Set([
     ...(answer.shortened ?? []),
     ...missing.flatMap((part) => part.files),
@@ -103,6 +106,7 @@ export function nameMissing(
 export function joinExplanationParts({
   reply,
   answers,
+  explained,
   missing,
   type,
 }: JoinInput): Result<ExplanationAnswer, AnswerFailure> {
@@ -141,5 +145,5 @@ export function joinExplanationParts({
   if (omitted) {
     answer.omitted = omitted;
   }
-  return { ok: true, value: nameMissing(answer, missing) };
+  return { ok: true, value: nameMissing(answer, missing, explained) };
 }

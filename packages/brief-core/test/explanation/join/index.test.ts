@@ -72,6 +72,7 @@ function join(reply: object, change: object = {}) {
   return joinExplanationParts({
     reply: JSON.stringify(joined),
     answers: PARTS,
+    explained: [],
     missing: [],
     ...change,
   });
@@ -133,6 +134,18 @@ describe("the request", () => {
       { part: 2, headline: "About Keep." },
     ]);
     expect(readBlock(packet, "Words")).toEqual([held]);
+  });
+
+  it("hides a secret a part repeated", () => {
+    const token = ["ghp", "a1B2".repeat(9)].join("_");
+    const packet = buildJoinPacket('Title: "Move"', [
+      makePart([`Move with ${token}`], {
+        check: { text: token },
+        terms: [{ term: "Token", meaning: token }],
+      }),
+    ]);
+    expect(packet).toContain("Move with ");
+    expect(packet).not.toContain(token);
   });
 
   it("keeps text with line breaks on one line", () => {
@@ -199,7 +212,12 @@ describe("the joined answer", () => {
     ["no JSON", "Sorry.", "no-json"],
     ["too much text", " ".repeat(65_537), "reply-too-long"],
   ])("refuses a reply with %s", (_, reply, error) => {
-    const read = joinExplanationParts({ reply, answers: PARTS, missing: [] });
+    const read = joinExplanationParts({
+      reply,
+      answers: PARTS,
+      explained: [],
+      missing: [],
+    });
     expect(read).toEqual({ ok: false, error });
   });
 
@@ -235,6 +253,18 @@ describe("the joined answer", () => {
       omitted: 3,
       shortened: ["a.lock", "pay.ts"],
       unexplained: ["Payments", "Emails"],
+    });
+  });
+
+  it("names only the files of a group another part explains", () => {
+    const explained = [{ groups: ["Payments"], files: ["pay.ts"] }];
+    const missing = [
+      { groups: ["Payments", "Emails"], files: ["refund.ts", "mail.ts"] },
+    ];
+    const answer = readAnswer({ sections: SECTIONS }, { explained, missing });
+    expect(answer).toMatchObject({
+      shortened: ["refund.ts", "mail.ts"],
+      unexplained: ["Emails"],
     });
   });
 

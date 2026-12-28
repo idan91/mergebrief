@@ -33,6 +33,8 @@ export interface JoinInput extends Pick<ExplanationAnswer, "type"> {
   readonly reply: string;
   /** The checked answers of the parts, in reading order. */
   readonly answers: readonly ExplanationAnswer[];
+  /** What those parts held. */
+  readonly explained: readonly PacketCoverage[];
   /** What the parts without an answer held. */
   readonly missing: readonly PacketCoverage[];
 }
