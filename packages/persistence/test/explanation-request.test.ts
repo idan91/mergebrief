@@ -55,6 +55,19 @@ it("queues one versioned id only after consumer availability is confirmed", asyn
   ]);
 });
 
+it.each([
+  [272_000, "explanation"],
+  [272_001, "explanation-large"],
+])(
+  "queues a request stored at %i for a worker that can send it",
+  async (inputTokens, task) => {
+    const { request, requests } = await seedExplanationRequest(shared.handle);
+    const inputs = { ...request.inputs, inputTokens };
+    requireReceipt(await requests.request({ ...request, inputs }));
+    expect(await readJobs()).toMatchObject([{ task_identifier: task }]);
+  },
+);
+
 it("joins reviewers while the attempt waits or runs", async () => {
   const { request, requests } = await seedExplanationRequest(shared.handle);
   const reviewerId = makeFixtureReviewer();

@@ -243,7 +243,10 @@ async function drainQueue(
   await runOnce({
     connectionString,
     logger,
-    taskList: { [QueueTasks.EXPLANATION]: claim },
+    taskList: {
+      [QueueTasks.EXPLANATION]: claim,
+      [QueueTasks.EXPLANATION_LARGE]: claim,
+    },
   });
   // Graphile records task failures without rejecting runOnce.
   expect(claim).toHaveBeenCalledTimes(delivered.length);
