@@ -1,7 +1,7 @@
 import type { ExplanationSmallerChange } from "types/explanation";
 
 import type { TermUses } from "../../TermText/types";
-import { OutcomeList, type OutcomeSlots } from "../OutcomeList";
+import { OutcomeList, type ExplanationOutcomeSlots } from "../OutcomeList";
 import { SectionHeading } from "../SectionHeading";
 import { SmallerChanges } from "../SmallerChanges";
 import type { ExplanationSectionView } from "../sections";
@@ -14,7 +14,7 @@ export interface AnswerSectionProps {
   section: ExplanationSectionView;
   terms: TermUses;
   snippets: SnippetToggles;
-  slots: OutcomeSlots;
+  slots: ExplanationOutcomeSlots;
   /** Whether the code was found. */
   onOpenSmaller: (change: ExplanationSmallerChange) => boolean;
 }

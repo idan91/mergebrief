@@ -13,7 +13,7 @@ import { buildHeadingId } from "../utils";
 import styles from "./OutcomeList.module.scss";
 
 /** What the page around an explanation adds to each of its outcomes. */
-export interface OutcomeSlots {
+export interface ExplanationOutcomeSlots {
   renderSave?: ((id: string, headingId: string) => ReactNode) | undefined;
   renderWarnings?: ((id: string) => ReactNode) | undefined;
   renderPictures?: ((visual: PicturesVisual) => ReactNode) | undefined;
@@ -28,7 +28,7 @@ export interface OutcomeListProps {
   outcomes: readonly ExplanationOutcome[];
   terms: TermUses;
   snippets: SnippetToggles;
-  slots: OutcomeSlots;
+  slots: ExplanationOutcomeSlots;
 }
 
 export function OutcomeList({
