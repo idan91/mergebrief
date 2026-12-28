@@ -55,10 +55,10 @@ function countRows(rows: readonly PatchRow[]): Omit<ShortenedPatch, "path"> {
 /** What a cut leaves to say about a patch. None for one with rows that cannot be accounted for. */
 export function describeCut(patch: string): ShortenedPatch | undefined {
   const paths = parsePatchPaths(patch);
-  if (!paths || !isWholeFile(patch.split("\n"), paths)) {
-    return undefined;
-  }
-  return { path: paths.post, ...countRows(parsePatchRows(patch)) };
+  const isWhole = paths && isWholeFile(patch.split("\n"), paths);
+  return isWhole
+    ? { path: paths.post, ...countRows(parsePatchRows(patch)) }
+    : undefined;
 }
 
 /** Counts that differ from the patch's own mean the brief left rows out, so the file stays whole. */

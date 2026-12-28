@@ -5,7 +5,7 @@ import { describeCut, dropHunks, type ShortenedDiff } from "./comparison";
 import { groupBy } from "./group-by";
 import { placeGroups, type PartFile } from "./plan-parts";
 import { measureInput, numberRows } from "./render";
-import { hideUnsafeText, MAX_LINE_CHARS } from "./safety";
+import { fitsPatchLimits, hideUnsafeText } from "./safety";
 import {
   PacketFailures,
   type ExplanationInputMeter,
@@ -43,11 +43,6 @@ export interface PartRoom {
   ) => boolean;
 }
 
-function hasLongLine({ patch, cut }: RawPatch): boolean {
-  const lines = cut ? [] : patch.split("\n");
-  return lines.some((line) => line.length > MAX_LINE_CHARS);
-}
-
 /** What the rows of the patches add to a packet. */
 function measureRows(
   patches: readonly ShownPatch[],
@@ -83,13 +78,16 @@ function showFile(
     : { ok: false, error: PacketFailures.TOO_LARGE };
 }
 
-/** A file with a line too long to read, or too large for a part of its own, is named without its rows. */
+/** A file too large to scan, or for a part of its own, is named without its rows. */
 function readFile(
   path: string,
   raw: readonly RawPatch[],
   room: PartRoom,
 ): ShownFileResult {
-  if (!raw.some(hasLongLine)) {
+  const isReadable = raw.every(
+    ({ patch, cut }) => cut || fitsPatchLimits(patch),
+  );
+  if (isReadable) {
     const shown = showFile(path, raw, room);
     if (shown.ok || shown.error !== PacketFailures.TOO_LARGE) {
       return shown;

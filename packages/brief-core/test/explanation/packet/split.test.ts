@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_SHA256,
@@ -13,6 +13,9 @@ import {
   type ExplanationPacketInput,
 } from "../../../src/explanation/packet";
 import { planParts } from "../../../src/explanation/packet/plan-parts";
+import { redactDiffSecrets } from "../../../src/generation/redaction";
+
+vi.mock("../../../src/generation/redaction", { spy: true });
 
 const meter: ExplanationInputMeter = {
   framingTokens: 0,
@@ -20,8 +23,10 @@ const meter: ExplanationInputMeter = {
   measurePacket: (packet) => Buffer.byteLength(packet),
 };
 const ROW = "a".repeat(99);
-/** The prompt and what each part keeps free leave about 40,000 for rows. */
+/** The prompt and what each part keeps free leave about 30,000 for rows. */
 const MAX_TOKENS = 85_000;
+/** Holds the characters of every row, so only their number is over. */
+const ROOMY_TOKENS = 400_000;
 /** More than fit once every group that shares the file is listed too. */
 const ROWS_BESIDE_ONE_GROUP = 660;
 
@@ -94,8 +99,8 @@ describe("buildExplanationPackets", () => {
   });
 
   it("covers every file once, within the limit, in reading order", async () => {
-    const files = ["a", "b", "c", "d"].map((name) =>
-      writeFile(`${name}.ts`, 180),
+    const files = ["a", "b", "c", "d", "e", "f"].map((name) =>
+      writeFile(`${name}.ts`, 125),
     );
     const groups = [
       { title: "Second file first", summary: "", files: ["b.ts", "d.ts"] },
@@ -108,10 +113,12 @@ describe("buildExplanationPackets", () => {
     expect(shown).toEqual([
       ["b.ts", "d.ts"],
       ["a.ts", "c.ts"],
+      ["e.ts", "f.ts"],
     ]);
     expect(packets.map(({ covers }) => covers)).toEqual([
       { groups: [groups[0]], files: ["b.ts", "d.ts"] },
       { groups: [groups[1]], files: ["a.ts", "c.ts"] },
+      { groups: [], files: ["e.ts", "f.ts"] },
     ]);
     for (const { inputTokens } of packets) {
       expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
@@ -122,9 +129,9 @@ describe("buildExplanationPackets", () => {
     const files = ["a.ts", "b.ts"].map((path) => writeFile(path, 350));
     const { packets } = await buildPackets(makeInput(files));
     expect(packets).toHaveLength(2);
-    for (const [index, built] of packets.entries()) {
+    for (const built of packets) {
       const { packet, digest, baseSha, headSha, sourceMap } = built;
-      expect(packet).toContain(`part ${index + 1} of 2 of the pull request`);
+      expect(packet).toContain("holds one part of the pull request");
       const rows = indexPacket({
         packet,
         packetSha256: digest,
@@ -141,6 +148,7 @@ describe("buildExplanationPackets", () => {
   it.each([
     ["one too large for any part", writeFile("big.ts", 700)],
     ["one with an endless line", writeFile("big.ts", 1, "a".repeat(70_000))],
+    ["one with more rows than a scan takes", writeFile("big.ts", 100_001, "")],
   ])("names %s and reads the rest in one", async (_name, big) => {
     const input = makeInput([big, writeFile("a.ts", 10)]);
     const { packets, isSplit } = await buildPackets(input);
@@ -213,33 +221,40 @@ describe("buildExplanationPackets", () => {
     },
   );
 
-  it("names a file in parts that only a packet of its own could hold", async () => {
+  describe("with a file that fills a packet of its own", () => {
     const rows = 100;
-    const lone = async (length: number) => {
-      const input = makeInput([
-        writeFile("a.ts", rows, "a".repeat(length)),
-        writeFile("large.ts", 900),
-      ]);
-      const { packets } = await buildPackets(input);
-      return packets[0]?.inputTokens ?? 0;
-    };
-    const longest = 100 + Math.floor((MAX_TOKENS - (await lone(100))) / rows);
-    const files = [
-      writeFile("a.ts", rows, "a".repeat(longest)),
-      writeFile("b.ts", 300),
-      writeFile("c.ts", 300),
-    ];
-
-    const { packets, unread } = await buildPackets(makeInput(files));
-
-    const named = [
-      ...packets.flatMap(({ shortened }) => shortened),
-      ...unread.flatMap((coverage) => coverage.files),
-    ];
-    expect(named).toContain("a.ts");
-    for (const { inputTokens } of packets) {
-      expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
+    const NOTE = "holds one part of the pull request";
+    async function writeLongest(): Promise<string> {
+      const write = (length: number) =>
+        writeFile("a.ts", rows, "a".repeat(length));
+      const { packets } = await buildPackets(makeInput([write(100)]));
+      const left = MAX_TOKENS - (packets[0]?.inputTokens ?? 0);
+      return write(100 + Math.floor(left / rows));
     }
+
+    it("reads it in a part without the note", async () => {
+      const rest = ["b.ts", "c.ts"].map((path) => writeFile(path, 300));
+      const files = [await writeLongest(), ...rest];
+
+      const { packets, unread } = await buildPackets(makeInput(files));
+
+      expect(unread).toEqual([]);
+      expect(packets.map(({ shortened }) => shortened)).toEqual([[], [], []]);
+      const noted = packets.map(({ packet }) => packet.includes(NOTE));
+      expect(noted).toEqual([false, true, true]);
+      for (const { inputTokens } of packets) {
+        expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
+      }
+    });
+
+    it("reads it when naming the others leaves it no room", async () => {
+      const files = [await writeLongest(), writeFile("large.ts", 900)];
+
+      const { packets, unread } = await buildPackets(makeInput(files));
+
+      expect(packets.map(({ covers }) => covers.files)).toEqual([["a.ts"]]);
+      expect(unread.map((coverage) => coverage.files)).toEqual([["large.ts"]]);
+    });
   });
 
   it("reports the files of a part with nothing to quote", async () => {
@@ -268,6 +283,45 @@ describe("buildExplanationPackets", () => {
       MAX_TOKENS,
     );
     expect(built).toEqual({ ok: false, error });
+  });
+
+  it.each([
+    ["alone", []],
+    ["beside a rename", [writeMove("b.ts")]],
+  ])("says a change is too large when its one file is, %s", async (_, rest) => {
+    const input = makeInput([writeFile("huge.ts", 900), ...rest]);
+    const built = await buildExplanationPackets(
+      input,
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+      MAX_TOKENS,
+    );
+    expect(built).toEqual({ ok: false, error: PacketFailures.TOO_LARGE });
+  });
+
+  it("never scans a file for secrets that no packet could hold", async () => {
+    const scan = vi.mocked(redactDiffSecrets).mockClear();
+    const big = writeFile("big.ts", 100_001, "");
+    const { packets } = await buildPackets(
+      makeInput([big, writeFile("a.ts", 10)]),
+    );
+    const longest = Math.max(...scan.mock.calls.map(([text]) => text.length));
+    expect(packets.map(({ shortened }) => shortened)).toEqual([["big.ts"]]);
+    expect(longest).toBeLessThan(big.length);
+  });
+
+  it("refuses more rows than all parts together could hold", async () => {
+    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
+    const files = Array.from({ length: PARTS + 1 }, (_, index) =>
+      writeFile(`${index}.ts`, 100_000, ""),
+    );
+    const built = await buildExplanationPackets(
+      makeInput(files),
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+      ROOMY_TOKENS,
+    );
+    expect(built).toEqual({ ok: false, error: PacketFailures.TOO_LARGE });
   });
 
   it("refuses a pull request that needs more parts than it may have", async () => {

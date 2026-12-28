@@ -12,27 +12,26 @@ import { readFiles, type ShownFile } from "./part-files";
 import { planParts, type PlannedPart } from "./plan-parts";
 import {
   describeCoverage,
-  describePart,
   measureInput,
+  PART_NOTE,
   renderPacket,
-  type PacketPart,
 } from "./render";
 import { listPictures, renderRequest } from "./request";
+import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
   PacketFailures,
   type ExplanationInputMeter,
   type ExplanationPacket,
   type ExplanationPacketInput,
+  type ExplanationPacketResult,
   type ExplanationPacketsResult,
   type PacketFailure,
   type RequestGroup,
 } from "./types";
 
 const { PARTS } = SPLIT_EXPLANATION_LIMITS;
-/** The part whose note takes the most room. */
-const WIDEST_PART: PacketPart = { number: PARTS, total: PARTS };
-/** Room for the change groups and the shortened files a part lists. */
-const PART_LIST_TOKENS = 30_000;
+/** Room for the longest list of change groups and shortened files, all of it quotes to escape. */
+const PART_LIST_TOKENS = 40_000;
 /** A token is counted for every two bytes, and a character is at least one. */
 const CHARS_PER_TOKEN = 2;
 
@@ -47,8 +46,7 @@ function readCapacity(
     listPictures(input),
     input.guides,
   );
-  const note = describePart(WIDEST_PART);
-  const repeated = `${input.prompt}\n${note}\n${request}\n\n`;
+  const repeated = `${input.prompt}\n${PART_NOTE}\n${request}\n\n`;
   const tokens = measureInput(repeated, meter);
   const capacity = tokens && maxTokens - tokens - PART_LIST_TOKENS;
   return capacity;
@@ -81,13 +79,12 @@ interface SplitRoom {
 
 /**
  * Whether one packet holds these files beside the groups they list, measured
- * on the packet itself. Without a `place` it is the only packet.
+ * on the packet itself.
  */
 function fitsOnePacket(
   input: ExplanationPacketInput,
   planned: PlannedPart<ShownFile>,
   { meter, maxTokens }: SplitRoom,
-  place?: PacketPart,
 ): boolean {
   const patches = planned.files.flatMap((file) => file.patches);
   const chars = patches.reduce((sum, { text }) => sum + text.length, 0);
@@ -97,55 +94,32 @@ function fitsOnePacket(
     return false;
   }
   const { groups, reading } = part;
-  const built = renderPacket({ ...input, groups }, reading, meter, place);
+  const built = renderPacket({ ...input, groups }, reading, meter);
   const fits = built.ok && built.value.inputTokens <= maxTokens;
   return fits;
 }
 
-/**
- * One packet when the rest fits without the files too large to read, or else
- * parts. A lone packet carries no note about its place, so it holds more.
- */
+/** One packet when the rest fits without the files too large to read, or else parts. */
 async function planPackets(
   input: ExplanationPacketInput,
   shown: ShortenedDiff,
   room: SplitRoom,
 ): Promise<Result<readonly PlannedPart<ShownFile>[], PacketFailure>> {
   const { groups = [] } = input;
-  const fitsPart = (planned: PlannedPart<ShownFile>) =>
-    fitsOnePacket(input, planned, room, WIDEST_PART);
-  /** Files only a lone packet has room for. */
-  const widest = new Set<string>();
-  const alone = await readFiles(shown, {
+  const files = await readFiles(shown, {
     ...room,
     groups,
-    fitsAlone(file, own) {
-      const planned = { files: [file], groups: own };
-      const fits = fitsOnePacket(input, planned, room);
-      if (fits && !fitsPart(planned)) {
-        widest.add(file.path);
-      }
-      return fits;
-    },
+    fitsAlone: (file, own) =>
+      fitsOnePacket(input, { files: [file], groups: own }, room),
   });
-  if (!alone.ok) {
-    return alone;
+  if (!files.ok) {
+    return files;
   }
-  const whole = { files: alone.value, groups };
-  if (fitsOnePacket(input, whole, room)) {
-    return { ok: true, value: [whole] };
-  }
-  // Reading a large diff takes seconds, so it is read again only for those files.
-  const files = widest.size
-    ? await readFiles(shown, {
-        ...room,
-        groups,
-        fitsAlone: (file, own) => fitsPart({ files: [file], groups: own }),
-      })
-    : alone;
-  return files.ok
-    ? { ok: true, value: planParts(files.value, groups, room.capacity) }
-    : files;
+  const whole = { files: files.value, groups };
+  const value = fitsOnePacket(input, whole, room)
+    ? [whole]
+    : planParts(whole.files, groups, room.capacity);
+  return { ok: true, value };
 }
 
 async function readParts(
@@ -162,7 +136,10 @@ async function readParts(
   }
   const shown = shortenDiff(input);
   const maxChars = maxTokens * CHARS_PER_TOKEN * PARTS;
-  if (shown.diff.length > maxChars) {
+  const fitsChars = shown.diff.length <= maxChars;
+  const fitsParts =
+    fitsChars && fitsRowLimits(shown.diff, MAX_PATCH_ROWS * PARTS);
+  if (!fitsParts) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
   const plan = await planPackets(input, shown, { meter, maxTokens, capacity });
@@ -171,9 +148,30 @@ async function readParts(
   }
   const parts = plan.value.map(readPart).filter((part) => part !== undefined);
   const readings = parts.map(({ reading }) => reading);
-  return matchesTotals(readings, input)
-    ? { ok: true, value: parts }
-    : { ok: false, error: PacketFailures.INVALID_COMPARISON };
+  if (!matchesTotals(readings, input)) {
+    return { ok: false, error: PacketFailures.INVALID_COMPARISON };
+  }
+  const unread = readings.flatMap(({ shortened }) => shortened);
+  const hasCutMore = unread.length > shown.cuts.size;
+  const hasRows = readings.some(({ sourceMap }) => sourceMap.size);
+  // Nothing is left to quote because the only files with code were too large.
+  const isAllCut = hasCutMore && !hasRows;
+  return isAllCut
+    ? { ok: false, error: PacketFailures.TOO_LARGE }
+    : { ok: true, value: parts };
+}
+
+/** A file that fills its part leaves no room for the note, and is worth more than it. */
+function renderPart(
+  input: ExplanationPacketInput,
+  { groups, reading }: ReadPart,
+  meter: ExplanationInputMeter,
+  maxTokens: number,
+): ExplanationPacketResult {
+  const own = { ...input, groups };
+  const noted = renderPacket(own, reading, meter, PART_NOTE);
+  const isFull = noted.ok && noted.value.inputTokens > maxTokens;
+  return isFull ? renderPacket(own, reading, meter) : noted;
 }
 
 /** The pull request in parts, for one whose single packet is over the limit. */
@@ -197,9 +195,11 @@ export async function splitPacket(
   }
 
   const packets: ExplanationPacket[] = [];
-  for (const [index, { groups, reading }] of quotable.entries()) {
-    const place = total > 1 ? { number: index + 1, total } : undefined;
-    const built = renderPacket({ ...input, groups }, reading, meter, place);
+  for (const part of quotable) {
+    const built =
+      total > 1
+        ? renderPart(input, part, meter, maxTokens)
+        : renderPacket({ ...input, groups: part.groups }, part.reading, meter);
     if (!built.ok) {
       return built;
     }
