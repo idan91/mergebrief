@@ -77,11 +77,12 @@ const BRIEF_FIXTURES = "^apps/web/src/features/brief/test-utils/fixtures\\.ts$";
 
 // The files behind the leaf subpaths of brief-core and generators: what a
 // member other than the worker and the tools may name by value.
-const EXPLANATION_PACKET = "^packages/brief-core/src/explanation/packet/";
+const EXPLANATION_REQUESTS =
+  "^packages/brief-core/src/explanation/(packet|join)/";
 const LEAF_SUBPATH_FILES = [
-  EXPLANATION_PACKET,
+  EXPLANATION_REQUESTS,
   "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",
-  "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer|join)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
+  "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
   "^packages/generators/src/explanation/body\\.ts$",
   "^packages/generators/src/validation/json-object\\.ts$",
@@ -480,15 +481,15 @@ module.exports = {
       comment:
         "No leaf subpath file reaches an adapter, the harness, the dev CLI, the generation engine or a provider SDK, type-only imports included. With the rule above, this is what keeps the api process from loading them.",
       severity: "error",
-      from: { path: LEAF_SUBPATH_FILES, pathNot: EXPLANATION_PACKET },
+      from: { path: LEAF_SUBPATH_FILES, pathNot: EXPLANATION_REQUESTS },
       to: { reachable: true, path: GENERATION_GRAPH },
     },
     {
-      name: "explanation-packet-loads-only-input-guards",
+      name: "explanation-requests-load-only-input-guards",
       comment:
         "The API checks the whole patch against the same secret and fence guards as the worker, and sizes it by the same bytes per token. No generation engine, adapters or provider SDKs may reach that check.",
       severity: "error",
-      from: { path: EXPLANATION_PACKET },
+      from: { path: EXPLANATION_REQUESTS },
       to: {
         reachable: true,
         path: GENERATION_GRAPH,
