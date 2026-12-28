@@ -14,8 +14,8 @@ import {
   type ShortenedPatch,
 } from "./types";
 
-/** Wider than any number a part gives a row, so no part outgrows its measure. */
-const WIDEST_ROW_ID = 1_000_000;
+/** Five digits: a part is full before it holds 100,000 rows. */
+const WIDEST_ROW_ID = 10_000;
 
 interface RawPatch {
   readonly patch: string;

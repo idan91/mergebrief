@@ -65,22 +65,21 @@ function listPlaces<File extends PacketPartFile>(
   return [...places].toSorted((first, next) => first - next);
 }
 
-/**
- * Fills one part after another in reading order. A group stays whole when a
- * part can hold it, and is cut between files when none can.
- */
-export function planParts<File extends PacketPartFile>(
-  files: readonly File[],
-  groups: readonly RequestGroup[],
-  capacity: number,
-): readonly PlannedPart<File>[] {
-  const fits = (part: readonly GroupedFile<File>[]) => {
-    const tokens = part.reduce((total, { file }) => total + file.tokens, 0);
-    const places = listPlaces(part);
-    const fitsPart = tokens <= capacity && places.length <= MAX_PART_GROUPS;
-    return fitsPart;
-  };
-  const grouped = groupFiles(files, groups);
+/** What one part holds, and how many parts there may be. */
+interface PartRoom {
+  readonly capacity: number;
+  readonly most: number;
+}
+
+type FitsPart<File extends PacketPartFile> = (
+  part: readonly GroupedFile<File>[],
+) => boolean;
+
+/** One part after another in reading order. A group stays whole when a part can hold it, and is cut between files when none can. */
+function fillInOrder<File extends PacketPartFile>(
+  grouped: readonly GroupedFile<File>[],
+  fits: FitsPart<File>,
+): readonly (readonly GroupedFile<File>[])[] {
   const byHome = groupBy(grouped, ({ file, groups: [home] }) =>
     home === undefined ? file.path : home,
   );
@@ -100,6 +99,63 @@ export function planParts<File extends PacketPartFile>(
       add(piece);
     }
   }
+  return parts;
+}
+
+/** A part that may take more files. */
+interface OpenPart {
+  tokens: number;
+  readonly places: Set<number>;
+}
+
+/** Each file, the largest first, into the first part with room for it. The parts and their files stay in reading order. */
+function fillGaps<File extends PacketPartFile>(
+  grouped: readonly GroupedFile<File>[],
+  capacity: number,
+): readonly (readonly GroupedFile<File>[])[] {
+  const open: OpenPart[] = [];
+  const homes = new Map<GroupedFile<File>, OpenPart>();
+  const largestFirst = grouped.toSorted(
+    (first, next) => next.file.tokens - first.file.tokens,
+  );
+  for (const entry of largestFirst) {
+    const { file, groups } = entry;
+    let home = open.find(({ tokens, places }) => {
+      const added = groups.filter((place) => !places.has(place));
+      const fitsPart =
+        tokens + file.tokens <= capacity &&
+        places.size + added.length <= MAX_PART_GROUPS;
+      return fitsPart;
+    });
+    if (!home) {
+      home = { tokens: 0, places: new Set() };
+      open.push(home);
+    }
+    home.tokens += file.tokens;
+    for (const place of groups) {
+      home.places.add(place);
+    }
+    homes.set(entry, home);
+  }
+
+  return [...groupBy(grouped, (entry) => homes.get(entry)).values()];
+}
+
+/** In reading order with groups kept whole, unless that takes more parts than there may be. */
+export function planParts<File extends PacketPartFile>(
+  files: readonly File[],
+  groups: readonly RequestGroup[],
+  { capacity, most }: PartRoom,
+): readonly PlannedPart<File>[] {
+  const fits: FitsPart<File> = (part) => {
+    const tokens = part.reduce((total, { file }) => total + file.tokens, 0);
+    const places = listPlaces(part);
+    const fitsPart = tokens <= capacity && places.length <= MAX_PART_GROUPS;
+    return fitsPart;
+  };
+  const grouped = groupFiles(files, groups);
+  const inOrder = fillInOrder(grouped, fits);
+  const parts = inOrder.length > most ? fillGaps(grouped, capacity) : inOrder;
   return parts.map((part) => ({
     files: part.map(({ file }) => file),
     groups: listPlaces(part).flatMap((place) => groups[place] ?? []),

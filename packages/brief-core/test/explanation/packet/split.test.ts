@@ -23,7 +23,7 @@ const meter: ExplanationInputMeter = {
   measurePacket: (packet) => Buffer.byteLength(packet),
 };
 const ROW = "a".repeat(99);
-/** The prompt and what each part keeps free leave about 30,000 for rows. */
+/** The prompt and what each part keeps free leave about 65,000 for rows. */
 const MAX_TOKENS = 85_000;
 /** Holds the characters of every row, so only their number is over. */
 const ROOMY_TOKENS = 400_000;
@@ -100,7 +100,7 @@ describe("buildExplanationPackets", () => {
 
   it("covers every file once, within the limit, in reading order", async () => {
     const files = ["a", "b", "c", "d", "e", "f"].map((name) =>
-      writeFile(`${name}.ts`, 125),
+      writeFile(`${name}.ts`, 260),
     );
     const groups = [
       { title: "Second file first", summary: "", files: ["b.ts", "d.ts"] },
@@ -233,7 +233,7 @@ describe("buildExplanationPackets", () => {
     }
 
     it("reads it in a part without the note", async () => {
-      const rest = ["b.ts", "c.ts"].map((path) => writeFile(path, 300));
+      const rest = ["b.ts", "c.ts"].map((path) => writeFile(path, 400));
       const files = [await writeLongest(), ...rest];
 
       const { packets, unread } = await buildPackets(makeInput(files));
@@ -340,10 +340,37 @@ describe("buildExplanationPackets", () => {
     expect(built).toEqual({ ok: false, error: PacketFailures.TOO_LARGE });
   });
 
-  it("refuses a pull request that needs more parts than it may have", async () => {
+  it("fills each part when its lists are short", async () => {
     const { PARTS } = SPLIT_EXPLANATION_LIMITS;
     const files = Array.from({ length: PARTS + 1 }, (_, index) =>
       writeFile(`${index}.ts`, 250),
+    );
+    const { packets } = await buildPackets(makeInput(files));
+    expect(packets).toHaveLength(Math.ceil(files.length / 2));
+  });
+
+  it("cuts groups before it refuses for too many parts", async () => {
+    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
+    const paths = Array.from({ length: PARTS + 1 }, (_, index) => [
+      `first/${index}.ts`,
+      `second/${index}.ts`,
+    ]);
+    const files = paths.flat().map((path) => writeFile(path, 175));
+    const groups = paths.map((names, index) => ({
+      title: `Group ${index}`,
+      summary: "",
+      files: names,
+    }));
+    const { packets } = await buildPackets(makeInput(files, { groups }));
+    const shown = packets.flatMap(({ covers }) => covers.files);
+    expect(shown.toSorted()).toEqual(paths.flat().toSorted());
+    expect(packets.length).toBeLessThanOrEqual(PARTS);
+  });
+
+  it("refuses a pull request that needs more parts than it may have", async () => {
+    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
+    const files = Array.from({ length: PARTS + 1 }, (_, index) =>
+      writeFile(`${index}.ts`, 400),
     );
     const built = await buildExplanationPackets(
       makeInput(files),
@@ -366,7 +393,7 @@ describe("planParts", () => {
 
   it("starts a new part before it cuts a group", () => {
     const groups = [makeGroup("A", ["0", "1"]), makeGroup("B", ["2", "3"])];
-    const parts = planParts(makeFiles(4, 3), groups, 9);
+    const parts = planParts(makeFiles(4, 3), groups, { capacity: 9, most: 40 });
     expect(parts.map(({ files }) => files.map(({ path }) => path))).toEqual([
       ["0", "1"],
       ["2", "3"],
@@ -375,13 +402,29 @@ describe("planParts", () => {
 
   it("names a group in every part that holds its files", () => {
     const groups = [makeGroup("A", ["0", "1", "2"])];
-    const parts = planParts(makeFiles(3, 5), groups, 10);
+    const parts = planParts(makeFiles(3, 5), groups, {
+      capacity: 10,
+      most: 40,
+    });
     expect(parts.map((part) => part.groups)).toEqual([groups, groups]);
+  });
+
+  it("keeps reading order when it fills the gaps", () => {
+    const files = [3, 8, 7, 2, 9, 1].map((tokens, index) => ({
+      path: `${index}`,
+      tokens,
+    }));
+    const parts = planParts(files, [], { capacity: 10, most: 3 });
+    expect(parts.map((part) => part.files.map(({ path }) => path))).toEqual([
+      ["0", "2"],
+      ["1", "3"],
+      ["4", "5"],
+    ]);
   });
 
   it("lists a group that shares all of its files once", () => {
     const groups = [makeGroup("A", ["0", "1"]), makeGroup("B", ["1", "0"])];
-    const parts = planParts(makeFiles(2, 5), groups, 5);
+    const parts = planParts(makeFiles(2, 5), groups, { capacity: 5, most: 40 });
     const titles = parts.map((part) => part.groups.map(({ title }) => title));
     expect(titles.flat().filter((title) => title === "B")).toHaveLength(1);
   });
@@ -390,7 +433,10 @@ describe("planParts", () => {
     const groups = Array.from({ length: 21 }, (_, index) =>
       makeGroup(`Group ${index}`, [`${index}`]),
     );
-    const parts = planParts(makeFiles(21, 1), groups, 1_000);
+    const parts = planParts(makeFiles(21, 1), groups, {
+      capacity: 1_000,
+      most: 40,
+    });
     expect(parts.map((part) => part.groups.length)).toEqual([10, 10, 1]);
   });
 });

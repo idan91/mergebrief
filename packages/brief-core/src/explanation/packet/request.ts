@@ -27,7 +27,7 @@ import {
 } from "./types";
 
 /** The most a request sends. Plural names count entries, the others count characters. */
-const REQUEST_LIMITS = {
+export const REQUEST_LIMITS = {
   TITLE: 300,
   DESCRIPTION: 6_000,
   GOAL: 300,

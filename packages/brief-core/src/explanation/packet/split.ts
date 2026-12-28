@@ -1,4 +1,5 @@
 import type { Result } from "types/utils";
+import { splitDiffByFile } from "../../diff/file-diff";
 import { SPLIT_EXPLANATION_LIMITS } from "../answer";
 import {
   hasComparison,
@@ -9,6 +10,7 @@ import {
   type ShortenedDiff,
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
+import { measureLists } from "./measure-lists";
 import { planParts, type PlannedPart } from "./plan-parts";
 import {
   describeCoverage,
@@ -30,14 +32,13 @@ import {
 } from "./types";
 
 const { PARTS } = SPLIT_EXPLANATION_LIMITS;
-/** Room for the longest list of change groups and shortened files, all of it quotes to escape. */
-const PART_LIST_TOKENS = 40_000;
 /** A token is counted for every two bytes, and a character is at least one. */
 const CHARS_PER_TOKEN = 2;
 
-/** The room for rows once everything a part repeats is in. */
+/** The room for rows once everything a part repeats or lists is in. */
 function readCapacity(
   input: ExplanationPacketInput,
+  shown: ShortenedDiff,
   meter: ExplanationInputMeter,
   maxTokens: number,
 ): number | undefined {
@@ -48,7 +49,12 @@ function readCapacity(
   );
   const repeated = `${input.prompt}\n${PART_NOTE}\n${request}\n\n`;
   const tokens = measureInput(repeated, meter);
-  const capacity = tokens && maxTokens - tokens - PART_LIST_TOKENS;
+  if (tokens === undefined) {
+    return undefined;
+  }
+  const paths = splitDiffByFile(shown.diff).map(({ file }) => file);
+  const { groups = [] } = input;
+  const capacity = maxTokens - tokens - measureLists(groups, paths, meter);
   return capacity;
 }
 
@@ -118,7 +124,7 @@ async function planPackets(
   const whole = { files: files.value, groups };
   const value = fitsOnePacket(input, whole, room)
     ? [whole]
-    : planParts(whole.files, groups, room.capacity);
+    : planParts(whole.files, groups, { capacity: room.capacity, most: PARTS });
   return { ok: true, value };
 }
 
@@ -130,10 +136,6 @@ async function readParts(
   if (!hasComparison(input)) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }
-  const capacity = readCapacity(input, meter, maxTokens);
-  if (capacity === undefined) {
-    return { ok: false, error: PacketFailures.UNMEASURABLE };
-  }
   const shown = shortenDiff(input);
   const maxChars = maxTokens * CHARS_PER_TOKEN * PARTS;
   const fitsChars = shown.diff.length <= maxChars;
@@ -141,6 +143,10 @@ async function readParts(
     fitsChars && fitsRowLimits(shown.diff, MAX_PATCH_ROWS * PARTS);
   if (!fitsParts) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
+  }
+  const capacity = readCapacity(input, shown, meter, maxTokens);
+  if (capacity === undefined) {
+    return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
   const plan = await planPackets(input, shown, { meter, maxTokens, capacity });
   if (!plan.ok) {
