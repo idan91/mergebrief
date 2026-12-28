@@ -142,7 +142,7 @@ response passes through verbatim.
 
 | Command | Response |
 | --- | --- |
-| `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer: `headline`, `summary`, `outcomes` and, when known, `type`, `area`, `why`, `check`, `terms`, `flow` and `smaller`. An outcome can carry `how` and a `visual`. `omitted` is there when some changes were left out |
+| `show` | `state`, `canRequest` and, when available, a `result` with its ID, span and answer: `headline`, `summary`, `outcomes` and, when known, `type`, `area`, `why`, `check`, `terms`, `flow` and `smaller`. An outcome can carry `how` and a `visual`. `omitted` is there when some changes were left out, `shortened` names the files whose contents were not read and `unexplained` the change groups the explanation could not cover. For a pull request explained in parts, `sections` holds the areas with their `title` and `text`, and `section` on an outcome or a smaller change is the place of its area, counted from 1 |
 | `history` | Saved `results` for the span |
 | `evidence --result <id>` | `resultId` and the `answer` with supporting passages and gaps |
 | `estimate` | `available` and a reason or a quote with its expiry and limits |

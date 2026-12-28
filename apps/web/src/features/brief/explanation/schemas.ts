@@ -17,7 +17,6 @@ import { dropInvalidKeys } from "@web/utils/drop-keys";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import type { ExplanationScope } from "./types";
 
-const MAX_OUTCOMES = 8;
 const MAX_PASSAGE_ROWS = 20;
 const reference = z.string().regex(/\S/);
 const rowId = z.string().regex(ALLOWED_ID_PATTERN);
@@ -160,8 +159,9 @@ const outcome = dropInvalidKeys(
     first: passage,
     related: z.array(passage).readonly(),
     gaps: z.array(z.string()).readonly(),
+    section: line.exactOptional(),
   }),
-  ["visual", "how"],
+  ["visual", "how", "section"],
 ).readonly();
 
 const source = z
@@ -217,7 +217,21 @@ const terms = z
   .array(z.object({ term: reference, meaning: reference }).readonly())
   .readonly();
 const smaller = z
-  .array(z.object({ title: reference, text: reference, passage }).readonly())
+  .array(
+    dropInvalidKeys(
+      z.object({
+        title: reference,
+        text: reference,
+        passage,
+        section: line.exactOptional(),
+      }),
+      ["section"],
+    ).readonly(),
+  )
+  .readonly();
+const sections = z
+  .array(z.object({ title: reference, text: reference }).readonly())
+  .min(1)
   .readonly();
 
 const resultSchema = summary
@@ -233,11 +247,24 @@ const resultSchema = summary
         terms: terms.exactOptional(),
         flow: flow.exactOptional(),
         smaller: smaller.exactOptional(),
-        outcomes: z.array(outcome).min(1).max(MAX_OUTCOMES).readonly(),
+        sections: sections.exactOptional(),
+        unexplained: z.array(reference).min(1).readonly().exactOptional(),
+        outcomes: z.array(outcome).min(1).readonly(),
         omitted: z.int().positive().exactOptional(),
         shortened: z.array(z.string().min(1)).min(1).readonly().exactOptional(),
       }),
-      ["type", "area", "why", "check", "terms", "flow", "smaller", "shortened"],
+      [
+        "type",
+        "area",
+        "why",
+        "check",
+        "terms",
+        "flow",
+        "smaller",
+        "sections",
+        "unexplained",
+        "shortened",
+      ],
     ).readonly(),
   })
   .refine(matchesEvidence)

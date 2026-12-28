@@ -105,17 +105,24 @@ const outcome = z.object({
   how: displayText.optional(),
   visual: visualSchema,
   gaps: z.array(displayText).optional(),
+  section: z.number().optional().catch(undefined),
 });
 
 const smallerChange = z.object({
   title: displayText,
   text: displayText,
+  section: z.number().optional().catch(undefined),
 });
 
 const answer = z.object({
   ...openingShape,
   outcomes: z.array(outcome),
   smaller: z.array(smallerChange).optional().catch(undefined),
+  sections: z
+    .array(z.object({ title: displayText, text: displayText }))
+    .optional()
+    .catch(undefined),
+  unexplained: z.array(displayText).optional().catch(undefined),
   omitted: z.number().optional(),
   shortened: z.array(displayText).optional().catch(undefined),
 });
@@ -156,10 +163,41 @@ function listOmitted({ omitted }: z.infer<typeof answer>): readonly string[] {
   return omitted ? [`Changes left out, no verified code · ${omitted}`] : [];
 }
 
+function listUnexplained({
+  unexplained = [],
+}: z.infer<typeof answer>): readonly string[] {
+  return unexplained.map((title) => `Change group not explained · ${title}`);
+}
+
 function listShortened({
   shortened = [],
 }: z.infer<typeof answer>): readonly string[] {
   return shortened.map((path) => `Generated file, contents not read · ${path}`);
+}
+
+interface AnswerChange {
+  readonly section?: number | undefined;
+  readonly lines: readonly string[];
+}
+
+/** Every change under the section it names. One that names none comes first, under no heading. */
+function listChanges(
+  { sections = [] }: z.infer<typeof answer>,
+  changes: readonly AnswerChange[],
+): readonly string[] {
+  const grouped = Map.groupBy(changes, ({ section = 0 }) => {
+    const isKnown = sections[section - 1] !== undefined;
+    return isKnown ? section : 0;
+  });
+  const listLines = (section: number) =>
+    grouped.get(section)?.flatMap(({ lines }) => lines) ?? [];
+  return [
+    ...listLines(0),
+    ...sections.flatMap(({ title, text }, index) => [
+      `Section · ${title}: ${text}`,
+      ...listLines(index + 1),
+    ]),
+  ];
 }
 
 function formatResult(view: z.infer<typeof result>): string {
@@ -183,12 +221,22 @@ const show = z
     }
     if (view.result) {
       const { answer: saved } = view.result;
+      const changes = [
+        ...saved.outcomes.map((item) => ({
+          section: item.section,
+          lines: [formatOutcome(item)],
+        })),
+        ...(saved.smaller ?? []).map((item) => ({
+          section: item.section,
+          lines: [formatSmaller(item)],
+        })),
+      ];
       lines.push(
         formatResult(view.result),
         ...listOpening(saved),
-        ...saved.outcomes.map(formatOutcome),
-        ...(saved.smaller ?? []).map(formatSmaller),
+        ...listChanges(saved, changes),
         ...listOmitted(saved),
+        ...listUnexplained(saved),
         ...listShortened(saved),
       );
     }
@@ -207,14 +255,25 @@ const evidence = z
     answer: evidenceAnswer,
   })
   .transform((view) => {
-    const lines = [`Result ${view.resultId}`, ...listOpening(view.answer)];
-    for (const item of view.answer.outcomes) {
-      lines.push(formatOutcome(item), item.first, ...item.related);
-    }
-    for (const item of view.answer.smaller ?? []) {
-      lines.push(formatSmaller(item), item.passage);
-    }
-    lines.push(...listOmitted(view.answer), ...listShortened(view.answer));
+    const { answer: saved } = view;
+    const changes = [
+      ...saved.outcomes.map((item) => ({
+        section: item.section,
+        lines: [formatOutcome(item), item.first, ...item.related],
+      })),
+      ...(saved.smaller ?? []).map((item) => ({
+        section: item.section,
+        lines: [formatSmaller(item), item.passage],
+      })),
+    ];
+    const lines = [
+      `Result ${view.resultId}`,
+      ...listOpening(saved),
+      ...listChanges(saved, changes),
+      ...listOmitted(saved),
+      ...listUnexplained(saved),
+      ...listShortened(saved),
+    ];
     return lines.join("\n");
   });
 

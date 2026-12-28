@@ -238,6 +238,36 @@ describe("Explanation for people", () => {
     expect(run.out).not.toContain("it()");
   });
 
+  it("groups the changes of a large pull request by section", async () => {
+    const sections = [
+      { title: "Limits", text: "Space is counted." },
+      { title: "Waits", text: "Answers come sooner." },
+    ];
+    const split = {
+      ...answer,
+      sections,
+      outcomes: [{ ...answer.outcomes[0], visual: undefined, section: 1 }],
+      smaller: [{ ...answer.smaller[0], section: 2 }],
+      unexplained: ["Move the\u001b queue"],
+    };
+    const run = await runDisplay("show", "", {
+      state: "current",
+      canRequest: false,
+      result: { ...result, answer: split },
+    });
+    const lines = run.out.split("\n");
+    const order = [
+      "Section · Limits: Space is counted.",
+      "Reserves space",
+      "Section · Waits: Answers come sooner.",
+      "Smaller change · Shorter wait: Two seconds",
+      "Change group not explained · Move the[U+001B] queue",
+    ].map((line) => lines.findIndex((text) => text.includes(line)));
+    expect(order).not.toContain(-1);
+    const inOrder = order.toSorted((left, right) => left - right);
+    expect(order).toEqual(inOrder);
+  });
+
   const row = { label: "Upload", result: "Refused" };
   it.each([
     [

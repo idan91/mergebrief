@@ -28,6 +28,9 @@ export const EXPLANATION_LIMITS = {
   BRANCH_STEPS: 2,
 } as const;
 
+/** The most an answer written in parts keeps. Each part keeps its own `EXPLANATION_LIMITS`. */
+export const SPLIT_EXPLANATION_LIMITS = { PARTS: 40, SECTIONS: 12 } as const;
+
 export const EXPLANATION_PROMPT = `Explain this pull request to a new team member who can read code but has never seen this product. Reply with one JSON object in this shape and nothing else. No text around it, no code fence, no links.
 
 {"headline":"","type":"feature","area":"","why":"","check":{"text":"","outcome":1},"terms":[{"term":"","meaning":""}],"flow":{},"outcomes":[{"entry":1,"title":"","explanation":"","how":"","visual":{},"first":{"side":"new","start":42,"end":47,"label":""},"related":[]}],"smaller":[{"title":"","text":"","passage":{"side":"new","start":60,"end":61,"label":""}}]}
