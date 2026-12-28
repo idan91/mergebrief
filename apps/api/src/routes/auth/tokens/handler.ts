@@ -27,10 +27,16 @@ import { HttpStatuses } from "types/http";
 // Every response is per-viewer state → `no-store`, error paths included.
 const NO_STORE = { "cache-control": "no-store" } as const;
 
+export interface TokensHandlers {
+  readonly mintToken: (c: Context<AuthzEnv>) => Promise<Response>;
+  readonly listTokens: (c: Context<AuthzEnv>) => Promise<Response>;
+  readonly revokeToken: (c: Context<AuthzEnv>) => Promise<Response>;
+}
+
 export function createTokensHandlers(
   deps: AuthRouteDeps,
   instanceAccess: InstanceAccessCheck,
-) {
+): TokensHandlers {
   const mintToken = async (c: Context<AuthzEnv>) => {
     const raw: unknown = await c.req.json().catch(() => undefined);
     const parsed = mintBodySchema.safeParse(raw);

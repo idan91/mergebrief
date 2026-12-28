@@ -4,6 +4,13 @@ import { useState, type RefObject } from "react";
 import { isBlankPassphrase } from "../setting-save/utils";
 import { EMPTY_PASSPHRASE } from "./consts";
 
+export interface PassphraseEntry {
+  readonly passphrase: string;
+  readonly problem: TranslationKey | undefined;
+  readonly edit: (text: string) => void;
+  readonly take: () => string | undefined;
+}
+
 /**
  * What a dialog's passphrase field holds, in its own state alone: it goes
  * when the dialog's content unmounts. `initialProblem` is shown until the
@@ -12,7 +19,7 @@ import { EMPTY_PASSPHRASE } from "./consts";
 export function usePassphraseEntry(
   fieldRef: RefObject<HTMLInputElement | null>,
   initialProblem?: TranslationKey,
-) {
+): PassphraseEntry {
   const [passphrase, setPassphrase] = useState("");
   const [problem, setProblem] = useState(initialProblem);
 

@@ -1,3 +1,4 @@
+import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 import { useCallback, useEffect, useMemo } from "react";
@@ -323,8 +324,8 @@ function deriveNarrativeHostId(chunk: RevisionNarrativeChunk): string {
 /**
  * Windowed narrative cards, same shape as the story pane's chunk column:
  * cards in flow between empty tracks. The card hosting the composer stays mounted
- * offscreen, as a story card does. It joins the window registry only for
- * the scroll-compensation hold: nothing navigates to a narrative card by id.
+ * offscreen, as a story card does. The registry can remount the exact
+ * file-qualified change on a return from Full brief.
  */
 function WindowedNarrativeList({
   brief,
@@ -370,7 +371,7 @@ function WindowedNarrativeList({
     [chunks, metrics, spanRows],
   );
   const window = useGroupWindow({ chunkKeys, estimateChunk, pinnedKeys });
-  const { holdScrollCompensation } = window;
+  const { holdScrollCompensation, scrollToKey } = window;
 
   const registry = useChunkWindows();
   useEffect(() => {
@@ -378,10 +379,12 @@ function WindowedNarrativeList({
       return;
     }
     return registry.register({
-      scrollToChunk: () => false,
+      scrollToChunk: (id) =>
+        id.startsWith(GuestHostPrefixes.NARRATIVE) &&
+        scrollToKey(id.slice(GuestHostPrefixes.NARRATIVE.length)),
       holdScrollCompensation,
     });
-  }, [holdScrollCompensation, registry]);
+  }, [holdScrollCompensation, registry, scrollToKey]);
 
   function buildCard(index: number) {
     const chunk = chunks[index];
@@ -474,6 +477,7 @@ function NarrativeChunkCard({
   return (
     <div className={styles["chunk"]}>
       <CardHead
+        returnKey={host.id}
         describedBy={summaryId}
         file={chunk.file}
         jumpToChunk={jumpToChunk}
@@ -505,6 +509,7 @@ function NarrativeChunkCard({
 
 export interface CardHeadProps {
   /** The card's summary element, so cards on one file read apart in a buttons list. */
+  returnKey: string;
   describedBy: string | undefined;
   file: string;
   jumpToChunk: (chunkId: string) => void;
@@ -515,6 +520,7 @@ export interface CardHeadProps {
 }
 
 function CardHead({
+  returnKey,
   describedBy,
   file,
   jumpToChunk,
@@ -534,12 +540,16 @@ function CardHead({
       </span>
       {ownerId === undefined ? null : (
         <IconButton
+          {...{ [CHANGE_RETURN_ATTRIBUTE]: returnKey }}
           aria-describedby={describedBy}
           aria-label={t("brief.changes.showInFullAria", { file: displayFile })}
           callout="right"
           className={styles["chunkJump"]}
           label={t("brief.changes.showInFull")}
-          onClick={() => jumpToChunk(ownerId)}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            jumpToChunk(ownerId);
+          }}
         >
           <Icon name={IconNames.ARROW_ELBOW_DOWN_RIGHT} size={IconSizes.MD} />
         </IconButton>
@@ -695,6 +705,7 @@ function DeltaCard({
   return (
     <div className={styles["chunk"]}>
       <CardHead
+        returnKey={`${GuestHostPrefixes.DELTA}${chunk.id}`}
         describedBy={summaryId}
         file={chunk.file}
         jumpToChunk={jumpToChunk}

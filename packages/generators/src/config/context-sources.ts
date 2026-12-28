@@ -5,7 +5,7 @@ import {
   JiraSiteRules,
 } from "types/connections";
 import type { Result, ValueOf } from "types/utils";
-import type { ConfigError } from "../contract/errors";
+import type { ConfigError, ConfigRefusal } from "../contract/errors";
 import { ENV_VAR_NAME } from "./consts";
 import { renderKey, renderPathSegment } from "./render-key";
 
@@ -124,10 +124,9 @@ export type ContextSourcesConfig = z.infer<typeof ContextSourcesConfigSchema>;
 export const DEFAULT_CONTEXT_SOURCES: ContextSourcesConfig = [];
 
 /** The failed Result every context-source construction path returns. */
-export function buildContextSourcesConfigError(issues: readonly string[]): {
-  ok: false;
-  error: ConfigError;
-} {
+export function buildContextSourcesConfigError(
+  issues: readonly string[],
+): ConfigRefusal {
   return {
     ok: false,
     error: {

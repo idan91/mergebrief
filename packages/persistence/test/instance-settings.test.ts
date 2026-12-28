@@ -78,6 +78,23 @@ describe("instance settings store", () => {
     expect(reading.entries.size).toBe(0);
   });
 
+  it("checks a dependent setting at write time even on the first save", async () => {
+    const store = createInstanceSettingsStore(shared.handle);
+    await saveFresh(store, setValue(DAILY_CAP, 2));
+    const result = await store.save({
+      change: {
+        kind: SettingChangeKinds.SET_VALUE,
+        key: DRAFT_DEBOUNCE,
+        value: 5,
+        dependsOn: DAILY_CAP,
+      },
+      readRevision: 0n,
+      savedBy: OPERATOR,
+    });
+    expect(result).toEqual({ ok: false, error: SettingSaveFailures.STALE });
+    expect(await store.readRevision()).toBe(1n);
+  });
+
   it("stores a value, reads it back and moves the revision by one", async () => {
     const store = createInstanceSettingsStore(shared.handle);
 

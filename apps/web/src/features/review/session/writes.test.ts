@@ -181,6 +181,7 @@ describe("createSessionWrites", () => {
     for (const [status, code, copy] of [
       [409, "draft-limit-reached", "review.writeError.draftLimit"],
       [409, "session-record-limit-reached", "review.writeError.recordLimit"],
+      [409, "saved-item-changed", "review.writeError.savedItemChanged"],
       [409, "draft-already-published", "review.writeError.alreadyPublished"],
       [409, "draft-publish-pending", "review.writeError.publishPending"],
       [409, "draft-publish-in-doubt", "review.writeError.publishInDoubt"],

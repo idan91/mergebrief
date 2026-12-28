@@ -1,4 +1,8 @@
-import { CiModes, type SizeBounds } from "generators/trigger-conditions";
+import {
+  CiModes,
+  type NameListSetting,
+  type SizeBounds,
+} from "generators/trigger-conditions";
 import type { TFunction } from "i18next";
 import { ReviewBotNames } from "i18n";
 import { TriggerConditionKinds, type SizeMeasure } from "types";
@@ -25,6 +29,7 @@ import {
   type ConditionPlacement,
   type ConditionValues,
   type InstanceConditionKind,
+  type NameListKind,
   type TriggerConditionsDraft,
 } from "./types";
 
@@ -90,6 +95,30 @@ function describeCiLine(t: TFunction, values: ConditionValues): string {
   });
 }
 
+function describeNameListLine(
+  t: TFunction,
+  kind: NameListKind,
+  { include, exclude }: NameListSetting,
+): string {
+  const keys = NAME_LIST_LINE_KEYS[kind];
+  const excluded = {
+    count: exclude.length,
+    names: joinConditionNames(t, exclude),
+  };
+  if (include.length === 0) {
+    return exclude.length === 0 ? t(keys.empty) : t(keys.excluded, excluded);
+  }
+
+  const line = t(keys.named, {
+    count: include.length,
+    names: joinConditionNames(t, include),
+  });
+  if (exclude.length === 0) {
+    return line;
+  }
+  return t("instance.triggerConditions.line.butNot", { line, ...excluded });
+}
+
 /** One condition as a line of the read-back, said whole even where its value is still missing. */
 export function describeConditionLine(
   t: TFunction,
@@ -119,17 +148,8 @@ export function describeConditionLine(
         bounds: bounds.join(NAME_SEPARATOR),
       });
     }
-    default: {
-      const names = values.names[kind];
-      const keys = NAME_LIST_LINE_KEYS[kind];
-      if (names.length === 0) {
-        return t(keys.empty);
-      }
-      return t(keys.named, {
-        count: names.length,
-        names: joinConditionNames(t, names),
-      });
-    }
+    default:
+      return describeNameListLine(t, kind, values.names[kind]);
   }
 }
 
@@ -142,6 +162,24 @@ function describeNames(
   names: readonly string[],
 ): string | undefined {
   return names.length === 0 ? undefined : joinConditionNames(t, names);
+}
+
+function describeNameListValue(
+  t: TFunction,
+  { include, exclude }: NameListSetting,
+): string | undefined {
+  const included = describeNames(t, include);
+  if (exclude.length === 0) {
+    return included;
+  }
+  const excluded = t("instance.triggerConditions.value.excluded", {
+    count: exclude.length,
+    names: joinConditionNames(t, exclude),
+  });
+  if (included === undefined) {
+    return excluded;
+  }
+  return t("instance.triggerConditions.value.both", { included, excluded });
 }
 
 /** The value a row shows in place of its about line, or undefined while it has none. */
@@ -164,7 +202,7 @@ export function describeRowValue(
     case TriggerConditionKinds.SIZE:
       return describeNamedValue(describeBounds(t, values));
     default:
-      return describeNames(t, values.names[kind]);
+      return describeNameListValue(t, values.names[kind]);
   }
 }
 

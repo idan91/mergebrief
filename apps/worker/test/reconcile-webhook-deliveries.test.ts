@@ -34,6 +34,10 @@ function makeDelivery(
   };
 }
 
+type PageResult = Awaited<
+  ReturnType<ReconcileWebhookDeliveriesTaskDeps["listDeliveries"]>
+>;
+
 /** A later attempt of the same delivery. */
 function makeAttempt(
   id: number,
@@ -385,6 +389,117 @@ describe("the reconcile task", () => {
     expect(spy.sent).toEqual([]);
   });
 
+  /** Pages in GitHub's order, newest first; a failure ends the list. */
+  function makePagedTask(
+    pages: readonly PageResult[],
+    log: ReconcileWebhookDeliveriesTaskDeps["log"],
+  ) {
+    const spy = makeRedeliverSpy();
+    const run = createReconcileWebhookDeliveriesTask({
+      listDeliveries: async (cursor = "0") => {
+        const page = pages[Number(cursor)];
+        if (page === undefined) {
+          throw new Error(`no page ${cursor}`);
+        }
+        return page;
+      },
+      listFailedDeliveries: listNoFailures,
+      redeliver: spy.redeliver,
+      log,
+      now: () => NOW,
+    });
+    return { run, sent: spy.sent };
+  }
+
+  it("resends from the pages read before one failed, and says why", async () => {
+    const capture = captureLogger();
+    const first = [makeDelivery(1, "a", 502, HOUR_MS)];
+    const task = makePagedTask(
+      [
+        { ok: true, value: { deliveries: first, nextCursor: "1" } },
+        {
+          ok: false,
+          error: {
+            code: "request-failed",
+            status: 502,
+            message: "bad gateway",
+          },
+        },
+      ],
+      capture.logger,
+    );
+
+    await task.run();
+
+    expect(task.sent).toEqual([1]);
+    expect(capture.readLines()[0]).toMatchObject({
+      level: "warn",
+      code: "request-failed",
+      status: 502,
+      reason: "bad gateway",
+      pages: 1,
+    });
+  });
+
+  it("resends nothing once GitHub throttles the list", async () => {
+    const first = [makeDelivery(1, "a", 502, HOUR_MS)];
+    const task = makePagedTask(
+      [
+        { ok: true, value: { deliveries: first, nextCursor: "1" } },
+        { ok: false, error: { code: "rate-limited", status: 403 } },
+      ],
+      captureLogger().logger,
+    );
+
+    await task.run();
+
+    expect(task.sent).toEqual([]);
+  });
+
+  it("holds a delivery with an attempt it could not read", async () => {
+    const capture = captureLogger();
+    const deliveries = [
+      makeDelivery(2, "b", 502, HOUR_MS),
+      makeDelivery(1, "a", 502, 2 * HOUR_MS),
+    ];
+    const unreadable = [
+      { guid: "a", event: "pull_request", fields: ["status_code"] },
+    ];
+    const task = makePagedTask(
+      [{ ok: true, value: { deliveries, unreadable } }],
+      capture.logger,
+    );
+
+    await task.run();
+
+    expect(task.sent).toEqual([2]);
+    expect(capture.readLines()[0]).toMatchObject({
+      level: "warn",
+      count: 1,
+      fields: ["status_code"],
+    });
+  });
+
+  it.each(["installation", "installation_repositories"])(
+    "stops at an unreadable %s event, which may be a removal",
+    async (event) => {
+      const newer = [makeDelivery(3, "c", 502, HOUR_MS)];
+      const older = [makeDelivery(1, "a", 502, 2 * HOUR_MS)];
+      const unreadable = [{ guid: "b", event, fields: ["action"] }];
+      const task = makePagedTask(
+        [
+          { ok: true, value: { deliveries: newer, nextCursor: "1" } },
+          { ok: true, value: { deliveries: older, unreadable } },
+        ],
+        captureLogger().logger,
+      );
+
+      await task.run();
+
+      expect(task.sent).toEqual([3]);
+    },
+  );
+
   it("reads no more than its page limit", async () => {
     const spy = makeRedeliverSpy();
     let pages = 0;
@@ -485,6 +600,35 @@ describe("the reconcile task", () => {
 
     const levels = capture.readLines().map((line) => line["level"]);
     expect(levels).toEqual(["warn"]);
+  });
+
+  it("warns when an unread failure could not be read", async () => {
+    const capture = captureLogger();
+    const deliveries = [
+      makeDelivery(1, "a", 200, HOUR_MS, { event: "check_run" }),
+    ];
+    const unreadable = [
+      { guid: "b", event: "pull_request", fields: ["status_code"] },
+    ];
+    const run = createReconcileWebhookDeliveriesTask({
+      listDeliveries: async () => ({
+        ok: true,
+        value: { deliveries, nextCursor: "more" },
+      }),
+      listFailedDeliveries: async () => ({
+        ok: true,
+        value: { deliveries: [], unreadable },
+      }),
+      redeliver: makeRedeliverSpy().redeliver,
+      log: capture.logger,
+      now: () => NOW,
+    });
+
+    await run();
+
+    expect(capture.readLines()).toEqual([
+      expect.objectContaining({ level: "warn", connectionFailures: 0 }),
+    ]);
   });
 
   it("warns when the failed-only pages run out before the cut-off", async () => {

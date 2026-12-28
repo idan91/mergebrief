@@ -44,6 +44,25 @@
     margin: calc(-1 * var(--space-2-5));
   }
 
+  .github {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: functions.to-rem(24px);
+
+    @include mixins.focus-visible;
+  }
+
+  .consent {
+    margin-block-start: var(--space-4);
+
+    p {
+      color: var(--color-dialog-detail);
+      font-size: var(--font-size-2);
+      line-height: var(--line-height-body);
+      margin-block-start: var(--space-2);
+    }
+  }
+
   .submitBox[data-variant="receipt"] {
     display: flex;
     flex-direction: column;

@@ -1,7 +1,10 @@
+import type { ExplanationScope } from "../../../explanation/types";
+import type { PreviewReviewResponse } from "contract";
+import type { PreviewReviewAction } from "@web/features/review/publication";
 import type { LineRange } from "brief-core/types";
 import type { TranslationKey } from "i18n";
 import type { TFunction } from "i18next";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefCallback, RefObject } from "react";
 import type { ValueOf } from "types/utils";
 
 /** The PR state as the header's badge and the stack rows draw it: draft and merged are their own words. */
@@ -80,7 +83,7 @@ import type {
   DiffFetchRetry,
   DiffRetryLanding,
 } from "../DiffTimeoutNotice/types";
-import type { BriefAddressPort } from "./address/types";
+import type { BriefAddressPort, ExplanationReturn } from "./address/types";
 import type { ShownButtonRef } from "./hooks/usePhoneChrome";
 import type { UseComparisonOverlayValue } from "./comparison/useComparisonOverlay";
 import type { IntentBarHandle } from "./IntentBar";
@@ -217,6 +220,7 @@ export interface ScopeExitOptions {
 
 /** What a route has loaded for the reader to read. */
 export interface BriefReadingSource {
+  filePatches?: ReadonlyMap<string, string> | undefined;
   brief: Brief;
   briefId: string;
   /** The diff's rows per file; absent leaves every hunk edge folded. */
@@ -245,6 +249,8 @@ export interface BriefAddress extends Omit<BriefAddressPort, "navigateSearch"> {
 
 /** Present only where the Brief belongs to a live pull request. */
 export interface PullRequestContext {
+  explanationReadOnly?: boolean;
+  explanationScope?: ExplanationScope | undefined;
   livePrState: LivePrState;
   /** The PR author's GitHub login; absent when GitHub sent no user. */
   authorLogin?: string | undefined;
@@ -260,6 +266,7 @@ export interface PullRequestContext {
 export interface ReviewCapability {
   /** Absent leaves Submit a local mockup. */
   submitReview?: SubmitReviewAction | undefined;
+  previewReview?: PreviewReviewAction | undefined;
   /** Base drift: anchors can land wrong, so nothing is written. */
   readOnly?: { reason: string } | undefined;
   /** Session writes stay open while everything that posts to GitHub is off. */
@@ -544,7 +551,11 @@ export interface UseAddressSyncInput {
   props: Pick<BriefViewProps, "reading" | "address" | "conversation">;
   readingState: Pick<
     ReadingState,
-    "session" | "readingPosition" | "expansion" | "expansionSource"
+    | "session"
+    | "readingPosition"
+    | "expansion"
+    | "expansionSource"
+    | "chunkWindowsRef"
   >;
   scope: ViewParam;
   flow: Pick<BriefReviewFlowState, "flowStore" | "announce">;
@@ -553,6 +564,9 @@ export interface UseAddressSyncInput {
 }
 
 export interface AddressSync {
+  openPassage: (target: LineLinkTarget, title: string) => boolean;
+  explanationReturn: ExplanationReturn | undefined;
+  returnToExplanation: () => void;
   lineLinkMissed: boolean;
   dismissLineLinkMiss: () => void;
   shareChunk: ChunkShare;
@@ -585,9 +599,11 @@ export interface ReviewCommands {
   submitFlow: UseReviewSubmitValue;
   liveSubmit: boolean;
   markReady: UseMarkReadyFlowValue;
-  intentBarRef: RefObject<IntentBarHandle | null>;
+  intentBarRef: RefCallback<IntentBarHandle>;
+  /** Opens the Intent check and scrolls to it; `focus` moves the keyboard there. */
+  showIntentBar: (focus?: boolean) => void;
   posture: ReviewPosture;
-  submitFromModal: () => void;
+  submitFromModal: (preview?: PreviewReviewResponse) => void;
   jumpToSubmitItem: (item: Pick<UnresolvedItem, "targetId">) => void;
   markViewedFromShortcut: (chunkId: string) => void;
 }

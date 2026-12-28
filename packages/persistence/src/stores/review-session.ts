@@ -13,7 +13,9 @@ import {
   isNotNull,
   lt,
   lte,
+  notInArray,
   or,
+  type SQL,
 } from "drizzle-orm";
 import { traceStore } from "./trace-store";
 import {
@@ -40,6 +42,7 @@ import {
 } from "../schema/review-draft-comment";
 import { reviewGroupReclassification } from "../schema/review-group-reclassification";
 import { reviewReadMark } from "../schema/review-read-mark";
+import { reviewAttempt } from "../schema/review-attempt";
 import { reviewSession } from "../schema/review-session";
 import { reviewSubmittedReview } from "../schema/review-submitted-review";
 import {
@@ -52,6 +55,7 @@ import {
 import { ScopeViolationError, type RowScope } from "./scope";
 import {
   ClaimStates,
+  ReviewAttemptStatuses,
   type BriefRowId,
   type ClaimState,
   type DraftAnchor,
@@ -60,7 +64,23 @@ import {
   type ReviewSessionId,
   type ReviewerId,
 } from "../types";
-import type { ChangeGroupCategory, ReviewOutcome } from "types/reviews";
+import {
+  readSavedItems,
+  setSavedItem,
+  clearSavedItem,
+  checkSavedItemClaim,
+  checkSavedItemWriter,
+} from "./saved-item";
+import {
+  SavedItemErrorCodes,
+  type SetSavedItemInput,
+  type ClearSavedItemInput,
+} from "./saved-item/types";
+import type {
+  ChangeGroupCategory,
+  ReviewOutcome,
+  SavedItem,
+} from "types/reviews";
 import type {
   DispositionDecision,
   DispositionEvidence,
@@ -80,6 +100,7 @@ export const ReviewSessionErrorCodes = {
    * generated one. Surfaces as the existing `pr-changed-since-read` (409).
    */
   SESSION_FROZEN: "session-frozen",
+  ...SavedItemErrorCodes,
   /**
    * The Brief body will not yield its session facts. Never read as empty
    * facts: no flag firing would drop every carried decision silently.
@@ -170,9 +191,13 @@ class SessionOperationRefusal extends Error {
 type Reader = Tx | AppDrizzle;
 
 /** What an operation does once its session is open and locked. */
-type SessionStep<Value> = (
+interface OpenSession {
+  readonly session: ReviewSessionRow;
+  readonly facts: BriefFacts;
+}
+type SessionStep<Value, Opened = ReviewSessionRow> = (
   tx: Tx,
-  session: ReviewSessionRow,
+  session: Opened,
 ) => Promise<SessionOperationResult<Value>>;
 
 export type ReviewSessionRow = typeof reviewSession.$inferSelect;
@@ -191,6 +216,8 @@ export type DispositionRow = typeof disposition.$inferSelect;
 
 /** The session key, a Brief and the reviewer working against it. */
 export interface ReviewSessionKey {
+  /** Server capability ceiling. An ordinary narrow writer uses this store's version. */
+  readonly savedItemWriterVersion?: number;
   readonly briefId: BriefRowId;
   readonly reviewerId: ReviewerId;
 }
@@ -232,9 +259,20 @@ export interface SettleClaimInput {
   readonly githubReviewId?: bigint;
 }
 
+/** A draft that reached GitHub, by the file and words it is known by there. */
+export interface PostedDraft {
+  readonly filePath: string;
+  readonly body: string;
+}
+
 /** A claim whose drafts did not reach GitHub. */
 export interface ReleaseClaimInput {
   readonly claim: string;
+  /** A confirmed review that took only these drafts; they keep the claim. */
+  readonly partial?: {
+    readonly githubReviewId: bigint;
+    readonly posted: readonly PostedDraft[];
+  };
 }
 
 /** A decision on one risk flag, anchored by content coordinates. */
@@ -355,6 +393,17 @@ interface DraftOperations {
  * the Brief's Chunks, groups or flags; rewriting a key it holds never does.
  */
 interface ReviewWorkOperations {
+  listSavedItems(
+    key: ReviewSessionKey,
+  ): Promise<SessionOperationResult<readonly SavedItem[]>>;
+  clearSavedItem(
+    key: ReviewSessionKey,
+    input: ClearSavedItemInput,
+  ): Promise<SessionOperationResult<number>>;
+  setSavedItem(
+    key: ReviewSessionKey,
+    input: SetSavedItemInput,
+  ): Promise<SessionOperationResult<SavedItem>>;
   setChunkRead(
     key: ReviewSessionKey,
     input: ChunkReadInput,
@@ -463,6 +512,7 @@ type PendingFactsRead = Result<
 
 /** What the current Brief contributes to an evaluation. */
 interface BriefFacts {
+  readonly headSha: string;
   readonly pullRequestId: PullRequestRowId;
   readonly baseSha: string;
   readonly headIndex: number;
@@ -470,6 +520,7 @@ interface BriefFacts {
 
 /** One Brief of the chain: its head and what it carried from its predecessor. */
 interface ChainBrief {
+  readonly baseSha: string;
   readonly headSha: string;
   readonly headIndex: number;
   readonly carriedChunkIds: readonly string[] | null;
@@ -698,6 +749,10 @@ function throwIfPreviousChanged(
 export function createReviewSessionRepository(
   db: AppDrizzle,
   scope: RowScope,
+  // Only the attempt transaction that holds both session locks can reuse its evaluation.
+  lockedPreview?:
+    | { key: ReviewSessionKey; view: ReviewSessionView }
+    | { key: ReviewSessionKey; facts: BriefSessionFacts },
 ): ReviewSessionRepository {
   /** The current Brief's own contribution to an evaluation. */
   async function readBriefCarrySlice(
@@ -707,6 +762,7 @@ export function createReviewSessionRepository(
     const rows = await tx
       .select({
         pullRequestId: brief.pullRequestId,
+        headSha: brief.headSha,
         baseSha: brief.baseSha,
         headIndex: brief.headIndex,
       })
@@ -855,6 +911,7 @@ export function createReviewSessionRepository(
       .select({
         headSha: brief.headSha,
         headIndex: brief.headIndex,
+        baseSha: brief.baseSha,
         carriedChunkIds: brief.carriedChunkIds,
         anchorState: brief.anchorState,
       })
@@ -1384,18 +1441,61 @@ export function createReviewSessionRepository(
     );
   }
 
+  /**
+   * The claimed rows that stand for these posted comments, each comment once
+   * per session. GitHub gives back no draft id, so of two drafts with the same
+   * file and words the first one counts, the order they were sent in.
+   */
+  async function findPostedRows(
+    tx: Tx,
+    holders: SQL | undefined,
+    posted: readonly PostedDraft[],
+  ): Promise<bigint[]> {
+    const rows = await tx
+      .select({
+        id: reviewDraftComment.id,
+        sessionId: reviewDraftComment.reviewSessionId,
+        filePath: reviewDraftComment.filePath,
+        body: reviewDraftComment.body,
+      })
+      .from(reviewDraftComment)
+      .where(holders)
+      .orderBy(asc(reviewDraftComment.id));
+    const unmatched = new Map<bigint, PostedDraft[]>();
+    const found: bigint[] = [];
+    for (const row of rows) {
+      const left = unmatched.get(row.sessionId) ?? [...posted];
+      unmatched.set(row.sessionId, left);
+      const index = left.findIndex(
+        ({ filePath, body }) => filePath === row.filePath && body === row.body,
+      );
+      if (index !== -1) {
+        left.splice(index, 1);
+        found.push(row.id);
+      }
+    }
+    return found;
+  }
+
   /** Clear `claim` off every row holding it; answers how many it touched. */
   async function clearClaim(
     tx: Tx,
     session: ReviewSessionRow,
     claim: string,
     values: Partial<typeof reviewDraftComment.$inferInsert>,
+    posted: readonly PostedDraft[] = [],
   ): Promise<number> {
     const holders = await matchClaimHolders(tx, session, claim);
+    const kept =
+      posted.length > 0 ? await findPostedRows(tx, holders, posted) : [];
+    const freed =
+      kept.length > 0
+        ? and(holders, notInArray(reviewDraftComment.id, kept))
+        : holders;
     const rows = await tx
       .update(reviewDraftComment)
       .set({ ...values, publishClaim: null, publishClaimedAt: null })
-      .where(holders)
+      .where(freed)
       .returning({ id: reviewDraftComment.id });
     return rows.length;
   }
@@ -1622,7 +1722,15 @@ export function createReviewSessionRepository(
     if (previous === undefined) {
       return { ok: true, value: created };
     }
-    if (sessionFacts === undefined) {
+    const reuse =
+      lockedPreview?.key === key &&
+      "view" in lockedPreview &&
+      lockedPreview.view.carriedFrom?.sessionId === previous.id &&
+      lockedPreview.view.session === undefined;
+    let carried: CarriedWork;
+    if (reuse) {
+      carried = lockedPreview.view.carried;
+    } else if (sessionFacts === undefined) {
       // The probe lost a race, a concurrent first write on an older Brief
       // created this session. Failing is deliberate: carry-over cannot be
       // re-evaluated inside the open transaction, and skipping it writes
@@ -1630,9 +1738,22 @@ export function createReviewSessionRepository(
       throw new Error(
         "previous review_session appeared before the first write",
       );
+    } else {
+      carried = await evaluatePending(tx, facts, previous, sessionFacts);
     }
-
-    const carried = await evaluatePending(tx, facts, previous, sessionFacts);
+    const carry = {
+      key,
+      destination: created.id,
+      chain: {
+        pullRequestId: facts.pullRequestId,
+        start: previous.headIndex,
+        end: facts.headIndex,
+      },
+    };
+    const items = await readSavedItems(tx, scope, previous.id, carry);
+    if (!items.ok) {
+      throw new SessionOperationRefusal(items.error);
+    }
     await copyCarried(tx, created, carried, previous.id);
     // Stamped here and never recomputed: the receipt states what came
     // across, and every marker it could be re-derived from is one the
@@ -1652,8 +1773,9 @@ export function createReviewSessionRepository(
    */
   async function findSession(
     key: ReviewSessionKey,
+    reader: Reader = db,
   ): Promise<ReviewSessionRow | undefined> {
-    const rows = await db
+    const rows = await reader
       .select({ session: reviewSession })
       .from(reviewSession)
       .innerJoin(brief, eq(reviewSession.briefId, brief.id))
@@ -1679,7 +1801,10 @@ export function createReviewSessionRepository(
     key: ReviewSessionKey,
   ): Promise<PendingFactsRead> {
     const nothingPending = { ok: true, value: undefined } as const;
-    if ((await findSession(key)) !== undefined) {
+    if (
+      (lockedPreview?.key === key && "view" in lockedPreview) ||
+      (await findSession(key)) !== undefined
+    ) {
       return nothingPending;
     }
     const facts = await readBriefCarrySlice(db, key.briefId);
@@ -1791,13 +1916,17 @@ export function createReviewSessionRepository(
     tx: Tx,
     key: ReviewSessionKey,
     sessionFacts: BriefSessionFacts | undefined,
-  ): Promise<SessionOperationResult<ReviewSessionRow>> {
+  ): Promise<SessionOperationResult<OpenSession>> {
     const facts = await readBriefCarrySliceInScope(tx, key.briefId);
     const existing = await lockSession(tx, key);
-    if (existing === undefined) {
-      return materializeSession(tx, key, facts, sessionFacts);
+    const opened =
+      existing === undefined
+        ? await materializeSession(tx, key, facts, sessionFacts)
+        : await refuseIfFrozen(tx, facts, key.reviewerId, existing);
+    if (!opened.ok) {
+      return opened;
     }
-    return refuseIfFrozen(tx, facts, key.reviewerId, existing);
+    return { ok: true, value: { session: opened.value, facts } };
   }
 
   /** As `openForWrite`, but a session that does not exist stays absent. */
@@ -1843,9 +1972,9 @@ export function createReviewSessionRepository(
    * One transaction: the session opened, then `operation`. Its refusal rolls
    * the transaction back, a materialization included.
    */
-  async function runInSessionTransaction<Value>(
-    open: (tx: Tx) => Promise<SessionOperationResult<ReviewSessionRow>>,
-    operation: SessionStep<Value>,
+  async function runInSessionTransaction<Value, Opened>(
+    open: (tx: Tx) => Promise<SessionOperationResult<Opened>>,
+    operation: SessionStep<Value, Opened>,
   ): Promise<SessionOperationResult<Value>> {
     try {
       return await db.transaction(async (tx) => {
@@ -1870,7 +1999,11 @@ export function createReviewSessionRepository(
   /** One session write: the session locked and judged, then `operation`. */
   async function runSessionOperation<Value>(
     key: ReviewSessionKey,
-    operation: SessionStep<Value>,
+    operation: (
+      tx: Tx,
+      session: ReviewSessionRow,
+      facts: BriefFacts,
+    ) => Promise<SessionOperationResult<Value>>,
   ): Promise<SessionOperationResult<Value>> {
     // Read before the transaction opens: the outer handle deadlocks inside it.
     const pending = await readPendingFacts(key);
@@ -1879,7 +2012,7 @@ export function createReviewSessionRepository(
     }
     return runInSessionTransaction(
       (tx) => openForWrite(tx, key, pending.value),
-      operation,
+      (tx, { session, facts }) => operation(tx, session, facts),
     );
   }
 
@@ -1891,6 +2024,42 @@ export function createReviewSessionRepository(
     return runInSessionTransaction(
       (tx) => openExistingForWrite(tx, key),
       operation,
+    );
+  }
+
+  // Post now may only resolve its own claims. A carried copy can belong
+  // to an attempt on an earlier Brief even after the draft lease expires.
+  async function checkReviewReservation(
+    tx: Tx,
+    claim: string,
+    reviewId?: bigint,
+  ): Promise<SessionOperationResult<void>> {
+    const [attempt] = await tx
+      .select({
+        status: reviewAttempt.status,
+        reviewId: reviewAttempt.reviewId,
+      })
+      .from(reviewAttempt)
+      .innerJoin(brief, eq(brief.id, reviewAttempt.briefId))
+      .where(
+        and(
+          scope.matchesChild(brief.installationId, brief.pullRequestId),
+          scope.matchesWorld(reviewAttempt.installationId),
+          eq(reviewAttempt.publishClaim, claim),
+        ),
+      );
+    if (!attempt || attempt.status === ReviewAttemptStatuses.REJECTED) {
+      return { ok: true, value: undefined };
+    }
+    const settling =
+      attempt.status === ReviewAttemptStatuses.CONFIRMED &&
+      attempt.reviewId === reviewId;
+    if (settling) {
+      return { ok: true, value: undefined };
+    }
+    return fail(
+      ReviewSessionErrorCodes.DRAFT_PUBLISH_IN_DOUBT,
+      "the review owns this claim",
     );
   }
 
@@ -2096,12 +2265,80 @@ export function createReviewSessionRepository(
           return held;
         }
 
+        if (held.value.publishClaim !== null) {
+          const allowed = await checkReviewReservation(
+            tx,
+            held.value.publishClaim,
+          );
+          if (!allowed.ok) {
+            return allowed;
+          }
+        }
+
         await tx
           .delete(reviewDraftComment)
           .where(
             and(ownedBy(session.id), eq(reviewDraftComment.id, held.value.id)),
           );
         return held;
+      });
+    },
+
+    async listSavedItems(key) {
+      return db.transaction(
+        async (tx) => {
+          const session = await findSession(key, tx);
+          if (session !== undefined) {
+            return readSavedItems(tx, scope, session.id);
+          }
+          const facts = await readBriefCarrySlice(tx, key.briefId);
+          if (facts === undefined) {
+            return { ok: true, value: [] };
+          }
+          const previous = await previousSession(tx, facts, key.reviewerId);
+          if (previous === undefined) {
+            return { ok: true, value: [] };
+          }
+          const carry = {
+            key,
+            destination: undefined,
+            chain: {
+              pullRequestId: facts.pullRequestId,
+              start: previous.headIndex,
+              end: facts.headIndex,
+            },
+          };
+          return readSavedItems(tx, scope, previous.id, carry);
+        },
+        { isolationLevel: "repeatable read", accessMode: "read only" },
+      );
+    },
+
+    async clearSavedItem(key, input) {
+      const capable = checkSavedItemWriter(key);
+      if (!capable.ok) {
+        return capable;
+      }
+      return runSessionOperation(key, (tx, session) =>
+        clearSavedItem(tx, scope, session.id, input),
+      );
+    },
+
+    async setSavedItem(key, input) {
+      const capable = checkSavedItemWriter(key);
+      if (!capable.ok) {
+        return capable;
+      }
+      return runSessionOperation(key, (tx, session, facts) => {
+        const { baseSha, headSha, headIndex } = facts;
+        return setSavedItem(
+          tx,
+          scope,
+          session.id,
+          { baseSha, headSha, headIndex },
+          key,
+          input,
+        );
       });
     },
 
@@ -2180,6 +2417,10 @@ export function createReviewSessionRepository(
     async claimDrafts(key, input) {
       const now = input.now ?? new Date();
       return runSessionOperation(key, async (tx, session) => {
+        const capable = await checkSavedItemClaim(tx, scope, session.id, key);
+        if (!capable.ok) {
+          return capable;
+        }
         const claimable = await findClaimableDrafts(
           tx,
           session.id,
@@ -2198,6 +2439,14 @@ export function createReviewSessionRepository(
       return runInSessionTransaction(
         (tx) => openForPublishRecord(tx, key),
         async (tx, session) => {
+          const allowed = await checkReviewReservation(
+            tx,
+            input.claim,
+            input.githubReviewId,
+          );
+          if (!allowed.ok) {
+            return allowed;
+          }
           const settled = await clearClaim(tx, session, input.claim, {
             status: DraftCommentStatuses.SUBMITTED,
           });
@@ -2213,7 +2462,17 @@ export function createReviewSessionRepository(
       return runInSessionTransaction(
         (tx) => openForPublishRecord(tx, key),
         async (tx, session) => {
-          const released = await clearClaim(tx, session, input.claim, {});
+          const { claim, partial } = input;
+          const allowed = await checkReviewReservation(
+            tx,
+            claim,
+            partial?.githubReviewId,
+          );
+          if (!allowed.ok) {
+            return allowed;
+          }
+          const kept = partial?.posted;
+          const released = await clearClaim(tx, session, claim, {}, kept);
           return { ok: true, value: released };
         },
       );
@@ -2263,7 +2522,10 @@ export function createReviewSessionRepository(
 
       // Read before the transaction opens; the prior session's rows are read
       // together inside it, since they stay writable until materialization.
-      const sessionFacts = await readSessionFacts(db, key.briefId);
+      const sessionFacts =
+        lockedPreview?.key === key && "facts" in lockedPreview
+          ? ({ ok: true, value: lockedPreview.facts } as const)
+          : await readSessionFacts(db, key.briefId);
       if (!sessionFacts.ok) {
         return sessionFacts;
       }

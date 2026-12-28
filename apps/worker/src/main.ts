@@ -3,6 +3,10 @@
 // library modules stay env-INJECTED. A misconfigured worker must fail LOUDLY
 // at boot, never limp into draining jobs it cannot complete.
 import {
+  listRunnableProviders,
+  readProviderRouting,
+} from "generators/generator-settings";
+import {
   createBuiltInContextProviders,
   JiraTransports,
   NotionTransports,
@@ -48,10 +52,13 @@ import { prepareConnections } from "./connections/boot";
 import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
+import { createSettingsPushPolicy } from "./push-policy";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
 import {
+  openAutomaticReader,
+  openExplanationReader,
   createAppGitHubBinders,
   createGitHubPort,
   type UrlBoxAuthDeps,
@@ -62,35 +69,22 @@ import {
   createSyncEntryTask,
   type GenerateTaskDeps,
 } from "./task/generate";
+import { createBriefExplainer } from "./task/explanation-automatic";
+import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
-import { RECONCILE_WEBHOOK_DELIVERIES_CRONTAB } from "./task/reconcile-webhook-deliveries/consts";
-import { createSweepAuditTask, SWEEP_AUDIT_CRONTAB } from "./task/sweep-audit";
-import {
-  createSweepConnectionsTask,
-  SWEEP_CONNECTIONS_CRONTAB,
-} from "./task/sweep-connections";
-import {
-  createSweepGenerationPartsTask,
-  SWEEP_GENERATION_PARTS_CRONTAB,
-} from "./task/sweep-generation-parts";
-import {
-  createSweepPullRequestsTask,
-  SWEEP_PULL_REQUESTS_CRONTAB,
-} from "./task/sweep-pull-requests";
-import {
-  createSweepSessionsTask,
-  SWEEP_SESSIONS_CRONTAB,
-} from "./task/sweep-sessions";
-import {
-  createSweepWebhookDeliveriesTask,
-  SWEEP_WEBHOOK_DELIVERIES_CRONTAB,
-} from "./task/sweep-webhook-deliveries";
+import { createSweepAuditTask } from "./task/sweep-audit";
+import { createSweepConnectionsTask } from "./task/sweep-connections";
+import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
+import { createSweepPullRequestsTask } from "./task/sweep-pull-requests";
+import { createSweepSessionsTask } from "./task/sweep-sessions";
+import { createSweepWebhookDeliveriesTask } from "./task/sweep-webhook-deliveries";
 import { loadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
 import { buildLargePoolTaskList, buildTaskList } from "./task-list";
+import { WORKER_CRONTAB } from "./worker-crontab";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
 import {
@@ -235,21 +229,44 @@ async function main(): Promise<void> {
     }),
   };
   const settingsReader = createInstanceSettingsReader(settingsStore);
+  const connections = createConnectionSource({
+    store: connectionStore,
+    keyProvider,
+    fileGenerator: config.value.generator,
+    requestCheck: requestConnectionCheck,
+    log: logger,
+  });
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
-    connections: createConnectionSource({
-      store: connectionStore,
-      keyProvider,
-      fileGenerator: config.value.generator,
-      requestCheck: requestConnectionCheck,
-      log: logger,
-    }),
+    connections,
     envSecrets,
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
+  const explanationRoute = {
+    providerRouting: readProviderRouting(config.value.generator),
+    providers: listRunnableProviders(env[RUNTIME_MARKER_VAR]),
+  };
+  const consumeExplanation = createExplanationConsumer({
+    route: explanationRoute,
+    subscription: { file: config.value.generator, env },
+    logger,
+    handle,
+    connections,
+    fetch,
+    secrets: envSecrets,
+    failureDir: FAILURE_DUMP_DIR,
+    authorize: (request, verifyInstallation) =>
+      openExplanationReader(
+        appClient,
+        urlBoxDeps,
+        request,
+        verifyInstallation,
+        logger,
+      ),
+  });
   const generateDeps: GenerateTaskDeps = {
     handle,
     runSettings,
@@ -261,6 +278,16 @@ async function main(): Promise<void> {
     requestConnectionCheck,
     siblingRepos: config.value.siblingRepos,
     triggerConditions: createSettingsTriggerConditions(settingsReader, logger),
+    pushPolicy: createSettingsPushPolicy(
+      settingsReader,
+      config.value.operatorIds,
+    ),
+    explainer: createBriefExplainer({
+      handle,
+      route: explanationRoute,
+      openReader: (brief) => openAutomaticReader(appClient, brief),
+      consume: consumeExplanation,
+    }),
     log: logger,
   };
 
@@ -331,7 +358,7 @@ async function main(): Promise<void> {
     migrateCommand: resolveMigrateCommand(env[RUNTIME_MARKER_VAR]),
     afterMigrations: async () => {
       await seedInstanceSettings(handle, config.value, logger);
-      const connections = await prepareConnections({
+      const preparedConnections = await prepareConnections({
         connections: connectionStore,
         settings: settingsStore,
         env,
@@ -342,9 +369,9 @@ async function main(): Promise<void> {
         fileKeys: config.value.fileKeys,
         log: logger,
       });
-      if (!connections.ok) {
+      if (!preparedConnections.ok) {
         exitOnConfigError(
-          `worker composition: ${connections.error.issues.join("; ")}`,
+          `worker composition: ${preparedConnections.error.issues.join("; ")}`,
         );
       }
       await takeBootReading(runSettings, logger);
@@ -364,6 +391,7 @@ async function main(): Promise<void> {
     // kill grace into a stuck job lock. helpers.job carries the attempt counts
     // the failure events read.
     taskList: buildTaskList({
+      consumeExplanation,
       generate: (payload, helpers) => generate(payload, helpers),
       recoverGeneration: (payload, helpers) =>
         recoverGeneration(payload, helpers),
@@ -378,15 +406,7 @@ async function main(): Promise<void> {
       reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
     }),
     // No stored window → a retention job still runs and deletes nothing.
-    crontab: [
-      SWEEP_AUDIT_CRONTAB,
-      SWEEP_SESSIONS_CRONTAB,
-      SWEEP_PULL_REQUESTS_CRONTAB,
-      SWEEP_WEBHOOK_DELIVERIES_CRONTAB,
-      SWEEP_GENERATION_PARTS_CRONTAB,
-      SWEEP_CONNECTIONS_CRONTAB,
-      RECONCILE_WEBHOOK_DELIVERIES_CRONTAB,
-    ].join("\n"),
+    crontab: WORKER_CRONTAB,
     // graphile's lifecycle logs flow through the logging boundary.
     logger: new GraphileLogger(createGraphileLogFactory(logger)),
   });
