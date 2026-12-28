@@ -682,28 +682,78 @@ it("keeps a denial at estimate time through the next outage", async () => {
   });
 });
 
-it("ignores a successful read started before a newer refusal", async () => {
-  const { get, read, merged } = await openSavedMerge();
-  const started = Promise.withResolvers<void>();
-  const pending = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
-  read.mockImplementationOnce(() => {
-    started.resolve();
-    return pending.promise;
-  });
-  read.mockResolvedValueOnce({
-    ok: false,
-    error: { code: GitHubApiErrorCodes.FORBIDDEN, message: "denied" },
-  });
-  const earlier = get();
-  await started.promise;
-  const denied = await get();
-  pending.resolve({ ok: true, value: merged });
-  expect(await denied.json()).toMatchObject({ state: "historical" });
-  expect(await (await earlier).json()).toMatchObject({
-    state: "historical",
-    canRequest: false,
-  });
-});
+it.each([GitHubApiErrorCodes.FORBIDDEN, GitHubApiErrorCodes.NOT_FOUND])(
+  "restores saved outcomes after a closed PR recovers from %s",
+  async (code) => {
+    const { get, putSavedItem, read, merged, id } = await openSavedMerge();
+    await harness.raw(
+      "update pull_request set state='closed', closed_at=now()",
+    );
+    const closed = { ...merged, merged: false };
+    read.mockResolvedValueOnce({
+      ok: false,
+      error: { code, message: "denied" },
+    });
+    read.mockResolvedValueOnce({ ok: true, value: closed });
+    read.mockResolvedValue({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.REQUEST_FAILED, message: "offline" },
+    });
+    const saved = { state: "current", canRequest: false, result: { id } };
+    expect(await (await get()).json()).toMatchObject({ state: "historical" });
+    const recovered = await get();
+    expect(await recovered.json()).toMatchObject(saved);
+    const duringOutage = await get();
+    expect(await duringOutage.json()).toMatchObject(saved);
+    expect((await putSavedItem(`${id}:1`)).status).toBe(200);
+    expect(await (await get("/estimate")).json()).toMatchObject({
+      available: false,
+    });
+    read.mockResolvedValueOnce({ ok: true, value: merged });
+    expect(await (await get()).json()).toMatchObject({ canRequest: true });
+    expect(read).toHaveBeenCalledTimes(6);
+  },
+);
+
+it.each([PrStates.MERGED, PrStates.CLOSED])(
+  "keeps a newer refusal over a late %s read",
+  async (state) => {
+    const { get, read, merged } = await openSavedMerge();
+    const isMerged = state === PrStates.MERGED;
+    if (!isMerged) {
+      await harness.raw(
+        "update pull_request set state='closed', closed_at=now()",
+      );
+    }
+    const started = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
+    read.mockImplementationOnce(() => {
+      started.resolve();
+      return pending.promise;
+    });
+    read.mockResolvedValueOnce({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.FORBIDDEN, message: "denied" },
+    });
+    const earlier = get();
+    await started.promise;
+    const denied = await get();
+    pending.resolve({ ok: true, value: { ...merged, merged: isMerged } });
+    read.mockResolvedValue({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.REQUEST_FAILED, message: "offline" },
+    });
+    expect(await denied.json()).toMatchObject({ state: "historical" });
+    expect(await (await earlier).json()).toMatchObject({
+      state: "historical",
+      canRequest: false,
+    });
+    expect(await (await get()).json()).toMatchObject({
+      state: "historical",
+      canRequest: false,
+    });
+  },
+);
 
 it.each([
   ["evidence", 401],

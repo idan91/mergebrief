@@ -72,6 +72,11 @@ async function fetchClosedRevision(
   if (!matches) {
     return refuse(heads, key, access);
   }
+  // A closed PR can reopen. Clear the earlier refusal without caching a merge.
+  const recoveredClosure = !pr.merged && latest?.verified === false;
+  if (recoveredClosure) {
+    heads.delete(key);
+  }
   return live;
 }
 

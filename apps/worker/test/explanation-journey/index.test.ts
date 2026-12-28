@@ -17,7 +17,7 @@ import {
 import { GENERATED_FILE, GENERATED_ROW, policy, pull } from "./consts";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { ExplanationAttemptStates } from "types/explanation";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { openJourney, type Journey } from "./helpers";
 import { QueueTasks } from "types";
@@ -239,6 +239,65 @@ it.skipIf(!url)(
     expect(await journey.drain()).toEqual([id]);
     expect(journey.fetch).not.toHaveBeenCalled();
     expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url).each(["GitHub", "webhook"])(
+  "blocks an unmerged close from %s after counting",
+  async (source) => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    const reader = await journey.openReader();
+    expect.assert(reader);
+    const ingest = createIngestRoutines(journey.handle, ctx);
+    let closedByWebhook = false;
+    const readPull = vi.fn(async () => {
+      const closedAt = new Date();
+      const closed = {
+        ...pull,
+        state: PrStates.CLOSED,
+        merged: false,
+        closedAt,
+      };
+      if (source === "webhook") {
+        const recorded = await ingest.recordState({
+          repoId: pull.repoId,
+          prNumber: PR_REF.prNumber,
+          state: PrStates.CLOSED,
+          baseSha: pull.baseSha,
+          closedAt,
+        });
+        closedByWebhook = recorded.applied;
+        return { ok: true, value: pull } as const;
+      }
+      return { ok: true, value: closed } as const;
+    });
+    journey.fetch.mockImplementationOnce(async () => {
+      journey.authorize.mockResolvedValue({
+        ...reader,
+        fetchPullRequest: readPull,
+      });
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(closedByWebhook).toBe(source === "webhook");
+    const expectedState =
+      source === "webhook" ? PrStates.OPEN : PrStates.CLOSED;
+    expect(readPull).toHaveResolvedWith(
+      expect.objectContaining({
+        ok: true,
+        value: expect.objectContaining({ state: expectedState, merged: false }),
+      }),
+    );
+    expect(journey.fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      "https://api.openai.com/v1/responses/input_tokens",
+    ]);
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.readAnswers()).toEqual([]);
+    expect(await journey.status(id)).toMatchObject({ state: "failed" });
   },
 );
 
