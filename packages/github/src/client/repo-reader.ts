@@ -18,9 +18,9 @@ export function buildRepoReader(
   run: RepoReadRunner,
 ): RepoReader {
   return {
-    fetchPullRequest(prNumber) {
+    fetchPullRequest(prNumber, signal) {
       return run(
-        (octokit) => fetchPullRequest(octokit, { ...repo, prNumber }),
+        (octokit) => fetchPullRequest(octokit, { ...repo, prNumber }, signal),
         "fetch pull request",
         { prNumber },
       );

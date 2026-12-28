@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import clsx from "clsx";
 
 import { Icon } from "@web/components/Icon";
 import { IconNames } from "@web/components/Icon/types";
@@ -22,7 +21,8 @@ export interface StatsCardProps {
   model: BriefViewModel;
   repoConfig?: RepoConfigContext | null | undefined;
   shares: readonly ConcernShare[];
-  className?: string | undefined;
+  /** Stands beside the Overview as its own card, not inside the Code review panel. */
+  framed?: boolean;
 }
 
 /** The masthead's card: concern Split, review progress and generation details. */
@@ -33,7 +33,7 @@ export function StatsCard({
   model,
   repoConfig,
   shares,
-  className,
+  framed = false,
 }: StatsCardProps) {
   const { t } = useTranslation();
   const openFlags = totals.flagTotal - totals.flagsResolved;
@@ -52,10 +52,13 @@ export function StatsCard({
   const fraction =
     totals.chunkTotal > 0 ? totals.reviewed / totals.chunkTotal : 0;
   const fillStyle = { transform: `translateX(${(fraction - 1) * 100}%)` };
-  const cardClassName = clsx(styles["card"], className);
 
   return (
-    <div className={cardClassName} data-testid="stats-card">
+    <div
+      className={styles["card"]}
+      data-framed={framed || undefined}
+      data-testid="stats-card"
+    >
       <SplitBar shares={shares} />
       <section
         className={styles["section"]}
@@ -90,7 +93,7 @@ export function StatsCard({
         </div>
       </section>
       <section className={styles["section"]}>
-        <h2 className={styles["label"]}>{t("brief.masthead.generatedBy")}</h2>
+        <h2>{t("brief.masthead.generatedBy")}</h2>
         <Provenance
           brief={brief}
           listsSplit={false}

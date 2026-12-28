@@ -53,10 +53,10 @@ export function useBriefAddress(
   navigate: NavigateSearch<BriefAddressSearch>,
 ): BriefAddressPort {
   const navigateLink = useCallback(
-    (link: string | undefined) => {
+    (link: string | undefined, options?: ScopeExitOptions) => {
       void navigate({
         search: (previous) => writeLink(previous, link),
-        replace: true,
+        replace: options?.replace ?? true,
         resetScroll: false,
       });
     },

@@ -61,12 +61,12 @@ describe("deriveChunkPosition", () => {
     ).toEqual({ kind: ChunkPositionKinds.CHANGES });
   });
 
-  it("reads Overview in Changes-only before the first chunk", () => {
+  it("names Changes only even before scrolling", () => {
     expect(
       deriveChunkPosition(
         makeInput({ scope: "changes", pastContentStart: false }),
       ),
-    ).toEqual({ kind: ChunkPositionKinds.OVERVIEW });
+    ).toEqual({ kind: ChunkPositionKinds.CHANGES });
   });
 });
 

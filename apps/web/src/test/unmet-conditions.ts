@@ -45,6 +45,7 @@ export const UnmetFixtures = {
     actual: 1284,
   },
   LABELS: { kind: "labels", setBy: "repo", labels: ["needs-brief"] },
+  EXCLUDED_LABELS: { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
 } as const satisfies Record<string, UnmetPlainCondition>;
 
 /** An `any` group none of whose members passed. */

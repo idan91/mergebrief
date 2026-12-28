@@ -62,16 +62,19 @@ no baseline. A member may import only the workspace packages its own
 
 ## The queue contract
 
-Five task ids cross from `persistence` to the worker, all in
+Eight task ids cross from `persistence` to the worker, all in
 `packages/types/src/jobs.ts` (`QueueTasks`), beside the payload shapes:
 
 | Task                  | Enqueued by                                                  | Job key                                | Payload                                                                                     |
 | --------------------- | ------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `generate`            | The webhook ingest and the URL paste, through `persistence`. | `generate:{pull_request_id}`           | `installation_id` or `owner_user_id` + `grant_id`, with `pull_request_id` and `head_sha`.   |
+| `generate`            | The webhook ingest, the URL paste, and a run that finds its PR on a newer head, through `persistence`. | `generate:{pull_request_id}`           | `installation_id` or `owner_user_id` + `grant_id`, with `pull_request_id` and `head_sha`.   |
 | `recover-generation`  | Every Claim, in the claim's own transaction.                 | `recover-generation:{pull_request_id}:{head_sha}` | The same payload.                                                                 |
 | `generate-large`      | The worker, when a `generate` run's PR read predicts a multi-call run, through `persistence`'s `routeToLargePool`. The large pool drains it with its own slots. | `generate:{pull_request_id}`, the same key | The same payload. |
 | `recover-generation-large` | The worker, when a `recover-generation` run takes over a claim and predicts a multi-call run. | `recover-generation:{pull_request_id}:{head_sha}`, the same key | The same payload. |
 | `sync-entry`          | A run ahead of a write that ends it failed, a terminal post that failed transiently, lost its comment swap or stood down on an unread head, a sync that lost its own swap, and the webhook on a close or merge. | `sync-entry:{pull_request_id}:{head_sha}` | The installation payload. Ten attempts, so graphile's backoff outlasts a GitHub outage. |
+| `explanation`         | A reviewer's request through the api, or the worker after a Brief in automatic mode, in the transaction that stores the attempt. | `explanation:{attempt_id}` | `version` and `attempt_id`. One attempt: once a call may have been billed, the job never runs again on its own. |
+| `explanation-large`   | A worker of the previous release leaves this job in the queue. Use it for requests above 272,000, requests in parts and reviewer requests confirmed on a merged PR. Confirmation records a live merge before the job becomes visible. It moves an unclaimed ordinary job here. If the old worker already holds the job, confirmation retires the unsent attempt and queues a new one. Dispatched attempts stay shared. | `explanation:{attempt_id}`, the same key | The same payload. |
+| `check-connection`    | A saved Connection in its own transaction, and an Operator's Refresh. | `check-connection:{connection_id}`, or `check-connection:recheck:{type}` for a Refresh | `connection_id`, and nothing of the secret. |
 
 - **Debounce by job key.** The ingest upserts the `pull_request` and
   `generation` rows and enqueues `generate` on the same transaction with

@@ -3,7 +3,10 @@ import { useMemo } from "react";
 import type { DigestThreadRow } from "@web/features/conversation/utils";
 import {
   findDraftComment,
+  type CommentAnchor,
   type LineCommentAnchor,
+  type ReviewComment,
+  type LineSelection,
 } from "@web/features/review/utils";
 import {
   getHostedLineAnchor,
@@ -31,6 +34,41 @@ export interface DiffTableCommentsInput {
   fileThreads: readonly DigestThreadRow[];
 }
 
+export interface DiffTableComments {
+  readonly openComposer: (
+    anchor: LineCommentAnchor,
+    hostChunkId: string,
+  ) => void;
+  readonly cancelComposer: () => void;
+  readonly saveComment: (
+    anchor: CommentAnchor,
+    body: string,
+  ) => Promise<boolean>;
+  readonly deleteComment: (commentId: string) => void;
+  readonly toggleComment: (commentId: string) => void;
+  readonly toggleConversationThread: (
+    chunkKey: string,
+    threadId: number,
+  ) => void;
+  readonly updateComment: (commentId: string, body: string) => Promise<boolean>;
+  readonly announce: (message: string) => void;
+  readonly announceQuietly: (message: string) => void;
+  readonly selectLines: (selection: LineSelection) => void;
+  readonly clearLineSelection: () => void;
+  readonly lineSelection: LineSelection | null;
+  readonly reanchorArmed: boolean;
+  readonly reanchorElsewhere: boolean;
+  readonly comments: ReviewComment[];
+  readonly spanComments: ReviewComment[];
+  readonly composerSaving: boolean;
+  readonly activeCommentAnchor: LineCommentAnchor | undefined;
+  readonly composerDisabledReason: string | undefined;
+  readonly postReviewComment: ((comment: ReviewComment) => void) | undefined;
+  readonly postBlockedExternally: string | undefined;
+  readonly postingCommentIds: string[];
+  readonly expandedConversation: ReadonlySet<number>;
+}
+
 /**
  * The review-flow slice one table reads: its own and its span owners'
  * comments with the server-backed ones demoted, the composer it hosts,
@@ -44,7 +82,7 @@ export function useDiffTableComments({
   spanOwnerIds,
   conversationThreadsByRow,
   fileThreads,
-}: DiffTableCommentsInput) {
+}: DiffTableCommentsInput): DiffTableComments {
   const {
     openComposer: openComposerAction,
     cancelComposer,

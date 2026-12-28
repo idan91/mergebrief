@@ -39,6 +39,7 @@ import {
   buildPrDiffQueryOptions,
   buildPrMetaQueryOptions,
 } from "./queries";
+import { holdRead } from "./test-utils";
 import type { PrSummary } from "./types";
 
 // The client leg of `apiFetch` is `fetch`, stubbing it is what puts this
@@ -107,7 +108,7 @@ function workedSession(): ReviewSessionPayload {
 /** The route with meta/brief/diff cached and the session left to the wire. */
 async function renderRoute() {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 1 } },
   });
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
@@ -140,6 +141,7 @@ async function renderRoute() {
   // read starts; cached for the same reason.
   const viewer: ViewerState = {
     kind: ViewerStates.SIGNED_IN,
+    id: "42",
     login: "octocat",
     avatarUrl: "https://avatars.example/octocat.png",
     operator: false,
@@ -168,6 +170,55 @@ function viewedCheckboxes(): HTMLInputElement[] {
 }
 
 describe("the session read in the route loader", () => {
+  it.each([200, 404])(
+    "does not repeat a settled explanation prefetch returning %i",
+    async (status) => {
+      const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/explanation`;
+      const pending = holdRead();
+      const seen = vi.fn();
+      fetchMock.mockImplementation(async (input) => {
+        if (typeof input === "string" && input.startsWith(prefix)) {
+          seen();
+          return Response.json(
+            { state: "disabled", enabled: false, canRequest: false },
+            { status },
+          );
+        }
+        return pending.reply;
+      });
+      const rendering = renderRoute();
+      await waitFor(() => expect(seen).toHaveBeenCalledOnce());
+      pending.answer(Response.json(workedSession()));
+      const client = await rendering;
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(seen).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps private marks when the optional explanation read fails", async () => {
+    const pending = holdRead();
+    const prefix = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/explanation`;
+    fetchMock.mockImplementation(async (input) =>
+      typeof input === "string" && input.startsWith(prefix)
+        ? pending.reply
+        : Response.json(workedSession()),
+    );
+    const client = await renderRoute();
+    expect(viewedCheckboxes()[0]?.checked).toBe(true);
+    const reads = fetchMock.mock.calls.filter(
+      ([input]) => typeof input === "string" && input.startsWith(prefix),
+    );
+    expect(reads.map(([input]) => input)).toEqual([
+      `${prefix}?base=${SPAN.base}&head=${SPAN.head}`,
+    ]);
+    await act(async () => {
+      pending.answer(new Response(null, { status: 404 }));
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByText("the draft I already wrote")).toBeTruthy();
+    expect(viewedCheckboxes()[0]?.disabled).toBe(false);
+  });
+
   it("first paint already carries the session, with no unmarked flash", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify(workedSession()), { status: 200 }),
@@ -177,6 +228,33 @@ describe("the session read in the route loader", () => {
     // first render shows the mark and the draft.
     expect(viewedCheckboxes()[0]?.checked).toBe(true);
     expect(screen.getByText("the draft I already wrote")).toBeTruthy();
+  });
+
+  it("hides saved drafts and marks while another account's read fails", async () => {
+    fetchMock.mockImplementation(async () => Response.json(workedSession()));
+    const client = await renderRoute();
+    const draft = "the draft I already wrote";
+    expect(screen.getByText(draft)).toBeTruthy();
+    const pending = holdRead();
+    fetchMock.mockImplementation(() => pending.reply);
+    const next: ViewerState = {
+      kind: ViewerStates.SIGNED_IN,
+      id: "84",
+      avatarUrl: "",
+      operator: false,
+    };
+    await act(async () => {
+      client.setQueryData(buildViewerQueryOptions().queryKey, next);
+    });
+    await waitFor(() => expect(screen.queryByText(draft)).toBeNull());
+    expect(viewedCheckboxes()[0]?.checked).toBe(false);
+    expect(viewedCheckboxes()[0]?.disabled).toBe(true);
+    await act(async () => {
+      pending.answer(new Response(null, { status: 500 }));
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByText(draft)).toBeNull();
+    expect(viewedCheckboxes()[0]?.disabled).toBe(true);
   });
 
   it("degrades: a failed read renders the Brief with writes off", async () => {

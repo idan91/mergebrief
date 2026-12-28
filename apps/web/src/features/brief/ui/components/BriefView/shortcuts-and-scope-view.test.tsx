@@ -128,6 +128,7 @@ function ReadingOnlyHost() {
   });
   const address = buildFileAddress({
     port: IGNORED_PORT,
+    comparisonPlan: {},
     searchParams: {},
     revisionPending: false,
   });
@@ -155,6 +156,26 @@ describe("focus panel scope", () => {
     window.sessionStorage.clear();
   });
 
+  it("leaves Focus when the same Brief switches to Changes", async () => {
+    const comparisonPlan = {
+      lastReview: {
+        marks: {
+          queryKey: ["test-focus-switch-marks"],
+          queryFn: () => Promise.resolve(lastReviewMarks),
+        },
+      },
+    };
+    const screenView = await mountBriefView({ comparisonPlan });
+    fireEvent.keyDown(window, { key: "z" });
+    expect(await screen.findByTestId("focus-indicator")).toBeTruthy();
+
+    screenView.rerender({ comparisonPlan, searchParams: { view: "changes" } });
+    expect(screen.queryByTestId("focus-indicator")).toBeNull();
+    screenView.rerender({ comparisonPlan, searchParams: { view: "full" } });
+    expect(screen.queryByTestId("focus-indicator")).toBeNull();
+    expect(screen.getByTestId("reading-toolbar")).toBeTruthy();
+  });
+
   it("keeps the panel and its Escape claim out of Changes scope", async () => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     await mountBriefView({
@@ -170,7 +191,7 @@ describe("focus panel scope", () => {
     });
 
     fireEvent.keyDown(window, { key: "z" });
-    await screen.findByTestId("focus-indicator");
+    expect(screen.queryByTestId("focus-indicator")).toBeNull();
     expect(screen.queryByTestId("focus-panel")).toBeNull();
 
     fireEvent.keyDown(window, { key: "Escape" });
@@ -322,6 +343,7 @@ describe("V in Changes scope", () => {
     await waitFor(() => expect(viewedBoxes().length).toBeGreaterThan(0));
     expect(viewedBoxes().some((box) => box.checked)).toBe(false);
 
+    fireEvent.keyDown(window, { key: "z" });
     fireEvent.keyDown(window, { key: "v" });
 
     await waitFor(() =>
