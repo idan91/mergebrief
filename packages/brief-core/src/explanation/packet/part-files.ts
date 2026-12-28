@@ -57,7 +57,8 @@ function measureRows(
   const rows = text.slice(0, -1).split("\n");
   const empty = measureInput("\n", meter);
   const full = measureInput(numberRows(rows, WIDEST_ROW_ID), meter);
-  return full && empty ? full - empty + 1 : undefined;
+  const added = full && empty && full - empty + 1;
+  return added;
 }
 
 type ShownFileResult = Result<ShownFile, PacketFailure>;
@@ -76,7 +77,8 @@ function showFile(
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
   const file = { path, patches, tokens };
-  return tokens <= capacity || fitsAlone(file, groups)
+  const fits = tokens <= capacity || fitsAlone(file, groups);
+  return fits
     ? { ok: true, value: file }
     : { ok: false, error: PacketFailures.TOO_LARGE };
 }

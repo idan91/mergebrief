@@ -46,7 +46,8 @@ function readCapacity(
   const note = describePart({ number: PARTS, total: PARTS });
   const repeated = `${input.prompt}\n${note}\n${request}\n\n`;
   const tokens = measureInput(repeated, meter);
-  return tokens && maxTokens - tokens - PART_LIST_TOKENS;
+  const capacity = tokens && maxTokens - tokens - PART_LIST_TOKENS;
+  return capacity;
 }
 
 interface ReadPart {
@@ -84,7 +85,8 @@ function fitsOnePacket(
   const { groups, reading } = part;
   const place = { number: PARTS, total: PARTS };
   const built = renderPacket({ ...input, groups }, reading, meter, place);
-  return built.ok && built.value.inputTokens <= maxTokens;
+  const fits = built.ok && built.value.inputTokens <= maxTokens;
+  return fits;
 }
 
 async function readParts(

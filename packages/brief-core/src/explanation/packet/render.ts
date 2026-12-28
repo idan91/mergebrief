@@ -52,7 +52,8 @@ function listShownTitleChanges(
   const limited = limitGroups(groups);
   return listTitleChanges(title, limited).filter((entry) => {
     const files = limited[entry - 1]?.files ?? [];
-    return !files.length || files.some((file) => !hidden.has(file));
+    const isShown = !files.length || files.some((file) => !hidden.has(file));
+    return isShown;
   });
 }
 

@@ -175,11 +175,11 @@ export function matchesTotals(
 ): boolean {
   const sum = (count: (reading: PatchReading) => number) =>
     readings.reduce((total, reading) => total + count(reading), 0);
-  return (
+  const matches =
     sum((reading) => reading.files.length) === expectedFileCount &&
     sum((reading) => reading.additions) === additions &&
-    sum((reading) => reading.deletions) === deletions
-  );
+    sum((reading) => reading.deletions) === deletions;
+  return matches;
 }
 
 export function readComparison(
@@ -189,5 +189,6 @@ export function readComparison(
   const reading = hasComparison(input)
     ? readPatches({ diff: input.diff, cuts })
     : undefined;
-  return reading && matchesTotals([reading], input) ? reading : undefined;
+  const isComplete = reading && matchesTotals([reading], input);
+  return isComplete ? reading : undefined;
 }
