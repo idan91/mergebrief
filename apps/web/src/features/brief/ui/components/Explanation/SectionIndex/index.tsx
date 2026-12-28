@@ -37,17 +37,17 @@ export function SectionIndex({
         {children}
       </SectionHeading>
       <ul>
-        {sections.map(({ number, title, text }) => (
-          <li key={number}>
+        {sections.map((section) => (
+          <li key={section.number}>
             <JumpLink
               main
               className={styles["link"]}
-              onClick={() => onShow(number)}
+              onClick={() => onShow(section.number)}
             >
-              <InlineCodeText text={title} />
+              <InlineCodeText text={section.title} />
             </JumpLink>
             <p>
-              <TermText text={text} uses={terms} />
+              <TermText source={section} field="text" uses={terms} />
             </p>
           </li>
         ))}

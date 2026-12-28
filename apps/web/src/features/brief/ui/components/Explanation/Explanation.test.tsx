@@ -136,6 +136,26 @@ describe("an answer in sections", () => {
     ).toBeTruthy();
   });
 
+  it("explains a term once when two texts are the same", () => {
+    const text = "A held booking keeps its price.";
+    const terms = [{ term: "held booking", meaning: "Not paid yet." }];
+    const [first, second] = answer.outcomes;
+    const changed = {
+      ...answer,
+      terms,
+      sections: [{ title: "Billing", text }, answer.sections[1]!],
+      outcomes: [{ ...first!, explanation: text, how: text }, second!],
+    };
+    render(<Explanation result={{ ...result, answer: changed }} />);
+    const index = screen.getByRole("navigation", { name: "Changes by area" });
+    const uses = screen.getAllByRole("button", {
+      name: "held booking",
+      hidden: true,
+    });
+    expect(uses).toHaveLength(1);
+    expect(index.contains(uses[0]!)).toBe(true);
+  });
+
   it("explains a term outside the folded changes on a phone", () => {
     vi.stubGlobal("matchMedia", () => ({
       matches: true,

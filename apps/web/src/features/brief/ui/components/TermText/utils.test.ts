@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ExplanationAnswer } from "types/explanation";
 import { locateTerms, splitTerms } from "./utils";
 
+const TERM_FIELDS = ["area", "why", "text", "explanation", "how"] as const;
 const BRIEF = { term: "brief", meaning: "What the reviewer reads." };
 const SESSION = {
   term: "review session",
@@ -61,6 +62,15 @@ describe("splitTerms", () => {
   });
 });
 
+/** The texts that explain a term, in reading order, with the terms of each. */
+function listUses(...input: Parameters<typeof locateTerms>) {
+  return [...locateTerms(...input)].flatMap(([source, found]) =>
+    TERM_FIELDS.flatMap((field) =>
+      found[field] ? [[source[field], found[field]]] : [],
+    ),
+  );
+}
+
 describe("locateTerms", () => {
   it("gives each term to the first text, folded text last", () => {
     const answer: ExplanationAnswer = {
@@ -82,7 +92,7 @@ describe("locateTerms", () => {
         },
       ],
     };
-    expect([...locateTerms(answer)]).toEqual([
+    expect(listUses(answer)).toEqual([
       ["The brief that failed.", [BRIEF]],
       ["A review session stays.", [SESSION]],
       ["Each review session needs a review.", [REVIEW]],
@@ -115,7 +125,7 @@ describe("locateTerms", () => {
         smaller: [],
       },
     ];
-    expect([...locateTerms(answer, { sections: areas })]).toEqual([
+    expect(listUses(answer, { sections: areas })).toEqual([
       ["When a brief is sent.", [BRIEF]],
       ["One review opens.", [REVIEW]],
       ["A review session ends.", [SESSION]],
@@ -145,9 +155,9 @@ describe("locateTerms", () => {
       { text: "Icons.", outcomes: [], smaller },
       { text: "Opening.", outcomes: [outcome], smaller: [] },
     ];
-    const places = [false, true].map((foldsSmaller) => [
-      ...locateTerms(answer, { sections, foldsSmaller }).keys(),
-    ]);
+    const places = [false, true].map((foldsSmaller) =>
+      listUses(answer, { sections, foldsSmaller }).map(([text]) => text),
+    );
     expect(places).toEqual([
       ["The brief has an icon."],
       ["A brief opens later."],

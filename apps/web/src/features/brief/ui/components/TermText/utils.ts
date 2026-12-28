@@ -5,7 +5,7 @@ import type {
 } from "types/explanation";
 
 import { splitInlineCode } from "@web/components/InlineCodeText/utils";
-import type { TermSegment, TermUses } from "./types";
+import type { TermField, TermSegment, TermSource, TermUses } from "./types";
 
 const REGEXP_SYNTAX = /[\\^$.*+?()[\]{}|]/g;
 
@@ -88,16 +88,27 @@ interface TermPlaces {
   readonly foldsSmaller?: boolean | undefined;
 }
 
-/** Each term once, in the first text that uses it. Folded text comes last, so a word on screen keeps its meaning. */
-export function locateTerms(
+interface TermPlace {
+  readonly source: TermSource;
+  readonly field: TermField;
+}
+
+function placeField(
+  sources: readonly TermSource[],
+  field: TermField,
+): readonly TermPlace[] {
+  return sources.map((source) => ({ source, field }));
+}
+
+/** Every text that can explain a term, in the order they are read. Folded text comes last, so a word on screen keeps its meaning. */
+function listPlaces(
   answer: ExplanationAnswer,
-  { sections, foldsSmaller = false }: TermPlaces = {},
-): TermUses {
-  const { terms = [], area, why, check } = answer;
+  { sections, foldsSmaller = false }: TermPlaces,
+): readonly TermPlace[] {
   const changes = (sections ?? [answer]).map(({ outcomes, smaller = [] }) => ({
-    main: outcomes.map((outcome) => outcome.explanation),
-    smaller: smaller.map((change) => change.text),
-    how: outcomes.map((outcome) => outcome.how),
+    main: placeField(outcomes, "explanation"),
+    smaller: placeField(smaller, "text"),
+    how: placeField(outcomes, "how"),
   }));
   const shown = foldsSmaller
     ? [
@@ -106,21 +117,31 @@ export function locateTerms(
       ]
     : changes.flatMap(({ main, smaller }) => [...main, ...smaller]);
 
-  const texts = [
-    area,
-    why,
-    check?.text,
-    ...(sections ?? []).map((section) => section.text),
+  return [
+    { source: answer, field: "area" },
+    { source: answer, field: "why" },
+    ...placeField(answer.check ? [answer.check] : [], "text"),
+    ...placeField(sections ?? [], "text"),
     ...shown,
     ...changes.flatMap(({ how }) => how),
   ];
+}
 
-  const uses = new Map<string, readonly ExplanationTerm[]>();
-  let waiting = terms;
-  for (const text of texts) {
-    const found = text ? placeTerms(text, waiting).map(({ term }) => term) : [];
-    if (text && found.length) {
-      uses.set(text, found);
+/** Each term once, in the first text that uses it. */
+export function locateTerms(
+  answer: ExplanationAnswer,
+  places: TermPlaces = {},
+): TermUses {
+  const uses = new Map<
+    TermSource,
+    Partial<Record<TermField, readonly ExplanationTerm[]>>
+  >();
+  let waiting = answer.terms ?? [];
+  for (const { source, field } of listPlaces(answer, places)) {
+    const placed = placeTerms(source[field] ?? "", waiting);
+    if (placed.length) {
+      const found = placed.map(({ term }) => term);
+      uses.set(source, { ...uses.get(source), [field]: found });
       waiting = waiting.filter((term) => !found.includes(term));
     }
   }
