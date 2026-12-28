@@ -24,7 +24,7 @@ import {
   lockPolicy,
   stillAuthorized,
 } from "./access";
-import { readChargeDay, type ChargeDay } from "./charge-day";
+import { readChargeDay, type ChargeDay } from "../charge-day";
 import {
   ExplanationDispatchRefusals,
   type ExplanationDispatchResult,
@@ -164,11 +164,27 @@ export async function claimExplanationMeasurement(
   });
 }
 
+/** Each provider count sends source while the attempt is still waiting. */
+export async function canMeasureExplanation(
+  handle: AppDatabase,
+  request: StoredExplanationRequest,
+  measurementId: string,
+): Promise<boolean> {
+  return internal(handle).transaction(async (tx) => {
+    const policy = await lockAuthorizedRequest(tx, request, measurementId);
+    if (!policy) {
+      return false;
+    }
+    return stillAuthorized(tx, request);
+  });
+}
+
 /** Only the caller receiving the committed run id may send, and no more requests than the inputs count. */
 export async function dispatchExplanation(
   handle: AppDatabase,
   request: StoredExplanationRequest,
   measurementId?: string,
+  isWanted: () => boolean = () => true,
 ): Promise<ExplanationDispatchResult> {
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
@@ -193,6 +209,10 @@ export async function dispatchExplanation(
       quote.value.timeoutMs !== inputs.timeoutMs ||
       quote.value.maxOutputTokens !== inputs.maxOutputTokens
     ) {
+      return REFUSED;
+    }
+    // The worker deadline can pass while this transaction waits for the cap lock.
+    if (!isWanted()) {
       return REFUSED;
     }
     return reserve(tx, request, day, route, measurementId);

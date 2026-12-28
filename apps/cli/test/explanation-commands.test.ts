@@ -259,7 +259,7 @@ describe("Explanation for people", () => {
       "One request\n  Allowed | Used\n  100 | 4[U+202E]2\n",
     );
     expect(run.out).toContain(
-      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1\nGenerated file, contents not read · meta/snap[U+202E]shot.json",
+      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1\nFile not read · meta/snap[U+202E]shot.json",
     );
     expect(run.out).toContain("Gap · missing test");
     expect(run.out).not.toContain("it()");

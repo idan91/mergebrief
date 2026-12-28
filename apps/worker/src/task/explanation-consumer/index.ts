@@ -1,10 +1,11 @@
+import { settleInTime } from "../explanation-run/split/settle-in-time";
+import { DEFAULT_DETAIL_CONCURRENCY } from "brief-core";
 import { AnswerFailures } from "brief-core/explanation-answer";
 import { buildToolAccessWarning } from "../../tool-access";
 import { selectExplanationWireRoute } from "brief-core/explanation-packet";
 import { dumpFailure } from "generators";
 import { verifyExplanationSubscription } from "generators/explanation-subscription";
 import {
-  checkExplanationInput,
   ExplanationDispatches,
   ExplanationFailureReasons,
   ExplanationInputChecks,
@@ -22,8 +23,8 @@ import {
 } from "brief-core/explanation-policy";
 import { GitHubApiErrorCodes, RepoFileKinds } from "github";
 import {
+  canMeasureExplanation,
   canReadExplanationJob,
-  ChargeOutcomes,
   claimExplanationMeasurement,
   ExplanationCompletionReasons,
   ExplanationDispatchRefusals,
@@ -37,7 +38,7 @@ import {
   prepareExplanation,
   readExplanationJob,
   readSettingsRefusal,
-  utcDayBounds,
+  type AppDatabase,
   type ExplanationCompletion,
   type StoredExplanationRequest,
 } from "persistence";
@@ -50,8 +51,10 @@ import {
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
+  type ExplanationRetry,
   type ExplanationStop,
 } from "../explanation-run/types";
+import { checkInputs, MAX_COUNTING_MS } from "./check-inputs";
 import {
   SendRefusals,
   type ConsumerOptions,
@@ -188,6 +191,7 @@ async function claimRetry(
   options: ConsumerOptions,
   request: StoredExplanationRequest,
   runId: string,
+  { cause, isWanted }: ExplanationRetry,
 ): Promise<boolean> {
   const { handle, logger } = options;
   const { connectionId, route } = request.inputs;
@@ -197,18 +201,24 @@ async function claimRetry(
   if (connectionId && !(await isConnectionOpen(options, connectionId, route))) {
     return false;
   }
-  const { from, to } = utcDayBounds(new Date());
   const projection = createGenerationProjection(handle, request.ctx);
-  const claim = await projection.claimUnits({ from, to, runId, units: 1 });
-  const claimed = claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
-  logger.info("explanation left out what the title names", {
+  const claimed = await projection.claimWantedUnit(runId, isWanted);
+  logger.info("explanation needs a second call", {
     evt: "explanation.retry",
+    cause,
     attemptId: String(request.id),
     prId: String(request.pullRequestId),
     headSha: request.inputs.headSha,
     sent: claimed,
   });
   return claimed;
+}
+
+/** The most calls of one explanation in parts that go out at once, as the instance sets it for briefs. */
+async function readConcurrency(handle: AppDatabase): Promise<number> {
+  const { settings } = await createInstanceSettingsStore(handle).read();
+  const { detailConcurrency } = readGeneratorSettings(settings).values;
+  return detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY;
 }
 
 function logRefusal(
@@ -218,7 +228,10 @@ function logRefusal(
 ): void {
   const fields = { evt: "explanation.skip", attemptId, reason };
   if (reason === ExplanationCompletionReasons.BUDGET) {
-    logger.warn("explanation not sent, daily cap reached", fields);
+    logger.warn(
+      "explanation not sent, too few runs left in the daily cap",
+      fields,
+    );
     return;
   }
   logger.info("explanation not sent", fields);
@@ -246,14 +259,16 @@ function bindAttempt(
     return refused;
   }
   async function checkAccess() {
-    reader = await readAccess(options, request, verifyInstallation);
-    if (!reader) {
+    const opened = await readAccess(options, request, verifyInstallation);
+    if (!opened) {
       return refuse(SendRefusals.DENIED);
     }
-    const live = await reader.fetchPullRequest(prNumber);
+    const live = await opened.fetchPullRequest(prNumber);
     if (!live.ok || live.value.repoId !== repoId) {
       return refuse(SendRefusals.PULL_REQUEST);
     }
+    // Other parts may be reading files, so a failed check leaves them their reader.
+    reader = opened;
     const current =
       live.value.baseSha === inputs.baseSha &&
       live.value.headSha === inputs.headSha &&
@@ -289,7 +304,7 @@ function bindAttempt(
       return prepared;
     },
     checkAccess,
-    async dispatch(_id, quoted, packet) {
+    async dispatch(_id, quoted, packets) {
       const selected = quoted.route;
       if (!route?.providers.includes(selected.provider)) {
         return refuse(SendRefusals.ROUTE);
@@ -349,8 +364,9 @@ function bindAttempt(
         if (!opened.ok) {
           return refuse(SendRefusals.CONNECTION);
         }
-        measurementId = await claimExplanationMeasurement(handle, request);
-        if (!measurementId) {
+        const claim = await claimExplanationMeasurement(handle, request);
+        measurementId = claim;
+        if (!claim) {
           return refuse(SendRefusals.CHANGED);
         }
         const { maxOutputTokens, timeoutMs } = quoted;
@@ -362,41 +378,87 @@ function bindAttempt(
           return refuse(SendRefusals.ROUTE);
         }
         const count = {
-          packet,
           maxInputTokens: EXPLANATION_INPUT_TOKENS,
           maxOutputTokens,
           timeoutMs,
           route: wire,
         };
-        const measured = await checkExplanationInput(
+        const remaining = (deadline ?? Infinity) - Date.now();
+        if (remaining <= 0) {
+          return refuse(SendRefusals.CANCELLED);
+        }
+        const measured = await checkInputs(
+          packets,
           signal ? { ...count, signal } : count,
           { connection: opened.value, fetch: options.fetch },
+          {
+            atOnce: await readConcurrency(handle),
+            maxMs: Math.min(MAX_COUNTING_MS, remaining),
+            async canCount() {
+              const access = await checkAccess();
+              if (!access.ok || !access.value.current) {
+                return false;
+              }
+              const authorized = await canMeasureExplanation(
+                handle,
+                request,
+                claim,
+              );
+              const inTime = Date.now() < (deadline ?? Infinity);
+              const allowed = authorized && inTime;
+              return allowed;
+            },
+          },
         );
         if (measured === ExplanationInputChecks.TOO_LARGE) {
           return refuse(SendRefusals.INPUT_LIMIT);
         }
-        if (measured === ExplanationInputChecks.UNCOUNTED || signal?.aborted) {
+        const isUncounted =
+          measured === ExplanationInputChecks.UNCOUNTED || signal?.aborted;
+        if (isUncounted) {
           return refuse(SendRefusals.INPUT_COUNT);
         }
       }
-      const access = await checkAccess().catch(() =>
+      const limit = {
+        signal: signal ?? new AbortController().signal,
+        until: deadline,
+      };
+      const access = await settleInTime(checkAccess(), limit).catch(() =>
         refuse(SendRefusals.PULL_REQUEST),
       );
+      if (!access) {
+        return refuse(SendRefusals.CANCELLED);
+      }
       if (!access.ok) {
         return access;
       }
-      if (!access.value.current || signal?.aborted) {
+      const isWanted = () => {
+        const allowed = !signal?.aborted && Date.now() < (deadline ?? Infinity);
+        return allowed;
+      };
+      if (!access.value.current || !isWanted()) {
         return refuse(SendRefusals.CHANGED);
       }
-      verifyInstallation = false;
-      const sent = await dispatchExplanation(handle, request, measurementId);
+      verifyInstallation = verifyInstallation && packets.length > 1;
+      const sent = await dispatchExplanation(
+        handle,
+        request,
+        measurementId,
+        isWanted,
+      );
       if (sent.ok) {
         return { ok: true, value: { runId: sent.value } };
       }
       capReached = sent.error === ExplanationDispatchRefusals.BUDGET;
       return refuse(SendRefusals.CHANGED);
     },
-    claimRetry: (_id, runId) => claimRetry(options, request, runId),
+    claimRetry: (_id, runId, retry) =>
+      claimRetry(options, request, runId, retry),
+    async releaseRetry(_id, runId) {
+      const projection = createGenerationProjection(handle, request.ctx);
+      await projection.releaseUnit(runId);
+    },
+    readConcurrency: () => readConcurrency(handle),
     validating: (_id, runId) =>
       markExplanationValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
@@ -437,6 +499,15 @@ function bindAttempt(
           reason: "reason" in outcome ? outcome.reason : finished.failure,
           dispatch: outcome.dispatch,
         });
+      } else if ("answer" in outcome && outcome.failedParts) {
+        options.logger.warn("explanation leaves parts out", {
+          evt: "explanation.partial",
+          attemptId,
+          prId: String(request.pullRequestId),
+          headSha: inputs.headSha,
+          parts: inputs.parts,
+          failed: outcome.failedParts,
+        });
       }
     },
     keepRejected(attemptId, reply) {
@@ -470,10 +541,17 @@ export function createExplanationConsumer(
   options: ConsumerOptions,
 ): ConsumeExplanation {
   return async (id, signal, deadline) => {
+    const started = Date.now();
     const request = await readExplanationJob(options.handle, id);
-    if (request) {
-      const deps = bindAttempt(options, request, signal, deadline);
-      await runExplanation(String(id), deps);
+    if (!request) {
+      return;
     }
+    const { parts = 1, timeoutMs } = request.inputs;
+    const until =
+      parts > 1
+        ? Math.min(started + timeoutMs, deadline ?? Infinity)
+        : deadline;
+    const deps = bindAttempt(options, request, signal, until);
+    await runExplanation(String(id), deps);
   };
 }

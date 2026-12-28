@@ -17,9 +17,13 @@ import {
 } from "generators/explanation";
 import type { ExplanationInputs } from "persistence";
 import type { ExplanationAnswer } from "types/explanation";
-import type { Mutable } from "types/utils";
+import { addUsage } from "./add-usage";
 import { readEvidence } from "./read-evidence";
-import type { ExplanationDeps } from "./types";
+import {
+  ExplanationRetryCauses,
+  type ExplanationDeps,
+  type ExplanationSend,
+} from "./types";
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
 type Sent = Awaited<ReturnType<typeof sendExplanationAttempt>>;
@@ -39,7 +43,7 @@ interface TitleRetry {
   readonly inputs: ExplanationInputs;
   readonly packet: ExplanationPacket;
   readonly request: Attempt;
-  readonly send: (request: Attempt) => Promise<Sent>;
+  readonly send: ExplanationSend;
   /** When the time both calls share runs out, in epoch milliseconds. */
   readonly deadline: number;
 }
@@ -65,6 +69,7 @@ interface TitleCheck {
 /**
  * Whether the first reply leaves the title's change out, or explains it with
  * code that is not there. A file that cannot be read says nothing either way.
+ * An explanation of a split pull request names what it leaves out instead.
  */
 async function checkTitle(
   { text }: Reply,
@@ -73,7 +78,9 @@ async function checkTitle(
 ): Promise<TitleCheck> {
   const { titleChanges } = packet;
   const parsed = parseExplanationAnswer(text);
-  if (!parsed.ok || !titleChanges.length) {
+  const isSplit = inputs.parts !== undefined;
+  const isUnchecked = !parsed.ok || isSplit || !titleChanges.length;
+  if (isUnchecked) {
     return { missed: false };
   }
   if (missesTitle(parsed.value, titleChanges)) {
@@ -102,26 +109,6 @@ function measureRetryMs({ request, deadline }: TitleRetry): number | undefined {
   const kept = request.timeoutMs * TimeShares.EVIDENCE;
   const left = Math.floor(deadline - Date.now() - kept);
   return left < request.timeoutMs * TimeShares.MIN_RETRY ? undefined : left;
-}
-
-/** An unmeasured call leaves the total unknown. */
-function addUsage(
-  first: ExplanationUsage | undefined,
-  second: ExplanationUsage | undefined,
-): ExplanationUsage | undefined {
-  if (!first || !second) {
-    return undefined;
-  }
-  const total: Mutable<ExplanationUsage> = {
-    inputTokens: first.inputTokens + second.inputTokens,
-    outputTokens: first.outputTokens + second.outputTokens,
-  };
-  const reasoningTokens =
-    (first.reasoningTokens ?? 0) + (second.reasoningTokens ?? 0);
-  if (reasoningTokens) {
-    total.reasoningTokens = reasoningTokens;
-  }
-  return total;
 }
 
 function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
@@ -162,7 +149,12 @@ async function claimRetryMs(
     const wanted = access.ok && access.value.current && !deps.signal?.aborted;
     // Measured after the access check, which can wait on GitHub.
     const timeoutMs = wanted ? measureRetryMs(retry) : undefined;
-    const claimed = timeoutMs && (await deps.claimRetry(id, runId));
+    const asked = {
+      cause: ExplanationRetryCauses.TITLE,
+      isWanted: () =>
+        !deps.signal?.aborted && measureRetryMs(retry) !== undefined,
+    };
+    const claimed = timeoutMs && (await deps.claimRetry(id, runId, asked));
     return claimed ? timeoutMs : undefined;
   } catch {
     return undefined;

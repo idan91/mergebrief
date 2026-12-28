@@ -64,6 +64,7 @@ const ROOT_EXPORTS = [
   "TriggerOnDemandOutcomes",
   "UncoveredWorks",
   "auditRetentionSchema",
+  "canMeasureExplanation",
   "canReadExplanationJob",
   "claimExplanationMeasurement",
   "closeDb",

@@ -1,5 +1,5 @@
 import type { Provider } from "types/generator-config";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { Result } from "types/utils";
 import type { RepoId } from "../../types";
 import type {
@@ -55,9 +55,8 @@ export interface ComparisonReader {
     readonly maxBytes: number;
   }): Promise<Result<GuideFile, unknown>>;
 }
-export interface PreparedExplanation {
+export interface PreparedExplanation extends ExplanationPackets {
   readonly verifyInstallation: boolean;
   readonly inputs: ExplanationInputs;
   readonly estimatedTokens: number;
-  readonly packet: ExplanationPacket;
 }

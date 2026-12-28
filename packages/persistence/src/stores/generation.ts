@@ -43,6 +43,7 @@ import {
   readQueueJob,
 } from "./queue";
 import { sanitizeErrorDetail } from "logging";
+import { readChargeDay } from "./charge-day";
 import { selectDailyCap } from "./instance-settings/setting-values";
 import {
   getRunModelColumns,
@@ -514,6 +515,14 @@ export interface GenerationProjection {
   claimUnits(
     input: ClaimUnitsInput,
   ): Promise<Result<ClaimUnitsOutcome, GenerationError>>;
+  /**
+   * `claimUnits` for one unit, on the day the lock is held: the wait for it
+   * can be long, so `isWanted` can still call it off then. True only when the
+   * unit was counted.
+   */
+  claimWantedUnit(runId: string, isWanted: () => boolean): Promise<boolean>;
+  /** Give back one unit claimed for a call that was never sent. A run id no attempt row in the scope holds is `claim-lost`. */
+  releaseUnit(runId: string): Promise<Result<void, GenerationError>>;
   /**
    * Give back every unit of a run that finished without a model call: its
    * attempt row stays on the ledger at 0 units, so the day's count and the
@@ -1728,6 +1737,20 @@ export function createGenerationProjection(
     );
   }
 
+  async function lowerUnits(
+    runId: string,
+    units: number | SQL,
+  ): Promise<Result<void, GenerationError>> {
+    const rows = await db
+      .update(generationAttempt)
+      .set({ units })
+      .where(matchesAttempt(runId))
+      .returning({ runId: generationAttempt.runId });
+    return rows[0] === undefined
+      ? failAttemptLost(runId)
+      : { ok: true, value: undefined };
+  }
+
   async function claimAttemptUnits(
     executor: GenerationExecutor,
     input: ClaimUnitsInput,
@@ -1880,16 +1903,34 @@ export function createGenerationProjection(
       });
     },
 
-    async refundRun(runId) {
-      const rows = await db
-        .update(generationAttempt)
-        .set({ units: 0 })
-        .where(matchesAttempt(runId))
-        .returning({ runId: generationAttempt.runId });
-      if (rows[0] === undefined) {
-        return failAttemptLost(runId);
-      }
-      return { ok: true, value: undefined };
+    async claimWantedUnit(runId, isWanted) {
+      return db.transaction(async (tx) => {
+        await lockInstanceCap(tx);
+        if (!isWanted()) {
+          return false;
+        }
+        const { from, to } = await readChargeDay(tx);
+        const claim = await claimAttemptUnits(tx, {
+          runId,
+          from,
+          to,
+          units: 1,
+        });
+        const isCharged =
+          claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+        return isCharged;
+      });
+    },
+
+    releaseUnit(runId) {
+      return lowerUnits(
+        runId,
+        sql`greatest(${generationAttempt.units} - 1, 0)`,
+      );
+    },
+
+    refundRun(runId) {
+      return lowerUnits(runId, 0);
     },
 
     async recordPartDone(runId) {

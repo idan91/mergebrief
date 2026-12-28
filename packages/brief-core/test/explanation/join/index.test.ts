@@ -8,10 +8,12 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   buildJoinPacket,
+  digestPackets,
   JOIN_PROMPT,
   JOIN_PROMPT_SHA256,
   joinExplanationParts,
 } from "../../../src/explanation/join";
+import type { ExplanationPacket } from "../../../src/explanation/packet";
 import type { RequestGroup } from "../../../src/explanation/packet/types";
 
 const PASSAGE: ExplanationPassage = {
@@ -104,6 +106,38 @@ function listPlaces({ outcomes, smaller = [] }: ExplanationAnswer) {
 it("pins the bytes of the prompt", () => {
   const digest = createHash("sha256").update(JOIN_PROMPT).digest("hex");
   expect(digest).toBe(JOIN_PROMPT_SHA256);
+});
+
+describe("the digest of what is sent", () => {
+  function makePacket(digest: string): ExplanationPacket {
+    return {
+      baseSha: "a",
+      mergeBaseSha: "b",
+      headSha: "c",
+      sourceMap: new Map(),
+      packet: "",
+      pictures: [],
+      shortened: [],
+      titleChanges: [],
+      covers: { groups: [], files: [] },
+      digest,
+      inputTokens: 1,
+    };
+  }
+
+  it("is the packet's own for one request", () => {
+    expect(digestPackets([makePacket("one")])).toBe("one");
+  });
+
+  it("changes with any part and with their order", () => {
+    const orders = [
+      ["one", "two"],
+      ["two", "one"],
+      ["one", "three"],
+    ];
+    const digests = orders.map((order) => digestPackets(order.map(makePacket)));
+    expect(new Set(digests).size).toBe(orders.length);
+  });
 });
 
 describe("the request", () => {

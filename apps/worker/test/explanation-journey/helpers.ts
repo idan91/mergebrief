@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import {
   EXPLANATION_SETTING_KEY,
-  EXPLANATION_TIMEOUT_MS,
   ExplanationModes,
   type ExplanationMode,
 } from "brief-core/explanation-policy";
@@ -53,7 +52,7 @@ import {
 } from "persistence/testing";
 import { PrStates, type Result } from "types";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { QueueTasks } from "types/jobs";
+import { QueueTasks, type QueueTask } from "types/jobs";
 import { expect, onTestFinished, vi, type Mock } from "vitest";
 import { createConnectionSource } from "../../src/connections";
 import {
@@ -61,7 +60,10 @@ import {
   type ConsumeExplanation,
 } from "../../src/task/explanation";
 import { createBriefExplainer } from "../../src/task/explanation-automatic";
-import type { StoredBriefTarget } from "../../src/task/explanation-automatic/types";
+import type {
+  BriefExplanationLimit,
+  StoredBriefTarget,
+} from "../../src/task/explanation-automatic/types";
 import { createExplanationConsumer } from "../../src/task/explanation-consumer";
 import { connection, makeResponse } from "../explanation-run/helpers";
 import {
@@ -92,7 +94,23 @@ const { baseSha, headSha, repoId } = pull;
 const { prNumber } = PR_REF;
 const SESSION_TOKEN_HASH = "a".repeat(64);
 
-function makeReader() {
+export interface AddedFile {
+  readonly path: string;
+  readonly lines: readonly string[];
+}
+
+function renderAddedFile({ path, lines }: AddedFile): string {
+  const rows = lines.map((line) => `+${line}\n`).join("");
+  return `diff --git a/${path} b/${path}
+new file mode 100644
+index 0000000..4444444
+--- /dev/null
++++ b/${path}
+@@ -0,0 +1,${lines.length} @@
+${rows}`;
+}
+
+function makeReader(added: readonly AddedFile[]) {
   const github = makeFakeGitHub();
   const path = "public-name.ts";
   const before = 'export const name = "before";';
@@ -112,8 +130,18 @@ index 0000000..3333333
 +++ b/${GENERATED_FILE}
 @@ -0,0 +1 @@
 +${GENERATED_ROW}
-`;
-  github.addPullRequest(PR_REF, { info: pull });
+${added.map(renderAddedFile).join("")}`;
+  const rowCount = added.reduce((sum, { lines }) => sum + lines.length, 0);
+  const info = {
+    ...pull,
+    changedFiles: pull.changedFiles + added.length,
+    additions: pull.additions + rowCount,
+  };
+  github.addPullRequest(PR_REF, { info });
+  for (const { path: file, lines } of added) {
+    const content = buildRepoFile(`${lines.join("\n")}\n`, "5".repeat(40));
+    github.addRepoFile(REPO, { path: file, ref: headSha }, content);
+  }
   github.addCompare(
     REPO,
     { base: baseSha, head: headSha },
@@ -230,9 +258,16 @@ async function seedAccess(
   };
 }
 
+const EXPLANATION_TASKS = [
+  QueueTasks.EXPLANATION,
+  QueueTasks.EXPLANATION_LARGE,
+];
+
+/** What a worker that knows only `tasks` runs of the queue. */
 async function drainQueue(
   connectionString: string,
   consume: ConsumeExplanation,
+  tasks: readonly QueueTask[] = EXPLANATION_TASKS,
 ) {
   const delivered: bigint[] = [];
   const task = createExplanationTask(async (id) => {
@@ -243,10 +278,7 @@ async function drainQueue(
   await runOnce({
     connectionString,
     logger,
-    taskList: {
-      [QueueTasks.EXPLANATION]: claim,
-      [QueueTasks.EXPLANATION_LARGE]: claim,
-    },
+    taskList: Object.fromEntries(tasks.map((name) => [name, claim])),
   });
   // Graphile records task failures without rejecting runOnce.
   expect(claim).toHaveBeenCalledTimes(delivered.length);
@@ -300,7 +332,11 @@ export interface Journey {
   readonly explain: (
     changes?: Partial<StoredBriefTarget>,
   ) => Promise<LogLine[]>;
-  readonly explainNow: (signal?: AbortSignal) => Promise<LogLine[]>;
+  /** `extendTo` records the time the explanation asked for. */
+  readonly explainNow: (signal?: AbortSignal) => Promise<{
+    readonly lines: LogLine[];
+    readonly extendTo: Mock<BriefExplanationLimit["extendTo"]>;
+  }>;
   readonly isOwed: (changes?: Partial<StoredBriefTarget>) => Promise<boolean>;
   readonly endSessions: () => Promise<SessionDeleteResult>;
   readonly chargeBrief: () => Promise<
@@ -320,7 +356,7 @@ export interface Journey {
   >;
   readonly inputs: ExplanationInputs;
   readonly requestFresh: () => Promise<Result<Receipt, string>>;
-  readonly drain: () => Promise<bigint[]>;
+  readonly drain: (tasks?: readonly QueueTask[]) => Promise<bigint[]>;
   readonly fetch: Mock<typeof globalThis.fetch>;
   readonly replay: (id: bigint, signal?: AbortSignal) => Promise<void>;
   readonly countCharges: () => Promise<number>;
@@ -332,6 +368,7 @@ export async function seedJourney(
   connectionString: string,
   local?: GeneratorConfig & { model: string },
   follow = false,
+  added: readonly AddedFile[] = [],
 ): Promise<Journey> {
   const route = local
     ? {
@@ -360,7 +397,7 @@ export async function seedJourney(
   );
   const target = await seedTarget(handle);
   const { caller, connections } = await seedAccess(handle, local);
-  const reader = makeReader();
+  const reader = makeReader(added);
   const prepared = await prepareExplanation(handle, target, reader, routes);
   if (!prepared.ok) {
     throw new Error(prepared.error);
@@ -440,9 +477,11 @@ export async function seedJourney(
     },
     async explainNow(signal = new AbortController().signal) {
       const logs = captureLogger();
-      const deadline = Date.now() + EXPLANATION_TIMEOUT_MS;
-      await makeExplainer().write(brief, logs.logger, signal, deadline);
-      return logs.readLines();
+      const startedAt = Date.now();
+      const extendTo = vi.fn((limitMs: number) => startedAt + limitMs);
+      const limit = { signal, extendTo };
+      await makeExplainer().write(brief, logs.logger, limit);
+      return { lines: logs.readLines(), extendTo };
     },
     async isOwed(changes: Partial<StoredBriefTarget> = {}) {
       const pullRequest = { ...brief, ...changes };
@@ -484,7 +523,7 @@ export async function seedJourney(
         inputs: fresh.value.inputs,
       });
     },
-    drain: () => drainQueue(connectionString, makeConsumer()),
+    drain: (tasks) => drainQueue(connectionString, makeConsumer(), tasks),
     fetch,
     replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
     countCharges: () => projection.countStartedRuns(utcDayBounds(new Date())),
@@ -496,6 +535,7 @@ export async function openJourney(
   url: string | undefined,
   local?: GeneratorConfig & { model: string },
   follow = false,
+  added: readonly AddedFile[] = [],
 ): Promise<Journey> {
   if (!url) {
     throw new Error("Missing test Postgres URL");
@@ -513,5 +553,5 @@ export async function openJourney(
   }
   const handle = createDb(database.url);
   onTestFinished(() => closeDb(handle));
-  return seedJourney(handle, database.url, local, follow);
+  return seedJourney(handle, database.url, local, follow, added);
 }

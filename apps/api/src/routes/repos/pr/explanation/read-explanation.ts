@@ -1,3 +1,4 @@
+import { EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import {
   ExplanationViewStates,
   type ExplanationResponse,
@@ -17,8 +18,8 @@ import type { PullRequestAccess } from "../../../../access/types";
 import { sha256Hex } from "../../../auth/session/utils";
 import type { ExplanationContext, ExplanationReading } from "./types";
 
-/** The worker reads GitHub between finishing a Brief's run and queueing its explanation. */
-const QUEUE_GRACE_MS = 60_000;
+/** The worker has its initial explanation budget to read GitHub and prepare the parts before queueing. */
+const QUEUE_GRACE_MS = EXPLANATION_TIMEOUT_MS;
 
 /** An explanation rests on the stored request alone; any other source withholds it. */
 async function checkSource({ kind }: ObservationIdentity): Promise<boolean> {

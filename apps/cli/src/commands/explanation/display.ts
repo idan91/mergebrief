@@ -181,7 +181,7 @@ function listUnexplained({
 function listShortened({
   shortened = [],
 }: z.infer<typeof answer>): readonly string[] {
-  return shortened.map((path) => `Generated file, contents not read · ${path}`);
+  return shortened.map((path) => `File not read · ${path}`);
 }
 
 interface AnswerChange {

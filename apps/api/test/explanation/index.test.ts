@@ -205,6 +205,11 @@ it("tells the page when an automatic explanation is still to come", async () => 
     "update generation set updated_at = now() - interval '2 minutes'",
     [],
   );
+  expect(await isAwaited()).toBe(true);
+  await harness.raw(
+    "update generation set updated_at = now() - interval '6 minutes'",
+    [],
+  );
   expect(await isAwaited()).toBe(false);
   await harness.raw("update generation set updated_at = now()", []);
   await seedAttempt(handle, target, grantId);
