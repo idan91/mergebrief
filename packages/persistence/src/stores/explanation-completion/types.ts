@@ -14,6 +14,7 @@ export const ExplanationCompletionReasons = {
   PROVIDER: "provider",
   VALIDATION: "validation",
   BUDGET: "budget",
+  INPUT_LIMIT: "input-limit",
   SETTINGS_CHANGED: "settings-changed",
 } as const;
 export type ExplanationCompletionReason = ValueOf<

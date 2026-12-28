@@ -5,7 +5,11 @@ import {
   EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_SHA256,
 } from "brief-core/explanation-answer";
-import { buildExplanationPacket } from "brief-core/explanation-packet";
+import {
+  buildExplanationPacket,
+  type ExplanationPacket,
+  type ExplanationPacketInput,
+} from "brief-core/explanation-packet";
 import { ObservationKinds, type ExplanationInputs } from "persistence";
 import { vi, type Mock } from "vitest";
 import type { ExplanationDeps } from "../../src/task/explanation-run/types";
@@ -29,29 +33,41 @@ index 3333333..4444444 100644
 +after();
 `;
 
-function buildPacket() {
+export const meter = {
+  enforcesInputLimit: true,
+  framingTokens: 10,
+  measurePacket: (text: string) => Buffer.byteLength(text),
+};
+
+export function makePacketInput(
+  title: string,
+  path = "name.ts",
+): ExplanationPacketInput {
+  return {
+    prompt: EXPLANATION_PROMPT,
+    title,
+    description: "Change the exported name.",
+    repo: "octo/hello",
+    guides: [],
+    baseSha: "a".repeat(40),
+    headSha: "b".repeat(40),
+    mergeBaseSha: "c".repeat(40),
+    complete: true,
+    expectedFileCount: 2,
+    additions: 2,
+    deletions: 2,
+    diff: DIFF.replaceAll("name.ts", path),
+  };
+}
+
+export function buildPacket(
+  title: string,
+  path = "name.ts",
+): ExplanationPacket {
   const built = buildExplanationPacket(
-    {
-      prompt: EXPLANATION_PROMPT,
-      title: "Names",
-      description: "Change the exported name.",
-      repo: "octo/hello",
-      guides: [],
-      baseSha: "a".repeat(40),
-      headSha: "b".repeat(40),
-      mergeBaseSha: "c".repeat(40),
-      complete: true,
-      expectedFileCount: 2,
-      additions: 2,
-      deletions: 2,
-      diff: DIFF,
-    },
+    makePacketInput(title, path),
     EXPLANATION_PROMPT_SHA256,
-    {
-      enforcesInputLimit: true,
-      framingTokens: 10,
-      measurePacket: (text) => Buffer.byteLength(text),
-    },
+    meter,
   );
   if (!built.ok) {
     throw new Error(built.error);
@@ -59,7 +75,7 @@ function buildPacket() {
   return built.value;
 }
 
-export const packet = buildPacket();
+export const packet = buildPacket("Names");
 export const inputs = {
   baseSha: packet.baseSha,
   headSha: packet.headSha,
@@ -121,6 +137,12 @@ export const UNVERIFIED = JSON.stringify({
     },
   ],
 });
+type PreparedResult = Extract<
+  Awaited<ReturnType<ExplanationDeps["reprepare"]>>,
+  { ok: true }
+>;
+type Prepared = PreparedResult["value"];
+
 export const usage = { inputTokens: 40, outputTokens: 20, reasoningTokens: 5 };
 
 export function makeResponse(text = ANSWER, measured = true) {
@@ -146,6 +168,18 @@ export function makeResponse(text = ANSWER, measured = true) {
   });
 }
 
+/** What the worker rebuilds before it sends: one packet, unless told otherwise. */
+export function makePrepared(changes: Partial<Prepared> = {}): PreparedResult {
+  const whole = {
+    packets: [packet],
+    unread: [],
+    requestText: "",
+    estimatedTokens: packet.inputTokens,
+    isSplit: false,
+  };
+  return { ok: true, value: { inputs, ...whole, ...changes } };
+}
+
 export interface StubbedDeps {
   readonly readQueued: Mock<ExplanationDeps["readQueued"]>;
   readonly reprepare: Mock<ExplanationDeps["reprepare"]>;
@@ -156,6 +190,8 @@ export interface StubbedDeps {
   readonly fetch: Mock;
   readonly readFile: Mock<ExplanationDeps["readFile"]>;
   readonly claimRetry: Mock<ExplanationDeps["claimRetry"]>;
+  readonly releaseRetry: Mock<ExplanationDeps["releaseRetry"]>;
+  readonly readConcurrency: Mock<ExplanationDeps["readConcurrency"]>;
   readonly validating: Mock<ExplanationDeps["validating"]>;
   readonly settle: Mock<ExplanationDeps["settle"]>;
   readonly keepRejected: Mock<ExplanationDeps["keepRejected"]>;
@@ -168,7 +204,7 @@ export function makeDeps(): StubbedDeps {
       .mockResolvedValue(inputs),
     reprepare: vi
       .fn<ExplanationDeps["reprepare"]>()
-      .mockResolvedValue({ ok: true, value: { inputs, packet } }),
+      .mockResolvedValue(makePrepared()),
     checkAccess: vi
       .fn<ExplanationDeps["checkAccess"]>()
       .mockResolvedValue({ ok: true, value: { current: true } }),
@@ -187,6 +223,10 @@ export function makeDeps(): StubbedDeps {
         return { ok: true, value: `export const name = "${name}";\nkeep();\n` };
       }),
     claimRetry: vi.fn<ExplanationDeps["claimRetry"]>().mockResolvedValue(true),
+    releaseRetry: vi.fn<ExplanationDeps["releaseRetry"]>().mockResolvedValue(),
+    readConcurrency: vi
+      .fn<ExplanationDeps["readConcurrency"]>()
+      .mockResolvedValue(2),
     validating: vi.fn<ExplanationDeps["validating"]>().mockResolvedValue(true),
     settle: vi.fn<ExplanationDeps["settle"]>(),
     keepRejected: vi.fn<ExplanationDeps["keepRejected"]>(),

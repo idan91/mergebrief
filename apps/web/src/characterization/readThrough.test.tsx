@@ -262,7 +262,7 @@ describe("Read-through progress + auto-advance", () => {
     await waitFor(() => expect(activeChunkId()).toBe("chunk-4"));
   });
 
-  it("auto-advances in focus mode entered via Z, same as Start read-through", async () => {
+  it("auto-advances in a read-through started with Z", async () => {
     // Z-focus and Start-read-through are visually identical, so gating advance
     // on the entry path reads as broken. Viewed advances in ANY focus mode.
     await renderReadThroughScreen();
@@ -286,10 +286,10 @@ describe("Read-through progress + auto-advance", () => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     fireEvent.keyDown(window, { key: "z" });
 
-    const pill = await screen.findByRole("group", { name: "Focus mode" });
+    const pill = await screen.findByRole("group", { name: "Read-through" });
     expect(within(pill).getByText(/Group 1 of \d+/)).toBeTruthy();
     expect(
-      screen.getAllByRole("button", { name: /Exit focus mode/ }),
+      screen.getAllByRole("button", { name: /Leave the read-through/ }),
     ).toHaveLength(1);
 
     const corner = await screen.findByTestId("focus-shortcuts");
@@ -298,7 +298,9 @@ describe("Read-through progress + auto-advance", () => {
     ).toEqual(["J", "K", "⇧Shift J", "⇧Shift K", "V", "S", "D", "Esc", "?"]);
 
     fireEvent.click(
-      within(pill).getByRole("button", { name: "Exit focus mode (Esc)" }),
+      within(pill).getByRole("button", {
+        name: "Leave the read-through (Esc)",
+      }),
     );
     await waitFor(() =>
       expect(screen.queryByTestId("focus-indicator")).toBeNull(),

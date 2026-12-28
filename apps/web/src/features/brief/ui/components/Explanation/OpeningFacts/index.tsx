@@ -3,7 +3,7 @@ import type { IntentCheck } from "brief-core/types";
 import type { ExplanationAnswer } from "types/explanation";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import { LinkButton } from "@web/components/LinkButton";
+import { JumpLink } from "../../JumpLink";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
 import { TYPE_LABEL_KEYS } from "./consts";
@@ -24,13 +24,14 @@ export interface OpeningFactsProps {
 }
 
 export function OpeningFacts({
-  answer: { type, area, why, check },
+  answer,
   terms,
   intentCheck,
   onShowCheck,
   onShowIntentCheck,
 }: OpeningFactsProps) {
   const { t } = useTranslation();
+  const { type, area, why, check } = answer;
   const goals = intentCheck && describeGoals(t, intentCheck);
   // In the brief's own words, so a change the explanation left out still shows.
   const unstated = intentCheck?.doneButUnstated.slice(0, MAX_UNSTATED) ?? [];
@@ -49,12 +50,12 @@ export function OpeningFacts({
       ) : null}
       {area ? (
         <Fact label={t("explanation.page.area")}>
-          <TermText text={area} uses={terms} />
+          <TermText source={answer} field="area" uses={terms} />
         </Fact>
       ) : null}
       {why ? (
         <Fact label={t("explanation.page.why")}>
-          <TermText text={why} uses={terms} />
+          <TermText source={answer} field="why" uses={terms} />
         </Fact>
       ) : null}
       {whyUnknown ? (
@@ -66,11 +67,11 @@ export function OpeningFacts({
       ) : null}
       {check ? (
         <Fact label={t("explanation.page.check")}>
-          <TermText text={check.text} uses={terms} />{" "}
+          <TermText source={check} field="text" uses={terms} />{" "}
           {onShowCheck ? (
-            <LinkButton className={styles["link"]} onClick={onShowCheck}>
+            <JumpLink main className={styles["link"]} onClick={onShowCheck}>
               {t("explanation.page.goToCheck")}
-            </LinkButton>
+            </JumpLink>
           ) : null}
         </Fact>
       ) : null}
@@ -78,12 +79,13 @@ export function OpeningFacts({
         <Fact label={t("explanation.page.goals")}>
           {goals}{" "}
           {onShowIntentCheck ? (
-            <LinkButton
+            <JumpLink
+              main
               className={styles["link"]}
               onClick={(event) => onShowIntentCheck(event.detail === 0)}
             >
               {t("explanation.page.seeIntentCheck")}
-            </LinkButton>
+            </JumpLink>
           ) : null}
           {unstated.length ? (
             <ul className={styles["unstated"]}>
