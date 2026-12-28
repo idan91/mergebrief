@@ -7,6 +7,7 @@ import type {
 import type { Mutable, Result } from "types/utils";
 import { AnswerFailures, type AnswerFailure } from "../answer";
 import { findReplyObject } from "../answer/find-reply-object";
+import { cleanGroupTitle } from "../packet/request";
 import type { PacketCoverage } from "../packet/types";
 import { placePoints } from "./place-points";
 import { listPoints } from "./points";
@@ -86,8 +87,11 @@ export function nameMissing(
   explained: readonly PacketCoverage[],
 ): ExplanationAnswer {
   const known = new Set(explained.flatMap((part) => part.groups));
-  const lost = missing.flatMap((part) => part.groups);
-  const groups = new Set(lost.filter((title) => !known.has(title)));
+  const lost = missing
+    .flatMap((part) => part.groups)
+    .filter((group) => !known.has(group));
+  const titles = lost.map(({ title }) => cleanGroupTitle(title));
+  const groups = new Set(titles.filter((title) => title !== ""));
   const files = new Set([
     ...(answer.shortened ?? []),
     ...missing.flatMap((part) => part.files),

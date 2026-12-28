@@ -12,6 +12,7 @@ import {
   JOIN_PROMPT_SHA256,
   joinExplanationParts,
 } from "../../../src/explanation/join";
+import type { RequestGroup } from "../../../src/explanation/packet/types";
 
 const PASSAGE: ExplanationPassage = {
   kind: "code",
@@ -52,6 +53,13 @@ function makePart(
     ...change,
   };
 }
+
+function makeGroup(title: string): RequestGroup {
+  return { title, summary: "" };
+}
+
+const PAYMENTS = makeGroup("Payments");
+const EMAILS = makeGroup("Emails");
 
 /** Points 1 to 5: two main points and a small one, then one main point each. */
 const PARTS = [
@@ -245,8 +253,8 @@ describe("the joined answer", () => {
       makePart(["Keep"], { omitted: 1 }),
     ];
     const missing = [
-      { groups: ["Payments"], files: ["pay.ts"] },
-      { groups: ["Payments", "Emails"], files: ["a.lock"] },
+      { groups: [PAYMENTS], files: ["pay.ts"] },
+      { groups: [PAYMENTS, EMAILS], files: ["a.lock"] },
     ];
     const sections = [{ ...SECTIONS[0], points: [1, 2] }];
     expect(readAnswer({ sections }, { answers, missing })).toMatchObject({
@@ -257,15 +265,29 @@ describe("the joined answer", () => {
   });
 
   it("names only the files of a group another part explains", () => {
-    const explained = [{ groups: ["Payments"], files: ["pay.ts"] }];
+    const explained = [{ groups: [PAYMENTS], files: ["pay.ts"] }];
     const missing = [
-      { groups: ["Payments", "Emails"], files: ["refund.ts", "mail.ts"] },
+      { groups: [PAYMENTS, EMAILS], files: ["refund.ts", "mail.ts"] },
     ];
     const answer = readAnswer({ sections: SECTIONS }, { explained, missing });
     expect(answer).toMatchObject({
       shortened: ["refund.ts", "mail.ts"],
       unexplained: ["Emails"],
     });
+  });
+
+  it("names a group that shares its title with an explained one", () => {
+    const explained = [{ groups: [PAYMENTS], files: ["pay.ts"] }];
+    const missing = [{ groups: [{ ...PAYMENTS }], files: ["refund.ts"] }];
+    const answer = readAnswer({ sections: SECTIONS }, { explained, missing });
+    expect(answer).toMatchObject({ unexplained: ["Payments"] });
+  });
+
+  it("names only the files of a group with no title to show", () => {
+    const missing = [{ groups: [makeGroup(" ")], files: ["pay.ts"] }];
+    const answer = readAnswer({ sections: SECTIONS }, { missing });
+    expect(answer).toMatchObject({ shortened: ["pay.ts"] });
+    expect(answer).not.toHaveProperty("unexplained");
   });
 
   it("leaves out every field with nothing to say", () => {

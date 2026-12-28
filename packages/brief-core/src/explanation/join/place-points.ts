@@ -43,7 +43,8 @@ export function placePoints(
   count: number,
 ): readonly (ParsedJoinSection | undefined)[] | undefined {
   const places = readPlaces(sections, count);
-  if (places.size < count * MIN_PLACED_SHARE) {
+  const placedTooFew = places.size < count * MIN_PLACED_SHARE;
+  if (placedTooFew) {
     return undefined;
   }
   return Array.from({ length: count }, (_, index) =>

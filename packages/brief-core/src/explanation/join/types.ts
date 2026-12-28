@@ -4,7 +4,7 @@ import type {
   ExplanationSection,
   ExplanationSmallerChange,
 } from "types/explanation";
-import type { ParsedOpening } from "../answer/types";
+import type { ParsedExplanationOpening } from "../answer/types";
 import type { PacketCoverage } from "../packet/types";
 
 interface PartPoint {
@@ -24,7 +24,7 @@ export interface ParsedJoinSection extends ExplanationSection {
   readonly points: readonly number[];
 }
 
-export interface ParsedJoinReply extends ParsedOpening {
+export interface ParsedJoinReply extends ParsedExplanationOpening {
   readonly check?: { readonly text: string; readonly point?: number };
   readonly sections: readonly ParsedJoinSection[];
 }

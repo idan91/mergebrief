@@ -16,7 +16,7 @@ import { buildTextSchema } from "./text";
 import type {
   ParsedCheck,
   ParsedExplanationAnswer,
-  ParsedOpening,
+  ParsedExplanationOpening,
   ParsedOutcome,
   ParsedPictures,
   ParsedSmallerChange,
@@ -270,8 +270,8 @@ export function keepOpening({
   area,
   why,
   terms,
-}: ReplyOpening): Mutable<ParsedOpening> {
-  const kept: Mutable<ParsedOpening> = { headline };
+}: ReplyOpening): Mutable<ParsedExplanationOpening> {
+  const kept: Mutable<ParsedExplanationOpening> = { headline };
   if (type) {
     kept.type = type;
   }
