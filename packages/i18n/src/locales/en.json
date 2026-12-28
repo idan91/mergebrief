@@ -81,7 +81,7 @@
       "expired": "The estimate ran out before the explanation started.",
       "timeout": "The explanation took too long, so it was stopped.",
       "provider": "The AI provider didn’t return an answer.",
-      "limit": "A usage limit on this server has been reached.",
+      "limit": "This explanation would go over a usage limit on this server.",
       "tooLarge": "This pull request is too large to explain.",
       "noCode": "This pull request changes no lines of code to explain.",
       "setup": "Explanations need to be set up on this server first.",
@@ -1982,7 +1982,7 @@
       "modeHint": {
         "off": "No explanations are generated or shown.",
         "onDemand": "Reviewers ask for one on a pull request.",
-        "automatic": "Every brief comes with one. The brief opens once it is written, and each one uses an extra run."
+        "automatic": "Every brief comes with one. The brief opens once it is written, and each one uses at least one extra run."
       },
       "scopeLabel": "Repositories",
       "scope": {

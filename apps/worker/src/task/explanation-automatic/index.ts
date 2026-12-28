@@ -71,7 +71,10 @@ async function queueExplanation(
 function reportSkip(log: Logger, reason: string) {
   const fields = { evt: "explanation.skip", reason };
   if (reason === AutomaticRefusals.BUDGET) {
-    log.warn("automatic explanation not queued, daily cap reached", fields);
+    log.warn(
+      "automatic explanation not queued, too few runs left in the daily cap",
+      fields,
+    );
     return;
   }
   log.info("automatic explanation not queued", fields);

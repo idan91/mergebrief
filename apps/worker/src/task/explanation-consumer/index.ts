@@ -252,7 +252,10 @@ function logRefusal(
 ): void {
   const fields = { evt: "explanation.skip", attemptId, reason };
   if (reason === ExplanationCompletionReasons.BUDGET) {
-    logger.warn("explanation not sent, daily cap reached", fields);
+    logger.warn(
+      "explanation not sent, too few runs left in the daily cap",
+      fields,
+    );
     return;
   }
   logger.info("explanation not sent", fields);
