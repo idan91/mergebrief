@@ -106,7 +106,7 @@ Each main change then has a short text and, where it helps, a small comparison, 
 
 A pull request too large for the model to read at once is read in parts. Its explanation groups the changes under **Changes by area**, each area with its own main changes and smaller changes, and can take several minutes. When a part could not be explained, its files count as not read. A line at the end lists the change groups that could not be tied to a verified passage, including groups that did not fit beside a shared file. Click it for their names.
 
-If an explanation with areas fails to open after an upgrade, reload the tab. If it still fails, ask your operator to check that every API process has been upgraded.
+If an explanation fails to open after an upgrade, reload the tab. If it still fails, ask your operator to check that every API process has been upgraded.
 
 An explanation covers the main changes and lists the smaller ones. Without areas, both are in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
