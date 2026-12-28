@@ -38,7 +38,6 @@ import {
   prepareExplanation,
   readExplanationJob,
   readSettingsRefusal,
-  utcDayBounds,
   type AppDatabase,
   type ExplanationCompletion,
   type StoredExplanationRequest,
@@ -202,12 +201,8 @@ async function claimRetry(
   if (connectionId && !(await isConnectionOpen(options, connectionId, route))) {
     return false;
   }
-  const { from, to } = utcDayBounds(new Date());
   const projection = createGenerationProjection(handle, request.ctx);
-  const claimed = await projection.claimWantedUnit(
-    { from, to, runId },
-    isWanted,
-  );
+  const claimed = await projection.claimWantedUnit(runId, isWanted);
   logger.info("explanation needs a second call", {
     evt: "explanation.retry",
     cause,
@@ -415,7 +410,9 @@ function bindAttempt(
         if (measured === ExplanationInputChecks.TOO_LARGE) {
           return refuse(SendRefusals.INPUT_LIMIT);
         }
-        if (measured === ExplanationInputChecks.UNCOUNTED || signal?.aborted) {
+        const isUncounted =
+          measured === ExplanationInputChecks.UNCOUNTED || signal?.aborted;
+        if (isUncounted) {
           return refuse(SendRefusals.INPUT_COUNT);
         }
       }
@@ -438,6 +435,10 @@ function bindAttempt(
     },
     claimRetry: (_id, runId, retry) =>
       claimRetry(options, request, runId, retry),
+    async releaseRetry(_id, runId) {
+      const projection = createGenerationProjection(handle, request.ctx);
+      await projection.releaseUnit(runId);
+    },
     readConcurrency: () => readConcurrency(handle),
     validating: (_id, runId) =>
       markExplanationValidating(handle, request, runId),

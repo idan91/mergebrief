@@ -16,9 +16,14 @@ import {
   type ExplanationDeps,
   type ExplanationRunFailure,
 } from "../types";
-import { claimAgain, RetryClaims } from "./claim-again";
+import { claimAgain } from "./claim-again";
 import { ACCESS_LOST, failAnswered, failSent, guardAnswer } from "./fail-call";
-import type { CallFailure, CallResult, SplitCalls } from "./types";
+import {
+  RetryClaims,
+  type CallFailure,
+  type CallResult,
+  type SplitCalls,
+} from "./types";
 
 /** A part no call was made for before the time ran out. */
 const NOT_STARTED: CallFailure = {
@@ -53,11 +58,12 @@ interface AnsweredParts {
 async function answerPart(
   packet: ExplanationPacket,
   until: number,
+  isRetry: boolean,
   calls: SplitCalls,
   deps: ExplanationDeps,
 ): Promise<CallResult> {
   const { id, secrets, minCallMs, readAccess } = calls;
-  const sent = await calls.ask(packet.packet, until);
+  const sent = await calls.ask(packet.packet, until, isRetry);
   if (!sent.ok) {
     const failure = failSent(sent.error);
     const stands = failure.error.final || (await readAccess());
@@ -77,7 +83,8 @@ async function answerPart(
   }
   // A refused file does not say whether the whole repository is gone.
   const isRefused = read.error === ExplanationFailureReasons.UNAVAILABLE;
-  if (isRefused && !(await readAccess())) {
+  const isLost = isRefused && !(await readAccess());
+  if (isLost) {
     return ACCESS_LOST;
   }
   return failAnswered(rejectReply(id, text, read.error, secrets, deps));
@@ -108,16 +115,22 @@ export async function answerParts(
     return { stop: true };
   }
 
-  async function ask(packet: ExplanationPacket) {
-    if (!calls.hasTime(until)) {
-      return { stop: true };
+  async function ask(packet: ExplanationPacket, isRetry: boolean) {
+    const result = await answerPart(packet, until, isRetry, calls, deps);
+    const dispatch = result.ok ? undefined : result.error.outcome.dispatch;
+    const isUnsent = dispatch === ExplanationDispatches.NOT_SENT;
+    // A retry that never went out leaves the first failure as the reason.
+    if (!isRetry || !isUnsent) {
+      results.set(packet, result);
     }
-    const result = await answerPart(packet, until, calls, deps);
-    results.set(packet, result);
     if (!result.ok && result.error.final) {
       return end(result.error);
     }
     return { stop: stopped !== undefined };
+  }
+
+  async function askFirst(packet: ExplanationPacket) {
+    return calls.hasTime(until) ? ask(packet, false) : { stop: true };
   }
 
   async function askAgain(packet: ExplanationPacket) {
@@ -129,7 +142,7 @@ export async function answerParts(
     if (claim === RetryClaims.SKIPPED) {
       return { stop: true };
     }
-    const asked = await ask(packet);
+    const asked = await ask(packet, true);
     const result = results.get(packet);
     if (result?.ok === false) {
       failedTwice += 1;
@@ -139,7 +152,7 @@ export async function answerParts(
     return asked;
   }
 
-  await runInLanes(packets, limit, ask);
+  await runInLanes(packets, limit, askFirst);
   const listFailed = () =>
     packets.filter((packet) => results.get(packet)?.ok !== true);
   await runInLanes(stopped ? [] : listFailed(), limit, askAgain);

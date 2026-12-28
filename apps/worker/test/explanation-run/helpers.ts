@@ -177,6 +177,7 @@ export interface StubbedDeps {
   readonly fetch: Mock;
   readonly readFile: Mock<ExplanationDeps["readFile"]>;
   readonly claimRetry: Mock<ExplanationDeps["claimRetry"]>;
+  readonly releaseRetry: Mock<ExplanationDeps["releaseRetry"]>;
   readonly readConcurrency: Mock<ExplanationDeps["readConcurrency"]>;
   readonly validating: Mock<ExplanationDeps["validating"]>;
   readonly settle: Mock<ExplanationDeps["settle"]>;
@@ -209,6 +210,7 @@ export function makeDeps(): StubbedDeps {
         return { ok: true, value: `export const name = "${name}";\nkeep();\n` };
       }),
     claimRetry: vi.fn<ExplanationDeps["claimRetry"]>().mockResolvedValue(true),
+    releaseRetry: vi.fn<ExplanationDeps["releaseRetry"]>().mockResolvedValue(),
     readConcurrency: vi
       .fn<ExplanationDeps["readConcurrency"]>()
       .mockResolvedValue(2),

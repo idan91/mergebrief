@@ -114,10 +114,39 @@ describe("claimWantedUnit", () => {
     const runId = await startRun("again");
     await setTestDailyCap(shared.handle, cap);
 
-    const claim = projection.claimWantedUnit({ runId, ...DAY }, () => isWanted);
+    const claim = projection.claimWantedUnit(runId, () => isWanted);
 
     expect(await claim).toBe(claimed);
     expect(await projection.countStartedRuns(DAY)).toBe(started);
+  });
+
+  it("books the unit on the day the lock is held", async () => {
+    const { projection, startRun } = await makeUnitsHarness();
+    const runId = await startRun("yesterday");
+    await moveAttemptStart(runId, BEFORE_MIDNIGHT);
+
+    expect(await projection.claimWantedUnit(runId, () => true)).toBe(true);
+
+    expect(await projection.countStartedRuns(YESTERDAY)).toBe(0);
+    expect(await projection.countStartedRuns(DAY)).toBe(2);
+  });
+});
+
+describe("releaseUnit", () => {
+  it("gives back one unit and leaves the others", async () => {
+    const { projection, startRun } = await makeUnitsHarness();
+    const runId = await startRun("again");
+    await projection.claimWantedUnit(runId, () => true);
+
+    expect((await projection.releaseUnit(runId)).ok).toBe(true);
+
+    expect(await projection.countStartedRuns(DAY)).toBe(1);
+  });
+
+  it("answers claim-lost for a run id no attempt row holds", async () => {
+    const { projection } = await makeUnitsHarness();
+    const released = await projection.releaseUnit(STALE_RUN_ID);
+    expect(!released.ok && released.error.code).toBe("claim-lost");
   });
 });
 

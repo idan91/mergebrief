@@ -12,9 +12,9 @@ import type { ExplanationAnswer } from "types/explanation";
 import type { Mutable } from "types/utils";
 import { rejectReply } from "../reject-reply";
 import { ExplanationRetryCauses, type ExplanationDeps } from "../types";
-import { claimAgain, RetryClaims } from "./claim-again";
+import { claimAgain } from "./claim-again";
 import { failAnswered, failSent, guardAnswer } from "./fail-call";
-import type { CallResult, SplitCalls } from "./types";
+import { RetryClaims, type CallResult, type SplitCalls } from "./types";
 
 interface PartsToJoin extends Pick<
   ExplanationPackets,
@@ -46,8 +46,8 @@ export async function joinParts(
     return failAnswered(ExplanationFailureReasons.LIMIT_EXCEEDED);
   }
 
-  async function ask(): Promise<CallResult> {
-    const sent = await calls.ask(packet, until);
+  async function ask(isRetry: boolean): Promise<CallResult> {
+    const sent = await calls.ask(packet, until, isRetry);
     if (!sent.ok) {
       return failSent(sent.error);
     }
@@ -68,11 +68,11 @@ export async function joinParts(
       : failAnswered(rejectReply(id, reply, joined.error, secrets, deps));
   }
 
-  const first = await ask();
+  const first = await ask(false);
   if (first.ok || first.error.final) {
     return first;
   }
   const cause = ExplanationRetryCauses.JOIN;
   const claim = await claimAgain(cause, until, calls, deps);
-  return claim === RetryClaims.CLAIMED ? ask() : first;
+  return claim === RetryClaims.CLAIMED ? ask(true) : first;
 }

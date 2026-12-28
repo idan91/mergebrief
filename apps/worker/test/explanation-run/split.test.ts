@@ -20,6 +20,8 @@ import {
 const JOIN = "join";
 /** The wait ends inside the time, with too little of it left for a call. */
 const LATE = { timeoutMs: 1_000, waitMs: 930 };
+/** The parts of a `LATE` run have no time left, and the call that joins them has. */
+const PARTS_OVER_MS = 800;
 
 function makePart(number: number): ExplanationPacket {
   const built = buildPacket(`Part ${number}`);
@@ -480,6 +482,48 @@ describe("the time an explanation in parts has", () => {
     await runExplanation(ID, deps);
 
     expect(wanted).toEqual([true, false]);
+  });
+
+  it("counts no run while another access check is still open", async () => {
+    const { deps } = openSplit(2, { 1: [misquote], 2: [misquote] });
+    const slow = Promise.withResolvers<typeof granted>();
+    endAccess(deps, 4, async () => granted);
+    deps.checkAccess.mockReturnValueOnce(slow.promise);
+
+    const run = runExplanation(ID, deps);
+    await sleep(100);
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    slow.resolve(granted);
+    await run;
+
+    expect(deps.claimRetry).toHaveBeenCalledTimes(2);
+    expect(deps.releaseRetry).not.toHaveBeenCalled();
+  });
+
+  it("gives back a run counted too late for its call", async () => {
+    const { deps, asked } = openSplit(2, { 1: [misquote] }, LATE.timeoutMs);
+    deps.claimRetry.mockImplementation(async () => {
+      await sleep(PARTS_OVER_MS);
+      return true;
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(asked.filter((target) => target === 1)).toHaveLength(1);
+    expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
+  });
+
+  it("gives back a run whose count came in after the time was up", async () => {
+    const { deps } = openSplit(2, { 1: [misquote] }, 300);
+    deps.claimRetry.mockImplementation(async () => {
+      await sleep(400);
+      return true;
+    });
+
+    await runExplanation(ID, deps);
+    await sleep(200);
+
+    expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
   });
 
   it("wants no run counted once it is stopped", async () => {

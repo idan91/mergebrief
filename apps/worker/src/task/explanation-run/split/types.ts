@@ -2,7 +2,7 @@ import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { sendExplanationAttempt } from "generators/explanation";
 import type { ExplanationInputs } from "persistence";
 import type { ExplanationAnswer } from "types/explanation";
-import type { Result } from "types/utils";
+import type { Result, ValueOf } from "types/utils";
 import type { OutputSecret } from "../../generate/logic/output-secret";
 import type { ExplanationRunFailure, ExplanationSend } from "../types";
 
@@ -20,15 +20,32 @@ export interface SplitRun extends Omit<ExplanationPackets, "isSplit"> {
   readonly deadline: number;
 }
 
+export const RetryClaims = {
+  CLAIMED: "claimed",
+  /** No time or no run is left for it, or the pull request moved on. */
+  SKIPPED: "skipped",
+  /** The repository may no longer be read, so no call at all may go out. */
+  DENIED: "denied",
+} as const;
+export type RetryClaim = ValueOf<typeof RetryClaims>;
+
 /** What every call of one explanation in parts shares. */
 export interface SplitCalls extends Pick<
   SplitRun,
   "id" | "runId" | "inputs" | "request" | "secrets"
 > {
-  /** Sends one packet, which has until `until` to answer, and counts its usage. With too little time left it sends nothing. */
-  ask(packet: string, until: number): ReturnType<ExplanationSend>;
+  /** Sends one packet, which has until `until` to answer, and counts its usage. With too little time left it sends nothing, and gives back the run a retry was counted for. */
+  ask(
+    packet: string,
+    until: number,
+    isRetry: boolean,
+  ): ReturnType<ExplanationSend>;
+  /** Gives back the run counted for a retry that was not sent. When that fails, the run stays counted. */
+  readonly releaseRetry: () => Promise<void>;
   /** Nothing unless the repository may still be read. A check that fails or does not end in time counts as a no. */
   readonly readAccess: () => Promise<{ readonly current: boolean } | undefined>;
+  /** Ends with every access check that is under way. False once one found the access gone. */
+  readonly waitForAccess: () => Promise<boolean>;
   /** What the work gives, or nothing once the time is up or the run is stopped. */
   readonly settleInTime: <Value>(
     work: Promise<Value>,

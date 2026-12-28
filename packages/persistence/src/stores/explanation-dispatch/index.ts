@@ -24,7 +24,7 @@ import {
   lockPolicy,
   stillAuthorized,
 } from "./access";
-import { readChargeDay, type ChargeDay } from "./charge-day";
+import { readChargeDay, type ChargeDay } from "../charge-day";
 import {
   ExplanationDispatchRefusals,
   type ExplanationDispatchResult,

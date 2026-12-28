@@ -35,6 +35,8 @@ export interface ExplanationDeps {
     runId: string,
     retry: ExplanationRetry,
   ): Promise<boolean>;
+  /** Give back the run counted for a second call that was never sent. */
+  releaseRetry(id: string, runId: string): Promise<void>;
   /** How many parts of one explanation may be asked about at once. */
   readConcurrency(): Promise<number>;
   validating(id: string, runId: string): Promise<boolean>;

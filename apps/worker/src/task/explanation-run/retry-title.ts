@@ -79,7 +79,8 @@ async function checkTitle(
   const { titleChanges } = packet;
   const parsed = parseExplanationAnswer(text);
   const isSplit = inputs.parts !== undefined;
-  if (!parsed.ok || isSplit || !titleChanges.length) {
+  const isUnchecked = !parsed.ok || isSplit || !titleChanges.length;
+  if (isUnchecked) {
     return { missed: false };
   }
   if (missesTitle(parsed.value, titleChanges)) {

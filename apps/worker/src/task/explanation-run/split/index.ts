@@ -74,6 +74,20 @@ function openCalls(
     }
     return !isAccessLost;
   }
+  async function sendInTime(packet: string, until: number) {
+    if (!(await waitForAccess())) {
+      return { ok: false, error: HELD_BACK } as const;
+    }
+    const leftMs = until - Date.now();
+    if (leftMs < minCallMs) {
+      return { ok: false, error: TOO_LATE } as const;
+    }
+    const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
+    return send({ ...request, packet, timeoutMs });
+  }
+  async function releaseRetry() {
+    await deps.releaseRetry(id, runId).catch(() => undefined);
+  }
   const calls: SplitCalls = {
     id,
     runId,
@@ -83,6 +97,8 @@ function openCalls(
     minCallMs,
     hasTime,
     settleInTime,
+    waitForAccess,
+    releaseRetry,
     stop: () => stop.abort(),
     async readAccess() {
       const check = checkAccess();
@@ -92,21 +108,15 @@ function openCalls(
       checks.delete(check);
       return access;
     },
-    async ask(packet, until) {
-      if (!(await waitForAccess())) {
-        return { ok: false, error: HELD_BACK };
-      }
-      const leftMs = until - Date.now();
-      if (leftMs < minCallMs) {
-        return { ok: false, error: TOO_LATE };
-      }
-      const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
-      const sent = await send({ ...request, packet, timeoutMs });
+    async ask(packet, until, isRetry) {
+      const sent = await sendInTime(packet, until);
       const { usage } = sent.ok ? sent.value : sent.error;
       const isSent =
         sent.ok || sent.error.dispatch !== ExplanationDispatches.NOT_SENT;
       if (isSent) {
         usages.push(usage);
+      } else if (isRetry) {
+        await releaseRetry();
       }
       return sent;
     },
