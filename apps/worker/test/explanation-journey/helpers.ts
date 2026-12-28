@@ -36,6 +36,7 @@ import {
   createTenantRepository,
   ensureAppSchema,
   GenerationKinds,
+  ExplanationOrigins,
   prepareExplanation,
   utcDayBounds,
   type ChargeRunOutcome,
@@ -395,7 +396,10 @@ export async function seedJourney(
         }
       : { ...policy, route },
   );
-  const target = await seedTarget(handle);
+  const target = {
+    ...(await seedTarget(handle)),
+    origin: ExplanationOrigins.REVIEWER,
+  };
   const { caller, connections } = await seedAccess(handle, local);
   const reader = makeReader(added);
   const prepared = await prepareExplanation(handle, target, reader, routes);

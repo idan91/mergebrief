@@ -128,6 +128,16 @@ it("queues one attempt that names no reviewer, grant or credential", async () =>
   expect(JSON.stringify(stored)).not.toMatch(/grantId|credential|reviewer/);
 });
 
+it("refuses an automatic explanation when the pull request has merged", async () => {
+  const { queue } = await openAutomatic();
+  await shared.harness.raw(
+    "update pull_request set state='merged', closed_at=now()",
+  );
+  expect(await queue()).toEqual({ ok: false, error: "stale" });
+  expect(await readAttempts()).toEqual([]);
+  expect(await countCharges()).toBe(0);
+});
+
 it("charges one run for an attempt no session stands behind", async () => {
   const { row } = await openQueued();
   await shared.harness.raw("delete from auth_session");

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { FAILURE_DUMP_SUFFIX } from "generators";
 import {
   createConnectionStore,
+  createTenantRepository,
   dispatchExplanation,
   readExplanationJob,
 } from "persistence";
@@ -18,6 +19,8 @@ import { ExplanationAttemptStates } from "types/explanation";
 import { expect, it } from "vitest";
 
 import { openJourney } from "./helpers";
+import { ctx, PR_REF } from "../generate/helpers";
+import { PrStates } from "types/pull-requests";
 
 const url = readTestPostgresUrl(process.env);
 
@@ -43,6 +46,39 @@ function expectExplanationBody(body: unknown, inputTokens: number) {
     ),
   });
 }
+
+it.skipIf(!url)(
+  "finishes a reviewer request when the quoted revision merges before dispatch",
+  async () => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    const reader = await journey.openReader();
+    if (!reader) {
+      throw new Error("Missing reader");
+    }
+    const closedAt = new Date();
+    const repo = createTenantRepository(journey.handle, ctx);
+    await repo.pullRequests.upsert({
+      repoId: pull.repoId,
+      prNumber: PR_REF.prNumber,
+      state: PrStates.MERGED,
+      closedAt,
+    });
+    journey.authorize.mockResolvedValue({
+      ...reader,
+      fetchPullRequest: async () => ({
+        ok: true,
+        value: { ...pull, state: PrStates.CLOSED, merged: true, closedAt },
+      }),
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(await journey.readAnswers()).toMatchObject([
+      { packetDigest: journey.inputs.packetDigest },
+    ]);
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
 
 it.skipIf(!url)(
   "joins concurrent requests and reuses the answer after one Graphile delivery",

@@ -46,7 +46,7 @@ import {
 } from "../reviewer-github";
 import { CTX, REPO_ID, REVIEWER, seedBrief } from "../session/fixtures";
 import { registerSharedPglite } from "../shared-pglite";
-import { AccessLevels } from "types/access-levels";
+import { AccessLevels, PrStates, type PrState } from "types";
 import { seedApiToken, seedSignIn } from "../sign-in";
 
 const harness = registerSharedPglite();
@@ -273,7 +273,10 @@ it("keeps a pushed revision in history with its exact evidence", async () => {
   });
 });
 
-async function openVerified(subscription = false) {
+async function openVerified({
+  subscription = false,
+  state = PrStates.OPEN,
+}: { subscription?: boolean; state?: PrState } = {}) {
   const opened = await openExplanation(undefined, {
     providers: Object.values(Providers),
   });
@@ -297,6 +300,9 @@ async function openVerified(subscription = false) {
     ...facts,
     info: {
       ...makeFakePullRequestInfo(facts),
+      state: state === PrStates.OPEN ? PrStates.OPEN : PrStates.CLOSED,
+      merged: state === PrStates.MERGED,
+      closedAt: state === PrStates.OPEN ? null : new Date(),
       baseSha,
       headSha,
       additions: 1,
@@ -320,6 +326,52 @@ index 1111111..2222222 100644
   return opened;
 }
 
+it("lets a reviewer confirm an explanation after merge", async () => {
+  const { get, post } = await openVerified({ state: PrStates.MERGED });
+  await harness.raw(
+    "update pull_request set state='merged', closed_at=now()",
+    [],
+  );
+  const view = await get();
+  expect(await view.json()).toMatchObject({ canRequest: true });
+  const quoteId = await getEstimate(get);
+  const confirmed = await post({ quoteId });
+  expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
+});
+
+it("refuses an unmerged closure even before the webhook arrives", async () => {
+  const { get, fake } = await openVerified({ state: PrStates.CLOSED });
+  const quote = await get("/estimate");
+  expect(await quote.json()).toMatchObject({ available: false });
+  expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+});
+
+it("keeps the action hidden on a pull request closed without merging", async () => {
+  const { get, post } = await openVerified({ state: PrStates.CLOSED });
+  await harness.raw(
+    "update pull_request set state='closed', closed_at=now()",
+    [],
+  );
+  const view = await get();
+  expect(await view.json()).toMatchObject({ canRequest: false });
+  expect((await post({ quoteId })).status).toBe(403);
+});
+
+it("keeps a merged revision with a mismatched head historical", async () => {
+  const { get, fake } = await openVerified({ state: PrStates.MERGED });
+  await pushRevision(harness.handle);
+  await harness.raw(
+    "update pull_request set state='merged', closed_at=now()",
+    [],
+  );
+  expect(await (await get()).json()).toMatchObject({ canRequest: false });
+  expect(await (await get("/estimate")).json()).toMatchObject({
+    available: false,
+    reason: "stale",
+  });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(0);
+});
+
 it("quotes a checked comparison without queuing a run or revealing source", async () => {
   const { get, fake } = await openVerified();
   const response = await get("/estimate");
@@ -338,7 +390,7 @@ it("quotes a checked comparison without queuing a run or revealing source", asyn
 });
 
 it("quotes a host subscription without an API key", async () => {
-  const { get, post } = await openVerified(true);
+  const { get, post } = await openVerified({ subscription: true });
   const response = await get("/estimate");
   const estimate = await response.json();
   expect(estimate).toMatchObject({

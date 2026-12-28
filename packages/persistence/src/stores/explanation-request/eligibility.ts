@@ -144,8 +144,12 @@ export async function checkRequest(
   const head =
     parent.headSha ??
     (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha;
+  const mergedRequest =
+    parent.state === PrStates.MERGED &&
+    caller.origin === ExplanationOrigins.REVIEWER;
+  const eligible = parent.state === PrStates.OPEN || mergedRequest;
   const stale =
-    parent.state !== PrStates.OPEN ||
+    !eligible ||
     parent.unreachable !== null ||
     head !== inputs.headSha ||
     (parent.baseSha !== null && parent.baseSha !== inputs.baseSha);

@@ -3,6 +3,7 @@ import { countExplanationRuns } from "brief-core/explanation-policy";
 import type { ExplanationEstimateResponse } from "contract";
 import {
   createExplanationRequests,
+  ExplanationOrigins,
   prepareExplanation,
   type AppDatabase,
   type ExplanationRoute,
@@ -66,6 +67,7 @@ async function prepare(
     {
       ...target,
       ctx: access.rowScope,
+      origin: ExplanationOrigins.REVIEWER,
       repoId: access.repoId,
       prNumber: access.prNumber,
       baseSha: span.base,

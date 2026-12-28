@@ -125,6 +125,7 @@ const ROOT_EXPORTS = [
   "listRetentionSeeds",
   "loadConfig",
   "markExplanationValidating",
+  "matchesExplanationRevision",
   "migrateApp",
   "openConnectionSecret",
   "openFallbackTokenFor",
