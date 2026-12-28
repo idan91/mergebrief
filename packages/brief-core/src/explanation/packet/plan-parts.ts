@@ -76,7 +76,9 @@ export function planParts<File extends PartFile>(
 ): readonly PlannedPart<File>[] {
   const fits = (part: readonly GroupedFile<File>[]) => {
     const tokens = part.reduce((total, { file }) => total + file.tokens, 0);
-    return tokens <= capacity && listPlaces(part).length <= MAX_PART_GROUPS;
+    const places = listPlaces(part);
+    const fitsPart = tokens <= capacity && places.length <= MAX_PART_GROUPS;
+    return fitsPart;
   };
   const grouped = groupFiles(files, groups);
   const byHome = groupBy(grouped, ({ file, groups: [home] }) =>

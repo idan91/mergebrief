@@ -8,7 +8,7 @@ import {
   type PatchReading,
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
-import { planParts } from "./plan-parts";
+import { planParts, type PlannedPart } from "./plan-parts";
 import {
   describeCoverage,
   describePart,
@@ -54,10 +54,10 @@ interface ReadPart {
   readonly reading: PatchReading;
 }
 
-function readPart(
-  files: readonly ShownFile[],
-  groups: readonly RequestGroup[],
-): ReadPart | undefined {
+function readPart({
+  files,
+  groups,
+}: PlannedPart<ShownFile>): ReadPart | undefined {
   const patches = files.flatMap((file) => file.patches);
   const cuts = patches.flatMap(({ cut }, index) =>
     cut ? [[index, cut] as const] : [],
@@ -67,20 +67,23 @@ function readPart(
   return reading && { groups, reading };
 }
 
-/** Whether one file fits in a part of its own, beside the groups that part lists. */
-function fitsAlone(
+/** Whether one packet holds these files beside the groups they list, measured on the packet itself. */
+function fitsOnePacket(
   input: ExplanationPacketInput,
-  file: ShownFile,
-  groups: readonly RequestGroup[],
+  planned: PlannedPart<ShownFile>,
   meter: ExplanationInputMeter,
   maxTokens: number,
 ): boolean {
-  const part = readPart([file], groups);
+  const patches = planned.files.flatMap((file) => file.patches);
+  const chars = patches.reduce((sum, { text }) => sum + text.length, 0);
+  const part =
+    chars <= maxTokens * CHARS_PER_TOKEN ? readPart(planned) : undefined;
   if (!part) {
     return false;
   }
+  const { groups, reading } = part;
   const place = { number: PARTS, total: PARTS };
-  const built = renderPacket({ ...input, groups }, part.reading, meter, place);
+  const built = renderPacket({ ...input, groups }, reading, meter, place);
   return built.ok && built.value.inputTokens <= maxTokens;
 }
 
@@ -106,20 +109,19 @@ async function readParts(
     meter,
     capacity,
     groups,
-    fitsAlone: (file, own) => fitsAlone(input, file, own, meter, maxTokens),
+    fitsAlone: (file, own) =>
+      fitsOnePacket(input, { files: [file], groups: own }, meter, maxTokens),
   });
   if (!files.ok) {
     return files;
   }
 
-  const total = files.value.reduce((sum, { tokens }) => sum + tokens, 0);
-  const plan =
-    total <= capacity
-      ? [{ files: files.value, groups }]
-      : planParts(files.value, groups, capacity);
-  const parts = plan
-    .map((part) => readPart(part.files, part.groups))
-    .filter((part) => part !== undefined);
+  // Without the files too large to read, the rest can fit in one packet after all.
+  const whole = { files: files.value, groups };
+  const plan = fitsOnePacket(input, whole, meter, maxTokens)
+    ? [whole]
+    : planParts(files.value, groups, capacity);
+  const parts = plan.map(readPart).filter((part) => part !== undefined);
   const readings = parts.map(({ reading }) => reading);
   return matchesTotals(readings, input)
     ? { ok: true, value: parts }

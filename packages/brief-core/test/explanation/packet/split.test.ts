@@ -174,6 +174,17 @@ describe("buildExplanationPackets", () => {
     expect(packets.flatMap(({ shortened }) => shortened)).toEqual([]);
   });
 
+  it("sends one packet when the rest fits without a file too large to read", async () => {
+    const files = [
+      writeFile("a.ts", 240),
+      writeFile("b.ts", 240),
+      writeFile("large.ts", 900),
+    ];
+    const { packets, isSplit } = await buildPackets(makeInput(files));
+    expect(packets.map(({ shortened }) => shortened)).toEqual([["large.ts"]]);
+    expect(isSplit).toBe(true);
+  });
+
   it("reports the files of a part with nothing to quote", async () => {
     const moves = Array.from({ length: 450 }, (_, index) =>
       writeMove(`${index}.ts`),
