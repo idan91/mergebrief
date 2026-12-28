@@ -15,7 +15,7 @@ type RetryClaim = ValueOf<typeof RetryClaims>;
 export async function claimAgain(
   cause: ExplanationRetryCause,
   until: number,
-  { id, runId, minCallMs, readAccess }: SplitCalls,
+  { id, runId, minCallMs, readAccess, settleInTime }: SplitCalls,
   deps: ExplanationDeps,
 ): Promise<RetryClaim> {
   const access = await readAccess();
@@ -28,7 +28,7 @@ export async function claimAgain(
     return RetryClaims.SKIPPED;
   }
   try {
-    const claimed = await deps.claimRetry(id, runId, cause);
+    const claimed = await settleInTime(deps.claimRetry(id, runId, cause));
     return claimed ? RetryClaims.CLAIMED : RetryClaims.SKIPPED;
   } catch {
     return RetryClaims.SKIPPED;

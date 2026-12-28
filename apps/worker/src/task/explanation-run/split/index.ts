@@ -3,6 +3,7 @@ import { EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import {
   ExplanationDispatches,
   ExplanationFailureReasons,
+  type ExplanationFailure,
   type ExplanationUsage,
 } from "generators/explanation";
 import { addUsage } from "../add-usage";
@@ -21,38 +22,50 @@ const UNAVAILABLE: ExplanationRunFailure = {
   reason: ExplanationFailureReasons.UNAVAILABLE,
 };
 
-interface SplitTiming {
+const NOT_SENT: ExplanationFailure = {
+  dispatch: ExplanationDispatches.NOT_SENT,
+  reason: ExplanationFailureReasons.TIMEOUT,
+};
+
+interface SplitExplanationTiming {
   readonly totalMs: number;
-  /** Aborts when no access check may be waited for any longer. */
+  /** Aborts when nothing may be waited for any longer. */
   readonly signal: AbortSignal;
 }
 
 function openCalls(
   { id, runId, inputs, request, secrets, send }: SplitRun,
-  { totalMs, signal }: SplitTiming,
+  { totalMs, signal }: SplitExplanationTiming,
   stop: AbortController,
   deps: ExplanationDeps,
 ) {
   const usages: (ExplanationUsage | undefined)[] = [];
+  const minCallMs = Math.floor(totalMs * SplitShares.MIN_CALL);
+  function settleInTime<Value>(work: Promise<Value>) {
+    return Promise.race([work, aborted(signal, deps).then(() => undefined)]);
+  }
   const calls: SplitCalls = {
     id,
     runId,
     inputs,
     request,
     secrets,
-    minCallMs: Math.floor(totalMs * SplitShares.MIN_CALL),
+    minCallMs,
+    settleInTime,
     stop: () => stop.abort(),
     async readAccess() {
       try {
-        const checked = deps.checkAccess(id, inputs);
-        const access = await Promise.race([checked, aborted(signal, deps)]);
+        const access = await settleInTime(deps.checkAccess(id, inputs));
         return access?.ok && !signal.aborted ? access.value : undefined;
       } catch {
         return undefined;
       }
     },
     async ask(packet, until) {
-      const leftMs = Math.max(until - Date.now(), 1);
+      const leftMs = until - Date.now();
+      if (leftMs < minCallMs) {
+        return { ok: false, error: NOT_SENT };
+      }
       const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
       const sent = await send({ ...request, packet, timeoutMs });
       const { usage } = sent.ok ? sent.value : sent.error;
@@ -94,7 +107,7 @@ async function runCalls(
     return joined.error.outcome;
   }
 
-  if (!(await deps.validating(id, runId))) {
+  if (!(await calls.settleInTime(deps.validating(id, runId)))) {
     return UNAVAILABLE;
   }
   const access = await calls.readAccess();

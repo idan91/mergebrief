@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { digestPackets, JOIN_PROMPT } from "brief-core/explanation-join";
 import type { ExplanationPacket } from "brief-core/explanation-packet";
 import { describe, expect, it } from "vitest";
@@ -17,11 +18,14 @@ import {
 } from "./helpers";
 
 const JOIN = "join";
+/** The wait ends inside the time, with too little of it left for a call. */
+const LATE = { timeoutMs: 1_000, waitMs: 930 };
 
 function makePart(number: number): ExplanationPacket {
   const built = buildPacket(`Part ${number}`);
   const files = [`${number}.ts`];
-  return { ...built, covers: { groups: [`Group ${number}`], files } };
+  const group = { title: `Group ${number}`, summary: "", files };
+  return { ...built, covers: { groups: [group], files } };
 }
 
 /** The part a request asks about, or the call that joins them. */
@@ -328,6 +332,23 @@ describe("a stop in the middle of the parts", () => {
     },
   );
 
+  it.each([
+    ["is refused", refuse],
+    ["gets no reply", async () => Promise.reject(new Error("reset"))],
+  ])(
+    "sends nothing more when a call %s and access is lost",
+    async (_, fail) => {
+      const { deps, asked } = openSplit(3, { 1: [fail] });
+      deps.readConcurrency.mockResolvedValue(1);
+      endAccess(deps, 1, deny);
+
+      await runExplanation(ID, deps);
+
+      expect(asked).toEqual([1]);
+      expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+    },
+  );
+
   it("asks nothing more once access is lost before a retry", async () => {
     const { deps, asked } = openSplit(3, { 2: [misquote] });
     deps.readConcurrency.mockResolvedValue(1);
@@ -349,6 +370,19 @@ describe("a stop in the middle of the parts", () => {
 
     expect(asked).toEqual([1, 2]);
     expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("joins nothing when the check before it ends too late", async () => {
+    const { deps, asked } = openSplit(2, {}, LATE.timeoutMs);
+    endAccess(deps, 3, async () => {
+      await sleep(LATE.waitMs);
+      return granted;
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2]);
+    expect(readSettled(deps)).toMatchObject({ reason: "timeout" });
   });
 
   it("does not wait past its time for the last access check", async () => {
@@ -410,6 +444,20 @@ describe("the call that joins the parts", () => {
     });
   });
 
+  it.each([
+    ["comes too late", () => sleep(LATE.waitMs, true), "timeout"],
+    ["never comes", () => new Promise<boolean>(() => undefined), "no-json"],
+  ])("is not made again when the run for it %s", async (_, claim, reason) => {
+    const { timeoutMs } = LATE;
+    const { deps, asked } = openSplit(2, { join: [refuseJson] }, timeoutMs);
+    deps.claimRetry.mockImplementation(claim);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, JOIN]);
+    expect(readSettled(deps)).toMatchObject({ reason });
+  });
+
   it("ends the explanation when it fails twice", async () => {
     const { deps } = openSplit(2, { join: [refuseJson] });
 
@@ -426,7 +474,8 @@ describe("the call that joins the parts", () => {
 
 it("names what one call could not show", async () => {
   const deps = makeDeps();
-  const unread = [{ groups: ["Icons"], files: [] }];
+  const icons = { title: "Icons", summary: "" };
+  const unread = [{ groups: [icons], files: [] }];
   deps.reprepare.mockResolvedValue(makePrepared({ unread }));
 
   await runExplanation(ID, deps);

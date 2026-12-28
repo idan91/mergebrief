@@ -1,5 +1,9 @@
 import { JOIN_PROMPT } from "brief-core/explanation-join";
-import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import {
+  EXPLANATION_INPUT_TOKENS,
+  ExplanationModes,
+  SPLIT_EXPLANATION_TIMEOUT_MS,
+} from "brief-core/explanation-policy";
 import { QueueTasks } from "types/jobs";
 import { expect, it } from "vitest";
 import { z } from "zod/v4";
@@ -23,8 +27,8 @@ function makeLargeFile(name: string): AddedFile {
 
 const added = ["booking", "refund"].map(makeLargeFile);
 
-function openLargeJourney() {
-  return openJourney(url, undefined, false, added);
+function openLargeJourney(files: readonly AddedFile[] = added) {
+  return openJourney(url, undefined, false, files);
 }
 
 function makeCount(tokens: number) {
@@ -94,6 +98,38 @@ it.skipIf(!url)(
     await request();
     expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await drain()).toEqual([id]);
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
+  "leaves one that names a file unread to a worker that can",
+  async () => {
+    const [first, second] = added;
+    const lines = [...(first?.lines ?? []), ...(second?.lines ?? [])];
+    const journey = await openLargeJourney([{ path: "src/huge.ts", lines }]);
+    expect(journey.inputs.parts).toBe(1);
+    const { id } = await journey.request();
+
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.drain()).toEqual([id]);
+
+    expect(await journey.countCharges()).toBe(1);
+    const [stored] = await journey.readAnswers();
+    expect(stored).toMatchObject({
+      answer: { shortened: expect.arrayContaining(["src/huge.ts"]) },
+    });
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
+  "asks for the longer limit when it comes with its brief",
+  async () => {
+    const journey = await openLargeJourney();
+    await journey.setMode(ExplanationModes.AUTOMATIC);
+    const { extendTo } = await journey.explainNow();
+    expect(extendTo.mock.calls).toEqual([[SPLIT_EXPLANATION_TIMEOUT_MS]]);
   },
   TIMEOUT_MS,
 );

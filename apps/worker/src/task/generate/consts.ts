@@ -1,4 +1,4 @@
-import { SPLIT_EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
+import { EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import type { ExplanationTimes } from "./types";
 
 // The worker's own `audit_log.operation` token: the job runs off the request
@@ -29,7 +29,7 @@ export const ENTRY_SYNC_DELAY_SECONDS = 30;
 
 export const EXPLANATION_TIMES: ExplanationTimes = {
   waitMs: 90_000,
-  limitMs: SPLIT_EXPLANATION_TIMEOUT_MS,
+  limitMs: EXPLANATION_TIMEOUT_MS,
   stopGraceMs: 5_000,
 };
 

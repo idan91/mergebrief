@@ -260,7 +260,7 @@ export async function prepareExplanation(
   if (!built.ok) {
     return built;
   }
-  const { packets } = built.value;
+  const { packets, isSplit } = built.value;
   const inputTokens = packets.reduce((sum, part) => sum + part.inputTokens, 0);
   const quote = quoteExplanation(policy, inputTokens, packets.length);
   if (!quote.ok) {
@@ -293,7 +293,7 @@ export async function prepareExplanation(
   if (connection) {
     inputs.connectionId = connection.id;
   }
-  if (packets.length > 1) {
+  if (isSplit) {
     inputs.parts = packets.length;
   }
   return {

@@ -162,6 +162,7 @@ export function makePrepared(changes: Partial<Prepared> = {}): PreparedResult {
     unread: [],
     requestText: "",
     estimatedTokens: packet.inputTokens,
+    isSplit: false,
   };
   return { ok: true, value: { inputs, ...whole, ...changes } };
 }

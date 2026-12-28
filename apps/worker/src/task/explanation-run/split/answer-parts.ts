@@ -53,7 +53,9 @@ async function answerPart(
   const { id, secrets, minCallMs, readAccess } = calls;
   const sent = await calls.ask(packet.packet, until);
   if (!sent.ok) {
-    return failSent(sent.error);
+    const failure = failSent(sent.error);
+    const isOver = failure.error.final;
+    return isOver || (await readAccess()) ? failure : ACCESS_LOST;
   }
   if (!(await readAccess())) {
     return ACCESS_LOST;
@@ -98,7 +100,8 @@ export async function answerParts(
   }
 
   async function ask(packet: ExplanationPacket) {
-    if (until - Date.now() < calls.minCallMs) {
+    const isTooLate = until - Date.now() < calls.minCallMs;
+    if (isTooLate) {
       return { stop: true };
     }
     const result = await answerPart(packet, until, calls, deps);

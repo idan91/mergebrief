@@ -8,7 +8,7 @@ import type { ExplanationRunFailure, ExplanationSend } from "../types";
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
 
-export interface SplitRun extends ExplanationPackets {
+export interface SplitRun extends Omit<ExplanationPackets, "isSplit"> {
   readonly id: string;
   readonly runId: string;
   readonly inputs: ExplanationInputs;
@@ -25,10 +25,14 @@ export interface SplitCalls extends Pick<
   SplitRun,
   "id" | "runId" | "inputs" | "request" | "secrets"
 > {
-  /** Sends one packet, which has until `until` to answer, and counts its usage. */
+  /** Sends one packet, which has until `until` to answer, and counts its usage. With too little time left it sends nothing. */
   ask(packet: string, until: number): ReturnType<ExplanationSend>;
   /** Nothing unless the repository may still be read. A check that fails or does not end in time counts as a no. */
   readonly readAccess: () => Promise<{ readonly current: boolean } | undefined>;
+  /** What the work gives, or nothing once the time is up or the run is stopped. */
+  readonly settleInTime: <Value>(
+    work: Promise<Value>,
+  ) => Promise<Value | undefined>;
   /** Ends every call still out. */
   stop(): void;
   /** The least time a call is worth starting with. */
