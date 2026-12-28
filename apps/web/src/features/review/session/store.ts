@@ -21,7 +21,7 @@ import { createSessionLedger } from "./ledger";
 import type { SessionCarriedFrom, SessionDraftComment } from "./serverState";
 import { DispositionKinds } from "./types";
 import type { SessionWriteGateway } from "./writeGateway";
-import type { SessionWriteResult } from "./writes";
+import type { SessionWriteFailure, SessionWriteResult } from "./writes";
 
 /**
  * @description Session/domain state of the Review Session, the shared, persisted half.
@@ -111,6 +111,7 @@ export interface ReviewSessionActions {
   setOutcome: (outcome: ReviewOutcome) => void;
   /** Drops the pending failure copy once the screen has announced it. */
   clearWriteError: () => void;
+  reportWriteFailure: (failure: SessionWriteFailure) => void;
   /**
    * Counts a publish (post-now, Submit) as a session write until `write`
    * settles, its local bookkeeping included, so no read that began before
@@ -267,11 +268,7 @@ export function createReviewSessionStore(
           return result;
         }
         revert();
-        set(
-          result.failure.frozen
-            ? { frozen: true, writeError: result.failure.copy }
-            : { writeError: result.failure.copy },
-        );
+        get().actions.reportWriteFailure(result.failure);
         return result;
       });
     }
@@ -417,11 +414,7 @@ export function createReviewSessionStore(
           return ledger.trackWrite(async () => {
             const created = await gateway.createComment(comment);
             if (!created.ok) {
-              set(
-                created.failure.frozen
-                  ? { frozen: true, writeError: created.failure.copy }
-                  : { writeError: created.failure.copy },
-              );
+              get().actions.reportWriteFailure(created.failure);
               return false;
             }
             set((state) => ({
@@ -591,6 +584,13 @@ export function createReviewSessionStore(
                   ? { reviewOutcome: before }
                   : {},
               ),
+          );
+        },
+        reportWriteFailure(failure) {
+          set(
+            failure.frozen
+              ? { frozen: true, writeError: failure.copy }
+              : { writeError: failure.copy },
           );
         },
         clearWriteError() {

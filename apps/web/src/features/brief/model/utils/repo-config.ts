@@ -42,7 +42,7 @@ export interface RepoConfigContext {
 
 /**
  * Floor attributes, can never be de-emphasized, pinned first in every chip
- * ordering. Mirrors `repo-config`'s FLOOR_ATTRIBUTES (lockstep-tested).
+ * ordering. Mirrors `brief-core`'s FLOOR_ATTRIBUTES (lockstep-tested).
  */
 export const FLOOR_ATTRIBUTES = [
   "touches-auth",

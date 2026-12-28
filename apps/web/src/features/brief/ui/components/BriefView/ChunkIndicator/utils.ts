@@ -49,11 +49,11 @@ export function isScrolledToEnd(): boolean {
 
 /** Where the reader is, as the indicator says it. */
 export function deriveChunkPosition(input: ChunkPositionInput): ChunkPosition {
-  if (!input.pastContentStart) {
-    return { kind: ChunkPositionKinds.OVERVIEW };
-  }
   if (input.scope === "changes") {
     return { kind: ChunkPositionKinds.CHANGES };
+  }
+  if (!input.pastContentStart) {
+    return { kind: ChunkPositionKinds.OVERVIEW };
   }
 
   const index =

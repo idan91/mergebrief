@@ -40,9 +40,23 @@ export const TriggerConditionSetters = {
 } as const;
 export type TriggerConditionSetter = ValueOf<typeof TriggerConditionSetters>;
 
-/** An unmet item's kind: a condition kind, or `any` for a group of them. */
+/**
+ * An unmet item's kind when a condition's exclude list holds the push. Apart
+ * from the condition's own kind, so a reader that knows only include lists
+ * drops the item instead of asking for the very name that holds it.
+ */
+export const ExcludedConditionKinds = {
+  EXCLUDED_LABELS: "excluded-labels",
+  EXCLUDED_TITLE_KEYWORDS: "excluded-title-keywords",
+  EXCLUDED_BASE_BRANCH: "excluded-base-branch",
+  EXCLUDED_PATHS: "excluded-paths",
+} as const;
+export type ExcludedConditionKind = ValueOf<typeof ExcludedConditionKinds>;
+
+/** An unmet item's kind: a condition kind, an excluded one, or `any` for a group of them. */
 export const UnmetConditionKinds = {
   ...TriggerConditionKinds,
+  ...ExcludedConditionKinds,
   ANY: "any",
 } as const;
 export type UnmetConditionKind = ValueOf<typeof UnmetConditionKinds>;
@@ -113,6 +127,31 @@ export interface UnmetPaths extends UnmetConditionBase {
   readonly kind: typeof TriggerConditionKinds.PATHS;
   readonly paths: readonly string[];
 }
+export interface UnmetExcludedLabels extends UnmetConditionBase {
+  readonly kind: typeof ExcludedConditionKinds.EXCLUDED_LABELS;
+  /** The excluded labels the pull request carries, as configured. */
+  readonly labels: readonly string[];
+}
+export interface UnmetExcludedTitleKeywords extends UnmetConditionBase {
+  readonly kind: typeof ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS;
+  /** The excluded words the title has, as configured. */
+  readonly keywords: readonly string[];
+}
+export interface UnmetExcludedBaseBranch extends UnmetConditionBase {
+  readonly kind: typeof ExcludedConditionKinds.EXCLUDED_BASE_BRANCH;
+  /** The excluded branch the pull request targets; absent when GitHub named none. */
+  readonly base?: string;
+  /** Every excluded branch. */
+  readonly branches: readonly string[];
+}
+/** No changed file is left once the excluded ones are set aside. */
+export interface UnmetExcludedPaths extends UnmetConditionBase {
+  readonly kind: typeof ExcludedConditionKinds.EXCLUDED_PATHS;
+  /** The exclude globs. */
+  readonly paths: readonly string[];
+  /** The include globs a remaining file has to match; empty when any file will do. */
+  readonly include: readonly string[];
+}
 /** One bot; a `bots` setting naming two unmet bots stores two items. */
 export interface UnmetBot extends UnmetConditionBase {
   readonly kind: typeof TriggerConditionKinds.BOTS;
@@ -140,6 +179,10 @@ export type UnmetPlainCondition =
   | UnmetTitleKeywords
   | UnmetBaseBranches
   | UnmetPaths
+  | UnmetExcludedLabels
+  | UnmetExcludedTitleKeywords
+  | UnmetExcludedBaseBranch
+  | UnmetExcludedPaths
   | UnmetBot
   | UnmetCi;
 

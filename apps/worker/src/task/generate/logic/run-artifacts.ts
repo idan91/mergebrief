@@ -33,6 +33,7 @@ import {
   requireRunSettings,
 } from "../utils";
 import { listRunStops, traceRunStep } from "./step-span";
+import { decideExplanationWait } from "./brief-explanation";
 import {
   backfillMissingChunkLayout,
   recoverStoredBrief,
@@ -111,7 +112,9 @@ async function generateFreshBrief(
     decision.runId,
     gitAttributesRead,
   );
+  const opensInMs = await decideExplanationWait(context);
   const generated = await writeFreshBriefOverParts(payload, multiCall, {
+    opensInMs,
     fullRegeneration: settings.fullRegeneration,
     anchorGenerator: settings.generator,
     effort: settings.effort,

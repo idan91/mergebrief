@@ -188,6 +188,7 @@ function PrBriefBodyState({
           key={`${repoId}/${String(prNumber)}`}
           clearDiffParam={address.clearDiffParam}
           diffSearch={searchParams.diff}
+          explainsEveryBrief={meta.explainsEveryBrief}
           parts={state.parts}
           phase={state.phase}
           prNumber={prNumber}

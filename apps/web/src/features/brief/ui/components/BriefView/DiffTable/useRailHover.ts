@@ -9,6 +9,16 @@ export interface RailHover extends RailTarget {
   key: number;
 }
 
+export interface RailHoverState {
+  readonly railHover: RailHover | null;
+  readonly descriptionId: string;
+  readonly handleRailEnter: (target: RailTarget, el: HTMLElement) => void;
+  readonly handleRailLeave: (
+    el: HTMLElement,
+    reason?: OpenChangeReason,
+  ) => void;
+}
+
 /**
  * The revision rail's hovered run and the cell it belongs to. Mouse-leave is
  * owned by the callout's hover system (safePolygon), so the pointer can
@@ -16,7 +26,7 @@ export interface RailHover extends RailTarget {
  * a close names its anchor because the previous cell's leave lands after
  * the next cell's enter.
  */
-export function useRailHover() {
+export function useRailHover(): RailHoverState {
   const [railHover, setRailHover] = useState<RailHover | null>(null);
   const descriptionId = useId();
   const railHoverSeq = useRef(0);

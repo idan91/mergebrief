@@ -61,8 +61,8 @@ The reasoned sequence over a **Brief**'s **Change-groups**: a strict permutation
 _Avoid_: narrative (reserved for generated text), story, layers, cohorts, walkthrough, importance/priority/severity (verdict language)
 
 **Read-through**:
-The experience of following the **Reading order**: stepping through **Change-groups** in sequence (keyboard next/prev, focus on the current group), end to end, once. The theatre sense: a first sequential pass through the whole piece. The Read-through follows the Reading order; it never reorders or filters it.
-_Avoid_: walkthrough, tour (onboarding connotation), guided review
+The experience of following the **Reading order**: stepping through **Change-groups** in sequence (keyboard next/prev, focus on the current group), end to end, once. The theatre sense: a first sequential pass through the whole piece. The Read-through follows the Reading order; it never reorders or filters it. On screen it is a mode of the page that shows one chunk at a time on a wide column. Summary, toolbar, conversation, group TOC and **Sidebar** are all hidden; a pill at the top carries progress and the single exit, and the **Context panel** sits beside the chunk. Start read-through opens it at the first chunk, and `Z` at the current one. In code `focusMode`.
+_Avoid_: focus mode, zen mode (both code-internal only), walkthrough, tour (onboarding connotation), guided review
 
 **Carry-over status**:
 How a prior **Disposition** lands when a new **Review Session** materializes from the previous one onto a new **Brief**, stamped on the Disposition. One of: **New** (no prior decision); **Reopened** (addressed or dismissed and its region was touched since, so the decision must be re-made); **Settled** (addressed or dismissed and its region untouched, so the decision still holds); **Dropped** (the attribute no longer fires at head, independent of any reviewer action). Decision order: Dropped, Reopened, Settled, New. Reopen is purely positional: any change to the flagged region reopens; meaningfulness is never inferred. On ambiguity, Reopened, never Settled.
@@ -123,6 +123,10 @@ _Avoid_: description, explanation, story, narrative
 The lede and optional changelog at the top of a **Brief**. Not a Change-group's **Summary**.
 _Avoid_: summary (alone, that is the Change-group's), overview, lede (one part of it)
 
+**High-level explanation**:
+The generated account of a pull request that opens a **Brief**: what the change is, why it was made, and its outcomes, each with the code that shows it. It has its own run, model setting and stored results, and every reviewer of the Brief reads the same one. Code calls it an explanation. The descriptive text of one **Change-group** is its **Summary**.
+_Avoid_: combined, Combined answer (retired), overview
+
 **LoC**:
 Added and deleted line counts, shown non-prominently per **Change-group** and per **Concern** in the **Split**. An attention-routing distribution, never a size verdict: "where is the real change", not "how big is this". Any adjustment excludes only mechanically detectable lines (moves, `generated`), never hand-judged significance, so two labelers and the categorizer reproduce it identically.
 _Avoid_: diff size, churn, lines-changed-as-quality-metric, weighted LoC
@@ -136,7 +140,7 @@ The set of factual attributes attached to a chunk. Attributes only, never verdic
 _Avoid_: critical area, hot spot, risky code, severity tag
 
 **Flag**:
-A single item from the brief that requires reviewer attention: a **Risk Surface** attribute firing on a specific **Chunk**, which the model surfaces or, for `adds-secret` and `changes-package-source`, the pipeline sets. The code, the operations and the **Signature line** call it a risk (`dismiss-risk`, `address-risk`, `reopen-risk`, "risks addressed"); unvisited-playbook-item flags are parked with the playbook layer.
+A single item from the brief that requires reviewer attention: a **Risk Surface** attribute firing on a specific **Chunk**, which the model surfaces or, for `adds-secret` and `changes-package-source`, the pipeline sets. The code and the operations call it a risk (`dismiss-risk`, `address-risk`, `reopen-risk`); unvisited-playbook-item flags are parked with the playbook layer.
 _Avoid_: issue, warning, finding
 
 **Risk note**:
@@ -144,7 +148,7 @@ Chunk-specific factual evidence for why a **Risk Surface** attribute fired on th
 _Avoid_: description (ambiguous with the catalog implication), reason (collides with Dismissal)
 
 **Disposition**:
-A reviewer's recorded decision on a **Flag**: *addressed*, backed by **Evidence**, or *dismissed*, with a reason. Anchored to the flagged code region (file, attribute, region@SHA), never to a brief-local id, so it survives regeneration and carries onto the next **Review Session** with a **Carry-over status**. The **Receipt** shows it as it stands at **Submit**; nothing freezes it, so the reviewer can still change it afterwards and a later Submit shows the change.
+A reviewer's recorded decision on a **Flag**: *addressed*, backed by **Evidence**, or *dismissed*, with a reason. Anchored to the flagged code region (file, attribute, region@SHA), never to a brief-local id, so it survives regeneration and carries onto the next **Review Session** with a **Carry-over status**. A later change affects the next preview. It leaves confirmed reviews intact.
 _Avoid_: resolution (informal), flag status, decision (bare)
 
 **Evidence**:
@@ -152,7 +156,7 @@ What an addressed **Disposition** points at: a linked draft **Comment**, a revie
 _Avoid_: proof, justification (a **Dismissal** carries a reason instead)
 
 **Dismissal**:
-The *dismissed* value of a **Disposition**: a reviewer's recorded decision **not** to act on a Flag, accompanied by a reason. Dismissals appear on the **Receipt** with the reason verbatim. (The other value is *addressed*.)
+A reviewer's decision to dismiss a **Flag**. The reason stays in the private **Review Session**. Only the aggregate count can appear in the published review.
 _Avoid_: ignore, skip, override
 
 **Uncertain**:
@@ -160,15 +164,15 @@ The model's explicit mark on a **Change-group** when its confidence in the **Dom
 _Avoid_: low confidence (informal only), unknown, maybe
 
 **Receipt**:
-The scoped tool-verification content: mechanical claims (chunks read, flags addressed, dismissed and open, comments), the **Dispositions** as they stand at **Submit**, and the **Generation origin** of the analysis. A view of the Dispositions, not a copy kept apart from them. Never an "approval". Shown in the submit flow; its counts ride on the **Signature line**.
+A summary of review activity on one revision. The reviewer can choose to share counts of chunks read, flags addressed, dismissed and open, and comments. Sharing starts off on every **Submit**. **Saved items**, individual decisions and reasons stay private. Counts describe activity and imply no approval.
 _Avoid_: AI approval, stamp, attestation
 
 **Generation origin**:
-Which provider, model and effort produced a **Brief** or **Delta Brief**, recorded on the artifact and shown on the **Receipt** and as an understated header label, so the reader knows what generated the analysis and never mistakes it for a verdict.
+Which provider, model and effort produced a **Brief** or **Delta Brief**, recorded on the artifact and shown as an understated header label, so the reader knows what generated the analysis and never mistakes it for a verdict.
 _Avoid_: model tag, attribution, watermark, AI signature (collides with Signature line)
 
 **Signature line**:
-The one line MergeBrief appends to the GitHub review body: "Reviewed with MergeBrief" followed by the **Receipt**'s mechanical counts (chunks read, risks addressed, dismissed, open, inline comments), fenced off from the reviewer's own words by a rule. The only tool footprint on the GitHub review, which otherwise reads as a normal human review; it links nowhere.
+The line “Submitted with MergeBrief” appended to the GitHub review body, separated from the reviewer’s words by a rule. It carries **Receipt** counts only when the reviewer includes them in the confirmed preview.
 _Avoid_: tool signature (informal), banner, badge
 
 **Analysis Layer**:
@@ -176,12 +180,16 @@ The reviewer-agnostic core: Change-groups, Categorization, Risk Surface, the Con
 _Avoid_: engine, backend, core (informal)
 
 **Engagement Layer**:
-The human-reviewer workflow built on the **Analysis Layer**: no AI-authored text, the private **Review Session**, human-written **Comments**, **Approval** plus **Receipt**.
+The human-reviewer workflow built on the **Analysis Layer**: no AI-authored text, the private **Review Session**, human-written **Comments**, **Approval** and optional **Receipt** counts.
 _Avoid_: UI layer, frontend, workflow (informal)
 
 **Review Session**:
-The private (per reviewer × PR) workspace where the reviewer thinks, drafts, dismisses flags and refines comments, without that work being visible on the PR thread. It is one reviewer's work on one PR, pinned to one **Session baseline** and stored on the **Instance**: draft **Comments** and replies, **Read marks**, **Reclassifications**, **Dispositions** and the chosen outcome. A new **Brief** starts a new Review Session; reads preview the carried work, and the first write to it carries prior work over and freezes the previous session. A new Brief alone freezes nothing.
+The private (per reviewer × PR) workspace where the reviewer thinks, drafts, dismisses flags and refines comments, without that work being visible on the PR thread. It is one reviewer's work on one PR, pinned to one **Session baseline** and stored on the **Instance**: draft **Comments** and replies, **Read marks**, **Reclassifications**, **Dispositions**, **Saved items** and the chosen outcome. A new **Brief** starts a new Review Session; reads preview the carried work, and the first write to it carries prior work over and freezes the previous session. A new Brief alone freezes nothing.
 _Avoid_: Mind-Map Space (retired), workspace, scratchpad, draft space
+
+**Saved item**:
+A **Change-group** or an outcome of the high-level explanation that a reviewer saved for later, with an optional private note, stored on the **Review Session**. It keeps the revision it was saved on and is carried onto a new **Brief**. Saving one leaves Read marks, Flags and the review outcome alone.
+_Avoid_: private plan, review plan, Revisit, Enough for now (retired)
 
 **Read mark**:
 A reviewer's mark that one **Chunk** is read, stored on the **Review Session**; presence is the mark, there is no unread row. Carried onto a new **Brief** only for chunks **Anchored generation** carried unchanged. The **Receipt** counts them as chunks read.
@@ -244,7 +252,7 @@ A collaborator's one-time go-ahead for a PR whose author is not a **Trusted auth
 _Avoid_: authorization, consent
 
 **Trigger condition**:
-A configured rule a push must meet before it triggers a **Brief**: ready for review, size, a review bot's verdict, a requested review, required CI, paths, labels, title keywords, base branch, or never. Set under `triggerConditions:` in the **Instance config** and the **Repo config**'s `settings.yaml`, merged per kind with the repository's kind winning. Every condition must pass, unless it sits in an **Any group**. A review bot condition that names several bots needs the verdict of every one of them. A requested review stays met for the rest of the PR once met, and paths once a check sees a changed file match (until the repository edits its globs; a match only on a push another condition held is never seen); every other kind is checked again on each push. With none configured, every push behaves as before. A pusher can switch one PR to generate on every push, which skips its conditions but not its **Trigger approval**.
+A configured rule a push must meet before it triggers a **Brief**: ready for review, size, a review bot's verdict, a requested review, required CI, paths, labels, title keywords, base branch, or never. Paths, labels, title keywords and base branch each hold an include list, an exclude list or both: one included match is enough, and an excluded one fails the condition (for paths, sets that file aside). Set under `triggerConditions:` in the **Instance config** and the **Repo config**'s `settings.yaml`, merged per kind with the repository's kind winning. Every condition must pass, unless it sits in an **Any group**. A review bot condition that names several bots needs the verdict of every one of them. A requested review stays met for the rest of the PR once met, and paths once a check sees a changed file meet it (until the repository edits its globs; a match only on a push another condition held is never seen); every other kind is checked again on each push. With none configured, every push behaves as before. A pusher can switch one PR to generate on every push, which skips its conditions but not its **Trigger approval**.
 _Avoid_: gate, rule (alone)
 
 **Held**:
@@ -272,7 +280,7 @@ The job queued with each **Claim** that wakes once the Claim's lease could have 
 _Avoid_: recovery (the task id `recover-generation` keeps it; in prose that word belongs to **Restore**), retry job
 
 **Started run**:
-One run the Instance started on a UTC day: every paid **Claim**, graphile retries, shutdown releases and no-call **Takeovers** included, plus a **Job** with a stored **Brief** at its first provider call. A pull request briefed in parts counts one more started run for each part, claimed together once its plan names the parts. The **Daily cap** counts started runs across every repository; the **Operator** reads the day's count against it.
+One run the Instance started on a UTC day: every paid **Claim**, graphile retries, shutdown releases and no-call **Takeovers** included, plus a **Job** with a stored **Brief** at its first provider call. A high-level explanation whose first answer leaves out the change the title names, or quotes code for it that is not in the pull request, counts one more for its second call, and one explained in parts counts each part and the call that joins them, claimed together before the first is sent, and one more for each of those calls made again. A pull request briefed in parts counts one more started run for each part, claimed together once its plan names the parts. The **Daily cap** counts started runs across every repository; the **Operator** reads the day's count against it.
 _Avoid_: paid run (some started runs made no provider call), generation (the record, not one run of it)
 
 **Daily cap**:
@@ -328,7 +336,7 @@ What a **Grouping call** reads of the diff: the full diff when it fits one call'
 _Avoid_: digest, skeleton, compressed diff, summary (that is the Brief's **Summary**)
 
 **Shortened file**:
-A file a **Multi-call run** shows the model by its facts rather than its code: a lockfile as its package changes (added, removed, updated, source changed), a file the repository marks generated or vendored in `.gitattributes` on its default branch as its path, status, counts and hunk headers. Those lines show in the full **Outline** form; every coarser form shows its title line alone. Its **Chunk** is written by the pipeline, not the model, carries the `generated` **Concern** and a *read as* mark, and the **Receipt** lists it; the pipeline still reads the file's full code for `adds-secret` and `changes-package-source`. A single-call Brief shortens nothing.
+A file a **Multi-call run** shows the model by its facts rather than its code: a lockfile as its package changes (added, removed, updated, source changed), a file the repository marks generated or vendored in `.gitattributes` on its default branch as its path, status, counts and hunk headers. Those lines show in the full **Outline** form; every coarser form shows its title line alone. Its **Chunk** is written by the pipeline, not the model, carries the `generated` **Concern** and a *read as* mark, and the **Receipt** lists it; the pipeline still reads the file's full code for `adds-secret` and `changes-package-source`. A single-call Brief shortens nothing. A high-level explanation also shortens files, by the **Brief** instead of by `.gitattributes`: a file whose every **Chunk** is `generated` and carries none of the five **Floor** attributes is sent as its path, status and line counts, and the page names it.
 _Avoid_: skipped file, excluded file, collapsed file, summarized file
 
 **Schema floor**:
@@ -424,7 +432,7 @@ The reviewer's human judgment ("approve / request changes / comment") submitted 
 _Avoid_: AI approval, double approval, sign-off (when referring to the tool)
 
 **Submit**:
-A reviewer finalizing their review on GitHub (the **Approval** plus any **Comments**). The only event that advances the reviewer's **Checkpoint**; the review body carries the **Signature line** with the **Receipt**'s counts as the **Dispositions** stand at that moment, and mere viewing never does any of this. Each **Comment** it carries reaches GitHub once.
+A reviewer previews the exact GitHub review, including its verdict, words, comment destinations and **Signature line**, then confirms that preview. The matching GitHub submission event advances the reviewer's **Checkpoint**. Confirmed reviews retain their original revision, text, chosen counts and GitHub review ID. An uncertain delivery stays reserved until reconciled.
 _Avoid_: send, post, finish (informal)
 
 **Instance config**:
@@ -498,7 +506,7 @@ The chain of pull requests a PR belongs to, as GitHub links them: linear (each m
 _Avoid_: stacked diffs, train, dependency chain
 
 **Header**:
-The sticky top band of a screen. On the Brief page it is two tiers: the identity row (the home mark, PR title and state, meta chips, the terminal action, the PR-scoped overflow menu, and the **Account menu** last) and the comparison row (View and Compare, the **Newer commits** chip, and stats). Spans the full width above the **Sidebar** column; compacts on scroll but never loses its controls on a wide screen. At 880px and below it holds a back link and the home mark, or the PR title once the page's large title scrolls under it; the state badge, the PR number and the meta chips move to that large title, and the comparison row, the terminal action and the **Account menu** move to **Brief controls**. **Focus mode** has no bottom bar on a phone, so there the terminal action stays in the row. **Home** carries a one-tier Header of 52px with a hairline under it; on every screen the Brief header's mark, or the Header's lockup, is a link to Home.
+The sticky top band of a screen. On the Brief page it is two tiers: the identity row (the home mark, PR title and state, meta chips, the terminal action, the PR-scoped overflow menu, and the **Account menu** last) and the comparison row (View and Compare, the **Newer commits** chip, and stats). Spans the full width above the **Sidebar** column; compacts on scroll but never loses its controls on a wide screen. At 880px and below it holds a back link and the home mark, or the PR title once the page's large title scrolls under it; the state badge, the PR number and the meta chips move to that large title, and the comparison row, the terminal action and the **Account menu** move to **Brief controls**. A **Read-through** has no bottom bar on a phone, so there the terminal action stays in the row. **Home** carries a one-tier Header of 52px with a hairline under it; on every screen the Brief header's mark, or the Header's lockup, is a link to Home.
 _Avoid_: top chrome, top bar (the CSS variable's name, not the concept), navbar
 
 **Newer commits**:
@@ -510,11 +518,11 @@ The person-anchored menu at the end of every **Header** (inside **Brief controls
 _Avoid_: user menu, profile menu, app menu, top-chrome menu
 
 **Brief controls**:
-The phone's sheet holding what the Brief page's **Header** and reading toolbar show on a wide screen: the **Account menu**, View and Compare with the **Newer commits** chip, the stats and Generated by, the thread filter, the **Jump-rail**, Start **Read-through**, Collapse supporting, Previous and Next change while comparing, and the terminal action. Opens from the first button of the phone's bottom bar at 880px and below, so it is out of reach in **Focus mode**, which has no bottom bar; it closes when the viewport stops being a phone or the **Brief** changes under it. Every control is the wide screen's own; a jump, Start **Read-through** and the terminal action close the sheet first.
+The phone's sheet holding what the Brief page's **Header** and reading toolbar show on a wide screen: the **Account menu**, View and Compare with the **Newer commits** chip, the stats and Generated by, the thread filter, the **Jump-rail**, Start **Read-through**, Collapse supporting, Previous and Next change while comparing, and the terminal action. Opens from the first button of the phone's bottom bar at 880px and below, so it is out of reach in a **Read-through**, which has no bottom bar; it closes when the viewport stops being a phone or the **Brief** changes under it. Every control is the wide screen's own; a jump, Start **Read-through** and the terminal action close the sheet first.
 _Avoid_: settings sheet (Settings is its own page), menu, more menu, mobile menu, toolbar sheet
 
 **Sidebar**:
-The Brief page's permanent right-edge column, PR-contextual only, always present on wide screens. Two states: **collapsed**, the group-TOC lines (hover reveals the group name, the current group is marked) plus the expand control and the page's small utilities at its foot, and **expanded**, where it widens to show one **Tab** beside those same lines, narrowing the reading column rather than covering it. Nothing on the sidebar competes with change groups and chunks for attention: the collapsed sidebar shows no counts at rest, at most a presence mark on a group that carries threads; that group's hover callout and its expanded row count them. Hidden wherever the group TOC is hidden (**Focus mode**, Changes **Scope**). Below the tablet breakpoint the same two states render differently: collapsed is a bar on the bottom edge (group lines as a position indicator between previous/next arrows, plus the same small utilities), expanded is a sheet rising from it that covers the page while open, so a jump collapses it. At 880px and below that bar gives way to the phone's bottom bar: **Brief controls**, the chunk position, which opens the same sheet, and previous/next chunk. Scroll to top has no place on a phone, and Keyboard shortcuts sits in the **Account menu** inside **Brief controls**.
+The Brief page's permanent right-edge column, PR-contextual only, always present on wide screens. Two states: **collapsed**, the group-TOC lines (hover reveals the group name, the current group is marked) plus the expand control and the page's small utilities at its foot, and **expanded**, where it widens to show one **Tab** beside those same lines, narrowing the reading column rather than covering it. Nothing on the sidebar competes with change groups and chunks for attention: the collapsed sidebar shows no counts at rest, at most a presence mark on a group that carries threads; that group's hover callout and its expanded row count them. Hidden wherever the group TOC is hidden (**Read-through**, Changes **Scope**). Below the tablet breakpoint the same two states render differently: collapsed is a bar on the bottom edge (group lines as a position indicator between previous/next arrows, plus the same small utilities), expanded is a sheet rising from it that covers the page while open, so a jump collapses it. At 880px and below that bar gives way to the phone's bottom bar: **Brief controls**, the chunk position, which opens the same sheet, and previous/next chunk. Scroll to top has no place on a phone, and Keyboard shortcuts sits in the **Account menu** inside **Brief controls**.
 _Avoid_: rail (that is the **Jump-rail**), panel, drawer, shell, tenant (the API's multi-tenancy noun)
 
 **Tab**:
@@ -525,20 +533,16 @@ _Avoid_: tenant, inhabitant, view (that is the URL scope param), pane
 What the Brief page shows in place of a **Brief** while there is none to read: waiting, generating, failed, capped, awaiting its trigger, **Held**, empty, superseded, or an error. One concept with nine states; in code one card per state under `PrBrief` (`WaitCard`, `FailedCard`, `CappedCard`, `AwaitingTriggerCard`, `HeldCard`, `EmptyCard`, `SupersededCard`, `PrBriefError`).
 _Avoid_: state card, error card, placeholder
 
-**Focus mode**:
-The reading mode that strips the Brief page to one chunk at a time on a wide column. Summary, toolbar, conversation, group TOC and **Sidebar** are all hidden; a pill at the top carries progress and the single exit, and the **Context panel** sits beside the chunk. A mode of the page, not a filter of its content.
-_Avoid_: zen mode (code-internal only), distraction-free, reading mode (every mode is for reading)
-
 **Context panel**:
-The dismissible panel on the right edge in **Focus mode**: the focused **Change-group** (title, summary, categories, core line total), the group's chunk strip with the reader's place marked, and the current chunk's file facts and risks. Non-modal, so the diff beside it stays readable and usable. It opens on each new group; hiding it holds until the reader leaves that group. In code `FocusPanel`.
+The dismissible panel on the right edge in a **Read-through**: the focused **Change-group** (title, summary, categories, core line total), the group's chunk strip with the reader's place marked, and the current chunk's file facts and risks. Non-modal, so the diff beside it stays readable and usable. It opens on each new group; hiding it holds until the reader leaves that group. In code `FocusPanel`.
 _Avoid_: rail (that is the **Jump-rail**), sidebar (that is the **Sidebar**), drawer, overlay (that is the **Comparison overlay**)
 
 **Change-group card**:
-The card beside each **Change-group** in the **Story view** outside **Focus mode**: the group's title, summary and categories, the reader's choice of **Dominant Category**, the group's chunk list with the reader's place marked, and its **Risk Surface**. It describes a group in the same words as the **Context panel**; only the Change-group card lets the reader record a **Reclassification** or a **Disposition** on its flags. In code `GroupCard`.
+The card beside each **Change-group** in the **Story view** outside a **Read-through**: the group's title, summary and categories, the reader's choice of **Dominant Category**, the group's chunk list with the reader's place marked, and its **Risk Surface**. It describes a group in the same words as the **Context panel**; only the Change-group card lets the reader record a **Reclassification** or a **Disposition** on its flags. In code `GroupCard`.
 _Avoid_: group header, panel (that is the **Context panel**), rail (that is the **Jump-rail**)
 
 **Scope** (Full vs Changes):
-Which slice of the Brief the page shows: **Full** is the whole story flow; **Changes** is the compare view between two revisions: the summary plus the changed lines, reviewable in place. Scope and **Focus mode** are the two reading modes that together decide which page regions render; that decision is made once, never per region.
+Which slice of the Brief the page shows: **Full** is the whole story flow; **Changes** is the compare view between two revisions: the summary plus the changed lines, reviewable in place. Scope and **Read-through** are the two reading modes that together decide which page regions render; that decision is made once, never per region.
 _Avoid_: view (the URL param's name, not the concept), tab (that is a **Sidebar** surface), filter (the toolbar Filter governs inline threads)
 
 **Scroll to target**:
@@ -546,7 +550,7 @@ Putting the reader on a chunk, group, row, rail or section target, once, with th
 _Avoid_: landing, jump (the gesture that asks for one), deep link (the URL that asks for one)
 
 **Address**:
-What the URL's `l` and `focus` params say, as a pure function of reading state: the selected lines, else the **Focus mode** chunk, else nothing. State writes the Address; the Address never writes state.
+What the URL's `l` and `focus` params say, as a pure function of reading state: the selected lines, else the **Read-through** chunk, else nothing. State writes the Address; the Address never writes state.
 _Avoid_: link param (one field of it), URL sync, route state
 
 **Span diff**:
@@ -639,15 +643,15 @@ _Avoid_: banner (the skin, not the concept), update prompt, nag (that is the CLI
 - **Revision changes** and a **Revision narrative** both span the shared **Previous Brief** → current-head revision; the former marks lines mechanically, while the latter explains those marked changes.
 - Each (PR × Reviewer) pairing has one private **Review Session** per **Brief**; the first write to a newer Brief's session materializes it from the last, stamping each **Disposition** with a **Carry-over status** and listing what it could not place on the **Attention list**.
 - A **Comment** belongs to a reviewer and ships to the PR. It is a **Line comment** or a **File comment**; a **Chunk** does not own it.
-- A reviewer records a **Disposition** on a **Flag**: **addressed** (with **Evidence**) or **dismissed** (with reason). The **Receipt** shows the Dispositions as they stand at **Submit**. A Flag may carry a **Risk note**.
-- On submit, the review lands natively on GitHub (comments plus approve, request changes or comment) authored by the reviewer; the **Signature line** carries the **Receipt**'s counts. The review otherwise reads as a normal human review.
+- A reviewer records a **Disposition** on a **Flag**: **addressed** (with **Evidence**) or **dismissed** (with reason). The reviewer may share aggregate **Receipt** counts at **Submit**. A Flag may carry a **Risk note**.
+- On submit, the review lands natively on GitHub (comments plus approve, request changes or comment) authored by the reviewer. The **Signature line** carries the **Receipt** counts only by choice. The review otherwise reads as a normal human review.
 - A **Brief**'s **Trigger** (compute) is independent of its **Entry** (human reach): compute fires on every push, drafts included, unless a **Trigger condition** holds it (**Held**), and on a PR whose author is not a **Trusted author** once it has its **Trigger approval**; the **Entry** comment posts on drafts too unless the **Repo config** opts out, and then waits for ready.
 - The **Analysis Layer** is reviewer-agnostic; a human reviewer consumes it through the **Engagement Layer**.
 
 ## Example dialogue
 
 > **PM:** "When the reviewer dismisses a **Flag**, does the **Author** see the agent's original reasoning?"
-> **Eng:** "No. Only the **Dismissal** and the reviewer's stated reason show on the **Receipt**; the receipt is the public surface and the **Review Session** is the private one."
+> **Eng:** "No. The reason stays in the private **Review Session**. The reviewer can choose to share the number of dismissed flags."
 
 > **PM:** "What if the **AI** is wrong about the **Category** for a group?"
 > **Eng:** "The reviewer records a **Reclassification** in one click on the **Change-group card**. The Brief keeps its generated Category; the override lives on the Review Session."

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 
+import type { DismissTarget, EvidenceTarget } from "@web/features/review";
 import {
   type Disposition,
   useReviewActions,
@@ -12,6 +13,17 @@ import {
 import type { RiskFlag } from "../../model/utils/view-model";
 import { useReviewPosture } from "./useReviewPosture";
 
+export interface FlagSurface {
+  readonly dispositions: Record<string, Disposition | undefined>;
+  readonly flagsReadOnly: boolean;
+  readonly flagsReadOnlyReason: string | undefined;
+  readonly selectedFlagSet: Set<string>;
+  readonly reopenFlag: (flag: RiskFlag) => void;
+  readonly setDismissTarget: (target: DismissTarget | null) => void;
+  readonly setEvidenceTarget: (target: EvidenceTarget | null) => void;
+  readonly toggleRiskGroup: (flagIds: readonly string[]) => void;
+}
+
 /**
  * The store slices one flag surface reads and the actions it fires, scoped
  * to its flags. Whole-map subscriptions would re-render every surface (in
@@ -19,7 +31,7 @@ import { useReviewPosture } from "./useReviewPosture";
  * brief. A group card and a Changes section share this, so a decision made
  * on either shows on both.
  */
-export function useFlagSurface(flags: RiskFlag[]) {
+export function useFlagSurface(flags: RiskFlag[]): FlagSurface {
   const { t } = useTranslation();
   const flagDispositions = useReviewSession(
     useShallow((state) => flags.map((flag) => state.dispositions[flag.id])),

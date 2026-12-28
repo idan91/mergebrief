@@ -1,14 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
+import type { TriggerConditionsTryOutcome } from "contract";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { UnknownValue } from "@web/utils/open-enum/types";
 import {
   buildTriggerConditionPullsQueryOptions,
   buildTriggerConditionsTryQueryOptions,
   type TrialRequest,
 } from "../../../../queries";
-import type { TriggerConditionsDraft } from "../types";
-import type { PullButtonView } from "./types";
+import type {
+  TrialMark,
+  InstanceConditionKind,
+  TriggerConditionsDraft,
+} from "../types";
+import type { PullButtonView, TrialReport } from "./types";
 import {
   describeTrial,
   describeTrialBlock,
@@ -26,13 +32,31 @@ export interface TrialOptions {
   readonly draft: TriggerConditionsDraft;
 }
 
+export interface Trial {
+  readonly pulls: PullButtonView[] | undefined;
+  readonly pullsLoading: boolean;
+  readonly pullsFailed: boolean;
+  readonly pullsRetrying: boolean;
+  readonly retryPulls: () => void;
+  /** The button last pressed, shown pressed. */
+  readonly pressedKey: string | undefined;
+  /** Why the draft cannot be tried as it stands. */
+  readonly blocked: string | undefined;
+  readonly report: TrialReport | undefined;
+  /** What a push to the pull request tried would do now, while the answer shown matches the draft. */
+  readonly outcome: TriggerConditionsTryOutcome | UnknownValue | undefined;
+  /** Each row's mark, while the answer shown matches the draft. */
+  readonly marks: Map<InstanceConditionKind, TrialMark> | undefined;
+  readonly press: (pull: PullButtonView) => void;
+}
+
 /**
  * Try a pull request: the pull requests pushed most recently, the one
  * pressed, and its answer for the draft it was pressed with. Each press reads
  * GitHub, so a try runs only on a press; once the draft moves on, the answer
  * and the rows' marks give way to a line saying so.
  */
-export function useTrial({ shown, draft }: TrialOptions) {
+export function useTrial({ shown, draft }: TrialOptions): Trial {
   const { t } = useTranslation();
   const pullsQuery = useQuery({
     ...buildTriggerConditionPullsQueryOptions(),
@@ -88,9 +112,7 @@ export function useTrial({ shown, draft }: TrialOptions) {
     retryPulls: () => {
       void pullsQuery.refetch();
     },
-    /** The button last pressed, shown pressed. */
     pressedKey: tried?.key,
-    /** Why the draft cannot be tried as it stands. */
     blocked: describeTrialBlock(t, block),
     report:
       tried === undefined
@@ -101,9 +123,7 @@ export function useTrial({ shown, draft }: TrialOptions) {
             error: tryQuery.error,
             answer,
           }),
-    /** What a push to the pull request tried would do now, while the answer shown matches the draft. */
     outcome: answer?.outcome,
-    /** Each row's mark, while the answer shown matches the draft. */
     marks,
     press,
   };

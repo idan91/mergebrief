@@ -1,7 +1,7 @@
+import { FLOOR_ATTRIBUTES } from "brief-core/types";
 import { describe, expect, it } from "vitest";
 import {
   CRITERIA_MAX_CHARS,
-  FLOOR_ATTRIBUTES,
   IMPLICATION_MAX_CHARS,
   MAX_CUSTOM_ATTRIBUTES,
   POLICY_MAX_BYTES,

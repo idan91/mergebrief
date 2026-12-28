@@ -42,6 +42,7 @@ interface WorldSite {
   readonly reason: string;
 }
 
+const ATTEMPT_FILE = "stores/review-attempt/index.ts";
 const REVIEW_SESSION_FILE = "stores/review-session.ts";
 const SESSION_OPENERS = [
   "openForWrite",
@@ -65,6 +66,64 @@ const WORLD_SITES: readonly WorldSite[] = [
     parentCheck: "matchesChild",
     checkedIn: ["matchesAttempt"],
     reason: "the same predicate semi-joins the attempt's generation row",
+  },
+  {
+    file: "stores/saved-item/index.ts",
+    enclosing: "selectSavedItems",
+    calls: 2,
+    parentCheck: "matchesChild",
+    checkedIn: ["selectSavedItems"],
+    reason: "the session subquery joins the Brief under the child predicate",
+  },
+  {
+    file: ATTEMPT_FILE,
+    enclosing: "lockTarget",
+    calls: 1,
+    parentCheck: "matchesPullRequest",
+    checkedIn: ["lockTarget"],
+    reason: "the query locks the scoped parent of the Brief",
+  },
+  {
+    file: ATTEMPT_FILE,
+    enclosing: "lockState",
+    calls: 1,
+    parentCheck: "lockTarget",
+    checkedIn: ["preview", "claim"],
+    reason: "the session and previous session are locked on the scoped PR",
+  },
+  {
+    file: ATTEMPT_FILE,
+    enclosing: "owned",
+    calls: 1,
+    parentCheck: "lockTarget",
+    checkedIn: ["pending", "dispatch", "reject", "confirm", "preview", "claim"],
+    reason:
+      "writes lock the scoped parent first and progress joins the Brief with matchesChild",
+  },
+  {
+    file: ATTEMPT_FILE,
+    enclosing: "ownedOnPull",
+    calls: 1,
+    parentCheck: "matchesChild",
+    checkedIn: ["ownedOnPull"],
+    reason: "the same predicate checks the attempt's joined Brief",
+  },
+  {
+    file: ATTEMPT_FILE,
+    enclosing: "shared",
+    calls: 1,
+    parentCheck: "matchesChild",
+    checkedIn: ["shared", "progress"],
+    reason: "both reads join the Brief under the child predicate",
+  },
+  {
+    file: REVIEW_SESSION_FILE,
+    enclosing: "checkReviewReservation",
+    calls: 1,
+    parentCheck: "matchesChild",
+    checkedIn: ["checkReviewReservation"],
+    reason:
+      "the attempt is joined to its scoped Brief, including for a carried claim",
   },
   {
     file: REVIEW_SESSION_FILE,
@@ -115,7 +174,12 @@ const WORLD_SITES: readonly WorldSite[] = [
     enclosing: "previousSession",
     calls: 1,
     parentCheck: "readBriefCarrySlice",
-    checkedIn: ["readPendingFacts", "preview", "readBriefCarrySliceInScope"],
+    checkedIn: [
+      "readPendingFacts",
+      "preview",
+      "listSavedItems",
+      "readBriefCarrySliceInScope",
+    ],
     reason: "facts come from a brief read in scope, and it filters on that PR",
   },
   {

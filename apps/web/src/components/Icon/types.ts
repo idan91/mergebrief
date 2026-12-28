@@ -8,6 +8,8 @@ export const IconNames = {
   ARROW_ELBOW_DOWN_RIGHT: "arrow-elbow-down-right",
   ARROW_UP: "arrow-up",
   ARROW_UP_RIGHT: "arrow-up-right",
+  BOOKMARK_SIMPLE: "bookmark-simple",
+  BOOKMARK_SIMPLE_FILL: "bookmark-simple-fill",
   CARET_DOWN: "caret-down",
   CHAT_FILL: "chat-fill",
   CHAT_TEXT: "chat-text",

@@ -26,6 +26,8 @@ export const GenerationPhases = {
   REDACTING: "redacting",
   GENERATING: "generating",
   WRITING: "writing",
+  /** The brief is stored and the run writes its high-level explanation before readers see it. */
+  EXPLAINING: "explaining",
 } as const;
 export type GenerationPhase = ValueOf<typeof GenerationPhases>;
 
