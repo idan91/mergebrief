@@ -1,0 +1,40 @@
+@use "functions";
+
+$columns-width: functions.to-rem(860px);
+
+@layer components {
+  .index {
+    ul {
+      margin: var(--space-3) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      padding-block: var(--space-2-5);
+      border-block-start: 1px solid var(--color-line);
+      font-size: var(--font-size-3);
+      line-height: var(--line-height-body);
+
+      @container (width >= #{$columns-width}) {
+        display: grid;
+        grid-template-columns: minmax(0, 300fr) minmax(0, 935fr);
+        gap: 0 var(--space-5);
+        align-items: baseline;
+      }
+    }
+
+    p {
+      max-inline-size: 80ch;
+      margin: 0;
+      color: var(--color-text-soft);
+      text-wrap: pretty;
+    }
+  }
+
+  .index .link[type] {
+    justify-self: start;
+    font-weight: 500;
+    text-align: start;
+  }
+}
