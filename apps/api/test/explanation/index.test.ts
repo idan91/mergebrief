@@ -30,7 +30,8 @@ import {
   type SetSavedItemResponse,
 } from "contract";
 import { randomUUID } from "node:crypto";
-import { FakeFailures, makeFakeGitHub } from "github/testing";
+import { GitHubApiErrorCodes, type RepoReader } from "github";
+import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { ExplanationServices } from "../../src/routes/repos/pr/explanation/types";
 import { createApp } from "../../src";
@@ -510,6 +511,172 @@ it("does not restore a saved answer after a merged read is denied", async () => 
     canRequest: false,
   });
   expect((await putSavedItem(`${id}:1`)).status).toBe(404);
+});
+
+function interceptPullRequest(fake: FakeGitHub) {
+  const bind = fake.bindReviewerGitHub.bind(fake);
+  const read = vi.fn<RepoReader["fetchPullRequest"]>();
+  vi.spyOn(fake, "bindReviewerGitHub").mockImplementation((...args) => {
+    const viewer = bind(...args);
+    return {
+      ...viewer,
+      forRepo(repo) {
+        return { ...viewer.forRepo(repo), fetchPullRequest: read };
+      },
+    };
+  });
+  return read;
+}
+
+async function openSavedMerge() {
+  const opened = await openVerified({ state: PrStates.MERGED });
+  const id = await seedResult(harness, opened.target);
+  await harness.raw("update pull_request set state='merged', closed_at=now()");
+  const read = interceptPullRequest(opened.fake);
+  const merged = {
+    ...makeFakePullRequestInfo({ repoId: REPO_ID }),
+    state: PrStates.CLOSED,
+    merged: true,
+    closedAt: new Date(),
+    baseSha,
+    headSha,
+  };
+  return { ...opened, read, id, merged };
+}
+
+it("aborts a stalled merged read and retains a saved result", async () => {
+  const { get, read, id, merged } = await openSavedMerge();
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
+  read.mockReturnValueOnce(pending.promise);
+  const request = get();
+  try {
+    const answer = await request;
+    expect(read.mock.calls[0]?.[1]?.aborted).toBe(true);
+    expect(await answer.json()).toMatchObject({
+      state: "current",
+      result: { id },
+      canRequest: false,
+    });
+  } finally {
+    pending.resolve({ ok: true, value: merged });
+    await request;
+  }
+  read.mockResolvedValueOnce({ ok: true, value: merged });
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(read).toHaveBeenCalledTimes(2);
+}, 5000);
+
+it.each(["denial", "different base", "lost update"])(
+  "keeps a %s through an outage until GitHub reconfirms",
+  async (reason) => {
+    const { get, read, merged, id, putSavedItem } = await openSavedMerge();
+    if (reason === "denial") {
+      read.mockResolvedValueOnce({
+        ok: false,
+        error: { code: GitHubApiErrorCodes.FORBIDDEN, message: "denied" },
+      });
+    } else if (reason === "different base") {
+      read.mockResolvedValueOnce({
+        ok: true,
+        value: { ...merged, baseSha: "e".repeat(40) },
+      });
+    } else {
+      await harness.raw(
+        "update pull_request set github_read_at=now()+interval '1 day'",
+      );
+      read.mockResolvedValueOnce({
+        ok: true,
+        value: { ...merged, headSha: "d".repeat(40) },
+      });
+    }
+    read.mockResolvedValue({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.RATE_LIMITED, message: "limited" },
+    });
+    const refused = { state: "historical", canRequest: false };
+    expect(await (await get()).json()).toMatchObject(refused);
+    expect(await (await get()).json()).toMatchObject(refused);
+    expect((await putSavedItem(`${id}:1`)).status).toBe(404);
+    read.mockResolvedValueOnce({ ok: true, value: merged });
+    expect(await (await get()).json()).toMatchObject({
+      state: "current",
+      canRequest: true,
+      result: { id },
+    });
+    expect((await putSavedItem(`${id}:1`)).status).toBe(200);
+    expect(read).toHaveBeenCalledTimes(4);
+  },
+);
+
+it("isolates a refused merged read from another credential", async () => {
+  const { get, app, provider, read, id } = await openSavedMerge();
+  read.mockResolvedValueOnce({
+    ok: false,
+    error: { code: GitHubApiErrorCodes.NOT_FOUND, message: "missing" },
+  });
+  read.mockResolvedValue({
+    ok: false,
+    error: { code: GitHubApiErrorCodes.REQUEST_FAILED, message: "unavailable" },
+  });
+  expect(await (await get()).json()).toMatchObject({ state: "historical" });
+  const token = await seedApiToken(
+    harness.handle,
+    provider,
+    AccessLevels.EXTERNAL_WRITE,
+  );
+  const other = await app.request(ROOT + SPAN, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(await other.json()).toMatchObject({
+    state: "current",
+    result: { id },
+    canRequest: false,
+  });
+  expect(await (await get()).json()).toMatchObject({ state: "historical" });
+});
+
+it("keeps a denial at estimate time through the next outage", async () => {
+  const { get, read, merged } = await openSavedMerge();
+  read.mockResolvedValueOnce({ ok: true, value: merged });
+  read.mockResolvedValueOnce({
+    ok: false,
+    error: { code: GitHubApiErrorCodes.FORBIDDEN, message: "denied" },
+  });
+  read.mockResolvedValue({
+    ok: false,
+    error: { code: GitHubApiErrorCodes.REQUEST_FAILED, message: "offline" },
+  });
+  expect(await (await get()).json()).toMatchObject({ state: "current" });
+  expect(await (await get("/estimate")).json()).toMatchObject({
+    available: false,
+  });
+  expect(await (await get()).json()).toMatchObject({
+    state: "historical",
+    canRequest: false,
+  });
+});
+
+it("ignores a successful read started before a newer refusal", async () => {
+  const { get, read, merged } = await openSavedMerge();
+  const started = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
+  read.mockImplementationOnce(() => {
+    started.resolve();
+    return pending.promise;
+  });
+  read.mockResolvedValueOnce({
+    ok: false,
+    error: { code: GitHubApiErrorCodes.FORBIDDEN, message: "denied" },
+  });
+  const earlier = get();
+  await started.promise;
+  const denied = await get();
+  pending.resolve({ ok: true, value: merged });
+  expect(await denied.json()).toMatchObject({ state: "historical" });
+  expect(await (await earlier).json()).toMatchObject({
+    state: "historical",
+    canRequest: false,
+  });
 });
 
 it("records a live merge before an older API can requeue the job", async () => {

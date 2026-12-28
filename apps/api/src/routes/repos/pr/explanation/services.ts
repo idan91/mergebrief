@@ -10,6 +10,7 @@ import {
   type ExplanationInputs,
   type HistoryTarget,
 } from "persistence";
+import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import {
   AccessFootings,
@@ -17,7 +18,8 @@ import {
 } from "../../../../access/types";
 import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
-import type { ExplanationServices } from "./types";
+import { confirmMergedRevision } from "./read-merged-head";
+import type { ExplanationServices, MergedExplanationHeads } from "./types";
 
 /** How long an estimate can be confirmed. */
 const VALID_MS = 300_000;
@@ -54,6 +56,7 @@ function sign(
 async function prepare(
   handle: AppDatabase,
   route: ExplanationRoute,
+  mergedHeads: MergedExplanationHeads,
   access: PullRequestAccess,
   target: HistoryTarget,
   span: BriefQuery,
@@ -62,6 +65,15 @@ async function prepare(
   if (!repo || access.footing !== AccessFootings.REVIEWER) {
     return { ok: false, error: "denied" } as const;
   }
+  const reader = access.github.forRepo(repo);
+  const merged = access.row.state === PrStates.MERGED;
+  const comparison = merged
+    ? {
+        ...reader,
+        fetchPullRequest: () =>
+          confirmMergedRevision(mergedHeads, access, span, reader),
+      }
+    : reader;
   return prepareExplanation(
     handle,
     {
@@ -73,7 +85,7 @@ async function prepare(
       baseSha: span.base,
       headSha: span.head,
     },
-    access.github.forRepo(repo),
+    comparison,
     route,
   );
 }
@@ -81,6 +93,7 @@ async function prepare(
 export function createExplanationServices(
   handle: AppDatabase,
   route: ExplanationRoute,
+  mergedHeads: MergedExplanationHeads,
 ): ExplanationServices {
   // A restart invalidates outstanding estimates. No quote is a durable authorisation.
   const key = randomBytes(KEY_BYTES);
@@ -95,7 +108,14 @@ export function createExplanationServices(
       ) {
         return { ok: false, error: "expired" };
       }
-      const prepared = await prepare(handle, route, access, target, span);
+      const prepared = await prepare(
+        handle,
+        route,
+        mergedHeads,
+        access,
+        target,
+        span,
+      );
       if (!prepared.ok) {
         return {
           ok: false,
@@ -129,7 +149,14 @@ export function createExplanationServices(
       });
     },
     async quote(access, target, span) {
-      const prepared = await prepare(handle, route, access, target, span);
+      const prepared = await prepare(
+        handle,
+        route,
+        mergedHeads,
+        access,
+        target,
+        span,
+      );
       if (!prepared.ok) {
         return { available: false, reason: prepared.error };
       }

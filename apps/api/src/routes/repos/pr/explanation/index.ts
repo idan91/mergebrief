@@ -47,6 +47,7 @@ import { explanationQuerySchema, requestExplanationSchema } from "./schemas";
 import type {
   ExplanationContext,
   ExplanationRouteDeps,
+  MergedExplanationHeads,
   RequestFailure,
 } from "./types";
 
@@ -160,15 +161,22 @@ export function createExplanationContext(
   deps: ExplanationRouteDeps,
 ): ExplanationContext {
   const store = createInstanceSettingsStore(deps.handle);
+  const mergedHeads: MergedExplanationHeads = createTtlCache(
+    MERGED_HEAD_CACHE_MAX_ENTRIES,
+  );
   return {
     handle: deps.handle,
     explanation:
       deps.explanation ??
       (deps.explanationRoute
-        ? createExplanationServices(deps.handle, deps.explanationRoute)
+        ? createExplanationServices(
+            deps.handle,
+            deps.explanationRoute,
+            mergedHeads,
+          )
         : undefined),
     settings: createInstanceSettingsReader(store),
-    verifiedMergedHeads: createTtlCache(MERGED_HEAD_CACHE_MAX_ENTRIES),
+    mergedHeads,
   };
 }
 

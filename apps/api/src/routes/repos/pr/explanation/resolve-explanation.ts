@@ -3,82 +3,15 @@ import {
   isExplanationTurnedOff,
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
-import { createArtifactStore, createLiveReadStore } from "persistence";
-import { isPermanentGitHubError } from "github";
+import { createArtifactStore } from "persistence";
 import { AccessLevels, PrStates } from "types";
 import {
   AccessFootings,
   type PullRequestAccess,
 } from "../../../../access/types";
-import { shapeLiveReadFacts } from "../../../live-read";
-import { LIVE_READ_STALE_MS } from "../../../live-read/consts";
-import { parseOwnerAndName } from "../../utils";
+import { readMergedHead } from "./read-merged-head";
 import type { BriefQuery } from "../reads/schemas";
 import type { ExplanationContext, ExplanationReading } from "./types";
-
-// An unanswered read also advances githubReadAt. Only a successful merged read proves the head.
-async function readMergedHead(
-  ctx: ExplanationContext,
-  access: PullRequestAccess,
-  span: BriefQuery,
-) {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (!repo) {
-    return undefined;
-  }
-  const { row, session } = access;
-  const key = `${session.sessionTokenHash}:${String(row.id)}:${access.repoFullName}:${span.base}`;
-  const verified =
-    row.githubHeadSha !== null &&
-    ctx.verifiedMergedHeads.get(key) === row.githubHeadSha;
-  if (verified) {
-    return { row, verified: true };
-  }
-  const reader = access.github.forRepo(repo);
-  const readAt = new Date();
-  const live = await reader.fetchPullRequest(access.prNumber);
-  if (!live.ok) {
-    if (isPermanentGitHubError(live.error)) {
-      return undefined;
-    }
-    // A transient failure cannot authorize a run or disprove a saved result.
-    return { row, verified: false };
-  }
-  const pr = live.value;
-  const matches =
-    pr.repoId === access.repoId &&
-    pr.state === PrStates.CLOSED &&
-    pr.merged &&
-    pr.baseSha === span.base;
-  if (!matches) {
-    return undefined;
-  }
-
-  let stored = row;
-  const changed = row.githubHeadSha !== pr.headSha;
-  if (changed) {
-    const store = createLiveReadStore(ctx.handle, access.rowScope);
-    const facts = shapeLiveReadFacts(pr, readAt);
-    const updated = await store.record(row.id, facts, {
-      rowVersion: row.rowVersion,
-    });
-    const accepted =
-      updated?.githubHeadSha === pr.headSha &&
-      updated.state === PrStates.MERGED &&
-      updated.baseSha === span.base &&
-      updated.githubUnreachableAt === null;
-    if (!accepted) {
-      return undefined;
-    }
-    stored = updated;
-  }
-  ctx.verifiedMergedHeads.set(
-    key,
-    pr.headSha,
-    readAt.getTime() + LIVE_READ_STALE_MS,
-  );
-  return { row: stored, verified: true };
-}
 
 export async function resolveExplanation(
   ctx: ExplanationContext,

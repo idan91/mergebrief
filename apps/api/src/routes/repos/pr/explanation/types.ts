@@ -1,4 +1,5 @@
 import type { EffectiveExplanationPolicy } from "brief-core/explanation-policy";
+import type { PullRequestInfo } from "github";
 import type { ExplanationEstimateResponse } from "contract";
 import type {
   ExplanationRoute,
@@ -44,9 +45,28 @@ export interface ExplanationRouteDeps {
   readonly explanation?: ExplanationServices | undefined;
 }
 
+export type MergedExplanationHeads = TtlCache<
+  | { readonly verified: false }
+  | {
+      readonly verified: true;
+      readonly repoFullName: string;
+      readonly headSha: string;
+    }
+>;
+
+export type MergedExplanationRead = Result<
+  PullRequestInfo,
+  { readonly refused: boolean }
+>;
+
+export interface MergedExplanationRevision {
+  readonly row: PullRequestAccess["row"];
+  readonly verified: boolean;
+}
+
 export interface ExplanationContext extends ExplanationRouteDeps {
   readonly settings: InstanceSettingsReader;
-  readonly verifiedMergedHeads: TtlCache<string>;
+  readonly mergedHeads: MergedExplanationHeads;
 }
 
 export interface ExplanationReading {
