@@ -1,5 +1,6 @@
 @use "functions";
 @use "layout";
+@use "mixins";
 
 @layer components {
   .summary {
@@ -54,6 +55,13 @@
     letter-spacing: -0.02em;
   }
 
+  .summary[data-leads] .overview {
+    .heading,
+    .prose :is(h3, h4):first-child {
+      @include mixins.lead-heading;
+    }
+  }
+
   .intro,
   .extra,
   .preview,
@@ -70,13 +78,13 @@
     margin-block-start: var(--space-5);
 
     @include layout.when-story-stacks {
-      margin-block-start: 0;
+      display: none;
     }
   }
 
   @container masthead (width >= 66rem) {
     @media (width > layout.$story-sidebar-stack-width) {
-      .summary {
+      .summary:has(> .details) {
         display: contents;
 
         .details {

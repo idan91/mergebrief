@@ -1,7 +1,19 @@
 import { ConnectionTypes, InstanceConfigKeys } from "types";
 
 import { IconNames } from "@web/components/Icon/types";
-import { SecretKinds, type ConnectionService } from "./types";
+import {
+  InstanceSectionIds,
+  SecretKinds,
+  SettingsTabIds,
+  type ConnectionService,
+  type SettingsSearch,
+} from "./types";
+
+/** Opens the Instance tab's Generation sub-tab, where explanations are turned on. */
+export const OPEN_GENERATION_SEARCH = {
+  tab: SettingsTabIds.INSTANCE,
+  section: InstanceSectionIds.GENERATION,
+} as const satisfies SettingsSearch;
 
 /** How often the Connections read asks again while a saved key waits for its check. */
 export const CONNECTIONS_POLL_MS = 3000;

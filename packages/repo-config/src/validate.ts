@@ -3,13 +3,12 @@
 // or raw parser messages. Zod received values are untrusted too.
 
 import { parse as parseYaml } from "yaml";
-import { RiskSurfaceAttributes } from "brief-core/types";
+import { FLOOR_ATTRIBUTES, RiskSurfaceAttributes } from "brief-core/types";
 import { ANY_KEY, CONFIG_KEYS } from "generators/trigger-conditions";
 import type { Mutable, Result } from "types/utils";
 import type { z } from "zod/v4";
 import {
   BUDGET_WARN_FRACTION,
-  FLOOR_ATTRIBUTES,
   INSTRUCTIONS_BUDGET_BYTES,
   PARKED_ATTRIBUTE_CANDIDATES,
   POLICY_MAX_BYTES,

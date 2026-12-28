@@ -38,3 +38,13 @@ export function listRunStops(
 ): (AbortSignal | undefined)[] {
   return [context.watch.signal, context.shutdownSignal];
 }
+
+/** One signal for `listRunStops`. */
+export function bindRunStops({
+  watch,
+  shutdownSignal,
+}: RunStopSources): AbortSignal {
+  return shutdownSignal === undefined
+    ? watch.signal
+    : AbortSignal.any([watch.signal, shutdownSignal]);
+}

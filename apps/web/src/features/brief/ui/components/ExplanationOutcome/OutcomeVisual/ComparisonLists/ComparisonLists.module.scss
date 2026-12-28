@@ -1,0 +1,104 @@
+@use "functions";
+@use "mixins";
+
+$row-height: functions.to-rem(32px);
+$mark-width: 1.5ch;
+
+@layer components {
+  .comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+
+    @include mixins.for-phone {
+      gap: var(--space-3);
+    }
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    // The entries share one bordered card; the side's name stands above it.
+    dt {
+      margin-block-end: var(--space-3);
+      color: var(--color-text-2);
+      font-weight: 500;
+    }
+
+    > div:last-child dt {
+      color: var(--color-text-1);
+    }
+
+    dd {
+      min-block-size: $row-height;
+      padding: var(--space-2-5) var(--space-4);
+      border: solid var(--color-line-strong);
+      border-width: 0 1px;
+      background: var(--color-surface-1);
+      color: var(--color-text-soft);
+    }
+
+    // A side with a change keeps a column for the marks, so its entries align.
+    > div:has([data-change]) dd {
+      display: grid;
+      grid-template-columns: $mark-width minmax(0, 1fr);
+      gap: var(--space-2);
+      align-items: baseline;
+      padding-inline: var(--space-3);
+
+      > :last-child {
+        grid-column: 2;
+      }
+    }
+
+    dt + dd {
+      border-block-start-width: 1px;
+      border-start-start-radius: var(--radius-md);
+      border-start-end-radius: var(--radius-md);
+    }
+
+    dd:last-child {
+      border-block-end-width: 1px;
+      border-end-start-radius: var(--radius-md);
+      border-end-end-radius: var(--radius-md);
+    }
+
+    ins {
+      text-decoration: none;
+    }
+
+    mark {
+      background: none;
+      color: inherit;
+    }
+
+    [data-change="added"] {
+      background: var(--color-positive-tint-faint);
+      color: var(--color-positive);
+      font-weight: 500;
+
+      &::before {
+        content: "+" / "";
+      }
+    }
+
+    [data-change="removed"] {
+      color: var(--color-negative);
+
+      &::before {
+        content: "−" / "";
+      }
+    }
+
+    [data-change="changed"] {
+      color: var(--color-text-1);
+      font-weight: 600;
+
+      &::before {
+        content: "•" / "";
+      }
+    }
+  }
+}

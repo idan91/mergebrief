@@ -13,6 +13,18 @@ Pick the path for your database: [bundled](#upgrade-on-the-bundled-database), [e
 3. **Skim [`docs/api-changelog.md`](../api-changelog.md)** if anything scripts against `/api/*` or the log's `evt` names.
 4. **Check `mergebrief.config.yaml` against the new release.** Config is never migrated for you, and an unknown key refuses boot ([configuration.md](./configuration.md#instance-config-mergebriefconfigyaml)).
 
+### Protect reviews during the change
+
+The Compose upgrade below stops every process before it starts the new release, so it needs no extra step.
+
+If you run api processes of two releases at the same time, set `MERGEBRIEF_REVIEW_DISPATCH=false` on every new process first. An older process can release a draft while a submission to GitHub is still unresolved. Reviewers can still preview and save drafts. Remove the setting once every api process runs the new release.
+
+Reviewers with an older CLI or an open browser tab must upgrade or reload before they can submit.
+
+## High-level explanations stay off
+
+An upgrade does not turn on [high-level explanations](./spend-cap.md#high-level-explanations). None is generated or shown until an Operator chooses a mode in Settings. An instance that ran an unreleased build with explanations on is set to **Off** too.
+
 ## Upgrade on the bundled database
 
 ```sh
@@ -93,7 +105,11 @@ The services keep reading the runtime DSN from `secrets/database-url` throughout
 
 ## Roll back
 
-A rollback runs an earlier release again. There is no down migration: one release back works because every release keeps the previous one working against its schema ([How migrations run](#how-migrations-run)). On an external database, fetch that release's `docker-compose.external-db.yml` beside the compose file in each step.
+A rollback runs an earlier release against the expanded schema. There is no down migration ([How migrations run](#how-migrations-run)). On an external database, fetch that release's `docker-compose.external-db.yml` beside the compose file in each step.
+
+**Before rolling back a review writer**, turn off dispatch, drain requests and [check compatibility](#protect-reviews-during-the-change). Keep the guarded writer in service if the target can drop a plan, release a pending claim or accept a legacy submission. Switching off the new flag cannot protect an old writer that ignores it.
+
+For an uncertain submission, the reviewer can run `mergebrief reviews <number> --revision <n> --attempt <preview-id>` on the original revision. Compare its status and GitHub review ID with GitHub. Preserve the claim and drafts if delivery cannot be established. Do not resubmit, edit the claim by hand or treat a timeout as a rejection. After rollback and upgrade, check that the same review IDs, plans and pending attempts remain.
 
 ### One release back
 
@@ -103,6 +119,10 @@ A rollback runs an earlier release again. There is no down migration: one releas
 curl -fsSLo docker-compose.yml https://github.com/idan91/mergebrief/releases/download/vX.Y.Z/docker-compose.yml \
   && docker compose up -d --wait
 ```
+
+A saved trigger condition with an `exclude` list is the exception: a release without `exclude` cannot read the stored block and holds every push. Before you roll back past the release that added it, remove each `exclude` list on the Instance tab and save, or save the conditions again after the rollback. While the two services run different releases, the `worker` decides: an older one holds every push, and a newer one checks the block as written. An older `api` beside a newer `worker` holds nothing by itself, though its Instance tab says the block cannot be read and that every push is held. A repository's `settings.yaml` that uses `include` or `exclude` is rejected by the older release, so the instance's conditions apply there alone.
+
+Check `mergebrief.config.yaml` too. If its `triggerConditions` block uses `include` or `exclude`, the older `api` and `worker` refuse to start, even though the block was already copied into the database and changing it on the Instance tab leaves the file as it is. Remove the block from the file before you run the command above.
 
 Rows the newer release wrote stay in the database and are picked up again when you upgrade. Expect one `db.version.ahead` warning from `api` or `worker`, or one from each, naming both versions. They keep running; the line records that a rollback happened.
 

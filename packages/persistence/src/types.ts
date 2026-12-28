@@ -182,6 +182,16 @@ export const JobKeyModes = {
 } as const;
 export type JobKeyMode = ValueOf<typeof JobKeyModes>;
 
+/** graphile runs lower numbers first. */
+export const JobPriorities = {
+  NORMAL: 0,
+  /** Behind every brief that waits: a scheduled job is safe to run late. */
+  SCHEDULED: 5,
+  /** Last, since nobody asked for it. */
+  AUTOMATIC: 10,
+} as const;
+export type JobPriority = ValueOf<typeof JobPriorities>;
+
 /** What triggering the PR's current head on demand found: a failed head's rerun, or an awaiting head's approval. */
 export const TriggerOnDemandOutcomes = {
   /** Projected `pending` with a fresh claim budget, and the PR's job queued. */
@@ -265,6 +275,13 @@ export const AuditChannels = {
 } as const;
 export type AuditChannel = ValueOf<typeof AuditChannels>;
 
+/** `explanation_attempt.origin`: who asked, a signed-in reviewer or the Operator's policy. */
+export const ExplanationOrigins = {
+  REVIEWER: "reviewer",
+  AUTOMATIC: "automatic",
+} as const;
+export type ExplanationOrigin = ValueOf<typeof ExplanationOrigins>;
+
 /** `audit_log.outcome`: how the audited action ended. */
 export const AuditOutcomes = {
   OK: "ok",
@@ -291,3 +308,12 @@ export interface FileDraftAnchor extends DraftAnchorBase {
 }
 
 export type DraftAnchor = LineDraftAnchor | FileDraftAnchor;
+
+export const ReviewAttemptStatuses = {
+  PREVIEW: "preview",
+  CLAIMED: "claimed",
+  DISPATCHED: "dispatched",
+  CONFIRMED: "confirmed",
+  REJECTED: "rejected",
+} as const;
+export type ReviewAttemptStatus = ValueOf<typeof ReviewAttemptStatuses>;

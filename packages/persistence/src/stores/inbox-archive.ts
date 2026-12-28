@@ -7,6 +7,7 @@ import { type AppDatabase, internal } from "../db/handle";
 import { brief } from "../schema/brief";
 import { inboxArchive } from "../schema/inbox-archive";
 import { pullRequest } from "../schema/pull-request";
+import { isOpenToReaders } from "./open-brief";
 import { resolveScope, type RowScope } from "./scope";
 import type { ScopeContext } from "./scope-context";
 import type { PullRequestRowId, ReviewerId } from "../types";
@@ -18,7 +19,7 @@ import type { PullRequestRowId, ReviewerId } from "../types";
 export interface InboxArchiveStore {
   /**
    * Archive the pull request for `reviewerId`, anchored on the latest
-   * brief's head (none when no brief exists yet); archiving again moves the
+   * open brief's head (none when no brief is open yet); archiving again moves the
    * anchor.
    */
   set(
@@ -55,7 +56,7 @@ async function readLatestHead(
   const latest = await tx
     .select({ headSha: brief.headSha })
     .from(brief)
-    .where(eq(brief.pullRequestId, pullRequestId))
+    .where(and(eq(brief.pullRequestId, pullRequestId), isOpenToReaders()))
     .orderBy(desc(brief.headIndex), desc(brief.id))
     .limit(1);
   return latest[0]?.headSha ?? null;

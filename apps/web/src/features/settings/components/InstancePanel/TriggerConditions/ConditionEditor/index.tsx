@@ -1,11 +1,9 @@
 import { TriggerConditionKinds } from "types";
-import { useTranslation } from "react-i18next";
 
-import { NAME_LIST_FIELD_KEYS } from "../consts";
 import type { ConditionValues, InstanceConditionKind } from "../types";
 import { BotsEditor } from "./BotsEditor";
 import { CiEditor } from "./CiEditor";
-import { NameListField } from "./NameListField";
+import { NameListsEditor } from "./NameListsEditor";
 import { SizeEditor } from "./SizeEditor";
 
 export interface ConditionEditorProps {
@@ -20,8 +18,6 @@ export function ConditionEditor({
   values,
   onEdit,
 }: ConditionEditorProps) {
-  const { t } = useTranslation();
-
   switch (kind) {
     case TriggerConditionKinds.READY_FOR_REVIEW:
     case TriggerConditionKinds.REVIEW_REQUESTED:
@@ -46,18 +42,15 @@ export function ConditionEditor({
       );
     case TriggerConditionKinds.SIZE:
       return <SizeEditor values={values} onChange={onEdit} />;
-    default: {
-      const keys = NAME_LIST_FIELD_KEYS[kind];
+    default:
       return (
-        <NameListField
-          label={t(keys.label)}
-          names={values.names[kind]}
-          placeholder={t(keys.placeholder)}
-          onChange={(names) => {
-            onEdit({ names: { ...values.names, [kind]: names } });
+        <NameListsEditor
+          kind={kind}
+          lists={values.names[kind]}
+          onChange={(lists) => {
+            onEdit({ names: { ...values.names, [kind]: lists } });
           }}
         />
       );
-    }
   }
 }

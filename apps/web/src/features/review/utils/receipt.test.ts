@@ -66,6 +66,9 @@ describe("buildReceipt", () => {
       briefFixture,
       model,
     );
+    expect(receipt.readMarks).toEqual([
+      { id: "chunk-a", location: "src/leak.ts:10-13" },
+    ]);
     expect(receipt.subject).toEqual({
       repo: "acme/widgets",
       number: 42,

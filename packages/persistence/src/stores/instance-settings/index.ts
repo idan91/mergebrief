@@ -246,6 +246,12 @@ async function checkChange(
   change: SettingChange,
   readRevision: bigint,
 ): Promise<boolean> {
+  if (change.kind === SettingChangeKinds.SET_VALUE && change.dependsOn) {
+    const dependency = await findSettingRow(tx, change.dependsOn);
+    if (dependency && dependency.changedAtRevision > readRevision) {
+      return false;
+    }
+  }
   const row = await findSettingRow(tx, resolveSettingKey(change));
   if (row === undefined) {
     return true;
