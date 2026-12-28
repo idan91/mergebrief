@@ -85,7 +85,6 @@ export function Explanation({
     ? t("explanation.page.omitted", { count: answer.omitted })
     : undefined;
   const hasNotes = omitted || answer.unexplained || answer.shortened;
-  // Each section lists its own.
   const smaller = sections ? undefined : answer.smaller;
   const slots = {
     renderSave,

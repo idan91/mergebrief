@@ -184,15 +184,18 @@ const Answer = z
   .refine(({ outcomes, smaller = [], sections = [] }) => {
     const parts = sections.length ? SPLIT_EXPLANATION_LIMITS.PARTS : 1;
     const changes = [...outcomes, ...smaller];
-    const placed = sections.length
-      ? changes.every(
-          ({ section = 0 }) => section > 0 && section <= sections.length,
-        )
-      : changes.every(({ section }) => section === undefined);
+    const placed = changes.every(({ section }) => {
+      if (!sections.length) {
+        return section === undefined;
+      }
+      const hasSection = section !== undefined && section <= sections.length;
+      return hasSection;
+    });
     const fitsOutcomes = outcomes.length <= EXPLANATION_LIMITS.OUTCOMES * parts;
     const fitsSmaller =
       smaller.length <= EXPLANATION_LIMITS.SMALLER_CHANGES * parts;
-    return placed && fitsOutcomes && fitsSmaller;
+    const valid = placed && fitsOutcomes && fitsSmaller;
+    return valid;
   });
 const Source = z.strictObject({
   kind: z.enum(ObservationKinds),

@@ -8,7 +8,6 @@ export interface ShortenedFilesProps {
   paths: readonly string[];
 }
 
-/** Counts the files the explanation did not read; opened, it names them. */
 export function ShortenedFiles({ paths }: ShortenedFilesProps) {
   const { t } = useTranslation();
 

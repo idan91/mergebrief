@@ -5,7 +5,6 @@ import type {
   ExplanationSmallerChange,
 } from "types/explanation";
 
-/** One area of a large pull request, with the changes it holds. */
 export interface ExplanationSectionView extends ExplanationSection {
   /** Its place in the answer, from one. */
   readonly number: number;
@@ -13,7 +12,7 @@ export interface ExplanationSectionView extends ExplanationSection {
   readonly smaller: readonly ExplanationSmallerChange[];
 }
 
-/** Undefined for an answer in one piece, or when a change names no section it has: it then reads in one piece, so nothing is lost. */
+/** Fall back to the whole answer if grouping would hide a change. */
 export function listSections({
   sections,
   outcomes,
@@ -24,9 +23,10 @@ export function listSections({
   if (!sections) {
     return undefined;
   }
-  const placed = [...outcomes, ...smaller].every(
-    ({ section }) => section !== undefined && section <= sections.length,
-  );
+  const placed = [...outcomes, ...smaller].every(({ section }) => {
+    const hasSection = section !== undefined && section <= sections.length;
+    return hasSection;
+  });
   if (!placed) {
     return undefined;
   }
@@ -42,5 +42,9 @@ export function listSections({
       };
     },
   );
-  return views.filter((view) => view.outcomes.length || view.smaller.length);
+  const populated = views.filter((view) => {
+    const hasChanges = view.outcomes.length > 0 || view.smaller.length > 0;
+    return hasChanges;
+  });
+  return populated;
 }

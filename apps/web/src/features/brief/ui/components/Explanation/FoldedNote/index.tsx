@@ -10,7 +10,6 @@ export interface FoldedNoteProps {
   children: ReactNode;
 }
 
-/** Says how much an explanation leaves out; opened, it names each one. */
 export function FoldedNote({ label, children }: FoldedNoteProps) {
   return (
     <details className={styles["note"]}>

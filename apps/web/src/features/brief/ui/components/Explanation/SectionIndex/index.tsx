@@ -17,7 +17,6 @@ export interface SectionIndexProps {
   children?: ReactNode;
 }
 
-/** The areas a large pull request touches, each leading to its own section. */
 export function SectionIndex({
   sections,
   terms,

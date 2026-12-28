@@ -7,7 +7,6 @@ export interface UnexplainedGroupsProps {
   titles: readonly string[];
 }
 
-/** Counts the change groups the explanation could not cover; opened, it names them. */
 export function UnexplainedGroups({ titles }: UnexplainedGroupsProps) {
   const { t } = useTranslation();
 
