@@ -338,6 +338,60 @@ describe("a stop in the middle of the parts", () => {
     },
   );
 
+  it.each([
+    ["refused twice", { ok: false, error: "refused" }, 3],
+    ["missing", { ok: true, value: undefined }, 2],
+  ] as const)(
+    "sends nothing more when a file is %s and access is lost",
+    async (_, file, checks) => {
+      const { deps, asked } = openSplit(3);
+      deps.readConcurrency.mockResolvedValue(1);
+      deps.readFile.mockResolvedValue(file);
+      endAccess(deps, checks, deny);
+
+      await runExplanation(ID, deps);
+
+      expect(asked).toEqual([1]);
+      expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+    },
+  );
+
+  it("holds the other calls back as soon as one file is missing", async () => {
+    const later: Reply = async () => {
+      await sleep(30);
+      return makeResponse();
+    };
+    const { deps, asked } = openSplit(3, { 2: [later] });
+    deps.readConcurrency.mockResolvedValue(2);
+    let isRemoved = false;
+    deps.checkAccess.mockImplementation(async () =>
+      isRemoved ? denied : granted,
+    );
+    const read = deps.readFile.getMockImplementation();
+    expect.assert(read);
+    const readAfter =
+      (delayMs: number): typeof read =>
+      async (...file) => {
+        await sleep(delayMs);
+        return read(...file);
+      };
+    // Part 2 has its files while part 1 still waits for its second one.
+    deps.readFile
+      .mockImplementationOnce(async () => {
+        await sleep(60);
+        isRemoved = true;
+        return { ok: true, value: undefined };
+      })
+      .mockImplementationOnce(readAfter(60))
+      .mockImplementationOnce(readAfter(400))
+      .mockImplementation(readAfter(60));
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2]);
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
   it("reads a refused file again before it drops a paid reply", async () => {
     const { deps, asked } = openSplit(3);
     deps.readFile.mockResolvedValueOnce({ ok: false, error: "bad-gateway" });

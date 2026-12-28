@@ -55,6 +55,41 @@ interface AnsweredParts {
   readonly missing: readonly PacketCoverage[];
 }
 
+/**
+ * What the files a paid reply quotes say of it, read once more when one was
+ * refused. Nothing when access is lost: GitHub refuses a file then, or calls
+ * it missing, so access is confirmed as soon as a file does not come.
+ */
+async function readReply(
+  packet: ExplanationPacket,
+  text: string,
+  until: number,
+  { id, minCallMs, readAccess }: ExplanationSplitCalls,
+  deps: ExplanationDeps,
+) {
+  const access = { isLost: false };
+  const readFile: ExplanationDeps["readFile"] = async (...asked) => {
+    const file = await deps.readFile(...asked).catch(() => UNREAD);
+    const isInDoubt = !file.ok || file.value === undefined;
+    // Checked before the next file, so no other call goes out meanwhile.
+    access.isLost = isInDoubt && !(await readAccess());
+    return access.isLost ? UNREAD : file;
+  };
+  const lookUp = () => {
+    // A reply that came in at the last moment is still read.
+    const limitMs = Math.max(until - Date.now(), minCallMs);
+    const watched = { ...deps, readFile };
+    const reading = readEvidence(id, packet, text, watched, limitMs);
+    return reading.catch(() => UNREAD);
+  };
+  const first = await lookUp();
+  const isRefused =
+    !first.ok && first.error === ExplanationFailureReasons.UNAVAILABLE;
+  const isReadAgain = isRefused && !access.isLost;
+  const evidence = isReadAgain ? await lookUp() : first;
+  return access.isLost ? undefined : evidence;
+}
+
 async function answerPart(
   packet: ExplanationPacket,
   until: number,
@@ -62,7 +97,7 @@ async function answerPart(
   calls: ExplanationSplitCalls,
   deps: ExplanationDeps,
 ): Promise<ExplanationCallResult> {
-  const { id, secrets, minCallMs, readAccess } = calls;
+  const { id, secrets, readAccess } = calls;
   const sent = await calls.ask(packet.packet, until, isRetry);
   if (!sent.ok) {
     const failure = failSent(sent.error);
@@ -73,21 +108,10 @@ async function answerPart(
     return ACCESS_LOST;
   }
   const { text } = sent.value;
-  const lookUp = () => {
-    // A reply that came in at the last moment is still read.
-    const limitMs = Math.max(until - Date.now(), minCallMs);
-    const reading = readEvidence(id, packet, text, deps, limitMs);
-    return reading.catch(() => UNREAD);
-  };
-  const first = await lookUp();
-  // A refused file does not say whether the whole repository is gone.
-  const isRefused =
-    !first.ok && first.error === ExplanationFailureReasons.UNAVAILABLE;
-  if (isRefused && !(await readAccess())) {
+  const read = await readReply(packet, text, until, calls, deps);
+  if (!read) {
     return ACCESS_LOST;
   }
-  // The reply is paid for, so its files are read once more before it is dropped.
-  const read = isRefused ? await lookUp() : first;
   if (read.ok) {
     return guardAnswer(read.value, calls);
   }
