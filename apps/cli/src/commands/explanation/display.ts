@@ -15,6 +15,7 @@ const estimate = z.object({
   expiresAt: displayText.optional(),
   inputTokens: z.number().optional(),
   maxOutputTokens: z.number().optional(),
+  calls: z.number().optional(),
   route: z
     .object({ provider: displayText, model: displayText, effort: displayText })
     .optional(),
@@ -52,8 +53,14 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
         : `${view.maxOutputTokens} max output tokens`,
     );
   }
+  const { calls = 1 } = view;
+  if (calls > 1) {
+    limits.push(`${calls} model calls, each one run of the daily cap`);
+  }
+  const launches =
+    calls > 1 ? `${calls} local CLI launches` : "One local CLI launch";
   const notice = local
-    ? "One local CLI launch. Actual token use and internal retries may vary."
+    ? `${launches}. Actual token use and internal retries may vary.`
     : undefined;
   return [details.join(" · "), limits.join(" · "), notice]
     .filter(Boolean)

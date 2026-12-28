@@ -132,6 +132,20 @@ describe("Explanation for people", () => {
     expect(quote.out).toContain("internal retries");
     expect(quote.out).not.toContain("max output");
   });
+
+  it("says how many calls an explanation in parts takes", async () => {
+    const quote = await runDisplay("estimate", "/estimate", {
+      available: true,
+      quoteId: QUOTE,
+      inputTokens: 1_200_000,
+      maxOutputTokens: 900,
+      calls: 4,
+      route: { provider: "codex", model: "default", effort: "high" },
+    });
+    expect(quote.out).toContain("4 model calls, each one run of the daily cap");
+    expect(quote.out).toContain("4 local CLI launches.");
+  });
+
   it("reports the attempt, elapsed time and safe reason without polling", async () => {
     const requested = await runDisplay(
       "request",

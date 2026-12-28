@@ -508,6 +508,16 @@ it("quotes only the current Brief and never submits from a GET", async () => {
   expect(services.submit).not.toHaveBeenCalled();
 });
 
+it("says how many calls an explanation in parts takes", async () => {
+  const services = stubServices();
+  const split = { ...estimate, calls: 4 };
+  services.quote.mockResolvedValue(split);
+  const { get } = await openExplanation(services);
+  await enableExplanation(harness.handle);
+  const response = await get("/estimate");
+  expect(await response.json()).toEqual(split);
+});
+
 it("submits the confirmed quote and returns only the shared attempt", async () => {
   const services = stubServices();
   const startedAt = new Date("2026-01-02T03:04:05.000Z");

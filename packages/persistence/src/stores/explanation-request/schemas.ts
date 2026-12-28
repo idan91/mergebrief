@@ -1,3 +1,4 @@
+import { SPLIT_EXPLANATION_LIMITS } from "brief-core/explanation-answer";
 import {
   isSubscriptionProvider,
   explanationRouteSchema,
@@ -29,6 +30,8 @@ export const ExplanationInputsSchema = z
     settingsRevision: z.string().regex(/^(0|[1-9]\d{0,18})$/),
     route: explanationRouteSchema,
     connectionId: z.string().refine(isConnectionId).exactOptional(),
+    /** How many requests read the pull request. Only an explanation in parts has it. */
+    parts: z.int().min(2).max(SPLIT_EXPLANATION_LIMITS.PARTS).exactOptional(),
     /** Bytes for an API request, which `readStoredTokens` turns into tokens. */
     inputTokens: z.int32().positive(),
     maxOutputTokens: z.int32().positive(),

@@ -7,6 +7,7 @@ import {
   decideExplanationEffect,
   isExplanationTurnedOff,
   MAX_REPOSITORIES,
+  countExplanationRuns,
   quoteExplanation,
   readExplanationPolicy,
   type ExplanationPolicy,
@@ -127,6 +128,25 @@ describe("the limits of one request", () => {
       ok: false,
       error: "input-limit",
     });
+  });
+
+  it("gives an explanation in parts the limit of each part and more time", () => {
+    const policy = read(onDemand);
+    expect(quoteExplanation(policy, 1_200_000, 3)).toEqual({
+      ok: true,
+      value: {
+        inputTokens: 1_200_000,
+        maxOutputTokens: 16_000,
+        timeoutMs: 600_000,
+      },
+    });
+    expect(quoteExplanation(policy, 1_200_001, 3).ok).toBe(false);
+  });
+
+  it("needs one more run than it has parts", () => {
+    expect([undefined, 1, 2, 40].map(countExplanationRuns)).toEqual([
+      1, 1, 3, 41,
+    ]);
   });
 
   it.each([0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
