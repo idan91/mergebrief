@@ -13,7 +13,7 @@ import {
 import type { DiffHeaderPaths } from "../../diff/chunk-layout/types";
 import { splitDiffByFile } from "../../diff/file-diff";
 import { parsePatchRows } from "../../diff/patch-rows";
-import { EXPLANATION_PROMPT } from "../answer";
+import { matchesExplanationPrompt } from "../packet/render";
 import type { ExplanationReadInput, EvidenceRow } from "./types";
 
 const COMMIT = /^[a-f0-9]{40}$/u;
@@ -28,7 +28,7 @@ function readPatch(input: ExplanationReadInput) {
     digest === packetSha256 &&
     COMMIT.test(base) &&
     COMMIT.test(head) &&
-    packet.startsWith(EXPLANATION_PROMPT);
+    matchesExplanationPrompt(packet, true);
   const start = packet.indexOf(PATCH_START);
   if (!trusted || start < 0) {
     return undefined;

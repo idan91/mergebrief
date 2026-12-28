@@ -1,6 +1,6 @@
 import { EXPLANATION_BYTES_PER_TOKEN } from "generators/explanation-body";
 import type { Result } from "types/utils";
-import { SPLIT_EXPLANATION_LIMITS } from "../answer";
+import { EXPLANATION_PROMPT, SPLIT_EXPLANATION_LIMITS } from "../answer";
 import {
   hasComparison,
   matchesTotals,
@@ -12,7 +12,7 @@ import {
 import { readFiles, type ShownFile } from "./part-files";
 import { measureLists } from "./measure-lists";
 import { MAX_PART_GROUPS, planParts, type PlannedPart } from "./plan-parts";
-import { renderPacket } from "./render";
+import { COMPACT_PART_PROMPT, renderPacket } from "./render";
 import { listPictures, renderRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
@@ -174,7 +174,7 @@ async function readParts(
     : { ok: true, value: parts };
 }
 
-/** The note is optional so a group that just fits never costs another call. */
+/** Parts never draw a flow. Its instructions can give way to the scope note without splitting a group. */
 function renderPart(
   input: ExplanationPacketInput,
   { groups, reading }: ReadPart,
@@ -184,9 +184,12 @@ function renderPart(
   const own = { ...input, groups: groups.slice(0, MAX_PART_GROUPS) };
   const noted = renderPacket(own, reading, meter, { includeNote: true });
   const isFull = noted.ok && noted.value.inputTokens > maxTokens;
-  return isFull
-    ? renderPacket(own, reading, meter, { includeNote: false })
-    : noted;
+  if (!isFull || input.prompt !== EXPLANATION_PROMPT) {
+    return noted;
+  }
+  return renderPacket({ ...own, prompt: COMPACT_PART_PROMPT }, reading, meter, {
+    includeNote: true,
+  });
 }
 
 function findSharedPaths(groups: readonly RequestGroup[] = []) {

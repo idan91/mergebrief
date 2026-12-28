@@ -1,3 +1,4 @@
+import { EXPLANATION_PROMPT, EXPLANATION_FLOW_RULES } from "../answer/consts";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { Mutable } from "types/utils";
@@ -72,6 +73,22 @@ function describeCoverage(
 /** It comes ahead of the pull request's own text, so nothing in the pull request can pass for it. */
 export const PART_NOTE =
   "This packet holds one part of the pull request. Other replies explain the other parts, and a last one joins them all, so explain only the changes whose rows are below. Changes lists only those. Leave out a goal, or a change the title or the description names, when its rows are not below, even where a rule above asks for it. Leave flow out.";
+
+export const COMPACT_PART_PROMPT = EXPLANATION_PROMPT.replace(
+  EXPLANATION_FLOW_RULES,
+  "",
+);
+const COMPACT_OPENING = `${COMPACT_PART_PROMPT}\n${PART_NOTE}\n`;
+
+export function matchesExplanationPrompt(
+  packet: string,
+  multipart: boolean,
+): boolean {
+  const prompted =
+    packet.startsWith(EXPLANATION_PROMPT) ||
+    (multipart && packet.startsWith(COMPACT_OPENING));
+  return prompted;
+}
 
 export function renderPacket(
   input: ExplanationPacketInput,

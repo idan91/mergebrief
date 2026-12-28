@@ -13,6 +13,7 @@ import {
   PacketFailures,
   type ExplanationInputMeter,
   type ExplanationPacketInput,
+  type ExplanationPacket,
 } from "../../../src/explanation/packet";
 import { PART_NOTE } from "../../../src/explanation/packet/render";
 import { planParts } from "../../../src/explanation/packet/plan-parts";
@@ -41,6 +42,20 @@ similarity index 100%
 rename from old/${name}
 rename to new/${name}
 `;
+}
+
+function checkRows(built: ExplanationPacket) {
+  const { packet, digest, baseSha, headSha, sourceMap } = built;
+  const rows = indexPacket({
+    packet,
+    packetSha256: digest,
+    base: baseSha,
+    head: headSha,
+    files: [],
+    pictures: [],
+    response: "",
+  });
+  expect([...(rows?.keys() ?? [])]).toEqual([...sourceMap.keys()]);
 }
 
 async function buildPackets(input: ExplanationPacketInput) {
@@ -154,18 +169,8 @@ describe("buildExplanationPackets", () => {
     const { packets } = await buildPackets(makeInput(files));
     expect(packets).toHaveLength(2);
     for (const built of packets) {
-      const { packet, digest, baseSha, headSha, sourceMap } = built;
-      expect(packet).toContain("holds one part of the pull request");
-      const rows = indexPacket({
-        packet,
-        packetSha256: digest,
-        base: baseSha,
-        head: headSha,
-        files: [],
-        pictures: [],
-        response: "",
-      });
-      expect([...(rows?.keys() ?? [])]).toEqual([...sourceMap.keys()]);
+      expect(built.packet).toContain("holds one part of the pull request");
+      checkRows(built);
     }
   });
 
@@ -258,7 +263,7 @@ describe("buildExplanationPackets", () => {
       return write(100 + Math.floor(left / rows));
     }
 
-    it("reads it in a part without the note", async () => {
+    it("keeps the part instructions even when a file fills the packet", async () => {
       const rest = ["b.ts", "c.ts"].map((path) => writeFile(path, 400));
       const files = [await writeLongest(), ...rest];
 
@@ -267,7 +272,7 @@ describe("buildExplanationPackets", () => {
       expect(unread).toEqual([]);
       expect(packets.map(({ shortened }) => shortened)).toEqual([[], [], []]);
       const noted = packets.map(({ packet }) => packet.includes(NOTE));
-      expect(noted).toEqual([false, true, true]);
+      expect(noted).toEqual([true, true, true]);
       for (const { inputTokens } of packets) {
         expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
       }
@@ -604,20 +609,22 @@ it("names overflow groups when the entire change fits a single call", async () =
   expect(unread).toEqual([{ groups: groups.slice(24), files: [] }]);
 });
 
-it("keeps a full group together without the optional part note", async () => {
+it("limits each answer to its own rows even when a group fills the packet", async () => {
   const pair = [writeFile("first.ts", 200), writeFile("second.ts", 200)];
   const group = {
     title: "Both",
     summary: "",
     files: ["first.ts", "second.ts"],
   };
+  const title = "Update last.ts";
   const built = buildExplanationPacket(
-    makeInput(pair, { groups: [group] }),
+    makeInput(pair, { title, groups: [group] }),
     EXPLANATION_PROMPT_SHA256,
     meter,
   );
   expect.assert(built.ok);
   const input = makeInput([...pair, writeFile("last.ts", 260)], {
+    title,
     groups: [group],
   });
   const result = await buildExplanationPackets(
@@ -631,7 +638,13 @@ it("keeps a full group together without the optional part note", async () => {
     group.files,
     ["last.ts"],
   ]);
-  expect(result.value.packets[0]?.inputTokens).toEqual(built.value.inputTokens);
+  for (const part of result.value.packets) {
+    checkRows(part);
+    const { packet, inputTokens } = part;
+    expect(packet).toContain(PART_NOTE);
+    expect(packet.indexOf(PART_NOTE)).toBeLessThan(packet.indexOf(title));
+    expect(inputTokens).toBeLessThanOrEqual(built.value.inputTokens);
+  }
 });
 
 it("retains shared paths when their groups land in separate packets", async () => {
