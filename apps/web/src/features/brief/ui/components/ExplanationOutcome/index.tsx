@@ -51,7 +51,7 @@ export function ExplanationOutcomeView({
             <InlineCodeText text={outcome.title} />
           </h4>
           <p>
-            <TermText text={outcome.explanation} uses={terms} />
+            <TermText source={outcome} field="explanation" uses={terms} />
           </p>
           <OutcomeEvidence
             warnings={warnings}

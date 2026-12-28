@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { createI18n } from "i18n";
 import {
@@ -35,6 +36,7 @@ import {
 setUpHarness();
 
 const TIMES = { waitMs: 20, limitMs: 60_000, stopGraceMs: 20 };
+const LONG_LIMIT_MS = 60_000;
 const POLL_MS = 5;
 const READY_BODY = buildEntryCommentBody(createI18n().t, makeEntryLink(HEAD_1));
 
@@ -144,19 +146,34 @@ it("ends at the limit when the explanation ignores its signal", async () => {
   explainer.write.mockReturnValue(never);
   await run();
 
-  const [, , signal, deadline] = explainer.write.mock.calls[0] ?? [];
-  expect(signal?.aborted).toBe(true);
-  expect(deadline).toBeLessThanOrEqual(Date.now());
+  const [, , limit] = explainer.write.mock.calls[0] ?? [];
+  expect(limit?.signal.aborted).toBe(true);
   expect(await read()).toMatchObject({
     open: true,
     status: GenerationStatuses.SUCCEEDED,
   });
 });
 
+it("gives an explanation that asks for it a longer limit", async () => {
+  const explanationTimes = { ...TIMES, limitMs: 40 };
+  const { explainer, run } = await openRun({ explanationTimes });
+  const seen: unknown[] = [];
+  explainer.write.mockImplementation(async (_brief, _log, limit) => {
+    const startedAt = Date.now();
+    const deadline = limit.extendTo(LONG_LIMIT_MS);
+    await sleep(explanationTimes.limitMs * 2);
+    seen.push(limit.signal.aborted, limit.extendTo(1) === deadline);
+    expect(deadline).toBeLessThanOrEqual(startedAt + LONG_LIMIT_MS);
+    expect(deadline).toBeGreaterThan(Date.now());
+  });
+  await run();
+  expect(seen).toEqual([false, true]);
+});
+
 it("stops the explanation and opens the brief when a push moves the head", async () => {
   const opened = await openRun({ headPollIntervalMs: POLL_MS });
   const { github, explainer, readScene: read, run } = opened;
-  explainer.write.mockImplementation(async (_brief, _log, signal) => {
+  explainer.write.mockImplementation(async (_brief, _log, { signal }) => {
     github.addPullRequest(PR_REF, { info: makePullRequestInfo(HEAD_2) });
     await vi.waitFor(() => {
       expect(signal.aborted).toBe(true);

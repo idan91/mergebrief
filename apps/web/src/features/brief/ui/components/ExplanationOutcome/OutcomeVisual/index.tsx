@@ -9,7 +9,6 @@ import { InlineCodeText } from "@web/components/InlineCodeText";
 import { CaseTable } from "./CaseTable";
 import { ComparisonLists } from "./ComparisonLists";
 import { ResultList } from "./ResultList";
-import { StateResults } from "./StateResults";
 import { StepList } from "./StepList";
 import { VisualTable } from "./VisualTable";
 import styles from "./OutcomeVisual.module.scss";
@@ -26,8 +25,6 @@ function VisualBody({ visual }: OutcomeVisualProps) {
       return <CaseTable caption={visual.caption} rows={visual.rows} />;
     case ExplanationVisualKinds.RESULTS:
       return <ResultList rows={visual.rows} />;
-    case ExplanationVisualKinds.STATES:
-      return <StateResults caption={visual.caption} states={visual.states} />;
     case ExplanationVisualKinds.STEPS:
       return <StepList steps={visual.steps} />;
     case ExplanationVisualKinds.TABLE:

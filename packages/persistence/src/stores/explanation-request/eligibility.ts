@@ -13,6 +13,7 @@ import type { RowScope } from "../scope";
 import {
   ExplanationRequestErrors,
   type AttributedExplanationRequest,
+  type CheckedExplanationRequest,
   type ExplanationCaller,
   type ExplanationRequestDetails,
   type ExplanationRequestError,
@@ -119,12 +120,14 @@ export async function checkRequest(
   tx: Tx,
   scope: RowScope,
   request: AttributedExplanationRequest,
-): Promise<ExplanationRequestError | string[]> {
+  requireLiveRevision = false,
+): Promise<ExplanationRequestError | CheckedExplanationRequest> {
   const { pullRequestId, caller, inputs, expiresAt } = request;
   // Serialize producers across reviewers and fence concurrent webhook updates.
   const [parent] = await tx
     .select({
       state: pullRequest.state,
+      repoSlug: pullRequest.repoSlug,
       baseSha: pullRequest.baseSha,
       headSha: pullRequest.githubHeadSha,
       unreachable: pullRequest.githubUnreachableAt,
@@ -141,14 +144,23 @@ export async function checkRequest(
     return ExplanationRequestErrors.DENIED;
   }
 
-  const head =
-    parent.headSha ??
-    (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha;
+  const open = parent.state === PrStates.OPEN;
+  // The last generated Brief may predate the merged commit.
+  const allowProjection = open && !requireLiveRevision;
+  const useProjection = allowProjection && parent.headSha === null;
+  const head = useProjection
+    ? (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha
+    : parent.headSha;
+  const requireBaseMatch = parent.baseSha !== null || !allowProjection;
+  const mergedRequest =
+    parent.state === PrStates.MERGED &&
+    caller.origin === ExplanationOrigins.REVIEWER;
+  const eligible = open || mergedRequest;
   const stale =
-    parent.state !== PrStates.OPEN ||
+    !eligible ||
     parent.unreachable !== null ||
     head !== inputs.headSha ||
-    (parent.baseSha !== null && parent.baseSha !== inputs.baseSha);
+    (requireBaseMatch && parent.baseSha !== inputs.baseSha);
   if (stale) {
     return ExplanationRequestErrors.STALE;
   }
@@ -177,5 +189,9 @@ export async function checkRequest(
   if (!fresh) {
     return ExplanationRequestErrors.STALE;
   }
-  return ids;
+  return {
+    sourceIds: ids,
+    merged: mergedRequest,
+    repoSlug: parent.repoSlug ?? undefined,
+  };
 }
