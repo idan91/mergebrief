@@ -22,9 +22,15 @@ const UNAVAILABLE: ExplanationRunFailure = {
   reason: ExplanationFailureReasons.UNAVAILABLE,
 };
 
-const NOT_SENT: ExplanationFailure = {
+const TOO_LATE: ExplanationFailure = {
   dispatch: ExplanationDispatches.NOT_SENT,
   reason: ExplanationFailureReasons.TIMEOUT,
+};
+
+/** The access check the caller makes next says why. */
+const HELD_BACK: ExplanationFailure = {
+  dispatch: ExplanationDispatches.NOT_SENT,
+  reason: ExplanationFailureReasons.UNAVAILABLE,
 };
 
 interface SplitExplanationTiming {
@@ -41,8 +47,29 @@ function openCalls(
 ) {
   const usages: (ExplanationUsage | undefined)[] = [];
   const minCallMs = Math.floor(totalMs * SplitShares.MIN_CALL);
+  const checks = new Set<Promise<unknown>>();
+  let isAccessLost = false;
+  function hasTime(until: number) {
+    return !signal.aborted && until - Date.now() >= minCallMs;
+  }
   function settleInTime<Value>(work: Promise<Value>) {
     return Promise.race([work, aborted(signal, deps).then(() => undefined)]);
+  }
+  async function checkAccess() {
+    try {
+      const access = await settleInTime(deps.checkAccess(id, inputs));
+      return access?.ok && !signal.aborted ? access.value : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  /** Waits for every access check under way, since one of them may end the run. */
+  async function waitForAccess() {
+    while (checks.size) {
+      // oxlint-disable-next-line no-await-in-loop -- a check can start while others are waited for
+      await Promise.all(checks);
+    }
+    return !isAccessLost;
   }
   const calls: SplitCalls = {
     id,
@@ -51,20 +78,24 @@ function openCalls(
     request,
     secrets,
     minCallMs,
+    hasTime,
     settleInTime,
     stop: () => stop.abort(),
     async readAccess() {
-      try {
-        const access = await settleInTime(deps.checkAccess(id, inputs));
-        return access?.ok && !signal.aborted ? access.value : undefined;
-      } catch {
-        return undefined;
-      }
+      const check = checkAccess();
+      checks.add(check);
+      const access = await check;
+      isAccessLost ||= !access;
+      checks.delete(check);
+      return access;
     },
     async ask(packet, until) {
+      if (!(await waitForAccess())) {
+        return { ok: false, error: HELD_BACK };
+      }
       const leftMs = until - Date.now();
       if (leftMs < minCallMs) {
-        return { ok: false, error: NOT_SENT };
+        return { ok: false, error: TOO_LATE };
       }
       const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
       const sent = await send({ ...request, packet, timeoutMs });

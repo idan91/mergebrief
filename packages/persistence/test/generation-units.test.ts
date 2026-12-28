@@ -104,6 +104,23 @@ async function makeUnitsHarness(
   };
 }
 
+describe("claimWantedUnit", () => {
+  it.each([
+    ["counts one more run", 5, true, true, 2],
+    ["counts nothing once it is no longer wanted", 5, false, false, 1],
+    ["counts nothing at the cap", 1, true, false, 1],
+  ])("%s", async (_, cap, isWanted, claimed, started) => {
+    const { projection, startRun } = await makeUnitsHarness();
+    const runId = await startRun("again");
+    await setTestDailyCap(shared.handle, cap);
+
+    const claim = projection.claimWantedUnit({ runId, ...DAY }, () => isWanted);
+
+    expect(await claim).toBe(claimed);
+    expect(await projection.countStartedRuns(DAY)).toBe(started);
+  });
+});
+
 describe("claimUnits", () => {
   it("adds the units to the run and the daily count sums them", async () => {
     const { projection, startRun } = await makeUnitsHarness();

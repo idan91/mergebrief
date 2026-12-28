@@ -29,6 +29,12 @@ const NOT_STARTED: CallFailure = {
   final: false,
 };
 
+/** How many calls may go out could not be read in time, so none was made. */
+const NO_LIMIT: ExplanationRunFailure = {
+  dispatch: ExplanationDispatches.NOT_SENT,
+  reason: ExplanationFailureReasons.UNAVAILABLE,
+};
+
 /** A reply whose passages could not be looked up at all. */
 const UNREAD = {
   ok: false,
@@ -87,7 +93,10 @@ export async function answerParts(
   calls: SplitCalls,
   deps: ExplanationDeps,
 ): Promise<Result<AnsweredParts, ExplanationRunFailure>> {
-  const limit = await deps.readConcurrency();
+  const limit = await calls.settleInTime(deps.readConcurrency());
+  if (limit === undefined) {
+    return { ok: false, error: NO_LIMIT };
+  }
   const mostFailed = Math.floor(packets.length / 2);
   const results = new Map<ExplanationPacket, CallResult>();
   let stopped: CallFailure | undefined;
@@ -100,8 +109,7 @@ export async function answerParts(
   }
 
   async function ask(packet: ExplanationPacket) {
-    const isTooLate = until - Date.now() < calls.minCallMs;
-    if (isTooLate) {
+    if (!calls.hasTime(until)) {
       return { stop: true };
     }
     const result = await answerPart(packet, until, calls, deps);

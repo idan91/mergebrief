@@ -146,8 +146,12 @@ async function claimRetryMs(
     const wanted = access.ok && access.value.current && !deps.signal?.aborted;
     // Measured after the access check, which can wait on GitHub.
     const timeoutMs = wanted ? measureRetryMs(retry) : undefined;
-    const cause = ExplanationRetryCauses.TITLE;
-    const claimed = timeoutMs && (await deps.claimRetry(id, runId, cause));
+    const asked = {
+      cause: ExplanationRetryCauses.TITLE,
+      isWanted: () =>
+        !deps.signal?.aborted && measureRetryMs(retry) !== undefined,
+    };
+    const claimed = timeoutMs && (await deps.claimRetry(id, runId, asked));
     return claimed ? timeoutMs : undefined;
   } catch {
     return undefined;

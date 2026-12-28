@@ -33,6 +33,8 @@ export interface SplitCalls extends Pick<
   readonly settleInTime: <Value>(
     work: Promise<Value>,
   ) => Promise<Value | undefined>;
+  /** Whether a call that has until `until` may still start. */
+  readonly hasTime: (until: number) => boolean;
   /** Ends every call still out. */
   stop(): void;
   /** The least time a call is worth starting with. */

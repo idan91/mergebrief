@@ -25,7 +25,6 @@ import {
 import { GitHubApiErrorCodes, RepoFileKinds } from "github";
 import {
   canReadExplanationJob,
-  ChargeOutcomes,
   claimExplanationMeasurement,
   ExplanationCompletionReasons,
   ExplanationDispatchRefusals,
@@ -53,7 +52,7 @@ import {
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
-  type ExplanationRetryCause,
+  type ExplanationRetry,
   type ExplanationStop,
 } from "../explanation-run/types";
 import { runInLanes } from "../explanation-run/run-in-lanes";
@@ -193,7 +192,7 @@ async function claimRetry(
   options: ConsumerOptions,
   request: StoredExplanationRequest,
   runId: string,
-  cause: ExplanationRetryCause,
+  { cause, isWanted }: ExplanationRetry,
 ): Promise<boolean> {
   const { handle, logger } = options;
   const { connectionId, route } = request.inputs;
@@ -205,8 +204,10 @@ async function claimRetry(
   }
   const { from, to } = utcDayBounds(new Date());
   const projection = createGenerationProjection(handle, request.ctx);
-  const claim = await projection.claimUnits({ from, to, runId, units: 1 });
-  const claimed = claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+  const claimed = await projection.claimWantedUnit(
+    { from, to, runId },
+    isWanted,
+  );
   logger.info("explanation needs a second call", {
     evt: "explanation.retry",
     cause,
@@ -435,8 +436,8 @@ function bindAttempt(
       capReached = sent.error === ExplanationDispatchRefusals.BUDGET;
       return refuse(SendRefusals.CHANGED);
     },
-    claimRetry: (_id, runId, cause) =>
-      claimRetry(options, request, runId, cause),
+    claimRetry: (_id, runId, retry) =>
+      claimRetry(options, request, runId, retry),
     readConcurrency: () => readConcurrency(handle),
     validating: (_id, runId) =>
       markExplanationValidating(handle, request, runId),

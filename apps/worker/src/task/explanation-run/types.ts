@@ -29,11 +29,11 @@ export interface ExplanationDeps {
     inputs: ExplanationInputs,
     packets: readonly string[],
   ): Promise<Result<{ readonly runId: string }, unknown>>;
-  /** Count one more started run for a second call. False at the daily cap, or once the settings changed. */
+  /** Count one more started run for a second call. False at the daily cap, once the settings changed or when it is no longer wanted. */
   claimRetry(
     id: string,
     runId: string,
-    cause: ExplanationRetryCause,
+    retry: ExplanationRetry,
   ): Promise<boolean>;
   /** How many parts of one explanation may be asked about at once. */
   readConcurrency(): Promise<number>;
@@ -86,6 +86,12 @@ export const ExplanationRetryCauses = {
   JOIN: "join",
 } as const;
 export type ExplanationRetryCause = ValueOf<typeof ExplanationRetryCauses>;
+
+export interface ExplanationRetry {
+  readonly cause: ExplanationRetryCause;
+  /** Asked again right before the run is counted, since the wait for the cap can outlast the time for the call. */
+  readonly isWanted: () => boolean;
+}
 
 export const ExplanationStops = {
   SUPERSEDED: "superseded",

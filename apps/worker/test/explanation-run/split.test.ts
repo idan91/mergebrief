@@ -185,7 +185,11 @@ describe("a part that fails", () => {
     await runExplanation(ID, deps);
 
     expect(asked).toEqual([1, 2, 3, 2, JOIN]);
-    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN, "part"]]);
+    expect(deps.claimRetry).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      RUN,
+      expect.objectContaining({ cause: "part" }),
+    );
     const settled = readSettled(deps);
     expect(settled).toMatchObject({ failedParts: 0 });
     expect(settled).not.toHaveProperty("answer.unexplained");
@@ -349,6 +353,28 @@ describe("a stop in the middle of the parts", () => {
     },
   );
 
+  it("holds the other calls back while access is checked after a failed one", async () => {
+    const reading = Promise.withResolvers<void>();
+    const { deps, asked } = openSplit(3, { 2: [refuse] });
+    deps.readConcurrency.mockResolvedValue(2);
+    const { readFile } = deps;
+    const read = readFile.getMockImplementation();
+    readFile.mockImplementation(async (...file) => {
+      await reading.promise;
+      return read ? read(...file) : { ok: true, value: undefined };
+    });
+    endAccess(deps, 2, async () => {
+      reading.resolve();
+      await sleep(100);
+      return denied;
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2]);
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
   it("asks nothing more once access is lost before a retry", async () => {
     const { deps, asked } = openSplit(3, { 2: [misquote] });
     deps.readConcurrency.mockResolvedValue(1);
@@ -427,6 +453,51 @@ describe("a stop in the middle of the parts", () => {
   });
 });
 
+describe("the time an explanation in parts has", () => {
+  it("does not wait past it for how many calls may go out", async () => {
+    const { deps, asked } = openSplit(2, {}, 300);
+    deps.readConcurrency.mockReturnValue(new Promise(() => undefined));
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([]);
+    expect(readSettled(deps)).toEqual({
+      dispatch: "not-sent",
+      reason: "timeout",
+    });
+  });
+
+  it("wants no run counted that comes too late for its call", async () => {
+    const { deps } = openSplit(2, { 1: [misquote] }, LATE.timeoutMs);
+    const wanted: boolean[] = [];
+    deps.claimRetry.mockImplementation(async (_id, _run, { isWanted }) => {
+      wanted.push(isWanted());
+      await sleep(LATE.waitMs);
+      wanted.push(isWanted());
+      return false;
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(wanted).toEqual([true, false]);
+  });
+
+  it("wants no run counted once it is stopped", async () => {
+    const { deps } = openSplit(2, { 1: [misquote] });
+    const run = new AbortController();
+    const wanted: boolean[] = [];
+    deps.claimRetry.mockImplementation(async (_id, _run, { isWanted }) => {
+      run.abort();
+      wanted.push(isWanted());
+      return false;
+    });
+
+    await runExplanation(ID, { ...deps, signal: run.signal });
+
+    expect(wanted).toEqual([false]);
+  });
+});
+
 describe("the call that joins the parts", () => {
   const refuseJson: Reply = async () => makeResponse("Sorry.");
 
@@ -437,7 +508,11 @@ describe("the call that joins the parts", () => {
     await runExplanation(ID, deps);
 
     expect(asked).toEqual([1, 2, JOIN, JOIN]);
-    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN, "join"]]);
+    expect(deps.claimRetry).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      RUN,
+      expect.objectContaining({ cause: "join" }),
+    );
     expect(readSettled(deps)).toMatchObject({
       usage: countUsage(4),
       answer: { headline: "All names change." },

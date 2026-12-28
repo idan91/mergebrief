@@ -88,7 +88,11 @@ describe("an answer that leaves out what the title names", () => {
 
     await runExplanation(ID, deps);
 
-    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN, "title"]]);
+    expect(deps.claimRetry).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      RUN,
+      expect.objectContaining({ cause: "title" }),
+    );
     expect(deps.fetch).toHaveBeenCalledTimes(2);
     const { input } = JSON.parse(deps.fetch.mock.calls[1]?.[1].body);
     const added = input.length - packet.packet.length;

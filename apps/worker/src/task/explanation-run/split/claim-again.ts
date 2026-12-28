@@ -15,20 +15,21 @@ type RetryClaim = ValueOf<typeof RetryClaims>;
 export async function claimAgain(
   cause: ExplanationRetryCause,
   until: number,
-  { id, runId, minCallMs, readAccess, settleInTime }: SplitCalls,
+  { id, runId, hasTime, readAccess, settleInTime }: SplitCalls,
   deps: ExplanationDeps,
 ): Promise<RetryClaim> {
   const access = await readAccess();
   if (!access) {
     return RetryClaims.DENIED;
   }
+  const isWanted = () => hasTime(until);
   // Measured after the access check, which can wait on GitHub.
-  const isInTime = until - Date.now() >= minCallMs;
-  if (!access.current || !isInTime) {
+  if (!access.current || !isWanted()) {
     return RetryClaims.SKIPPED;
   }
   try {
-    const claimed = await settleInTime(deps.claimRetry(id, runId, cause));
+    const claim = deps.claimRetry(id, runId, { cause, isWanted });
+    const claimed = await settleInTime(claim);
     return claimed ? RetryClaims.CLAIMED : RetryClaims.SKIPPED;
   } catch {
     return RetryClaims.SKIPPED;

@@ -515,6 +515,14 @@ export interface GenerationProjection {
     input: ClaimUnitsInput,
   ): Promise<Result<ClaimUnitsOutcome, GenerationError>>;
   /**
+   * `claimUnits` for one unit, which `isWanted` can still call off once the
+   * lock is held: the wait for it can be long. True only when it was counted.
+   */
+  claimWantedUnit(
+    input: Omit<ClaimUnitsInput, "units">,
+    isWanted: () => boolean,
+  ): Promise<boolean>;
+  /**
    * Give back every unit of a run that finished without a model call: its
    * attempt row stays on the ledger at 0 units, so the day's count and the
    * spend read drop by what it held. Only lowers the count, so it needs no
@@ -1877,6 +1885,17 @@ export function createGenerationProjection(
       return db.transaction(async (tx) => {
         await lockInstanceCap(tx);
         return claimAttemptUnits(tx, input);
+      });
+    },
+
+    async claimWantedUnit(input, isWanted) {
+      return db.transaction(async (tx) => {
+        await lockInstanceCap(tx);
+        if (!isWanted()) {
+          return false;
+        }
+        const claim = await claimAttemptUnits(tx, { ...input, units: 1 });
+        return claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
       });
     },
 
