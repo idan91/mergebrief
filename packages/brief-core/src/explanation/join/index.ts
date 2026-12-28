@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import type {
   ExplanationAnswer,
   ExplanationOutcome,
@@ -9,7 +10,8 @@ import { AnswerFailures, type AnswerFailure } from "../answer";
 import { findReplyObject } from "../answer/find-reply-object";
 import { hideUnsafeText } from "../packet/safety";
 import { cleanGroupTitle } from "../packet/request";
-import type { PacketCoverage } from "../packet/types";
+import type { ExplanationPacket, PacketCoverage } from "../packet/types";
+import { JOIN_PROMPT_SHA256 } from "./consts";
 import { placePoints } from "./place-points";
 import { listPoints } from "./points";
 import { JoinReplySchema } from "./schemas";
@@ -22,6 +24,16 @@ import type {
 
 export { JOIN_PROMPT, JOIN_PROMPT_SHA256 } from "./consts";
 export { buildJoinPacket } from "./packet";
+
+/** One digest for everything a request sends. In parts it covers the last call's prompt too. */
+export function digestPackets(packets: readonly ExplanationPacket[]): string {
+  const digests = packets.map(({ digest }) => digest);
+  const [first, ...others] = digests;
+  if (first !== undefined && !others.length) {
+    return first;
+  }
+  return hash("sha256", [JOIN_PROMPT_SHA256, ...digests].join("\n"));
+}
 
 function parseJoinReply(reply: string): Result<ParsedJoinReply, AnswerFailure> {
   const found = findReplyObject(reply, ["headline", "sections"]);

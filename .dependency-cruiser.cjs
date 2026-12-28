@@ -81,7 +81,7 @@ const EXPLANATION_PACKET = "^packages/brief-core/src/explanation/packet/";
 const LEAF_SUBPATH_FILES = [
   EXPLANATION_PACKET,
   "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",
-  "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
+  "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer|join)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
   "^packages/generators/src/explanation/body\\.ts$",
   "^packages/generators/src/validation/json-object\\.ts$",

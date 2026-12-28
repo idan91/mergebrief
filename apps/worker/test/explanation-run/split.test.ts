@@ -1,0 +1,338 @@
+import { digestPackets, JOIN_PROMPT } from "brief-core/explanation-join";
+import type { ExplanationPacket } from "brief-core/explanation-packet";
+import { describe, expect, it } from "vitest";
+import { runExplanation } from "../../src/task/explanation-run";
+import {
+  ANSWER,
+  ID,
+  RUN,
+  UNVERIFIED,
+  buildPacket,
+  connection,
+  inputs,
+  makeDeps,
+  makePrepared,
+  makeResponse,
+  usage,
+} from "./helpers";
+
+const JOIN = "join";
+
+function makePart(number: number): ExplanationPacket {
+  const built = buildPacket(`Part ${number}`);
+  return { ...built, covers: { groups: [`Group ${number}`], files: [] } };
+}
+
+/** The part a request asks about, or the call that joins them. */
+function readTarget(init: { readonly body: string }): number | typeof JOIN {
+  const { input } = JSON.parse(init.body);
+  return input.startsWith(JOIN_PROMPT)
+    ? JOIN
+    : Number(/Title: "Part (\d+)"/u.exec(input)?.[1]);
+}
+
+/** Puts every change in one section. */
+function answerJoin(partCount: number): Response {
+  const points = Array.from({ length: partCount * 2 }, (_, at) => at + 1);
+  const section = { title: "Names", text: "How names change.", points };
+  const reply = { headline: "All names change.", sections: [section] };
+  return makeResponse(JSON.stringify(reply));
+}
+
+type Reply = () => Promise<Response>;
+
+/** What each target answers, in turn. The last reply answers every further call. */
+function openSplit(
+  partCount: number,
+  replies: Readonly<Record<string, readonly Reply[]>> = {},
+  timeoutMs = 2_000,
+) {
+  const packets = Array.from({ length: partCount }, (_, at) =>
+    makePart(at + 1),
+  );
+  const packetDigest = digestPackets(packets);
+  const split = { ...inputs, packetDigest, parts: partCount, timeoutMs };
+  const deps = makeDeps();
+  deps.readQueued.mockResolvedValue(split);
+  deps.reprepare.mockResolvedValue(makePrepared({ inputs: split, packets }));
+  const asked: (number | typeof JOIN)[] = [];
+  deps.fetch.mockImplementation(async (_url, init) => {
+    const target = readTarget(init);
+    const turn = asked.filter((other) => other === target).length;
+    asked.push(target);
+    const wanted = replies[target] ?? [];
+    const reply = wanted[turn] ?? wanted.at(-1);
+    if (reply) {
+      return reply();
+    }
+    return target === JOIN ? answerJoin(partCount) : makeResponse();
+  });
+  return { deps, split, packets, asked };
+}
+
+function readSettled({ settle }: ReturnType<typeof makeDeps>) {
+  expect(settle).toHaveBeenCalledOnce();
+  return settle.mock.calls[0]?.[2];
+}
+
+function countUsage(calls: number) {
+  return {
+    inputTokens: usage.inputTokens * calls,
+    outputTokens: usage.outputTokens * calls,
+    reasoningTokens: usage.reasoningTokens * calls,
+  };
+}
+
+const refuse: Reply = async () => new Response("no", { status: 500 });
+const misquote: Reply = async () => makeResponse(UNVERIFIED);
+const hang: Reply = () => new Promise(() => undefined);
+
+describe("an explanation in parts", () => {
+  it("asks about every part, then stores one answer in sections", async () => {
+    const { deps, split, packets, asked } = openSplit(3);
+
+    await runExplanation(ID, deps);
+
+    const texts = packets.map(({ packet }) => packet);
+    expect(deps.dispatch).toHaveBeenCalledWith(ID, split, texts);
+    expect(asked).toEqual([1, 2, 3, JOIN]);
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    const settled = readSettled(deps);
+    expect(settled).toMatchObject({
+      dispatch: "terminal",
+      usage: countUsage(4),
+      historical: false,
+      failedParts: 0,
+      answer: {
+        headline: "All names change.",
+        sections: [{ title: "Names", text: "How names change." }],
+      },
+    });
+    const outcomes =
+      settled && "answer" in settled ? settled.answer.outcomes : [];
+    expect(outcomes).toHaveLength(6);
+    expect(outcomes.every(({ first }) => first)).toBe(true);
+  });
+
+  it("stops a rebuilt part that is not the one the request was for", async () => {
+    const { deps, split, packets } = openSplit(3);
+    const [first, second] = packets;
+    if (!first || !second) {
+      throw new Error("no parts");
+    }
+    const changed = { inputs: split, packets: [first, second, second] };
+    deps.reprepare.mockResolvedValue(makePrepared(changed));
+
+    await runExplanation(ID, deps);
+
+    expect(deps.stop).toHaveBeenCalledWith(ID, "superseded");
+    expect(deps.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("keeps no more calls out at once than the instance allows", async () => {
+    let open = 0;
+    let most = 0;
+    const slow: Reply = async () => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      open -= 1;
+      return makeResponse();
+    };
+    const parts = [1, 2, 3, 4, 5].map((part) => [part, [slow]]);
+    const { deps } = openSplit(5, Object.fromEntries(parts));
+    deps.readConcurrency.mockResolvedValue(3);
+
+    await runExplanation(ID, deps);
+
+    expect(most).toBe(3);
+    expect(readSettled(deps)).toHaveProperty("answer");
+  });
+});
+
+describe("a part that fails", () => {
+  it.each([
+    ["is refused", refuse],
+    ["quotes code that is not there", misquote],
+  ])("is asked about once more when it %s", async (_, fail) => {
+    const answer: Reply = async () => makeResponse();
+    const { deps, asked } = openSplit(3, { 2: [fail, answer] });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, 2, JOIN]);
+    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN, "part"]]);
+    const settled = readSettled(deps);
+    expect(settled).toMatchObject({ failedParts: 0 });
+    expect(settled).not.toHaveProperty("answer.unexplained");
+  });
+
+  it("is named in the answer when it fails twice", async () => {
+    const { deps, asked } = openSplit(3, { 2: [misquote] });
+
+    await runExplanation(ID, deps);
+
+    expect(asked.filter((target) => target === 2)).toHaveLength(2);
+    expect(deps.keepRejected).toHaveBeenCalledTimes(2);
+    expect(readSettled(deps)).toMatchObject({
+      usage: countUsage(5),
+      failedParts: 1,
+      answer: { unexplained: ["Group 2"] },
+    });
+  });
+
+  it("is not asked about again once the daily cap is reached", async () => {
+    const { deps, asked } = openSplit(3, { 2: [misquote] });
+    deps.claimRetry.mockResolvedValue(false);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, JOIN]);
+    expect(readSettled(deps)).toMatchObject({
+      answer: { unexplained: ["Group 2"] },
+    });
+  });
+
+  it("is not asked about again once the pull request moved on", async () => {
+    const { deps } = openSplit(3, { 2: [misquote] });
+    deps.fetch.mockImplementationOnce(async () => {
+      const access = { ok: true, value: { current: false } } as const;
+      deps.checkAccess.mockResolvedValue(access);
+      return makeResponse();
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({
+      historical: true,
+      answer: { unexplained: ["Group 2"] },
+    });
+  });
+
+  it("does not hold the parts that were answered past their time", async () => {
+    const { deps, asked } = openSplit(3, { 2: [hang] }, 400);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, JOIN]);
+    const settled = readSettled(deps);
+    expect(settled).toMatchObject({ answer: { unexplained: ["Group 2"] } });
+    expect(settled).not.toHaveProperty("usage");
+  });
+
+  it("ends the explanation when fewer than half were explained", async () => {
+    const failing = { 1: [misquote], 2: [misquote], 3: [misquote] };
+    const { deps, asked } = openSplit(5, failing);
+    deps.readConcurrency.mockResolvedValue(1);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3]);
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toEqual({
+      dispatch: "terminal",
+      reason: "no-verified-passage",
+      usage: countUsage(3),
+    });
+  });
+
+  it("counts a part no time was left for as not explained", async () => {
+    const slow: Reply = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return makeResponse();
+    };
+    const { deps, asked } = openSplit(4, { 1: [slow] }, 300);
+    deps.readConcurrency.mockResolvedValue(1);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1]);
+    expect(readSettled(deps)).toMatchObject({ reason: "timeout" });
+  });
+});
+
+describe("a stop in the middle of the parts", () => {
+  it("sends nothing more after a reply that holds a secret", async () => {
+    const reply = { ...JSON.parse(ANSWER), headline: connection.apiKey };
+    const leak: Reply = async () => makeResponse(JSON.stringify(reply));
+    const { deps, asked } = openSplit(3, { 1: [leak] });
+    deps.readConcurrency.mockResolvedValue(1);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1]);
+    expect(deps.keepRejected).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({ reason: "output-secret" });
+  });
+
+  it("sends nothing more once the reviewer lost access", async () => {
+    const { deps, asked } = openSplit(3);
+    deps.readConcurrency.mockResolvedValue(1);
+    deps.checkAccess
+      .mockResolvedValueOnce({ ok: true, value: { current: true } })
+      .mockResolvedValue({ ok: false, error: "revoked" });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1]);
+    expect(deps.readFile).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("ends the calls still out when the run is stopped", async () => {
+    const { deps, asked } = openSplit(3, { 1: [hang], 2: [hang] });
+    const run = new AbortController();
+    const running = runExplanation(ID, { ...deps, signal: run.signal });
+    await expect.poll(() => asked).toEqual([1, 2]);
+    run.abort();
+    await running;
+
+    expect(asked).toEqual([1, 2]);
+    expect(readSettled(deps)).toMatchObject({ reason: "cancelled" });
+  });
+});
+
+describe("the call that joins the parts", () => {
+  const refuseJson: Reply = async () => makeResponse("Sorry.");
+
+  it("is made once more when its reply cannot be used", async () => {
+    const good: Reply = async () => answerJoin(2);
+    const { deps, asked } = openSplit(2, { join: [refuseJson, good] });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, JOIN, JOIN]);
+    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN, "join"]]);
+    expect(readSettled(deps)).toMatchObject({
+      usage: countUsage(4),
+      answer: { headline: "All names change." },
+    });
+  });
+
+  it("ends the explanation when it fails twice", async () => {
+    const { deps } = openSplit(2, { join: [refuseJson] });
+
+    await runExplanation(ID, deps);
+
+    expect(deps.validating).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toEqual({
+      dispatch: "terminal",
+      reason: "no-json",
+      usage: countUsage(4),
+    });
+  });
+});
+
+it("names what one call could not show", async () => {
+  const deps = makeDeps();
+  const unread = [{ groups: ["Icons"], files: [] }];
+  deps.reprepare.mockResolvedValue(makePrepared({ unread }));
+
+  await runExplanation(ID, deps);
+
+  expect(deps.fetch).toHaveBeenCalledOnce();
+  expect(readSettled(deps)).toMatchObject({
+    answer: { unexplained: ["Icons"] },
+  });
+});

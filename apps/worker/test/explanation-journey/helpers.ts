@@ -92,7 +92,23 @@ const { baseSha, headSha, repoId } = pull;
 const { prNumber } = PR_REF;
 const SESSION_TOKEN_HASH = "a".repeat(64);
 
-function makeReader() {
+export interface AddedFile {
+  readonly path: string;
+  readonly lines: readonly string[];
+}
+
+function renderAddedFile({ path, lines }: AddedFile): string {
+  const rows = lines.map((line) => `+${line}\n`).join("");
+  return `diff --git a/${path} b/${path}
+new file mode 100644
+index 0000000..4444444
+--- /dev/null
++++ b/${path}
+@@ -0,0 +1,${lines.length} @@
+${rows}`;
+}
+
+function makeReader(added: readonly AddedFile[]) {
   const github = makeFakeGitHub();
   const path = "public-name.ts";
   const before = 'export const name = "before";';
@@ -112,8 +128,18 @@ index 0000000..3333333
 +++ b/${GENERATED_FILE}
 @@ -0,0 +1 @@
 +${GENERATED_ROW}
-`;
-  github.addPullRequest(PR_REF, { info: pull });
+${added.map(renderAddedFile).join("")}`;
+  const rowCount = added.reduce((sum, { lines }) => sum + lines.length, 0);
+  const info = {
+    ...pull,
+    changedFiles: pull.changedFiles + added.length,
+    additions: pull.additions + rowCount,
+  };
+  github.addPullRequest(PR_REF, { info });
+  for (const { path: file, lines } of added) {
+    const content = buildRepoFile(`${lines.join("\n")}\n`, "5".repeat(40));
+    github.addRepoFile(REPO, { path: file, ref: headSha }, content);
+  }
   github.addCompare(
     REPO,
     { base: baseSha, head: headSha },
@@ -332,6 +358,7 @@ export async function seedJourney(
   connectionString: string,
   local?: GeneratorConfig & { model: string },
   follow = false,
+  added: readonly AddedFile[] = [],
 ): Promise<Journey> {
   const route = local
     ? {
@@ -360,7 +387,7 @@ export async function seedJourney(
   );
   const target = await seedTarget(handle);
   const { caller, connections } = await seedAccess(handle, local);
-  const reader = makeReader();
+  const reader = makeReader(added);
   const prepared = await prepareExplanation(handle, target, reader, routes);
   if (!prepared.ok) {
     throw new Error(prepared.error);
@@ -496,6 +523,7 @@ export async function openJourney(
   url: string | undefined,
   local?: GeneratorConfig & { model: string },
   follow = false,
+  added: readonly AddedFile[] = [],
 ): Promise<Journey> {
   if (!url) {
     throw new Error("Missing test Postgres URL");
@@ -513,5 +541,5 @@ export async function openJourney(
   }
   const handle = createDb(database.url);
   onTestFinished(() => closeDb(handle));
-  return seedJourney(handle, database.url, local, follow);
+  return seedJourney(handle, database.url, local, follow, added);
 }

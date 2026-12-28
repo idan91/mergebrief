@@ -25,7 +25,9 @@ export type {
   ExplanationInputMeter,
   ExplanationPacket,
   ExplanationPacketInput,
+  ExplanationPackets,
   ExplanationRequestText,
+  PacketCoverage,
   PacketSourceRow,
   ShortenedPatch,
 } from "./types";

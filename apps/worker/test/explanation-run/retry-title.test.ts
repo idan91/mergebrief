@@ -15,6 +15,7 @@ import {
   RUN,
   inputs,
   makeDeps,
+  makePrepared,
   makeResponse,
   packet,
   usage,
@@ -48,10 +49,7 @@ const COVERED = makeAnswer(TITLE_ENTRY, "Second answer.");
 
 function makeTitledDeps(...replies: string[]) {
   const deps = makeDeps();
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: { inputs, packet: titled },
-  });
+  deps.reprepare.mockResolvedValue(makePrepared({ packets: [titled] }));
   for (const reply of replies) {
     deps.fetch.mockImplementationOnce(async () => makeResponse(reply));
   }
@@ -74,10 +72,9 @@ function leaveRoom(deps: ReturnType<typeof makeDeps>, room: number) {
   const inputTokens = EXPLANATION_INPUT_TOKENS - room;
   const sized = { ...inputs, inputTokens };
   deps.readQueued.mockResolvedValue(sized);
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: { inputs: sized, packet: { ...titled, inputTokens } },
-  });
+  deps.reprepare.mockResolvedValue(
+    makePrepared({ inputs: sized, packets: [{ ...titled, inputTokens }] }),
+  );
 }
 
 function readSettled(deps: ReturnType<typeof makeDeps>) {
@@ -91,7 +88,7 @@ describe("an answer that leaves out what the title names", () => {
 
     await runExplanation(ID, deps);
 
-    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN]]);
+    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN, "title"]]);
     expect(deps.fetch).toHaveBeenCalledTimes(2);
     const { input } = JSON.parse(deps.fetch.mock.calls[1]?.[1].body);
     const added = input.length - packet.packet.length;
@@ -186,10 +183,9 @@ describe("an answer that leaves out what the title names", () => {
     const route = { ...inputs.route, provider: Providers.CLAUDE_CODE };
     const planned = { ...rest, route };
     deps.readQueued.mockResolvedValue(planned);
-    deps.reprepare.mockResolvedValue({
-      ok: true,
-      value: { inputs: planned, packet: titled },
-    });
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: planned, packets: [titled] }),
+    );
     const config = { provider: Providers.CLAUDE_CODE };
     const openSubscription = async () => ({ secrets: [], env: {}, config });
     vi.mocked(sendExplanationSubscription)
@@ -248,10 +244,9 @@ describe("an answer that leaves out what the title names", () => {
     const deps = makeTitledDeps();
     const bounded = { ...inputs, timeoutMs: 400 };
     deps.readQueued.mockResolvedValue(bounded);
-    deps.reprepare.mockResolvedValue({
-      ok: true,
-      value: { inputs: bounded, packet: titled },
-    });
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: bounded, packets: [titled] }),
+    );
     deps.fetch.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       return makeResponse(MISSED);

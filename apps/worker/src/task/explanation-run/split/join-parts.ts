@@ -1,0 +1,75 @@
+import {
+  buildJoinPacket,
+  joinExplanationParts,
+} from "brief-core/explanation-join";
+import {
+  createWireMeter,
+  type ExplanationPackets,
+  type PacketCoverage,
+} from "brief-core/explanation-packet";
+import { ExplanationFailureReasons } from "generators/explanation";
+import type { ExplanationAnswer } from "types/explanation";
+import type { Mutable } from "types/utils";
+import { rejectReply } from "../reject-reply";
+import { ExplanationRetryCauses, type ExplanationDeps } from "../types";
+import { claimAgain } from "./claim-again";
+import { failAnswered, failSent, guardAnswer } from "./fail-call";
+import type { CallResult, SplitCalls } from "./types";
+
+interface PartsToJoin extends Pick<
+  ExplanationPackets,
+  "packets" | "requestText"
+> {
+  readonly answers: readonly ExplanationAnswer[];
+  readonly missing: readonly PacketCoverage[];
+}
+
+function fitsOneCall(packet: string, { request }: SplitCalls): boolean {
+  const { maxInputTokens, maxOutputTokens, route } = request;
+  const framing = { enforcesInputLimit: true, framingTokens: 0 };
+  const meter = createWireMeter(maxOutputTokens, framing, route);
+  const tokens = meter.measurePacket(packet);
+  return tokens !== undefined && tokens <= maxInputTokens;
+}
+
+/** Asks for the sections the parts' changes belong in, once more when the first call fails. */
+export async function joinParts(
+  { packets, requestText, answers, missing }: PartsToJoin,
+  until: number,
+  calls: SplitCalls,
+  deps: ExplanationDeps,
+): Promise<CallResult> {
+  const { id, secrets } = calls;
+  const packet = buildJoinPacket(requestText, answers);
+  if (!fitsOneCall(packet, calls)) {
+    return failAnswered(ExplanationFailureReasons.LIMIT_EXCEEDED);
+  }
+
+  async function ask(): Promise<CallResult> {
+    const sent = await calls.ask(packet, until);
+    if (!sent.ok) {
+      return failSent(sent.error);
+    }
+    const reply = sent.value.text;
+    const input: Mutable<Parameters<typeof joinExplanationParts>[0]> = {
+      reply,
+      answers,
+      missing,
+    };
+    const type = packets[0]?.type;
+    if (type) {
+      input.type = type;
+    }
+    const joined = joinExplanationParts(input);
+    return joined.ok
+      ? guardAnswer(joined.value, calls)
+      : failAnswered(rejectReply(id, reply, joined.error, secrets, deps));
+  }
+
+  const first = await ask();
+  if (first.ok || first.error.final) {
+    return first;
+  }
+  const cause = ExplanationRetryCauses.JOIN;
+  return (await claimAgain(cause, until, calls, deps)) ? ask() : first;
+}

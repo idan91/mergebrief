@@ -1,0 +1,102 @@
+import { JOIN_PROMPT } from "brief-core/explanation-join";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import { expect, it } from "vitest";
+import { z } from "zod/v4";
+import { makeResponse } from "../explanation-run/helpers";
+import { openJourney, type AddedFile } from "./helpers";
+
+const url = process.env["MERGEBRIEF_TEST_POSTGRES_URL"];
+const COUNT_URL = "https://api.openai.com/v1/responses/input_tokens";
+const ROW_COUNT = 600;
+const ROW_LENGTH = 1_000;
+/** Each reads and splits a megabyte twice, beside the database's other suites. */
+const TIMEOUT_MS = 20_000;
+
+/** Two of these are more than one request may hold. */
+function makeLargeFile(name: string): AddedFile {
+  const lines = Array.from({ length: ROW_COUNT }, (_, at) =>
+    `${name} ${at} `.padEnd(ROW_LENGTH, "x"),
+  );
+  return { path: `src/${name}.ts`, lines };
+}
+
+const added = ["booking", "refund"].map(makeLargeFile);
+
+function openLargeJourney() {
+  return openJourney(url, undefined, false, added);
+}
+
+function makeCount(tokens: number) {
+  return Response.json({
+    object: "response.input_tokens",
+    input_tokens: tokens,
+  });
+}
+
+function answerJoin() {
+  const points = Array.from({ length: 10 }, (_, at) => at + 1);
+  const section = { title: "Trips", text: "Two new files.", points };
+  const reply = { headline: "Trips change.", sections: [section] };
+  return makeResponse(JSON.stringify(reply));
+}
+
+it.skipIf(!url)(
+  "explains a pull request too large for one request",
+  async () => {
+    const journey = await openLargeJourney();
+    const { inputs, fetch, request, drain, countCharges } = journey;
+    const { parts = 1 } = inputs;
+    expect(parts).toBeGreaterThan(1);
+    const packets: string[] = [];
+    fetch.mockImplementation(async (address, init) => {
+      if (address === COUNT_URL) {
+        return makeCount(700);
+      }
+      const { input } = JSON.parse(z.string().parse(init?.body));
+      packets.push(input);
+      return input.startsWith(JOIN_PROMPT) ? answerJoin() : makeResponse();
+    });
+
+    const { id } = await request();
+    expect(await drain()).toEqual([id]);
+
+    const counts = fetch.mock.calls.filter(
+      ([address]) => address === COUNT_URL,
+    );
+    expect(counts).toHaveLength(parts);
+    expect(packets).toHaveLength(parts + 1);
+    expect(packets.at(-1)?.startsWith(JOIN_PROMPT)).toBe(true);
+    for (const { path } of added) {
+      const showing = packets.filter((text) => text.includes(`+++ b/${path}`));
+      expect(showing.length).toBeGreaterThan(0);
+    }
+    expect(await countCharges()).toBe(parts + 1);
+    const [stored] = await journey.readAnswers();
+    expect(stored).toMatchObject({
+      answer: { headline: "Trips change.", sections: [{ title: "Trips" }] },
+    });
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
+  "charges nothing when one part is over the provider's own count",
+  async () => {
+    const { fetch, request, drain, countCharges, readFailure } =
+      await openLargeJourney();
+    fetch
+      .mockResolvedValueOnce(makeCount(700))
+      .mockResolvedValueOnce(makeCount(EXPLANATION_INPUT_TOKENS + 1));
+
+    const { id } = await request();
+    expect(await drain()).toEqual([id]);
+
+    expect(fetch.mock.calls.every(([address]) => address === COUNT_URL)).toBe(
+      true,
+    );
+    expect(await countCharges()).toBe(0);
+    expect(await readFailure(id)).toBe("input-limit");
+  },
+  TIMEOUT_MS,
+);

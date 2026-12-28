@@ -17,9 +17,13 @@ import {
 } from "generators/explanation";
 import type { ExplanationInputs } from "persistence";
 import type { ExplanationAnswer } from "types/explanation";
-import type { Mutable } from "types/utils";
+import { addUsage } from "./add-usage";
 import { readEvidence } from "./read-evidence";
-import type { ExplanationDeps } from "./types";
+import {
+  ExplanationRetryCauses,
+  type ExplanationDeps,
+  type ExplanationSend,
+} from "./types";
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
 type Sent = Awaited<ReturnType<typeof sendExplanationAttempt>>;
@@ -39,7 +43,7 @@ interface TitleRetry {
   readonly inputs: ExplanationInputs;
   readonly packet: ExplanationPacket;
   readonly request: Attempt;
-  readonly send: (request: Attempt) => Promise<Sent>;
+  readonly send: ExplanationSend;
   /** When the time both calls share runs out, in epoch milliseconds. */
   readonly deadline: number;
 }
@@ -104,26 +108,6 @@ function measureRetryMs({ request, deadline }: TitleRetry): number | undefined {
   return left < request.timeoutMs * TimeShares.MIN_RETRY ? undefined : left;
 }
 
-/** An unmeasured call leaves the total unknown. */
-function addUsage(
-  first: ExplanationUsage | undefined,
-  second: ExplanationUsage | undefined,
-): ExplanationUsage | undefined {
-  if (!first || !second) {
-    return undefined;
-  }
-  const total: Mutable<ExplanationUsage> = {
-    inputTokens: first.inputTokens + second.inputTokens,
-    outputTokens: first.outputTokens + second.outputTokens,
-  };
-  const reasoningTokens =
-    (first.reasoningTokens ?? 0) + (second.reasoningTokens ?? 0);
-  if (reasoningTokens) {
-    total.reasoningTokens = reasoningTokens;
-  }
-  return total;
-}
-
 function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
   return usage ? { text, usage } : { text };
 }
@@ -162,7 +146,8 @@ async function claimRetryMs(
     const wanted = access.ok && access.value.current && !deps.signal?.aborted;
     // Measured after the access check, which can wait on GitHub.
     const timeoutMs = wanted ? measureRetryMs(retry) : undefined;
-    const claimed = timeoutMs && (await deps.claimRetry(id, runId));
+    const cause = ExplanationRetryCauses.TITLE;
+    const claimed = timeoutMs && (await deps.claimRetry(id, runId, cause));
     return claimed ? timeoutMs : undefined;
   } catch {
     return undefined;

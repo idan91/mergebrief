@@ -10,7 +10,7 @@ import type {
 } from "generators/explanation";
 import type { OutputSecret } from "../generate/logic/output-secret";
 import type { Result, ValueOf } from "types/utils";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { ExplanationInputs } from "persistence";
 
 export interface ExplanationDeps {
@@ -27,10 +27,16 @@ export interface ExplanationDeps {
   dispatch(
     id: string,
     inputs: ExplanationInputs,
-    packet: string,
+    packets: readonly string[],
   ): Promise<Result<{ readonly runId: string }, unknown>>;
   /** Count one more started run for a second call. False at the daily cap, or once the settings changed. */
-  claimRetry(id: string, runId: string): Promise<boolean>;
+  claimRetry(
+    id: string,
+    runId: string,
+    cause: ExplanationRetryCause,
+  ): Promise<boolean>;
+  /** How many parts of one explanation may be asked about at once. */
+  readConcurrency(): Promise<number>;
   validating(id: string, runId: string): Promise<boolean>;
   openSubscription?(): Promise<
     | (Omit<
@@ -69,16 +75,27 @@ export interface ExplanationDeps {
   stop(id: string, reason: ExplanationStop): Promise<void>;
 }
 
-interface PreparedExplanation {
+interface PreparedExplanation extends ExplanationPackets {
   readonly inputs: ExplanationInputs;
-  readonly packet: ExplanationPacket;
 }
+
+/** What a second call asks for. */
+export const ExplanationRetryCauses = {
+  TITLE: "title",
+  PART: "part",
+  JOIN: "join",
+} as const;
+export type ExplanationRetryCause = ValueOf<typeof ExplanationRetryCauses>;
 
 export const ExplanationStops = {
   SUPERSEDED: "superseded",
   UNAVAILABLE: "unavailable",
 } as const;
 export type ExplanationStop = ValueOf<typeof ExplanationStops>;
+
+export type ExplanationSend = (
+  request: Parameters<typeof sendExplanationAttempt>[0],
+) => ReturnType<typeof sendExplanationAttempt>;
 
 type Transport = Parameters<typeof sendExplanationAttempt>[1];
 type ExplanationConnection = Transport["connection"] & {
@@ -98,6 +115,8 @@ interface Completion {
   readonly usage?: ExplanationUsage;
   readonly historical: boolean;
   readonly answer: ExplanationAnswer;
+  /** Parts nobody explained, when the pull request was read in parts. */
+  readonly failedParts?: number;
 }
 
 export type ExplanationSettlement =
@@ -108,3 +127,8 @@ export type ExplanationSettlement =
       readonly usage?: ExplanationUsage;
       readonly reason: AnswerFailure;
     };
+
+export type ExplanationRunFailure = Exclude<
+  ExplanationSettlement,
+  { readonly answer: unknown }
+>;

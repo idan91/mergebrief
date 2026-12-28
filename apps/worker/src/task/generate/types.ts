@@ -75,7 +75,7 @@ export interface GenerationOrigin {
 export interface ExplanationTimes {
   /** The longest a finished brief stays hidden while its explanation is written. */
   readonly waitMs: number;
-  /** The longest the run stays on its explanation, every read and the model call included. */
+  /** The longest the run stays on its explanation, every read and model call included. */
   readonly limitMs: number;
   /** How long a stopped explanation has to store how it ended. */
   readonly stopGraceMs: number;

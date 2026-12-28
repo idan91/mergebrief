@@ -28,6 +28,9 @@ export {
   ExplanationDispatches,
   ExplanationFailureReasons,
   ExplanationInputChecks,
+  type ExplanationFailure,
+  type ExplanationFailureReason,
+  type ExplanationInputCheck,
   type ExplanationUsage,
 } from "./types";
 

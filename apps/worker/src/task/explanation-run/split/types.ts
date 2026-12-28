@@ -1,0 +1,42 @@
+import type { ExplanationPackets } from "brief-core/explanation-packet";
+import type { sendExplanationAttempt } from "generators/explanation";
+import type { ExplanationInputs } from "persistence";
+import type { ExplanationAnswer } from "types/explanation";
+import type { Result } from "types/utils";
+import type { OutputSecret } from "../../generate/logic/output-secret";
+import type { ExplanationRunFailure, ExplanationSend } from "../types";
+
+type Attempt = Parameters<typeof sendExplanationAttempt>[0];
+
+export interface SplitRun extends ExplanationPackets {
+  readonly id: string;
+  readonly runId: string;
+  readonly inputs: ExplanationInputs;
+  /** Every call is this one with its own packet and time. */
+  readonly request: Attempt;
+  readonly send: ExplanationSend;
+  readonly secrets: readonly OutputSecret[];
+  /** When the whole explanation must be done, in epoch milliseconds. */
+  readonly deadline: number;
+}
+
+/** What every call of one explanation in parts shares. */
+export interface SplitCalls extends Pick<
+  SplitRun,
+  "id" | "runId" | "inputs" | "request" | "secrets"
+> {
+  /** Sends one packet, which has until `until` to answer, and counts its usage. */
+  ask(packet: string, until: number): ReturnType<ExplanationSend>;
+  /** Ends every call still out. */
+  stop(): void;
+  /** The least time a call is worth starting with. */
+  readonly minCallMs: number;
+}
+
+export interface CallFailure {
+  readonly outcome: ExplanationRunFailure;
+  /** No other call may go out: a secret came back, access is gone or the run was stopped. */
+  readonly final: boolean;
+}
+
+export type CallResult = Result<ExplanationAnswer, CallFailure>;

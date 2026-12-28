@@ -10,6 +10,7 @@ import {
   usage,
   inputs,
   makeDeps,
+  makePrepared,
   packet,
 } from "./helpers";
 
@@ -28,10 +29,9 @@ it("stands down on redelivery without opening a Connection", async () => {
 it("stops a changed source version before reserving a run", async () => {
   const deps = makeDeps();
   const sources = inputs.sources.map((source) => ({ ...source, version: "3" }));
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: { inputs: { ...inputs, sources }, packet },
-  });
+  deps.reprepare.mockResolvedValue(
+    makePrepared({ inputs: { ...inputs, sources } }),
+  );
 
   await runExplanation(ID, deps);
 
@@ -49,10 +49,9 @@ it.each([
   "rejects a rebuilt packet inconsistent with the quote %#",
   async (changes) => {
     const deps = makeDeps();
-    deps.reprepare.mockResolvedValue({
-      ok: true,
-      value: { inputs, packet: { ...packet, ...changes } },
-    });
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ packets: [{ ...packet, ...changes }] }),
+    );
 
     await runExplanation(ID, deps);
 
@@ -81,7 +80,7 @@ it("leaves a refused reservation without credentials or a provider call", async 
 
   await runExplanation(ID, deps);
 
-  expect(deps.dispatch).toHaveBeenCalledWith(ID, inputs, packet.packet);
+  expect(deps.dispatch).toHaveBeenCalledWith(ID, inputs, [packet.packet]);
   expect(deps.stop).toHaveBeenCalledWith(ID, "unavailable");
   expect(deps.openConnection).not.toHaveBeenCalled();
   expect(deps.fetch).not.toHaveBeenCalled();
@@ -316,10 +315,7 @@ it("retains an uncertain charge on deadline without another send", async () => {
   const deps = makeDeps();
   const bounded = { ...inputs, timeoutMs: 10 };
   deps.readQueued.mockResolvedValue(bounded);
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: { inputs: bounded, packet },
-  });
+  deps.reprepare.mockResolvedValue(makePrepared({ inputs: bounded }));
   deps.fetch.mockReturnValue(new Promise(() => undefined));
 
   await runExplanation(ID, deps);
@@ -390,10 +386,7 @@ it("bounds a stalled source read and preserves known usage", async () => {
   const deps = makeDeps();
   const bounded = { ...inputs, timeoutMs: 100 };
   deps.readQueued.mockResolvedValue(bounded);
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: { inputs: bounded, packet },
-  });
+  deps.reprepare.mockResolvedValue(makePrepared({ inputs: bounded }));
   deps.readFile.mockReturnValue(new Promise(() => undefined));
 
   await runExplanation(ID, deps);

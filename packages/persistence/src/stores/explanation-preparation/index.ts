@@ -4,8 +4,9 @@ import {
   EXPLANATION_PROMPT_SHA256,
   EXPLANATION_FILTER_SHA256,
 } from "brief-core/explanation-answer";
+import { digestPackets } from "brief-core/explanation-join";
 import {
-  buildExplanationPacket,
+  buildExplanationPackets,
   createWireMeter,
   listShortenedFiles,
   measureStoredSize,
@@ -14,6 +15,7 @@ import {
   type ExplanationRequestText,
 } from "brief-core/explanation-packet";
 import {
+  EXPLANATION_INPUT_TOKENS,
   EXPLANATION_OUTPUT_TOKENS,
   isSubscriptionProvider,
   quoteExplanation,
@@ -244,7 +246,7 @@ export async function prepareExplanation(
     selection,
   );
   // The stored brief's copy of the request, and the guides as they were before it. Neither private work nor discussion enters the prompt.
-  const built = buildExplanationPacket(
+  const built = await buildExplanationPackets(
     {
       ...comparison,
       ...deps.request,
@@ -253,32 +255,35 @@ export async function prepareExplanation(
     },
     EXPLANATION_PROMPT_SHA256,
     meter,
+    EXPLANATION_INPUT_TOKENS,
   );
   if (!built.ok) {
     return built;
   }
-  const packet = built.value;
-  const quote = quoteExplanation(policy, packet.inputTokens);
+  const { packets } = built.value;
+  const inputTokens = packets.reduce((sum, part) => sum + part.inputTokens, 0);
+  const quote = quoteExplanation(policy, inputTokens, packets.length);
   if (!quote.ok) {
     return quote;
   }
+  const { maxOutputTokens } = quote.value;
+  const storedSize = packets.reduce(
+    (sum, part) => sum + measureStoredSize(part, maxOutputTokens, selection),
+    0,
+  );
   const configuration = JSON.stringify({
     route: selection,
     framingTokens,
-    maxOutputTokens: quote.value.maxOutputTokens,
+    maxOutputTokens,
   });
   const inputs: ExplanationInputs = {
     ...deps.bindings,
     ...quote.value,
-    inputTokens: measureStoredSize(
-      packet,
-      quote.value.maxOutputTokens,
-      selection,
-    ),
-    baseSha: packet.baseSha,
-    headSha: packet.headSha,
-    mergeBaseSha: packet.mergeBaseSha,
-    packetDigest: packet.digest,
+    inputTokens: storedSize,
+    baseSha: comparison.baseSha,
+    headSha: comparison.headSha,
+    mergeBaseSha: comparison.mergeBaseSha,
+    packetDigest: digestPackets(packets),
     configurationDigest: hash("sha256", configuration),
     promptDigest: EXPLANATION_PROMPT_SHA256,
     filterDigest: EXPLANATION_FILTER_SHA256,
@@ -288,10 +293,13 @@ export async function prepareExplanation(
   if (connection) {
     inputs.connectionId = connection.id;
   }
+  if (packets.length > 1) {
+    inputs.parts = packets.length;
+  }
   return {
     ok: true,
     value: {
-      packet,
+      ...built.value,
       inputs,
       estimatedTokens: quote.value.inputTokens,
       verifyInstallation: policy.allRepositories,

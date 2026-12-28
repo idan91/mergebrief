@@ -1,3 +1,4 @@
+import { DEFAULT_DETAIL_CONCURRENCY } from "brief-core";
 import { AnswerFailures } from "brief-core/explanation-answer";
 import { buildToolAccessWarning } from "../../tool-access";
 import { selectExplanationWireRoute } from "brief-core/explanation-packet";
@@ -8,6 +9,7 @@ import {
   ExplanationDispatches,
   ExplanationFailureReasons,
   ExplanationInputChecks,
+  type ExplanationInputCheck,
 } from "generators/explanation";
 import {
   composeGeneratorConfig,
@@ -38,6 +40,7 @@ import {
   readExplanationJob,
   readSettingsRefusal,
   utcDayBounds,
+  type AppDatabase,
   type ExplanationCompletion,
   type StoredExplanationRequest,
 } from "persistence";
@@ -50,8 +53,10 @@ import {
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
+  type ExplanationRetryCause,
   type ExplanationStop,
 } from "../explanation-run/types";
+import { runInLanes } from "../explanation-run/run-in-lanes";
 import {
   SendRefusals,
   type ConsumerOptions,
@@ -188,6 +193,7 @@ async function claimRetry(
   options: ConsumerOptions,
   request: StoredExplanationRequest,
   runId: string,
+  cause: ExplanationRetryCause,
 ): Promise<boolean> {
   const { handle, logger } = options;
   const { connectionId, route } = request.inputs;
@@ -201,14 +207,46 @@ async function claimRetry(
   const projection = createGenerationProjection(handle, request.ctx);
   const claim = await projection.claimUnits({ from, to, runId, units: 1 });
   const claimed = claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
-  logger.info("explanation left out what the title names", {
+  logger.info("explanation needs a second call", {
     evt: "explanation.retry",
+    cause,
     attemptId: String(request.id),
     prId: String(request.pullRequestId),
     headSha: request.inputs.headSha,
     sent: claimed,
   });
   return claimed;
+}
+
+/** The most calls of one explanation in parts that go out at once, as the instance sets it for briefs. */
+async function readConcurrency(handle: AppDatabase): Promise<number> {
+  const { settings } = await createInstanceSettingsStore(handle).read();
+  const { detailConcurrency } = readGeneratorSettings(settings).values;
+  return detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY;
+}
+
+type CountRequest = Parameters<typeof checkExplanationInput>[0];
+
+/** Asks the provider to count every request before one is paid for. The first that does not fit decides. */
+async function checkInputs(
+  packets: readonly string[],
+  count: Omit<CountRequest, "packet">,
+  transport: Parameters<typeof checkExplanationInput>[1],
+  limit: number,
+): Promise<ExplanationInputCheck> {
+  let refusal: ExplanationInputCheck | undefined;
+  await runInLanes(packets, limit, async (packet) => {
+    const measured = await checkExplanationInput(
+      { ...count, packet },
+      transport,
+    );
+    const fits = measured === ExplanationInputChecks.FITS;
+    if (!fits) {
+      refusal ??= measured;
+    }
+    return { stop: !fits };
+  });
+  return refusal ?? ExplanationInputChecks.FITS;
 }
 
 function logRefusal(
@@ -289,7 +327,7 @@ function bindAttempt(
       return prepared;
     },
     checkAccess,
-    async dispatch(_id, quoted, packet) {
+    async dispatch(_id, quoted, packets) {
       const selected = quoted.route;
       if (!route?.providers.includes(selected.provider)) {
         return refuse(SendRefusals.ROUTE);
@@ -362,15 +400,16 @@ function bindAttempt(
           return refuse(SendRefusals.ROUTE);
         }
         const count = {
-          packet,
           maxInputTokens: EXPLANATION_INPUT_TOKENS,
           maxOutputTokens,
           timeoutMs,
           route: wire,
         };
-        const measured = await checkExplanationInput(
+        const measured = await checkInputs(
+          packets,
           signal ? { ...count, signal } : count,
           { connection: opened.value, fetch: options.fetch },
+          await readConcurrency(handle),
         );
         if (measured === ExplanationInputChecks.TOO_LARGE) {
           return refuse(SendRefusals.INPUT_LIMIT);
@@ -396,7 +435,9 @@ function bindAttempt(
       capReached = sent.error === ExplanationDispatchRefusals.BUDGET;
       return refuse(SendRefusals.CHANGED);
     },
-    claimRetry: (_id, runId) => claimRetry(options, request, runId),
+    claimRetry: (_id, runId, cause) =>
+      claimRetry(options, request, runId, cause),
+    readConcurrency: () => readConcurrency(handle),
     validating: (_id, runId) =>
       markExplanationValidating(handle, request, runId),
     openConnection: (_id, connectionId) =>
@@ -436,6 +477,15 @@ function bindAttempt(
           headSha: inputs.headSha,
           reason: "reason" in outcome ? outcome.reason : finished.failure,
           dispatch: outcome.dispatch,
+        });
+      } else if ("answer" in outcome && outcome.failedParts) {
+        options.logger.warn("explanation leaves parts out", {
+          evt: "explanation.partial",
+          attemptId,
+          prId: String(request.pullRequestId),
+          headSha: inputs.headSha,
+          parts: inputs.parts,
+          failed: outcome.failedParts,
         });
       }
     },
