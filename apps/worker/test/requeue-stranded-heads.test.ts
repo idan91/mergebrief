@@ -64,9 +64,9 @@ describe("requeue-stranded-heads task", () => {
     expect(readLines()).toEqual([]);
   });
 
-  it("runs every minute ahead of queued briefs, with one waiting at most", () => {
+  it("runs every minute", () => {
     expect(REQUEUE_STRANDED_HEADS_CRONTAB).toBe(
-      "* * * * * requeue-stranded-heads ?jobKey=requeue-stranded-heads&jobKeyMode=preserve_run_at&priority=-1",
+      "* * * * * requeue-stranded-heads ?jobKey=requeue-stranded-heads&jobKeyMode=replace&priority=-1",
     );
   });
 });

@@ -74,36 +74,18 @@ import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
-import { RECONCILE_WEBHOOK_DELIVERIES_CRONTAB } from "./task/reconcile-webhook-deliveries/consts";
-import {
-  createRequeueStrandedHeadsTask,
-  REQUEUE_STRANDED_HEADS_CRONTAB,
-} from "./task/requeue-stranded-heads";
-import { createSweepAuditTask, SWEEP_AUDIT_CRONTAB } from "./task/sweep-audit";
-import {
-  createSweepConnectionsTask,
-  SWEEP_CONNECTIONS_CRONTAB,
-} from "./task/sweep-connections";
-import {
-  createSweepGenerationPartsTask,
-  SWEEP_GENERATION_PARTS_CRONTAB,
-} from "./task/sweep-generation-parts";
-import {
-  createSweepPullRequestsTask,
-  SWEEP_PULL_REQUESTS_CRONTAB,
-} from "./task/sweep-pull-requests";
-import {
-  createSweepSessionsTask,
-  SWEEP_SESSIONS_CRONTAB,
-} from "./task/sweep-sessions";
-import {
-  createSweepWebhookDeliveriesTask,
-  SWEEP_WEBHOOK_DELIVERIES_CRONTAB,
-} from "./task/sweep-webhook-deliveries";
+import { createRequeueStrandedHeadsTask } from "./task/requeue-stranded-heads";
+import { createSweepAuditTask } from "./task/sweep-audit";
+import { createSweepConnectionsTask } from "./task/sweep-connections";
+import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
+import { createSweepPullRequestsTask } from "./task/sweep-pull-requests";
+import { createSweepSessionsTask } from "./task/sweep-sessions";
+import { createSweepWebhookDeliveriesTask } from "./task/sweep-webhook-deliveries";
 import { loadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
 import { buildLargePoolTaskList, buildTaskList } from "./task-list";
+import { WORKER_CRONTAB } from "./worker-crontab";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
 import {
@@ -430,16 +412,7 @@ async function main(): Promise<void> {
       requeueStrandedHeads: () => requeueStrandedHeads(),
     }),
     // No stored window → a retention job still runs and deletes nothing.
-    crontab: [
-      SWEEP_AUDIT_CRONTAB,
-      SWEEP_SESSIONS_CRONTAB,
-      SWEEP_PULL_REQUESTS_CRONTAB,
-      SWEEP_WEBHOOK_DELIVERIES_CRONTAB,
-      SWEEP_GENERATION_PARTS_CRONTAB,
-      SWEEP_CONNECTIONS_CRONTAB,
-      RECONCILE_WEBHOOK_DELIVERIES_CRONTAB,
-      REQUEUE_STRANDED_HEADS_CRONTAB,
-    ].join("\n"),
+    crontab: WORKER_CRONTAB,
     // graphile's lifecycle logs flow through the logging boundary.
     logger: new GraphileLogger(createGraphileLogFactory(logger)),
   });

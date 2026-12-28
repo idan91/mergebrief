@@ -10,10 +10,12 @@ import { pullRequest } from "../schema/pull-request";
 import {
   ExplanationOrigins,
   JobKeyModes,
+  JobPriorities,
   type ExplanationOrigin,
   type ConnectionId,
   type GrantRowId,
   type JobKeyMode,
+  type JobPriority,
   type PullRequestRowId,
 } from "../types";
 import type { RowScope } from "./scope";
@@ -48,9 +50,6 @@ export const ENTRY_SYNC_MAX_ATTEMPTS = 10;
  */
 export const CONNECTION_CHECK_MAX_ATTEMPTS = 5;
 
-const NORMAL_PRIORITY = 0;
-/** Behind every brief that waits, since nobody asked for it. */
-const AUTOMATIC_PRIORITY = 10;
 const MS_PER_SECOND = 1000;
 
 type QueueExecutor = Pick<AppDrizzle, "execute">;
@@ -67,8 +66,8 @@ export interface QueueJob {
   readonly keyMode: JobKeyMode;
   /** Defaults to `MAX_GENERATION_ATTEMPTS`. */
   readonly maxAttempts?: number;
-  /** graphile runs lower numbers first. Defaults to 0. */
-  readonly priority?: number;
+  /** Defaults to `JobPriorities.NORMAL`. */
+  readonly priority?: JobPriority;
 }
 
 /**
@@ -148,7 +147,7 @@ export async function addQueueJob(
       run_at => now() + make_interval(secs => ${job.delaySeconds}),
       max_attempts => ${job.maxAttempts ?? MAX_GENERATION_ATTEMPTS},
       job_key_mode => ${job.keyMode},
-      priority => ${job.priority ?? NORMAL_PRIORITY}
+      priority => ${job.priority ?? JobPriorities.NORMAL}
     )
   `);
 }
@@ -225,7 +224,7 @@ export async function addConnectionRecheckJob(
 
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
-  readonly task: QueueTask;
+  readonly identifier: QueueTask;
   readonly locked: boolean;
   /** How long a worker has held the lock; 0 while unlocked. */
   readonly lockAgeMs: number;
@@ -243,7 +242,7 @@ export async function readQueueJob(
 ): Promise<QueueJobState | undefined> {
   const rows = await reader
     .select({
-      task: sql<QueueTask>`job.task_identifier`,
+      identifier: sql<QueueTask>`job.task_identifier`,
       locked: sql<boolean>`job.locked_at is not null`,
       lockAgeMs:
         sql<number>`coalesce(extract(epoch from now() - job.locked_at) * 1000, 0)`.mapWith(
@@ -266,14 +265,26 @@ export async function readQueueJob(
 
 const EXPLANATION_MAX_ATTEMPTS = 1;
 
-function buildExplanationJob(attemptId: bigint) {
+interface QueuedExplanation {
+  readonly id: bigint;
+  readonly requiresCurrentWorker: boolean;
+}
+
+/** Shared by both names, so an attempt never has two jobs. */
+function getExplanationJobKey(attemptId: bigint): string {
+  return `${QueueTasks.EXPLANATION}:${attemptId}`;
+}
+
+function buildExplanationJob({ id, requiresCurrentWorker }: QueuedExplanation) {
   return {
-    identifier: QueueTasks.EXPLANATION,
+    identifier: requiresCurrentWorker
+      ? QueueTasks.EXPLANATION_LARGE
+      : QueueTasks.EXPLANATION,
     payload: {
       version: JobVersions.EXPLANATION,
-      attempt_id: String(attemptId),
+      attempt_id: String(id),
     },
-    key: `${QueueTasks.EXPLANATION}:${attemptId}`,
+    key: getExplanationJobKey(id),
     delaySeconds: 0,
     maxAttempts: EXPLANATION_MAX_ATTEMPTS,
   };
@@ -281,18 +292,18 @@ function buildExplanationJob(attemptId: bigint) {
 
 export async function addExplanationJob(
   executor: QueueExecutor,
-  attemptId: bigint,
+  attempt: QueuedExplanation,
   origin: ExplanationOrigin,
   delaySeconds = 0,
 ): Promise<void> {
   await addQueueJob(executor, {
-    ...buildExplanationJob(attemptId),
+    ...buildExplanationJob(attempt),
     delaySeconds,
     keyMode: JobKeyModes.REPLACE,
     priority:
       origin === ExplanationOrigins.AUTOMATIC
-        ? AUTOMATIC_PRIORITY
-        : NORMAL_PRIORITY,
+        ? JobPriorities.AUTOMATIC
+        : JobPriorities.NORMAL,
   });
 }
 
@@ -315,30 +326,48 @@ export async function hasLostExplanationJob(
   if (Date.now() - queuedAt.getTime() < EXPLANATION_PICKUP_LIMIT_MS) {
     return false;
   }
-  const job = await readQueueJob(reader, buildExplanationJob(attemptId).key);
+  const job = await readQueueJob(reader, getExplanationJobKey(attemptId));
   if (job?.locked) {
     return job.lockAgeMs >= EXPLANATION_PICKUP_LIMIT_MS;
   }
   return !job?.hasAttemptsLeft;
 }
 
-/**
- * Moves a waiting job up to normal priority. A locked or spent job is left
- * alone: graphile would add a second one beside it, or run it again.
- */
+// Graphile can claim a job between the read and the move. Only a deleted
+// job can be transferred safely. A worker that won the race keeps its payload.
+async function releaseOrdinaryJob(executor: QueueReader, key: string) {
+  const [removed] = await executor
+    .select({
+      available: sql<boolean>`job.id is not null and job.locked_at is null`,
+    })
+    .from(sql`graphile_worker.remove_job(${key}) as job`);
+  return removed?.available === true;
+}
+
+/** False means the old worker may still hold the attempt and the caller must fence it. */
 export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
-  attemptId: bigint,
-): Promise<void> {
-  const job = buildExplanationJob(attemptId);
-  const queued = await readQueueJob(executor, job.key);
+  attempt: QueuedExplanation,
+): Promise<boolean> {
+  const key = getExplanationJobKey(attempt.id);
+  const queued = await readQueueJob(executor, key);
+  const current = queued?.identifier === QueueTasks.EXPLANATION_LARGE;
+  const transfer = attempt.requiresCurrentWorker && !current;
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
-    return;
+    return !transfer;
   }
+
+  const claimed = transfer && !(await releaseOrdinaryJob(executor, key));
+  if (claimed) {
+    return false;
+  }
+  const requiresCurrentWorker = attempt.requiresCurrentWorker || current;
+  const job = buildExplanationJob({ id: attempt.id, requiresCurrentWorker });
   await addQueueJob(executor, {
     ...job,
     keyMode: JobKeyModes.PRESERVE_RUN_AT,
   });
+  return true;
 }
 
 /**

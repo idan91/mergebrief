@@ -1,13 +1,22 @@
 // The `requeue-stranded-heads` task: a worker that dies between a job's pickup
 // and its claim leaves the job locked and the head with nobody to run it.
 // Instance-wide, not ctx-bound.
-import { requeueStrandedHeads, type AppDatabase } from "persistence";
 import type { Logger } from "logging";
+import {
+  JobPriorities,
+  requeueStrandedHeads,
+  type AppDatabase,
+} from "persistence";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 export const REQUEUE_STRANDED_HEADS_TASK = "requeue-stranded-heads";
 
-/** Every minute, ahead of queued briefs, and one waiting at most. */
-export const REQUEUE_STRANDED_HEADS_CRONTAB = `* * * * * ${REQUEUE_STRANDED_HEADS_TASK} ?jobKey=${REQUEUE_STRANDED_HEADS_TASK}&jobKeyMode=preserve_run_at&priority=-1`;
+/** Every minute, ahead of queued briefs. */
+export const REQUEUE_STRANDED_HEADS_CRONTAB = buildScheduledJobCrontab(
+  "* * * * *",
+  REQUEUE_STRANDED_HEADS_TASK,
+  JobPriorities.RESCUE,
+);
 
 export interface RequeueStrandedHeadsTaskDeps {
   readonly handle: AppDatabase;

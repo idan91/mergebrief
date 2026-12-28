@@ -182,6 +182,18 @@ export const JobKeyModes = {
 } as const;
 export type JobKeyMode = ValueOf<typeof JobKeyModes>;
 
+/** graphile runs lower numbers first. */
+export const JobPriorities = {
+  /** Ahead of every brief that waits, since it puts a lost one back in line. */
+  RESCUE: -1,
+  NORMAL: 0,
+  /** Behind every brief that waits: a scheduled job is safe to run late. */
+  SCHEDULED: 5,
+  /** Last, since nobody asked for it. */
+  AUTOMATIC: 10,
+} as const;
+export type JobPriority = ValueOf<typeof JobPriorities>;
+
 /** What triggering the PR's current head on demand found: a failed head's rerun, or an awaiting head's approval. */
 export const TriggerOnDemandOutcomes = {
   /** Projected `pending` with a fresh claim budget, and the PR's job queued. */

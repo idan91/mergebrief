@@ -1,10 +1,13 @@
 import type { JobHelpers } from "graphile-worker";
-import { QueueTasks } from "types/jobs";
+import { QueueTasks, type QueueTask } from "types/jobs";
 import { expect, it, vi } from "vitest";
 import type { ConsumeExplanation } from "../src/task/explanation";
 import { buildTaskList } from "../src/task-list";
 
-function getTask(consumeExplanation?: ConsumeExplanation) {
+function getTask(
+  consumeExplanation?: ConsumeExplanation,
+  name: QueueTask = QueueTasks.EXPLANATION,
+) {
   const skip = (): undefined => undefined;
   const list = buildTaskList({
     generate: skip,
@@ -21,7 +24,7 @@ function getTask(consumeExplanation?: ConsumeExplanation) {
     requeueStrandedHeads: skip,
     consumeExplanation,
   });
-  const task = list[QueueTasks.EXPLANATION];
+  const task = list[name];
   if (!task) {
     throw new Error("Explanation task missing");
   }
@@ -34,6 +37,13 @@ it("passes only the attempt id through the registered explanation task", async (
   const run = getTask(consume);
   await run({ version: 1, attempt_id: "9007199254740993" });
   expect(consume).toHaveBeenCalledExactlyOnceWith(9007199254740993n);
+});
+
+it("runs a large explanation like any other", async () => {
+  const consume = vi.fn(async () => {});
+  const run = getTask(consume, QueueTasks.EXPLANATION_LARGE);
+  await run({ version: 1, attempt_id: "7" });
+  expect(consume).toHaveBeenCalledExactlyOnceWith(7n);
 });
 
 it("refuses a job while the explanation consumer is disabled", async () => {

@@ -3,6 +3,7 @@ import {
   checkExplanationInput,
   ExplanationDispatches,
   ExplanationFailureReasons,
+  ExplanationInputChecks,
   sendExplanationAttempt,
 } from "../../src/explanation";
 import type { ExplanationRoute } from "../../src/explanation/body";
@@ -59,7 +60,11 @@ function countTokens(): Response {
 }
 
 function makeAttempt(route: ExplanationRoute) {
-  const limits = { inputTokens: 900, maxOutputTokens: 200, timeoutMs: 1_000 };
+  const limits = {
+    maxInputTokens: 900,
+    maxOutputTokens: 200,
+    timeoutMs: 1_000,
+  };
   return { packet: "Explain.\n1 +a\n", route, ...limits };
 }
 
@@ -113,7 +118,7 @@ it("counts the input of a model without a reasoning setting", async () => {
   const refusal = refuse(400, NO_EFFORT);
   const transport = makeTransport(HOSTS.openai, refusal, countTokens);
   expect(await checkExplanationInput(makeAttempt(OPENAI), transport)).toBe(
-    true,
+    ExplanationInputChecks.FITS,
   );
   expect(readBodies(transport)[1]).not.toHaveProperty("reasoning");
 });

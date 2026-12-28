@@ -452,7 +452,7 @@ async function requeueStrandedHead(
   }
 
   await addQueueJob(tx, {
-    identifier: job.task,
+    identifier: job.identifier,
     payload: buildJobPayload(scope, undefined, pullRequestId, headSha),
     key,
     delaySeconds: 0,
@@ -743,7 +743,8 @@ async function applyTrigger(
   const ordered = input.pullRequest.githubUpdatedAt !== undefined;
   const namesCurrentHead = ordered || input.pullRequest.liveRead !== undefined;
   let prRow = upserted.row;
-  if (ordered) {
+  const clearable = ordered && prRow.state !== PrStates.MERGED;
+  if (clearable) {
     prRow = await clearLiveHeadStamp(tx, scope, prRow, input.headSha);
   }
 

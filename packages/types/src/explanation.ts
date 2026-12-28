@@ -37,7 +37,6 @@ export const ExplanationVisualKinds = {
   CASES: "cases",
   PICTURES: "pictures",
   RESULTS: "results",
-  STATES: "states",
   STEPS: "steps",
   TABLE: "table",
 } as const;
@@ -119,19 +118,6 @@ export interface ResultsVisual extends CaptionedVisual<
   readonly rows: readonly VisualResult[];
 }
 
-export interface VisualState {
-  readonly label: string;
-  readonly rows: readonly VisualResult[];
-  readonly note?: string;
-}
-
-/** What differs between choices, one shown at a time. */
-export interface StatesVisual extends CaptionedVisual<
-  typeof ExplanationVisualKinds.STATES
-> {
-  readonly states: readonly VisualState[];
-}
-
 export interface VisualStep {
   readonly label: string;
   readonly detail?: string;
@@ -144,7 +130,7 @@ export interface StepsVisual extends CaptionedVisual<
   readonly steps: readonly VisualStep[];
 }
 
-/** A small matrix. Every row holds one cell per column. */
+/** What differs between choices, side by side. Every row holds one cell per column. */
 export interface TableVisual extends CaptionedVisual<
   typeof ExplanationVisualKinds.TABLE
 > {
@@ -165,7 +151,6 @@ export type ExplanationVisual =
   | CasesVisual
   | PicturesVisual
   | ResultsVisual
-  | StatesVisual
   | StepsVisual
   | TableVisual;
 
@@ -208,6 +193,8 @@ export interface ExplanationOutcome {
   readonly first: ExplanationPassage;
   readonly related: readonly ExplanationPassage[];
   readonly gaps: readonly string[];
+  /** The place of its section, from one. */
+  readonly section?: number;
 }
 
 /** The one thing a reviewer should confirm before the rest. */
@@ -228,6 +215,15 @@ export interface ExplanationSmallerChange {
   readonly title: string;
   readonly text: string;
   readonly passage: ExplanationPassage;
+  /** The place of its section, from one. */
+  readonly section?: number;
+}
+
+/** One area of the product in an answer written in parts. */
+export interface ExplanationSection {
+  readonly title: string;
+  /** What changes in the area, in a sentence or two. */
+  readonly text: string;
 }
 
 export interface ExplanationAnswer {
@@ -244,8 +240,12 @@ export interface ExplanationAnswer {
   readonly flow?: ExplanationFlow;
   readonly outcomes: readonly ExplanationOutcome[];
   readonly smaller?: readonly ExplanationSmallerChange[];
+  /** Only an answer written in parts has them, and then every change names its own. */
+  readonly sections?: readonly ExplanationSection[];
+  /** The titles of the change groups whose part of the answer could not be written. */
+  readonly unexplained?: readonly string[];
   /** Changes left out because no code passage of theirs could be verified. */
   readonly omitted?: number;
-  /** The paths of the generated files whose contents the explanation did not read. */
+  /** The paths of the files whose contents the explanation did not read: generated, too large, or in a part that failed. */
   readonly shortened?: readonly string[];
 }

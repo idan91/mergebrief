@@ -31,6 +31,11 @@ function hasItems(bucket: IntentBucketSpec): boolean {
   return bucket.items.length > 0;
 }
 
+export interface IntentPartition {
+  readonly checksOut: IntentBucketSpec[];
+  readonly needsALook: IntentBucketSpec[];
+}
+
 /**
  * The split partition: left = nothing pending (accomplished + acknowledged
  * deviations), right = everything still needing the reader. Bucket order is
@@ -38,10 +43,9 @@ function hasItems(bucket: IntentBucketSpec): boolean {
  * and the DOM must ship in this split order (the accessibility tree and
  * focus order depend on it). Empty buckets are omitted.
  */
-export function partitionIntentCheck(intentCheck: IntentCheck): {
-  checksOut: IntentBucketSpec[];
-  needsALook: IntentBucketSpec[];
-} {
+export function partitionIntentCheck(
+  intentCheck: IntentCheck,
+): IntentPartition {
   // Acknowledged deviations are quiet receipts, not alarms: partitioned
   // rather than sorted, because the halves carry different labels,
   // cautions, and weight.

@@ -256,30 +256,6 @@ describe("ExplanationOutcomeView", () => {
     expect(changed.dataset["same"]).toBeUndefined();
   });
 
-  it("shows one state at a time and switches between them", () => {
-    const row = { label: "Menu" };
-    const figure = renderVisual({
-      kind: ExplanationVisualKinds.STATES,
-      caption: "After the request",
-      states: [
-        { label: "Failed", rows: [{ ...row, result: "Stays open" }] },
-        {
-          label: "Done",
-          rows: [{ ...row, result: "Closes" }],
-          note: "Focus moves to sign in",
-        },
-      ],
-    });
-    const readShown = () =>
-      figure.getAllByRole("definition").map((entry) => entry.textContent);
-    expect(readShown()).toEqual(["Stays open"]);
-    fireEvent.click(figure.getByRole("radio", { name: "Done" }));
-    expect(readShown()).toEqual(["Closes"]);
-    expect(
-      figure.getByText("Focus moves to sign in").closest("[aria-hidden]"),
-    ).toBeNull();
-  });
-
   it("lists steps in order", () => {
     const figure = renderVisual({
       kind: ExplanationVisualKinds.STEPS,
