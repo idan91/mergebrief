@@ -11,6 +11,7 @@ import {
   RUN,
   inputs,
   makeDeps,
+  makePrepared,
   makeResponse,
   packet,
 } from "./helpers";
@@ -56,13 +57,12 @@ function makeGatedDeps(
   const deps = makeDeps();
   const bounded = { ...inputs, timeoutMs: TIMEOUT_MS };
   deps.readQueued.mockResolvedValue(bounded);
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: {
+  deps.reprepare.mockResolvedValue(
+    makePrepared({
       inputs: bounded,
-      packet: { ...packet, titleChanges },
-    },
-  });
+      packets: [{ ...packet, titleChanges }],
+    }),
+  );
   const gated = {
     ...deps,
     gate: (send: typeof fetch) => gateFetch(send, gate, "explanation"),

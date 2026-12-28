@@ -271,26 +271,26 @@ export function gateFetch(
   };
 }
 
-export interface GatedCheck {
+export interface GatedCheck<Output> {
   readonly label: string;
   readonly signal?: AbortSignal | undefined;
   readonly fetch: typeof globalThis.fetch;
   /** Asks the provider through the `fetch` it is handed, under a time limit of its own. */
-  readonly check: (fetch: typeof globalThis.fetch) => Promise<boolean>;
+  readonly check: (fetch: typeof globalThis.fetch) => Promise<Output>;
 }
 
 /**
  * Runs a check again for as long as its rate is refused, so the wait between
- * two tries uses up none of the check's own time limit. False once the gate
+ * two tries uses up none of the check's own time limit. Nothing once the gate
  * gives up or the signal aborts.
  */
-export async function gateCheck(
+export async function gateCheck<Output>(
   gate: RateLimitGate,
-  { label, signal = NEVER_ABORTED, fetch, check }: GatedCheck,
-): Promise<boolean> {
-  async function send(): Promise<boolean> {
+  { label, signal = NEVER_ABORTED, fetch, check }: GatedCheck<Output>,
+): Promise<Output | undefined> {
+  async function send(): Promise<Output> {
     let refusal: GeneratorError | undefined;
-    const passed = await check(async (input, init) => {
+    const output = await check(async (input, init) => {
       const response = await fetch(input, init);
       refusal = await readRateRefusal(response, signal);
       return response;
@@ -298,14 +298,14 @@ export async function gateCheck(
     if (refusal) {
       throw refusal;
     }
-    return passed;
+    return output;
   }
 
   try {
     return await gate.run({ label, signal, send });
   } catch (error) {
     if (signal.aborted || isRateLimitError(error)) {
-      return false;
+      return undefined;
     }
     throw error;
   }

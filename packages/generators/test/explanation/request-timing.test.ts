@@ -8,7 +8,7 @@ import {
 const TIMEOUT_MS = 1_000;
 const request = {
   packet: "Instructions",
-  inputTokens: 500,
+  maxInputTokens: 500,
   maxOutputTokens: 200,
   timeoutMs: TIMEOUT_MS,
 };

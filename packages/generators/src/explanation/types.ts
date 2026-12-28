@@ -5,8 +5,8 @@ import type { TokenUsage } from "../contract/generator";
 export interface ExplanationAttempt {
   readonly route?: ExplanationRoute;
   readonly packet: string;
-  /** Trusted upper bound for the exact rendered input, including framing. */
-  readonly inputTokens: number;
+  /** The most input a request may hold, not what this one was estimated at. */
+  readonly maxInputTokens: number;
   /** Reasoning and evidence share this allowance. */
   readonly maxOutputTokens: number;
   /** The most one request may take to answer, and the most it may wait to be sent. */
@@ -45,6 +45,14 @@ export interface ExplanationAnswer {
   readonly text: string;
   readonly usage?: ExplanationUsage;
 }
+
+export const ExplanationInputChecks = {
+  FITS: "fits",
+  TOO_LARGE: "too-large",
+  /** The provider gave no usable count, or the request could not be counted. */
+  UNCOUNTED: "uncounted",
+} as const;
+export type ExplanationInputCheck = ValueOf<typeof ExplanationInputChecks>;
 
 export const ExplanationDispatches = {
   NOT_SENT: "not-sent",

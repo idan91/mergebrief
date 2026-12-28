@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
-import type { AppDrizzle } from "../../db/handle";
-import { utcDayBounds } from "../utc-day";
+import type { AppDrizzle } from "../db/handle";
+import { utcDayBounds } from "./utc-day";
 
 export interface ChargeDay {
   readonly at: Date;

@@ -1,6 +1,7 @@
 import { Providers } from "types/generator-config";
 import { NO_REDIRECT_FETCH_OPTIONS } from "../adapters/utils";
 import {
+  estimateExplanationTokens,
   findExplanationEndpoint,
   OPENAI_EXPLANATION_ROUTE,
   renderExplanationBody,
@@ -28,6 +29,10 @@ export { isRateLimitResponse } from "./rate-limit";
 export {
   ExplanationDispatches,
   ExplanationFailureReasons,
+  ExplanationInputChecks,
+  type ExplanationFailure,
+  type ExplanationFailureReason,
+  type ExplanationInputCheck,
   type ExplanationUsage,
 } from "./types";
 
@@ -119,7 +124,7 @@ async function dispatchAttempt(
   );
   const exceedsLocalBound =
     route.provider === Providers.OPENROUTER &&
-    Buffer.byteLength(body) > request.inputTokens;
+    estimateExplanationTokens(body) > request.maxInputTokens;
   if (exceedsLocalBound) {
     return failAttempt(
       ExplanationFailureReasons.LIMIT_EXCEEDED,
@@ -130,7 +135,7 @@ async function dispatchAttempt(
     route.provider,
     transport.connection.apiKey,
   );
-  const { packet, inputTokens, maxOutputTokens } = request;
+  const { packet, maxOutputTokens } = request;
   const sent = await sendWithEffort(route, signal, (wire) =>
     transport.fetch(url, {
       method: "POST",
@@ -141,7 +146,6 @@ async function dispatchAttempt(
     }),
   );
   const result = await readAnswer(sent.response, signal, {
-    inputTokens,
     maxOutputTokens,
     route: sent.route,
   });

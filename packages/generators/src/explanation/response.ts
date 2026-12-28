@@ -23,10 +23,7 @@ export const REJECTIONS = new Set<number>([
   constants.HTTP_STATUS_TOO_MANY_REQUESTS,
 ]);
 
-interface SentAttempt extends Pick<
-  ExplanationAttempt,
-  "inputTokens" | "maxOutputTokens"
-> {
+interface SentAttempt extends Pick<ExplanationAttempt, "maxOutputTokens"> {
   readonly route: WireRoute;
 }
 
@@ -135,11 +132,9 @@ function parseAnswer(
     return failAttempt(ExplanationFailureReasons.INVALID_RESPONSE, dispatch);
   }
   const usage = parsed.data.usage ?? undefined;
-  const exceeded =
-    usage &&
-    (usage.inputTokens > request.inputTokens ||
-      usage.outputTokens > request.maxOutputTokens);
-  if (exceeded) {
+  const isOverLimit =
+    usage !== undefined && usage.outputTokens > request.maxOutputTokens;
+  if (isOverLimit) {
     return failAttempt(
       ExplanationFailureReasons.LIMIT_EXCEEDED,
       dispatch,

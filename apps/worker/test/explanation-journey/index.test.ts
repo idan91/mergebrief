@@ -4,19 +4,25 @@ import { join } from "node:path";
 import { FAILURE_DUMP_SUFFIX } from "generators";
 import {
   createConnectionStore,
+  createIngestRoutines,
+  createTenantRepository,
   dispatchExplanation,
   readExplanationJob,
 } from "persistence";
 import {
+  EXPLANATION_INPUT_TOKENS,
   EXPLANATION_SETTING_KEY,
   ExplanationModes,
 } from "brief-core/explanation-policy";
 import { GENERATED_FILE, GENERATED_ROW, policy, pull } from "./consts";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { ExplanationAttemptStates } from "types/explanation";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
-import { openJourney } from "./helpers";
+import { openJourney, type Journey } from "./helpers";
+import { QueueTasks } from "types";
+import { ctx, PR_REF } from "../generate/helpers";
+import { PrStates } from "types/pull-requests";
 
 const url = readTestPostgresUrl(process.env);
 
@@ -42,6 +48,310 @@ function expectExplanationBody(body: unknown, inputTokens: number) {
     ),
   });
 }
+
+async function mergePullRequest(journey: Journey) {
+  const reader = await journey.openReader();
+  expect.assert(reader);
+  const closedAt = new Date();
+  const repo = createTenantRepository(journey.handle, ctx);
+  await repo.pullRequests.upsert({
+    repoId: pull.repoId,
+    prNumber: PR_REF.prNumber,
+    state: PrStates.MERGED,
+    closedAt,
+  });
+  journey.authorize.mockResolvedValue({
+    ...reader,
+    fetchPullRequest: async () => ({
+      ok: true,
+      value: { ...pull, state: PrStates.CLOSED, merged: true, closedAt },
+    }),
+  });
+}
+
+it.skipIf(!url).each(["new", "waiting"])(
+  "keeps a %s merged request away from the previous worker",
+  async (state) => {
+    const journey = await openJourney(url);
+    const waiting = state === "waiting" ? await journey.request() : undefined;
+    await mergePullRequest(journey);
+    const receipt = await journey.request();
+    const expected = waiting
+      ? { id: waiting.id, disposition: "joined" }
+      : { disposition: "queued" };
+    expect(receipt).toMatchObject(expected);
+    const { id } = receipt;
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.request()).toMatchObject({
+      id,
+      disposition: "joined",
+    });
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url)(
+  "replaces a claimed ordinary job before the old worker can send",
+  async () => {
+    const journey = await openJourney(url);
+    const first = await journey.request();
+    let replacement: bigint | undefined;
+    journey.fetch.mockImplementationOnce(async () => {
+      await mergePullRequest(journey);
+      const next = await journey.request();
+      replacement = next.id;
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([first.id]);
+    expect(replacement).toBeDefined();
+    expect(replacement).not.toBe(first.id);
+    expect(await journey.status(first.id)).toMatchObject({ state: "failed" });
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.request()).toMatchObject({
+      id: replacement,
+      disposition: "joined",
+    });
+    expect(await journey.drain()).toEqual([replacement]);
+    expect(await journey.readAnswers()).toHaveLength(1);
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url)(
+  "keeps a live merge on the new worker when an older read joins",
+  async () => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request(journey.inputs, true);
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.request()).toMatchObject({
+      id,
+      disposition: "joined",
+    });
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    await mergePullRequest(journey);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+async function renameMergedRepository(journey: Journey, repoSlug: string) {
+  const repo = createTenantRepository(journey.handle, ctx);
+  await repo.pullRequests.upsert({
+    repoId: pull.repoId,
+    prNumber: PR_REF.prNumber,
+    state: PrStates.MERGED,
+    closedAt: new Date(),
+    repoSlug,
+  });
+}
+
+it.skipIf(!url).each(["confirmation", "webhook"])(
+  "finishes one merged request when a %s renames the repository during measurement",
+  async (source) => {
+    const journey = await openJourney(url);
+    await mergePullRequest(journey);
+    await renameMergedRepository(journey, "octo/former");
+    const { id } = await journey.request();
+    const first = await readExplanationJob(journey.handle, id);
+    expect(first?.repoSlug).toBe("octo/former");
+    const joined: bigint[] = [];
+    journey.fetch.mockImplementationOnce(async () => {
+      if (source === "webhook") {
+        await renameMergedRepository(journey, pull.repoFullName);
+      }
+      const confirmations = await Promise.all([
+        journey.request(undefined, true),
+        journey.request(undefined, true),
+      ]);
+      joined.push(...confirmations.map((receipt) => receipt.id));
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    const delivered = await journey.drain();
+    expect(joined).toEqual([id, id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(delivered).toEqual([id, id]);
+    expect(await journey.request(undefined, true)).toMatchObject({
+      id,
+      disposition: "reused",
+    });
+    expect(await journey.drain()).toEqual([]);
+    expect(await journey.readAnswers()).toHaveLength(1);
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url).each(["active", "revoked"])(
+  "rechecks an %s session when the repository changes name before measurement",
+  async (session) => {
+    const journey = await openJourney(url);
+    await mergePullRequest(journey);
+    await renameMergedRepository(journey, "octo/former");
+    const { id } = await journey.request();
+    journey.authorize.mockImplementationOnce(async () => {
+      await journey.request(undefined, true);
+      if (session === "revoked") {
+        await journey.endSessions();
+      }
+      return undefined;
+    });
+    const delivered = await journey.drain();
+    const active = session === "active";
+    expect(delivered).toEqual(active ? [id, id] : [id]);
+    expect(await journey.countCharges()).toBe(active ? 1 : 0);
+    expect(journey.fetch).toHaveBeenCalledTimes(active ? 2 : 0);
+    expect(await journey.status(id)).toMatchObject({
+      state: active ? "completed" : "failed",
+    });
+  },
+);
+
+it.skipIf(!url)(
+  "keeps one charge when a merged repository changes name after dispatch",
+  async () => {
+    const journey = await openJourney(url);
+    await mergePullRequest(journey);
+    await renameMergedRepository(journey, "octo/former");
+    const { id } = await journey.request();
+    const waiting = await readExplanationJob(journey.handle, id);
+    expect.assert(waiting);
+    const sent = await dispatchExplanation(
+      journey.handle,
+      waiting,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(sent.ok).toBe(true);
+    expect(await journey.request(undefined, true)).toMatchObject({
+      id,
+      disposition: "joined",
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(journey.fetch).not.toHaveBeenCalled();
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url).each(["GitHub", "webhook"])(
+  "blocks an unmerged close from %s after counting",
+  async (source) => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    const reader = await journey.openReader();
+    expect.assert(reader);
+    const ingest = createIngestRoutines(journey.handle, ctx);
+    let closedByWebhook = false;
+    const readPull = vi.fn(async () => {
+      const closedAt = new Date();
+      const closed = {
+        ...pull,
+        state: PrStates.CLOSED,
+        merged: false,
+        closedAt,
+      };
+      if (source === "webhook") {
+        const recorded = await ingest.recordState({
+          repoId: pull.repoId,
+          prNumber: PR_REF.prNumber,
+          state: PrStates.CLOSED,
+          baseSha: pull.baseSha,
+          closedAt,
+        });
+        closedByWebhook = recorded.applied;
+        return { ok: true, value: pull } as const;
+      }
+      return { ok: true, value: closed } as const;
+    });
+    journey.fetch.mockImplementationOnce(async () => {
+      journey.authorize.mockResolvedValue({
+        ...reader,
+        fetchPullRequest: readPull,
+      });
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(closedByWebhook).toBe(source === "webhook");
+    const expectedState =
+      source === "webhook" ? PrStates.OPEN : PrStates.CLOSED;
+    expect(readPull).toHaveResolvedWith(
+      expect.objectContaining({
+        ok: true,
+        value: expect.objectContaining({ state: expectedState, merged: false }),
+      }),
+    );
+    expect(journey.fetch.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      "https://api.openai.com/v1/responses/input_tokens",
+    ]);
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.readAnswers()).toEqual([]);
+    expect(await journey.status(id)).toMatchObject({ state: "failed" });
+  },
+);
+
+it.skipIf(!url).each(["replaced", "retained"])(
+  "refuses a charge when a merge %s the last read head",
+  async (stamp) => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    const reader = await journey.openReader();
+    expect.assert(reader);
+    const ingest = createIngestRoutines(journey.handle, ctx);
+    journey.fetch.mockImplementationOnce(async () => {
+      journey.authorize.mockResolvedValue({
+        ...reader,
+        fetchPullRequest: async () => {
+          const changed =
+            stamp === "replaced" ? { mergedHeadSha: "d".repeat(40) } : {};
+          await ingest.recordState({
+            repoId: pull.repoId,
+            prNumber: PR_REF.prNumber,
+            state: PrStates.MERGED,
+            baseSha: pull.baseSha,
+            closedAt: new Date(),
+            ...changed,
+          });
+          return { ok: true, value: pull };
+        },
+      });
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    expect(journey.fetch).toHaveBeenCalledOnce();
+    expect(await journey.readAnswers()).toEqual([]);
+  },
+);
+
+it.skipIf(!url)(
+  "finishes a reviewer request when the quoted revision merges before dispatch",
+  async () => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    await mergePullRequest(journey);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(await journey.readAnswers()).toMatchObject([
+      { packetDigest: journey.inputs.packetDigest },
+    ]);
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
 
 it.skipIf(!url)(
   "joins concurrent requests and reuses the answer after one Graphile delivery",
@@ -195,12 +505,11 @@ it.skipIf(!url)(
   "refuses an excessive provider input count before charging or generating",
   async () => {
     const journey = await openJourney(url);
-    const { request, drain, fetch, countCharges, inputs, readAnswers } =
-      journey;
+    const { request, drain, fetch, countCharges, readAnswers } = journey;
     fetch.mockResolvedValueOnce(
       Response.json({
         object: "response.input_tokens",
-        input_tokens: inputs.inputTokens + 1,
+        input_tokens: EXPLANATION_INPUT_TOKENS + 1,
       }),
     );
     const { id } = await request();
@@ -215,8 +524,42 @@ it.skipIf(!url)(
       expect.objectContaining({
         evt: "explanation.skip",
         attemptId: String(id),
-        reason: "input-count",
+        reason: "input-limit",
       }),
+    ]);
+    expect(await journey.readFailure(id)).toBe("input-limit");
+  },
+);
+
+it.skipIf(!url)(
+  "sends a request the provider counts above the estimate but under the limit",
+  async () => {
+    const { request, drain, fetch, countCharges, inputs, readAnswers } =
+      await openJourney(url);
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        object: "response.input_tokens",
+        input_tokens: inputs.inputTokens + 1,
+      }),
+    );
+    const { id } = await request();
+    expect(await drain()).toEqual([id]);
+    expect(await countCharges()).toBe(1);
+    expect(await readAnswers()).toHaveLength(1);
+  },
+);
+
+it.skipIf(!url)(
+  "names a count the provider did not give apart from one over the limit",
+  async () => {
+    const journey = await openJourney(url);
+    journey.fetch.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    const { id } = await journey.request();
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.readFailure(id)).toBe("unavailable");
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({ attemptId: String(id), reason: "input-count" }),
     ]);
   },
 );

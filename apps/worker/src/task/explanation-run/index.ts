@@ -1,9 +1,15 @@
-import { isSubscriptionProvider } from "brief-core/explanation-policy";
+import {
+  EXPLANATION_INPUT_TOKENS,
+  isSubscriptionProvider,
+} from "brief-core/explanation-policy";
 import { sendExplanationSubscription } from "generators/explanation-subscription";
 import type { ExplanationInputs } from "persistence";
+import { gateSend } from "./gate-send";
 import { readBestEvidence } from "./read-evidence";
 import { rejectReply } from "./reject-reply";
 import { retryTitle, TimeShares } from "./retry-title";
+import { settleInTime } from "./split/settle-in-time";
+import { runSplitAttempt } from "./split";
 import {
   sendExplanationAttempt,
   ExplanationDispatches,
@@ -16,34 +22,47 @@ import {
 import type { Mutable } from "types/utils";
 import { isDeepStrictEqual } from "node:util";
 import { hash } from "node:crypto";
+import { digestPackets, nameMissing } from "brief-core/explanation-join";
 import {
   EXPLANATION_FILTER_SHA256,
-  EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_SHA256,
 } from "brief-core/explanation-answer";
 import {
+  matchesExplanationPrompt,
   selectExplanationWireRoute,
   type ExplanationPacket,
+  type ExplanationPackets,
 } from "brief-core/explanation-packet";
 import {
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
+  type ExplanationSend,
 } from "./types";
 
 function matchesPacket(inputs: ExplanationInputs, packet: ExplanationPacket) {
   const pinned =
     inputs.baseSha === packet.baseSha &&
     inputs.mergeBaseSha === packet.mergeBaseSha &&
-    inputs.headSha === packet.headSha &&
-    inputs.inputTokens === packet.inputTokens;
+    inputs.headSha === packet.headSha;
+  const exact = hash("sha256", packet.packet) === packet.digest;
+  const isSplit = inputs.parts !== undefined;
+  const prompted = matchesExplanationPrompt(packet.packet, isSplit);
+  return pinned && exact && prompted;
+}
+
+function matchesPackets(
+  inputs: ExplanationInputs,
+  packets: readonly ExplanationPacket[],
+) {
   const frozen =
     inputs.promptDigest === EXPLANATION_PROMPT_SHA256 &&
-    inputs.filterDigest === EXPLANATION_FILTER_SHA256 &&
-    packet.packet.startsWith(EXPLANATION_PROMPT);
-  const digest = hash("sha256", packet.packet);
-  const exact = digest === inputs.packetDigest && digest === packet.digest;
-  return pinned && frozen && exact;
+    inputs.filterDigest === EXPLANATION_FILTER_SHA256;
+  const exact =
+    packets.length === (inputs.parts ?? 1) &&
+    inputs.packetDigest === digestPackets(packets);
+  const matched = packets.every((packet) => matchesPacket(inputs, packet));
+  return frozen && exact && matched;
 }
 
 export async function runExplanation(
@@ -68,7 +87,8 @@ async function processAttempt(id: string, deps: ExplanationDeps) {
     return deps.stop(id, prepared.error);
   }
 
-  const dispatch = await deps.dispatch(id, queued, prepared.value.packet);
+  const sent = prepared.value.packets.map(({ packet }) => packet);
+  const dispatch = await deps.dispatch(id, queued, sent);
   if (!dispatch.ok) {
     return deps.stop(id, ExplanationStops.UNAVAILABLE);
   }
@@ -97,23 +117,28 @@ async function prepareAttempt(
     if (deps.signal?.aborted) {
       return unavailable;
     }
-    const fresh = await deps.reprepare(id);
-    if (!fresh.ok) {
+    const limit = {
+      signal: deps.signal ?? new AbortController().signal,
+      until: deps.deadline,
+    };
+    const fresh = await settleInTime(deps.reprepare(id), limit);
+    if (!fresh?.ok) {
       return unavailable;
     }
-    const { inputs, packet } = fresh.value;
+    const { inputs, ...packets } = fresh.value;
     const matches =
-      isDeepStrictEqual(queued, inputs) && matchesPacket(queued, packet);
+      isDeepStrictEqual(queued, inputs) &&
+      matchesPackets(queued, packets.packets);
     if (!matches) {
       return stale;
     }
 
-    const access = await deps.checkAccess(id, queued);
-    if (!access.ok || deps.signal?.aborted) {
+    const access = await settleInTime(deps.checkAccess(id, queued), limit);
+    if (!access?.ok || deps.signal?.aborted) {
       return unavailable;
     }
     return access.value.current
-      ? ({ ok: true, value: packet } as const)
+      ? ({ ok: true, value: packets } as const)
       : stale;
   } catch {
     return unavailable;
@@ -124,23 +149,27 @@ async function runAttempt(
   id: string,
   runId: string,
   inputs: ExplanationInputs,
-  packet: ExplanationPacket,
+  { packets, unread, requestText, isSplit }: ExplanationPackets,
   deps: ExplanationDeps,
 ): Promise<ExplanationSettlement> {
   let failure: ExplanationSettlement = {
     dispatch: ExplanationDispatches.NOT_SENT,
     reason: ExplanationFailureReasons.UNAVAILABLE,
   };
+  const [packet] = packets;
+  if (!packet) {
+    return failure;
+  }
   try {
     const delivery = await openDelivery(id, inputs, deps);
     if (!delivery) {
       return failure;
     }
     const { secrets, send } = delivery;
-    const { inputTokens, maxOutputTokens, timeoutMs, route } = inputs;
+    const { maxOutputTokens, timeoutMs, route } = inputs;
     const request = {
       packet: packet.packet,
-      inputTokens,
+      maxInputTokens: EXPLANATION_INPUT_TOKENS,
       maxOutputTokens,
       timeoutMs,
     };
@@ -159,6 +188,12 @@ async function runAttempt(
       dispatch: ExplanationDispatches.UNCERTAIN,
       reason: ExplanationFailureReasons.TRANSPORT,
     };
+    if (packets.length > 1) {
+      const calls = { id, runId, inputs, request: attempt, send, secrets };
+      const deadline = Math.min(sentAt + timeoutMs, deps.deadline ?? Infinity);
+      const split = { ...calls, packets, unread, requestText, deadline };
+      return await runSplitAttempt(split, deps);
+    }
     const response = await send(attempt);
     if (!response.ok) {
       return response.error;
@@ -198,7 +233,10 @@ async function runAttempt(
       const reason = rejectReply(id, text, evidence.error, secrets, deps);
       return { ...terminal, reason };
     }
-    const answer = evidence.value;
+    const explained = evidence.explained ? [evidence.explained] : [];
+    const planned = { groups: packet.covers.groups, files: [] };
+    const missing = isSplit ? [planned, ...unread] : unread;
+    const answer = nameMissing(evidence.value, missing, explained);
     if (findOutputSecret(answer, secrets)) {
       return { ...terminal, reason: ExplanationFailureReasons.OUTPUT_SECRET };
     }
@@ -245,11 +283,9 @@ async function openDelivery(
     const { secrets, env, config } = local;
     const isOutputSafe = (text: string) =>
       findOutputSecret(text, secrets) === undefined;
-    return {
-      secrets,
-      send: (request: Attempt) =>
-        sendExplanationSubscription(request, { env, config, isOutputSafe }),
-    };
+    const send: ExplanationSend = (request) =>
+      sendExplanationSubscription(request, { env, config, isOutputSafe });
+    return { secrets, send };
   }
   if (!inputs.connectionId) {
     return undefined;
@@ -266,14 +302,12 @@ async function openDelivery(
   const secrets = [...connection.secrets, ...keySecrets];
   const isOutputSafe = (text: string) =>
     findOutputSecret(text, secrets) === undefined;
-  return {
-    secrets,
-    send: (request: Attempt) =>
-      sendExplanationAttempt(request, {
-        connection,
-        fetch: deps.fetch,
-        gate: deps.gate,
-        isOutputSafe,
-      }),
-  };
+  const send: ExplanationSend = (request, canResend) =>
+    sendExplanationAttempt(request, {
+      connection,
+      fetch: deps.fetch,
+      gate: (forward) => gateSend(forward, deps, canResend),
+      isOutputSafe,
+    });
+  return { secrets, send };
 }

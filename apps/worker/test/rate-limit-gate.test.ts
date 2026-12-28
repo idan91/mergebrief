@@ -577,7 +577,7 @@ describe("gateCheck", () => {
   it("fails the check once the gate gives up", async () => {
     const { gate, call } = openCheck([], IMPATIENT);
 
-    expect(await gateCheck(gate, call)).toBe(false);
+    expect(await gateCheck(gate, call)).toBeUndefined();
   });
 
   it("fails the check when its signal aborts during the wait", async () => {
@@ -588,6 +588,6 @@ describe("gateCheck", () => {
 
     stop.abort();
 
-    expect(await waiting).toBe(false);
+    expect(await waiting).toBeUndefined();
   });
 });

@@ -193,7 +193,7 @@ The Generator group on the Generation sub-tab also holds these, each saved on it
 | On the page | Config file line it started from | What it does |
 | --- | --- | --- |
 | **Full regeneration** | `fullRegeneration` | **Never** anchors each revision to the previous brief, **On model swap** writes a whole new brief when the provider or model changed, **Always** writes every revision from scratch. |
-| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight. Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
+| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight, and the parts of a [very large pull request's explanation](./spend-cap.md#very-large-pull-requests). Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
 | **Full brief threshold** | `hugeSpanRatio` | The share of a pull request's changed lines at which a push is briefed whole instead of from the previous brief ([The 300-file span limit](#the-300-file-span-limit)). |
 | **Revision narrative** | `revisionNarrative` | Off skips the narrative of what changed since the previous brief. |
 | **Brief in parts** | `forceMultiCall` | On briefs every pull request in parts, as a large one is. A diagnostic switch that costs more calls per brief. |
@@ -284,7 +284,7 @@ Each worker also keeps one slot that only checks saved keys, so a key saved whil
 
 Concurrent generations are `WORKER_COUNT` x (`WORKER_CONCURRENCY` + `WORKER_LARGE_CONCURRENCY`). Prefer more slots in one worker: a second worker buys restart isolation, not throughput. [Add worker capacity](./data-and-scaling.md#add-worker-capacity) has the steps and the check.
 
-An API provider holds one response stream per slot, so the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). When the provider refuses a call for its rate, the worker keeps fewer calls open, waits and sends the refused call again, so more slots than your provider plan allows cost waiting, not failed briefs. Explanations wait their turn the same way. A run whose calls are refused for five minutes fails. A run that reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap. A worker runs one at a time, so plan that memory once per worker. A slot itself is cheap: with sixteen of the largest one-call pull requests queued, one worker process peaked at about 270 MB with one slot and 360 MB with eight.
+An API provider holds one response stream per slot. A [high-level explanation in parts](./spend-cap.md#very-large-pull-requests) holds up to **Detail calls at once** of them in one slot: that of its brief when it comes with one, or an ordinary slot when it runs on its own, as one a reviewer asks for does. So the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). When the provider refuses a call for its rate, the worker keeps fewer calls open, waits and sends the refused call again, so more slots than your provider plan allows cost waiting, not failed briefs. Explanations wait their turn the same way. A run whose calls are refused for five minutes fails. A run that reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap. A worker runs one at a time, so plan that memory once per worker. A slot itself is cheap: with sixteen of the largest one-call pull requests queued, one worker process peaked at about 270 MB with one slot and 360 MB with eight.
 
 ### The large pool
 

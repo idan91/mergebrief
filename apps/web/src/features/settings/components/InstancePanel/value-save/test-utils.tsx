@@ -747,12 +747,21 @@ export type InstanceAddress = Pick<
   "triggerView" | "onTriggerViewChange"
 >;
 
+export interface MountedInstance {
+  /** Shows another sub-tab, as the address would. */
+  readonly showSection: (shown: InstanceSectionId) => void;
+  /** Reads the Connections again, as the list's poll would. */
+  readonly rereadConnections: () => Promise<void>;
+  /** Reads the config again, as a refocused window would. */
+  readonly rereadConfig: () => Promise<void>;
+}
+
 /** Mounts the Instance panel on `section` for an Operator who signed in `signedInMinutesAgo` minutes ago, one by default. */
 export function mountInstance(
   section: InstanceSectionId,
   signedInMinutesAgo = 1,
   address: InstanceAddress = {},
-) {
+): MountedInstance {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -778,16 +787,13 @@ export function mountInstance(
 
   const view = render(buildPanel(section));
   return {
-    /** Shows another sub-tab, as the address would. */
     showSection: (shown: InstanceSectionId) => {
       view.rerender(buildPanel(shown));
     },
-    /** Reads the Connections again, as the list's poll would. */
     rereadConnections: () =>
       queryClient.refetchQueries({
         queryKey: buildConnectionsQueryOptions().queryKey,
       }),
-    /** Reads the config again, as a refocused window would. */
     rereadConfig: () =>
       queryClient.refetchQueries({
         queryKey: buildInstanceConfigQueryOptions().queryKey,
