@@ -9,12 +9,17 @@ import styles from "./MediaPointer.module.scss";
 
 export interface MediaPointerProps {
   pointer: SummaryMediaPointer;
+  /** Inside the Overview's fold row, where the Media row sits above. */
+  folded: boolean;
   onOpen: MediaLightboxHandle["openMedia"];
 }
 
 /** "Before and after, in Media below": opens the lightbox at the set's first item. The label is text, never Markdown. */
-export function MediaPointer({ pointer, onOpen }: MediaPointerProps) {
+export function MediaPointer({ pointer, folded, onOpen }: MediaPointerProps) {
   const { t } = useTranslation();
+  const text = folded
+    ? t("brief.media.foldedPointer", { label: pointer.label })
+    : t("brief.media.pointer", { label: pointer.label });
 
   return (
     <p className={styles["pointer"]}>
@@ -30,7 +35,7 @@ export function MediaPointer({ pointer, onOpen }: MediaPointerProps) {
           onOpen(pointer.firstItemKey, event.currentTarget);
         }}
       >
-        {t("brief.media.pointer", { label: pointer.label })}
+        {text}
       </LinkButton>
     </p>
   );

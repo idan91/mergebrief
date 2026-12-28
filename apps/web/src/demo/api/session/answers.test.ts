@@ -7,6 +7,7 @@ import {
   ProductActionIds,
   ProductQueryIds,
   type ProductOperationId,
+  type ReadSavedItemsResponse,
 } from "contract";
 import {
   ChangeGroupCategories,
@@ -18,6 +19,7 @@ import {
   HttpStatuses,
   ReviewOutcomes,
 } from "types";
+import { SavedItemTargetKinds } from "types/reviews";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -275,6 +277,62 @@ describe("answerSessionRequest marks and verdicts", () => {
 
     expect(await reopen.json()).toEqual({ count: 1 });
     expect((await readSession(store)).dispositions).toEqual([]);
+  });
+
+  it("saves a change for later, rewrites its note and removes it", async () => {
+    const store = createDemoSessionStore();
+    const params = { id: "saved-1" };
+    const target = { kind: SavedItemTargetKinds.OUTCOME, id: "outcome-1" };
+    const set = (body: unknown) =>
+      send(store, {
+        method: HttpMethods.PUT,
+        id: ProductActionIds.SET_SAVED_ITEM,
+        params,
+        body,
+      });
+    const readItems = async (span = REV2) => {
+      const response = send(store, {
+        method: HttpMethods.GET,
+        id: ProductQueryIds.READ_SAVED_ITEMS,
+        span,
+      });
+      const { items }: ReadSavedItemsResponse = await response.json();
+      return items;
+    };
+
+    expect(await readItems()).toEqual([]);
+    expect(set({ expectedVersion: 1 }).status).toBe(HttpStatuses.NOT_FOUND);
+
+    set({ target, wording: "Ask about tokens" });
+
+    expect(await readItems()).toMatchObject([
+      {
+        id: "saved-1",
+        version: 1,
+        wording: "Ask about tokens",
+        lastVerified: {
+          target,
+          revision: { baseSha: REV2.base, headSha: REV2.head },
+        },
+      },
+    ]);
+    expect(await readItems(REV1)).toEqual([]);
+
+    set({ expectedVersion: 1 });
+    const [withoutNote] = await readItems();
+
+    expect(withoutNote?.version).toBe(2);
+    expect(withoutNote).not.toHaveProperty("wording");
+
+    const clear = send(store, {
+      method: HttpMethods.DELETE,
+      id: ProductActionIds.CLEAR_SAVED_ITEM,
+      params,
+      body: { expectedVersion: 2 },
+    });
+
+    expect(await clear.json()).toEqual({ version: 2 });
+    expect(await readItems()).toEqual([]);
   });
 
   it("leaves a request outside the session to the fixtures", () => {

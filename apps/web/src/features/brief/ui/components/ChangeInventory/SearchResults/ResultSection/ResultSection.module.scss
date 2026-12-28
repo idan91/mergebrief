@@ -1,0 +1,42 @@
+@use "functions";
+@use "mixins";
+@use "../../sticky";
+
+@layer components {
+  .heading {
+    @include sticky.under-search-bar;
+
+    padding-block-start: var(--space-3);
+    padding-inline: var(--space-3);
+    color: var(--color-text-1);
+    font-size: var(--font-size-2);
+  }
+
+  .toggle[data-variant] {
+    display: grid;
+    grid-template-columns: functions.to-rem(24px) minmax(0, 1fr) auto;
+    gap: var(--space-3-5);
+    align-items: center;
+    inline-size: 100%;
+    min-block-size: functions.to-rem(32px);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3-5);
+    font-weight: 600;
+
+    @include mixins.for-phone {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .caret {
+    display: grid;
+    place-items: center;
+    color: var(--color-text-2);
+  }
+
+  .count {
+    color: var(--color-text-3);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+}

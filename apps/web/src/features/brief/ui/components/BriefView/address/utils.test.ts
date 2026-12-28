@@ -19,6 +19,7 @@ describe("buildFileAddress", () => {
 
     const address = buildFileAddress({
       port,
+      comparisonPlan: {},
       searchParams: { view: "changes" },
       revisionPending: true,
     });
@@ -35,6 +36,9 @@ describe("buildFileAddress", () => {
     const port = stubPort();
     const address = buildFileAddress({
       port,
+      comparisonPlan: {
+        previousBrief: { marks: { queryKey: ["marks"] } },
+      },
       searchParams: {
         view: "changes",
         compare: "previous-brief",

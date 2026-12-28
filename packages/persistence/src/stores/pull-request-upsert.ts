@@ -28,12 +28,14 @@ export function buildNextRowVersion(): SQL {
   return sql`${pullRequest.rowVersion} + 1`;
 }
 
+export interface LiveReadColumns {
+  readonly githubReadAt: Date;
+  readonly githubHeadSha: string;
+  readonly githubUnreachableAt: null;
+}
+
 /** The three live-read columns a stamp writes; the unreachable mark clears. */
-export function buildLiveReadColumns(stamp: LiveReadStamp): {
-  githubReadAt: Date;
-  githubHeadSha: string;
-  githubUnreachableAt: null;
-} {
+export function buildLiveReadColumns(stamp: LiveReadStamp): LiveReadColumns {
   return {
     githubReadAt: stamp.readAt,
     githubHeadSha: stamp.headSha,
@@ -41,15 +43,19 @@ export function buildLiveReadColumns(stamp: LiveReadStamp): {
   };
 }
 
+export interface LifecycleColumns {
+  readonly state: PrState;
+  readonly closedAt: Date | null;
+}
+
 /**
  * Normalize a lifecycle to explicit column values from the discriminant:
  * OPEN always writes a NULL close time (drizzle skips `undefined`, and a
  * reopened PR must leave the retention sweep), terminal states write theirs.
  */
-export function buildLifecycleColumns(lc: PullRequestLifecycle): {
-  state: PrState;
-  closedAt: Date | null;
-} {
+export function buildLifecycleColumns(
+  lc: PullRequestLifecycle,
+): LifecycleColumns {
   if (lc.state === PrStates.OPEN) {
     return { state: lc.state, closedAt: null };
   }
@@ -109,6 +115,8 @@ export async function upsertPullRequestRow(
   preserveTerminal: boolean,
 ): Promise<UpsertOutcome> {
   const guardAt = input.githubUpdatedAt;
+  const mergedHead =
+    input.state === PrStates.MERGED ? input.mergedHeadSha : undefined;
   const lifecycle = buildLifecycleColumns(input);
   // The keeper stops an open input resurrecting a terminal row; a terminal
   // input (closed, then merged) always lands, ordering is the guard's job.
@@ -142,6 +150,9 @@ export async function upsertPullRequestRow(
   }
   if (input.liveRead !== undefined) {
     Object.assign(set, buildLiveReadColumns(input.liveRead));
+  } else if (mergedHead !== undefined) {
+    // Merged rows leave the live-read rotation. The signed head keeps the newer-commits warning accurate.
+    set.githubHeadSha = mergedHead;
   }
   const insert = executor.insert(pullRequest).values({
     installationId: scope.installationId,
@@ -157,7 +168,7 @@ export async function upsertPullRequestRow(
     githubUpdatedAt: input.githubUpdatedAt,
     githubCreatedAt: input.githubCreatedAt,
     githubReadAt: input.liveRead?.readAt,
-    githubHeadSha: input.liveRead?.headSha,
+    githubHeadSha: input.liveRead?.headSha ?? mergedHead,
     ...lifecycle,
     updatedAt: new Date(),
   });

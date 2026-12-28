@@ -13,6 +13,7 @@ import {
 } from "types";
 
 import type { DropdownSearchPage } from "@web/components/Dropdown/types";
+import { isProvider, PROVIDER_BRANDS } from "@web/utils/provider-brand";
 import { ApiError } from "@web/data/apiFetch";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 import type {
@@ -28,7 +29,6 @@ import type { ParsedDraft, SavedValue, ValueCodec } from "../value-save/types";
 import { withEntryValue } from "../value-save/utils";
 import {
   MODEL_REQUIRED_PROVIDERS,
-  PROVIDER_BRANDS,
   RefreshPollBounds,
   WORKER_DEFAULT_EFFORT,
 } from "./consts";
@@ -41,10 +41,6 @@ import {
 
 /** A Cursor model id names its effort variant; the CLI refuses a bracketed override. */
 const CURSOR_REFUSED_TEXT = "[";
-
-export function isProvider(value: unknown): value is Provider {
-  return Object.values(Providers).some((provider) => provider === value);
-}
 
 function isEffort(value: unknown): value is Effort {
   return Object.values(Efforts).some((effort) => effort === value);
@@ -103,6 +99,13 @@ export function readGeneratorChoice(
     return undefined;
   }
   return { value: shapeChoice(provider, model.value ?? "", effortValue) };
+}
+
+/** The address `generator.baseUrl` names for the provider in use; absent where the provider is reached at its own. */
+export function readProviderAddress(
+  keys: readonly InstanceConfigEntry[],
+): string | undefined {
+  return readScalar(findEntry(keys, InstanceConfigKeys.BASE_URL))?.value;
 }
 
 function toScalar(scalar: string | undefined): ConfigValue | undefined {

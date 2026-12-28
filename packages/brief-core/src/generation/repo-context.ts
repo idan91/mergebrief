@@ -102,6 +102,10 @@ function redactRepoText(text: string): string {
   return stripFences(redactProseSecrets(text, removeHiddenCharacters).text);
 }
 
+export type RenderedInstructions =
+  | { block: string }
+  | { block?: undefined; warning: string };
+
 /**
  * Render the fenced `<repo_instructions path sha>` block for the user message's
  * data section. Returns the block, or `undefined` plus a warning when the
@@ -109,7 +113,7 @@ function redactRepoText(text: string): string {
  */
 export function renderRepoInstructions(
   instructions: RepoInstructionsInput,
-): { block: string } | { block?: undefined; warning: string } {
+): RenderedInstructions {
   const bytes = byteLength(instructions.content);
   if (bytes > INSTRUCTIONS_INJECTION_BUDGET_BYTES) {
     return {
@@ -168,6 +172,11 @@ export const PARKED_ATTRIBUTE_CANDIDATES = [
 
 export const RESERVED_ATTRIBUTE_WORDS = ["uncertain"] as const;
 
+export interface SanitizedAttributes {
+  readonly attributes: CustomRiskAttributeInput[];
+  readonly issues: string[];
+}
+
 /**
  * Drop custom attributes whose NAME fails the identifier floor, collides with the
  * built-in, parked or reserved vocabulary, or duplicates an earlier entry. The
@@ -176,7 +185,7 @@ export const RESERVED_ATTRIBUTE_WORDS = ["uncertain"] as const;
  */
 export function sanitizeCustomAttributes(
   attributes: readonly CustomRiskAttributeInput[],
-): { attributes: CustomRiskAttributeInput[]; issues: string[] } {
+): SanitizedAttributes {
   const issues: string[] = [];
   const colliding = new Set<string>([
     ...Object.values(RiskSurfaceAttributes),

@@ -18,6 +18,10 @@ import {
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
 import { expectNoSeriousAxeViolations } from "../support/axe";
 import { gotoSettledBrief } from "../support/page";
+import {
+  expectHistoryAfterPush,
+  submitReviews,
+} from "../support/submit-review";
 
 const CHANGES = `${FIXTURE_ROUTE_REV2}&view=changes&compare=previous-brief`;
 /** The fixture's Header chunk: its one added line, which its own card renders. */
@@ -299,4 +303,18 @@ test("Changes Only with a composer and a reason row open is clean", async ({
   await expectNoSeriousAxeViolations(page, testInfo, "changes-reason-row", {
     include: REASON_ROW_SELECTOR,
   });
+});
+
+test("the author sees only confirmed reviews and chosen counts after a push", async ({
+  browser,
+  page,
+}, testInfo) => {
+  const reviewer = await browser.newContext();
+  try {
+    const reviewPage = await reviewer.newPage();
+    await submitReviews(reviewPage, testInfo);
+  } finally {
+    await reviewer.close();
+  }
+  await expectHistoryAfterPush(page);
 });

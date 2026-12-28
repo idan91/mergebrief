@@ -35,6 +35,7 @@ const RAW_LINES: ReceiptLine[] = [
 function receipt(): Receipt {
   return {
     subject: { repo: "octo/hello", number: 7, sha: "a".repeat(40) },
+    readMarks: [],
     progress: { reviewedChunks: 3, chunkTotal: 4, flagTotal: 3 },
     counts: { addressed: 1, dismissed: 1, open: 1 },
     addressed: [
@@ -80,16 +81,12 @@ function receipt(): Receipt {
   };
 }
 
-const SIGNATURE_LINE =
-  "Reviewed with MergeBrief: 3/4 chunks read · 1 risks addressed · 0 dismissed · 1 open · 2 inline comments";
-
 function renderBody(overrides: Partial<Receipt> = {}) {
   return render(
     <ReceiptBody
       outcome="comment"
       rawLines={RAW_LINES}
       receipt={{ ...receipt(), ...overrides }}
-      signatureLine={SIGNATURE_LINE}
     />,
   );
 }
@@ -106,11 +103,11 @@ function findPanel(tabName: RegExp): HTMLElement {
 }
 
 describe("ReceiptBody", () => {
-  it("shows the outcome and gives the signature line its own tab", () => {
+  it("shows the private outcome without a client-generated signature", () => {
     renderBody();
     expect(screen.getByText("Review outcome")).toBeTruthy();
     expect(screen.getByText("Comment")).toBeTruthy();
-    expect(findPanel(/^signature$/i).textContent).toBe(SIGNATURE_LINE);
+    expect(screen.queryByRole("tab", { name: /signature/i })).toBeNull();
   });
 
   it("opens on the open risks and counts them on their tab", () => {
@@ -121,13 +118,20 @@ describe("ReceiptBody", () => {
     expect(findPanel(/open risks/i).hidden).toBe(false);
   });
 
-  it("opens on the signature line once no risk is open", () => {
-    renderBody({ open: [], counts: { addressed: 1, dismissed: 1, open: 0 } });
-    expect(
-      screen
-        .getByRole("tab", { name: /signature/i })
-        .getAttribute("aria-selected"),
-    ).toBe("true");
+  it("shows the individual private Read marks", () => {
+    renderBody({
+      readMarks: [{ id: "chunk-a", location: "src/leak.ts:10-13" }],
+    });
+    expect(screen.queryByText("src/leak.ts:10-13")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Read marks" }));
+    expect(findPanel(/Read marks/).textContent).toContain("src/leak.ts:10-13");
+  });
+
+  it("shows the available generation origin privately", () => {
+    renderBody({
+      origin: { provider: "anthropic", model: "m-1", effort: "high" },
+    });
+    expect(screen.getByText(/anthropic · m-1 · high/)).toBeTruthy();
   });
 
   it("shows one section at a time, switched by its tab", () => {
