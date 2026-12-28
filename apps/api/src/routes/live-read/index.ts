@@ -510,7 +510,7 @@ async function recordPage(
     LIVE_READ_WRITE_WIDTH,
     ({ target, facts }) => {
       const store = getRowStore(stores, target.row);
-      const shaped = shapeFacts(facts, now);
+      const shaped = shapeLiveReadFacts(facts, now);
       return store.record(target.row.id, shaped, shapeBaseline(target.row));
     },
   );
@@ -577,7 +577,10 @@ function shapeBaseline(row: PullRequestRow): LiveReadBaseline {
   return { rowVersion: row.rowVersion };
 }
 
-function shapeFacts(facts: PullRequestFacts, now: Date): LiveReadFacts {
+export function shapeLiveReadFacts(
+  facts: PullRequestFacts,
+  now: Date,
+): LiveReadFacts {
   const shaped: Mutable<LiveReadFacts> = {
     readAt: now,
     headSha: facts.headSha,

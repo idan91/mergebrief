@@ -1,3 +1,4 @@
+import { REVISION_JUMP_ATTRIBUTE } from "@web/utils/review-return";
 import { useTranslation } from "react-i18next";
 import { useId } from "react";
 
@@ -39,7 +40,12 @@ export function RevisionJumpAction({ thread, jump }: RevisionJumpActionProps) {
     return (
       <Button
         variant="quiet"
-        onClick={() => jump.onJump(anchorSha, thread.rootCommentId)}
+        {...{ [REVISION_JUMP_ATTRIBUTE]: thread.rootCommentId }}
+        data-revision-anchor={anchorSha}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          jump.onJump(anchorSha, thread.rootCommentId);
+        }}
       >
         {label}
       </Button>

@@ -1,0 +1,10 @@
+@layer components {
+  .found {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-block: 0;
+    padding-inline: var(--space-3);
+    list-style: none;
+  }
+}

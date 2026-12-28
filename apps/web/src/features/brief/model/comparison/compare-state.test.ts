@@ -167,13 +167,13 @@ describe("normalizeBriefSearch", () => {
     ).toEqual({ view: "full", compare: "off" });
   });
 
-  it("Changes Only falls back to the other comparison when one is missing", () => {
+  it("keeps the Checkpoint off when the selected Previous brief is missing", () => {
     expect(
       normalizeBriefSearch(
         { view: "changes", compare: "previous-brief" },
         onlyLastReview,
       ),
-    ).toEqual({ view: "changes", compare: "last-review" });
+    ).toEqual({ view: "full", compare: "off" });
   });
 
   it("leaves a valid explicit state untouched", () => {

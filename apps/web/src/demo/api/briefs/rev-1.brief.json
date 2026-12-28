@@ -1,149 +1,136 @@
 {
-  "pr": {
-    "sha": "0068da4bcb03d4bf282dc8cdaddf85f874879ef7",
-    "url": "https://github.com/idan91/mergebrief/pull/625",
-    "repo": "idan91/mergebrief",
-    "draft": false,
-    "stack": {
-      "index": 3,
-      "members": [
-        {
-          "title": "fix: Session Cookies Carry The __Host- Prefix And The Product Name",
-          "number": 623
-        },
-        {
-          "title": "fix: Cookie Mutations Prove Their Origin",
-          "number": 624
-        },
-        {
-          "title": "fix: Sign Out Everywhere Revokes Every Session",
-          "number": 625
-        }
-      ]
-    },
-    "state": "open",
-    "title": "fix: Sign Out Everywhere Revokes Every Session",
-    "merged": false,
-    "number": 625,
-    "baseRef": "fix/2-same-origin-mutations",
-    "headRef": "fix/3-revoke-all-sessions",
-    "description": "### Overview\n\nLast PR of the stack, the revocation control. A leaked cookie stayed valid until its ~6-month expiry, and the reviewer had nothing to reach for without holding the leaked cookie themselves, since logout only deletes the row it was sent with. Logout stays per device. Beside it, `DELETE /api/auth/sessions` (Product Action `revoke-sessions`, private-write) deletes every session of the signed-in reviewer, the caller's own included, clears the cookie and answers `{ ok: true, revoked }`. The Account menu gains a \"Sign out everywhere\" row under Sign out that calls it and lands on the signed-out Home.\n\nThe route mirrors the token surface: a domain folder with composition, handler, controller and types; mounted under `/api/auth`, where `sessionLayer` ignores Bearer, so a stolen API token cannot sign its owner out; and it inherits the same-origin check from the previous PR. The delete goes through the owner-world tenant repository, so the id is the cookie's own and no request input names a reviewer. A grant dies only with its last session and token referent, so a token minted off one of the revoked sessions keeps working; the wire suite pins that with a Bearer read after the revoke.\n\nTwo things worth knowing. Adding a Product Action touches the composed manifest, the CLI's baked catalog fingerprint and the CLI map, plus two count pins in tests; all four moved together. And the throwaway browser check found that the first click on the menu trigger lands before hydration and does nothing, which is the same reason the existing homeStates specs poll; the check waited and passed.\n\n### Changelog\n\n- `packages/contract`: `ProductActionIds.REVOKE_SESSIONS`.\n- `apps/api/src/routes/auth/sessions/{index,handler,controller,types}.ts`; mounted in `auth/index.ts`; the cookie-only list in the `sessionLayer` comment names it. Manifest regenerated.\n- `apps/api/test/sessions.test.ts`: two devices revoked and a stranger's row kept; the token's grant survives and the Bearer still reads; 401 bare and 401 with Bearer; 403 cross-origin; one audit row targeting the reviewer. Catalog test lists the new descriptor.\n- `apps/cli`: map entry `webOnly`, fingerprint rewritten by `map:check --write`, the web-only count pin.\n- `apps/web`: `useAccountMenuFacade` gains `signOutEverywhere` on a shared `runSignOut`; `AccountMenu` gains the row and its failure line; tests for the row, the DELETE, the failure copy and the row counts.\n- `packages/i18n`: `shell.accountMenu.signOutEverywhere` and `signOutEverywhereFailed`.\n- `docs/api-changelog.md`: the Added entry.\n\n### Verification\n\nOn nvm 24.17.0, exit codes: `pnpm lint` 0, typecheck 0 for api, web, cli, contract and i18n, `pnpm -C apps/api test` 0 (67 files, 762 tests), `pnpm -C apps/web test` 0 (295 files, 2850 tests), `pnpm -C apps/cli test` 0 (166 tests), `pnpm -C packages/i18n test` 0, `pnpm -C packages/contract test` 0, `pnpm -C apps/api manifest:check` 0, `pnpm check:catalog` 0."
-  },
-  "index": 1,
-  "anchor": {
-    "state": "none"
-  },
+  "summary": "Signing out used to end only the current session, so a leaked cookie stayed valid until it expired. This PR adds `DELETE /api/auth/sessions`, which ends every session of the signed-in reviewer, and a \"Sign out everywhere\" row in the Account menu that calls it. API tokens keep working.\n\n## Changelog\n\n- **Added** `DELETE /api/auth/sessions` (`revoke-sessions`, private-write): cookie-only, clears the cookie and answers `{ ok: true, revoked }`.\n- **Added** a \"Sign out everywhere\" row under \"Sign out\" in the Account menu, with its own failure message.",
+  "changeGroups": [
+    {
+      "id": "g1",
+      "title": "Add \"Sign out everywhere\": a revoke-all-sessions endpoint and its Account menu row",
+      "summary": "Adds a cookie-only endpoint that deletes all of the reviewer's own sessions, and a menu row that calls it and returns to Home. Both sign-out rows now share one request flow.",
+      "dominantCategory": "new-feature",
+      "secondaryCategories": ["logic-refactor"],
+      "uncertain": false,
+      "uncertainBetween": []
+    }
+  ],
   "chunks": [
     {
       "id": "c1",
+      "changeGroupId": "g1",
+      "file": "packages/contract/src/operations.ts",
+      "concern": "implementation",
+      "role": "core",
+      "addedRanges": [
+        {
+          "start": 41,
+          "end": 41
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
       "loc": {
         "added": 1,
         "deleted": 0
-      },
-      "file": "packages/contract/src/operations.ts",
-      "role": "core",
-      "concern": "implementation",
-      "addedRanges": [
-        {
-          "start": 38,
-          "end": 38
-        }
-      ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      }
     },
     {
       "id": "c2",
-      "loc": {
-        "added": 17,
-        "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/controller.ts",
-      "role": "core",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/auth/sessions/index.ts",
       "concern": "implementation",
-      "riskNotes": [
+      "role": "core",
+      "addedRanges": [
         {
-          "attr": "mutates-state",
-          "note": "Deletes every auth_session row of the reviewer via sessions.deleteByReviewer; grants referenced by API tokens survive."
+          "start": 1,
+          "end": 30
         }
       ],
+      "removedRanges": [],
+      "riskSurface": ["touches-auth"],
+      "riskNotes": [
+        {
+          "attr": "touches-auth",
+          "note": "New DELETE route behind sessionLayer; it relies on sessionLayer ignoring Bearer under /api/auth/*."
+        }
+      ],
+      "loc": {
+        "added": 30,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c3",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/auth/sessions/handler.ts",
+      "concern": "implementation",
+      "role": "core",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 29
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": ["touches-auth"],
+      "riskNotes": [
+        {
+          "attr": "touches-auth",
+          "note": "Clears the session cookie and stamps the audit target after the revoke."
+        }
+      ],
+      "loc": {
+        "added": 29,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c4",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/auth/sessions/controller.ts",
+      "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
           "start": 1,
           "end": 17
         }
       ],
-      "riskSurface": ["touches-auth", "mutates-state", "new-abstraction"],
-      "changeGroupId": "g1",
-      "removedRanges": []
-    },
-    {
-      "id": "c3",
-      "loc": {
-        "added": 30,
-        "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/handler.ts",
-      "role": "core",
-      "concern": "implementation",
-      "addedRanges": [
-        {
-          "start": 1,
-          "end": 30
-        }
-      ],
+      "removedRanges": [],
       "riskSurface": ["touches-auth", "mutates-state"],
-      "changeGroupId": "g1",
-      "removedRanges": []
-    },
-    {
-      "id": "c4",
-      "loc": {
-        "added": 30,
-        "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/index.ts",
-      "role": "core",
-      "concern": "implementation",
-      "addedRanges": [
+      "riskNotes": [
         {
-          "start": 1,
-          "end": 30
+          "attr": "mutates-state",
+          "note": "Deletes all of the reviewer's session rows through sessions.deleteByReviewer, scoped by ownerUserId."
         }
       ],
-      "riskSurface": ["touches-auth"],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "loc": {
+        "added": 17,
+        "deleted": 0
+      }
     },
     {
       "id": "c5",
-      "loc": {
-        "added": 19,
-        "deleted": 0
-      },
+      "changeGroupId": "g1",
       "file": "apps/api/src/routes/auth/sessions/types.ts",
-      "role": "core",
       "concern": "implementation",
+      "role": "supporting",
       "addedRanges": [
         {
           "start": 1,
           "end": 19
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "loc": {
+        "added": 19,
+        "deleted": 0
+      }
     },
     {
       "id": "c6",
-      "loc": {
-        "added": 3,
-        "deleted": 1
-      },
+      "changeGroupId": "g1",
       "file": "apps/api/src/routes/auth/index.ts",
-      "role": "core",
       "concern": "implementation",
+      "role": "supporting",
       "addedRanges": [
         {
           "start": 2,
@@ -158,193 +145,346 @@
           "end": 20
         }
       ],
-      "riskSurface": ["touches-auth"],
-      "changeGroupId": "g1",
       "removedRanges": [
         {
           "start": 2,
           "end": 2
         }
-      ]
+      ],
+      "riskSurface": ["touches-auth"],
+      "loc": {
+        "added": 3,
+        "deleted": 1
+      }
     },
     {
       "id": "c7",
-      "loc": {
-        "added": 4,
-        "deleted": 4
-      },
+      "changeGroupId": "g1",
       "file": "apps/api/src/routes/authz.ts",
-      "role": "supporting",
       "concern": "implementation",
+      "role": "supporting",
       "addedRanges": [
         {
           "start": 308,
           "end": 311
         }
       ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
       "removedRanges": [
         {
           "start": 308,
           "end": 311
         }
-      ]
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 4,
+        "deleted": 4
+      }
     },
     {
       "id": "c8",
-      "loc": {
-        "added": 6,
-        "deleted": 0
-      },
-      "file": "apps/api/product-operations.manifest.json",
-      "role": "supporting",
-      "concern": "generated",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+      "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
-          "start": 183,
-          "end": 188
+          "start": 16,
+          "end": 16
+        },
+        {
+          "start": 34,
+          "end": 61
+        },
+        {
+          "start": 67,
+          "end": 68
+        },
+        {
+          "start": 76,
+          "end": 85
+        },
+        {
+          "start": 97,
+          "end": 98
+        },
+        {
+          "start": 102,
+          "end": 102
         }
       ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "removedRanges": [
+        {
+          "start": 45,
+          "end": 55
+        }
+      ],
+      "riskSurface": ["touches-auth", "external-io"],
+      "riskNotes": [
+        {
+          "attr": "touches-auth",
+          "note": "The existing signOut flow now runs through the shared runSignOut helper, alongside the new signOutEverywhere."
+        },
+        {
+          "attr": "external-io",
+          "note": "Sends DELETE /api/auth/sessions through apiFetch; a thrown error is reported as a failed sign-out."
+        }
+      ],
+      "loc": {
+        "added": 44,
+        "deleted": 11
+      }
     },
     {
       "id": "c9",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
+      "concern": "implementation",
+      "role": "core",
+      "addedRanges": [
+        {
+          "start": 23,
+          "end": 24
+        },
+        {
+          "start": 144,
+          "end": 164
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 23,
+          "end": 23
+        }
+      ],
+      "riskSurface": [],
       "loc": {
-        "added": 234,
-        "deleted": 0
-      },
-      "file": "apps/api/test/sessions.test.ts",
+        "added": 23,
+        "deleted": 1
+      }
+    },
+    {
+      "id": "c10",
+      "changeGroupId": "g1",
+      "file": "packages/i18n/locales/en.json",
+      "concern": "config",
       "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 1064,
+          "end": 1065
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 2,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c11",
+      "changeGroupId": "g1",
+      "file": "apps/api/test/sessions.test.ts",
       "concern": "test",
+      "role": "supporting",
       "addedRanges": [
         {
           "start": 1,
           "end": 234
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
-    },
-    {
-      "id": "c10",
       "loc": {
-        "added": 6,
+        "added": 234,
         "deleted": 0
-      },
-      "file": "apps/api/test/product-operation-catalog.test.ts",
-      "role": "supporting",
-      "concern": "test",
-      "addedRanges": [
-        {
-          "start": 196,
-          "end": 201
-        }
-      ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
-    },
-    {
-      "id": "c11",
-      "loc": {
-        "added": 6,
-        "deleted": 0
-      },
-      "file": "apps/cli/product-operations.map.json",
-      "role": "supporting",
-      "concern": "config",
-      "addedRanges": [
-        {
-          "start": 110,
-          "end": 115
-        }
-      ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      }
     },
     {
       "id": "c12",
-      "loc": {
-        "added": 1,
-        "deleted": 1
-      },
-      "file": "apps/cli/src/generated-catalog-fingerprint.ts",
+      "changeGroupId": "g1",
+      "file": "apps/api/test/product-operation-catalog.test.ts",
+      "concern": "test",
       "role": "supporting",
-      "concern": "generated",
       "addedRanges": [
         {
-          "start": 5,
-          "end": 5
+          "start": 208,
+          "end": 213
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": [
-        {
-          "start": 5,
-          "end": 5
-        }
-      ]
+      "loc": {
+        "added": 6,
+        "deleted": 0
+      }
     },
     {
       "id": "c13",
-      "loc": {
-        "added": 1,
-        "deleted": 1
-      },
-      "file": "apps/cli/test/operations-map.test.ts",
-      "role": "supporting",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.test.tsx",
       "concern": "test",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 101,
+          "end": 101
+        },
+        {
+          "start": 104,
+          "end": 104
+        },
+        {
+          "start": 120,
+          "end": 120
+        },
+        {
+          "start": 221,
+          "end": 265
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 101,
+          "end": 101
+        },
+        {
+          "start": 104,
+          "end": 104
+        }
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 48,
+        "deleted": 2
+      }
+    },
+    {
+      "id": "c14",
+      "changeGroupId": "g1",
+      "file": "apps/cli/product-operations.map.json",
+      "concern": "config",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 122,
+          "end": 127
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 6,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c15",
+      "changeGroupId": "g1",
+      "file": "apps/cli/test/operations-map.test.ts",
+      "concern": "test",
+      "role": "supporting",
       "addedRanges": [
         {
           "start": 305,
           "end": 305
         }
       ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
       "removedRanges": [
         {
           "start": 305,
           "end": 305
         }
-      ]
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 1,
+        "deleted": 1
+      }
+    },
+    {
+      "id": "c16",
+      "changeGroupId": "g1",
+      "file": "apps/cli/src/generated-catalog-fingerprint.ts",
+      "concern": "generated",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 1,
+        "deleted": 1
+      }
+    },
+    {
+      "id": "c17",
+      "changeGroupId": "g1",
+      "file": "apps/api/product-operations.manifest.json",
+      "concern": "generated",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 195,
+          "end": 200
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 6,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c18",
+      "changeGroupId": "g1",
+      "file": "docs/api-changelog.md",
+      "concern": "doc",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 82,
+          "end": 86
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 5,
+        "deleted": 0
+      }
     }
   ],
-  "summary": "Adds the server half of \"sign out everywhere\". The new cookie-only `DELETE /api/auth/sessions` action deletes every session of the signed-in reviewer and clears the cookie, so a leaked session cookie can be killed without holding it. API tokens minted from those sessions keep working. The Account menu row the description names is not in this push.\n\n## Changelog\n- API: `revoke-sessions` action (private-write), mounted under `/api/auth`, so a Bearer token cannot call it. The manifest, the CLI map and fingerprint, and the count pins all move with it.",
-  "diffTotals": {
-    "added": 358,
-    "deleted": 7
-  },
-  "generation": {
-    "model": "claude-opus-5-5",
-    "effort": "medium",
-    "provider": "anthropic"
-  },
-  "commitRange": {
-    "base": "25be791e287a47d115d6726744b361fa6864664a",
-    "head": "0068da4bcb03d4bf282dc8cdaddf85f874879ef7",
-    "commitCount": 1
-  },
   "concernView": [
     {
       "concern": "implementation",
-      "added": 104,
-      "deleted": 5
+      "added": 170,
+      "deleted": 17
     },
     {
       "concern": "test",
-      "added": 241,
-      "deleted": 1
+      "added": 289,
+      "deleted": 3
+    },
+    {
+      "concern": "doc",
+      "added": 5,
+      "deleted": 0
     },
     {
       "concern": "config",
-      "added": 6,
+      "added": 8,
       "deleted": 0
     },
     {
@@ -353,105 +493,158 @@
       "deleted": 1
     }
   ],
+  "diffTotals": {
+    "added": 479,
+    "deleted": 21
+  },
+  "pr": {
+    "repo": "idan91/mergebrief",
+    "number": 625,
+    "title": "feat: Sign Out Of One Device Or Everywhere",
+    "url": "https://github.com/idan91/mergebrief/pull/625",
+    "sha": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+    "description": "### Overview\n\nA leaked session cookie stays valid until its expiry about six months later, and the reviewer has nothing to reach for: signing out ends only the session it was sent from. This adds the control. `DELETE /api/auth/sessions` (Product Action `revoke-sessions`, private-write) ends every session of the signed-in reviewer, the caller's own included, clears the cookie and answers `{ ok: true, revoked }`. The Account menu gains a \"Sign out everywhere\" row under Sign out that calls it and lands on the signed-out Home.\n\nThe route is mounted under `/api/auth`, where `sessionLayer` ignores Bearer, so a stolen API token cannot sign its owner out. The delete goes through the owner's own repository, so no request input names a reviewer. A grant ends only with its last session and token, so an API token keeps working after the revoke. Tokens have their own revoke.\n\n### Changelog\n\n- `packages/contract`: `ProductActionIds.REVOKE_SESSIONS`.\n- `apps/api/src/routes/auth/sessions/`: the route, its handler and its controller, mounted in `auth/index.ts`. Manifest regenerated.\n- `apps/api/test/sessions.test.ts`: two devices revoked and a stranger's session kept, the token still reads, 401 without a cookie, 403 cross-origin, one audit row.\n- `apps/cli`: the map lists the action as web only. The fingerprint and the count follow.\n- `apps/web`: the Account menu row, its failure line and their tests.\n- `docs/api-changelog.md`: the Added entry.",
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "headRef": "feature/sign-out-everywhere",
+    "baseRef": "main"
+  },
+  "index": 1,
+  "commitRange": {
+    "base": "71d9057d17fdae9cf001d0d39846233139814dc3",
+    "head": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+    "commitCount": 1
+  },
+  "generation": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-6",
+    "effort": "medium"
+  },
+  "unattributed": [],
   "intentCheck": {
-    "alignment": {
-      "goal": "A reviewer whose session cookie leaks can end every one of their sessions from the Account menu, without holding the leaked cookie. API tokens have their own revoke and stay as they are.",
-      "read": "partial",
-      "response": "The diff delivers the endpoint that ends every session. The Account menu row the ticket asks for is not in this push."
-    },
-    "scopeNote": "",
-    "deviations": [],
     "ticketUrls": ["https://www.notion.so/"],
-    "maskedFixes": [],
+    "ticketTitles": ["Let a reviewer sign out everywhere"],
     "specificity": "precise",
+    "scopeNote": "",
     "accomplished": [
       {
-        "quote": "A reviewer whose session cookie leaks can end every one of their sessions from the Account menu",
-        "intent": "End every session of the signed-in reviewer on the server.",
-        "groupIds": ["g1"],
+        "intent": "End every session of the reviewer from the Account menu.",
+        "quote": "can end every one of their sessions from the Account menu",
         "sourceUrl": "https://www.notion.so/",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Keep single-device sign-out, with the choice made by picking one of two menu rows.",
+        "quote": "Signing out of this device alone stays possible, and the reviewer picks which of the two before anything ends.",
+        "sourceUrl": "https://www.notion.so/",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Leave API tokens working after the revoke.",
+        "quote": "API tokens have their own revoke and stay as they are.",
+        "sourceUrl": "https://www.notion.so/",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Keep the endpoint cookie-only so a Bearer token cannot trigger it.",
+        "quote": "a stolen API token cannot sign its owner out",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "List the action as web only in the CLI map.",
+        "quote": "the map lists the action as web only",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
         "acknowledged": false
       }
     ],
-    "ticketTitles": ["Let a reviewer sign out everywhere"],
+    "statedButMissing": [],
+    "doneButUnstated": [
+      {
+        "intent": "Moves the existing single-device sign-out flow into a shared runSignOut helper.",
+        "quote": "",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      }
+    ],
+    "deviations": [],
+    "maskedFixes": [],
+    "alignment": {
+      "read": "aligned",
+      "goal": "A reviewer whose session cookie leaks can end every one of their sessions from the Account menu, without holding the leaked cookie.",
+      "response": "The diff adds a \"Sign out everywhere\" menu row that ends all of the reviewer's sessions from any signed-in device; \"Sign out\" stays as a separate row, so the choice is which row to click, and each acts at once."
+    },
     "primaryTicket": {
       "key": "",
       "url": "https://www.notion.so/",
+      "tracker": "notion",
+      "foundIn": "description",
       "title": "Let a reviewer sign out everywhere",
       "header": "Let a reviewer sign out everywhere",
-      "reason": "",
       "status": "read",
-      "foundIn": "description",
-      "tracker": "notion"
-    },
-    "doneButUnstated": [],
-    "statedButMissing": [
-      {
-        "quote": "The Account menu gains a \"Sign out everywhere\" row under Sign out that calls it and lands on the signed-out Home.",
-        "intent": "Put a Sign out everywhere row in the Account menu that calls the endpoint.",
-        "groupIds": [],
-        "sourceUrl": "",
-        "acknowledged": false
-      },
-      {
-        "quote": "`docs/api-changelog.md`: the Added entry.",
-        "intent": "Add the new endpoint to the API changelog.",
-        "groupIds": [],
-        "sourceUrl": "",
-        "acknowledged": false
-      }
-    ]
+      "reason": ""
+    }
   },
   "productDiff": {
+    "availability": "available",
     "changes": [
       {
-        "when": "a client sends `DELETE /api/auth/sessions` with a session cookie",
-        "after": "The API deletes every session of the signed-in reviewer, clears the cookie and answers `{ ok: true, revoked }` with the number of sessions it ended.",
+        "when": "a signed-in reviewer opens the Account menu to end their sessions",
+        "after": "A \"Sign out everywhere\" row under \"Sign out\" ends all of the reviewer's sessions, this one included, and lands on Home.",
+        "affects": "user-flow",
+        "beforeSource": "diff",
+        "groupIds": ["g1"],
+        "before": "The menu offered \"Sign out\" and had no row for ending the reviewer's sessions on other devices."
+      },
+      {
+        "when": "a caller with a session cookie sends `DELETE /api/auth/sessions`",
+        "after": "The API deletes all of that reviewer's sessions, clears the session cookie and answers `{ ok: true, revoked }` with the number of sessions ended.",
         "affects": "api-contract",
+        "beforeSource": "did-not-exist",
         "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
+        "before": "The endpoint did not exist."
       },
       {
-        "when": "the same request carries a Bearer API token and no session cookie",
-        "after": "The API answers 401, so an API token cannot sign its owner out.",
+        "when": "a caller sends `DELETE /api/auth/sessions` with a Bearer API token and no session cookie",
+        "after": "The token is ignored and the call answers 401, so an API token cannot sign its owner out.",
         "affects": "business-rule",
+        "beforeSource": "did-not-exist",
         "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
+        "before": "The endpoint did not exist, so there was no such request to accept or refuse."
       },
       {
-        "when": "a reviewer's sessions are revoked while an API token minted from one of them exists",
-        "after": "The token keeps working: its grant ends only with its last session and token.",
+        "when": "a reviewer who has an API token signs out everywhere",
+        "after": "The API token keeps working after the reviewer's sessions are ended.",
         "affects": "business-rule",
+        "beforeSource": "did-not-exist",
         "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
+        "before": "There was no sign-out-everywhere action, so this case did not arise."
       },
       {
-        "when": "a reviewer's sessions are revoked",
-        "after": "One audit row is written that names the reviewer as its target.",
-        "affects": "operations",
+        "when": "a \"Sign out everywhere\" request fails",
+        "after": "The reviewer stays on the page and the menu shows \"Sign out everywhere did not go through. Try again.\"",
+        "affects": "user-flow",
+        "beforeSource": "did-not-exist",
         "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
+        "before": "There was no such action and no message for it."
+      },
+      {
+        "when": "a reviewer's sessions are revoked through the new endpoint",
+        "after": "The audit log gets one `revoke-sessions` row that names the reviewer as its target.",
+        "affects": "data",
+        "beforeSource": "did-not-exist",
+        "groupIds": ["g1"],
+        "before": "There was no `revoke-sessions` operation to record."
       }
     ],
-    "hasMore": false,
-    "availability": "available"
+    "hasMore": false
   },
-  "changeGroups": [
-    {
-      "id": "g1",
-      "title": "Add DELETE /api/auth/sessions revoke-all action",
-      "summary": "New cookie-only, same-origin route that deletes all of the signed-in reviewer's sessions through the owner-scoped repository, clears the cookie and writes an audit row. It is registered as the `revoke-sessions` product action.",
-      "uncertain": false,
-      "dominantCategory": "new-feature",
-      "uncertainBetween": [],
-      "secondaryCategories": []
-    }
-  ],
-  "readingOrder": [
-    {
-      "groupId": "g1",
-      "why": "the whole push: the endpoint, its product action and their tests"
-    }
-  ],
-  "unattributed": []
+  "inputFingerprint": "05dd1db5d7a5d18663dd1069923f3e73ab494d278bd9d2ba0a9ccf3f9cbdb895"
 }

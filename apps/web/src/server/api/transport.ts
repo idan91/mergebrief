@@ -9,6 +9,7 @@ import { getServerEnv } from "../env";
 import { getServerLogger } from "../logger";
 import { REQUEST_ID_HEADER } from "../request-id";
 import {
+  EXPLANATION_START_TIMEOUT_MS,
   SUBMIT_TIMEOUT_MS,
   UPLOAD_TIMEOUT_MS,
   UPSTREAM_TIMEOUT_MS,
@@ -36,6 +37,7 @@ export function getApiTransport(): ApiTransportDeps {
       timeoutMs: UPSTREAM_TIMEOUT_MS,
       submitTimeoutMs: SUBMIT_TIMEOUT_MS,
       uploadTimeoutMs: UPLOAD_TIMEOUT_MS,
+      explanationStartTimeoutMs: EXPLANATION_START_TIMEOUT_MS,
     };
   }
   return cached;

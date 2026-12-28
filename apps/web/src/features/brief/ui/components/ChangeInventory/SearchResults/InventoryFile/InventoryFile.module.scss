@@ -1,0 +1,96 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .file {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: functions.to-rem(24px) minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3-5);
+    padding: var(--space-3) var(--space-3-5);
+    border-radius: var(--radius-md);
+    color: var(--color-text-3);
+    line-height: var(--line-height-compact);
+    transition: background-color var(--motion-fast);
+
+    @include mixins.hover {
+      &:hover {
+        background: var(--color-surface-1);
+
+        .name {
+          color: var(--color-text-1);
+        }
+      }
+    }
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    block-size: calc(var(--font-size-2) * var(--line-height-compact));
+  }
+
+  .name {
+    overflow: hidden;
+    color: var(--color-text-soft);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // The name is the row's control: its box covers the row under the group links.
+  .name[type] {
+    display: block;
+    text-decoration: none;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-md);
+      content: "";
+    }
+
+    &:focus-visible {
+      outline: 0;
+
+      &::after {
+        @include mixins.focus-ring;
+
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  .lines {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .place {
+    grid-column: 2 / -1;
+    min-block-size: calc(var(--font-size-1) * var(--line-height-body));
+    overflow: hidden;
+    direction: rtl;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-1);
+    line-height: var(--line-height-body);
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .note {
+    grid-column: 2 / -1;
+    overflow: hidden;
+    line-height: functions.to-rem(24px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .file {
+      transition: none;
+    }
+  }
+}

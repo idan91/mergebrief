@@ -1,0 +1,48 @@
+@use "functions";
+
+@layer components {
+  .results {
+    isolation: isolate;
+    padding-block-end: var(--space-4);
+    font-size: var(--font-size-2);
+  }
+
+  .files {
+    padding: 0 var(--space-3);
+    margin: 0;
+    list-style: none;
+
+    > li + li::before {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: calc(functions.to-rem(24px) + 2 * var(--space-3-5))
+        var(--space-3-5);
+      block-size: 1px;
+      background: var(--color-line);
+      content: "";
+    }
+  }
+
+  .partial {
+    padding-block-start: var(--space-4);
+    padding-inline: var(--space-5);
+    color: var(--color-text-2);
+    line-height: var(--line-height-body);
+  }
+
+  .none {
+    padding-block: var(--space-8);
+    padding-inline: var(--space-6);
+    color: var(--color-text-2);
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .noneTitle {
+    margin-block-end: var(--space-2);
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+  }
+}

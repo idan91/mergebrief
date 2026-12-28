@@ -3,7 +3,8 @@
 // duplicated slot paths, unconstrained fired definitions, floor attributes in
 // deEmphasize.
 import { describe, expect, it } from "vitest";
-import { FLOOR_ATTRIBUTES, RepoConfigPaths } from "../src/consts";
+import { FLOOR_ATTRIBUTES } from "brief-core/types";
+import { RepoConfigPaths } from "../src/consts";
 import { repoConfigArtifactSchema } from "../src/origin";
 
 function APPLIED(path: string) {

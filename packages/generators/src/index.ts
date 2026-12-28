@@ -34,6 +34,7 @@ export {
   GeneratorErrorKinds,
   type ConfigError,
   type ConfigErrorReason,
+  type ConfigRefusal,
   type GeneratorErrorKind,
 } from "./contract/errors";
 
@@ -140,7 +141,11 @@ export {
 
 // --- validation/: what every adapter's OUTPUT passes through ---------------
 export {
+  dumpFailure,
   FAILURE_DUMP_SUFFIX,
+  type FailureDump,
+} from "./validation/failure-dump";
+export {
   runWithSchemaFloor,
   schemaFeedbackMessage,
   type FloorAttempt,
