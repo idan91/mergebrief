@@ -125,7 +125,7 @@ function createRequestHandler(
 
     const { access, reading, span } = await requireReading(c, ctx);
     stampAuditTarget(c, "pull_request", reading.target.pullRequestId);
-    if (!reading.current) {
+    if (!reading.verifiedRevision) {
       throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
     }
     if (!reading.canRequest || !ctx.explanation) {

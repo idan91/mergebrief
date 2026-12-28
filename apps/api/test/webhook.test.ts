@@ -2032,7 +2032,7 @@ describe("POST /api/webhooks/github", () => {
     expect(await countRows(harness, "graphile_worker.jobs")).toBe(0);
   });
 
-  it("invalidates a stale head on merge without clearing a denial", async () => {
+  it("records the final head on merge without clearing a denial", async () => {
     await seedPullRequest(harness, BigInt(REPO_ID), 2);
     await harness.raw(
       "update pull_request set github_head_sha=repeat('c',40), github_read_at=now(), github_unreachable_at=now()",
@@ -2047,7 +2047,7 @@ describe("POST /api/webhooks/github", () => {
       await harness.raw(
         "select state, github_head_sha, github_unreachable_at is not null as denied from pull_request",
       ),
-    ).toEqual([{ state: "merged", github_head_sha: null, denied: true }]);
+    ).toEqual([{ state: "merged", github_head_sha: HEAD_SHA, denied: true }]);
   });
 
   it("a close over a tracked Entry comment queues the head's Entry sync", async () => {

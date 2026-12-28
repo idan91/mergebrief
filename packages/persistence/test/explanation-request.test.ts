@@ -18,6 +18,10 @@ import {
 } from "./helpers";
 const shared = registerSharedPglite();
 const enabled = { consumerAvailable: true };
+const confirmedMerge = {
+  closedAt: new Date("2026-01-01"),
+  repoSlug: "org/repo",
+};
 const future = new Date("2099-01-01T00:00:00Z");
 function requireReceipt(result: ExplanationRequestResult) {
   if (!result.ok) {
@@ -286,7 +290,7 @@ it("skips unknown stored versions and dispatched jobs", async () => {
 
 it("keeps a claimed merged job on the same attempt", async () => {
   const { request, requests } = await seedExplanationRequest(shared.handle);
-  const merged = { ...request, confirmedMergedAt: new Date() };
+  const merged = { ...request, confirmedMerge };
   const first = requireReceipt(await requests.request(merged));
   await shared.harness.raw(
     "update graphile_worker.jobs set locked_at=now(), attempts=1",
@@ -303,7 +307,7 @@ it("keeps a claimed merged job on the same attempt", async () => {
 it("transfers an unclaimed job under the same attempt after merge", async () => {
   const { request, requests } = await seedExplanationRequest(shared.handle);
   const first = requireReceipt(await requests.request(request));
-  const merged = { ...request, confirmedMergedAt: new Date() };
+  const merged = { ...request, confirmedMerge };
   expect(requireReceipt(await requests.request(merged))).toMatchObject({
     id: first.id,
     disposition: "joined",
@@ -324,7 +328,7 @@ it("fences a worker that claims the job during the transfer", async () => {
       update graphile_worker.jobs set locked_at=now(), key=null, attempts=max_attempts
       where key=job_key returning *;
     $$`);
-  const merged = { ...request, confirmedMergedAt: new Date() };
+  const merged = { ...request, confirmedMerge };
   const next = requireReceipt(await requests.request(merged));
   expect(next.id).not.toBe(first.id);
   expect(await readExplanationJob(own.handle, first.id)).toBeUndefined();

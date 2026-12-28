@@ -114,9 +114,13 @@ export function createExplanationServices(
       const requests = createExplanationRequests(handle, access.rowScope, {
         consumerAvailable: true,
       });
+      const { mergedAt } = prepared.value;
+      const confirmedMerge = mergedAt
+        ? { closedAt: mergedAt, repoSlug: access.repoFullName }
+        : undefined;
       return requests.request({
         ...target,
-        confirmedMergedAt: prepared.value.mergedAt,
+        confirmedMerge,
         inputs,
         reviewerId,
         grantId,

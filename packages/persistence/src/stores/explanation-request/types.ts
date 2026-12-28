@@ -44,15 +44,21 @@ export interface ExplanationRequestDetails extends HistoryTarget {
   readonly expiresAt: Date;
 }
 
+export interface ConfirmedExplanationMerge {
+  readonly closedAt: Date;
+  readonly repoSlug: string;
+}
+
 /** What a reviewer's request states. It has no way to name another origin. */
 export interface ExplanationRequestInput
   extends ExplanationRequestDetails, ReviewerIdentity {
-  readonly confirmedMergedAt?: Date | undefined;
+  readonly confirmedMerge?: ConfirmedExplanationMerge | undefined;
 }
 
 export interface CheckedExplanationRequest {
   readonly sourceIds: readonly string[];
   readonly merged: boolean;
+  readonly repoSlug: string | null;
 }
 
 export interface AttributedExplanationRequest extends ExplanationRequestDetails {

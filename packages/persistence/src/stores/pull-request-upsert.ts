@@ -115,6 +115,8 @@ export async function upsertPullRequestRow(
   preserveTerminal: boolean,
 ): Promise<UpsertOutcome> {
   const guardAt = input.githubUpdatedAt;
+  const mergedHead =
+    input.state === PrStates.MERGED ? input.mergedHeadSha : undefined;
   const lifecycle = buildLifecycleColumns(input);
   // The keeper stops an open input resurrecting a terminal row; a terminal
   // input (closed, then merged) always lands, ordering is the guard's job.
@@ -148,12 +150,9 @@ export async function upsertPullRequestRow(
   }
   if (input.liveRead !== undefined) {
     Object.assign(set, buildLiveReadColumns(input.liveRead));
-  } else if (
-    input.state === PrStates.MERGED &&
-    input.mergedHeadSha !== undefined
-  ) {
-    const stamped = pullRequest.githubHeadSha;
-    set.githubHeadSha = sql`case when ${stamped} = ${input.mergedHeadSha} then ${stamped} end`;
+  } else if (mergedHead !== undefined) {
+    // Merged rows leave the live-read rotation. The signed head keeps the newer-commits warning accurate.
+    set.githubHeadSha = mergedHead;
   }
   const insert = executor.insert(pullRequest).values({
     installationId: scope.installationId,
@@ -169,7 +168,7 @@ export async function upsertPullRequestRow(
     githubUpdatedAt: input.githubUpdatedAt,
     githubCreatedAt: input.githubCreatedAt,
     githubReadAt: input.liveRead?.readAt,
-    githubHeadSha: input.liveRead?.headSha,
+    githubHeadSha: input.liveRead?.headSha ?? mergedHead,
     ...lifecycle,
     updatedAt: new Date(),
   });

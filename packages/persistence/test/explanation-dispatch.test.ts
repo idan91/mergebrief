@@ -113,6 +113,31 @@ async function prepareDispatch(
   return { row, requests, request };
 }
 
+it("rejects a merged request with only the generated head available", async () => {
+  const { row, requests, request } = await prepareDispatch();
+  const claim = await claimExplanationMeasurement(shared.handle, row);
+  expect.assert(claim);
+  await shared.harness.raw(
+    "update pull_request set state='merged', closed_at=now(), github_head_sha=null",
+  );
+  expect(await canMeasureExplanation(shared.handle, row, claim, true)).toBe(
+    false,
+  );
+  const sent = await dispatchExplanation(
+    shared.handle,
+    row,
+    claim,
+    undefined,
+    true,
+  );
+  expect(sent).toEqual(REFUSED);
+  expect(await countCharges()).toBe(0);
+  expect(await requests.request(request)).toEqual({
+    ok: false,
+    error: "stale",
+  });
+});
+
 it("never substitutes the generated head after a conflicting merge", async () => {
   const { row, requests, request } = await prepareDispatch();
   const claim = await claimExplanationMeasurement(shared.handle, row);
@@ -126,7 +151,7 @@ it("never substitutes the generated head after a conflicting merge", async () =>
     closedAt: new Date(),
     mergedHeadSha: "d".repeat(40),
   });
-  expect(merged.pullRequest.githubHeadSha).toBeNull();
+  expect(merged.pullRequest.githubHeadSha).toBe("d".repeat(40));
   expect(await canMeasureExplanation(shared.handle, row, claim)).toBe(false);
   expect(await dispatchExplanation(shared.handle, row, claim)).toEqual(REFUSED);
   expect(await countCharges()).toBe(0);

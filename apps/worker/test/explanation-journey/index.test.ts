@@ -141,8 +141,8 @@ it.skipIf(!url)(
   },
 );
 
-it.skipIf(!url).each(["cleared", "retained"])(
-  "refuses a charge after a merge with a %s stale head",
+it.skipIf(!url).each(["replaced", "retained"])(
+  "refuses a charge when a merge %s the last read head",
   async (stamp) => {
     const journey = await openJourney(url);
     const { id } = await journey.request();
@@ -154,7 +154,7 @@ it.skipIf(!url).each(["cleared", "retained"])(
         ...reader,
         fetchPullRequest: async () => {
           const changed =
-            stamp === "cleared" ? { mergedHeadSha: "d".repeat(40) } : {};
+            stamp === "replaced" ? { mergedHeadSha: "d".repeat(40) } : {};
           await ingest.recordState({
             repoId: pull.repoId,
             prNumber: PR_REF.prNumber,

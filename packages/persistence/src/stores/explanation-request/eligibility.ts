@@ -127,6 +127,7 @@ export async function checkRequest(
   const [parent] = await tx
     .select({
       state: pullRequest.state,
+      repoSlug: pullRequest.repoSlug,
       baseSha: pullRequest.baseSha,
       headSha: pullRequest.githubHeadSha,
       unreachable: pullRequest.githubUnreachableAt,
@@ -144,12 +145,12 @@ export async function checkRequest(
   }
 
   const open = parent.state === PrStates.OPEN;
-  // A merge can invalidate the live head while the last generated Brief still names it.
+  // The last generated Brief may predate the merged commit.
   const allowProjection = open && !requireLiveRevision;
-  const head =
-    allowProjection && parent.headSha === null
-      ? (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha
-      : parent.headSha;
+  const useProjection = allowProjection && parent.headSha === null;
+  const head = useProjection
+    ? (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha
+    : parent.headSha;
   const requireBaseMatch = parent.baseSha !== null || !allowProjection;
   const mergedRequest =
     parent.state === PrStates.MERGED &&
@@ -188,5 +189,5 @@ export async function checkRequest(
   if (!fresh) {
     return ExplanationRequestErrors.STALE;
   }
-  return { sourceIds: ids, merged: mergedRequest };
+  return { sourceIds: ids, merged: mergedRequest, repoSlug: parent.repoSlug };
 }

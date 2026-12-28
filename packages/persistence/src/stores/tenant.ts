@@ -112,7 +112,7 @@ interface BasePullRequestUpsertInput {
    * reported, and clear any unreachable mark. Webhook events carry none.
    */
   readonly liveRead?: LiveReadStamp;
-  /** A signed merge can invalidate a cached head without granting access. */
+  /** A signed merge supplies the final head without refreshing read time or granting access. */
   readonly mergedHeadSha?: string;
 }
 

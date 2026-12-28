@@ -52,6 +52,7 @@ export interface ExplanationContext extends ExplanationRouteDeps {
 export interface ExplanationReading {
   readonly brief: BriefRow;
   readonly current: boolean;
+  readonly verifiedRevision: boolean;
   readonly canRequest: boolean;
   /** The worker explains this Brief without a reviewer asking. */
   readonly automatic: boolean;

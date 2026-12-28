@@ -420,7 +420,9 @@ export async function seedJourney(
       ...target,
       ...caller,
       inputs: queued,
-      confirmedMergedAt: mergedAtConfirmation ? new Date() : undefined,
+      confirmedMerge: mergedAtConfirmation
+        ? { closedAt: new Date(), repoSlug: pull.repoFullName }
+        : undefined,
     });
     if (!result.ok) {
       throw new Error(result.error);

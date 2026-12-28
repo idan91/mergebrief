@@ -4,6 +4,7 @@ import {
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
 import { createArtifactStore, createLiveReadStore } from "persistence";
+import { isPermanentGitHubError } from "github";
 import { AccessLevels, PrStates } from "types";
 import {
   AccessFootings,
@@ -22,22 +23,26 @@ async function readMergedHead(
   span: BriefQuery,
 ) {
   const repo = parseOwnerAndName(access.repoFullName);
-  if (!repo || access.footing !== AccessFootings.REVIEWER) {
+  if (!repo) {
     return undefined;
   }
   const { row, session } = access;
-  const key = `${session.sessionTokenHash}:${String(row.id)}:${span.base}`;
+  const key = `${session.sessionTokenHash}:${String(row.id)}:${access.repoFullName}:${span.base}`;
   const verified =
     row.githubHeadSha !== null &&
     ctx.verifiedMergedHeads.get(key) === row.githubHeadSha;
   if (verified) {
-    return row;
+    return { row, verified: true };
   }
   const reader = access.github.forRepo(repo);
   const readAt = new Date();
   const live = await reader.fetchPullRequest(access.prNumber);
   if (!live.ok) {
-    return undefined;
+    if (isPermanentGitHubError(live.error)) {
+      return undefined;
+    }
+    // A transient failure cannot authorize a run or disprove a saved result.
+    return { row, verified: false };
   }
   const pr = live.value;
   const matches =
@@ -72,7 +77,7 @@ async function readMergedHead(
     pr.headSha,
     readAt.getTime() + LIVE_READ_STALE_MS,
   );
-  return stored;
+  return { row: stored, verified: true };
 }
 
 export async function resolveExplanation(
@@ -100,13 +105,15 @@ export async function resolveExplanation(
     access.footing === AccessFootings.REVIEWER &&
     access.row.githubUnreachableAt === null &&
     access.row.baseSha === span.base;
-  const row = verifyMerge
+  const revision = verifyMerge
     ? await readMergedHead(ctx, access, span)
-    : access.row;
+    : { row: access.row, verified: true };
+  const row = revision?.row;
   const current =
     row?.baseSha === span.base &&
     row.githubHeadSha === span.head &&
     row.githubUnreachableAt === null;
+  const verifiedRevision = current && revision?.verified === true;
   const open = row?.state === PrStates.OPEN;
   const requestable = open || row?.state === PrStates.MERGED;
   const automatic =
@@ -114,7 +121,7 @@ export async function resolveExplanation(
   const canRequest = Boolean(
     policy?.route &&
     ctx.explanation &&
-    current &&
+    verifiedRevision &&
     requestable &&
     access.footing === AccessFootings.REVIEWER &&
     access.session.scope === AccessLevels.EXTERNAL_WRITE,
@@ -123,6 +130,7 @@ export async function resolveExplanation(
     brief,
     policy,
     current,
+    verifiedRevision,
     canRequest,
     automatic,
     offForInstance: isExplanationTurnedOff(settings),

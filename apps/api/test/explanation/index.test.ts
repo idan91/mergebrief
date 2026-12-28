@@ -3,7 +3,9 @@ import { Providers } from "types/generator-config";
 import {
   ExplanationOrigins,
   createGenerationProjection,
+  createIngestRoutines,
   createLiveReadStore,
+  readExplanationJob,
   GenerationKinds,
   type ExplanationRoute,
   type PullRequestRowId,
@@ -24,6 +26,7 @@ import { ConnectionStates, ConnectionTypes } from "types/connections";
 import {
   EXPECTED_VIEWER_HEADER,
   type ExplanationResponse,
+  type ExplanationAttemptResponse,
   type SetSavedItemResponse,
 } from "contract";
 import { randomUUID } from "node:crypto";
@@ -33,7 +36,9 @@ import type { ExplanationServices } from "../../src/routes/repos/pr/explanation/
 import { createApp } from "../../src";
 import {
   KEY_REF,
+  brandRepoId,
   PR_NUMBER,
+  REPO_SLUG,
   SECRET,
   SAME_ORIGIN_HEADERS,
   createKeyProvider,
@@ -421,6 +426,91 @@ it.each(["missing", "pre-merge", "unanswered", "verified"])(
     expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
   },
 );
+
+it("keeps the newer commits warning on merge with explanations off", async () => {
+  const { app, headers } = await openExplanation();
+  await pushRevision(harness.handle);
+  const before = await app.request(PULL, { headers });
+  expect(await before.json()).toMatchObject({ behind: true });
+  const ingest = createIngestRoutines(harness.handle, CTX);
+  await ingest.recordState({
+    repoId: brandRepoId(BigInt(REPO_ID)),
+    prNumber: PR_NUMBER,
+    state: PrStates.MERGED,
+    baseSha,
+    closedAt: new Date(),
+    mergedHeadSha: "d".repeat(40),
+  });
+  const after = await app.request(PULL, { headers });
+  expect(await after.json()).toMatchObject({
+    state: PrStates.MERGED,
+    behind: true,
+  });
+});
+
+it.each(["open", "merged", "cached"])(
+  "queues the verified repository name on a renamed %s PR",
+  async (state) => {
+    const { get, post } = await openVerified({ state: PrStates.MERGED });
+    if (state !== "open") {
+      await harness.raw(
+        "update pull_request set state='merged', closed_at=now()",
+      );
+    }
+    const cachedQuote = state === "cached" ? await getEstimate(get) : undefined;
+    await harness.raw("update pull_request set repo_slug='octo/former'");
+    const quoteId = cachedQuote ?? (await getEstimate(get));
+    const response = await post({ quoteId });
+    const receipt = (await response.json()) as ExplanationAttemptResponse;
+    expect(receipt).toMatchObject({ disposition: "queued" });
+    const job = await readExplanationJob(harness.handle, BigInt(receipt.id));
+    expect(job?.repoSlug).toBe(REPO_SLUG);
+  },
+);
+
+it.each([FakeFailures.SERVER_ERROR, FakeFailures.RATE_LIMITED])(
+  "keeps a saved answer usable on %s without allowing a run",
+  async (failure) => {
+    const { get, post, putSavedItem, fake, target } = await openVerified({
+      state: PrStates.MERGED,
+    });
+    const id = await seedResult(harness, target);
+    await harness.raw(
+      "update pull_request set state='merged', closed_at=now()",
+    );
+    fake.failOn("fetchPullRequest", failure);
+    expect(await (await get()).json()).toMatchObject({
+      state: "current",
+      result: { id },
+      canRequest: false,
+    });
+    expect((await putSavedItem(`${id}:1`)).status).toBe(200);
+    expect(await (await get("/estimate")).json()).toMatchObject({
+      available: false,
+    });
+    expect((await post({ quoteId })).status).toBe(409);
+    expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+    expect(
+      await harness.raw(
+        "select id from explanation_attempt where state='waiting'",
+      ),
+    ).toEqual([]);
+  },
+);
+
+it("does not restore a saved answer after a merged read is denied", async () => {
+  const { get, putSavedItem, fake, target } = await openVerified({
+    state: PrStates.MERGED,
+  });
+  const id = await seedResult(harness, target);
+  await harness.raw("update pull_request set state='merged', closed_at=now()");
+  fake.failOn("fetchPullRequest", FakeFailures.FORBIDDEN);
+  expect(await (await get()).json()).toMatchObject({
+    state: "historical",
+    canRequest: false,
+  });
+  expect((await putSavedItem(`${id}:1`)).status).toBe(404);
+});
 
 it("records a live merge before an older API can requeue the job", async () => {
   const { get, post } = await openVerified({ state: PrStates.MERGED });

@@ -45,6 +45,7 @@ import { ExplanationInputsSchema, INPUT_VERSION } from "./schemas";
 import {
   ExplanationRequestErrors,
   type AttributedExplanationRequest,
+  type ConfirmedExplanationMerge,
   type ExplanationCaller,
   type ExplanationInputs,
   type ExplanationStatus,
@@ -232,13 +233,18 @@ async function recordConfirmedMerge(
   tx: Tx,
   scope: RowScope,
   pullRequestId: PullRequestRowId,
-  closedAt: Date,
+  confirmation: ConfirmedExplanationMerge,
+  merged: boolean,
 ) {
-  const lifecycle = buildLifecycleColumns({ state: PrStates.MERGED, closedAt });
+  const { closedAt, repoSlug } = confirmation;
+  const lifecycle = merged
+    ? {}
+    : buildLifecycleColumns({ state: PrStates.MERGED, closedAt });
   await tx
     .update(pullRequest)
     .set({
       ...lifecycle,
+      repoSlug,
       rowVersion: buildNextRowVersion(),
       updatedAt: new Date(),
     })
@@ -382,7 +388,7 @@ async function findCompatibleAttempt(
   const promote =
     request.caller.origin === ExplanationOrigins.REVIEWER &&
     existing?.state === ExplanationAttemptStates.WAITING;
-  if (!existing || !promote) {
+  if (!promote) {
     return existing;
   }
 
@@ -479,7 +485,7 @@ export function createExplanationRequests(
       };
       return db.transaction((tx) =>
         enqueueRequest(tx, scope, request, {
-          confirmedMergedAt: input.confirmedMergedAt,
+          confirmedMerge: input.confirmedMerge,
         }),
       );
     },
@@ -494,7 +500,7 @@ export async function enqueueRequest(
   unchecked: AttributedExplanationRequest,
   options: {
     delaySeconds?: number;
-    confirmedMergedAt?: Date | undefined;
+    confirmedMerge?: ConfirmedExplanationMerge | undefined;
   } = {},
 ): Promise<ExplanationRequestResult> {
   // The key hashes the parsed document, whose key order the schema fixes.
@@ -505,12 +511,12 @@ export async function enqueueRequest(
   const request = { ...unchecked, inputs: parsed.data };
   const requestKey = deriveRequestKey(scope, request);
   const { pullRequestId, briefId, caller } = request;
-  const { confirmedMergedAt } = options;
+  const { confirmedMerge } = options;
   const checked = await checkRequest(
     tx,
     scope,
     request,
-    confirmedMergedAt !== undefined,
+    confirmedMerge !== undefined,
   );
   if (typeof checked === "string") {
     return { ok: false, error: checked };
@@ -518,10 +524,20 @@ export async function enqueueRequest(
 
   const { sourceIds, merged } = checked;
   const asked = caller.origin === ExplanationOrigins.REVIEWER;
-  const mergedRequest = asked && (merged || confirmedMergedAt !== undefined);
+  const mergedRequest = asked && (merged || confirmedMerge !== undefined);
   if (mergedRequest) {
-    if (!merged && confirmedMergedAt) {
-      await recordConfirmedMerge(tx, scope, pullRequestId, confirmedMergedAt);
+    // A rename can land after the estimate. The worker binds the name stored on the parent.
+    const refresh =
+      confirmedMerge &&
+      (!merged || checked.repoSlug !== confirmedMerge.repoSlug);
+    if (refresh) {
+      await recordConfirmedMerge(
+        tx,
+        scope,
+        pullRequestId,
+        confirmedMerge,
+        merged,
+      );
     }
     await retireWaitingAttempt(
       tx,

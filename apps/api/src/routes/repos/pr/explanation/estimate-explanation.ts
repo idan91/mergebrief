@@ -10,11 +10,11 @@ export async function estimateExplanation(
   reading: ExplanationReading,
   span: BriefQuery,
 ): Promise<ExplanationEstimateResponse> {
-  const { policy, current, target } = reading;
+  const { policy, verifiedRevision, target } = reading;
   if (!policy) {
     return { available: false, reason: "disabled" };
   }
-  if (!current) {
+  if (!verifiedRevision) {
     return { available: false, reason: "stale" };
   }
   if (!ctx.explanation) {
