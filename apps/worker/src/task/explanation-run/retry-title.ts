@@ -6,7 +6,10 @@ import {
   missesTitle,
   parseExplanationAnswer,
 } from "brief-core/explanation-answer";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import {
+  createWireMeter,
+  type ExplanationPacket,
+} from "brief-core/explanation-packet";
 import {
   ExplanationDispatches,
   type ExplanationUsage,
@@ -14,9 +17,13 @@ import {
 } from "generators/explanation";
 import type { ExplanationInputs } from "persistence";
 import type { ExplanationAnswer } from "types/explanation";
-import type { Mutable } from "types/utils";
+import { addUsage } from "./add-usage";
 import { readEvidence } from "./read-evidence";
-import type { ExplanationDeps } from "./types";
+import {
+  ExplanationRetryCauses,
+  type ExplanationDeps,
+  type ExplanationSend,
+} from "./types";
 
 type Attempt = Parameters<typeof sendExplanationAttempt>[0];
 type Sent = Awaited<ReturnType<typeof sendExplanationAttempt>>;
@@ -36,7 +43,7 @@ interface TitleRetry {
   readonly inputs: ExplanationInputs;
   readonly packet: ExplanationPacket;
   readonly request: Attempt;
-  readonly send: (request: Attempt) => Promise<Sent>;
+  readonly send: ExplanationSend;
   /** When the time both calls share runs out, in epoch milliseconds. */
   readonly deadline: number;
 }
@@ -62,6 +69,7 @@ interface TitleCheck {
 /**
  * Whether the first reply leaves the title's change out, or explains it with
  * code that is not there. A file that cannot be read says nothing either way.
+ * An explanation of a split pull request names what it leaves out instead.
  */
 async function checkTitle(
   { text }: Reply,
@@ -70,7 +78,9 @@ async function checkTitle(
 ): Promise<TitleCheck> {
   const { titleChanges } = packet;
   const parsed = parseExplanationAnswer(text);
-  if (!parsed.ok || !titleChanges.length) {
+  const isSplit = inputs.parts !== undefined;
+  const isUnchecked = !parsed.ok || isSplit || !titleChanges.length;
+  if (isUnchecked) {
     return { missed: false };
   }
   if (missesTitle(parsed.value, titleChanges)) {
@@ -101,48 +111,28 @@ function measureRetryMs({ request, deadline }: TitleRetry): number | undefined {
   return left < request.timeoutMs * TimeShares.MIN_RETRY ? undefined : left;
 }
 
-/** An unmeasured call leaves the total unknown. */
-function addUsage(
-  first: ExplanationUsage | undefined,
-  second: ExplanationUsage | undefined,
-): ExplanationUsage | undefined {
-  if (!first || !second) {
-    return undefined;
-  }
-  const total: Mutable<ExplanationUsage> = {
-    inputTokens: first.inputTokens + second.inputTokens,
-    outputTokens: first.outputTokens + second.outputTokens,
-  };
-  const reasoningTokens =
-    (first.reasoningTokens ?? 0) + (second.reasoningTokens ?? 0);
-  if (reasoningTokens) {
-    total.reasoningTokens = reasoningTokens;
-  }
-  return total;
-}
-
 function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
   return usage ? { text, usage } : { text };
 }
 
-function buildRequest(
-  { packet, request }: TitleRetry,
-  timeoutMs: number,
-): Attempt {
-  const asked = askForTitle(
-    packet.packet,
-    EXPLANATION_PROMPT,
-    packet.titleChanges,
-  );
-  const before = JSON.stringify(packet.packet);
-  const after = JSON.stringify(asked);
-  const added = Buffer.byteLength(after) - Buffer.byteLength(before);
-  return {
-    ...request,
-    packet: asked,
-    inputTokens: request.inputTokens + added,
-    timeoutMs,
-  };
+function renderSecondPacket({ packet }: TitleRetry): string {
+  return askForTitle(packet.packet, EXPLANATION_PROMPT, packet.titleChanges);
+}
+
+/** Sizes the longer request as the first one was, before a run is counted for it. */
+function fitsSecondPacket(retry: TitleRetry): boolean {
+  const { packet, request } = retry;
+  const { maxInputTokens, maxOutputTokens, route } = request;
+  const framing = { enforcesInputLimit: true, framingTokens: 0 };
+  const meter = createWireMeter(maxOutputTokens, framing, route);
+  const first = meter.measurePacket(packet.packet);
+  const second = meter.measurePacket(renderSecondPacket(retry));
+  const isUnmeasured = first === undefined || second === undefined;
+  if (isUnmeasured) {
+    return false;
+  }
+  const longerTokens = packet.inputTokens + second - first;
+  return longerTokens <= maxInputTokens;
 }
 
 /** The time the second call has once it is paid for, or `undefined` for none. */
@@ -151,12 +141,20 @@ async function claimRetryMs(
   deps: ExplanationDeps,
 ): Promise<number | undefined> {
   const { id, runId, inputs } = retry;
+  if (!fitsSecondPacket(retry)) {
+    return undefined;
+  }
   try {
     const access = await deps.checkAccess(id, inputs);
     const wanted = access.ok && access.value.current && !deps.signal?.aborted;
     // Measured after the access check, which can wait on GitHub.
     const timeoutMs = wanted ? measureRetryMs(retry) : undefined;
-    const claimed = timeoutMs && (await deps.claimRetry(id, runId));
+    const asked = {
+      cause: ExplanationRetryCauses.TITLE,
+      isWanted: () =>
+        !deps.signal?.aborted && measureRetryMs(retry) !== undefined,
+    };
+    const claimed = timeoutMs && (await deps.claimRetry(id, runId, asked));
     return claimed ? timeoutMs : undefined;
   } catch {
     return undefined;
@@ -168,8 +166,9 @@ async function askAgain(
   retry: TitleRetry,
   timeoutMs: number,
 ): Promise<TitledReply> {
-  const { packet, send } = retry;
-  const second = await send(buildRequest(retry, timeoutMs));
+  const { packet, request, send } = retry;
+  const asked = renderSecondPacket(retry);
+  const second = await send({ ...request, packet: asked, timeoutMs });
   if (second.ok) {
     const { text, usage } = second.value;
     const reply = keepReply(first.text, addUsage(first.usage, usage));

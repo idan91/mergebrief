@@ -48,10 +48,12 @@ export function buildLargePoolTaskList(tasks: LargePoolTasks): TaskList {
 }
 
 export function buildTaskList(tasks: WorkerTasks): TaskList {
+  const explain = createExplanationTask(tasks.consumeExplanation);
   return {
-    [QueueTasks.EXPLANATION]: traceJob(
-      QueueTasks.EXPLANATION,
-      createExplanationTask(tasks.consumeExplanation),
+    [QueueTasks.EXPLANATION]: traceJob(QueueTasks.EXPLANATION, explain),
+    [QueueTasks.EXPLANATION_LARGE]: traceJob(
+      QueueTasks.EXPLANATION_LARGE,
+      explain,
     ),
     [QueueTasks.GENERATE]: traceJob(QueueTasks.GENERATE, tasks.generate),
     [QueueTasks.RECOVER_GENERATION]: traceJob(

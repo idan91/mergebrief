@@ -23,6 +23,7 @@ import { insertOldBrief } from "./old-brief";
 const LAST_OLD_SHAPE = "0018_combined_answer_visual";
 const BEFORE_VISUALS = "0017_combined_reservation";
 const WITH_TONES = "0025_brief_opens_at";
+const WITH_STATES = "0027_drop_stored_discussion";
 const OLD_POLICY_KEY = "combined-policy";
 const POLICY_KEY = "explanation-policy";
 const ROUTE = { provider: "openai", model: "gpt-6.3-astra", effort: "medium" };
@@ -339,14 +340,6 @@ it(
     function buildAnswer(tone: object) {
       const visuals = [
         { kind: "results", caption: "Now", rows: [{ ...row, ...tone }] },
-        {
-          kind: "states",
-          caption: "Each",
-          states: ["On", "Off"].map((label) => ({
-            label,
-            rows: [{ ...row, ...tone }],
-          })),
-        },
         { kind: "steps", caption: "Run", steps: [{ ...step, ...tone }, step] },
       ];
       const outcomes = visuals.map((visual, index) => ({
@@ -364,6 +357,52 @@ it(
     const history = createExplanationHistory(fromDrizzle(db), GATE_CTX);
     const [result] = await history.results(seeded, async () => true);
     expect(result?.answer).toEqual(buildAnswer({}));
+  },
+);
+
+it(
+  "lays the choices of a saved visual side by side in a table",
+  { timeout: MIGRATION_REPLAY_TIMEOUT_MS },
+  async () => {
+    const { client, db } = await openOldDatabase(WITH_STATES);
+    const seeded = await seedBrief(db);
+    const inputs = ROUTED_INPUTS;
+    const id = await saveOldAttempt(client, seeded, "completed", inputs);
+    const sent = { label: 'The "daily" $1 \\1 report', result: "Sent" };
+    const kept = { label: "Copy", result: "Kept" };
+    const steps = [{ label: "Save" }, { label: "Send" }];
+    const states = [
+      { label: "On", rows: [sent, kept], note: "Once a day" },
+      { label: "Off", rows: [{ ...sent, result: "Held" }] },
+    ];
+    function buildAnswer(choices: object) {
+      const visuals = [choices, { kind: "steps", caption: "Run", steps }];
+      const outcomes = visuals.map((visual, index) => ({
+        ...OLD_OUTCOME,
+        id: String(index + 1),
+        visual,
+      }));
+      return { headline: "Reports can wait.", summary: "", outcomes };
+    }
+    const old = { kind: "states", caption: "Each setting", states };
+    await saveOldResult(client, id, { version: 2, answer: buildAnswer(old) });
+
+    await migrate(db, { migrationsFolder: MIGRATIONS });
+
+    const history = createExplanationHistory(fromDrizzle(db), GATE_CTX);
+    const [result] = await history.results(seeded, async () => true);
+    expect(result?.answer).toEqual(
+      buildAnswer({
+        kind: "table",
+        caption: "Each setting",
+        columns: ["Case", "On", "Off"],
+        rows: [
+          [sent.label, "Sent", "Held"],
+          ["Copy", "Kept", "-"],
+          ["Note", "Once a day", "-"],
+        ],
+      }),
+    );
   },
 );
 

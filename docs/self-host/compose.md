@@ -51,7 +51,7 @@ If the server already runs nginx or Traefik, point it at `127.0.0.1:3000` instea
 | Setting | Value | Why |
 | --- | --- | --- |
 | `Host` header | Forward the original | `web` answers 403 to a hostname that is not `PUBLIC_BASE_URL`'s |
-| Response timeout | At least 160 seconds | A review submit and an image upload wait up to 150 seconds for the api |
+| Response timeout | At least 160 seconds | A review submit, an image upload and the start of a high-level explanation wait up to 150 seconds for the api |
 | Request body size | At least 10 MB | An image upload sends one file of up to 10 MB; every other request is 1 MB at most |
 | Compression | Off | A proxy would compress pages the app leaves uncompressed on purpose ([why](#2-terminate-tls-at-a-reverse-proxy)) |
 | `Strict-Transport-Security` | Set it | The proxy owns TLS |
@@ -77,7 +77,7 @@ server {
 }
 ```
 
-Without these, nginx's defaults break two things: its 60-second read timeout cuts a long review submit with a `504`, and its 1 MB body limit refuses an image upload with a `413`. `gzip off` overrides the `gzip on` that many distributions' `nginx.conf` sets for every site. Then run `sudo nginx -t && sudo systemctl reload nginx`.
+Without these, nginx's defaults break two things: its 60-second read timeout cuts a long review submit, or the start of an explanation of a very large pull request, with a `504`, and its 1 MB body limit refuses an image upload with a `413`. `gzip off` overrides the `gzip on` that many distributions' `nginx.conf` sets for every site. Then run `sudo nginx -t && sudo systemctl reload nginx`.
 
 Traefik forwards the original `Host` by default. It waits for MergeBrief's response headers without a time limit (`responseHeaderTimeout` defaults to `0s`) and sets no body limit unless a middleware adds one. Keep any `compress` middleware off MergeBrief's router, and give a `buffering` middleware on it a `maxRequestBodyBytes` of at least 10 MB. Traefik v3 stops reading a request after 60 seconds by default: raise `transport.respondingTimeouts.readTimeout` to `160s` on the entry point that serves MergeBrief.
 

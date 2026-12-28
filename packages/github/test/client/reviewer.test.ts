@@ -24,6 +24,57 @@ const PR_PATH = "/repos/acme/widgets/pulls/7";
 const REPO_ID = requireRepoId(4242n);
 
 describe("bindReviewerGitHub token renewal", () => {
+  it("discards a late 401 without starting a renewal", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const started = Promise.withResolvers<void>();
+    const credential = stubCredential(OLD_TOKEN, NEW_TOKEN);
+    const github = bindReviewerGitHub(credential, {
+      log: makeLogger(),
+      octokitFactory: makeOctokitFactory({
+        requests: [],
+        fetch: vi.fn<typeof fetch>(() => {
+          started.resolve();
+          return pending.promise;
+        }),
+      }),
+    });
+    const controller = new AbortController();
+    const read = github.forRepo(REPO).fetchPullRequest(7, controller.signal);
+    await started.promise;
+    controller.abort();
+    pending.resolve(Response.json(UNAUTHORIZED.body, { status: 401 }));
+    const result = await read;
+    expect(result.ok || result.error.code).toBe(
+      GitHubApiErrorCodes.REQUEST_FAILED,
+    );
+    expect(credential.renewToken).not.toHaveBeenCalled();
+  });
+
+  it("keeps a successful renewal when the PR read has expired", async () => {
+    const stub = stubGitHubFetch(
+      answerByToken({ [OLD_TOKEN]: UNAUTHORIZED, [NEW_TOKEN]: PULL }),
+    );
+    const controller = new AbortController();
+    const credential = stubCredential(OLD_TOKEN, NEW_TOKEN);
+    credential.renewToken.mockImplementationOnce(async () => {
+      controller.abort();
+      return { ok: true, value: NEW_TOKEN };
+    });
+    const repo = bindReviewerGitHub(credential, {
+      log: makeLogger(),
+      octokitFactory: makeOctokitFactory(stub),
+    }).forRepo(REPO);
+
+    const first = await repo.fetchPullRequest(7, controller.signal);
+    expect(first.ok || first.error.code).toBe(
+      GitHubApiErrorCodes.REQUEST_FAILED,
+    );
+    expect(stub.requests).toHaveLength(1);
+    expect((await repo.fetchPullRequest(7)).ok).toBe(true);
+    expect(credential.renewToken).toHaveBeenCalledOnce();
+    expect(stub.requests).toHaveLength(2);
+  });
+
   it("renews once for concurrent 401s and re-runs each call", async () => {
     const stub = stubGitHubFetch(
       answerByToken({ [OLD_TOKEN]: UNAUTHORIZED, [NEW_TOKEN]: PULL }),

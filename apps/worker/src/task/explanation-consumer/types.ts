@@ -20,8 +20,10 @@ export const SendRefusals = {
   CONNECTION: "connection-unavailable",
   SUBSCRIPTION: "subscription-unavailable",
   SETTINGS: "settings-changed",
-  /** The provider counted more input than was estimated, or gave no count. */
+  /** The provider gave no count. */
   INPUT_COUNT: "input-count",
+  /** The provider counted more input than one request may hold. */
+  INPUT_LIMIT: "input-limit",
   /** The pull request, the attempt or its caller changed while it was checked. */
   CHANGED: "changed",
   CANCELLED: "cancelled",

@@ -578,8 +578,28 @@ function readMarkedPath(user: string, fileId: string): string {
   return line.replace(/^diff --git a\/(\S+) b\/.*$/, "$1");
 }
 
+interface LineSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+interface DetailAnswerChunk {
+  readonly id: string;
+  readonly changeGroupId: string | undefined;
+  readonly file: string;
+  readonly concern: string;
+  readonly role: string;
+  readonly addedRanges: readonly LineSpan[];
+  readonly removedRanges: readonly LineSpan[];
+  readonly riskSurface: readonly string[];
+}
+
+export interface DetailAnswer {
+  readonly chunks: readonly DetailAnswerChunk[];
+}
+
 /** One core chunk per hunk marker in a detail request, its ranges read off the hunk header. */
-export function answerDetailRequest(user: string) {
+export function answerDetailRequest(user: string): DetailAnswer {
   const chunks = [...user.matchAll(THREE_GROUP_HUNK_MARKER)].map(
     (match, position) => {
       const start = Number(match[4]);
@@ -1320,11 +1340,13 @@ const STUB_CONNECTION_IDS: Readonly<Record<ProviderConnectionType, string>> = {
   [ProviderConnectionTypes.OPENROUTER]: "00000000-0000-4000-8000-00000000000c",
 };
 
-/** The real tracker transports, for a check of a provider's key that never calls them. */
-export function makeTrackerTransports(): {
+export interface KeyedTrackerTransports {
   readonly notion: NotionTransport;
   readonly jira: JiraTransport;
-} {
+}
+
+/** The real tracker transports, for a check of a provider's key that never calls them. */
+export function makeTrackerTransports(): KeyedTrackerTransports {
   return {
     notion: NotionTransports.HTTP.create(),
     jira: JiraTransports.HTTP.create(),

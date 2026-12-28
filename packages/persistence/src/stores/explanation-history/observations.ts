@@ -5,7 +5,13 @@ import type { BriefRow } from "../artifact-store/types";
 import { MAX_OBSERVATION_LENGTH, RequestSchema } from "./schemas";
 import { ObservationKinds } from "./types";
 
-export function describeRequest(body: string) {
+interface RequestObservation {
+  readonly sourceKey: typeof ObservationKinds.REQUEST;
+  readonly sourceVersion: string;
+  readonly body: string;
+}
+
+export function describeRequest(body: string): RequestObservation | undefined {
   const request = RequestSchema.safeParse(JSON.parse(body));
   if (!request.success) {
     return;

@@ -10,11 +10,12 @@ import {
   ProductActionIds,
   ProductQueryIds,
 } from "contract";
-import { HttpMethods, HttpStatuses } from "types";
+import { DiffSides, HttpMethods, HttpStatuses, type DiffSide } from "types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { parseViewer } from "@web/features/account/schemas";
 import { ViewerStates } from "@web/features/account/types";
+import { buildExplanationSchema } from "@web/features/brief/explanation";
 import {
   briefContextSchema,
   parseBrief,
@@ -37,6 +38,7 @@ import {
   DEMO_HELD_BEHIND_PR_NUMBER,
   DEMO_HELD_PR_NUMBER,
   DEMO_PR,
+  DEMO_VIEWER_ID,
   DEMO_VIEWER_LOGIN,
 } from "./consts";
 import { createDemoSessionStore } from "./session";
@@ -46,14 +48,19 @@ const ORIGIN = "http://demo.local";
 const REV2_SPAN = `base=${DEMO_BASE_SHA}&head=${DEMO_REV2_HEAD}`;
 const REV1_SPAN = `base=${DEMO_BASE_SHA}&head=${DEMO_REV1_HEAD}`;
 const PREVIOUS_BRIEF_SPAN = `base=${DEMO_REV1_HEAD}&head=${DEMO_REV2_HEAD}`;
-const HANDLER_FILE = "apps/api/src/routes/auth/sessions/handler.ts";
 const CONTROLLER_FILE = "apps/api/src/routes/auth/sessions/controller.ts";
 const MENU_FILE =
   "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx";
-const ENDPOINT_GROUP_TITLE = "Add DELETE /api/auth/sessions revoke-all action";
-const MENU_GROUP_TITLE = "Add Sign out everywhere row to the Account menu";
-const REV1_FILE_COUNT = 13;
-const REV2_FILE_COUNT = 18;
+const DIALOG_FILE =
+  "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.tsx";
+const REV1_GROUP_TITLE =
+  'Add "Sign out everywhere": a revoke-all-sessions endpoint and its Account menu row';
+const REV2_GROUP_TITLES = [
+  'Add "Sign out everywhere": a revoke-all-sessions endpoint and a sign-out dialog in the Account menu',
+  "Make Brief page shortcuts stand down inside dialogs as well as menus",
+];
+const REV1_FILE_COUNT = 18;
+const REV2_FILE_COUNT = 28;
 
 function readGet(path: string): Response {
   const url = new URL(path, ORIGIN);
@@ -80,15 +87,27 @@ async function readDiffFiles(
   return splitUnifiedDiffByFile(await response.text());
 }
 
-const HUNK_NEW_START = /^@@ -\d+(?:,\d+)? \+(\d+)/;
+const HUNK_START = /^@@ -(?<old>\d+)(?:,\d+)? \+(?<new>\d+)/;
+const OTHER_SIDE_MARKS = {
+  [DiffSides.OLD]: "+",
+  [DiffSides.NEW]: "-",
+} as const;
 
-/** The new-side line numbers of the rows a patch adds. */
-function readAddedLines(patch: string): ReadonlySet<number> {
-  const added = new Set<number>();
+interface PatchSide {
+  /** Every row the patch shows of that side's file, by its line number there. */
+  readonly rows: ReadonlyMap<number, string>;
+  /** The rows only that side has. */
+  readonly changed: ReadonlySet<number>;
+}
+
+function readPatchSide(patch: string, side: DiffSide): PatchSide {
+  const rows = new Map<number, string>();
+  const changed = new Set<number>();
+  const otherSide = OTHER_SIDE_MARKS[side];
   let nextLine: number | undefined;
 
   for (const row of patch.split("\n")) {
-    const start = HUNK_NEW_START.exec(row)?.[1];
+    const start = HUNK_START.exec(row)?.groups?.[side];
     if (start !== undefined) {
       nextLine = Number(start);
       continue;
@@ -96,16 +115,38 @@ function readAddedLines(patch: string): ReadonlySet<number> {
     if (nextLine === undefined) {
       continue;
     }
-    if (row.startsWith("-") || row.startsWith("\\")) {
+    if (row.startsWith(otherSide) || row.startsWith("\\")) {
       continue;
     }
-    if (row.startsWith("+")) {
-      added.add(nextLine);
+    if (/^[+-]/.test(row)) {
+      changed.add(nextLine);
     }
+    rows.set(nextLine, row.slice(1));
     nextLine += 1;
   }
 
-  return added;
+  return { rows, changed };
+}
+
+const EXPLAINED_REVISIONS = [
+  { name: "revision 1", head: DEMO_REV1_HEAD, span: REV1_SPAN },
+  { name: "revision 2", head: DEMO_REV2_HEAD, span: REV2_SPAN },
+];
+
+async function readExplanationAnswer(head: string, span: string) {
+  const schema = buildExplanationSchema({
+    repoId: DEMO_PR.repoId,
+    prNumber: DEMO_PR.prNumber,
+    base: DEMO_BASE_SHA,
+    head,
+    viewerId: DEMO_VIEWER_ID,
+  });
+  const response = readPullOperation(ProductQueryIds.READ_EXPLANATION, span);
+  const view = schema.parse(await response.json());
+  if (view.result === undefined) {
+    throw new Error("the demo serves no explanation");
+  }
+  return view.result.answer;
 }
 
 afterEach(() => {
@@ -225,12 +266,47 @@ describe("answerDemoRequest reads", () => {
     expect(
       parsedLatest.ok &&
         parsedLatest.value.changeGroups.map((group) => group.title),
-    ).toEqual([ENDPOINT_GROUP_TITLE, MENU_GROUP_TITLE]);
+    ).toEqual(REV2_GROUP_TITLES);
     expect(
       parsedEarlier.ok &&
         parsedEarlier.value.changeGroups.map((group) => group.title),
-    ).toEqual([ENDPOINT_GROUP_TITLE]);
+    ).toEqual([REV1_GROUP_TITLE]);
     expect(unknown.status).toBe(HttpStatuses.NOT_FOUND);
+  });
+
+  it.each(EXPLAINED_REVISIONS)(
+    "quotes the code of $name in its explanation as the diff has it",
+    async ({ head, span }) => {
+      const answer = await readExplanationAnswer(head, span);
+      const files = await readDiffFiles(span);
+      const passages = [
+        ...answer.outcomes.flatMap((outcome) => [
+          outcome.first,
+          ...outcome.related,
+        ]),
+        ...(answer.smaller ?? []).map((change) => change.passage),
+      ];
+
+      const misquoted = passages.filter((passage) => {
+        const patch = files.get(passage.path) ?? "";
+        const { rows } = readPatchSide(patch, passage.side);
+        return passage.lines.some(
+          (line, index) => rows.get(passage.startLine + index) !== line,
+        );
+      });
+
+      expect(passages.length).toBeGreaterThan(0);
+      expect(misquoted).toEqual([]);
+    },
+  );
+
+  it("refuses an explanation of a span it does not hold", () => {
+    const response = readPullOperation(
+      ProductQueryIds.READ_EXPLANATION,
+      `base=${DEMO_BASE_SHA}&head=deadbeef`,
+    );
+
+    expect(response.status).toBe(HttpStatuses.NOT_FOUND);
   });
 
   it("serves each revision's full span with every file it touches", async () => {
@@ -239,8 +315,8 @@ describe("answerDemoRequest reads", () => {
 
     expect(earlier.size).toBe(REV1_FILE_COUNT);
     expect(latest.size).toBe(REV2_FILE_COUNT);
-    expect(earlier.has(MENU_FILE)).toBe(false);
-    expect(latest.has(MENU_FILE)).toBe(true);
+    expect(earlier.has(DIALOG_FILE)).toBe(false);
+    expect(latest.has(DIALOG_FILE)).toBe(true);
   });
 
   it("serves the previous-brief span without the files it left alone", async () => {
@@ -249,8 +325,8 @@ describe("answerDemoRequest reads", () => {
     const previousBrief = await readDiffFiles(PREVIOUS_BRIEF_SPAN);
 
     expect(previousBrief.has(CONTROLLER_FILE)).toBe(false);
-    expect(previousBrief.get(HANDLER_FILE)).not.toBe(latest.get(HANDLER_FILE));
-    expect(previousBrief.get(MENU_FILE)).toBe(latest.get(MENU_FILE));
+    expect(previousBrief.get(MENU_FILE)).not.toBe(latest.get(MENU_FILE));
+    expect(previousBrief.get(DIALOG_FILE)).toBe(latest.get(DIALOG_FILE));
     expect(earlier.get(CONTROLLER_FILE)).toBe(latest.get(CONTROLLER_FILE));
   });
 
@@ -342,8 +418,9 @@ describe("answerDemoRequest reads", () => {
     );
 
     const offDiff = placed.filter((thread) => {
-      const addedLines = readAddedLines(latest.get(thread.path) ?? "");
-      return !addedLines.has(thread.line ?? Number.NaN);
+      const patch = latest.get(thread.path) ?? "";
+      const { changed } = readPatchSide(patch, DiffSides.NEW);
+      return !changed.has(thread.line ?? Number.NaN);
     });
 
     expect(placed.length).toBeGreaterThan(0);

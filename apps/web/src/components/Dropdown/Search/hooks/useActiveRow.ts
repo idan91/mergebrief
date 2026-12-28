@@ -11,6 +11,11 @@ interface RowCursor {
 
 const NO_VALUES: readonly string[] = [];
 
+export interface ActiveRow {
+  readonly index: number | undefined;
+  readonly moveTo: (next: number | undefined) => void;
+}
+
 /**
  * The row the arrows are on. A list for new text starts on its first row,
  * the best match; an empty field's list starts on the chosen row when that
@@ -20,7 +25,7 @@ export function useActiveRow<Row>(
   rows: readonly SearchListRow<Row>[],
   shownText: string | undefined,
   chosenValues: readonly string[],
-) {
+): ActiveRow {
   const [cursor, setCursor] = useState<RowCursor>();
   const openValues = shownText === "" ? chosenValues : NO_VALUES;
   const openIndex = findOpenOptionIndex(rows, openValues);
