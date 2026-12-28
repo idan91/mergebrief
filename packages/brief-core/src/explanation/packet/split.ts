@@ -12,7 +12,7 @@ import {
 import { readFiles, type ShownFile } from "./part-files";
 import { measureLists } from "./measure-lists";
 import { MAX_PART_GROUPS, planParts, type PlannedPart } from "./plan-parts";
-import { COMPACT_PART_PROMPT, renderPacket } from "./render";
+import { COMPACT_OPENING, COMPACT_PART_PROMPT, renderPacket } from "./render";
 import { listPictures, renderRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
@@ -47,7 +47,9 @@ function readCapacity(
     listPictures(input),
     input.guides,
   );
-  const repeated = `${input.prompt}\n${request}\n\n`;
+  const opening =
+    input.prompt === EXPLANATION_PROMPT ? COMPACT_OPENING : `${input.prompt}\n`;
+  const repeated = `${opening}${request}\n\n`;
   const scale = meter.measureBytes ? EXPLANATION_BYTES_PER_TOKEN : 1;
   const available = (maxTokens - meter.framingTokens) * scale;
   const bytes = measureWire(repeated, meter);
@@ -99,10 +101,7 @@ function fitsOnePacket(
   if (!part) {
     return false;
   }
-  const { groups, reading } = part;
-  const built = renderPacket({ ...input, groups }, reading, meter, {
-    includeNote: false,
-  });
+  const built = renderPart(input, part, meter, maxTokens, false);
   const fits = built.ok && built.value.inputTokens <= maxTokens;
   return fits;
 }
@@ -177,12 +176,14 @@ async function readParts(
 /** Parts never draw a flow. Its instructions can give way to the scope note without splitting a group. */
 function renderPart(
   input: ExplanationPacketInput,
-  { groups, reading }: ReadPart,
+  { groups, reading, groupLimit }: ReadPart,
   meter: ExplanationInputMeter,
   maxTokens: number,
+  multipart: boolean,
 ): ExplanationPacketResult {
-  const own = { ...input, groups: groups.slice(0, MAX_PART_GROUPS) };
-  const noted = renderPacket(own, reading, meter, { includeNote: true });
+  const limit = multipart ? MAX_PART_GROUPS : groupLimit;
+  const own = { ...input, groups: groups.slice(0, limit) };
+  const noted = renderPacket(own, reading, meter, { includeNote: multipart });
   const isFull = noted.ok && noted.value.inputTokens > maxTokens;
   if (!isFull || input.prompt !== EXPLANATION_PROMPT) {
     return noted;
@@ -238,17 +239,7 @@ export async function splitPacket(
     unread.push({ groups: unassigned, files: [] });
   }
   for (const part of quotable) {
-    const built =
-      total > 1
-        ? renderPart(input, part, meter, maxTokens)
-        : renderPacket(
-            { ...input, groups: part.groups.slice(0, part.groupLimit) },
-            part.reading,
-            meter,
-            {
-              includeNote: false,
-            },
-          );
+    const built = renderPart(input, part, meter, maxTokens, total > 1);
     if (!built.ok) {
       return built;
     }

@@ -15,7 +15,10 @@ import {
   type ExplanationPacketInput,
   type ExplanationPacket,
 } from "../../../src/explanation/packet";
-import { PART_NOTE } from "../../../src/explanation/packet/render";
+import {
+  COMPACT_OPENING,
+  PART_NOTE,
+} from "../../../src/explanation/packet/render";
 import { planParts } from "../../../src/explanation/packet/plan-parts";
 import { redactDiffSecrets } from "../../../src/generation/redaction";
 
@@ -259,7 +262,10 @@ describe("buildExplanationPackets", () => {
       const write = (length: number) =>
         writeFile("a.ts", rows, "a".repeat(length));
       const { packets } = await buildPackets(makeInput([write(100)]));
-      const left = MAX_TOKENS - (packets[0]?.inputTokens ?? 0);
+      const saved =
+        Buffer.byteLength(`${EXPLANATION_PROMPT}\n`) -
+        Buffer.byteLength(COMPACT_OPENING);
+      const left = MAX_TOKENS + saved - (packets[0]?.inputTokens ?? 0);
       return write(100 + Math.floor(left / rows));
     }
 
@@ -609,43 +615,46 @@ it("names overflow groups when the entire change fits a single call", async () =
   expect(unread).toEqual([{ groups: groups.slice(24), files: [] }]);
 });
 
-it("limits each answer to its own rows even when a group fills the packet", async () => {
-  const pair = [writeFile("first.ts", 200), writeFile("second.ts", 200)];
-  const group = {
-    title: "Both",
-    summary: "",
-    files: ["first.ts", "second.ts"],
-  };
-  const title = "Update last.ts";
-  const built = buildExplanationPacket(
-    makeInput(pair, { title, groups: [group] }),
-    EXPLANATION_PROMPT_SHA256,
-    meter,
-  );
-  expect.assert(built.ok);
-  const input = makeInput([...pair, writeFile("last.ts", 260)], {
-    title,
-    groups: [group],
-  });
-  const result = await buildExplanationPackets(
-    input,
-    EXPLANATION_PROMPT_SHA256,
-    meter,
-    built.value.inputTokens,
-  );
-  expect.assert(result.ok);
-  expect(result.value.packets.map(({ covers }) => covers.files)).toEqual([
-    group.files,
-    ["last.ts"],
-  ]);
-  for (const part of result.value.packets) {
-    checkRows(part);
-    const { packet, inputTokens } = part;
-    expect(packet).toContain(PART_NOTE);
-    expect(packet.indexOf(PART_NOTE)).toBeLessThan(packet.indexOf(title));
-    expect(inputTokens).toBeLessThanOrEqual(built.value.inputTokens);
-  }
-});
+it.each([0, 100])(
+  "keeps a group whole with %i bytes over the full prompt budget",
+  async (over) => {
+    const pair = [writeFile("first.ts", 200), writeFile("second.ts", 200)];
+    const group = {
+      title: "Both",
+      summary: "",
+      files: ["first.ts", "second.ts"],
+    };
+    const title = "Update last.ts";
+    const built = buildExplanationPacket(
+      makeInput(pair, { title, groups: [group] }),
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+    );
+    expect.assert(built.ok);
+    const input = makeInput([...pair, writeFile("last.ts", 260)], {
+      title,
+      groups: [group],
+    });
+    const result = await buildExplanationPackets(
+      input,
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+      built.value.inputTokens - over,
+    );
+    expect.assert(result.ok);
+    expect(result.value.packets.map(({ covers }) => covers.files)).toEqual([
+      group.files,
+      ["last.ts"],
+    ]);
+    for (const part of result.value.packets) {
+      checkRows(part);
+      const { packet, inputTokens } = part;
+      expect(packet).toContain(PART_NOTE);
+      expect(packet.indexOf(PART_NOTE)).toBeLessThan(packet.indexOf(title));
+      expect(inputTokens).toBeLessThanOrEqual(built.value.inputTokens - over);
+    }
+  },
+);
 
 it("retains shared paths when their groups land in separate packets", async () => {
   const groups = [
@@ -658,4 +667,24 @@ it("retains shared paths when their groups land in separate packets", async () =
   const { packets } = await buildPackets(input);
   expect(packets[0]?.covers.sharedPaths?.has("x.ts")).toBe(true);
   expect(packets[1]?.covers.sharedPaths?.has("y.ts")).toBe(false);
+});
+
+it("keeps the rows of a file only the shorter instructions leave room for", async () => {
+  const input = makeInput([writeFile("only.ts", 400)]);
+  const whole = buildExplanationPacket(input, EXPLANATION_PROMPT_SHA256, meter);
+  expect.assert(whole.ok);
+  const limit = whole.value.inputTokens - 1;
+  const result = await buildExplanationPackets(
+    input,
+    EXPLANATION_PROMPT_SHA256,
+    meter,
+    limit,
+  );
+  expect.assert(result.ok);
+  expect(result.value.packets).toHaveLength(1);
+  const [part] = result.value.packets;
+  expect.assert(part);
+  expect(part.shortened).toEqual([]);
+  expect(part.inputTokens).toBeLessThanOrEqual(limit);
+  checkRows(part);
 });
