@@ -85,8 +85,8 @@ function openCalls(
     const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
     return send({ ...request, packet, timeoutMs });
   }
-  async function releaseRetry() {
-    await deps.releaseRetry(id, runId).catch(() => undefined);
+  function releaseRetry() {
+    void deps.releaseRetry(id, runId).catch(() => undefined);
   }
   const calls: SplitCalls = {
     id,
@@ -116,7 +116,7 @@ function openCalls(
       if (isSent) {
         usages.push(usage);
       } else if (isRetry) {
-        await releaseRetry();
+        releaseRetry();
       }
       return sent;
     },

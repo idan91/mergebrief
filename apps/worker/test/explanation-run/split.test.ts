@@ -513,6 +513,20 @@ describe("the time an explanation in parts has", () => {
     expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
   });
 
+  it("does not wait for a run to be given back", async () => {
+    const { deps, asked } = openSplit(3, { 1: [misquote] }, LATE.timeoutMs);
+    deps.claimRetry.mockImplementation(async () => {
+      await sleep(PARTS_OVER_MS);
+      return true;
+    });
+    deps.releaseRetry.mockReturnValue(new Promise(() => undefined));
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, JOIN]);
+    expect(readSettled(deps)).toHaveProperty("answer");
+  });
+
   it("gives back a run whose count came in after the time was up", async () => {
     const { deps } = openSplit(2, { 1: [misquote] }, 300);
     deps.claimRetry.mockImplementation(async () => {

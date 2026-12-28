@@ -8,7 +8,7 @@ async function releaseLate(
 ) {
   const claimed = await claim.catch(() => false);
   if (claimed) {
-    await releaseRetry();
+    releaseRetry();
   }
 }
 
