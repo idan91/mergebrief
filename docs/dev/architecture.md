@@ -62,7 +62,7 @@ no baseline. A member may import only the workspace packages its own
 
 ## The queue contract
 
-Seven task ids cross from `persistence` to the worker, all in
+Eight task ids cross from `persistence` to the worker, all in
 `packages/types/src/jobs.ts` (`QueueTasks`), beside the payload shapes:
 
 | Task                  | Enqueued by                                                  | Job key                                | Payload                                                                                     |

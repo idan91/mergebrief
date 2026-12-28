@@ -433,7 +433,7 @@ These say the run itself failed. No reply is kept, and the row holds the broader
 | `reason` | What failed |
 | --- | --- |
 | `invalid-response` | The provider answered in a shape MergeBrief does not read, or cut the reply off at its output limit. |
-| `limit-exceeded` | The call used more input or output tokens than were reserved for it. With Claude Code, Codex or Cursor only the output counts. |
+| `limit-exceeded` | The answer used more output tokens than were reserved for it. Also when a request to OpenRouter over the input limit was held back. |
 | `http`, `transport`, `response-too-large` | The provider refused the call, the connection failed, or the response was too large to read. |
 | `output-secret` | The reply held one of the instance's secrets. |
 | `invalid-request`, `unavailable`, `cancelled`, `timeout` | The call or a check after it could not be made, was stopped, or ran past its time limit. |
