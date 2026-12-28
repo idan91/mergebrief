@@ -86,6 +86,8 @@ An explanation says in plain words what the pull request changes for the people 
 
 While explanations are off for the whole instance, a line in that place says so. An Operator can open the setting from it. Click **Dismiss** to hide the line until you close the browser tab.
 
+You can request an explanation on an open or merged pull request while its latest brief still matches the base and head commits. A pull request closed without merging keeps any saved explanation.
+
 To get one, click **Explain this pull request**. One click starts one shared run, or several for a very large pull request, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
 It opens with up to five facts:

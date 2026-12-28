@@ -26,6 +26,7 @@ import type { Provider } from "types/generator-config";
 import { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 import { internal, type AppDatabase } from "../../db/handle";
+import { ExplanationOrigins } from "../../types";
 import type { ExplanationInputs } from "../explanation-request/types";
 import { createArtifactStore } from "../artifact-store";
 import { ObservationKinds } from "../explanation-history/types";
@@ -39,6 +40,7 @@ import { resolveScope } from "../scope";
 import { BriefRequestSchema, type BriefRequest } from "./schemas";
 import type {
   ExplanationRoute,
+  ExplanationPullRequest,
   ComparisonReader,
   PreparationTarget,
   PreparedExplanation,
@@ -70,22 +72,34 @@ async function readGuides(reader: ComparisonReader, ref: string) {
     .filter((content) => content !== undefined);
 }
 
+export function matchesExplanationRevision(
+  pr: ExplanationPullRequest,
+  target: PreparationTarget,
+): boolean {
+  const mergedRequest =
+    target.origin === ExplanationOrigins.REVIEWER &&
+    pr.state === PrStates.CLOSED &&
+    pr.merged;
+  const eligible = pr.state === PrStates.OPEN || mergedRequest;
+  const current =
+    eligible &&
+    pr.repoId === target.repoId &&
+    pr.baseSha === target.baseSha &&
+    pr.headSha === target.headSha;
+  return current;
+}
+
 async function readComparison(
   reader: ComparisonReader,
   target: PreparationTarget,
 ) {
-  const { baseSha, headSha, repoId, prNumber } = target;
+  const { baseSha, headSha, prNumber } = target;
   const live = await reader.fetchPullRequest(prNumber);
   if (!live.ok) {
     return undefined;
   }
   const pr = live.value;
-  if (
-    pr.repoId !== repoId ||
-    pr.baseSha !== baseSha ||
-    pr.headSha !== headSha ||
-    pr.state !== PrStates.OPEN
-  ) {
+  if (!matchesExplanationRevision(pr, target)) {
     return undefined;
   }
   const span = { base: baseSha, head: headSha };

@@ -34,6 +34,7 @@ import {
   dispatchExplanation,
   finishExplanation,
   markExplanationValidating,
+  matchesExplanationRevision,
   ObservationKinds,
   prepareExplanation,
   readExplanationJob,
@@ -44,7 +45,6 @@ import {
 } from "persistence";
 import { ExplanationAttemptStates } from "types/explanation";
 import { ConnectionStates } from "types/connections";
-import { PrStates } from "types/pull-requests";
 import type { ConsumeExplanation } from "../explanation";
 import { runExplanation } from "../explanation-run";
 import {
@@ -245,6 +245,12 @@ function bindAttempt(
 ): ExplanationDeps {
   const { handle, route } = options;
   const { inputs, prNumber, repoId } = request;
+  const target = {
+    ...request,
+    origin: request.caller.origin,
+    baseSha: inputs.baseSha,
+    headSha: inputs.headSha,
+  };
   let local: Awaited<
     ReturnType<NonNullable<ExplanationDeps["openSubscription"]>>
   >;
@@ -269,11 +275,8 @@ function bindAttempt(
     }
     // Other parts may be reading files, so a failed check leaves them their reader.
     reader = opened;
-    const current =
-      live.value.baseSha === inputs.baseSha &&
-      live.value.headSha === inputs.headSha &&
-      live.value.state === PrStates.OPEN;
-    return { ok: true, value: { current } } as const;
+    const current = matchesExplanationRevision(live.value, target);
+    return { ok: true, value: { current, merged: live.value.merged } } as const;
   }
 
   return {
@@ -290,11 +293,6 @@ function bindAttempt(
       if (!reader) {
         return refuse(SendRefusals.DENIED);
       }
-      const target = {
-        ...request,
-        baseSha: inputs.baseSha,
-        headSha: inputs.headSha,
-      };
       const prepared = await prepareExplanation(handle, target, reader, route);
       if (prepared.ok) {
         verifyInstallation = prepared.value.verifyInstallation;
@@ -403,6 +401,7 @@ function bindAttempt(
                 handle,
                 request,
                 claim,
+                access.value.merged,
               );
               const inTime = Date.now() < (deadline ?? Infinity);
               const allowed = authorized && inTime;
@@ -445,6 +444,7 @@ function bindAttempt(
         request,
         measurementId,
         isWanted,
+        access.value.merged,
       );
       if (sent.ok) {
         return { ok: true, value: { runId: sent.value } };

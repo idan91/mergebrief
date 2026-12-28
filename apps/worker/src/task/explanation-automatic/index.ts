@@ -5,6 +5,7 @@ import {
 import type { Logger } from "logging";
 import {
   AutomaticRefusals,
+  ExplanationOrigins,
   createInstanceSettingsStore,
   hasAutomaticExplanation,
   prepareExplanation,
@@ -45,7 +46,8 @@ async function queueExplanation(
   if (!reader) {
     return { ok: false, error: AutomaticRefusals.DENIED } as const;
   }
-  const prepared = await prepareExplanation(handle, brief, reader, route);
+  const target = { ...brief, origin: ExplanationOrigins.AUTOMATIC };
+  const prepared = await prepareExplanation(handle, target, reader, route);
   if (!prepared.ok) {
     return prepared;
   }

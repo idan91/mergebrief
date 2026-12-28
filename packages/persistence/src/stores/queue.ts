@@ -220,6 +220,7 @@ export async function addConnectionRecheckJob(
 
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
+  readonly identifier: string;
   readonly locked: boolean;
   /** How long a worker has held the lock; 0 while unlocked. */
   readonly lockAgeMs: number;
@@ -236,6 +237,7 @@ export async function readQueueJob(
 ): Promise<QueueJobState | undefined> {
   const rows = await reader
     .select({
+      identifier: sql<string>`job.task_identifier`,
       locked: sql<boolean>`job.locked_at is not null`,
       lockAgeMs:
         sql<number>`coalesce(extract(epoch from now() - job.locked_at) * 1000, 0)`.mapWith(
@@ -257,8 +259,7 @@ const EXPLANATION_MAX_ATTEMPTS = 1;
 
 interface QueuedExplanation {
   readonly id: bigint;
-  /** Only a worker of this release or a later one can run it. */
-  readonly isLarge: boolean;
+  readonly requiresCurrentWorker: boolean;
 }
 
 /** Shared by both names, so an attempt never has two jobs. */
@@ -266,9 +267,11 @@ function getExplanationJobKey(attemptId: bigint): string {
   return `${QueueTasks.EXPLANATION}:${attemptId}`;
 }
 
-function buildExplanationJob({ id, isLarge }: QueuedExplanation) {
+function buildExplanationJob({ id, requiresCurrentWorker }: QueuedExplanation) {
   return {
-    identifier: isLarge ? QueueTasks.EXPLANATION_LARGE : QueueTasks.EXPLANATION,
+    identifier: requiresCurrentWorker
+      ? QueueTasks.EXPLANATION_LARGE
+      : QueueTasks.EXPLANATION,
     payload: {
       version: JobVersions.EXPLANATION,
       attempt_id: String(id),
@@ -322,21 +325,39 @@ export async function hasLostExplanationJob(
   return !job?.hasAttemptsLeft;
 }
 
-/**
- * Moves a waiting job up to normal priority. A locked or spent job is left
- * alone: graphile would add a second one beside it, or run it again.
- */
+// Graphile can claim a job between the read and the move. Only a deleted
+// job can be transferred safely. A worker that won the race keeps its payload.
+async function releaseOrdinaryJob(executor: QueueReader, key: string) {
+  const [removed] = await executor
+    .select({
+      available: sql<boolean>`job.id is not null and job.locked_at is null`,
+    })
+    .from(sql`graphile_worker.remove_job(${key}) as job`);
+  return removed?.available === true;
+}
+
+/** False means the old worker may still hold the attempt and the caller must fence it. */
 export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
   attempt: QueuedExplanation,
-): Promise<void> {
-  const job = buildExplanationJob(attempt);
-  const queued = await readQueueJob(executor, job.key);
+): Promise<boolean> {
+  const key = getExplanationJobKey(attempt.id);
+  const queued = await readQueueJob(executor, key);
+  const current = queued?.identifier === QueueTasks.EXPLANATION_LARGE;
+  const transfer = attempt.requiresCurrentWorker && !current;
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
-    return;
+    return !transfer;
   }
+
+  const claimed = transfer && !(await releaseOrdinaryJob(executor, key));
+  if (claimed) {
+    return false;
+  }
+  const requiresCurrentWorker = attempt.requiresCurrentWorker || current;
+  const job = buildExplanationJob({ id: attempt.id, requiresCurrentWorker });
   await addQueueJob(executor, {
     ...job,
     keyMode: JobKeyModes.PRESERVE_RUN_AT,
   });
+  return true;
 }

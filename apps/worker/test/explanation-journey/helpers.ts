@@ -36,6 +36,7 @@ import {
   createTenantRepository,
   ensureAppSchema,
   GenerationKinds,
+  ExplanationOrigins,
   prepareExplanation,
   utcDayBounds,
   type ChargeRunOutcome,
@@ -326,7 +327,10 @@ type LogLine = Record<string, unknown>;
 export interface Journey {
   readonly handle: AppDatabase;
   readonly failureDir: string;
-  readonly request: (queued?: ExplanationInputs) => Promise<Receipt>;
+  readonly request: (
+    queued?: ExplanationInputs,
+    mergedAtConfirmation?: boolean,
+  ) => Promise<Receipt>;
   readonly openReader: Mock<() => Promise<RepoReader | undefined>>;
   readonly setMode: (mode: ExplanationMode) => Promise<void>;
   readonly explain: (
@@ -395,7 +399,10 @@ export async function seedJourney(
         }
       : { ...policy, route },
   );
-  const target = await seedTarget(handle);
+  const target = {
+    ...(await seedTarget(handle)),
+    origin: ExplanationOrigins.REVIEWER,
+  };
   const { caller, connections } = await seedAccess(handle, local);
   const reader = makeReader(added);
   const prepared = await prepareExplanation(handle, target, reader, routes);
@@ -408,11 +415,26 @@ export async function seedJourney(
   });
   const history = createExplanationHistory(handle, ctx);
   const projection = createGenerationProjection(handle, ctx);
-  async function request(queued = inputs) {
+  async function request(queued = inputs, mergedAtConfirmation = false) {
     const result = await requests.request({
       ...target,
       ...caller,
       inputs: queued,
+      confirmedMerge: mergedAtConfirmation
+        ? {
+            baseline: { rowVersion: 0 },
+            facts: {
+              headSha,
+              readAt: new Date(),
+              repoSlug: pull.repoFullName,
+              title: pull.title,
+              draft: pull.draft,
+              githubUpdatedAt: pull.updatedAt,
+              githubCreatedAt: pull.createdAt,
+              lifecycle: { state: PrStates.MERGED, closedAt: new Date() },
+            },
+          }
+        : undefined,
     });
     if (!result.ok) {
       throw new Error(result.error);
