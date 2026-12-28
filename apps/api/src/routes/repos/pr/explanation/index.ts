@@ -42,7 +42,10 @@ import {
 } from "./read-explanation";
 import { requestExplanation, shapeAttempt } from "./request-explanation";
 import { createExplanationServices } from "./services";
-import { resolveExplanation } from "./resolve-explanation";
+import {
+  resolveExplanation,
+  resolveExplanationBrief,
+} from "./resolve-explanation";
 import { explanationQuerySchema, requestExplanationSchema } from "./schemas";
 import type {
   ExplanationContext,
@@ -69,10 +72,7 @@ function parseId(raw: string | undefined) {
   return parsed.data;
 }
 
-async function requireReading(
-  c: Context<PullRequestEnv>,
-  ctx: ExplanationContext,
-) {
+function parseExplanationQuery(c: Context<PullRequestEnv>) {
   if (
     c.req.header(EXPECTED_VIEWER_HEADER) !== undefined ||
     c.req.method === "POST"
@@ -85,7 +85,14 @@ async function requireReading(
     throw new BadRequest();
   }
 
-  const span = parsed.data;
+  return { access, span: parsed.data };
+}
+
+async function requireReading(
+  c: Context<PullRequestEnv>,
+  ctx: ExplanationContext,
+) {
+  const { access, span } = parseExplanationQuery(c);
   const reading = await resolveExplanation(ctx, access, span);
   if (!reading) {
     throw new NotFound();
@@ -256,8 +263,12 @@ export function explanationRoutes(
     "/requests/:id",
     async (c) => {
       const id = parseId(c.req.param("id"));
-      const { access, reading } = await requireReading(c, ctx);
-      const attempt = await readAttempt(ctx, access, reading, id);
+      const { access, span } = parseExplanationQuery(c);
+      const brief = await resolveExplanationBrief(ctx, access, span);
+      if (!brief) {
+        throw new NotFound();
+      }
+      const attempt = await readAttempt(ctx, access, brief, id);
       if (!attempt) {
         throw new NotFound();
       }

@@ -58,7 +58,7 @@ export interface ExplanationRequestInput
 export interface CheckedExplanationRequest {
   readonly sourceIds: readonly string[];
   readonly merged: boolean;
-  readonly repoSlug: string | null;
+  readonly repoSlug: string | undefined;
 }
 
 export interface AttributedExplanationRequest extends ExplanationRequestDetails {

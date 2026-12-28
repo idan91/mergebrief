@@ -69,14 +69,18 @@ export interface ExplanationContext extends ExplanationRouteDeps {
   readonly mergedHeads: MergedExplanationHeads;
 }
 
-export interface ExplanationReading {
+export interface ExplanationBrief {
   readonly brief: BriefRow;
+  readonly target: HistoryTarget;
+  readonly policy: EffectiveExplanationPolicy | undefined;
+  readonly offForInstance: boolean;
+  readonly installed: boolean;
+}
+
+export interface ExplanationReading extends ExplanationBrief {
   readonly current: boolean;
   readonly verifiedRevision: boolean;
   readonly canRequest: boolean;
   /** The worker explains this Brief without a reviewer asking. */
   readonly automatic: boolean;
-  readonly target: HistoryTarget;
-  readonly offForInstance: boolean;
-  readonly policy: EffectiveExplanationPolicy | undefined;
 }

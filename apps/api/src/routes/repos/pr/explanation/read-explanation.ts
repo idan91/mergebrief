@@ -17,7 +17,11 @@ import { PrStates } from "types/pull-requests";
 import { GenerationStatuses } from "types/generations";
 import type { PullRequestAccess } from "../../../../access/types";
 import { sha256Hex } from "../../../auth/session/utils";
-import type { ExplanationContext, ExplanationReading } from "./types";
+import type {
+  ExplanationBrief,
+  ExplanationContext,
+  ExplanationReading,
+} from "./types";
 
 /** The worker has its initial explanation budget to read GitHub and prepare the parts before queueing. */
 const QUEUE_GRACE_MS = EXPLANATION_TIMEOUT_MS;
@@ -71,7 +75,7 @@ export function shapeExplanation(
 export async function readAttempt(
   ctx: ExplanationContext,
   access: PullRequestAccess,
-  reading: ExplanationReading,
+  reading: ExplanationBrief,
   id?: bigint,
 ): Promise<ExplanationStatus | undefined> {
   if (!reading.policy) {

@@ -11,13 +11,17 @@ import {
 } from "../../../../access/types";
 import { readMergedHead } from "./read-merged-head";
 import type { BriefQuery } from "../reads/schemas";
-import type { ExplanationContext, ExplanationReading } from "./types";
+import type {
+  ExplanationBrief,
+  ExplanationContext,
+  ExplanationReading,
+} from "./types";
 
-export async function resolveExplanation(
+export async function resolveExplanationBrief(
   ctx: ExplanationContext,
   access: PullRequestAccess,
   span: BriefQuery,
-): Promise<ExplanationReading | undefined> {
+): Promise<ExplanationBrief | undefined> {
   const { settings } = await ctx.settings.read();
   const installed =
     access.installation.kind === "installation" &&
@@ -32,6 +36,25 @@ export async function resolveExplanation(
   if (!brief) {
     return undefined;
   }
+  return {
+    brief,
+    policy,
+    installed,
+    offForInstance: isExplanationTurnedOff(settings),
+    target: { pullRequestId, briefId: brief.id },
+  };
+}
+
+export async function resolveExplanation(
+  ctx: ExplanationContext,
+  access: PullRequestAccess,
+  span: BriefQuery,
+): Promise<ExplanationReading | undefined> {
+  const resolved = await resolveExplanationBrief(ctx, access, span);
+  if (!resolved) {
+    return undefined;
+  }
+  const { installed, policy } = resolved;
   const verifyMerge =
     policy &&
     access.row.state === PrStates.MERGED &&
@@ -59,14 +82,5 @@ export async function resolveExplanation(
     access.footing === AccessFootings.REVIEWER &&
     access.session.scope === AccessLevels.EXTERNAL_WRITE,
   );
-  return {
-    brief,
-    policy,
-    current,
-    verifiedRevision,
-    canRequest,
-    automatic,
-    offForInstance: isExplanationTurnedOff(settings),
-    target: { pullRequestId, briefId: brief.id },
-  };
+  return { ...resolved, current, verifiedRevision, canRequest, automatic };
 }

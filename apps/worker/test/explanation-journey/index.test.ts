@@ -141,6 +141,107 @@ it.skipIf(!url)(
   },
 );
 
+async function renameMergedRepository(journey: Journey, repoSlug: string) {
+  const repo = createTenantRepository(journey.handle, ctx);
+  await repo.pullRequests.upsert({
+    repoId: pull.repoId,
+    prNumber: PR_REF.prNumber,
+    state: PrStates.MERGED,
+    closedAt: new Date(),
+    repoSlug,
+  });
+}
+
+it.skipIf(!url).each(["confirmation", "webhook"])(
+  "finishes one merged request when a %s renames the repository during measurement",
+  async (source) => {
+    const journey = await openJourney(url);
+    await mergePullRequest(journey);
+    await renameMergedRepository(journey, "octo/former");
+    const { id } = await journey.request();
+    const first = await readExplanationJob(journey.handle, id);
+    expect(first?.repoSlug).toBe("octo/former");
+    const joined: bigint[] = [];
+    journey.fetch.mockImplementationOnce(async () => {
+      if (source === "webhook") {
+        await renameMergedRepository(journey, pull.repoFullName);
+      }
+      const confirmations = await Promise.all([
+        journey.request(undefined, true),
+        journey.request(undefined, true),
+      ]);
+      joined.push(...confirmations.map((receipt) => receipt.id));
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    const delivered = await journey.drain();
+    expect(joined).toEqual([id, id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(delivered).toEqual([id, id]);
+    expect(await journey.request(undefined, true)).toMatchObject({
+      id,
+      disposition: "reused",
+    });
+    expect(await journey.drain()).toEqual([]);
+    expect(await journey.readAnswers()).toHaveLength(1);
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url).each(["active", "revoked"])(
+  "rechecks an %s session when the repository changes name before measurement",
+  async (session) => {
+    const journey = await openJourney(url);
+    await mergePullRequest(journey);
+    await renameMergedRepository(journey, "octo/former");
+    const { id } = await journey.request();
+    journey.authorize.mockImplementationOnce(async () => {
+      await journey.request(undefined, true);
+      if (session === "revoked") {
+        await journey.endSessions();
+      }
+      return undefined;
+    });
+    const delivered = await journey.drain();
+    const active = session === "active";
+    expect(delivered).toEqual(active ? [id, id] : [id]);
+    expect(await journey.countCharges()).toBe(active ? 1 : 0);
+    expect(journey.fetch).toHaveBeenCalledTimes(active ? 2 : 0);
+    expect(await journey.status(id)).toMatchObject({
+      state: active ? "completed" : "failed",
+    });
+  },
+);
+
+it.skipIf(!url)(
+  "keeps one charge when a merged repository changes name after dispatch",
+  async () => {
+    const journey = await openJourney(url);
+    await mergePullRequest(journey);
+    await renameMergedRepository(journey, "octo/former");
+    const { id } = await journey.request();
+    const waiting = await readExplanationJob(journey.handle, id);
+    expect.assert(waiting);
+    const sent = await dispatchExplanation(
+      journey.handle,
+      waiting,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(sent.ok).toBe(true);
+    expect(await journey.request(undefined, true)).toMatchObject({
+      id,
+      disposition: "joined",
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(journey.fetch).not.toHaveBeenCalled();
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
 it.skipIf(!url).each(["replaced", "retained"])(
   "refuses a charge when a merge %s the last read head",
   async (stamp) => {

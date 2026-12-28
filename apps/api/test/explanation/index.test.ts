@@ -1013,6 +1013,36 @@ it("reports an attempt that is still waiting", async () => {
   });
 });
 
+it.each([
+  FakeFailures.RATE_LIMITED,
+  FakeFailures.SERVER_ERROR,
+  FakeFailures.FORBIDDEN,
+])(
+  "polls merged attempt status without rechecking the PR during %s",
+  async (failure) => {
+    const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+    const response = await post({ quoteId: await getEstimate(get) });
+    const receipt = (await response.json()) as ExplanationAttemptResponse;
+    expect(receipt.disposition).toBe("queued");
+    const path = `/requests/${receipt.id}`;
+    fake.failOn("fetchPullRequest", failure);
+    const before = fake.listCalls("fetchPullRequest").length;
+    for (let poll = 0; poll < 5; poll++) {
+      const status = await get(path);
+      expect(status.status).toBe(200);
+      expect(await status.json()).toMatchObject({
+        id: receipt.id,
+        state: "waiting",
+      });
+    }
+    expect(fake.listCalls("fetchPullRequest")).toHaveLength(before);
+    expect(await (await get()).json()).toMatchObject({ canRequest: false });
+    expect(fake.listCalls("fetchPullRequest")).toHaveLength(before + 1);
+    await enableExplanation(harness.handle, { repositories: [] });
+    expect((await get(path)).status).toBe(404);
+  },
+);
+
 it("reports safe terminal status only while the repository is covered", async () => {
   const { get, target, grantId } = await openExplanation();
   await enableExplanation(harness.handle);

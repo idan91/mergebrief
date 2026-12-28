@@ -189,5 +189,9 @@ export async function checkRequest(
   if (!fresh) {
     return ExplanationRequestErrors.STALE;
   }
-  return { sourceIds: ids, merged: mergedRequest, repoSlug: parent.repoSlug };
+  return {
+    sourceIds: ids,
+    merged: mergedRequest,
+    repoSlug: parent.repoSlug ?? undefined,
+  };
 }
