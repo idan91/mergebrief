@@ -17,6 +17,7 @@ import {
   type TenantRepository,
 } from "persistence";
 import { GenerationStatuses } from "types/generations";
+import type { Mutable } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
 import { readPullRequestRowLive } from "../../../live-read";
 import { buildPrView } from "../../../pr-view";
@@ -95,7 +96,7 @@ async function readRevisions(
 ): Promise<RevisionView[]> {
   const [briefs, markRows, deltaRows, narrativeRows, checkpoint, generated] =
     await Promise.all([
-      stores.artifacts.briefs.listForPullRequest(pr.id),
+      stores.artifacts.briefs.listOpenForPullRequest(pr.id),
       stores.artifacts.comparisonMarks.listForPullRequest(pr.id),
       stores.artifacts.deltas.listForPullRequest(pr.id),
       stores.artifacts.revisionNarratives.listForPullRequest(pr.id),
@@ -205,15 +206,18 @@ export async function readPull(
   const briefAvailable = isCurrentSpanBriefed(pr, view.headSha, revisions);
   const appInstalled = !isOwnerContext(access.rowScope);
   const draftPolicy = deps.draftPolicy;
-  const meta = {
+  const meta: Mutable<PullMetaView> = {
     ...view,
     briefAvailable,
     comparisons,
     appInstalled,
     draftPolicy,
   };
-  if (revisions === undefined) {
-    return meta;
+  if (appInstalled && deps.explainsEveryBrief(view.repoId)) {
+    meta.explainsEveryBrief = true;
   }
-  return { ...meta, revisions };
+  if (revisions !== undefined) {
+    meta.revisions = revisions;
+  }
+  return meta;
 }

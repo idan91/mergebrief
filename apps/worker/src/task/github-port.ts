@@ -8,6 +8,7 @@ import {
   bindInstallationGitHub,
   bindOperatorGitHub,
   bindReviewerGitHub,
+  verifyRepositoryInstallation,
   GitHubApiErrorCodes,
   OperatorTokenReads,
   RenewalFailureCodes,
@@ -34,11 +35,13 @@ import {
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { Logger } from "logging";
 import {
+  ExplanationOrigins,
   createGrantAuth,
   decryptToken,
   GrantSealedColumns,
   type AppDatabase,
   type GrantRowId,
+  type StoredExplanationRequest,
   type InstallationId,
   type KeyProvider,
   type ReviewerId,
@@ -406,6 +409,60 @@ function openOperatorSource(
     },
     listOpenPullRequests: listNoOpenPullRequests,
   };
+}
+
+/**
+ * The repository as the App reads it. An installation's token also reads any
+ * public repository, so the installation must hold this one on every open.
+ */
+export async function openAutomaticReader(
+  app: AppClient,
+  { ctx, repoSlug: slug }: Pick<StoredExplanationRequest, "ctx" | "repoSlug">,
+): Promise<RepoReader | undefined> {
+  const repo = slug && splitRepoSlug(slug);
+  if (!repo || !("installationId" in ctx)) {
+    return undefined;
+  }
+  const { installationId } = ctx;
+  const held = await verifyRepositoryInstallation(app, repo, installationId);
+  if (!held.ok || !held.value) {
+    return undefined;
+  }
+  return bindInstallationGitHub(app, installationId).forRepo(repo);
+}
+
+/** A reviewer's request reads with that reviewer's grant alone. No operator or App fallback. */
+export async function openExplanationReader(
+  app: AppClient,
+  auth: UrlBoxAuthDeps,
+  request: StoredExplanationRequest,
+  verifyInstallation: boolean,
+  log: Logger,
+): Promise<RepoReader | undefined> {
+  const { caller, repoSlug: slug, ctx } = request;
+  if (caller.origin === ExplanationOrigins.AUTOMATIC) {
+    return openAutomaticReader(app, request);
+  }
+  const repo = slug && splitRepoSlug(slug);
+  if (!repo) {
+    return undefined;
+  }
+  const token = await readViewerToken(auth, caller.grantId);
+  const viewer = bindReviewerGitHub(createViewerCredential(token), { log });
+  if (verifyInstallation) {
+    if (!("installationId" in ctx)) {
+      return undefined;
+    }
+    const installed = await verifyRepositoryInstallation(
+      app,
+      repo,
+      ctx.installationId,
+    );
+    if (!installed.ok || !installed.value) {
+      return undefined;
+    }
+  }
+  return viewer.forRepo(repo);
 }
 
 async function openUrlBoxSource(

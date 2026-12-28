@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type {
   CheckRun,
@@ -8,6 +9,7 @@ import type {
 import type { Mutable } from "types/utils";
 import type {
   EffectiveTriggerConditions,
+  NameListSetting,
   TriggerConditionSetting,
 } from "generators/trigger-conditions";
 import {
@@ -51,6 +53,20 @@ const MISS_COUNT = LISTED_PATH_COUNT - 1;
 const PADDED_NAME_LENGTH = 195;
 const COSTLY_GLOB_LITERAL_LENGTH = 196;
 const COSTLY_GLOB = `**/${"x".repeat(COSTLY_GLOB_LITERAL_LENGTH)}*`;
+
+function includeNames(include: readonly string[]): NameListSetting {
+  return { include, exclude: [] };
+}
+
+/** The stamp digest of an include list alone. */
+function digestIncluded(...include: readonly string[]): string {
+  const globs = includeNames(include);
+  return digestPathGlobs(globs);
+}
+
+function excludeNames(exclude: readonly string[]): NameListSetting {
+  return { include: [], exclude };
+}
 
 function makePaddedMisses(prefix: string, count = MISS_COUNT): string[] {
   return Array.from(
@@ -162,7 +178,7 @@ describe("evaluateTriggerConditions, size", () => {
 describe("evaluateTriggerConditions, labels", () => {
   it("is met when the pull request carries one of the labels", () => {
     const unmet = evaluateOne(
-      { kind: "labels", value: ["needs-brief", "large"] },
+      { kind: "labels", value: includeNames(["needs-brief", "large"]) },
       { labels: ["bug", "large"] },
     );
 
@@ -171,7 +187,7 @@ describe("evaluateTriggerConditions, labels", () => {
 
   it("matches label names without regard to case", () => {
     const unmet = evaluateOne(
-      { kind: "labels", value: ["Needs-Brief"] },
+      { kind: "labels", value: includeNames(["Needs-Brief"]) },
       { labels: ["needs-brief"] },
     );
 
@@ -180,13 +196,186 @@ describe("evaluateTriggerConditions, labels", () => {
 
   it("names every configured label when none is carried", () => {
     const unmet = evaluateOne(
-      { kind: "labels", value: ["needs-brief", "large"] },
+      { kind: "labels", value: includeNames(["needs-brief", "large"]) },
       { labels: ["bug"] },
     );
 
     expect(unmet).toEqual([
       { kind: "labels", setBy: "repo", labels: ["needs-brief", "large"] },
     ]);
+  });
+});
+
+describe("evaluateTriggerConditions, excluded labels", () => {
+  it("holds on each excluded label the pull request carries, ignoring case", () => {
+    const unmet = evaluateOne(
+      { kind: "labels", value: excludeNames(["WIP", "blocked", "stale"]) },
+      { labels: ["wip", "bug", "stale"] },
+    );
+
+    expect(unmet).toEqual([
+      { kind: "excluded-labels", setBy: "repo", labels: ["WIP", "stale"] },
+    ]);
+  });
+
+  it("is met with none of them and no include list", () => {
+    const unmet = evaluateOne(
+      { kind: "labels", value: excludeNames(["wip"]) },
+      { labels: ["bug"] },
+    );
+
+    expect(unmet).toEqual([]);
+  });
+
+  it("holds on an excluded label even when an included one matches", () => {
+    const unmet = evaluateOne(
+      {
+        kind: "labels",
+        value: { include: ["needs-brief"], exclude: ["wip"] },
+      },
+      { labels: ["needs-brief", "wip"] },
+    );
+
+    expect(unmet).toEqual([
+      { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
+    ]);
+  });
+
+  it("names the missing include beside the excluded label", () => {
+    const unmet = evaluateOne(
+      {
+        kind: "labels",
+        value: { include: ["needs-brief"], exclude: ["wip"] },
+      },
+      { labels: ["wip"] },
+    );
+
+    expect(unmet).toEqual([
+      { kind: "labels", setBy: "repo", labels: ["needs-brief"] },
+      { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
+    ]);
+  });
+});
+
+describe("evaluateTriggerConditions, a name in both lists", () => {
+  it("never asks for a label that exclude forbids, whatever its case", () => {
+    const value = { include: ["ready", "WIP"], exclude: ["wip"] };
+
+    expect(evaluateOne({ kind: "labels", value }, { labels: [] })).toEqual([
+      { kind: "labels", setBy: "repo", labels: ["ready"] },
+    ]);
+  });
+
+  it("lets exclude win when the push carries that label", () => {
+    const value = { include: ["ready", "wip"], exclude: ["wip"] };
+
+    expect(evaluateOne({ kind: "labels", value }, { labels: ["wip"] })).toEqual(
+      [{ kind: "excluded-labels", setBy: "repo", labels: ["wip"] }],
+    );
+  });
+
+  it("never asks for a title phrase that holds an excluded word", () => {
+    const value = { include: ["fix wip", "wipe"], exclude: ["wip"] };
+    const title = "Add widgets";
+
+    expect(evaluateOne({ kind: "title-keywords", value }, { title })).toEqual([
+      { kind: "title-keywords", setBy: "repo", keywords: ["wipe"] },
+    ]);
+  });
+
+  it("never asks for an excluded branch", () => {
+    const value = { include: ["main", "release"], exclude: ["release"] };
+    const baseRef = "dev";
+
+    expect(evaluateOne({ kind: "base-branches", value }, { baseRef })).toEqual([
+      {
+        kind: "base-branches",
+        setBy: "repo",
+        base: "dev",
+        branches: ["main"],
+      },
+    ]);
+  });
+
+  it("asks for the names as configured when exclude forbids them all", () => {
+    const value = { include: ["wip"], exclude: ["wip"] };
+
+    expect(evaluateOne({ kind: "labels", value }, { labels: [] })).toEqual([
+      { kind: "labels", setBy: "repo", labels: ["wip"] },
+    ]);
+  });
+});
+
+describe("evaluateTriggerConditions, excluded title keywords", () => {
+  it("holds on each excluded word in the title", () => {
+    const unmet = evaluateOne(
+      { kind: "title-keywords", value: excludeNames(["wip", "draft"]) },
+      { title: "WIP: add widgets" },
+    );
+
+    expect(unmet).toEqual([
+      { kind: "excluded-title-keywords", setBy: "repo", keywords: ["wip"] },
+    ]);
+  });
+
+  it("passes an excluded word found only inside a longer one", () => {
+    const unmet = evaluateOne(
+      { kind: "title-keywords", value: excludeNames(["wip"]) },
+      { title: "Wipe the cache" },
+    );
+
+    expect(unmet).toEqual([]);
+  });
+});
+
+describe("evaluateTriggerConditions, excluded base branches", () => {
+  const notRelease: TriggerConditionSetting = {
+    kind: "base-branches",
+    value: excludeNames(["release", "legacy"]),
+  };
+
+  it("holds a pull request into an excluded branch", () => {
+    const unmet = evaluateOne(notRelease, { baseRef: "release" });
+
+    expect(unmet).toEqual([
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        base: "release",
+        branches: ["release", "legacy"],
+      },
+    ]);
+  });
+
+  it("is met by any other branch", () => {
+    expect(evaluateOne(notRelease, { baseRef: "main" })).toEqual([]);
+  });
+
+  it("holds without a base when GitHub named none", () => {
+    const unmet = evaluateTriggerConditions(
+      makeEffective(notRelease),
+      makeFactsWithoutBase(),
+    );
+
+    expect(unmet).toStrictEqual([
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        branches: ["release", "legacy"],
+      },
+    ]);
+  });
+
+  it("names an excluded base once, not as missing from include too", () => {
+    const unmet = evaluateOne(
+      {
+        kind: "base-branches",
+        value: { include: ["main"], exclude: ["release"] },
+      },
+      { baseRef: "release" },
+    );
+
+    expect(unmet.map((item) => item.kind)).toEqual(["excluded-base-branch"]);
   });
 });
 
@@ -199,7 +388,7 @@ describe("evaluateTriggerConditions, titleKeywords", () => {
     ["Fix the [skip-brief] path", "[skip-brief]"],
   ])("finds a keyword in %j", (title, keyword) => {
     const unmet = evaluateOne(
-      { kind: "title-keywords", value: [keyword] },
+      { kind: "title-keywords", value: includeNames([keyword]) },
       { title },
     );
 
@@ -211,7 +400,7 @@ describe("evaluateTriggerConditions, titleKeywords", () => {
     ["レビュー依頼: 機能追加", "レビュー"],
   ])("finds a keyword in a script without spaces in %j", (title, keyword) => {
     const unmet = evaluateOne(
-      { kind: "title-keywords", value: [keyword] },
+      { kind: "title-keywords", value: includeNames([keyword]) },
       { title },
     );
 
@@ -224,7 +413,7 @@ describe("evaluateTriggerConditions, titleKeywords", () => {
     ["Debriefing notes", "brief"],
   ])("does not find a keyword inside a longer word in %j", (title, keyword) => {
     const unmet = evaluateOne(
-      { kind: "title-keywords", value: [keyword] },
+      { kind: "title-keywords", value: includeNames([keyword]) },
       { title },
     );
 
@@ -235,7 +424,7 @@ describe("evaluateTriggerConditions, titleKeywords", () => {
 
   it("reads a keyword's regex characters literally", () => {
     const unmet = evaluateOne(
-      { kind: "title-keywords", value: ["a.b"] },
+      { kind: "title-keywords", value: includeNames(["a.b"]) },
       { title: "axb release" },
     );
 
@@ -246,7 +435,7 @@ describe("evaluateTriggerConditions, titleKeywords", () => {
 describe("evaluateTriggerConditions, baseBranches", () => {
   it("is met when the direct base is one of the branches", () => {
     const unmet = evaluateOne(
-      { kind: "base-branches", value: ["main", "release"] },
+      { kind: "base-branches", value: includeNames(["main", "release"]) },
       { baseRef: "release" },
     );
 
@@ -255,7 +444,7 @@ describe("evaluateTriggerConditions, baseBranches", () => {
 
   it("holds a stacked pull request into another branch", () => {
     const unmet = evaluateOne(
-      { kind: "base-branches", value: ["main"] },
+      { kind: "base-branches", value: includeNames(["main"]) },
       { baseRef: "feature/parent" },
     );
 
@@ -270,10 +459,10 @@ describe("evaluateTriggerConditions, baseBranches", () => {
   });
 
   it("holds without a base when GitHub named none", () => {
-    const unmet = evaluateTriggerConditions(
-      makeEffective({ kind: "base-branches", value: ["main"] }),
-      makeFactsWithoutBase(),
-    );
+    const branches = includeNames(["main"]);
+    const effective = makeEffective({ kind: "base-branches", value: branches });
+
+    const unmet = evaluateTriggerConditions(effective, makeFactsWithoutBase());
 
     expect(unmet).toStrictEqual([
       { kind: "base-branches", setBy: "repo", branches: ["main"] },
@@ -282,7 +471,7 @@ describe("evaluateTriggerConditions, baseBranches", () => {
 
   it("compares branch names with case, as git does", () => {
     const unmet = evaluateOne(
-      { kind: "base-branches", value: ["Main"] },
+      { kind: "base-branches", value: includeNames(["Main"]) },
       { baseRef: "main" },
     );
 
@@ -383,7 +572,10 @@ describe("deriveOwedStamps", () => {
     kind: "review-requested",
     value: true,
   });
-  const payments = makeEffective({ kind: "paths", value: ["src/payments/**"] });
+  const payments = makeEffective({
+    kind: "paths",
+    value: includeNames(["src/payments/**"]),
+  });
 
   it("owes the review stamp on a pending request", () => {
     const owed = deriveOwedStamps(
@@ -419,7 +611,7 @@ describe("deriveOwedStamps", () => {
 
     expect(owed).toEqual({
       reviewRequested: false,
-      pathsDigest: digestPathGlobs(["src/payments/**"]),
+      pathsDigest: digestIncluded("src/payments/**"),
     });
   });
 
@@ -430,7 +622,9 @@ describe("deriveOwedStamps", () => {
       "a stamp under the same globs",
       {
         changedPaths: ["src/payments/refund.ts"],
-        stamps: { pathsMetDigest: digestPathGlobs(["src/payments/**"]) },
+        stamps: {
+          pathsMetDigest: digestIncluded("src/payments/**"),
+        },
       },
     ],
   ])("owes no paths stamp on %s", (_case, overrides) => {
@@ -444,7 +638,7 @@ describe("deriveOwedStamps", () => {
 describe("evaluateTriggerConditions, paths", () => {
   it("is met when a changed file matches one of the globs", () => {
     const unmet = evaluateOne(
-      { kind: "paths", value: ["docs/**", "src/widgets/*.ts"] },
+      { kind: "paths", value: includeNames(["docs/**", "src/widgets/*.ts"]) },
       { changedPaths: ["README.md", "src/widgets/index.ts"] },
     );
 
@@ -453,7 +647,7 @@ describe("evaluateTriggerConditions, paths", () => {
 
   it("names every configured glob when no changed file matches", () => {
     const unmet = evaluateOne(
-      { kind: "paths", value: ["src/payments/**", "*.sql"] },
+      { kind: "paths", value: includeNames(["src/payments/**", "*.sql"]) },
       { changedPaths: ["src/widgets/index.ts", "db/001.sql"] },
     );
 
@@ -477,7 +671,7 @@ describe("evaluateTriggerConditions, paths", () => {
     ["Src/**", "src/a.ts", false],
   ])("matches %s against %s: %s", (glob, path, met) => {
     const unmet = evaluateOne(
-      { kind: "paths", value: [glob] },
+      { kind: "paths", value: includeNames([glob]) },
       { changedPaths: [path] },
     );
 
@@ -486,7 +680,7 @@ describe("evaluateTriggerConditions, paths", () => {
 
   it("holds a pull request that changes no file", () => {
     const unmet = evaluateOne(
-      { kind: "paths", value: ["**"] },
+      { kind: "paths", value: includeNames(["**"]) },
       { changedPaths: [] },
     );
 
@@ -499,7 +693,10 @@ describe("evaluateTriggerConditions, paths", () => {
     const previousPaths = ["old/a.ts", "old/b.ts"];
 
     const lines: Record<string, unknown>[] = [];
-    const effective = makeEffective({ kind: "paths", value: [COSTLY_GLOB] });
+    const effective = makeEffective({
+      kind: "paths",
+      value: includeNames([COSTLY_GLOB]),
+    });
     const facts = makeFacts({
       changedPaths: [...misses, lastMatches],
       previousPaths,
@@ -522,7 +719,10 @@ describe("evaluateTriggerConditions, paths", () => {
     const misses = makePaddedMisses("other/");
 
     const unmet = evaluateOne(
-      { kind: "paths", value: ["src/payments/handlers/refunds/stripe/**"] },
+      {
+        kind: "paths",
+        value: includeNames(["src/payments/handlers/refunds/stripe/**"]),
+      },
       {
         changedPaths: [
           ...misses,
@@ -538,7 +738,10 @@ describe("evaluateTriggerConditions, paths", () => {
     const misses = makePaddedMisses("src/");
 
     const unmet = evaluateOne(
-      { kind: "paths", value: ["**/*.generated-migration-snapshot.sql"] },
+      {
+        kind: "paths",
+        value: includeNames(["**/*.generated-migration-snapshot.sql"]),
+      },
       { changedPaths: [...misses, "db/001.generated-migration-snapshot.sql"] },
     );
 
@@ -549,7 +752,7 @@ describe("evaluateTriggerConditions, paths", () => {
     const misses = makePaddedMisses("src/");
 
     const unmet = evaluateOne(
-      { kind: "paths", value: [COSTLY_GLOB, "src/payments/**"] },
+      { kind: "paths", value: includeNames([COSTLY_GLOB, "src/payments/**"]) },
       { changedPaths: [...misses, "src/payments/charge.ts"] },
     );
 
@@ -563,7 +766,11 @@ describe("evaluateTriggerConditions, paths", () => {
     const unmet = evaluateOne(
       {
         kind: "paths",
-        value: ["**/payments/**", "**/billing/**", "**/ledger/**"],
+        value: includeNames([
+          "**/payments/**",
+          "**/billing/**",
+          "**/ledger/**",
+        ]),
       },
       {
         changedPaths: [...renamedTo, "services/ledger/post.ts"],
@@ -581,7 +788,11 @@ describe("evaluateTriggerConditions, paths", () => {
     const unmet = evaluateOne(
       {
         kind: "paths",
-        value: ["**/payments/**", "**/billing/**", "**/ledger/**"],
+        value: includeNames([
+          "**/payments/**",
+          "**/billing/**",
+          "**/ledger/**",
+        ]),
       },
       {
         changedPaths: renamedTo,
@@ -594,7 +805,7 @@ describe("evaluateTriggerConditions, paths", () => {
 
   it("matches a rename by its old path once every new path misses", () => {
     const unmet = evaluateOne(
-      { kind: "paths", value: ["src/payments/**"] },
+      { kind: "paths", value: includeNames(["src/payments/**"]) },
       {
         changedPaths: ["archive/refund.ts"],
         previousPaths: ["src/payments/refund.ts"],
@@ -606,12 +817,10 @@ describe("evaluateTriggerConditions, paths", () => {
 
   it("stays met by a stamp under the same globs, whatever the files", () => {
     const unmet = evaluateOne(
-      { kind: "paths", value: ["src/payments/**", "*.sql"] },
+      { kind: "paths", value: includeNames(["src/payments/**", "*.sql"]) },
       {
         changedPaths: ["docs/guide.md"],
-        stamps: {
-          pathsMetDigest: digestPathGlobs(["*.sql", "src/payments/**"]),
-        },
+        stamps: { pathsMetDigest: digestIncluded("*.sql", "src/payments/**") },
       },
     );
 
@@ -620,10 +829,10 @@ describe("evaluateTriggerConditions, paths", () => {
 
   it("checks again once the globs differ from the stamp's", () => {
     const unmet = evaluateOne(
-      { kind: "paths", value: ["src/payments/**"] },
+      { kind: "paths", value: includeNames(["src/payments/**"]) },
       {
         changedPaths: ["docs/guide.md"],
-        stamps: { pathsMetDigest: digestPathGlobs(["docs/**"]) },
+        stamps: { pathsMetDigest: digestIncluded("docs/**") },
       },
     );
 
@@ -631,23 +840,160 @@ describe("evaluateTriggerConditions, paths", () => {
   });
 
   it("reads unread changed paths as met", () => {
-    const unmet = evaluateTriggerConditions(
-      makeEffective({ kind: "paths", value: ["src/payments/**"] }),
-      { ...BASE_FACTS, changedPaths: undefined },
-    );
+    const effective = makeEffective({
+      kind: "paths",
+      value: includeNames(["src/payments/**"]),
+    });
+
+    const unmet = evaluateTriggerConditions(effective, {
+      ...BASE_FACTS,
+      changedPaths: undefined,
+    });
 
     expect(unmet).toEqual([]);
+  });
+});
+
+describe("evaluateTriggerConditions, excluded paths", () => {
+  const notDocs: TriggerConditionSetting = {
+    kind: "paths",
+    value: excludeNames(["docs/**", "*.md"]),
+  };
+  const sourceNotFixtures = {
+    kind: "paths",
+    value: { include: ["src/**"], exclude: ["src/fixtures/**"] },
+  } as const satisfies TriggerConditionSetting;
+
+  it("holds when every changed file is excluded", () => {
+    const unmet = evaluateOne(notDocs, {
+      changedPaths: ["docs/guide.md", "README.md"],
+    });
+
+    expect(unmet).toEqual([
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: ["docs/**", "*.md"],
+        include: [],
+      },
+    ]);
+  });
+
+  it("is met once one changed file is not excluded", () => {
+    const unmet = evaluateOne(notDocs, {
+      changedPaths: ["docs/guide.md", "src/a.ts"],
+    });
+
+    expect(unmet).toEqual([]);
+  });
+
+  it("holds a pull request that changes no file", () => {
+    expect(evaluateOne(notDocs, { changedPaths: [] })).toHaveLength(1);
+  });
+
+  it.each([
+    [["src/a.ts"], true],
+    [["src/fixtures/a.json", "src/a.ts"], true],
+    [["src/fixtures/a.json"], false],
+    [["src/fixtures/a.json", "docs/guide.md"], false],
+  ])(
+    "needs an included file that is not excluded: %j, met %s",
+    (changed, met) => {
+      const unmet = evaluateOne(sourceNotFixtures, { changedPaths: changed });
+
+      expect(unmet.length === 0).toBe(met);
+    },
+  );
+
+  it("names both lists when a file has to match include too", () => {
+    const unmet = evaluateOne(sourceNotFixtures, {
+      changedPaths: ["src/fixtures/a.json"],
+    });
+
+    expect(unmet).toEqual([
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: ["src/fixtures/**"],
+        include: ["src/**"],
+      },
+    ]);
+  });
+
+  it("keeps an include-only stamp's digest as earlier releases wrote it", () => {
+    const written = createHash("sha256").update('["*.sql","src/**"]');
+    const globs = includeNames(["src/**", "*.sql"]);
+
+    expect(digestPathGlobs(globs)).toBe(written.digest("hex"));
+  });
+
+  it("checks again once the exclude list changes, not its order", () => {
+    const stamps = {
+      pathsMetDigest: digestPathGlobs(excludeNames(["*.md", "docs/**"])),
+    };
+    const changedPaths = ["docs/guide.md"];
+    const edited: TriggerConditionSetting = {
+      kind: "paths",
+      value: excludeNames(["docs/**"]),
+    };
+
+    expect(evaluateOne(notDocs, { changedPaths, stamps })).toEqual([]);
+    expect(evaluateOne(edited, { changedPaths, stamps })).toHaveLength(1);
+  });
+
+  it.each([
+    ["the include list", ["lib/**"], ["src/fixtures/**"]],
+    ["the exclude list", ["src/**"], ["src/generated/**"]],
+    ["the side a glob is on", ["src/fixtures/**"], ["src/**"]],
+  ])(
+    "checks again once %s changes while both are set",
+    (_case, include, exclude) => {
+      const stamps = {
+        pathsMetDigest: digestPathGlobs(sourceNotFixtures.value),
+      };
+      const changedPaths = ["docs/guide.md"];
+      const edited: TriggerConditionSetting = {
+        kind: "paths",
+        value: { include, exclude },
+      };
+
+      expect(evaluateOne(sourceNotFixtures, { changedPaths, stamps })).toEqual(
+        [],
+      );
+      expect(evaluateOne(edited, { changedPaths, stamps })).toHaveLength(1);
+    },
+  );
+
+  it("holds, unstamped, once the exclude globs outrun the step budget", () => {
+    const matchingName = "x".repeat(COSTLY_GLOB_LITERAL_LENGTH);
+    const excludedPaths = Array.from(
+      { length: LISTED_PATH_COUNT },
+      (_, index) => `${String(index)}/${matchingName}`,
+    );
+    const effective = makeEffective({
+      kind: "paths",
+      value: excludeNames([COSTLY_GLOB]),
+    });
+    const facts = makeFacts({ changedPaths: [...excludedPaths, "src/a.ts"] });
+    const lines: Record<string, unknown>[] = [];
+
+    const matched = addPathsMatch(effective, facts, stubLogger(lines));
+    const owed = deriveOwedStamps(effective, matched);
+
+    expect(evaluateTriggerConditions(effective, matched)).toHaveLength(1);
+    expect(owed.pathsDigest).toBeUndefined();
+    expect(lines).toEqual([expect.objectContaining({ level: "warn" })]);
   });
 });
 
 describe("isVerdictOnPaths", () => {
   const paths: TriggerConditionSetting = {
     kind: "paths",
-    value: ["src/payments/**"],
+    value: includeNames(["src/payments/**"]),
   };
   const labels: TriggerConditionSetting = {
     kind: "labels",
-    value: ["needs-brief"],
+    value: includeNames(["needs-brief"]),
   };
   const unread: ConditionFacts = { ...BASE_FACTS, changedPaths: undefined };
 
@@ -704,7 +1050,9 @@ describe("isVerdictOnPaths", () => {
   it("is false for a paths condition its stamp already meets", () => {
     const verdictOnPaths = isVerdictOnPaths(makeEffective(paths), {
       ...unread,
-      stamps: { pathsMetDigest: digestPathGlobs(["src/payments/**"]) },
+      stamps: {
+        pathsMetDigest: digestIncluded("src/payments/**"),
+      },
     });
 
     expect(verdictOnPaths).toBe(false);
@@ -744,7 +1092,10 @@ describe("isVerdictOnPaths", () => {
       all: [{ setting: paths, setBy: "repo" }],
       any: [
         { setting: labels, setBy: "repo" },
-        { setting: { kind: "title-keywords", value: ["wip"] }, setBy: "repo" },
+        {
+          setting: { kind: "title-keywords", value: includeNames(["wip"]) },
+          setBy: "repo",
+        },
       ],
     };
 
@@ -796,7 +1147,10 @@ describe("evaluateTriggerConditions, any group", () => {
     const effective: EffectiveTriggerConditions = {
       all: [],
       any: [
-        { setting: { kind: "labels", value: ["large"] }, setBy: "repo" },
+        {
+          setting: { kind: "labels", value: includeNames(["large"]) },
+          setBy: "repo",
+        },
         { setting: { kind: "review-requested", value: true }, setBy: "repo" },
       ],
     };
@@ -815,10 +1169,13 @@ describe("evaluateTriggerConditions, any group of paths and more", () => {
     all: [],
     any: [
       {
-        setting: { kind: "paths", value: ["src/payments/**"] },
+        setting: { kind: "paths", value: includeNames(["src/payments/**"]) },
         setBy: "repo",
       },
-      { setting: { kind: "labels", value: ["needs-brief"] }, setBy: "repo" },
+      {
+        setting: { kind: "labels", value: includeNames(["needs-brief"]) },
+        setBy: "repo",
+      },
     ],
   };
 
@@ -874,7 +1231,10 @@ describe("evaluateTriggerConditions, any group of paths and more", () => {
   it("still holds on an unmet plain condition when the group passes", () => {
     const effective: EffectiveTriggerConditions = {
       all: [
-        { setting: { kind: "base-branches", value: ["main"] }, setBy: "repo" },
+        {
+          setting: { kind: "base-branches", value: includeNames(["main"]) },
+          setBy: "repo",
+        },
       ],
       any: pathsOrLabels.any,
     };

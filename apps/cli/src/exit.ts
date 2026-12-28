@@ -1,4 +1,5 @@
 // Public exit codes are additive-only; never renumber them.
+import type { ApiErrorCode } from "contract";
 import type { ValueOf } from "types/utils";
 
 export const ExitCodes = {
@@ -29,11 +30,14 @@ export type ExitCode = ValueOf<typeof ExitCodes>;
  */
 export class CliError extends Error {
   readonly code: ExitCode;
+  /** The code the server's refusal carried; absent when no known one came. */
+  readonly wireCode: ApiErrorCode | undefined;
 
-  constructor(code: ExitCode, message: string) {
+  constructor(code: ExitCode, message: string, wireCode?: ApiErrorCode) {
     super(message);
     this.name = "CliError";
     this.code = code;
+    this.wireCode = wireCode;
   }
 }
 

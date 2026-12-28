@@ -27,7 +27,23 @@ function fullId(
   return value === null ? null : String(value);
 }
 
-export function gqlComment(overrides: GqlCommentOverrides = {}) {
+interface GqlAuthor {
+  readonly login: string;
+  readonly __typename: string;
+  readonly avatarUrl: string;
+}
+
+export interface GqlComment {
+  readonly fullDatabaseId: string | null;
+  readonly author: GqlAuthor | null;
+  readonly body: string;
+  readonly createdAt: string;
+  readonly url: string;
+  readonly pullRequestReview: { readonly fullDatabaseId: string | null } | null;
+  readonly originalCommit: { readonly oid: string };
+}
+
+export function gqlComment(overrides: GqlCommentOverrides = {}): GqlComment {
   return {
     fullDatabaseId: fullId(
       overrides.databaseId,
@@ -67,7 +83,24 @@ interface GqlThreadOverrides {
   readonly commentsHasNextPage?: boolean;
 }
 
-export function gqlThread(overrides: GqlThreadOverrides = {}) {
+interface GqlPage<Node> {
+  readonly pageInfo: { readonly hasNextPage: boolean };
+  readonly nodes: readonly Node[];
+}
+
+export interface GqlThread {
+  readonly isResolved: boolean;
+  readonly isOutdated: boolean;
+  readonly path: string;
+  readonly line: number | null;
+  readonly startLine: number | null;
+  readonly diffSide: "LEFT" | "RIGHT";
+  readonly startDiffSide: "LEFT" | "RIGHT" | null;
+  readonly subjectType: "LINE" | "FILE";
+  readonly comments: GqlPage<GqlComment | null>;
+}
+
+export function gqlThread(overrides: GqlThreadOverrides = {}): GqlThread {
   return {
     isResolved: overrides.isResolved ?? false,
     isOutdated: overrides.isOutdated ?? false,
@@ -93,7 +126,16 @@ interface GqlReviewOverrides {
   readonly submittedAt?: string | null;
 }
 
-export function gqlReview(overrides: GqlReviewOverrides = {}) {
+export interface GqlReview {
+  readonly fullDatabaseId: string | null;
+  readonly author: GqlAuthor;
+  readonly state: string;
+  readonly body: string;
+  readonly submittedAt: string | null;
+  readonly url: string;
+}
+
+export function gqlReview(overrides: GqlReviewOverrides = {}): GqlReview {
   return {
     fullDatabaseId: fullId(
       overrides.databaseId,
@@ -120,7 +162,17 @@ interface GqlIssueCommentOverrides {
   readonly body?: string;
 }
 
-export function gqlIssueComment(overrides: GqlIssueCommentOverrides = {}) {
+export interface GqlIssueComment {
+  readonly fullDatabaseId: string;
+  readonly author: GqlAuthor;
+  readonly body: string;
+  readonly createdAt: string;
+  readonly url: string;
+}
+
+export function gqlIssueComment(
+  overrides: GqlIssueCommentOverrides = {},
+): GqlIssueComment {
   return {
     fullDatabaseId: String(overrides.databaseId ?? 9001),
     author: {
@@ -144,7 +196,27 @@ interface GqlResponseOverrides {
   readonly issueCommentsHasNextPage?: boolean;
 }
 
-export function conversationResponse(overrides: GqlResponseOverrides = {}) {
+interface GqlThreadPage {
+  readonly pageInfo: {
+    readonly hasNextPage: boolean;
+    readonly endCursor: string | null;
+  };
+  readonly nodes: readonly GqlThread[];
+}
+
+interface GqlPullRequest {
+  readonly reviewThreads: GqlThreadPage;
+  readonly reviews: GqlPage<GqlReview>;
+  readonly comments: GqlPage<GqlIssueComment>;
+}
+
+export interface GqlConversationResponse {
+  readonly repository: { readonly pullRequest: GqlPullRequest };
+}
+
+export function conversationResponse(
+  overrides: GqlResponseOverrides = {},
+): GqlConversationResponse {
   return {
     repository: {
       pullRequest: {

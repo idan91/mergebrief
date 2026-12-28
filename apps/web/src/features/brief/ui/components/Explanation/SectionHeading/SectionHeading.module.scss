@@ -1,0 +1,43 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3-5);
+    align-items: center;
+    min-block-size: functions.to-rem(32px);
+
+    h3,
+    h4 {
+      scroll-margin-block-start: calc(
+        var(--sticky-stack-h, 0px) + var(--space-4)
+      );
+    }
+
+    h3 {
+      font-size: var(--font-size-overview-title);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: var(--line-height-group-title);
+
+      @include mixins.for-phone {
+        font-size: var(--font-size-5);
+      }
+    }
+
+    h4 {
+      font-size: var(--font-size-4);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: var(--line-height-compact);
+    }
+  }
+
+  .count {
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+  }
+}

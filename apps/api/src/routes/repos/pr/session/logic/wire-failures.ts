@@ -15,8 +15,11 @@ export function throwSessionWriteFailure(failure: SessionWriteFailure): never {
   switch (failure.error.code) {
     case ReviewSessionErrorCodes.BRIEF_UNREADABLE:
       throw new InternalError();
+    case ReviewSessionErrorCodes.SAVED_ITEM_INCOMPATIBLE:
     case ReviewSessionErrorCodes.SESSION_FROZEN:
       throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
+    case ReviewSessionErrorCodes.SAVED_ITEM_CONFLICT:
+      throw new Conflict(ApiErrorCodes.SAVED_ITEM_CHANGED);
     case ReviewSessionErrorCodes.DRAFT_ALREADY_PUBLISHED:
       throw new Conflict(ApiErrorCodes.DRAFT_ALREADY_PUBLISHED);
     case ReviewSessionErrorCodes.DRAFT_LIMIT_REACHED:

@@ -186,6 +186,7 @@ describe("the Review Session writes", () => {
       method,
       headers: {
         ...SAME_ORIGIN_HEADERS,
+        "MergeBrief-Expected-Viewer": String(REVIEWER),
         Cookie: `__Host-mergebrief_session=${cookie}`,
         "content-type": "application/json",
       },
@@ -208,6 +209,107 @@ describe("the Review Session writes", () => {
     const rows = await harness.raw(`select count(*)::int as n from ${table}`);
     return Number(rows[0]?.["n"] ?? -1);
   }
+
+  it("refuses saved item reads and writes after an account switch", async () => {
+    await seedBrief(harness.handle, 1);
+    const headers = {
+      ...SAME_ORIGIN_HEADERS,
+      Cookie: `__Host-mergebrief_session=${cookie}`,
+      "MergeBrief-Expected-Viewer": String(OTHER_REVIEWER),
+      "content-type": "application/json",
+    };
+    const path = pathFor("/saved-items", "head-1");
+    const list = await app.request(path, { headers });
+    expect(list.status).toBe(404);
+    const put = await app.request(
+      pathFor("/saved-items/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
+      {
+        headers,
+        method: "PUT",
+        body: JSON.stringify({
+          target: { kind: "question", id: "g1" },
+        }),
+      },
+    );
+    expect(put.status).toBe(404);
+    expect(await countRows("review_session")).toBe(0);
+  });
+
+  it("edits only a selected item at its current version", async () => {
+    await seedBrief(
+      harness.handle,
+      1,
+      JSON.stringify({
+        changeGroups: [{ id: "g1" }],
+        chunks: [{ id: "c1", file: "a.ts", changeGroupId: "g1" }],
+      }),
+    );
+    const item = "/saved-items/f05fd505-cbf8-45c8-893f-269e7d48a25d";
+    const selected = {
+      target: { kind: "question", id: "g1" },
+      wording: "Verify the queue",
+    };
+    const list = await write("GET", "/saved-items", "head-1");
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual({ items: [] });
+    expect(await countRows("review_session")).toBe(0);
+    const forged = await write("PUT", item, "head-1", {
+      ...selected,
+      attribution: { checker: "someone" },
+    });
+    expect(forged.status).toBe(400);
+    const chosen = { ...selected, choice: "revisit" };
+    expect((await write("PUT", item, "head-1", chosen)).status).toBe(400);
+    const wrong = await write("PUT", item, "head-9", selected);
+    expect(wrong.status).toBe(404);
+    const created = await write("PUT", item, "head-1", selected);
+    expect(created.status).toBe(200);
+    expect(created.headers.get("cache-control")).toContain("no-store");
+    expect(await created.json()).toMatchObject({
+      item: {
+        version: 1,
+        original: { target: selected.target, evidence: ["chunk:c1"] },
+      },
+    });
+    const edit = await write("PUT", item, "head-1", {
+      expectedVersion: 1,
+    });
+    expect(edit.status).toBe(200);
+    expect(await edit.json()).not.toHaveProperty("item.wording");
+    const stale = await write("DELETE", item, "head-1", { expectedVersion: 1 });
+    expect(stale.status).toBe(409);
+    expect(await readWireCode(stale)).toBe("saved-item-changed");
+    const cleared = await write("DELETE", item, "head-1", {
+      expectedVersion: 2,
+    });
+    expect(await cleared.json()).toEqual({ version: 3 });
+    expect(await (await write("GET", "/saved-items", "head-1")).json()).toEqual(
+      {
+        items: [],
+      },
+    );
+    expect(await countRows("review_read_mark")).toBe(0);
+  });
+
+  it("refuses a saved item write by a read-only token", async () => {
+    await seedBrief(harness.handle, 1);
+    const bearer = await seedApiToken(harness.handle, kp, AccessLevels.READ);
+    const response = await app.request(
+      pathFor("/saved-items/f05fd505-cbf8-45c8-893f-269e7d48a25d", "head-1"),
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          target: { kind: "question", id: "g1" },
+        }),
+      },
+    );
+    expect(response.status).toBe(403);
+    expect(await countRows("review_session")).toBe(0);
+  });
 
   it("loads the row once per write and calls GitHub never", async () => {
     const briefId = await seedBrief(harness.handle, 1);

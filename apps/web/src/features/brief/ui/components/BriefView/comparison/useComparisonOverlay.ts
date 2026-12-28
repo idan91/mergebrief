@@ -11,7 +11,7 @@ import type {
 } from "brief-core/types";
 import {
   resolveBriefSearch,
-  type BriefSearch,
+  type ResolvedBriefSearch,
   type BriefSearchParams,
   type CompareOptionFlags,
 } from "../../../../model/comparison/compare-state";
@@ -60,7 +60,7 @@ export interface UseComparisonOverlayValue {
   /** Which Compare baselines the header controls may offer. */
   availability: CompareOptionFlags;
   /** Resolved, normalized View/Compare state for the selected point. */
-  compareState: BriefSearch;
+  compareState: ResolvedBriefSearch;
   /** The active Compare baseline (`compareState.compare`, named for reach). */
   activeCompare: CompareParam;
   /** The overlay state machine the story view paints from. */

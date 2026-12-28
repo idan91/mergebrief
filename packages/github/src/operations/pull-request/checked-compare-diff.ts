@@ -49,10 +49,13 @@ export async function fetchCheckedCompareDiff(
 
   for (let attempt = 0; attempt < COMPARE_DIFF_ATTEMPTS; attempt += 1) {
     if (attempt > 0) {
-      await waitForRetry(attempt, deadlineAt);
+      await waitForRetry(attempt, deadlineAt, ref.signal);
     }
     const remainingMs = readRemainingMs(deadlineAt);
-    if (remainingMs !== undefined && remainingMs <= 0) {
+    if (
+      ref.signal?.aborted ||
+      (remainingMs !== undefined && remainingMs <= 0)
+    ) {
       return { ok: false, error: buildDiffTimedOutError(CONTEXT) };
     }
 
@@ -93,7 +96,7 @@ async function attemptCompareDiff(
     );
     return { settled: true, result };
   } catch (error) {
-    if (deadlineSignal?.aborted === true) {
+    if (ref.signal?.aborted || deadlineSignal?.aborted === true) {
       return {
         settled: true,
         result: { ok: false, error: buildDiffTimedOutError(CONTEXT) },
@@ -109,7 +112,11 @@ function requestCompareDiff(
   signal?: AbortSignal,
 ) {
   const request: Mutable<CompareRequestOptions> = { retries: 0 };
-  if (signal !== undefined) {
+  if (ref.signal) {
+    request.signal = signal
+      ? AbortSignal.any([signal, ref.signal])
+      : ref.signal;
+  } else if (signal) {
     request.signal = signal;
   }
   return octokit.rest.repos.compareCommitsWithBasehead({
@@ -166,11 +173,21 @@ function readRemainingMs(deadlineAt: number | undefined): number | undefined {
 async function waitForRetry(
   attempt: number,
   deadlineAt: number | undefined,
+  signal?: AbortSignal,
 ): Promise<void> {
   const delayMs = COMPARE_DIFF_RETRY_DELAYS_MS[attempt - 1] ?? 0;
   const remainingMs = readRemainingMs(deadlineAt) ?? delayMs;
   const waitMs = Math.max(0, Math.min(delayMs, remainingMs));
-  await new Promise((resolve) => {
-    setTimeout(resolve, waitMs);
-  });
+  if (signal?.aborted) {
+    return;
+  }
+  const wait = Promise.withResolvers<void>();
+  function done() {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", done);
+    wait.resolve();
+  }
+  const timer = setTimeout(done, waitMs);
+  signal?.addEventListener("abort", done, { once: true });
+  await wait.promise;
 }

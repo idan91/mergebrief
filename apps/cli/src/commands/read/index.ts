@@ -1,3 +1,5 @@
+import { ProductQueryIds } from "contract";
+import { buildRequestPath } from "../request-path";
 import type { Command } from "commander";
 import { CliError, ExitCodes } from "../../exit";
 import type { CommandContext } from "../../types";
@@ -66,11 +68,27 @@ export function registerGroupsCommand(
   program: Command,
   context: CommandContext,
 ): void {
+  program
+    .command("shared-span")
+    .description("the latest stored Brief span without private review history")
+    .argument("<number>", "PR number")
+    .action(async (raw: string) => {
+      const prNumber = parsePrNumber(raw);
+      const { client, repoId, io } = await resolveRepoTarget(context);
+      const response = await client.request({
+        path: buildRequestPath(ProductQueryIds.READ_SHARED_SPAN, {
+          repoId,
+          prNumber,
+        }),
+      });
+      io.stdout(response.bodyText);
+    });
+
   const groups = program
     .command("groups")
     .description("the PR's brief: change groups (default: the latest revision)")
     .argument("<number>", "PR number");
-  addRevisionOption(groups).action(async (raw: string, options: SpanFlags) => {
+  addSpanOptions(groups).action(async (raw: string, options: SpanFlags) => {
     const prNumber = parsePrNumber(raw);
     const selection = parseSpanFlags(options);
 

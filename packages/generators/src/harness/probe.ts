@@ -47,6 +47,7 @@ export interface HarnessProbeArgs {
   authFailureHint: string;
   /** Probe ceiling per invocation (default 10 s). */
   timeoutMs?: number;
+  signal?: AbortSignal | undefined;
   env: Record<string, string | undefined>;
   /** The same allowlist extras generation spawns with. */
   cliEnv: HarnessCliEnv;
@@ -104,6 +105,10 @@ async function runHarnessProbes(
     cliEnv: args.cliEnv,
     cwd,
   };
+
+  if (args.signal) {
+    base.signal = args.signal;
+  }
 
   let version: HarnessRunResult;
   try {

@@ -1,0 +1,69 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-5);
+    font-size: var(--font-size-2);
+  }
+
+  .heading {
+    color: var(--color-text-1);
+    font-size: var(--font-size-3);
+    font-weight: 600;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    color: var(--color-text-2);
+
+    input {
+      min-inline-size: 0;
+      inline-size: 100%;
+      block-size: functions.to-rem(36px);
+      padding-inline: var(--space-4);
+      border: 1px solid var(--color-control-edge);
+      border-radius: var(--radius-md);
+      background: var(--color-well);
+      color: var(--color-text-1);
+      font-size: var(--font-size-2);
+
+      @include mixins.touch-field-text;
+      @include mixins.focus-visible;
+
+      @media (pointer: coarse) {
+        block-size: functions.to-rem(44px);
+      }
+    }
+  }
+
+  .failed {
+    color: var(--color-negative);
+    line-height: var(--line-height-body);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+
+    > button {
+      min-block-size: functions.to-rem(32px);
+
+      @media (pointer: coarse) {
+        min-block-size: functions.to-rem(44px);
+      }
+    }
+
+    > :not(.done) {
+      margin-inline-start: calc(-1 * var(--space-3));
+    }
+  }
+
+  .done {
+    margin-inline-start: auto;
+  }
+}
