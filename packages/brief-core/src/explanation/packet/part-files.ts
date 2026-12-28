@@ -3,6 +3,7 @@ import type { Result } from "types/utils";
 import { splitDiffByFile } from "../../diff/file-diff";
 import { describeCut, dropHunks, type ShortenedDiff } from "./comparison";
 import { groupBy } from "./group-by";
+import { measureEntry } from "./measure-lists";
 import { placeGroups, type PacketPartFile } from "./plan-parts";
 import { measureInput, numberRows } from "./render";
 import { fitsPatchLimits, hideUnsafeText } from "./safety";
@@ -36,6 +37,8 @@ export interface PacketPartRoom {
   readonly meter: ExplanationInputMeter;
   readonly capacity: number;
   readonly groups: readonly RequestGroup[];
+  /** What naming each of those groups adds, in their order. */
+  readonly groupTokens: readonly number[];
   /** Measured on the part itself, with the groups it would list, for a file the estimate finds too large. */
   readonly fitsAlone: (
     file: ShownFile,
@@ -56,12 +59,20 @@ function measureRows(
   return added;
 }
 
+function measureNames(
+  patches: readonly ShownPatch[],
+  meter: ExplanationInputMeter,
+): number {
+  const paths = patches.flatMap(({ cut }) => (cut ? [cut.path] : []));
+  return paths.length ? measureEntry({ paths }, meter) : 0;
+}
+
 type ShownFileResult = Result<ShownFile, PacketFailure>;
 
 function showFile(
   path: string,
   raw: readonly RawPatch[],
-  { meter, capacity, groups, fitsAlone }: PacketPartRoom,
+  { meter, capacity, groups, groupTokens, fitsAlone }: PacketPartRoom,
 ): ShownFileResult {
   const patches = raw.map(({ patch, cut }) => ({
     text: hideUnsafeText(`${patch}\n`),
@@ -71,8 +82,10 @@ function showFile(
   if (tokens === undefined) {
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
-  const file = { path, patches, tokens };
-  const fits = tokens <= capacity || fitsAlone(file, groups);
+  const named = measureNames(patches, meter);
+  const file = { path, patches, tokens, named };
+  const total = groupTokens.reduce((sum, size) => sum + size, tokens + named);
+  const fits = total <= capacity || fitsAlone(file, groups);
   return fits
     ? { ok: true, value: file }
     : { ok: false, error: PacketFailures.TOO_LARGE };
@@ -111,12 +124,16 @@ export async function readFiles(
     ({ file, patch }, index) => ({ file, patch, cut: cuts.get(index) }),
   );
   const byPath = groupBy(patches, ({ file }) => file);
-  const { groups } = room;
+  const { groups, groupTokens } = room;
   const places = placeGroups([...byPath.keys()], groups);
   const files: ShownFile[] = [];
   for (const [path, raw] of byPath) {
-    const own = places.get(path)?.flatMap((place) => groups[place] ?? []);
-    const file = readFile(path, raw, { ...room, groups: own ?? [] });
+    const own = places.get(path) ?? [];
+    const file = readFile(path, raw, {
+      ...room,
+      groups: own.flatMap((place) => groups[place] ?? []),
+      groupTokens: own.map((place) => groupTokens[place] ?? 0),
+    });
     if (!file.ok) {
       return file;
     }

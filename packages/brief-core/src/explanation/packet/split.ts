@@ -1,5 +1,4 @@
 import type { Result } from "types/utils";
-import { splitDiffByFile } from "../../diff/file-diff";
 import { SPLIT_EXPLANATION_LIMITS } from "../answer";
 import {
   hasComparison,
@@ -10,7 +9,7 @@ import {
   type ShortenedDiff,
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
-import { measureLists } from "./measure-lists";
+import { measureEntry } from "./measure-lists";
 import { planParts, type PlannedPart } from "./plan-parts";
 import {
   describeCoverage,
@@ -35,10 +34,9 @@ const { PARTS } = SPLIT_EXPLANATION_LIMITS;
 /** A token is counted for every two bytes, and a character is at least one. */
 const CHARS_PER_TOKEN = 2;
 
-/** The room for rows once everything a part repeats or lists is in. */
+/** The room for rows and lists once everything a part repeats is in. */
 function readCapacity(
   input: ExplanationPacketInput,
-  shown: ShortenedDiff,
   meter: ExplanationInputMeter,
   maxTokens: number,
 ): number | undefined {
@@ -49,13 +47,7 @@ function readCapacity(
   );
   const repeated = `${input.prompt}\n${PART_NOTE}\n${request}\n\n`;
   const tokens = measureInput(repeated, meter);
-  if (tokens === undefined) {
-    return undefined;
-  }
-  const paths = splitDiffByFile(shown.diff).map(({ file }) => file);
-  const { groups = [] } = input;
-  const capacity = maxTokens - tokens - measureLists(groups, paths, meter);
-  return capacity;
+  return tokens === undefined ? undefined : maxTokens - tokens;
 }
 
 interface ReadPart {
@@ -79,7 +71,7 @@ function readPart({
 interface SplitRoom {
   readonly meter: ExplanationInputMeter;
   readonly maxTokens: number;
-  /** The room a part keeps for rows. */
+  /** The room a part has for rows and lists. */
   readonly capacity: number;
 }
 
@@ -112,9 +104,14 @@ async function planPackets(
   room: SplitRoom,
 ): Promise<Result<readonly PlannedPart<ShownFile>[], PacketFailure>> {
   const { groups = [] } = input;
+  const { meter, capacity } = room;
+  const groupTokens = groups.map((group) =>
+    measureEntry({ groups: [group] }, meter),
+  );
   const files = await readFiles(shown, {
     ...room,
     groups,
+    groupTokens,
     fitsAlone: (file, own) =>
       fitsOnePacket(input, { files: [file], groups: own }, room),
   });
@@ -124,7 +121,7 @@ async function planPackets(
   const whole = { files: files.value, groups };
   const value = fitsOnePacket(input, whole, room)
     ? [whole]
-    : planParts(whole.files, groups, { capacity: room.capacity, most: PARTS });
+    : planParts(whole.files, groups, { capacity, most: PARTS, groupTokens });
   return { ok: true, value };
 }
 
@@ -144,7 +141,7 @@ async function readParts(
   if (!fitsParts) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
-  const capacity = readCapacity(input, shown, meter, maxTokens);
+  const capacity = readCapacity(input, meter, maxTokens);
   if (capacity === undefined) {
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }

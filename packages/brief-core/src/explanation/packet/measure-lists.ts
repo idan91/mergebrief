@@ -10,8 +10,7 @@ interface ListedEntry {
   readonly paths?: readonly string[];
 }
 
-/** What naming these adds to a request. */
-function measureEntry(
+function measureRequest(
   { groups = [], paths = [] }: ListedEntry,
   meter: ExplanationInputMeter,
 ): number {
@@ -25,24 +24,16 @@ function measureEntry(
   return tokens ?? Infinity;
 }
 
-function sumLargest(sizes: readonly number[], count: number): number {
-  const largest = sizes.toSorted((first, next) => next - first).slice(0, count);
-  return largest.reduce((sum, size) => sum + size, 0);
-}
-
-/** The most room the lists of one part can take: its change groups, and the files it names without their rows. */
-export function measureLists(
-  groups: readonly RequestGroup[],
-  paths: readonly string[],
+/** The most that naming these in its lists adds to a part. */
+export function measureEntry(
+  entry: ListedEntry,
   meter: ExplanationInputMeter,
 ): number {
-  const empty = measureEntry({}, meter);
-  const measure = (entry: ListedEntry) =>
-    measureEntry(entry, meter) - empty + 1;
-  const grouped = groups.map((group) => measure({ groups: [group] }));
-  const named = paths.map((path) => measure({ paths: [path] }));
-  const total =
-    sumLargest(grouped, REQUEST_LIMITS.GROUPS) +
-    sumLargest(named, REQUEST_LIMITS.SHORTENED_FILES);
-  return total;
+  return measureRequest(entry, meter) - measureRequest({}, meter) + 1;
+}
+
+/** The largest entries of the list of files named without their rows, as many as it has room for. */
+export function keepLargest(sizes: readonly number[]): readonly number[] {
+  const largestFirst = sizes.toSorted((first, next) => next - first);
+  return largestFirst.slice(0, REQUEST_LIMITS.SHORTENED_FILES);
 }

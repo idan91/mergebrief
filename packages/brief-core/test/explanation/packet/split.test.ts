@@ -29,6 +29,8 @@ const MAX_TOKENS = 85_000;
 const ROOMY_TOKENS = 400_000;
 /** More than fit once every group that shares the file is listed too. */
 const ROWS_BESIDE_ONE_GROUP = 660;
+/** Two such files fill a part, with too little left to name forty others. */
+const HALF_PART_ROWS = 320;
 
 function writeFile(path: string, rows: number, row = ROW): string {
   const body = Array.from({ length: rows }, () => `+${row}\n`).join("");
@@ -349,6 +351,19 @@ describe("buildExplanationPackets", () => {
     expect(packets).toHaveLength(Math.ceil(files.length / 2));
   });
 
+  it.each([
+    ["no file is left out", []],
+    ["one part names a file it leaves out", [`${"long/".repeat(50)}big.ts`]],
+  ])("pairs files that fill half a part when %s", async (_, large) => {
+    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
+    const halves = Array.from({ length: PARTS + 1 }, (_half, index) =>
+      writeFile(`${"folder/".repeat(20)}${index}.ts`, HALF_PART_ROWS),
+    );
+    const others = large.map((path) => writeFile(path, 1_000));
+    const { packets } = await buildPackets(makeInput([...halves, ...others]));
+    expect(packets).toHaveLength(Math.ceil(halves.length / 2));
+  });
+
   it("cuts groups before it refuses for too many parts", async () => {
     const { PARTS } = SPLIT_EXPLANATION_LIMITS;
     const paths = Array.from({ length: PARTS + 1 }, (_, index) => [
@@ -384,7 +399,16 @@ describe("buildExplanationPackets", () => {
 
 describe("planParts", () => {
   const makeFiles = (count: number, tokens: number) =>
-    Array.from({ length: count }, (_, index) => ({ path: `${index}`, tokens }));
+    Array.from({ length: count }, (_, index) => ({
+      path: `${index}`,
+      tokens,
+      named: 0,
+    }));
+  const makeRoom = (capacity: number, most = 40) => ({
+    capacity,
+    most,
+    groupTokens: [],
+  });
   const makeGroup = (title: string, files: string[]) => ({
     title,
     summary: "",
@@ -393,19 +417,29 @@ describe("planParts", () => {
 
   it("starts a new part before it cuts a group", () => {
     const groups = [makeGroup("A", ["0", "1"]), makeGroup("B", ["2", "3"])];
-    const parts = planParts(makeFiles(4, 3), groups, { capacity: 9, most: 40 });
+    const parts = planParts(makeFiles(4, 3), groups, makeRoom(9));
     expect(parts.map(({ files }) => files.map(({ path }) => path))).toEqual([
       ["0", "1"],
       ["2", "3"],
     ]);
   });
 
+  it.each([40, 1])(
+    "leaves room for what a part lists, with %i parts at most",
+    (most) => {
+      const groups = [makeGroup("A", ["0"]), makeGroup("B", ["1", "2"])];
+      const files = makeFiles(3, 3).map((file) => ({ ...file, named: 1 }));
+      const groupTokens = [2, 2];
+      const pack = (capacity: number) =>
+        planParts(files, groups, { capacity, most, groupTokens });
+      expect(pack(16)).toHaveLength(1);
+      expect(pack(15)).toHaveLength(2);
+    },
+  );
+
   it("names a group in every part that holds its files", () => {
     const groups = [makeGroup("A", ["0", "1", "2"])];
-    const parts = planParts(makeFiles(3, 5), groups, {
-      capacity: 10,
-      most: 40,
-    });
+    const parts = planParts(makeFiles(3, 5), groups, makeRoom(10));
     expect(parts.map((part) => part.groups)).toEqual([groups, groups]);
   });
 
@@ -413,8 +447,9 @@ describe("planParts", () => {
     const files = [3, 8, 7, 2, 9, 1].map((tokens, index) => ({
       path: `${index}`,
       tokens,
+      named: 0,
     }));
-    const parts = planParts(files, [], { capacity: 10, most: 3 });
+    const parts = planParts(files, [], makeRoom(10, 3));
     expect(parts.map((part) => part.files.map(({ path }) => path))).toEqual([
       ["0", "2"],
       ["1", "3"],
@@ -424,7 +459,7 @@ describe("planParts", () => {
 
   it("lists a group that shares all of its files once", () => {
     const groups = [makeGroup("A", ["0", "1"]), makeGroup("B", ["1", "0"])];
-    const parts = planParts(makeFiles(2, 5), groups, { capacity: 5, most: 40 });
+    const parts = planParts(makeFiles(2, 5), groups, makeRoom(5));
     const titles = parts.map((part) => part.groups.map(({ title }) => title));
     expect(titles.flat().filter((title) => title === "B")).toHaveLength(1);
   });
@@ -433,10 +468,7 @@ describe("planParts", () => {
     const groups = Array.from({ length: 21 }, (_, index) =>
       makeGroup(`Group ${index}`, [`${index}`]),
     );
-    const parts = planParts(makeFiles(21, 1), groups, {
-      capacity: 1_000,
-      most: 40,
-    });
+    const parts = planParts(makeFiles(21, 1), groups, makeRoom(1_000));
     expect(parts.map((part) => part.groups.length)).toEqual([10, 10, 1]);
   });
 });
