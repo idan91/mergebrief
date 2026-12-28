@@ -121,7 +121,7 @@ afterEach(() => {
 });
 
 describe("WORKER_CRONTAB", () => {
-  it("keys every scheduled job by its task and runs all but the rescue after briefs", () => {
+  it("keys every job by its task and runs only the rescue before briefs", () => {
     const items = parseCrontab(WORKER_CRONTAB);
 
     expect(items.map((item) => item.options)).toEqual(
@@ -197,7 +197,7 @@ describe.skipIf(serverUrl === undefined)("a day asleep", () => {
   );
 
   it(
-    "runs the rescue, then a requested brief, and an automatic explanation last",
+    "runs the rescue first and an automatic explanation last",
     () =>
       withQueue(async (url, utils) => {
         const cron = await startCron(url, { idle: () => undefined });
