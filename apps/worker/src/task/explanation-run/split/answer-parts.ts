@@ -73,19 +73,23 @@ async function answerPart(
     return ACCESS_LOST;
   }
   const { text } = sent.value;
-  // A reply that came in at the last moment is still read.
-  const limitMs = Math.max(until - Date.now(), minCallMs);
-  const read = await readEvidence(id, packet, text, deps, limitMs).catch(
-    () => UNREAD,
-  );
+  const lookUp = () => {
+    // A reply that came in at the last moment is still read.
+    const limitMs = Math.max(until - Date.now(), minCallMs);
+    const reading = readEvidence(id, packet, text, deps, limitMs);
+    return reading.catch(() => UNREAD);
+  };
+  const first = await lookUp();
+  // A refused file does not say whether the whole repository is gone.
+  const isRefused =
+    !first.ok && first.error === ExplanationFailureReasons.UNAVAILABLE;
+  if (isRefused && !(await readAccess())) {
+    return ACCESS_LOST;
+  }
+  // The reply is paid for, so its files are read once more before it is dropped.
+  const read = isRefused ? await lookUp() : first;
   if (read.ok) {
     return guardAnswer(read.value, calls);
-  }
-  // A refused file does not say whether the whole repository is gone.
-  const isRefused = read.error === ExplanationFailureReasons.UNAVAILABLE;
-  const isLost = isRefused && !(await readAccess());
-  if (isLost) {
-    return ACCESS_LOST;
   }
   return failAnswered(rejectReply(id, text, read.error, secrets, deps));
 }

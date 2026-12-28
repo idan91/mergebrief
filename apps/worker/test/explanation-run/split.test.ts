@@ -338,6 +338,17 @@ describe("a stop in the middle of the parts", () => {
     },
   );
 
+  it("reads a refused file again before it drops a paid reply", async () => {
+    const { deps, asked } = openSplit(3);
+    deps.readFile.mockResolvedValueOnce({ ok: false, error: "bad-gateway" });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, JOIN]);
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({ failedParts: 0 });
+  });
+
   it.each([
     ["is refused", refuse],
     ["gets no reply", async () => Promise.reject(new Error("reset"))],

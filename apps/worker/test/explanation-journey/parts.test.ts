@@ -5,8 +5,9 @@ import {
   ExplanationModes,
   SPLIT_EXPLANATION_TIMEOUT_MS,
 } from "brief-core/explanation-policy";
+import { GitHubApiErrorCodes } from "github";
 import { QueueTasks } from "types/jobs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { makeResponse } from "../explanation-run/helpers";
 import { openJourney, type AddedFile } from "./helpers";
@@ -19,6 +20,11 @@ const ROW_LENGTH = 1_000;
 const TIMEOUT_MS = 20_000;
 /** Longer than the other part takes to read its files. */
 const CHECK_MS = 50;
+/** What GitHub gives when it is briefly down. */
+const UNAVAILABLE = {
+  ok: false,
+  error: { code: GitHubApiErrorCodes.REQUEST_FAILED, message: "down" },
+} as const;
 
 /** Two of these are more than one request may hold. */
 function makeLargeFile(name: string): AddedFile {
@@ -173,9 +179,12 @@ it.skipIf(!url)(
   TIMEOUT_MS,
 );
 
-it.skipIf(!url)(
-  "keeps the answer of a part while access is checked again for another",
-  async () => {
+it.skipIf(!url).each([
+  ["gives no access", false],
+  ["cannot find the pull request", true],
+])(
+  "keeps the answer of a part while a check for another %s",
+  async (_case, opens) => {
     const journey = await openLargeJourney();
     const { inputs, fetch, authorize, request, drain, countCharges } = journey;
     const { parts = 1 } = inputs;
@@ -196,11 +205,23 @@ it.skipIf(!url)(
       },
     };
     let failsNext = false;
+    const readUnchecked = vi.fn(async () => UNAVAILABLE);
     authorize.mockImplementation(async () => {
       if (failsNext) {
         failsNext = false;
-        refused.resolve();
-        return undefined;
+        if (!opens) {
+          refused.resolve();
+          return undefined;
+        }
+        return {
+          ...github,
+          async fetchPullRequest() {
+            refused.resolve();
+            await setTimeout(CHECK_MS);
+            return UNAVAILABLE;
+          },
+          fetchRepoFile: readUnchecked,
+        };
       }
       await setTimeout(CHECK_MS);
       return reader;
@@ -224,6 +245,7 @@ it.skipIf(!url)(
     await request();
     await drain();
 
+    expect(readUnchecked).not.toHaveBeenCalled();
     expect(asked).toBe(parts + 1);
     expect(await countCharges()).toBe(parts + 1);
     expect(await journey.readAnswers()).toHaveLength(1);

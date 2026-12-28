@@ -287,12 +287,12 @@ function bindAttempt(
     if (!opened) {
       return refuse(SendRefusals.DENIED);
     }
-    // Other parts may be reading files, so a failed check leaves them their reader.
-    reader = opened;
     const live = await opened.fetchPullRequest(prNumber);
     if (!live.ok || live.value.repoId !== repoId) {
       return refuse(SendRefusals.PULL_REQUEST);
     }
+    // Other parts may be reading files, so a failed check leaves them their reader.
+    reader = opened;
     const current =
       live.value.baseSha === inputs.baseSha &&
       live.value.headSha === inputs.headSha &&
