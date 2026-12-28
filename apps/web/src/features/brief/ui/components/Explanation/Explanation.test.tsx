@@ -123,6 +123,17 @@ describe("an answer in sections", () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it("explains a term in the list of areas", () => {
+    const terms = [{ term: "invoices", meaning: "Bills sent each month." }];
+    render(
+      <Explanation result={{ ...result, answer: { ...answer, terms } }} />,
+    );
+    const index = screen.getByRole("navigation", { name: "Changes by area" });
+    expect(
+      within(index).getByRole("button", { name: "Invoices" }),
+    ).toBeTruthy();
+  });
+
   it("reads in one piece when a change names no section it has", () => {
     const outcomes = [answer.outcomes[0]!, { ...outcome!, section: 3 }];
     render(

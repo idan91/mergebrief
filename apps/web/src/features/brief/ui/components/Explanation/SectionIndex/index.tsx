@@ -3,12 +3,15 @@ import { useTranslation } from "react-i18next";
 
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { JumpLink } from "../../JumpLink";
+import { TermText } from "../../TermText";
+import type { TermUses } from "../../TermText/types";
 import { SectionHeading } from "../SectionHeading";
 import type { ExplanationSectionView } from "../sections";
 import styles from "./SectionIndex.module.scss";
 
 export interface SectionIndexProps {
   sections: readonly ExplanationSectionView[];
+  terms: TermUses;
   onShow: (section: number) => void;
   /** A control for every section, at the end of the heading's line. */
   children?: ReactNode;
@@ -17,6 +20,7 @@ export interface SectionIndexProps {
 /** The areas a large pull request touches, each leading to its own section. */
 export function SectionIndex({
   sections,
+  terms,
   onShow,
   children,
 }: SectionIndexProps) {
@@ -43,7 +47,7 @@ export function SectionIndex({
               <InlineCodeText text={title} />
             </JumpLink>
             <p>
-              <InlineCodeText text={text} />
+              <TermText text={text} uses={terms} />
             </p>
           </li>
         ))}

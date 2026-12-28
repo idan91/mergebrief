@@ -59,7 +59,11 @@ export function Explanation({
   const mainId = useId();
   const { answer } = result;
   const snippets = useSnippets(answer.outcomes);
-  const terms = useMemo(() => locateTerms(answer), [answer]);
+  const sections = useMemo(() => listSections(answer), [answer]);
+  const terms = useMemo(
+    () => locateTerms(answer, sections),
+    [answer, sections],
+  );
   const lede = useMemo(
     () => summary && splitBriefSummary(summary).lede,
     [summary],
@@ -77,7 +81,9 @@ export function Explanation({
   const omitted = answer.omitted
     ? t("explanation.page.omitted", { count: answer.omitted })
     : undefined;
-  const sections = useMemo(() => listSections(answer), [answer]);
+  const hasNotes = omitted || answer.unexplained || answer.shortened;
+  // Each section lists its own.
+  const smaller = sections ? undefined : answer.smaller;
   const slots = {
     renderSave,
     renderWarnings,
@@ -113,9 +119,10 @@ export function Explanation({
       />
       {answer.flow ? <FlowDiagram flow={answer.flow} /> : null}
       {sections ? (
-        <div className={styles["main"]}>
+        <div className={styles["main"]} data-sections>
           <SectionIndex
             sections={sections}
+            terms={terms}
             onShow={(number) => showHeading(buildSectionId(result.id, number))}
           >
             {snippetSwitch}
@@ -150,14 +157,14 @@ export function Explanation({
           />
         </section>
       )}
-      {answer.smaller && !sections ? (
+      {smaller ? (
         <SmallerChanges
-          changes={answer.smaller}
+          changes={smaller}
           terms={terms}
           onOpenCode={openSmaller}
         />
       ) : null}
-      {omitted || answer.unexplained || answer.shortened ? (
+      {hasNotes ? (
         <div className={styles["notes"]}>
           {omitted ? <p>{omitted}</p> : null}
           {answer.unexplained ? (

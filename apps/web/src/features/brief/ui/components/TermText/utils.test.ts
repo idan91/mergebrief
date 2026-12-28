@@ -88,4 +88,37 @@ describe("locateTerms", () => {
       ["Each review session needs a review.", [REVIEW]],
     ]);
   });
+
+  it("reads the list of areas first, then one area after the other", () => {
+    const outcome = {
+      title: "A change",
+      how: "A review session ends.",
+      first: passage,
+      related: [],
+      gaps: [],
+    };
+    const outcomes = [
+      { ...outcome, id: "1", explanation: "The review is late.", section: 2 },
+      { ...outcome, id: "2", explanation: "One review opens.", section: 1 },
+    ];
+    const answer: ExplanationAnswer = {
+      headline: "Two areas change.",
+      summary: "",
+      terms: [BRIEF, REVIEW, SESSION],
+      outcomes,
+    };
+    const areas = [
+      { text: "How pages open.", outcomes: outcomes.slice(1), smaller: [] },
+      {
+        text: "When a brief is sent.",
+        outcomes: outcomes.slice(0, 1),
+        smaller: [],
+      },
+    ];
+    expect([...locateTerms(answer, areas)]).toEqual([
+      ["When a brief is sent.", [BRIEF]],
+      ["One review opens.", [REVIEW]],
+      ["A review session ends.", [SESSION]],
+    ]);
+  });
 });

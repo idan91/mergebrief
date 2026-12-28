@@ -1,4 +1,8 @@
-import type { ExplanationAnswer, ExplanationTerm } from "types/explanation";
+import type {
+  ExplanationAnswer,
+  ExplanationSection,
+  ExplanationTerm,
+} from "types/explanation";
 
 import { splitInlineCode } from "@web/components/InlineCodeText/utils";
 import type { TermSegment, TermUses } from "./types";
@@ -74,22 +78,39 @@ export function splitTerms(
   return segments;
 }
 
-/** Each term once, in the first text that uses it. Folded text comes last, so a word on screen keeps its meaning. */
-export function locateTerms({
-  terms = [],
-  area,
-  why,
-  check,
+type ExplanationChanges = Pick<ExplanationAnswer, "outcomes" | "smaller">;
+
+function listChangeTexts({
   outcomes,
   smaller = [],
-}: ExplanationAnswer): TermUses {
+}: ExplanationChanges): readonly string[] {
+  return [
+    ...outcomes.map((outcome) => outcome.explanation),
+    ...smaller.map((change) => change.text),
+  ];
+}
+
+type SectionTexts = Pick<ExplanationSection, "text"> & ExplanationChanges;
+
+/**
+ * Each term once, in the first text that uses it, as the page shows them: the
+ * texts of all `sections` come before the changes of the first. Folded text
+ * comes last, so a word on screen keeps its meaning.
+ */
+export function locateTerms(
+  answer: ExplanationAnswer,
+  sections?: readonly SectionTexts[],
+): TermUses {
+  const { terms = [], area, why, check } = answer;
+  const shown = sections ?? [answer];
+  const folded = shown.flatMap((part) => part.outcomes);
   const texts = [
     area,
     why,
     check?.text,
-    ...outcomes.map((outcome) => outcome.explanation),
-    ...smaller.map((change) => change.text),
-    ...outcomes.map((outcome) => outcome.how),
+    ...(sections ?? []).map((section) => section.text),
+    ...shown.flatMap(listChangeTexts),
+    ...folded.map((outcome) => outcome.how),
   ];
   const uses = new Map<string, readonly ExplanationTerm[]>();
   let waiting = terms;
