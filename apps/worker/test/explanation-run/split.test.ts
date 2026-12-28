@@ -24,6 +24,7 @@ import {
 } from "./helpers";
 
 const JOIN = "join";
+const TWO_PART_PADDING_PER_LINE = 600;
 /** The wait ends inside the time, with too little of it left for a call. */
 const LATE = { timeoutMs: 1_000, waitMs: 930 };
 /** The parts of a `LATE` run have no time left, and the call that joins them has. */
@@ -152,7 +153,7 @@ describe("an explanation in parts", () => {
       const title = "Part 1";
       const limit = buildPacket(title).inputTokens - 1;
       const input = makePacketInput(title);
-      const padding = count === 1 ? "" : "x".repeat(600);
+      const padding = count === 1 ? "" : "x".repeat(TWO_PART_PADDING_PER_LINE);
       const diff = input.diff.replace(/^\+(?!\+\+)/gmu, `+${padding}`);
       const result = await buildExplanationPackets(
         { ...input, diff },
