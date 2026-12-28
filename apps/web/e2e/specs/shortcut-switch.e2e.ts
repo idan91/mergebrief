@@ -39,7 +39,7 @@ test("single-key shortcuts turn off and back on from the shortcuts dialog", asyn
   await expect(footer.getByRole("button", { name: /^Next/ })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(footer.getByRole("button", { name: /^Mark/ })).toBeFocused();
-  await page.getByRole("button", { name: /Exit focus mode/ }).click();
+  await page.getByRole("button", { name: /Leave the read-through/ }).click();
   await expect(footer).toBeHidden();
   await expect(page).not.toHaveURL(/focus=true/);
   await page.reload();

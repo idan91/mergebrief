@@ -3,6 +3,7 @@ import { useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
 import type { DropdownSearchPage, FetchDropdownSearchPage } from "../../types";
 import { buildSearchPagesQueryOptions } from "../queries";
 import { buildListRows, countOptionRows, resolveSearchStatus } from "../utils";
+import type { SearchListRow, SearchStatus } from "../types";
 
 export interface SearchSource<Row> {
   sourceKey: QueryKey;
@@ -15,6 +16,23 @@ function readPageRows<Row>(page: DropdownSearchPage<Row>): readonly Row[] {
   return page.rows;
 }
 
+export interface SearchPages<Row> {
+  readonly rows: SearchListRow<Row>[];
+  readonly pageCount: number;
+  readonly optionCount: number;
+  readonly status: SearchStatus;
+  /** The text the rows answer. Absent until a first page lands. */
+  readonly shownText: string | undefined;
+  readonly stale: boolean;
+  /** When the rows last landed: a first page, a next one, or a reload. */
+  readonly landedAt: number;
+  /** A next page exists, nothing is on its way and the last one did not fail. */
+  readonly canLoadMore: boolean;
+  /** Asks for the next page; a page already on its way is left to land. */
+  readonly loadMore: () => Promise<unknown>;
+  readonly reload: () => Promise<unknown>;
+}
+
 /**
  * The rows a source has answered for `text`, as one flat list, and where the
  * list stands. While the first page of a new text loads, the rows are still
@@ -25,7 +43,7 @@ function readPageRows<Row>(page: DropdownSearchPage<Row>): readonly Row[] {
 export function useSearchPages<Row>(
   { sourceKey, fetchPage, getValue, getGroup }: SearchSource<Row>,
   text: string,
-) {
+): SearchPages<Row> {
   const query = useInfiniteQuery(
     buildSearchPagesQueryOptions(sourceKey, text, fetchPage),
   );
@@ -54,14 +72,10 @@ export function useSearchPages<Row>(
     pageCount: pages.length,
     optionCount,
     status,
-    /** The text the rows answer. Absent until a first page lands. */
     shownText,
     stale: query.isPlaceholderData,
-    /** When the rows last landed: a first page, a next one, or a reload. */
     landedAt: query.dataUpdatedAt,
-    /** A next page exists, nothing is on its way and the last one did not fail. */
     canLoadMore: idle && hasNextPage && !query.isFetchNextPageError,
-    /** Asks for the next page; a page already on its way is left to land. */
     loadMore: () => query.fetchNextPage({ cancelRefetch: false }),
     reload: query.refetch,
   };

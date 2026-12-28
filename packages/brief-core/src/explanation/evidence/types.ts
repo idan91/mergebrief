@@ -1,3 +1,4 @@
+import type { PacketCoverage } from "../packet/types";
 import type { ExplanationAnswer, ExplanationPassage, Result } from "types";
 import type { ExplanationChangeType } from "types/explanation";
 import type { AnswerFailure } from "../answer";
@@ -25,10 +26,13 @@ export interface ExplanationReadInput {
   readonly shortened?: readonly string[] | undefined;
   /** The kind of change the title names, which settles it over the reply. */
   readonly type?: ExplanationChangeType | undefined;
+  readonly covers?: PacketCoverage;
   readonly response: string;
 }
 
-export type ExplanationRead = Result<ExplanationAnswer, AnswerFailure>;
+export type ExplanationRead = Result<ExplanationAnswer, AnswerFailure> & {
+  readonly explained?: PacketCoverage;
+};
 
 export interface EvidenceRow extends PatchRow {
   readonly paths: DiffHeaderPaths;

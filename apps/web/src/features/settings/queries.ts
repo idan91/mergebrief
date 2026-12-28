@@ -346,8 +346,14 @@ export function buildModelListedQueryOptions(
   });
 }
 
+export interface ModelListedFilter {
+  readonly queryKey: ReturnType<typeof buildModelListedKeyRoot>;
+}
+
 /** Every listed answer of one provider, for a Refresh that lands. */
-export function buildModelListedFilter(type: ConnectionType) {
+export function buildModelListedFilter(
+  type: ConnectionType,
+): ModelListedFilter {
   return { queryKey: buildModelListedKeyRoot(type) };
 }
 

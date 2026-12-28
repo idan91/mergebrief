@@ -18,6 +18,7 @@ import {
   reclassifySchema,
   reopenRisksSchema,
   setOutcomeSchema,
+  setSavedItemSchema,
   updateDraftSchema,
 } from "./schemas";
 import type { DemoSessionSpan } from "./types";
@@ -147,6 +148,25 @@ const SESSION_ROUTES: readonly SessionRoute[] = [
       answerJson({ outcome: call.store.setOutcome(call.span, outcome) }),
     ),
   ),
+  defineRoute(ProductQueryIds.READ_SAVED_ITEMS, (call) =>
+    answerJson({ items: call.store.readSavedItems(call.span) }),
+  ),
+  defineRoute(ProductActionIds.SET_SAVED_ITEM, (call) =>
+    answerParsed(call, setSavedItemSchema, (body) => {
+      const id = readParam(call, "id");
+      const item = call.store.setSavedItem(call.span, id, body);
+      return item === undefined
+        ? answerRefusal(ApiErrorCodes.NOT_FOUND)
+        : answerJson({ item });
+    }),
+  ),
+  defineRoute(ProductActionIds.CLEAR_SAVED_ITEM, (call) => {
+    const id = readParam(call, "id");
+    const version = call.store.clearSavedItem(call.span, id);
+    return version === undefined
+      ? answerRefusal(ApiErrorCodes.NOT_FOUND)
+      : answerJson({ version });
+  }),
 ];
 
 function readSpan(query: URLSearchParams): DemoSessionSpan | undefined {
