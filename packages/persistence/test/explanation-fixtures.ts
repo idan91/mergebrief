@@ -9,10 +9,19 @@ import { PrStates } from "types/pull-requests";
 import {
   createArtifactStore,
   type AppDatabase,
+  type ArtifactStore,
   createTenantRepository,
+  type PullRequestUpsertInput,
   type ScopeContext,
+  type TenantRepository,
 } from "../src";
+import type { BriefWriteInput } from "../src/stores/artifact-store/types";
+import type { HistoryTarget } from "../src/stores/explanation-history/types";
 import { createExplanationRequests } from "../src/stores/explanation-request";
+import type {
+  ExplanationRequestInput,
+  ExplanationRequests,
+} from "../src/stores/explanation-request/types";
 import { readRequestSources } from "../src/testing";
 
 import {
@@ -29,10 +38,20 @@ const headSha = GATE_HEAD_SHA;
 const body = '{"pr":{"title":"Request","description":"Keep rows"}}';
 const future = new Date("2099-01-01T00:00:00Z");
 
+export interface SeededExplanationRequest {
+  readonly request: ExplanationRequestInput;
+  readonly requests: ExplanationRequests;
+  readonly target: HistoryTarget;
+  readonly repo: TenantRepository;
+  readonly pr: PullRequestUpsertInput;
+  readonly store: ArtifactStore;
+  readonly artifact: BriefWriteInput;
+}
+
 export async function seedExplanationRequest(
   handle: AppDatabase,
   ctx: ScopeContext = GATE_CTX,
-) {
+): Promise<SeededExplanationRequest> {
   const repo = createTenantRepository(handle, ctx);
   const pr = {
     repoId: GATE_REPO_ID,

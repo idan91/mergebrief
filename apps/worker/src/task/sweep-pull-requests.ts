@@ -10,14 +10,15 @@ import {
 } from "persistence";
 import type { Logger } from "logging";
 import { readRetentionWindow } from "./retention-reading";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 export const SWEEP_PULL_REQUESTS_TASK = "sweep-pull-requests";
 
-/**
- * Daily, off the hour and away from the audit sweep's minute. No backfill: a
- * worker down for a week sweeps once on return, not seven times.
- */
-export const SWEEP_PULL_REQUESTS_CRONTAB = `47 3 * * * ${SWEEP_PULL_REQUESTS_TASK}`;
+/** Daily, off the hour and away from the audit sweep's minute. */
+export const SWEEP_PULL_REQUESTS_CRONTAB = buildScheduledJobCrontab(
+  "47 3 * * *",
+  SWEEP_PULL_REQUESTS_TASK,
+);
 
 export interface SweepPullRequestsTaskDeps {
   readonly handle: AppDatabase;

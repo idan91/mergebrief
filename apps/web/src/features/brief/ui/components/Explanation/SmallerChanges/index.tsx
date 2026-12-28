@@ -11,6 +11,8 @@ import styles from "./SmallerChanges.module.scss";
 export interface SmallerChangesProps {
   changes: readonly ExplanationSmallerChange[];
   terms?: TermUses | undefined;
+  /** The changes of one section, not of the whole answer. */
+  nested?: boolean | undefined;
   /** Whether the code was found. */
   onOpenCode: (change: ExplanationSmallerChange) => boolean;
 }
@@ -19,6 +21,7 @@ export interface SmallerChangesProps {
 export function SmallerChanges({
   changes,
   terms,
+  nested,
   onOpenCode,
 }: SmallerChangesProps) {
   const { t } = useTranslation();
@@ -26,11 +29,16 @@ export function SmallerChanges({
   const phone = useMobileViewport();
 
   return (
-    <section className={styles["changes"]} aria-labelledby={headingId}>
+    <section
+      className={styles["changes"]}
+      data-nested={nested || undefined}
+      aria-labelledby={headingId}
+    >
       <SectionHeading
         id={headingId}
         title={t("explanation.page.smaller")}
         count={changes.length}
+        nested={nested}
       />
       <ul>
         {changes.map((change) => (
