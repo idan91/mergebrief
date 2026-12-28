@@ -24,6 +24,8 @@ import styles from "./WaitCard.module.scss";
 export interface WaitCardProps {
   status: "pending" | "running";
   phase: string | undefined;
+  /** The brief opens once its high-level explanation is written. */
+  explainsEveryBrief?: boolean | undefined;
   /** Known span → the diff under the status; unknown (first brief) → the status alone. */
   span: Span | undefined;
   repoId: string;
@@ -54,6 +56,7 @@ export interface WaitCardProps {
 export function WaitCard({
   status,
   phase,
+  explainsEveryBrief,
   span,
   repoId,
   prNumber,
@@ -110,6 +113,7 @@ export function WaitCard({
         {stalled ? null : (
           <TrackBar
             barRef={barRef}
+            explainsEveryBrief={explainsEveryBrief}
             heading={heading}
             prRef={prRef}
             prTitle={prTitle}

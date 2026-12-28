@@ -162,6 +162,10 @@ export async function writeFreshBrief(
     ],
   };
 
+  if (inputs.opensInMs !== undefined) {
+    briefWrite.opensInMs = inputs.opensInMs;
+  }
+
   if (repoConfig !== undefined) {
     // Fired attributes come from the PERSISTED chunks, the stitched
     // artifact, not the model's raw take, which disagrees on

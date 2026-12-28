@@ -123,6 +123,30 @@ const flaglessBrief: Brief = {
   chunks: briefFixture.chunks.map((chunk) => ({ ...chunk, riskSurface: [] })),
 };
 
+/** The intent check has one line to raise in Mark ready. */
+const briefWithGaps: Brief = {
+  ...briefFixture,
+  intentCheck: {
+    ticketUrls: ["https://tracker.example/T-1"],
+    ticketTitles: [],
+    specificity: "precise",
+    scopeNote: "",
+    accomplished: [],
+    statedButMissing: [
+      {
+        intent: "add the docs",
+        quote: "document it",
+        sourceUrl: "https://tracker.example/T-1",
+        groupIds: [],
+        acknowledged: false,
+      },
+    ],
+    doneButUnstated: [],
+    deviations: [],
+    maskedFixes: [],
+  },
+};
+
 /** Every render reads the session the drafts were seeded into. */
 async function renderBriefView(
   ownDraft: OwnDraftPlan | undefined,
@@ -334,28 +358,6 @@ describe("own-draft Brief view", () => {
     vi.useFakeTimers();
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    const briefWithGaps: Brief = {
-      ...briefFixture,
-      intentCheck: {
-        ticketUrls: ["https://tracker.example/T-1"],
-        ticketTitles: [],
-        specificity: "precise",
-        scopeNote: "",
-        accomplished: [],
-        statedButMissing: [
-          {
-            intent: "add the docs",
-            quote: "document it",
-            sourceUrl: "https://tracker.example/T-1",
-            groupIds: [],
-            acknowledged: false,
-          },
-        ],
-        doneButUnstated: [],
-        deviations: [],
-        maskedFixes: [],
-      },
-    };
     await renderBriefView({ markReady: vi.fn() }, briefWithGaps);
     fireEvent.click(
       screen.getByRole("button", { name: "Mark ready for review" }),
@@ -379,6 +381,47 @@ describe("own-draft Brief view", () => {
     expect(barToggle).toHaveProperty("ariaExpanded", "true");
     expect(scrollIntoView).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it("mark-ready gate: the intent line leaves Changes only", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    const comparisonPlan = {
+      previousBrief: {
+        marks: {
+          queryKey: ["test-intent-marks"],
+          queryFn: () =>
+            Promise.resolve({
+              baselineSha: "prev1234",
+              headSha: briefFixture.pr.sha,
+              baselineLabel: "previous-brief" as const,
+              baselineIndex: 1,
+              files: [],
+            }),
+        },
+      },
+    };
+    const view = await mountBriefView({
+      brief: briefWithGaps,
+      ownDraft: { markReady: vi.fn() },
+      comparisonPlan,
+      searchParams: { view: "changes", compare: "previous-brief" },
+      exitChangesScope: () =>
+        view.rerender({
+          searchParams: { view: "full", compare: "previous-brief" },
+        }),
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark ready for review" }),
+    );
+    fireEvent.click(screen.getByText("1 stated ask not found in the diff"));
+
+    const barToggle = await screen.findByRole("button", {
+      name: /intent check/i,
+    });
+    await waitFor(() =>
+      expect(barToggle.getAttribute("aria-expanded")).toBe("true"),
+    );
   });
 
   it("mark-ready gate: the tension line excludes acknowledged deviations", async () => {

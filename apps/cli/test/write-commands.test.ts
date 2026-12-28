@@ -21,7 +21,6 @@ import { seedGrant, type PgliteHarness } from "persistence/testing";
 import { PrStates, ReviewOutcomes, AccessLevels } from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ExitCodes } from "../src/exit";
-import { buildSubmitPayload } from "../src/commands/write/run";
 import { KEY_REF, startCliApiHarness, type CliApiHarness } from "./harness/api";
 import { BASE_URL, FIXTURE_BODY_VERSION } from "./harness/consts";
 import { STUB_INSTALLATION_ID } from "./harness/github-stub";
@@ -42,7 +41,7 @@ const COMMIT = "c".repeat(40);
 const BASE = "d".repeat(40);
 const SPAN = ["--base", BASE, "--head", COMMIT];
 const PULL_PATH = `/api/repos/${OFFLINE_REPO_ID}/pulls/7`;
-const SUBMIT_PATH = `${PULL_PATH}/review?base=${BASE}&head=${COMMIT}`;
+const SUBMIT_PATH = `${PULL_PATH}/review/confirm?base=${BASE}&head=${COMMIT}`;
 const REPLY_PATH = `${PULL_PATH}/comments/12345/replies`;
 const SUBMIT_RECEIPT = JSON.stringify({
   reviewId: 987001,
@@ -76,27 +75,6 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-describe("buildSubmitPayload plumbing", () => {
-  it("-F payload passes through untouched", () => {
-    const payload = { outcome: "comment", body: "looks fine" };
-    expect(buildSubmitPayload({ payload })).toBe(payload);
-  });
-
-  it("flags build the outcome and body; the comments are the server's", () => {
-    expect(buildSubmitPayload({ outcome: "approve", body: "lgtm" })).toEqual({
-      outcome: "approve",
-      body: "lgtm",
-    });
-    expect(buildSubmitPayload({})).toEqual({ outcome: "comment" });
-  });
-
-  it("-F and flags are mutually exclusive rather than silently merged", () => {
-    expect(() =>
-      buildSubmitPayload({ payload: { outcome: "comment" }, body: "x" }),
-    ).toThrowError(/mutually exclusive/);
-  });
-});
-
 describe("write commands over the real api app", () => {
   let world: CliApiHarness;
   let harness: PgliteHarness;
@@ -127,6 +105,19 @@ describe("write commands over the real api app", () => {
           id: REPO_A,
           full_name: "octo/hello",
           private: true,
+        });
+      }
+      if (/\/repos\/[^/]+\/[^/]+\/pulls\/\d+$/.test(url)) {
+        return jsonResponse({
+          base: {
+            sha: BASE,
+            repo: { id: REPO_A, full_name: "octo/hello", private: true },
+          },
+          head: { sha: COMMIT, ref: "branch", repo: null },
+          state: "open",
+          labels: [],
+          user: { login: "author" },
+          closed_at: null,
         });
       }
       if (/\/repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews$/.test(url)) {
@@ -265,10 +256,21 @@ describe("write commands over the real api app", () => {
     await seedPr();
     await login();
     const payload = JSON.stringify({ outcome: "comment", body: "looks fine" });
-    const result = await run(
-      ["submit", "7", "-F", "-", ...SPAN, "--json"],
+    const preview = await run(
+      ["submit", "7", "--preview", "-F", "-", ...SPAN, "--json"],
       payload,
     );
+    expect(preview.code).toBe(ExitCodes.OK);
+    const { previewId, body } = JSON.parse(preview.out);
+    expect(body).toContain("Submitted with MergeBrief");
+    const result = await run([
+      "submit",
+      "7",
+      "--confirm",
+      previewId,
+      ...SPAN,
+      "--json",
+    ]);
     expect(result.err).toEqual([]);
     expect(result.code).toBe(ExitCodes.OK);
     expect(JSON.parse(result.out)).toEqual({
@@ -314,19 +316,200 @@ describe("write relays over a scripted api", () => {
     expectRelayedRequest(result, regenerate, undefined);
   });
 
+  const preview = {
+    method: "POST",
+    path: `${PULL_PATH}/review/preview?base=${BASE}&head=${COMMIT}`,
+    body: '{"previewId":"private","body":"exact preview"}',
+  };
+  it.each([
+    [],
+    ["--preview", "--confirm", "id"],
+    ["--confirm", "id", "--body", "x"],
+    ["--confirm", "id", "--include-receipt"],
+    ["--confirm", "id", "-F", "-"],
+    ["--confirm", "  "],
+    ["--confirm", "953c672a"],
+    ["--preview", "-F", "-", "--include-receipt"],
+    ["--preview", "-F", "-", "--body", "extra"],
+  ])("refuses conflicting or missing submit mode %j", async (...flags) => {
+    const result = await runCliOffline(["submit", "7", ...flags, ...SPAN], {
+      stdin: '{"outcome":"approve"}',
+    });
+    expect(result.code).toBe(ExitCodes.USAGE);
+    expect(result.requests).toEqual([]);
+  });
+
+  it.each([
+    '{"previewId":"not-a-preview-request"}',
+    '{"outcome":"approve","includeReceipt":"true"}',
+    '{"outcome":"comment","comments":[]}',
+  ])("rejects invalid preview JSON before transport %s", async (stdin) => {
+    const result = await runCliOffline(
+      ["submit", "7", "--preview", "-F", "-", ...SPAN],
+      { stdin },
+    );
+    expectRefusedBeforeRequest(result, "preview payload");
+  });
+
+  it("checks one uncertain attempt without sending another review", async () => {
+    const id = "953c672a-8db2-477e-aaa8-defbc1b5db82";
+    const status = {
+      method: "GET",
+      path: `${PULL_PATH}/review/attempts/${id}?base=${BASE}&head=${COMMIT}`,
+      body: '{"confirmed":false,"deliveryUncertain":true,"requiresNewPreview":false}',
+    };
+    const result = await runCliOffline(
+      ["reviews", "7", "--attempt", id, ...SPAN, "--json"],
+      {
+        routes: [OFFLINE_REPOS_ROUTE, status],
+      },
+    );
+    expect(result.code).toBe(ExitCodes.OK);
+    expect(result.out).toBe(status.body);
+    expectRelayedRequest(result, status, undefined);
+  });
+
+  it("reads shared reviews for a named revision verbatim", async () => {
+    const history = {
+      method: "GET",
+      path: `${PULL_PATH}/reviews/shared?base=${BASE}&head=${COMMIT}`,
+      body: '{"reviews":[{"reviewId":19,"body":"published"}]}',
+    };
+    const result = await runCliOffline(["reviews", "7", ...SPAN, "--json"], {
+      routes: [OFFLINE_REPOS_ROUTE, history],
+    });
+    expect(result.code).toBe(ExitCodes.OK);
+    expect(result.out).toBe(history.body);
+    expectRelayedRequest(result, history, undefined);
+  });
+  it("previews reviewer words with counts only by explicit choice", async () => {
+    const result = await runCliOffline(
+      [
+        "submit",
+        "7",
+        "--preview",
+        "--include-receipt",
+        "--body",
+        "ok",
+        ...SPAN,
+        "--json",
+      ],
+      { routes: [OFFLINE_REPOS_ROUTE, preview] },
+    );
+    expect(result.code).toBe(ExitCodes.OK);
+    expect(result.out).toBe(preview.body);
+    expectRelayedRequest(
+      result,
+      preview,
+      '{"outcome":"comment","body":"ok","includeReceipt":true}',
+    );
+  });
+
   it("submit -F <file> reads the payload from disk", async () => {
     const payload = JSON.stringify({ outcome: "comment", body: "ok" });
     const result = await runCliOffline(
-      ["submit", "7", "-F", "/payloads/review.json", ...SPAN, "--json"],
+      [
+        "submit",
+        "7",
+        "--preview",
+        "-F",
+        "/payloads/review.json",
+        ...SPAN,
+        "--json",
+      ],
       {
-        routes: [OFFLINE_REPOS_ROUTE, submit],
+        routes: [OFFLINE_REPOS_ROUTE, preview],
         files: { "/payloads/review.json": payload },
       },
     );
     expect(result.err).toEqual([]);
     expect(result.code).toBe(ExitCodes.OK);
-    expect(result.out).toBe(SUBMIT_RECEIPT);
-    expectRelayedRequest(result, submit, payload);
+    expect(result.out).toBe(preview.body);
+    expectRelayedRequest(result, preview, payload);
+  });
+
+  const LOST_ID = "953c672a-8db2-477e-aaa8-defbc1b5db82";
+  const PREVIEW_ARGS = ["submit", "7", "--preview", "--body", "ok", ...SPAN];
+  const CONFIRM_ARGS = ["submit", "7", "--confirm", LOST_ID, ...SPAN];
+  const PLAIN = '{"outcome":"comment","body":"ok"}';
+  const NAMES_LOST = JSON.stringify({
+    outcome: "comment",
+    body: "ok",
+    unconfirmedPreviewId: LOST_ID,
+  });
+
+  it("says a lost review got through before it previews another", async () => {
+    const routes = [OFFLINE_REPOS_ROUTE, preview];
+    const lost = await runCliOffline(CONFIRM_ARGS, { routes });
+    expect(lost.code).toBe(ExitCodes.GENERIC);
+    const { cacheDir } = lost;
+
+    const delivered = {
+      ...preview,
+      status: 409,
+      body: '{"error":"delivered","code":"review-already-delivered"}',
+    };
+    const warned = await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, delivered],
+      cacheDir,
+    });
+    expect(warned.code).toBe(ExitCodes.SERVER_REJECTED);
+    expect(warned.err[0]).toContain("did reach github");
+    expect(warned.requests.at(-1)?.body).toBe(NAMES_LOST);
+
+    const next = await runCliOffline(PREVIEW_ARGS, { routes, cacheDir });
+    expect(next.code).toBe(ExitCodes.OK);
+    expect(next.requests.at(-1)?.body).toBe(PLAIN);
+  });
+
+  it("keeps naming a lost review until a preview settles it", async () => {
+    const down = { ...preview, status: 502, body: "{}" };
+    const { cacheDir } = await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE],
+    });
+    await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, { ...submit, status: 429, body: "{}" }],
+      cacheDir,
+    });
+    await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, down],
+      cacheDir,
+    });
+    const routes = [OFFLINE_REPOS_ROUTE, preview];
+    const named = await runCliOffline(PREVIEW_ARGS, { routes, cacheDir });
+    expect(named.requests.at(-1)?.body).toBe(NAMES_LOST);
+    const next = await runCliOffline(PREVIEW_ARGS, { routes, cacheDir });
+    expect(next.requests.at(-1)?.body).toBe(PLAIN);
+  });
+
+  it("keeps a lost review when another preview is refused", async () => {
+    const { cacheDir } = await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE],
+    });
+    const other = LOST_ID.replace("953c", "853c");
+    await runCliOffline(["submit", "7", "--confirm", other, ...SPAN], {
+      routes: [OFFLINE_REPOS_ROUTE, { ...submit, status: 409, body: "{}" }],
+      cacheDir,
+    });
+    const next = await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, preview],
+      cacheDir,
+    });
+    expect(next.requests.at(-1)?.body).toBe(NAMES_LOST);
+  });
+
+  it.each([
+    ["confirmed", submit],
+    ["refused", { ...submit, status: 409, body: "{}" }],
+  ])("names no earlier review once GitHub's answer is %s", async (_n, sent) => {
+    const { cacheDir } = await runCliOffline(CONFIRM_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, sent],
+    });
+    const next = await runCliOffline(PREVIEW_ARGS, {
+      routes: [OFFLINE_REPOS_ROUTE, preview],
+      cacheDir,
+    });
+    expect(next.requests.at(-1)?.body).toBe(PLAIN);
   });
 
   it("submit warns on stderr how many of the comments were folded", async () => {
@@ -338,21 +521,27 @@ describe("write relays over a scripted api", () => {
     });
     const foldedSubmit = { ...submit, body: receipt };
     const result = await runCliOffline(
-      ["submit", "7", "--outcome", "comment", ...SPAN, "--json"],
+      ["submit", "7", "--confirm", LOST_ID, ...SPAN, "--json"],
       { routes: [OFFLINE_REPOS_ROUTE, foldedSubmit] },
     );
     expect(result.code).toBe(ExitCodes.OK);
     expect(result.out).toBe(receipt);
+    expectRelayedRequest(
+      result,
+      foldedSubmit,
+      JSON.stringify({ previewId: LOST_ID }),
+    );
     expect(result.err).toEqual([
       "WARNING: 1 of 3 comments were folded into the review body because GitHub rejected their anchors",
     ]);
   });
 
-  it("submit with convenience flags posts a comment-less review", async () => {
+  it("submit with convenience flags previews a comment-less review", async () => {
     const result = await runCliOffline(
       [
         "submit",
         "7",
+        "--preview",
         "--outcome",
         "approve",
         "--body",
@@ -360,14 +549,14 @@ describe("write relays over a scripted api", () => {
         ...SPAN,
         "--json",
       ],
-      { routes: [OFFLINE_REPOS_ROUTE, submit] },
+      { routes: [OFFLINE_REPOS_ROUTE, preview] },
     );
     expect(result.err).toEqual([]);
     expect(result.code).toBe(ExitCodes.OK);
-    expect(result.out).toBe(SUBMIT_RECEIPT);
+    expect(result.out).toBe(preview.body);
     expectRelayedRequest(
       result,
-      submit,
+      preview,
       JSON.stringify({ outcome: "approve", body: "lgtm" }),
     );
   });

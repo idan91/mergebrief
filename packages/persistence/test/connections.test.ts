@@ -841,7 +841,7 @@ describe("queueing a saved secret's check", () => {
     const harness = await createPgliteHarness();
     onTestFinished(() => harness.close());
     await harness.raw(
-      "drop function graphile_worker.add_job(text, json, text, timestamptz, int, text)",
+      "drop function graphile_worker.add_job(text, json, text, timestamptz, int, text, int)",
     );
     return createConnectionStore(harness.handle);
   }

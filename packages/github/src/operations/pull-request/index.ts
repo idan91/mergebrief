@@ -11,10 +11,12 @@ import {
 } from "../../errors";
 import { repoIdSchema } from "../../ids";
 import { GitHubAccountTypes } from "../../types";
+import { runWithinDeadline } from "../deadline";
 import { isPrivateRepository } from "../repo-visibility";
 
 import {
   compareMergeBaseSchema,
+  gitHubRepoOwnerSchema,
   gitHubRepoSchema,
   openPullRequestListSchema,
   type OpenPullRequestRow,
@@ -44,13 +46,20 @@ export type {
 export async function fetchPullRequest(
   octokit: Octokit,
   ref: PullRequestRef,
+  signal?: AbortSignal,
 ): Promise<Result<PullRequestInfo, GitHubApiError>> {
   try {
-    const response = await octokit.rest.pulls.get({
-      owner: ref.owner,
-      repo: ref.repo,
-      pull_number: ref.prNumber,
-    });
+    const read = () =>
+      octokit.rest.pulls.get({
+        owner: ref.owner,
+        repo: ref.repo,
+        request: signal ? { signal, retries: 0 } : {},
+        pull_number: ref.prNumber,
+      });
+    // Time out the transport only. A 401 may start a separate credential renewal.
+    const response = signal
+      ? await runWithinDeadline(read, signal)
+      : await read();
     const data = response.data;
     const repoId = repoIdSchema.safeParse(data.base.repo.id);
     if (!repoId.success) {
@@ -86,6 +95,10 @@ export async function fetchPullRequest(
     };
     if (typeof data.base.ref === "string" && data.base.ref !== "") {
       info.baseRef = data.base.ref;
+    }
+    const repoOwnerId = readRepoOwnerId(data.base.repo);
+    if (repoOwnerId !== undefined) {
+      info.repoOwnerId = repoOwnerId;
     }
     const baseRepo = readRepoIdentity(data.base.repo);
     if (baseRepo !== undefined) {
@@ -177,6 +190,11 @@ function readRepoIdentity(repo: unknown): RepoIdentity | undefined {
     return undefined;
   }
   return { owner: parsed.data.owner.login, repo: parsed.data.name };
+}
+
+function readRepoOwnerId(repo: unknown): bigint | undefined {
+  const parsed = gitHubRepoOwnerSchema.safeParse(repo);
+  return parsed.success ? BigInt(parsed.data.owner.id) : undefined;
 }
 
 function mapListedPullRequest(
@@ -328,6 +346,7 @@ export async function fetchMergeBase(
       owner: ref.owner,
       repo: ref.repo,
       basehead: `${ref.base}...${ref.head}`,
+      request: ref.signal ? { signal: ref.signal, retries: 0 } : {},
       per_page: 1,
     });
     body = response.data;

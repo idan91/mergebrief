@@ -5,7 +5,7 @@ import type {
   TrackerSavedResponse,
   TrackersView,
 } from "contract";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects, TrackerEntryRules, type TicketTracker } from "types";
 
@@ -29,7 +29,12 @@ import {
   TRACKER_KINDS,
   TRACKER_SAVE_COPY,
 } from "../consts";
-import { TrackerFormModes, type OpenTrackerForm } from "../types";
+import {
+  TrackerFormModes,
+  type OpenTrackerForm,
+  type TrackerRowView,
+  type TrackerKindCopy,
+} from "../types";
 import {
   clashesWithList,
   describeTrackerLabel,
@@ -74,6 +79,67 @@ function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.code === ApiErrorCodes.NOT_FOUND;
 }
 
+/** One stored tracker with what its line and its form need. */
+export interface TrackerEntryRow {
+  readonly entry: TrackerEntryView;
+  readonly row: TrackerRowView;
+  readonly editing: boolean;
+  readonly removing: boolean;
+  readonly formId: string;
+  readonly formLabel: string;
+  readonly editControl: string;
+}
+
+/** A tracker kind with its stored entries and its add control. */
+export interface TrackerKindEntries extends TrackerKindCopy {
+  readonly rows: readonly TrackerEntryRow[];
+  /** The kind takes another tracker: Notion always, Jira and GitHub Issues until the list holds theirs. */
+  readonly addable: boolean;
+  readonly adding: boolean;
+  readonly addControl: string;
+  readonly addFormId: string;
+  readonly addFormLabel: string;
+}
+
+export interface TrackerEntries {
+  readonly kinds: readonly TrackerKindEntries[];
+  /** The list has been read: an unread list says nothing about what is set up. */
+  readonly read: boolean;
+  readonly loading: boolean;
+  readonly failed: boolean;
+  readonly retrying: boolean;
+  readonly retry: () => void;
+  /** The file turns siblingRepos on, but no GitHub tracker is stored for it to widen. */
+  readonly siblingReposIdle: boolean;
+  readonly full: boolean;
+  readonly fullHintId: string;
+  readonly fullHint: string;
+  readonly busy: boolean;
+  readonly sending: boolean;
+  readonly problem: ListNotice | undefined;
+  /** A refusal that outlives its row or form: a removal's, or a change to a tracker that is gone. */
+  readonly listProblem: ListNotice | undefined;
+  readonly listProblemLine: RefObject<HTMLParagraphElement | null>;
+  readonly savedLine: string;
+  readonly registerControl: (
+    name: string,
+    control: HTMLButtonElement | null,
+  ) => void;
+  readonly toggleEdit: (entryId: string, opener: HTMLElement) => void;
+  readonly toggleAdd: (kind: TicketTracker, opener: HTMLElement) => void;
+  readonly cancel: () => void;
+  readonly save: (
+    tracker: TrackerForm,
+    opener: HTMLElement | undefined,
+    guardId: string,
+  ) => void;
+  readonly askRemove: (entry: TrackerEntryView, opener: HTMLElement) => void;
+  readonly keepRemoval: () => void;
+  readonly confirmRemoval: () => void;
+  /** The removal waiting on its confirmation. */
+  readonly removalAsk: RemovalAsk | undefined;
+}
+
 /**
  * The instance's trackers, by kind: one form open at a time, each save through
  * the panel's one save at the revision read. An add or a change widens what
@@ -87,7 +153,7 @@ export function useTrackerEntries({
   siblingRepos,
   saver,
   shown,
-}: TrackerEntriesOptions) {
+}: TrackerEntriesOptions): TrackerEntries {
   const { t } = useTranslation();
   const formIdBase = useId();
   const fullHintId = `${formIdBase}-full`;
@@ -380,7 +446,6 @@ export function useTrackerEntries({
           editControl: nameEditControl(entry.id),
         };
       }),
-    /** The kind takes another tracker: Notion always, Jira and GitHub Issues until the list holds theirs. */
     addable: view !== undefined && !takenKinds.has(copy.kind),
     adding: addingKind === copy.kind,
     addControl: nameAddControl(copy.kind),
@@ -390,7 +455,6 @@ export function useTrackerEntries({
 
   return {
     kinds,
-    /** The list has been read: an unread list says nothing about what is set up. */
     read: view !== undefined,
     loading: shown && view === undefined && !failed,
     failed,
@@ -398,7 +462,6 @@ export function useTrackerEntries({
     retry: () => {
       void read.refetch();
     },
-    /** The file turns siblingRepos on, but no GitHub tracker is stored for it to widen. */
     siblingReposIdle:
       view?.siblingRepos === false && isSiblingReposOnInFile(siblingRepos),
     full,
@@ -409,7 +472,6 @@ export function useTrackerEntries({
     busy: saver.busy,
     sending,
     problem,
-    /** A refusal that outlives its row or form: a removal's, or a change to a tracker that is gone. */
     listProblem: listProblem ?? (editedGone ? TRACKER_GONE : undefined),
     listProblemLine,
     savedLine,
@@ -421,10 +483,8 @@ export function useTrackerEntries({
     askRemove,
     keepRemoval,
     confirmRemoval,
-    /** The removal waiting on its confirmation. */
     removalAsk: asked?.ask,
   };
 }
 
 /** The trackers as the Connections list draws them under each tracker service's row. */
-export type TrackerEntries = ReturnType<typeof useTrackerEntries>;

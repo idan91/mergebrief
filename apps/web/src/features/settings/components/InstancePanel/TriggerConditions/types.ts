@@ -1,4 +1,8 @@
-import type { CiSetting, SizeBounds } from "generators/trigger-conditions";
+import type {
+  CiSetting,
+  NameListSetting,
+  SizeBounds,
+} from "generators/trigger-conditions";
 import type {
   BotVerdict,
   ReviewBot,
@@ -48,7 +52,7 @@ export interface ConditionValues {
   /** Size fields' text as typed; text that is not a whole number leaves its bound as it was and faults the row. */
   readonly sizeText: Readonly<Partial<Record<SizeFieldKey, string>>>;
   readonly bots: Readonly<Partial<Record<ReviewBot, BotVerdict>>>;
-  readonly names: Readonly<Record<NameListKind, readonly string[]>>;
+  readonly names: Readonly<Record<NameListKind, NameListSetting>>;
 }
 
 /** The block as the page edits it. */

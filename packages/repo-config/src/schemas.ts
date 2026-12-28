@@ -3,6 +3,7 @@
 // path, never silently no-op. Byte-size caps are enforced OUTSIDE Zod (see
 // validate.ts); these schemas own STRUCTURAL validity only.
 
+import { FLOOR_ATTRIBUTES } from "brief-core/types";
 import { z } from "zod/v4";
 import {
   parseRepoTriggerConditions,
@@ -17,7 +18,6 @@ import {
   ATTRIBUTE_NAME_MAX_CHARS,
   ATTRIBUTE_NAME_PATTERN,
   CRITERIA_MAX_CHARS,
-  FLOOR_ATTRIBUTES,
   IMPLICATION_MAX_CHARS,
   MAX_CUSTOM_ATTRIBUTES,
   MAX_TRUSTED_BOTS,

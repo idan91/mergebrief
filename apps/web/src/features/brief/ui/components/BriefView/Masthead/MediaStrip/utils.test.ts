@@ -174,7 +174,7 @@ describe("describeStripCounts", () => {
     );
 
     expect(describeStripCounts(t, entries, "en")).toBe(
-      "2 images, 1 video, 1 diagram from the description",
+      "2 images, 1 video, 1 diagram",
     );
   });
 
@@ -185,9 +185,7 @@ describe("describeStripCounts", () => {
       undefined,
     );
 
-    expect(describeStripCounts(t, entries, "en")).toBe(
-      "1 image from the description",
-    );
+    expect(describeStripCounts(t, entries, "en")).toBe("1 image");
   });
 });
 

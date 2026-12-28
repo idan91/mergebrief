@@ -9,13 +9,16 @@ export interface ConfirmationReadOptions {
 /** Reject once the deadline passes, whether or not the read honoured the signal. */
 export async function runWithinDeadline<Value>(
   read: (signal: AbortSignal) => Promise<Value>,
-  timeoutMs: number,
+  limit: number | AbortSignal,
 ): Promise<Value> {
-  const signal = AbortSignal.timeout(timeoutMs);
-  const deadline = new Promise<never>((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-    });
-  });
-  return Promise.race([read(signal), deadline]);
+  const signal = typeof limit === "number" ? AbortSignal.timeout(limit) : limit;
+  signal.throwIfAborted();
+  const deadline = Promise.withResolvers<never>();
+  const abort = () => deadline.reject(signal.reason);
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    return await Promise.race([read(signal), deadline.promise]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
 }

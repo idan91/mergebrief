@@ -111,6 +111,7 @@ operators: # example; no default
 # of `any:` is enough. A push that misses one is held and spends nothing
 # until it passes. A repo's own `.mergebrief/settings.yaml` block merges over
 # this one per kind, and only that file sets `paths`.
+# `labels`, `titleKeywords` and `baseBranches` also take `{ include, exclude }`.
 # docs/self-host/configuration.md#triggerconditions
 # triggerConditions:
 #   readyForReview: on # example; no default
