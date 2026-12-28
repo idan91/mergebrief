@@ -29,7 +29,7 @@ export interface ParsedJoinReply extends ParsedExplanationOpening {
   readonly sections: readonly ParsedJoinSection[];
 }
 
-export interface JoinInput extends Pick<ExplanationAnswer, "type"> {
+export interface ExplanationJoinInput extends Pick<ExplanationAnswer, "type"> {
   readonly reply: string;
   /** The checked answers of the parts, in reading order. */
   readonly answers: readonly ExplanationAnswer[];

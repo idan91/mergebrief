@@ -14,7 +14,7 @@ import { listPoints } from "./points";
 import { JoinReplySchema } from "./schemas";
 import type {
   ExplanationPoint,
-  JoinInput,
+  ExplanationJoinInput,
   ParsedJoinReply,
   ParsedJoinSection,
 } from "./types";
@@ -114,7 +114,7 @@ export function joinExplanationParts({
   explained,
   missing,
   type,
-}: JoinInput): Result<ExplanationAnswer, AnswerFailure> {
+}: ExplanationJoinInput): Result<ExplanationAnswer, AnswerFailure> {
   const parsed = parseJoinReply(reply);
   if (!parsed.ok) {
     return parsed;
