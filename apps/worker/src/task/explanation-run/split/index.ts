@@ -63,11 +63,16 @@ function openCalls(
     deps,
   );
 
-  async function sendInTime(packet: string, until: number, isRetry: boolean) {
+  async function checkBeforeSending() {
     const ready = await waitForAccess();
     const access = ready && (await readAccess());
     const allowed = access && (await waitForAccess());
-    if (!allowed) {
+    return allowed ? access : undefined;
+  }
+
+  async function sendInTime(packet: string, until: number, isRetry: boolean) {
+    const access = await checkBeforeSending();
+    if (!access) {
       return { ok: false, error: HELD_BACK } as const;
     }
 
@@ -77,7 +82,12 @@ function openCalls(
       return { ok: false, error: TOO_LATE } as const;
     }
     const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
-    return send({ ...request, packet, timeoutMs });
+    async function canResend() {
+      const fresh = await checkBeforeSending();
+      const allowed = fresh && (!isRetry || fresh.current);
+      return Boolean(allowed) && hasTime(until);
+    }
+    return send({ ...request, packet, timeoutMs }, canResend);
   }
 
   function releaseRetry() {

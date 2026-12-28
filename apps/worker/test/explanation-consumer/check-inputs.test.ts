@@ -13,7 +13,7 @@ async function answerCount(): Promise<Response> {
 
 it("counts every request within the time they share", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(answerCount);
-  const limits = { atOnce: 1, maxMs: 5_000 };
+  const limits = { atOnce: 1, maxMs: 5_000, canCount: async () => true };
   const checked = await checkInputs(
     packets,
     count,
@@ -28,7 +28,7 @@ it("stops counting once the shared time is up", async () => {
   const hang = () => new Promise<Response>(() => undefined);
   const fetch = vi.fn<typeof globalThis.fetch>(hang);
   fetch.mockImplementationOnce(answerCount);
-  const limits = { atOnce: 1, maxMs: 300 };
+  const limits = { atOnce: 1, maxMs: 300, canCount: async () => true };
   const checked = await checkInputs(
     packets,
     { ...count, timeoutMs: 5_000 },
@@ -37,4 +37,18 @@ it("stops counting once the shared time is up", async () => {
   );
   expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("stops before sending another part for counting when access ends", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(answerCount);
+  const canCount = async () => fetch.mock.calls.length === 0;
+  const limits = { atOnce: 1, maxMs: 5_000, canCount };
+  const checked = await checkInputs(
+    packets,
+    count,
+    { connection, fetch },
+    limits,
+  );
+  expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
+  expect(fetch).toHaveBeenCalledOnce();
 });

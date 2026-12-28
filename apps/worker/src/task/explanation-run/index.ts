@@ -273,11 +273,17 @@ async function openDelivery(
   const secrets = [...connection.secrets, ...keySecrets];
   const isOutputSafe = (text: string) =>
     findOutputSecret(text, secrets) === undefined;
-  const send: ExplanationSend = (request) =>
-    sendExplanationAttempt(request, {
-      connection,
-      fetch: deps.fetch,
-      isOutputSafe,
-    });
+  const send: ExplanationSend = (request, canResend) => {
+    let sent = false;
+    const fetch: typeof deps.fetch = async (address, init) => {
+      if (sent && canResend && !(await canResend())) {
+        throw new Error("Explanation access lost");
+      }
+      init?.signal?.throwIfAborted();
+      sent = true;
+      return deps.fetch(address, init);
+    };
+    return sendExplanationAttempt(request, { connection, fetch, isOutputSafe });
+  };
   return { secrets, send };
 }

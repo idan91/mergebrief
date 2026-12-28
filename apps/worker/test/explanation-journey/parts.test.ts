@@ -277,3 +277,31 @@ it.skipIf(!url)(
   },
   TIMEOUT_MS,
 );
+
+it.skipIf(!url)(
+  "charges nothing when counting uses up the time for the whole explanation",
+  async () => {
+    const { fetch, request, drain, countCharges } = await openLargeJourney();
+    const now = Date.now;
+    fetch.mockImplementation(async (address) => {
+      if (address === COUNT_URL) {
+        vi.spyOn(Date, "now").mockImplementation(
+          () => now() + SPLIT_EXPLANATION_TIMEOUT_MS,
+        );
+        return makeCount(700);
+      }
+      return makeResponse();
+    });
+    await request();
+    try {
+      await drain();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await countCharges()).toBe(0);
+    expect(fetch.mock.calls.every(([address]) => address === COUNT_URL)).toBe(
+      true,
+    );
+  },
+  TIMEOUT_MS,
+);

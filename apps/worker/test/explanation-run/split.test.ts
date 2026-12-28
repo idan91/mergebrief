@@ -749,3 +749,17 @@ it("names what one call could not show", async () => {
     answer: { unexplained: ["Icons"] },
   });
 });
+
+it("checks access before sending a part again without reasoning", async () => {
+  const { deps, asked } = openSplit(2, {
+    1: [
+      async () => {
+        deps.checkAccess.mockResolvedValue(denied);
+        return new Response("reasoning.effort", { status: 400 });
+      },
+    ],
+  });
+  deps.readConcurrency.mockResolvedValue(1);
+  await runExplanation(ID, deps);
+  expect(asked).toEqual([1]);
+});

@@ -103,6 +103,7 @@ export type ExplanationStop = ValueOf<typeof ExplanationStops>;
 
 export type ExplanationSend = (
   request: Parameters<typeof sendExplanationAttempt>[0],
+  canResend?: () => Promise<boolean>,
 ) => ReturnType<typeof sendExplanationAttempt>;
 
 type Transport = Parameters<typeof sendExplanationAttempt>[1];

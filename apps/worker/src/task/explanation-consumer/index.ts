@@ -380,11 +380,27 @@ function bindAttempt(
           timeoutMs,
           route: wire,
         };
+        const remaining = (deadline ?? Infinity) - Date.now();
+        if (remaining <= 0) {
+          return refuse(SendRefusals.CANCELLED);
+        }
         const measured = await checkInputs(
           packets,
           signal ? { ...count, signal } : count,
           { connection: opened.value, fetch: options.fetch },
-          { atOnce: await readConcurrency(handle), maxMs: MAX_COUNTING_MS },
+          {
+            atOnce: await readConcurrency(handle),
+            maxMs: Math.min(MAX_COUNTING_MS, remaining),
+            async canCount() {
+              if (packets.length === 1) {
+                return true;
+              }
+              const access = await checkAccess();
+              const current = access.ok && access.value.current;
+              const inTime = Date.now() < (deadline ?? Infinity);
+              return current && inTime;
+            },
+          },
         );
         if (measured === ExplanationInputChecks.TOO_LARGE) {
           return refuse(SendRefusals.INPUT_LIMIT);
@@ -401,7 +417,8 @@ function bindAttempt(
       if (!access.ok) {
         return access;
       }
-      if (!access.value.current || signal?.aborted) {
+      const expired = Date.now() >= (deadline ?? Infinity);
+      if (!access.value.current || signal?.aborted || expired) {
         return refuse(SendRefusals.CHANGED);
       }
       verifyInstallation = verifyInstallation && packets.length > 1;
@@ -501,10 +518,17 @@ export function createExplanationConsumer(
   options: ConsumerOptions,
 ): ConsumeExplanation {
   return async (id, signal, deadline) => {
+    const started = Date.now();
     const request = await readExplanationJob(options.handle, id);
-    if (request) {
-      const deps = bindAttempt(options, request, signal, deadline);
-      await runExplanation(String(id), deps);
+    if (!request) {
+      return;
     }
+    const { parts = 1, timeoutMs } = request.inputs;
+    const until =
+      parts > 1
+        ? Math.min(started + timeoutMs, deadline ?? Infinity)
+        : deadline;
+    const deps = bindAttempt(options, request, signal, until);
+    await runExplanation(String(id), deps);
   };
 }
