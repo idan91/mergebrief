@@ -6,4 +6,6 @@ export const SplitShares = {
   FINISH: 0.05,
   /** With less than this left, no further call is made. */
   MIN_CALL: 0.05,
+  /** The most one access check may wait for GitHub before it is made once more. */
+  CHECK: 0.05,
 } as const;

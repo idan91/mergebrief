@@ -400,32 +400,38 @@ describe("a stop in the middle of the parts", () => {
     expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
   });
 
-  it("joins nothing when the check before it ends too late", async () => {
-    const { deps, asked } = openSplit(2, {}, LATE.timeoutMs);
-    endAccess(deps, 3, async () => {
-      await sleep(LATE.waitMs);
-      return granted;
-    });
-
-    await runExplanation(ID, deps);
-
-    expect(asked).toEqual([1, 2]);
-    expect(readSettled(deps)).toMatchObject({ reason: "timeout" });
-  });
-
-  it("does not wait past its time for the last access check", async () => {
-    const { deps, asked } = openSplit(2, {}, 400);
-    endAccess(deps, 4, () => new Promise(() => undefined));
+  it("asks once more about access GitHub gave no answer for", async () => {
+    const { deps, asked } = openSplit(2);
+    deps.checkAccess
+      .mockResolvedValueOnce(granted)
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValueOnce({ ok: false, error: "bad-gateway" });
 
     await runExplanation(ID, deps);
 
     expect(asked).toEqual([1, 2, JOIN]);
-    expect(readSettled(deps)).toEqual({
-      dispatch: "terminal",
-      reason: "timeout",
-      usage: countUsage(3),
-    });
+    expect(readSettled(deps)).toHaveProperty("answer");
   });
+
+  it.each([
+    ["the call that joins the parts", 3, [1, 2]],
+    ["the answer is stored", 4, [1, 2, JOIN]],
+  ])(
+    "ends early when access has no answer before %s",
+    async (_, checks, calls) => {
+      const { deps, asked } = openSplit(2);
+      endAccess(deps, checks, () => new Promise(() => undefined));
+
+      await runExplanation(ID, deps);
+
+      expect(asked).toEqual(calls);
+      expect(readSettled(deps)).toEqual({
+        dispatch: "terminal",
+        reason: "unavailable",
+        usage: countUsage(calls.length),
+      });
+    },
+  );
 
   it("keeps no answer when the run is stopped during the last check", async () => {
     const { deps } = openSplit(2);
@@ -481,7 +487,7 @@ describe("the time an explanation in parts has", () => {
 
     await runExplanation(ID, deps);
 
-    expect(wanted).toEqual([true, false]);
+    await expect.poll(() => wanted).toEqual([true, false]);
   });
 
   it("counts no run while another access check is still open", async () => {
@@ -510,7 +516,7 @@ describe("the time an explanation in parts has", () => {
     await runExplanation(ID, deps);
 
     expect(asked.filter((target) => target === 1)).toHaveLength(1);
-    expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
+    await expect.poll(() => deps.releaseRetry.mock.calls).toEqual([[ID, RUN]]);
   });
 
   it("does not wait for a run to be given back", async () => {
@@ -538,6 +544,16 @@ describe("the time an explanation in parts has", () => {
     await sleep(200);
 
     expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
+  });
+
+  it("does not wait past the time of the parts for a run to be counted", async () => {
+    const { deps, asked } = openSplit(3, { 1: [misquote] }, LATE.timeoutMs);
+    deps.claimRetry.mockReturnValue(new Promise(() => undefined));
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, JOIN]);
+    expect(readSettled(deps)).toHaveProperty("answer");
   });
 
   it("wants no run counted once it is stopped", async () => {

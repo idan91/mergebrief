@@ -1,7 +1,7 @@
 import type { ExplanationDeps, ExplanationRetryCause } from "../types";
 import { RetryClaims, type RetryClaim, type SplitCalls } from "./types";
 
-/** Gives back a run whose count came in after the explanation had ended. */
+/** Gives back a run whose count came in too late for its call. */
 async function releaseLate(
   claim: Promise<boolean>,
   { releaseRetry }: SplitCalls,
@@ -34,7 +34,7 @@ export async function claimAgain(
   }
   try {
     const claim = deps.claimRetry(id, runId, { cause, isWanted });
-    const claimed = await settleInTime(claim);
+    const claimed = await settleInTime(claim, until);
     if (claimed === undefined) {
       void releaseLate(claim, calls);
     }

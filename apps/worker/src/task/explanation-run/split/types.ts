@@ -42,13 +42,14 @@ export interface SplitCalls extends Pick<
   ): ReturnType<ExplanationSend>;
   /** Gives back the run counted for a retry that was not sent. Nothing waits for it, and when it fails the run stays counted. */
   readonly releaseRetry: () => void;
-  /** Nothing unless the repository may still be read. A check that fails or does not end in time counts as a no. */
+  /** Nothing unless the repository may still be read. A check that fails or takes too long is made once more, and then counts as a no. */
   readonly readAccess: () => Promise<{ readonly current: boolean } | undefined>;
   /** Ends with every access check that is under way. False once one found the access gone. */
   readonly waitForAccess: () => Promise<boolean>;
-  /** What the work gives, or nothing once the time is up or the run is stopped. */
+  /** What the work gives, or nothing once `until` has passed, the time is up or the run is stopped. */
   readonly settleInTime: <Value>(
     work: Promise<Value>,
+    until?: number,
   ) => Promise<Value | undefined>;
   /** Whether a call that has until `until` may still start. */
   readonly hasTime: (until: number) => boolean;

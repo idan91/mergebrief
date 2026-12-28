@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { aborted } from "node:util";
 import { EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import {
@@ -47,6 +48,7 @@ function openCalls(
 ) {
   const usages: (ExplanationUsage | undefined)[] = [];
   const minCallMs = Math.floor(totalMs * SplitShares.MIN_CALL);
+  const maxCheckMs = Math.floor(totalMs * SplitShares.CHECK);
   const checks = new Set<Promise<unknown>>();
   let isAccessLost = false;
   function hasTime(until: number) {
@@ -54,17 +56,34 @@ function openCalls(
     const hasRoom = leftMs >= minCallMs;
     return hasRoom && !signal.aborted;
   }
-  function settleInTime<Value>(work: Promise<Value>) {
-    return Promise.race([work, aborted(signal, deps).then(() => undefined)]);
-  }
-  async function checkAccess() {
+  async function settleInTime<Value>(work: Promise<Value>, until?: number) {
+    const settled = new AbortController();
+    const waits = [aborted(signal, deps).then(() => undefined)];
+    if (until !== undefined) {
+      const leftMs = Math.max(until - Date.now(), 0);
+      const late = sleep(leftMs, undefined, { signal: settled.signal });
+      waits.push(late.catch(() => undefined));
+    }
     try {
-      const access = await settleInTime(deps.checkAccess(id, inputs));
+      return await Promise.race([work, ...waits]);
+    } finally {
+      settled.abort();
+    }
+  }
+  async function checkOnce() {
+    try {
+      const until = Date.now() + maxCheckMs;
+      const access = await settleInTime(deps.checkAccess(id, inputs), until);
       const isReadable = access?.ok && !signal.aborted;
       return isReadable ? access.value : undefined;
     } catch {
       return undefined;
     }
+  }
+  /** One failed or slow answer from GitHub must not end an explanation that is mostly paid for. */
+  async function checkAccess() {
+    const access = await checkOnce();
+    return access || signal.aborted ? access : checkOnce();
   }
   /** Waits for every access check under way, since one of them may end the run. */
   async function waitForAccess() {
