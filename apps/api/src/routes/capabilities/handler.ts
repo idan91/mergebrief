@@ -7,9 +7,15 @@ import { HttpStatuses } from "types/http";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
+export interface CapabilitiesHandlers {
+  readonly readCapabilities: (c: Context<AuthzEnv>) => Response;
+}
+
 /** The registry is immutable after the root commit; render once, not per
  * request. Lazy because commit runs after the route mounts. */
-export function createCapabilitiesHandlers(registry: ProductOperationRegistry) {
+export function createCapabilitiesHandlers(
+  registry: ProductOperationRegistry,
+): CapabilitiesHandlers {
   let cached: ReadCapabilitiesResponse | undefined;
   return {
     readCapabilities: (c: Context<AuthzEnv>) => {

@@ -11,7 +11,10 @@ import {
   readExplanationAnswer,
   type ExplanationSource,
 } from "brief-core/explanation-evidence";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import type {
+  ExplanationPacket,
+  PacketCoverage,
+} from "brief-core/explanation-packet";
 import {
   DiffSides,
   type ExplanationAnswer,
@@ -65,7 +68,7 @@ function listFiles(packet: ExplanationPacket, response: string) {
 type EvidenceResult = Result<
   ExplanationAnswer,
   ValueOf<typeof ExplanationFailureReasons> | AnswerFailure
->;
+> & { readonly explained?: PacketCoverage };
 
 interface AnswerReplies {
   readonly text: string;
@@ -168,6 +171,7 @@ async function validateEvidence(
   return readExplanationAnswer({
     packet: packet.packet,
     packetSha256: packet.digest,
+    covers: packet.covers,
     base: packet.mergeBaseSha,
     head: packet.headSha,
     files,

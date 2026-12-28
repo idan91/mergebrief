@@ -23,7 +23,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | Role         | Token                  | Where it goes                                                                   |
 | ------------ | ---------------------- | ------------------------------------------------------------------------------- |
 | Ground       | `--color-ground`       | The page and the Header.                                                        |
-| Focus ground | `--color-focus-ground` | Focus mode. Black, one step below the page.                                     |
+| Focus ground | `--color-focus-ground` | Read-through. Black, one step below the page.                                   |
 | Chrome       | `--color-chrome`       | The Brief header's compare row and the sidebar's column, panel and narrow bar.  |
 | Card         | `--color-card`         | The Brief's reading cards. `--color-card-sunken` frames a block inside one.     |
 | Well         | `--color-well`         | The diff's code area, a step below Surface 1.                                   |

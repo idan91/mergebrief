@@ -3,6 +3,9 @@
 // arrives upstream, and what comes back, is what a caller would have seen from
 // the in-process app.
 import { createServer, type IncomingMessage, type Server } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
+import { buildPath } from "@web/data/request";
+import { ProductActionIds, ProductOperations, ProductQueryIds } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiUnavailable, requestApi, type ApiTransportDeps } from "./proxy";
 
@@ -77,6 +80,7 @@ function transportFor(
   timeoutMs = 5000,
   submitTimeoutMs = timeoutMs,
   uploadTimeoutMs = timeoutMs,
+  explanationStartTimeoutMs = timeoutMs,
 ): ApiTransportDeps {
   return {
     origin,
@@ -85,6 +89,7 @@ function transportFor(
     timeoutMs,
     submitTimeoutMs,
     uploadTimeoutMs,
+    explanationStartTimeoutMs,
   };
 }
 
@@ -377,6 +382,29 @@ describe("requestApi", () => {
     expect(uploaded.status).toBe(201);
     const read = await requestApi(new Request(uploadPath), deps);
     expect(read.status).toBe(504);
+  });
+
+  it("gives an explanation's estimate and request their own longer budget", async () => {
+    upstream.reply(async (_request, respond) => {
+      await sleep(120);
+      respond(200, {}, "{}");
+    });
+    const deps = transportFor(upstream.origin, 40, 40, 40, 2000);
+    const args = {
+      params: { repoId: "42", prNumber: 7 },
+      query: { base: "a", head: "b" },
+    };
+    const send = async (
+      id: "estimate-explanation" | "request-explanation" | "read-explanation",
+    ) => {
+      const { method } = ProductOperations[id];
+      const url = `https://public.example${buildPath(id, args)}`;
+      const { status } = await requestApi(new Request(url, { method }), deps);
+      return status;
+    };
+    expect(await send(ProductQueryIds.ESTIMATE_EXPLANATION)).toBe(200);
+    expect(await send(ProductActionIds.REQUEST_EXPLANATION)).toBe(200);
+    expect(await send(ProductQueryIds.READ_EXPLANATION)).toBe(504);
   });
 
   it("answers a sanitized 504 once the upstream budget runs out", async () => {
