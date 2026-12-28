@@ -104,7 +104,7 @@ Each main change then has a short text and, where it helps, a small comparison, 
 2. Click a link beside **In the code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
 3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the files whose contents the explanation did not read, such as generated ones; click it for their names. Open those in the diff if you need to check them.
 
-A pull request too large for the model to read at once is read in parts. Its explanation groups the changes under **Changes by area**, each area with its own main changes and smaller changes, and can take several minutes. When a part could not be explained, a line at the end counts the change groups it held; click it for their names.
+A pull request too large for the model to read at once is read in parts. Its explanation groups the changes under **Changes by area**, each area with its own main changes and smaller changes, and can take several minutes. When a part could not be explained, its files count as not read, and a line at the end counts the change groups no other part explains; click it for their names.
 
 An explanation covers the main changes and lists the smaller ones. Without areas, both are in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
