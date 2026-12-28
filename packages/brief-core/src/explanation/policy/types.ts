@@ -37,7 +37,9 @@ export interface PolicyRepository {
 
 export interface ExplanationQuote {
   readonly inputTokens: number;
+  /** Of each request. */
   readonly maxOutputTokens: number;
+  /** Of the whole explanation. */
   readonly timeoutMs: number;
 }
 export type ExplanationQuoteResult = Result<

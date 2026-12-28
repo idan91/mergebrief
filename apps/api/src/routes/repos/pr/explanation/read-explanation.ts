@@ -1,3 +1,4 @@
+import { EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import {
   ExplanationViewStates,
   type ExplanationResponse,
@@ -12,13 +13,18 @@ import {
   ObservationKinds,
   type ObservationIdentity,
 } from "persistence";
+import { PrStates } from "types/pull-requests";
 import { GenerationStatuses } from "types/generations";
 import type { PullRequestAccess } from "../../../../access/types";
 import { sha256Hex } from "../../../auth/session/utils";
-import type { ExplanationContext, ExplanationReading } from "./types";
+import type {
+  ExplanationBrief,
+  ExplanationContext,
+  ExplanationReading,
+} from "./types";
 
-/** The worker reads GitHub between finishing a Brief's run and queueing its explanation. */
-const QUEUE_GRACE_MS = 60_000;
+/** The worker has its initial explanation budget to read GitHub and prepare the parts before queueing. */
+const QUEUE_GRACE_MS = EXPLANATION_TIMEOUT_MS;
 
 /** An explanation rests on the stored request alone; any other source withholds it. */
 async function checkSource({ kind }: ObservationIdentity): Promise<boolean> {
@@ -69,18 +75,18 @@ export function shapeExplanation(
 export async function readAttempt(
   ctx: ExplanationContext,
   access: PullRequestAccess,
-  reading: ExplanationReading,
+  reading: ExplanationBrief,
   id?: bigint,
 ): Promise<ExplanationStatus | undefined> {
   if (!reading.policy) {
     return undefined;
   }
   const requests = createExplanationRequests(ctx.handle, access.rowScope);
-  return requests.status(
-    reading.target,
-    id ?? { briefDigest: sha256Hex(reading.brief.body) },
-    checkSource,
-  );
+  const selection = id ?? {
+    briefDigest: sha256Hex(reading.brief.body),
+    merged: access.row.state === PrStates.MERGED,
+  };
+  return requests.status(reading.target, selection, checkSource);
 }
 
 /** Whether the worker may still queue the automatic explanation of this Brief. */

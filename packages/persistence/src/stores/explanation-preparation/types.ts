@@ -1,7 +1,7 @@
 import type { Provider } from "types/generator-config";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { Result } from "types/utils";
-import type { RepoId } from "../../types";
+import type { ExplanationOrigin, RepoId } from "../../types";
 import type {
   ExplanationInputs,
   StoredExplanationRequest,
@@ -18,13 +18,15 @@ export interface PreparationTarget extends Pick<
 > {
   readonly baseSha: string;
   readonly headSha: string;
+  readonly origin: ExplanationOrigin;
 }
 
-interface Comparison {
+export interface ExplanationPullRequest {
   readonly repoId: RepoId;
   readonly baseSha: string;
   readonly headSha: string;
   readonly state: string;
+  readonly merged: boolean;
   readonly additions: number;
   readonly deletions: number;
   readonly changedFiles: number;
@@ -41,7 +43,9 @@ interface GuideFile {
 }
 
 export interface ComparisonReader {
-  fetchPullRequest(prNumber: number): Promise<Result<Comparison, unknown>>;
+  fetchPullRequest(
+    prNumber: number,
+  ): Promise<Result<ExplanationPullRequest, unknown>>;
   fetchCheckedCompareDiff(
     refs: Refs & {
       readonly expectedFileCount: number;
@@ -55,8 +59,8 @@ export interface ComparisonReader {
     readonly maxBytes: number;
   }): Promise<Result<GuideFile, unknown>>;
 }
-export interface PreparedExplanation {
+export interface PreparedExplanation extends ExplanationPackets {
   readonly verifyInstallation: boolean;
   readonly inputs: ExplanationInputs;
-  readonly packet: ExplanationPacket;
+  readonly estimatedTokens: number;
 }

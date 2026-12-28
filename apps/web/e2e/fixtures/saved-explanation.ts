@@ -186,8 +186,15 @@ export function buildSavedResult(): SavedResult {
   };
 }
 
+export interface CurrentView {
+  readonly state: typeof ExplanationViewStates.CURRENT;
+  readonly enabled: boolean;
+  readonly canRequest: boolean;
+  readonly result: ExplanationResult;
+}
+
 /** What the API answers while the fixture's explanation is the current one. */
-export function buildCurrentView(generatedAt: string) {
+export function buildCurrentView(generatedAt: string): CurrentView {
   const result: ExplanationResult = {
     ...buildSavedResult(),
     id: "15",

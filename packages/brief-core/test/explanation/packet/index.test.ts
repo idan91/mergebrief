@@ -635,7 +635,7 @@ index 1111111..2222222 100644
   });
 });
 
-it("counts the rendered request including escaping and provider framing", () => {
+it("counts two bytes a token of the rendered request, plus the framing", () => {
   const bounds = createWireMeter(900, {
     enforcesInputLimit: true,
     framingTokens: 21,
@@ -649,7 +649,9 @@ it("counts the rendered request including escaping and provider framing", () => 
     throw new Error(result.error);
   }
   const wire = renderExplanationBody(result.value.packet, 900);
-  expect(result.value.inputTokens).toBe(Buffer.byteLength(wire) + 21);
+  expect(result.value.inputTokens).toBe(
+    Math.ceil(Buffer.byteLength(wire) / 2) + 21,
+  );
 });
 
 it("counts two bytes a token for a CLI plan, which bills no tokens", () => {

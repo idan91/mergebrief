@@ -33,6 +33,7 @@ export type GitHubApiErrorCode = ValueOf<typeof GitHubApiErrorCodes>;
 
 export interface GitHubApiError {
   readonly code: GitHubApiErrorCode;
+  readonly renewalUnavailable?: true;
   /** HTTP status, when the failure was an HTTP response (absent for network/transport errors). */
   readonly status?: number;
   /**
@@ -159,6 +160,7 @@ export function buildDiffTimedOutError(
 export function buildRenewalUnavailableError(): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.REQUEST_FAILED,
+    renewalUnavailable: true,
     message: "failed to renew the reviewer token: GitHub did not answer",
   };
 }
