@@ -4,27 +4,29 @@ import type { Mutable, Result } from "types/utils";
 import { z } from "zod/v4";
 import type { AppClient } from "../../auth/app";
 import {
+  buildCutOffError,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../../errors";
 
 const PAGE_SIZE = 100;
+const MAX_PAGE_ATTEMPTS = 3;
+const LIST_CONTEXT = "list hook deliveries";
 const NEXT_CURSOR = /[?&]cursor=([^&>]+)[^>]*>;\s*rel="next"/;
 const NUMERIC_ID_FIELD = /"id":\s*(\d+)/g;
 
-const hookDeliveriesSchema = z.array(
-  z.object({
-    id: z.string().regex(/^\d+$/),
-    guid: z.string().min(1),
-    delivered_at: z.iso.datetime({ offset: true }),
-    status_code: z.number().int().nonnegative(),
-    event: z.string().min(1),
-    action: z.string().nullable().optional(),
-    redelivery: z.boolean(),
-    installation_id: z.number().int().positive().nullable().optional(),
-  }),
-);
+const hookDeliverySchema = z.object({
+  id: z.string().regex(/^\d+$/),
+  guid: z.string().min(1),
+  delivered_at: z.iso.datetime({ offset: true }),
+  status_code: z.number().int().nonnegative(),
+  event: z.string().min(1),
+  action: z.string().nullable().optional(),
+  redelivery: z.boolean(),
+  installation_id: z.number().int().positive().nullable().optional(),
+});
+const deliveryNameSchema = hookDeliverySchema.pick({ guid: true, event: true });
 
 /** One attempt: a redelivery is its own row under the original's `guid`. */
 export interface HookDelivery {
@@ -42,7 +44,7 @@ export interface HookDelivery {
 }
 
 function shapeHookDelivery(
-  delivery: z.infer<typeof hookDeliveriesSchema>[number],
+  delivery: z.infer<typeof hookDeliverySchema>,
 ): HookDelivery {
   const shaped: Mutable<HookDelivery> = {
     id: delivery.id,
@@ -61,9 +63,42 @@ function shapeHookDelivery(
   return shaped;
 }
 
+/** An attempt off its shape: which delivery it belongs to, and what was wrong. */
+export interface UnreadableDelivery {
+  readonly guid: string;
+  readonly event: string;
+  /** Names of the fields, never their values. */
+  readonly fields: readonly string[];
+}
+
 export interface HookDeliveryPage {
   readonly deliveries: readonly HookDelivery[];
+  /** Absent when every attempt was read. */
+  readonly unreadable?: readonly UnreadableDelivery[];
   readonly nextCursor?: string;
+}
+
+/** One odd attempt never costs the page. One it cannot name does: nothing could be held for it. */
+function shapePage(body: unknown): Mutable<HookDeliveryPage> | undefined {
+  if (!Array.isArray(body)) {
+    return undefined;
+  }
+  const deliveries: HookDelivery[] = [];
+  const unreadable: UnreadableDelivery[] = [];
+  for (const entry of body) {
+    const parsed = hookDeliverySchema.safeParse(entry);
+    if (parsed.success) {
+      deliveries.push(shapeHookDelivery(parsed.data));
+      continue;
+    }
+    const named = deliveryNameSchema.safeParse(entry);
+    if (!named.success) {
+      return undefined;
+    }
+    const fields = parsed.error.issues.map(({ path }) => String(path[0]));
+    unreadable.push({ ...named.data, fields: [...new Set(fields)] });
+  }
+  return unreadable.length > 0 ? { deliveries, unreadable } : { deliveries };
 }
 
 /**
@@ -92,37 +127,59 @@ interface DeliveriesQuery {
   request: { parseSuccessResponseBody: boolean };
 }
 
-async function requestDeliveriesPage(
+function readNextCursor(link = ""): string | undefined {
+  const next = NEXT_CURSOR.exec(link)?.[1];
+  return next === undefined ? undefined : decodeURIComponent(next);
+}
+
+type DeliveriesPageResult = Result<HookDeliveryPage, GitHubApiError>;
+
+/** `undefined` when the answer was cut off: octokit has handed over the body by then, so its own retry never sees it. */
+async function requestPageOnce(
   app: AppClient,
   query: DeliveriesQuery,
-): Promise<Result<HookDeliveryPage, GitHubApiError>> {
+): Promise<DeliveriesPageResult | undefined> {
+  let response;
+  let nextCursor: string | undefined;
   try {
-    const response = await app.octokit.request({
+    response = await app.octokit.request({
       method: "GET",
       url: "/app/hook/deliveries",
       ...query,
     });
-    const parsed = hookDeliveriesSchema.safeParse(
-      await parseDeliveriesBody(response.data),
-    );
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: unexpectedResponseError("list hook deliveries"),
-      };
-    }
-
-    const page: Mutable<HookDeliveryPage> = {
-      deliveries: parsed.data.map(shapeHookDelivery),
-    };
-    const next = NEXT_CURSOR.exec(response.headers.link ?? "")?.[1];
-    if (next !== undefined) {
-      page.nextCursor = decodeURIComponent(next);
-    }
-    return { ok: true, value: page };
+    nextCursor = readNextCursor(response.headers.link);
   } catch (error) {
-    return { ok: false, error: mapRequestError(error, "list hook deliveries") };
+    return { ok: false, error: mapRequestError(error, LIST_CONTEXT) };
   }
+
+  let body: unknown;
+  try {
+    body = await parseDeliveriesBody(response.data);
+  } catch {
+    return undefined;
+  }
+  const page = shapePage(body);
+  if (page === undefined) {
+    return { ok: false, error: unexpectedResponseError(LIST_CONTEXT) };
+  }
+  if (nextCursor !== undefined) {
+    page.nextCursor = nextCursor;
+  }
+  return { ok: true, value: page };
+}
+
+async function requestDeliveriesPage(
+  app: AppClient,
+  query: DeliveriesQuery,
+): Promise<DeliveriesPageResult> {
+  for (let attempt = 0; attempt < MAX_PAGE_ATTEMPTS; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- each attempt follows a cut-off one.
+    const listed = await requestPageOnce(app, query);
+    if (listed !== undefined) {
+      return listed;
+    }
+  }
+  return { ok: false, error: buildCutOffError(LIST_CONTEXT) };
 }
 
 function makeDeliveriesQuery(cursor: string | undefined): DeliveriesQuery {

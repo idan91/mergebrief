@@ -461,7 +461,7 @@ describe("held entry body", () => {
         "",
         "- Waiting for CI: `build`, `lint`, `test` and 1 more check still running (this repository's setting)",
         "- Needs this pull request marked ready for review (this MergeBrief instance's setting)",
-        "- Needs one of these:",
+        "- One of these must change:",
         "  - Needs the label `needs-brief` (this repository's setting)",
         "  - 1284 changed lines, over the 500 maximum (this repository's setting)",
         "",
@@ -470,6 +470,36 @@ describe("held entry body", () => {
         "<sub>Posted by MergeBrief. Edited in place while this push waits, and replaced when its brief generates.</sub>",
         ENTRY_MARKER,
         formatEntryBodyToken(EntryBodyKinds.HELD, LINK.headSha),
+      ].join("\n"),
+    );
+  });
+
+  it("nests both lists of one any group condition as one line", () => {
+    const body = buildEntryCommentHeldBody(t, {
+      next: LINK,
+      previous: undefined,
+      unmet: [
+        {
+          kind: "any",
+          conditions: [
+            { kind: "title-keywords", setBy: "repo", keywords: ["ready"] },
+            {
+              kind: "excluded-title-keywords",
+              setBy: "repo",
+              keywords: ["wip"],
+            },
+            { kind: "review-requested", setBy: "repo" },
+          ],
+        },
+      ],
+    });
+
+    expect(body).toContain(
+      [
+        "- One of these must change:",
+        "  - Needs the word `ready` in the title and Has the excluded word `wip` in the title (this repository's setting)",
+        "  - Needs a review requested from someone (this repository's setting)",
+        "",
       ].join("\n"),
     );
   });

@@ -1,0 +1,51 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .switch[role] {
+    gap: var(--space-3-5);
+    min-block-size: functions.to-rem(32px);
+    margin-inline: auto calc(-1 * var(--space-3));
+    padding: var(--space-1) var(--space-3);
+    font-weight: 400;
+    touch-action: manipulation;
+
+    @media (pointer: coarse) {
+      min-block-size: functions.to-rem(44px);
+    }
+  }
+
+  .track {
+    display: flex;
+    flex: none;
+    align-items: center;
+    inline-size: functions.to-rem(30px);
+    block-size: functions.to-rem(18px);
+    border: 1px solid var(--color-control-edge);
+    border-radius: var(--radius-pill);
+    padding-inline: var(--space-1);
+    background: var(--color-surface-2);
+
+    &::before {
+      content: "";
+      inline-size: functions.to-rem(12px);
+      block-size: functions.to-rem(12px);
+      border-radius: var(--radius-circle);
+      background: var(--color-text-2);
+
+      @include mixins.forced-fill;
+    }
+  }
+
+  [aria-checked="true"] > .track {
+    justify-content: flex-end;
+    border-color: var(--color-text-1);
+    background: var(--color-text-1);
+
+    &::before {
+      background: var(--color-ground);
+
+      @include mixins.forced-fill;
+    }
+  }
+}

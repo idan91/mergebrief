@@ -8,6 +8,7 @@ import {
   parseScopeContext,
 } from "persistence";
 import { GeneratorError, GeneratorErrorKinds } from "generators";
+import type { FakeGitHub } from "github/testing";
 import { createI18n } from "i18n";
 import { claimTestRun } from "persistence/testing";
 import { GenerationStatuses } from "types/generations";
@@ -28,9 +29,11 @@ import {
   makeTask,
   PR_REF,
   readLiveBodies,
+  readQueuedPayloads,
   seedViewerGrant,
   setUpHarness,
   stubGenerator,
+  stubPushPolicy,
   stubThreeGroupGenerator,
   trigger,
   type ThreeGroupStubGenerator,
@@ -44,6 +47,8 @@ const POLL_MS = 5;
 
 /** A 5 ms poll rounds up to one second, plus the five-second after-lease margin. */
 const ONE_POLL_DELAY_SECONDS = 6;
+
+const DRAFT_WAIT_SECONDS = 600;
 
 const OTHER_RUN_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -296,6 +301,68 @@ describe("a push during a multi-call run", () => {
       });
     },
   );
+});
+
+describe("the head an installation's pinned run ends on", () => {
+  async function runPinned(
+    onCall: (called: string, github: FakeGitHub) => void,
+    pushPolicy = stubPushPolicy(),
+  ): Promise<void> {
+    const { payload } = await trigger(HEAD_1);
+    await harness.raw("update graphile_worker.jobs set locked_at = now()");
+    const github = makeMultiCallGitHub(HEAD_1);
+    const generator = stubThreeGroupGenerator();
+    generator.onCall = async (called) => {
+      onCall(called, github);
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS * 4));
+    };
+
+    await makeTask({
+      generator,
+      github,
+      forceMultiCall: true,
+      pushPolicy,
+      headPollIntervalMs: POLL_MS,
+    })(payload);
+  }
+
+  it("queues the newer head no webhook named", async () => {
+    await runPinned((called, github) => {
+      if (called === "detail:1") {
+        github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
+      }
+    });
+
+    expect(await readQueuedPayloads()).toMatchObject([{ head_sha: HEAD_2 }]);
+  });
+
+  it("queues a briefed draft's newer head after the draft wait", async () => {
+    const pushPolicy = stubPushPolicy({
+      draftDebounceSeconds: DRAFT_WAIT_SECONDS,
+    });
+
+    await runPinned((called, github) => {
+      if (called === "detail:1") {
+        github.updatePullRequest(PR_REF, { draft: true, headSha: HEAD_2 });
+      }
+    }, pushPolicy);
+
+    const [delay] = await readQueuedDelays("generate");
+    expect(delay).toBeGreaterThan(DRAFT_WAIT_SECONDS - ONE_POLL_DELAY_SECONDS);
+  });
+
+  it("queues nothing once the push was undone", async () => {
+    await runPinned((called, github) => {
+      if (called === "detail:1") {
+        github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
+      }
+      if (called === "detail:2") {
+        github.updatePullRequest(PR_REF, { headSha: HEAD_1 });
+      }
+    });
+
+    expect(await readQueuedPayloads()).toEqual([]);
+  });
 });
 
 describe("a newer head behind another head's run", () => {

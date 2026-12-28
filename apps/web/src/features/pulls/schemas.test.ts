@@ -381,6 +381,20 @@ describe("prSummarySchema", () => {
     expect(older.value.generateEveryPush).toBe(false);
   });
 
+  it("parses explainsEveryBrief and leaves it out when it is absent", () => {
+    const explained = parseWithSchema(prSummarySchema, {
+      ...ROW,
+      explainsEveryBrief: true,
+    });
+    const other = parseWithSchema(prSummarySchema, ROW);
+
+    if (!explained.ok || !other.ok) {
+      throw new Error("unreachable");
+    }
+    expect(explained.value.explainsEveryBrief).toBe(true);
+    expect(other.value).not.toHaveProperty("explainsEveryBrief");
+  });
+
   it("parses viewerCanPush and fails closed when it is absent", () => {
     const pusher = parseWithSchema(prSummarySchema, {
       ...ROW,
@@ -1129,6 +1143,20 @@ describe("generationSummarySchema unmetConditions", () => {
         branches: ["main"],
       },
       { kind: "paths", setBy: "repo", paths: ["src/**"] },
+      { kind: "excluded-labels", setBy: "repo", labels: ["wip"] },
+      { kind: "excluded-title-keywords", setBy: "repo", keywords: ["wip"] },
+      {
+        kind: "excluded-base-branch",
+        setBy: "repo",
+        base: "release",
+        branches: ["release"],
+      },
+      {
+        kind: "excluded-paths",
+        setBy: "repo",
+        paths: ["docs/**"],
+        include: [],
+      },
       BOT_ITEM,
       CI_ITEM,
       { kind: "any", conditions: [READY_ITEM, CI_ITEM] },

@@ -24,6 +24,7 @@ import { isFileCommentAnchor, type ReviewComment } from "./comments";
 import type { SessionSnapshot } from "../session";
 import { DispositionKinds, type DispositionKind } from "../session/types";
 import {
+  getChunkRegion,
   riskDispositionCounts,
   riskEvidenceLabel,
   type HeldRiskEvidence,
@@ -121,6 +122,7 @@ export interface ReceiptGeneration {
 
 export interface Receipt {
   subject: { repo: string; number: number; sha: string };
+  readMarks: readonly { id: string; location: string }[];
   progress: { reviewedChunks: number; chunkTotal: number; flagTotal: number };
   counts: RiskDispositionCounts;
   addressed: ReceiptAddressedFlag[];
@@ -131,6 +133,7 @@ export interface Receipt {
   /** Present when the span had a repo-config surface. */
   repoConfig?: ReceiptRepoConfig;
   /** Present on a multi-call Brief. */
+  origin?: NonNullable<Brief["generation"]>;
   generation?: ReceiptGeneration;
 }
 
@@ -303,7 +306,19 @@ export function buildReceipt(
   });
 
   const receiptRepoConfig = buildReceiptRepoConfig(repoConfig);
+  const marked = new Set(snapshot.reviewedChunkIds);
+  const readMarks = chunks
+    .filter((chunk) => marked.has(chunk.id))
+    .map((chunk) => {
+      const path = formatDisplayPath(chunk.file);
+      const { start, end } = getChunkRegion(chunk);
+      const hasLines =
+        chunk.addedRanges.length > 0 || chunk.removedRanges.length > 0;
+      const range = start === end ? String(start) : `${start}-${end}`;
+      return { id: chunk.id, location: hasLines ? `${path}:${range}` : path };
+    });
   const receipt: Receipt = {
+    readMarks,
     subject: {
       repo: brief.pr.repo,
       number: brief.pr.number,
@@ -324,6 +339,9 @@ export function buildReceipt(
 
   if (receiptRepoConfig !== undefined) {
     receipt.repoConfig = receiptRepoConfig;
+  }
+  if (brief.generation) {
+    receipt.origin = brief.generation;
   }
   const generation = buildReceiptGeneration(brief);
   if (generation !== undefined) {

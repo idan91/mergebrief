@@ -34,6 +34,22 @@ export type InboxSearchWrite =
   | InboxSearchChange
   | ((live: InboxChoices) => InboxSearchChange);
 
+export interface InboxSearchState {
+  readonly choices: InboxChoices;
+  readonly write: (next: InboxSearchWrite) => void;
+  readonly chooseReview: (review: InboxReviewState) => void;
+  /**
+   * Put the search text back to the one on screen. The search still
+   * loading is dropped and the loader cancels its read; a filter change
+   * loading beside it stays.
+   */
+  readonly dropPendingSearchText: () => void;
+  /** Stepped by every Clear and every navigation onto Home that is not a write here. */
+  readonly searchTextOverride: SearchTextOverride;
+  readonly clearFacets: () => void;
+  readonly clear: () => void;
+}
+
 /**
  * The list's state lives in the URL and nowhere else: every change is
  * written with `replace` against the URL as it is when the write lands,
@@ -45,7 +61,7 @@ export function useInboxSearchState(
   search: InboxSearch,
   total: number | undefined,
   pageSize: number | undefined,
-) {
+): InboxSearchState {
   const navigate = useNavigate();
   const router = useRouter();
   const [searchTextOverride, setSearchTextOverride] = useState(
@@ -112,11 +128,6 @@ export function useInboxSearchState(
         return { review: soleChoice ? undefined : review };
       });
     },
-    /**
-     * Put the search text back to the one on screen. The search still
-     * loading is dropped and the loader cancels its read; a filter change
-     * loading beside it stays.
-     */
     dropPendingSearchText: () => {
       void navigate({
         to: HOME_PATH,
@@ -126,7 +137,6 @@ export function useInboxSearchState(
           dropPendingSearchText(parseInboxSearch({ ...previous }), search),
       });
     },
-    /** Stepped by every Clear and every navigation onto Home that is not a write here. */
     searchTextOverride,
     clearFacets: () => {
       void navigate({

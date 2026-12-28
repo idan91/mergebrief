@@ -54,6 +54,8 @@ export interface WorkerConfig {
    * the first-boot copy into Instance settings; every run reads the settings.
    */
   readonly fileSettingValues: FileSettingValues;
+  /** The Operators' GitHub ids: a repository one of them holds needs no `allowed.accounts` entry. */
+  readonly operatorIds: ReadonlySet<bigint>;
   /** Every dotted path the file sets: boot names the ones no longer read once the Connections are prepared. */
   readonly fileKeys: ReadonlySet<string>;
   /** The credentialed context providers to construct; empty = built-ins only. */
@@ -274,6 +276,7 @@ export function loadConfig(
         debounceSeconds:
           instanceConfig.value.policy.draftPolicy.debounceSeconds,
       },
+      operatorIds: instanceConfig.value.policy.operatorIds,
       fileKeys: instanceConfig.value.fileKeys,
       contextSources: generatorConfig.value.contextSources,
       trackers: generatorConfig.value.trackers,

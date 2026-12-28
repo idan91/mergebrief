@@ -44,9 +44,10 @@ describe("readStoredDraft", () => {
       mode: CiModes.NAMED,
       checks: ["build", "test"],
     });
-    expect(draft?.values.names[TriggerConditionKinds.LABELS]).toEqual([
-      "needs-brief",
-    ]);
+    expect(draft?.values.names[TriggerConditionKinds.LABELS]).toEqual({
+      include: ["needs-brief"],
+      exclude: [],
+    });
     expect(draft?.values.size[SizeMeasures.CHANGED_LINES]).toEqual({
       max: 400,
     });
@@ -77,6 +78,16 @@ describe("writeStoredBlock", () => {
     const draft = readStoredDraft(STORED_BLOCK);
 
     expect(draft && writeStoredBlock(draft)).toEqual(STORED_BLOCK);
+  });
+
+  it("writes back a row that holds an exclude list", () => {
+    const stored = {
+      labels: { include: ["needs-brief"], exclude: ["wip"] },
+      baseBranches: { exclude: ["release"] },
+    };
+    const draft = readStoredDraft(stored);
+
+    expect(draft && writeStoredBlock(draft)).toEqual(stored);
   });
 
   it("writes every push as off and Only on Generate as never on", () => {

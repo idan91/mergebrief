@@ -1,7 +1,9 @@
 import {
   buildBriefSearchParams,
+  resolveBriefSearch,
   type BriefSearchParams,
 } from "../../../../model/comparison/compare-state";
+import type { BriefComparisonPlan } from "../../../../model/comparison/types";
 import type { BriefAddress, ScopeExitOptions } from "../types";
 import type { BriefAddressPort } from "./types";
 
@@ -14,6 +16,7 @@ export interface BriefAddressInput {
 }
 
 export interface FileAddressInput {
+  comparisonPlan: BriefComparisonPlan;
   port: BriefAddressPort;
   searchParams: BriefSearchParams;
   revisionPending: boolean;
@@ -37,13 +40,17 @@ export function buildBriefAddress({
   };
 }
 
-/** The file route's address: its Scope exit keeps Compare and diff as the URL has them. */
+/** A direct Changes link may have selected the default comparison implicitly. */
 export function buildFileAddress(input: FileAddressInput): BriefAddress {
-  const { port, searchParams } = input;
+  const { port, searchParams, comparisonPlan } = input;
   function exitChangesScope(options?: ScopeExitOptions): void {
+    const resolved = resolveBriefSearch(searchParams, {
+      previousBrief: comparisonPlan.previousBrief !== undefined,
+      lastReview: comparisonPlan.lastReview !== undefined,
+    });
     const next = buildBriefSearchParams(
       "full",
-      searchParams.compare,
+      resolved.compare,
       searchParams.diff,
     );
     port.navigateSearch(next, options);
