@@ -107,8 +107,8 @@ describe("buildExplanationPackets", () => {
       ["a.ts", "c.ts"],
     ]);
     expect(packets.map(({ covers }) => covers)).toEqual([
-      { groups: ["Second file first"], files: [] },
-      { groups: ["Then the rest"], files: ["c.ts"] },
+      { groups: ["Second file first"], files: ["b.ts", "d.ts"] },
+      { groups: ["Then the rest"], files: ["a.ts", "c.ts"] },
     ]);
     for (const { inputTokens } of packets) {
       expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
@@ -144,6 +144,16 @@ describe("buildExplanationPackets", () => {
     expect(packets).toHaveLength(1);
     expect(packets[0]).toMatchObject({ shortened: ["big.ts"] });
     expect(packets[0]?.packet).not.toContain("of the pull request. Other");
+  });
+
+  it("reads a file whole when only its own part can hold it", async () => {
+    const files = ["a.ts", "b.ts"].map((path) => writeFile(path, 440));
+    const groups = [{ title: "Both", summary: "", files: ["a.ts", "b.ts"] }];
+    const { packets } = await buildPackets(makeInput(files, { groups }));
+    expect(packets.map(({ shortened }) => shortened)).toEqual([[], []]);
+    for (const { inputTokens } of packets) {
+      expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
+    }
   });
 
   it("reports the files of a part with nothing to quote", async () => {

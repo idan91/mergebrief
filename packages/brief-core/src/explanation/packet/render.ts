@@ -65,16 +65,15 @@ export function numberRows(rows: readonly string[], firstId: number): string {
   return rows.map((line, index) => `${firstId + index} ${line}\n`).join("");
 }
 
-/** Of the groups a request has room for. */
+/** With only the groups a request has room for. */
 export function describeCoverage(
   groups: readonly RequestGroup[] | undefined,
   paths: readonly string[],
 ): PacketCoverage {
   const listed = limitGroups(groups);
-  const grouped = new Set(listed.flatMap(({ files = [] }) => files));
   return {
     groups: listed.map(({ title }) => cleanGroupTitle(title)),
-    files: paths.filter((path) => !grouped.has(path)),
+    files: paths,
   };
 }
 

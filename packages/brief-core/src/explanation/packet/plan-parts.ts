@@ -45,7 +45,8 @@ function groupFiles<File extends PartFile>(
     groups: brought.get(file.path) ?? [],
   }));
   return grouped.toSorted(
-    ({ groups: [a = groups.length] }, { groups: [b = groups.length] }) => a - b,
+    ({ groups: [first = groups.length] }, { groups: [next = groups.length] }) =>
+      first - next,
   );
 }
 
@@ -53,7 +54,7 @@ function listPlaces<File extends PartFile>(
   files: readonly GroupedFile<File>[],
 ): readonly number[] {
   const places = new Set(files.flatMap(({ groups }) => groups));
-  return [...places].toSorted((a, b) => a - b);
+  return [...places].toSorted((first, next) => first - next);
 }
 
 /**

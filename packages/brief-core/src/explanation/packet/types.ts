@@ -93,7 +93,7 @@ export interface PacketSourceRow extends Readonly<Omit<PatchRow, "patchLine">> {
 export interface PacketCoverage {
   /** The titles of the change groups it lists. */
   readonly groups: readonly string[];
-  /** The files it shows that no change group holds. */
+  /** Every file it shows, by its new path. */
   readonly files: readonly string[];
 }
 

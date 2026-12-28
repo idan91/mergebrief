@@ -34,6 +34,8 @@ export interface ShownFile extends PartFile {
 export interface PartRoom {
   readonly meter: ExplanationInputMeter;
   readonly capacity: number;
+  /** Measured on the part itself, for a file the estimate finds too large. */
+  readonly fitsAlone: (file: ShownFile) => boolean;
 }
 
 function hasLongLine({ patch, cut }: RawPatch): boolean {
@@ -58,7 +60,7 @@ type ShownFileResult = Result<ShownFile, PacketFailure>;
 function showFile(
   path: string,
   raw: readonly RawPatch[],
-  { meter, capacity }: PartRoom,
+  { meter, capacity, fitsAlone }: PartRoom,
 ): ShownFileResult {
   const patches = raw.map(({ patch, cut }) => ({
     text: hideUnsafeText(`${patch}\n`),
@@ -68,9 +70,10 @@ function showFile(
   if (tokens === undefined) {
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
-  return tokens > capacity
-    ? { ok: false, error: PacketFailures.TOO_LARGE }
-    : { ok: true, value: { path, patches, tokens } };
+  const file = { path, patches, tokens };
+  return tokens <= capacity || fitsAlone(file)
+    ? { ok: true, value: file }
+    : { ok: false, error: PacketFailures.TOO_LARGE };
 }
 
 /** A file with a line too long to read, or too large for a part of its own, is named without its rows. */

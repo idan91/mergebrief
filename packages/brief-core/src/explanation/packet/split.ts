@@ -67,6 +67,29 @@ function readPart(
   return reading && { groups, reading };
 }
 
+/** Whether one file fits in a part of its own, beside every group that changes it. */
+function fitsAlone(
+  input: ExplanationPacketInput,
+  file: ShownFile,
+  meter: ExplanationInputMeter,
+  maxTokens: number,
+): boolean {
+  const { groups = [] } = input;
+  const own = groups.filter(({ files = [] }) => files.includes(file.path));
+  const part = readPart([file], own);
+  if (!part) {
+    return false;
+  }
+  const place = { number: PARTS, total: PARTS };
+  const built = renderPacket(
+    { ...input, groups: own },
+    part.reading,
+    meter,
+    place,
+  );
+  return built.ok && built.value.inputTokens <= maxTokens;
+}
+
 async function readParts(
   input: ExplanationPacketInput,
   meter: ExplanationInputMeter,
@@ -83,7 +106,11 @@ async function readParts(
   if (shown.diff.length > maxTokens * CHARS_PER_TOKEN * PARTS) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
-  const files = await readFiles(shown, { meter, capacity });
+  const files = await readFiles(shown, {
+    meter,
+    capacity,
+    fitsAlone: (file) => fitsAlone(input, file, meter, maxTokens),
+  });
   if (!files.ok) {
     return files;
   }
