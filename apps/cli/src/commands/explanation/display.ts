@@ -185,9 +185,10 @@ function listChanges(
   { sections = [] }: z.infer<typeof answer>,
   changes: readonly AnswerChange[],
 ): readonly string[] {
-  const grouped = Map.groupBy(changes, ({ section }) =>
-    section && sections[section - 1] ? section : 0,
-  );
+  const grouped = Map.groupBy(changes, ({ section = 0 }) => {
+    const isKnown = sections[section - 1] !== undefined;
+    return isKnown ? section : 0;
+  });
   const listLines = (section: number) =>
     grouped.get(section)?.flatMap(({ lines }) => lines) ?? [];
   return [
