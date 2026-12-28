@@ -12,6 +12,7 @@ import type {
   HistoryTarget,
   ObservationIdentity,
 } from "../explanation-history/types";
+import type { LiveReadFacts, LiveReadBaseline } from "../live-read";
 import type { ScopeContext } from "../scope-context";
 import type { ExplanationInputsSchema, CredentialSchema } from "./schemas";
 
@@ -45,8 +46,8 @@ export interface ExplanationRequestDetails extends HistoryTarget {
 }
 
 export interface ConfirmedExplanationMerge {
-  readonly closedAt: Date;
-  readonly repoSlug: string;
+  readonly facts: LiveReadFacts;
+  readonly baseline: LiveReadBaseline;
 }
 
 /** What a reviewer's request states. It has no way to name another origin. */

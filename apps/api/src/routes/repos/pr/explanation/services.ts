@@ -9,6 +9,7 @@ import {
   type ExplanationRoute,
   type ExplanationInputs,
   type HistoryTarget,
+  type LiveReadFacts,
 } from "persistence";
 import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
@@ -16,6 +17,8 @@ import {
   AccessFootings,
   type PullRequestAccess,
 } from "../../../../access/types";
+import { shapeLiveReadFacts } from "../../../live-read";
+import { checkViewerCredential } from "../../logic/dead-credential";
 import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import { confirmMergedRevision } from "./read-merged-head";
@@ -67,14 +70,8 @@ async function prepare(
   }
   const reader = access.github.forRepo(repo);
   const merged = access.row.state === PrStates.MERGED;
-  const comparison = merged
-    ? {
-        ...reader,
-        fetchPullRequest: () =>
-          confirmMergedRevision(mergedHeads, access, span, reader),
-      }
-    : reader;
-  return prepareExplanation(
+  let facts: LiveReadFacts | undefined;
+  const prepared = await prepareExplanation(
     handle,
     {
       ...target,
@@ -85,9 +82,32 @@ async function prepare(
       baseSha: span.base,
       headSha: span.head,
     },
-    comparison,
+    {
+      async fetchPullRequest(prNumber) {
+        const readAt = new Date();
+        const live = merged
+          ? await confirmMergedRevision(mergedHeads, access, span, reader)
+          : await reader.fetchPullRequest(prNumber).then(checkViewerCredential);
+        if (live.ok && live.value.merged) {
+          facts = shapeLiveReadFacts(live.value, readAt);
+        }
+        return live;
+      },
+      fetchCheckedCompareDiff: (refs) =>
+        reader.fetchCheckedCompareDiff(refs).then(checkViewerCredential),
+      fetchMergeBase: (refs) =>
+        reader.fetchMergeBase(refs).then(checkViewerCredential),
+      fetchRepoFile: (file) =>
+        reader.fetchRepoFile(file).then(checkViewerCredential),
+    },
     route,
   );
+  if (!prepared.ok) {
+    return prepared;
+  }
+  const baseline = { rowVersion: access.row.rowVersion };
+  const confirmedMerge = facts ? { facts, baseline } : undefined;
+  return { ...prepared, confirmedMerge };
 }
 
 export function createExplanationServices(
@@ -134,10 +154,7 @@ export function createExplanationServices(
       const requests = createExplanationRequests(handle, access.rowScope, {
         consumerAvailable: true,
       });
-      const { mergedAt } = prepared.value;
-      const confirmedMerge = mergedAt
-        ? { closedAt: mergedAt, repoSlug: access.repoFullName }
-        : undefined;
+      const { confirmedMerge } = prepared;
       return requests.request({
         ...target,
         confirmedMerge,

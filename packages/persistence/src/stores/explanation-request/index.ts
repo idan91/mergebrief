@@ -19,11 +19,7 @@ import {
   explanationResult,
 } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
-import {
-  ExplanationOrigins,
-  type ExplanationOrigin,
-  type PullRequestRowId,
-} from "../../types";
+import { ExplanationOrigins, type ExplanationOrigin } from "../../types";
 import { readPublicReason } from "../explanation-completion/reasons";
 import { ExplanationCompletionReasons } from "../explanation-completion/types";
 import type { HistoryTarget } from "../explanation-history/types";
@@ -33,10 +29,7 @@ import {
   hasLostExplanationJob,
   promoteExplanationJob,
 } from "../queue";
-import {
-  buildLifecycleColumns,
-  buildNextRowVersion,
-} from "../pull-request-upsert";
+import { recordLiveRead } from "../live-read";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
@@ -226,29 +219,6 @@ function listJoinable({ origin }: ExplanationCaller) {
   return origin === ExplanationOrigins.REVIEWER
     ? RUNNING_STATES
     : [...RUNNING_STATES, ExplanationAttemptStates.UNCERTAIN];
-}
-
-// An older API can move a waiting job back to the open-only worker until it sees the merge.
-async function recordConfirmedMerge(
-  tx: Tx,
-  scope: RowScope,
-  pullRequestId: PullRequestRowId,
-  confirmation: ConfirmedExplanationMerge,
-  merged: boolean,
-) {
-  const { closedAt, repoSlug } = confirmation;
-  const lifecycle = merged
-    ? {}
-    : buildLifecycleColumns({ state: PrStates.MERGED, closedAt });
-  await tx
-    .update(pullRequest)
-    .set({
-      ...lifecycle,
-      repoSlug,
-      rowVersion: buildNextRowVersion(),
-      updatedAt: new Date(),
-    })
-    .where(and(scope.matchesPullRequest(), eq(pullRequest.id, pullRequestId)));
 }
 
 // The parent lock also fences dispatch. A worker holding the old job must lose its measurement claim.
@@ -526,18 +496,28 @@ export async function enqueueRequest(
   const asked = caller.origin === ExplanationOrigins.REVIEWER;
   const mergedRequest = asked && (merged || confirmedMerge !== undefined);
   if (mergedRequest) {
-    // A rename can land after the estimate. The worker binds the name stored on the parent.
+    // The old API must see the merge before it can move this job to an open-only worker.
     const refresh =
       confirmedMerge &&
-      (!merged || checked.repoSlug !== confirmedMerge.repoSlug);
+      (!merged || checked.repoSlug !== confirmedMerge.facts.repoSlug);
     if (refresh) {
-      await recordConfirmedMerge(
+      const { facts, baseline } = confirmedMerge;
+      const matches =
+        facts.lifecycle.state === PrStates.MERGED &&
+        facts.headSha === request.inputs.headSha;
+      if (!matches) {
+        return { ok: false, error: ExplanationRequestErrors.STALE };
+      }
+      const recorded = await recordLiveRead(
         tx,
         scope,
         pullRequestId,
-        confirmedMerge,
-        merged,
+        facts,
+        baseline,
       );
+      if (!recorded) {
+        return { ok: false, error: ExplanationRequestErrors.STALE };
+      }
     }
     await retireWaitingAttempt(
       tx,

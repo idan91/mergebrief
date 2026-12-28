@@ -27,7 +27,6 @@ export interface ExplanationPullRequest {
   readonly headSha: string;
   readonly state: string;
   readonly merged: boolean;
-  readonly closedAt: Date | null;
   readonly additions: number;
   readonly deletions: number;
   readonly changedFiles: number;
@@ -62,7 +61,6 @@ export interface ComparisonReader {
 }
 export interface PreparedExplanation extends ExplanationPackets {
   readonly verifyInstallation: boolean;
-  readonly mergedAt: Date | undefined;
   readonly inputs: ExplanationInputs;
   readonly estimatedTokens: number;
 }

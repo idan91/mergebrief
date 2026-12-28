@@ -1,5 +1,5 @@
 import { isPermanentGitHubError, type RepoReader } from "github";
-import { createLiveReadStore } from "persistence";
+import { createLiveReadStore, isOwnerContext } from "persistence";
 import { PrStates } from "types";
 import type { PullRequestAccess } from "../../../../access/types";
 import { shapeLiveReadFacts } from "../../../live-read";
@@ -7,6 +7,7 @@ import {
   LIVE_READ_STALE_MS,
   LIVE_READ_WAIT_MS,
 } from "../../../live-read/consts";
+import { checkViewerCredential } from "../../logic/dead-credential";
 import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import type {
@@ -58,8 +59,12 @@ async function fetchMergedRevision(
   const live = await fetchWithinBudget(reader, access.prNumber);
   if (!live?.ok) {
     const denied = live && isPermanentGitHubError(live.error);
-    if (denied) {
-      return refuse(heads, key, access);
+    const rejection = denied ? refuse(heads, key, access) : undefined;
+    if (live) {
+      checkViewerCredential(live);
+    }
+    if (rejection) {
+      return rejection;
     }
     const last = heads.get(key);
     const refused =
@@ -131,8 +136,15 @@ export async function readMergedHead(
 
   const pr = live.value;
   let stored = row;
-  const changed = row.githubHeadSha !== pr.headSha;
-  if (changed) {
+  // Merged URL rows have no webhook or scheduled read to repair pre-merge facts.
+  const staleMetadata =
+    isOwnerContext(access.rowScope) &&
+    (row.draft !== pr.draft ||
+      row.title !== pr.title ||
+      row.repoSlug !== pr.repoFullName ||
+      row.githubUpdatedAt?.getTime() !== pr.updatedAt.getTime());
+  const needsUpdate = staleMetadata || row.githubHeadSha !== pr.headSha;
+  if (needsUpdate) {
     const store = createLiveReadStore(ctx.handle, access.rowScope);
     const facts = shapeLiveReadFacts(pr, readAt);
     const updated = await store.record(row.id, facts, {

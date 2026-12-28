@@ -421,7 +421,19 @@ export async function seedJourney(
       ...caller,
       inputs: queued,
       confirmedMerge: mergedAtConfirmation
-        ? { closedAt: new Date(), repoSlug: pull.repoFullName }
+        ? {
+            baseline: { rowVersion: 0 },
+            facts: {
+              headSha,
+              readAt: new Date(),
+              repoSlug: pull.repoFullName,
+              title: pull.title,
+              draft: pull.draft,
+              githubUpdatedAt: pull.updatedAt,
+              githubCreatedAt: pull.createdAt,
+              lifecycle: { state: PrStates.MERGED, closedAt: new Date() },
+            },
+          }
         : undefined,
     });
     if (!result.ok) {
