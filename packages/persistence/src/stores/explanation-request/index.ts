@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, inArray, or, sql, isNull } from "drizzle-orm";
+import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import {
   ExplanationAttemptStates,
@@ -18,7 +19,7 @@ import {
   explanationResult,
 } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
-import { ExplanationOrigins } from "../../types";
+import { ExplanationOrigins, type ExplanationOrigin } from "../../types";
 import { readPublicReason } from "../explanation-completion/reasons";
 import { ExplanationCompletionReasons } from "../explanation-completion/types";
 import type { HistoryTarget } from "../explanation-history/types";
@@ -28,6 +29,7 @@ import {
   hasLostExplanationJob,
   promoteExplanationJob,
 } from "../queue";
+import { recordLiveRead } from "../live-read";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
@@ -36,6 +38,7 @@ import { ExplanationInputsSchema, INPUT_VERSION } from "./schemas";
 import {
   ExplanationRequestErrors,
   type AttributedExplanationRequest,
+  type ConfirmedExplanationMerge,
   type ExplanationCaller,
   type ExplanationInputs,
   type ExplanationStatus,
@@ -49,11 +52,11 @@ import {
 /** The largest stored size the previous release sends, in one request. */
 const PREVIOUS_MAX_SIZE = 272_000;
 
-/** Whether a worker of the previous release would refuse the request. */
 function isLargeRequest({ inputTokens, parts }: ExplanationInputs): boolean {
   const isSplit = parts !== undefined;
   const isOverPrevious = inputTokens > PREVIOUS_MAX_SIZE;
-  return isSplit || isOverPrevious;
+  const large = isSplit || isOverPrevious;
+  return large;
 }
 
 function deriveRequestKey(scope: RowScope, request: ExplanationRequestDetails) {
@@ -218,6 +221,39 @@ function listJoinable({ origin }: ExplanationCaller) {
     : [...RUNNING_STATES, ExplanationAttemptStates.UNCERTAIN];
 }
 
+// The parent lock also fences dispatch. A worker holding the old job must lose its measurement claim.
+async function retireWaitingAttempt(
+  tx: Tx,
+  scope: RowScope,
+  request: ExplanationRequestDetails,
+  key: string,
+  origin: ExplanationOrigin,
+) {
+  const scoped = scope.matchesChild(
+    explanationAttempt.installationId,
+    explanationAttempt.pullRequestId,
+  );
+  await tx
+    .update(explanationAttempt)
+    .set({
+      state: ExplanationAttemptStates.FAILED,
+      failure: ExplanationCompletionReasons.STALE,
+      runId: null,
+      completedAt: sql`clock_timestamp()`,
+    })
+    .where(
+      and(
+        scoped,
+        eq(explanationAttempt.pullRequestId, request.pullRequestId),
+        eq(explanationAttempt.briefId, request.briefId),
+        eq(explanationAttempt.requestKey, key),
+        eq(explanationAttempt.origin, origin),
+        eq(explanationAttempt.state, ExplanationAttemptStates.WAITING),
+        isNull(explanationAttempt.dispatchedAt),
+      ),
+    );
+}
+
 async function findEquivalent(
   tx: Tx,
   scope: RowScope,
@@ -311,6 +347,39 @@ async function findEquivalent(
   return row;
 }
 
+async function findCompatibleAttempt(
+  tx: Tx,
+  scope: RowScope,
+  request: AttributedExplanationRequest,
+  key: string,
+  mergedRequest: boolean,
+) {
+  const existing = await findEquivalent(tx, scope, request, key);
+  const promote =
+    request.caller.origin === ExplanationOrigins.REVIEWER &&
+    existing?.state === ExplanationAttemptStates.WAITING;
+  if (!promote) {
+    return existing;
+  }
+
+  // Equal inputs already have the same size. Only a merge can require a transfer.
+  const compatible = await promoteExplanationJob(tx, {
+    id: existing.id,
+    requiresCurrentWorker: mergedRequest,
+  });
+  if (compatible) {
+    return existing;
+  }
+  await retireWaitingAttempt(
+    tx,
+    scope,
+    request,
+    key,
+    ExplanationOrigins.REVIEWER,
+  );
+  return undefined;
+}
+
 export function createExplanationRequests(
   handle: AppDatabase,
   ctx: ScopeContext,
@@ -328,15 +397,21 @@ export function createExplanationRequests(
         scope,
         typeof selection === "bigint" ? selection : target,
       );
-      if (
-        typeof selection !== "bigint" &&
-        (row?.inputs.briefDigest !== selection.briefDigest ||
-          row.state === ExplanationAttemptStates.COMPLETED)
-      ) {
-        return undefined;
-      }
       if (!row) {
         return undefined;
+      }
+      if (typeof selection !== "bigint") {
+        const staleAutomatic =
+          selection.merged &&
+          row.caller.origin === ExplanationOrigins.AUTOMATIC &&
+          row.state === ExplanationAttemptStates.WAITING;
+        const hidden =
+          staleAutomatic ||
+          row.inputs.briefDigest !== selection.briefDigest ||
+          row.state === ExplanationAttemptStates.COMPLETED;
+        if (hidden) {
+          return undefined;
+        }
       }
       const sameTarget =
         row.pullRequestId === target.pullRequestId &&
@@ -379,7 +454,11 @@ export function createExplanationRequests(
         inputs,
         caller: { origin, reviewerId, grantId, credential },
       };
-      return db.transaction((tx) => enqueueRequest(tx, scope, request));
+      return db.transaction((tx) =>
+        enqueueRequest(tx, scope, request, {
+          confirmedMerge: input.confirmedMerge,
+        }),
+      );
     },
   };
   return traceStore("explanationRequests", requests);
@@ -390,7 +469,10 @@ export async function enqueueRequest(
   tx: Tx,
   scope: RowScope,
   unchecked: AttributedExplanationRequest,
-  delaySeconds = 0,
+  options: {
+    delaySeconds?: number;
+    confirmedMerge?: ConfirmedExplanationMerge | undefined;
+  } = {},
 ): Promise<ExplanationRequestResult> {
   // The key hashes the parsed document, whose key order the schema fixes.
   const parsed = ExplanationInputsSchema.safeParse(unchecked.inputs);
@@ -400,17 +482,61 @@ export async function enqueueRequest(
   const request = { ...unchecked, inputs: parsed.data };
   const requestKey = deriveRequestKey(scope, request);
   const { pullRequestId, briefId, caller } = request;
-  const sourceIds = await checkRequest(tx, scope, request);
-  if (typeof sourceIds === "string") {
-    return { ok: false, error: sourceIds };
+  const { confirmedMerge } = options;
+  const checked = await checkRequest(
+    tx,
+    scope,
+    request,
+    confirmedMerge !== undefined,
+  );
+  if (typeof checked === "string") {
+    return { ok: false, error: checked };
   }
-  const isLarge = isLargeRequest(request.inputs);
-  const existing = await findEquivalent(tx, scope, request, requestKey);
-  if (existing) {
-    const asked = caller.origin === ExplanationOrigins.REVIEWER;
-    if (asked && existing.state === ExplanationAttemptStates.WAITING) {
-      await promoteExplanationJob(tx, { id: existing.id, isLarge });
+
+  const { sourceIds, merged } = checked;
+  const asked = caller.origin === ExplanationOrigins.REVIEWER;
+  const mergedRequest = asked && (merged || confirmedMerge !== undefined);
+  if (mergedRequest) {
+    // The old API must see the merge before it can move this job to an open-only worker.
+    const refresh =
+      confirmedMerge &&
+      (!merged || checked.repoSlug !== confirmedMerge.facts.repoSlug);
+    if (refresh) {
+      const { facts, baseline } = confirmedMerge;
+      const matches =
+        facts.lifecycle.state === PrStates.MERGED &&
+        facts.headSha === request.inputs.headSha;
+      if (!matches) {
+        return { ok: false, error: ExplanationRequestErrors.STALE };
+      }
+      const recorded = await recordLiveRead(
+        tx,
+        scope,
+        pullRequestId,
+        facts,
+        baseline,
+      );
+      if (!recorded) {
+        return { ok: false, error: ExplanationRequestErrors.STALE };
+      }
     }
+    await retireWaitingAttempt(
+      tx,
+      scope,
+      request,
+      requestKey,
+      ExplanationOrigins.AUTOMATIC,
+    );
+  }
+
+  const existing = await findCompatibleAttempt(
+    tx,
+    scope,
+    request,
+    requestKey,
+    mergedRequest,
+  );
+  if (existing) {
     const disposition =
       existing.state === ExplanationAttemptStates.COMPLETED
         ? ExplanationRequestDispositions.REUSED
@@ -432,11 +558,12 @@ export async function enqueueRequest(
   if (!row) {
     throw new Error("Explanation attempt insert returned no row");
   }
+  const requiresCurrentWorker = mergedRequest || isLargeRequest(request.inputs);
   await addExplanationJob(
     tx,
-    { id: row.id, isLarge },
+    { id: row.id, requiresCurrentWorker },
     caller.origin,
-    delaySeconds,
+    options.delaySeconds ?? 0,
   );
   return {
     ok: true,

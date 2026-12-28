@@ -15,9 +15,9 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { traceStore } from "./trace-store";
-import { type AppDatabase, internal } from "../db/handle";
+import { type AppDatabase, type AppDrizzle, internal } from "../db/handle";
 import { pullRequest } from "../schema/pull-request";
-import { resolveScope } from "./scope";
+import { resolveScope, type RowScope } from "./scope";
 import { isOwnerContext, type ScopeContext } from "./scope-context";
 import {
   buildLifecycleColumns,
@@ -36,6 +36,8 @@ export interface LiveReadStamp {
 
 /** Everything one live read writes back onto a row. */
 export interface LiveReadFacts extends LiveReadStamp {
+  /** Only a URL read that matched both commits of a stored Brief may replace the pasted base. */
+  readonly verifiedBaseSha?: string;
   /** The repository's current `owner/name`, refreshing the stored label. */
   readonly repoSlug: string;
   readonly title: string;
@@ -165,6 +167,61 @@ function buildLifecycleGuard(facts: LiveReadFacts): SQL | undefined {
   return and(notMerged, reopenOrdered);
 }
 
+export async function recordLiveRead(
+  db: Pick<AppDrizzle, "update">,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+  facts: LiveReadFacts,
+  baseline?: LiveReadBaseline,
+): Promise<PullRequestRow | undefined> {
+  const { ctx } = scope;
+  const set: PullRequestUpdateSet = {
+    repoSlug: facts.repoSlug,
+    title: facts.title,
+    draft: facts.draft,
+    githubHeadSha: facts.headSha,
+    githubReadAt: facts.readAt,
+    githubUnreachableAt: null,
+    githubCreatedAt: facts.githubCreatedAt,
+    ...buildLifecycleColumns(facts.lifecycle),
+    rowVersion: buildNextRowVersion(),
+    updatedAt: new Date(),
+  };
+  if (facts.authorLogin !== undefined) {
+    set.authorLogin = facts.authorLogin;
+  }
+  if (isOwnerContext(ctx)) {
+    set.githubUpdatedAt = facts.githubUpdatedAt;
+  }
+  let unchanged: SQL | undefined;
+  if (facts.verifiedBaseSha !== undefined) {
+    const canRepair = baseline && isOwnerContext(ctx);
+    if (!canRepair) {
+      return undefined;
+    }
+    set.baseSha = facts.verifiedBaseSha;
+    unchanged = eq(pullRequest.rowVersion, baseline.rowVersion);
+  }
+  const fresh = buildFreshnessGuard(ctx, facts.githubUpdatedAt, baseline);
+  const lifecycleOrdered = buildLifecycleGuard(facts);
+  const readOrdered = buildReadOrderGuard(facts.readAt);
+  const rows = await db
+    .update(pullRequest)
+    .set(set)
+    .where(
+      and(
+        scope.matchesPullRequest(),
+        eq(pullRequest.id, pullRequestId),
+        fresh,
+        unchanged,
+        lifecycleOrdered,
+        readOrdered,
+      ),
+    )
+    .returning();
+  return rows[0];
+}
+
 export function createLiveReadStore(
   handle: AppDatabase,
   ctx: ScopeContext,
@@ -227,41 +284,13 @@ export function createLiveReadStore(
     },
 
     async record(pullRequestId, facts, baseline) {
-      const set: PullRequestUpdateSet = {
-        repoSlug: facts.repoSlug,
-        title: facts.title,
-        draft: facts.draft,
-        githubHeadSha: facts.headSha,
-        githubReadAt: facts.readAt,
-        githubUnreachableAt: null,
-        githubCreatedAt: facts.githubCreatedAt,
-        ...buildLifecycleColumns(facts.lifecycle),
-        rowVersion: buildNextRowVersion(),
-        updatedAt: new Date(),
-      };
-      if (facts.authorLogin !== undefined) {
-        set.authorLogin = facts.authorLogin;
-      }
-      if (isOwnerContext(ctx)) {
-        set.githubUpdatedAt = facts.githubUpdatedAt;
-      }
-      const fresh = buildFreshnessGuard(ctx, facts.githubUpdatedAt, baseline);
-      const lifecycleOrdered = buildLifecycleGuard(facts);
-      const readOrdered = buildReadOrderGuard(facts.readAt);
-      const rows = await db
-        .update(pullRequest)
-        .set(set)
-        .where(
-          and(
-            scope.matchesPullRequest(),
-            eq(pullRequest.id, pullRequestId),
-            fresh,
-            lifecycleOrdered,
-            readOrdered,
-          ),
-        )
-        .returning();
-      const recorded = rows[0];
+      const recorded = await recordLiveRead(
+        db,
+        scope,
+        pullRequestId,
+        facts,
+        baseline,
+      );
       if (recorded !== undefined) {
         return recorded;
       }

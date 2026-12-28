@@ -598,7 +598,10 @@ export {
   canReadExplanationJob,
   readSettingsRefusal,
 } from "./stores/explanation-dispatch/access";
-export { prepareExplanation } from "./stores/explanation-preparation";
+export {
+  matchesExplanationRevision,
+  prepareExplanation,
+} from "./stores/explanation-preparation";
 export type { ExplanationRoute } from "./stores/explanation-preparation/types";
 export {
   createExplanationRequests,
