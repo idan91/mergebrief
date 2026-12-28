@@ -74,12 +74,12 @@ it("says how many changes were left out and drops an empty summary", () => {
   expect(screen.queryByText(result.answer.summary)).toBeNull();
 });
 
-it("names the generated files it did not read, and nothing without any", () => {
+it("names the files it did not read, and nothing without any", () => {
   const answer = { ...result.answer, shortened: ["meta/snapshot.json"] };
   const { rerender } = render(<Explanation result={{ ...result, answer }} />);
   expect(screen.getByText("meta/snapshot.json")).toBeTruthy();
   rerender(<Explanation result={result} />);
-  expect(screen.queryByText(/generated file/)).toBeNull();
+  expect(screen.queryByText(/not read/)).toBeNull();
 });
 
 describe("an answer in sections", () => {

@@ -246,6 +246,6 @@ export interface ExplanationAnswer {
   readonly unexplained?: readonly string[];
   /** Changes left out because no code passage of theirs could be verified. */
   readonly omitted?: number;
-  /** The paths of the generated files whose contents the explanation did not read. */
+  /** The paths of the files whose contents the explanation did not read: generated, too large, or in a part that failed. */
   readonly shortened?: readonly string[];
 }
