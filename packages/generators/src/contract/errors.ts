@@ -51,14 +51,17 @@ export interface ConfigError {
   readonly reason?: ConfigErrorReason;
 }
 
+/** The failed `Result` a construction path returns. */
+export interface ConfigRefusal {
+  readonly ok: false;
+  readonly error: ConfigError;
+}
+
 /** Build the failed Result for a construction path. */
 export function configError(
   issues: readonly string[],
   opts?: { transient?: true; reason?: ConfigErrorReason },
-): {
-  ok: false;
-  error: ConfigError;
-} {
+): ConfigRefusal {
   const error: Mutable<ConfigError> = {
     code: "invalid",
     message: "invalid generator configuration",

@@ -18,6 +18,7 @@ import {
   createInstanceSettingsStore,
   SettingChangeKinds,
   type AppDatabase,
+  type ScopeContext,
 } from "persistence";
 import { readRequestSources } from "persistence/testing";
 import { CTX, REVIEWER, REPO_ID } from "../session/fixtures";
@@ -74,13 +75,14 @@ const pull = {
 export async function seedRevision(
   handle: AppDatabase,
   briefBody = body,
+  scope: ScopeContext = CTX,
 ): Promise<HistoryTarget> {
-  const repo = createTenantRepository(handle, CTX);
+  const repo = createTenantRepository(handle, scope);
   const pr = await repo.pullRequests.upsert({
     ...pull,
     liveRead: { readAt: new Date(), headSha },
   });
-  const store = createArtifactStore(handle, CTX);
+  const store = createArtifactStore(handle, scope);
   const brief = await store.briefs.write({
     pullRequestId: pr.id,
     baseSha,

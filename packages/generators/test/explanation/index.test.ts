@@ -9,6 +9,7 @@ import {
   checkExplanationInput,
   ExplanationFailureReasons,
   ExplanationDispatches,
+  ExplanationInputChecks,
   type ExplanationUsage,
 } from "../../src/explanation";
 
@@ -30,7 +31,12 @@ it("quotes the whole packet with fixed framing and an inclusive cap", () => {
   });
 });
 
-const request = { packet, inputTokens: 500, maxOutputTokens, timeoutMs: 1_000 };
+const request = {
+  packet,
+  maxInputTokens: 500,
+  maxOutputTokens,
+  timeoutMs: 1_000,
+};
 const connection = {
   verified: true,
   host: "https://api.openai.com",
@@ -89,10 +95,10 @@ it("posts the quoted bytes once and reports inclusive usage", async () => {
 });
 
 it.each([
-  { inputTokens: 0 },
+  { maxInputTokens: 0 },
   { maxOutputTokens: -1 },
   { timeoutMs: 0.5 },
-  { inputTokens: Number.MAX_SAFE_INTEGER + 1 },
+  { maxInputTokens: Number.MAX_SAFE_INTEGER + 1 },
   { maxOutputTokens: NaN },
   { timeoutMs: Infinity },
   { timeoutMs: 2 ** 31 },
@@ -248,20 +254,15 @@ it("keeps unreported usage unknown and accepts a single final message", async ()
   });
 });
 
-it.each([
-  { input_tokens: 501, output_tokens: 200 },
-  { input_tokens: 500, output_tokens: 201 },
-])("withholds an answer past either quoted limit %#", async (counts) => {
+it("withholds an answer past the output limit", async () => {
+  const counts = { input_tokens: 500, output_tokens: 201 };
   const deps = stubTransport({ ...response, usage: counts });
   expect(await sendExplanationAttempt(request, deps)).toStrictEqual({
     ok: false,
     error: {
       reason: "limit-exceeded",
       dispatch: "terminal",
-      usage: {
-        inputTokens: counts.input_tokens,
-        outputTokens: counts.output_tokens,
-      },
+      usage: { inputTokens: 500, outputTokens: 201 },
     },
   });
 });
@@ -410,11 +411,13 @@ it("counts and sends the selected OpenAI model at the quoted effort", async () =
   deps.fetch.mockResolvedValueOnce(
     Response.json({
       object: "response.input_tokens",
-      input_tokens: request.inputTokens,
+      input_tokens: request.maxInputTokens,
     }),
   );
   const attempt = { ...request, route };
-  expect(await checkExplanationInput(attempt, deps)).toBe(true);
+  expect(await checkExplanationInput(attempt, deps)).toBe(
+    ExplanationInputChecks.FITS,
+  );
   expect(await sendExplanationAttempt(attempt, deps)).toEqual({
     ok: true,
     value: { text: answer, usage },
@@ -533,15 +536,17 @@ it("checks OpenRouter locally and disables fallback and transforms", async () =>
   const deps = stubTransport(routerResponse);
   deps.connection = { ...connection, host: "https://openrouter.ai" };
   const body = renderExplanationBody(packet, maxOutputTokens, openRouter);
-  const inputTokens = Buffer.byteLength(body);
-  const attempt = { ...request, route: openRouter, inputTokens };
-  expect(await checkExplanationInput(attempt, deps)).toBe(true);
+  const maxInputTokens = Math.ceil(Buffer.byteLength(body) / 2);
+  const attempt = { ...request, route: openRouter, maxInputTokens };
+  expect(await checkExplanationInput(attempt, deps)).toBe(
+    ExplanationInputChecks.FITS,
+  );
   expect(
     await checkExplanationInput(
-      { ...attempt, inputTokens: inputTokens - 1 },
+      { ...attempt, maxInputTokens: maxInputTokens - 1 },
       deps,
     ),
-  ).toBe(false);
+  ).toBe(ExplanationInputChecks.TOO_LARGE);
   expect(deps.fetch).not.toHaveBeenCalled();
   expect(JSON.parse(body)).toEqual({
     model: openRouter.model,
@@ -599,7 +604,9 @@ it.each([
     deps.connection = { ...connection, host };
     const attempt = { ...request, route };
     expect(matchesExplanationOrigin(route.provider, host)).toBe(false);
-    expect(await checkExplanationInput(attempt, deps)).toBe(false);
+    expect(await checkExplanationInput(attempt, deps)).toBe(
+      ExplanationInputChecks.UNCOUNTED,
+    );
     expect(await sendExplanationAttempt(attempt, deps)).toMatchObject({
       ok: false,
       error: { dispatch: "not-sent" },
@@ -676,21 +683,39 @@ it.each([
     body: anthropicResponse,
   },
 ])(
-  "withholds $route.provider answers past the quoted limits",
+  "withholds a $route.provider answer past the output limit",
   async ({ route, host, body }) => {
-    for (const limit of [{ inputTokens: 499 }, { maxOutputTokens: 199 }]) {
-      const deps = stubTransport(body);
-      deps.connection = { ...connection, host };
-      const result = await sendExplanationAttempt(
-        { ...request, route, ...limit },
-        deps,
-      );
-      expect(result).toEqual({
-        ok: false,
-        error: { reason: "limit-exceeded", dispatch: "terminal", usage },
-      });
-      expect(deps.isOutputSafe).not.toHaveBeenCalled();
-    }
+    const deps = stubTransport(body);
+    deps.connection = { ...connection, host };
+    const result = await sendExplanationAttempt(
+      { ...request, route, maxOutputTokens: 199 },
+      deps,
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: { reason: "limit-exceeded", dispatch: "terminal", usage },
+    });
+    expect(deps.isOutputSafe).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  { route: openRouter, host: "https://openrouter.ai", body: routerResponse },
+  {
+    route: anthropic,
+    host: "https://api.anthropic.com",
+    body: anthropicResponse,
+  },
+])(
+  "keeps a $route.provider answer that read more input than the limit",
+  async ({ route, host, body }) => {
+    const deps = stubTransport(body);
+    deps.connection = { ...connection, host };
+    const attempt = { ...request, route, maxInputTokens: 499 };
+    expect(await sendExplanationAttempt(attempt, deps)).toEqual({
+      ok: true,
+      value: { text: answer, usage },
+    });
   },
 );
 
@@ -707,7 +732,9 @@ it.each([
     const deps = stubTransport();
     deps.connection = { ...connection, host: "https://openrouter.ai" };
     const attempt = { ...request, route: { ...openRouter, model } };
-    expect(await checkExplanationInput(attempt, deps)).toBe(false);
+    expect(await checkExplanationInput(attempt, deps)).toBe(
+      ExplanationInputChecks.UNCOUNTED,
+    );
     expect(await sendExplanationAttempt(attempt, deps)).toEqual({
       ok: false,
       error: { reason: "invalid-request", dispatch: "not-sent" },
@@ -723,7 +750,7 @@ it("does not send an OpenRouter body that exceeds its allowance", async () => {
   const attempt = {
     ...request,
     route: openRouter,
-    inputTokens: Buffer.byteLength(body) - 1,
+    maxInputTokens: Math.ceil(Buffer.byteLength(body) / 2) - 1,
   };
   expect(await sendExplanationAttempt(attempt, deps)).toEqual({
     ok: false,
@@ -754,15 +781,17 @@ it("measures and sends restricted OpenRouter requests", async () => {
     require_parameters: true,
     allow_fallbacks: false,
   });
-  const inputTokens = Buffer.byteLength(body);
-  const attempt = { ...request, route, inputTokens };
+  const maxInputTokens = Math.ceil(Buffer.byteLength(body) / 2);
+  const attempt = { ...request, route, maxInputTokens };
   expect(
     await checkExplanationInput(
-      { ...attempt, inputTokens: inputTokens - 1 },
+      { ...attempt, maxInputTokens: maxInputTokens - 1 },
       deps,
     ),
-  ).toBe(false);
-  expect(await checkExplanationInput(attempt, deps)).toBe(true);
+  ).toBe(ExplanationInputChecks.TOO_LARGE);
+  expect(await checkExplanationInput(attempt, deps)).toBe(
+    ExplanationInputChecks.FITS,
+  );
   expect((await sendExplanationAttempt(attempt, deps)).ok).toBe(true);
   expect(deps.fetch.mock.calls[0]?.[1]?.body).toBe(body);
 });
@@ -771,7 +800,9 @@ it("rejects unknown OpenRouter restrictions before sending any comparison", asyn
   const deps = stubTransport(routerResponse);
   deps.connection = { ...connection, host: "https://openrouter.ai" };
   const route = { ...openRouter, providerRouting: { unknown: true } };
-  expect(await checkExplanationInput({ ...request, route }, deps)).toBe(false);
+  expect(await checkExplanationInput({ ...request, route }, deps)).toBe(
+    ExplanationInputChecks.UNCOUNTED,
+  );
   expect((await sendExplanationAttempt({ ...request, route }, deps)).ok).toBe(
     false,
   );

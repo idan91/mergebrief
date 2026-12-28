@@ -12,7 +12,7 @@ import type { RepoAccess } from "../../../access/types";
 import { FailureKinds } from "../../../shared-errors/failures";
 import { parseOwnerAndName } from "../utils";
 import { MENTIONS_CACHE_TTL_MS } from "./consts";
-import { isDeadCredential } from "./logic/dead-credential";
+import { isDeadCredential } from "../logic/dead-credential";
 import type { MentionsDeps, MentionsFailure } from "./types";
 
 const NOT_FOUND = { ok: false, error: { kind: "not-found" } } as const;

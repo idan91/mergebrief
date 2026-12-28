@@ -15,7 +15,7 @@ import { expectEmptyRemovedCwds, stubShimCommand } from "../../helpers";
 
 const request = {
   packet: 'Instructions\r\n"change"\n1 +é\n',
-  inputTokens: 500,
+  maxInputTokens: 500,
   maxOutputTokens: 200,
   timeoutMs: 8_000,
 };
@@ -257,7 +257,7 @@ it.each([
 );
 
 it("keeps a finished Claude answer that read more than the estimate", async () => {
-  const usage = { input_tokens: request.inputTokens + 1, output_tokens: 20 };
+  const usage = { input_tokens: request.maxInputTokens + 1, output_tokens: 20 };
   const shim = makeShim("claude", { envelopeFields: { usage } });
   const result = await sendExplanationSubscription(
     { ...request, route: claude },
@@ -269,7 +269,7 @@ it("keeps a finished Claude answer that read more than the estimate", async () =
   );
   expect(result).toMatchObject({
     ok: true,
-    value: { usage: { inputTokens: request.inputTokens + 1 } },
+    value: { usage: { inputTokens: request.maxInputTokens + 1 } },
   });
 });
 
