@@ -51,7 +51,8 @@ function placeChanges(
 ): PlacedChanges | undefined {
   const places = placePoints(wanted, points.length);
   const sections = wanted.filter((section) => places?.includes(section));
-  if (!places || !sections.length) {
+  const isUnplaced = !places || !sections.length;
+  if (isUnplaced) {
     return undefined;
   }
   const outcomes: ExplanationOutcome[] = [];

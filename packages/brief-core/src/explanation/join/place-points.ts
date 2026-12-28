@@ -11,7 +11,8 @@ function readPlaces(
   const places = new Map<number, ParsedJoinSection>();
   for (const section of sections) {
     for (const point of section.points) {
-      if (point <= count && !places.has(point)) {
+      const isOpen = point <= count && !places.has(point);
+      if (isOpen) {
         places.set(point, section);
       }
     }
