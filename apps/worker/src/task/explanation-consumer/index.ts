@@ -5,11 +5,9 @@ import { selectExplanationWireRoute } from "brief-core/explanation-packet";
 import { dumpFailure } from "generators";
 import { verifyExplanationSubscription } from "generators/explanation-subscription";
 import {
-  checkExplanationInput,
   ExplanationDispatches,
   ExplanationFailureReasons,
   ExplanationInputChecks,
-  type ExplanationInputCheck,
 } from "generators/explanation";
 import {
   composeGeneratorConfig,
@@ -54,7 +52,7 @@ import {
   type ExplanationRetry,
   type ExplanationStop,
 } from "../explanation-run/types";
-import { runInLanes } from "../explanation-run/run-in-lanes";
+import { checkInputs, MAX_COUNTING_MS } from "./check-inputs";
 import {
   SendRefusals,
   type ConsumerOptions,
@@ -219,30 +217,6 @@ async function readConcurrency(handle: AppDatabase): Promise<number> {
   const { settings } = await createInstanceSettingsStore(handle).read();
   const { detailConcurrency } = readGeneratorSettings(settings).values;
   return detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY;
-}
-
-type CountRequest = Parameters<typeof checkExplanationInput>[0];
-
-/** Asks the provider to count every request before one is paid for. The first that does not fit decides. */
-async function checkInputs(
-  packets: readonly string[],
-  count: Omit<CountRequest, "packet">,
-  transport: Parameters<typeof checkExplanationInput>[1],
-  limit: number,
-): Promise<ExplanationInputCheck> {
-  let refusal: ExplanationInputCheck | undefined;
-  await runInLanes(packets, limit, async (packet) => {
-    const measured = await checkExplanationInput(
-      { ...count, packet },
-      transport,
-    );
-    const fits = measured === ExplanationInputChecks.FITS;
-    if (!fits) {
-      refusal ??= measured;
-    }
-    return { stop: !fits };
-  });
-  return refusal ?? ExplanationInputChecks.FITS;
 }
 
 function logRefusal(
@@ -410,7 +384,7 @@ function bindAttempt(
           packets,
           signal ? { ...count, signal } : count,
           { connection: opened.value, fetch: options.fetch },
-          await readConcurrency(handle),
+          { atOnce: await readConcurrency(handle), maxMs: MAX_COUNTING_MS },
         );
         if (measured === ExplanationInputChecks.TOO_LARGE) {
           return refuse(SendRefusals.INPUT_LIMIT);

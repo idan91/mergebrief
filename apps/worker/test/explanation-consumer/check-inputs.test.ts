@@ -1,0 +1,40 @@
+import { ExplanationInputChecks } from "generators/explanation";
+import { expect, it, vi } from "vitest";
+import { checkInputs } from "../../src/task/explanation-consumer/check-inputs";
+import { connection } from "../explanation-run/helpers";
+
+const count = { maxInputTokens: 100, maxOutputTokens: 10, timeoutMs: 1_000 };
+const packets = ["first", "second", "third", "fourth"];
+
+async function answerCount(): Promise<Response> {
+  const counted = { object: "response.input_tokens", input_tokens: 7 };
+  return Response.json(counted);
+}
+
+it("counts every request within the time they share", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(answerCount);
+  const limits = { atOnce: 1, maxMs: 5_000 };
+  const checked = await checkInputs(
+    packets,
+    count,
+    { connection, fetch },
+    limits,
+  );
+  expect(checked).toBe(ExplanationInputChecks.FITS);
+  expect(fetch).toHaveBeenCalledTimes(packets.length);
+});
+
+it("stops counting once the shared time is up", async () => {
+  const hang = () => new Promise<Response>(() => undefined);
+  const fetch = vi.fn<typeof globalThis.fetch>(hang);
+  fetch.mockImplementationOnce(answerCount);
+  const limits = { atOnce: 1, maxMs: 300 };
+  const checked = await checkInputs(
+    packets,
+    { ...count, timeoutMs: 5_000 },
+    { connection, fetch },
+    limits,
+  );
+  expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
