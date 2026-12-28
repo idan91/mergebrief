@@ -69,7 +69,13 @@ const step = z
   );
 
 /** Rows, outcomes, pictures and points are all numbered from one. */
-export const rowId = z.coerce.number().pipe(z.int().positive());
+const rowId = z.coerce.number().pipe(z.int().positive());
+
+export const pointId = z.preprocess((value) => {
+  const decimal = typeof value === "string" && /^[1-9]\d*$/u.test(value);
+  const valid = typeof value === "number" || decimal;
+  return valid ? value : undefined;
+}, rowId);
 
 const visual = z.discriminatedUnion("kind", [
   z.object({
@@ -187,7 +193,7 @@ const passage = z
 
 const outcome = z
   .object({
-    entry: rowId.optional().catch(undefined),
+    entry: pointId.optional().catch(undefined),
     title: buildTextSchema(EXPLANATION_LIMITS.TITLE),
     explanation: buildTextSchema(EXPLANATION_LIMITS.BODY),
     how: sentence,
@@ -216,7 +222,7 @@ const outcome = z
 
 const smallerChange = z
   .object({
-    entry: rowId.optional().catch(undefined),
+    entry: pointId.optional().catch(undefined),
     title: buildTextSchema(EXPLANATION_LIMITS.TITLE),
     text: buildTextSchema(EXPLANATION_LIMITS.SENTENCE),
     passage,

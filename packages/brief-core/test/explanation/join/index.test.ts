@@ -327,3 +327,11 @@ describe("the joined answer", () => {
     ]);
   });
 });
+
+it("names an untitled missing group without marking a read file unread", () => {
+  const group = { ...makeGroup(" "), files: ["pay.ts"] };
+  const missing = [{ groups: [group], files: [] }];
+  const answer = readAnswer({ sections: SECTIONS }, { missing });
+  expect(answer.unexplained).toEqual(["pay.ts"]);
+  expect(answer).not.toHaveProperty("shortened");
+});

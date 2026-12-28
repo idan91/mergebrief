@@ -7,6 +7,7 @@ import type {
 import type { Mutable, Result } from "types/utils";
 import { AnswerFailures, type AnswerFailure } from "../answer";
 import { findReplyObject } from "../answer/find-reply-object";
+import { hideUnsafeText } from "../packet/safety";
 import { cleanGroupTitle } from "../packet/request";
 import type { PacketCoverage } from "../packet/types";
 import { placePoints } from "./place-points";
@@ -91,7 +92,20 @@ export function nameMissing(
   const lost = missing
     .flatMap((part) => part.groups)
     .filter((group) => !known.has(group));
-  const titles = [...new Set(lost)].map(({ title }) => cleanGroupTitle(title));
+  const titles = [...new Set(lost)].map((group, index) => {
+    const title = cleanGroupTitle(group.title);
+    if (title) {
+      return title;
+    }
+    const path = group.files?.[0];
+    if (path) {
+      return cleanGroupTitle(hideUnsafeText(path));
+    }
+    const namedByFile = missing.some(
+      (part) => part.files.length && part.groups.includes(group),
+    );
+    return namedByFile ? "" : `#${index + 1}`;
+  });
   const unexplained = titles.filter((title) => title !== "");
   const files = new Set([
     ...(answer.shortened ?? []),

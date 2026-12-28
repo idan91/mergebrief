@@ -5,7 +5,7 @@ import {
   buildListSchema,
   keepOpening,
   openingShape,
-  rowId,
+  pointId,
 } from "../answer/schemas";
 import { buildTextSchema } from "../answer/text";
 import type { ParsedJoinReply } from "./types";
@@ -13,12 +13,6 @@ import type { ParsedJoinReply } from "./types";
 const MAX_POINTS =
   SPLIT_EXPLANATION_LIMITS.PARTS *
   (EXPLANATION_LIMITS.OUTCOMES + EXPLANATION_LIMITS.SMALLER_CHANGES);
-
-const pointId = z.preprocess((value) => {
-  const decimal = typeof value === "string" && /^[1-9]\d*$/u.test(value);
-  const valid = typeof value === "number" || decimal;
-  return valid ? value : undefined;
-}, rowId);
 
 const section = z.object({
   title: buildTextSchema(EXPLANATION_LIMITS.TITLE),

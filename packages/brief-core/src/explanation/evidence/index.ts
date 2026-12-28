@@ -142,6 +142,9 @@ function trackExplainedGroups({ input, rows }: Omit<EvidenceContext, "used">) {
     }
 
     // Smaller changes can omit the entry. A shared file alone cannot identify one.
+    if (covers?.sharedPaths?.has(path)) {
+      return;
+    }
     const owners = listed.flatMap(({ files }, index) =>
       files?.includes(path) ? [index] : [],
     );

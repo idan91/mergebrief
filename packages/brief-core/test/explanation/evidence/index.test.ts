@@ -650,3 +650,38 @@ it("credits an unnumbered smaller change when only one group owns its path", () 
   });
   expect(result).toMatchObject({ ok: true, explained: { groups: [renamed] } });
 });
+
+it("checks file ownership beyond the current part", () => {
+  const input = makeInput(PATCH, makeReply([NEW_NAME]));
+  const coverage = {
+    ...covers,
+    groups: [renamed],
+    sharedPaths: new Set(["new.ts"]),
+  };
+  expect(readExplanationAnswer({ ...input, covers: coverage })).toMatchObject({
+    ok: true,
+    explained: { groups: [] },
+  });
+});
+
+it.each([{ entry: true }, { entry: [1] }, { entry: "1.0" }])(
+  "rejects a malformed group reference %#",
+  ({ entry }) => {
+    const response = JSON.stringify({
+      headline: "Move",
+      outcomes: [
+        { title: "Move", explanation: "Rename.", first: NEW_NAME, entry },
+      ],
+      smaller: [
+        { title: "Rename", text: "New name.", passage: NEW_NAME, entry },
+      ],
+    });
+    const input = makeInput(PATCH, response);
+    expect(
+      readExplanationAnswer({
+        ...input,
+        covers: { ...covers, groups: [renamed, shared] },
+      }),
+    ).toMatchObject({ ok: true, explained: { groups: [] } });
+  },
+);
