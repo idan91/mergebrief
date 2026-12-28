@@ -8,6 +8,7 @@ import {
   type EvidencedFlagAnchorWire,
   type FlagAnchorWire,
   type SessionPayload,
+  type SetSavedItemBody,
 } from "contract";
 import {
   type ChangeGroupCategory,
@@ -17,11 +18,19 @@ import {
   type ReviewOutcome,
   ReviewOutcomes,
 } from "types";
+import {
+  type SavedItem,
+  type SavedItemPlacement,
+  SavedItemStatuses,
+  type SavedItemTarget,
+} from "types/reviews";
 
 import type { DemoSessionRecord, DemoSessionSpan } from "./types";
 
 const DRAFT_ID_PREFIX = "demo-draft-";
 const DISPOSITION_ID_PREFIX = "demo-disposition-";
+/** The page places a saved item by its commits and never reads this. */
+const SAVED_ITEM_HEAD_INDEX = 1;
 
 /** Every session operation the demo answers, one function each. */
 export interface DemoSessionStore {
@@ -51,6 +60,15 @@ export interface DemoSessionStore {
   ): number;
   reopenRisks(span: DemoSessionSpan, flags: readonly FlagAnchorWire[]): number;
   setOutcome(span: DemoSessionSpan, outcome: ReviewOutcome): ReviewOutcome;
+  readSavedItems(span: DemoSessionSpan): readonly SavedItem[];
+  /** Undefined when the write updates an item the span does not hold. */
+  setSavedItem(
+    span: DemoSessionSpan,
+    id: string,
+    body: SetSavedItemBody,
+  ): SavedItem | undefined;
+  /** The removed item's version, or undefined when the span holds no such item. */
+  clearSavedItem(span: DemoSessionSpan, id: string): number | undefined;
 }
 
 function buildSpanKey(span: DemoSessionSpan): string {
@@ -69,6 +87,33 @@ function createRecord(): DemoSessionRecord {
     readMarks: new Set(),
     reclassifications: new Map(),
     dispositions: new Map(),
+    savedItems: new Map(),
+  };
+}
+
+function createSavedItem(
+  span: DemoSessionSpan,
+  id: string,
+  target: SavedItemTarget,
+): SavedItem {
+  const revision = {
+    baseSha: span.base,
+    headSha: span.head,
+    headIndex: SAVED_ITEM_HEAD_INDEX,
+  };
+  const placement: SavedItemPlacement = {
+    revision,
+    target,
+    evidence: [],
+    assumptions: [],
+  };
+  return {
+    id,
+    version: 0,
+    status: SavedItemStatuses.ORIGINAL,
+    original: placement,
+    lastVerified: placement,
+    decidedAtRevision: revision,
   };
 }
 
@@ -242,6 +287,31 @@ export function createDemoSessionStore(): DemoSessionStore {
     setOutcome(span, outcome) {
       writeRecord(span).reviewOutcome = outcome;
       return outcome;
+    },
+    readSavedItems(span) {
+      return [...(peekRecord(span)?.savedItems.values() ?? [])];
+    },
+    setSavedItem(span, id, { target, wording }) {
+      const stored = peekRecord(span)?.savedItems.get(id);
+      const created = target && createSavedItem(span, id, target);
+      const current = stored ?? created;
+      if (current === undefined) {
+        return undefined;
+      }
+
+      const { wording: _replaced, ...item } = current;
+      const note = wording === undefined ? {} : { wording };
+      const saved = { ...item, ...note, version: current.version + 1 };
+      writeRecord(span).savedItems.set(id, saved);
+      return saved;
+    },
+    clearSavedItem(span, id) {
+      const stored = peekRecord(span)?.savedItems.get(id);
+      if (stored === undefined) {
+        return undefined;
+      }
+      writeRecord(span).savedItems.delete(id);
+      return stored.version;
     },
   };
 }

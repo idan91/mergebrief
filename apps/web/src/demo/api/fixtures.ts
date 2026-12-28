@@ -42,6 +42,8 @@ import {
   briefRev2Text,
   diffsRev1Text,
   diffsRev2Text,
+  explanationRev1Text,
+  explanationRev2Text,
   revisionSpanDiffsText,
 } from "./briefs";
 import { DEMO_BASE_SHA, DEMO_REV1_HEAD, DEMO_REV2_HEAD } from "./briefs/consts";
@@ -57,13 +59,13 @@ import {
 import demoAvatarUrl from "./demo-avatar.svg?url";
 import type { DemoSpanDiff } from "./types";
 
-const REV1_GENERATED_AT = "2026-10-19T09:10:00.000Z";
-const REV1_CREATED_AT = "2026-10-19T09:12:00.000Z";
-const REV2_GENERATED_AT = "2026-10-20T14:01:00.000Z";
-const REV2_CREATED_AT = "2026-10-20T14:03:00.000Z";
-const THREAD_OPENED_AT = "2026-10-19T11:40:00.000Z";
-const THREAD_REPLIED_AT = "2026-10-20T13:52:00.000Z";
-const REVIEW_SUBMITTED_AT = "2026-10-19T11:45:00.000Z";
+const REV1_GENERATED_AT = "2026-12-19T09:10:00.000Z";
+const REV1_CREATED_AT = "2026-12-19T09:12:00.000Z";
+const REV2_GENERATED_AT = "2026-12-20T14:01:00.000Z";
+const REV2_CREATED_AT = "2026-12-20T14:03:00.000Z";
+const THREAD_OPENED_AT = "2026-12-19T11:40:00.000Z";
+const THREAD_REPLIED_AT = "2026-12-20T13:52:00.000Z";
+const REVIEW_SUBMITTED_AT = "2026-12-19T11:45:00.000Z";
 
 const PR_URL = `https://github.com/${DEMO_PR.repoSlug}/pull/${String(DEMO_PR.prNumber)}`;
 const SESSIONS_DIR = "apps/api/src/routes/auth/sessions";
@@ -71,29 +73,30 @@ const HANDLER_FILE = `${SESSIONS_DIR}/handler.ts`;
 const SESSIONS_TEST_FILE = "apps/api/test/sessions.test.ts";
 const ACCOUNT_MENU_DIR = "apps/web/src/features/account/components/AccountMenu";
 const MENU_FILE = `${ACCOUNT_MENU_DIR}/AccountMenu.tsx`;
+const DIALOG_FILE = `${ACCOUNT_MENU_DIR}/SignOutModal/SignOutModal.tsx`;
 const FACADE_FILE = `${ACCOUNT_MENU_DIR}/useAccountMenuFacade.ts`;
 const REVIEWER_REVIEW_ID = 77001;
 const DOUBLE_CLICK_THREAD_ID = 1001;
-const DOUBLE_CLICK_THREAD_LINE = 52;
+const DOUBLE_CLICK_THREAD_LINE = 66;
 const DOUBLE_CLICK_REPLY_ID = 1002;
-const COMMENT_THREAD_ID = 880001;
-const COMMENT_REPLY_ID = 880011;
+const TWO_ROWS_THREAD_ID = 880001;
+const TWO_ROWS_REPLY_ID = 880011;
 const BOT_REVIEW_ID = 77002;
 const BOT_AUDIT_THREAD_ID = 1101;
 const BOT_AUDIT_THREAD_LINE = 23;
-const BOT_GLYPH_THREAD_ID = 1102;
-const BOT_GLYPH_THREAD_LINE = 149;
+const BOT_HEADING_THREAD_ID = 1102;
+const BOT_HEADING_THREAD_LINE = 21;
 const BOT_HELPER_THREAD_ID = 1103;
-const BOT_HELPER_THREAD_LINE = 35;
+const BOT_HELPER_THREAD_LINE = 41;
 const BOT_HELPER_REPLY_ID = 1203;
 const BOT_TOKEN_THREAD_ID = 1104;
 const BOT_TOKEN_THREAD_LINE = 151;
 const BOT_TOKEN_REPLY_ID = 1204;
-const BOT_REVIEWED_AT = "2026-10-20T14:20:00.000Z";
-const BOT_REPLIED_AT = "2026-10-20T15:05:00.000Z";
+const BOT_REVIEWED_AT = "2026-12-20T14:20:00.000Z";
+const BOT_REPLIED_AT = "2026-12-20T15:05:00.000Z";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const HELD_PUSHED_AT = "2026-10-21T08:30:00.000Z";
-const VIEWER_SIGNED_IN_AT = "2026-10-19T09:00:00.000Z";
+const HELD_PUSHED_AT = "2026-12-21T08:30:00.000Z";
+const VIEWER_SIGNED_IN_AT = "2026-12-19T09:00:00.000Z";
 const HELD_HEAD = "3f9c2ab7e41d0c58b6a9f2e7d3c1b0a4958e6f21";
 const HELD_BEHIND_HEAD = "77d1c0e5a2b94f3e8d6c1a0b9f7e2d4c3b5a6e81";
 const HELD_SIZE_LIMIT = 500;
@@ -423,9 +426,9 @@ const botThreads: ConversationResponse["threads"] = [
     hasMoreComments: false,
   },
   {
-    rootCommentId: BOT_GLYPH_THREAD_ID,
-    path: MENU_FILE,
-    line: BOT_GLYPH_THREAD_LINE,
+    rootCommentId: BOT_HEADING_THREAD_ID,
+    path: DIALOG_FILE,
+    line: BOT_HEADING_THREAD_LINE,
     side: ReviewCommentSides.RIGHT,
     subjectType: ThreadSubjectTypes.LINE,
     isResolved: false,
@@ -433,11 +436,11 @@ const botThreads: ConversationResponse["threads"] = [
     anchorSha: DEMO_REV2_HEAD,
     comments: [
       {
-        commentId: BOT_GLYPH_THREAD_ID,
+        commentId: BOT_HEADING_THREAD_ID,
         author: botReviewer,
-        body: "**Nitpick:** this row reuses `IconNames.SIGN_OUT`, the glyph of the Sign out row above it. Two rows with one icon are told apart by their text alone.",
+        body: "**Nitpick:** `HEADING_ID` is a fixed id, so a second copy of this dialog on one page would repeat it. `useId` gives each copy its own.",
         createdAt: BOT_REVIEWED_AT,
-        url: `${PR_URL}#discussion_r${String(BOT_GLYPH_THREAD_ID)}`,
+        url: `${PR_URL}#discussion_r${String(BOT_HEADING_THREAD_ID)}`,
         reviewId: BOT_REVIEW_ID,
       },
     ],
@@ -464,7 +467,7 @@ const botThreads: ConversationResponse["threads"] = [
       {
         commentId: BOT_HELPER_REPLY_ID,
         author: author,
-        body: "They stay two: each reads as one named operation, and `runSignOut` already holds what they share.",
+        body: "They stay two: each reads as one named operation, and `SIGN_OUT_REQUESTS` picks between them.",
         createdAt: BOT_REPLIED_AT,
         url: `${PR_URL}#discussion_r${String(BOT_HELPER_REPLY_ID)}`,
       },
@@ -517,14 +520,14 @@ export const conversationAnswer: ConversationResponse = {
         {
           commentId: DOUBLE_CLICK_THREAD_ID,
           author: reviewer,
-          body: "Two fast clicks can send two requests before the row disables. Is the second one harmless?",
+          body: "Two fast clicks can send two requests before the buttons disable. Is the second one harmless?",
           createdAt: BOT_REVIEWED_AT,
           url: `${PR_URL}#discussion_r${String(DOUBLE_CLICK_THREAD_ID)}`,
         },
         {
           commentId: DOUBLE_CLICK_REPLY_ID,
           author: author,
-          body: "Yes. Each ends only the caller's own sessions, so the second has none left to end, and by then the first has left for Home.",
+          body: "Yes. Each ends only the caller's own sessions, so the second has none left to end.",
           createdAt: BOT_REPLIED_AT,
           url: `${PR_URL}#discussion_r${String(DOUBLE_CLICK_REPLY_ID)}`,
         },
@@ -532,8 +535,8 @@ export const conversationAnswer: ConversationResponse = {
       hasMoreComments: false,
     },
     {
-      rootCommentId: COMMENT_THREAD_ID,
-      path: HANDLER_FILE,
+      rootCommentId: TWO_ROWS_THREAD_ID,
+      path: MENU_FILE,
       side: ReviewCommentSides.RIGHT,
       subjectType: ThreadSubjectTypes.LINE,
       isResolved: true,
@@ -541,19 +544,19 @@ export const conversationAnswer: ConversationResponse = {
       anchorSha: DEMO_REV1_HEAD,
       comments: [
         {
-          commentId: COMMENT_THREAD_ID,
+          commentId: TWO_ROWS_THREAD_ID,
           author: reviewer,
-          body: "This comment restates the `deleteCookie` call under it.",
+          body: 'Two rows that start with "Sign out" and share one icon are easy to mix up, and the wrong one ends every session. Could one row ask which?',
           createdAt: THREAD_OPENED_AT,
-          url: `${PR_URL}#discussion_r${String(COMMENT_THREAD_ID)}`,
+          url: `${PR_URL}#discussion_r${String(TWO_ROWS_THREAD_ID)}`,
           reviewId: REVIEWER_REVIEW_ID,
         },
         {
-          commentId: COMMENT_REPLY_ID,
+          commentId: TWO_ROWS_REPLY_ID,
           author: author,
-          body: "Dropped in the second push.",
+          body: "One row now. Since the second push it opens a dialog that asks.",
           createdAt: THREAD_REPLIED_AT,
-          url: `${PR_URL}#discussion_r${String(COMMENT_REPLY_ID)}`,
+          url: `${PR_URL}#discussion_r${String(TWO_ROWS_REPLY_ID)}`,
         },
       ],
       hasMoreComments: false,
@@ -565,7 +568,7 @@ export const conversationAnswer: ConversationResponse = {
       reviewId: REVIEWER_REVIEW_ID,
       author: reviewer,
       state: ReviewVerdictStates.COMMENTED,
-      body: "One note on a comment in the handler; the endpoint reads right.",
+      body: "One note on the menu. The endpoint reads right.",
       submittedAt: REVIEW_SUBMITTED_AT,
       url: `${PR_URL}#pullrequestreview-${String(REVIEWER_REVIEW_ID)}`,
     },
@@ -573,7 +576,7 @@ export const conversationAnswer: ConversationResponse = {
       reviewId: BOT_REVIEW_ID,
       author: botReviewer,
       state: ReviewVerdictStates.COMMENTED,
-      body: 'Walkthrough: this pull request adds `DELETE /api/auth/sessions`, which ends every session of the signed-in reviewer, and a "Sign out everywhere" row in the Account menu that calls it. 4 comments: 1 potential issue, 1 nitpick, 1 refactor suggestion, 1 test coverage check.',
+      body: "Walkthrough: this pull request adds `DELETE /api/auth/sessions`, which ends every session of the signed-in reviewer, and a dialog in the Account menu that asks where to sign out. 4 comments: 1 potential issue, 1 nitpick, 1 refactor suggestion, 1 test coverage check.",
       submittedAt: BOT_REVIEWED_AT,
       url: `${PR_URL}#pullrequestreview-${String(BOT_REVIEW_ID)}`,
     },
@@ -609,6 +612,12 @@ export function buildSpendAnswer(now: Date): SpendView {
 export const briefTextByHead: Readonly<Record<string, string>> = {
   [DEMO_REV1_HEAD]: briefRev1Text,
   [DEMO_REV2_HEAD]: briefRev2Text,
+};
+
+/** The stored explanation per span, keyed like the briefs. */
+export const explanationTextByHead: Readonly<Record<string, string>> = {
+  [DEMO_REV1_HEAD]: explanationRev1Text,
+  [DEMO_REV2_HEAD]: explanationRev2Text,
 };
 
 /**
