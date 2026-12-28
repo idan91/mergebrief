@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../explanation-request";
+import { readStoredTokens } from "brief-core/explanation-packet";
 import {
+  countExplanationRuns,
   quoteExplanation,
   type ExplanationPolicyRoute,
 } from "brief-core/explanation-policy";
@@ -22,7 +24,7 @@ import {
   lockPolicy,
   stillAuthorized,
 } from "./access";
-import { readChargeDay, type ChargeDay } from "./charge-day";
+import { readChargeDay, type ChargeDay } from "../charge-day";
 import {
   ExplanationDispatchRefusals,
   type ExplanationDispatchResult,
@@ -76,6 +78,7 @@ async function reserve(
     target,
     settingsRevision: BigInt(inputs.settingsRevision),
     runModel: route,
+    units: countExplanationRuns(inputs.parts),
   });
   if (!charge.ok) {
     return REFUSED;
@@ -107,6 +110,7 @@ async function lockAuthorizedRequest(
   tx: Tx,
   request: StoredExplanationRequest,
   measurementId?: string,
+  mergedAtRead?: boolean,
 ) {
   const scope = resolveScope(request.ctx);
   const { inputs } = request;
@@ -122,8 +126,16 @@ async function lockAuthorizedRequest(
   if (!(await hasActiveConnection(tx, inputs.connectionId, route.provider))) {
     return undefined;
   }
-  const sourceIds = await checkRequest(tx, scope, request);
-  if (!isDeepStrictEqual(sourceIds, request.sourceIds)) {
+  const checked = await checkRequest(tx, scope, request, mergedAtRead);
+  if (typeof checked === "string") {
+    return undefined;
+  }
+  // An older webhook can leave even a conflicting head intact after the worker read an open PR.
+  const mergedSinceRead = checked.merged && mergedAtRead === false;
+  if (mergedSinceRead) {
+    return undefined;
+  }
+  if (!isDeepStrictEqual(checked.sourceIds, request.sourceIds)) {
     return undefined;
   }
   const [row] = await tx
@@ -161,15 +173,43 @@ export async function claimExplanationMeasurement(
   });
 }
 
-/** Only the caller receiving the committed run id may send one request. */
+/** Each provider count sends source while the attempt is still waiting. */
+export async function canMeasureExplanation(
+  handle: AppDatabase,
+  request: StoredExplanationRequest,
+  measurementId: string,
+  mergedAtRead = false,
+): Promise<boolean> {
+  return internal(handle).transaction(async (tx) => {
+    const policy = await lockAuthorizedRequest(
+      tx,
+      request,
+      measurementId,
+      mergedAtRead,
+    );
+    if (!policy) {
+      return false;
+    }
+    return stillAuthorized(tx, request);
+  });
+}
+
+/** Only the caller receiving the committed run id may send, and no more requests than the inputs count. */
 export async function dispatchExplanation(
   handle: AppDatabase,
   request: StoredExplanationRequest,
   measurementId?: string,
+  isWanted: () => boolean = () => true,
+  mergedAtRead = false,
 ): Promise<ExplanationDispatchResult> {
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
-    const policy = await lockAuthorizedRequest(tx, request, measurementId);
+    const policy = await lockAuthorizedRequest(
+      tx,
+      request,
+      measurementId,
+      mergedAtRead,
+    );
     if (!policy) {
       return REFUSED;
     }
@@ -182,7 +222,9 @@ export async function dispatchExplanation(
     if (day.at >= request.expiresAt) {
       return REFUSED;
     }
-    const quote = quoteExplanation(policy, inputs.inputTokens);
+    const { route, inputTokens, parts } = inputs;
+    const tokens = readStoredTokens(route.provider, inputTokens);
+    const quote = quoteExplanation(policy, tokens, parts);
     if (
       !quote.ok ||
       quote.value.timeoutMs !== inputs.timeoutMs ||
@@ -190,6 +232,10 @@ export async function dispatchExplanation(
     ) {
       return REFUSED;
     }
-    return reserve(tx, request, day, inputs.route, measurementId);
+    // The worker deadline can pass while this transaction waits for the cap lock.
+    if (!isWanted()) {
+      return REFUSED;
+    }
+    return reserve(tx, request, day, route, measurementId);
   });
 }

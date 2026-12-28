@@ -77,10 +77,9 @@ export const pullRequest = pgTable(
      */
     githubCreatedAt: timestamp("github_created_at", { withTimezone: true }),
     /**
-     * The live read: when GitHub last answered for this row and the head it
-     * reported, which a newer push webhook clears, and, for a url row, when
-     * GitHub first stopped showing it to the owner. Null before the first
-     * read; an installation row is never marked unreachable.
+     * The read attempt time can advance without new facts. A newer push
+     * clears a stale head. A signed merge supplies the final head without
+     * advancing the read time or clearing an owner's unreachable mark.
      */
     githubReadAt: timestamp("github_read_at", { withTimezone: true }),
     githubHeadSha: text("github_head_sha"),

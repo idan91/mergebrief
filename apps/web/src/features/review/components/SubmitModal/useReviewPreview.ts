@@ -12,12 +12,21 @@ interface PreparedReview {
   review: PreviewReviewResponse;
 }
 
+export interface SubmitPreview {
+  readonly prepare: () => Promise<void>;
+  readonly discard: () => void;
+  readonly includeReceipt: boolean;
+  readonly setIncludeReceipt: (included: boolean) => void;
+  readonly preview: PreviewReviewResponse | undefined;
+  readonly error: string | undefined;
+}
+
 export function useReviewPreview(
   open: boolean,
   action: PreviewReviewAction | undefined,
   outcome: ReviewOutcome | undefined,
   words: string,
-) {
+): SubmitPreview {
   const { t } = useTranslation();
   const { announce, announceQuietly, setSubmitError } = useReviewActions();
   const [includeReceipt, setIncludeReceipt] = useState(false);

@@ -7,14 +7,22 @@ import {
   hasPairedSides,
   isFullWidthDiffRow,
 } from "@web/components/DiffRows/utils";
-import { type DiffView, DiffViews } from "@web/components/DiffRows/types";
+import {
+  type DiffView,
+  DiffViews,
+  type SplitRow,
+  type EmphasisByRow,
+} from "@web/components/DiffRows/types";
 import type { DiffLine, RowTokenMap } from "@web/utils/diffTokens/types";
 import type { BriefChunk } from "../../../../model/types";
 import { attachChunkListRows } from "../../../../model/file-rows/cache";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import type { FileLineOwners } from "../../../../model/utils/line-owner";
 import { resolveSpanOwner } from "../../../../model/utils/line-owner";
-import { groupSiblingSpans } from "../../../../model/utils/sibling-spans";
+import {
+  groupSiblingSpans,
+  type SiblingSpan,
+} from "../../../../model/utils/sibling-spans";
 import {
   type GuestRowResolution,
   type GuestRowsInput,
@@ -29,6 +37,7 @@ import {
   frameSpansOnPairs,
   isSpanRowCommentable,
   unzipPairsByOwner,
+  type SpanFrame,
 } from "./utils";
 
 export interface DiffTableModelInput {
@@ -59,6 +68,25 @@ function collectGuestOwners(
   return byRow;
 }
 
+export interface DiffTableModel {
+  readonly isGuest: boolean;
+  readonly guestByRow: (GuestRowResolution | undefined)[];
+  readonly spans: SiblingSpan[];
+  readonly spanOwnerByRow: Map<number, string>;
+  readonly split: boolean;
+  readonly resolvedView: DiffView;
+  readonly pairs: SplitRow[];
+  readonly spanFrames: SpanFrame[];
+  readonly spanStarts: Map<number, SpanFrame>;
+  readonly spanEnds: Set<number>;
+  readonly spannedRows: ReadonlySet<number>;
+  readonly spanOwnerIds: string[];
+  readonly ownerChunkById: Map<string, BriefChunk>;
+  readonly commentableSpanRows: Set<number>;
+  readonly pairPartners: ReadonlyMap<number, number>;
+  readonly emphasisByRow: EmphasisByRow;
+}
+
 /**
  * The row model the table renders from: which rows a sibling owns, how
  * rows pair in split view, where each span's frame sits, and the emphasis
@@ -72,7 +100,7 @@ export function useDiffTableModel({
   hasExpandedRows,
   diffView,
   tokensByRow,
-}: DiffTableModelInput) {
+}: DiffTableModelInput): DiffTableModel {
   const isGuest = guest !== undefined;
   const guestByRow = useMemo(
     () =>

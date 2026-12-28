@@ -41,7 +41,6 @@ export interface ReadingToolbarProps {
   /** Screen-owned: the jump needs the model target list and the window
    * registry, which live above this bar. */
   revisionNav: RevisionNavigation;
-  focusChunk?: (() => void) | undefined;
   /** Enters Read-through at step 1 in Full brief. */
   startReadThrough?: (() => void) | undefined;
 }
@@ -61,7 +60,6 @@ export function ReadingToolbar({
   toggleCollapseSupporting,
   comparison,
   revisionNav,
-  focusChunk,
   startReadThrough,
 }: ReadingToolbarProps) {
   const { t } = useTranslation();
@@ -139,14 +137,6 @@ export function ReadingToolbar({
             {t("brief.toolbar.collapseLong")}
           </span>
         </ToolbarButton>
-        {focusChunk === undefined ? null : (
-          <ToolbarButton
-            onClick={focusChunk}
-            variant={ToolbarButtonVariants.GHOST}
-          >
-            {t("brief.toolbar.focusChunk")}
-          </ToolbarButton>
-        )}
         {startReadThrough !== undefined ? (
           <>
             <span aria-hidden="true" className={styles["divider"]} />

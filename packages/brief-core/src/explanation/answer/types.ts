@@ -49,13 +49,17 @@ export interface ParsedSmallerChange extends Omit<
   ExplanationSmallerChange,
   "passage"
 > {
+  readonly entry?: number;
   readonly passage: PassageRequest | undefined;
 }
 
-export interface ParsedExplanationAnswer extends Pick<
+export type ParsedExplanationOpening = Pick<
   ExplanationAnswer,
-  "headline" | "type" | "area" | "why" | "terms" | "flow"
-> {
+  "headline" | "type" | "area" | "why" | "terms"
+>;
+
+export interface ParsedExplanationAnswer
+  extends ParsedExplanationOpening, Pick<ExplanationAnswer, "flow"> {
   readonly check?: ParsedCheck;
   readonly outcomes: readonly ParsedOutcome[];
   readonly smaller: readonly ParsedSmallerChange[];
