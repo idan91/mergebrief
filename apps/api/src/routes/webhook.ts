@@ -275,6 +275,9 @@ function shapePullRequestUpsert(
     ...lifecycle,
   };
 
+  if (lifecycle.state === PrStates.MERGED) {
+    upsert.mergedHeadSha = event.headSha;
+  }
   if (event.authorLogin !== undefined) {
     upsert.authorLogin = event.authorLogin;
   }

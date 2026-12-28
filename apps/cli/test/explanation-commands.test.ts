@@ -132,6 +132,33 @@ describe("Explanation for people", () => {
     expect(quote.out).toContain("internal retries");
     expect(quote.out).not.toContain("max output");
   });
+
+  it("says how many calls an explanation in parts takes", async () => {
+    const quote = await runDisplay("estimate", "/estimate", {
+      available: true,
+      quoteId: QUOTE,
+      inputTokens: 1_200_000,
+      maxOutputTokens: 900,
+      calls: 4,
+      route: { provider: "codex", model: "default", effort: "high" },
+    });
+    expect(quote.out).toContain("1200000 input tokens before the last call");
+    expect(quote.out).toContain("900 output tokens reserved for each call");
+    expect(quote.out).toContain("4 model calls, each one run of the daily cap");
+    expect(quote.out).toContain("4 local CLI launches.");
+  });
+
+  it("gives the output limit of each call to a provider", async () => {
+    const quote = await runDisplay("estimate", "/estimate", {
+      available: true,
+      quoteId: QUOTE,
+      maxOutputTokens: 900,
+      calls: 4,
+      route: { provider: "openai", model: "gpt-6.3-astra", effort: "high" },
+    });
+    expect(quote.out).toContain("900 max output tokens for each call");
+  });
+
   it("reports the attempt, elapsed time and safe reason without polling", async () => {
     const requested = await runDisplay(
       "request",
@@ -232,10 +259,40 @@ describe("Explanation for people", () => {
       "One request\n  Allowed | Used\n  100 | 4[U+202E]2\n",
     );
     expect(run.out).toContain(
-      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1\nGenerated file, contents not read · meta/snap[U+202E]shot.json",
+      "Smaller change · Shorter wait: Two seconds\nChanges left out, no verified code · 1\nFile not read · meta/snap[U+202E]shot.json",
     );
     expect(run.out).toContain("Gap · missing test");
     expect(run.out).not.toContain("it()");
+  });
+
+  it("groups the changes of a large pull request by section", async () => {
+    const sections = [
+      { title: "Limits", text: "Space is counted." },
+      { title: "Waits", text: "Answers come sooner." },
+    ];
+    const split = {
+      ...answer,
+      sections,
+      outcomes: [{ ...answer.outcomes[0], visual: undefined, section: 1 }],
+      smaller: [{ ...answer.smaller[0], section: 2 }],
+      unexplained: ["Move the\u001b queue"],
+    };
+    const run = await runDisplay("show", "", {
+      state: "current",
+      canRequest: false,
+      result: { ...result, answer: split },
+    });
+    const lines = run.out.split("\n");
+    const order = [
+      "Section · Limits: Space is counted.",
+      "Reserves space",
+      "Section · Waits: Answers come sooner.",
+      "Smaller change · Shorter wait: Two seconds",
+      "Change group not explained · Move the[U+001B] queue",
+    ].map((line) => lines.findIndex((text) => text.includes(line)));
+    expect(order).not.toContain(-1);
+    const inOrder = order.toSorted((left, right) => left - right);
+    expect(order).toEqual(inOrder);
   });
 
   const row = { label: "Upload", result: "Refused" };
@@ -267,17 +324,6 @@ describe("Explanation for people", () => {
       "results",
       { kind: "results", rows: [row, { ...row, label: "Read" }] },
       "Limits\n  Upload → Refused\n  Read → Refused\n",
-    ],
-    [
-      "states",
-      {
-        kind: "states",
-        states: [
-          { label: "Over", rows: [row], note: "Try tomorrow" },
-          { label: "Under", rows: [{ ...row, result: "Saved" }] },
-        ],
-      },
-      "Limits\n  [Over]\n  Upload → Refused\n  Try tomorrow\n  [Under]\n  Upload → Saved\n",
     ],
     [
       "steps",

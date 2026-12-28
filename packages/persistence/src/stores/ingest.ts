@@ -370,7 +370,7 @@ function canRecheckEarly(
     return false;
   }
   const waitsOutItsDelay =
-    job?.task === QueueTasks.GENERATE &&
+    job?.identifier === QueueTasks.GENERATE &&
     job.isFirstAttempt &&
     !job.locked &&
     job.startsLater;
@@ -691,7 +691,8 @@ async function applyTrigger(
   const ordered = input.pullRequest.githubUpdatedAt !== undefined;
   const namesCurrentHead = ordered || input.pullRequest.liveRead !== undefined;
   let prRow = upserted.row;
-  if (ordered) {
+  const clearable = ordered && prRow.state !== PrStates.MERGED;
+  if (clearable) {
     prRow = await clearLiveHeadStamp(tx, scope, prRow, input.headSha);
   }
 
