@@ -39,6 +39,7 @@ import type {
 import type { RepoFileResult } from "../operations/repo-file";
 import type { ReviewCommentListing } from "../operations/review-comment-list";
 import type { PullRequestReviewState } from "../operations/review";
+import type { PendingReviewComment } from "../operations/review-pending";
 import type {
   CheckRun,
   CommitStatus,
@@ -145,7 +146,7 @@ export interface FakeReview {
   /** The head the review was submitted against. */
   readonly commitId?: string;
   /** Threads attached while pending. */
-  readonly commentCount?: number;
+  readonly comments?: readonly PendingReviewComment[];
 }
 
 /** A pull request as a test arranges it; absent parts read as empty. */

@@ -9,6 +9,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import type { BriefSpan } from "../types";
+import {
+  getRecordKey,
+  type ProfileCache,
+  type PullRequestAddress,
+} from "./cache-records";
 
 const READ_REVISIONS_FILE = "read-revisions.json";
 
@@ -17,22 +22,8 @@ const readRevisionsSchema = z.record(
   z.object({ base: z.string(), head: z.string() }),
 ) satisfies z.ZodType<Record<string, BriefSpan>>;
 
-export interface ProfileCache {
-  readonly cacheDir: string;
-  readonly profileName: string;
-}
-
-export interface PullRequestAddress {
-  readonly repoId: string;
-  readonly prNumber: number;
-}
-
 function getFilePath(cache: ProfileCache): string {
   return join(cache.cacheDir, cache.profileName, READ_REVISIONS_FILE);
-}
-
-function getRecordKey(address: PullRequestAddress): string {
-  return `${address.repoId}#${address.prNumber}`;
 }
 
 function readRecords(cache: ProfileCache): Record<string, BriefSpan> {

@@ -100,6 +100,7 @@ import type {
   TrackerAccess,
 } from "../../src/run-settings/types";
 import type { ConnectionSource } from "../../src/connections";
+import type { PushPolicy, PushPolicySource } from "../../src/push-policy";
 import { createSettingsTriggerConditions } from "../../src/trigger-conditions";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 import {
@@ -577,8 +578,28 @@ function readMarkedPath(user: string, fileId: string): string {
   return line.replace(/^diff --git a\/(\S+) b\/.*$/, "$1");
 }
 
+interface LineSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+interface DetailAnswerChunk {
+  readonly id: string;
+  readonly changeGroupId: string | undefined;
+  readonly file: string;
+  readonly concern: string;
+  readonly role: string;
+  readonly addedRanges: readonly LineSpan[];
+  readonly removedRanges: readonly LineSpan[];
+  readonly riskSurface: readonly string[];
+}
+
+export interface DetailAnswer {
+  readonly chunks: readonly DetailAnswerChunk[];
+}
+
 /** One core chunk per hunk marker in a detail request, its ranges read off the hunk header. */
-export function answerDetailRequest(user: string) {
+export function answerDetailRequest(user: string): DetailAnswer {
   const chunks = [...user.matchAll(THREE_GROUP_HUNK_MARKER)].map(
     (match, position) => {
       const start = Number(match[4]);
@@ -1216,6 +1237,14 @@ export async function trigger(
   return { pr: outcome.pullRequest, payload };
 }
 
+/** The payloads of the `generate` jobs waiting in the queue. */
+export async function readQueuedPayloads(): Promise<unknown[]> {
+  const jobs = await harness.raw(
+    "select payload from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
+  );
+  return jobs.map((job) => job["payload"]);
+}
+
 export function makeTarget(
   pr: PullRequestRow,
   headSha: string,
@@ -1309,11 +1338,13 @@ const STUB_CONNECTION_IDS: Readonly<Record<ProviderConnectionType, string>> = {
   [ProviderConnectionTypes.OPENROUTER]: "00000000-0000-4000-8000-00000000000c",
 };
 
-/** The real tracker transports, for a check of a provider's key that never calls them. */
-export function makeTrackerTransports(): {
+export interface KeyedTrackerTransports {
   readonly notion: NotionTransport;
   readonly jira: JiraTransport;
-} {
+}
+
+/** The real tracker transports, for a check of a provider's key that never calls them. */
+export function makeTrackerTransports(): KeyedTrackerTransports {
   return {
     notion: NotionTransports.HTTP.create(),
     jira: JiraTransports.HTTP.create(),
@@ -1383,6 +1414,20 @@ export interface TaskOverrides
   readonly settingsRevision?: bigint;
 }
 
+/** An instance that lists the repository's account and delays no draft, save what a test overrides. */
+export function stubPushPolicy(
+  overrides: Partial<PushPolicy> = {},
+): PushPolicySource {
+  return {
+    read: () =>
+      Promise.resolve({
+        accountListed: true,
+        draftDebounceSeconds: undefined,
+        ...overrides,
+      }),
+  };
+}
+
 const NO_SETTINGS_READ_PAUSES = SETTINGS_READ_RETRY_DELAYS_MS.map(() => 0);
 
 /** The deps a test task runs on, and the settings the instance holds when it runs. */
@@ -1427,6 +1472,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
         settingsReader,
         captureLogger().logger,
       ),
+      pushPolicy: stubPushPolicy(),
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
       runSettings: stubRunSettingsSource({

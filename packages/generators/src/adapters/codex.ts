@@ -1,3 +1,4 @@
+import { CODEX_DEFAULT_MODEL_TOKEN } from "../config/generator-config";
 import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -72,8 +73,6 @@ import { joinUserText } from "./utils";
  *    nor load the operator's MCP servers, hooks, notify command or rules.
  */
 /* oxlint-enable house/comment-run */
-
-const CODEX_DEFAULT_MODEL_TOKEN = "codex-default";
 
 export interface CodexGeneratorOptions {
   /** Binary path or name (PATH-resolved by spawn). */
@@ -373,7 +372,7 @@ function buildCodexFilesystemPolicy(
 }
 
 /** The `-c` overrides that hold codex to a read-only, offline, tool-light run. */
-function buildCodexConfigArgs(
+export function buildCodexConfigArgs(
   env: Record<string, string | undefined>,
 ): string[] {
   const overrides = [

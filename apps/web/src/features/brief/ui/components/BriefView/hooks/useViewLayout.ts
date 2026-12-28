@@ -28,11 +28,16 @@ export function useViewLayout({
     focusMode,
     band,
   });
-  const sidebar = useSidebarState(band, regions.sidebar, briefId);
+  const inChangesScope = scope === "changes";
+  const sidebar = useSidebarState(
+    band,
+    regions.sidebar,
+    briefId,
+    inChangesScope,
+  );
   const sidebarLayout = resolveSidebarLayout(band, sidebar.expanded);
   useSidebarFocusReturn(regions.sidebar);
 
-  const inChangesScope = scope === "changes";
   const focusPanelShown = focusMode && !inChangesScope;
   const panes = useScopePanes(viewStore, scope);
 

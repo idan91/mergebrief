@@ -2,11 +2,8 @@
 // floor list must never drift from its source, which is imported here at dev
 // time only.
 import { describe, expect, it } from "vitest";
-import {
-  FLOOR_ATTRIBUTES as SOURCE_FLOOR_ATTRIBUTES,
-  RepoConfigOutcomes,
-  RepoConfigPaths,
-} from "repo-config/consts";
+import { FLOOR_ATTRIBUTES as SOURCE_FLOOR_ATTRIBUTES } from "brief-core/types";
+import { RepoConfigOutcomes, RepoConfigPaths } from "repo-config/consts";
 import { appI18n } from "../../../../i18n/I18nProvider";
 import {
   attributeDisplayMeta,
@@ -121,7 +118,7 @@ describe("floorFirst", () => {
 });
 
 describe("lockstep pins on the values this screen copies", () => {
-  it("floor list equals repo-config's FLOOR_ATTRIBUTES", () => {
+  it("floor list equals brief-core's FLOOR_ATTRIBUTES", () => {
     expect([...FLOOR_ATTRIBUTES]).toEqual([...SOURCE_FLOOR_ATTRIBUTES]);
   });
 

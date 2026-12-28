@@ -2,10 +2,10 @@
 // serializes into `brief.repo_config` and the read surfaces (api/web) parse
 // back. One Zod schema owns the contract so writer and readers cannot drift;
 // the FE renders from THIS snapshot, never from live policy.
+import { FLOOR_ATTRIBUTES } from "brief-core/types";
 import { z } from "zod/v4";
 import {
   CRITERIA_MAX_CHARS,
-  FLOOR_ATTRIBUTES,
   IMPLICATION_MAX_CHARS,
   RepoConfigOutcomes,
   RepoConfigPaths,

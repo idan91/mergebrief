@@ -39,6 +39,7 @@ function WideViewportHost() {
   });
   const address = buildFileAddress({
     port: IGNORED_PORT,
+    comparisonPlan: {},
     searchParams: {},
     revisionPending: false,
   });
@@ -107,7 +108,7 @@ describe("focus when focus mode hides the phone bar", () => {
     expect(document.activeElement).toBe(readMainContent());
   });
 
-  it("lands on the main landmark when Z enters focus from Changes only", async () => {
+  it("keeps Brief controls focused when Z is pressed in Changes only", async () => {
     await mountBriefView({
       briefId: "brief-a",
       comparisonPlan: PREVIOUS_BRIEF_PLAN,
@@ -117,7 +118,7 @@ describe("focus when focus mode hides the phone bar", () => {
 
     fireEvent.keyDown(controls, { key: "z" });
 
-    await waitFor(() => expect(screen.queryByTestId("phone-bar")).toBeNull());
-    expect(document.activeElement).toBe(readMainContent());
+    expect(screen.queryByTestId("focus-indicator")).toBeNull();
+    expect(document.activeElement).toBe(controls);
   });
 });
