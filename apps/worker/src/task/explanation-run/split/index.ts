@@ -56,22 +56,30 @@ function openCalls(
   const settle: ExplanationSplitCalls["settleInTime"] = (work, until) =>
     settleInTime(work, { signal, until });
   const maxCheckMs = Math.floor(totalMs * SplitShares.CHECK);
+
   const { readAccess, waitForAccess } = openAccessChecks(
     { id, inputs },
     { signal, maxCheckMs, settleInTime: settle },
     deps,
   );
-  async function sendInTime(packet: string, until: number) {
-    if (!(await waitForAccess())) {
+
+  async function sendInTime(packet: string, until: number, isRetry: boolean) {
+    const ready = await waitForAccess();
+    const access = ready && (await readAccess());
+    const allowed = access && (await waitForAccess());
+    if (!allowed) {
       return { ok: false, error: HELD_BACK } as const;
     }
+
     const leftMs = until - Date.now();
-    if (leftMs < minCallMs) {
+    const superseded = isRetry && !access.current;
+    if (superseded || leftMs < minCallMs) {
       return { ok: false, error: TOO_LATE } as const;
     }
     const timeoutMs = Math.min(EXPLANATION_TIMEOUT_MS, leftMs);
     return send({ ...request, packet, timeoutMs });
   }
+
   function releaseRetry() {
     void deps.releaseRetry(id, runId).catch(() => undefined);
   }
@@ -89,7 +97,7 @@ function openCalls(
     releaseRetry,
     stop: () => stop.abort(),
     async ask(packet, until, isRetry) {
-      const sent = await sendInTime(packet, until);
+      const sent = await sendInTime(packet, until, isRetry);
       const { usage } = sent.ok ? sent.value : sent.error;
       const isSent =
         sent.ok || sent.error.dispatch !== ExplanationDispatches.NOT_SENT;
@@ -122,9 +130,6 @@ async function runCalls(
   }
   const { missing } = parts.value;
   const found = { ...run, ...parts.value, missing: [...missing, ...unread] };
-  if (!(await calls.readAccess())) {
-    return UNAVAILABLE;
-  }
   const joinUntil = deadline - Math.floor(totalMs * SplitShares.FINISH);
   const joined = await joinParts(found, joinUntil, calls, deps);
   if (!joined.ok) {

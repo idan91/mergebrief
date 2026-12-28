@@ -308,10 +308,60 @@ describe("a stop in the middle of the parts", () => {
     expect(readSettled(deps)).toMatchObject({ reason: "output-secret" });
   });
 
+  it("sends nothing if access is lost while waiting to start", async () => {
+    const { deps, asked } = openSplit(2);
+    deps.readConcurrency.mockImplementation(async () => {
+      deps.checkAccess.mockResolvedValue(denied);
+      return 2;
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([]);
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("checks access after a successful file read before the next part", async () => {
+    const { deps, asked } = openSplit(3);
+    deps.readConcurrency.mockResolvedValue(1);
+    const read = deps.readFile.getMockImplementation();
+    expect.assert(read);
+    deps.readFile.mockImplementationOnce(async (...file) => {
+      deps.checkAccess.mockResolvedValue(denied);
+      return read(...file);
+    });
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1]);
+    expect(readSettled(deps)).toMatchObject({
+      reason: "unavailable",
+      usage: countUsage(1),
+    });
+  });
+
+  it.each(["part", "join"])(
+    "gives back an unsent %s retry if access is lost during its claim",
+    async (cause) => {
+      const failing = cause === "part" ? { 1: [misquote] } : { join: [refuse] };
+      const { deps, asked } = openSplit(2, failing);
+      deps.claimRetry.mockImplementation(async () => {
+        deps.checkAccess.mockResolvedValue(denied);
+        return true;
+      });
+
+      await runExplanation(ID, deps);
+
+      expect(asked).toEqual(cause === "part" ? [1, 2] : [1, 2, JOIN]);
+      expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
+      expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+    },
+  );
+
   it("sends nothing more once the reviewer lost access", async () => {
     const { deps, asked } = openSplit(3);
     deps.readConcurrency.mockResolvedValue(1);
-    endAccess(deps, 1, deny);
+    endAccess(deps, 2, deny);
 
     await runExplanation(ID, deps);
 
@@ -329,7 +379,7 @@ describe("a stop in the middle of the parts", () => {
       const { deps, asked } = openSplit(3);
       deps.readConcurrency.mockResolvedValue(1);
       deps.readFile.mockResolvedValue({ ok: false, error: "refused" });
-      endAccess(deps, 2, after);
+      endAccess(deps, 3, after);
 
       await runExplanation(ID, deps);
 
@@ -339,8 +389,8 @@ describe("a stop in the middle of the parts", () => {
   );
 
   it.each([
-    ["refused twice", { ok: false, error: "refused" }, 3],
-    ["missing", { ok: true, value: undefined }, 2],
+    ["refused twice", { ok: false, error: "refused" }, 4],
+    ["missing", { ok: true, value: undefined }, 3],
   ] as const)(
     "sends nothing more when a file is %s and access is lost",
     async (_, file, checks) => {
@@ -411,7 +461,7 @@ describe("a stop in the middle of the parts", () => {
     async (_, fail) => {
       const { deps, asked } = openSplit(3, { 1: [fail] });
       deps.readConcurrency.mockResolvedValue(1);
-      endAccess(deps, 1, deny);
+      endAccess(deps, 2, deny);
 
       await runExplanation(ID, deps);
 
@@ -430,7 +480,7 @@ describe("a stop in the middle of the parts", () => {
       await reading.promise;
       return read ? read(...file) : { ok: true, value: undefined };
     });
-    endAccess(deps, 2, async () => {
+    endAccess(deps, 4, async () => {
       reading.resolve();
       await sleep(100);
       return denied;
@@ -445,7 +495,7 @@ describe("a stop in the middle of the parts", () => {
   it("asks nothing more once access is lost before a retry", async () => {
     const { deps, asked } = openSplit(3, { 2: [misquote] });
     deps.readConcurrency.mockResolvedValue(1);
-    endAccess(deps, 4, deny);
+    endAccess(deps, 7, deny);
 
     await runExplanation(ID, deps);
 
@@ -457,7 +507,7 @@ describe("a stop in the middle of the parts", () => {
   it("joins nothing once access is lost after the last part", async () => {
     const { deps, asked } = openSplit(2);
     deps.readConcurrency.mockResolvedValue(1);
-    endAccess(deps, 3, deny);
+    endAccess(deps, 5, deny);
 
     await runExplanation(ID, deps);
 
@@ -479,8 +529,8 @@ describe("a stop in the middle of the parts", () => {
   });
 
   it.each([
-    ["the call that joins the parts", 3, [1, 2]],
-    ["the answer is stored", 4, [1, 2, JOIN]],
+    ["the call that joins the parts", 5, [1, 2]],
+    ["the answer is stored", 6, [1, 2, JOIN]],
   ])(
     "ends early when access has no answer before %s",
     async (_, checks, calls) => {
@@ -501,7 +551,7 @@ describe("a stop in the middle of the parts", () => {
   it("keeps no answer when the run is stopped during the last check", async () => {
     const { deps } = openSplit(2);
     const run = new AbortController();
-    endAccess(deps, 4, async () => {
+    endAccess(deps, 6, async () => {
       run.abort();
       return granted;
     });
@@ -558,7 +608,7 @@ describe("the time an explanation in parts has", () => {
   it("counts no run while another access check is still open", async () => {
     const { deps } = openSplit(2, { 1: [misquote], 2: [misquote] });
     const slow = Promise.withResolvers<typeof granted>();
-    endAccess(deps, 4, async () => granted);
+    endAccess(deps, 6, async () => granted);
     deps.checkAccess.mockReturnValueOnce(slow.promise);
 
     const run = runExplanation(ID, deps);

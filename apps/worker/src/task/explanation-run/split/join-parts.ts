@@ -13,7 +13,7 @@ import type { Mutable } from "types/utils";
 import { rejectReply } from "../reject-reply";
 import { ExplanationRetryCauses, type ExplanationDeps } from "../types";
 import { claimAgain } from "./claim-again";
-import { failAnswered, failSent, guardAnswer } from "./fail-call";
+import { ACCESS_LOST, failAnswered, failSent, guardAnswer } from "./fail-call";
 import {
   ExplanationRetryClaims,
   type ExplanationCallResult,
@@ -56,7 +56,8 @@ export async function joinParts(
   async function ask(isRetry: boolean): Promise<ExplanationCallResult> {
     const sent = await calls.ask(packet, until, isRetry);
     if (!sent.ok) {
-      return failSent(sent.error);
+      const allowed = await calls.waitForAccess();
+      return allowed ? failSent(sent.error) : ACCESS_LOST;
     }
     const reply = sent.value.text;
     const input: Mutable<Parameters<typeof joinExplanationParts>[0]> = {

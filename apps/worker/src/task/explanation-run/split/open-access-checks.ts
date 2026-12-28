@@ -37,19 +37,24 @@ export function openAccessChecks(
   }
   return {
     async readAccess() {
+      if (isAccessLost || signal.aborted) {
+        return undefined;
+      }
+
       const check = checkAccess();
       checks.add(check);
       const access = await check;
       isAccessLost ||= !access;
       checks.delete(check);
-      return access;
+      return isAccessLost ? undefined : access;
     },
     async waitForAccess() {
       while (checks.size) {
         // oxlint-disable-next-line no-await-in-loop -- a check can start while others are waited for
         await Promise.all(checks);
       }
-      return !isAccessLost;
+      const allowed = !isAccessLost && !signal.aborted;
+      return allowed;
     },
   };
 }

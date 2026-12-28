@@ -252,3 +252,28 @@ it.skipIf(!url).each([
   },
   TIMEOUT_MS,
 );
+
+it.skipIf(!url)(
+  "stops before joining when the installation loses the repository",
+  async () => {
+    const journey = await openJourney(url, undefined, true, added);
+    const { fetch, membership, request, drain, inputs } = journey;
+    let calls = 0;
+    fetch.mockImplementation(async (address) => {
+      if (address === COUNT_URL) {
+        return makeCount(700);
+      }
+      calls += 1;
+      membership.mockReturnValue(false);
+      return makeResponse();
+    });
+
+    await request();
+    await drain();
+
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(inputs.parts!);
+    expect(await journey.readAnswers()).toHaveLength(0);
+  },
+  TIMEOUT_MS,
+);

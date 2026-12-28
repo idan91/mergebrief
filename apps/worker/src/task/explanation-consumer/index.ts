@@ -404,7 +404,7 @@ function bindAttempt(
       if (!access.value.current || signal?.aborted) {
         return refuse(SendRefusals.CHANGED);
       }
-      verifyInstallation = false;
+      verifyInstallation = verifyInstallation && packets.length > 1;
       const sent = await dispatchExplanation(handle, request, measurementId);
       if (sent.ok) {
         return { ok: true, value: { runId: sent.value } };
