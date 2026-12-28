@@ -276,7 +276,7 @@ function bindAttempt(
     // Other parts may be reading files, so a failed check leaves them their reader.
     reader = opened;
     const current = matchesExplanationRevision(live.value, target);
-    return { ok: true, value: { current } } as const;
+    return { ok: true, value: { current, merged: live.value.merged } } as const;
   }
 
   return {
@@ -401,6 +401,7 @@ function bindAttempt(
                 handle,
                 request,
                 claim,
+                access.value.merged,
               );
               const inTime = Date.now() < (deadline ?? Infinity);
               const allowed = authorized && inTime;
@@ -443,6 +444,7 @@ function bindAttempt(
         request,
         measurementId,
         isWanted,
+        access.value.merged,
       );
       if (sent.ok) {
         return { ok: true, value: { runId: sent.value } };

@@ -10,11 +10,12 @@ import {
   type PullRequestAccess,
 } from "../../../../access/types";
 import { shapeLiveReadFacts } from "../../../live-read";
+import { LIVE_READ_STALE_MS } from "../../../live-read/consts";
 import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import type { ExplanationContext, ExplanationReading } from "./types";
 
-// A merge webhook can leave a pre-merge head in place. Merged rows are never due for another read.
+// An unanswered read also advances githubReadAt. Only a successful merged read proves the head.
 async function readMergedHead(
   ctx: ExplanationContext,
   access: PullRequestAccess,
@@ -23,6 +24,14 @@ async function readMergedHead(
   const repo = parseOwnerAndName(access.repoFullName);
   if (!repo || access.footing !== AccessFootings.REVIEWER) {
     return undefined;
+  }
+  const { row, session } = access;
+  const key = `${session.sessionTokenHash}:${String(row.id)}:${span.base}`;
+  const verified =
+    row.githubHeadSha !== null &&
+    ctx.verifiedMergedHeads.get(key) === row.githubHeadSha;
+  if (verified) {
+    return row;
   }
   const reader = access.github.forRepo(repo);
   const readAt = new Date();
@@ -40,11 +49,30 @@ async function readMergedHead(
     return undefined;
   }
 
-  const store = createLiveReadStore(ctx.handle, access.rowScope);
-  const facts = shapeLiveReadFacts(pr, readAt);
-  const { id, rowVersion } = access.row;
-  const stored = await store.record(id, facts, { rowVersion });
-  return stored?.githubHeadSha === pr.headSha ? stored : undefined;
+  let stored = row;
+  const changed = row.githubHeadSha !== pr.headSha;
+  if (changed) {
+    const store = createLiveReadStore(ctx.handle, access.rowScope);
+    const facts = shapeLiveReadFacts(pr, readAt);
+    const updated = await store.record(row.id, facts, {
+      rowVersion: row.rowVersion,
+    });
+    const accepted =
+      updated?.githubHeadSha === pr.headSha &&
+      updated.state === PrStates.MERGED &&
+      updated.baseSha === span.base &&
+      updated.githubUnreachableAt === null;
+    if (!accepted) {
+      return undefined;
+    }
+    stored = updated;
+  }
+  ctx.verifiedMergedHeads.set(
+    key,
+    pr.headSha,
+    readAt.getTime() + LIVE_READ_STALE_MS,
+  );
+  return stored;
 }
 
 export async function resolveExplanation(
@@ -66,16 +94,10 @@ export async function resolveExplanation(
   if (!brief) {
     return undefined;
   }
-  const { githubHeadSha, githubReadAt, closedAt } = access.row;
-  const unverifiedHead =
-    githubHeadSha === null ||
-    githubReadAt === null ||
-    closedAt === null ||
-    githubReadAt <= closedAt;
   const verifyMerge =
     policy &&
     access.row.state === PrStates.MERGED &&
-    unverifiedHead &&
+    access.footing === AccessFootings.REVIEWER &&
     access.row.githubUnreachableAt === null &&
     access.row.baseSha === span.base;
   const row = verifyMerge

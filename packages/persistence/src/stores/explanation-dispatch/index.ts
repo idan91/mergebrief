@@ -110,6 +110,7 @@ async function lockAuthorizedRequest(
   tx: Tx,
   request: StoredExplanationRequest,
   measurementId?: string,
+  mergedAtRead?: boolean,
 ) {
   const scope = resolveScope(request.ctx);
   const { inputs } = request;
@@ -125,8 +126,13 @@ async function lockAuthorizedRequest(
   if (!(await hasActiveConnection(tx, inputs.connectionId, route.provider))) {
     return undefined;
   }
-  const checked = await checkRequest(tx, scope, request);
+  const checked = await checkRequest(tx, scope, request, mergedAtRead);
   if (typeof checked === "string") {
+    return undefined;
+  }
+  // An older webhook can leave even a conflicting head intact after the worker read an open PR.
+  const mergedSinceRead = checked.merged && mergedAtRead === false;
+  if (mergedSinceRead) {
     return undefined;
   }
   if (!isDeepStrictEqual(checked.sourceIds, request.sourceIds)) {
@@ -172,9 +178,15 @@ export async function canMeasureExplanation(
   handle: AppDatabase,
   request: StoredExplanationRequest,
   measurementId: string,
+  mergedAtRead = false,
 ): Promise<boolean> {
   return internal(handle).transaction(async (tx) => {
-    const policy = await lockAuthorizedRequest(tx, request, measurementId);
+    const policy = await lockAuthorizedRequest(
+      tx,
+      request,
+      measurementId,
+      mergedAtRead,
+    );
     if (!policy) {
       return false;
     }
@@ -188,10 +200,16 @@ export async function dispatchExplanation(
   request: StoredExplanationRequest,
   measurementId?: string,
   isWanted: () => boolean = () => true,
+  mergedAtRead = false,
 ): Promise<ExplanationDispatchResult> {
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
-    const policy = await lockAuthorizedRequest(tx, request, measurementId);
+    const policy = await lockAuthorizedRequest(
+      tx,
+      request,
+      measurementId,
+      mergedAtRead,
+    );
     if (!policy) {
       return REFUSED;
     }

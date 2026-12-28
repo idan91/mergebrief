@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { FAILURE_DUMP_SUFFIX } from "generators";
 import {
   createConnectionStore,
+  createIngestRoutines,
   createTenantRepository,
   dispatchExplanation,
   readExplanationJob,
@@ -137,6 +138,43 @@ it.skipIf(!url)(
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.status(id)).toMatchObject({ state: "completed" });
     expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url).each(["cleared", "retained"])(
+  "refuses a charge after a merge with a %s stale head",
+  async (stamp) => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request();
+    const reader = await journey.openReader();
+    expect.assert(reader);
+    const ingest = createIngestRoutines(journey.handle, ctx);
+    journey.fetch.mockImplementationOnce(async () => {
+      journey.authorize.mockResolvedValue({
+        ...reader,
+        fetchPullRequest: async () => {
+          const changed =
+            stamp === "cleared" ? { mergedHeadSha: "d".repeat(40) } : {};
+          await ingest.recordState({
+            repoId: pull.repoId,
+            prNumber: PR_REF.prNumber,
+            state: PrStates.MERGED,
+            baseSha: pull.baseSha,
+            closedAt: new Date(),
+            ...changed,
+          });
+          return { ok: true, value: pull };
+        },
+      });
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    expect(journey.fetch).toHaveBeenCalledOnce();
+    expect(await journey.readAnswers()).toEqual([]);
   },
 );
 

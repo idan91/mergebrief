@@ -13,6 +13,7 @@ import {
   closeDb,
   createSessionAuth,
   createGenerationProjection,
+  createIngestRoutines,
   readSpendBreakdown,
   type ExplanationInputs,
 } from "../src";
@@ -22,6 +23,7 @@ import {
   claimExplanationMeasurement,
   dispatchExplanation,
 } from "../src/stores/explanation-dispatch";
+import { PrStates } from "types/pull-requests";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import {
@@ -110,6 +112,29 @@ async function prepareDispatch(
   }
   return { row, requests, request };
 }
+
+it("never substitutes the generated head after a conflicting merge", async () => {
+  const { row, requests, request } = await prepareDispatch();
+  const claim = await claimExplanationMeasurement(shared.handle, row);
+  expect.assert(claim);
+  const ingest = createIngestRoutines(shared.handle, GATE_CTX);
+  const merged = await ingest.recordState({
+    repoId: row.repoId,
+    prNumber: row.prNumber,
+    baseSha: row.inputs.baseSha,
+    state: PrStates.MERGED,
+    closedAt: new Date(),
+    mergedHeadSha: "d".repeat(40),
+  });
+  expect(merged.pullRequest.githubHeadSha).toBeNull();
+  expect(await canMeasureExplanation(shared.handle, row, claim)).toBe(false);
+  expect(await dispatchExplanation(shared.handle, row, claim)).toEqual(REFUSED);
+  expect(await countCharges()).toBe(0);
+  expect(await requests.request(request)).toEqual({
+    ok: false,
+    error: "stale",
+  });
+});
 
 it("permits only the current measurement until dispatch", async () => {
   const { row } = await prepareDispatch();

@@ -183,7 +183,16 @@ it("replaces a waiting automatic explanation once after merge", async () => {
     origin: ExplanationOrigins.REVIEWER,
     credential: confirmed.credential,
   });
-  expect(await dispatchExplanation(shared.handle, replacement)).toMatchObject({
+  const send = (mergedAtRead: boolean) =>
+    dispatchExplanation(
+      shared.handle,
+      replacement,
+      undefined,
+      undefined,
+      mergedAtRead,
+    );
+  expect(await send(false)).toMatchObject({ ok: false });
+  expect(await send(true)).toMatchObject({
     ok: true,
   });
   expect(await countCharges()).toBe(1);

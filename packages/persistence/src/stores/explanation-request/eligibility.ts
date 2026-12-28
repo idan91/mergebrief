@@ -120,6 +120,7 @@ export async function checkRequest(
   tx: Tx,
   scope: RowScope,
   request: AttributedExplanationRequest,
+  requireLiveRevision = false,
 ): Promise<ExplanationRequestError | CheckedExplanationRequest> {
   const { pullRequestId, caller, inputs, expiresAt } = request;
   // Serialize producers across reviewers and fence concurrent webhook updates.
@@ -142,18 +143,23 @@ export async function checkRequest(
     return ExplanationRequestErrors.DENIED;
   }
 
+  const open = parent.state === PrStates.OPEN;
+  // A merge can invalidate the live head while the last generated Brief still names it.
+  const allowProjection = open && !requireLiveRevision;
   const head =
-    parent.headSha ??
-    (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha;
+    allowProjection && parent.headSha === null
+      ? (await readCurrentBriefHead(tx, scope, pullRequestId))?.row.headSha
+      : parent.headSha;
+  const requireBaseMatch = parent.baseSha !== null || !allowProjection;
   const mergedRequest =
     parent.state === PrStates.MERGED &&
     caller.origin === ExplanationOrigins.REVIEWER;
-  const eligible = parent.state === PrStates.OPEN || mergedRequest;
+  const eligible = open || mergedRequest;
   const stale =
     !eligible ||
     parent.unreachable !== null ||
     head !== inputs.headSha ||
-    (parent.baseSha !== null && parent.baseSha !== inputs.baseSha);
+    (requireBaseMatch && parent.baseSha !== inputs.baseSha);
   if (stale) {
     return ExplanationRequestErrors.STALE;
   }

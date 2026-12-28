@@ -10,6 +10,7 @@ import type {
 } from "persistence";
 import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
+import type { TtlCache } from "../../../ttl-cache";
 import type { BriefQuery } from "../reads/schemas";
 import type { FreshRepositoryFailure } from "../../logic/fresh-repository";
 
@@ -45,6 +46,7 @@ export interface ExplanationRouteDeps {
 
 export interface ExplanationContext extends ExplanationRouteDeps {
   readonly settings: InstanceSettingsReader;
+  readonly verifiedMergedHeads: TtlCache<string>;
 }
 
 export interface ExplanationReading {

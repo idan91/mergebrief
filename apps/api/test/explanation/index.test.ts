@@ -3,8 +3,10 @@ import { Providers } from "types/generator-config";
 import {
   ExplanationOrigins,
   createGenerationProjection,
+  createLiveReadStore,
   GenerationKinds,
   type ExplanationRoute,
+  type PullRequestRowId,
 } from "persistence";
 import {
   baseSha,
@@ -368,12 +370,32 @@ it("leaves the head unknown when GitHub denies the merged pull request", async (
   expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
 });
 
-it.each(["missing", "pre-merge"])(
+async function recordUnansweredRead(pullRequestId: PullRequestRowId) {
+  await harness.raw(
+    "update pull_request set github_read_at=now()-interval '2 days'",
+  );
+  const store = createLiveReadStore(harness.handle, CTX);
+  await store.stampAttempt(pullRequestId, new Date());
+  await harness.raw(
+    "update pull_request set state='merged', closed_at=now()-interval '1 day'",
+  );
+}
+
+it.each(["missing", "pre-merge", "unanswered", "verified"])(
   "rejects a different live head when the cached head is %s",
   async (stamp) => {
-    const { get, fake } = await openVerified({ state: PrStates.MERGED });
+    const { get, fake, target } = await openVerified({
+      state: PrStates.MERGED,
+    });
     if (stamp === "missing") {
       await mergeWithoutLiveRead();
+    } else if (stamp === "verified") {
+      await pushRevision(harness.handle);
+      await harness.raw(
+        "update pull_request set state='merged', closed_at=now()-interval '1 day'",
+      );
+    } else if (stamp === "unanswered") {
+      await recordUnansweredRead(target.pullRequestId);
     } else {
       await harness.raw(
         "update pull_request set state='merged', closed_at=now(), github_read_at=now()-interval '1 day'",
@@ -393,7 +415,9 @@ it.each(["missing", "pre-merge"])(
     expect(await (await get()).json()).toMatchObject({ canRequest: false });
     expect(await (await get("/estimate")).json()).toMatchObject({
       available: false,
+      reason: "stale",
     });
+    expect(fake.listCalls("fetchPullRequest")).toHaveLength(1);
     expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
   },
 );
@@ -460,19 +484,27 @@ it("refreshes a head cached before a missed push and merge", async () => {
   expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
 });
 
-it("keeps a merged revision with a mismatched head historical", async () => {
+it("retries a merged head after an unanswered read advanced the stamp", async () => {
+  const { get, target, fake } = await openVerified({ state: PrStates.MERGED });
+  await pushRevision(harness.handle);
+  await recordUnansweredRead(target.pullRequestId);
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(1);
+});
+
+it("retries a merged read that lost to a newer stamp", async () => {
   const { get, fake } = await openVerified({ state: PrStates.MERGED });
   await pushRevision(harness.handle);
   await harness.raw(
-    "update pull_request set state='merged', closed_at=now()-interval '1 day'",
-    [],
+    "update pull_request set state='merged', closed_at=now(), github_read_at=now()+interval '1 day'",
   );
   expect(await (await get()).json()).toMatchObject({ canRequest: false });
-  expect(await (await get("/estimate")).json()).toMatchObject({
-    available: false,
-    reason: "stale",
-  });
-  expect(fake.listCalls("fetchPullRequest")).toHaveLength(0);
+  await harness.raw(
+    "update pull_request set github_read_at=now()-interval '1 second'",
+  );
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(2);
 });
 
 it("quotes a checked comparison without queuing a run or revealing source", async () => {

@@ -505,14 +505,19 @@ export async function enqueueRequest(
   const request = { ...unchecked, inputs: parsed.data };
   const requestKey = deriveRequestKey(scope, request);
   const { pullRequestId, briefId, caller } = request;
-  const checked = await checkRequest(tx, scope, request);
+  const { confirmedMergedAt } = options;
+  const checked = await checkRequest(
+    tx,
+    scope,
+    request,
+    confirmedMergedAt !== undefined,
+  );
   if (typeof checked === "string") {
     return { ok: false, error: checked };
   }
 
   const { sourceIds, merged } = checked;
   const asked = caller.origin === ExplanationOrigins.REVIEWER;
-  const { confirmedMergedAt } = options;
   const mergedRequest = asked && (merged || confirmedMergedAt !== undefined);
   if (mergedRequest) {
     if (!merged && confirmedMergedAt) {

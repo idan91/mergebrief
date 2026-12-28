@@ -29,6 +29,7 @@ import {
   Forbidden,
   NotFound,
 } from "../../../../shared-errors/api-error";
+import { createTtlCache } from "../../../ttl-cache";
 import { wireIdSchema } from "../../../wire-bounds";
 import { resolveFreshRepositoryError } from "../../logic/fresh-repository";
 import { checkReviewer } from "../session/logic/write-seam";
@@ -49,6 +50,7 @@ import type {
   RequestFailure,
 } from "./types";
 
+const MERGED_HEAD_CACHE_MAX_ENTRIES = 2_000;
 const NO_STORE = { "cache-control": "no-store" } as const;
 const POLICY = {
   browserSessionOnly: false,
@@ -166,6 +168,7 @@ export function createExplanationContext(
         ? createExplanationServices(deps.handle, deps.explanationRoute)
         : undefined),
     settings: createInstanceSettingsReader(store),
+    verifiedMergedHeads: createTtlCache(MERGED_HEAD_CACHE_MAX_ENTRIES),
   };
 }
 
