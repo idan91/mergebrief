@@ -78,6 +78,16 @@ create table graphile_worker.jobs (
   attempts int not null default 0, max_attempts int not null default 25,
   priority int not null default 0,
   created_at timestamptz not null default now());
+create or replace function graphile_worker.remove_job(job_key text)
+returns graphile_worker.jobs language sql as $$
+  with removed as (
+    delete from graphile_worker.jobs where key = job_key and locked_at is null returning *
+  ), detached as (
+    update graphile_worker.jobs set key = null, attempts = max_attempts
+      where key = job_key and locked_at is not null returning *
+  )
+  select * from removed union all select * from detached;
+$$;
 create or replace function graphile_worker.add_job(
   identifier text, payload json default null, job_key text default null,
   run_at timestamptz default now(), max_attempts int default null,

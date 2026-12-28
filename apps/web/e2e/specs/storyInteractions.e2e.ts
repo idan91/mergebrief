@@ -92,7 +92,7 @@ test("focus mode quiets the header and lands the chunk below the pill", async ({
   const restingTopBar = await readTopBar();
 
   await page.keyboard.press("z");
-  const pill = page.getByRole("group", { name: "Focus mode", exact: true });
+  const pill = page.getByRole("group", { name: "Read-through", exact: true });
   await expect(pill).toBeVisible();
   await expect.poll(readTopBar).toBeLessThan(restingTopBar);
 
@@ -137,7 +137,7 @@ test("focus mode and its chunk survive a reload through the URL", async ({
 
   await page.reload();
   await expect(
-    page.getByRole("group", { name: "Focus mode", exact: true }),
+    page.getByRole("group", { name: "Read-through", exact: true }),
   ).toBeVisible();
   await expect(current).toHaveAttribute("id", chunkId ?? "");
 });

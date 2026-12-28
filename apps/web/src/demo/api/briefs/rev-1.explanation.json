@@ -1,0 +1,346 @@
+{
+  "id": "1",
+  "current": true,
+  "headIndex": 1,
+  "baseSha": "71d9057d17fdae9cf001d0d39846233139814dc3",
+  "mergeBaseSha": "71d9057d17fdae9cf001d0d39846233139814dc3",
+  "headSha": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+  "packetDigest": "05653454b6d951f5ad52d9e6fd41f416e0561b3800533eeabe9b89f1e0b1f52a",
+  "promptDigest": "f8582875bca3c90d1719d0304276bc32792bfa6a6d7db23d2d615ca1e3fbc9f0",
+  "filterDigest": "6401085cb0af6f1a187d46d6b4e4b7be589dee73ae45bca8be4af37736fa3c03",
+  "configurationDigest": "2268fcecac339dca178631aa69616f3bee7086b1d3f5fe8c42184cd87a077215",
+  "briefDigest": "0d6d87e923147826de3d18c5794e3852f8198caf77dc122ff8be404653817f22",
+  "sources": [
+    {
+      "kind": "request",
+      "reference": "request",
+      "version": "v1",
+      "observedAt": "2026-12-19T09:11:00.000Z"
+    }
+  ],
+  "provider": "anthropic",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "generatedAt": "2026-12-19T09:11:00.000Z",
+  "answer": {
+    "headline": "Reviewers can sign out of every device at once.",
+    "type": "feature",
+    "area": "Account menu: the menu at the end of every page header, where a signed-in reviewer finds settings and signs out.",
+    "why": "A leaked session cookie stays valid for about six months, and signing out ends only the session it was sent from.",
+    "terms": [
+      {
+        "term": "Account menu",
+        "meaning": "The menu at the end of every header, holding what is about the signed-in user, such as Settings and Sign out."
+      },
+      {
+        "term": "Home",
+        "meaning": "The page at `/`. Signed out, it shows the product pitch and Sign in with GitHub."
+      }
+    ],
+    "summary": "",
+    "outcomes": [
+      {
+        "id": "1",
+        "title": "Reviewers sign out of one device or everywhere",
+        "explanation": "The new “Sign out everywhere” row ends all of the reviewer's sessions, meaning their signed-in browsers, including the current one. It then opens Home. If the request fails, the page stays and a message says to try again.",
+        "how": "The server deletes the sessions stored under the signed-in reviewer's ID, then clears the cookie in the current browser.",
+        "first": {
+          "side": "new",
+          "startId": 49,
+          "endId": 52,
+          "label": "Sessions deleted",
+          "kind": "code",
+          "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+          "path": "apps/api/src/routes/auth/sessions/controller.ts",
+          "hunk": 4,
+          "startLine": 12,
+          "endLine": 15,
+          "lines": [
+            "    const revoked = await createTenantRepository(deps.handle, {",
+            "      ownerUserId: session.reviewerId,",
+            "    }).sessions.deleteByReviewer(session.reviewerId);",
+            "    return { revoked };"
+          ]
+        },
+        "related": [
+          {
+            "side": "new",
+            "startId": 566,
+            "endId": 571,
+            "label": "New menu row",
+            "kind": "code",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
+            "hunk": 17,
+            "startLine": 154,
+            "endLine": 159,
+            "lines": [
+              "        onSelect={() => {",
+              "          void facade.signOutEverywhere();",
+              "        }}",
+              "      >",
+              "        {t(\"shell.accountMenu.signOutEverywhere\")}",
+              "      </MenuRow>"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 84,
+            "endId": 85,
+            "label": "Cookie cleared",
+            "kind": "code",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/api/src/routes/auth/sessions/handler.ts",
+            "hunk": 5,
+            "startLine": 24,
+            "endLine": 25,
+            "lines": [
+              "    deleteCookie(c, SESSION_COOKIE, HOST_COOKIE_CLEAR);",
+              "    return c.json({ ok: true, revoked: result.revoked }, 200, NO_STORE);"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 614,
+            "endId": 621,
+            "label": "Success or failure",
+            "kind": "code",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+            "hunk": 19,
+            "startLine": 52,
+            "endLine": 59,
+            "lines": [
+              "  const signedOut = await request();",
+              "  if (signedOut) {",
+              "    // A fresh document reads the signed-out state.",
+              "    window.location.assign(HOME_PATH);",
+              "    return;",
+              "  }",
+              "  setPending(false);",
+              "  setFailed(true);"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 649,
+            "endId": 651,
+            "label": "One-device sign-out",
+            "kind": "code",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+            "hunk": 20,
+            "startLine": 76,
+            "endLine": 78,
+            "lines": [
+              "  function signOut(): Promise<void> {",
+              "    return runSignOut(postLogout, setSigningOut, setSignOutFailed);",
+              "  }"
+            ]
+          }
+        ],
+        "gaps": [],
+        "visual": {
+          "kind": "table",
+          "caption": "The two sign-out rows in the Account menu",
+          "columns": ["What is affected", "Sign out", "Sign out everywhere"],
+          "rows": [
+            ["This device", "Signed out", "Signed out"],
+            ["Reviewer's other devices", "Stay signed in", "Signed out"],
+            ["Other reviewers", "Stay signed in", "Stay signed in"]
+          ]
+        }
+      },
+      {
+        "id": "2",
+        "title": "API tokens cannot sign out their owner",
+        "explanation": "An API token, a key that scripts use instead of a browser sign-in, cannot start this action. Existing tokens also keep working afterwards. A reviewer whose token leaked must revoke that token separately.",
+        "how": "The server ignores tokens on all sign-in addresses and accepts only the browser's session cookie there.",
+        "first": {
+          "side": "new",
+          "startId": 163,
+          "endId": 169,
+          "label": "Tokens ignored",
+          "kind": "code",
+          "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+          "path": "apps/api/src/routes/authz.ts",
+          "hunk": 8,
+          "startLine": 308,
+          "endLine": 314,
+          "lines": [
+            "    // the session probe, revoke-all and token mint/list/revoke stay",
+            "    // cookie-only: a stolen API token must never mint tokens or sign its",
+            "    // owner out). Where not accepted, the header is IGNORED (falls through",
+            "    // to the cookie path), never honored.",
+            "    const authorization = c.req.header(\"authorization\");",
+            "    if (",
+            "      authorization !== undefined &&"
+          ]
+        },
+        "related": [
+          {
+            "side": "new",
+            "startId": 114,
+            "endId": 122,
+            "label": "Cookie check applied",
+            "kind": "code",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/api/src/routes/auth/sessions/index.ts",
+            "hunk": 6,
+            "startLine": 19,
+            "endLine": 27,
+            "lines": [
+              "  app.use(\"/\", sessionLayer(deps), accessStampLayer());",
+              "  app.action(",
+              "    {",
+              "      id: ProductActionIds.REVOKE_SESSIONS,",
+              "      classification: WriteClassifications.PRIVATE_WRITE,",
+              "    },",
+              "    \"delete\",",
+              "    \"/\",",
+              "    handlers.revokeAll,"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 390,
+            "endId": 394,
+            "label": "Token refused",
+            "kind": "test",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/api/test/sessions.test.ts",
+            "hunk": 10,
+            "startLine": 198,
+            "endLine": 202,
+            "lines": [
+              "    });",
+              "",
+              "    expect(bare.status).toBe(401);",
+              "    expect(viaBearer.status).toBe(401);",
+              "    expect(await countRows(harness, \"auth_session\")).toBe(1);"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 356,
+            "endId": 364,
+            "label": "Token still works",
+            "kind": "test",
+            "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+            "path": "apps/api/test/sessions.test.ts",
+            "hunk": 10,
+            "startLine": 164,
+            "endLine": 172,
+            "lines": [
+              "    const res = await revokeAll(seeded.cookie);",
+              "",
+              "    expect(res.status).toBe(200);",
+              "    expect(await countRows(harness, \"auth_session\")).toBe(0);",
+              "    expect(await countRows(harness, \"github_grant\")).toBe(1);",
+              "    const viaBearer = await app.request(\"/api/capabilities\", {",
+              "      headers: { Authorization: `Bearer ${plaintext}` },",
+              "    });",
+              "    expect(viaBearer.status).toBe(200);"
+            ]
+          }
+        ],
+        "gaps": [],
+        "visual": {
+          "kind": "results",
+          "caption": "API tokens and signing out everywhere",
+          "rows": [
+            {
+              "label": "Request with only a token",
+              "result": "Refused"
+            },
+            {
+              "label": "Token used afterwards",
+              "result": "Still works"
+            }
+          ]
+        }
+      }
+    ],
+    "check": {
+      "text": "Signing out everywhere should end all of that reviewer's sign-ins and nobody else's.",
+      "outcomeId": "1"
+    },
+    "smaller": [
+      {
+        "title": "Each sign-out everywhere is recorded",
+        "text": "The server's audit log, its record of actions, names the reviewer who signed out everywhere.",
+        "passage": {
+          "side": "new",
+          "startId": 83,
+          "endId": 83,
+          "label": "Audit record",
+          "kind": "code",
+          "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+          "path": "apps/api/src/routes/auth/sessions/handler.ts",
+          "hunk": 5,
+          "startLine": 23,
+          "endLine": 23,
+          "lines": [
+            "    stampAuditTarget(c, AUDIT_TARGET_REVIEWER, session.reviewerId);"
+          ]
+        }
+      },
+      {
+        "title": "The command-line tool has no such command",
+        "text": "Its list of operations marks signing out everywhere as available only on the web.",
+        "passage": {
+          "side": "new",
+          "startId": 435,
+          "endId": 440,
+          "label": "Web only",
+          "kind": "code",
+          "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+          "path": "apps/cli/product-operations.map.json",
+          "hunk": 11,
+          "startLine": 122,
+          "endLine": 127,
+          "lines": [
+            "  \"revoke-sessions\": {",
+            "    \"webOnly\": {",
+            "      \"reason\": \"Signing out everywhere is cookie-only like minting: /api/auth/* ignores Bearer headers so a stolen token cannot sign its owner out\",",
+            "      \"owner\": \"idan\"",
+            "    }",
+            "  },"
+          ]
+        }
+      },
+      {
+        "title": "Both sign-out rows share one code path",
+        "text": "The existing “Sign out” steps moved into a shared helper, and that row still behaves as before.",
+        "passage": {
+          "side": "new",
+          "startId": 649,
+          "endId": 658,
+          "label": "Shared helper",
+          "kind": "code",
+          "ref": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+          "path": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+          "hunk": 20,
+          "startLine": 76,
+          "endLine": 85,
+          "lines": [
+            "  function signOut(): Promise<void> {",
+            "    return runSignOut(postLogout, setSigningOut, setSignOutFailed);",
+            "  }",
+            "",
+            "  function signOutEverywhere(): Promise<void> {",
+            "    return runSignOut(",
+            "      deleteSessions,",
+            "      setSigningOutEverywhere,",
+            "      setSignOutEverywhereFailed,",
+            "    );"
+          ]
+        }
+      }
+    ],
+    "shortened": [
+      "apps/api/product-operations.manifest.json",
+      "apps/cli/src/generated-catalog-fingerprint.ts"
+    ]
+  }
+}

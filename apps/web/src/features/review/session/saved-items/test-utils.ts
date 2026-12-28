@@ -32,6 +32,23 @@ interface WireItemOptions {
   status?: string;
 }
 
+interface WirePlacement {
+  readonly revision: typeof revision;
+  readonly target: { readonly kind: SavedItemTargetKind; readonly id: string };
+  readonly evidence: readonly string[];
+  readonly assumptions: readonly string[];
+}
+
+export interface WireItem {
+  readonly id: string;
+  readonly version: number;
+  readonly original: WirePlacement;
+  readonly lastVerified: WirePlacement;
+  readonly decidedAtRevision: typeof revision;
+  readonly wording: string | undefined;
+  readonly status: string;
+}
+
 /** A saved item as the server sends it, on the fixture brief's one group unless told otherwise. */
 export function makeWireItem({
   id = "first",
@@ -40,7 +57,7 @@ export function makeWireItem({
   targetId = "g1",
   wording,
   status = "original",
-}: WireItemOptions = {}) {
+}: WireItemOptions = {}): WireItem {
   const placement = {
     revision,
     target: { kind, id: targetId },
@@ -57,8 +74,6 @@ export function makeWireItem({
     status,
   };
 }
-
-export type WireItem = ReturnType<typeof makeWireItem>;
 
 interface SavedItemsCallBody {
   target?: WireItem["original"]["target"];

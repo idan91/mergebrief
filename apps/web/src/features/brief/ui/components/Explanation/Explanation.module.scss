@@ -35,8 +35,8 @@
     margin-block-start: calc(var(--space-6) + var(--space-4));
   }
 
-  .outcomes {
-    margin-block-start: var(--space-3);
+  .main[data-sections] + .notes {
+    margin-block-start: var(--space-6);
   }
 
   .notes {
