@@ -142,6 +142,7 @@ describe("Explanation for people", () => {
       calls: 4,
       route: { provider: "codex", model: "default", effort: "high" },
     });
+    expect(quote.out).toContain("1200000 input tokens before the last call");
     expect(quote.out).toContain("4 model calls, each one run of the daily cap");
     expect(quote.out).toContain("4 local CLI launches.");
   });

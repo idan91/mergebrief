@@ -42,9 +42,11 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
   const local =
     provider.success &&
     !z.enum(ProviderConnectionTypes).safeParse(provider.data).success;
+  const { calls = 1 } = view;
   const limits = [];
   if (view.inputTokens !== undefined) {
-    limits.push(`${view.inputTokens} input tokens`);
+    const input = `${view.inputTokens} input tokens`;
+    limits.push(calls > 1 ? `${input} before the last call` : input);
   }
   if (view.maxOutputTokens !== undefined) {
     limits.push(
@@ -53,7 +55,6 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
         : `${view.maxOutputTokens} max output tokens`,
     );
   }
-  const { calls = 1 } = view;
   if (calls > 1) {
     limits.push(`${calls} model calls, each one run of the daily cap`);
   }

@@ -45,7 +45,7 @@ export type ExplanationEstimateResponse =
       readonly available: true;
       readonly quoteId: string;
       readonly expiresAt: string;
-      /** Over every call. */
+      /** Over every call but the last of several, whose size the others decide. */
       readonly inputTokens: number;
       /** Of each call. */
       readonly maxOutputTokens: number;
