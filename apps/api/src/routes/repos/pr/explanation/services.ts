@@ -116,7 +116,7 @@ export function createExplanationServices(
       });
       return requests.request({
         ...target,
-        mergedAtConfirmation: prepared.value.merged,
+        confirmedMergedAt: prepared.value.mergedAt,
         inputs,
         reviewerId,
         grantId,

@@ -93,6 +93,36 @@ it.skipIf(!url).each(["new", "waiting"])(
 );
 
 it.skipIf(!url)(
+  "replaces a claimed ordinary job before the old worker can send",
+  async () => {
+    const journey = await openJourney(url);
+    const first = await journey.request();
+    let replacement: bigint | undefined;
+    journey.fetch.mockImplementationOnce(async () => {
+      await mergePullRequest(journey);
+      const next = await journey.request();
+      replacement = next.id;
+      return Response.json({
+        object: "response.input_tokens",
+        input_tokens: 700,
+      });
+    });
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([first.id]);
+    expect(replacement).toBeDefined();
+    expect(replacement).not.toBe(first.id);
+    expect(await journey.status(first.id)).toMatchObject({ state: "failed" });
+    expect(await journey.countCharges()).toBe(0);
+    expect(await journey.request()).toMatchObject({
+      id: replacement,
+      disposition: "joined",
+    });
+    expect(await journey.drain()).toEqual([replacement]);
+    expect(await journey.readAnswers()).toHaveLength(1);
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url)(
   "keeps a live merge on the new worker when an older read joins",
   async () => {
     const journey = await openJourney(url);

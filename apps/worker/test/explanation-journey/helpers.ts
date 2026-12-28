@@ -420,7 +420,7 @@ export async function seedJourney(
       ...target,
       ...caller,
       inputs: queued,
-      mergedAtConfirmation,
+      confirmedMergedAt: mergedAtConfirmation ? new Date() : undefined,
     });
     if (!result.ok) {
       throw new Error(result.error);

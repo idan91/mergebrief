@@ -148,6 +148,12 @@ export async function upsertPullRequestRow(
   }
   if (input.liveRead !== undefined) {
     Object.assign(set, buildLiveReadColumns(input.liveRead));
+  } else if (
+    input.state === PrStates.MERGED &&
+    input.mergedHeadSha !== undefined
+  ) {
+    const stamped = pullRequest.githubHeadSha;
+    set.githubHeadSha = sql`case when ${stamped} = ${input.mergedHeadSha} then ${stamped} end`;
   }
   const insert = executor.insert(pullRequest).values({
     installationId: scope.installationId,

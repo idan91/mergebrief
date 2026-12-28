@@ -112,6 +112,8 @@ interface BasePullRequestUpsertInput {
    * reported, and clear any unreachable mark. Webhook events carry none.
    */
   readonly liveRead?: LiveReadStamp;
+  /** A signed merge can invalidate a cached head without granting access. */
+  readonly mergedHeadSha?: string;
 }
 
 export type PullRequestUpsertInput = BasePullRequestUpsertInput &

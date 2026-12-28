@@ -368,25 +368,46 @@ it("leaves the head unknown when GitHub denies the merged pull request", async (
   expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
 });
 
-it("rejects a different live head when the merged row has no cached head", async () => {
-  const { get, fake } = await openVerified({ state: PrStates.MERGED });
-  await mergeWithoutLiveRead();
-  arrangeFakePullRequest(fake, {
-    repoId: REPO_ID,
-    info: {
-      ...makeFakePullRequestInfo({ repoId: REPO_ID }),
-      state: PrStates.CLOSED,
-      merged: true,
-      closedAt: new Date(),
-      baseSha,
-      headSha: "c".repeat(40),
-    },
-  });
-  expect(await (await get()).json()).toMatchObject({ canRequest: false });
-  expect(await (await get("/estimate")).json()).toMatchObject({
-    available: false,
-  });
-  expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+it.each(["missing", "pre-merge"])(
+  "rejects a different live head when the cached head is %s",
+  async (stamp) => {
+    const { get, fake } = await openVerified({ state: PrStates.MERGED });
+    if (stamp === "missing") {
+      await mergeWithoutLiveRead();
+    } else {
+      await harness.raw(
+        "update pull_request set state='merged', closed_at=now(), github_read_at=now()-interval '1 day'",
+      );
+    }
+    arrangeFakePullRequest(fake, {
+      repoId: REPO_ID,
+      info: {
+        ...makeFakePullRequestInfo({ repoId: REPO_ID }),
+        state: PrStates.CLOSED,
+        merged: true,
+        closedAt: new Date(),
+        baseSha,
+        headSha: "c".repeat(40),
+      },
+    });
+    expect(await (await get()).json()).toMatchObject({ canRequest: false });
+    expect(await (await get("/estimate")).json()).toMatchObject({
+      available: false,
+    });
+    expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+  },
+);
+
+it("records a live merge before an older API can requeue the job", async () => {
+  const { get, post } = await openVerified({ state: PrStates.MERGED });
+  const quoteId = await getEstimate(get);
+  const confirmed = await post({ quoteId });
+  expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
+  expect(
+    await harness.raw(
+      "select state, closed_at is not null as closed from pull_request",
+    ),
+  ).toEqual([{ state: "merged", closed: true }]);
 });
 
 it("replaces a waiting automatic run before the merge webhook arrives", async () => {
@@ -426,11 +447,24 @@ it("keeps the action hidden on a pull request closed without merging", async () 
   expect((await post({ quoteId })).status).toBe(403);
 });
 
+it("refreshes a head cached before a missed push and merge", async () => {
+  const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+  await pushRevision(harness.handle);
+  await harness.raw(
+    "update pull_request set state='merged', closed_at=now(), github_read_at=now()-interval '1 day'",
+  );
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(1);
+  const confirmed = await post({ quoteId: await getEstimate(get) });
+  expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
+});
+
 it("keeps a merged revision with a mismatched head historical", async () => {
   const { get, fake } = await openVerified({ state: PrStates.MERGED });
   await pushRevision(harness.handle);
   await harness.raw(
-    "update pull_request set state='merged', closed_at=now()",
+    "update pull_request set state='merged', closed_at=now()-interval '1 day'",
     [],
   );
   expect(await (await get()).json()).toMatchObject({ canRequest: false });
@@ -793,7 +827,7 @@ async function makeAttemptAutomatic() {
 }
 
 it("offers a manual explanation after merge while an automatic job waits", async () => {
-  const { get, path } = await openAutomatic();
+  const { get, path } = await openAutomatic(PrStates.MERGED);
   await harness.raw("update pull_request set state='merged', closed_at=now()");
   const view = await (await get()).json();
   expect(view).toMatchObject({ canRequest: true });
@@ -801,10 +835,8 @@ it("offers a manual explanation after merge while an automatic job waits", async
   expect((await get(path)).status).toBe(200);
 });
 
-async function openAutomatic() {
-  const opened = await openExplanation(undefined, {
-    providers: Object.values(Providers),
-  });
+async function openAutomatic(state: PrState = PrStates.OPEN) {
+  const opened = await openVerified({ state });
   await enableExplanation(harness.handle, { mode: ExplanationModes.AUTOMATIC });
   const id = await seedAttempt(harness.handle, opened.target, opened.grantId);
   await makeAttemptAutomatic();

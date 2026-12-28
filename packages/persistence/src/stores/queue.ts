@@ -325,26 +325,39 @@ export async function hasLostExplanationJob(
   return !job?.hasAttemptsLeft;
 }
 
-/**
- * Moves a waiting job up to normal priority. A locked or spent job is left
- * alone: graphile would add a second one beside it, or run it again.
- */
+// Graphile can claim a job between the read and the move. Only a deleted
+// job can be transferred safely. A worker that won the race keeps its payload.
+async function releaseOrdinaryJob(executor: QueueReader, key: string) {
+  const [removed] = await executor
+    .select({
+      available: sql<boolean>`job.id is not null and job.locked_at is null`,
+    })
+    .from(sql`graphile_worker.remove_job(${key}) as job`);
+  return removed?.available === true;
+}
+
+/** False means the old worker may still hold the attempt and the caller must fence it. */
 export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
   attempt: QueuedExplanation,
-): Promise<void> {
+): Promise<boolean> {
   const key = getExplanationJobKey(attempt.id);
   const queued = await readQueueJob(executor, key);
+  const current = queued?.identifier === QueueTasks.EXPLANATION_LARGE;
+  const transfer = attempt.requiresCurrentWorker && !current;
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
-    return;
+    return !transfer;
   }
-  // A confirmation based on an earlier open read can arrive after a merged one.
-  const requiresCurrentWorker =
-    attempt.requiresCurrentWorker ||
-    queued.identifier === QueueTasks.EXPLANATION_LARGE;
+
+  const claimed = transfer && !(await releaseOrdinaryJob(executor, key));
+  if (claimed) {
+    return false;
+  }
+  const requiresCurrentWorker = attempt.requiresCurrentWorker || current;
   const job = buildExplanationJob({ id: attempt.id, requiresCurrentWorker });
   await addQueueJob(executor, {
     ...job,
     keyMode: JobKeyModes.PRESERVE_RUN_AT,
   });
+  return true;
 }

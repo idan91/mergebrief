@@ -102,6 +102,7 @@ async function readComparison(
   if (!matchesExplanationRevision(pr, target)) {
     return undefined;
   }
+  const merged = pr.state === PrStates.CLOSED && pr.merged;
   const span = { base: baseSha, head: headSha };
   const [diff, base, guides] = await Promise.all([
     reader.fetchCheckedCompareDiff({
@@ -118,7 +119,7 @@ async function readComparison(
   return {
     baseSha,
     headSha,
-    merged: pr.merged,
+    mergedAt: merged ? (pr.closedAt ?? new Date()) : undefined,
     mergeBaseSha: base.value,
     diff: diff.value,
     guides,
@@ -251,7 +252,7 @@ export async function prepareExplanation(
   if (!live) {
     return UNAVAILABLE;
   }
-  const { merged, ...comparison } = live;
+  const { mergedAt, ...comparison } = live;
   const framingTokens = subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0;
   const meter = createWireMeter(
     EXPLANATION_OUTPUT_TOKENS,
@@ -316,7 +317,7 @@ export async function prepareExplanation(
     ok: true,
     value: {
       ...built.value,
-      merged,
+      mergedAt,
       inputs,
       estimatedTokens: quote.value.inputTokens,
       verifyInstallation: policy.allRepositories,

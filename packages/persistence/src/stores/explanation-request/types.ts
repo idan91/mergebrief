@@ -47,7 +47,7 @@ export interface ExplanationRequestDetails extends HistoryTarget {
 /** What a reviewer's request states. It has no way to name another origin. */
 export interface ExplanationRequestInput
   extends ExplanationRequestDetails, ReviewerIdentity {
-  readonly mergedAtConfirmation?: boolean;
+  readonly confirmedMergedAt?: Date | undefined;
 }
 
 export interface CheckedExplanationRequest {

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { and, desc, eq, exists, inArray, or, sql, isNull } from "drizzle-orm";
+import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import {
   ExplanationAttemptStates,
@@ -18,7 +19,11 @@ import {
   explanationResult,
 } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
-import { ExplanationOrigins } from "../../types";
+import {
+  ExplanationOrigins,
+  type ExplanationOrigin,
+  type PullRequestRowId,
+} from "../../types";
 import { readPublicReason } from "../explanation-completion/reasons";
 import { ExplanationCompletionReasons } from "../explanation-completion/types";
 import type { HistoryTarget } from "../explanation-history/types";
@@ -28,6 +33,10 @@ import {
   hasLostExplanationJob,
   promoteExplanationJob,
 } from "../queue";
+import {
+  buildLifecycleColumns,
+  buildNextRowVersion,
+} from "../pull-request-upsert";
 import { resolveScope, type RowScope } from "../scope";
 import { safeParseScopeContext, type ScopeContext } from "../scope-context";
 import { traceStore } from "../trace-store";
@@ -218,12 +227,31 @@ function listJoinable({ origin }: ExplanationCaller) {
     : [...RUNNING_STATES, ExplanationAttemptStates.UNCERTAIN];
 }
 
+// An older API can move a waiting job back to the open-only worker until it sees the merge.
+async function recordConfirmedMerge(
+  tx: Tx,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+  closedAt: Date,
+) {
+  const lifecycle = buildLifecycleColumns({ state: PrStates.MERGED, closedAt });
+  await tx
+    .update(pullRequest)
+    .set({
+      ...lifecycle,
+      rowVersion: buildNextRowVersion(),
+      updatedAt: new Date(),
+    })
+    .where(and(scope.matchesPullRequest(), eq(pullRequest.id, pullRequestId)));
+}
+
 // The parent lock also fences dispatch. A worker holding the old job must lose its measurement claim.
-async function retireWaitingAutomatic(
+async function retireWaitingAttempt(
   tx: Tx,
   scope: RowScope,
   request: ExplanationRequestDetails,
   key: string,
+  origin: ExplanationOrigin,
 ) {
   const scoped = scope.matchesChild(
     explanationAttempt.installationId,
@@ -243,7 +271,7 @@ async function retireWaitingAutomatic(
         eq(explanationAttempt.pullRequestId, request.pullRequestId),
         eq(explanationAttempt.briefId, request.briefId),
         eq(explanationAttempt.requestKey, key),
-        eq(explanationAttempt.origin, ExplanationOrigins.AUTOMATIC),
+        eq(explanationAttempt.origin, origin),
         eq(explanationAttempt.state, ExplanationAttemptStates.WAITING),
         isNull(explanationAttempt.dispatchedAt),
       ),
@@ -343,6 +371,38 @@ async function findEquivalent(
   return row;
 }
 
+async function findCompatibleAttempt(
+  tx: Tx,
+  scope: RowScope,
+  request: AttributedExplanationRequest,
+  key: string,
+  requiresCurrentWorker: boolean,
+) {
+  const existing = await findEquivalent(tx, scope, request, key);
+  const promote =
+    request.caller.origin === ExplanationOrigins.REVIEWER &&
+    existing?.state === ExplanationAttemptStates.WAITING;
+  if (!existing || !promote) {
+    return existing;
+  }
+
+  const compatible = await promoteExplanationJob(tx, {
+    id: existing.id,
+    requiresCurrentWorker,
+  });
+  if (compatible) {
+    return existing;
+  }
+  await retireWaitingAttempt(
+    tx,
+    scope,
+    request,
+    key,
+    ExplanationOrigins.REVIEWER,
+  );
+  return undefined;
+}
+
 export function createExplanationRequests(
   handle: AppDatabase,
   ctx: ScopeContext,
@@ -419,7 +479,7 @@ export function createExplanationRequests(
       };
       return db.transaction((tx) =>
         enqueueRequest(tx, scope, request, {
-          mergedAtConfirmation: input.mergedAtConfirmation,
+          confirmedMergedAt: input.confirmedMergedAt,
         }),
       );
     },
@@ -434,7 +494,7 @@ export async function enqueueRequest(
   unchecked: AttributedExplanationRequest,
   options: {
     delaySeconds?: number;
-    mergedAtConfirmation?: boolean | undefined;
+    confirmedMergedAt?: Date | undefined;
   } = {},
 ): Promise<ExplanationRequestResult> {
   // The key hashes the parsed document, whose key order the schema fixes.
@@ -452,23 +512,30 @@ export async function enqueueRequest(
 
   const { sourceIds, merged } = checked;
   const asked = caller.origin === ExplanationOrigins.REVIEWER;
-  const mergedRequest =
-    asked && (merged || options.mergedAtConfirmation === true);
+  const { confirmedMergedAt } = options;
+  const mergedRequest = asked && (merged || confirmedMergedAt !== undefined);
   if (mergedRequest) {
-    await retireWaitingAutomatic(tx, scope, request, requestKey);
+    if (!merged && confirmedMergedAt) {
+      await recordConfirmedMerge(tx, scope, pullRequestId, confirmedMergedAt);
+    }
+    await retireWaitingAttempt(
+      tx,
+      scope,
+      request,
+      requestKey,
+      ExplanationOrigins.AUTOMATIC,
+    );
   }
 
   const requiresCurrentWorker = mergedRequest || isLargeRequest(request.inputs);
-  const existing = await findEquivalent(tx, scope, request, requestKey);
+  const existing = await findCompatibleAttempt(
+    tx,
+    scope,
+    request,
+    requestKey,
+    requiresCurrentWorker,
+  );
   if (existing) {
-    const promote =
-      asked && existing.state === ExplanationAttemptStates.WAITING;
-    if (promote) {
-      await promoteExplanationJob(tx, {
-        id: existing.id,
-        requiresCurrentWorker,
-      });
-    }
     const disposition =
       existing.state === ExplanationAttemptStates.COMPLETED
         ? ExplanationRequestDispositions.REUSED

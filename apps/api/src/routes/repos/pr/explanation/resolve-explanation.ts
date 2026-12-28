@@ -14,7 +14,7 @@ import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import type { ExplanationContext, ExplanationReading } from "./types";
 
-// A merge webhook can precede the first live read. Merged rows are never due for another.
+// A merge webhook can leave a pre-merge head in place. Merged rows are never due for another read.
 async function readMergedHead(
   ctx: ExplanationContext,
   access: PullRequestAccess,
@@ -43,7 +43,8 @@ async function readMergedHead(
   const store = createLiveReadStore(ctx.handle, access.rowScope);
   const facts = shapeLiveReadFacts(pr, readAt);
   const { id, rowVersion } = access.row;
-  return store.record(id, facts, { rowVersion });
+  const stored = await store.record(id, facts, { rowVersion });
+  return stored?.githubHeadSha === pr.headSha ? stored : undefined;
 }
 
 export async function resolveExplanation(
@@ -65,13 +66,19 @@ export async function resolveExplanation(
   if (!brief) {
     return undefined;
   }
-  const missingHead =
+  const { githubHeadSha, githubReadAt, closedAt } = access.row;
+  const unverifiedHead =
+    githubHeadSha === null ||
+    githubReadAt === null ||
+    closedAt === null ||
+    githubReadAt <= closedAt;
+  const verifyMerge =
     policy &&
     access.row.state === PrStates.MERGED &&
-    access.row.githubHeadSha === null &&
+    unverifiedHead &&
     access.row.githubUnreachableAt === null &&
     access.row.baseSha === span.base;
-  const row = missingHead
+  const row = verifyMerge
     ? await readMergedHead(ctx, access, span)
     : access.row;
   const current =
