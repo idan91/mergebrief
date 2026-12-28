@@ -105,6 +105,7 @@ export function locateTerms(
         ...changes.flatMap(({ smaller }) => smaller),
       ]
     : changes.flatMap(({ main, smaller }) => [...main, ...smaller]);
+
   const texts = [
     area,
     why,
@@ -113,6 +114,7 @@ export function locateTerms(
     ...shown,
     ...changes.flatMap(({ how }) => how),
   ];
+
   const uses = new Map<string, readonly ExplanationTerm[]>();
   let waiting = terms;
   for (const text of texts) {

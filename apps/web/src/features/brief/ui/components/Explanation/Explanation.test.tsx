@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeExplanationResult } from "../../../test-utils/fixtures";
 import { Explanation } from ".";
 
@@ -83,6 +83,8 @@ it("names the generated files it did not read, and nothing without any", () => {
 });
 
 describe("an answer in sections", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   const [outcome] = result.answer.outcomes;
   const passage = outcome!.first;
   const answer = {
@@ -132,6 +134,24 @@ describe("an answer in sections", () => {
     expect(
       within(index).getByRole("button", { name: "Invoices" }),
     ).toBeTruthy();
+  });
+
+  it("explains a term outside the folded changes on a phone", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const [first, second] = answer.outcomes;
+    const terms = [{ term: "queue", meaning: "Where jobs wait." }];
+    const outcomes = [first!, { ...second!, explanation: "A queue is new." }];
+    const smaller = [
+      { title: "Icon", text: "The queue has an icon.", passage, section: 1 },
+    ];
+    const changed = { ...answer, terms, outcomes, smaller };
+    render(<Explanation result={{ ...result, answer: changed }} />);
+    const lists = screen.getByRole("region", { name: "Lists" });
+    expect(within(lists).getByRole("button", { name: "queue" })).toBeTruthy();
   });
 
   it("reads in one piece when a change names no section it has", () => {
