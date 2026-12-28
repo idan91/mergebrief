@@ -86,7 +86,9 @@ An explanation says in plain words what the pull request changes for the people 
 
 While explanations are off for the whole instance, a line in that place says so. An Operator can open the setting from it. Click **Dismiss** to hide the line until you close the browser tab.
 
-To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
+You can request an explanation on an open or merged pull request while its latest brief still matches the base and head commits. A pull request closed without merging keeps any saved explanation.
+
+To get one, click **Explain this pull request**. One click starts one shared run, or several for a very large pull request, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
 It opens with up to five facts:
 
@@ -102,9 +104,13 @@ Each main change then has a short text and, where it helps, a small comparison, 
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click a link beside **In the code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
-3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the generated files whose contents the explanation did not read; click it for their names. Open those in the diff if you need to check them.
+3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the files whose contents the explanation did not read, such as generated ones; click it for their names. Open those in the diff if you need to check them.
 
-An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+A pull request too large for the model to read at once is read in parts. Its explanation groups the changes under **Changes by area**, each area with its own main changes and smaller changes, and can take several minutes. When a part could not be explained, its files count as not read. A line at the end lists the change groups that could not be tied to a verified passage, including groups that did not fit beside a shared file. Click it for their names.
+
+If an explanation fails to open after an upgrade, reload the tab. If it still fails, ask your operator to check that every API process has been upgraded.
+
+An explanation covers the main changes and lists the smaller ones. Without areas, both are in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Save a change for later
 

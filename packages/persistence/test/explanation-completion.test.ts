@@ -303,6 +303,36 @@ const answer = {
   ],
 } as const;
 
+it.each([
+  { section: 1, state: "completed" },
+  { section: 2, state: "failed" },
+])("ends $state for a change in section $section of one", async (place) => {
+  const { request, runId, history, target } = await dispatchAttempt({
+    ownerUserId: GATE_REVIEWER,
+  });
+  const { section, state } = place;
+  const outcomes = Array.from({ length: 5 }, (_, index) => ({
+    ...answer.outcomes[0],
+    id: String(index + 1),
+    section,
+  }));
+  const split = {
+    ...answer,
+    sections: [{ title: "Lists", text: "Pages load sooner." }],
+    outcomes,
+    smaller: answer.smaller.map((change) => ({ ...change, section: 1 })),
+    unexplained: ["A move"],
+  };
+  const success = { state: "completed", runId, answer: split } as const;
+  expect(
+    await finishExplanation(shared.handle, request, success),
+  ).toMatchObject({ state });
+  const saved = await history.results(target, allow);
+  expect(saved.map((result) => result.answer)).toEqual(
+    state === "completed" ? [split] : [],
+  );
+});
+
 it("keeps a late answer with its original revision and sources", async () => {
   const { request, runId, history, target, repo, pr, store, artifact } =
     await dispatchAttempt({ ownerUserId: GATE_REVIEWER });

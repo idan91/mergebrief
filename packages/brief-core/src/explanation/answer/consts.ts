@@ -28,6 +28,19 @@ export const EXPLANATION_LIMITS = {
   BRANCH_STEPS: 2,
 } as const;
 
+/** The most an answer written in parts keeps. Each part keeps its own `EXPLANATION_LIMITS`. */
+export const SPLIT_EXPLANATION_LIMITS = { PARTS: 40, SECTIONS: 12 } as const;
+
+export const EXPLANATION_FLOW_RULES = `FLOW
+Most pull requests need no flow. Draw one only when the change the title names is a new or different order of steps between parts of a system, such as a request or a job. Leave it out for a change to a screen, a text or one function, and when it would show only a side change: that outcome gets a visual instead.
+{"caption":"Moving a booking","paths":[{"steps":[{"label":"Guest picks a new date"},{"label":"Compare both prices","detail":"The lower one is kept","change":"added","branch":{"when":"The date is taken","steps":[{"label":"Offer nearby dates","change":"added"}]}},{"label":"Save the booking"}]}]}
+- One path of two to five steps in the order the code runs them. Use two paths, each with a name, only when two flows run apart.
+- A step may have one branch, of one or two steps, for what happens instead. Add it only when the patch changes that case.
+- A label is at most 6 words and a detail at most 8, in words a user or operator would know.
+- change is added, changed or removed. Mark at least one. Leave it out on a step that worked the same before.
+
+`;
+
 export const EXPLANATION_PROMPT = `Explain this pull request to a new team member who can read code but has never seen this product. Reply with one JSON object in this shape and nothing else. No text around it, no code fence, no links.
 
 {"headline":"","type":"feature","area":"","why":"","check":{"text":"","outcome":1},"terms":[{"term":"","meaning":""}],"flow":{},"outcomes":[{"entry":1,"title":"","explanation":"","how":"","visual":{},"first":{"side":"new","start":42,"end":47,"label":""},"related":[]}],"smaller":[{"title":"","text":"","passage":{"side":"new","start":60,"end":61,"label":""}}]}
@@ -56,15 +69,7 @@ OPENING
 - check: the one thing a reviewer should confirm first, in at most 20 words, such as "A booking that starts today should keep its price." Choose what would hurt most if it were wrong and is easy to miss. It is read before the outcomes, so use only words the headline and area have made clear. outcome is the number of the outcome it is about, counting from 1. Leave check out when nothing stands out.
 - terms: up to four words of this product that the answer uses and a newcomer would not know, spelled exactly as the answer spells them, each with a meaning of at most 20 words. Choose the words the reader needs to follow the headline and the outcomes. Take a meaning only from Terms, the description or the ticket, and only when it fits how the answer uses the word. When none explains a word, use a plain word and leave the term out.
 
-FLOW
-Most pull requests need no flow. Draw one only when the change the title names is a new or different order of steps between parts of a system, such as a request or a job. Leave it out for a change to a screen, a text or one function, and when it would show only a side change: that outcome gets a visual instead.
-{"caption":"Moving a booking","paths":[{"steps":[{"label":"Guest picks a new date"},{"label":"Compare both prices","detail":"The lower one is kept","change":"added","branch":{"when":"The date is taken","steps":[{"label":"Offer nearby dates","change":"added"}]}},{"label":"Save the booking"}]}]}
-- One path of two to five steps in the order the code runs them. Use two paths, each with a name, only when two flows run apart.
-- A step may have one branch, of one or two steps, for what happens instead. Add it only when the patch changes that case.
-- A label is at most 6 words and a detail at most 8, in words a user or operator would know.
-- change is added, changed or removed. Mark at least one. Leave it out on a step that worked the same before.
-
-OUTCOMES
+${EXPLANATION_FLOW_RULES}OUTCOMES
 Give one to three main points and keep independent changes apart.
 - The change the title names is always a main point, and the title of that point says the same thing: "Faster refunds" gets a point about refunds being faster, not one about a new queue. When it names several, the largest is, and the others appear at least in smaller.
 - So is a change to who may do something, what is charged, what is kept private or what can be lost, however small, and work that goes against the ticket. When there is no room for all of them, keep the title's largest change and the ones that would hurt most if they were wrong, and put the rest in smaller.

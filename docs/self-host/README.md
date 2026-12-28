@@ -36,7 +36,7 @@ Both run the same compose release, so you can move from the first to the second.
 
 You're done when the App's comment on that pull request reads **Read the brief for this push** and its link opens the brief in MergeBrief.
 
-That brief has no [high-level explanation](../use/reviewing.md#read-the-high-level-explanation) yet, because explanations are off on a new instance. To get them, open **Settings → Instance → Generation → High-level explanation** as an Operator and choose **On demand** or **Automatic** ([Turn them on](./spend-cap.md#turn-them-on)). Each one uses one or two runs from the daily cap.
+That brief has no [high-level explanation](../use/reviewing.md#read-the-high-level-explanation) yet, because explanations are off on a new instance. To get them, open **Settings → Instance → Generation → High-level explanation** as an Operator and choose **On demand** or **Automatic** ([Turn them on](./spend-cap.md#turn-them-on)). Each one uses one or two runs from the daily cap, or more for a very large pull request.
 
 ## Sizing
 

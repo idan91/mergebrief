@@ -519,6 +519,10 @@ describe("the change the title names", () => {
     expect(misses([3], [1, 3])).toBe(false);
   });
 
+  it("keeps a numeric title reference beside another outcome without a retry", () => {
+    expect(misses(["1.0", 2], [1])).toBe(false);
+  });
+
   it("is not judged without numbers on both sides", () => {
     expect(misses([undefined, "none"], [1])).toBe(false);
     expect(misses([2], [])).toBe(false);
