@@ -140,7 +140,8 @@ function fitsSecondPacket(retry: TitleRetry): boolean {
   const meter = createWireMeter(maxOutputTokens, framing, route);
   const first = meter.measurePacket(packet.packet);
   const second = meter.measurePacket(renderSecondPacket(retry));
-  if (first === undefined || second === undefined) {
+  const isUnmeasured = first === undefined || second === undefined;
+  if (isUnmeasured) {
     return false;
   }
   const longerTokens = packet.inputTokens + second - first;
