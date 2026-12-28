@@ -14,16 +14,20 @@ const MAX_POINTS =
   SPLIT_EXPLANATION_LIMITS.PARTS *
   (EXPLANATION_LIMITS.OUTCOMES + EXPLANATION_LIMITS.SMALLER_CHANGES);
 
+const pointId = z
+  .union([z.number(), z.string().regex(/^[1-9]\d*$/u)])
+  .pipe(rowId);
+
 const section = z.object({
   title: buildTextSchema(EXPLANATION_LIMITS.TITLE),
   text: buildTextSchema(EXPLANATION_LIMITS.SENTENCE),
-  points: buildListSchema(rowId, MAX_POINTS),
+  points: buildListSchema(pointId, MAX_POINTS),
 });
 
 const check = z
   .object({
     text: buildTextSchema(EXPLANATION_LIMITS.SENTENCE),
-    point: rowId.optional().catch(undefined),
+    point: pointId.optional().catch(undefined),
   })
   .optional()
   .catch(undefined);

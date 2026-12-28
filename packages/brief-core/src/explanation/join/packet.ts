@@ -1,6 +1,6 @@
 import type { ExplanationAnswer, ExplanationTerm } from "types/explanation";
 import { sanitizeUntrustedText } from "../../generation/untrusted-text";
-import { JOIN_PROMPT } from "./consts";
+import { JOIN_PROMPT, JOIN_REMINDER } from "./consts";
 import { listPoints } from "./points";
 import type { ExplanationPoint } from "./types";
 
@@ -58,5 +58,5 @@ export function buildJoinPacket(
     ...(words.length ? [renderLines("Words", words)] : []),
     renderLines("Points", points.map(describePoint)),
   ];
-  return `${JOIN_PROMPT}\n${blocks.join("\n")}\n`;
+  return `${JOIN_PROMPT}\n${blocks.join("\n")}\n\n${JOIN_REMINDER}\n`;
 }
