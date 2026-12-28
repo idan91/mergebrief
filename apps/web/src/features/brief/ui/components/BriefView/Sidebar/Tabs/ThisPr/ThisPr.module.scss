@@ -1,9 +1,11 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
   .panel {
     flex: 1;
     overscroll-behavior: contain;
+    scroll-padding-block-start: functions.to-rem(128px);
 
     @include mixins.rail-scroller;
   }

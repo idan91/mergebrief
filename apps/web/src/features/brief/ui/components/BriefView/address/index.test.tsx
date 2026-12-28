@@ -193,9 +193,11 @@ describe("useAddress", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "show changes" }));
 
-    await waitFor(() => expect(writes).toEqual([["link", undefined]]));
     await settleWrites();
-    expect(writes).toHaveLength(1);
+    expect(writes).toEqual([
+      ["link", undefined],
+      ["focus", false],
+    ]);
   });
 
   it("keeps a chunk link it did not write on leaving Focus mode", async () => {

@@ -65,6 +65,37 @@ export interface ValueSaveOptions<Draft, Value> {
   readonly revertsRefusedDraft?: boolean;
 }
 
+/** A save refused as stale: the value stored meanwhile and the one typed here. */
+export interface StaleValues<Value> {
+  readonly theirs: Value;
+  readonly mine: Value;
+}
+
+export interface ValueSaveState<Draft, Value> {
+  /** The value stored now, as the row last read or saved it. */
+  readonly stored: Value;
+  /** What the row's controls hold. */
+  readonly draft: Draft;
+  readonly dirty: boolean;
+  /** The draft breaks the setting's rule; Save is off and the row says the rule. */
+  readonly invalid: boolean;
+  readonly saved: boolean;
+  /** Both values of a save refused as stale: the one now stored and the one still in the field. */
+  readonly stale: StaleValues<Value> | undefined;
+  readonly problem: ListNotice | undefined;
+  /** The line under a control that went back to the stored value: it holds nothing the Operator could lose, so it may be dismissed. */
+  readonly dismissable: boolean;
+  /** This row's save is on the wire, or the read a refusal asks for. */
+  readonly sending: boolean;
+  readonly edit: (next: Draft) => void;
+  readonly cancel: () => void;
+  readonly save: (opener: HTMLElement | undefined) => void;
+  readonly commit: (next: Draft, opener: HTMLElement | undefined) => void;
+  readonly dismiss: () => void;
+  readonly keepTheirs: () => void;
+  readonly reviewOwn: () => void;
+}
+
 /**
  * One single-value setting as its row edits it. The row follows the config
  * read until something is typed; the draft then keeps the reading it began
@@ -76,7 +107,7 @@ export interface ValueSaveOptions<Draft, Value> {
  */
 export function useValueSave<Draft, Value>(
   options: ValueSaveOptions<Draft, Value>,
-) {
+): ValueSaveState<Draft, Value> {
   const { codec, saver, copy, refreshConfig } = options;
   const queryClient = useQueryClient();
   const configQuery = buildInstanceConfigQueryOptions();
@@ -290,24 +321,18 @@ export function useValueSave<Draft, Value>(
       : undefined;
 
   return {
-    /** The value stored now, as the row last read or saved it. */
     stored: read.value,
-    /** What the row's controls hold. */
     draft,
     dirty,
-    /** The draft breaks the setting's rule; Save is off and the row says the rule. */
     invalid: dirty && !parsed.ok,
     saved: outcome?.kind === RowOutcomeKinds.SAVED,
-    /** Both values of a save refused as stale: the one now stored and the one still in the field. */
     stale: staleOutcome,
     problem:
       outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
-    /** The line under a control that went back to the stored value: it holds nothing the Operator could lose, so it may be dismissed. */
     dismissable:
       options.revertsRefusedDraft === true &&
       outcome?.kind === RowOutcomeKinds.PROBLEM &&
       liveEdit === undefined,
-    /** This row's save is on the wire, or the read a refusal asks for. */
     sending,
     edit,
     cancel,

@@ -26,7 +26,7 @@ beforeEach(() => {
 function renderControls(initialEntry = "/") {
   return renderInRouter(
     <ComparisonControls
-      availability={{ previousBrief: false, lastReview: false }}
+      availability={{ previousBrief: true, lastReview: false }}
       briefId="brief-2"
       compareState={{ view: "full", compare: "off" }}
     />,
@@ -47,10 +47,9 @@ describe("ComparisonControls", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/briefs/brief-2"),
     );
-    // No comparison is available, so the view normalizes back to full.
     expect(router.state.location.search).toEqual({
-      view: "full",
-      compare: "off",
+      view: "changes",
+      compare: "previous-brief",
       l: "c2.R4",
     });
   });

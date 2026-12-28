@@ -14,8 +14,11 @@ import {
   SignInSetbacks,
   SignInVerdicts,
   type HeldChange,
+  type PassphraseFlow,
   type SaveFlow,
   type SettingChange,
+  type SignInFlow,
+  type SettingSaver,
   type SignInSetback,
   type WaitingFlow,
 } from "./types";
@@ -34,6 +37,15 @@ import {
   startWaiting,
 } from "./utils";
 
+export interface SettingSaveState {
+  readonly saver: SettingSaver;
+  readonly signInFlow: SignInFlow | undefined;
+  readonly passphraseFlow: PassphraseFlow | undefined;
+  readonly continueWithGitHub: (passphrase?: string) => void;
+  readonly submitPassphrase: (passphrase: string) => void;
+  readonly cancel: () => void;
+}
+
 /**
  * The Instance panel's one save: a change goes out at once on a sign-in
  * from the last 15 minutes, and behind a dialog otherwise. The sign-in
@@ -43,7 +55,9 @@ import {
  * its refusal for age, or for a missing or wrong passphrase, opens a dialog
  * again. A held change arms the page's leave warning until sent or dropped.
  */
-export function useSettingSave(instanceHasPassphrase: boolean) {
+export function useSettingSave(
+  instanceHasPassphrase: boolean,
+): SettingSaveState {
   const viewer = useViewerSignIn();
   const [flow, setFlow] = useState<SaveFlow>(IDLE_FLOW);
   // The flow as its last step left it: a click or a settle can run before the next render.

@@ -64,25 +64,37 @@ export interface ApiTransportDeps {
   readonly submitTimeoutMs: number;
   /** Budget for an image upload POST: the bytes on a slow link, then the push. */
   readonly uploadTimeoutMs: number;
+  /** Budget for an explanation's estimate and request, which read the whole diff. */
+  readonly explanationStartTimeoutMs: number;
 }
 
 const REVIEW_SUBMIT_PATH = /^\/api\/repos\/[^/]+\/pulls\/\d+\/review$/;
 const ATTACHMENT_UPLOAD_PATH = /^\/api\/repos\/[^/]+\/pulls\/\d+\/attachments$/;
+const EXPLANATION_REQUEST_PATH =
+  /^\/api\/repos\/[^/]+\/pulls\/\d+\/explanation\/requests$/;
+const EXPLANATION_ESTIMATE_PATH =
+  /^\/api\/repos\/[^/]+\/pulls\/\d+\/explanation\/estimate$/;
 
-/** Two routes' upstream time grows with the payload: the submit and the upload. */
+/** Four routes' upstream time grows with the payload or the diff. */
 function resolveUpstreamBudget(
   request: Request,
   deps: ApiTransportDeps,
 ): number {
+  const { pathname } = new URL(request.url);
+  if (EXPLANATION_ESTIMATE_PATH.test(pathname)) {
+    return deps.explanationStartTimeoutMs;
+  }
   if (request.method.toUpperCase() !== "POST") {
     return deps.timeoutMs;
   }
-  const { pathname } = new URL(request.url);
   if (REVIEW_SUBMIT_PATH.test(pathname)) {
     return deps.submitTimeoutMs;
   }
   if (ATTACHMENT_UPLOAD_PATH.test(pathname)) {
     return deps.uploadTimeoutMs;
+  }
+  if (EXPLANATION_REQUEST_PATH.test(pathname)) {
+    return deps.explanationStartTimeoutMs;
   }
   return deps.timeoutMs;
 }

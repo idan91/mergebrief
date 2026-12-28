@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { ValueOf } from "types/utils";
 
 import type { Concern } from "brief-core/types";
@@ -35,3 +36,6 @@ export interface ConcernSegment {
   percentLabel: string;
   share: ConcernShare;
 }
+
+/** True when a block left the page with the focus inside it. */
+export type HeldFocus = RefObject<boolean>;

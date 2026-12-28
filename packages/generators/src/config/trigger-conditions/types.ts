@@ -34,6 +34,15 @@ export interface CiNamedSetting {
 }
 export type CiSetting = CiRequiredSetting | CiNamedSetting;
 
+/**
+ * Meets when a name in `include` matches, or `include` is empty, and none in
+ * `exclude` does. At least one list holds a name.
+ */
+export interface NameListSetting {
+  readonly include: readonly string[];
+  readonly exclude: readonly string[];
+}
+
 /** What each kind's setting holds once parsed. */
 export interface TriggerConditionValues {
   readonly [TriggerConditionKinds.READY_FOR_REVIEW]: true;
@@ -42,10 +51,10 @@ export interface TriggerConditionValues {
   readonly [TriggerConditionKinds.BOTS]: BotsSetting;
   readonly [TriggerConditionKinds.REVIEW_REQUESTED]: true;
   readonly [TriggerConditionKinds.CI]: CiSetting;
-  readonly [TriggerConditionKinds.PATHS]: readonly string[];
-  readonly [TriggerConditionKinds.LABELS]: readonly string[];
-  readonly [TriggerConditionKinds.TITLE_KEYWORDS]: readonly string[];
-  readonly [TriggerConditionKinds.BASE_BRANCHES]: readonly string[];
+  readonly [TriggerConditionKinds.PATHS]: NameListSetting;
+  readonly [TriggerConditionKinds.LABELS]: NameListSetting;
+  readonly [TriggerConditionKinds.TITLE_KEYWORDS]: NameListSetting;
+  readonly [TriggerConditionKinds.BASE_BRANCHES]: NameListSetting;
 }
 
 /** One configured condition: its kind and the value that kind takes. */

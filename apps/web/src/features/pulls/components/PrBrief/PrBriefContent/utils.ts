@@ -4,12 +4,14 @@ import type {
   SessionReadSource,
   SessionWrites,
 } from "@web/features/review/session";
+import type { PreviewReviewAction } from "@web/features/review/publication";
 import type { SubmitReviewAction } from "@web/features/review/utils";
 import type { PrSummary } from "../../../types";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 
 export interface PrReviewInput {
   submitReview: SubmitReviewAction;
+  previewReview: PreviewReviewAction;
   /** Base drift; wins over the session's reason. */
   readOnly: { reason: string } | undefined;
   /** The demo build: session writes stay open, posting to GitHub is off. */
@@ -34,6 +36,7 @@ export function buildPrReview(input: PrReviewInput): ReviewCapability {
   const { session } = input;
   const review: ReviewCapability = {
     submitReview: input.submitReview,
+    previewReview: input.previewReview,
     staleHead: input.staleHead,
     ownDraft: input.ownDraft,
     session,

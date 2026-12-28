@@ -6,6 +6,7 @@
 // staleTime.
 import {
   hashKey,
+  skipToken,
   queryOptions,
   type QueryClient,
   type QueryKey,
@@ -13,6 +14,7 @@ import {
 
 import {
   buildOperationPath,
+  EXPECTED_VIEWER_HEADER,
   DiffModes,
   ProductQueryIds,
   VIDEO_ASSETS_MISSING_PARAM,
@@ -268,11 +270,16 @@ async function readReviewSession(
   prNumber: number,
   base: string,
   head: string,
+  viewerId: string,
 ): Promise<ReviewSessionPayload> {
   const params = { repoId, prNumber };
   const body = await request(
     ProductQueryIds.READ_REVIEW_SESSION,
-    { params, query: { base, head } },
+    {
+      params,
+      query: { base, head },
+      headers: { [EXPECTED_VIEWER_HEADER]: viewerId },
+    },
     jsonBodySchema,
   );
   const parsed = parseReviewSessionPayload(body);
@@ -299,11 +306,15 @@ export function buildSessionQueryOptions(
   prNumber: number,
   base: string,
   head: string,
+  viewerId: string | undefined,
   reads?: SessionReads,
 ) {
   return queryOptions({
-    queryKey: ["review-session", repoId, prNumber, base, head],
-    queryFn: () => readReviewSession(repoId, prNumber, base, head),
+    queryKey: ["review-session", repoId, prNumber, base, head, viewerId],
+    queryFn:
+      viewerId === undefined
+        ? skipToken
+        : () => readReviewSession(repoId, prNumber, base, head, viewerId),
     // Refetch on window focus, so a CLI write made while the tab was in the
     // background appears when the reviewer comes back. No polling and no live
     // channel: the payload scales with reviewer actions, not PR size. The
@@ -337,8 +348,15 @@ export function createSessionReads(
   prNumber: number,
   base: string,
   head: string,
+  viewerId: string | undefined,
 ): SessionReads {
-  const { queryKey } = buildSessionQueryOptions(repoId, prNumber, base, head);
+  const { queryKey } = buildSessionQueryOptions(
+    repoId,
+    prNumber,
+    base,
+    head,
+    viewerId,
+  );
   const queryHash = hashKey(queryKey);
   const listeners = new Set<SessionReadListener>();
 
