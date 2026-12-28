@@ -1,98 +1,121 @@
 {
   "artifactKind": "revisionNarrative",
-  "pr": {
-    "repo": "idan91/mergebrief",
-    "number": 625,
-    "title": "fix: Sign Out Everywhere Revokes Every Session",
-    "url": "https://github.com/idan91/mergebrief/pull/625",
-    "sha": "633b0895406e1bfa2356f50638384b9d51819d2a",
-    "description": "### Overview\n\nLast PR of the stack, the revocation control. A leaked cookie stayed valid until its ~6-month expiry, and the reviewer had nothing to reach for without holding the leaked cookie themselves, since logout only deletes the row it was sent with. Logout stays per device. Beside it, `DELETE /api/auth/sessions` (Product Action `revoke-sessions`, private-write) deletes every session of the signed-in reviewer, the caller's own included, clears the cookie and answers `{ ok: true, revoked }`. The Account menu gains a \"Sign out everywhere\" row under Sign out that calls it and lands on the signed-out Home.\n\nThe route mirrors the token surface: a domain folder with composition, handler, controller and types; mounted under `/api/auth`, where `sessionLayer` ignores Bearer, so a stolen API token cannot sign its owner out; and it inherits the same-origin check from the previous PR. The delete goes through the owner-world tenant repository, so the id is the cookie's own and no request input names a reviewer. A grant dies only with its last session and token referent, so a token minted off one of the revoked sessions keeps working; the wire suite pins that with a Bearer read after the revoke.\n\nTwo things worth knowing. Adding a Product Action touches the composed manifest, the CLI's baked catalog fingerprint and the CLI map, plus two count pins in tests; all four moved together. And the throwaway browser check found that the first click on the menu trigger lands before hydration and does nothing, which is the same reason the existing homeStates specs poll; the check waited and passed.\n\n### Changelog\n\n- `packages/contract`: `ProductActionIds.REVOKE_SESSIONS`.\n- `apps/api/src/routes/auth/sessions/{index,handler,controller,types}.ts`; mounted in `auth/index.ts`; the cookie-only list in the `sessionLayer` comment names it. Manifest regenerated.\n- `apps/api/test/sessions.test.ts`: two devices revoked and a stranger's row kept; the token's grant survives and the Bearer still reads; 401 bare and 401 with Bearer; 403 cross-origin; one audit row targeting the reviewer. Catalog test lists the new descriptor.\n- `apps/cli`: map entry `webOnly`, fingerprint rewritten by `map:check --write`, the web-only count pin.\n- `apps/web`: `useAccountMenuFacade` gains `signOutEverywhere` on a shared `runSignOut`; `AccountMenu` gains the row and its failure line; tests for the row, the DELETE, the failure copy and the row counts.\n- `packages/i18n`: `shell.accountMenu.signOutEverywhere` and `signOutEverywhereFailed`.\n- `docs/api-changelog.md`: the Added entry.\n\n### Verification\n\nOn nvm 24.17.0, exit codes: `pnpm lint` 0, typecheck 0 for api, web, cli, contract and i18n, `pnpm -C apps/api test` 0 (67 files, 762 tests), `pnpm -C apps/web test` 0 (295 files, 2850 tests), `pnpm -C apps/cli test` 0 (166 tests), `pnpm -C packages/i18n test` 0, `pnpm -C packages/contract test` 0, `pnpm -C apps/api manifest:check` 0, `pnpm check:catalog` 0."
-  },
-  "prevHeadSha": "0068da4bcb03d4bf282dc8cdaddf85f874879ef7",
-  "headSha": "633b0895406e1bfa2356f50638384b9d51819d2a",
-  "prevIndex": 1,
-  "headIndex": 2,
-  "generation": {
-    "model": "claude-opus-5-5",
-    "effort": "medium",
-    "provider": "anthropic"
-  },
-  "overview": "This revision adds the web half: a \"Sign out everywhere\" row in the Account menu that calls the new endpoint, with its tests and copy. It also adds the changelog entry and follows the session cookie's rename in the API tests.",
+  "overview": "In this revision, a single Sign out row that opens a dialog (Cancel, Everywhere, This device) replaces the separate \"Sign out everywhere\" menu row. Brief page shortcuts now also stand down inside dialogs.",
   "chunks": [
     {
       "id": "rc1",
-      "briefChangeGroupId": "g2",
-      "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+      "briefChangeGroupId": "g1",
+      "file": "apps/web/src/components/Menu/MenuRow/MenuRow.tsx",
       "addedRanges": [
         {
-          "start": 16,
-          "end": 16
-        },
-        {
-          "start": 34,
-          "end": 61
+          "start": 42,
+          "end": 42
         }
       ],
-      "removedRanges": [],
-      "summary": "Adds `deleteSessions` and a shared `runSignOut` flow: success leaves for Home, a refusal reports back."
+      "removedRanges": [
+        {
+          "start": 21,
+          "end": 22
+        },
+        {
+          "start": 35,
+          "end": 35
+        },
+        {
+          "start": 45,
+          "end": 45
+        }
+      ],
+      "summary": "Drops the `keepOpen` prop, so every single-choice row closes the menu when selected."
     },
     {
       "id": "rc2",
-      "briefChangeGroupId": "g2",
-      "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
-      "addedRanges": [
-        {
-          "start": 67,
-          "end": 68
-        },
-        {
-          "start": 76,
-          "end": 85
-        },
-        {
-          "start": 97,
-          "end": 98
-        },
-        {
-          "start": 102,
-          "end": 102
-        }
-      ],
+      "briefChangeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.module.scss",
+      "addedRanges": [],
       "removedRanges": [
         {
-          "start": 45,
-          "end": 55
+          "start": 59,
+          "end": 66
         }
       ],
-      "summary": "`signOut` now runs through `runSignOut`, and `signOutEverywhere` joins it with its own pending and failed state."
+      "summary": "Removes the in-menu error style, now that failures report inside the dialog."
     },
     {
       "id": "rc3",
-      "briefChangeGroupId": "g2",
-      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
+      "briefChangeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.test.tsx",
       "addedRanges": [
         {
-          "start": 23,
-          "end": 24
+          "start": 101,
+          "end": 101
         },
         {
-          "start": 144,
-          "end": 164
+          "start": 104,
+          "end": 104
+        },
+        {
+          "start": 200,
+          "end": 221
+        },
+        {
+          "start": 227,
+          "end": 227
+        },
+        {
+          "start": 229,
+          "end": 229
+        },
+        {
+          "start": 239,
+          "end": 239
+        },
+        {
+          "start": 247,
+          "end": 247
+        },
+        {
+          "start": 249,
+          "end": 249
+        },
+        {
+          "start": 259,
+          "end": 259
+        },
+        {
+          "start": 265,
+          "end": 265
+        },
+        {
+          "start": 267,
+          "end": 267
+        },
+        {
+          "start": 271,
+          "end": 279
+        },
+        {
+          "start": 282,
+          "end": 288
+        },
+        {
+          "start": 293,
+          "end": 293
+        },
+        {
+          "start": 295,
+          "end": 295
+        },
+        {
+          "start": 298,
+          "end": 316
+        },
+        {
+          "start": 320,
+          "end": 322
         }
       ],
       "removedRanges": [
-        {
-          "start": 23,
-          "end": 23
-        }
-      ],
-      "summary": "Adds the \"Sign out everywhere\" row under Sign out, with its failure line."
-    },
-    {
-      "id": "rc4",
-      "briefChangeGroupId": "g2",
-      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.test.tsx",
-      "addedRanges": [
         {
           "start": 101,
           "end": 101
@@ -104,113 +127,403 @@
         {
           "start": 120,
           "end": 120
+        },
+        {
+          "start": 201,
+          "end": 201
+        },
+        {
+          "start": 208,
+          "end": 211
+        },
+        {
+          "start": 221,
+          "end": 221
+        },
+        {
+          "start": 230,
+          "end": 235
+        },
+        {
+          "start": 245,
+          "end": 245
+        },
+        {
+          "start": 252,
+          "end": 257
+        },
+        {
+          "start": 261,
+          "end": 263
+        },
+        {
+          "start": 266,
+          "end": 267
+        },
+        {
+          "start": 273,
+          "end": 273
+        },
+        {
+          "start": 276,
+          "end": 276
+        },
+        {
+          "start": 279,
+          "end": 282
+        },
+        {
+          "start": 284,
+          "end": 287
+        }
+      ],
+      "summary": "Menu tests now go through the dialog, covering both scopes, refusal, the busy state and focus return on Cancel."
+    },
+    {
+      "id": "rc4",
+      "briefChangeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
+      "addedRanges": [
+        {
+          "start": 10,
+          "end": 10
+        },
+        {
+          "start": 24,
+          "end": 27
+        },
+        {
+          "start": 66,
+          "end": 71
+        },
+        {
+          "start": 73,
+          "end": 86
+        },
+        {
+          "start": 88,
+          "end": 124
+        },
+        {
+          "start": 129,
+          "end": 129
+        },
+        {
+          "start": 133,
+          "end": 133
+        },
+        {
+          "start": 135,
+          "end": 135
+        },
+        {
+          "start": 137,
+          "end": 143
         }
       ],
       "removedRanges": [
         {
-          "start": 101,
-          "end": 101
+          "start": 23,
+          "end": 26
         },
         {
-          "start": 104,
-          "end": 104
+          "start": 65,
+          "end": 84
+        },
+        {
+          "start": 86,
+          "end": 92
+        },
+        {
+          "start": 94,
+          "end": 109
+        },
+        {
+          "start": 114,
+          "end": 114
+        },
+        {
+          "start": 118,
+          "end": 118
+        },
+        {
+          "start": 120,
+          "end": 120
+        },
+        {
+          "start": 122,
+          "end": 165
         }
       ],
-      "summary": "The row-count tests expect the new row."
+      "summary": "Collapses the two sign-out rows and their inline errors into one row that opens `SignOutModal`."
     },
     {
       "id": "rc5",
-      "briefChangeGroupId": "g2",
-      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.test.tsx",
+      "briefChangeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.module.scss",
       "addedRanges": [
         {
-          "start": 221,
-          "end": 265
+          "start": 1,
+          "end": 7
         }
       ],
       "removedRanges": [],
-      "summary": "New tests: the row sends the DELETE and leaves the page, and a refusal keeps the page and says so."
+      "summary": "Styles the dialog's failure message in the negative color."
     },
     {
       "id": "rc6",
-      "briefChangeGroupId": "g2",
-      "file": "packages/i18n/locales/en.json",
+      "briefChangeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.test.tsx",
       "addedRanges": [
         {
-          "start": 1061,
-          "end": 1062
+          "start": 1,
+          "end": 86
         }
       ],
       "removedRanges": [],
-      "summary": "Adds the row's label and its failure copy to the catalog."
+      "summary": "Tests the dialog's initial focus, scope buttons, Escape handling, busy state and failure alert."
     },
     {
       "id": "rc7",
       "briefChangeGroupId": "g1",
-      "file": "docs/api-changelog.md",
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.tsx",
       "addedRanges": [
         {
-          "start": 32,
-          "end": 36
+          "start": 1,
+          "end": 84
         }
       ],
       "removedRanges": [],
-      "summary": "The API changelog gains the Added entry for `DELETE /api/auth/sessions`."
+      "summary": "Adds a sign-out dialog that focuses Cancel, holds Escape and all buttons mid-request, and shows failures inside."
     },
     {
       "id": "rc8",
       "briefChangeGroupId": "g1",
-      "file": "apps/api/test/sessions.test.ts",
+      "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
       "addedRanges": [
         {
-          "start": 118,
-          "end": 118
+          "start": 13,
+          "end": 19
         },
         {
-          "start": 126,
-          "end": 126
+          "start": 50,
+          "end": 61
         },
         {
-          "start": 141,
-          "end": 141
+          "start": 63,
+          "end": 64
         },
         {
-          "start": 210,
-          "end": 210
+          "start": 66,
+          "end": 67
+        },
+        {
+          "start": 73,
+          "end": 73
+        },
+        {
+          "start": 79,
+          "end": 79
+        },
+        {
+          "start": 87,
+          "end": 92
+        },
+        {
+          "start": 95,
+          "end": 96
+        },
+        {
+          "start": 106,
+          "end": 106
+        },
+        {
+          "start": 109,
+          "end": 110
         }
       ],
       "removedRanges": [
         {
-          "start": 118,
-          "end": 118
+          "start": 13,
+          "end": 13
         },
         {
-          "start": 126,
-          "end": 126
+          "start": 44,
+          "end": 44
         },
         {
-          "start": 141,
-          "end": 141
+          "start": 46,
+          "end": 48
         },
         {
-          "start": 210,
-          "end": 210
+          "start": 50,
+          "end": 52
+        },
+        {
+          "start": 58,
+          "end": 59
+        },
+        {
+          "start": 65,
+          "end": 68
+        },
+        {
+          "start": 76,
+          "end": 77
+        },
+        {
+          "start": 80,
+          "end": 85
+        },
+        {
+          "start": 95,
+          "end": 98
+        },
+        {
+          "start": 102,
+          "end": 102
         }
       ],
-      "summary": "The sessions tests send and expect the renamed `__Host-mergebrief_session` cookie."
+      "summary": "Replaces four pending/failed flags with one `SignOutFlow` state and picks the request by scope."
     },
     {
       "id": "rc9",
       "briefChangeGroupId": "g1",
-      "file": "apps/api/src/routes/auth/sessions/handler.ts",
-      "addedRanges": [],
-      "removedRanges": [
+      "file": "apps/web/src/features/account/types.ts",
+      "addedRanges": [
         {
-          "start": 24,
-          "end": 24
+          "start": 1,
+          "end": 2
+        },
+        {
+          "start": 19,
+          "end": 32
         }
       ],
-      "summary": "Drops a comment that restated the cookie clear under it."
+      "removedRanges": [],
+      "summary": "Adds the `SignOutScopes` values and the `SignOutFlow` state shape shared by the menu and dialog."
+    },
+    {
+      "id": "rc10",
+      "briefChangeGroupId": "g2",
+      "file": "apps/web/src/features/brief/hooks/useKeyboardShortcuts.hook.test.tsx",
+      "addedRanges": [
+        {
+          "start": 54,
+          "end": 95
+        }
+      ],
+      "removedRanges": [],
+      "summary": "Tests that shortcuts ignore keys pressed in a dialog but still fire from an expanded disclosure button."
+    },
+    {
+      "id": "rc11",
+      "briefChangeGroupId": "g2",
+      "file": "apps/web/src/features/brief/hooks/useKeyboardShortcuts.ts",
+      "addedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        },
+        {
+          "start": 131,
+          "end": 132
+        },
+        {
+          "start": 143,
+          "end": 143
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 129,
+          "end": 133
+        },
+        {
+          "start": 135,
+          "end": 136
+        },
+        {
+          "start": 147,
+          "end": 147
+        }
+      ],
+      "summary": "Swaps the local menu-only check for the shared one, so shortcuts also stand down inside dialogs."
+    },
+    {
+      "id": "rc12",
+      "briefChangeGroupId": "g2",
+      "file": "apps/web/src/utils/overlay-target.test.ts",
+      "addedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        },
+        {
+          "start": 19,
+          "end": 32
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        }
+      ],
+      "summary": "Tests that the new guard matches dialogs and menus but not expanded controls."
+    },
+    {
+      "id": "rc13",
+      "briefChangeGroupId": "g2",
+      "file": "apps/web/src/utils/overlay-target.ts",
+      "addedRanges": [
+        {
+          "start": 8,
+          "end": 17
+        }
+      ],
+      "removedRanges": [],
+      "summary": "Adds `isInsideMenuOrDialog`, a narrower overlay check that ignores expanded disclosure buttons."
+    },
+    {
+      "id": "rc14",
+      "briefChangeGroupId": "g1",
+      "file": "packages/i18n/locales/en.json",
+      "addedRanges": [
+        {
+          "start": 1065,
+          "end": 1073
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 1063,
+          "end": 1065
+        }
+      ],
+      "summary": "Moves sign-out copy from the menu to a new `signOutModal` block with one shared failure message."
     }
-  ]
+  ],
+  "pr": {
+    "repo": "idan91/mergebrief",
+    "number": 625,
+    "title": "feat: Sign Out Of One Device Or Everywhere",
+    "url": "https://github.com/idan91/mergebrief/pull/625",
+    "sha": "8efab7a52c20c12aa927a105144327df88799fb9",
+    "description": "### Overview\n\nA leaked session cookie stays valid until its expiry about six months later, and the reviewer has nothing to reach for: signing out ends only the session it was sent from. This adds the control. `DELETE /api/auth/sessions` (Product Action `revoke-sessions`, private-write) ends every session of the signed-in reviewer, the caller's own included, clears the cookie and answers `{ ok: true, revoked }`.\n\nThe Account menu keeps one Sign out row. It opens a dialog with three buttons: Cancel, Everywhere and This device. A refused request reports inside the dialog, and the running button reads \"Signing out\". The first revision had a second row for signing out everywhere. One row that asks replaced it, so nobody ends every session with one stray click.\n\nThe route is mounted under `/api/auth`, where `sessionLayer` ignores Bearer, so a stolen API token cannot sign its owner out. The delete goes through the owner's own repository, so no request input names a reviewer. A grant ends only with its last session and token, so an API token keeps working after the revoke. Tokens have their own revoke.\n\n### Accessibility\n\n- Focus lands on Cancel when the dialog opens and returns to the avatar button when it closes.\n- Escape cancels, unless a request is running. While one runs, all three buttons hold.\n- A failure is announced inside the dialog, where the focus is.\n- Brief page shortcuts stand down while a menu or a dialog holds the focus.\n\n### Changelog\n\n- `packages/contract`: `ProductActionIds.REVOKE_SESSIONS`.\n- `apps/api/src/routes/auth/sessions/`: the route, its handler and its controller, mounted in `auth/index.ts`. Manifest regenerated.\n- `apps/api/test/sessions.test.ts`: two devices revoked and a stranger's session kept, the token still reads, 401 without a cookie, 403 cross-origin, one audit row.\n- `apps/cli`: the map lists the action as web only. The fingerprint and the count follow.\n- `apps/web`: `SignOutModal`, one `SignOutFlow` for its state, and the Account menu that opens it. `MenuRow` loses `keepOpen` with its last caller. The Brief shortcut hook uses the shared overlay check.\n- `docs/api-changelog.md`: the Added entry.",
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "headRef": "feature/sign-out-everywhere",
+    "baseRef": "main"
+  },
+  "prevHeadSha": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+  "headSha": "8efab7a52c20c12aa927a105144327df88799fb9",
+  "prevIndex": 1,
+  "headIndex": 2,
+  "generation": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-6",
+    "effort": "medium"
+  }
 }

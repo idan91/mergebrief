@@ -19,10 +19,10 @@ it("pins the prompt bytes and the reader version", () => {
   expect(digest(EXPLANATION_PROMPT)).toBe(EXPLANATION_PROMPT_SHA256);
   expect(digest(EXPLANATION_FILTER)).toBe(EXPLANATION_FILTER_SHA256);
   expect(EXPLANATION_PROMPT_SHA256).toBe(
-    "f8582875bca3c90d1719d0304276bc32792bfa6a6d7db23d2d615ca1e3fbc9f0",
+    "3d205aad1cb7ea8b5edb4a265948c144af84a704e68ff1042bd1b7bfc533daff",
   );
   expect(EXPLANATION_FILTER_SHA256).toBe(
-    "6401085cb0af6f1a187d46d6b4e4b7be589dee73ae45bca8be4af37736fa3c03",
+    "4a2dd21040966f37e3a0bf5bc669b99b2c0a0a1ebfd52254a3b513d39f5c28ff",
   );
 });
 
@@ -339,13 +339,6 @@ describe("text cleaning", () => {
       },
       { kind: "results", rows: [row, row] },
       {
-        kind: "states",
-        states: [
-          { label: dirty("a"), rows: [row], note: dirty("b") },
-          { label: dirty("a"), rows: [row] },
-        ],
-      },
-      {
         kind: "steps",
         steps: [
           { label: dirty("a"), detail: dirty("b") },
@@ -389,14 +382,6 @@ describe("visuals", () => {
         ],
       },
       { kind: "results", caption, rows: [row, row] },
-      {
-        kind: "states",
-        caption,
-        states: [
-          { label: "Paid", rows: [row], note: "The price holds" },
-          { label: "Unpaid", rows: [row] },
-        ],
-      },
       {
         kind: "steps",
         caption,
@@ -468,7 +453,13 @@ describe("visuals", () => {
       { kind: "results", rows: Array.from({ length: 9 }, () => row) },
     ],
     ["an empty side", { kind: "comparison", before: [], after: [] }],
-    ["one state", { kind: "states", states: [{ label: "Paid", rows: [row] }] }],
+    [
+      "choices shown one at a time",
+      {
+        kind: "states",
+        states: ["Paid", "Unpaid"].map((label) => ({ label, rows: [row] })),
+      },
+    ],
     ["pictures without the changed screen", { kind: "pictures", before: 1 }],
     ["one step", { kind: "steps", steps: [{ label: "Choose" }] }],
     [
@@ -526,6 +517,10 @@ describe("the change the title names", () => {
     expect(misses([2, 5], [1])).toBe(true);
     expect(misses([2, "1"], [1])).toBe(false);
     expect(misses([3], [1, 3])).toBe(false);
+  });
+
+  it("keeps a numeric title reference beside another outcome without a retry", () => {
+    expect(misses(["1.0", 2], [1])).toBe(false);
   });
 
   it("is not judged without numbers on both sides", () => {
