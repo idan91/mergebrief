@@ -32,7 +32,10 @@ index 3333333..4444444 100644
 +after();
 `;
 
-export function buildPacket(title: string): ExplanationPacket {
+export function buildPacket(
+  title: string,
+  path = "name.ts",
+): ExplanationPacket {
   const built = buildExplanationPacket(
     {
       prompt: EXPLANATION_PROMPT,
@@ -47,7 +50,7 @@ export function buildPacket(title: string): ExplanationPacket {
       expectedFileCount: 2,
       additions: 2,
       deletions: 2,
-      diff: DIFF,
+      diff: DIFF.replaceAll("name.ts", path),
     },
     EXPLANATION_PROMPT_SHA256,
     {

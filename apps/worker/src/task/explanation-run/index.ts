@@ -141,7 +141,7 @@ async function runAttempt(
   id: string,
   runId: string,
   inputs: ExplanationInputs,
-  { packets, unread, requestText }: ExplanationPackets,
+  { packets, unread, requestText, isSplit }: ExplanationPackets,
   deps: ExplanationDeps,
 ): Promise<ExplanationSettlement> {
   let failure: ExplanationSettlement = {
@@ -226,7 +226,9 @@ async function runAttempt(
       return { ...terminal, reason };
     }
     const explained = evidence.explained ? [evidence.explained] : [];
-    const answer = nameMissing(evidence.value, unread, explained);
+    const planned = { groups: packet.covers.groups, files: [] };
+    const missing = isSplit ? [planned, ...unread] : unread;
+    const answer = nameMissing(evidence.value, missing, explained);
     if (findOutputSecret(answer, secrets)) {
       return { ...terminal, reason: ExplanationFailureReasons.OUTPUT_SECRET };
     }

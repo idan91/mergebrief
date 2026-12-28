@@ -140,7 +140,13 @@ async function runCalls(
     return parts.error;
   }
   const { missing } = parts.value;
-  const found = { ...run, ...parts.value, missing: [...missing, ...unread] };
+  // The join subtracts verified groups from the plan. Only failed parts lose files.
+  const groups = packets.flatMap(({ covers }) => covers.groups);
+  const found = {
+    ...run,
+    ...parts.value,
+    missing: [{ groups, files: [] }, ...missing, ...unread],
+  };
   const joinUntil = deadline - Math.floor(totalMs * SplitShares.FINISH);
   const joined = await joinParts(found, joinUntil, calls, deps);
   if (!joined.ok) {

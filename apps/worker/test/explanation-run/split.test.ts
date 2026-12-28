@@ -24,7 +24,7 @@ const LATE = { timeoutMs: 1_000, waitMs: 930 };
 const PARTS_OVER_MS = 800;
 
 function makePart(number: number): ExplanationPacket {
-  const built = buildPacket(`Part ${number}`);
+  const built = buildPacket(`Part ${number}`, `${number}.ts`);
   const files = [`${number}.ts`];
   const group = { title: `Group ${number}`, summary: "", files };
   return { ...built, covers: { groups: [group], files } };
@@ -787,12 +787,12 @@ it.each([1, 2])(
     const payments = {
       title: "Payments",
       summary: "",
-      files: ["pay.ts", "name.ts"],
+      files: ["pay.ts", "2.ts"],
     };
-    const email = { title: "Email", summary: "", files: ["name.ts"] };
+    const email = { title: "Email", summary: "", files: ["2.ts"] };
     const changed = [
       { ...failed, covers: { files: ["pay.ts"], groups: [payments] } },
-      { ...other, covers: { files: ["name.ts"], groups: [payments, email] } },
+      { ...other, covers: { files: ["2.ts"], groups: [payments, email] } },
     ];
     deps.reprepare.mockResolvedValue(
       makePrepared({ inputs: split, packets: changed }),
@@ -805,7 +805,27 @@ it.each([1, 2])(
     });
     expect.assert(settled && "answer" in settled);
     expect(settled.answer.unexplained).toEqual(
-      entry === 1 ? undefined : ["Payments"],
+      entry === 1 ? ["Email"] : ["Payments"],
     );
   },
 );
+
+it("names an unverified group even when its part succeeds", async () => {
+  const { deps, packets, split } = openSplit(2);
+  const [first, second] = packets;
+  expect.assert(first && second);
+  const extra = { title: "Billing", summary: "", files: ["other.ts"] };
+  const covers = { ...first.covers, groups: [...first.covers.groups, extra] };
+  const prepared = makePrepared({
+    inputs: split,
+    packets: [{ ...first, covers }, second],
+  });
+  deps.reprepare.mockResolvedValue(prepared);
+  await runExplanation(ID, deps);
+  const settled = readSettled(deps);
+  expect(settled).toMatchObject({
+    failedParts: 0,
+    answer: { unexplained: ["Billing"] },
+  });
+  expect(settled).not.toHaveProperty("answer.shortened");
+});
