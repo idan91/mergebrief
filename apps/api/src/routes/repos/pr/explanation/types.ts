@@ -1,5 +1,5 @@
 import type { EffectiveExplanationPolicy } from "brief-core/explanation-policy";
-import type { PullRequestInfo } from "github";
+import type { GitHubCallFailure, PullRequestInfo } from "github";
 import type { ExplanationEstimateResponse } from "contract";
 import type {
   ExplanationRoute,
@@ -18,10 +18,10 @@ import type { FreshRepositoryFailure } from "../../logic/fresh-repository";
 type Requests = ReturnType<typeof createExplanationRequests>;
 type Submission = Awaited<ReturnType<Requests["request"]>>;
 /** An estimate this process did not make, or one that no longer holds, is `expired`. */
-type SubmissionFailure =
+export type RequestFailure =
+  | FreshRepositoryFailure
   | Extract<Submission, { ok: false }>["error"]
   | "expired";
-export type RequestFailure = SubmissionFailure | FreshRepositoryFailure;
 type Receipt = Extract<Submission, { ok: true }>["value"];
 export type RequestResult = Result<Receipt, RequestFailure>;
 
@@ -31,7 +31,7 @@ export interface ExplanationServices {
     target: HistoryTarget,
     span: BriefQuery,
     quoteId: string,
-  ): Promise<Result<Receipt, SubmissionFailure>>;
+  ): Promise<RequestResult>;
   quote(
     access: PullRequestAccess,
     target: HistoryTarget,
@@ -56,12 +56,12 @@ export type MergedExplanationHeads = TtlCache<
 
 export type MergedExplanationRead = Result<
   PullRequestInfo,
-  { readonly refused: boolean }
+  { readonly refused: boolean; readonly unavailable?: GitHubCallFailure }
 >;
 
 export interface MergedExplanationRevision {
-  readonly row: PullRequestAccess["row"];
-  readonly verified: boolean;
+  readonly row: PullRequestAccess["row"] | undefined;
+  readonly unavailable?: GitHubCallFailure;
 }
 
 export interface ExplanationContext extends ExplanationRouteDeps {
@@ -80,7 +80,7 @@ export interface ExplanationBrief {
 export interface ExplanationReading extends ExplanationBrief {
   readonly row: PullRequestAccess["row"];
   readonly current: boolean;
-  readonly verifiedRevision: boolean;
+  readonly verificationFailure: GitHubCallFailure | undefined;
   readonly canRequest: boolean;
   /** The worker explains this Brief without a reviewer asking. */
   readonly automatic: boolean;

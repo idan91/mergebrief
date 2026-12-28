@@ -352,7 +352,7 @@ async function findCompatibleAttempt(
   scope: RowScope,
   request: AttributedExplanationRequest,
   key: string,
-  requiresCurrentWorker: boolean,
+  mergedRequest: boolean,
 ) {
   const existing = await findEquivalent(tx, scope, request, key);
   const promote =
@@ -362,9 +362,10 @@ async function findCompatibleAttempt(
     return existing;
   }
 
+  // Equal inputs already have the same size. Only a merge can require a transfer.
   const compatible = await promoteExplanationJob(tx, {
     id: existing.id,
-    requiresCurrentWorker,
+    requiresCurrentWorker: mergedRequest,
   });
   if (compatible) {
     return existing;
@@ -528,13 +529,12 @@ export async function enqueueRequest(
     );
   }
 
-  const requiresCurrentWorker = mergedRequest || isLargeRequest(request.inputs);
   const existing = await findCompatibleAttempt(
     tx,
     scope,
     request,
     requestKey,
-    requiresCurrentWorker,
+    mergedRequest,
   );
   if (existing) {
     const disposition =
@@ -558,6 +558,7 @@ export async function enqueueRequest(
   if (!row) {
     throw new Error("Explanation attempt insert returned no row");
   }
+  const requiresCurrentWorker = mergedRequest || isLargeRequest(request.inputs);
   await addExplanationJob(
     tx,
     { id: row.id, requiresCurrentWorker },

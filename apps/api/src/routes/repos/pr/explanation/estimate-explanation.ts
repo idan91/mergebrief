@@ -11,11 +11,14 @@ export async function estimateExplanation(
   reading: ExplanationReading,
   span: BriefQuery,
 ): Promise<ExplanationEstimateResponse> {
-  const { policy, verifiedRevision, target } = reading;
+  const { policy, current, verificationFailure, target } = reading;
   if (!policy) {
     return { available: false, reason: "disabled" };
   }
-  const stale = !verifiedRevision || reading.row.state === PrStates.CLOSED;
+  if (verificationFailure) {
+    return { available: false, reason: "unavailable" };
+  }
+  const stale = !current || reading.row.state === PrStates.CLOSED;
   if (stale) {
     return { available: false, reason: "stale" };
   }

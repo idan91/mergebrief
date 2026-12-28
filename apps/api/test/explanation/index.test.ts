@@ -39,7 +39,10 @@ import {
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { ExplanationServices } from "../../src/routes/repos/pr/explanation/types";
-import { LIVE_READ_WAIT_MS } from "../../src/routes/live-read/consts";
+import {
+  LIVE_READ_STALE_MS,
+  LIVE_READ_WAIT_MS,
+} from "../../src/routes/live-read/consts";
 import { createApp } from "../../src";
 import {
   KEY_REF,
@@ -483,6 +486,62 @@ it.each(["open", "merged", "cached"])(
   },
 );
 
+it.each(["cold", "warm", "expired", "missing head"] as const)(
+  "reports a GitHub outage with the merged revision cache %s",
+  async (state) => {
+    const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+    const quoteId = await getEstimate(get);
+    if (state === "missing head") {
+      await mergeWithoutLiveRead();
+    } else {
+      await harness.raw(
+        "update pull_request set state='merged', closed_at=now()",
+      );
+    }
+    const warm = state === "warm" || state === "expired";
+    if (warm) {
+      const past = Date.now() - LIVE_READ_STALE_MS - 1;
+      if (state === "expired") {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(past);
+      }
+      try {
+        await get();
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+    const before = fake.listCalls("fetchPullRequest").length;
+    fake.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
+    const estimate = await get("/estimate");
+    expect(await estimate.json()).toMatchObject({
+      available: false,
+      reason: "unavailable",
+    });
+    const response = await post({ quoteId });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ code: "github-unavailable" });
+    expect(fake.listCalls("fetchPullRequest")).toHaveLength(before + 2);
+    expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
+  },
+);
+
+it.each(["fetchCheckedCompareDiff", "fetchMergeBase"] as const)(
+  "reports GitHub unavailable when confirmation loses %s",
+  async (operation) => {
+    const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+    await harness.raw(
+      "update pull_request set state='merged', closed_at=now()",
+    );
+    const quoteId = await getEstimate(get);
+    fake.failOn(operation, FakeFailures.RATE_LIMITED);
+    const response = await post({ quoteId });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ code: "github-unavailable" });
+    expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
+  },
+);
+
 it.each([FakeFailures.SERVER_ERROR, FakeFailures.RATE_LIMITED])(
   "keeps a saved answer usable on %s without allowing a run",
   async (failure) => {
@@ -502,8 +561,9 @@ it.each([FakeFailures.SERVER_ERROR, FakeFailures.RATE_LIMITED])(
     expect((await putSavedItem(`${id}:1`)).status).toBe(200);
     expect(await (await get("/estimate")).json()).toMatchObject({
       available: false,
+      reason: "unavailable",
     });
-    expect((await post({ quoteId })).status).toBe(409);
+    expect((await post({ quoteId })).status).toBe(502);
     expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
     expect(
       await harness.raw(
@@ -557,6 +617,27 @@ async function openSavedMerge() {
   };
   return { ...opened, read, id, merged };
 }
+
+it("accepts the same estimate after GitHub recovers before expiry", async () => {
+  const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+  await harness.raw("update pull_request set state='merged', closed_at=now()");
+  const quoteId = await getEstimate(get);
+  const read = interceptPullRequest(fake);
+  read.mockResolvedValueOnce({
+    ok: false,
+    error: { code: GitHubApiErrorCodes.REQUEST_FAILED, message: "outage" },
+  });
+  const failed = await post({ quoteId });
+  expect(failed.status).toBe(502);
+  vi.mocked(fake.bindReviewerGitHub).mockRestore();
+  const retried = await post({ quoteId });
+  expect(retried.status).toBe(200);
+  expect(
+    await harness.raw(
+      "select id from explanation_attempt where origin='reviewer'",
+    ),
+  ).toHaveLength(1);
+});
 
 it("aborts a stalled merged read and retains a saved result", async () => {
   const { get, read, id, merged } = await openSavedMerge();
@@ -884,6 +965,7 @@ it("withholds a quote if GitHub contradicts the repaired merge", async () => {
   read.mockResolvedValueOnce({ ok: true, value: { ...merged, merged: false } });
   expect(await (await get("/estimate")).json()).toMatchObject({
     available: false,
+    reason: "stale",
   });
   expect(read).toHaveBeenCalledTimes(2);
   expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);

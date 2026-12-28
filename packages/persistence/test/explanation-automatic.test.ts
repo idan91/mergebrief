@@ -246,6 +246,46 @@ it("holds its job back for the caller that runs the attempt itself", async () =>
   ]);
 });
 
+it.each([
+  ["ordinary", { inputTokens: 100 }],
+  ["large", { inputTokens: 272_001 }],
+  ["split", { inputTokens: 272_001, parts: 20, timeoutMs: 600_000 }],
+] as const)(
+  "joins a measured %s attempt after its fallback job is gone",
+  async (_size, packet) => {
+    const { input, request, requests } = await openAutomatic();
+    const inputs = { ...input.inputs, ...packet };
+    const queued = await queueAutomaticExplanation(
+      shared.handle,
+      GATE_CTX,
+      { ...input, inputs },
+      HELD_BACK_SECONDS,
+    );
+    expect.assert(queued.ok);
+    const { id } = queued.value;
+    const row = await readExplanationJob(shared.handle, id);
+    expect.assert(row);
+    const measurement = await claimExplanationMeasurement(shared.handle, row);
+    expect.assert(measurement);
+    expect(
+      await claimExplanationMeasurement(shared.handle, row),
+    ).toBeUndefined();
+    await shared.harness.raw(
+      "update explanation_attempt set created_at=now()-interval '185 seconds'",
+    );
+    await shared.harness.raw("delete from graphile_worker.jobs");
+
+    const confirmed = await requests.request({ ...request, inputs });
+    expect(confirmed).toMatchObject({
+      ok: true,
+      value: { id, disposition: "joined" },
+    });
+    expect(await readJobs()).toEqual([]);
+    expect(await readAttempts()).toHaveLength(1);
+    expect(await countCharges()).toBe(0);
+  },
+);
+
 it("queues its job behind every brief", async () => {
   const { requests, request, id } = await openQueued();
   const key = `explanation:${id}`;

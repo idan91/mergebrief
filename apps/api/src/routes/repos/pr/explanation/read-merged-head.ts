@@ -53,7 +53,7 @@ async function fetchClosedRevision(
     const refused =
       last !== undefined &&
       (!last.verified || last.headSha !== access.row.githubHeadSha);
-    return { ok: false, error: { refused } };
+    return { ok: false, error: { refused, unavailable: live.error } };
   }
   const latest = heads.get(key);
   const superseded = latest && !latest.verified && latest !== previous;
@@ -115,21 +115,22 @@ export async function readMergedHead(
     cached.repoFullName === repoFullName &&
     cached.headSha === row.githubHeadSha;
   if (verified) {
-    return { row, verified: true };
+    return { row };
   }
   const reader = access.github.forRepo(repo);
   const readAt = new Date();
   const live = await fetchClosedRevision(mergedHeads, access, span, reader);
   if (!live.ok) {
-    if (live.error.refused) {
+    const { refused, unavailable } = live.error;
+    if (!unavailable) {
       return undefined;
     }
-    return { row, verified: false };
+    return { row: refused ? undefined : row, unavailable };
   }
 
   const pr = live.value;
   if (!pr.merged) {
-    return { row, verified: true };
+    return { row };
   }
   let stored = row;
   // Merged URL rows have no webhook or scheduled read to repair pre-merge facts.
@@ -171,5 +172,5 @@ export async function readMergedHead(
     { verified: true, repoFullName, headSha: pr.headSha },
     expiresAt,
   );
-  return { row: stored, verified: true };
+  return { row: stored };
 }

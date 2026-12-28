@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { countExplanationRuns } from "brief-core/explanation-policy";
 import type { ExplanationEstimateResponse } from "contract";
+import { isPermanentGitHubError, type GitHubCallFailure } from "github";
 import {
   createExplanationRequests,
   ExplanationOrigins,
@@ -12,11 +13,12 @@ import {
   type LiveReadFacts,
 } from "persistence";
 import { PrStates } from "types/pull-requests";
-import type { Mutable } from "types/utils";
+import type { Mutable, Result } from "types/utils";
 import {
   AccessFootings,
   type PullRequestAccess,
 } from "../../../../access/types";
+import { FailureKinds } from "../../../../shared-errors/failures";
 import { shapeLiveReadFacts } from "../../../live-read";
 import { checkViewerCredential } from "../../logic/dead-credential";
 import { parseOwnerAndName } from "../../utils";
@@ -71,6 +73,18 @@ async function prepare(
   const reader = access.github.forRepo(repo);
   const merged = access.row.state === PrStates.MERGED;
   let facts: LiveReadFacts | undefined;
+  let unavailable: GitHubCallFailure | undefined;
+  let refused = false;
+
+  function checkComparison<Value>(result: Result<Value, GitHubCallFailure>) {
+    const checked = checkViewerCredential(result);
+    const transient = !checked.ok && !isPermanentGitHubError(checked.error);
+    if (transient) {
+      unavailable = checked.error;
+    }
+    return checked;
+  }
+
   const prepared = await prepareExplanation(
     handle,
     {
@@ -87,22 +101,42 @@ async function prepare(
         const readAt = new Date();
         const live = merged
           ? await confirmMergedRevision(mergedHeads, access, span, reader)
-          : await reader.fetchPullRequest(prNumber).then(checkViewerCredential);
-        if (live.ok && live.value.merged) {
+          : await reader.fetchPullRequest(prNumber).then(checkComparison);
+        if (!live.ok) {
+          if ("refused" in live.error) {
+            unavailable = live.error.unavailable;
+            refused = live.error.refused;
+          }
+          return live;
+        }
+        if (live.value.merged) {
           facts = shapeLiveReadFacts(live.value, readAt);
         }
         return live;
       },
       fetchCheckedCompareDiff: (refs) =>
-        reader.fetchCheckedCompareDiff(refs).then(checkViewerCredential),
+        reader.fetchCheckedCompareDiff(refs).then(checkComparison),
       fetchMergeBase: (refs) =>
-        reader.fetchMergeBase(refs).then(checkViewerCredential),
+        reader.fetchMergeBase(refs).then(checkComparison),
       fetchRepoFile: (file) =>
         reader.fetchRepoFile(file).then(checkViewerCredential),
     },
     route,
   );
   if (!prepared.ok) {
+    if (unavailable) {
+      return {
+        ok: false,
+        error: {
+          kind: FailureKinds.GITHUB_DENIED,
+          phase: "resolve",
+          error: unavailable,
+        },
+      } as const;
+    }
+    if (refused) {
+      return { ok: false, error: "stale" } as const;
+    }
     return prepared;
   }
   const baseline = { rowVersion: access.row.rowVersion };
@@ -137,6 +171,9 @@ export function createExplanationServices(
         span,
       );
       if (!prepared.ok) {
+        if (typeof prepared.error !== "string") {
+          return { ok: false, error: prepared.error };
+        }
         return {
           ok: false,
           error: prepared.error === "disabled" ? "disabled" : "stale",
@@ -175,7 +212,9 @@ export function createExplanationServices(
         span,
       );
       if (!prepared.ok) {
-        return { available: false, reason: prepared.error };
+        const reason =
+          typeof prepared.error === "string" ? prepared.error : "unavailable";
+        return { available: false, reason };
       }
       const { inputs, estimatedTokens } = prepared.value;
       const expiry = Date.now() + VALID_MS;

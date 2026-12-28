@@ -15,6 +15,7 @@ import type {
   ExplanationBrief,
   ExplanationContext,
   ExplanationReading,
+  MergedExplanationRevision,
 } from "./types";
 
 export async function resolveExplanationBrief(
@@ -61,15 +62,15 @@ export async function resolveExplanation(
     access.footing === AccessFootings.REVIEWER &&
     access.row.githubUnreachableAt === null &&
     access.row.baseSha === span.base;
-  const revision = verifyMerge
+  const revision: MergedExplanationRevision | undefined = verifyMerge
     ? await readMergedHead(ctx, access, span)
-    : { row: access.row, verified: true };
+    : { row: access.row };
   const row = revision?.row;
   const current =
     row?.baseSha === span.base &&
     row.githubHeadSha === span.head &&
     row.githubUnreachableAt === null;
-  const verifiedRevision = current && revision?.verified === true;
+  const verificationFailure = revision?.unavailable;
   const open = row?.state === PrStates.OPEN;
   const requestable = open || row?.state === PrStates.MERGED;
   const automatic =
@@ -77,7 +78,8 @@ export async function resolveExplanation(
   const canRequest = Boolean(
     policy?.route &&
     ctx.explanation &&
-    verifiedRevision &&
+    current &&
+    !verificationFailure &&
     requestable &&
     access.footing === AccessFootings.REVIEWER &&
     access.session.scope === AccessLevels.EXTERNAL_WRITE,
@@ -86,7 +88,7 @@ export async function resolveExplanation(
     ...resolved,
     row: row ?? access.row,
     current,
-    verifiedRevision,
+    verificationFailure,
     canRequest,
     automatic,
   };
