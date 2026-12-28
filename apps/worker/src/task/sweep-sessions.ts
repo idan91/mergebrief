@@ -16,14 +16,15 @@ import {
   REVOKE_BUDGET_MS,
   revokeSweptGrantsAtGitHub,
 } from "./revoke-at-github";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 export const SWEEP_SESSIONS_TASK = "sweep-sessions";
 
-/**
- * Hourly, off the hour and away from the audit sweep's minute. No backfill: a
- * worker down for a day sweeps once on return.
- */
-export const SWEEP_SESSIONS_CRONTAB = `41 * * * * ${SWEEP_SESSIONS_TASK}`;
+/** Hourly, off the hour and away from the audit sweep's minute. */
+export const SWEEP_SESSIONS_CRONTAB = buildScheduledJobCrontab(
+  "41 * * * *",
+  SWEEP_SESSIONS_TASK,
+);
 
 export interface SweepSessionsTaskDeps {
   readonly handle: AppDatabase;

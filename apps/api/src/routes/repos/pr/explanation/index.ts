@@ -29,6 +29,7 @@ import {
   Forbidden,
   NotFound,
 } from "../../../../shared-errors/api-error";
+import { createTtlCache } from "../../../ttl-cache";
 import { wireIdSchema } from "../../../wire-bounds";
 import { resolveFreshRepositoryError } from "../../logic/fresh-repository";
 import { checkReviewer } from "../session/logic/write-seam";
@@ -41,14 +42,19 @@ import {
 } from "./read-explanation";
 import { requestExplanation, shapeAttempt } from "./request-explanation";
 import { createExplanationServices } from "./services";
-import { resolveExplanation } from "./resolve-explanation";
+import {
+  resolveExplanation,
+  resolveExplanationBrief,
+} from "./resolve-explanation";
 import { explanationQuerySchema, requestExplanationSchema } from "./schemas";
 import type {
   ExplanationContext,
   ExplanationRouteDeps,
+  MergedExplanationHeads,
   RequestFailure,
 } from "./types";
 
+const MERGED_HEAD_CACHE_MAX_ENTRIES = 2_000;
 const NO_STORE = { "cache-control": "no-store" } as const;
 const POLICY = {
   browserSessionOnly: false,
@@ -66,10 +72,7 @@ function parseId(raw: string | undefined) {
   return parsed.data;
 }
 
-async function requireReading(
-  c: Context<PullRequestEnv>,
-  ctx: ExplanationContext,
-) {
+function parseExplanationQuery(c: Context<PullRequestEnv>) {
   if (
     c.req.header(EXPECTED_VIEWER_HEADER) !== undefined ||
     c.req.method === "POST"
@@ -82,12 +85,19 @@ async function requireReading(
     throw new BadRequest();
   }
 
-  const span = parsed.data;
+  return { access, span: parsed.data };
+}
+
+async function requireReading(
+  c: Context<PullRequestEnv>,
+  ctx: ExplanationContext,
+) {
+  const { access, span } = parseExplanationQuery(c);
   const reading = await resolveExplanation(ctx, access, span);
   if (!reading) {
     throw new NotFound();
   }
-  return { access, reading, span };
+  return { access: { ...access, row: reading.row }, reading, span };
 }
 
 function throwRequestFailure(
@@ -123,6 +133,12 @@ function createRequestHandler(
 
     const { access, reading, span } = await requireReading(c, ctx);
     stampAuditTarget(c, "pull_request", reading.target.pullRequestId);
+    if (reading.verificationFailure) {
+      throw resolveFreshRepositoryError(
+        reading.verificationFailure,
+        access.footing,
+      );
+    }
     if (!reading.current) {
       throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
     }
@@ -158,14 +174,22 @@ export function createExplanationContext(
   deps: ExplanationRouteDeps,
 ): ExplanationContext {
   const store = createInstanceSettingsStore(deps.handle);
+  const mergedHeads: MergedExplanationHeads = createTtlCache(
+    MERGED_HEAD_CACHE_MAX_ENTRIES,
+  );
   return {
     handle: deps.handle,
     explanation:
       deps.explanation ??
       (deps.explanationRoute
-        ? createExplanationServices(deps.handle, deps.explanationRoute)
+        ? createExplanationServices(
+            deps.handle,
+            deps.explanationRoute,
+            mergedHeads,
+          )
         : undefined),
     settings: createInstanceSettingsReader(store),
+    mergedHeads,
   };
 }
 
@@ -245,8 +269,12 @@ export function explanationRoutes(
     "/requests/:id",
     async (c) => {
       const id = parseId(c.req.param("id"));
-      const { access, reading } = await requireReading(c, ctx);
-      const attempt = await readAttempt(ctx, access, reading, id);
+      const { access, span } = parseExplanationQuery(c);
+      const brief = await resolveExplanationBrief(ctx, access, span);
+      if (!brief) {
+        throw new NotFound();
+      }
+      const attempt = await readAttempt(ctx, access, brief, id);
       if (!attempt) {
         throw new NotFound();
       }

@@ -29,23 +29,21 @@ export function hideUnsafeText(diff: string): string {
 const MAX_PROMPT_CHARS = 12_288;
 const MAX_PATCH_CHARS = 4_000_000;
 const MAX_LINE_CHARS = 65_536;
-const MAX_PATCH_ROWS = 100_000;
+export const MAX_PATCH_ROWS = 100_000;
 
-export function fitsPacketLimits(input: ExplanationPacketInput): boolean {
-  const { diff, prompt } = input;
-  const fitsText =
-    prompt.length <= MAX_PROMPT_CHARS && diff.length <= MAX_PATCH_CHARS;
-  if (!fitsText) {
-    return false;
-  }
-
+export function fitsRowLimits(
+  diff: string,
+  maxRows: number,
+  maxLineChars = Number.POSITIVE_INFINITY,
+): boolean {
   let rows = 0;
   let start = 0;
   while (start < diff.length) {
     const newline = diff.indexOf("\n", start);
     const length = (newline === -1 ? diff.length : newline) - start;
     rows += 1;
-    if (length > MAX_LINE_CHARS || rows > MAX_PATCH_ROWS) {
+    const isOverLimit = length > maxLineChars || rows > maxRows;
+    if (isOverLimit) {
       return false;
     }
     if (newline === -1) {
@@ -54,4 +52,18 @@ export function fitsPacketLimits(input: ExplanationPacketInput): boolean {
     start = newline + 1;
   }
   return true;
+}
+
+/** Whether a diff is small enough to scan for secrets in one go. */
+export function fitsPatchLimits(diff: string): boolean {
+  const fits =
+    diff.length <= MAX_PATCH_CHARS &&
+    fitsRowLimits(diff, MAX_PATCH_ROWS, MAX_LINE_CHARS);
+  return fits;
+}
+
+export function fitsPacketLimits(input: ExplanationPacketInput): boolean {
+  const fits =
+    input.prompt.length <= MAX_PROMPT_CHARS && fitsPatchLimits(input.diff);
+  return fits;
 }

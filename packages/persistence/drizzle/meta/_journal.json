@@ -211,6 +211,13 @@
       "when": 1798062153126,
       "tag": "0029_saved_item",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798323302818,
+      "tag": "0030_visual_choices_table",
+      "breakpoints": true
     }
   ]
 }
