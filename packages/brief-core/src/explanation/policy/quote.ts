@@ -28,7 +28,8 @@ export function quoteExplanation(
   if (!policy.route || !measured) {
     return { ok: false, error: ExplanationRefusals.UNAVAILABLE };
   }
-  if (inputTokens > EXPLANATION_INPUT_TOKENS * parts) {
+  const maxTokens = EXPLANATION_INPUT_TOKENS * parts;
+  if (inputTokens > maxTokens) {
     return { ok: false, error: ExplanationRefusals.INPUT_LIMIT };
   }
   return {

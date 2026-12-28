@@ -769,7 +769,8 @@ async function findCapReached(
     return undefined;
   }
   const startedRuns = await countStartedRuns(executor, window);
-  if (startedRuns + units <= cap) {
+  const hasRoom = startedRuns + units <= cap;
+  if (hasRoom) {
     return undefined;
   }
   return { cap, startedRuns };

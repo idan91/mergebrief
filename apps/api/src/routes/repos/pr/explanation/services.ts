@@ -139,8 +139,9 @@ export function createExplanationServices(
         maxOutputTokens: inputs.maxOutputTokens,
         route: inputs.route,
       };
-      if (inputs.parts) {
-        estimate.calls = countExplanationRuns(inputs.parts);
+      const calls = countExplanationRuns(inputs.parts);
+      if (calls > 1) {
+        estimate.calls = calls;
       }
       return estimate;
     },
