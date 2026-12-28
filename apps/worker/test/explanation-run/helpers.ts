@@ -8,6 +8,7 @@ import {
 import {
   buildExplanationPacket,
   type ExplanationPacket,
+  type ExplanationPacketInput,
 } from "brief-core/explanation-packet";
 import { ObservationKinds, type ExplanationInputs } from "persistence";
 import { vi, type Mock } from "vitest";
@@ -32,32 +33,41 @@ index 3333333..4444444 100644
 +after();
 `;
 
+export const meter = {
+  enforcesInputLimit: true,
+  framingTokens: 10,
+  measurePacket: (text) => Buffer.byteLength(text),
+};
+
+export function makePacketInput(
+  title: string,
+  path = "name.ts",
+): ExplanationPacketInput {
+  return {
+    prompt: EXPLANATION_PROMPT,
+    title,
+    description: "Change the exported name.",
+    repo: "octo/hello",
+    guides: [],
+    baseSha: "a".repeat(40),
+    headSha: "b".repeat(40),
+    mergeBaseSha: "c".repeat(40),
+    complete: true,
+    expectedFileCount: 2,
+    additions: 2,
+    deletions: 2,
+    diff: DIFF.replaceAll("name.ts", path),
+  };
+}
+
 export function buildPacket(
   title: string,
   path = "name.ts",
 ): ExplanationPacket {
   const built = buildExplanationPacket(
-    {
-      prompt: EXPLANATION_PROMPT,
-      title,
-      description: "Change the exported name.",
-      repo: "octo/hello",
-      guides: [],
-      baseSha: "a".repeat(40),
-      headSha: "b".repeat(40),
-      mergeBaseSha: "c".repeat(40),
-      complete: true,
-      expectedFileCount: 2,
-      additions: 2,
-      deletions: 2,
-      diff: DIFF.replaceAll("name.ts", path),
-    },
+    makePacketInput(title, path),
     EXPLANATION_PROMPT_SHA256,
-    {
-      enforcesInputLimit: true,
-      framingTokens: 10,
-      measurePacket: (text) => Buffer.byteLength(text),
-    },
+    meter,
   );
   if (!built.ok) {
     throw new Error(built.error);

@@ -1,6 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { digestPackets, JOIN_PROMPT } from "brief-core/explanation-join";
-import type { ExplanationPacket } from "brief-core/explanation-packet";
+import { EXPLANATION_PROMPT_SHA256 } from "brief-core/explanation-answer";
+import {
+  buildExplanationPackets,
+  type ExplanationPacket,
+} from "brief-core/explanation-packet";
 import { describe, expect, it } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
 import {
@@ -12,6 +16,8 @@ import {
   connection,
   inputs,
   makeDeps,
+  makePacketInput,
+  meter,
   makePrepared,
   makeResponse,
   usage,
@@ -138,6 +144,26 @@ describe("an explanation in parts", () => {
       settled && "answer" in settled ? settled.answer.outcomes : [];
     expect(outcomes).toHaveLength(6);
     expect(outcomes.every(({ first }) => first)).toBe(true);
+  });
+
+  it("dispatches full parts with the shorter instructions", async () => {
+    const title = "Part 1";
+    const limit = buildPacket(title).inputTokens - 1;
+    const result = await buildExplanationPackets(
+      makePacketInput(title),
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+      limit,
+    );
+    expect.assert(result.ok);
+    const { packets } = result.value;
+    expect(packets).toHaveLength(2);
+    const { deps, split } = openSplit(packets.length);
+    const queued = { ...split, packetDigest: digestPackets(packets) };
+    deps.readQueued.mockResolvedValue(queued);
+    deps.reprepare.mockResolvedValue(makePrepared({ inputs: queued, packets }));
+    await runExplanation(ID, deps);
+    expect(deps.dispatch).toHaveBeenCalledOnce();
   });
 
   it("stops a rebuilt part that is not the one the request was for", async () => {

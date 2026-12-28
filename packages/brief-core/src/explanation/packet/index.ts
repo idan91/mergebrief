@@ -31,6 +31,7 @@ export type {
   PacketSourceRow,
   ShortenedPatch,
 } from "./types";
+export { matchesExplanationPrompt } from "./render";
 export { PacketFailures } from "./types";
 export { listShortenedFiles } from "./shortened-files";
 export { measureStoredSize, readStoredTokens } from "./stored-size";

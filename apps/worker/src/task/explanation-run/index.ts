@@ -23,10 +23,10 @@ import { hash } from "node:crypto";
 import { digestPackets, nameMissing } from "brief-core/explanation-join";
 import {
   EXPLANATION_FILTER_SHA256,
-  EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_SHA256,
 } from "brief-core/explanation-answer";
 import {
+  matchesExplanationPrompt,
   selectExplanationWireRoute,
   type ExplanationPacket,
   type ExplanationPackets,
@@ -44,7 +44,8 @@ function matchesPacket(inputs: ExplanationInputs, packet: ExplanationPacket) {
     inputs.mergeBaseSha === packet.mergeBaseSha &&
     inputs.headSha === packet.headSha;
   const exact = hash("sha256", packet.packet) === packet.digest;
-  const prompted = packet.packet.startsWith(EXPLANATION_PROMPT);
+  const multipart = (inputs.parts ?? 1) > 1;
+  const prompted = matchesExplanationPrompt(packet.packet, multipart);
   return pinned && exact && prompted;
 }
 
