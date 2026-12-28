@@ -33,6 +33,8 @@ export {
   AuditOutcomes,
   ClaimStates,
   EntryCommentSwapErrorCodes,
+  JobKeyModes,
+  JobPriorities,
 } from "./types";
 export type {
   InstallationId,
@@ -596,7 +598,10 @@ export {
   canReadExplanationJob,
   readSettingsRefusal,
 } from "./stores/explanation-dispatch/access";
-export { prepareExplanation } from "./stores/explanation-preparation";
+export {
+  matchesExplanationRevision,
+  prepareExplanation,
+} from "./stores/explanation-preparation";
 export type { ExplanationRoute } from "./stores/explanation-preparation/types";
 export {
   createExplanationRequests,
@@ -611,6 +616,7 @@ export {
   type AutomaticExplanationResult,
 } from "./stores/explanation-automatic/types";
 export {
+  canMeasureExplanation,
   claimExplanationMeasurement,
   dispatchExplanation,
 } from "./stores/explanation-dispatch";

@@ -27,13 +27,21 @@ export interface InboxPurgeInput {
   readonly announce: (message: string) => void;
 }
 
+export interface InboxPurge {
+  readonly pending: InboxItem | undefined;
+  readonly busy: boolean;
+  readonly requestPurge: (item: InboxItem) => void;
+  readonly cancel: () => void;
+  readonly confirm: () => Promise<void>;
+}
+
 /**
  * The attachment-branch purge above the rows: a row asks on its
  * repository's behalf, the modal takes the typed confirm, one request
  * runs, and the outcome is announced once. No row leaves the list, so
  * nothing is re-read.
  */
-export function useInboxPurge({ announce }: InboxPurgeInput) {
+export function useInboxPurge({ announce }: InboxPurgeInput): InboxPurge {
   const { t } = useTranslation();
   const [pending, setPending] = useState<InboxItem | undefined>(undefined);
   const [busy, setBusy] = useState(false);

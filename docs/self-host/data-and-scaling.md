@@ -176,7 +176,7 @@ Then run `docker compose up -d --wait`. On a managed database, the provider sets
 
 ## When each sweep runs
 
-The worker runs every sweep itself, on a fixed schedule in UTC. With several workers, each scheduled sweep still runs once per tick. No setting moves the schedule. A sweep logs at `info` only when it deleted something, so no line means nothing was due:
+The worker runs every sweep itself, on a fixed schedule in UTC. With several workers, each scheduled sweep still runs once per tick. A sweep waits while briefs are queued ahead of it, and a machine that slept through several ticks runs each sweep once or twice when it wakes, not once per missed tick. No setting moves the schedule. A sweep logs at `info` only when it deleted something, so no line means nothing was due:
 
 | Sweep | Runs (UTC) | Deletes | Its line |
 | --- | --- | --- | --- |

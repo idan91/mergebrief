@@ -108,6 +108,6 @@ export async function queueAutomaticExplanation(
     if (await hasAttempt(tx, scope, details)) {
       return { ok: false, error: AutomaticRefusals.DUPLICATE };
     }
-    return enqueueRequest(tx, scope, request, delaySeconds);
+    return enqueueRequest(tx, scope, request, { delaySeconds });
   });
 }
