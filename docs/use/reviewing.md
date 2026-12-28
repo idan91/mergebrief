@@ -86,7 +86,9 @@ An explanation says in plain words what the pull request changes for the people 
 
 While explanations are off for the whole instance, a line in that place says so. An Operator can open the setting from it. Click **Dismiss** to hide the line until you close the browser tab.
 
-To get one, click **Explain this pull request**. One click starts one shared run, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
+You can request an explanation on an open or merged pull request while its latest brief still matches the base and head commits. A pull request closed without merging keeps any saved explanation.
+
+To get one, click **Explain this pull request**. One click starts one shared run, or several for a very large pull request, which may be billed. Everyone who can open the pull request sees the result. You can keep reviewing while the run is going: the page stays as it is until the explanation is ready. The explanation then appears by itself, in place of the **Overview**, and your place on the page stays where it was. The card joins the rows in one panel, called **Code review**. The Overview moves to a row under **Code review**, called **Brief overview**, and the thumbnails move to a row called **Media**. If a run fails, the page says why and offers **Try again** when another try can help. A failed run still counts, and trying again starts another.
 
 It opens with up to five facts:
 
@@ -102,9 +104,13 @@ Each main change then has a short text and, where it helps, a small comparison, 
 
 1. Open **Snippet** on one change, or **Show snippets** for all of them. The header names the file and its lines. A snippet marked **Before PR** shows the earlier code.
 2. Click a link beside **In the code** to go to those lines in the diff. Click **Back to explanation** at the bottom of the page, or use Back in your browser, to return to where you were. Reading a snippet does not mark a chunk viewed.
-3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the generated files whose contents the explanation did not read; click it for their names. Open those in the diff if you need to check them.
+3. A line at the end counts the changes left out because they could not be tied to the code. Another counts the files whose contents the explanation did not read, such as generated ones; click it for their names. Open those in the diff if you need to check them.
 
-An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+A pull request too large for the model to read at once is read in parts. Its explanation groups the changes under **Changes by area**, each area with its own main changes and smaller changes, and can take several minutes. When a part could not be explained, its files count as not read. A line at the end lists the change groups that could not be tied to a verified passage, including groups that did not fit beside a shared file. Click it for their names.
+
+If an explanation fails to open after an upgrade, reload the tab. If it still fails, ask your operator to check that every API process has been upgraded.
+
+An explanation covers the main changes and lists the smaller ones. Without areas, both are in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Save a change for later
 
@@ -150,26 +156,22 @@ The sidebar lists the groups. Click one to jump to it. Its **This PR** tab shows
 
 ### Read every chunk in order
 
-Click **Start read-through** on the reading toolbar. It opens focus mode at the first chunk, so you can walk the brief end to end in its reading order. Press `J` for the next chunk, or `V` to mark it viewed and move on.
+Click **Start read-through** on the reading toolbar. It shows one group's chunks at a time on a wide column, starting at the first chunk, so you can walk the brief end to end in its reading order. The summary, toolbar, conversation and sidebar are hidden.
+
+1. From **Changes only**, choose **Show in Full brief** first.
+2. Move with `J` and `K` by chunk, and `Shift`+`J` and `Shift`+`K` by group. Press `V` to mark a chunk viewed and move on.
+3. Press `S` to show or hide the group's context: its concern, role and the active chunk's risks.
+4. Press `Esc` to close the context, then `Esc` again to leave. Or click **Leave the read-through (Esc)** on the pill at the top.
+
+To start at the chunk you are on instead of the first one, press `Z`. Hover or focus **Keys** in the corner for a reminder of the keys.
 
 ### Mark a chunk viewed
 
 Tick **Viewed** on the chunk's header. The chunk collapses. Untick it to open it again.
 
-In focus mode, press `V`, or click **Mark viewed** at the bottom. The chunk collapses and the next one opens.
+In a read-through, press `V`, or click **Mark viewed** at the bottom. The chunk collapses and the next one opens.
 
 Viewed marks are yours alone. They count toward "chunks read" on your review, and an unviewed core chunk shows up in the **Before you submit** list.
-
-### Use focus mode
-
-Focus mode shows one group's chunks at a time on a wide column. The summary, toolbar, conversation and sidebar are hidden.
-
-1. Use **Focus mode** to start at the selected chunk or **Start read-through** to begin at the first one. From **Changes only**, choose **Show in Full brief** first.
-2. Move with `J` and `K` by chunk, and `Shift`+`J` and `Shift`+`K` by group.
-3. Press `S` to show or hide the group's context: its concern, role and the active chunk's risks.
-4. Press `Esc` to close the context, then `Esc` again to leave. Or click **Exit focus mode (Esc)** on the **Focus** pill.
-
-Hover or focus **Keys** in the corner for a reminder of the keys.
 
 ### Collapse supporting chunks
 
@@ -389,14 +391,14 @@ Press `?` on Home or on a brief to list the shortcuts. Shortcuts stand down whil
 | `J` / `K` | Next / previous chunk |
 | `Shift`+`J` / `Shift`+`K` | Next / previous group in reading order |
 | `C` | Jump to the Conversation section |
-| `S` | Toggle the sidebar; in focus mode, show or hide the group context |
+| `S` | Toggle the sidebar; in a read-through, show or hide the group context |
 | `R` | Quote selected thread text into the reply box |
 | `D` | Switch between unified and split diff |
-| `Z` | Enter or leave focus mode |
-| `V` | In focus mode, mark the current chunk viewed and advance |
+| `Z` | Start a read-through at the current chunk, or leave it |
+| `V` | In a read-through, mark the current chunk viewed and advance |
 | `↓` / `↑` | Next / previous line of the focused diff |
 | `Enter` | Comment on the focused line |
-| `Esc` | Close a dialog; in focus mode, hide the group context, then leave |
+| `Esc` | Close a dialog; in a read-through, hide the group context, then leave |
 | `?` | Toggle the shortcuts list |
 
 ### On Home

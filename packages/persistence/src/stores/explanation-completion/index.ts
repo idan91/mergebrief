@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { PrStates } from "types/pull-requests";
 import { ExplanationAttemptStates } from "types/explanation";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
 import {
@@ -7,7 +8,12 @@ import {
   explanationResult,
 } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
-import { hasActiveCaller } from "../explanation-dispatch/access";
+import { ExplanationOrigins } from "../../types";
+import { addExplanationJob } from "../queue";
+import {
+  hasActiveCaller,
+  stillAuthorized,
+} from "../explanation-dispatch/access";
 import { RESULT_VERSION } from "../explanation-history";
 import {
   matchesCaller,
@@ -33,7 +39,13 @@ async function lockAttempt(
   const { pullRequestId, briefId, caller, requestKey, repoId, prNumber } =
     request;
   const [parent] = await tx
-    .select({ unreachable: pullRequest.githubUnreachableAt })
+    .select({
+      unreachable: pullRequest.githubUnreachableAt,
+      state: pullRequest.state,
+      repoSlug: pullRequest.repoSlug,
+      headSha: pullRequest.githubHeadSha,
+      baseSha: pullRequest.baseSha,
+    })
     .from(pullRequest)
     .where(
       and(
@@ -77,7 +89,15 @@ async function lockAttempt(
   if (!isDeepStrictEqual(readStoredRequest(row), queued)) {
     return undefined;
   }
-  return { owned, reachable: parent.unreachable === null };
+  const reachable = parent.unreachable === null;
+  const renamed =
+    reachable &&
+    parent.state === PrStates.MERGED &&
+    parent.repoSlug !== null &&
+    parent.repoSlug !== request.repoSlug &&
+    parent.headSha === inputs.headSha &&
+    parent.baseSha === inputs.baseSha;
+  return { owned, reachable, renamed };
 }
 
 export async function markExplanationValidating(
@@ -195,6 +215,31 @@ export async function finishExplanation(
     if (!attempt) {
       return undefined;
     }
+    // A rename can invalidate a worker's reader after another reviewer joined.
+    // Rebind only unsent work, under its original caller and deadline.
+    const lostReader =
+      outcome.runId === undefined &&
+      (outcome.reason === ExplanationCompletionReasons.STALE ||
+        outcome.reason === ExplanationCompletionReasons.UNAVAILABLE);
+    const retryRename =
+      lostReader &&
+      attempt.renamed &&
+      request.caller.origin === ExplanationOrigins.REVIEWER &&
+      request.expiresAt.getTime() > Date.now();
+    const requeue = retryRename && (await stillAuthorized(tx, request));
+    if (requeue) {
+      await tx
+        .update(explanationAttempt)
+        .set({ runId: null })
+        .where(attempt.owned);
+      await addExplanationJob(
+        tx,
+        { id: request.id, requiresCurrentWorker: true },
+        request.caller.origin,
+      );
+      return undefined;
+    }
+
     const authorized =
       outcome.state !== ExplanationAttemptStates.COMPLETED ||
       (await hasActiveCaller(tx, request));

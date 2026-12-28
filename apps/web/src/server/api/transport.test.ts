@@ -76,6 +76,7 @@ function deps(): ApiTransportDeps {
     timeoutMs: 5000,
     submitTimeoutMs: 5000,
     uploadTimeoutMs: 5000,
+    explanationStartTimeoutMs: 5000,
   };
 }
 

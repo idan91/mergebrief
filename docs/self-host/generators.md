@@ -193,7 +193,7 @@ The Generator group on the Generation sub-tab also holds these, each saved on it
 | On the page | Config file line it started from | What it does |
 | --- | --- | --- |
 | **Full regeneration** | `fullRegeneration` | **Never** anchors each revision to the previous brief, **On model swap** writes a whole new brief when the provider or model changed, **Always** writes every revision from scratch. |
-| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight. Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
+| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight, and the parts of a [very large pull request's explanation](./spend-cap.md#very-large-pull-requests). Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
 | **Full brief threshold** | `hugeSpanRatio` | The share of a pull request's changed lines at which a push is briefed whole instead of from the previous brief ([The 300-file span limit](#the-300-file-span-limit)). |
 | **Revision narrative** | `revisionNarrative` | Off skips the narrative of what changed since the previous brief. |
 | **Brief in parts** | `forceMultiCall` | On briefs every pull request in parts, as a large one is. A diagnostic switch that costs more calls per brief. |
@@ -282,7 +282,7 @@ A slot is one generation a worker runs at a time. Three optional `.env` dials se
 
 Concurrent generations are `WORKER_COUNT` x (`WORKER_CONCURRENCY` + `WORKER_LARGE_CONCURRENCY`). Prefer more slots in one worker: a second worker buys restart isolation, not throughput. [Add worker capacity](./data-and-scaling.md#add-worker-capacity) has the steps and the check.
 
-An API provider holds one response stream per slot, so the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). A slot whose run reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap, so plan that much memory per slot.
+An API provider holds one response stream per slot. A [high-level explanation in parts](./spend-cap.md#very-large-pull-requests) holds up to **Detail calls at once** of them in one slot: that of its brief when it comes with one, or an ordinary slot when it runs on its own, as one a reviewer asks for does. So the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). A slot whose run reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap, so plan that much memory per slot.
 
 ### The large pool
 

@@ -25,6 +25,7 @@ import {
   type TenantContext,
   type InboxFilters,
   type InboxListInput,
+  type UtcDay,
 } from "../src/index";
 import {
   InboxArchivedFilters,
@@ -374,11 +375,18 @@ export async function expectCheckViolation(
   expect(found, `no error in the cause chain names ${constraint}`).toBe(true);
 }
 
+export interface BriefKindTarget {
+  readonly pullRequestId: PullRequestRowId;
+  readonly kind: typeof GenerationKinds.BRIEF;
+  readonly headSha: string;
+  readonly baselineSha: null;
+}
+
 /** The brief-kind projection target for one head: the natural key with a null baseline. */
 export function makeBriefTarget(
   pullRequestId: PullRequestRowId,
   headSha: string,
-) {
+): BriefKindTarget {
   return {
     pullRequestId,
     kind: GenerationKinds.BRIEF,
@@ -570,5 +578,20 @@ export function captureLogLines(): CapturedLog {
         }
         return parsed;
       }),
+  };
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * A spend window a day wide on each side of now, so a run that crosses
+ * midnight keeps its attempts inside it.
+ */
+export function makeDayAroundNow(): UtcDay {
+  const now = Date.now();
+  return {
+    from: new Date(now - MS_PER_DAY),
+    to: new Date(now + MS_PER_DAY),
+    label: "around-now",
   };
 }
