@@ -553,7 +553,7 @@ it.skipIf(!url)(
   "names a count the provider did not give apart from one over the limit",
   async () => {
     const journey = await openJourney(url);
-    journey.fetch.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    journey.fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
     const { id } = await journey.request();
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.countCharges()).toBe(0);
