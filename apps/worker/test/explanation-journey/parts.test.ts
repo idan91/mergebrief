@@ -1,3 +1,6 @@
+import { createConnectionStore } from "persistence";
+import { setTestSettingValue } from "persistence/testing";
+import { InstanceConfigKeys } from "types/instance-config";
 import { setTimeout } from "node:timers/promises";
 import { JOIN_PROMPT } from "brief-core/explanation-join";
 import {
@@ -304,4 +307,57 @@ it.skipIf(!url)(
     );
   },
   TIMEOUT_MS,
+);
+
+it.skipIf(!url).each(["off", "remove", "logout", "revision"])(
+  "sends no further files for counting after %s",
+  async (change) => {
+    const journey = await openLargeJourney();
+    const { handle, fetch, requestFresh, drain, countCharges } = journey;
+    await setTestSettingValue(handle, InstanceConfigKeys.DETAIL_CONCURRENCY, 1);
+    const requested = await requestFresh();
+    expect.assert(requested.ok);
+    fetch.mockImplementationOnce(async () => {
+      if (change === "off") {
+        await journey.setMode(ExplanationModes.OFF);
+      } else if (change === "remove") {
+        await createConnectionStore(handle).remove("openai");
+      } else if (change === "logout") {
+        await journey.endSessions();
+      } else {
+        await setTestSettingValue(
+          handle,
+          InstanceConfigKeys.DETAIL_CONCURRENCY,
+          2,
+        );
+      }
+      return makeCount(700);
+    });
+
+    await drain();
+
+    expect(fetch.mock.calls.map(([address]) => address)).toEqual([COUNT_URL]);
+    expect(fetch.mock.calls[0]?.[1]?.body).toContain("+++ b/src/booking.ts");
+    expect(fetch.mock.calls[0]?.[1]?.body).not.toContain("+++ b/src/refund.ts");
+    expect(await countCharges()).toBe(0);
+    expect(await journey.readAnswers()).toEqual([]);
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
+  "rechecks a single count before retrying without reasoning",
+  async () => {
+    const journey = await openJourney(url);
+    const { fetch, handle, request, drain, countCharges } = journey;
+    await request();
+    fetch.mockImplementationOnce(async () => {
+      await createConnectionStore(handle).remove("openai");
+      return new Response("reasoning.effort", { status: 400 });
+    });
+    await drain();
+    expect(fetch.mock.calls.map(([address]) => address)).toEqual([COUNT_URL]);
+    expect(fetch.mock.calls[0]?.[1]?.body).toContain("reasoning");
+    expect(await countCharges()).toBe(0);
+  },
 );

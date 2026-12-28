@@ -49,7 +49,7 @@ const UNREAD = {
 interface AnsweredParts {
   /** In reading order. */
   readonly answers: readonly ExplanationAnswer[];
-  /** What those parts held. */
+  /** Only groups backed by verified passages. */
   readonly explained: readonly PacketCoverage[];
   /** What the parts nobody explained held. */
   readonly missing: readonly PacketCoverage[];
@@ -90,13 +90,17 @@ async function readReply(
   return access.isLost ? undefined : evidence;
 }
 
+type ExplanationPartResult = ExplanationCallResult & {
+  readonly explained?: PacketCoverage;
+};
+
 async function answerPart(
   packet: ExplanationPacket,
   until: number,
   isRetry: boolean,
   calls: ExplanationSplitCalls,
   deps: ExplanationDeps,
-): Promise<ExplanationCallResult> {
+): Promise<ExplanationPartResult> {
   const { id, secrets, readAccess } = calls;
   const sent = await calls.ask(packet.packet, until, isRetry);
   if (!sent.ok) {
@@ -113,7 +117,9 @@ async function answerPart(
     return ACCESS_LOST;
   }
   if (read.ok) {
-    return guardAnswer(read.value, calls);
+    const guarded = guardAnswer(read.value, calls);
+    const verified = guarded.ok && read.explained;
+    return verified ? { ...guarded, explained: verified } : guarded;
   }
   return failAnswered(rejectReply(id, text, read.error, secrets, deps));
 }
@@ -133,7 +139,7 @@ export async function answerParts(
     return { ok: false, error: NO_LIMIT };
   }
   const mostFailed = Math.floor(packets.length / 2);
-  const results = new Map<ExplanationPacket, ExplanationCallResult>();
+  const results = new Map<ExplanationPacket, ExplanationPartResult>();
   let stopped: ExplanationCallFailure | undefined;
   let failedTwice = 0;
 
@@ -201,7 +207,9 @@ export async function answerParts(
     const result = results.get(packet);
     if (result?.ok) {
       answers.push(result.value);
-      explained.push(packet.covers);
+      if (result.explained) {
+        explained.push(result.explained);
+      }
     }
   }
   const missing = missed.map(({ covers }) => covers);

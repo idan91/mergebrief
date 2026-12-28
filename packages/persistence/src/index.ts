@@ -613,6 +613,7 @@ export {
   type AutomaticExplanationResult,
 } from "./stores/explanation-automatic/types";
 export {
+  canMeasureExplanation,
   claimExplanationMeasurement,
   dispatchExplanation,
 } from "./stores/explanation-dispatch";

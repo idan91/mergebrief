@@ -85,7 +85,8 @@ function openCalls(
     async function canResend() {
       const fresh = await checkBeforeSending();
       const allowed = fresh && (!isRetry || fresh.current);
-      return Boolean(allowed) && hasTime(until);
+      const canSend = Boolean(allowed) && hasTime(until);
+      return canSend;
     }
     return send({ ...request, packet, timeoutMs }, canResend);
   }

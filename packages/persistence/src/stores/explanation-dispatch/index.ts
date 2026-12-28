@@ -164,6 +164,21 @@ export async function claimExplanationMeasurement(
   });
 }
 
+/** Each provider count sends source while the attempt is still waiting. */
+export async function canMeasureExplanation(
+  handle: AppDatabase,
+  request: StoredExplanationRequest,
+  measurementId: string,
+): Promise<boolean> {
+  return internal(handle).transaction(async (tx) => {
+    const policy = await lockAuthorizedRequest(tx, request, measurementId);
+    if (!policy) {
+      return false;
+    }
+    return stillAuthorized(tx, request);
+  });
+}
+
 /** Only the caller receiving the committed run id may send, and no more requests than the inputs count. */
 export async function dispatchExplanation(
   handle: AppDatabase,

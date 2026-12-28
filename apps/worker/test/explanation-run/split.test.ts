@@ -763,3 +763,49 @@ it("checks access before sending a part again without reasoning", async () => {
   await runExplanation(ID, deps);
   expect(asked).toEqual([1]);
 });
+
+it.each([1, 2])(
+  "uses verified entry %i when a failed part shares a group",
+  async (entry) => {
+    const reply = JSON.stringify({
+      headline: "One point.",
+      outcomes: [
+        {
+          title: "Point",
+          explanation: "A verified point.",
+          entry,
+          first: { side: "new", start: 7, end: 7 },
+        },
+      ],
+    });
+    const { deps, split, packets } = openSplit(2, {
+      1: [refuse],
+      2: [async () => makeResponse(reply)],
+    });
+    const [failed, other] = packets;
+    expect.assert(failed && other);
+    const payments = {
+      title: "Payments",
+      summary: "",
+      files: ["pay.ts", "name.ts"],
+    };
+    const email = { title: "Email", summary: "", files: ["name.ts"] };
+    const changed = [
+      { ...failed, covers: { files: ["pay.ts"], groups: [payments] } },
+      { ...other, covers: { files: ["name.ts"], groups: [payments, email] } },
+    ];
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: split, packets: changed }),
+    );
+    await runExplanation(ID, deps);
+    const settled = readSettled(deps);
+    expect(settled).toMatchObject({
+      answer: { shortened: ["pay.ts"] },
+      failedParts: 1,
+    });
+    expect.assert(settled && "answer" in settled);
+    expect(settled.answer.unexplained).toEqual(
+      entry === 1 ? undefined : ["Payments"],
+    );
+  },
+);

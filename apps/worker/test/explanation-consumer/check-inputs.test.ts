@@ -52,3 +52,49 @@ it("stops before sending another part for counting when access ends", async () =
   expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it("aborts an in-flight count when a parallel count loses access", async () => {
+  const started = Promise.withResolvers<void>();
+  const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+    started.resolve();
+    return new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener(
+        "abort",
+        () => reject(new Error("aborted")),
+        { once: true },
+      );
+    });
+  });
+  const canCount = vi
+    .fn(async () => {
+      await started.promise;
+      return false;
+    })
+    .mockResolvedValueOnce(true);
+  const checked = await checkInputs(
+    packets,
+    count,
+    { connection, fetch },
+    { atOnce: 2, maxMs: 5_000, canCount },
+  );
+  expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+});
+
+it("holds back a count whose authorization finishes after cancellation", async () => {
+  const stopped = new AbortController();
+  const fetch = vi.fn<typeof globalThis.fetch>(answerCount);
+  const canCount = async () => {
+    stopped.abort();
+    return true;
+  };
+  const checked = await checkInputs(
+    packets,
+    { ...count, signal: stopped.signal },
+    { connection, fetch },
+    { atOnce: 1, maxMs: 5_000, canCount },
+  );
+  expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
+  expect(fetch).not.toHaveBeenCalled();
+});

@@ -22,6 +22,7 @@ import {
 } from "brief-core/explanation-policy";
 import { GitHubApiErrorCodes, RepoFileKinds } from "github";
 import {
+  canMeasureExplanation,
   canReadExplanationJob,
   claimExplanationMeasurement,
   ExplanationCompletionReasons,
@@ -362,8 +363,9 @@ function bindAttempt(
         if (!opened.ok) {
           return refuse(SendRefusals.CONNECTION);
         }
-        measurementId = await claimExplanationMeasurement(handle, request);
-        if (!measurementId) {
+        const claim = await claimExplanationMeasurement(handle, request);
+        measurementId = claim;
+        if (!claim) {
           return refuse(SendRefusals.CHANGED);
         }
         const { maxOutputTokens, timeoutMs } = quoted;
@@ -392,13 +394,18 @@ function bindAttempt(
             atOnce: await readConcurrency(handle),
             maxMs: Math.min(MAX_COUNTING_MS, remaining),
             async canCount() {
-              if (packets.length === 1) {
-                return true;
-              }
               const access = await checkAccess();
-              const current = access.ok && access.value.current;
+              if (!access.ok || !access.value.current) {
+                return false;
+              }
+              const authorized = await canMeasureExplanation(
+                handle,
+                request,
+                claim,
+              );
               const inTime = Date.now() < (deadline ?? Infinity);
-              return current && inTime;
+              const allowed = authorized && inTime;
+              return allowed;
             },
           },
         );

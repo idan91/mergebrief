@@ -18,6 +18,7 @@ import {
 } from "../src";
 import { seedExplanationRequest } from "./explanation-fixtures";
 import {
+  canMeasureExplanation,
   claimExplanationMeasurement,
   dispatchExplanation,
 } from "../src/stores/explanation-dispatch";
@@ -109,6 +110,22 @@ async function prepareDispatch(
   }
   return { row, requests, request };
 }
+
+it("permits only the current measurement until dispatch", async () => {
+  const { row } = await prepareDispatch();
+  const id = await claimExplanationMeasurement(shared.handle, row);
+  expect.assert(id);
+  const allowed = (claim: string) =>
+    canMeasureExplanation(shared.handle, row, claim);
+  expect(await allowed(randomUUID())).toBe(false);
+  expect(await allowed(id)).toBe(true);
+  expect(await allowed(id)).toBe(true);
+  expect(await countCharges()).toBe(0);
+  const sent = await dispatchExplanation(shared.handle, row, id);
+  expect(sent.ok).toBe(true);
+  expect(await allowed(id)).toBe(false);
+  expect(await countCharges()).toBe(1);
+});
 
 it("charges the last permitted run once across concurrent deliveries", async () => {
   await setTestDailyCap(shared.handle, 1);
