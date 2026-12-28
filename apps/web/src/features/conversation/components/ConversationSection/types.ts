@@ -1,3 +1,5 @@
+import type { UseQueryOptions } from "@tanstack/react-query";
+import type { SharedReviews } from "@web/features/review/publication";
 import type { buildConversationQueryOptions } from "../../queries";
 import type { ReplyResult } from "../../types";
 import type {
@@ -6,7 +8,13 @@ import type {
 } from "../../wiring";
 
 /** The route-injected data plan (absent on the local demo path). */
+export interface SharedReviewsPlan {
+  readonly queryOptions: UseQueryOptions<SharedReviews>;
+  readonly url?: string | undefined;
+}
+
 export interface ConversationPlan {
+  readonly sharedReviews?: SharedReviewsPlan;
   readonly queryOptions: ReturnType<typeof buildConversationQueryOptions>;
   /**
    * The repository GitHub is asked for mention suggestions. Absent on the

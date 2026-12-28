@@ -21,6 +21,12 @@ export interface EndWatch {
   onSeen: () => void;
 }
 
+export interface EndSeen {
+  readonly endRef: RefObject<HTMLDivElement | null>;
+  readonly trackScroll: (event: UIEvent<HTMLDivElement>) => void;
+  readonly noteReaderMove: () => void;
+}
+
 /**
  * Calls `onSeen` when the element after the list's last row comes into view,
  * read from the laid-out page, never from a row's estimated height. Until the
@@ -36,7 +42,7 @@ export function useEndSeen({
   listKey,
   watching,
   onSeen,
-}: EndWatch) {
+}: EndWatch): EndSeen {
   const endRef = useRef<HTMLDivElement | null>(null);
   const reportSeen = useEffectEvent(onSeen);
   // The text the reader last moved the list in, and the one it sits scrolled

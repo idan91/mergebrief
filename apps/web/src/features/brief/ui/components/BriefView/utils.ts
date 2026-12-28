@@ -22,6 +22,7 @@ import {
   type IntentCheck,
   type RevisionNarrative,
 } from "brief-core/types";
+import type { SavedGroup } from "@web/features/review";
 import {
   type LineLinkTarget,
   type RiskEvidence,
@@ -34,6 +35,7 @@ import { splitPathSegments } from "@web/components/BreakablePath/utils";
 import { DIFF_VIEW_NOTICES } from "@web/components/DiffRows/consts";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { flipDiffView } from "@web/components/DiffRows/utils";
+import { resolveGroupName } from "../../../model/utils/resolve-group-name";
 import type { ComparisonQuery } from "../../../model/comparison/comparison-query";
 import {
   buildChunkComparisonView,
@@ -920,4 +922,17 @@ export function resolveDominantCategory(
     return undefined;
   }
   return dominants[group.id] ?? group.group.dominantCategory;
+}
+
+/** This page's change groups in the words the saved list shows them. */
+export function buildSavedGroups(
+  t: TFunction,
+  groups: readonly GroupView[],
+): SavedGroup[] {
+  return groups.map((group) => ({
+    id: group.id,
+    name: resolveGroupName(t, group),
+    ordinal: group.index + 1,
+    chunkCount: group.chunks.length,
+  }));
 }

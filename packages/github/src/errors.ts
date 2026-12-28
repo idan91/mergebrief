@@ -33,6 +33,7 @@ export type GitHubApiErrorCode = ValueOf<typeof GitHubApiErrorCodes>;
 
 export interface GitHubApiError {
   readonly code: GitHubApiErrorCode;
+  readonly renewalUnavailable?: true;
   /** HTTP status, when the failure was an HTTP response (absent for network/transport errors). */
   readonly status?: number;
   /**
@@ -166,6 +167,7 @@ export function buildDiffTimedOutError(
 export function buildRenewalUnavailableError(): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.REQUEST_FAILED,
+    renewalUnavailable: true,
     message: "failed to renew the reviewer token: GitHub did not answer",
   };
 }
@@ -175,6 +177,14 @@ export function unexpectedResponseError(context: string): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.REQUEST_FAILED,
     message: `failed to ${context}: unexpected GitHub API response shape`,
+  };
+}
+
+/** A 2xx whose body stopped part way, or ended before it was whole. */
+export function buildCutOffError(context: string): GitHubApiError {
+  return {
+    code: GitHubApiErrorCodes.REQUEST_FAILED,
+    message: `failed to ${context}: GitHub's answer was cut off`,
   };
 }
 

@@ -51,7 +51,7 @@ export async function expectNoSeriousAxeViolations(
   { include }: AxeScanOptions = {},
 ): Promise<void> {
   testInfo.setTimeout(testInfo.timeout + AXE_SCAN_BUDGET_MS + SETTLE_BUDGET_MS);
-  await waitForSettledPaint(page);
+  await waitForSettledPaint(page, include);
   const whole = new AxeBuilder({ page }).withTags([
     "wcag2a",
     "wcag2aa",
@@ -90,12 +90,23 @@ export async function expectNoSeriousAxeViolations(
  * skeleton has given way to code and every finite animation, such as the
  * code's fade in over its skeleton, has run out.
  */
-async function waitForSettledPaint(page: Page): Promise<void> {
+async function waitForSettledPaint(
+  page: Page,
+  include?: string,
+): Promise<void> {
   await page.waitForFunction(
-    () => {
-      const loading = document.querySelector("[aria-busy='true']") !== null;
-      const fading = document
-        .getAnimations()
+    (selector) => {
+      // Hidden settings tabs can keep a loading skeleton mounted outside a scoped scan.
+      const root = selector
+        ? document.querySelector(selector)
+        : document.documentElement;
+      if (!root) {
+        return false;
+      }
+      const busy = "[aria-busy='true']";
+      const loading = root.matches(busy) || root.querySelector(busy) !== null;
+      const fading = root
+        .getAnimations({ subtree: true })
         .some(
           (animation) =>
             animation.playState === "running" &&
@@ -103,7 +114,7 @@ async function waitForSettledPaint(page: Page): Promise<void> {
         );
       return !loading && !fading;
     },
-    undefined,
+    include,
     { timeout: SETTLE_BUDGET_MS },
   );
 }

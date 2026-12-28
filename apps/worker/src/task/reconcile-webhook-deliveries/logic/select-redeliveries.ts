@@ -34,6 +34,18 @@ export function isRecheckOnly({ event }: HookDelivery): boolean {
   return RECHECK_ONLY_EVENTS.has(event);
 }
 
+/** The events a removal comes as, whatever their action says. */
+const INSTALLATION_EVENTS: ReadonlySet<string> = new Set([
+  "installation",
+  "installation_repositories",
+]);
+
+export function isInstallationEvent({
+  event,
+}: Pick<HookDelivery, "event">): boolean {
+  return INSTALLATION_EVENTS.has(event);
+}
+
 function isSuccess({ statusCode }: HookDelivery): boolean {
   const succeeded = statusCode >= SUCCESS_MIN && statusCode <= SUCCESS_MAX;
   return succeeded;

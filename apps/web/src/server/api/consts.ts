@@ -16,3 +16,7 @@ export const SUBMIT_TIMEOUT_MS = 150_000;
 // The browser gives an upload 120 s; the hop's budget sits above it so the
 // browser's own timeout, not a proxy 504, is what the reviewer sees.
 export const UPLOAD_TIMEOUT_MS = 150_000;
+// The API reads and measures the whole diff before it answers, up to a minute
+// for the largest one. The browser gives each request 120 s, below this budget
+// for the reason above.
+export const EXPLANATION_START_TIMEOUT_MS = 150_000;

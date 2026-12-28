@@ -551,7 +551,7 @@ describe("owner-scoped span artifact query shape", () => {
     const latestStatements = latest.statements.map(collapseWhitespace);
     const ownerFilter = escapeRegExp(shapeOwnerFilter("brief"));
     const expectedLatest = new RegExp(
-      `^select distinct on .* from "brief" where \\(${ownerFilter} and "brief"\\."pull_request_id" in \\(\\$2\\)\\) order by`,
+      `^select distinct on .* from "brief" where \\(${ownerFilter} and "brief"\\."pull_request_id" in \\(\\$2\\) and \\("brief"\\."opens_at" is null or "brief"\\."opens_at" <= now\\(\\)\\)\\) order by`,
     );
     expect(latestStatements).toEqual([expect.stringMatching(expectedLatest)]);
   });

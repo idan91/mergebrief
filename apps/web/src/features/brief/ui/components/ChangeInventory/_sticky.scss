@@ -1,0 +1,7 @@
+// Pins a section's heading under the search bar, whose height the inventory sets.
+@mixin under-search-bar {
+  position: sticky;
+  inset-block-start: var(--search-bar-h);
+  z-index: 1;
+  background: var(--scroller-bg);
+}

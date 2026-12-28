@@ -7,12 +7,12 @@ import { AccessibleLink } from "@web/components/AccessibleLink";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { IconButton } from "@web/components/IconButton";
+import { focusMainContent } from "@web/utils/main-content";
 import { useDismissVersion } from "../../mutations";
 import { buildVersionQueryOptions } from "../../queries";
 import type { NoticeSurface } from "../../types";
 import { deriveReleaseNotice } from "../../utils";
 import styles from "./VersionNotice.module.scss";
-import { focusMainContent } from "./utils";
 
 export interface VersionNoticeProps {
   /** Which Header the band sits under; it sets the gutter the text aligns to. */

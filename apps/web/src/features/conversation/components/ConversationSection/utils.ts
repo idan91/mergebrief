@@ -166,13 +166,15 @@ export function buildThreadComposer(
 
 /**
  * A jump that changes neither the revision nor the thread leaves the URL as
- * it is, so nothing re-renders the landing: the section has to land again.
+ * it is, so nothing re-renders the landing: the section has to land again. So
+ * does a thread whose link has left the URL, which counts as landed already.
  */
 export function shouldRelandInPlace(spot: JumpSpot): boolean {
   if (spot.currentHeadSha !== spot.anchorSha) {
     return false;
   }
-  return spot.focusThreadId === spot.threadId;
+  const { focusThreadId, threadId } = spot;
+  return focusThreadId === undefined || focusThreadId === threadId;
 }
 
 /**

@@ -1,5 +1,9 @@
 import type { GenerationPartsView } from "contract";
-import { GenerationPhases, GenerationStatuses } from "types/generations";
+import {
+  GenerationPhases,
+  GenerationStatuses,
+  type GenerationPhase,
+} from "types/generations";
 
 import {
   MAX_PART_SEGMENTS,
@@ -86,11 +90,21 @@ function readGenerateSegments(
   });
 }
 
+/** The explanation's step is on the track only for a run that writes one. */
+function listPhases(input: PhaseTrackInput): readonly GenerationPhase[] {
+  const explains =
+    input.explainsEveryBrief === true ||
+    input.phase === GenerationPhases.EXPLAINING;
+  return explains
+    ? TRACK_PHASES
+    : TRACK_PHASES.filter((phase) => phase !== GenerationPhases.EXPLAINING);
+}
+
 /** Each step's state, and its rail's segment states, for where the run is. */
 export function deriveTrackSteps(input: PhaseTrackInput): readonly PhaseStep[] {
   const currentIndex = findCurrentIndex(input);
 
-  return TRACK_PHASES.map((phase, index) => {
+  return listPhases(input).map((phase, index) => {
     const state = readStepState(index, currentIndex);
     const segments =
       phase === GenerationPhases.GENERATING
