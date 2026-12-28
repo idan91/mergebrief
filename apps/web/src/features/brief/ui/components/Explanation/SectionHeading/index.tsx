@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 
-import { InlineCodeText } from "@web/components/InlineCodeText";
 import styles from "./SectionHeading.module.scss";
 
 export interface SectionHeadingProps {
   id: string;
-  title: string;
+  title: ReactNode;
   count: number;
   /** It sits inside another section, so it takes the level below. */
   nested?: boolean | undefined;
@@ -25,7 +24,7 @@ export function SectionHeading({
   return (
     <div className={styles["heading"]}>
       <Heading id={id} tabIndex={-1}>
-        <InlineCodeText text={title} />
+        {title}
       </Heading>
       <span className={styles["count"]}>{count}</span>
       {children}

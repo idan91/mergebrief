@@ -78,7 +78,7 @@ export function splitTerms(
   return segments;
 }
 
-type SectionTexts = Pick<ExplanationSection, "text"> &
+type SectionTexts = Pick<ExplanationSection, "title" | "text"> &
   Pick<ExplanationAnswer, "outcomes" | "smaller">;
 
 interface TermPlaces {
@@ -105,11 +105,18 @@ function listPlaces(
   answer: ExplanationAnswer,
   { sections, foldsSmaller = false }: TermPlaces,
 ): readonly TermPlace[] {
-  const changes = (sections ?? [answer]).map(({ outcomes, smaller = [] }) => ({
-    main: placeField(outcomes, "explanation"),
-    smaller: placeField(smaller, "text"),
-    how: placeField(outcomes, "how"),
-  }));
+  const changes = (sections ?? [answer]).map((source) => {
+    const { outcomes, smaller = [] } = source;
+    const headings = "title" in source ? [source] : [];
+    return {
+      main: [
+        ...placeField(headings, "title"),
+        ...placeField(outcomes, "explanation"),
+      ],
+      smaller: placeField(smaller, "text"),
+      how: placeField(outcomes, "how"),
+    };
+  });
   const shown = foldsSmaller
     ? [
         ...changes.flatMap(({ main }) => main),
@@ -124,6 +131,7 @@ function listPlaces(
     ...placeField(sections ?? [], "text"),
     ...shown,
     ...changes.flatMap(({ how }) => how),
+    { source: answer, field: "headline" },
   ];
 }
 

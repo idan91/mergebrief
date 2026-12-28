@@ -136,6 +136,25 @@ describe("an answer in sections", () => {
     ).toBeTruthy();
   });
 
+  it("explains a term used only in the headline", () => {
+    const terms = [{ term: "ledger", meaning: "The list of payments." }];
+    const changed = { ...answer, headline: "The ledger opens.", terms };
+    render(<Explanation result={{ ...result, answer: changed }} />);
+    expect(screen.getByRole("button", { name: "ledger" })).toBeTruthy();
+  });
+
+  it("explains a section title in the heading without nesting buttons in the index", () => {
+    const terms = [{ term: "billing", meaning: "How we collect payment." }];
+    const changed = { ...answer, terms };
+    render(<Explanation result={{ ...result, answer: changed }} />);
+
+    const heading = screen.getByRole("heading", { name: "Billing" });
+    const term = within(heading).getByRole("button", { name: "Billing" });
+    fireEvent.click(term);
+    expect(screen.getByText("How we collect payment.")).toBeTruthy();
+    expect(document.querySelector("button button")).toBeNull();
+  });
+
   it("explains a term once when two texts are the same", () => {
     const text = "A held booking keeps its price.";
     const terms = [{ term: "held booking", meaning: "Not paid yet." }];

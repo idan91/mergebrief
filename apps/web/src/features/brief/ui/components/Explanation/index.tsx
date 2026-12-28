@@ -11,6 +11,7 @@ import { useId, useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import { TermText } from "../TermText";
 import { locateTerms } from "../TermText/utils";
 import { AnswerSection } from "./AnswerSection";
 import { FlowDiagram } from "./FlowDiagram";
@@ -105,7 +106,7 @@ export function Explanation({
       data-repeats-lede={repeats || undefined}
     >
       <h2>
-        <InlineCodeText text={answer.headline} />
+        <TermText source={answer} field="headline" uses={terms} />
       </h2>
       {answer.summary ? (
         <p className={styles["summary"]}>

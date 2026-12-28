@@ -1,7 +1,14 @@
 import type { ExplanationTerm } from "types/explanation";
 
 /** The texts of an answer, a section or a change that can explain a term. */
-export type TermField = "area" | "why" | "text" | "explanation" | "how";
+export type TermField =
+  | "area"
+  | "why"
+  | "title"
+  | "headline"
+  | "text"
+  | "explanation"
+  | "how";
 
 /** What holds such a text. */
 export type TermSource<Field extends TermField = TermField> = {

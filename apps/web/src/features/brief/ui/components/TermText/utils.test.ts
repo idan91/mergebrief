@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { ExplanationAnswer } from "types/explanation";
 import { locateTerms, splitTerms } from "./utils";
 
-const TERM_FIELDS = ["area", "why", "text", "explanation", "how"] as const;
+const TERM_FIELDS = [
+  "headline",
+  "title",
+  "area",
+  "why",
+  "text",
+  "explanation",
+  "how",
+] as const;
 const BRIEF = { term: "brief", meaning: "What the reviewer reads." };
 const SESSION = {
   term: "review session",
@@ -118,8 +126,14 @@ describe("locateTerms", () => {
       outcomes,
     };
     const areas = [
-      { text: "How pages open.", outcomes: outcomes.slice(1), smaller: [] },
       {
+        title: "Pages",
+        text: "How pages open.",
+        outcomes: outcomes.slice(1),
+        smaller: [],
+      },
+      {
+        title: "Delivery",
         text: "When a brief is sent.",
         outcomes: outcomes.slice(0, 1),
         smaller: [],
@@ -152,8 +166,8 @@ describe("locateTerms", () => {
       smaller,
     };
     const sections = [
-      { text: "Icons.", outcomes: [], smaller },
-      { text: "Opening.", outcomes: [outcome], smaller: [] },
+      { title: "Images", text: "Icons.", outcomes: [], smaller },
+      { title: "Pages", text: "Opening.", outcomes: [outcome], smaller: [] },
     ];
     const places = [false, true].map((foldsSmaller) =>
       listUses(answer, { sections, foldsSmaller }).map(([text]) => text),

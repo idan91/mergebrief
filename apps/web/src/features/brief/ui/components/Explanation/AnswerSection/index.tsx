@@ -1,5 +1,6 @@
 import type { ExplanationSmallerChange } from "types/explanation";
 
+import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
 import { OutcomeList, type ExplanationOutcomeSlots } from "../OutcomeList";
 import { SectionHeading } from "../SectionHeading";
@@ -21,12 +22,14 @@ export interface AnswerSectionProps {
 
 export function AnswerSection({
   resultId,
-  section: { number, title, outcomes, smaller },
+  section,
   terms,
   snippets,
   slots,
   onOpenSmaller,
 }: AnswerSectionProps) {
+  const { number, outcomes, smaller } = section;
+  const title = <TermText source={section} field="title" uses={terms} />;
   const headingId = buildSectionId(resultId, number);
   const count = outcomes.length + smaller.length;
 
