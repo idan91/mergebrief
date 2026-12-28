@@ -62,7 +62,7 @@ function numberRows(rows: readonly string[]): string {
 }
 
 /** With only the groups a request has room for. */
-export function describeCoverage(
+function describeCoverage(
   groups: readonly RequestGroup[] | undefined,
   paths: readonly string[],
 ): PacketCoverage {

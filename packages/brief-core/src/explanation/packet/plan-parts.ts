@@ -1,10 +1,9 @@
-import { groupBy } from "./group-by";
 import { countExtraDigits, type PacketListSizes } from "./measure-lists";
 import { REQUEST_LIMITS } from "./request";
 import type { RequestGroup } from "./types";
 
 /** A reply has room for eleven changes, main and smaller, so a part never lists more groups than it can explain. */
-const MAX_PART_GROUPS = 10;
+export const MAX_PART_GROUPS = 10;
 const FIRST_DIGIT_AND_SPACE = 2;
 
 /** Every patch of one path. */
@@ -19,6 +18,7 @@ export interface PacketPartFile {
 
 export interface PlannedPart<File extends PacketPartFile> {
   readonly files: readonly File[];
+  readonly groupLimit?: number;
   /** The groups it explains, in reading order. */
   readonly groups: readonly RequestGroup[];
 }
@@ -100,7 +100,9 @@ function growPart<File extends PacketPartFile>(
   { file, groups, order }: GroupedFile<File>,
   { lists }: PartRoom,
 ): PartSize {
-  const added = groups.filter((place) => !places.has(place));
+  const added = groups
+    .slice(0, MAX_PART_GROUPS)
+    .filter((place) => !places.has(place));
   const listed = added.reduce(
     (sum, place) => sum + (lists.groups[place] ?? 0),
     0,
@@ -162,22 +164,41 @@ function addFiles<File extends PacketPartFile>(
   return unit.reduce((grown, entry) => growPart(grown, entry, room), size);
 }
 
+/** Files have one place in reading order but may belong to several groups. */
 function keepGroups<File extends PacketPartFile>(
   grouped: PartUnit<File>,
+  groups: readonly RequestGroup[],
   room: PartRoom,
 ): readonly PartUnit<File>[] {
-  const byHome = groupBy(grouped, ({ file, groups: [home] }) =>
-    home === undefined ? file.path : home,
-  );
-  const units: PartUnit<File>[] = [];
-  for (const group of byHome.values()) {
-    const size = addFiles(EMPTY_PART, group, room);
-    const pieces = fitsPart(size, room)
-      ? [group]
-      : group.map((entry) => [entry]);
-    units.push(...pieces);
+  const byPath = new Map<string, PartUnit<File>>();
+  for (const entry of grouped) {
+    byPath.set(entry.file.path, [entry]);
   }
-  return units;
+
+  for (const { files = [] } of groups) {
+    const units = new Set<PartUnit<File>>();
+    for (const path of files) {
+      const unit = byPath.get(path);
+      if (unit) {
+        units.add(unit);
+      }
+    }
+    if (units.size < 2) {
+      continue;
+    }
+    const joined = [...units].flat();
+    const size = addFiles(EMPTY_PART, joined, room);
+    if (fitsPart(size, room)) {
+      for (const { file } of joined) {
+        byPath.set(file.path, joined);
+      }
+    }
+  }
+
+  const unique = new Set(byPath.values());
+  return [...unique].map((unit) =>
+    unit.toSorted((first, next) => first.order - next.order),
+  );
 }
 
 function fillInOrder<File extends PacketPartFile>(
@@ -241,9 +262,10 @@ function fillGaps<File extends PacketPartFile>(
 
 function packParts<File extends PacketPartFile>(
   grouped: PartUnit<File>,
+  groups: readonly RequestGroup[],
   room: PartRoom,
 ): readonly OpenPart<File>[] {
-  const units = keepGroups(grouped, room);
+  const units = keepGroups(grouped, groups, room);
   const ordered = fillInOrder(units, room);
   if (ordered.length <= room.most) {
     return ordered;
@@ -263,11 +285,16 @@ export function planParts<File extends PacketPartFile>(
   room: PartRoom,
 ): readonly PlannedPart<File>[] {
   const grouped = groupFiles(files, groups);
-  const parts = packParts(grouped, room);
+  const parts = packParts(grouped, groups, room);
   return parts.map(({ entries, size }) => {
-    const places = [...size.places].toSorted((first, next) => first - next);
+    const listed = [...size.places].toSorted((first, next) => first - next);
+    const overflow = entries.flatMap((entry) =>
+      entry.groups.slice(MAX_PART_GROUPS),
+    );
+    const places = [...listed, ...overflow];
     return {
       files: entries.map(({ file }) => file),
+      groupLimit: MAX_PART_GROUPS,
       groups: places.flatMap((place) => groups[place] ?? []),
     };
   });

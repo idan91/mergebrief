@@ -5,7 +5,12 @@ import { splitDiffByFile } from "../../diff/file-diff";
 import { describeCut, dropHunks, type ShortenedDiff } from "./comparison";
 import { groupBy } from "./group-by";
 import type { PacketListSizes } from "./measure-lists";
-import { fitsFile, placeGroups, type PacketPartFile } from "./plan-parts";
+import {
+  fitsFile,
+  MAX_PART_GROUPS,
+  placeGroups,
+  type PacketPartFile,
+} from "./plan-parts";
 import { fitsPatchLimits, hideUnsafeText } from "./safety";
 import {
   PacketFailures,
@@ -112,7 +117,7 @@ export async function readFiles(
   const places = placeGroups([...byPath.keys()], groups);
   const files: ShownFile[] = [];
   for (const [path, raw] of byPath) {
-    const own = places.get(path) ?? [];
+    const own = places.get(path)?.slice(0, MAX_PART_GROUPS) ?? [];
     const file = readFile(path, raw, room, own);
     if (!file.ok) {
       return file;

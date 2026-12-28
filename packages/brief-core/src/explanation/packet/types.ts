@@ -93,8 +93,10 @@ export interface PacketSourceRow extends Readonly<Omit<PatchRow, "patchLine">> {
 
 /** What a reader misses when a packet goes unexplained. */
 export interface PacketCoverage {
-  /** The change groups it lists, as the input holds them: two may share a title. */
+  /** Listed groups first, then any that did not fit. Two groups may share a title. */
   readonly groups: readonly RequestGroup[];
+  /** Without this count every group was listed. */
+  readonly listed?: number;
   /** Every file it shows, by its new path. */
   readonly files: readonly string[];
 }
@@ -119,7 +121,7 @@ export interface ExplanationPacket extends ExplanationRefs {
 /** One packet when the pull request fits in it, or its parts in reading order. */
 export interface ExplanationPackets {
   readonly packets: readonly ExplanationPacket[];
-  /** The parts with no line of a file to quote, so none was built. */
+  /** Parts with no quotable line and groups that no part could list. */
   readonly unread: readonly PacketCoverage[];
   /** One request could not hold it whole. Also true when naming a file without its rows left a single packet. */
   readonly isSplit: boolean;

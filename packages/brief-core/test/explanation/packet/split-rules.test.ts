@@ -1,8 +1,6 @@
+import { makeInput, writeFile } from "./split-helpers";
 import { expect, it } from "vitest";
-import {
-  EXPLANATION_PROMPT,
-  EXPLANATION_PROMPT_SHA256,
-} from "../../../src/explanation/answer";
+import { EXPLANATION_PROMPT_SHA256 } from "../../../src/explanation/answer";
 import {
   buildExplanationPackets,
   createWireMeter,
@@ -41,16 +39,6 @@ function makePicker(seed: number) {
   return { pickNumber, pickOne };
 }
 
-function writeFile(path: string, rows: number, row: string): string {
-  return `diff --git a/${path} b/${path}
-new file mode 100644
-index 0000000..2222222
---- /dev/null
-+++ b/${path}
-@@ -0,0 +1,${rows} @@
-${`+${row}\n`.repeat(rows)}`;
-}
-
 function makePullRequest(seed: number) {
   const { pickNumber, pickOne } = makePicker(seed);
   const count = pickOne([1, 2, 3, 6, 25]);
@@ -66,24 +54,10 @@ function makePullRequest(seed: number) {
     summary: '"'.repeat(pickNumber(0, 300)),
     files: [pickOne(paths), pickOne(paths)],
   }));
-  const input: ExplanationPacketInput = {
-    prompt: EXPLANATION_PROMPT,
-    title: "Update",
-    description: "A change.",
-    repo: "octo/hello",
-    guides: [],
-    baseSha: "a".repeat(40),
-    mergeBaseSha: "b".repeat(40),
-    headSha: "c".repeat(40),
-    complete: true,
-    expectedFileCount: files.length,
-    additions: files.reduce((sum, { added }) => sum + added, 0),
-    deletions: 0,
-    diff: files
-      .map(({ path, added, row }) => writeFile(path, added, row))
-      .join(""),
-    groups,
-  };
+  const patches = files.map(({ path, added, row }) =>
+    writeFile(path, added, row),
+  );
+  const input = makeInput(patches, { groups });
   return { files, input };
 }
 

@@ -11,8 +11,8 @@ import {
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
 import { measureLists } from "./measure-lists";
-import { planParts, type PlannedPart } from "./plan-parts";
-import { describeCoverage, PART_NOTE, renderPacket } from "./render";
+import { MAX_PART_GROUPS, planParts, type PlannedPart } from "./plan-parts";
+import { PART_NOTE, renderPacket } from "./render";
 import { listPictures, renderRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
@@ -57,11 +57,13 @@ function readCapacity(
 interface ReadPart {
   readonly groups: readonly RequestGroup[];
   readonly reading: PatchReading;
+  readonly groupLimit?: number | undefined;
 }
 
 function readPart({
   files,
   groups,
+  groupLimit,
 }: PlannedPart<ShownFile>): ReadPart | undefined {
   const patches = files.flatMap((file) => file.patches);
   const cuts = patches.flatMap(({ cut }, index) =>
@@ -69,7 +71,7 @@ function readPart({
   );
   const diff = patches.map(({ text }) => text).join("");
   const reading = readPatches({ diff, cuts: new Map(cuts) });
-  return reading && { groups, reading };
+  return reading && { groups, reading, groupLimit };
 }
 
 interface SplitRoom {
@@ -128,9 +130,8 @@ async function planPackets(
     return files;
   }
   const whole = { files: files.value, groups };
-  const value = fitsOnePacket(input, whole, room)
-    ? [whole]
-    : planParts(whole.files, groups, limits);
+  const fitsTogether = fitsOnePacket(input, whole, room);
+  const value = fitsTogether ? [whole] : planParts(whole.files, groups, limits);
   return { ok: true, value };
 }
 
@@ -180,7 +181,7 @@ function renderPart(
   meter: ExplanationInputMeter,
   maxTokens: number,
 ): ExplanationPacketResult {
-  const own = { ...input, groups };
+  const own = { ...input, groups: groups.slice(0, MAX_PART_GROUPS) };
   const noted = renderPacket(own, reading, meter, { includeNote: true });
   const isFull = noted.ok && noted.value.inputTokens > maxTokens;
   return isFull
@@ -209,23 +210,45 @@ export async function splitPacket(
   }
 
   const packets: ExplanationPacket[] = [];
+  const unread = bare.map(({ groups, reading }) => ({
+    groups,
+    files: reading.files,
+  }));
+  const assigned = new Set(parts.value.flatMap(({ groups }) => groups));
+  const unassigned = input.groups?.filter((group) => !assigned.has(group));
+  if (unassigned?.length) {
+    unread.push({ groups: unassigned, files: [] });
+  }
   for (const part of quotable) {
     const built =
       total > 1
         ? renderPart(input, part, meter, maxTokens)
-        : renderPacket({ ...input, groups: part.groups }, part.reading, meter, {
-            includeNote: false,
-          });
+        : renderPacket(
+            { ...input, groups: part.groups.slice(0, part.groupLimit) },
+            part.reading,
+            meter,
+            {
+              includeNote: false,
+            },
+          );
     if (!built.ok) {
       return built;
     }
     if (built.value.inputTokens > maxTokens) {
       return { ok: false, error: PacketFailures.TOO_LARGE };
     }
-    packets.push(built.value);
+    const { covers } = built.value;
+    const listed = covers.groups.length;
+    const overflow = listed < part.groups.length;
+    if (overflow) {
+      unread.push({ groups: part.groups.slice(listed), files: [] });
+      packets.push({
+        ...built.value,
+        covers: { ...covers, groups: part.groups, listed },
+      });
+    } else {
+      packets.push(built.value);
+    }
   }
-  const unread = bare.map(({ groups, reading }) =>
-    describeCoverage(groups, reading.files),
-  );
   return { ok: true, value: { packets, unread, isSplit: true } };
 }

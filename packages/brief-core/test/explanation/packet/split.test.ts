@@ -1,3 +1,4 @@
+import { makeInput, writeFile } from "./split-helpers";
 import { describe, expect, it, vi } from "vitest";
 import {
   EXPLANATION_PROMPT,
@@ -24,7 +25,7 @@ const meter: ExplanationInputMeter = {
   enforcesInputLimit: true,
   measurePacket: (packet) => Buffer.byteLength(packet),
 };
-const ROW = "a".repeat(99);
+
 /** The prompt and what each part keeps free leave about 65,000 for rows. */
 const MAX_TOKENS = 85_000;
 /** Holds the characters of every row, so only their number is over. */
@@ -34,46 +35,12 @@ const ROWS_BESIDE_ONE_GROUP = 660;
 /** Two such files fill a part, with too little left to name forty others. */
 const HALF_PART_ROWS = 320;
 
-function writeFile(path: string, rows: number, row = ROW): string {
-  const body = Array.from({ length: rows }, () => `+${row}\n`).join("");
-  return `diff --git a/${path} b/${path}
-new file mode 100644
-index 0000000..2222222
---- /dev/null
-+++ b/${path}
-@@ -0,0 +1,${rows} @@
-${body}`;
-}
-
 function writeMove(name: string): string {
   return `diff --git a/old/${name} b/new/${name}
 similarity index 100%
 rename from old/${name}
 rename to new/${name}
 `;
-}
-
-function makeInput(
-  files: readonly string[],
-  change: Partial<ExplanationPacketInput> = {},
-): ExplanationPacketInput {
-  const diff = files.join("");
-  return {
-    prompt: EXPLANATION_PROMPT,
-    title: "Update",
-    description: "A change.",
-    repo: "octo/hello",
-    guides: [],
-    baseSha: "a".repeat(40),
-    mergeBaseSha: "b".repeat(40),
-    headSha: "c".repeat(40),
-    complete: true,
-    expectedFileCount: files.length,
-    additions: diff.match(/^\+(?!\+\+)/gmu)?.length ?? 0,
-    deletions: 0,
-    diff,
-    ...change,
-  };
 }
 
 async function buildPackets(input: ExplanationPacketInput) {
@@ -88,6 +55,58 @@ async function buildPackets(input: ExplanationPacketInput) {
 }
 
 describe("buildExplanationPackets", () => {
+  it("reports groups that cannot be listed beside a shared file", async () => {
+    const groups = Array.from({ length: 25 }, (_, index) => ({
+      title: `Topic ${index + 1}`,
+      summary: "",
+      files: ["pay.ts"],
+    }));
+    const files = [writeFile("pay.ts", 440), writeFile("refund.ts", 440)];
+    const { packets, unread } = await buildPackets(
+      makeInput(files, { groups }),
+    );
+    expect(packets).toHaveLength(2);
+    expect(packets.flatMap(({ covers }) => covers.groups)).toEqual(groups);
+    expect(packets[0]?.packet).toContain("Topic 10");
+    expect(packets[0]?.packet).not.toContain("Topic 11");
+    expect(unread).toEqual([{ groups: groups.slice(10), files: [] }]);
+  });
+
+  it.each([true, false])(
+    "keeps overlapping groups together, smaller first %s",
+    async (smallFirst) => {
+      const paths = ["pay.ts", "refund.ts", "email.ts"];
+      const files = paths.map((path, index) =>
+        writeFile(path, index === 0 ? 440 : 305, "x".repeat(1_000)),
+      );
+      const unrelated = { title: "Unrelated", summary: "", files: ["pay.ts"] };
+      const small = { title: "Refunds", summary: "", files: ["refund.ts"] };
+      const both = {
+        title: "Refund notices",
+        summary: "",
+        files: paths.slice(1),
+      };
+      const groups = smallFirst
+        ? [unrelated, small, both]
+        : [unrelated, both, small];
+      const wire = createWireMeter(16_000, {
+        framingTokens: 0,
+        enforcesInputLimit: true,
+      });
+      const made = await buildExplanationPackets(
+        makeInput(files, { groups }),
+        EXPLANATION_PROMPT_SHA256,
+        wire,
+        ROOMY_TOKENS,
+      );
+      expect.assert(made.ok);
+      expect(made.value.packets.map(({ covers }) => covers.files)).toEqual([
+        ["pay.ts"],
+        paths.slice(1),
+      ]);
+    },
+  );
+
   it("keeps the one packet of a pull request that fits", async () => {
     const input = makeInput([writeFile("a.ts", 10)]);
     const whole = buildExplanationPacket(
@@ -561,4 +580,11 @@ describe("planParts", () => {
     const parts = planParts(makeFiles(21, 1), groups, makeRoom(1_000));
     expect(parts.map((part) => part.groups.length)).toEqual([10, 10, 1]);
   });
+});
+
+it("accounts for a group with no matching file in the split", async () => {
+  const groups = [{ title: "Retired name", summary: "", files: ["old.ts"] }];
+  const files = [writeFile("a.ts", 440), writeFile("b.ts", 440)];
+  const { unread } = await buildPackets(makeInput(files, { groups }));
+  expect(unread).toEqual([{ groups, files: [] }]);
 });
