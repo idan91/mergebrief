@@ -148,7 +148,8 @@ export async function answerParts(
     const dispatch = result.ok ? undefined : result.error.outcome.dispatch;
     const isUnsent = dispatch === ExplanationDispatches.NOT_SENT;
     // A retry that never went out leaves the first failure as the reason.
-    if (!isRetry || !isUnsent) {
+    const isKept = !isRetry || !isUnsent;
+    if (isKept) {
       results.set(packet, result);
     }
     if (!result.ok && result.error.final) {

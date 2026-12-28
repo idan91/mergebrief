@@ -29,7 +29,8 @@ export { buildJoinPacket } from "./packet";
 export function digestPackets(packets: readonly ExplanationPacket[]): string {
   const digests = packets.map(({ digest }) => digest);
   const [first, ...others] = digests;
-  if (first !== undefined && !others.length) {
+  const isAlone = first !== undefined && !others.length;
+  if (isAlone) {
     return first;
   }
   return hash("sha256", [JOIN_PROMPT_SHA256, ...digests].join("\n"));

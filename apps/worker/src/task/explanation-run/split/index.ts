@@ -50,8 +50,8 @@ function openCalls(
   const minCallMs = Math.floor(totalMs * SplitShares.MIN_CALL);
   function hasTime(until: number) {
     const leftMs = until - Date.now();
-    const hasRoom = leftMs >= minCallMs;
-    return hasRoom && !signal.aborted;
+    const isOpen = leftMs >= minCallMs && !signal.aborted;
+    return isOpen;
   }
   const settle: ExplanationSplitCalls["settleInTime"] = (work, until) =>
     settleInTime(work, { signal, until });
