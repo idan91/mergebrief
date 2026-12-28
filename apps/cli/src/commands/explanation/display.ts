@@ -43,6 +43,7 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
     provider.success &&
     !z.enum(ProviderConnectionTypes).safeParse(provider.data).success;
   const { calls = 1 } = view;
+  const each = calls > 1 ? " for each call" : "";
   const limits = [];
   if (view.inputTokens !== undefined) {
     const input = `${view.inputTokens} input tokens`;
@@ -51,8 +52,8 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
   if (view.maxOutputTokens !== undefined) {
     limits.push(
       local
-        ? `${view.maxOutputTokens} output tokens reserved`
-        : `${view.maxOutputTokens} max output tokens`,
+        ? `${view.maxOutputTokens} output tokens reserved${each}`
+        : `${view.maxOutputTokens} max output tokens${each}`,
     );
   }
   if (calls > 1) {

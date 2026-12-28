@@ -143,8 +143,20 @@ describe("Explanation for people", () => {
       route: { provider: "codex", model: "default", effort: "high" },
     });
     expect(quote.out).toContain("1200000 input tokens before the last call");
+    expect(quote.out).toContain("900 output tokens reserved for each call");
     expect(quote.out).toContain("4 model calls, each one run of the daily cap");
     expect(quote.out).toContain("4 local CLI launches.");
+  });
+
+  it("gives the output limit of each call to a provider", async () => {
+    const quote = await runDisplay("estimate", "/estimate", {
+      available: true,
+      quoteId: QUOTE,
+      maxOutputTokens: 900,
+      calls: 4,
+      route: { provider: "openai", model: "gpt-6.3-astra", effort: "high" },
+    });
+    expect(quote.out).toContain("900 max output tokens for each call");
   });
 
   it("reports the attempt, elapsed time and safe reason without polling", async () => {
