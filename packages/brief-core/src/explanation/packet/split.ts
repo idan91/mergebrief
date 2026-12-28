@@ -13,7 +13,7 @@ import { readFiles, type ShownFile } from "./part-files";
 import { measureLists } from "./measure-lists";
 import { MAX_PART_GROUPS, planParts, type PlannedPart } from "./plan-parts";
 import { COMPACT_OPENING, COMPACT_PART_PROMPT, renderPacket } from "./render";
-import { listPictures, renderRequest } from "./request";
+import { renderSharedRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
   PacketFailures,
@@ -42,11 +42,7 @@ function readCapacity(
   meter: ExplanationInputMeter,
   maxTokens: number,
 ): number | undefined {
-  const request = renderRequest(
-    { ...input, groups: [], shortened: [] },
-    listPictures(input),
-    input.guides,
-  );
+  const request = renderSharedRequest(input);
   const opening =
     input.prompt === EXPLANATION_PROMPT ? COMPACT_OPENING : `${input.prompt}\n`;
   const repeated = `${opening}${request}\n\n`;
@@ -261,5 +257,6 @@ export async function splitPacket(
       packets.push({ ...built.value, covers });
     }
   }
-  return { ok: true, value: { packets, unread, isSplit: true } };
+  const requestText = renderSharedRequest(input);
+  return { ok: true, value: { packets, unread, requestText, isSplit: true } };
 }

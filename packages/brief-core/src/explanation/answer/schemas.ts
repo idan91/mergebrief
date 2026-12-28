@@ -16,6 +16,7 @@ import { buildTextSchema } from "./text";
 import type {
   ParsedCheck,
   ParsedExplanationAnswer,
+  ParsedOpening,
   ParsedOutcome,
   ParsedPictures,
   ParsedSmallerChange,
@@ -32,7 +33,10 @@ const caption = buildTextSchema(EXPLANATION_LIMITS.CAPTION);
 const change = z.enum(ExplanationVisualChanges).optional().catch(undefined);
 
 /** The items that parse, up to `max` of them. A list that is no list is empty. */
-function buildListSchema<Item extends z.ZodType>(item: Item, max: number) {
+export function buildListSchema<Item extends z.ZodType>(
+  item: Item,
+  max: number,
+) {
   return z
     .array(item.optional().catch(undefined))
     .catch([])
@@ -64,8 +68,8 @@ const step = z
         : { label: value.label },
   );
 
-/** Rows, outcomes and pictures are all numbered from one. */
-const rowId = z.coerce.number().pipe(z.int().positive());
+/** Rows, outcomes, pictures and points are all numbered from one. */
+export const rowId = z.coerce.number().pipe(z.int().positive());
 
 const visual = z.discriminatedUnion("kind", [
   z.object({
@@ -249,43 +253,59 @@ function keepCheck(
   return kept;
 }
 
-/** Every part that can be left out catches on its own, so one bad part never costs the rest. */
+/** What every reply opens with. A part that can be left out catches on its own, so one bad part never costs the rest. */
+export const openingShape = {
+  headline: buildTextSchema(EXPLANATION_LIMITS.HEADLINE).catch(""),
+  type: z.enum(ExplanationChangeTypes).optional().catch(undefined),
+  area: sentence,
+  why: sentence,
+  terms: buildListSchema(term, EXPLANATION_LIMITS.TERMS),
+};
+
+type ReplyOpening = z.infer<z.ZodObject<typeof openingShape>>;
+
+export function keepOpening({
+  headline,
+  type,
+  area,
+  why,
+  terms,
+}: ReplyOpening): Mutable<ParsedOpening> {
+  const kept: Mutable<ParsedOpening> = { headline };
+  if (type) {
+    kept.type = type;
+  }
+  if (area) {
+    kept.area = area;
+  }
+  if (why) {
+    kept.why = why;
+  }
+  if (terms.length) {
+    kept.terms = terms;
+  }
+  return kept;
+}
+
 export const ReplySchema = z
   .object({
-    headline: buildTextSchema(EXPLANATION_LIMITS.HEADLINE).catch(""),
-    type: z.enum(ExplanationChangeTypes).optional().catch(undefined),
-    area: sentence,
-    why: sentence,
+    ...openingShape,
     check,
-    terms: buildListSchema(term, EXPLANATION_LIMITS.TERMS),
     flow: flow.optional().catch(undefined),
     // The check counts every outcome of the reply, so the bad ones leave after it.
     outcomes: z.array(outcome.optional().catch(undefined)).catch([]),
     smaller: buildListSchema(smallerChange, EXPLANATION_LIMITS.SMALLER_CHANGES),
   })
   .transform((reply): ParsedExplanationAnswer => {
-    const { headline, type, area, why, terms, smaller } = reply;
     const parsed: Mutable<ParsedExplanationAnswer> = {
-      headline,
+      ...keepOpening(reply),
       outcomes: reply.outcomes
         .filter((item) => item !== undefined)
         .slice(0, EXPLANATION_LIMITS.OUTCOMES),
-      smaller,
+      smaller: reply.smaller,
     };
-    if (type) {
-      parsed.type = type;
-    }
-    if (area) {
-      parsed.area = area;
-    }
-    if (why) {
-      parsed.why = why;
-    }
     if (reply.check) {
       parsed.check = keepCheck(reply.check, reply.outcomes);
-    }
-    if (terms.length) {
-      parsed.terms = terms;
     }
     if (reply.flow) {
       parsed.flow = reply.flow;

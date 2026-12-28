@@ -1,0 +1,145 @@
+import type {
+  ExplanationAnswer,
+  ExplanationOutcome,
+  ExplanationSection,
+  ExplanationSmallerChange,
+} from "types/explanation";
+import type { Mutable, Result } from "types/utils";
+import { AnswerFailures, type AnswerFailure } from "../answer";
+import { findReplyObject } from "../answer/find-reply-object";
+import type { PacketCoverage } from "../packet/types";
+import { placePoints } from "./place-points";
+import { listPoints } from "./points";
+import { JoinReplySchema } from "./schemas";
+import type {
+  ExplanationPoint,
+  JoinInput,
+  ParsedJoinReply,
+  ParsedJoinSection,
+} from "./types";
+
+export { JOIN_PROMPT, JOIN_PROMPT_SHA256 } from "./consts";
+export { buildJoinPacket } from "./packet";
+
+function parseJoinReply(reply: string): Result<ParsedJoinReply, AnswerFailure> {
+  const found = findReplyObject(reply, ["headline", "sections"]);
+  if (!found.ok) {
+    return found;
+  }
+  const parsed = JoinReplySchema.safeParse(found.value);
+  if (!parsed.success) {
+    return { ok: false, error: AnswerFailures.NO_JSON };
+  }
+  return parsed.data.headline
+    ? { ok: true, value: parsed.data }
+    : { ok: false, error: AnswerFailures.NO_HEADLINE };
+}
+
+interface PlacedChanges {
+  readonly sections: readonly ExplanationSection[];
+  readonly outcomes: readonly ExplanationOutcome[];
+  readonly smaller: readonly ExplanationSmallerChange[];
+  /** The new id of each main point, by its number in the request. */
+  readonly ids: ReadonlyMap<number, string>;
+}
+
+/** Main points are numbered again in the order the sections show them. */
+function placeChanges(
+  wanted: readonly ParsedJoinSection[],
+  points: readonly ExplanationPoint[],
+): PlacedChanges | undefined {
+  const places = placePoints(wanted, points.length);
+  const sections = wanted.filter((section) => places?.includes(section));
+  if (!places || !sections.length) {
+    return undefined;
+  }
+  const outcomes: ExplanationOutcome[] = [];
+  const smaller: ExplanationSmallerChange[] = [];
+  const ids = new Map<number, string>();
+  for (const [index, wantedSection] of sections.entries()) {
+    const section = index + 1;
+    for (const [at, point] of points.entries()) {
+      if (places[at] !== wantedSection) {
+        continue;
+      }
+      if ("smaller" in point) {
+        smaller.push({ ...point.smaller, section });
+        continue;
+      }
+      const id = String(outcomes.length + 1);
+      outcomes.push({ ...point.outcome, id, section });
+      ids.set(at + 1, id);
+    }
+  }
+  return {
+    sections: sections.map(({ title, text }) => ({ title, text })),
+    outcomes,
+    smaller,
+    ids,
+  };
+}
+
+/** Names what no part of the answer explains, once each. */
+export function nameMissing(
+  answer: ExplanationAnswer,
+  missing: readonly PacketCoverage[],
+): ExplanationAnswer {
+  const groups = new Set(missing.flatMap((part) => part.groups));
+  const files = new Set([
+    ...(answer.shortened ?? []),
+    ...missing.flatMap((part) => part.files),
+  ]);
+  const named: Mutable<ExplanationAnswer> = { ...answer };
+  if (groups.size) {
+    named.unexplained = [...groups];
+  }
+  if (files.size) {
+    named.shortened = [...files];
+  }
+  return named;
+}
+
+/** The parts as one answer, in the sections the last reply gives. Their changes keep the words and the code that were checked. */
+export function joinExplanationParts({
+  reply,
+  answers,
+  missing,
+  type,
+}: JoinInput): Result<ExplanationAnswer, AnswerFailure> {
+  const parsed = parseJoinReply(reply);
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const { check, sections, ...opening } = parsed.value;
+  const placed = placeChanges(sections, listPoints(answers));
+  if (!placed) {
+    return { ok: false, error: AnswerFailures.NO_OUTCOMES };
+  }
+
+  const answer: Mutable<ExplanationAnswer> = {
+    ...opening,
+    summary: "",
+    outcomes: placed.outcomes,
+    sections: placed.sections,
+  };
+  if (type) {
+    answer.type = type;
+  }
+  if (check) {
+    const outcomeId = check.point && placed.ids.get(check.point);
+    const { text } = check;
+    answer.check = outcomeId ? { text, outcomeId } : { text };
+  }
+  if (placed.smaller.length) {
+    answer.smaller = placed.smaller;
+  }
+  const shortened = answers.flatMap((part) => part.shortened ?? []);
+  if (shortened.length) {
+    answer.shortened = shortened;
+  }
+  const omitted = answers.reduce((sum, part) => sum + (part.omitted ?? 0), 0);
+  if (omitted) {
+    answer.omitted = omitted;
+  }
+  return { ok: true, value: nameMissing(answer, missing) };
+}

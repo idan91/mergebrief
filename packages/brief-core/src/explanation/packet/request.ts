@@ -269,3 +269,14 @@ export function renderRequest(
   );
   return lines.join("\n");
 }
+
+/** The part of a request that says nothing of the change groups or files a packet holds. */
+export function renderSharedRequest(
+  input: ExplanationRequestText & { readonly guides: readonly string[] },
+): string {
+  return renderRequest(
+    { ...input, groups: [], shortened: [] },
+    listPictures(input),
+    input.guides,
+  );
+}
