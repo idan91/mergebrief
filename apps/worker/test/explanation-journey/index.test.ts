@@ -18,7 +18,8 @@ import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { ExplanationAttemptStates } from "types/explanation";
 import { expect, it } from "vitest";
 
-import { openJourney } from "./helpers";
+import { openJourney, type Journey } from "./helpers";
+import { QueueTasks } from "types";
 import { ctx, PR_REF } from "../generate/helpers";
 import { PrStates } from "types/pull-requests";
 
@@ -47,30 +48,74 @@ function expectExplanationBody(body: unknown, inputTokens: number) {
   });
 }
 
+async function mergePullRequest(journey: Journey) {
+  const reader = await journey.openReader();
+  expect.assert(reader);
+  const closedAt = new Date();
+  const repo = createTenantRepository(journey.handle, ctx);
+  await repo.pullRequests.upsert({
+    repoId: pull.repoId,
+    prNumber: PR_REF.prNumber,
+    state: PrStates.MERGED,
+    closedAt,
+  });
+  journey.authorize.mockResolvedValue({
+    ...reader,
+    fetchPullRequest: async () => ({
+      ok: true,
+      value: { ...pull, state: PrStates.CLOSED, merged: true, closedAt },
+    }),
+  });
+}
+
+it.skipIf(!url).each(["new", "waiting"])(
+  "keeps a %s merged request away from the previous worker",
+  async (state) => {
+    const journey = await openJourney(url);
+    const waiting = state === "waiting" ? await journey.request() : undefined;
+    await mergePullRequest(journey);
+    const receipt = await journey.request();
+    const expected = waiting
+      ? { id: waiting.id, disposition: "joined" }
+      : { disposition: "queued" };
+    expect(receipt).toMatchObject(expected);
+    const { id } = receipt;
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.request()).toMatchObject({
+      id,
+      disposition: "joined",
+    });
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
+it.skipIf(!url)(
+  "keeps a live merge on the new worker when an older read joins",
+  async () => {
+    const journey = await openJourney(url);
+    const { id } = await journey.request(journey.inputs, true);
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.request()).toMatchObject({
+      id,
+      disposition: "joined",
+    });
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    await mergePullRequest(journey);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
+    expect(await journey.countCharges()).toBe(1);
+  },
+);
+
 it.skipIf(!url)(
   "finishes a reviewer request when the quoted revision merges before dispatch",
   async () => {
     const journey = await openJourney(url);
     const { id } = await journey.request();
-    const reader = await journey.openReader();
-    if (!reader) {
-      throw new Error("Missing reader");
-    }
-    const closedAt = new Date();
-    const repo = createTenantRepository(journey.handle, ctx);
-    await repo.pullRequests.upsert({
-      repoId: pull.repoId,
-      prNumber: PR_REF.prNumber,
-      state: PrStates.MERGED,
-      closedAt,
-    });
-    journey.authorize.mockResolvedValue({
-      ...reader,
-      fetchPullRequest: async () => ({
-        ok: true,
-        value: { ...pull, state: PrStates.CLOSED, merged: true, closedAt },
-      }),
-    });
+    await mergePullRequest(journey);
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.status(id)).toMatchObject({ state: "completed" });
     expect(await journey.readAnswers()).toMatchObject([

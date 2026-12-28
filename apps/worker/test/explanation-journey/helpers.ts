@@ -327,7 +327,10 @@ type LogLine = Record<string, unknown>;
 export interface Journey {
   readonly handle: AppDatabase;
   readonly failureDir: string;
-  readonly request: (queued?: ExplanationInputs) => Promise<Receipt>;
+  readonly request: (
+    queued?: ExplanationInputs,
+    mergedAtConfirmation?: boolean,
+  ) => Promise<Receipt>;
   readonly openReader: Mock<() => Promise<RepoReader | undefined>>;
   readonly setMode: (mode: ExplanationMode) => Promise<void>;
   readonly explain: (
@@ -412,11 +415,12 @@ export async function seedJourney(
   });
   const history = createExplanationHistory(handle, ctx);
   const projection = createGenerationProjection(handle, ctx);
-  async function request(queued = inputs) {
+  async function request(queued = inputs, mergedAtConfirmation = false) {
     const result = await requests.request({
       ...target,
       ...caller,
       inputs: queued,
+      mergedAtConfirmation,
     });
     if (!result.ok) {
       throw new Error(result.error);

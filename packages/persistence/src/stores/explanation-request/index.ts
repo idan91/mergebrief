@@ -49,11 +49,11 @@ import {
 /** The largest stored size the previous release sends, in one request. */
 const PREVIOUS_MAX_SIZE = 272_000;
 
-/** Whether a worker of the previous release would refuse the request. */
 function isLargeRequest({ inputTokens, parts }: ExplanationInputs): boolean {
   const isSplit = parts !== undefined;
   const isOverPrevious = inputTokens > PREVIOUS_MAX_SIZE;
-  return isSplit || isOverPrevious;
+  const large = isSplit || isOverPrevious;
+  return large;
 }
 
 function deriveRequestKey(scope: RowScope, request: ExplanationRequestDetails) {
@@ -452,18 +452,22 @@ export async function enqueueRequest(
 
   const { sourceIds, merged } = checked;
   const asked = caller.origin === ExplanationOrigins.REVIEWER;
-  const mergedRequest = asked && (merged || options.mergedAtConfirmation);
+  const mergedRequest =
+    asked && (merged || options.mergedAtConfirmation === true);
   if (mergedRequest) {
     await retireWaitingAutomatic(tx, scope, request, requestKey);
   }
 
-  const isLarge = isLargeRequest(request.inputs);
+  const requiresCurrentWorker = mergedRequest || isLargeRequest(request.inputs);
   const existing = await findEquivalent(tx, scope, request, requestKey);
   if (existing) {
     const promote =
       asked && existing.state === ExplanationAttemptStates.WAITING;
     if (promote) {
-      await promoteExplanationJob(tx, { id: existing.id, isLarge });
+      await promoteExplanationJob(tx, {
+        id: existing.id,
+        requiresCurrentWorker,
+      });
     }
     const disposition =
       existing.state === ExplanationAttemptStates.COMPLETED
@@ -488,7 +492,7 @@ export async function enqueueRequest(
   }
   await addExplanationJob(
     tx,
-    { id: row.id, isLarge },
+    { id: row.id, requiresCurrentWorker },
     caller.origin,
     options.delaySeconds ?? 0,
   );

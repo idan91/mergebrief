@@ -220,6 +220,7 @@ export async function addConnectionRecheckJob(
 
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
+  readonly identifier: string;
   readonly locked: boolean;
   /** How long a worker has held the lock; 0 while unlocked. */
   readonly lockAgeMs: number;
@@ -236,6 +237,7 @@ export async function readQueueJob(
 ): Promise<QueueJobState | undefined> {
   const rows = await reader
     .select({
+      identifier: sql<string>`job.task_identifier`,
       locked: sql<boolean>`job.locked_at is not null`,
       lockAgeMs:
         sql<number>`coalesce(extract(epoch from now() - job.locked_at) * 1000, 0)`.mapWith(
@@ -257,8 +259,7 @@ const EXPLANATION_MAX_ATTEMPTS = 1;
 
 interface QueuedExplanation {
   readonly id: bigint;
-  /** Only a worker of this release or a later one can run it. */
-  readonly isLarge: boolean;
+  readonly requiresCurrentWorker: boolean;
 }
 
 /** Shared by both names, so an attempt never has two jobs. */
@@ -266,9 +267,11 @@ function getExplanationJobKey(attemptId: bigint): string {
   return `${QueueTasks.EXPLANATION}:${attemptId}`;
 }
 
-function buildExplanationJob({ id, isLarge }: QueuedExplanation) {
+function buildExplanationJob({ id, requiresCurrentWorker }: QueuedExplanation) {
   return {
-    identifier: isLarge ? QueueTasks.EXPLANATION_LARGE : QueueTasks.EXPLANATION,
+    identifier: requiresCurrentWorker
+      ? QueueTasks.EXPLANATION_LARGE
+      : QueueTasks.EXPLANATION,
     payload: {
       version: JobVersions.EXPLANATION,
       attempt_id: String(id),
@@ -330,11 +333,16 @@ export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
   attempt: QueuedExplanation,
 ): Promise<void> {
-  const job = buildExplanationJob(attempt);
-  const queued = await readQueueJob(executor, job.key);
+  const key = getExplanationJobKey(attempt.id);
+  const queued = await readQueueJob(executor, key);
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
     return;
   }
+  // A confirmation based on an earlier open read can arrive after a merged one.
+  const requiresCurrentWorker =
+    attempt.requiresCurrentWorker ||
+    queued.identifier === QueueTasks.EXPLANATION_LARGE;
+  const job = buildExplanationJob({ id: attempt.id, requiresCurrentWorker });
   await addQueueJob(executor, {
     ...job,
     keyMode: JobKeyModes.PRESERVE_RUN_AT,
