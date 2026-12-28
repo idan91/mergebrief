@@ -1,0 +1,349 @@
+{
+  "id": "2",
+  "current": true,
+  "headIndex": 2,
+  "baseSha": "71d9057d17fdae9cf001d0d39846233139814dc3",
+  "mergeBaseSha": "71d9057d17fdae9cf001d0d39846233139814dc3",
+  "headSha": "8efab7a52c20c12aa927a105144327df88799fb9",
+  "packetDigest": "b4b0537c2042c95168c0d3c9b218a8773e650febc5a4e846f9dbc13087d8c795",
+  "promptDigest": "3d205aad1cb7ea8b5edb4a265948c144af84a704e68ff1042bd1b7bfc533daff",
+  "filterDigest": "4a2dd21040966f37e3a0bf5bc669b99b2c0a0a1ebfd52254a3b513d39f5c28ff",
+  "configurationDigest": "2268fcecac339dca178631aa69616f3bee7086b1d3f5fe8c42184cd87a077215",
+  "briefDigest": "f15fb72f82d584223aa1cabdf4e86be09c92da41adb218768e4469416c1f5386",
+  "sources": [
+    {
+      "kind": "request",
+      "reference": "request",
+      "version": "v1",
+      "observedAt": "2026-12-20T14:02:00.000Z"
+    }
+  ],
+  "provider": "anthropic",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "generatedAt": "2026-12-20T14:02:00.000Z",
+  "answer": {
+    "headline": "Reviewers can sign out of one device or everywhere.",
+    "type": "feature",
+    "area": "Account menu: the menu in the page header where reviewers, the product's signed-in users, reach their settings and sign out.",
+    "why": "A leaked session cookie stays valid for about six months, and signing out ends only the session it was sent from.",
+    "terms": [
+      {
+        "term": "Account menu",
+        "meaning": "The menu at the end of every page header, with identity, settings, language, keyboard shortcuts and sign out."
+      },
+      {
+        "term": "Brief",
+        "meaning": "The summary and review guidance the tool produces for a pull request."
+      }
+    ],
+    "summary": "",
+    "outcomes": [
+      {
+        "id": "1",
+        "title": "Reviewers can sign out of one device or everywhere",
+        "explanation": "The new “Everywhere” button ends every session, meaning each browser sign-in, including the one in use. A leaked cookie from any of them stops working. “This device” ends only the current session, as before.",
+        "how": "The server deletes all sessions stored under the reviewer's own ID, then clears the cookie in the current browser.",
+        "first": {
+          "side": "new",
+          "startId": 49,
+          "endId": 52,
+          "label": "Sessions deleted",
+          "kind": "code",
+          "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+          "path": "apps/api/src/routes/auth/sessions/controller.ts",
+          "hunk": 4,
+          "startLine": 12,
+          "endLine": 15,
+          "lines": [
+            "    const revoked = await createTenantRepository(deps.handle, {",
+            "      ownerUserId: session.reviewerId,",
+            "    }).sessions.deleteByReviewer(session.reviewerId);",
+            "    return { revoked };"
+          ]
+        },
+        "related": [
+          {
+            "side": "new",
+            "startId": 83,
+            "endId": 85,
+            "label": "Cookie cleared",
+            "kind": "code",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/api/src/routes/auth/sessions/handler.ts",
+            "hunk": 5,
+            "startLine": 23,
+            "endLine": 25,
+            "lines": [
+              "    stampAuditTarget(c, AUDIT_TARGET_REVIEWER, session.reviewerId);",
+              "    deleteCookie(c, SESSION_COOKIE, HOST_COOKIE_CLEAR);",
+              "    return c.json({ ok: true, revoked: result.revoked }, 200, NO_STORE);"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 1062,
+            "endId": 1065,
+            "label": "Two choices",
+            "kind": "code",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+            "hunk": 26,
+            "startLine": 50,
+            "endLine": 53,
+            "lines": [
+              "const SIGN_OUT_REQUESTS: Record<SignOutScope, () => Promise<boolean>> = {",
+              "  [SignOutScopes.THIS_DEVICE]: postLogout,",
+              "  [SignOutScopes.EVERYWHERE]: deleteSessions,",
+              "};"
+            ]
+          }
+        ],
+        "gaps": [],
+        "visual": {
+          "kind": "table",
+          "caption": "What each sign-out button ends",
+          "columns": ["What is affected", "This device", "Everywhere"],
+          "rows": [
+            ["Session on this device", "Ended", "Ended"],
+            ["Reviewer's other sessions", "Kept", "Ended"],
+            ["Other people's sessions", "Kept", "Kept"]
+          ]
+        }
+      },
+      {
+        "id": "2",
+        "title": "A dialog asks before any session ends",
+        "explanation": "Pressing “Sign out” now opens a dialog with focus on “Cancel”. Escape also cancels, but not while a request is running. If the request fails, the reviewer stays signed in and can try again.",
+        "how": "One shared state records whether the dialog is open, which choice is running and whether the last try failed.",
+        "first": {
+          "side": "new",
+          "startId": 1112,
+          "endId": 1114,
+          "label": "Dialog opens",
+          "kind": "code",
+          "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+          "path": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+          "hunk": 27,
+          "startLine": 87,
+          "endLine": 89,
+          "lines": [
+            "  function openSignOut(): void {",
+            "    setSignOutFlow({ open: true, pending: undefined, failed: false });",
+            "  }"
+          ]
+        },
+        "related": [
+          {
+            "side": "old",
+            "startId": 809,
+            "endId": 812,
+            "label": "Old sign out",
+            "kind": "code",
+            "ref": "71d9057d17fdae9cf001d0d39846233139814dc3",
+            "path": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
+            "hunk": 21,
+            "startLine": 131,
+            "endLine": 134,
+            "lines": [
+              "        keepOpen",
+              "        onSelect={() => {",
+              "          void facade.signOut();",
+              "        }}"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 988,
+            "endId": 993,
+            "label": "Focus on Cancel",
+            "kind": "code",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.tsx",
+            "hunk": 24,
+            "startLine": 47,
+            "endLine": 52,
+            "lines": [
+              "      <Modal",
+              "        close={close}",
+              "        initialFocus={cancelRef}",
+              "        labelledBy={HEADING_ID}",
+              "        open={flow.open}",
+              "      >"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 972,
+            "endId": 973,
+            "label": "Escape blocked",
+            "kind": "code",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.tsx",
+            "hunk": 24,
+            "startLine": 31,
+            "endLine": 32,
+            "lines": [
+              "  const busy = flow.pending !== undefined;",
+              "  const close = busy ? undefined : cancel;"
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 1080,
+            "endId": 1085,
+            "label": "Success or failure",
+            "kind": "code",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+            "hunk": 26,
+            "startLine": 68,
+            "endLine": 73,
+            "lines": [
+              "  if (signedOut) {",
+              "    // A fresh document reads the signed-out state.",
+              "    window.location.assign(HOME_PATH);",
+              "    return;",
+              "  }",
+              "  setFlow({ open: true, pending: undefined, failed: true });"
+            ]
+          }
+        ],
+        "gaps": [],
+        "visual": {
+          "kind": "cases",
+          "caption": "Signing out from the Account menu",
+          "rows": [
+            {
+              "label": "Press “Sign out”",
+              "before": "Signs out at once",
+              "after": "Dialog opens"
+            },
+            {
+              "label": "The request fails",
+              "before": "Error in the menu",
+              "after": "Error in the dialog"
+            },
+            {
+              "label": "The request succeeds",
+              "before": "Home page opens",
+              "after": "Home page opens"
+            }
+          ]
+        }
+      },
+      {
+        "id": "3",
+        "title": "API tokens cannot sign their owner out",
+        "explanation": "An API token is a key that scripts send instead of a cookie. A request to sign out everywhere with only a token is refused. Existing tokens keep working after their owner signs out everywhere.",
+        "how": "The sign-in check ignores tokens on this address, and the GitHub access behind a token stays while that token exists.",
+        "first": {
+          "side": "new",
+          "startId": 384,
+          "endId": 394,
+          "label": "Token refused",
+          "kind": "test",
+          "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+          "path": "apps/api/test/sessions.test.ts",
+          "hunk": 10,
+          "startLine": 192,
+          "endLine": 202,
+          "lines": [
+            "    const viaBearer = await app.request(REVOKE_PATH, {",
+            "      method: \"DELETE\",",
+            "      headers: {",
+            "        ...SAME_ORIGIN_HEADERS,",
+            "        Authorization: `Bearer ${plaintext}`,",
+            "      },",
+            "    });",
+            "",
+            "    expect(bare.status).toBe(401);",
+            "    expect(viaBearer.status).toBe(401);",
+            "    expect(await countRows(harness, \"auth_session\")).toBe(1);"
+          ]
+        },
+        "related": [
+          {
+            "side": "new",
+            "startId": 163,
+            "endId": 166,
+            "label": "Cookie-only rule",
+            "kind": "comment",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/api/src/routes/authz.ts",
+            "hunk": 8,
+            "startLine": 308,
+            "endLine": 311,
+            "lines": [
+              "    // the session probe, revoke-all and token mint/list/revoke stay",
+              "    // cookie-only: a stolen API token must never mint tokens or sign its",
+              "    // owner out). Where not accepted, the header is IGNORED (falls through",
+              "    // to the cookie path), never honored."
+            ]
+          },
+          {
+            "side": "new",
+            "startId": 356,
+            "endId": 364,
+            "label": "Token still works",
+            "kind": "test",
+            "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+            "path": "apps/api/test/sessions.test.ts",
+            "hunk": 10,
+            "startLine": 164,
+            "endLine": 172,
+            "lines": [
+              "    const res = await revokeAll(seeded.cookie);",
+              "",
+              "    expect(res.status).toBe(200);",
+              "    expect(await countRows(harness, \"auth_session\")).toBe(0);",
+              "    expect(await countRows(harness, \"github_grant\")).toBe(1);",
+              "    const viaBearer = await app.request(\"/api/capabilities\", {",
+              "      headers: { Authorization: `Bearer ${plaintext}` },",
+              "    });",
+              "    expect(viaBearer.status).toBe(200);"
+            ]
+          }
+        ],
+        "gaps": []
+      }
+    ],
+    "check": {
+      "text": "Signing out everywhere should end all of the reviewer's own sessions and nobody else's.",
+      "outcomeId": "1"
+    },
+    "smaller": [
+      {
+        "title": "Page shortcuts pause inside dialogs",
+        "text": "Keys pressed inside a dialog no longer trigger Brief page shortcuts, which already paused inside menus.",
+        "passage": {
+          "side": "new",
+          "startId": 1302,
+          "endId": 1310,
+          "label": "Menu or dialog",
+          "kind": "code",
+          "ref": "8efab7a52c20c12aa927a105144327df88799fb9",
+          "path": "apps/web/src/utils/overlay-target.ts",
+          "hunk": 37,
+          "startLine": 9,
+          "endLine": 17,
+          "lines": [
+            "const MENU_OR_DIALOG_SELECTOR = '[role=\"menu\"], [role=\"dialog\"]';",
+            "",
+            "/** A key pressed inside an open menu or dialog; an expanded disclosure button keeps the page's keys. */",
+            "export function isInsideMenuOrDialog(target: EventTarget | null): boolean {",
+            "  return (",
+            "    target instanceof Element &&",
+            "    target.closest(MENU_OR_DIALOG_SELECTOR) !== null",
+            "  );",
+            "}"
+          ]
+        }
+      }
+    ],
+    "shortened": [
+      "apps/api/product-operations.manifest.json",
+      "apps/cli/src/generated-catalog-fingerprint.ts"
+    ]
+  }
+}

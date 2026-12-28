@@ -153,7 +153,7 @@ it("shows only the mode while explanations are off", async () => {
   expect(await form.findByText("acme/api")).toBeDefined();
   expect(
     form.getByText(
-      "Each explanation uses one run from the daily cap, or two when the first answer leaves out what the title names.",
+      "Each explanation uses one run from the daily cap, or two when the first answer leaves out what the title names. A very large pull request is explained in parts and uses a run for each part, plus one, and one more for each call made again.",
     ),
   ).toBeDefined();
 });

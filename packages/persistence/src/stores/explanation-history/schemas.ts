@@ -1,4 +1,7 @@
-import { EXPLANATION_LIMITS } from "brief-core/explanation-answer";
+import {
+  EXPLANATION_LIMITS,
+  SPLIT_EXPLANATION_LIMITS,
+} from "brief-core/explanation-answer";
 import { isStoredMediaKey } from "brief-core/types";
 import { DiffSides, PassageKinds } from "types";
 import {
@@ -64,11 +67,6 @@ const Rows = z
   .min(1)
   .max(EXPLANATION_LIMITS.ROWS);
 const Case = z.strictObject({ label: Text, before: Text, after: Text });
-const State = z.strictObject({
-  label: Text,
-  rows: Rows,
-  note: Text.exactOptional(),
-});
 const Step = z.strictObject({
   label: Text,
   detail: Text.exactOptional(),
@@ -96,11 +94,6 @@ const Visual = z.discriminatedUnion("kind", [
     kind: z.literal(ExplanationVisualKinds.RESULTS),
     caption: Text,
     rows: Rows,
-  }),
-  z.strictObject({
-    kind: z.literal(ExplanationVisualKinds.STATES),
-    caption: Text,
-    states: z.array(State).min(MIN_CHOICES).max(EXPLANATION_LIMITS.STATES),
   }),
   z.strictObject({
     kind: z.literal(ExplanationVisualKinds.STEPS),
@@ -152,8 +145,58 @@ const Outcome = z.strictObject({
   first: Passage,
   related: z.array(Passage),
   gaps: z.array(z.string()),
+  section: Line.exactOptional(),
 });
-const Smaller = z.strictObject({ title: Text, text: Text, passage: Passage });
+const Smaller = z.strictObject({
+  title: Text,
+  text: Text,
+  passage: Passage,
+  section: Line.exactOptional(),
+});
+const Section = z.strictObject({ title: Text, text: Text });
+const Answer = z
+  .strictObject({
+    headline: Text,
+    summary: z.string().max(MAX_TEXT_LENGTH),
+    type: z.enum(ExplanationChangeTypes).exactOptional(),
+    area: Text.exactOptional(),
+    why: Text.exactOptional(),
+    check: z
+      .strictObject({ text: Text, outcomeId: NonEmpty.exactOptional() })
+      .exactOptional(),
+    terms: z
+      .array(z.strictObject({ term: Text, meaning: Text }))
+      .min(1)
+      .max(EXPLANATION_LIMITS.TERMS)
+      .exactOptional(),
+    flow: Flow.exactOptional(),
+    outcomes: z.array(Outcome).min(1),
+    smaller: z.array(Smaller).min(1).exactOptional(),
+    sections: z
+      .array(Section)
+      .min(1)
+      .max(SPLIT_EXPLANATION_LIMITS.SECTIONS)
+      .exactOptional(),
+    unexplained: z.array(Text).min(1).exactOptional(),
+    omitted: z.int().positive().exactOptional(),
+    shortened: z.array(NonEmpty).min(1).exactOptional(),
+  })
+  .refine(({ outcomes, smaller = [], sections = [] }) => {
+    const parts = sections.length ? SPLIT_EXPLANATION_LIMITS.PARTS : 1;
+    const changes = [...outcomes, ...smaller];
+    const placed = changes.every(({ section }) => {
+      if (!sections.length) {
+        return section === undefined;
+      }
+      const hasSection = section !== undefined && section <= sections.length;
+      return hasSection;
+    });
+    const fitsOutcomes = outcomes.length <= EXPLANATION_LIMITS.OUTCOMES * parts;
+    const fitsSmaller =
+      smaller.length <= EXPLANATION_LIMITS.SMALLER_CHANGES * parts;
+    const valid = placed && fitsOutcomes && fitsSmaller;
+    return valid;
+  });
 const Source = z.strictObject({
   kind: z.enum(ObservationKinds),
   reference: NonEmpty,
@@ -172,30 +215,7 @@ export const StoredResultSchema = z.strictObject({
   model: NonEmpty,
   effort: NonEmpty,
   sources: z.array(Source).min(1).max(100),
-  answer: z.strictObject({
-    headline: Text,
-    summary: z.string().max(MAX_TEXT_LENGTH),
-    type: z.enum(ExplanationChangeTypes).exactOptional(),
-    area: Text.exactOptional(),
-    why: Text.exactOptional(),
-    check: z
-      .strictObject({ text: Text, outcomeId: NonEmpty.exactOptional() })
-      .exactOptional(),
-    terms: z
-      .array(z.strictObject({ term: Text, meaning: Text }))
-      .min(1)
-      .max(EXPLANATION_LIMITS.TERMS)
-      .exactOptional(),
-    flow: Flow.exactOptional(),
-    outcomes: z.array(Outcome).min(1).max(EXPLANATION_LIMITS.OUTCOMES),
-    smaller: z
-      .array(Smaller)
-      .min(1)
-      .max(EXPLANATION_LIMITS.SMALLER_CHANGES)
-      .exactOptional(),
-    omitted: z.int().positive().exactOptional(),
-    shortened: z.array(NonEmpty).min(1).exactOptional(),
-  }),
+  answer: Answer,
 });
 export type StoredExplanationResult = z.infer<typeof StoredResultSchema> & {
   readonly id: string;

@@ -34,6 +34,7 @@ export {
   GeneratorErrorKinds,
   type ConfigError,
   type ConfigErrorReason,
+  type ConfigRefusal,
   type GeneratorErrorKind,
 } from "./contract/errors";
 

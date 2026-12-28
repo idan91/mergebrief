@@ -1,55 +1,39 @@
 {
-  "baselineIndex": 1,
+  "baselineSha": "08c02942b5a0d2d3e4241b964737e242be26ba1c",
+  "headSha": "8efab7a52c20c12aa927a105144327df88799fb9",
   "baselineLabel": "previous-brief",
-  "baselineSha": "0068da4bcb03d4bf282dc8cdaddf85f874879ef7",
-  "headSha": "633b0895406e1bfa2356f50638384b9d51819d2a",
+  "baselineIndex": 1,
   "files": [
     {
-      "file": "apps/api/src/routes/auth/sessions/handler.ts",
-      "addedRanges": [],
-      "removedRanges": [
-        {
-          "start": 24,
-          "end": 24
-        }
-      ]
-    },
-    {
-      "file": "apps/api/test/sessions.test.ts",
+      "file": "apps/web/src/components/Menu/MenuRow/MenuRow.tsx",
       "addedRanges": [
         {
-          "start": 118,
-          "end": 118
-        },
-        {
-          "start": 126,
-          "end": 126
-        },
-        {
-          "start": 141,
-          "end": 141
-        },
-        {
-          "start": 210,
-          "end": 210
+          "start": 42,
+          "end": 42
         }
       ],
       "removedRanges": [
         {
-          "start": 118,
-          "end": 118
+          "start": 21,
+          "end": 22
         },
         {
-          "start": 126,
-          "end": 126
+          "start": 35,
+          "end": 35
         },
         {
-          "start": 141,
-          "end": 141
-        },
+          "start": 45,
+          "end": 45
+        }
+      ]
+    },
+    {
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.module.scss",
+      "addedRanges": [],
+      "removedRanges": [
         {
-          "start": 210,
-          "end": 210
+          "start": 59,
+          "end": 66
         }
       ]
     },
@@ -65,12 +49,64 @@
           "end": 104
         },
         {
-          "start": 120,
-          "end": 120
+          "start": 200,
+          "end": 221
         },
         {
-          "start": 221,
+          "start": 227,
+          "end": 227
+        },
+        {
+          "start": 229,
+          "end": 229
+        },
+        {
+          "start": 239,
+          "end": 239
+        },
+        {
+          "start": 247,
+          "end": 247
+        },
+        {
+          "start": 249,
+          "end": 249
+        },
+        {
+          "start": 259,
+          "end": 259
+        },
+        {
+          "start": 265,
           "end": 265
+        },
+        {
+          "start": 267,
+          "end": 267
+        },
+        {
+          "start": 271,
+          "end": 279
+        },
+        {
+          "start": 282,
+          "end": 288
+        },
+        {
+          "start": 293,
+          "end": 293
+        },
+        {
+          "start": 295,
+          "end": 295
+        },
+        {
+          "start": 298,
+          "end": 316
+        },
+        {
+          "start": 320,
+          "end": 322
         }
       ],
       "removedRanges": [
@@ -81,6 +117,58 @@
         {
           "start": 104,
           "end": 104
+        },
+        {
+          "start": 120,
+          "end": 120
+        },
+        {
+          "start": 201,
+          "end": 201
+        },
+        {
+          "start": 208,
+          "end": 211
+        },
+        {
+          "start": 221,
+          "end": 221
+        },
+        {
+          "start": 230,
+          "end": 235
+        },
+        {
+          "start": 245,
+          "end": 245
+        },
+        {
+          "start": 252,
+          "end": 257
+        },
+        {
+          "start": 261,
+          "end": 263
+        },
+        {
+          "start": 266,
+          "end": 267
+        },
+        {
+          "start": 273,
+          "end": 273
+        },
+        {
+          "start": 276,
+          "end": 276
+        },
+        {
+          "start": 279,
+          "end": 282
+        },
+        {
+          "start": 284,
+          "end": 287
         }
       ]
     },
@@ -88,62 +176,274 @@
       "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
       "addedRanges": [
         {
-          "start": 23,
-          "end": 24
+          "start": 10,
+          "end": 10
         },
         {
-          "start": 144,
-          "end": 164
+          "start": 24,
+          "end": 27
+        },
+        {
+          "start": 66,
+          "end": 71
+        },
+        {
+          "start": 73,
+          "end": 86
+        },
+        {
+          "start": 88,
+          "end": 124
+        },
+        {
+          "start": 129,
+          "end": 129
+        },
+        {
+          "start": 133,
+          "end": 133
+        },
+        {
+          "start": 135,
+          "end": 135
+        },
+        {
+          "start": 137,
+          "end": 143
         }
       ],
       "removedRanges": [
         {
           "start": 23,
-          "end": 23
+          "end": 26
+        },
+        {
+          "start": 65,
+          "end": 84
+        },
+        {
+          "start": 86,
+          "end": 92
+        },
+        {
+          "start": 94,
+          "end": 109
+        },
+        {
+          "start": 114,
+          "end": 114
+        },
+        {
+          "start": 118,
+          "end": 118
+        },
+        {
+          "start": 120,
+          "end": 120
+        },
+        {
+          "start": 122,
+          "end": 165
         }
       ]
+    },
+    {
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.module.scss",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 7
+        }
+      ],
+      "removedRanges": []
+    },
+    {
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.test.tsx",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 86
+        }
+      ],
+      "removedRanges": []
+    },
+    {
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.tsx",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 84
+        }
+      ],
+      "removedRanges": []
     },
     {
       "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
       "addedRanges": [
         {
-          "start": 16,
-          "end": 16
+          "start": 13,
+          "end": 19
         },
         {
-          "start": 34,
+          "start": 50,
           "end": 61
         },
         {
-          "start": 67,
+          "start": 63,
+          "end": 64
+        },
+        {
+          "start": 66,
+          "end": 67
+        },
+        {
+          "start": 73,
+          "end": 73
+        },
+        {
+          "start": 79,
+          "end": 79
+        },
+        {
+          "start": 87,
+          "end": 92
+        },
+        {
+          "start": 95,
+          "end": 96
+        },
+        {
+          "start": 106,
+          "end": 106
+        },
+        {
+          "start": 109,
+          "end": 110
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 13,
+          "end": 13
+        },
+        {
+          "start": 44,
+          "end": 44
+        },
+        {
+          "start": 46,
+          "end": 48
+        },
+        {
+          "start": 50,
+          "end": 52
+        },
+        {
+          "start": 58,
+          "end": 59
+        },
+        {
+          "start": 65,
           "end": 68
         },
         {
           "start": 76,
+          "end": 77
+        },
+        {
+          "start": 80,
           "end": 85
         },
         {
-          "start": 97,
+          "start": 95,
           "end": 98
         },
         {
           "start": 102,
           "end": 102
         }
+      ]
+    },
+    {
+      "file": "apps/web/src/features/account/types.ts",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 2
+        },
+        {
+          "start": 19,
+          "end": 32
+        }
+      ],
+      "removedRanges": []
+    },
+    {
+      "file": "apps/web/src/features/brief/hooks/useKeyboardShortcuts.hook.test.tsx",
+      "addedRanges": [
+        {
+          "start": 54,
+          "end": 95
+        }
+      ],
+      "removedRanges": []
+    },
+    {
+      "file": "apps/web/src/features/brief/hooks/useKeyboardShortcuts.ts",
+      "addedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        },
+        {
+          "start": 131,
+          "end": 132
+        },
+        {
+          "start": 143,
+          "end": 143
+        }
       ],
       "removedRanges": [
         {
-          "start": 45,
-          "end": 55
+          "start": 129,
+          "end": 133
+        },
+        {
+          "start": 135,
+          "end": 136
+        },
+        {
+          "start": 147,
+          "end": 147
         }
       ]
     },
     {
-      "file": "docs/api-changelog.md",
+      "file": "apps/web/src/utils/overlay-target.test.ts",
       "addedRanges": [
         {
-          "start": 32,
-          "end": 36
+          "start": 4,
+          "end": 4
+        },
+        {
+          "start": 19,
+          "end": 32
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        }
+      ]
+    },
+    {
+      "file": "apps/web/src/utils/overlay-target.ts",
+      "addedRanges": [
+        {
+          "start": 8,
+          "end": 17
         }
       ],
       "removedRanges": []
@@ -152,11 +452,16 @@
       "file": "packages/i18n/locales/en.json",
       "addedRanges": [
         {
-          "start": 1061,
-          "end": 1062
+          "start": 1065,
+          "end": 1073
         }
       ],
-      "removedRanges": []
+      "removedRanges": [
+        {
+          "start": 1063,
+          "end": 1065
+        }
+      ]
     }
   ]
 }

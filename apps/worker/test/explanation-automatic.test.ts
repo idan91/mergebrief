@@ -1,4 +1,7 @@
-import { ExplanationModes } from "brief-core/explanation-policy";
+import {
+  EXPLANATION_TIMEOUT_MS,
+  ExplanationModes,
+} from "brief-core/explanation-policy";
 import { createTenantRepository, readExplanationJob } from "persistence";
 import { readTestPostgresUrl, setTestDailyCap } from "persistence/testing";
 import { DailyCaps, type DailyCap } from "types/instance-settings";
@@ -193,7 +196,9 @@ it.skipIf(!url)(
   async () => {
     const journey = await openJourney(url);
     await journey.setMode(ExplanationModes.AUTOMATIC);
-    const [line] = await journey.explainNow();
+    const { lines, extendTo } = await journey.explainNow();
+    const [line] = lines;
+    expect(extendTo.mock.calls).toEqual([[EXPLANATION_TIMEOUT_MS]]);
     expect(await journey.readAnswers()).toHaveLength(1);
     expect(await journey.countCharges()).toBe(1);
     expect(await journey.drain()).toEqual([]);

@@ -1,11 +1,14 @@
 import { anthropic } from "./helpers";
 import { expect, it, vi } from "vitest";
-import { checkExplanationInput } from "../../src/explanation";
+import {
+  checkExplanationInput,
+  ExplanationInputChecks,
+} from "../../src/explanation";
 import { renderExplanationBody } from "../../src/explanation/body";
 
 const request = {
   packet: "Whole comparison\n1 +é\n",
-  inputTokens: 200,
+  maxInputTokens: 200,
   maxOutputTokens: 900,
   timeoutMs: 1000,
 };
@@ -27,7 +30,7 @@ it("counts the exact text without generating or following redirects", async () =
     .fn<typeof globalThis.fetch>()
     .mockResolvedValue(countResponse(200));
   expect(await checkExplanationInput(request, { connection, fetch })).toBe(
-    true,
+    ExplanationInputChecks.FITS,
   );
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
     "https://api.openai.com/v1/responses/input_tokens",
@@ -53,8 +56,17 @@ it("counts the exact text without generating or following redirects", async () =
   expect(JSON.parse(wire)).toMatchObject(count);
 });
 
+it("tells a request over the limit from one that was not counted", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(countResponse(201));
+  expect(await checkExplanationInput(request, { connection, fetch })).toBe(
+    ExplanationInputChecks.TOO_LARGE,
+  );
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
 it.each([
-  countResponse(201),
   countResponse(0),
   Response.json({ input_tokens: 1 }),
   new Response(" ".repeat(5000)),
@@ -63,7 +75,7 @@ it.each([
 ])("refuses an unsafe count without retrying", async (response) => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response);
   expect(await checkExplanationInput(request, { connection, fetch })).toBe(
-    false,
+    ExplanationInputChecks.UNCOUNTED,
   );
   expect(fetch).toHaveBeenCalledOnce();
 });
@@ -73,7 +85,7 @@ it("refuses other hosts before forwarding the packet", async () => {
   const other = { ...connection, host: "https://other.invalid" };
   expect(
     await checkExplanationInput(request, { connection: other, fetch }),
-  ).toBe(false);
+  ).toBe(ExplanationInputChecks.UNCOUNTED);
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -85,21 +97,21 @@ it("bounds a stalled count even when the transport ignores cancellation", async 
     { ...request, timeoutMs: 10 },
     { connection, fetch },
   );
-  expect(await pending).toBe(false);
+  expect(await pending).toBe(ExplanationInputChecks.UNCOUNTED);
   expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
 }, 500);
 
 it("counts the entire Anthropic message on the pinned host", async () => {
   const fetch = vi
     .fn<typeof globalThis.fetch>()
-    .mockResolvedValue(Response.json({ input_tokens: request.inputTokens }));
+    .mockResolvedValue(Response.json({ input_tokens: request.maxInputTokens }));
   const deps = {
     connection: { ...connection, host: "https://api.anthropic.com" },
     fetch,
   };
   expect(
     await checkExplanationInput({ ...request, route: anthropic }, deps),
-  ).toBe(true);
+  ).toBe(ExplanationInputChecks.FITS);
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
     "https://api.anthropic.com/v1/messages/count_tokens",
     {
@@ -127,13 +139,19 @@ it("counts the entire Anthropic message on the pinned host", async () => {
 });
 
 it.each([
-  { input_tokens: request.inputTokens + 1 },
-  { input_tokens: 0 },
-  { input_tokens: 1.5 },
-  { input_tokens: 1, error: { message: "private" } },
+  [
+    { input_tokens: request.maxInputTokens + 1 },
+    ExplanationInputChecks.TOO_LARGE,
+  ],
+  [{ input_tokens: 0 }, ExplanationInputChecks.UNCOUNTED],
+  [{ input_tokens: 1.5 }, ExplanationInputChecks.UNCOUNTED],
+  [
+    { input_tokens: 1, error: { message: "private" } },
+    ExplanationInputChecks.UNCOUNTED,
+  ],
 ])(
   "rejects unsafe Anthropic input counts without retrying %#",
-  async (body) => {
+  async (body, check) => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValue(Response.json(body));
@@ -143,7 +161,7 @@ it.each([
     };
     expect(
       await checkExplanationInput({ ...request, route: anthropic }, deps),
-    ).toBe(false);
+    ).toBe(check);
     expect(fetch).toHaveBeenCalledOnce();
   },
 );
