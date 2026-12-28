@@ -57,8 +57,8 @@ function listShownTitleChanges(
   });
 }
 
-export function numberRows(rows: readonly string[], firstId: number): string {
-  return rows.map((line, index) => `${firstId + index} ${line}\n`).join("");
+function numberRows(rows: readonly string[]): string {
+  return rows.map((line, index) => `${index + 1} ${line}\n`).join("");
 }
 
 /** With only the groups a request has room for. */
@@ -91,7 +91,7 @@ export function renderPacket(
     input.guides,
   );
   const opening = note ? `${input.prompt}\n${note}` : input.prompt;
-  const packet = `${opening}\n${request}\n\n${numberRows(rows, 1)}`;
+  const packet = `${opening}\n${request}\n\n${numberRows(rows)}`;
   const inputTokens = measureInput(packet, meter);
   if (inputTokens === undefined) {
     return { ok: false, error: PacketFailures.UNMEASURABLE };

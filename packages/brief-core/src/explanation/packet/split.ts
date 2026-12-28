@@ -1,3 +1,4 @@
+import { EXPLANATION_BYTES_PER_TOKEN } from "generators/explanation-body";
 import type { Result } from "types/utils";
 import { SPLIT_EXPLANATION_LIMITS } from "../answer";
 import {
@@ -9,14 +10,9 @@ import {
   type ShortenedDiff,
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
-import { measureEntry } from "./measure-lists";
+import { measureLists } from "./measure-lists";
 import { planParts, type PlannedPart } from "./plan-parts";
-import {
-  describeCoverage,
-  measureInput,
-  PART_NOTE,
-  renderPacket,
-} from "./render";
+import { describeCoverage, PART_NOTE, renderPacket } from "./render";
 import { listPictures, renderRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
 import {
@@ -31,8 +27,14 @@ import {
 } from "./types";
 
 const { PARTS } = SPLIT_EXPLANATION_LIMITS;
-/** A token is counted for every two bytes, and a character is at least one. */
-const CHARS_PER_TOKEN = 2;
+
+function measureWire(text: string, meter: ExplanationInputMeter): number {
+  try {
+    return meter.measureBytes?.(text) ?? meter.measurePacket(text) ?? Infinity;
+  } catch {
+    return Infinity;
+  }
+}
 
 /** The room for rows and lists once everything a part repeats is in. */
 function readCapacity(
@@ -46,8 +48,10 @@ function readCapacity(
     input.guides,
   );
   const repeated = `${input.prompt}\n${PART_NOTE}\n${request}\n\n`;
-  const tokens = measureInput(repeated, meter);
-  return tokens === undefined ? undefined : maxTokens - tokens;
+  const scale = meter.measureBytes ? EXPLANATION_BYTES_PER_TOKEN : 1;
+  const available = (maxTokens - meter.framingTokens) * scale;
+  const bytes = measureWire(repeated, meter);
+  return Number.isSafeInteger(bytes) ? available - bytes : undefined;
 }
 
 interface ReadPart {
@@ -87,7 +91,9 @@ function fitsOnePacket(
   const patches = planned.files.flatMap((file) => file.patches);
   const chars = patches.reduce((sum, { text }) => sum + text.length, 0);
   const part =
-    chars <= maxTokens * CHARS_PER_TOKEN ? readPart(planned) : undefined;
+    chars <= maxTokens * EXPLANATION_BYTES_PER_TOKEN
+      ? readPart(planned)
+      : undefined;
   if (!part) {
     return false;
   }
@@ -105,13 +111,14 @@ async function planPackets(
 ): Promise<Result<readonly PlannedPart<ShownFile>[], PacketFailure>> {
   const { groups = [] } = input;
   const { meter, capacity } = room;
-  const groupTokens = groups.map((group) =>
-    measureEntry({ groups: [group] }, meter),
-  );
+  const empty = measureWire("", meter);
+  const measure = (text: string) => measureWire(text, meter) - empty;
+  const lists = measureLists(groups, measure);
+  const limits = { capacity, most: PARTS, lists };
   const files = await readFiles(shown, {
-    ...room,
+    ...limits,
     groups,
-    groupTokens,
+    measure,
     fitsAlone: (file, own) =>
       fitsOnePacket(input, { files: [file], groups: own }, room),
   });
@@ -121,7 +128,7 @@ async function planPackets(
   const whole = { files: files.value, groups };
   const value = fitsOnePacket(input, whole, room)
     ? [whole]
-    : planParts(whole.files, groups, { capacity, most: PARTS, groupTokens });
+    : planParts(whole.files, groups, limits);
   return { ok: true, value };
 }
 
@@ -134,7 +141,7 @@ async function readParts(
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }
   const shown = shortenDiff(input);
-  const maxChars = maxTokens * CHARS_PER_TOKEN * PARTS;
+  const maxChars = maxTokens * EXPLANATION_BYTES_PER_TOKEN * PARTS;
   const fitsChars = shown.diff.length <= maxChars;
   const fitsParts =
     fitsChars && fitsRowLimits(shown.diff, MAX_PATCH_ROWS * PARTS);

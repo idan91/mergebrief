@@ -2,7 +2,7 @@ import { isSubscriptionProvider } from "../policy/subscription";
 import { Providers, type Provider } from "types/generator-config";
 import type { ExplanationPolicyRoute } from "../policy/types";
 import {
-  estimateExplanationTokens,
+  countExplanationTokens,
   matchesExplanationOrigin,
   acceptsExplanationRouting,
   type ExplanationRoute,
@@ -61,15 +61,20 @@ export function createWireMeter(
   route: Pick<ExplanationInputMeter, "enforcesInputLimit" | "framingTokens">,
   selection?: ExplanationRoute,
 ): ExplanationInputMeter {
+  function measureBytes(packet: string) {
+    const local = selection && isSubscriptionProvider(selection.provider);
+    const wire = local
+      ? packet
+      : renderExplanationBody(packet, maxOutputTokens, selection);
+    return new TextEncoder().encode(wire).byteLength;
+  }
+
   return {
+    measureBytes,
     enforcesInputLimit: route.enforcesInputLimit,
     framingTokens: route.framingTokens,
     measurePacket(packet) {
-      if (selection && isSubscriptionProvider(selection.provider)) {
-        return estimateExplanationTokens(packet);
-      }
-      const wire = renderExplanationBody(packet, maxOutputTokens, selection);
-      return estimateExplanationTokens(wire);
+      return countExplanationTokens(measureBytes(packet));
     },
   };
 }

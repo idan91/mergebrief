@@ -81,6 +81,8 @@ export interface ExplanationInputMeter {
   readonly enforcesInputLimit: boolean;
   /** Every input token outside the packet, including provider instructions. */
   readonly framingTokens: number;
+  /** The wire size before rounding. A meter without it already counts single bytes. */
+  measureBytes?(packet: string): number;
   measurePacket(packet: string): number | undefined;
 }
 

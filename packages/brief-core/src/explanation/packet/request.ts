@@ -110,7 +110,7 @@ function cleanGroupTitle(title: string): string {
 }
 
 /** A reply names a group by its number here, from one. */
-function describeGroups(groups: readonly RequestGroup[]) {
+export function describeGroups(groups: readonly RequestGroup[]) {
   return limitGroups(groups).map(({ title, summary }, index) => ({
     number: index + 1,
     title: cleanGroupTitle(title),
@@ -118,7 +118,7 @@ function describeGroups(groups: readonly RequestGroup[]) {
   }));
 }
 
-function describeShortened(files: readonly ShortenedPatch[]) {
+export function describeShortened(files: readonly ShortenedPatch[]) {
   return files
     .slice(0, REQUEST_LIMITS.SHORTENED_FILES)
     .map(({ path, added, removed }) => ({
@@ -203,6 +203,8 @@ function describeTerms(guides: readonly string[], text: string) {
   }));
 }
 
+export const REQUEST_LISTS = { GROUPS: "Changes", FILES: "Shortened" } as const;
+
 interface RenderedRequest extends ExplanationRequestText {
   readonly shortened?: readonly ShortenedPatch[] | undefined;
 }
@@ -250,10 +252,10 @@ export function renderRequest(
     values.push(["Terms", terms]);
   }
   if (groups.length) {
-    values.push(["Changes", describeGroups(groups)]);
+    values.push([REQUEST_LISTS.GROUPS, describeGroups(groups)]);
   }
   if (shortened.length) {
-    values.push(["Shortened", describeShortened(shortened)]);
+    values.push([REQUEST_LISTS.FILES, describeShortened(shortened)]);
   }
 
   const lines = values.map(

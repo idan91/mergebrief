@@ -1,17 +1,20 @@
 import { groupBy } from "./group-by";
-import { keepLargest } from "./measure-lists";
+import { countExtraDigits, type PacketListSizes } from "./measure-lists";
+import { REQUEST_LIMITS } from "./request";
 import type { RequestGroup } from "./types";
 
 /** A reply has room for eleven changes, main and smaller, so a part never lists more groups than it can explain. */
 const MAX_PART_GROUPS = 10;
+const FIRST_DIGIT_AND_SPACE = 2;
 
 /** Every patch of one path. */
 export interface PacketPartFile {
   readonly path: string;
   /** What its rows add to a part. */
-  readonly tokens: number;
+  readonly bytes: number;
+  readonly rows: number;
   /** What naming it adds when it is shown without its rows. */
-  readonly named: number;
+  readonly named: readonly number[];
 }
 
 export interface PlannedPart<File extends PacketPartFile> {
@@ -22,6 +25,7 @@ export interface PlannedPart<File extends PacketPartFile> {
 
 interface GroupedFile<File extends PacketPartFile> {
   readonly file: File;
+  readonly order: number;
   /** The places of the groups the file brings into its part. */
   readonly groups: readonly number[];
 }
@@ -56,60 +60,96 @@ function groupFiles<File extends PacketPartFile>(
     file,
     groups: brought.get(file.path) ?? [],
   }));
-  return grouped.toSorted(
+  const sorted = grouped.toSorted(
     ({ groups: [first = groups.length] }, { groups: [next = groups.length] }) =>
       first - next,
   );
+  return sorted.map((entry, order) => ({ ...entry, order }));
 }
 
 /** What one part holds, and how many parts there may be. */
 interface PartRoom {
   readonly capacity: number;
   readonly most: number;
-  /** What naming each group adds to a part, in the order of the groups. */
-  readonly groupTokens: readonly number[];
+  readonly lists: PacketListSizes;
 }
 
 /** What a part holds so far. */
 interface PartSize {
-  readonly tokens: number;
+  readonly bytes: number;
+  readonly rows: number;
   /** What the files it names without their rows add, for as many as it lists. */
-  readonly named: readonly number[];
+  readonly named: readonly { order: number; bytes: number }[];
   readonly places: ReadonlySet<number>;
 }
 
-const EMPTY_PART: PartSize = { tokens: 0, named: [], places: new Set() };
+const EMPTY_PART: PartSize = {
+  bytes: 0,
+  rows: 0,
+  named: [],
+  places: new Set(),
+};
 
 interface OpenPart<File extends PacketPartFile> {
   readonly entries: GroupedFile<File>[];
   size: PartSize;
 }
 
-function sum(sizes: readonly number[]): number {
-  return sizes.reduce((total, size) => total + size, 0);
-}
-
 function growPart<File extends PacketPartFile>(
-  { tokens, named, places }: PartSize,
-  { file, groups }: GroupedFile<File>,
-  { groupTokens }: PartRoom,
+  { bytes, rows, named, places }: PartSize,
+  { file, groups, order }: GroupedFile<File>,
+  { lists }: PartRoom,
 ): PartSize {
   const added = groups.filter((place) => !places.has(place));
-  const listed = sum(added.map((place) => groupTokens[place] ?? 0));
+  const listed = added.reduce(
+    (sum, place) => sum + (lists.groups[place] ?? 0),
+    0,
+  );
+  const cuts = file.named.map((size) => ({ order, bytes: size }));
+
+  // Gap filling visits files by size. The request lists the first cuts in reading order.
+  const shown = cuts.length
+    ? [...named, ...cuts]
+        .toSorted((first, next) => first.order - next.order)
+        .slice(0, REQUEST_LIMITS.SHORTENED_FILES)
+    : named;
   return {
-    tokens: tokens + file.tokens + listed,
-    named: file.named ? keepLargest([...named, file.named]) : named,
+    bytes: bytes + file.bytes + listed,
+    rows: rows + file.rows,
+    named: shown,
     places: added.length ? new Set([...places, ...added]) : places,
   };
 }
 
-function fitsPart(
-  { tokens, named, places }: PartSize,
-  { capacity }: PartRoom,
-): boolean {
-  const total = tokens + sum(named);
-  const fits = total <= capacity && places.size <= MAX_PART_GROUPS;
+function measurePart(
+  { bytes, rows, named, places }: PartSize,
+  { lists }: PartRoom,
+): number {
+  const extraDigits = countExtraDigits(places.size);
+  const groups = places.size ? lists.groupLabel + extraDigits : 0;
+  const files = named.length
+    ? named.reduce((sum, entry) => sum + entry.bytes, lists.fileLabel)
+    : 0;
+  const numbered = rows * FIRST_DIGIT_AND_SPACE + countExtraDigits(rows);
+  const total = bytes + numbered + groups + files;
+  return total;
+}
+
+function fitsPart(size: PartSize, room: PartRoom): boolean {
+  const fits =
+    size.places.size <= MAX_PART_GROUPS &&
+    measurePart(size, room) <= room.capacity;
   return fits;
+}
+
+export function fitsFile(
+  file: PacketPartFile,
+  groups: readonly number[],
+  room: PartRoom,
+): boolean {
+  const size = growPart(EMPTY_PART, { file, groups, order: 0 }, room);
+  const bytes = measurePart(size, room);
+  return bytes <= room.capacity;
 }
 
 /** One part after another in reading order. A group stays whole when a part can hold it, and is cut between files when none can. */
@@ -154,7 +194,7 @@ function fillGaps<File extends PacketPartFile>(
   const open: OpenPart<File>[] = [];
   const homes = new Map<GroupedFile<File>, OpenPart<File>>();
   const largestFirst = grouped.toSorted(
-    (first, next) => next.file.tokens - first.file.tokens,
+    (first, next) => next.file.bytes - first.file.bytes,
   );
   for (const entry of largestFirst) {
     let home = open.find(({ size }) => {

@@ -8,10 +8,12 @@ import { indexPacket } from "../../../src/explanation/evidence/packet";
 import {
   buildExplanationPacket,
   buildExplanationPackets,
+  createWireMeter,
   PacketFailures,
   type ExplanationInputMeter,
   type ExplanationPacketInput,
 } from "../../../src/explanation/packet";
+import { PART_NOTE } from "../../../src/explanation/packet/render";
 import { planParts } from "../../../src/explanation/packet/plan-parts";
 import { redactDiffSecrets } from "../../../src/generation/redaction";
 
@@ -342,6 +344,63 @@ describe("buildExplanationPackets", () => {
     expect(built).toEqual({ ok: false, error: PacketFailures.TOO_LARGE });
   });
 
+  it.each([false, true])(
+    "masks a secret in a cut path when generated is %s",
+    async (generated) => {
+      const token = `ghp_${"Ab1".repeat(12)}`;
+      const path = `${token}.ts`;
+      const added = 900;
+      const shortened = generated ? [{ path, added, removed: 0 }] : [];
+      const files = [writeFile(path, added), writeFile("read.ts", 1)];
+      const { packets } = await buildPackets(makeInput(files, { shortened }));
+      const [packet] = packets;
+      expect(packet?.shortened).toHaveLength(1);
+      expect(packet?.shortened[0]).not.toContain(token);
+      expect(packet?.packet).not.toContain(token);
+    },
+  );
+
+  it.each([3, SPLIT_EXPLANATION_LIMITS.PARTS + 1])(
+    "packs %i files to the exact last token of each pair",
+    async (count) => {
+      const wire = createWireMeter(1_000, {
+        framingTokens: 17,
+        enforcesInputLimit: true,
+      });
+      const paths = Array.from(
+        { length: count },
+        (_, index) => `${String(index).padStart(2, "0")}.ts`,
+      );
+      const files = paths.map((path) => writeFile(path, 120, 'é"'.repeat(30)));
+      const groups = paths.map((path) => ({
+        title: path,
+        summary: "text",
+        files: [path],
+      }));
+      const pair = makeInput(files.slice(0, 2), { groups: groups.slice(0, 2) });
+      const built = buildExplanationPacket(
+        pair,
+        EXPLANATION_PROMPT_SHA256,
+        wire,
+      );
+      expect.assert(built.ok);
+      const noted = built.value.packet.replace(
+        EXPLANATION_PROMPT,
+        () => `${EXPLANATION_PROMPT}\n${PART_NOTE}`,
+      );
+      const limit = wire.measurePacket(noted)! + wire.framingTokens;
+      const result = await buildExplanationPackets(
+        makeInput(files, { groups }),
+        EXPLANATION_PROMPT_SHA256,
+        wire,
+        limit,
+      );
+      expect.assert(result.ok, result.ok ? "" : result.error);
+      expect(result.value.packets).toHaveLength(Math.ceil(count / 2));
+      expect(result.value.packets[0]?.inputTokens).toBe(limit);
+    },
+  );
+
   it("fills each part when its lists are short", async () => {
     const { PARTS } = SPLIT_EXPLANATION_LIMITS;
     const files = Array.from({ length: PARTS + 1 }, (_, index) =>
@@ -398,16 +457,22 @@ describe("buildExplanationPackets", () => {
 });
 
 describe("planParts", () => {
-  const makeFiles = (count: number, tokens: number) =>
+  const makeFiles = (count: number, bytes: number) =>
     Array.from({ length: count }, (_, index) => ({
       path: `${index}`,
-      tokens,
-      named: 0,
+      bytes,
+      rows: 0,
+      named: [],
     }));
   const makeRoom = (capacity: number, most = 40) => ({
     capacity,
     most,
-    groupTokens: [],
+    lists: {
+      groups: [] as number[],
+      fileLabel: 0,
+      groupLabel: 0,
+      measureFiles: () => [],
+    },
   });
   const makeGroup = (title: string, files: string[]) => ({
     title,
@@ -428,10 +493,10 @@ describe("planParts", () => {
     "leaves room for what a part lists, with %i parts at most",
     (most) => {
       const groups = [makeGroup("A", ["0"]), makeGroup("B", ["1", "2"])];
-      const files = makeFiles(3, 3).map((file) => ({ ...file, named: 1 }));
-      const groupTokens = [2, 2];
+      const files = makeFiles(3, 3).map((file) => ({ ...file, named: [1] }));
+      const lists = { ...makeRoom(0).lists, groups: [2, 2] };
       const pack = (capacity: number) =>
-        planParts(files, groups, { capacity, most, groupTokens });
+        planParts(files, groups, { capacity, most, lists });
       expect(pack(16)).toHaveLength(1);
       expect(pack(15)).toHaveLength(2);
     },
@@ -444,10 +509,11 @@ describe("planParts", () => {
   });
 
   it("keeps reading order when it fills the gaps", () => {
-    const files = [3, 8, 7, 2, 9, 1].map((tokens, index) => ({
+    const files = [3, 8, 7, 2, 9, 1].map((bytes, index) => ({
       path: `${index}`,
-      tokens,
-      named: 0,
+      bytes,
+      rows: 0,
+      named: [],
     }));
     const parts = planParts(files, [], makeRoom(10, 3));
     expect(parts.map((part) => part.files.map(({ path }) => path))).toEqual([

@@ -138,7 +138,7 @@ export function readPatches({
     additions += added;
     deletions += removed;
     if (cut) {
-      shortened.push(cut);
+      shortened.push({ ...cut, path: paths.post });
     } else if (isQuotable(lines, paths)) {
       const firstId = rows.length + 1;
       for (const { patchLine, ...source } of patchRows) {
