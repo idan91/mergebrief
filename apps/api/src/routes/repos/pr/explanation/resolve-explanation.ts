@@ -57,7 +57,7 @@ export async function resolveExplanation(
   const { installed, policy } = resolved;
   const verifyMerge =
     policy &&
-    access.row.state === PrStates.MERGED &&
+    access.row.state !== PrStates.OPEN &&
     access.footing === AccessFootings.REVIEWER &&
     access.row.githubUnreachableAt === null &&
     access.row.baseSha === span.base;
@@ -82,5 +82,12 @@ export async function resolveExplanation(
     access.footing === AccessFootings.REVIEWER &&
     access.session.scope === AccessLevels.EXTERNAL_WRITE,
   );
-  return { ...resolved, current, verifiedRevision, canRequest, automatic };
+  return {
+    ...resolved,
+    row: row ?? access.row,
+    current,
+    verifiedRevision,
+    canRequest,
+    automatic,
+  };
 }

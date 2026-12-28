@@ -30,10 +30,16 @@ import {
   type SetSavedItemResponse,
 } from "contract";
 import { randomUUID } from "node:crypto";
-import { GitHubApiErrorCodes, type RepoReader } from "github";
+import {
+  createUserOctokit,
+  fetchPullRequest,
+  GitHubApiErrorCodes,
+  type RepoReader,
+} from "github";
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { expect, it, vi } from "vitest";
 import type { ExplanationServices } from "../../src/routes/repos/pr/explanation/types";
+import { LIVE_READ_WAIT_MS } from "../../src/routes/live-read/consts";
 import { createApp } from "../../src";
 import {
   KEY_REF,
@@ -554,11 +560,23 @@ async function openSavedMerge() {
 
 it("aborts a stalled merged read and retains a saved result", async () => {
   const { get, read, id, merged } = await openSavedMerge();
-  const pending = Promise.withResolvers<Awaited<ReturnType<typeof read>>>();
-  read.mockReturnValueOnce(pending.promise);
+  const pending = Promise.withResolvers<Response>();
+  const transport = vi.fn<typeof fetch>(() => pending.promise);
+  const octokit = createUserOctokit("fixture", {
+    fetch: transport,
+    throttle: false,
+  });
+  read.mockImplementationOnce((prNumber, signal) =>
+    fetchPullRequest(
+      octokit,
+      { owner: "octo", repo: "hello", prNumber },
+      signal,
+    ),
+  );
   const request = get();
   try {
     const answer = await request;
+    expect(transport).toHaveBeenCalledOnce();
     expect(read.mock.calls[0]?.[1]?.aborted).toBe(true);
     expect(await answer.json()).toMatchObject({
       state: "current",
@@ -566,7 +584,7 @@ it("aborts a stalled merged read and retains a saved result", async () => {
       canRequest: false,
     });
   } finally {
-    pending.resolve({ ok: true, value: merged });
+    pending.resolve(new Response(null, { status: 401 }));
     await request;
   }
   read.mockResolvedValueOnce({ ok: true, value: merged });
@@ -685,6 +703,154 @@ it("ignores a successful read started before a newer refusal", async () => {
     state: "historical",
     canRequest: false,
   });
+});
+
+it.each([
+  ["evidence", 401],
+  ["save", 401],
+  ["confirm", 401],
+  ["unavailable", 502],
+  ["misconfigured", 500],
+] as const)(
+  "honors slow renewal on merged %s",
+  async (operation, status) => {
+    const { get, post, fake, target, putSavedItem } = await openVerified({
+      state: PrStates.MERGED,
+    });
+    const id = await seedResult(harness, target);
+    const quoteId = await getEstimate(get);
+    await harness.raw(
+      "update pull_request set state='merged', closed_at=now()",
+    );
+    stubRefusedTokenRefresh();
+    const refuse = globalThis.fetch;
+    const delay = LIVE_READ_WAIT_MS + 100;
+    const refresh = vi.fn(async (input: string | URL | Request) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (operation === "unavailable") {
+        return new Response(null, { status: 502 });
+      }
+      if (operation === "misconfigured") {
+        return Response.json({ error: "incorrect_client_credentials" });
+      }
+      return refuse(input);
+    });
+    vi.stubGlobal("fetch", refresh);
+    fake.failOn("fetchPullRequest", FakeFailures.UNAUTHORIZED);
+
+    async function sendRequest() {
+      if (operation === "confirm") {
+        return post({ quoteId });
+      }
+      if (operation === "save") {
+        return putSavedItem(`${id}:1`);
+      }
+      return get(`/${id}/evidence`);
+    }
+    const response = await sendRequest();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).not.toHaveProperty("answer");
+    const sessions = await harness.raw("select id from auth_session");
+    expect(sessions).toHaveLength(status === 401 ? 0 : 1);
+    expect(
+      await harness.raw("select id from explanation_attempt"),
+    ).toHaveLength(1);
+  },
+  8000,
+);
+
+it.each([true, false])(
+  "repairs a missed merge on a closed row with installation %s",
+  async (installed) => {
+    const { get, post } = await openVerified({
+      state: PrStates.MERGED,
+      installed,
+    });
+    await harness.raw(
+      "update pull_request set state='closed', closed_at=now(), github_head_sha=null",
+    );
+    expect(await (await get()).json()).toMatchObject({ canRequest: true });
+    const quoteId = await getEstimate(get);
+    expect((await post({ quoteId })).status).toBe(200);
+    expect(
+      await harness.raw("select state, github_head_sha from pull_request"),
+    ).toEqual([{ state: "merged", github_head_sha: headSha }]);
+    expect(await harness.raw("select origin from explanation_attempt")).toEqual(
+      [{ origin: "reviewer" }],
+    );
+  },
+);
+
+it("honors a direct bearer estimate after a missed reopen and merge", async () => {
+  const { app, post, provider } = await openVerified({
+    state: PrStates.MERGED,
+  });
+  const token = await seedApiToken(
+    harness.handle,
+    provider,
+    AccessLevels.EXTERNAL_WRITE,
+  );
+  const headers = { authorization: `Bearer ${token}` };
+  await harness.raw("update pull_request set state='closed', closed_at=now()");
+  const quoteId = await getEstimate((path) =>
+    app.request(ROOT + path + SPAN, { headers }),
+  );
+  const first = await post({ quoteId }, headers);
+  expect(first.status).toBe(200);
+  const second = await post({ quoteId }, headers);
+  expect(second.status).toBe(200);
+  expect(await harness.raw("select id from explanation_attempt")).toHaveLength(
+    1,
+  );
+});
+
+it("repairs a missed merge between quote and confirmation", async () => {
+  const { get, post } = await openVerified({ state: PrStates.MERGED });
+  const quoteId = await getEstimate(get);
+  await harness.raw(
+    "update pull_request set state='closed', closed_at=now(), github_head_sha=null",
+  );
+  expect((await post({ quoteId })).status).toBe(200);
+  expect(await harness.raw("select state from pull_request")).toEqual([
+    { state: "merged" },
+  ]);
+});
+
+it("rechecks the live head after repairing a closed row", async () => {
+  const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+  await harness.raw("update pull_request set state='closed', closed_at=now()");
+  const quoteId = await getEstimate(get);
+  fake.failOn("fetchPullRequest", FakeFailures.FORBIDDEN);
+  expect((await post({ quoteId })).status).toBe(409);
+  expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
+});
+
+it("withholds a quote if GitHub contradicts the repaired merge", async () => {
+  const { get, fake, read, merged } = await openSavedMerge();
+  await harness.raw("update pull_request set state='closed', closed_at=now()");
+  read.mockResolvedValueOnce({ ok: true, value: merged });
+  read.mockResolvedValueOnce({ ok: true, value: { ...merged, merged: false } });
+  expect(await (await get("/estimate")).json()).toMatchObject({
+    available: false,
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+});
+
+it("keeps a newer closure over an older merge read", async () => {
+  const { get, fake } = await openVerified({ state: PrStates.MERGED });
+  await harness.raw(
+    "update pull_request set state='closed', closed_at=now(), github_updated_at='2026-02-01T00:00:00Z'",
+  );
+  expect(await (await get("/estimate")).json()).toMatchObject({
+    available: false,
+  });
+  expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+  expect(await harness.raw("select state from pull_request")).toEqual([
+    { state: "closed" },
+  ]);
 });
 
 it.each(["page", "history", "evidence", "estimate", "confirm", "save"])(

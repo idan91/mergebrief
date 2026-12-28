@@ -78,6 +78,7 @@ export interface ExplanationBrief {
 }
 
 export interface ExplanationReading extends ExplanationBrief {
+  readonly row: PullRequestAccess["row"];
   readonly current: boolean;
   readonly verifiedRevision: boolean;
   readonly canRequest: boolean;

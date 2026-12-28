@@ -1,3 +1,4 @@
+import { PrStates } from "types";
 import type { Mutable } from "types/utils";
 import type { ExplanationEstimateResponse } from "contract";
 import type { PullRequestAccess } from "../../../../access/types";
@@ -14,7 +15,8 @@ export async function estimateExplanation(
   if (!policy) {
     return { available: false, reason: "disabled" };
   }
-  if (!verifiedRevision) {
+  const stale = !verifiedRevision || reading.row.state === PrStates.CLOSED;
+  if (stale) {
     return { available: false, reason: "stale" };
   }
   if (!ctx.explanation) {

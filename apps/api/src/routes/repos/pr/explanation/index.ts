@@ -97,7 +97,7 @@ async function requireReading(
   if (!reading) {
     throw new NotFound();
   }
-  return { access, reading, span };
+  return { access: { ...access, row: reading.row }, reading, span };
 }
 
 function throwRequestFailure(

@@ -22,22 +22,6 @@ function getRevisionKey(access: PullRequestAccess, span: BriefQuery) {
   return key;
 }
 
-// A throttled GitHub client can keep waiting after abort. Late answers must never update the cache.
-async function fetchWithinBudget(reader: RepoReader, prNumber: number) {
-  const controller = new AbortController();
-  const deadline = Promise.withResolvers<undefined>();
-  const timer = setTimeout(() => {
-    deadline.resolve(undefined);
-    controller.abort();
-  }, LIVE_READ_WAIT_MS);
-  try {
-    const pending = reader.fetchPullRequest(prNumber, controller.signal);
-    return await Promise.race([pending, deadline.promise]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function refuse(
   heads: MergedExplanationHeads,
   key: string,
@@ -48,7 +32,7 @@ function refuse(
   return { ok: false, error: { refused: true } } as const;
 }
 
-async function fetchMergedRevision(
+async function fetchClosedRevision(
   heads: MergedExplanationHeads,
   access: PullRequestAccess,
   span: BriefQuery,
@@ -56,13 +40,12 @@ async function fetchMergedRevision(
 ): Promise<MergedExplanationRead> {
   const key = getRevisionKey(access, span);
   const previous = heads.get(key);
-  const live = await fetchWithinBudget(reader, access.prNumber);
-  if (!live?.ok) {
-    const denied = live && isPermanentGitHubError(live.error);
+  const signal = AbortSignal.timeout(LIVE_READ_WAIT_MS);
+  const live = await reader.fetchPullRequest(access.prNumber, signal);
+  if (!live.ok) {
+    const denied = isPermanentGitHubError(live.error);
     const rejection = denied ? refuse(heads, key, access) : undefined;
-    if (live) {
-      checkViewerCredential(live);
-    }
+    checkViewerCredential(live);
     if (rejection) {
       return rejection;
     }
@@ -78,10 +61,13 @@ async function fetchMergedRevision(
     return { ok: false, error: { refused: true } };
   }
   const pr = live.value;
+  const sameClosure =
+    access.row.state === PrStates.CLOSED &&
+    pr.headSha === access.row.githubHeadSha;
   const matches =
     pr.repoId === access.repoId &&
     pr.state === PrStates.CLOSED &&
-    pr.merged &&
+    (pr.merged || sameClosure) &&
     pr.baseSha === span.base;
   if (!matches) {
     return refuse(heads, key, access);
@@ -95,9 +81,10 @@ export async function confirmMergedRevision(
   span: BriefQuery,
   reader: RepoReader,
 ): Promise<MergedExplanationRead> {
-  const live = await fetchMergedRevision(heads, access, span, reader);
-  const differentHead = live.ok && live.value.headSha !== span.head;
-  if (differentHead) {
+  const live = await fetchClosedRevision(heads, access, span, reader);
+  const stale =
+    live.ok && (!live.value.merged || live.value.headSha !== span.head);
+  if (stale) {
     const key = getRevisionKey(access, span);
     return refuse(heads, key, access);
   }
@@ -118,6 +105,7 @@ export async function readMergedHead(
   const key = getRevisionKey(access, span);
   const cached = mergedHeads.get(key);
   const verified =
+    row.state === PrStates.MERGED &&
     cached?.verified &&
     cached.repoFullName === repoFullName &&
     cached.headSha === row.githubHeadSha;
@@ -126,7 +114,7 @@ export async function readMergedHead(
   }
   const reader = access.github.forRepo(repo);
   const readAt = new Date();
-  const live = await fetchMergedRevision(mergedHeads, access, span, reader);
+  const live = await fetchClosedRevision(mergedHeads, access, span, reader);
   if (!live.ok) {
     if (live.error.refused) {
       return undefined;
@@ -135,6 +123,9 @@ export async function readMergedHead(
   }
 
   const pr = live.value;
+  if (!pr.merged) {
+    return { row, verified: true };
+  }
   let stored = row;
   // Merged URL rows have no webhook or scheduled read to repair pre-merge facts.
   const staleMetadata =
@@ -143,7 +134,10 @@ export async function readMergedHead(
       row.title !== pr.title ||
       row.repoSlug !== pr.repoFullName ||
       row.githubUpdatedAt?.getTime() !== pr.updatedAt.getTime());
-  const needsUpdate = staleMetadata || row.githubHeadSha !== pr.headSha;
+  const needsUpdate =
+    row.state !== PrStates.MERGED ||
+    staleMetadata ||
+    row.githubHeadSha !== pr.headSha;
   if (needsUpdate) {
     const store = createLiveReadStore(ctx.handle, access.rowScope);
     const facts = shapeLiveReadFacts(pr, readAt);
