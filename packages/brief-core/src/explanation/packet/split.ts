@@ -6,6 +6,7 @@ import {
   readPatches,
   shortenDiff,
   type PatchReading,
+  type ShortenedDiff,
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
 import { planParts, type PlannedPart } from "./plan-parts";
@@ -14,6 +15,7 @@ import {
   describePart,
   measureInput,
   renderPacket,
+  type PacketPart,
 } from "./render";
 import { listPictures, renderRequest } from "./request";
 import {
@@ -27,6 +29,8 @@ import {
 } from "./types";
 
 const { PARTS } = SPLIT_EXPLANATION_LIMITS;
+/** The part whose note takes the most room. */
+const WIDEST_PART: PacketPart = { number: PARTS, total: PARTS };
 /** Room for the change groups and the shortened files a part lists. */
 const PART_LIST_TOKENS = 30_000;
 /** A token is counted for every two bytes, and a character is at least one. */
@@ -43,7 +47,7 @@ function readCapacity(
     listPictures(input),
     input.guides,
   );
-  const note = describePart({ number: PARTS, total: PARTS });
+  const note = describePart(WIDEST_PART);
   const repeated = `${input.prompt}\n${note}\n${request}\n\n`;
   const tokens = measureInput(repeated, meter);
   const capacity = tokens && maxTokens - tokens - PART_LIST_TOKENS;
@@ -68,12 +72,22 @@ function readPart({
   return reading && { groups, reading };
 }
 
-/** Whether one packet holds these files beside the groups they list, measured on the packet itself. */
+interface SplitRoom {
+  readonly meter: ExplanationInputMeter;
+  readonly maxTokens: number;
+  /** The room a part keeps for rows. */
+  readonly capacity: number;
+}
+
+/**
+ * Whether one packet holds these files beside the groups they list, measured
+ * on the packet itself. Without a `place` it is the only packet.
+ */
 function fitsOnePacket(
   input: ExplanationPacketInput,
   planned: PlannedPart<ShownFile>,
-  meter: ExplanationInputMeter,
-  maxTokens: number,
+  { meter, maxTokens }: SplitRoom,
+  place?: PacketPart,
 ): boolean {
   const patches = planned.files.flatMap((file) => file.patches);
   const chars = patches.reduce((sum, { text }) => sum + text.length, 0);
@@ -83,10 +97,55 @@ function fitsOnePacket(
     return false;
   }
   const { groups, reading } = part;
-  const place = { number: PARTS, total: PARTS };
   const built = renderPacket({ ...input, groups }, reading, meter, place);
   const fits = built.ok && built.value.inputTokens <= maxTokens;
   return fits;
+}
+
+/**
+ * One packet when the rest fits without the files too large to read, or else
+ * parts. A lone packet carries no note about its place, so it holds more.
+ */
+async function planPackets(
+  input: ExplanationPacketInput,
+  shown: ShortenedDiff,
+  room: SplitRoom,
+): Promise<Result<readonly PlannedPart<ShownFile>[], PacketFailure>> {
+  const { groups = [] } = input;
+  const fitsPart = (planned: PlannedPart<ShownFile>) =>
+    fitsOnePacket(input, planned, room, WIDEST_PART);
+  /** Files only a lone packet has room for. */
+  const widest = new Set<string>();
+  const alone = await readFiles(shown, {
+    ...room,
+    groups,
+    fitsAlone(file, own) {
+      const planned = { files: [file], groups: own };
+      const fits = fitsOnePacket(input, planned, room);
+      if (fits && !fitsPart(planned)) {
+        widest.add(file.path);
+      }
+      return fits;
+    },
+  });
+  if (!alone.ok) {
+    return alone;
+  }
+  const whole = { files: alone.value, groups };
+  if (fitsOnePacket(input, whole, room)) {
+    return { ok: true, value: [whole] };
+  }
+  // Reading a large diff takes seconds, so it is read again only for those files.
+  const files = widest.size
+    ? await readFiles(shown, {
+        ...room,
+        groups,
+        fitsAlone: (file, own) => fitsPart({ files: [file], groups: own }),
+      })
+    : alone;
+  return files.ok
+    ? { ok: true, value: planParts(files.value, groups, room.capacity) }
+    : files;
 }
 
 async function readParts(
@@ -106,24 +165,11 @@ async function readParts(
   if (shown.diff.length > maxChars) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
-  const { groups = [] } = input;
-  const files = await readFiles(shown, {
-    meter,
-    capacity,
-    groups,
-    fitsAlone: (file, own) =>
-      fitsOnePacket(input, { files: [file], groups: own }, meter, maxTokens),
-  });
-  if (!files.ok) {
-    return files;
+  const plan = await planPackets(input, shown, { meter, maxTokens, capacity });
+  if (!plan.ok) {
+    return plan;
   }
-
-  // Without the files too large to read, the rest can fit in one packet after all.
-  const whole = { files: files.value, groups };
-  const plan = fitsOnePacket(input, whole, meter, maxTokens)
-    ? [whole]
-    : planParts(files.value, groups, capacity);
-  const parts = plan.map(readPart).filter((part) => part !== undefined);
+  const parts = plan.value.map(readPart).filter((part) => part !== undefined);
   const readings = parts.map(({ reading }) => reading);
   return matchesTotals(readings, input)
     ? { ok: true, value: parts }

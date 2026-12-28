@@ -185,6 +185,63 @@ describe("buildExplanationPackets", () => {
     expect(isSplit).toBe(true);
   });
 
+  it.each([
+    ["two files", ["a.ts", "b.ts"]],
+    ["one file", ["a.ts"]],
+  ])(
+    "sends one packet when %s fill it beside a file too large",
+    async (_name, paths) => {
+      const rows = 100;
+      const write = (length: number) =>
+        makeInput([
+          ...paths.map((path) => writeFile(path, rows, "a".repeat(length))),
+          writeFile("large.ts", 900),
+        ]);
+      const count = async (length: number) => {
+        const { packets } = await buildPackets(write(length));
+        return packets[0]?.inputTokens ?? 0;
+      };
+      const step = rows * paths.length;
+      const shorter = 100;
+      const left = MAX_TOKENS - (await count(shorter));
+      const longest = shorter + Math.floor(left / step);
+
+      const { packets } = await buildPackets(write(longest));
+
+      expect(packets.map(({ shortened }) => shortened)).toEqual([["large.ts"]]);
+      expect(packets[0]?.inputTokens).toBeGreaterThan(MAX_TOKENS - step);
+    },
+  );
+
+  it("names a file in parts that only a packet of its own could hold", async () => {
+    const rows = 100;
+    const lone = async (length: number) => {
+      const input = makeInput([
+        writeFile("a.ts", rows, "a".repeat(length)),
+        writeFile("large.ts", 900),
+      ]);
+      const { packets } = await buildPackets(input);
+      return packets[0]?.inputTokens ?? 0;
+    };
+    const longest = 100 + Math.floor((MAX_TOKENS - (await lone(100))) / rows);
+    const files = [
+      writeFile("a.ts", rows, "a".repeat(longest)),
+      writeFile("b.ts", 300),
+      writeFile("c.ts", 300),
+    ];
+
+    const { packets, unread } = await buildPackets(makeInput(files));
+
+    const named = [
+      ...packets.flatMap(({ shortened }) => shortened),
+      ...unread.flatMap((coverage) => coverage.files),
+    ];
+    expect(named).toContain("a.ts");
+    for (const { inputTokens } of packets) {
+      expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
+    }
+  });
+
   it("reports the files of a part with nothing to quote", async () => {
     const moves = Array.from({ length: 450 }, (_, index) =>
       writeMove(`${index}.ts`),

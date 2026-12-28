@@ -87,7 +87,8 @@ export function planParts<File extends PartFile>(
   const parts: GroupedFile<File>[][] = [];
   const add = (unit: readonly GroupedFile<File>[]) => {
     const last = parts.at(-1);
-    if (last && fits([...last, ...unit])) {
+    const hasRoom = last !== undefined && fits([...last, ...unit]);
+    if (hasRoom) {
       last.push(...unit);
     } else {
       parts.push([...unit]);
