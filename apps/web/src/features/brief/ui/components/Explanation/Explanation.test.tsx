@@ -143,7 +143,7 @@ describe("an answer in sections", () => {
     expect(screen.getByRole("button", { name: "ledger" })).toBeTruthy();
   });
 
-  it("explains a section title in the heading without nesting buttons in the index", () => {
+  it("explains a section title without nesting buttons", () => {
     const terms = [{ term: "billing", meaning: "How we collect payment." }];
     const changed = { ...answer, terms };
     render(<Explanation result={{ ...result, answer: changed }} />);
