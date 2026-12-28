@@ -283,6 +283,15 @@ describe("the joined answer", () => {
     expect(answer).toMatchObject({ unexplained: ["Payments"] });
   });
 
+  it("names each of two missing groups that share a title", () => {
+    const missing = [
+      { groups: [PAYMENTS], files: ["pay.ts"] },
+      { groups: [PAYMENTS, { ...PAYMENTS }], files: ["refund.ts"] },
+    ];
+    const answer = readAnswer({ sections: SECTIONS }, { missing });
+    expect(answer).toMatchObject({ unexplained: ["Payments", "Payments"] });
+  });
+
   it("names only the files of a group with no title to show", () => {
     const missing = [{ groups: [makeGroup(" ")], files: ["pay.ts"] }];
     const answer = readAnswer({ sections: SECTIONS }, { missing });

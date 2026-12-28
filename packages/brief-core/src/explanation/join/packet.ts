@@ -51,11 +51,12 @@ export function buildJoinPacket(
   answers: readonly ExplanationAnswer[],
 ): string {
   const words = listWords(answers);
+  const points = listPoints(answers);
   const blocks = [
     requestText,
     renderLines("Parts", answers.map(describePart)),
     ...(words.length ? [renderLines("Words", words)] : []),
-    renderLines("Points", listPoints(answers).map(describePoint)),
+    renderLines("Points", points.map(describePoint)),
   ];
   return `${JOIN_PROMPT}\n${blocks.join("\n")}\n`;
 }

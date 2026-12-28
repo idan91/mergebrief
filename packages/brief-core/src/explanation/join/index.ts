@@ -90,15 +90,15 @@ export function nameMissing(
   const lost = missing
     .flatMap((part) => part.groups)
     .filter((group) => !known.has(group));
-  const titles = lost.map(({ title }) => cleanGroupTitle(title));
-  const groups = new Set(titles.filter((title) => title !== ""));
+  const titles = [...new Set(lost)].map(({ title }) => cleanGroupTitle(title));
+  const unexplained = titles.filter((title) => title !== "");
   const files = new Set([
     ...(answer.shortened ?? []),
     ...missing.flatMap((part) => part.files),
   ]);
   const named: Mutable<ExplanationAnswer> = { ...answer };
-  if (groups.size) {
-    named.unexplained = [...groups];
+  if (unexplained.length) {
+    named.unexplained = unexplained;
   }
   if (files.size) {
     named.shortened = [...files];
