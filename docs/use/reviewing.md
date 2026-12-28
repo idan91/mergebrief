@@ -106,7 +106,7 @@ Each main change then has a short text and, where it helps, a small comparison, 
 
 A pull request too large for the model to read at once is read in parts. Its explanation groups the changes under **Changes by area**, each area with its own main changes and smaller changes, and can take several minutes. When a part could not be explained, a line at the end counts the change groups it held; click it for their names.
 
-An explanation covers the main changes and lists the smaller ones, both in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
+An explanation covers the main changes and lists the smaller ones. Without areas, both are in the order of the change groups. It can leave out a change nobody would notice, such as moved code, so search **This PR** in the sidebar for the rest. The search finds change groups and files, each under its own heading. If the brief changed after the explanation was written, the page says it may be out of date and offers **Explain again**.
 
 ### Save a change for later
 
