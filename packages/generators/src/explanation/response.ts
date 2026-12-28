@@ -131,7 +131,9 @@ function parseAnswer(
     return failAttempt(ExplanationFailureReasons.INVALID_RESPONSE, dispatch);
   }
   const usage = parsed.data.usage ?? undefined;
-  if (usage && usage.outputTokens > request.maxOutputTokens) {
+  const isOverLimit =
+    usage !== undefined && usage.outputTokens > request.maxOutputTokens;
+  if (isOverLimit) {
     return failAttempt(
       ExplanationFailureReasons.LIMIT_EXCEEDED,
       dispatch,
