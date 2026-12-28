@@ -98,7 +98,9 @@ function fitsOnePacket(
     return false;
   }
   const { groups, reading } = part;
-  const built = renderPacket({ ...input, groups }, reading, meter);
+  const built = renderPacket({ ...input, groups }, reading, meter, {
+    includeNote: false,
+  });
   const fits = built.ok && built.value.inputTokens <= maxTokens;
   return fits;
 }
@@ -179,9 +181,11 @@ function renderPart(
   maxTokens: number,
 ): ExplanationPacketResult {
   const own = { ...input, groups };
-  const noted = renderPacket(own, reading, meter, PART_NOTE);
+  const noted = renderPacket(own, reading, meter, { includeNote: true });
   const isFull = noted.ok && noted.value.inputTokens > maxTokens;
-  return isFull ? renderPacket(own, reading, meter) : noted;
+  return isFull
+    ? renderPacket(own, reading, meter, { includeNote: false })
+    : noted;
 }
 
 /** The pull request in parts, for one whose single packet is over the limit. */
@@ -209,7 +213,9 @@ export async function splitPacket(
     const built =
       total > 1
         ? renderPart(input, part, meter, maxTokens)
-        : renderPacket({ ...input, groups: part.groups }, part.reading, meter);
+        : renderPacket({ ...input, groups: part.groups }, part.reading, meter, {
+            includeNote: false,
+          });
     if (!built.ok) {
       return built;
     }

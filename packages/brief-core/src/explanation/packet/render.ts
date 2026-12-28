@@ -77,7 +77,7 @@ export function renderPacket(
   input: ExplanationPacketInput,
   comparison: PacketComparison,
   meter: ExplanationInputMeter,
-  note?: typeof PART_NOTE,
+  split?: { readonly includeNote: boolean },
 ): ExplanationPacketResult {
   const { baseSha, mergeBaseSha, headSha, title } = input;
   const { rows, sourceMap, shortened } = comparison;
@@ -86,11 +86,13 @@ export function renderPacket(
   }
   const pictures = listPictures(input);
   const request = renderRequest(
-    { ...input, shortened },
+    { ...input, shortened, inParts: Boolean(split) },
     pictures,
     input.guides,
   );
-  const opening = note ? `${input.prompt}\n${note}` : input.prompt;
+  const opening = split?.includeNote
+    ? `${input.prompt}\n${PART_NOTE}`
+    : input.prompt;
   const packet = `${opening}\n${request}\n\n${numberRows(rows)}`;
   const inputTokens = measureInput(packet, meter);
   if (inputTokens === undefined) {
@@ -106,7 +108,7 @@ export function renderPacket(
     packet,
     pictures: pictures.map(({ key }) => key),
     shortened: hidden,
-    titleChanges: listShownTitleChanges(input, new Set(hidden)),
+    titleChanges: listShownTitleChanges(input, comparison.hiddenPaths),
     covers: describeCoverage(input.groups, comparison.files),
     digest: digestText(packet),
     inputTokens,

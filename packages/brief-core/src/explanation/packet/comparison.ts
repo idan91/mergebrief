@@ -35,6 +35,8 @@ export interface PacketComparison {
   readonly rows: readonly string[];
   readonly sourceMap: ReadonlyMap<number, PacketSourceRow>;
   readonly shortened: readonly ShortenedPatch[];
+  /** Original identities for matching the brief's groups only. */
+  readonly hiddenPaths: ReadonlySet<string>;
   /** Every path the patches change, by its new name. */
   readonly files: readonly string[];
 }
@@ -157,6 +159,7 @@ export function readPatches({
     rows,
     sourceMap,
     shortened,
+    hiddenPaths: new Set([...cuts.values()].map(({ path }) => path)),
     files: [...files],
     additions,
     deletions,

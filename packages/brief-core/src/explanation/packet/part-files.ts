@@ -54,7 +54,7 @@ function showFile(
     const text = hideUnsafeText(`${patch}\n`);
     const post = cut && parsePatchPaths(text)?.post;
     const masked = cut && post ? { ...cut, path: post } : cut;
-    return { text, cut: masked };
+    return { text, cut, masked };
   });
 
   const text = patches.map((patch) => patch.text).join("");
@@ -64,7 +64,7 @@ function showFile(
   }
 
   const rows = text.split("\n").length - 1;
-  const cuts = patches.flatMap(({ cut }) => cut ?? []);
+  const cuts = patches.flatMap(({ masked }) => masked ?? []);
   const named = room.lists.measureFiles(cuts);
   const file = { path, patches, bytes, rows, named };
   const groups = own.flatMap((place) => room.groups[place] ?? []);

@@ -15,6 +15,8 @@ const meter = createWireMeter(1_000, {
 });
 const MAX_TOKENS = 60_000;
 const PULL_REQUESTS = 40;
+const MULTIPLIER = 48_271;
+const MODULUS = 2_147_483_647;
 /** A row of quotes takes twice its length once a request escapes it. */
 const ROWS = [
   "a".repeat(60),
@@ -28,7 +30,7 @@ const FILE_CHARS = [2_000, 12_000, 60_000, 110_000];
 function makePicker(seed: number) {
   let state = seed;
   const pickNumber = (min: number, max: number) => {
-    state = (state * 48_271) % 2_147_483_647;
+    state = (state * MULTIPLIER) % MODULUS;
     return min + (state % (max - min + 1));
   };
   const pickOne = <Value>(values: readonly Value[]): Value => {

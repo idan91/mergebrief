@@ -203,9 +203,13 @@ function describeTerms(guides: readonly string[], text: string) {
   }));
 }
 
-export const REQUEST_LISTS = { GROUPS: "Changes", FILES: "Shortened" } as const;
+export const REQUEST_LISTS = {
+  GROUPS: "Changes",
+  FILES: "Files not read (generated or too large, never infer their contents)",
+} as const;
 
 interface RenderedRequest extends ExplanationRequestText {
+  readonly inParts?: boolean;
   readonly shortened?: readonly ShortenedPatch[] | undefined;
 }
 
@@ -223,6 +227,7 @@ export function renderRequest(
     intent,
     groups = [],
     shortened = [],
+    inParts = false,
   }: RenderedRequest,
   pictures: readonly ImageMediaItem[],
   guides: readonly string[],
@@ -255,7 +260,8 @@ export function renderRequest(
     values.push([REQUEST_LISTS.GROUPS, describeGroups(groups)]);
   }
   if (shortened.length) {
-    values.push([REQUEST_LISTS.FILES, describeShortened(shortened)]);
+    const label = inParts ? REQUEST_LISTS.FILES : "Shortened";
+    values.push([label, describeShortened(shortened)]);
   }
 
   const lines = values.map(

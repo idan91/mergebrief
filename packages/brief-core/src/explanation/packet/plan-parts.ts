@@ -91,7 +91,7 @@ const EMPTY_PART: PartSize = {
 };
 
 interface OpenPart<File extends PacketPartFile> {
-  readonly entries: GroupedFile<File>[];
+  entries: GroupedFile<File>[];
   size: PartSize;
 }
 
@@ -152,83 +152,118 @@ export function fitsFile(
   return bytes <= room.capacity;
 }
 
-/** One part after another in reading order. A group stays whole when a part can hold it, and is cut between files when none can. */
-function fillInOrder<File extends PacketPartFile>(
-  grouped: readonly GroupedFile<File>[],
+type PartUnit<File extends PacketPartFile> = readonly GroupedFile<File>[];
+
+function addFiles<File extends PacketPartFile>(
+  size: PartSize,
+  unit: PartUnit<File>,
   room: PartRoom,
-): readonly OpenPart<File>[] {
+): PartSize {
+  return unit.reduce((grown, entry) => growPart(grown, entry, room), size);
+}
+
+function keepGroups<File extends PacketPartFile>(
+  grouped: PartUnit<File>,
+  room: PartRoom,
+): readonly PartUnit<File>[] {
   const byHome = groupBy(grouped, ({ file, groups: [home] }) =>
     home === undefined ? file.path : home,
   );
-  const grow = (start: PartSize, unit: readonly GroupedFile<File>[]) =>
-    unit.reduce((size, entry) => growPart(size, entry, room), start);
+  const units: PartUnit<File>[] = [];
+  for (const group of byHome.values()) {
+    const size = addFiles(EMPTY_PART, group, room);
+    const pieces = fitsPart(size, room)
+      ? [group]
+      : group.map((entry) => [entry]);
+    units.push(...pieces);
+  }
+  return units;
+}
+
+function fillInOrder<File extends PacketPartFile>(
+  units: readonly PartUnit<File>[],
+  room: PartRoom,
+): readonly OpenPart<File>[] {
   const parts: OpenPart<File>[] = [];
-  const add = (unit: readonly GroupedFile<File>[]) => {
+  for (const unit of units) {
     const last = parts.at(-1);
-    const grown = last && grow(last.size, unit);
-    const hasRoom =
-      last !== undefined && grown !== undefined && fitsPart(grown, room);
+    const grown = last && addFiles(last.size, unit, room);
+    const hasRoom = last && grown && fitsPart(grown, room);
     if (hasRoom) {
       last.entries.push(...unit);
       last.size = grown;
     } else {
-      parts.push({ entries: [...unit], size: grow(EMPTY_PART, unit) });
-    }
-  };
-  for (const unit of byHome.values()) {
-    const size = grow(EMPTY_PART, unit);
-    const isWhole = fitsPart(size, room);
-    const pieces = isWhole ? [unit] : unit.map((entry) => [entry]);
-    for (const piece of pieces) {
-      add(piece);
+      parts.push({
+        entries: [...unit],
+        size: addFiles(EMPTY_PART, unit, room),
+      });
     }
   }
   return parts;
 }
 
-/** Each file, the largest first, into the first part with room for it. The parts and their files stay in reading order. */
+/** Try the largest units first, then put the parts and their files back in reading order. */
 function fillGaps<File extends PacketPartFile>(
-  grouped: readonly GroupedFile<File>[],
+  units: readonly PartUnit<File>[],
   room: PartRoom,
 ): readonly OpenPart<File>[] {
   const open: OpenPart<File>[] = [];
-  const homes = new Map<GroupedFile<File>, OpenPart<File>>();
-  const largestFirst = grouped.toSorted(
-    (first, next) => next.file.bytes - first.file.bytes,
+  const sized = units.map((unit) => {
+    const size = addFiles(EMPTY_PART, unit, room);
+    return { unit, size, bytes: measurePart(size, room) };
+  });
+  const largestFirst = sized.toSorted(
+    (first, next) => next.bytes - first.bytes,
   );
-  for (const entry of largestFirst) {
-    let home = open.find(({ size }) => {
-      const grown = growPart(size, entry, room);
+  for (const { unit, size } of largestFirst) {
+    const home = open.find((part) => {
+      const grown = addFiles(part.size, unit, room);
       return fitsPart(grown, room);
     });
-    if (!home) {
-      home = { entries: [], size: EMPTY_PART };
-      open.push(home);
+    if (home) {
+      home.size = addFiles(home.size, unit, room);
+      home.entries.push(...unit);
+    } else {
+      open.push({ entries: [...unit], size });
     }
-    home.size = growPart(home.size, entry, room);
-    homes.set(entry, home);
   }
 
-  const parts = new Set<OpenPart<File>>();
-  for (const entry of grouped) {
-    const home = homes.get(entry);
-    if (home) {
-      home.entries.push(entry);
-      parts.add(home);
-    }
+  for (const part of open) {
+    part.entries = part.entries.toSorted(
+      (first, next) => first.order - next.order,
+    );
   }
-  return [...parts];
+  return open.toSorted(
+    (first, next) =>
+      (first.entries[0]?.order ?? 0) - (next.entries[0]?.order ?? 0),
+  );
 }
 
-/** In reading order with groups kept whole, unless that takes more parts than there may be. */
+function packParts<File extends PacketPartFile>(
+  grouped: PartUnit<File>,
+  room: PartRoom,
+): readonly OpenPart<File>[] {
+  const units = keepGroups(grouped, room);
+  const ordered = fillInOrder(units, room);
+  if (ordered.length <= room.most) {
+    return ordered;
+  }
+  const intact = fillGaps(units, room);
+  const alreadySeparate = units.length === grouped.length;
+  if (alreadySeparate || intact.length <= room.most) {
+    return intact;
+  }
+  const singles = grouped.map((entry) => [entry]);
+  return fillGaps(singles, room);
+}
+
 export function planParts<File extends PacketPartFile>(
   files: readonly File[],
   groups: readonly RequestGroup[],
   room: PartRoom,
 ): readonly PlannedPart<File>[] {
   const grouped = groupFiles(files, groups);
-  const inOrder = fillInOrder(grouped, room);
-  const parts = inOrder.length > room.most ? fillGaps(grouped, room) : inOrder;
+  const parts = packParts(grouped, room);
   return parts.map(({ entries, size }) => {
     const places = [...size.places].toSorted((first, next) => first - next);
     return {

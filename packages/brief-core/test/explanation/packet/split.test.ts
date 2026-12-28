@@ -159,6 +159,8 @@ describe("buildExplanationPackets", () => {
     expect(packets).toHaveLength(1);
     expect(isSplit).toBe(true);
     expect(packets[0]).toMatchObject({ shortened: ["big.ts"] });
+    expect(packets[0]?.packet).not.toContain('Shortened: [{"file":"big.ts"');
+    expect(packets[0]?.packet).toContain("not read");
     expect(packets[0]?.packet).not.toContain("of the pull request. Other");
   });
 
@@ -352,10 +354,15 @@ describe("buildExplanationPackets", () => {
       const added = 900;
       const shortened = generated ? [{ path, added, removed: 0 }] : [];
       const files = [writeFile(path, added), writeFile("read.ts", 1)];
-      const { packets } = await buildPackets(makeInput(files, { shortened }));
+      const title = "Prepare monthly invoices";
+      const groups = [{ title, summary: "", files: [path] }];
+      const { packets } = await buildPackets(
+        makeInput(files, { shortened, title, groups }),
+      );
       const [packet] = packets;
       expect(packet?.shortened).toHaveLength(1);
       expect(packet?.shortened[0]).not.toContain(token);
+      expect(packet?.titleChanges).toEqual([]);
       expect(packet?.packet).not.toContain(token);
     },
   );
@@ -520,6 +527,23 @@ describe("planParts", () => {
       ["0", "2"],
       ["1", "3"],
       ["4", "5"],
+    ]);
+  });
+
+  it("fills gaps with whole groups before breaking them into files", () => {
+    const files = [58, 48, 29, 19, 19, 19].map((bytes, index) => ({
+      path: String(index),
+      bytes,
+      rows: 0,
+      named: [],
+    }));
+    const groups = [["0"], ["1", "2"], ["3", "4"], ["5"]].map((paths, index) =>
+      makeGroup(String(index), paths),
+    );
+    const parts = planParts(files, groups, makeRoom(100, 2));
+    expect(parts.map((part) => part.files.map(({ path }) => path))).toEqual([
+      ["0", "3", "4"],
+      ["1", "2", "5"],
     ]);
   });
 
