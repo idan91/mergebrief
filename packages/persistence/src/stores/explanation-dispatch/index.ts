@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../explanation-request";
+import { readStoredTokens } from "brief-core/explanation-packet";
 import {
   quoteExplanation,
   type ExplanationPolicyRoute,
@@ -182,7 +183,9 @@ export async function dispatchExplanation(
     if (day.at >= request.expiresAt) {
       return REFUSED;
     }
-    const quote = quoteExplanation(policy, inputs.inputTokens);
+    const { route, inputTokens } = inputs;
+    const tokens = readStoredTokens(route.provider, inputTokens);
+    const quote = quoteExplanation(policy, tokens);
     if (
       !quote.ok ||
       quote.value.timeoutMs !== inputs.timeoutMs ||
@@ -190,6 +193,6 @@ export async function dispatchExplanation(
     ) {
       return REFUSED;
     }
-    return reserve(tx, request, day, inputs.route, measurementId);
+    return reserve(tx, request, day, route, measurementId);
   });
 }

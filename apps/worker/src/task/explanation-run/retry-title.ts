@@ -143,7 +143,8 @@ function fitsSecondPacket(retry: TitleRetry): boolean {
   if (first === undefined || second === undefined) {
     return false;
   }
-  return packet.inputTokens + second - first <= maxInputTokens;
+  const longerTokens = packet.inputTokens + second - first;
+  return longerTokens <= maxInputTokens;
 }
 
 /** The time the second call has once it is paid for, or `undefined` for none. */

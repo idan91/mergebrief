@@ -18,9 +18,13 @@ const ANTHROPIC_ENDPOINT = `${DEFAULT_ANTHROPIC_BASE_URL}/v1/messages`;
 /** Measured on finished explanations. Text far denser than code can need fewer. */
 const BYTES_PER_TOKEN = 2;
 
+export function countExplanationTokens(byteLength: number): number {
+  return Math.ceil(byteLength / BYTES_PER_TOKEN);
+}
+
 export function estimateExplanationTokens(text: string): number {
   const { byteLength } = new TextEncoder().encode(text);
-  return Math.ceil(byteLength / BYTES_PER_TOKEN);
+  return countExplanationTokens(byteLength);
 }
 
 interface ExplanationEndpoint {

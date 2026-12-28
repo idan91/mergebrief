@@ -34,6 +34,7 @@ export type {
 } from "./types";
 export { PacketFailures } from "./types";
 export { listShortenedFiles } from "./shortened-files";
+export { measureStoredSize, readStoredTokens } from "./stored-size";
 
 export function selectExplanationWireRoute(
   route: ExplanationPolicyRoute,

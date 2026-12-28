@@ -123,16 +123,15 @@ export function createExplanationServices(
       if (!prepared.ok) {
         return { available: false, reason: prepared.error };
       }
-      const { inputs } = prepared.value;
+      const { inputs, estimatedTokens } = prepared.value;
       const expiry = Date.now() + VALID_MS;
       const quoteId = sign(key, access, target, inputs, expiry);
-      const { inputTokens, maxOutputTokens } = inputs;
       return {
         available: true,
         quoteId,
         expiresAt: new Date(expiry).toISOString(),
-        inputTokens,
-        maxOutputTokens,
+        inputTokens: estimatedTokens,
+        maxOutputTokens: inputs.maxOutputTokens,
         route: inputs.route,
       };
     },

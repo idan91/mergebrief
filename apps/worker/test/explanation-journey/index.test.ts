@@ -25,7 +25,7 @@ function expectExplanationBody(body: unknown, inputTokens: number) {
   if (typeof body !== "string") {
     throw new Error("Missing explanation request body");
   }
-  expect(inputTokens).toBe(Math.ceil(Buffer.byteLength(body) / 2));
+  expect(inputTokens).toBe(Buffer.byteLength(body));
   const sent: unknown = JSON.parse(body);
   const title = JSON.stringify(pull.title);
   const description = JSON.stringify(pull.body);
@@ -348,9 +348,7 @@ it.skipIf(!url)(
     if (typeof body !== "string") {
       throw new Error("Missing OpenRouter body");
     }
-    expect(Math.ceil(Buffer.byteLength(body) / 2)).toBe(
-      journey.inputs.inputTokens,
-    );
+    expect(Buffer.byteLength(body)).toBe(journey.inputs.inputTokens);
     expect(JSON.parse(body)).toMatchObject({
       model,
       provider: {

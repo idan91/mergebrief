@@ -103,11 +103,8 @@ async function prepareAttempt(
       return unavailable;
     }
     const { inputs, packet } = fresh.value;
-    // The digest pins the packet, and an upgrade can change how its size is estimated.
-    const { inputTokens } = queued;
     const matches =
-      isDeepStrictEqual(queued, { ...inputs, inputTokens }) &&
-      matchesPacket(queued, packet);
+      isDeepStrictEqual(queued, inputs) && matchesPacket(queued, packet);
     if (!matches) {
       return stale;
     }

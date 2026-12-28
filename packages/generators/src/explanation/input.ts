@@ -139,7 +139,8 @@ async function measureInput(
   const { packet, route } = request;
   const response = await sendCount(packet, route, signal, send);
   const count = await readCount(response, signal, provider);
-  return count === undefined || signal.aborted
+  const isUncounted = count === undefined || signal.aborted;
+  return isUncounted
     ? ExplanationInputChecks.UNCOUNTED
     : compareWithLimit(count, request);
 }
