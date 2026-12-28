@@ -9,11 +9,16 @@ export const SubmitReviewResultKinds = {
   INVALID: "invalid",
   NO_WRITE_ACCESS: "no-write-access",
   GITHUB_PERMISSION: "github-permission",
+  DISABLED: "disabled",
   UPSTREAM: "upstream",
   INDETERMINATE: "indeterminate",
   PENDING_REVIEW_HELD: "pending-review-held",
   PUBLISH_PENDING: "publish-pending",
   PUBLISH_IN_DOUBT: "publish-in-doubt",
+  NOT_DELIVERED: "not-delivered",
+  PREVIEW_EXPIRED: "preview-expired",
+  ALREADY_DELIVERED: "already-delivered",
+  DELIVERY_UNCONFIRMED: "delivery-unconfirmed",
 } as const;
 export type SubmitReviewResultKind = ValueOf<typeof SubmitReviewResultKinds>;
 
@@ -24,6 +29,8 @@ export type SubmitReviewResult =
       /** Comments GitHub would not anchor, folded into the body; 0 = none. */
       commentsFolded: number;
       commentsTotal: number;
+      /** Submitted on GitHub without the body and folded comments sent here. */
+      finishedOnGitHub?: boolean;
     }
   /** 409, the PR was rewritten since it was read; reload to re-anchor. */
   | { kind: typeof SubmitReviewResultKinds.REWRITTEN }
@@ -41,6 +48,7 @@ export type SubmitReviewResult =
   /** 403, GitHub refused the viewer's review on this pull request; not a retry. */
   | { kind: typeof SubmitReviewResultKinds.GITHUB_PERMISSION }
   /** 502/anything else, GitHub rejected or is unreachable. */
+  | { kind: typeof SubmitReviewResultKinds.DISABLED }
   | { kind: typeof SubmitReviewResultKinds.UPSTREAM }
   /**
    * 504 from the web proxy: its budget ran out while the API was still
@@ -53,7 +61,15 @@ export type SubmitReviewResult =
   /** 409, a comment in the review is still being posted by another attempt. */
   | { kind: typeof SubmitReviewResultKinds.PUBLISH_PENDING }
   /** 409, a comment in the review may already be on GitHub; settle it first. */
-  | { kind: typeof SubmitReviewResultKinds.PUBLISH_IN_DOUBT };
+  | { kind: typeof SubmitReviewResultKinds.PUBLISH_IN_DOUBT }
+  /** 409, GitHub never got the review; its comments are drafts again. */
+  | { kind: typeof SubmitReviewResultKinds.NOT_DELIVERED }
+  /** 409, the preview is out of date; a new one needs no reload. */
+  | { kind: typeof SubmitReviewResultKinds.PREVIEW_EXPIRED }
+  /** 409, an earlier review with a lost answer did land. */
+  | { kind: typeof SubmitReviewResultKinds.ALREADY_DELIVERED }
+  /** 502, GitHub cannot say yet; the same preview can be checked again. */
+  | { kind: typeof SubmitReviewResultKinds.DELIVERY_UNCONFIRMED };
 
 export const UnresolvedItemKinds = {
   OPEN_RISK: "open-risk",

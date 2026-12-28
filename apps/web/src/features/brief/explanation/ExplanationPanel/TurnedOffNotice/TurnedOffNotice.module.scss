@@ -1,0 +1,43 @@
+@use "functions";
+@use "layout";
+@use "mixins";
+
+@layer components {
+  .notice {
+    @include layout.brief-insets;
+
+    display: flex;
+    gap: var(--space-3);
+    align-items: start;
+    margin-block-end: var(--space-5);
+    margin-inline: var(--brief-start) var(--brief-end);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-compact);
+  }
+
+  .text {
+    // Centres the first line on the 24px button beside it.
+    --first-line-inset: calc((#{functions.to-rem(24px)} - 1lh) / 2);
+
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: var(--first-line-inset);
+    text-wrap: pretty;
+  }
+
+  .dismiss {
+    @media (pointer: coarse) {
+      @include mixins.hit-area(44px);
+    }
+  }
+
+  .lead {
+    color: var(--color-text-1);
+    font-weight: 500;
+  }
+
+  .link {
+    @include mixins.page-band-link;
+  }
+}

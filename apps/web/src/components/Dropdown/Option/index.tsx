@@ -7,6 +7,8 @@ import styles from "./Option.module.scss";
 
 export interface DropdownOptionProps extends ComponentPropsWithRef<"button"> {
   selected: boolean;
+  /** False where no row is ever a chosen one: no tick, and no room kept for it. */
+  tickable?: boolean | undefined;
   /** A mark before the label, such as a review mark beside its name. */
   glyph?: ReactNode;
   /** The arrows are on this row while focus stays in a search field. */
@@ -21,6 +23,7 @@ export interface DropdownOptionProps extends ComponentPropsWithRef<"button"> {
  */
 export function DropdownOption({
   selected,
+  tickable = true,
   glyph,
   active,
   singleLine,
@@ -38,9 +41,13 @@ export function DropdownOption({
       role="option"
       type="button"
     >
-      <span aria-hidden="true" className={styles["check"]}>
-        {selected ? <Icon name={IconNames.CHECK} size={IconSizes.MD} /> : null}
-      </span>
+      {tickable ? (
+        <span aria-hidden="true" className={styles["check"]}>
+          {selected ? (
+            <Icon name={IconNames.CHECK} size={IconSizes.MD} />
+          ) : null}
+        </span>
+      ) : null}
       {glyph === undefined ? null : (
         <span className={styles["glyph"]}>{glyph}</span>
       )}

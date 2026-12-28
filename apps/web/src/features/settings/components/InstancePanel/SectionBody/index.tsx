@@ -2,9 +2,18 @@ import { useCallback, useState } from "react";
 import type { InstanceConfigKey, Provider } from "types";
 
 import type { UnknownValue } from "@web/utils/open-enum/types";
-import type { InstanceConfigEntry, TriggerView } from "../../../types";
+import {
+  InstanceSectionIds,
+  type InstanceConfigEntry,
+  type TriggerView,
+} from "../../../types";
+import { ExplanationPolicyEditor } from "../ExplanationPolicyEditor";
 import { ConfigFailure } from "../ConfigFailure";
 import { ConfigSkeleton } from "../ConfigSkeleton";
+import {
+  readGeneratorChoice,
+  readProviderAddress,
+} from "../GeneratorForm/utils";
 import { HostSettings } from "../HostSettings";
 import { useHandedOffFocus } from "../hooks/useHandedOffFocus";
 import type { SettingSaver } from "../setting-save/types";
@@ -78,6 +87,11 @@ export function SectionBody({
   if (entries === undefined || revision === undefined) {
     return <ConfigSkeleton section={section} />;
   }
+  const generation = section.id === InstanceSectionIds.GENERATION;
+  const generator = generation
+    ? readGeneratorChoice([...entries.values()])?.value
+    : undefined;
+  const providerAddress = readProviderAddress([...entries.values()]);
   const hostRows = listPresentKeys(section.hostKeys, entries);
 
   return (
@@ -96,6 +110,17 @@ export function SectionBody({
           onTriggerViewChange={onTriggerViewChange}
         />
       ))}
+      {generation ? (
+        <ExplanationPolicyEditor
+          revision={revision}
+          generator={generator}
+          generatorProviders={generatorProviders}
+          providerAddress={providerAddress}
+          refreshConfig={refreshConfig}
+          saver={saver}
+          shown={shown}
+        />
+      ) : undefined}
       {hostRows.length > 0 ? <HostSettings rows={hostRows} /> : undefined}
     </div>
   );

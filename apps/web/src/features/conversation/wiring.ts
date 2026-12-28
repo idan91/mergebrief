@@ -6,6 +6,9 @@ export interface ThreadRevisionJump {
   readonly knownHeads: ReadonlySet<string>;
   /** The head of the revision on screen. */
   readonly currentHeadSha: string;
+  readonly returnTo?:
+    | { threadId: number; anchor: string; top: number }
+    | undefined;
   readonly onJump: (anchorSha: string, threadId: number) => void;
 }
 

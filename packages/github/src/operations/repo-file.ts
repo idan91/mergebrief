@@ -47,6 +47,7 @@ export type RepoFileResult =
   | RepoFileTooLarge;
 
 export interface GetRepoFileInput {
+  readonly signal?: AbortSignal;
   readonly owner: string;
   readonly repo: string;
   readonly path: string;
@@ -111,6 +112,7 @@ type RepoContentsParams = {
   owner: string;
   repo: string;
   path: string;
+  request?: { signal: AbortSignal; retries: number };
   ref?: string;
 };
 
@@ -122,9 +124,13 @@ async function readBlobContent(
 ): Promise<Result<string, GitHubApiError>> {
   let body: unknown;
   try {
+    const params = { owner: input.owner, repo: input.repo, file_sha: sha };
+    const scoped = input.signal
+      ? { ...params, request: { signal: input.signal, retries: 0 } }
+      : params;
     const response = await octokit.request(
       "GET /repos/{owner}/{repo}/git/blobs/{file_sha}",
-      { owner: input.owner, repo: input.repo, file_sha: sha },
+      scoped,
     );
     body = response.data;
   } catch (error) {
@@ -174,6 +180,9 @@ export async function getRepoFile(
       path: input.path,
     };
 
+    if (input.signal) {
+      params.request = { signal: input.signal, retries: 0 };
+    }
     if (input.ref !== undefined) {
       params.ref = input.ref;
     }

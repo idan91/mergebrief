@@ -1,11 +1,33 @@
 import type { ResponseHeaders } from "@octokit/types";
 
-const FILE_HEADER_PATTERN = /^diff --git /gm;
+/** A patch's first line and, for an added or deleted file, what kind of file it was. */
+const FILE_HEADER_PATTERN =
+  /^diff --git (?<name>.*)(?:\n(?<change>new|deleted) file mode (?<kind>\d{3})\d{3}$)?/gm;
 
 const IDENTITY_ENCODING = "identity";
 
+type FileHeader = Partial<Record<string, string>>;
+
+/** Git writes a file that changed kind, such as one replaced by a symbolic link, as the old one deleted and the new one added. */
+function isKindChange(before: FileHeader, after: FileHeader): boolean {
+  const replaced =
+    before["change"] === "deleted" &&
+    after["change"] === "new" &&
+    before["name"] === after["name"];
+  return replaced && before["kind"] !== after["kind"];
+}
+
+/** The files a diff holds, counted as GitHub counts a pull request's: a file that changed kind is one. */
 export function countDiffFiles(diff: string): number {
-  return diff.match(FILE_HEADER_PATTERN)?.length ?? 0;
+  let count = 0;
+  let previous: FileHeader = {};
+  for (const { groups = {} } of diff.matchAll(FILE_HEADER_PATTERN)) {
+    if (!isKindChange(previous, groups)) {
+      count += 1;
+    }
+    previous = groups;
+  }
+  return count;
 }
 
 /**

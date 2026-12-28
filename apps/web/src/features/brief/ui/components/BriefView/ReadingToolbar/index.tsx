@@ -41,7 +41,7 @@ export interface ReadingToolbarProps {
   /** Screen-owned: the jump needs the model target list and the window
    * registry, which live above this bar. */
   revisionNav: RevisionNavigation;
-  /** Enters Read-through at step 1; absent while comparing or with no chunks. */
+  /** Enters Read-through at step 1 in Full brief. */
   startReadThrough?: (() => void) | undefined;
 }
 

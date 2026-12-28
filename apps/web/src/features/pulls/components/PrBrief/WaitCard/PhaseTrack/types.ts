@@ -15,6 +15,8 @@ export interface PhaseTrackInput {
   /** The wire phase, an open string: one outside the vocabulary starts no step. */
   readonly phase: string | undefined;
   readonly parts: GenerationPartsView | undefined;
+  /** Writing the high-level explanation is a step of this run. */
+  readonly explainsEveryBrief?: boolean | undefined;
 }
 
 /** One step of the track: its phase, its state, and one state per segment of its rail. */

@@ -317,6 +317,11 @@ function verifyAlignment(
   return undefined;
 }
 
+export interface CheckedIntent {
+  readonly intentCheck: IntentCheck;
+  readonly issues: string[];
+}
+
 /**
  * Return sanitized copies with warnings, never mutate input or infer broad/none gaps.
  * Ticket sources must have been injected; dangling ids cannot ground unstated work.
@@ -332,7 +337,7 @@ export function validateIntentCheck(
    * re-verifies against the merged brief. */
   carriedGroupIds: readonly string[] = [],
   primary?: PrimaryTicketFacts,
-): { intentCheck: IntentCheck; issues: string[] } {
+): CheckedIntent {
   const issues: string[] = [];
 
   if (intentCheck.specificity !== "precise") {
@@ -945,7 +950,7 @@ export function validateRiskAttributes<C extends Chunk>(
   chunks: C[],
   fileDiffs: Pick<FileDiff, "file" | "patch">[],
   options: RiskAttributeOptions = { acceptsRevisionDroppedChecks: false },
-): { chunks: C[]; issues: string[] } {
+): CheckedChunks<C> {
   const issues: string[] = [];
   const patchByFile = new Map(fileDiffs.map((d) => [d.file, d.patch]));
 
@@ -1018,7 +1023,7 @@ export function validateRiskAttributes<C extends Chunk>(
 export function validateRepoAttributeTokens<C extends Chunk>(
   chunks: C[],
   customAttributes: readonly CustomRiskAttributeInput[],
-): { chunks: C[]; issues: string[] } {
+): CheckedChunks<C> {
   const issues: string[] = [];
   const customByName = new Map(
     customAttributes.map((attr) => [attr.name, attr]),
@@ -1139,6 +1144,11 @@ function checkTextLength(
   issues.push(`${field} is ${text.length} chars — exceeds the ${cap}-char cap`);
 }
 
+export interface LengthCheck {
+  readonly violations: LengthViolation[];
+  readonly issues: string[];
+}
+
 /**
  * Length check for brief-shaped output, change-groups plus per-chunk riskNotes.
  * WARN-ONLY by design: never trim, never retry, never a schema `maxLength`. The
@@ -1147,7 +1157,7 @@ function checkTextLength(
 export function validateTextLength(
   groups: Pick<ChangeGroup, "id" | "title" | "summary">[],
   chunks: Pick<Chunk, "id" | "riskNotes">[],
-): { violations: LengthViolation[]; issues: string[] } {
+): LengthCheck {
   const violations: LengthViolation[] = [];
   const issues: string[] = [];
   for (const group of groups) {
@@ -1184,7 +1194,7 @@ export function validateTextLength(
 export function validateNarrativeTextLength(
   overview: string,
   chunks: Pick<RevisionNarrativeChunk, "id" | "summary">[],
-): { violations: LengthViolation[]; issues: string[] } {
+): LengthCheck {
   const violations: LengthViolation[] = [];
   const issues: string[] = [];
   checkTextLength(

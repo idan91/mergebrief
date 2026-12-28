@@ -73,11 +73,16 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
     riskAttrCycle: new Map(),
     actions: {
       markScopeShown(scope) {
-        set((state) =>
-          state.shownScopes.has(scope)
-            ? state
-            : { shownScopes: new Set(state.shownScopes).add(scope) },
-        );
+        set((state) => {
+          const focusMode = scope === "full" && state.focusMode;
+          if (state.shownScopes.has(scope)) {
+            return focusMode === state.focusMode ? state : { focusMode };
+          }
+          return {
+            focusMode,
+            shownScopes: new Set(state.shownScopes).add(scope),
+          };
+        });
       },
       setSubmitOpen(open) {
         set({ submitOpen: open });

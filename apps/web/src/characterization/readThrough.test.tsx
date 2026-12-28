@@ -262,7 +262,7 @@ describe("Read-through progress + auto-advance", () => {
     await waitFor(() => expect(activeChunkId()).toBe("chunk-4"));
   });
 
-  it("auto-advances in focus mode entered via Z, same as Start read-through", async () => {
+  it("auto-advances in a read-through started with Z", async () => {
     // Z-focus and Start-read-through are visually identical, so gating advance
     // on the entry path reads as broken. Viewed advances in ANY focus mode.
     await renderReadThroughScreen();
@@ -286,10 +286,10 @@ describe("Read-through progress + auto-advance", () => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     fireEvent.keyDown(window, { key: "z" });
 
-    const pill = await screen.findByRole("group", { name: "Focus mode" });
+    const pill = await screen.findByRole("group", { name: "Read-through" });
     expect(within(pill).getByText(/Group 1 of \d+/)).toBeTruthy();
     expect(
-      screen.getAllByRole("button", { name: /Exit focus mode/ }),
+      screen.getAllByRole("button", { name: /Leave the read-through/ }),
     ).toHaveLength(1);
 
     const corner = await screen.findByTestId("focus-shortcuts");
@@ -298,13 +298,15 @@ describe("Read-through progress + auto-advance", () => {
     ).toEqual(["J", "K", "⇧Shift J", "⇧Shift K", "V", "S", "D", "Esc", "?"]);
 
     fireEvent.click(
-      within(pill).getByRole("button", { name: "Exit focus mode (Esc)" }),
+      within(pill).getByRole("button", {
+        name: "Leave the read-through (Esc)",
+      }),
     );
     await waitFor(() =>
       expect(screen.queryByTestId("focus-indicator")).toBeNull(),
     );
     expect(screen.queryByTestId("focus-shortcuts")).toBeNull();
-    expect(document.activeElement?.id).toBe("main-content");
+    await waitFor(() => expect(document.activeElement?.id).toBe("chunk-1"));
   });
 
   it("does not auto-advance outside focus mode entirely", async () => {
@@ -344,6 +346,9 @@ describe("Read-through progress + auto-advance", () => {
         }),
       ).toBeNull(),
     );
+
+    await waitFor(() => expect(document.activeElement?.id).toBe("chunk-2"));
+    expect(viewedCheckboxFor("chunk-2").checked).toBe(false);
 
     // Outside focus mode, clicking a viewed chunk's checkbox un-checks it,
     // the confirm-and-advance semantics apply to focus mode only.

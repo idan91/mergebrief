@@ -6,6 +6,8 @@ import type { Logger } from "logging";
 import {
   createTenantRepository,
   ReviewSessionErrorCodes,
+  type SetSavedItemInput,
+  type ClearSavedItemInput,
   type ChunkReadInput,
   type DispositionAnchor,
   type DispositionInput,
@@ -24,7 +26,7 @@ import {
   type SessionOperationResult,
   type SettleClaimInput,
 } from "persistence";
-import type { ReviewOutcome } from "types/reviews";
+import type { ReviewOutcome, SavedItem } from "types/reviews";
 import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../../access/types";
 import { FailureKinds } from "../../../../../shared-errors/failures";
@@ -64,6 +66,13 @@ export interface SessionWorkWrites {
   ): Promise<SessionWriteResult<number>>;
   reopenRisks(
     anchors: readonly DispositionAnchor[],
+  ): Promise<SessionWriteResult<number>>;
+  listSavedItems(): Promise<SessionWriteResult<readonly SavedItem[]>>;
+  setSavedItem(
+    input: SetSavedItemInput,
+  ): Promise<SessionWriteResult<SavedItem>>;
+  clearSavedItem(
+    input: ClearSavedItemInput,
   ): Promise<SessionWriteResult<number>>;
   setOutcome(
     outcome: ReviewOutcome,
@@ -180,6 +189,11 @@ function bindWorkWrites({
       settle(await sessions.decideRisks(key, decisions)),
     reopenRisks: async (anchors) =>
       settle(await sessions.reopenRisks(key, anchors)),
+    listSavedItems: async () => settle(await sessions.listSavedItems(key)),
+    setSavedItem: async (input) =>
+      settle(await sessions.setSavedItem(key, input)),
+    clearSavedItem: async (input) =>
+      settle(await sessions.clearSavedItem(key, input)),
     setOutcome: async (outcome) =>
       settle(await sessions.setOutcome(key, outcome)),
   };

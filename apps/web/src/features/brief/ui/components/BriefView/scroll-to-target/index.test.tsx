@@ -340,22 +340,25 @@ describe("useScrollToTarget", () => {
     });
   });
 
-  it("stops correcting once the reader takes the scroll", () => {
-    mountCard("chunk-a", 9000);
-    const { result } = renderScrollToTarget();
+  it.each(["wheel", "popstate"])(
+    "stops correcting when %s takes the scroll",
+    (event) => {
+      mountCard("chunk-a", 9000);
+      const { result } = renderScrollToTarget();
 
-    act(() => {
-      result.current.scrollToTarget(
-        { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" },
-        SMOOTH,
-      );
-      vi.advanceTimersByTime(1);
-      window.dispatchEvent(new Event("wheel"));
-      vi.advanceTimersByTime(200);
-    });
+      act(() => {
+        result.current.scrollToTarget(
+          { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" },
+          SMOOTH,
+        );
+        vi.advanceTimersByTime(1);
+        window.dispatchEvent(new Event(event));
+        vi.advanceTimersByTime(200);
+      });
 
-    expect(window.scrollBy).not.toHaveBeenCalled();
-  });
+      expect(window.scrollBy).not.toHaveBeenCalled();
+    },
+  );
 
   it("tells listeners when the reader cuts the scroll short", () => {
     mountCard("chunk-a", 9000);
@@ -734,6 +737,23 @@ describe("useScrollToTarget", () => {
       top: 300,
     });
     expect(section.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("hands focus to a section's own toggle", () => {
+    const section = mountCard("intent-bar", 300);
+    const toggle = document.createElement("button");
+    section.append(toggle);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(
+        { kind: ScrollTargetKinds.SECTION, sectionId: "intent-bar" },
+        { ...SMOOTH, focus: true },
+      );
+      vi.advanceTimersByTime(1);
+    });
+
+    expect(document.activeElement).toBe(toggle);
   });
 
   it("re-places a section a reflow moved after it reached the top", () => {
