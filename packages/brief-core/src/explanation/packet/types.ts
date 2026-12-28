@@ -81,12 +81,26 @@ export interface ExplanationInputMeter {
   readonly enforcesInputLimit: boolean;
   /** Every input token outside the packet, including provider instructions. */
   readonly framingTokens: number;
+  /** The wire size before rounding. A meter without it already counts single bytes. */
+  measureBytes?(packet: string): number;
   measurePacket(packet: string): number | undefined;
 }
 
 export interface PacketSourceRow extends Readonly<Omit<PatchRow, "patchLine">> {
   readonly oldPath: string;
   readonly newPath: string;
+}
+
+/** What a reader misses when a packet goes unexplained. */
+export interface PacketCoverage {
+  /** Listed groups first, then any that did not fit. Two groups may share a title. */
+  readonly groups: readonly RequestGroup[];
+  /** Without this count every group was listed. */
+  readonly listed?: number;
+  /** A path can belong to another group outside this request. */
+  readonly sharedPaths?: ReadonlySet<string>;
+  /** Every file it shows, by its new path. */
+  readonly files: readonly string[];
 }
 
 export interface ExplanationPacket extends ExplanationRefs {
@@ -101,8 +115,18 @@ export interface ExplanationPacket extends ExplanationRefs {
   readonly titleChanges: readonly number[];
   /** The kind of change the title names; absent, the reply says. */
   readonly type?: ExplanationChangeType;
+  readonly covers: PacketCoverage;
   readonly digest: string;
   readonly inputTokens: number;
+}
+
+/** One packet when the pull request fits in it, or its parts in reading order. */
+export interface ExplanationPackets {
+  readonly packets: readonly ExplanationPacket[];
+  /** Parts with no quotable line and groups that no part could list. */
+  readonly unread: readonly PacketCoverage[];
+  /** One request could not hold it whole. Also true when naming a file without its rows left a single packet. */
+  readonly isSplit: boolean;
 }
 
 export const PacketFailures = {
@@ -114,5 +138,9 @@ export const PacketFailures = {
   NO_SOURCE_ROWS: "no-source-rows",
   UNMEASURABLE: "unmeasurable",
 } as const;
-type PacketFailure = ValueOf<typeof PacketFailures>;
+export type PacketFailure = ValueOf<typeof PacketFailures>;
 export type ExplanationPacketResult = Result<ExplanationPacket, PacketFailure>;
+export type ExplanationPacketsResult = Result<
+  ExplanationPackets,
+  PacketFailure
+>;

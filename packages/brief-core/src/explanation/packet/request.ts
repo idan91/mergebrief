@@ -27,7 +27,7 @@ import {
 } from "./types";
 
 /** The most a request sends. Plural names count entries, the others count characters. */
-const REQUEST_LIMITS = {
+export const REQUEST_LIMITS = {
   TITLE: 300,
   DESCRIPTION: 6_000,
   GOAL: 300,
@@ -105,16 +105,20 @@ export function limitGroups(
   return groups.slice(0, REQUEST_LIMITS.GROUPS);
 }
 
+function cleanGroupTitle(title: string): string {
+  return cleanText(title, REQUEST_LIMITS.GROUP_TEXT);
+}
+
 /** A reply names a group by its number here, from one. */
-function describeGroups(groups: readonly RequestGroup[]) {
+export function describeGroups(groups: readonly RequestGroup[]) {
   return limitGroups(groups).map(({ title, summary }, index) => ({
     number: index + 1,
-    title: cleanText(title, REQUEST_LIMITS.GROUP_TEXT),
+    title: cleanGroupTitle(title),
     summary: cleanText(summary, REQUEST_LIMITS.GROUP_TEXT),
   }));
 }
 
-function describeShortened(files: readonly ShortenedPatch[]) {
+export function describeShortened(files: readonly ShortenedPatch[]) {
   return files
     .slice(0, REQUEST_LIMITS.SHORTENED_FILES)
     .map(({ path, added, removed }) => ({
@@ -199,7 +203,13 @@ function describeTerms(guides: readonly string[], text: string) {
   }));
 }
 
+export const REQUEST_LISTS = {
+  GROUPS: "Changes",
+  FILES: "Files not read (generated or too large, never infer their contents)",
+} as const;
+
 interface RenderedRequest extends ExplanationRequestText {
+  readonly inParts?: boolean;
   readonly shortened?: readonly ShortenedPatch[] | undefined;
 }
 
@@ -217,6 +227,7 @@ export function renderRequest(
     intent,
     groups = [],
     shortened = [],
+    inParts = false,
   }: RenderedRequest,
   pictures: readonly ImageMediaItem[],
   guides: readonly string[],
@@ -246,10 +257,11 @@ export function renderRequest(
     values.push(["Terms", terms]);
   }
   if (groups.length) {
-    values.push(["Changes", describeGroups(groups)]);
+    values.push([REQUEST_LISTS.GROUPS, describeGroups(groups)]);
   }
   if (shortened.length) {
-    values.push(["Shortened", describeShortened(shortened)]);
+    const label = inParts ? REQUEST_LISTS.FILES : "Shortened";
+    values.push([label, describeShortened(shortened)]);
   }
 
   const lines = values.map(

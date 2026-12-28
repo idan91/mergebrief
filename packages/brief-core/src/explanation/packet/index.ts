@@ -1,27 +1,23 @@
 import { isSubscriptionProvider } from "../policy/subscription";
 import { Providers, type Provider } from "types/generator-config";
-import type { Mutable } from "types/utils";
 import type { ExplanationPolicyRoute } from "../policy/types";
 import {
-  estimateExplanationTokens,
+  countExplanationTokens,
   matchesExplanationOrigin,
   acceptsExplanationRouting,
   type ExplanationRoute,
   renderExplanationBody,
 } from "generators/explanation-body";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { readComparison, shortenDiff } from "./comparison";
-import { limitGroups, listPictures, renderRequest } from "./request";
+import { digestText, renderPacket } from "./render";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
-import { listTitleChanges } from "./title-changes";
-import { readTitleType } from "./title-type";
+import { splitPacket } from "./split";
 import {
   PacketFailures,
   type ExplanationInputMeter,
-  type ExplanationPacket,
   type ExplanationPacketInput,
   type ExplanationPacketResult,
+  type ExplanationPacketsResult,
 } from "./types";
 
 export type {
@@ -65,58 +61,22 @@ export function createWireMeter(
   route: Pick<ExplanationInputMeter, "enforcesInputLimit" | "framingTokens">,
   selection?: ExplanationRoute,
 ): ExplanationInputMeter {
+  function measureBytes(packet: string) {
+    const local = selection && isSubscriptionProvider(selection.provider);
+    const wire = local
+      ? packet
+      : renderExplanationBody(packet, maxOutputTokens, selection);
+    return new TextEncoder().encode(wire).byteLength;
+  }
+
   return {
+    measureBytes,
     enforcesInputLimit: route.enforcesInputLimit,
     framingTokens: route.framingTokens,
     measurePacket(packet) {
-      if (selection && isSubscriptionProvider(selection.provider)) {
-        return estimateExplanationTokens(packet);
-      }
-      const wire = renderExplanationBody(packet, maxOutputTokens, selection);
-      return estimateExplanationTokens(wire);
+      return countExplanationTokens(measureBytes(packet));
     },
   };
-}
-
-function digestText(text: string): string {
-  const hash = sha256(utf8ToBytes(text));
-  return bytesToHex(hash);
-}
-
-function measureInput(
-  packet: string,
-  meter: ExplanationInputMeter,
-): number | undefined {
-  try {
-    const { framingTokens } = meter;
-    const valid = Number.isSafeInteger(framingTokens) && framingTokens >= 0;
-    if (!valid) {
-      return undefined;
-    }
-    const tokens = meter.measurePacket(packet);
-    if (tokens === undefined || tokens <= 0) {
-      return undefined;
-    }
-    if (!Number.isSafeInteger(tokens)) {
-      return undefined;
-    }
-    const total = framingTokens + tokens;
-    return Number.isSafeInteger(total) ? total : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Without a group whose every file is shortened: no passage could prove what it says. */
-function listShownTitleChanges(
-  { title, groups }: ExplanationPacketInput,
-  hidden: ReadonlySet<string>,
-): readonly number[] {
-  const limited = limitGroups(groups);
-  return listTitleChanges(title, limited).filter((entry) => {
-    const files = limited[entry - 1]?.files ?? [];
-    return !files.length || files.some((file) => !hidden.has(file));
-  });
 }
 
 /** Supply the independent digest from the frozen reader, never from the request. */
@@ -142,45 +102,41 @@ export function buildExplanationPacket(
   if (digestText(prompt) !== frozenPromptDigest) {
     return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
   }
-  const { baseSha, mergeBaseSha, headSha } = input;
   const safeInput = { ...input, diff: hideUnsafeText(shownDiff) };
   const comparison = readComparison(safeInput, cuts);
   if (!comparison) {
     return { ok: false, error: PacketFailures.INVALID_COMPARISON };
   }
-  const { rows, sourceMap, shortened } = comparison;
-  if (!sourceMap.size) {
-    return { ok: false, error: PacketFailures.NO_SOURCE_ROWS };
-  }
-  const numbered = rows.map((line, index) => `${index + 1} ${line}\n`);
-  const pictures = listPictures(input);
-  const request = renderRequest(
-    { ...input, shortened },
-    pictures,
-    input.guides,
-  );
-  const packet = `${prompt}\n${request}\n\n${numbered.join("")}`;
-  const inputTokens = measureInput(packet, meter);
-  if (inputTokens === undefined) {
-    return { ok: false, error: PacketFailures.UNMEASURABLE };
-  }
+  return renderPacket(input, comparison, meter);
+}
 
-  const hidden = shortened.map(({ path }) => path);
-  const value: Mutable<ExplanationPacket> = {
-    baseSha,
-    mergeBaseSha,
-    headSha,
-    sourceMap,
-    packet,
-    pictures: pictures.map(({ key }) => key),
-    shortened: hidden,
-    titleChanges: listShownTitleChanges(input, new Set(hidden)),
-    digest: digestText(packet),
-    inputTokens,
-  };
-  const type = readTitleType(title);
-  if (type) {
-    value.type = type;
+/**
+ * The whole pull request in one packet, or in parts when that is over
+ * `maxTokens`. Too large when it needs more parts than an answer keeps, or when
+ * every file with code is itself too large to read.
+ */
+export async function buildExplanationPackets(
+  input: ExplanationPacketInput,
+  frozenPromptDigest: string,
+  meter: ExplanationInputMeter,
+  maxTokens: number,
+): Promise<ExplanationPacketsResult> {
+  const whole = buildExplanationPacket(input, frozenPromptDigest, meter);
+  const fitsWhole = whole.ok && whole.value.inputTokens <= maxTokens;
+  if (fitsWhole) {
+    const listed = whole.value.covers.groups.length;
+    const groups = input.groups?.slice(listed) ?? [];
+    const unread = groups.length ? [{ groups, files: [] }] : [];
+    return {
+      ok: true,
+      value: { packets: [whole.value], unread, isSplit: false },
+    };
   }
-  return { ok: true, value };
+  if (!whole.ok && whole.error !== PacketFailures.TOO_LARGE) {
+    return whole;
+  }
+  if (digestText(input.prompt) !== frozenPromptDigest) {
+    return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
+  }
+  return splitPacket(input, meter, maxTokens);
 }
