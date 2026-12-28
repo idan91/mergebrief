@@ -12,7 +12,8 @@ import {
 
 /** The runs an explanation needs: one, or one for each part and one to join them. */
 export function countExplanationRuns(parts = 1): number {
-  return parts > 1 ? parts + 1 : 1;
+  const splitRuns = parts + 1;
+  return parts > 1 ? splitRuns : 1;
 }
 
 /** `inputTokens` is the sum over the parts. Use for both a non-binding estimate and the final check under the dispatch lock. */
