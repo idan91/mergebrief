@@ -264,7 +264,8 @@ describe("Explanation for people", () => {
       "Change group not explained · Move the[U+001B] queue",
     ].map((line) => lines.findIndex((text) => text.includes(line)));
     expect(order).not.toContain(-1);
-    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    const inOrder = order.toSorted((left, right) => left - right);
+    expect(order).toEqual(inOrder);
   });
 
   const row = { label: "Upload", result: "Refused" };
