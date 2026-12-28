@@ -72,13 +72,27 @@ function describeOutcome(
   });
 }
 
+export interface InboxDelete {
+  readonly pending: PendingDelete | undefined;
+  readonly busy: boolean;
+  readonly requestDelete: (
+    items: readonly InboxItem[],
+    scope: ArchiveScope,
+  ) => void;
+  readonly cancel: () => void;
+  readonly confirm: () => Promise<readonly InboxItem[]>;
+}
+
 /**
  * The delete flow above the rows: a row (or a selection) asks, the modal
  * confirms, the transport runs four at a time, and the outcome is announced
  * once. The modal closes as soon as every answer is in; the inbox query is
  * re-read after that, and only when a row actually went.
  */
-export function useInboxDelete({ announce, onDeleted }: InboxDeleteInput) {
+export function useInboxDelete({
+  announce,
+  onDeleted,
+}: InboxDeleteInput): InboxDelete {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingDelete | undefined>(undefined);

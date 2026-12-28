@@ -13,6 +13,11 @@ export interface ExpandLandingInput {
   t: TFunction;
 }
 
+export interface ExpandLanding {
+  readonly handleExpanded: (event: ExpandedEvent) => void;
+  readonly handleAbandoned: (edgeKey: string) => void;
+}
+
 /**
  * What a click just expanded, settled in a layout effect once the rows
  * land: the control's row keeps its viewport top, or, when the row went
@@ -25,7 +30,7 @@ export function useExpandLanding({
   tableRef,
   announce,
   t,
-}: ExpandLandingInput) {
+}: ExpandLandingInput): ExpandLanding {
   const landingRef = useRef<ExpandedEvent | null>(null);
   const landingTopRef = useRef(0);
 

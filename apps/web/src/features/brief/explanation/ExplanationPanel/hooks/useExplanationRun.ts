@@ -12,6 +12,7 @@ import { buildExplanationStatusQueryOptions } from "../../queries";
 import type { ExplanationScope, ExplanationView } from "../../types";
 import { isWaiting, lostAccess } from "../../utils";
 import { deriveRun, isOvertaken } from "../utils";
+import type { Run } from "../types";
 
 export interface ExplanationRunInput {
   scope: ExplanationScope;
@@ -23,8 +24,18 @@ export interface ExplanationRunInput {
   >;
 }
 
+export interface ExplanationRunState {
+  readonly run: Run;
+  readonly start: () => void;
+  readonly asked: boolean;
+}
+
 /** Starts one run and follows it to its end; the server joins a request to a run still going. */
-export function useExplanationRun({ scope, view, read }: ExplanationRunInput) {
+export function useExplanationRun({
+  scope,
+  view,
+  read,
+}: ExplanationRunInput): ExplanationRunState {
   const { refetch: refresh } = read;
   const client = useQueryClient();
   const lock = useRef(false);

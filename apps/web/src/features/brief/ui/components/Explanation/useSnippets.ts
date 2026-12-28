@@ -1,7 +1,16 @@
 import { useState } from "react";
 import type { ExplanationOutcome } from "types/explanation";
 
-export function useSnippets(outcomes: readonly ExplanationOutcome[]) {
+export interface SnippetToggles {
+  readonly expanded: ReadonlySet<string>;
+  readonly all: boolean;
+  readonly toggle: (id: string) => void;
+  readonly toggleAll: () => void;
+}
+
+export function useSnippets(
+  outcomes: readonly ExplanationOutcome[],
+): SnippetToggles {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
