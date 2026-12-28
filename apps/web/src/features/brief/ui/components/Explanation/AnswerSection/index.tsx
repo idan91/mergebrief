@@ -4,14 +4,14 @@ import type { TermUses } from "../../TermText/types";
 import { OutcomeList, type OutcomeSlots } from "../OutcomeList";
 import { SectionHeading } from "../SectionHeading";
 import { SmallerChanges } from "../SmallerChanges";
-import type { SectionView } from "../sections";
+import type { ExplanationSectionView } from "../sections";
 import type { SnippetToggles } from "../useSnippets";
 import { buildSectionId } from "../utils";
 import styles from "./AnswerSection.module.scss";
 
 export interface AnswerSectionProps {
   resultId: string;
-  section: SectionView;
+  section: ExplanationSectionView;
   terms: TermUses;
   snippets: SnippetToggles;
   slots: OutcomeSlots;
