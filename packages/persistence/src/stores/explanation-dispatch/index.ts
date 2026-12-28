@@ -184,6 +184,7 @@ export async function dispatchExplanation(
   handle: AppDatabase,
   request: StoredExplanationRequest,
   measurementId?: string,
+  isWanted: () => boolean = () => true,
 ): Promise<ExplanationDispatchResult> {
   const { inputs } = request;
   return internal(handle).transaction(async (tx) => {
@@ -208,6 +209,10 @@ export async function dispatchExplanation(
       quote.value.timeoutMs !== inputs.timeoutMs ||
       quote.value.maxOutputTokens !== inputs.maxOutputTokens
     ) {
+      return REFUSED;
+    }
+    // The worker deadline can pass while this transaction waits for the cap lock.
+    if (!isWanted()) {
       return REFUSED;
     }
     return reserve(tx, request, day, route, measurementId);

@@ -1,6 +1,6 @@
 import { createConnectionStore } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { InstanceConfigKeys } from "types/instance-config";
+import { InstanceConfigKeys, QueueTasks } from "types";
 import { setTimeout } from "node:timers/promises";
 import { JOIN_PROMPT } from "brief-core/explanation-join";
 import {
@@ -9,7 +9,6 @@ import {
   SPLIT_EXPLANATION_TIMEOUT_MS,
 } from "brief-core/explanation-policy";
 import { GitHubApiErrorCodes } from "github";
-import { QueueTasks } from "types/jobs";
 import { expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { makeResponse } from "../explanation-run/helpers";

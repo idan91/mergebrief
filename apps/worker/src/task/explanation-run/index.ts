@@ -7,6 +7,7 @@ import type { ExplanationInputs } from "persistence";
 import { readBestEvidence } from "./read-evidence";
 import { rejectReply } from "./reject-reply";
 import { retryTitle } from "./retry-title";
+import { settleInTime } from "./split/settle-in-time";
 import { runSplitAttempt } from "./split";
 import {
   sendExplanationAttempt,
@@ -113,8 +114,12 @@ async function prepareAttempt(
     if (deps.signal?.aborted) {
       return unavailable;
     }
-    const fresh = await deps.reprepare(id);
-    if (!fresh.ok) {
+    const limit = {
+      signal: deps.signal ?? new AbortController().signal,
+      until: deps.deadline,
+    };
+    const fresh = await settleInTime(deps.reprepare(id), limit);
+    if (!fresh?.ok) {
       return unavailable;
     }
     const { inputs, ...packets } = fresh.value;
@@ -125,8 +130,8 @@ async function prepareAttempt(
       return stale;
     }
 
-    const access = await deps.checkAccess(id, queued);
-    if (!access.ok || deps.signal?.aborted) {
+    const access = await settleInTime(deps.checkAccess(id, queued), limit);
+    if (!access?.ok || deps.signal?.aborted) {
       return unavailable;
     }
     return access.value.current

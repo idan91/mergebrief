@@ -98,3 +98,19 @@ it("holds back a count whose authorization finishes after cancellation", async (
   expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("allows the provider its own time after a slow access check", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(answerCount);
+  const canCount = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return true;
+  };
+  const checked = await checkInputs(
+    ["first"],
+    { ...count, timeoutMs: 100 },
+    { connection, fetch },
+    { atOnce: 1, maxMs: 2000, canCount },
+  );
+  expect(checked).toBe(ExplanationInputChecks.FITS);
+  expect(fetch).toHaveBeenCalledOnce();
+});

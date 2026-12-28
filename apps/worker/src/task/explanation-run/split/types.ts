@@ -1,8 +1,7 @@
 import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { sendExplanationAttempt } from "generators/explanation";
 import type { ExplanationInputs } from "persistence";
-import type { ExplanationAnswer } from "types/explanation";
-import type { Result, ValueOf } from "types/utils";
+import type { ExplanationAnswer, Result, ValueOf } from "types";
 import type { OutputSecret } from "../../generate/logic/output-secret";
 import type { ExplanationRunFailure, ExplanationSend } from "../types";
 

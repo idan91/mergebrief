@@ -8,8 +8,7 @@ import {
   type PacketCoverage,
 } from "brief-core/explanation-packet";
 import { ExplanationFailureReasons } from "generators/explanation";
-import type { ExplanationAnswer } from "types/explanation";
-import type { Mutable } from "types/utils";
+import type { ExplanationAnswer, Mutable } from "types";
 import { rejectReply } from "../reject-reply";
 import { ExplanationRetryCauses, type ExplanationDeps } from "../types";
 import { claimAgain } from "./claim-again";

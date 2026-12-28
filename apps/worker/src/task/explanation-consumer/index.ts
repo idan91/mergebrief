@@ -1,3 +1,4 @@
+import { settleInTime } from "../explanation-run/split/settle-in-time";
 import { DEFAULT_DETAIL_CONCURRENCY } from "brief-core";
 import { AnswerFailures } from "brief-core/explanation-answer";
 import { buildToolAccessWarning } from "../../tool-access";
@@ -418,18 +419,33 @@ function bindAttempt(
           return refuse(SendRefusals.INPUT_COUNT);
         }
       }
-      const access = await checkAccess().catch(() =>
+      const limit = {
+        signal: signal ?? new AbortController().signal,
+        until: deadline,
+      };
+      const access = await settleInTime(checkAccess(), limit).catch(() =>
         refuse(SendRefusals.PULL_REQUEST),
       );
+      if (!access) {
+        return refuse(SendRefusals.CANCELLED);
+      }
       if (!access.ok) {
         return access;
       }
-      const expired = Date.now() >= (deadline ?? Infinity);
-      if (!access.value.current || signal?.aborted || expired) {
+      const isWanted = () => {
+        const allowed = !signal?.aborted && Date.now() < (deadline ?? Infinity);
+        return allowed;
+      };
+      if (!access.value.current || !isWanted()) {
         return refuse(SendRefusals.CHANGED);
       }
       verifyInstallation = verifyInstallation && packets.length > 1;
-      const sent = await dispatchExplanation(handle, request, measurementId);
+      const sent = await dispatchExplanation(
+        handle,
+        request,
+        measurementId,
+        isWanted,
+      );
       if (sent.ok) {
         return { ok: true, value: { runId: sent.value } };
       }

@@ -53,6 +53,7 @@ async function readCount(
 export async function checkExplanationInput(
   request: ExplanationAttempt,
   transport: Pick<ExplanationTransport, "connection" | "fetch">,
+  authorize?: () => Promise<boolean>,
 ): Promise<ExplanationInputCheck> {
   const { provider } = request.route ?? OPENAI_EXPLANATION_ROUTE.transport;
   const valid =
@@ -67,10 +68,33 @@ export async function checkExplanationInput(
     stopped.resolve(ExplanationInputChecks.UNCOUNTED);
     controller.abort();
   }
-  const timer = setTimeout(stop, Math.min(request.timeoutMs, MAX_COUNT_MS));
+  // Only provider time counts here. The worker bounds authorization and all
+  // packets together through the request signal.
+  let remaining = Math.min(request.timeoutMs, MAX_COUNT_MS);
+  let started = performance.now();
+  let timer = setTimeout(stop, remaining);
+  const fetch: typeof transport.fetch = async (address, init) => {
+    if (authorize) {
+      clearTimeout(timer);
+      remaining -= performance.now() - started;
+      controller.signal.throwIfAborted();
+      const allowed = remaining > 0 && (await authorize());
+      if (!allowed) {
+        stop();
+      }
+      controller.signal.throwIfAborted();
+      started = performance.now();
+      timer = setTimeout(stop, remaining);
+    }
+    return transport.fetch(address, init);
+  };
   request.signal?.addEventListener("abort", stop, { once: true });
   try {
-    const pending = measureInput(request, transport, controller.signal);
+    const pending = measureInput(
+      request,
+      { ...transport, fetch },
+      controller.signal,
+    );
     return await Promise.race([pending, stopped.promise]);
   } catch {
     return ExplanationInputChecks.UNCOUNTED;

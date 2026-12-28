@@ -363,3 +363,12 @@ it.each([
     expect(await countCharges()).toBe(charges);
   },
 );
+
+it("refuses a reservation when time runs out under the cap lock", async () => {
+  const { row } = await prepareDispatch();
+  const id = await claimExplanationMeasurement(shared.handle, row);
+  expect.assert(id);
+  const sent = await dispatchExplanation(shared.handle, row, id, () => false);
+  expect(sent).toEqual(REFUSED);
+  expect(await countCharges()).toBe(0);
+});

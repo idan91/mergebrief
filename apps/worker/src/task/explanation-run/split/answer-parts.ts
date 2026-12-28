@@ -6,8 +6,7 @@ import {
   ExplanationDispatches,
   ExplanationFailureReasons,
 } from "generators/explanation";
-import type { ExplanationAnswer } from "types/explanation";
-import type { Result } from "types/utils";
+import type { ExplanationAnswer, Result } from "types";
 import { readEvidence } from "../read-evidence";
 import { rejectReply } from "../reject-reply";
 import { runInLanes } from "../run-in-lanes";

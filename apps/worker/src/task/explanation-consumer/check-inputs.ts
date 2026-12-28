@@ -35,20 +35,19 @@ export async function checkInputs(
     signals.push(count.signal);
   }
   const signal = AbortSignal.any(signals);
-  const fetch: typeof transport.fetch = async (address, init) => {
+  async function authorize() {
     const allowed = await canCount().catch(() => false);
     if (!allowed) {
       lost.abort();
     }
-    signal.throwIfAborted();
-    init?.signal?.throwIfAborted();
-    return transport.fetch(address, init);
-  };
+    return allowed;
+  }
   let refusal: ExplanationInputCheck | undefined;
   await runInLanes(packets, atOnce, async (packet) => {
     const measured = await checkExplanationInput(
       { ...count, packet, signal },
-      { ...transport, fetch },
+      transport,
+      authorize,
     );
     const fits = measured === ExplanationInputChecks.FITS;
     if (!fits) {

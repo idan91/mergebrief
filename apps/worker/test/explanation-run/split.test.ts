@@ -829,3 +829,20 @@ it("names an unverified group even when its part succeeds", async () => {
   });
   expect(settled).not.toHaveProperty("answer.shortened");
 });
+
+it.each(["reprepare", "checkAccess"] as const)(
+  "stops waiting for %s at the deadline",
+  async (step) => {
+    const { deps } = openSplit(2);
+    const pending = Promise.withResolvers<never>();
+    deps[step].mockReturnValueOnce(pending.promise);
+    const attempt = runExplanation(ID, { ...deps, deadline: Date.now() + 100 });
+    const settled = await Promise.race([
+      attempt.then(() => true),
+      sleep(500, false),
+    ]);
+    expect(settled).toBe(true);
+    expect(deps.stop).toHaveBeenCalledOnce();
+    expect(deps.dispatch).not.toHaveBeenCalled();
+  },
+);
