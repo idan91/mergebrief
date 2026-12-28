@@ -7,6 +7,8 @@
     "page": {
       "omitted_one": "{{count}} more change could not be tied to the code, so it is not shown.",
       "omitted_other": "{{count}} more changes could not be tied to the code, so they are not shown.",
+      "unexplained_one": "{{count}} change group could not be explained",
+      "unexplained_other": "{{count}} change groups could not be explained",
       "shortened_one": "{{count}} generated file was not read",
       "shortened_other": "{{count}} generated files were not read",
       "review": "Code review",
@@ -31,6 +33,7 @@
       "goToCheck": "Go to it",
       "main": "Main changes",
       "smaller": "Smaller changes",
+      "sections": "Changes by area",
       "goals": "Goals",
       "goalsMet_one": "{{count}} stated goal is met.",
       "goalsMet_other": "All {{count}} stated goals are met.",

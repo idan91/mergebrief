@@ -17,6 +17,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-28)
 
+- **Added** to the `answer` of an explanation result, for a pull request too large for one model request: `sections` (`title` and `text`, in reading order) and `section` on each item of `outcomes` and `smaller`, the place of its section counted from 1. Such an answer can hold more than four outcomes. `unexplained` lists the titles of the change groups the explanation could not cover. Each of the three is absent from an answer written in one request.
 - **Changed** `inputTokens` of `explanation estimate` for OpenAI, Anthropic and OpenRouter: one token is now counted for every two bytes, where every byte was one, so the same pull request shows about half as many. One call may now hold 400,000 tokens instead of 272,000.
 
 ## dev (2026-12-25)

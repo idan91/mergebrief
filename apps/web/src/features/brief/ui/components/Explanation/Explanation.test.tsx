@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeExplanationResult } from "../../../test-utils/fixtures";
 import { Explanation } from ".";
 
@@ -80,6 +80,71 @@ it("names the generated files it did not read, and nothing without any", () => {
   expect(screen.getByText("meta/snapshot.json")).toBeTruthy();
   rerender(<Explanation result={result} />);
   expect(screen.queryByText(/generated file/)).toBeNull();
+});
+
+describe("an answer in sections", () => {
+  const [outcome] = result.answer.outcomes;
+  const passage = outcome!.first;
+  const answer = {
+    ...result.answer,
+    sections: [
+      { title: "Billing", text: "Invoices change." },
+      { title: "Lists", text: "Pages load sooner." },
+    ],
+    outcomes: [
+      { ...outcome!, id: "1", title: "Send invoices", section: 1 },
+      { ...outcome!, id: "2", title: "Load pages", section: 2 },
+    ],
+    smaller: [
+      { title: "Shorter wait", text: "Two seconds.", passage, section: 2 },
+    ],
+  };
+
+  it("puts each change under its own section", () => {
+    render(<Explanation result={{ ...result, answer }} />);
+    expect(screen.queryByText("Main changes")).toBeNull();
+    const lists = screen.getByRole("region", { name: "Lists" });
+    expect(
+      within(lists).getByRole("article", { name: "Load pages" }),
+    ).toBeTruthy();
+    expect(
+      within(lists).getByRole("heading", { level: 4, name: "Smaller changes" }),
+    ).toBeTruthy();
+    expect(within(lists).queryByText("Send invoices")).toBeNull();
+  });
+
+  it("leads from the list of areas to a section", () => {
+    render(<Explanation result={{ ...result, answer }} />);
+    const index = screen.getByRole("navigation", { name: "Changes by area" });
+    expect(within(index).getByText("Pages load sooner.")).toBeTruthy();
+    const heading = screen.getByRole("heading", { level: 3, name: "Lists" });
+    heading.scrollIntoView = vi.fn();
+    fireEvent.click(within(index).getByRole("button", { name: "Lists" }));
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it("reads in one piece when a change names no section it has", () => {
+    const outcomes = [answer.outcomes[0]!, { ...outcome!, section: 3 }];
+    render(
+      <Explanation result={{ ...result, answer: { ...answer, outcomes } }} />,
+    );
+    const main = screen.getByRole("region", { name: "Main changes" });
+    expect(within(main).getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByText("Shorter wait")).toBeTruthy();
+  });
+
+  it("names the change groups it could not explain", () => {
+    const unexplained = ["Move the queue"];
+    render(
+      <Explanation
+        result={{ ...result, answer: { ...answer, unexplained } }}
+      />,
+    );
+    expect(
+      screen.getByText("1 change group could not be explained"),
+    ).toBeTruthy();
+    expect(screen.getByText("Move the queue")).toBeTruthy();
+  });
 });
 
 it("toggles snippets and recovers when code is unavailable", () => {

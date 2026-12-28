@@ -9,6 +9,7 @@ export {
   EXPLANATION_LIMITS,
   EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_SHA256,
+  SPLIT_EXPLANATION_LIMITS,
 } from "./consts";
 export { askForTitle, keepsTitle, missesTitle } from "./title-gap";
 export {

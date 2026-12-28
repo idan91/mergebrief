@@ -6,6 +6,8 @@ export type Catalog = typeof en & {
     page: (typeof en)["explanation"]["page"] & {
       omitted_one: "{{count}} more change could not be tied to the code, so it is not shown.";
       omitted_other: "{{count}} more changes could not be tied to the code, so they are not shown.";
+      unexplained_one: "{{count}} change group could not be explained";
+      unexplained_other: "{{count}} change groups could not be explained";
       shortened_one: "{{count}} generated file was not read";
       shortened_other: "{{count}} generated files were not read";
       groups_one: "{{count}} change group";
