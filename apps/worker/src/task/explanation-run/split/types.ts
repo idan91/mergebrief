@@ -27,6 +27,8 @@ export interface SplitCalls extends Pick<
 > {
   /** Sends one packet, which has until `until` to answer, and counts its usage. */
   ask(packet: string, until: number): ReturnType<ExplanationSend>;
+  /** Nothing unless the repository may still be read. A check that fails or does not end in time counts as a no. */
+  readonly readAccess: () => Promise<{ readonly current: boolean } | undefined>;
   /** Ends every call still out. */
   stop(): void;
   /** The least time a call is worth starting with. */

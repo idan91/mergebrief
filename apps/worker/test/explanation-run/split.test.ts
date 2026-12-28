@@ -20,7 +20,8 @@ const JOIN = "join";
 
 function makePart(number: number): ExplanationPacket {
   const built = buildPacket(`Part ${number}`);
-  return { ...built, covers: { groups: [`Group ${number}`], files: [] } };
+  const files = [`${number}.ts`];
+  return { ...built, covers: { groups: [`Group ${number}`], files } };
 }
 
 /** The part a request asks about, or the call that joins them. */
@@ -68,6 +69,25 @@ function openSplit(
     return target === JOIN ? answerJoin(partCount) : makeResponse();
   });
   return { deps, split, packets, asked };
+}
+
+const granted = { ok: true, value: { current: true } } as const;
+const denied = { ok: false, error: "revoked" } as const;
+
+/** Access holds for the first `count` checks, and what comes after them decides. */
+function endAccess(
+  { checkAccess }: ReturnType<typeof makeDeps>,
+  count: number,
+  after: () => Promise<typeof granted | typeof denied>,
+) {
+  for (let check = 0; check < count; check++) {
+    checkAccess.mockResolvedValueOnce(granted);
+  }
+  checkAccess.mockImplementation(after);
+}
+
+async function deny() {
+  return denied;
 }
 
 function readSettled({ settle }: ReturnType<typeof makeDeps>) {
@@ -177,7 +197,7 @@ describe("a part that fails", () => {
     expect(readSettled(deps)).toMatchObject({
       usage: countUsage(5),
       failedParts: 1,
-      answer: { unexplained: ["Group 2"] },
+      answer: { unexplained: ["Group 2"], shortened: ["2.ts"] },
     });
   });
 
@@ -221,19 +241,31 @@ describe("a part that fails", () => {
     expect(settled).not.toHaveProperty("usage");
   });
 
-  it("ends the explanation when fewer than half were explained", async () => {
-    const failing = { 1: [misquote], 2: [misquote], 3: [misquote] };
-    const { deps, asked } = openSplit(5, failing);
+  it("still gets its second call when most parts failed their first", async () => {
+    const answer: Reply = async () => makeResponse();
+    const flaky = [refuse, answer];
+    const { deps, asked } = openSplit(3, { 1: flaky, 2: flaky });
     deps.readConcurrency.mockResolvedValue(1);
 
     await runExplanation(ID, deps);
 
-    expect(asked).toEqual([1, 2, 3]);
-    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(asked).toEqual([1, 2, 3, 1, 2, JOIN]);
+    expect(readSettled(deps)).toMatchObject({ failedParts: 0 });
+  });
+
+  it("ends the explanation once more than half failed twice", async () => {
+    const failing = { 1: [misquote], 2: [misquote], 3: [misquote] };
+    const { deps, asked } = openSplit(5, { ...failing, 4: [misquote] });
+    deps.readConcurrency.mockResolvedValue(1);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3, 4, 5, 1, 2, 3]);
+    expect(deps.claimRetry).toHaveBeenCalledTimes(3);
     expect(readSettled(deps)).toEqual({
       dispatch: "terminal",
       reason: "no-verified-passage",
-      usage: countUsage(3),
+      usage: countUsage(8),
     });
   });
 
@@ -269,15 +301,83 @@ describe("a stop in the middle of the parts", () => {
   it("sends nothing more once the reviewer lost access", async () => {
     const { deps, asked } = openSplit(3);
     deps.readConcurrency.mockResolvedValue(1);
-    deps.checkAccess
-      .mockResolvedValueOnce({ ok: true, value: { current: true } })
-      .mockResolvedValue({ ok: false, error: "revoked" });
+    endAccess(deps, 1, deny);
 
     await runExplanation(ID, deps);
 
     expect(asked).toEqual([1]);
     expect(deps.readFile).not.toHaveBeenCalled();
     expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it.each([
+    ["is lost", deny],
+    ["cannot be checked", async () => Promise.reject(new Error("down"))],
+  ])(
+    "sends nothing more when a file is refused and access %s",
+    async (_, after) => {
+      const { deps, asked } = openSplit(3);
+      deps.readConcurrency.mockResolvedValue(1);
+      deps.readFile.mockResolvedValue({ ok: false, error: "refused" });
+      endAccess(deps, 2, after);
+
+      await runExplanation(ID, deps);
+
+      expect(asked).toEqual([1]);
+      expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+    },
+  );
+
+  it("asks nothing more once access is lost before a retry", async () => {
+    const { deps, asked } = openSplit(3, { 2: [misquote] });
+    deps.readConcurrency.mockResolvedValue(1);
+    endAccess(deps, 4, deny);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, 3]);
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("joins nothing once access is lost after the last part", async () => {
+    const { deps, asked } = openSplit(2);
+    deps.readConcurrency.mockResolvedValue(1);
+    endAccess(deps, 3, deny);
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2]);
+    expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
+  });
+
+  it("does not wait past its time for the last access check", async () => {
+    const { deps, asked } = openSplit(2, {}, 400);
+    endAccess(deps, 4, () => new Promise(() => undefined));
+
+    await runExplanation(ID, deps);
+
+    expect(asked).toEqual([1, 2, JOIN]);
+    expect(readSettled(deps)).toEqual({
+      dispatch: "terminal",
+      reason: "timeout",
+      usage: countUsage(3),
+    });
+  });
+
+  it("keeps no answer when the run is stopped during the last check", async () => {
+    const { deps } = openSplit(2);
+    const run = new AbortController();
+    endAccess(deps, 4, async () => {
+      run.abort();
+      return granted;
+    });
+
+    await runExplanation(ID, { ...deps, signal: run.signal });
+
+    const settled = readSettled(deps);
+    expect(settled).toMatchObject({ reason: "cancelled" });
+    expect(settled).not.toHaveProperty("answer");
   });
 
   it("ends the calls still out when the run is stopped", async () => {

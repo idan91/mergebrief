@@ -28,6 +28,12 @@ export function failAnswered(
   return { ok: false, error: { outcome: { dispatch, reason }, final } };
 }
 
+/** The repository may no longer be read. */
+export const ACCESS_LOST = failAnswered(
+  ExplanationFailureReasons.UNAVAILABLE,
+  true,
+);
+
 /** A call that got no answer. Its usage is counted where it was sent. */
 export function failSent({ dispatch, reason }: ExplanationFailure): FailedCall {
   const final = finalReasons.has(reason);

@@ -225,7 +225,7 @@ async function runAttempt(
       const reason = rejectReply(id, text, evidence.error, secrets, deps);
       return { ...terminal, reason };
     }
-    const answer = nameMissing(evidence.value, unread);
+    const answer = nameMissing(evidence.value, unread, [packet.covers]);
     if (findOutputSecret(answer, secrets)) {
       return { ...terminal, reason: ExplanationFailureReasons.OUTPUT_SECRET };
     }

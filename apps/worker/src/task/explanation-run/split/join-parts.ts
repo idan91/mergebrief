@@ -12,7 +12,7 @@ import type { ExplanationAnswer } from "types/explanation";
 import type { Mutable } from "types/utils";
 import { rejectReply } from "../reject-reply";
 import { ExplanationRetryCauses, type ExplanationDeps } from "../types";
-import { claimAgain } from "./claim-again";
+import { claimAgain, RetryClaims } from "./claim-again";
 import { failAnswered, failSent, guardAnswer } from "./fail-call";
 import type { CallResult, SplitCalls } from "./types";
 
@@ -21,6 +21,7 @@ interface PartsToJoin extends Pick<
   "packets" | "requestText"
 > {
   readonly answers: readonly ExplanationAnswer[];
+  readonly explained: readonly PacketCoverage[];
   readonly missing: readonly PacketCoverage[];
 }
 
@@ -34,7 +35,7 @@ function fitsOneCall(packet: string, { request }: SplitCalls): boolean {
 
 /** Asks for the sections the parts' changes belong in, once more when the first call fails. */
 export async function joinParts(
-  { packets, requestText, answers, missing }: PartsToJoin,
+  { packets, requestText, answers, explained, missing }: PartsToJoin,
   until: number,
   calls: SplitCalls,
   deps: ExplanationDeps,
@@ -54,6 +55,7 @@ export async function joinParts(
     const input: Mutable<Parameters<typeof joinExplanationParts>[0]> = {
       reply,
       answers,
+      explained,
       missing,
     };
     const type = packets[0]?.type;
@@ -71,5 +73,6 @@ export async function joinParts(
     return first;
   }
   const cause = ExplanationRetryCauses.JOIN;
-  return (await claimAgain(cause, until, calls, deps)) ? ask() : first;
+  const claim = await claimAgain(cause, until, calls, deps);
+  return claim === RetryClaims.CLAIMED ? ask() : first;
 }
