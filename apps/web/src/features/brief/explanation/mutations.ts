@@ -8,7 +8,8 @@ import { attemptSchema, estimateSchema } from "./schemas";
 import type { ExplanationAttempt, ExplanationScope } from "./types";
 import { lostAccess } from "./utils";
 
-const START_TIMEOUT_MS = 45_000;
+/** A very large pull request is read and measured in full before either request answers. */
+const START_TIMEOUT_MS = 120_000;
 
 export type ExplanationStart =
   | { readonly refusal: string }

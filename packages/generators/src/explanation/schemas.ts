@@ -235,7 +235,7 @@ export const AttemptSchema = z.object({
     })
     .optional(),
   packet: TextSchema,
-  inputTokens: z.int().positive(),
+  maxInputTokens: z.int().positive(),
   maxOutputTokens: z.int().positive(),
   timeoutMs: z.int().positive().max(GeneratorKnobLimits.MAX_TIMEOUT_MS),
 });

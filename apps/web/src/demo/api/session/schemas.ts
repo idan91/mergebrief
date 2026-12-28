@@ -5,6 +5,7 @@ import {
   DispositionEvidenceKinds,
   ReviewOutcomes,
 } from "types";
+import { SavedItemTargetKinds } from "types/reviews";
 import { z } from "zod/v4";
 
 const lineAnchorSchema = z.object({
@@ -62,3 +63,16 @@ export const addressRisksSchema = z.object({
 export const reopenRisksSchema = z.object({ flags: z.array(flagSchema) });
 
 export const setOutcomeSchema = z.object({ outcome: z.enum(ReviewOutcomes) });
+
+const savedItemNote = { wording: z.string().min(1).exactOptional() };
+
+export const setSavedItemSchema = z.union([
+  z.strictObject({
+    ...savedItemNote,
+    target: z.object({
+      kind: z.enum(SavedItemTargetKinds),
+      id: z.string().min(1),
+    }),
+  }),
+  z.strictObject({ ...savedItemNote, expectedVersion: z.int().positive() }),
+]);

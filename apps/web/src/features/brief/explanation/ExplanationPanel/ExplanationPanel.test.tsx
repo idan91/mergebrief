@@ -103,7 +103,7 @@ it("starts one run from one click, even a doubled one", async () => {
     Response.json(quote),
     Response.json(waiting),
   );
-  expect(await screen.findByText(/^One or two runs/)).toBeTruthy();
+  expect(await screen.findByText(/^One or more runs/)).toBeTruthy();
   const button = await press(EXPLAIN);
   fireEvent.click(button);
 
