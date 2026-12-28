@@ -42,7 +42,8 @@ export function fitsRowLimits(
     const newline = diff.indexOf("\n", start);
     const length = (newline === -1 ? diff.length : newline) - start;
     rows += 1;
-    if (length > maxLineChars || rows > maxRows) {
+    const isOverLimit = length > maxLineChars || rows > maxRows;
+    if (isOverLimit) {
       return false;
     }
     if (newline === -1) {

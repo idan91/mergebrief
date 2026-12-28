@@ -108,7 +108,8 @@ function fitsPart(
   { capacity }: PartRoom,
 ): boolean {
   const total = tokens + sum(named);
-  return total <= capacity && places.size <= MAX_PART_GROUPS;
+  const fits = total <= capacity && places.size <= MAX_PART_GROUPS;
+  return fits;
 }
 
 /** One part after another in reading order. A group stays whole when a part can hold it, and is cut between files when none can. */
