@@ -145,6 +145,15 @@ describe("the parts beside the outcomes", () => {
   });
 });
 
+it("reads sections and the groups left unexplained", () => {
+  const sections = [{ title: "Lists", text: "Pages load sooner." }];
+  const [outcome] = RESULT.answer.outcomes;
+  const outcomes = [{ ...outcome, section: 1 }];
+  const parts = { sections, outcomes, unexplained: ["Move the queue"] };
+  expect(readAnswer(parts)).toEqual({ ...RESULT.answer, ...parts });
+  expect(readAnswer({ sections: [{ title: "Lists" }] })).toEqual(RESULT.answer);
+});
+
 it("keeps the words of an outcome whose visual it cannot draw", () => {
   const visual = { kind: "map", caption: "Where requests go" };
   const outcome = readOutcome({ visual });

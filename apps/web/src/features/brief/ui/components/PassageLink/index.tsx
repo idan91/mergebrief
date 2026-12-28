@@ -1,12 +1,9 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { ExplanationPassage } from "types/explanation";
 
-import { Icon } from "@web/components/Icon";
-import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import { LinkButton } from "@web/components/LinkButton";
+import { JumpLink } from "../JumpLink";
 import { readFileName } from "./utils";
-import styles from "./PassageLink.module.scss";
 
 export interface PassageLinkProps {
   passage: ExplanationPassage;
@@ -37,18 +34,14 @@ export function PassageLink({
   }
 
   return (
-    <LinkButton
-      className={styles["link"]}
-      data-main={main || undefined}
+    <JumpLink
+      main={main}
       title={passage.path}
       aria-describedby={describedBy}
       onClick={openPassage}
       onKeyDown={onKeyDown}
     >
-      <span className={styles["text"]}>
-        <InlineCodeText text={text} />
-        <Icon name={IconNames.ARROW_UP_RIGHT} size={IconSizes.MD} />
-      </span>
-    </LinkButton>
+      <InlineCodeText text={text} />
+    </JumpLink>
   );
 }

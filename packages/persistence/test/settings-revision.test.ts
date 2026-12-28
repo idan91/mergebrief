@@ -11,7 +11,6 @@ import {
   createTenantRepository,
   type BriefWriteInput,
   type TenantContext,
-  utcDayBounds,
 } from "../src/index";
 import {
   isInstallationId,
@@ -21,14 +20,19 @@ import {
   type RepoId,
 } from "../src/types";
 import { PrStates } from "types/pull-requests";
-import { brandWith, makeBriefTarget, registerSharedPglite } from "./helpers";
+import {
+  brandWith,
+  makeBriefTarget,
+  makeDayAroundNow,
+  registerSharedPglite,
+} from "./helpers";
 import type { RunModel } from "types/generations";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 8800n);
 const REPO: RepoId = brandWith(isRepoId, 8801n);
 const CTX: TenantContext = { installationId: TENANT };
 const LEASE_MS = 120_000;
-const DAY = utcDayBounds(new Date());
+const DAY = makeDayAroundNow();
 const READ_REVISION = 14n;
 const LATER_REVISION = 15n;
 const RUN_MODEL: RunModel = { provider: "anthropic", model: "claude-opus-5-5" };

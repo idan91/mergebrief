@@ -11,6 +11,7 @@ import {
   canReadExplanationJob,
   ExplanationOrigins,
   createGenerationProjection,
+  createSessionAuth,
   type AppDatabase,
   type ScopeContext,
 } from "../src";
@@ -128,6 +129,90 @@ it("queues one attempt that names no reviewer, grant or credential", async () =>
   expect(JSON.stringify(stored)).not.toMatch(/grantId|credential|reviewer/);
 });
 
+it("refuses an automatic explanation when the pull request has merged", async () => {
+  const { queue } = await openAutomatic();
+  await shared.harness.raw(
+    "update pull_request set state='merged', closed_at=now()",
+  );
+  expect(await queue()).toEqual({ ok: false, error: "stale" });
+  expect(await readAttempts()).toEqual([]);
+  expect(await countCharges()).toBe(0);
+});
+
+it("replaces a waiting automatic explanation once after merge", async () => {
+  const { requests, request, row, id } = await openQueued();
+  const session = await createSessionAuth(shared.handle).createSession({
+    sessionTokenHash: "a".repeat(64),
+    reviewerId: request.reviewerId,
+    reviewerLogin: "reviewer",
+    grantId: request.grantId,
+    expiresAt: request.expiresAt,
+  });
+  const confirmed = {
+    ...request,
+    credential: { channel: "cookie", id: session.id } as const,
+  };
+  const measurement = await claimExplanationMeasurement(shared.handle, row);
+  expect.assert(measurement);
+  await shared.harness.raw(
+    "update pull_request set state='merged', closed_at=now()",
+  );
+  const [first, second] = await Promise.all([
+    requests.request(confirmed),
+    requests.request(confirmed),
+  ]);
+  expect.assert(first.ok && second.ok);
+  expect(first.value.id).not.toBe(id);
+  expect(second.value.id).toBe(first.value.id);
+  expect(
+    [first.value.disposition, second.value.disposition].toSorted(),
+  ).toEqual(["joined", "queued"]);
+  expect(await requests.read(id)).toMatchObject({
+    state: "failed",
+    reason: "stale",
+  });
+  expect(await readExplanationJob(shared.handle, id)).toBeUndefined();
+  expect(
+    await dispatchExplanation(shared.handle, row, measurement),
+  ).toMatchObject({ ok: false });
+  expect(await countCharges()).toBe(0);
+
+  const replacement = await readExplanationJob(shared.handle, first.value.id);
+  expect.assert(replacement);
+  expect(replacement.caller).toMatchObject({
+    origin: ExplanationOrigins.REVIEWER,
+    credential: confirmed.credential,
+  });
+  const send = (mergedAtRead: boolean) =>
+    dispatchExplanation(
+      shared.handle,
+      replacement,
+      undefined,
+      undefined,
+      mergedAtRead,
+    );
+  expect(await send(false)).toMatchObject({ ok: false });
+  expect(await send(true)).toMatchObject({
+    ok: true,
+  });
+  expect(await countCharges()).toBe(1);
+});
+
+it("keeps an automatic explanation already dispatched before merge", async () => {
+  const { requests, request, row, id } = await openQueued();
+  expect(await dispatchExplanation(shared.handle, row)).toMatchObject({
+    ok: true,
+  });
+  await shared.harness.raw(
+    "update pull_request set state='merged', closed_at=now()",
+  );
+  expect(await requests.request(request)).toMatchObject({
+    ok: true,
+    value: { id, disposition: "joined", state: "dispatching" },
+  });
+  expect(await countCharges()).toBe(1);
+});
+
 it("charges one run for an attempt no session stands behind", async () => {
   const { row } = await openQueued();
   await shared.harness.raw("delete from auth_session");
@@ -140,6 +225,7 @@ it("charges one run for an attempt no session stands behind", async () => {
 });
 
 const HELD_BACK_SECONDS = 180;
+const FALLBACK_MARGIN_SECONDS = 5;
 
 function readJobs() {
   return shared.harness.raw(
@@ -160,6 +246,47 @@ it("holds its job back for the caller that runs the attempt itself", async () =>
     { key: `explanation:${queued.value.id}`, later: true },
   ]);
 });
+
+it.each([
+  ["ordinary", { inputTokens: 100 }],
+  ["large", { inputTokens: 272_001 }],
+  ["split", { inputTokens: 272_001, parts: 20, timeoutMs: 600_000 }],
+] as const)(
+  "joins a measured %s attempt after its fallback job is gone",
+  async (_size, packet) => {
+    const { input, request, requests } = await openAutomatic();
+    const inputs = { ...input.inputs, ...packet };
+    const queued = await queueAutomaticExplanation(
+      shared.handle,
+      GATE_CTX,
+      { ...input, inputs },
+      HELD_BACK_SECONDS,
+    );
+    expect.assert(queued.ok);
+    const { id } = queued.value;
+    const row = await readExplanationJob(shared.handle, id);
+    expect.assert(row);
+    const measurement = await claimExplanationMeasurement(shared.handle, row);
+    expect.assert(measurement);
+    expect(
+      await claimExplanationMeasurement(shared.handle, row),
+    ).toBeUndefined();
+    await shared.harness.raw(
+      "update explanation_attempt set created_at=now()-make_interval(secs => $1)",
+      [HELD_BACK_SECONDS + FALLBACK_MARGIN_SECONDS],
+    );
+    await shared.harness.raw("delete from graphile_worker.jobs");
+
+    const confirmed = await requests.request({ ...request, inputs });
+    expect(confirmed).toMatchObject({
+      ok: true,
+      value: { id, disposition: "joined" },
+    });
+    expect(await readJobs()).toEqual([]);
+    expect(await readAttempts()).toHaveLength(1);
+    expect(await countCharges()).toBe(0);
+  },
+);
 
 it("queues its job behind every brief", async () => {
   const { requests, request, id } = await openQueued();
