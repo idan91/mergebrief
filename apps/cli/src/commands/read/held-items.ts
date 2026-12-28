@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import {
   BotStates,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   SizeMeasures,
@@ -55,6 +56,28 @@ export const heldPlainConditionSchema = z.discriminatedUnion("kind", [
     kind: z.literal(TriggerConditionKinds.PATHS),
     setBy: setBySchema,
     paths: namesSchema,
+  }),
+  z.object({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_LABELS),
+    setBy: setBySchema,
+    labels: namesSchema,
+  }),
+  z.object({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS),
+    setBy: setBySchema,
+    keywords: namesSchema,
+  }),
+  z.object({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_BASE_BRANCH),
+    setBy: setBySchema,
+    base: z.string().exactOptional(),
+    branches: namesSchema,
+  }),
+  z.object({
+    kind: z.literal(ExcludedConditionKinds.EXCLUDED_PATHS),
+    setBy: setBySchema,
+    paths: namesSchema,
+    include: namesSchema,
   }),
   z.object({
     kind: z.literal(TriggerConditionKinds.BOTS),

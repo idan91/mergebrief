@@ -10,6 +10,11 @@ import {
 import { act, render } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 
+export interface RenderedRouter {
+  readonly queryClient: QueryClient;
+  readonly router: Pick<AnyRouter, "state">;
+}
+
 /**
  * Render a tree that uses router links or navigation: a memory router with
  * one screen at "/" holding the tree, plus a query client so query consumers
@@ -24,10 +29,7 @@ export async function renderInRouter(
   }),
   stubPaths: readonly string[] = [],
   initialEntry = "/",
-): Promise<{
-  queryClient: QueryClient;
-  router: Pick<AnyRouter, "state">;
-}> {
+): Promise<RenderedRouter> {
   const rootRoute = createRootRoute();
   const screen = createRoute({
     getParentRoute: () => rootRoute,
@@ -52,6 +54,11 @@ export async function renderInRouter(
   return { queryClient, router };
 }
 
+export interface RenderedStage {
+  readonly update: (next: ReactNode) => void;
+  readonly router: Pick<AnyRouter, "state">;
+}
+
 /**
  * The same router with a tree a test swaps in place, the way a refreshed
  * screen re-renders: the stage holds the tree and `update` replaces it.
@@ -59,10 +66,7 @@ export async function renderInRouter(
 export async function renderStageInRouter(
   initial: ReactNode,
   stubPaths: readonly string[] = [],
-): Promise<{
-  update: (next: ReactNode) => void;
-  router: Pick<AnyRouter, "state">;
-}> {
+): Promise<RenderedStage> {
   let setTree: ((next: ReactNode) => void) | undefined;
   function Stage() {
     const [tree, setState] = useState<ReactNode>(initial);

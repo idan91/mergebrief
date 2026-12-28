@@ -74,8 +74,9 @@ export function SpendSection({ active }: SpendSectionProps) {
           />
         )}
         <SpendSentence reading={reading} view={view} />
+        <p className={styles["detail"]}>{t("spend.explanations")}</p>
         {stale ? (
-          <p className={styles["stale"]}>
+          <p className={styles["detail"]}>
             {t("spend.stale", { time: reading.readAtLocal })}
           </p>
         ) : undefined}

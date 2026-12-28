@@ -100,6 +100,7 @@ export type {
   CiSetting,
   EffectiveCondition,
   EffectiveTriggerConditions,
+  NameListSetting,
   ReadableTriggerConditions,
   SizeBounds,
   SizeSetting,
@@ -124,6 +125,7 @@ export {
 } from "./parse";
 export { CiModes } from "./types";
 export {
+  formatNameListSetting,
   formatTriggerConditions,
   listTriggerConditionSeeds,
   readStoredTriggerConditions,

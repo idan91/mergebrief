@@ -39,20 +39,22 @@ export function useReviewCommands(
     inFlight,
     submitFlow.pending,
   );
-  const { markReady, intentBarRef } = useMarkReadyWiring(
+  const { markReady, intentBarRef, showIntentBar } = useMarkReadyWiring(
     input,
     postDraftComment,
   );
   const markViewedFromShortcut = useViewedShortcut(input);
 
   const { setSubmitOpen } = viewStore.getState().actions;
-  const submitFromModal = () => {
+  const submitFromModal: ReviewCommands["submitFromModal"] = (preview) => {
     if (postingDisabledReason !== undefined) {
       announce(postingDisabledReason);
       return;
     }
     if (liveSubmit) {
-      submitFlow.submit();
+      if (preview) {
+        submitFlow.submit(preview);
+      }
       return;
     }
     setSubmitOpen(false);
@@ -72,6 +74,7 @@ export function useReviewCommands(
     liveSubmit,
     markReady,
     intentBarRef,
+    showIntentBar,
     posture,
     submitFromModal,
     jumpToSubmitItem,
@@ -99,11 +102,11 @@ function useSubmitFlow(
 
   return useReviewSubmit({
     action: props.review?.submitReview,
+    previewAction: props.review?.previewReview,
     briefId: props.reading.briefId,
     outcome: session.reviewOutcome,
     comments: session.reviewComments,
     unplacedDrafts,
-    receipt: session.receipt,
     getReviewComment,
     consumeReviewComment: flowStore.getState().actions.consumeReviewComment,
     markSubmitted: (ids) => actions.markCommentsSubmitted(ids),
@@ -191,18 +194,33 @@ function useMarkReadyWiring(
     flowActions.setEvidenceTarget(null);
   }, [flowActions, setSubmitOpen]);
 
-  // The bar mounts with the story view, so its expand waits a task; the
+  // The bar mounts with the story view, so its expand may have to wait; the
   // scroll to target waits for the mount on its own.
-  const intentBarRef = useRef<IntentBarHandle>(null);
+  const intentBar = useRef<IntentBarHandle>(null);
+  const expandOnMount = useRef(false);
+  const intentBarRef = useCallback((mounted: IntentBarHandle | null) => {
+    intentBar.current = mounted;
+    if (mounted && expandOnMount.current) {
+      expandOnMount.current = false;
+      mounted.expand();
+    }
+  }, []);
   const { exitToStoryView, scrollToTarget } = session;
-  const showIntentBar = useCallback(() => {
-    exitToStoryView();
-    window.setTimeout(() => intentBarRef.current?.expand(), 0);
-    scrollToTarget(
-      { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
-      { motion: ScrollMotions.SMOOTH, history: ScrollHistories.NONE },
-    );
-  }, [exitToStoryView, scrollToTarget]);
+  const showIntentBar = useCallback(
+    (focus = false) => {
+      exitToStoryView();
+      if (intentBar.current) {
+        intentBar.current.expand();
+      } else {
+        expandOnMount.current = true;
+      }
+      scrollToTarget(
+        { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
+        { motion: ScrollMotions.SMOOTH, history: ScrollHistories.PUSH, focus },
+      );
+    },
+    [exitToStoryView, scrollToTarget],
+  );
 
   const markReady = useMarkReadyFlow({
     action: props.review?.ownDraft?.markReady,
@@ -221,7 +239,7 @@ function useMarkReadyWiring(
     phoneControlsRef: input.phoneControlsRef,
   });
 
-  return { markReady, intentBarRef };
+  return { markReady, intentBarRef, showIntentBar };
 }
 
 function useViewedShortcut({ t, session, flow }: UseReviewCommandsInput) {

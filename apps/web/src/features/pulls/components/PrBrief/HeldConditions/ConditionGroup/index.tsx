@@ -1,13 +1,12 @@
 import { useId } from "react";
-import { UnmetConditionKinds } from "types/trigger-conditions";
 
 import { Icon } from "@web/components/Icon";
 import { IconSizes, type IconName } from "@web/components/Icon/types";
-import { readUnmetConditionKey } from "@web/utils/unmet-conditions";
 import type { HeldCondition } from "@web/utils/unmet-conditions/types";
 import { AnyGroupItem } from "../AnyGroupItem";
 import { ConditionItem } from "../ConditionItem";
 import type { HeldGroupHeadingLevel } from "../types";
+import { shapeConditionRow } from "../utils";
 import styles from "./ConditionGroup.module.scss";
 
 export interface ConditionGroupProps {
@@ -29,6 +28,7 @@ export function ConditionGroup({
     return null;
   }
 
+  const rows = conditions.map(shapeConditionRow);
   return (
     <div className={styles["group"]}>
       <Heading className={styles["title"]} id={titleId}>
@@ -36,17 +36,11 @@ export function ConditionGroup({
         {title}
       </Heading>
       <ul aria-labelledby={titleId} className={styles["rows"]}>
-        {conditions.map((condition) =>
-          condition.kind === UnmetConditionKinds.ANY ? (
-            <AnyGroupItem
-              group={condition}
-              key={readUnmetConditionKey(condition)}
-            />
+        {rows.map(({ key, group, member }) =>
+          group === undefined ? (
+            <ConditionItem condition={member} key={key} />
           ) : (
-            <ConditionItem
-              condition={condition}
-              key={readUnmetConditionKey(condition)}
-            />
+            <AnyGroupItem group={group} key={key} />
           ),
         )}
       </ul>

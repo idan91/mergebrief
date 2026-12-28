@@ -5,7 +5,7 @@ import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
-  countPendingReviewComments,
+  listPendingReviewComments,
   hasPullRequestReviewPublished,
   deletePendingPullRequestReview,
   findPendingPullRequestReview,
@@ -152,6 +152,17 @@ describe("listReviewsByAuthor", () => {
     };
   }
 
+  it("returns the reviewed commit for an exact recovery check", async () => {
+    const paginate = vi
+      .fn()
+      .mockResolvedValue([makeReviewEntry({ commit_id: "reviewed-head" })]);
+    const result = await listReviewsByAuthor(mockOctokit({ paginate }), INPUT);
+    expect(result).toMatchObject({
+      ok: true,
+      value: [{ reviewId: 12n, commitId: "reviewed-head" }],
+    });
+  });
+
   it("ignores another user's review and one with no user", async () => {
     const paginate = vi
       .fn()
@@ -194,24 +205,42 @@ describe("listReviewsByAuthor", () => {
   });
 });
 
-describe("countPendingReviewComments", () => {
-  it("reads the comment count off the review node", async () => {
+function makeCommentPage(bodies: readonly string[], endCursor: string | null) {
+  const nodes = bodies.map((body) => ({ path: "src/a.ts", body }));
+  const pageInfo = { hasNextPage: endCursor !== null, endCursor };
+  return { node: { comments: { pageInfo, nodes } } };
+}
+
+describe("listPendingReviewComments", () => {
+  it("reads every page of the review's comments", async () => {
     const graphql = vi
       .fn()
-      .mockResolvedValue({ node: { comments: { totalCount: 3 } } });
-    const result = await countPendingReviewComments(
+      .mockResolvedValueOnce(makeCommentPage(["one"], "next"))
+      .mockResolvedValueOnce(makeCommentPage(["two"], null));
+    const result = await listPendingReviewComments(
       mockOctokit({ graphql }),
       "PRR_kwDOpending",
     );
 
-    expect(result).toEqual({ ok: true, value: 3 });
-    const [, variables] = graphql.mock.calls[0] ?? [];
-    expect(variables).toEqual({ id: "PRR_kwDOpending" });
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        { path: "src/a.ts", body: "one" },
+        { path: "src/a.ts", body: "two" },
+      ],
+    });
+    expect(graphql.mock.calls.map(([, variables]) => variables)).toEqual([
+      { id: "PRR_kwDOpending", cursor: null },
+      { id: "PRR_kwDOpending", cursor: "next" },
+    ]);
   });
 
-  it("flags a missing node as an unexpected shape", async () => {
-    const graphql = vi.fn().mockResolvedValue({ node: null });
-    const result = await countPendingReviewComments(
+  it.each([
+    ["a missing node", { node: null }],
+    ["a list that never ends", makeCommentPage(["one"], "next")],
+  ])("fails on %s", async (_case, page) => {
+    const graphql = vi.fn().mockResolvedValue(page);
+    const result = await listPendingReviewComments(
       mockOctokit({ graphql }),
       "PRR_kwDOpending",
     );

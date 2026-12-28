@@ -52,6 +52,7 @@ export function useConversationSectionFacade(props: ConversationSectionProps) {
     open,
     conversation,
     digest,
+    returnTo: plan.revisionJump?.returnTo,
     revealThread: disclosure.revealThread,
     beginSmoothScroll: props.beginSmoothScroll,
   });

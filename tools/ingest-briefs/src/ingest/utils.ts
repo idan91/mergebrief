@@ -65,11 +65,16 @@ export function parseHeadIndex(
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
+/** The row a stem names, or why it names none. */
+export type StemRowLookup =
+  | { ok: true; row: PullRequestRow }
+  | { ok: false; reason: string };
+
 /** The row a sidecar's stem names, or the reason it cannot be placed. */
 export function resolveStemRow(
   index: ReadonlyMap<string, PullRequestRow | null>,
   stem: string | undefined,
-): { ok: true; row: PullRequestRow } | { ok: false; reason: string } {
+): StemRowLookup {
   const row = stem === undefined ? undefined : index.get(stem);
   if (row === undefined) {
     return { ok: false, reason: "no ingested pull request for its stem" };

@@ -99,6 +99,10 @@ export function createOAuthApp(config: OAuthAppConfig): GitHubOAuthApp {
   });
 }
 
+export interface AuthorizationUrl {
+  readonly url: string;
+}
+
 /**
  * Build the GitHub authorization URL the reviewer is redirected to. `state` is
  * the caller's CSRF nonce, echoed back on the callback.
@@ -106,7 +110,7 @@ export function createOAuthApp(config: OAuthAppConfig): GitHubOAuthApp {
 export function buildAuthorizationUrl(
   oauthApp: GitHubOAuthApp,
   input: { state: string; redirectUrl: string },
-): { url: string } {
+): AuthorizationUrl {
   const { url } = oauthApp.getWebFlowAuthorizationUrl({
     state: input.state,
     redirectUrl: input.redirectUrl,

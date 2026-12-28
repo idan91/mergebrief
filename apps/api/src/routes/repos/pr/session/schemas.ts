@@ -9,6 +9,8 @@ import {
   type ReanchorDraftCommentBody,
   type ReclassifyGroupBody,
   type ReopenRiskBody,
+  type SetSavedItemBody,
+  type ClearSavedItemBody,
   type SetReviewOutcomeBody,
   type UpdateDraftCommentBody,
 } from "contract";
@@ -19,10 +21,11 @@ import {
   DiffSides,
   type DispositionEvidence,
   DispositionEvidenceKinds,
+  SavedItemTargetKinds,
   ReviewOutcomes,
 } from "types";
 import { z } from "zod/v4";
-import { MAX_ID_LENGTH, MAX_INT4 } from "../../../wire-bounds";
+import { MAX_ID_LENGTH, MAX_INT4, wireIdSchema } from "../../../wire-bounds";
 
 const shaSchema = z.string().min(1);
 /** The span every session request names: the same pair the read takes. */
@@ -191,3 +194,36 @@ export const outcomeSchema = z.object({
     z.literal(ReviewOutcomes.REQUEST_CHANGES),
   ]),
 }) satisfies z.ZodType<SetReviewOutcomeBody>;
+
+export const savedItemIdSchema = z.uuid();
+const savedItemDecision = {
+  wording: z
+    .string()
+    .trim()
+    .min(1)
+    .max(RequestBounds.SAVED_ITEM_WORDING)
+    .exactOptional(),
+};
+const savedItemVersion = z.int().positive().lt(MAX_INT4);
+export const clearSavedItemSchema = z.strictObject({
+  expectedVersion: savedItemVersion,
+}) satisfies z.ZodType<ClearSavedItemBody>;
+const outcomeIds = z.tuple([wireIdSchema, wireIdSchema]);
+export const setSavedItemSchema = z.union([
+  z.strictObject({
+    ...savedItemDecision,
+    target: z.discriminatedUnion("kind", [
+      z.strictObject({
+        kind: z.literal(SavedItemTargetKinds.QUESTION),
+        id: briefLocalIdSchema,
+      }),
+      z.strictObject({
+        kind: z.literal(SavedItemTargetKinds.OUTCOME),
+        id: briefLocalIdSchema.refine(
+          (raw) => outcomeIds.safeParse(raw.split(":")).success,
+        ),
+      }),
+    ]),
+  }),
+  z.strictObject({ ...savedItemDecision, expectedVersion: savedItemVersion }),
+]) satisfies z.ZodType<SetSavedItemBody>;

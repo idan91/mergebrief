@@ -12,6 +12,7 @@ import type {
 } from "github";
 import type { Logger } from "logging";
 import type {
+  DeliveredReview,
   ReleaseClaimInput,
   ReviewDraftCommentRow,
   SettleClaimInput,
@@ -126,13 +127,26 @@ export type CommentPublishResult = Result<
  */
 export interface PendingReviewHeldFailure {
   readonly kind: "pending-review-held";
-  readonly commentCount: number;
 }
 
-/**
- * The submit mutation failed and the review list could not be read, so
- * whether the review went out is unknown.
- */
+/** What GitHub says became of a review whose submit has no clear answer. */
+export const ReviewDeliveries = {
+  LANDED: "landed",
+  PENDING: "pending",
+  /** Deleted, so it never landed and never will. */
+  GONE: "gone",
+  UNKNOWN: "unknown",
+} as const;
+export type ReviewDelivery =
+  | {
+      readonly kind: typeof ReviewDeliveries.LANDED;
+      readonly delivered: DeliveredReview;
+    }
+  | { readonly kind: typeof ReviewDeliveries.PENDING }
+  | { readonly kind: typeof ReviewDeliveries.GONE }
+  | { readonly kind: typeof ReviewDeliveries.UNKNOWN };
+
+/** Nobody knows whether the review landed, or it is still open on GitHub. */
 export interface SubmitUnconfirmedFailure {
   readonly kind: "submit-unconfirmed";
 }
@@ -152,6 +166,12 @@ export type ReviewPublishFailure =
   | PublishExpiredFailure;
 
 export interface ReviewPublishInput {
+  readonly reviewerId: bigint;
+  recordPending(pending: PendingReview): Promise<boolean>;
+  recordDispatch(
+    body: string,
+    landed: readonly PublishableDraft[],
+  ): Promise<boolean>;
   readonly pin: CommentPin;
   readonly outcome: ReviewOutcome;
   readonly body: string | undefined;
@@ -164,6 +184,9 @@ export interface PublishedReview {
   readonly reviewId: bigint;
   readonly commentsFolded: number;
   readonly commentsTotal: number;
+  readonly finishedOnGitHub?: boolean;
+  /** Set when the submit's answer was lost and the review was read back. */
+  readonly delivered?: DeliveredReview;
 }
 
 export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
@@ -171,8 +194,9 @@ export type ReviewPublishResult = Result<PublishedReview, ReviewPublishFailure>;
 /** A pending review with its threads attached, ready for the submit. */
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
-  readonly body: string | undefined;
-  readonly commentsFolded: number;
+  readonly body: string;
+  /** The comments GitHub took as threads. */
+  readonly landed: readonly PublishComment[];
 }
 
 export type PendingReviewResult = Result<
