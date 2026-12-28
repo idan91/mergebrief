@@ -1,4 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { countExplanationRuns } from "brief-core/explanation-policy";
+import type { ExplanationEstimateResponse } from "contract";
 import {
   createExplanationRequests,
   prepareExplanation,
@@ -7,6 +9,7 @@ import {
   type ExplanationInputs,
   type HistoryTarget,
 } from "persistence";
+import type { Mutable } from "types/utils";
 import {
   AccessFootings,
   type PullRequestAccess,
@@ -126,7 +129,9 @@ export function createExplanationServices(
       const { inputs, estimatedTokens } = prepared.value;
       const expiry = Date.now() + VALID_MS;
       const quoteId = sign(key, access, target, inputs, expiry);
-      return {
+      const estimate: Mutable<
+        Extract<ExplanationEstimateResponse, { available: true }>
+      > = {
         available: true,
         quoteId,
         expiresAt: new Date(expiry).toISOString(),
@@ -134,6 +139,11 @@ export function createExplanationServices(
         maxOutputTokens: inputs.maxOutputTokens,
         route: inputs.route,
       };
+      const calls = countExplanationRuns(inputs.parts);
+      if (calls > 1) {
+        estimate.calls = calls;
+      }
+      return estimate;
     },
   };
 }

@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { readAttempt } from "../explanation-request";
 import { readStoredTokens } from "brief-core/explanation-packet";
 import {
+  countExplanationRuns,
   quoteExplanation,
   type ExplanationPolicyRoute,
 } from "brief-core/explanation-policy";
@@ -77,6 +78,7 @@ async function reserve(
     target,
     settingsRevision: BigInt(inputs.settingsRevision),
     runModel: route,
+    units: countExplanationRuns(inputs.parts),
   });
   if (!charge.ok) {
     return REFUSED;
@@ -162,7 +164,7 @@ export async function claimExplanationMeasurement(
   });
 }
 
-/** Only the caller receiving the committed run id may send one request. */
+/** Only the caller receiving the committed run id may send, and no more requests than the inputs count. */
 export async function dispatchExplanation(
   handle: AppDatabase,
   request: StoredExplanationRequest,
@@ -183,9 +185,9 @@ export async function dispatchExplanation(
     if (day.at >= request.expiresAt) {
       return REFUSED;
     }
-    const { route, inputTokens } = inputs;
+    const { route, inputTokens, parts } = inputs;
     const tokens = readStoredTokens(route.provider, inputTokens);
-    const quote = quoteExplanation(policy, tokens);
+    const quote = quoteExplanation(policy, tokens, parts);
     if (
       !quote.ok ||
       quote.value.timeoutMs !== inputs.timeoutMs ||

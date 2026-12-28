@@ -34,6 +34,9 @@ export async function estimateExplanation(
     inputTokens,
     maxOutputTokens,
   };
+  if (quote.calls) {
+    response.calls = quote.calls;
+  }
   if (quote.route) {
     const { provider, model, effort } = quote.route;
     response.route = { provider, model, effort };

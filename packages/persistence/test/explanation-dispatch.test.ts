@@ -1,3 +1,4 @@
+import { SPLIT_EXPLANATION_TIMEOUT_MS } from "brief-core/explanation-policy";
 import { sql } from "drizzle-orm";
 import { internal } from "../src/db/handle";
 import { generationAttempt } from "../src/schema/generation-attempt";
@@ -13,6 +14,7 @@ import {
   createSessionAuth,
   createGenerationProjection,
   readSpendBreakdown,
+  type ExplanationInputs,
 } from "../src";
 import { seedExplanationRequest } from "./explanation-fixtures";
 import {
@@ -56,12 +58,11 @@ function replacePolicy(next: object) {
 async function prepareDispatch(
   handle: AppDatabase = shared.handle,
   bearer = false,
-  inputTokens?: number,
+  split: Partial<ExplanationInputs> = {},
 ) {
   const db = internal(handle);
   const { request: seeded, requests } = await seedExplanationRequest(handle);
-  const sized = inputTokens ? { ...seeded.inputs, inputTokens } : seeded.inputs;
-  const request = { ...seeded, inputs: sized };
+  const request = { ...seeded, inputs: { ...seeded.inputs, ...split } };
   const { inputs, grantId, reviewerId, pullRequestId } = request;
   const session = await createSessionAuth(handle).createSession({
     sessionTokenHash: "a".repeat(64),
@@ -141,6 +142,44 @@ it("counts a second call as spend, not as a brief in parts", async () => {
     startedUnits: 2,
     largeRuns: { runs: 0, units: 0 },
   });
+});
+
+const SPLIT = {
+  parts: 3,
+  /** The limit of three parts, at the two bytes a token an API request is stored in. */
+  inputTokens: 2_400_000,
+  timeoutMs: SPLIT_EXPLANATION_TIMEOUT_MS,
+};
+
+it("charges every run of an explanation in parts at once", async () => {
+  await setTestDailyCap(shared.handle, 4);
+  const { row } = await prepareDispatch(shared.handle, false, SPLIT);
+  expect(row.inputs.parts).toBe(3);
+  expect(await dispatchExplanation(shared.handle, row)).toMatchObject({
+    ok: true,
+  });
+  const day = { from: new Date("2000-01-01"), to: new Date("2100-01-01") };
+  expect(await readSpendBreakdown(shared.handle, day)).toEqual({
+    startedUnits: 4,
+    largeRuns: { runs: 0, units: 0 },
+  });
+});
+
+it("starts no part when the cap cannot fit them all", async () => {
+  await setTestDailyCap(shared.handle, 3);
+  const { row } = await prepareDispatch(shared.handle, false, SPLIT);
+  expect(await dispatchExplanation(shared.handle, row)).toEqual({
+    ok: false,
+    error: "budget",
+  });
+  expect(await countCharges()).toBe(0);
+});
+
+it("refuses parts that hold more than their limit together", async () => {
+  const inputs = { ...SPLIT, inputTokens: SPLIT.inputTokens + 1 };
+  const { row } = await prepareDispatch(shared.handle, false, inputs);
+  expect(await dispatchExplanation(shared.handle, row)).toEqual(REFUSED);
+  expect(await countCharges()).toBe(0);
 });
 
 it.each([
@@ -300,7 +339,9 @@ it.each([
 ])(
   "holds an API request of $bytes bytes to the token limit",
   async ({ bytes, charges }) => {
-    const { row } = await prepareDispatch(shared.handle, false, bytes);
+    const { row } = await prepareDispatch(shared.handle, false, {
+      inputTokens: bytes,
+    });
     await dispatchExplanation(shared.handle, row);
     expect(await countCharges()).toBe(charges);
   },

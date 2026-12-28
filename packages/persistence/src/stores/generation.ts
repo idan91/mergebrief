@@ -196,6 +196,8 @@ export interface EntrySyncJobInput {
 
 export interface ChargeRunInput extends CapWindow, RunSettingsStamp {
   readonly target: GenerationTarget;
+  /** The cap units the run needs at once, one when absent. */
+  readonly units?: number;
 }
 
 /** More cap units for a run that already holds its attempt row. */
@@ -737,6 +739,7 @@ function shapeRunAttempt(row: StoredRunAttempt): RunAttempt {
 interface AttemptRecord extends RunSettingsStamp {
   readonly generationId: bigint;
   readonly runId: string;
+  readonly units?: number;
 }
 
 async function recordAttempt(
@@ -749,14 +752,16 @@ async function recordAttempt(
     runId: attempt.runId,
     generationId: attempt.generationId,
     settingsRevision: attempt.settingsRevision,
+    units: attempt.units ?? 1,
     ...getRunModelColumns(attempt.runModel),
   });
 }
 
-/** The cap and the day's started count when the cap refuses one more run; `undefined` under it or unlimited. */
+/** The cap and the day's started count when the cap refuses `units` more; `undefined` under it or unlimited. */
 async function findCapReached(
   executor: GenerationExecutor,
   window: CapWindow,
+  units = 1,
 ): Promise<ReachedCap | undefined> {
   const cap = await selectDailyCap(executor);
   // An unlimited instance never pays for the count.
@@ -764,7 +769,8 @@ async function findCapReached(
     return undefined;
   }
   const startedRuns = await countStartedRuns(executor, window);
-  if (startedRuns < cap) {
+  const hasRoom = startedRuns + units <= cap;
+  if (hasRoom) {
     return undefined;
   }
   return { cap, startedRuns };
@@ -798,7 +804,8 @@ export async function chargeRow(
   scope: RowScope,
   input: ChargeRunInput,
 ): Promise<Result<ChargeRunOutcome, GenerationError>> {
-  const reached = await findCapReached(executor, input);
+  const { units = 1 } = input;
+  const reached = await findCapReached(executor, input, units);
   if (reached !== undefined) {
     return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
   }
@@ -818,6 +825,7 @@ export async function chargeRow(
     runId,
     settingsRevision: input.settingsRevision,
     runModel: input.runModel,
+    units,
   });
   return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
 }

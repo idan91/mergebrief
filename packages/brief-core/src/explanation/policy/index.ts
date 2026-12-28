@@ -12,6 +12,7 @@ export {
   EXPLANATION_INPUT_TOKENS,
   EXPLANATION_OUTPUT_TOKENS,
   EXPLANATION_TIMEOUT_MS,
+  SPLIT_EXPLANATION_TIMEOUT_MS,
   EXPLANATION_SETTING_KEYS,
   EXPLANATION_SETTING_KEY,
   MAX_REPOSITORIES,
@@ -26,7 +27,7 @@ export {
 } from "./types";
 export { decideExplanationEffect } from "./effect";
 export { isSubscriptionProvider } from "./subscription";
-export { quoteExplanation } from "./quote";
+export { countExplanationRuns, quoteExplanation } from "./quote";
 
 function coversRepository(
   policy: ExplanationPolicy,

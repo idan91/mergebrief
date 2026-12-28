@@ -15,6 +15,7 @@ const estimate = z.object({
   expiresAt: displayText.optional(),
   inputTokens: z.number().optional(),
   maxOutputTokens: z.number().optional(),
+  calls: z.number().optional(),
   route: z
     .object({ provider: displayText, model: displayText, effort: displayText })
     .optional(),
@@ -41,19 +42,27 @@ function formatEstimate(view: z.infer<typeof estimate>): string {
   const local =
     provider.success &&
     !z.enum(ProviderConnectionTypes).safeParse(provider.data).success;
+  const { calls = 1 } = view;
+  const each = calls > 1 ? " for each call" : "";
   const limits = [];
   if (view.inputTokens !== undefined) {
-    limits.push(`${view.inputTokens} input tokens`);
+    const input = `${view.inputTokens} input tokens`;
+    limits.push(calls > 1 ? `${input} before the last call` : input);
   }
   if (view.maxOutputTokens !== undefined) {
     limits.push(
       local
-        ? `${view.maxOutputTokens} output tokens reserved`
-        : `${view.maxOutputTokens} max output tokens`,
+        ? `${view.maxOutputTokens} output tokens reserved${each}`
+        : `${view.maxOutputTokens} max output tokens${each}`,
     );
   }
+  if (calls > 1) {
+    limits.push(`${calls} model calls, each one run of the daily cap`);
+  }
+  const launches =
+    calls > 1 ? `${calls} local CLI launches` : "One local CLI launch";
   const notice = local
-    ? "One local CLI launch. Actual token use and internal retries may vary."
+    ? `${launches}. Actual token use and internal retries may vary.`
     : undefined;
   return [details.join(" · "), limits.join(" · "), notice]
     .filter(Boolean)
