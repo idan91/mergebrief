@@ -1,5 +1,6 @@
 import { JOIN_PROMPT } from "brief-core/explanation-join";
 import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import { QueueTasks } from "types/jobs";
 import { expect, it } from "vitest";
 import { z } from "zod/v4";
 import { makeResponse } from "../explanation-run/helpers";
@@ -76,6 +77,23 @@ it.skipIf(!url)(
       answer: { headline: "Trips change.", sections: [{ title: "Trips" }] },
     });
     expect(await journey.status(id)).toMatchObject({ state: "completed" });
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
+  "leaves a request in parts to a worker that knows them",
+  async () => {
+    const { request, drain, status } = await openLargeJourney();
+    const { id } = await request();
+
+    expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await status(id)).toMatchObject({ state: "waiting" });
+
+    // A second click moves the job up and must not rename it.
+    await request();
+    expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await drain()).toEqual([id]);
   },
   TIMEOUT_MS,
 );

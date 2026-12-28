@@ -46,12 +46,14 @@ import {
   type StoredExplanationRequest,
 } from "./types";
 
-/** The largest stored size the previous release sends. */
+/** The largest stored size the previous release sends, in one request. */
 const PREVIOUS_MAX_SIZE = 272_000;
 
 /** Whether a worker of the previous release would refuse the request. */
-function isLargeRequest({ inputTokens }: ExplanationInputs): boolean {
-  return inputTokens > PREVIOUS_MAX_SIZE;
+function isLargeRequest({ inputTokens, parts }: ExplanationInputs): boolean {
+  const isSplit = parts !== undefined;
+  const isOverPrevious = inputTokens > PREVIOUS_MAX_SIZE;
+  return isSplit || isOverPrevious;
 }
 
 function deriveRequestKey(scope: RowScope, request: ExplanationRequestDetails) {
