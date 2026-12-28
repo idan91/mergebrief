@@ -143,6 +143,28 @@ describe("an answer in sections", () => {
     expect(screen.getByRole("button", { name: "ledger" })).toBeTruthy();
   });
 
+  it("keeps a headline definition visible when a detail repeats it", () => {
+    const terms = [{ term: "ledger", meaning: "The list of payments." }];
+    const outcomes = answer.outcomes.map((item) => ({
+      ...item,
+      how: "A ledger opens.",
+    }));
+    const changed = {
+      ...answer,
+      headline: "The ledger opens.",
+      outcomes,
+      terms,
+    };
+    render(<Explanation result={{ ...result, answer: changed }} />);
+    const headline = screen.getByRole("heading", { level: 2 });
+    expect(
+      within(headline).getByRole("button", { name: "ledger" }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", { name: "ledger", hidden: true }),
+    ).toHaveLength(1);
+  });
+
   it("explains a section title without nesting buttons", () => {
     const terms = [{ term: "billing", meaning: "How we collect payment." }];
     const changed = { ...answer, terms };

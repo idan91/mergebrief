@@ -101,7 +101,7 @@ describe("locateTerms", () => {
       ],
     };
     expect(listUses(answer)).toEqual([
-      ["The brief that failed.", [BRIEF]],
+      ["A brief opens.", [BRIEF]],
       ["A review session stays.", [SESSION]],
       ["Each review session needs a review.", [REVIEW]],
     ]);

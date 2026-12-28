@@ -125,13 +125,13 @@ function listPlaces(
     : changes.flatMap(({ main, smaller }) => [...main, ...smaller]);
 
   return [
+    { source: answer, field: "headline" },
     { source: answer, field: "area" },
     { source: answer, field: "why" },
     ...placeField(answer.check ? [answer.check] : [], "text"),
     ...placeField(sections ?? [], "text"),
     ...shown,
     ...changes.flatMap(({ how }) => how),
-    { source: answer, field: "headline" },
   ];
 }
 

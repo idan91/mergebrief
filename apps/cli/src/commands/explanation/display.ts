@@ -221,19 +221,20 @@ const show = z
     }
     if (view.result) {
       const { answer: saved } = view.result;
+      const changes = [
+        ...saved.outcomes.map((item) => ({
+          section: item.section,
+          lines: [formatOutcome(item)],
+        })),
+        ...(saved.smaller ?? []).map((item) => ({
+          section: item.section,
+          lines: [formatSmaller(item)],
+        })),
+      ];
       lines.push(
         formatResult(view.result),
         ...listOpening(saved),
-        ...listChanges(saved, [
-          ...saved.outcomes.map((item) => ({
-            section: item.section,
-            lines: [formatOutcome(item)],
-          })),
-          ...(saved.smaller ?? []).map((item) => ({
-            section: item.section,
-            lines: [formatSmaller(item)],
-          })),
-        ]),
+        ...listChanges(saved, changes),
         ...listOmitted(saved),
         ...listUnexplained(saved),
         ...listShortened(saved),
