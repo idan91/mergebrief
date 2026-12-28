@@ -1,11 +1,16 @@
-import { useRef, useLayoutEffect } from "react";
+import { useRef, useLayoutEffect, type RefObject } from "react";
 import {
   BAR_PANEL_SELECTOR,
   OPEN_BAR_SELECTOR,
 } from "@web/components/CollapsibleBar/consts";
 import { PANEL_HEIGHT_PROPERTY } from "./consts";
 
-export function useOpenPanelReserve() {
+export interface OpenPanelReserve {
+  readonly gridRef: RefObject<HTMLDivElement | null>;
+  readonly stackRef: RefObject<HTMLDivElement | null>;
+}
+
+export function useOpenPanelReserve(): OpenPanelReserve {
   const stackRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   // Reserve the open panels' height below the card. The grid can then align

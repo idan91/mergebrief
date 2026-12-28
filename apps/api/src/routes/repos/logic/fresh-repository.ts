@@ -19,12 +19,7 @@ import {
 } from "../../../shared-errors/failures";
 import { resolveGitHubDenialError } from "../../../shared-errors/github-denial";
 import { DenialPostures } from "../../../shared-errors/github-denial/types";
-import { parseOwnerAndName } from "../utils";
-
-export interface RepoOwnerAndName {
-  readonly owner: string;
-  readonly repo: string;
-}
+import { parseOwnerAndName, type RepoOwnerAndName } from "../utils";
 
 /** The repository as GitHub shows it to the viewer NOW, with its current name pair. */
 export interface FreshRepository {

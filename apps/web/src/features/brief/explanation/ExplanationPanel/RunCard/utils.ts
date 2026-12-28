@@ -2,7 +2,17 @@ import type { TFunction } from "i18next";
 import { RunPhases, type Run } from "../types";
 import { formatElapsed } from "../utils";
 
-export function describeRun(t: TFunction, run: Run, outdated: boolean) {
+export interface RunDescription {
+  readonly heading: string;
+  readonly detail: string;
+  readonly action: string | undefined;
+}
+
+export function describeRun(
+  t: TFunction,
+  run: Run,
+  outdated: boolean,
+): RunDescription {
   switch (run.phase) {
     case RunPhases.RUNNING:
       return {

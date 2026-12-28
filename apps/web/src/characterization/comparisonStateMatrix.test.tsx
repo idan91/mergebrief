@@ -514,7 +514,9 @@ describe("comparison state matrix characterization", () => {
     expect(document.querySelector("article[data-current]")?.id).toBe(
       "chunk-head-a",
     );
-    fireEvent.click(screen.getByRole("button", { name: /Exit focus mode/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Leave the read-through/ }),
+    );
     await waitFor(() =>
       expect(document.activeElement?.id).toBe("chunk-head-a"),
     );
