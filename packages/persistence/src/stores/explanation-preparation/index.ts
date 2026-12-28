@@ -118,6 +118,7 @@ async function readComparison(
   return {
     baseSha,
     headSha,
+    merged: pr.merged,
     mergeBaseSha: base.value,
     diff: diff.value,
     guides,
@@ -246,10 +247,11 @@ export async function prepareExplanation(
   if (!deps) {
     return UNAVAILABLE;
   }
-  const comparison = await readComparison(reader, target);
-  if (!comparison) {
+  const live = await readComparison(reader, target);
+  if (!live) {
     return UNAVAILABLE;
   }
+  const { merged, ...comparison } = live;
   const framingTokens = subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0;
   const meter = createWireMeter(
     EXPLANATION_OUTPUT_TOKENS,
@@ -314,6 +316,7 @@ export async function prepareExplanation(
     ok: true,
     value: {
       ...built.value,
+      merged,
       inputs,
       estimatedTokens: quote.value.inputTokens,
       verifyInstallation: policy.allRepositories,

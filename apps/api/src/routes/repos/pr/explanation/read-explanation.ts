@@ -13,6 +13,7 @@ import {
   ObservationKinds,
   type ObservationIdentity,
 } from "persistence";
+import { PrStates } from "types/pull-requests";
 import { GenerationStatuses } from "types/generations";
 import type { PullRequestAccess } from "../../../../access/types";
 import { sha256Hex } from "../../../auth/session/utils";
@@ -77,11 +78,11 @@ export async function readAttempt(
     return undefined;
   }
   const requests = createExplanationRequests(ctx.handle, access.rowScope);
-  return requests.status(
-    reading.target,
-    id ?? { briefDigest: sha256Hex(reading.brief.body) },
-    checkSource,
-  );
+  const selection = id ?? {
+    briefDigest: sha256Hex(reading.brief.body),
+    merged: access.row.state === PrStates.MERGED,
+  };
+  return requests.status(reading.target, selection, checkSource);
 }
 
 /** Whether the worker may still queue the automatic explanation of this Brief. */

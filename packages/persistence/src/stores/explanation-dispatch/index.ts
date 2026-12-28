@@ -125,8 +125,11 @@ async function lockAuthorizedRequest(
   if (!(await hasActiveConnection(tx, inputs.connectionId, route.provider))) {
     return undefined;
   }
-  const sourceIds = await checkRequest(tx, scope, request);
-  if (!isDeepStrictEqual(sourceIds, request.sourceIds)) {
+  const checked = await checkRequest(tx, scope, request);
+  if (typeof checked === "string") {
+    return undefined;
+  }
+  if (!isDeepStrictEqual(checked.sourceIds, request.sourceIds)) {
     return undefined;
   }
   const [row] = await tx

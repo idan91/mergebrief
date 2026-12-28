@@ -3,14 +3,48 @@ import {
   isExplanationTurnedOff,
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
-import { createArtifactStore } from "persistence";
+import { createArtifactStore, createLiveReadStore } from "persistence";
 import { AccessLevels, PrStates } from "types";
 import {
   AccessFootings,
   type PullRequestAccess,
 } from "../../../../access/types";
+import { shapeLiveReadFacts } from "../../../live-read";
+import { parseOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import type { ExplanationContext, ExplanationReading } from "./types";
+
+// A merge webhook can precede the first live read. Merged rows are never due for another.
+async function readMergedHead(
+  ctx: ExplanationContext,
+  access: PullRequestAccess,
+  span: BriefQuery,
+) {
+  const repo = parseOwnerAndName(access.repoFullName);
+  if (!repo || access.footing !== AccessFootings.REVIEWER) {
+    return undefined;
+  }
+  const reader = access.github.forRepo(repo);
+  const readAt = new Date();
+  const live = await reader.fetchPullRequest(access.prNumber);
+  if (!live.ok) {
+    return undefined;
+  }
+  const pr = live.value;
+  const matches =
+    pr.repoId === access.repoId &&
+    pr.state === PrStates.CLOSED &&
+    pr.merged &&
+    pr.baseSha === span.base;
+  if (!matches) {
+    return undefined;
+  }
+
+  const store = createLiveReadStore(ctx.handle, access.rowScope);
+  const facts = shapeLiveReadFacts(pr, readAt);
+  const { id, rowVersion } = access.row;
+  return store.record(id, facts, { rowVersion });
+}
 
 export async function resolveExplanation(
   ctx: ExplanationContext,
@@ -31,12 +65,21 @@ export async function resolveExplanation(
   if (!brief) {
     return undefined;
   }
+  const missingHead =
+    policy &&
+    access.row.state === PrStates.MERGED &&
+    access.row.githubHeadSha === null &&
+    access.row.githubUnreachableAt === null &&
+    access.row.baseSha === span.base;
+  const row = missingHead
+    ? await readMergedHead(ctx, access, span)
+    : access.row;
   const current =
-    access.row.baseSha === span.base &&
-    access.row.githubHeadSha === span.head &&
-    access.row.githubUnreachableAt === null;
-  const open = access.row.state === PrStates.OPEN;
-  const requestable = open || access.row.state === PrStates.MERGED;
+    row?.baseSha === span.base &&
+    row.githubHeadSha === span.head &&
+    row.githubUnreachableAt === null;
+  const open = row?.state === PrStates.OPEN;
+  const requestable = open || row?.state === PrStates.MERGED;
   const automatic =
     current && open && installed && policy?.mode === ExplanationModes.AUTOMATIC;
   const canRequest = Boolean(

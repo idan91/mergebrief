@@ -339,6 +339,75 @@ it("lets a reviewer confirm an explanation after merge", async () => {
   expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
 });
 
+async function mergeWithoutLiveRead() {
+  await harness.raw(
+    "update pull_request set state='merged', closed_at=now(), github_head_sha=null, github_read_at=null",
+    [],
+  );
+}
+
+it("verifies a missing merged head before allowing a request", async () => {
+  const { get, post, fake } = await openVerified({ state: PrStates.MERGED });
+  await mergeWithoutLiveRead();
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(1);
+  const confirmed = await post({ quoteId: await getEstimate(get) });
+  expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
+});
+
+it("leaves the head unknown when GitHub denies the merged pull request", async () => {
+  const { get, fake, post } = await openVerified({ state: PrStates.MERGED });
+  await mergeWithoutLiveRead();
+  fake.failOn("fetchPullRequest", FakeFailures.FORBIDDEN);
+  expect(await (await get()).json()).toMatchObject({ canRequest: false });
+  expect(await harness.raw("select github_head_sha from pull_request")).toEqual(
+    [{ github_head_sha: null }],
+  );
+  expect((await post({ quoteId })).status).toBe(409);
+  expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
+});
+
+it("rejects a different live head when the merged row has no cached head", async () => {
+  const { get, fake } = await openVerified({ state: PrStates.MERGED });
+  await mergeWithoutLiveRead();
+  arrangeFakePullRequest(fake, {
+    repoId: REPO_ID,
+    info: {
+      ...makeFakePullRequestInfo({ repoId: REPO_ID }),
+      state: PrStates.CLOSED,
+      merged: true,
+      closedAt: new Date(),
+      baseSha,
+      headSha: "c".repeat(40),
+    },
+  });
+  expect(await (await get()).json()).toMatchObject({ canRequest: false });
+  expect(await (await get("/estimate")).json()).toMatchObject({
+    available: false,
+  });
+  expect(fake.listCalls("fetchCheckedCompareDiff")).toHaveLength(0);
+});
+
+it("replaces a waiting automatic run before the merge webhook arrives", async () => {
+  const { get, post } = await openVerified({ state: PrStates.MERGED });
+  await enableExplanation(harness.handle, { mode: ExplanationModes.AUTOMATIC });
+  const quoteId = await getEstimate(get);
+  const first = await post({ quoteId });
+  expect(await first.json()).toMatchObject({ disposition: "queued" });
+  await makeAttemptAutomatic();
+  const second = await post({ quoteId });
+  expect(await second.json()).toMatchObject({ disposition: "queued" });
+  expect(
+    await harness.raw(
+      "select origin, state from explanation_attempt order by id",
+    ),
+  ).toEqual([
+    { origin: "automatic", state: "failed" },
+    { origin: "reviewer", state: "waiting" },
+  ]);
+});
+
 it("refuses an unmerged closure even before the webhook arrives", async () => {
   const { get, fake } = await openVerified({ state: PrStates.CLOSED });
   const quote = await get("/estimate");
@@ -716,14 +785,29 @@ it("accepts no automatic origin over HTTP", async () => {
   ).toEqual([{ origin: "reviewer", reviewer_id: Number(REVIEWER) }]);
 });
 
-async function openAutomatic() {
-  const opened = await openExplanation();
-  await enableExplanation(harness.handle, { mode: ExplanationModes.AUTOMATIC });
-  const id = await seedAttempt(harness.handle, opened.target, opened.grantId);
+async function makeAttemptAutomatic() {
   await harness.raw(
     `update explanation_attempt set origin='automatic', reviewer_id=null,
       inputs=(inputs::jsonb - 'grantId' - 'credential')::text`,
   );
+}
+
+it("offers a manual explanation after merge while an automatic job waits", async () => {
+  const { get, path } = await openAutomatic();
+  await harness.raw("update pull_request set state='merged', closed_at=now()");
+  const view = await (await get()).json();
+  expect(view).toMatchObject({ canRequest: true });
+  expect(view).not.toHaveProperty("attempt");
+  expect((await get(path)).status).toBe(200);
+});
+
+async function openAutomatic() {
+  const opened = await openExplanation(undefined, {
+    providers: Object.values(Providers),
+  });
+  await enableExplanation(harness.handle, { mode: ExplanationModes.AUTOMATIC });
+  const id = await seedAttempt(harness.handle, opened.target, opened.grantId);
+  await makeAttemptAutomatic();
   return { ...opened, id, path: `/requests/${id}` };
 }
 

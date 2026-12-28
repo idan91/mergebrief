@@ -46,7 +46,14 @@ export interface ExplanationRequestDetails extends HistoryTarget {
 
 /** What a reviewer's request states. It has no way to name another origin. */
 export interface ExplanationRequestInput
-  extends ExplanationRequestDetails, ReviewerIdentity {}
+  extends ExplanationRequestDetails, ReviewerIdentity {
+  readonly mergedAtConfirmation?: boolean;
+}
+
+export interface CheckedExplanationRequest {
+  readonly sourceIds: readonly string[];
+  readonly merged: boolean;
+}
 
 export interface AttributedExplanationRequest extends ExplanationRequestDetails {
   readonly caller: ExplanationCaller;
@@ -91,7 +98,7 @@ export interface ExplanationRequests {
   read(id: bigint): Promise<StoredExplanationRequest | undefined>;
   status(
     target: HistoryTarget,
-    id: bigint | { briefDigest: string },
+    id: bigint | { briefDigest: string; merged?: boolean },
     check: CheckSource,
   ): Promise<ExplanationStatus | undefined>;
   request(input: ExplanationRequestInput): Promise<ExplanationRequestResult>;

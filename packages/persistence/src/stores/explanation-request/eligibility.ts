@@ -13,6 +13,7 @@ import type { RowScope } from "../scope";
 import {
   ExplanationRequestErrors,
   type AttributedExplanationRequest,
+  type CheckedExplanationRequest,
   type ExplanationCaller,
   type ExplanationRequestDetails,
   type ExplanationRequestError,
@@ -119,7 +120,7 @@ export async function checkRequest(
   tx: Tx,
   scope: RowScope,
   request: AttributedExplanationRequest,
-): Promise<ExplanationRequestError | string[]> {
+): Promise<ExplanationRequestError | CheckedExplanationRequest> {
   const { pullRequestId, caller, inputs, expiresAt } = request;
   // Serialize producers across reviewers and fence concurrent webhook updates.
   const [parent] = await tx
@@ -181,5 +182,5 @@ export async function checkRequest(
   if (!fresh) {
     return ExplanationRequestErrors.STALE;
   }
-  return ids;
+  return { sourceIds: ids, merged: mergedRequest };
 }

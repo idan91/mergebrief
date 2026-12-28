@@ -218,6 +218,38 @@ function listJoinable({ origin }: ExplanationCaller) {
     : [...RUNNING_STATES, ExplanationAttemptStates.UNCERTAIN];
 }
 
+// The parent lock also fences dispatch. A worker holding the old job must lose its measurement claim.
+async function retireWaitingAutomatic(
+  tx: Tx,
+  scope: RowScope,
+  request: ExplanationRequestDetails,
+  key: string,
+) {
+  const scoped = scope.matchesChild(
+    explanationAttempt.installationId,
+    explanationAttempt.pullRequestId,
+  );
+  await tx
+    .update(explanationAttempt)
+    .set({
+      state: ExplanationAttemptStates.FAILED,
+      failure: ExplanationCompletionReasons.STALE,
+      runId: null,
+      completedAt: sql`clock_timestamp()`,
+    })
+    .where(
+      and(
+        scoped,
+        eq(explanationAttempt.pullRequestId, request.pullRequestId),
+        eq(explanationAttempt.briefId, request.briefId),
+        eq(explanationAttempt.requestKey, key),
+        eq(explanationAttempt.origin, ExplanationOrigins.AUTOMATIC),
+        eq(explanationAttempt.state, ExplanationAttemptStates.WAITING),
+        isNull(explanationAttempt.dispatchedAt),
+      ),
+    );
+}
+
 async function findEquivalent(
   tx: Tx,
   scope: RowScope,
@@ -328,15 +360,21 @@ export function createExplanationRequests(
         scope,
         typeof selection === "bigint" ? selection : target,
       );
-      if (
-        typeof selection !== "bigint" &&
-        (row?.inputs.briefDigest !== selection.briefDigest ||
-          row.state === ExplanationAttemptStates.COMPLETED)
-      ) {
-        return undefined;
-      }
       if (!row) {
         return undefined;
+      }
+      if (typeof selection !== "bigint") {
+        const staleAutomatic =
+          selection.merged &&
+          row.caller.origin === ExplanationOrigins.AUTOMATIC &&
+          row.state === ExplanationAttemptStates.WAITING;
+        const hidden =
+          staleAutomatic ||
+          row.inputs.briefDigest !== selection.briefDigest ||
+          row.state === ExplanationAttemptStates.COMPLETED;
+        if (hidden) {
+          return undefined;
+        }
       }
       const sameTarget =
         row.pullRequestId === target.pullRequestId &&
@@ -379,7 +417,11 @@ export function createExplanationRequests(
         inputs,
         caller: { origin, reviewerId, grantId, credential },
       };
-      return db.transaction((tx) => enqueueRequest(tx, scope, request));
+      return db.transaction((tx) =>
+        enqueueRequest(tx, scope, request, {
+          mergedAtConfirmation: input.mergedAtConfirmation,
+        }),
+      );
     },
   };
   return traceStore("explanationRequests", requests);
@@ -390,7 +432,10 @@ export async function enqueueRequest(
   tx: Tx,
   scope: RowScope,
   unchecked: AttributedExplanationRequest,
-  delaySeconds = 0,
+  options: {
+    delaySeconds?: number;
+    mergedAtConfirmation?: boolean | undefined;
+  } = {},
 ): Promise<ExplanationRequestResult> {
   // The key hashes the parsed document, whose key order the schema fixes.
   const parsed = ExplanationInputsSchema.safeParse(unchecked.inputs);
@@ -400,15 +445,24 @@ export async function enqueueRequest(
   const request = { ...unchecked, inputs: parsed.data };
   const requestKey = deriveRequestKey(scope, request);
   const { pullRequestId, briefId, caller } = request;
-  const sourceIds = await checkRequest(tx, scope, request);
-  if (typeof sourceIds === "string") {
-    return { ok: false, error: sourceIds };
+  const checked = await checkRequest(tx, scope, request);
+  if (typeof checked === "string") {
+    return { ok: false, error: checked };
   }
+
+  const { sourceIds, merged } = checked;
+  const asked = caller.origin === ExplanationOrigins.REVIEWER;
+  const mergedRequest = asked && (merged || options.mergedAtConfirmation);
+  if (mergedRequest) {
+    await retireWaitingAutomatic(tx, scope, request, requestKey);
+  }
+
   const isLarge = isLargeRequest(request.inputs);
   const existing = await findEquivalent(tx, scope, request, requestKey);
   if (existing) {
-    const asked = caller.origin === ExplanationOrigins.REVIEWER;
-    if (asked && existing.state === ExplanationAttemptStates.WAITING) {
+    const promote =
+      asked && existing.state === ExplanationAttemptStates.WAITING;
+    if (promote) {
       await promoteExplanationJob(tx, { id: existing.id, isLarge });
     }
     const disposition =
@@ -436,7 +490,7 @@ export async function enqueueRequest(
     tx,
     { id: row.id, isLarge },
     caller.origin,
-    delaySeconds,
+    options.delaySeconds ?? 0,
   );
   return {
     ok: true,

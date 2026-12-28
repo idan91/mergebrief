@@ -61,6 +61,7 @@ export interface ComparisonReader {
 }
 export interface PreparedExplanation extends ExplanationPackets {
   readonly verifyInstallation: boolean;
+  readonly merged: boolean;
   readonly inputs: ExplanationInputs;
   readonly estimatedTokens: number;
 }
