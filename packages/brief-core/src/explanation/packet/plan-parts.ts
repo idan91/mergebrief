@@ -1,0 +1,95 @@
+import { groupBy } from "./group-by";
+import type { RequestGroup } from "./types";
+
+/** A reply has room for eleven changes, main and smaller, so a part never lists more groups than it can explain. */
+const MAX_PART_GROUPS = 10;
+
+/** Every patch of one path. */
+export interface PartFile {
+  readonly path: string;
+  readonly tokens: number;
+}
+
+export interface PlannedPart<File extends PartFile> {
+  readonly files: readonly File[];
+  /** The groups it explains, in reading order. */
+  readonly groups: readonly RequestGroup[];
+}
+
+interface GroupedFile<File extends PartFile> {
+  readonly file: File;
+  /** The places of the groups the file brings into its part. */
+  readonly groups: readonly number[];
+}
+
+/**
+ * Each file goes with the first group that changes it, so no row is sent twice.
+ * A group left with no file of its own goes with the first file it shares.
+ */
+function groupFiles<File extends PartFile>(
+  files: readonly File[],
+  groups: readonly RequestGroup[],
+): readonly GroupedFile<File>[] {
+  const brought = new Map<string, number[]>(
+    files.map(({ path }) => [path, []]),
+  );
+  for (const [place, { files: changed = [] }] of groups.entries()) {
+    const shown = [...new Set(changed)].filter((path) => brought.has(path));
+    const own = shown.filter((path) => !brought.get(path)?.length);
+    for (const path of own.length ? own : shown.slice(0, 1)) {
+      brought.get(path)?.push(place);
+    }
+  }
+  const grouped = files.map((file) => ({
+    file,
+    groups: brought.get(file.path) ?? [],
+  }));
+  return grouped.toSorted(
+    ({ groups: [a = groups.length] }, { groups: [b = groups.length] }) => a - b,
+  );
+}
+
+function listPlaces<File extends PartFile>(
+  files: readonly GroupedFile<File>[],
+): readonly number[] {
+  const places = new Set(files.flatMap(({ groups }) => groups));
+  return [...places].toSorted((a, b) => a - b);
+}
+
+/**
+ * Fills one part after another in reading order. A group stays whole when a
+ * part can hold it, and is cut between files when none can.
+ */
+export function planParts<File extends PartFile>(
+  files: readonly File[],
+  groups: readonly RequestGroup[],
+  capacity: number,
+): readonly PlannedPart<File>[] {
+  const fits = (part: readonly GroupedFile<File>[]) => {
+    const tokens = part.reduce((total, { file }) => total + file.tokens, 0);
+    return tokens <= capacity && listPlaces(part).length <= MAX_PART_GROUPS;
+  };
+  const grouped = groupFiles(files, groups);
+  const byHome = groupBy(grouped, ({ file, groups: [home] }) =>
+    home === undefined ? file.path : home,
+  );
+  const parts: GroupedFile<File>[][] = [];
+  const add = (unit: readonly GroupedFile<File>[]) => {
+    const last = parts.at(-1);
+    if (last && fits([...last, ...unit])) {
+      last.push(...unit);
+    } else {
+      parts.push([...unit]);
+    }
+  };
+  for (const unit of byHome.values()) {
+    const pieces = fits(unit) ? [unit] : unit.map((file) => [file]);
+    for (const piece of pieces) {
+      add(piece);
+    }
+  }
+  return parts.map((part) => ({
+    files: part.map(({ file }) => file),
+    groups: listPlaces(part).flatMap((place) => groups[place] ?? []),
+  }));
+}

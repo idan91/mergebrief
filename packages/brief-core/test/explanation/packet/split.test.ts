@@ -1,0 +1,230 @@
+import { describe, expect, it } from "vitest";
+import {
+  EXPLANATION_PROMPT,
+  EXPLANATION_PROMPT_SHA256,
+  SPLIT_EXPLANATION_LIMITS,
+} from "../../../src/explanation/answer";
+import { indexPacket } from "../../../src/explanation/evidence/packet";
+import {
+  buildExplanationPacket,
+  buildExplanationPackets,
+  PacketFailures,
+  type ExplanationInputMeter,
+  type ExplanationPacketInput,
+} from "../../../src/explanation/packet";
+import { planParts } from "../../../src/explanation/packet/plan-parts";
+
+const meter: ExplanationInputMeter = {
+  framingTokens: 0,
+  enforcesInputLimit: true,
+  measurePacket: (packet) => Buffer.byteLength(packet),
+};
+const ROW = "a".repeat(99);
+/** The prompt and what each part keeps free leave about 40,000 for rows. */
+const MAX_TOKENS = 85_000;
+
+function writeFile(path: string, rows: number, row = ROW): string {
+  const body = Array.from({ length: rows }, () => `+${row}\n`).join("");
+  return `diff --git a/${path} b/${path}
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/${path}
+@@ -0,0 +1,${rows} @@
+${body}`;
+}
+
+function writeMove(name: string): string {
+  return `diff --git a/old/${name} b/new/${name}
+similarity index 100%
+rename from old/${name}
+rename to new/${name}
+`;
+}
+
+function makeInput(
+  files: readonly string[],
+  change: Partial<ExplanationPacketInput> = {},
+): ExplanationPacketInput {
+  const diff = files.join("");
+  return {
+    prompt: EXPLANATION_PROMPT,
+    title: "Update",
+    description: "A change.",
+    repo: "octo/hello",
+    guides: [],
+    baseSha: "a".repeat(40),
+    mergeBaseSha: "b".repeat(40),
+    headSha: "c".repeat(40),
+    complete: true,
+    expectedFileCount: files.length,
+    additions: diff.match(/^\+(?!\+\+)/gmu)?.length ?? 0,
+    deletions: 0,
+    diff,
+    ...change,
+  };
+}
+
+async function buildPackets(input: ExplanationPacketInput) {
+  const built = await buildExplanationPackets(
+    input,
+    EXPLANATION_PROMPT_SHA256,
+    meter,
+    MAX_TOKENS,
+  );
+  expect.assert(built.ok, built.ok ? "" : built.error);
+  return built.value;
+}
+
+describe("buildExplanationPackets", () => {
+  it("keeps the one packet of a pull request that fits", async () => {
+    const input = makeInput([writeFile("a.ts", 10)]);
+    const whole = buildExplanationPacket(
+      input,
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+    );
+    expect.assert(whole.ok);
+    const { packets, unread } = await buildPackets(input);
+    expect(packets).toEqual([whole.value]);
+    expect(unread).toEqual([]);
+  });
+
+  it("covers every file once, within the limit, in reading order", async () => {
+    const files = ["a", "b", "c", "d"].map((name) =>
+      writeFile(`${name}.ts`, 180),
+    );
+    const groups = [
+      { title: "Second file first", summary: "", files: ["b.ts", "d.ts"] },
+      { title: "Then the rest", summary: "", files: ["a.ts", "b.ts"] },
+    ];
+    const { packets } = await buildPackets(makeInput(files, { groups }));
+    const shown = packets.map(({ sourceMap }) => [
+      ...new Set([...sourceMap.values()].map(({ newPath }) => newPath)),
+    ]);
+    expect(shown).toEqual([
+      ["b.ts", "d.ts"],
+      ["a.ts", "c.ts"],
+    ]);
+    expect(packets.map(({ covers }) => covers)).toEqual([
+      { groups: ["Second file first"], files: [] },
+      { groups: ["Then the rest"], files: ["c.ts"] },
+    ]);
+    for (const { inputTokens } of packets) {
+      expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
+    }
+  });
+
+  it("numbers each part on its own, so its passages can be checked", async () => {
+    const files = ["a.ts", "b.ts"].map((path) => writeFile(path, 350));
+    const { packets } = await buildPackets(makeInput(files));
+    expect(packets).toHaveLength(2);
+    for (const [index, built] of packets.entries()) {
+      const { packet, digest, baseSha, headSha, sourceMap } = built;
+      expect(packet).toContain(`part ${index + 1} of 2 of the pull request`);
+      const rows = indexPacket({
+        packet,
+        packetSha256: digest,
+        base: baseSha,
+        head: headSha,
+        files: [],
+        pictures: [],
+        response: "",
+      });
+      expect([...(rows?.keys() ?? [])]).toEqual([...sourceMap.keys()]);
+    }
+  });
+
+  it.each([
+    ["one too large for any part", writeFile("big.ts", 700)],
+    ["one with an endless line", writeFile("big.ts", 1, "a".repeat(70_000))],
+  ])("names %s and reads the rest in one", async (_name, big) => {
+    const input = makeInput([big, writeFile("a.ts", 10)]);
+    const { packets } = await buildPackets(input);
+    expect(packets).toHaveLength(1);
+    expect(packets[0]).toMatchObject({ shortened: ["big.ts"] });
+    expect(packets[0]?.packet).not.toContain("of the pull request. Other");
+  });
+
+  it("reports the files of a part with nothing to quote", async () => {
+    const moves = Array.from({ length: 450 }, (_, index) =>
+      writeMove(`${index}.ts`),
+    );
+    const files = [writeFile("a.ts", 340), ...moves];
+    const { packets, unread } = await buildPackets(makeInput(files));
+    expect(packets).toHaveLength(1);
+    const left = unread.flatMap((coverage) => coverage.files);
+    const kept = packets.flatMap(({ covers }) => covers.files);
+    expect(new Set([...left, ...kept]).size).toBe(files.length);
+    expect(left.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["a file is missing", { expectedFileCount: 9 }, "invalid-comparison"],
+    ["a line is missing", { additions: 9 }, "invalid-comparison"],
+    ["the prompt changed", { prompt: "Explain.\n" }, "prompt-mismatch"],
+  ])("refuses when %s", async (_name, change, error) => {
+    const files = ["a.ts", "b.ts"].map((path) => writeFile(path, 350));
+    const built = await buildExplanationPackets(
+      makeInput(files, change),
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+      MAX_TOKENS,
+    );
+    expect(built).toEqual({ ok: false, error });
+  });
+
+  it("refuses a pull request that needs more parts than it may have", async () => {
+    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
+    const files = Array.from({ length: PARTS + 1 }, (_, index) =>
+      writeFile(`${index}.ts`, 250),
+    );
+    const built = await buildExplanationPackets(
+      makeInput(files),
+      EXPLANATION_PROMPT_SHA256,
+      meter,
+      MAX_TOKENS,
+    );
+    expect(built).toEqual({ ok: false, error: PacketFailures.TOO_LARGE });
+  });
+});
+
+describe("planParts", () => {
+  const makeFiles = (count: number, tokens: number) =>
+    Array.from({ length: count }, (_, index) => ({ path: `${index}`, tokens }));
+  const makeGroup = (title: string, files: string[]) => ({
+    title,
+    summary: "",
+    files,
+  });
+
+  it("starts a new part before it cuts a group", () => {
+    const groups = [makeGroup("A", ["0", "1"]), makeGroup("B", ["2", "3"])];
+    const parts = planParts(makeFiles(4, 3), groups, 9);
+    expect(parts.map(({ files }) => files.map(({ path }) => path))).toEqual([
+      ["0", "1"],
+      ["2", "3"],
+    ]);
+  });
+
+  it("names a group in every part that holds its files", () => {
+    const groups = [makeGroup("A", ["0", "1", "2"])];
+    const parts = planParts(makeFiles(3, 5), groups, 10);
+    expect(parts.map((part) => part.groups)).toEqual([groups, groups]);
+  });
+
+  it("lists a group that shares all of its files once", () => {
+    const groups = [makeGroup("A", ["0", "1"]), makeGroup("B", ["1", "0"])];
+    const parts = planParts(makeFiles(2, 5), groups, 5);
+    const titles = parts.map((part) => part.groups.map(({ title }) => title));
+    expect(titles.flat().filter((title) => title === "B")).toHaveLength(1);
+  });
+
+  it("lists no more groups than a reply can explain", () => {
+    const groups = Array.from({ length: 21 }, (_, index) =>
+      makeGroup(`Group ${index}`, [`${index}`]),
+    );
+    const parts = planParts(makeFiles(21, 1), groups, 1_000);
+    expect(parts.map((part) => part.groups.length)).toEqual([10, 10, 1]);
+  });
+});

@@ -89,6 +89,14 @@ export interface PacketSourceRow extends Readonly<Omit<PatchRow, "patchLine">> {
   readonly newPath: string;
 }
 
+/** What a reader misses when a packet goes unexplained. */
+export interface PacketCoverage {
+  /** The titles of the change groups it lists. */
+  readonly groups: readonly string[];
+  /** The files it shows that no change group holds. */
+  readonly files: readonly string[];
+}
+
 export interface ExplanationPacket extends ExplanationRefs {
   /** Global one-based IDs. Only source rows have entries. */
   readonly sourceMap: ReadonlyMap<number, PacketSourceRow>;
@@ -101,8 +109,16 @@ export interface ExplanationPacket extends ExplanationRefs {
   readonly titleChanges: readonly number[];
   /** The kind of change the title names; absent, the reply says. */
   readonly type?: ExplanationChangeType;
+  readonly covers: PacketCoverage;
   readonly digest: string;
   readonly inputTokens: number;
+}
+
+/** One packet when the pull request fits in it, or its parts in reading order. */
+export interface ExplanationPackets {
+  readonly packets: readonly ExplanationPacket[];
+  /** The parts with no line of a file to quote, so none was built. */
+  readonly unread: readonly PacketCoverage[];
 }
 
 export const PacketFailures = {
@@ -114,5 +130,9 @@ export const PacketFailures = {
   NO_SOURCE_ROWS: "no-source-rows",
   UNMEASURABLE: "unmeasurable",
 } as const;
-type PacketFailure = ValueOf<typeof PacketFailures>;
+export type PacketFailure = ValueOf<typeof PacketFailures>;
 export type ExplanationPacketResult = Result<ExplanationPacket, PacketFailure>;
+export type ExplanationPacketsResult = Result<
+  ExplanationPackets,
+  PacketFailure
+>;

@@ -105,11 +105,15 @@ export function limitGroups(
   return groups.slice(0, REQUEST_LIMITS.GROUPS);
 }
 
+export function cleanGroupTitle(title: string): string {
+  return cleanText(title, REQUEST_LIMITS.GROUP_TEXT);
+}
+
 /** A reply names a group by its number here, from one. */
 function describeGroups(groups: readonly RequestGroup[]) {
   return limitGroups(groups).map(({ title, summary }, index) => ({
     number: index + 1,
-    title: cleanText(title, REQUEST_LIMITS.GROUP_TEXT),
+    title: cleanGroupTitle(title),
     summary: cleanText(summary, REQUEST_LIMITS.GROUP_TEXT),
   }));
 }
