@@ -78,39 +78,40 @@ export function splitTerms(
   return segments;
 }
 
-type ExplanationChanges = Pick<ExplanationAnswer, "outcomes" | "smaller">;
+type SectionTexts = Pick<ExplanationSection, "text"> &
+  Pick<ExplanationAnswer, "outcomes" | "smaller">;
 
-function listChangeTexts({
-  outcomes,
-  smaller = [],
-}: ExplanationChanges): readonly string[] {
-  return [
-    ...outcomes.map((outcome) => outcome.explanation),
-    ...smaller.map((change) => change.text),
-  ];
+interface TermPlaces {
+  /** Their texts come before the changes of the first. */
+  readonly sections?: readonly SectionTexts[] | undefined;
+  /** A phone folds the smaller changes. */
+  readonly foldsSmaller?: boolean | undefined;
 }
 
-type SectionTexts = Pick<ExplanationSection, "text"> & ExplanationChanges;
-
-/**
- * Each term once, in the first text that uses it, as the page shows them: the
- * texts of all `sections` come before the changes of the first. Folded text
- * comes last, so a word on screen keeps its meaning.
- */
+/** Each term once, in the first text that uses it. Folded text comes last, so a word on screen keeps its meaning. */
 export function locateTerms(
   answer: ExplanationAnswer,
-  sections?: readonly SectionTexts[],
+  { sections, foldsSmaller = false }: TermPlaces = {},
 ): TermUses {
   const { terms = [], area, why, check } = answer;
-  const shown = sections ?? [answer];
-  const folded = shown.flatMap((part) => part.outcomes);
+  const changes = (sections ?? [answer]).map(({ outcomes, smaller = [] }) => ({
+    main: outcomes.map((outcome) => outcome.explanation),
+    smaller: smaller.map((change) => change.text),
+    how: outcomes.map((outcome) => outcome.how),
+  }));
+  const shown = foldsSmaller
+    ? [
+        ...changes.flatMap(({ main }) => main),
+        ...changes.flatMap(({ smaller }) => smaller),
+      ]
+    : changes.flatMap(({ main, smaller }) => [...main, ...smaller]);
   const texts = [
     area,
     why,
     check?.text,
     ...(sections ?? []).map((section) => section.text),
-    ...shown.flatMap(listChangeTexts),
-    ...folded.map((outcome) => outcome.how),
+    ...shown,
+    ...changes.flatMap(({ how }) => how),
   ];
   const uses = new Map<string, readonly ExplanationTerm[]>();
   let waiting = terms;

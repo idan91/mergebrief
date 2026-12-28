@@ -10,6 +10,7 @@ import type { ExplanationResult } from "contract";
 import { useId, useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { InlineCodeText } from "@web/components/InlineCodeText";
+import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import { locateTerms } from "../TermText/utils";
 import { AnswerSection } from "./AnswerSection";
 import { FlowDiagram } from "./FlowDiagram";
@@ -59,10 +60,11 @@ export function Explanation({
   const mainId = useId();
   const { answer } = result;
   const snippets = useSnippets(answer.outcomes);
+  const phone = useMobileViewport();
   const sections = useMemo(() => listSections(answer), [answer]);
   const terms = useMemo(
-    () => locateTerms(answer, sections),
-    [answer, sections],
+    () => locateTerms(answer, { sections, foldsSmaller: phone }),
+    [answer, sections, phone],
   );
   const lede = useMemo(
     () => summary && splitBriefSummary(summary).lede,

@@ -115,10 +115,42 @@ describe("locateTerms", () => {
         smaller: [],
       },
     ];
-    expect([...locateTerms(answer, areas)]).toEqual([
+    expect([...locateTerms(answer, { sections: areas })]).toEqual([
       ["When a brief is sent.", [BRIEF]],
       ["One review opens.", [REVIEW]],
       ["A review session ends.", [SESSION]],
+    ]);
+  });
+
+  it("leaves the smaller changes of every area for last when they fold", () => {
+    const smaller = [
+      { title: "Icon", text: "The brief has an icon.", passage },
+    ];
+    const outcome = {
+      id: "1",
+      title: "A change",
+      explanation: "A brief opens later.",
+      first: passage,
+      related: [],
+      gaps: [],
+    };
+    const answer: ExplanationAnswer = {
+      headline: "Two areas change.",
+      summary: "",
+      terms: [BRIEF],
+      outcomes: [outcome],
+      smaller,
+    };
+    const sections = [
+      { text: "Icons.", outcomes: [], smaller },
+      { text: "Opening.", outcomes: [outcome], smaller: [] },
+    ];
+    const places = [false, true].map((foldsSmaller) => [
+      ...locateTerms(answer, { sections, foldsSmaller }).keys(),
+    ]);
+    expect(places).toEqual([
+      ["The brief has an icon."],
+      ["A brief opens later."],
     ]);
   });
 });
