@@ -45,8 +45,12 @@ export type ExplanationEstimateResponse =
       readonly available: true;
       readonly quoteId: string;
       readonly expiresAt: string;
+      /** Over every call but the last of several, whose size the others decide. */
       readonly inputTokens: number;
+      /** Of each call. */
       readonly maxOutputTokens: number;
+      /** The model calls it takes, each one run of the daily cap. Absent for one. */
+      readonly calls?: number;
       readonly route?: {
         readonly provider: string;
         readonly model: string;

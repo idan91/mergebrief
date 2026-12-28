@@ -22,6 +22,14 @@ export interface StoredBriefTarget {
   readonly headSha: string;
 }
 
+/** The time an explanation written with its Brief may take. */
+export interface BriefExplanationLimit {
+  /** Aborts once the time is up, or the run around it is stopped. */
+  readonly signal: AbortSignal;
+  /** Allows this long from the start, when that is longer. Gives the new deadline, in epoch milliseconds. */
+  extendTo(limitMs: number): number;
+}
+
 /** No method rejects, so none can fail or retry the Brief's job. */
 export interface BriefExplainer {
   /** Whether the Operator asks for an explanation with every Brief of the repository. Read from the database alone. */
@@ -29,12 +37,11 @@ export interface BriefExplainer {
     pullRequest: Pick<StoredBriefTarget, "ctx" | "repoId">,
     log: Logger,
   ): Promise<boolean>;
-  /** Writes the explanation now, in this process; settles once its attempt ended or was refused. `deadline` is when `signal` aborts at the latest, in epoch milliseconds. */
+  /** Writes the explanation now, in this process; settles once its attempt ended or was refused. */
   write(
     brief: StoredBriefTarget,
     log: Logger,
-    signal: AbortSignal,
-    deadline: number,
+    limit: BriefExplanationLimit,
   ): Promise<void>;
   /** Leaves the explanation to a job of its own, behind every waiting Brief. */
   queue(brief: StoredBriefTarget, log: Logger): Promise<void>;

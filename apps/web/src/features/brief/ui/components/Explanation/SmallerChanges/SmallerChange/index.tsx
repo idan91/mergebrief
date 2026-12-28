@@ -24,12 +24,13 @@ export interface SmallerChangeProps {
 }
 
 export function SmallerChange({
-  change: { title, text, passage },
+  change,
   terms,
   folds,
   onOpenCode,
 }: SmallerChangeProps) {
   const { t } = useTranslation();
+  const { title, passage } = change;
   const titleId = useId();
   const detailId = useId();
   const [open, setOpen] = useState(false);
@@ -66,7 +67,7 @@ export function SmallerChange({
       </strong>
       <div className={styles["detail"]} hidden={folds && !open} id={detailId}>
         <p className={styles["text"]}>
-          <TermText text={text} uses={terms} />
+          <TermText source={change} field="text" uses={terms} />
         </p>
         <PassageLink
           label={label}

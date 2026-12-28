@@ -1,5 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AllowedEntryAddedResponse } from "contract";
+import type {
+  AllowedEntryAddedResponse,
+  AllowedListsView,
+  AllowedEntryView,
+} from "contract";
 import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects } from "types";
@@ -12,6 +16,7 @@ import { ENTRY_REMOVERS, LIST_COPY } from "./consts";
 import {
   SentChangeKinds,
   type AllowedListKey,
+  type EntryRow,
   type FocusTarget,
   type ListNotice,
   type SentChange,
@@ -35,6 +40,37 @@ export interface AllowedEntriesOptions {
   readonly addStart: RefObject<FocusTarget | null>;
 }
 
+export interface AllowedEntries {
+  readonly entries: readonly AllowedEntryView[] | undefined;
+  readonly rows: readonly EntryRow[] | undefined;
+  readonly failed: boolean;
+  readonly retrying: boolean;
+  readonly retry: () => void;
+  readonly readLists: () => AllowedListsView | undefined;
+  readonly rereadLists: () => void;
+  readonly clearSaved: () => void;
+  readonly sendMarked: <Answer>(
+    change: SentChange,
+    send: () => Promise<Answer>,
+  ) => Promise<Answer>;
+  readonly writeAdded: (answer: AllowedEntryAddedResponse) => void;
+  readonly showSaved: (next: string) => void;
+  readonly askRemove: (entryId: string, opener: HTMLElement) => void;
+  readonly keepRemoval: () => void;
+  readonly confirmRemoval: () => void;
+  /** The removal waiting on its confirmation. */
+  readonly removalAsk: RemovalAsk | undefined;
+  readonly registerRemove: (
+    entryId: string,
+    button: HTMLButtonElement | null,
+  ) => void;
+  readonly removalProblem: ListNotice | undefined;
+  /** The GitHub id whose add is on the wire. */
+  readonly addingId: string | undefined;
+  /** What the last save did, shown under the list until the next change is sent. */
+  readonly savedLine: string;
+}
+
 /**
  * One `allowed` list as a block edits it. A saved change lands in the cached
  * reading at the revision the save answered; a refused one reads again. A
@@ -48,7 +84,7 @@ export function useAllowedEntries({
   shown,
   saver,
   addStart,
-}: AllowedEntriesOptions) {
+}: AllowedEntriesOptions): AllowedEntries {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const listsQuery = buildAllowedListsQueryOptions();
@@ -220,13 +256,10 @@ export function useAllowedEntries({
     askRemove,
     keepRemoval,
     confirmRemoval,
-    /** The removal waiting on its confirmation. */
     removalAsk: asked?.ask,
     registerRemove,
     removalProblem,
-    /** The GitHub id whose add is on the wire. */
     addingId,
-    /** What the last save did, shown under the list until the next change is sent. */
     savedLine,
   };
 }

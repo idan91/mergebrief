@@ -1,643 +1,1052 @@
 {
-  "pr": {
-    "sha": "633b0895406e1bfa2356f50638384b9d51819d2a",
-    "url": "https://github.com/idan91/mergebrief/pull/625",
-    "repo": "idan91/mergebrief",
-    "draft": false,
-    "stack": {
-      "index": 3,
-      "members": [
-        {
-          "title": "fix: Session Cookies Carry The __Host- Prefix And The Product Name",
-          "number": 623
-        },
-        {
-          "title": "fix: Cookie Mutations Prove Their Origin",
-          "number": 624
-        },
-        {
-          "title": "fix: Sign Out Everywhere Revokes Every Session",
-          "number": 625
-        }
-      ]
+  "summary": "Signing out used to end only the current session, so a leaked cookie stayed valid until it expired. This PR adds `DELETE /api/auth/sessions`, which ends every session of the signed-in reviewer, and a Sign out dialog in the Account menu that asks whether to end this device's session or all of them. API tokens keep working.\n\n## Changelog\n\n- **Added** `DELETE /api/auth/sessions` (`revoke-sessions`, private-write): cookie-only, clears the cookie and answers `{ ok: true, revoked }`.\n- **Changed** \"Sign out\" in the Account menu: it opens a dialog with Cancel, Everywhere and This device, and reports a failure inside it.\n- **Changed** Brief page shortcuts: they now stand down inside a dialog as well as a menu.",
+  "changeGroups": [
+    {
+      "id": "g1",
+      "title": "Add \"Sign out everywhere\": a revoke-all-sessions endpoint and a sign-out dialog in the Account menu",
+      "summary": "Adds a cookie-only endpoint that deletes all of the reviewer's own sessions, and a dialog behind the Sign out row that picks this device or everywhere. Both choices share one request flow.",
+      "dominantCategory": "new-feature",
+      "secondaryCategories": ["logic-refactor"],
+      "uncertain": false,
+      "uncertainBetween": []
     },
-    "state": "open",
-    "title": "fix: Sign Out Everywhere Revokes Every Session",
-    "merged": false,
-    "number": 625,
-    "baseRef": "fix/2-same-origin-mutations",
-    "headRef": "fix/3-revoke-all-sessions",
-    "description": "### Overview\n\nLast PR of the stack, the revocation control. A leaked cookie stayed valid until its ~6-month expiry, and the reviewer had nothing to reach for without holding the leaked cookie themselves, since logout only deletes the row it was sent with. Logout stays per device. Beside it, `DELETE /api/auth/sessions` (Product Action `revoke-sessions`, private-write) deletes every session of the signed-in reviewer, the caller's own included, clears the cookie and answers `{ ok: true, revoked }`. The Account menu gains a \"Sign out everywhere\" row under Sign out that calls it and lands on the signed-out Home.\n\nThe route mirrors the token surface: a domain folder with composition, handler, controller and types; mounted under `/api/auth`, where `sessionLayer` ignores Bearer, so a stolen API token cannot sign its owner out; and it inherits the same-origin check from the previous PR. The delete goes through the owner-world tenant repository, so the id is the cookie's own and no request input names a reviewer. A grant dies only with its last session and token referent, so a token minted off one of the revoked sessions keeps working; the wire suite pins that with a Bearer read after the revoke.\n\nTwo things worth knowing. Adding a Product Action touches the composed manifest, the CLI's baked catalog fingerprint and the CLI map, plus two count pins in tests; all four moved together. And the throwaway browser check found that the first click on the menu trigger lands before hydration and does nothing, which is the same reason the existing homeStates specs poll; the check waited and passed.\n\n### Changelog\n\n- `packages/contract`: `ProductActionIds.REVOKE_SESSIONS`.\n- `apps/api/src/routes/auth/sessions/{index,handler,controller,types}.ts`; mounted in `auth/index.ts`; the cookie-only list in the `sessionLayer` comment names it. Manifest regenerated.\n- `apps/api/test/sessions.test.ts`: two devices revoked and a stranger's row kept; the token's grant survives and the Bearer still reads; 401 bare and 401 with Bearer; 403 cross-origin; one audit row targeting the reviewer. Catalog test lists the new descriptor.\n- `apps/cli`: map entry `webOnly`, fingerprint rewritten by `map:check --write`, the web-only count pin.\n- `apps/web`: `useAccountMenuFacade` gains `signOutEverywhere` on a shared `runSignOut`; `AccountMenu` gains the row and its failure line; tests for the row, the DELETE, the failure copy and the row counts.\n- `packages/i18n`: `shell.accountMenu.signOutEverywhere` and `signOutEverywhereFailed`.\n- `docs/api-changelog.md`: the Added entry.\n\n### Verification\n\nOn nvm 24.17.0, exit codes: `pnpm lint` 0, typecheck 0 for api, web, cli, contract and i18n, `pnpm -C apps/api test` 0 (67 files, 762 tests), `pnpm -C apps/web test` 0 (295 files, 2850 tests), `pnpm -C apps/cli test` 0 (166 tests), `pnpm -C packages/i18n test` 0, `pnpm -C packages/contract test` 0, `pnpm -C apps/api manifest:check` 0, `pnpm check:catalog` 0."
-  },
-  "index": 2,
-  "anchor": {
-    "state": "anchored"
-  },
+    {
+      "id": "g2",
+      "title": "Make Brief page shortcuts stand down inside dialogs as well as menus",
+      "summary": "Replaces the shortcut hook's local menu check with a shared menu-or-dialog check; an expanded disclosure button still leaves the shortcuts active.",
+      "dominantCategory": "bugfix",
+      "secondaryCategories": ["logic-refactor"],
+      "uncertain": true,
+      "uncertainBetween": ["bugfix", "new-feature"]
+    }
+  ],
   "chunks": [
     {
       "id": "c1",
+      "changeGroupId": "g1",
+      "file": "packages/contract/src/operations.ts",
+      "concern": "implementation",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 41,
+          "end": 41
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
       "loc": {
         "added": 1,
         "deleted": 0
-      },
-      "file": "packages/contract/src/operations.ts",
-      "role": "core",
-      "concern": "implementation",
-      "addedRanges": [
-        {
-          "end": 38,
-          "start": 38
-        }
-      ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      }
     },
     {
       "id": "c2",
-      "loc": {
-        "added": 17,
-        "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/controller.ts",
-      "role": "core",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/auth/sessions/index.ts",
       "concern": "implementation",
-      "riskNotes": [
-        {
-          "attr": "mutates-state",
-          "note": "Deletes every auth_session row of the reviewer via sessions.deleteByReviewer; grants referenced by API tokens survive."
-        }
-      ],
+      "role": "core",
       "addedRanges": [
         {
-          "end": 17,
-          "start": 1
+          "start": 1,
+          "end": 30
         }
       ],
-      "riskSurface": ["touches-auth", "mutates-state", "new-abstraction"],
-      "changeGroupId": "g1",
-      "removedRanges": []
-    },
-    {
-      "id": "c3",
-      "loc": {
-        "added": 29,
-        "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/handler.ts",
-      "role": "core",
-      "concern": "implementation",
-      "addedRanges": [
-        {
-          "end": 29,
-          "start": 1
-        }
-      ],
-      "riskSurface": ["touches-auth", "mutates-state"],
-      "changeGroupId": "g1",
-      "removedRanges": []
-    },
-    {
-      "id": "c4",
+      "removedRanges": [],
+      "riskSurface": ["touches-auth"],
       "loc": {
         "added": 30,
         "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/index.ts",
-      "role": "core",
+      }
+    },
+    {
+      "id": "c3",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/auth/sessions/handler.ts",
       "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
-          "end": 30,
-          "start": 1
+          "start": 1,
+          "end": 29
         }
       ],
+      "removedRanges": [],
       "riskSurface": ["touches-auth"],
+      "loc": {
+        "added": 29,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c4",
       "changeGroupId": "g1",
-      "removedRanges": []
+      "file": "apps/api/src/routes/auth/sessions/controller.ts",
+      "concern": "implementation",
+      "role": "core",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 17
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": ["touches-auth", "mutates-state"],
+      "riskNotes": [
+        {
+          "attr": "mutates-state",
+          "note": "Deletes every session row of the signed-in reviewer through the owner-scoped repository (L11-13)."
+        }
+      ],
+      "loc": {
+        "added": 17,
+        "deleted": 0
+      }
     },
     {
       "id": "c5",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/auth/sessions/types.ts",
+      "concern": "implementation",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 19
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
       "loc": {
         "added": 19,
         "deleted": 0
-      },
-      "file": "apps/api/src/routes/auth/sessions/types.ts",
-      "role": "core",
-      "concern": "implementation",
-      "addedRanges": [
-        {
-          "end": 19,
-          "start": 1
-        }
-      ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      }
     },
     {
       "id": "c6",
-      "loc": {
-        "added": 3,
-        "deleted": 1
-      },
+      "changeGroupId": "g1",
       "file": "apps/api/src/routes/auth/index.ts",
-      "role": "core",
       "concern": "implementation",
+      "role": "supporting",
       "addedRanges": [
         {
-          "end": 2,
-          "start": 2
+          "start": 2,
+          "end": 2
         },
         {
-          "end": 11,
-          "start": 11
+          "start": 11,
+          "end": 11
         },
         {
-          "end": 20,
-          "start": 20
+          "start": 20,
+          "end": 20
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 2,
+          "end": 2
         }
       ],
       "riskSurface": ["touches-auth"],
-      "changeGroupId": "g1",
-      "removedRanges": [
-        {
-          "end": 2,
-          "start": 2
-        }
-      ]
+      "loc": {
+        "added": 3,
+        "deleted": 1
+      }
     },
     {
       "id": "c7",
+      "changeGroupId": "g1",
+      "file": "apps/api/src/routes/authz.ts",
+      "concern": "implementation",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 308,
+          "end": 311
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 308,
+          "end": 311
+        }
+      ],
+      "riskSurface": [],
       "loc": {
         "added": 4,
         "deleted": 4
-      },
-      "file": "apps/api/src/routes/authz.ts",
-      "role": "supporting",
-      "concern": "implementation",
-      "addedRanges": [
-        {
-          "end": 311,
-          "start": 308
-        }
-      ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": [
-        {
-          "end": 311,
-          "start": 308
-        }
-      ]
+      }
     },
     {
       "id": "c8",
-      "loc": {
-        "added": 6,
-        "deleted": 0
-      },
-      "file": "apps/api/product-operations.manifest.json",
-      "role": "supporting",
-      "concern": "generated",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/types.ts",
+      "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
-          "end": 188,
-          "start": 183
+          "start": 1,
+          "end": 2
+        },
+        {
+          "start": 19,
+          "end": 32
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "loc": {
+        "added": 16,
+        "deleted": 0
+      }
     },
     {
       "id": "c9",
-      "loc": {
-        "added": 234,
-        "deleted": 0
-      },
-      "file": "apps/api/test/sessions.test.ts",
-      "role": "supporting",
-      "concern": "test",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
+      "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
-          "end": 234,
-          "start": 1
+          "start": 13,
+          "end": 19
+        },
+        {
+          "start": 22,
+          "end": 22
+        },
+        {
+          "start": 40,
+          "end": 75
+        },
+        {
+          "start": 79,
+          "end": 79
+        },
+        {
+          "start": 87,
+          "end": 96
+        },
+        {
+          "start": 106,
+          "end": 106
+        },
+        {
+          "start": 109,
+          "end": 110
         }
       ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "removedRanges": [
+        {
+          "start": 13,
+          "end": 13
+        },
+        {
+          "start": 36,
+          "end": 37
+        },
+        {
+          "start": 45,
+          "end": 55
+        },
+        {
+          "start": 65,
+          "end": 66
+        }
+      ],
+      "riskSurface": ["touches-auth", "external-io"],
+      "loc": {
+        "added": 58,
+        "deleted": 16
+      }
     },
     {
       "id": "c10",
-      "loc": {
-        "added": 6,
-        "deleted": 0
-      },
-      "file": "apps/api/test/product-operation-catalog.test.ts",
-      "role": "supporting",
-      "concern": "test",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.tsx",
+      "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
-          "end": 201,
-          "start": 196
+          "start": 1,
+          "end": 84
         }
       ],
-      "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "removedRanges": [],
+      "riskSurface": ["new-abstraction"],
+      "loc": {
+        "added": 84,
+        "deleted": 0
+      }
     },
     {
       "id": "c11",
-      "loc": {
-        "added": 6,
-        "deleted": 0
-      },
-      "file": "apps/cli/product-operations.map.json",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.module.scss",
+      "concern": "implementation",
       "role": "supporting",
-      "concern": "config",
       "addedRanges": [
         {
-          "end": 115,
-          "start": 110
+          "start": 1,
+          "end": 7
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "loc": {
+        "added": 7,
+        "deleted": 0
+      }
     },
     {
       "id": "c12",
-      "loc": {
-        "added": 1,
-        "deleted": 1
-      },
-      "file": "apps/cli/src/generated-catalog-fingerprint.ts",
-      "role": "supporting",
-      "concern": "generated",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
+      "concern": "implementation",
+      "role": "core",
       "addedRanges": [
         {
-          "end": 5,
-          "start": 5
+          "start": 10,
+          "end": 10
+        },
+        {
+          "start": 24,
+          "end": 27
+        },
+        {
+          "start": 66,
+          "end": 71
+        },
+        {
+          "start": 73,
+          "end": 86
+        },
+        {
+          "start": 88,
+          "end": 124
+        },
+        {
+          "start": 129,
+          "end": 129
+        },
+        {
+          "start": 133,
+          "end": 133
+        },
+        {
+          "start": 135,
+          "end": 135
+        },
+        {
+          "start": 137,
+          "end": 143
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 23,
+          "end": 25
+        },
+        {
+          "start": 64,
+          "end": 83
+        },
+        {
+          "start": 85,
+          "end": 91
+        },
+        {
+          "start": 93,
+          "end": 108
+        },
+        {
+          "start": 113,
+          "end": 113
+        },
+        {
+          "start": 117,
+          "end": 117
+        },
+        {
+          "start": 119,
+          "end": 119
+        },
+        {
+          "start": 121,
+          "end": 143
         }
       ],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": [
-        {
-          "end": 5,
-          "start": 5
-        }
-      ]
+      "loc": {
+        "added": 72,
+        "deleted": 72
+      }
     },
     {
       "id": "c13",
-      "loc": {
-        "added": 1,
-        "deleted": 1
-      },
-      "file": "apps/cli/test/operations-map.test.ts",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.module.scss",
+      "concern": "implementation",
       "role": "supporting",
-      "concern": "test",
-      "addedRanges": [
+      "addedRanges": [],
+      "removedRanges": [
         {
-          "end": 305,
-          "start": 305
+          "start": 59,
+          "end": 66
         }
       ],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": [
-        {
-          "end": 305,
-          "start": 305
-        }
-      ]
+      "loc": {
+        "added": 0,
+        "deleted": 8
+      }
     },
     {
       "id": "c14",
-      "loc": {
-        "added": 5,
-        "deleted": 0
-      },
-      "file": "docs/api-changelog.md",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/components/Menu/MenuRow/MenuRow.tsx",
+      "concern": "implementation",
       "role": "supporting",
-      "concern": "doc",
       "addedRanges": [
         {
-          "end": 36,
-          "start": 32
+          "start": 42,
+          "end": 42
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 21,
+          "end": 22
+        },
+        {
+          "start": 35,
+          "end": 35
+        },
+        {
+          "start": 45,
+          "end": 45
         }
       ],
       "riskSurface": [],
-      "changeGroupId": "g1",
-      "removedRanges": []
+      "loc": {
+        "added": 1,
+        "deleted": 4
+      }
     },
     {
       "id": "c15",
-      "loc": {
-        "added": 44,
-        "deleted": 11
-      },
-      "file": "apps/web/src/features/account/components/AccountMenu/useAccountMenuFacade.ts",
-      "role": "core",
+      "changeGroupId": "g1",
+      "file": "packages/i18n/locales/en.json",
       "concern": "implementation",
+      "role": "supporting",
       "addedRanges": [
         {
-          "end": 16,
-          "start": 16
-        },
-        {
-          "end": 61,
-          "start": 34
-        },
-        {
-          "end": 68,
-          "start": 67
-        },
-        {
-          "end": 85,
-          "start": 76
-        },
-        {
-          "end": 98,
-          "start": 97
-        },
-        {
-          "end": 102,
-          "start": 102
+          "start": 1065,
+          "end": 1073
         }
       ],
-      "riskSurface": ["external-io"],
-      "changeGroupId": "g2",
       "removedRanges": [
         {
-          "end": 55,
-          "start": 45
+          "start": 1063,
+          "end": 1063
         }
-      ]
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 9,
+        "deleted": 1
+      }
     },
     {
       "id": "c16",
-      "loc": {
-        "added": 23,
-        "deleted": 1
-      },
-      "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.tsx",
-      "role": "core",
-      "concern": "implementation",
+      "changeGroupId": "g1",
+      "file": "apps/api/test/sessions.test.ts",
+      "concern": "test",
+      "role": "supporting",
       "addedRanges": [
         {
-          "end": 24,
-          "start": 23
-        },
-        {
-          "end": 164,
-          "start": 144
+          "start": 1,
+          "end": 234
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g2",
-      "removedRanges": [
-        {
-          "end": 23,
-          "start": 23
-        }
-      ]
+      "loc": {
+        "added": 234,
+        "deleted": 0
+      }
     },
     {
       "id": "c17",
-      "loc": {
-        "added": 2,
-        "deleted": 0
-      },
-      "file": "packages/i18n/locales/en.json",
+      "changeGroupId": "g1",
+      "file": "apps/api/test/product-operation-catalog.test.ts",
+      "concern": "test",
       "role": "supporting",
-      "concern": "config",
       "addedRanges": [
         {
-          "end": 1062,
-          "start": 1061
+          "start": 208,
+          "end": 213
         }
       ],
+      "removedRanges": [],
       "riskSurface": [],
-      "changeGroupId": "g2",
-      "removedRanges": []
+      "loc": {
+        "added": 6,
+        "deleted": 0
+      }
     },
     {
       "id": "c18",
-      "loc": {
-        "added": 48,
-        "deleted": 2
-      },
+      "changeGroupId": "g1",
       "file": "apps/web/src/features/account/components/AccountMenu/AccountMenu.test.tsx",
-      "role": "supporting",
       "concern": "test",
+      "role": "supporting",
       "addedRanges": [
         {
-          "end": 101,
-          "start": 101
+          "start": 200,
+          "end": 221
         },
         {
-          "end": 104,
-          "start": 104
+          "start": 227,
+          "end": 227
         },
         {
-          "end": 120,
-          "start": 120
+          "start": 229,
+          "end": 229
         },
         {
-          "end": 265,
-          "start": 221
+          "start": 239,
+          "end": 242
+        },
+        {
+          "start": 247,
+          "end": 247
+        },
+        {
+          "start": 249,
+          "end": 249
+        },
+        {
+          "start": 251,
+          "end": 265
+        },
+        {
+          "start": 267,
+          "end": 267
+        },
+        {
+          "start": 271,
+          "end": 274
+        },
+        {
+          "start": 277,
+          "end": 277
+        },
+        {
+          "start": 281,
+          "end": 323
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 200,
+          "end": 200
+        },
+        {
+          "start": 207,
+          "end": 210
+        },
+        {
+          "start": 220,
+          "end": 221
+        },
+        {
+          "start": 227,
+          "end": 227
+        },
+        {
+          "start": 230,
+          "end": 230
+        },
+        {
+          "start": 234,
+          "end": 236
+        },
+        {
+          "start": 239,
+          "end": 239
         }
       ],
       "riskSurface": [],
-      "changeGroupId": "g2",
+      "loc": {
+        "added": 94,
+        "deleted": 13
+      }
+    },
+    {
+      "id": "c19",
+      "changeGroupId": "g1",
+      "file": "apps/web/src/features/account/components/AccountMenu/SignOutModal/SignOutModal.test.tsx",
+      "concern": "test",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 1,
+          "end": 86
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 86,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c20",
+      "changeGroupId": "g1",
+      "file": "apps/cli/product-operations.map.json",
+      "concern": "config",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 122,
+          "end": 127
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 6,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c21",
+      "changeGroupId": "g1",
+      "file": "apps/cli/test/operations-map.test.ts",
+      "concern": "test",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 305,
+          "end": 305
+        }
+      ],
       "removedRanges": [
         {
-          "end": 101,
-          "start": 101
+          "start": 305,
+          "end": 305
+        }
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 1,
+        "deleted": 1
+      }
+    },
+    {
+      "id": "c22",
+      "changeGroupId": "g1",
+      "file": "apps/cli/src/generated-catalog-fingerprint.ts",
+      "concern": "generated",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 1,
+        "deleted": 1
+      }
+    },
+    {
+      "id": "c23",
+      "changeGroupId": "g1",
+      "file": "apps/api/product-operations.manifest.json",
+      "concern": "generated",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 195,
+          "end": 200
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 6,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c24",
+      "changeGroupId": "g1",
+      "file": "docs/api-changelog.md",
+      "concern": "doc",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 82,
+          "end": 86
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 5,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c25",
+      "changeGroupId": "g2",
+      "file": "apps/web/src/utils/overlay-target.ts",
+      "concern": "implementation",
+      "role": "core",
+      "addedRanges": [
+        {
+          "start": 8,
+          "end": 17
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 10,
+        "deleted": 0
+      }
+    },
+    {
+      "id": "c26",
+      "changeGroupId": "g2",
+      "file": "apps/web/src/features/brief/hooks/useKeyboardShortcuts.ts",
+      "concern": "implementation",
+      "role": "core",
+      "addedRanges": [
+        {
+          "start": 4,
+          "end": 4
         },
         {
-          "end": 104,
-          "start": 104
+          "start": 131,
+          "end": 132
+        },
+        {
+          "start": 143,
+          "end": 143
         }
-      ]
+      ],
+      "removedRanges": [
+        {
+          "start": 129,
+          "end": 133
+        },
+        {
+          "start": 135,
+          "end": 136
+        },
+        {
+          "start": 147,
+          "end": 147
+        }
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 4,
+        "deleted": 8
+      }
+    },
+    {
+      "id": "c27",
+      "changeGroupId": "g2",
+      "file": "apps/web/src/utils/overlay-target.test.ts",
+      "concern": "test",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        },
+        {
+          "start": 19,
+          "end": 32
+        }
+      ],
+      "removedRanges": [
+        {
+          "start": 4,
+          "end": 4
+        }
+      ],
+      "riskSurface": [],
+      "loc": {
+        "added": 15,
+        "deleted": 1
+      }
+    },
+    {
+      "id": "c28",
+      "changeGroupId": "g2",
+      "file": "apps/web/src/features/brief/hooks/useKeyboardShortcuts.hook.test.tsx",
+      "concern": "test",
+      "role": "supporting",
+      "addedRanges": [
+        {
+          "start": 54,
+          "end": 95
+        }
+      ],
+      "removedRanges": [],
+      "riskSurface": [],
+      "loc": {
+        "added": 42,
+        "deleted": 0
+      }
     }
   ],
-  "summary": "Adds a \"sign out everywhere\" control so a leaked session cookie can be killed without holding it. The new cookie-only `DELETE /api/auth/sessions` action deletes every session of the signed-in reviewer and clears the cookie. The Account menu gets a matching row. API tokens minted from those sessions keep working.\n\n## Changelog\n- API: `revoke-sessions` action (private-write), mounted under `/api/auth`, so a Bearer token cannot call it. The manifest, the CLI map and fingerprint, and the count pins all move with it.\n- Web: an Account menu row \"Sign out everywhere\", backed by a shared `runSignOut` flow in the facade.",
+  "concernView": [
+    {
+      "concern": "implementation",
+      "added": 364,
+      "deleted": 114
+    },
+    {
+      "concern": "test",
+      "added": 478,
+      "deleted": 15
+    },
+    {
+      "concern": "doc",
+      "added": 5,
+      "deleted": 0
+    },
+    {
+      "concern": "config",
+      "added": 6,
+      "deleted": 0
+    },
+    {
+      "concern": "generated",
+      "added": 7,
+      "deleted": 1
+    }
+  ],
+  "diffTotals": {
+    "added": 860,
+    "deleted": 130
+  },
+  "pr": {
+    "repo": "idan91/mergebrief",
+    "number": 625,
+    "title": "feat: Sign Out Of One Device Or Everywhere",
+    "url": "https://github.com/idan91/mergebrief/pull/625",
+    "sha": "8efab7a52c20c12aa927a105144327df88799fb9",
+    "description": "### Overview\n\nA leaked session cookie stays valid until its expiry about six months later, and the reviewer has nothing to reach for: signing out ends only the session it was sent from. This adds the control. `DELETE /api/auth/sessions` (Product Action `revoke-sessions`, private-write) ends every session of the signed-in reviewer, the caller's own included, clears the cookie and answers `{ ok: true, revoked }`.\n\nThe Account menu keeps one Sign out row. It opens a dialog with three buttons: Cancel, Everywhere and This device. A refused request reports inside the dialog, and the running button reads \"Signing out\". The first revision had a second row for signing out everywhere. One row that asks replaced it, so nobody ends every session with one stray click.\n\nThe route is mounted under `/api/auth`, where `sessionLayer` ignores Bearer, so a stolen API token cannot sign its owner out. The delete goes through the owner's own repository, so no request input names a reviewer. A grant ends only with its last session and token, so an API token keeps working after the revoke. Tokens have their own revoke.\n\n### Accessibility\n\n- Focus lands on Cancel when the dialog opens and returns to the avatar button when it closes.\n- Escape cancels, unless a request is running. While one runs, all three buttons hold.\n- A failure is announced inside the dialog, where the focus is.\n- Brief page shortcuts stand down while a menu or a dialog holds the focus.\n\n### Changelog\n\n- `packages/contract`: `ProductActionIds.REVOKE_SESSIONS`.\n- `apps/api/src/routes/auth/sessions/`: the route, its handler and its controller, mounted in `auth/index.ts`. Manifest regenerated.\n- `apps/api/test/sessions.test.ts`: two devices revoked and a stranger's session kept, the token still reads, 401 without a cookie, 403 cross-origin, one audit row.\n- `apps/cli`: the map lists the action as web only. The fingerprint and the count follow.\n- `apps/web`: `SignOutModal`, one `SignOutFlow` for its state, and the Account menu that opens it. `MenuRow` loses `keepOpen` with its last caller. The Brief shortcut hook uses the shared overlay check.\n- `docs/api-changelog.md`: the Added entry.",
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "headRef": "feature/sign-out-everywhere",
+    "baseRef": "main"
+  },
+  "index": 2,
+  "commitRange": {
+    "base": "71d9057d17fdae9cf001d0d39846233139814dc3",
+    "head": "8efab7a52c20c12aa927a105144327df88799fb9",
+    "commitCount": 2
+  },
+  "generation": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-6",
+    "effort": "medium"
+  },
   "anchoring": {
     "carried": [],
     "regenerated": ["g1", "g2"]
   },
-  "diffTotals": {
-    "added": 479,
-    "deleted": 21
-  },
-  "generation": {
-    "model": "claude-opus-5-5",
-    "effort": "medium",
-    "provider": "anthropic"
-  },
-  "commitRange": {
-    "base": "25be791e287a47d115d6726744b361fa6864664a",
-    "head": "633b0895406e1bfa2356f50638384b9d51819d2a",
-    "commitCount": 5
-  },
-  "concernView": [
+  "unattributed": [],
+  "readingOrder": [
     {
-      "added": 170,
-      "concern": "implementation",
-      "deleted": 17
+      "groupId": "g1",
+      "why": "the PR's main change: the endpoint and the dialog that calls it"
     },
     {
-      "added": 289,
-      "concern": "test",
-      "deleted": 3
-    },
-    {
-      "added": 5,
-      "concern": "doc",
-      "deleted": 0
-    },
-    {
-      "added": 8,
-      "concern": "config",
-      "deleted": 0
-    },
-    {
-      "added": 7,
-      "concern": "generated",
-      "deleted": 1
+      "groupId": "g2",
+      "why": "keeps page shortcuts quiet while a dialog like the new one holds focus"
     }
   ],
   "intentCheck": {
-    "alignment": {
-      "goal": "A reviewer whose session cookie leaks can end every one of their sessions from the Account menu, without holding the leaked cookie. API tokens have their own revoke and stay as they are.",
-      "read": "aligned",
-      "response": "The diff delivers the control end to end: `DELETE /api/auth/sessions` ends every session of the signed-in reviewer, and a \"Sign out everywhere\" row in the Account menu calls it. API tokens are left alone, as the ticket asks."
-    },
-    "scopeNote": "",
-    "deviations": [],
     "ticketUrls": ["https://www.notion.so/"],
-    "maskedFixes": [],
+    "ticketTitles": ["Let a reviewer sign out everywhere"],
     "specificity": "precise",
+    "scopeNote": "",
     "accomplished": [
       {
-        "quote": "A reviewer whose session cookie leaks can end every one of their sessions from the Account menu",
-        "intent": "End every session of the signed-in reviewer on the server.",
-        "groupIds": ["g1"],
+        "intent": "End every session of the reviewer from the Account menu.",
+        "quote": "can end every one of their sessions from the Account menu",
         "sourceUrl": "https://www.notion.so/",
+        "groupIds": ["g1"],
         "acknowledged": false
       },
       {
-        "quote": "The Account menu gains a \"Sign out everywhere\" row under Sign out that calls it and lands on the signed-out Home.",
-        "intent": "Put a Sign out everywhere row in the Account menu that calls the endpoint.",
-        "groupIds": ["g2"],
+        "intent": "Keep single-device sign-out, with the choice made in a dialog before any session ends.",
+        "quote": "Signing out of this device alone stays possible, and the reviewer picks which of the two before anything ends.",
+        "sourceUrl": "https://www.notion.so/",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Leave API tokens working after the revoke.",
+        "quote": "API tokens have their own revoke and stay as they are.",
+        "sourceUrl": "https://www.notion.so/",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Keep the endpoint cookie-only so a Bearer token cannot trigger it.",
+        "quote": "a stolen API token cannot sign its owner out",
         "sourceUrl": "",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Report a refused request inside the dialog and mark the running button as busy.",
+        "quote": "A refused request reports inside the dialog, and the running button reads \"Signing out\".",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Put focus on Cancel when the dialog opens and return it to the avatar button on close.",
+        "quote": "Focus lands on Cancel when the dialog opens and returns to the avatar button when it closes.",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Let Escape cancel the dialog except while a request runs.",
+        "quote": "Escape cancels, unless a request is running.",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
+        "acknowledged": false
+      },
+      {
+        "intent": "Make Brief page shortcuts stand down inside a menu or a dialog.",
+        "quote": "Brief page shortcuts stand down while a menu or a dialog holds the focus.",
+        "sourceUrl": "",
+        "groupIds": ["g2"],
+        "acknowledged": false
+      },
+      {
+        "intent": "List the action as web only in the CLI map.",
+        "quote": "the map lists the action as web only",
+        "sourceUrl": "",
+        "groupIds": ["g1"],
         "acknowledged": false
       }
     ],
-    "ticketTitles": ["Let a reviewer sign out everywhere"],
+    "statedButMissing": [],
+    "doneButUnstated": [],
+    "deviations": [],
+    "maskedFixes": [],
+    "alignment": {
+      "read": "aligned",
+      "goal": "A reviewer whose session cookie leaks can end every one of their sessions from the Account menu, without holding the leaked cookie.",
+      "response": "The diff adds a Sign out dialog in the Account menu whose Everywhere button ends all of the reviewer's sessions from any signed-in device; This device stays as a separate button, and nothing ends until one is picked."
+    },
     "primaryTicket": {
       "key": "",
       "url": "https://www.notion.so/",
+      "tracker": "notion",
+      "foundIn": "description",
       "title": "Let a reviewer sign out everywhere",
       "header": "Let a reviewer sign out everywhere",
-      "reason": "",
       "status": "read",
-      "foundIn": "description",
-      "tracker": "notion"
-    },
-    "doneButUnstated": [],
-    "statedButMissing": []
+      "reason": ""
+    }
   },
   "productDiff": {
+    "availability": "available",
     "changes": [
       {
-        "when": "a signed-in reviewer picks \"Sign out everywhere\" in the Account menu",
-        "after": "Every session of that reviewer ends, the one on this device included, and the browser lands on the signed-out Home.",
+        "when": "a signed-in reviewer selects \"Sign out\" in the Account menu",
+        "after": "The menu closes and a \"Sign out?\" dialog opens with Cancel, Everywhere and This device, with focus on Cancel.",
         "affects": "user-flow",
-        "groupIds": ["g1", "g2"],
-        "beforeSource": "did-not-exist"
+        "beforeSource": "diff",
+        "groupIds": ["g1"],
+        "before": "The row sent the sign-out request right away, with no confirmation."
       },
       {
-        "when": "a signed-in reviewer opens the Account menu",
-        "after": "A \"Sign out everywhere\" row sits under Sign out.",
-        "before": "The menu offered Sign out alone, which ends only the session it was sent from.",
+        "when": "a signed-in reviewer chooses Everywhere in the sign-out dialog",
+        "after": "All of the reviewer's sessions end, this one included, and the reviewer lands on Home.",
         "affects": "user-flow",
-        "groupIds": ["g2"],
-        "beforeSource": "pr-text"
+        "beforeSource": "diff",
+        "groupIds": ["g1"],
+        "before": "The Account menu had no choice for ending the reviewer's sessions on other devices."
       },
       {
-        "when": "a client sends `DELETE /api/auth/sessions` with a session cookie",
-        "after": "The API deletes every session of the signed-in reviewer, clears the cookie and answers `{ ok: true, revoked }` with the number of sessions it ended.",
+        "when": "a caller with a session cookie sends `DELETE /api/auth/sessions`",
+        "after": "The API deletes all of that reviewer's sessions, clears the session cookie and answers `{ ok: true, revoked }` with the number of sessions ended.",
         "affects": "api-contract",
+        "beforeSource": "did-not-exist",
         "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
+        "before": "The endpoint did not exist."
       },
       {
-        "when": "the same request carries a Bearer API token and no session cookie",
-        "after": "The API answers 401, so an API token cannot sign its owner out.",
-        "affects": "business-rule",
-        "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
-      },
-      {
-        "when": "a reviewer's sessions are revoked while an API token minted from one of them exists",
-        "after": "The token keeps working: its grant ends only with its last session and token.",
-        "affects": "business-rule",
-        "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
-      },
-      {
-        "when": "the revoke request fails",
-        "after": "The menu stays open and says \"Sign out everywhere did not go through. Try again.\"",
+        "when": "a sign-out request fails",
+        "after": "The dialog stays open and shows \"Sign out did not go through. Try again.\" inside it, for either sign-out choice.",
         "affects": "user-flow",
-        "groupIds": ["g2"],
-        "beforeSource": "did-not-exist"
+        "beforeSource": "diff",
+        "groupIds": ["g1"],
+        "before": "The Account menu stayed open and showed \"Sign out did not go through. Try again.\" under its rows."
       },
       {
-        "when": "a reviewer's sessions are revoked",
-        "after": "One audit row is written that names the reviewer as its target.",
-        "affects": "operations",
+        "when": "a reviewer presses a Brief page shortcut key while focus is inside a dialog",
+        "after": "The Brief page shortcuts ignore the key and leave it to the dialog, as they do inside a menu.",
+        "affects": "user-flow",
+        "beforeSource": "diff",
+        "groupIds": ["g2"],
+        "before": "The shortcut hook's own target check stood down for keys pressed inside a menu and did not cover dialogs."
+      },
+      {
+        "when": "a caller sends `DELETE /api/auth/sessions` with a Bearer API token and no session cookie",
+        "after": "The token is ignored and the call answers 401, so an API token cannot sign its owner out.",
+        "affects": "business-rule",
+        "beforeSource": "did-not-exist",
         "groupIds": ["g1"],
-        "beforeSource": "did-not-exist"
+        "before": "The endpoint did not exist, so there was no such request to accept or refuse."
+      },
+      {
+        "when": "a reviewer who has an API token signs out everywhere",
+        "after": "The API token keeps working after the reviewer's sessions are ended.",
+        "affects": "business-rule",
+        "beforeSource": "did-not-exist",
+        "groupIds": ["g1"],
+        "before": "There was no sign-out-everywhere action, so this case did not arise."
+      },
+      {
+        "when": "a sign-out request is running",
+        "after": "The chosen button reads \"Signing out\", all three dialog buttons are disabled and Escape does not close the dialog.",
+        "affects": "user-flow",
+        "beforeSource": "diff",
+        "groupIds": ["g1"],
+        "before": "The \"Sign out\" row in the Account menu was disabled and kept its label."
       }
     ],
-    "hasMore": false,
-    "availability": "available"
+    "hasMore": true
   },
-  "changeGroups": [
-    {
-      "id": "g1",
-      "title": "Add DELETE /api/auth/sessions revoke-all action",
-      "summary": "New cookie-only, same-origin route that deletes all of the signed-in reviewer's sessions through the owner-scoped repository, clears the cookie and writes an audit row. It is registered as the `revoke-sessions` product action.",
-      "uncertain": false,
-      "dominantCategory": "new-feature",
-      "uncertainBetween": [],
-      "secondaryCategories": []
-    },
-    {
-      "id": "g2",
-      "title": "Add Sign out everywhere row to the Account menu",
-      "summary": "The Account menu gets a row that calls the revoke-all endpoint and lands on Home, with its own pending and failure state. Logout and the new flow now share a `runSignOut` helper.",
-      "uncertain": false,
-      "dominantCategory": "new-feature",
-      "uncertainBetween": [],
-      "secondaryCategories": ["logic-refactor"]
-    }
-  ],
-  "readingOrder": [
-    {
-      "why": "defines the endpoint and action id the menu row calls",
-      "groupId": "g1"
-    },
-    {
-      "why": "web wiring on top of the new endpoint",
-      "groupId": "g2"
-    }
-  ],
-  "unattributed": []
+  "inputFingerprint": "e007b197ecfb1a89d3818a55901f89cd10dd98a0fd8413e7591e69dc7eb20a87",
+  "anchor": {
+    "state": "anchored"
+  }
 }

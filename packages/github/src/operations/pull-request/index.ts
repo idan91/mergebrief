@@ -11,6 +11,7 @@ import {
 } from "../../errors";
 import { repoIdSchema } from "../../ids";
 import { GitHubAccountTypes } from "../../types";
+import { runWithinDeadline } from "../deadline";
 import { isPrivateRepository } from "../repo-visibility";
 
 import {
@@ -48,12 +49,17 @@ export async function fetchPullRequest(
   signal?: AbortSignal,
 ): Promise<Result<PullRequestInfo, GitHubApiError>> {
   try {
-    const response = await octokit.rest.pulls.get({
-      owner: ref.owner,
-      repo: ref.repo,
-      request: signal ? { signal, retries: 0 } : {},
-      pull_number: ref.prNumber,
-    });
+    const read = () =>
+      octokit.rest.pulls.get({
+        owner: ref.owner,
+        repo: ref.repo,
+        request: signal ? { signal, retries: 0 } : {},
+        pull_number: ref.prNumber,
+      });
+    // Time out the transport only. A 401 may start a separate credential renewal.
+    const response = signal
+      ? await runWithinDeadline(read, signal)
+      : await read();
     const data = response.data;
     const repoId = repoIdSchema.safeParse(data.base.repo.id);
     if (!repoId.success) {

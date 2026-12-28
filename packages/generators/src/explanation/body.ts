@@ -15,6 +15,18 @@ import {
 const OPENAI_ENDPOINT = `${DEFAULT_OPENAI_BASE_URL}/responses`;
 const ANTHROPIC_ENDPOINT = `${DEFAULT_ANTHROPIC_BASE_URL}/v1/messages`;
 
+/** Measured on finished explanations. Text far denser than code can need fewer. */
+export const EXPLANATION_BYTES_PER_TOKEN = 2;
+
+export function countExplanationTokens(byteLength: number): number {
+  return Math.ceil(byteLength / EXPLANATION_BYTES_PER_TOKEN);
+}
+
+export function estimateExplanationTokens(text: string): number {
+  const { byteLength } = new TextEncoder().encode(text);
+  return countExplanationTokens(byteLength);
+}
+
 interface ExplanationEndpoint {
   readonly url: string;
   readonly countUrl?: string;
