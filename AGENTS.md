@@ -19,7 +19,7 @@ Every rule in both binds as written, casing and schema placement included. Where
 
 ## Coding standards
 
-`docs/dev/coding-standards.md` holds the code-level rules: file shape, types and values, functions and naming, logging and comments, and review conduct. Read it whole before the first code edit of a task and before any review. Most of its rules have no gate (magic numbers, named return types, absence and failure, call nesting), so review is the only check.
+`docs/dev/coding-standards.md` holds the code-level rules: file shape, types and values, functions and naming, logging and comments, and review conduct. Read it whole before the first code edit of a task and before any review. Most of its rules have no gate (magic numbers, absence and failure, call nesting), so review is the only check. Before each commit, reread your own diff for the two that are missed most: comments the code does not need, and new type names that do not carry the domain object they belong to.
 
 **Domain terms** live in `CONTEXT.md`, which is too long to read whole. Before naming a domain concept, list every term and retired name with its line (`grep -nE '^(- )?\*\*' CONTEXT.md`), then read only the entry you need.
 

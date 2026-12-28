@@ -43,6 +43,7 @@ import {
   readQueueJob,
 } from "./queue";
 import { sanitizeErrorDetail } from "logging";
+import { readChargeDay } from "./charge-day";
 import { selectDailyCap } from "./instance-settings/setting-values";
 import {
   getRunModelColumns,
@@ -196,6 +197,8 @@ export interface EntrySyncJobInput {
 
 export interface ChargeRunInput extends CapWindow, RunSettingsStamp {
   readonly target: GenerationTarget;
+  /** The cap units the run needs at once, one when absent. */
+  readonly units?: number;
 }
 
 /** More cap units for a run that already holds its attempt row. */
@@ -513,6 +516,14 @@ export interface GenerationProjection {
     input: ClaimUnitsInput,
   ): Promise<Result<ClaimUnitsOutcome, GenerationError>>;
   /**
+   * `claimUnits` for one unit, on the day the lock is held: the wait for it
+   * can be long, so `isWanted` can still call it off then. True only when the
+   * unit was counted.
+   */
+  claimWantedUnit(runId: string, isWanted: () => boolean): Promise<boolean>;
+  /** Give back one unit claimed for a call that was never sent. A run id no attempt row in the scope holds is `claim-lost`. */
+  releaseUnit(runId: string): Promise<Result<void, GenerationError>>;
+  /**
    * Give back every unit of a run that finished without a model call: its
    * attempt row stays on the ledger at 0 units, so the day's count and the
    * spend read drop by what it held. Only lowers the count, so it needs no
@@ -737,6 +748,7 @@ function shapeRunAttempt(row: StoredRunAttempt): RunAttempt {
 interface AttemptRecord extends RunSettingsStamp {
   readonly generationId: bigint;
   readonly runId: string;
+  readonly units?: number;
 }
 
 async function recordAttempt(
@@ -749,14 +761,16 @@ async function recordAttempt(
     runId: attempt.runId,
     generationId: attempt.generationId,
     settingsRevision: attempt.settingsRevision,
+    units: attempt.units ?? 1,
     ...getRunModelColumns(attempt.runModel),
   });
 }
 
-/** The cap and the day's started count when the cap refuses one more run; `undefined` under it or unlimited. */
+/** The cap and the day's started count when the cap refuses `units` more; `undefined` under it or unlimited. */
 async function findCapReached(
   executor: GenerationExecutor,
   window: CapWindow,
+  units = 1,
 ): Promise<ReachedCap | undefined> {
   const cap = await selectDailyCap(executor);
   // An unlimited instance never pays for the count.
@@ -764,7 +778,8 @@ async function findCapReached(
     return undefined;
   }
   const startedRuns = await countStartedRuns(executor, window);
-  if (startedRuns < cap) {
+  const hasRoom = startedRuns + units <= cap;
+  if (hasRoom) {
     return undefined;
   }
   return { cap, startedRuns };
@@ -798,7 +813,8 @@ export async function chargeRow(
   scope: RowScope,
   input: ChargeRunInput,
 ): Promise<Result<ChargeRunOutcome, GenerationError>> {
-  const reached = await findCapReached(executor, input);
+  const { units = 1 } = input;
+  const reached = await findCapReached(executor, input, units);
   if (reached !== undefined) {
     return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
   }
@@ -818,6 +834,7 @@ export async function chargeRow(
     runId,
     settingsRevision: input.settingsRevision,
     runModel: input.runModel,
+    units,
   });
   return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
 }
@@ -1720,6 +1737,20 @@ export function createGenerationProjection(
     );
   }
 
+  async function lowerUnits(
+    runId: string,
+    units: number | SQL,
+  ): Promise<Result<void, GenerationError>> {
+    const rows = await db
+      .update(generationAttempt)
+      .set({ units })
+      .where(matchesAttempt(runId))
+      .returning({ runId: generationAttempt.runId });
+    return rows[0] === undefined
+      ? failAttemptLost(runId)
+      : { ok: true, value: undefined };
+  }
+
   async function claimAttemptUnits(
     executor: GenerationExecutor,
     input: ClaimUnitsInput,
@@ -1872,16 +1903,34 @@ export function createGenerationProjection(
       });
     },
 
-    async refundRun(runId) {
-      const rows = await db
-        .update(generationAttempt)
-        .set({ units: 0 })
-        .where(matchesAttempt(runId))
-        .returning({ runId: generationAttempt.runId });
-      if (rows[0] === undefined) {
-        return failAttemptLost(runId);
-      }
-      return { ok: true, value: undefined };
+    async claimWantedUnit(runId, isWanted) {
+      return db.transaction(async (tx) => {
+        await lockInstanceCap(tx);
+        if (!isWanted()) {
+          return false;
+        }
+        const { from, to } = await readChargeDay(tx);
+        const claim = await claimAttemptUnits(tx, {
+          runId,
+          from,
+          to,
+          units: 1,
+        });
+        const isCharged =
+          claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+        return isCharged;
+      });
+    },
+
+    releaseUnit(runId) {
+      return lowerUnits(
+        runId,
+        sql`greatest(${generationAttempt.units} - 1, 0)`,
+      );
+    },
+
+    refundRun(runId) {
+      return lowerUnits(runId, 0);
     },
 
     async recordPartDone(runId) {

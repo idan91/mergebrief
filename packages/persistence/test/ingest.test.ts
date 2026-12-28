@@ -252,6 +252,26 @@ describe("createIngestRoutines.triggerGeneration", () => {
     expect(pushed.pullRequest.githubHeadSha).toBeNull();
   });
 
+  it("keeps the merged head when a delayed push ties its timestamp", async () => {
+    const ingest = createIngestRoutines(harness.handle, CTX);
+    const githubUpdatedAt = new Date();
+    await ingest.recordState({
+      repoId: REPO_ID,
+      prNumber: 7,
+      state: PrStates.MERGED,
+      mergedHeadSha: HEAD_SHA,
+      closedAt: githubUpdatedAt,
+      githubUpdatedAt,
+    });
+    const delayed = await trigger({ headSha: "b".repeat(40), githubUpdatedAt });
+    expect(delayed.queued).toBe(false);
+    expect(delayed.pullRequest).toMatchObject({
+      state: PrStates.MERGED,
+      githubHeadSha: HEAD_SHA,
+      githubReadAt: null,
+    });
+  });
+
   it("never writes an older push's head over a newer stamp", async () => {
     await trigger({ headSha: "a".repeat(40) });
     await createTenantRepository(harness.handle, CTX).pullRequests.upsert({

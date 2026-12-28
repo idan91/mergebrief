@@ -354,7 +354,7 @@ for (const width of [320, 390, 1440]) {
     const quoteId = "d".repeat(64);
     const calls: string[] = [];
     let ended: Record<string, string> = {};
-    let view: Record<string, unknown> = {
+    let view: object = {
       state: "ordinary-only",
       enabled: true,
       canRequest: true,

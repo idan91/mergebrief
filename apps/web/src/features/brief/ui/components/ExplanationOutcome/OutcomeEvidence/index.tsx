@@ -91,7 +91,7 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
       </div>
       {how ? (
         <p className={styles["how"]} hidden={!howOpen} id={howId}>
-          <TermText text={how} uses={terms} />
+          <TermText source={outcome} field="how" uses={terms} />
         </p>
       ) : null}
       <p className={styles["note"]} role="status">
