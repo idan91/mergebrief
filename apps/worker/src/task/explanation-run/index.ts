@@ -44,8 +44,8 @@ function matchesPacket(inputs: ExplanationInputs, packet: ExplanationPacket) {
     inputs.mergeBaseSha === packet.mergeBaseSha &&
     inputs.headSha === packet.headSha;
   const exact = hash("sha256", packet.packet) === packet.digest;
-  const multipart = (inputs.parts ?? 1) > 1;
-  const prompted = matchesExplanationPrompt(packet.packet, multipart);
+  const isSplit = inputs.parts !== undefined;
+  const prompted = matchesExplanationPrompt(packet.packet, isSplit);
   return pinned && exact && prompted;
 }
 

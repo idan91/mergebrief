@@ -36,7 +36,7 @@ index 3333333..4444444 100644
 export const meter = {
   enforcesInputLimit: true,
   framingTokens: 10,
-  measurePacket: (text) => Buffer.byteLength(text),
+  measurePacket: (text: string) => Buffer.byteLength(text),
 };
 
 export function makePacketInput(

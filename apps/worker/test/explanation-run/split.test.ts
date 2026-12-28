@@ -146,25 +146,33 @@ describe("an explanation in parts", () => {
     expect(outcomes.every(({ first }) => first)).toBe(true);
   });
 
-  it("dispatches full parts with the shorter instructions", async () => {
-    const title = "Part 1";
-    const limit = buildPacket(title).inputTokens - 1;
-    const result = await buildExplanationPackets(
-      makePacketInput(title),
-      EXPLANATION_PROMPT_SHA256,
-      meter,
-      limit,
-    );
-    expect.assert(result.ok);
-    const { packets } = result.value;
-    expect(packets).toHaveLength(2);
-    const { deps, split } = openSplit(packets.length);
-    const queued = { ...split, packetDigest: digestPackets(packets) };
-    deps.readQueued.mockResolvedValue(queued);
-    deps.reprepare.mockResolvedValue(makePrepared({ inputs: queued, packets }));
-    await runExplanation(ID, deps);
-    expect(deps.dispatch).toHaveBeenCalledOnce();
-  });
+  it.each([1, 2])(
+    "dispatches the shorter instructions for a part count of %i",
+    async (count) => {
+      const title = "Part 1";
+      const limit = buildPacket(title).inputTokens - 1;
+      const input = makePacketInput(title);
+      const padding = count === 1 ? "" : "x".repeat(600);
+      const diff = input.diff.replace(/^\+(?!\+\+)/gmu, `+${padding}`);
+      const result = await buildExplanationPackets(
+        { ...input, diff },
+        EXPLANATION_PROMPT_SHA256,
+        meter,
+        limit,
+      );
+      expect.assert(result.ok);
+      const { packets } = result.value;
+      expect(packets).toHaveLength(count);
+      const { deps, split } = openSplit(packets.length);
+      const queued = { ...split, packetDigest: digestPackets(packets) };
+      deps.readQueued.mockResolvedValue(queued);
+      deps.reprepare.mockResolvedValue(
+        makePrepared({ inputs: queued, packets }),
+      );
+      await runExplanation(ID, deps);
+      expect(deps.dispatch).toHaveBeenCalledOnce();
+    },
+  );
 
   it("stops a rebuilt part that is not the one the request was for", async () => {
     const { deps, split, packets } = openSplit(3);
