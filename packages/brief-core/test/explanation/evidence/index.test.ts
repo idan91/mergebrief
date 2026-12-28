@@ -558,3 +558,95 @@ index 0000000..2222222
     outcomes: [{ first: { path: "new.ts", startLine: 1 } }],
   });
 });
+
+const renamed = { title: "Move", summary: "", files: ["new.ts"] };
+const other = { title: "Other", summary: "", files: ["other.ts"] };
+const shared = { title: "Second move", summary: "", files: ["new.ts"] };
+const groups = [other, renamed, shared];
+const covers = { groups, files: ["new.ts", "other.ts"] };
+
+it("credits only verified points by their original entry after a rename", () => {
+  const response = JSON.stringify({
+    headline: "Move",
+    outcomes: [
+      {
+        title: "Dropped",
+        explanation: "No row.",
+        entry: 1,
+        first: makeRows("new", 40),
+      },
+      { title: "Move", explanation: "Renamed.", entry: 2, first: OLD_NAME },
+    ],
+    smaller: [
+      {
+        title: "Also moved",
+        text: "Renamed too.",
+        entry: 3,
+        passage: NEW_NAME,
+      },
+    ],
+  });
+  const result = readExplanationAnswer({
+    ...makeInput(PATCH, response),
+    covers,
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    explained: { groups: [renamed, shared] },
+  });
+  expect(result.ok && result.value.smaller?.[0]).not.toHaveProperty("entry");
+});
+
+it("withholds credit for ambiguous, mismatched and unlisted entries", () => {
+  const response = JSON.stringify({
+    headline: "Move",
+    outcomes: [
+      { title: "Ambiguous", explanation: "No entry.", first: NEW_NAME },
+      {
+        title: "Other",
+        explanation: "Different file.",
+        entry: 1,
+        first: NEW_NAME,
+      },
+      {
+        title: "Unlisted",
+        explanation: "Not shown.",
+        entry: 4,
+        first: NEW_NAME,
+      },
+    ],
+    smaller: [
+      {
+        title: "Dropped",
+        text: "Missing.",
+        entry: 2,
+        passage: makeRows("new", 40),
+      },
+    ],
+  });
+  const result = readExplanationAnswer({
+    ...makeInput(PATCH, response),
+    covers: { ...covers, listed: 3, groups: [...groups, { ...shared }] },
+  });
+  expect(result).toMatchObject({ ok: true, explained: { groups: [] } });
+});
+
+it("credits an unnumbered smaller change when only one group owns its path", () => {
+  const response = JSON.stringify({
+    headline: "Move",
+    outcomes: [
+      {
+        title: "Move",
+        explanation: "Different entry.",
+        entry: 1,
+        first: NEW_NAME,
+      },
+    ],
+    smaller: [{ title: "Moved", text: "Moved too.", passage: OLD_NAME }],
+  });
+  const result = readExplanationAnswer({
+    ...makeInput(PATCH, response),
+    covers: { ...covers, groups: [other, renamed] },
+  });
+  expect(result).toMatchObject({ ok: true, explained: { groups: [renamed] } });
+});

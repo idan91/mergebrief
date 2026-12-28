@@ -13,10 +13,13 @@ export function findReplyObject(
   if (reply.length > MAX_REPLY_CHARS) {
     return { ok: false, error: AnswerFailures.REPLY_TOO_LONG };
   }
-  const isReply = (value: unknown) =>
-    typeof value === "object" &&
-    value !== null &&
-    keys.some((key) => key in value);
+  const isReply = (value: unknown) => {
+    const hasReplyKey =
+      typeof value === "object" &&
+      value !== null &&
+      keys.some((key) => key in value);
+    return hasReplyKey;
+  };
   const value =
     findJsonObject(reply, isReply) ??
     findJsonObject(dropStrayClosers(reply), isReply);

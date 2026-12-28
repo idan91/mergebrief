@@ -216,16 +216,23 @@ const outcome = z
 
 const smallerChange = z
   .object({
+    entry: rowId.optional().catch(undefined),
     title: buildTextSchema(EXPLANATION_LIMITS.TITLE),
     text: buildTextSchema(EXPLANATION_LIMITS.SENTENCE),
     passage,
   })
   .transform(
-    ({ title, text, passage: request }): ParsedSmallerChange => ({
-      title,
-      text,
-      passage: request,
-    }),
+    ({ title, text, passage: request, entry: number }): ParsedSmallerChange => {
+      const parsed: Mutable<ParsedSmallerChange> = {
+        title,
+        text,
+        passage: request,
+      };
+      if (number) {
+        parsed.entry = number;
+      }
+      return parsed;
+    },
   );
 
 const term = z.object({

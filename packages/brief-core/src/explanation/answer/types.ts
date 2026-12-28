@@ -49,6 +49,7 @@ export interface ParsedSmallerChange extends Omit<
   ExplanationSmallerChange,
   "passage"
 > {
+  readonly entry?: number;
   readonly passage: PassageRequest | undefined;
 }
 
