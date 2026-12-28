@@ -36,6 +36,8 @@ export interface LiveReadStamp {
 
 /** Everything one live read writes back onto a row. */
 export interface LiveReadFacts extends LiveReadStamp {
+  /** Only a URL read that matched both commits of a stored Brief may replace the pasted base. */
+  readonly verifiedBaseSha?: string;
   /** The repository's current `owner/name`, refreshing the stored label. */
   readonly repoSlug: string;
   readonly title: string;
@@ -191,6 +193,15 @@ export async function recordLiveRead(
   if (isOwnerContext(ctx)) {
     set.githubUpdatedAt = facts.githubUpdatedAt;
   }
+  let unchanged: SQL | undefined;
+  if (facts.verifiedBaseSha !== undefined) {
+    const canRepair = baseline && isOwnerContext(ctx);
+    if (!canRepair) {
+      return undefined;
+    }
+    set.baseSha = facts.verifiedBaseSha;
+    unchanged = eq(pullRequest.rowVersion, baseline.rowVersion);
+  }
   const fresh = buildFreshnessGuard(ctx, facts.githubUpdatedAt, baseline);
   const lifecycleOrdered = buildLifecycleGuard(facts);
   const readOrdered = buildReadOrderGuard(facts.readAt);
@@ -202,6 +213,7 @@ export async function recordLiveRead(
         scope.matchesPullRequest(),
         eq(pullRequest.id, pullRequestId),
         fresh,
+        unchanged,
         lifecycleOrdered,
         readOrdered,
       ),

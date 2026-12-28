@@ -32,7 +32,7 @@ function refuse(
   return { ok: false, error: { refused: true } } as const;
 }
 
-async function fetchClosedRevision(
+async function fetchLiveRevision(
   heads: MergedExplanationHeads,
   access: PullRequestAccess,
   span: BriefQuery,
@@ -64,17 +64,24 @@ async function fetchClosedRevision(
   const sameClosure =
     access.row.state === PrStates.CLOSED &&
     pr.headSha === access.row.githubHeadSha;
+  const sameOpen =
+    access.row.state === PrStates.OPEN &&
+    pr.state === PrStates.OPEN &&
+    !pr.merged;
+  const closed = pr.state === PrStates.CLOSED && (pr.merged || sameClosure);
+  const sameBase = access.row.baseSha === span.base;
+  const verifiedPair = pr.headSha === span.head && (pr.merged || sameOpen);
   const matches =
     pr.repoId === access.repoId &&
-    pr.state === PrStates.CLOSED &&
-    (pr.merged || sameClosure) &&
-    pr.baseSha === span.base;
+    (sameOpen || closed) &&
+    pr.baseSha === span.base &&
+    (sameBase || verifiedPair);
   if (!matches) {
     return refuse(heads, key, access);
   }
   // A closed PR can reopen. Clear the earlier refusal without caching a merge.
-  const recoveredClosure = !pr.merged && latest?.verified === false;
-  if (recoveredClosure) {
+  const recoveredRead = !pr.merged && latest?.verified === false;
+  if (recoveredRead) {
     heads.delete(key);
   }
   return live;
@@ -86,7 +93,7 @@ export async function confirmMergedRevision(
   span: BriefQuery,
   reader: RepoReader,
 ): Promise<MergedExplanationRead> {
-  const live = await fetchClosedRevision(heads, access, span, reader);
+  const live = await fetchLiveRevision(heads, access, span, reader);
   const stale =
     live.ok && (!live.value.merged || live.value.headSha !== span.head);
   if (stale) {
@@ -96,7 +103,7 @@ export async function confirmMergedRevision(
   return live;
 }
 
-export async function readMergedHead(
+export async function readExplanationRevision(
   ctx: ExplanationContext,
   access: PullRequestAccess,
   span: BriefQuery,
@@ -109,7 +116,9 @@ export async function readMergedHead(
   const { mergedHeads } = ctx;
   const key = getRevisionKey(access, span);
   const cached = mergedHeads.get(key);
+  const repairBase = row.baseSha !== span.base;
   const verified =
+    !repairBase &&
     row.state === PrStates.MERGED &&
     cached?.verified &&
     cached.repoFullName === repoFullName &&
@@ -119,7 +128,7 @@ export async function readMergedHead(
   }
   const reader = access.github.forRepo(repo);
   const readAt = new Date();
-  const live = await fetchClosedRevision(mergedHeads, access, span, reader);
+  const live = await fetchLiveRevision(mergedHeads, access, span, reader);
   if (!live.ok) {
     const { refused, unavailable } = live.error;
     if (!unavailable) {
@@ -129,7 +138,7 @@ export async function readMergedHead(
   }
 
   const pr = live.value;
-  if (!pr.merged) {
+  if (!pr.merged && !repairBase) {
     return { row };
   }
   let stored = row;
@@ -141,18 +150,22 @@ export async function readMergedHead(
       row.repoSlug !== pr.repoFullName ||
       row.githubUpdatedAt?.getTime() !== pr.updatedAt.getTime());
   const needsUpdate =
+    repairBase ||
     row.state !== PrStates.MERGED ||
     staleMetadata ||
     row.githubHeadSha !== pr.headSha;
   if (needsUpdate) {
     const store = createLiveReadStore(ctx.handle, access.rowScope);
     const facts = shapeLiveReadFacts(pr, readAt);
-    const updated = await store.record(row.id, facts, {
+    const verifiedFacts = repairBase
+      ? { ...facts, verifiedBaseSha: pr.baseSha }
+      : facts;
+    const updated = await store.record(row.id, verifiedFacts, {
       rowVersion: row.rowVersion,
     });
     const accepted =
       updated?.githubHeadSha === pr.headSha &&
-      updated.state === PrStates.MERGED &&
+      updated.state === facts.lifecycle.state &&
       updated.baseSha === span.base &&
       updated.githubUnreachableAt === null;
     if (!accepted) {
@@ -165,6 +178,9 @@ export async function readMergedHead(
       return undefined;
     }
     stored = updated;
+  }
+  if (!pr.merged) {
+    return { row: stored };
   }
   const expiresAt = readAt.getTime() + LIVE_READ_STALE_MS;
   mergedHeads.set(

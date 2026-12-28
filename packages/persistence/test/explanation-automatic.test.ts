@@ -225,6 +225,7 @@ it("charges one run for an attempt no session stands behind", async () => {
 });
 
 const HELD_BACK_SECONDS = 180;
+const FALLBACK_MARGIN_SECONDS = 5;
 
 function readJobs() {
   return shared.harness.raw(
@@ -271,7 +272,8 @@ it.each([
       await claimExplanationMeasurement(shared.handle, row),
     ).toBeUndefined();
     await shared.harness.raw(
-      "update explanation_attempt set created_at=now()-interval '185 seconds'",
+      "update explanation_attempt set created_at=now()-make_interval(secs => $1)",
+      [HELD_BACK_SECONDS + FALLBACK_MARGIN_SECONDS],
     );
     await shared.harness.raw("delete from graphile_worker.jobs");
 

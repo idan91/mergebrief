@@ -3,13 +3,13 @@ import {
   isExplanationTurnedOff,
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
-import { createArtifactStore } from "persistence";
+import { createArtifactStore, isOwnerContext } from "persistence";
 import { AccessLevels, PrStates } from "types";
 import {
   AccessFootings,
   type PullRequestAccess,
 } from "../../../../access/types";
-import { readMergedHead } from "./read-merged-head";
+import { readExplanationRevision } from "./read-merged-head";
 import type { BriefQuery } from "../reads/schemas";
 import type {
   ExplanationBrief,
@@ -56,14 +56,17 @@ export async function resolveExplanation(
     return undefined;
   }
   const { installed, policy } = resolved;
-  const verifyMerge =
+  const sameBase = access.row.baseSha === span.base;
+  const needsRead = sameBase
+    ? access.row.state !== PrStates.OPEN
+    : isOwnerContext(access.rowScope);
+  const verifyRevision =
     policy &&
-    access.row.state !== PrStates.OPEN &&
+    needsRead &&
     access.footing === AccessFootings.REVIEWER &&
-    access.row.githubUnreachableAt === null &&
-    access.row.baseSha === span.base;
-  const revision: MergedExplanationRevision | undefined = verifyMerge
-    ? await readMergedHead(ctx, access, span)
+    access.row.githubUnreachableAt === null;
+  const revision: MergedExplanationRevision | undefined = verifyRevision
+    ? await readExplanationRevision(ctx, access, span)
     : { row: access.row };
   const row = revision?.row;
   const current =

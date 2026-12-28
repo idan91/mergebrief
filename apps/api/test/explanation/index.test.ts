@@ -364,6 +364,112 @@ it("lets a reviewer confirm an explanation after merge", async () => {
   expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
 });
 
+const PASTED_BASE_SHA = "f".repeat(40);
+
+async function setPastedBase(state: PrState) {
+  await harness.raw(
+    "update pull_request set state=$1, closed_at=case when $1='open' then null else now() end, base_sha=$2",
+    [state, PASTED_BASE_SHA],
+  );
+}
+
+it.each([
+  [PrStates.OPEN, PrStates.OPEN],
+  [PrStates.OPEN, PrStates.MERGED],
+  [PrStates.CLOSED, PrStates.MERGED],
+  [PrStates.MERGED, PrStates.MERGED],
+] as const)(
+  "repairs a URL base for a stored %s PR verified as %s",
+  async (stored, state) => {
+    const { get, post } = await openVerified({ state, installed: false });
+    await setPastedBase(stored);
+    expect(await (await get()).json()).toMatchObject({ canRequest: true });
+    expect(
+      await harness.raw(
+        "select state, base_sha, github_head_sha from pull_request",
+      ),
+    ).toEqual([{ state, base_sha: baseSha, github_head_sha: headSha }]);
+    const confirmed = await post({ quoteId: await getEstimate(get) });
+    expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
+  },
+);
+
+it.each([
+  "head",
+  "base",
+  "repository",
+  "unmerged close",
+  "concurrent edit",
+  "outage",
+] as const)(
+  "keeps a URL base unchanged on a conflicting or missing read due to %s",
+  async (reason) => {
+    const { get, fake } = await openVerified({
+      state: PrStates.MERGED,
+      installed: false,
+    });
+    await setPastedBase(PrStates.MERGED);
+    const read = interceptPullRequest(fake);
+    read.mockImplementation(async () => {
+      if (reason === "outage") {
+        return {
+          ok: false,
+          error: {
+            code: GitHubApiErrorCodes.REQUEST_FAILED,
+            message: "offline",
+          },
+        };
+      }
+      if (reason === "concurrent edit") {
+        await harness.raw(
+          "update pull_request set row_version=row_version+1, title='Newer edit'",
+        );
+      }
+      const repoId = reason === "repository" ? REPO_ID + 1 : REPO_ID;
+      return {
+        ok: true,
+        value: {
+          ...makeFakePullRequestInfo({ repoId }),
+          state: PrStates.CLOSED,
+          merged: reason !== "unmerged close",
+          closedAt: new Date(),
+          baseSha: reason === "base" ? PASTED_BASE_SHA : baseSha,
+          headSha: reason === "head" ? "c".repeat(40) : headSha,
+        },
+      };
+    });
+    expect(await (await get()).json()).toMatchObject({ canRequest: false });
+    expect(read).toHaveBeenCalledOnce();
+    expect(
+      await harness.raw("select base_sha, github_head_sha from pull_request"),
+    ).toEqual([{ base_sha: PASTED_BASE_SHA, github_head_sha: headSha }]);
+    expect(await harness.raw("select id from explanation_attempt")).toEqual([]);
+  },
+);
+
+it("requires a fresh answer if a URL base changes under a cached merge", async () => {
+  const { get, fake } = await openVerified({
+    state: PrStates.MERGED,
+    installed: false,
+  });
+  await setPastedBase(PrStates.MERGED);
+  expect(await (await get()).json()).toMatchObject({ canRequest: true });
+  await setPastedBase(PrStates.MERGED);
+  fake.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
+  expect(await (await get()).json()).toMatchObject({ canRequest: false });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(2);
+  expect(await harness.raw("select base_sha from pull_request")).toEqual([
+    { base_sha: PASTED_BASE_SHA },
+  ]);
+});
+
+it("keeps the installation base when the brief disagrees", async () => {
+  const { get, fake } = await openVerified({ state: PrStates.MERGED });
+  await setPastedBase(PrStates.MERGED);
+  expect(await (await get()).json()).toMatchObject({ canRequest: false });
+  expect(fake.listCalls("fetchPullRequest")).toHaveLength(0);
+});
+
 async function mergeWithoutLiveRead() {
   await harness.raw(
     "update pull_request set state='merged', closed_at=now(), github_head_sha=null, github_read_at=null",
