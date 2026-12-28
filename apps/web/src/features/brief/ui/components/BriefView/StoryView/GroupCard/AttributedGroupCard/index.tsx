@@ -1,7 +1,9 @@
 import { Trans, useTranslation } from "react-i18next";
 import { memo } from "react";
+import { SavedItemTargetKinds } from "types/reviews";
 
 import { Button } from "@web/components/Button";
+import { SaveForLater } from "@web/features/review";
 import { ChunkStrip } from "../../../ChunkStrip";
 import { GroupCardHead } from "../GroupCardHead";
 import { SinceMarker } from "../SinceMarker";
@@ -67,6 +69,13 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
         openComparison={openComparison}
       />
     );
+  const save = (
+    <SaveForLater
+      className={styles["save"]}
+      target={{ kind: SavedItemTargetKinds.QUESTION, id: group.id }}
+      title={group.group.title}
+    />
+  );
 
   return (
     <article
@@ -81,6 +90,7 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
           group={group}
           headingId={headingId}
           isReclassified={isReclassified}
+          save={save}
           sinceMarker={sinceMarker}
           total={model.groups.length}
         >

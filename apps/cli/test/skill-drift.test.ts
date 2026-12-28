@@ -17,6 +17,10 @@ const contractText = readFileSync(join(SKILL_DIR, "contract.md"), "utf8");
 const fullText = `${skillText}\n${contractText}`;
 
 const EXPECTED_OP_IDS = [
+  "read-saved-items",
+  "set-saved-item",
+  "clear-saved-item",
+  "read-shared-span",
   "read-pull",
   "read-brief",
   "read-brief-context",
@@ -31,7 +35,10 @@ const EXPECTED_OP_IDS = [
   "reply-to-comment",
   "resolve-thread",
   "unresolve-thread",
-  "submit-review",
+  "preview-review",
+  "confirm-review",
+  "read-review-attempt",
+  "read-shared-reviews",
 ] as const;
 
 // Named in prose but deliberately outside the preflight ring.
@@ -176,6 +183,19 @@ function readExternalWriteSentence(): string {
 }
 
 describe("skill drift", () => {
+  it("limits investigation to shared reads and a report", () => {
+    const section = readSection(skillText, "Investigate this");
+    expect(collectInvocations(section)).toEqual([
+      "capabilities",
+      "shared-span",
+      "groups",
+      "diff",
+      "conversation",
+    ]);
+    expect(section).toContain("Stop after the report");
+    expect(skillText).not.toContain("Do them freely");
+  });
+
   it("every flag a skill invocation spells is one its command takes", async () => {
     const flags = collectInvocationFlags(fullText);
     expect(flags.length).toBeGreaterThan(0);

@@ -424,6 +424,7 @@ export const prSummarySchema = dropNullKeys(
     viewerCanPush: z.boolean().default(false),
     appInstalled: z.boolean().default(false),
     generateEveryPush: z.boolean().default(false),
+    explainsEveryBrief: z.literal(true).exactOptional(),
     generation: generationSummarySchema.exactOptional(),
     updatedAt: z.string(),
     behind: z.boolean().default(false),

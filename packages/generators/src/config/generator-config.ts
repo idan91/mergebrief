@@ -20,6 +20,10 @@ export const HARNESS_PROVIDERS: ReadonlySet<Provider> = new Set([
   Providers.CURSOR,
 ]);
 
+export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
+export const CODEX_DEFAULT_MODEL_TOKEN = "codex-default";
+export const CURSOR_DEFAULT_MODEL_TOKEN = "cursor-default";
+
 export const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
 
 /**
@@ -219,6 +223,28 @@ export const openaiOptions = z
   .strict();
 
 export const DEFAULT_OPENROUTER_KEY_ENV = "OPENROUTER_API_KEY";
+
+// An explanation refuses unsupported restrictions before quoting an OpenRouter request.
+const upstreams = z.array(z.string().trim().min(1)).min(1);
+export const explanationProviderRoutingSchema = z.strictObject({
+  zdr: z.boolean().optional(),
+  data_collection: z.literal(["allow", "deny"]).optional(),
+  require_parameters: z.boolean().optional(),
+  allow_fallbacks: z.boolean().optional(),
+  order: upstreams.optional(),
+  only: upstreams.optional(),
+  ignore: upstreams.optional(),
+  quantizations: upstreams.optional(),
+  sort: z.literal(["price", "throughput", "latency"]).optional(),
+  max_price: z
+    .strictObject({
+      prompt: z.number().nonnegative().optional(),
+      completion: z.number().nonnegative().optional(),
+      request: z.number().nonnegative().optional(),
+      image: z.number().nonnegative().optional(),
+    })
+    .optional(),
+});
 
 export const openrouterOptions = z
   .object({

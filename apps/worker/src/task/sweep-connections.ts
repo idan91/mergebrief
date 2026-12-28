@@ -5,11 +5,15 @@
 // may still finish.
 import type { Logger } from "logging";
 import { createConnectionStore, type AppDatabase } from "persistence";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 export const SWEEP_CONNECTIONS_TASK = "sweep-connections";
 
 /** Hourly, off the hour and away from the other sweeps' minutes. */
-export const SWEEP_CONNECTIONS_CRONTAB = `53 * * * * ${SWEEP_CONNECTIONS_TASK}`;
+export const SWEEP_CONNECTIONS_CRONTAB = buildScheduledJobCrontab(
+  "53 * * * *",
+  SWEEP_CONNECTIONS_TASK,
+);
 
 export interface SweepConnectionsTaskDeps {
   readonly handle: AppDatabase;

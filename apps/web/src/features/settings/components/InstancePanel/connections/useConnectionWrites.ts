@@ -53,6 +53,21 @@ function isNothingToRemove(error: unknown): boolean {
   return error instanceof ApiError && error.status === HttpStatuses.NOT_FOUND;
 }
 
+export interface ConnectionWriter {
+  /** The type whose write is on the wire. */
+  readonly sendingType: ConnectionType | undefined;
+  readonly save: (
+    target: ConnectionWriteTarget,
+    action: ConnectionAction,
+    body: SaveConnectionBody,
+    outcome: ConnectionWriteOutcome,
+  ) => void;
+  readonly remove: (
+    target: ConnectionWriteTarget,
+    outcome: ConnectionWriteOutcome,
+  ) => void;
+}
+
 /**
  * The two Connection writes as the rows send them, through the panel's one
  * save: every one loosens, so the host passphrase is asked for where the
@@ -63,7 +78,7 @@ function isNothingToRemove(error: unknown): boolean {
 export function useConnectionWrites({
   saver,
   announce,
-}: ConnectionWritesOptions) {
+}: ConnectionWritesOptions): ConnectionWriter {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { queryKey } = buildConnectionsQueryOptions();
@@ -155,7 +170,6 @@ export function useConnectionWrites({
   }
 
   return {
-    /** The type whose write is on the wire. */
     sendingType,
     save,
     remove,

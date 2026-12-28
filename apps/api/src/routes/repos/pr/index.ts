@@ -10,6 +10,8 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
+import { explanationRoutes, createExplanationContext } from "./explanation";
+import type { ExplanationRouteDeps } from "./explanation/types";
 import { commentWriteRoutes } from "./comments";
 import { conversationRoute, type ConversationRoutes } from "./conversation";
 import { archivePullRoutes } from "./archive";
@@ -32,7 +34,10 @@ import { reviewSubmitRoute } from "./review";
 import { sessionRoutes } from "./session";
 
 export function prRoutes(
-  deps: InstallationBindingDeps & AttachmentsRouteDeps & ReadsRouteDeps,
+  deps: InstallationBindingDeps &
+    AttachmentsRouteDeps &
+    ReadsRouteDeps &
+    ExplanationRouteDeps,
   instanceAccess: InstanceAccessCheck,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
@@ -50,8 +55,10 @@ export function prRoutes(
   app.route("/", readsRoutes(deps));
   app.route("/", deletePullRoute(deps));
   app.route("/", archivePullRoutes(deps));
-  app.route("/session", sessionRoutes(deps));
-  app.route("/review", reviewSubmitRoute(deps, evictConversation));
+  const explanation = createExplanationContext(deps);
+  app.route("/explanation", explanationRoutes(explanation, instanceAccess));
+  app.route("/session", sessionRoutes(deps, explanation));
+  app.route("/", reviewSubmitRoute(deps, evictConversation));
   app.route("/ready", markReadyRoute(deps));
   app.route("/regenerate", regenerateRoute(deps, instanceAccess));
   app.route(
