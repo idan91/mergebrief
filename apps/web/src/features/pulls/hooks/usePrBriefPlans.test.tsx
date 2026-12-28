@@ -19,7 +19,10 @@ import { resolveDbTimeline } from "../utils/dbTimeline";
 import type { PrComparisons, PrSummary } from "../types";
 import { usePrBriefPlans } from "./usePrBriefPlans";
 
-vi.mock("../transport/submitReview", () => ({ submitReview: vi.fn() }));
+vi.mock("../transport/submitReview", () => ({
+  submitReview: vi.fn(),
+  previewReview: vi.fn(),
+}));
 vi.mock("../../conversation/resolve", () => ({
   setThreadResolution: vi.fn(async () => ({
     kind: "done",
@@ -104,11 +107,10 @@ describe("usePrBriefPlans", () => {
       await import("../transport/submitReview"),
     );
     const { result } = renderPlans({ span: historicalSpan });
-    void result.current.submitAction({ outcome: "comment", body: "signature" });
+    void result.current.submitAction({ previewId: "one" });
     expect(submitReview.mock.calls[0]?.[2]).toMatchObject({ head: "head-1" });
     expect(submitReview.mock.calls[0]?.[3]).toEqual({
-      outcome: "comment",
-      body: "signature",
+      previewId: "one",
     });
   });
 

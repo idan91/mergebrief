@@ -1,5 +1,9 @@
 import type { Task, TaskList } from "graphile-worker";
 import { QueueTasks } from "types/jobs";
+import {
+  createExplanationTask,
+  type ConsumeExplanation,
+} from "./task/explanation";
 import { traceJob } from "./task/job-span";
 import { RECONCILE_WEBHOOK_DELIVERIES_TASK } from "./task/reconcile-webhook-deliveries/consts";
 import { SWEEP_AUDIT_TASK } from "./task/sweep-audit";
@@ -10,6 +14,7 @@ import { SWEEP_SESSIONS_TASK } from "./task/sweep-sessions";
 import { SWEEP_WEBHOOK_DELIVERIES_TASK } from "./task/sweep-webhook-deliveries";
 
 export interface WorkerTasks {
+  readonly consumeExplanation?: ConsumeExplanation | undefined;
   readonly generate: Task;
   readonly recoverGeneration: Task;
   readonly syncEntry: Task;
@@ -43,7 +48,13 @@ export function buildLargePoolTaskList(tasks: LargePoolTasks): TaskList {
 }
 
 export function buildTaskList(tasks: WorkerTasks): TaskList {
+  const explain = createExplanationTask(tasks.consumeExplanation);
   return {
+    [QueueTasks.EXPLANATION]: traceJob(QueueTasks.EXPLANATION, explain),
+    [QueueTasks.EXPLANATION_LARGE]: traceJob(
+      QueueTasks.EXPLANATION_LARGE,
+      explain,
+    ),
     [QueueTasks.GENERATE]: traceJob(QueueTasks.GENERATE, tasks.generate),
     [QueueTasks.RECOVER_GENERATION]: traceJob(
       QueueTasks.RECOVER_GENERATION,

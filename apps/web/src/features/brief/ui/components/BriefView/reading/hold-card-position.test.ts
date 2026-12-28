@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  findReadingAnchor,
   findScreenAnchor,
   isAnchorCurrent,
   readAnchorDrift,
@@ -56,6 +57,28 @@ describe("findScreenAnchor", () => {
 
   it("answers undefined for no cards", () => {
     expect(findScreenAnchor([], 900, 0, 0)).toBeUndefined();
+  });
+});
+
+describe("findReadingAnchor", () => {
+  it.each`
+    case                                             | rows                                       | cards           | held
+    ${"the open row being read over the one below"}  | ${[makeCard(-40, 400), makeCard(360, 45)]} | ${[]}           | ${-40}
+    ${"the first row on screen over a lower card"}   | ${[makeCard(20, 45), makeCard(300, 45)]}   | ${[[500, 200]]} | ${300}
+    ${"a card in the upper half over a row"}         | ${[makeCard(20, 45), makeCard(300, 45)]}   | ${[[400, 200]]} | ${400}
+    ${"a card that starts as the last row leaves"}   | ${[makeCard(-40, 200)]}                    | ${[[400, 200]]} | ${400}
+    ${"the last row while no card starts on screen"} | ${[makeCard(-40, 1200)]}                   | ${[]}           | ${-40}
+    ${"a card once every row is above"}              | ${[makeCard(-500, 45)]}                    | ${[[400, 200]]} | ${400}
+  `("holds $case", ({ rows, cards, held }) => {
+    const drawn = cards.map(([top, height]: [number, number]) =>
+      makeCard(top, height),
+    );
+
+    expect(findReadingAnchor(rows, drawn, 900, 0, 110)?.top).toBe(held);
+  });
+
+  it("answers undefined with nothing on screen", () => {
+    expect(findReadingAnchor([], [], 900, 0, 110)).toBeUndefined();
   });
 });
 

@@ -1,7 +1,15 @@
-import { useRef, useLayoutEffect } from "react";
+import { useRef, useLayoutEffect, type RefObject } from "react";
 import { CHANGELOG_HEIGHT_PROPERTY } from "../consts";
 
-export function useChangelogReserve(expanded: boolean, summary: string) {
+export interface ChangelogReserve {
+  readonly detailsRef: RefObject<HTMLDivElement | null>;
+  readonly changelogRef: RefObject<HTMLDivElement | null>;
+}
+
+export function useChangelogReserve(
+  expanded: boolean,
+  summary: string,
+): ChangelogReserve {
   const detailsRef = useRef<HTMLDivElement>(null);
   const changelogRef = useRef<HTMLDivElement>(null);
   // Reserve only the live disclosure height. The rest of the grid remains
