@@ -234,7 +234,9 @@ export async function syncEntryComment(
 
   const store = createArtifactStore(deps.handle, payload.ctx);
   const projection = createGenerationProjection(deps.handle, payload.ctx);
-  const briefs = await store.briefs.listForPullRequest(payload.pullRequestId);
+  const briefs = await store.briefs.listOpenForPullRequest(
+    payload.pullRequestId,
+  );
   const target = getBriefTarget(payload);
   const row = await projection.get(target);
   const plan = planEntrySync({

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BotStates,
+  ExcludedConditionKinds,
   ReviewBots,
   SizeBoundSides,
   SizeMeasures,
@@ -11,9 +12,12 @@ import {
 } from "types/trigger-conditions";
 import {
   createI18n,
+  describeAnyGroupMember,
   describeUnmetCondition,
+  groupByConfiguredCondition,
   isWaitingCondition,
   sortUnmetConditions,
+  type DescribableCondition,
   type UnmetConditionFormat,
 } from "../src/index";
 
@@ -85,6 +89,60 @@ describe("describeUnmetCondition", () => {
 
     expect(describeUnmetCondition(condition, FORMAT)).toEqual([
       'Needs "main" as the base branch, and GitHub named none',
+    ]);
+  });
+
+  it("words each exclude list's hold apart from its include list's", () => {
+    const listReasons = (condition: DescribableCondition) =>
+      describeUnmetCondition(condition, FORMAT);
+    const setBy = REPO;
+
+    expect(
+      listReasons({ kind: "excluded-labels", setBy, labels: ["wip"] }),
+    ).toEqual(['Has the excluded label "wip"']);
+    expect(
+      listReasons({ kind: "excluded-labels", setBy, labels: ["wip", "stale"] }),
+    ).toEqual(['Has the excluded labels "wip" + "stale"']);
+    expect(
+      listReasons({
+        kind: "excluded-title-keywords",
+        setBy,
+        keywords: ["wip"],
+      }),
+    ).toEqual(['Has the excluded word "wip" in the title']);
+    expect(
+      listReasons({
+        kind: "excluded-base-branch",
+        setBy,
+        base: "release",
+        branches: ["release", "legacy"],
+      }),
+    ).toEqual(['Targets "release", which is excluded']);
+    expect(
+      listReasons({
+        kind: "excluded-base-branch",
+        setBy,
+        branches: ["release", "legacy"],
+      }),
+    ).toEqual([
+      'Must not target any of "release" + "legacy", and GitHub named no base branch',
+    ]);
+  });
+
+  it("names the include globs beside the excluded ones only when set", () => {
+    const condition = {
+      kind: ExcludedConditionKinds.EXCLUDED_PATHS,
+      setBy: REPO,
+      paths: ["docs/**", "*.md"],
+    };
+
+    expect(
+      describeUnmetCondition({ ...condition, include: [] }, FORMAT),
+    ).toEqual(['Found no changed file outside "docs/**" + "*.md"']);
+    expect(
+      describeUnmetCondition({ ...condition, include: ["src/**"] }, FORMAT),
+    ).toEqual([
+      'Found no changed file that matches "src/**" and is outside "docs/**" + "*.md"',
     ]);
   });
 
@@ -182,6 +240,76 @@ describe("isWaitingCondition", () => {
 
     expect(isWaitingCondition(waiting)).toBe(true);
     expect(isWaitingCondition(blocked)).toBe(false);
+  });
+});
+
+describe("groupByConfiguredCondition", () => {
+  it("keeps both lists of one condition together, each kind apart", () => {
+    const labels = {
+      kind: TriggerConditionKinds.LABELS,
+      setBy: REPO,
+      labels: ["ready"],
+    };
+    const excludedLabels = {
+      kind: ExcludedConditionKinds.EXCLUDED_LABELS,
+      setBy: REPO,
+      labels: ["wip"],
+    };
+    const excludedTitle = {
+      kind: ExcludedConditionKinds.EXCLUDED_TITLE_KEYWORDS,
+      setBy: REPO,
+      keywords: ["draft"],
+    };
+
+    const members = groupByConfiguredCondition([
+      labels,
+      excludedTitle,
+      excludedLabels,
+    ]);
+
+    expect(members).toEqual([
+      { setBy: REPO, items: [labels, excludedLabels] },
+      { setBy: REPO, items: [excludedTitle] },
+    ]);
+  });
+});
+
+describe("describeAnyGroupMember", () => {
+  it("joins what one condition needs and names its owner once", () => {
+    const [member] = groupByConfiguredCondition<DescribableCondition>([
+      {
+        kind: TriggerConditionKinds.LABELS,
+        setBy: REPO,
+        labels: ["ready"],
+      },
+      {
+        kind: ExcludedConditionKinds.EXCLUDED_LABELS,
+        setBy: REPO,
+        labels: ["wip"],
+      },
+    ]);
+    if (member === undefined) {
+      throw new Error("no member");
+    }
+
+    expect(describeAnyGroupMember(member, FORMAT)).toEqual([
+      'Needs the label "ready" and Has the excluded label "wip" (this repository\'s setting)',
+    ]);
+  });
+
+  it("gives no line for a CI item that names nothing", () => {
+    const ci = {
+      kind: TriggerConditionKinds.CI,
+      setBy: REPO,
+      failed: [],
+      running: [],
+      missing: [],
+      permissionMissing: false,
+    } as const;
+
+    const lines = describeAnyGroupMember({ setBy: REPO, items: [ci] }, FORMAT);
+
+    expect(lines).toEqual([]);
   });
 });
 

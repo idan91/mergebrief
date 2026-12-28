@@ -18,6 +18,7 @@ function stubReads(): SessionReadSource {
 function makeInput(overrides: Partial<PrReviewInput> = {}): PrReviewInput {
   return {
     submitReview: vi.fn<SubmitReviewAction>(),
+    previewReview: vi.fn(),
     readOnly: undefined,
     postingDisabled: undefined,
     staleHead: false,

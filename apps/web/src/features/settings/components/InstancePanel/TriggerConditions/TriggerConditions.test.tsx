@@ -182,7 +182,7 @@ describe("the trigger conditions form", () => {
     expect(within(form).getByText("Add at least one label.")).toBeTruthy();
     expect(
       within(form).queryByText(
-        "Holds a push unless the pull request has one of these labels.",
+        "Holds a push by the labels the pull request has or lacks.",
       ),
     ).toBe(null);
     expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
@@ -194,7 +194,9 @@ describe("the trigger conditions form", () => {
     fireEvent.click(findPlacement(form, "Labels", "Required"));
 
     fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
-    const field = await screen.findByRole("textbox", { name: "Label names" });
+    const field = await screen.findByRole("textbox", {
+      name: "Include labels",
+    });
     fireEvent.change(field, { target: { value: "urgent" } });
     fireEvent.keyDown(field, { key: "Enter" });
     fireEvent.change(field, { target: { value: "urgent" } });
@@ -205,12 +207,37 @@ describe("the trigger conditions form", () => {
     expect(getSave(form).getAttribute("aria-disabled")).not.toBe("true");
   });
 
+  it("saves a label typed under Exclude, with no label under Include", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
+
+    const field = await screen.findByRole("textbox", {
+      name: "Exclude labels",
+    });
+    fireEvent.change(field, { target: { value: "wip" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(readReadsAs(form)).toContain("It does not have the label wip");
+    fireEvent.click(getSave(form));
+    await waitFor(() => {
+      expect(listSaves(server, TRIGGER_CONDITIONS_PATH)).toHaveLength(1);
+    });
+    expect(listSaves(server, TRIGGER_CONDITIONS_PATH)[0]?.body).toEqual({
+      value: { labels: { exclude: ["wip"] } },
+      readRevision: "12",
+    });
+  });
+
   it("keeps a comma inside a typed label and adds it on Enter", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const form = await findForm();
     fireEvent.click(findPlacement(form, "Labels", "Required"));
     fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
-    const field = await screen.findByRole("textbox", { name: "Label names" });
+    const field = await screen.findByRole("textbox", {
+      name: "Include labels",
+    });
 
     fireEvent.change(field, { target: { value: "needs" } });
     const comma = fireEvent.keyDown(field, { key: "," });

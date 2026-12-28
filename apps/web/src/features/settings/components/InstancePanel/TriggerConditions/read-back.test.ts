@@ -39,10 +39,16 @@ const SAVED = readDraft({
 describe("describeConditionLine", () => {
   it("says a named list with one name and with several", () => {
     const one = editValues(EMPTY_DRAFT, {
-      names: { ...EMPTY_DRAFT.values.names, labels: ["needs-brief"] },
+      names: {
+        ...EMPTY_DRAFT.values.names,
+        labels: { include: ["needs-brief"], exclude: [] },
+      },
     });
     const two = editValues(EMPTY_DRAFT, {
-      names: { ...EMPTY_DRAFT.values.names, labels: ["a", "b"] },
+      names: {
+        ...EMPTY_DRAFT.values.names,
+        labels: { include: ["a", "b"], exclude: [] },
+      },
     });
 
     expect(
@@ -53,9 +59,51 @@ describe("describeConditionLine", () => {
     ).toBe("It has one of the labels a, b");
   });
 
+  it.each([
+    [{ include: ["a"], exclude: ["wip"] }, "It has the label a, but not wip"],
+    [
+      { include: ["a", "b"], exclude: ["wip", "stale"] },
+      "It has one of the labels a, b, but none of wip, stale",
+    ],
+    [{ include: [], exclude: ["wip"] }, "It does not have the label wip"],
+    [
+      { include: [], exclude: ["wip", "stale"] },
+      "It has none of the labels wip, stale",
+    ],
+    [{ include: [], exclude: [] }, "It has a label you name"],
+  ])("says the labels %j as a line", (labels, line) => {
+    const { values } = editValues(EMPTY_DRAFT, {
+      names: { ...EMPTY_DRAFT.values.names, labels },
+    });
+
+    expect(describeConditionLine(t, TriggerConditionKinds.LABELS, values)).toBe(
+      line,
+    );
+  });
+
+  it("says an excluded title word and an excluded base branch", () => {
+    const { values } = editValues(EMPTY_DRAFT, {
+      names: {
+        ...EMPTY_DRAFT.values.names,
+        "title-keywords": { include: [], exclude: ["wip"] },
+        "base-branches": { include: [], exclude: ["release", "legacy"] },
+      },
+    });
+
+    expect(
+      describeConditionLine(t, TriggerConditionKinds.TITLE_KEYWORDS, values),
+    ).toBe("Its title does not have the word wip");
+    expect(
+      describeConditionLine(t, TriggerConditionKinds.BASE_BRANCHES, values),
+    ).toBe("It targets none of release, legacy");
+  });
+
   it("quotes a name that holds a comma so it reads as one", () => {
     const named = editValues(EMPTY_DRAFT, {
-      names: { ...EMPTY_DRAFT.values.names, labels: ["needs, brief", "ok"] },
+      names: {
+        ...EMPTY_DRAFT.values.names,
+        labels: { include: ["needs, brief", "ok"], exclude: [] },
+      },
     });
 
     expect(
@@ -104,6 +152,24 @@ describe("describeConditionLine", () => {
 });
 
 describe("describeRowValue", () => {
+  it.each([
+    [{ include: ["a"], exclude: ["wip"] }, "a, but not wip"],
+    [
+      { include: ["a"], exclude: ["wip", "stale"] },
+      "a, but none of wip, stale",
+    ],
+    [{ include: [], exclude: ["wip"] }, "not wip"],
+    [{ include: [], exclude: ["wip", "stale"] }, "none of wip, stale"],
+  ])("shows the labels %j as the row's value", (labels, value) => {
+    const { values } = editValues(EMPTY_DRAFT, {
+      names: { ...EMPTY_DRAFT.values.names, labels },
+    });
+
+    expect(describeRowValue(t, TriggerConditionKinds.LABELS, values)).toBe(
+      value,
+    );
+  });
+
   it("shows set values and nothing for a row without one", () => {
     const { values } = SAVED;
 
@@ -238,7 +304,10 @@ describe("buildChangeReadBack", () => {
 
   it("marks a row whose value changed in place", () => {
     const draft = editValues(SAVED, {
-      names: { ...SAVED.values.names, labels: ["needs-brief", "urgent"] },
+      names: {
+        ...SAVED.values.names,
+        labels: { include: ["needs-brief", "urgent"], exclude: [] },
+      },
     });
 
     const group = buildChangeReadBack(t, SAVED, draft).lines.at(-1);

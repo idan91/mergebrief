@@ -1,3 +1,4 @@
+import type { AnyGroupMember } from "i18n";
 import type {
   BotVerdict,
   UnmetBot,
@@ -15,6 +16,9 @@ export interface HeldBot extends Omit<UnmetBot, "verdict"> {
 export type HeldPlainCondition =
   | Exclude<UnmetPlainCondition, UnmetBot>
   | HeldBot;
+
+/** One configured condition's unmet items, shown as one line with one owner. */
+export type HeldConditionMember = AnyGroupMember<HeldPlainCondition>;
 
 /** An `any` group with the members this bundle reads. */
 export interface HeldAnyGroup {

@@ -21,6 +21,7 @@ const PREFIX_FIRST_STEPS = 50_000;
 const LIST_ORDER_STEPS = 200;
 const TWO_LIST_STEPS = 5_000_000;
 const ONE_LIST_STEPS = 600_000;
+const EXCLUDED_ONCE_STEPS = 64_000;
 
 function listWords(alphabet: readonly string[], maxLength: number): string[] {
   const words = [""];
@@ -146,6 +147,52 @@ describe("matchesAnyGlob", () => {
     expect(
       matchesAnyGlob([COSTLY_GLOB], [paths, paths], ONE_LIST_STEPS),
     ).toBeUndefined();
+  });
+
+  it("skips a path an exclude glob matches", () => {
+    const match = (paths: readonly string[]) =>
+      matchesAnyGlob(["src/**"], [paths], UNBOUNDED_STEPS, ["**/*.md"]);
+
+    expect(match(["src/a.md"])).toBe(false);
+    expect(match(["src/a.md", "src/a.ts"])).toBe(true);
+    expect(match(["docs/a.ts"])).toBe(false);
+  });
+
+  it("reads a rename's old path on its own when the new one is excluded", () => {
+    const matched = matchesAnyGlob(
+      ["**"],
+      [["docs/a.ts"], ["src/a.ts"]],
+      UNBOUNDED_STEPS,
+      ["docs/**"],
+    );
+
+    expect(matched).toBe(true);
+  });
+
+  it("charges the exclude globs to the same budget, once per path", () => {
+    const paths = makePaddedPaths("src/", SHARED_LIST_MISS_COUNT);
+    const excludeAll = `**/${"?".repeat(PADDED_NAME_LENGTH)}`;
+    const include = ["src/**", "src/*", "**/*"];
+
+    expect(matchesAnyGlob(include, [paths], ONE_LIST_STEPS, [excludeAll])).toBe(
+      false,
+    );
+    const [path = ""] = paths;
+    expect(
+      matchesAnyGlob(["src/**"], [[path]], FILTERED_SCAN_STEPS, [excludeAll]),
+    ).toBeUndefined();
+  });
+
+  it("spends no steps on a path already found excluded", () => {
+    const excluded = makePaddedPaths("src/generated/", SHARED_LIST_MISS_COUNT);
+    const matched = matchesAnyGlob(
+      ["src/generated/**", "src/**"],
+      [[...excluded, "src/a.ts"]],
+      EXCLUDED_ONCE_STEPS,
+      ["src/generated/**"],
+    );
+
+    expect(matched).toBe(true);
   });
 
   it("answers false for no globs or no paths", () => {

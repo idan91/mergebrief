@@ -13,6 +13,7 @@ import {
 } from "types";
 import { describe, expect, it } from "vitest";
 import {
+  createReviewAttempts,
   createArtifactStore,
   createTenantRepository,
   ReviewSessionErrorCodes,
@@ -321,6 +322,37 @@ describe("preview, the read-side evaluation creates nothing", () => {
     expect(view.carriedFrom).toBeUndefined();
     expect(view.carried.draftComments).toEqual([]);
     expect(await countRows(world.client, "review_session")).toBe(0);
+  });
+
+  it("claims the moved draft from the locked preview exactly once", async () => {
+    const world = await makeWorld();
+    const previous = await seedBrief(world, 1);
+    const current = await seedBrief(world, 2);
+    await seedHop(world, 1, 2);
+    await seedPreviousComment(world, previous);
+    const key = { briefId: current, reviewerId: REVIEWER, account: "reviewer" };
+    const attempts = createReviewAttempts(world.handle, CTX);
+    const preview = await attempts.preview(
+      key,
+      ({ receipt }) => ({
+        ok: true,
+        value: { outcome: ReviewOutcomes.COMMENT, body: "Check this", receipt },
+      }),
+      true,
+    );
+    if (!preview.ok) {
+      throw new Error("preview refused");
+    }
+    expect(preview.value.content.receipt).toMatchObject({ chunks: 0, read: 0 });
+    expect(await countRows(world.client, "review_session")).toBe(1);
+    const claimed = await attempts.claim(key, preview.value.previewId);
+    expect(claimed).toMatchObject({
+      ok: true,
+      value: {
+        claim: { drafts: [{ anchor: { startLine: 13, endLine: 15 } }] },
+      },
+    });
+    expect(await countRows(world.client, "review_session")).toBe(2);
   });
 
   it("moves a draft comment through one hop without writing a row", async () => {

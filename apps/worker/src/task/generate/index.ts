@@ -13,6 +13,10 @@ import {
   supersedeUnclaimedRecovery,
 } from "./logic/claim-recovery";
 import { applyAuthorGate } from "./logic/author-gate";
+import {
+  openExplainedBrief,
+  queueOwedExplanation,
+} from "./logic/brief-explanation";
 import { applyConditionCheck } from "./logic/condition-check";
 import {
   isPermanentSyncFailure,
@@ -21,7 +25,7 @@ import {
   syncEntryComment,
 } from "./logic/entry-sync";
 import { traceProviderCalls } from "./logic/model-span";
-import { listRunStops, traceRunStep } from "./logic/step-span";
+import { bindRunStops, listRunStops, traceRunStep } from "./logic/step-span";
 import { postFailedEntry } from "./logic/failed-entry";
 import { reportJobFailure } from "./logic/job-failure";
 import { postOwedReadyEntry, postReadyEntry } from "./logic/ready-entry";
@@ -31,10 +35,7 @@ import {
   settleStoredBriefRun,
   writeFollowOnArtifacts,
 } from "./logic/run-artifacts";
-import {
-  openRun,
-  scheduleUrlBoxRegenerationIfMoved,
-} from "./logic/run-context";
+import { openRun, queueMovedHead } from "./logic/run-context";
 import { decideRun } from "./logic/run-decision";
 import { prepareRunInputs } from "./logic/run-inputs";
 import { routeRunToLargePool } from "./logic/pool-routing";
@@ -51,6 +52,7 @@ import {
   JobFailureOutcomes,
   RunDecisionKinds,
   RunPools,
+  type BriefRef,
   type GenerateTask,
   type GenerateTaskDeps,
   type GenerateTaskHelpers,
@@ -283,7 +285,7 @@ async function settleFailedRun(
   if (endsFailed) {
     await announceFailedRun(start, report, progress);
     if (progress.context !== undefined) {
-      await scheduleMovedHeadAfterPinnedRun(progress.context);
+      await queueMovedHeadAfterPinnedRun(progress.context);
     }
   }
   const retried =
@@ -315,8 +317,10 @@ async function announceFailedRun(
 ): Promise<void> {
   const { run } = start;
   if (run.standsOnStoredBrief === true) {
-    if (progress.context !== undefined) {
-      await settleStoredBriefRun(progress.context);
+    const { context } = progress;
+    if (context !== undefined) {
+      await settleStoredBriefRun(context);
+      await queueOwedExplanation(context, context.existingBrief?.id);
     }
     return;
   }
@@ -438,7 +442,8 @@ async function runGeneration(
   if (decision.kind === RunDecisionKinds.STAND_DOWN) {
     return;
   }
-  await generateUnderWatch(context, decision, conditions);
+  const { id } = await generateUnderWatch(context, decision, conditions);
+  await queueOwedExplanation(context, id);
 }
 
 /**
@@ -451,22 +456,19 @@ async function generateUnderWatch(
   context: RunContext,
   decision: GeneratingRun,
   reads: PreClaimReads,
-): Promise<void> {
-  const { watch, shutdownSignal } = context;
+): Promise<BriefRef> {
+  const { watch } = context;
   const settings = requireRunSettings(context.run);
-  const generatorSignal =
-    shutdownSignal === undefined
-      ? watch.signal
-      : AbortSignal.any([watch.signal, shutdownSignal]);
+  const generatorSignal = bindRunStops(context);
   const bound = bindAbortSignal(settings.generator, generatorSignal);
   const traced = traceProviderCalls(bound, generatorSignal);
   const generator = countProviderCalls(traced, context.run);
   try {
-    await generateArtifacts(context, decision, generator, reads);
+    return await generateArtifacts(context, decision, generator, reads);
   } catch (error) {
     const outcome = resolveWatchOutcome(watch, error);
     if (outcome instanceof SupersededSignal) {
-      await scheduleUrlBoxRegenerationIfMoved(context, watch.getObserved());
+      await queueMovedHead(context, watch.getObserved());
     }
     throw outcome;
   } finally {
@@ -504,7 +506,7 @@ async function generateArtifacts(
   decision: GeneratingRun,
   generator: Generator,
   reads: PreClaimReads,
-): Promise<void> {
+): Promise<BriefRef> {
   const stops = listRunStops(context);
   const inputs = await traceRunStep("generation.inputs", stops, () =>
     prepareRunInputs(context, decision, reads),
@@ -513,33 +515,44 @@ async function generateArtifacts(
   const brief = await traceRunStep("brief.generate", stops, () =>
     produceBrief(context, decision, inputs, generator),
   );
-  // The ready Entry lands before the slower revision and delta work.
-  await traceRunStep("entry.ready", stops, () =>
-    postReadyEntry(
-      context,
-      inputs.entryCommentAllowed,
-      brief.briefRef.headIndex,
-    ),
-  );
-  await writeFollowOnArtifacts(context, inputs, brief, generator);
+  const explanation =
+    decision.kind === RunDecisionKinds.FRESH
+      ? await traceRunStep("explanation.wait", stops, () =>
+          openExplainedBrief(context, decision, brief.briefRef),
+        )
+      : undefined;
+  try {
+    // The ready Entry lands before the slower revision and delta work.
+    await traceRunStep("entry.ready", stops, () =>
+      postReadyEntry(
+        context,
+        inputs.entryCommentAllowed,
+        brief.briefRef.headIndex,
+      ),
+    );
+    await writeFollowOnArtifacts(context, inputs, brief, generator);
+  } finally {
+    // The claim ends with the run, and losing it would abort the explanation.
+    await explanation?.settled;
+  }
   await traceRunStep("generation.finish", stops, () =>
     finishRun(context, brief.briefRef),
   );
-  await scheduleMovedHeadAfterPinnedRun(context);
+  await queueMovedHeadAfterPinnedRun(context);
+  return brief.briefRef;
 }
 
 /**
  * A pinned run ended, succeeded or failed for good, on a head that moved
- * under it; the installation's push webhook queued the newer head, a url-box
- * PR has none, so the observed head is scheduled here as every supersession
- * path schedules it. A retried failure leaves it to the retry's PR read.
+ * under it, so the observed head is queued here as a superseded run queues
+ * it. A retried failure leaves it to the retry's PR read.
  */
-async function scheduleMovedHeadAfterPinnedRun(
+async function queueMovedHeadAfterPinnedRun(
   context: RunContext,
 ): Promise<void> {
   const observed = context.watch.getObserved();
   if (observed === undefined) {
     return;
   }
-  await scheduleUrlBoxRegenerationIfMoved(context, observed);
+  await queueMovedHead(context, observed);
 }
