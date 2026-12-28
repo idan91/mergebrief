@@ -166,7 +166,9 @@ export function readExplanationAnswer(
   if (!bounded(input)) {
     return { ok: false, error: AnswerFailures.INVALID_PACKET };
   }
-  const parsed = parseExplanationAnswer(input.response);
+  const parsed = parseExplanationAnswer(input.response, {
+    requiresStrictGroupReferences: Boolean(input.covers),
+  });
   if (!parsed.ok) {
     return parsed;
   }

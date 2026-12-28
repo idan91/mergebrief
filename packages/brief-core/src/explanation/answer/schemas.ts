@@ -191,35 +191,6 @@ const passage = z
   .optional()
   .catch(undefined);
 
-const outcome = z
-  .object({
-    entry: pointId.optional().catch(undefined),
-    title: buildTextSchema(EXPLANATION_LIMITS.TITLE),
-    explanation: buildTextSchema(EXPLANATION_LIMITS.BODY),
-    how: sentence,
-    visual: visual.optional().catch(undefined),
-    first: passage,
-    related: z.array(passage).catch([]),
-  })
-  .transform(({ title, explanation, ...rest }): ParsedOutcome => {
-    const parsed: Mutable<ParsedOutcome> = {
-      title,
-      explanation,
-      first: rest.first,
-      related: rest.related.slice(0, EXPLANATION_LIMITS.RELATED_PASSAGES),
-    };
-    if (rest.entry) {
-      parsed.entry = rest.entry;
-    }
-    if (rest.how) {
-      parsed.how = rest.how;
-    }
-    if (rest.visual) {
-      parsed.visual = rest.visual;
-    }
-    return parsed;
-  });
-
 const smallerChange = z
   .object({
     entry: pointId.optional().catch(undefined),
@@ -300,28 +271,66 @@ export function keepOpening({
   return kept;
 }
 
-export const ReplySchema = z
-  .object({
-    ...openingShape,
-    check,
-    flow: flow.optional().catch(undefined),
-    // The check counts every outcome of the reply, so the bad ones leave after it.
-    outcomes: z.array(outcome.optional().catch(undefined)).catch([]),
-    smaller: buildListSchema(smallerChange, EXPLANATION_LIMITS.SMALLER_CHANGES),
-  })
-  .transform((reply): ParsedExplanationAnswer => {
-    const parsed: Mutable<ParsedExplanationAnswer> = {
-      ...keepOpening(reply),
-      outcomes: reply.outcomes
-        .filter((item) => item !== undefined)
-        .slice(0, EXPLANATION_LIMITS.OUTCOMES),
-      smaller: reply.smaller,
-    };
-    if (reply.check) {
-      parsed.check = keepCheck(reply.check, reply.outcomes);
-    }
-    if (reply.flow) {
-      parsed.flow = reply.flow;
-    }
-    return parsed;
-  });
+function buildReplySchema(reference: z.ZodType<number>) {
+  const outcome = z
+    .object({
+      entry: reference.optional().catch(undefined),
+      title: buildTextSchema(EXPLANATION_LIMITS.TITLE),
+      explanation: buildTextSchema(EXPLANATION_LIMITS.BODY),
+      how: sentence,
+      visual: visual.optional().catch(undefined),
+      first: passage,
+      related: z.array(passage).catch([]),
+    })
+    .transform(({ title, explanation, ...rest }): ParsedOutcome => {
+      const parsed: Mutable<ParsedOutcome> = {
+        title,
+        explanation,
+        first: rest.first,
+        related: rest.related.slice(0, EXPLANATION_LIMITS.RELATED_PASSAGES),
+      };
+      if (rest.entry) {
+        parsed.entry = rest.entry;
+      }
+      if (rest.how) {
+        parsed.how = rest.how;
+      }
+      if (rest.visual) {
+        parsed.visual = rest.visual;
+      }
+      return parsed;
+    });
+
+  return z
+    .object({
+      ...openingShape,
+      check,
+      flow: flow.optional().catch(undefined),
+      // The check counts every outcome of the reply, so the bad ones leave after it.
+      outcomes: z.array(outcome.optional().catch(undefined)).catch([]),
+      smaller: buildListSchema(
+        smallerChange,
+        EXPLANATION_LIMITS.SMALLER_CHANGES,
+      ),
+    })
+    .transform((reply): ParsedExplanationAnswer => {
+      const parsed: Mutable<ParsedExplanationAnswer> = {
+        ...keepOpening(reply),
+        outcomes: reply.outcomes
+          .filter((item) => item !== undefined)
+          .slice(0, EXPLANATION_LIMITS.OUTCOMES),
+        smaller: reply.smaller,
+      };
+      if (reply.check) {
+        parsed.check = keepCheck(reply.check, reply.outcomes);
+      }
+      if (reply.flow) {
+        parsed.flow = reply.flow;
+      }
+      return parsed;
+    });
+}
+
+/** The title retry predates multipart answers. Narrowing its accepted entries can spend another run. */
+export const ReplySchema = buildReplySchema(rowId);
+export const CoverageReplySchema = buildReplySchema(pointId);

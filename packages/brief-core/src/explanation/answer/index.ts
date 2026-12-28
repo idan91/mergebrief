@@ -1,5 +1,5 @@
 import { findReplyObject } from "./find-reply-object";
-import { ReplySchema } from "./schemas";
+import { CoverageReplySchema, ReplySchema } from "./schemas";
 import { AnswerFailures, type AnswerFailure, type AnswerParse } from "./types";
 
 export {
@@ -24,12 +24,18 @@ function refuse(error: AnswerFailure): AnswerParse {
   return { ok: false, error };
 }
 
-export function parseExplanationAnswer(reply: string): AnswerParse {
+export function parseExplanationAnswer(
+  reply: string,
+  options?: { readonly requiresStrictGroupReferences: boolean },
+): AnswerParse {
   const found = findReplyObject(reply, ["headline", "outcomes"]);
   if (!found.ok) {
     return found;
   }
-  const parsed = ReplySchema.safeParse(found.value);
+  const schema = options?.requiresStrictGroupReferences
+    ? CoverageReplySchema
+    : ReplySchema;
+  const parsed = schema.safeParse(found.value);
   if (!parsed.success) {
     return refuse(AnswerFailures.NO_JSON);
   }
