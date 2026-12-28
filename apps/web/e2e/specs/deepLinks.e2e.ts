@@ -217,7 +217,7 @@ test("only enters Focus from Full brief and leaves it for Changes only", async (
 }) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
   const focusIndicator = page.getByRole("group", {
-    name: "Focus mode",
+    name: "Read-through",
     exact: true,
   });
   const changesOnly = page.getByRole("radio", {

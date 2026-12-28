@@ -12,6 +12,7 @@
     "./explanation-policy": "./src/explanation/policy/index.ts",
     "./explanation-evidence": "./src/explanation/evidence/index.ts",
     "./explanation-answer": "./src/explanation/answer/index.ts",
+    "./explanation-join": "./src/explanation/join/index.ts",
     "./explanation-packet": "./src/explanation/packet/index.ts",
     "./pr-stack": "./src/pr-stack/index.ts",
     "./pr-url": "./src/github/pr-url.ts",

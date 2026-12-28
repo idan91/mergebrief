@@ -19,7 +19,7 @@ import type {
 
 const COMMIT_SHA = /^(?!0{40})[0-9a-f]{40}$/;
 
-function hasComparison(input: ExplanationPacketInput): boolean {
+export function hasComparison(input: ExplanationPacketInput): boolean {
   const { baseSha, mergeBaseSha, headSha, diff } = input;
   const pinned = [baseSha, mergeBaseSha, headSha].every((ref) =>
     COMMIT_SHA.test(ref),
@@ -30,11 +30,21 @@ function hasComparison(input: ExplanationPacketInput): boolean {
   return valid;
 }
 
-interface PacketComparison {
+export interface PacketComparison {
   /** The rows the packet shows, in order. */
   readonly rows: readonly string[];
   readonly sourceMap: ReadonlyMap<number, PacketSourceRow>;
   readonly shortened: readonly ShortenedPatch[];
+  /** Original identities for matching the brief's groups only. */
+  readonly hiddenPaths: ReadonlySet<string>;
+  /** Every path the patches change, by its new name. */
+  readonly files: readonly string[];
+}
+
+/** The counts cover every row of the patches, shown or not. */
+export interface PatchReading extends PacketComparison {
+  readonly additions: number;
+  readonly deletions: number;
 }
 
 function countRows(rows: readonly PatchRow[]): Omit<ShortenedPatch, "path"> {
@@ -44,28 +54,34 @@ function countRows(rows: readonly PatchRow[]): Omit<ShortenedPatch, "path"> {
   };
 }
 
+/** What a cut leaves to say about a patch. None for one with rows that cannot be accounted for. */
+export function describeCut(patch: string): ShortenedPatch | undefined {
+  const paths = parsePatchPaths(patch);
+  const isWhole = paths && isWholeFile(patch.split("\n"), paths);
+  return isWhole
+    ? { path: paths.post, ...countRows(parsePatchRows(patch)) }
+    : undefined;
+}
+
 /** Counts that differ from the patch's own mean the brief left rows out, so the file stays whole. */
 function findShortened(
   files: readonly ShortenedPatch[],
   patch: string,
 ): ShortenedPatch | undefined {
-  const paths = parsePatchPaths(patch);
-  const listed = files.filter(({ path }) => path === paths?.post);
-  if (!paths || !listed.length || !isWholeFile(patch.split("\n"), paths)) {
-    return undefined;
-  }
-  const { added, removed } = countRows(parsePatchRows(patch));
+  const post = parsePatchPaths(patch)?.post;
+  const listed = files.filter(({ path }) => path === post);
+  const cut = listed.length ? describeCut(patch) : undefined;
   return listed.find(
-    (file) => file.added === added && file.removed === removed,
+    (file) => file.added === cut?.added && file.removed === cut.removed,
   );
 }
 
-function dropHunks(patch: string): string {
+export function dropHunks(patch: string): string {
   const first = patch.indexOf(`\n${HUNK_LEAD}`);
   return first < 0 ? patch : patch.slice(0, first);
 }
 
-interface ShortenedDiff {
+export interface ShortenedDiff {
   readonly diff: string;
   /** What was cut, by the place of its patch in the diff. */
   readonly cuts: ReadonlyMap<number, ShortenedPatch>;
@@ -92,15 +108,12 @@ export function shortenDiff({
   return { diff: `${patches.join("\n")}\n`, cuts };
 }
 
-/** Every row of the comparison is counted, shown or not. A row no passage could quote stays out of the map. */
-export function readComparison(
-  input: ExplanationPacketInput,
-  cuts: ShortenedDiff["cuts"],
-): PacketComparison | undefined {
-  if (!hasComparison(input)) {
-    return undefined;
-  }
-  const patches = splitDiffByFile(input.diff.slice(0, -1));
+/** Every row is counted, shown or not. A row no passage could quote stays out of the map. */
+export function readPatches({
+  diff,
+  cuts,
+}: ShortenedDiff): PatchReading | undefined {
+  const patches = splitDiffByFile(diff.slice(0, -1));
   const sourceMap = new Map<number, PacketSourceRow>();
   const files = new Set<string>();
   const rows: string[] = [];
@@ -127,7 +140,7 @@ export function readComparison(
     additions += added;
     deletions += removed;
     if (cut) {
-      shortened.push(cut);
+      shortened.push({ ...cut, path: paths.post });
     } else if (isQuotable(lines, paths)) {
       const firstId = rows.length + 1;
       for (const { patchLine, ...source } of patchRows) {
@@ -142,9 +155,43 @@ export function readComparison(
       rows.push(line);
     }
   }
-  const complete =
-    files.size === input.expectedFileCount &&
-    additions === input.additions &&
-    deletions === input.deletions;
-  return complete ? { rows, sourceMap, shortened } : undefined;
+  return {
+    rows,
+    sourceMap,
+    shortened,
+    hiddenPaths: new Set([...cuts.values()].map(({ path }) => path)),
+    files: [...files],
+    additions,
+    deletions,
+  };
+}
+
+type ComparisonTotals = Pick<
+  ExplanationPacketInput,
+  "expectedFileCount" | "additions" | "deletions"
+>;
+
+/** Whether the readings together hold every file and changed line of the pull request. */
+export function matchesTotals(
+  readings: readonly PatchReading[],
+  { expectedFileCount, additions, deletions }: ComparisonTotals,
+): boolean {
+  const sum = (count: (reading: PatchReading) => number) =>
+    readings.reduce((total, reading) => total + count(reading), 0);
+  const matches =
+    sum((reading) => reading.files.length) === expectedFileCount &&
+    sum((reading) => reading.additions) === additions &&
+    sum((reading) => reading.deletions) === deletions;
+  return matches;
+}
+
+export function readComparison(
+  input: ExplanationPacketInput,
+  cuts: ShortenedDiff["cuts"],
+): PacketComparison | undefined {
+  const reading = hasComparison(input)
+    ? readPatches({ diff: input.diff, cuts })
+    : undefined;
+  const isComplete = reading && matchesTotals([reading], input);
+  return isComplete ? reading : undefined;
 }
