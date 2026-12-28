@@ -5,6 +5,7 @@ import {
 import type { Logger } from "logging";
 import {
   AutomaticRefusals,
+  ExplanationOrigins,
   createInstanceSettingsStore,
   hasAutomaticExplanation,
   prepareExplanation,
@@ -45,7 +46,8 @@ async function queueExplanation(
   if (!reader) {
     return { ok: false, error: AutomaticRefusals.DENIED } as const;
   }
-  const prepared = await prepareExplanation(handle, brief, reader, route);
+  const target = { ...brief, origin: ExplanationOrigins.AUTOMATIC };
+  const prepared = await prepareExplanation(handle, target, reader, route);
   if (!prepared.ok) {
     return prepared;
   }
@@ -56,13 +58,25 @@ async function queueExplanation(
     inputs: prepared.value.inputs,
     expiresAt: new Date(Date.now() + AUTOMATIC_VALID_MS),
   };
-  return queueAutomaticExplanation(handle, ctx, details, delaySeconds);
+  const queued = await queueAutomaticExplanation(
+    handle,
+    ctx,
+    details,
+    delaySeconds,
+  );
+  const { timeoutMs } = details.inputs;
+  return queued.ok
+    ? ({ ok: true, value: { ...queued.value, timeoutMs } } as const)
+    : queued;
 }
 
 function reportSkip(log: Logger, reason: string) {
   const fields = { evt: "explanation.skip", reason };
   if (reason === AutomaticRefusals.BUDGET) {
-    log.warn("automatic explanation not queued, daily cap reached", fields);
+    log.warn(
+      "automatic explanation not queued, too few runs left in the daily cap",
+      fields,
+    );
     return;
   }
   log.info("automatic explanation not queued", fields);
@@ -131,13 +145,14 @@ export function createBriefExplainer(
       }
     },
 
-    async write(brief, log, signal, deadline) {
+    async write(brief, log, limit) {
       try {
         const delay = FALLBACK_JOB_DELAY_SECONDS;
         const receipt = await enqueue(options, brief, log, delay);
         // One a reviewer already asked for runs in its own job.
         if (receipt?.disposition === ExplanationRequestDispositions.QUEUED) {
-          await runAttempt(options, receipt.id, log, signal, deadline);
+          const deadline = limit.extendTo(receipt.timeoutMs);
+          await runAttempt(options, receipt.id, log, limit.signal, deadline);
         }
       } catch (error) {
         reportQueueFailure(log, error);

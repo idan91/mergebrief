@@ -69,13 +69,24 @@ function restoreControl(point: ReturnPoint, flow: ReviewFlowStore) {
   return true;
 }
 
+export interface ReviewReturn {
+  readonly detour: (
+    jump: () => boolean,
+    link?: string,
+    title?: string,
+  ) => boolean;
+  readonly navigateLink: (link: string | undefined) => void;
+  readonly explanationReturn: OpenReturn | undefined;
+  readonly returnToExplanation: () => void;
+}
+
 export function useReviewReturn(
   briefId: string,
   flow: ReviewFlowStore,
   navigate: BriefAddressPort["navigateLink"],
   windows: RefObject<ChunkWindowRegistry>,
   leaveFocus: () => void,
-) {
+): ReviewReturn {
   const router = useRouter({ warn: false });
   const returns = useRef<ReturnPoint[]>([]);
   const pending = useRef<string | undefined>(undefined);

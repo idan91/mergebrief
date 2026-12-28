@@ -56,13 +56,6 @@ export const visualSchema = z
       rows,
     }),
     z.object({
-      kind: z.literal(ExplanationVisualKinds.STATES),
-      caption,
-      states: z.array(
-        z.object({ label: displayText, rows, note: displayText.optional() }),
-      ),
-    }),
-    z.object({
       kind: z.literal(ExplanationVisualKinds.STEPS),
       caption,
       steps: z.array(
@@ -91,12 +84,6 @@ function listLines(visual: VisualView): readonly string[] {
     case ExplanationVisualKinds.CASES:
     case ExplanationVisualKinds.RESULTS:
       return visual.rows;
-    case ExplanationVisualKinds.STATES:
-      return visual.states.flatMap(({ label, rows: results, note }) => [
-        `[${label}]`,
-        ...results,
-        ...(note ? [note] : []),
-      ]);
     case ExplanationVisualKinds.STEPS:
       return visual.steps.map(({ label, detail }, index) =>
         [`${index + 1}. ${label}`, detail].filter(Boolean).join(" · "),

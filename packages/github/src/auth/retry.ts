@@ -15,7 +15,11 @@ export const DO_NOT_RETRY_STATUSES = [
   HttpStatuses.UNAVAILABLE_FOR_LEGAL_REASONS,
 ] as const;
 
+export interface RetryOptions {
+  doNotRetry: number[];
+}
+
 /** The `retry` options block passed at client construction. */
-export function retryOptions(): { doNotRetry: number[] } {
+export function retryOptions(): RetryOptions {
   return { doNotRetry: [...DO_NOT_RETRY_STATUSES] };
 }

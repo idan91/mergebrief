@@ -314,7 +314,7 @@ for (const { width, hasTouch } of [
       const writes = recordSettingsWrites(page);
       await page.setViewportSize({ width, height: 900 });
       const explanation =
-        "Starting a high-level explanation counts as one run toward the same daily cap as briefs, or two when the first answer leaves out what the title names. Reusing an answer uses none.";
+        "Starting a high-level explanation counts as one run toward the same daily cap as briefs, or two when the first answer leaves out what the title names. A very large pull request is explained in parts: one run for each part, plus one, and one more for each call made again. Reusing an answer uses none.";
       await page.goto("/settings?tab=instance&section=overview");
       const daily = page.getByRole("region", {
         name: "Daily runs",

@@ -313,7 +313,6 @@ function BriefViewContent(props: BriefViewProps) {
         }
       : undefined;
   const toolbarControls = {
-    focusChunk: readThroughAvailable ? session.toggleFocusMode : undefined,
     filter: toolbarFilter,
     rail: attributeRail,
     jumpToGroup: session.jumpToGroup,
@@ -586,7 +585,6 @@ function BriefViewContent(props: BriefViewProps) {
                           key={`toolbar-${briefId}`}
                           comparison={overlay.comparison}
                           revisionNav={revisionNav}
-                          focusChunk={toolbarControls.focusChunk}
                           startReadThrough={toolbarControls.startReadThrough}
                           filter={toolbarControls.filter}
                           jumpToGroup={toolbarControls.jumpToGroup}

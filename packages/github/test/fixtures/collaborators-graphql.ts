@@ -1,5 +1,5 @@
 // Wire-shaped fixtures for the collaborators connection. Nodes are GraphQL
-// `User` objects — `name` is nullable, `login`/`avatarUrl` are not.
+// `User` objects: `name` is nullable, `login`/`avatarUrl` are not.
 
 export interface GqlCollaboratorOptions {
   readonly login?: string;
@@ -7,7 +7,15 @@ export interface GqlCollaboratorOptions {
   readonly avatarUrl?: string;
 }
 
-export function gqlCollaborator(options: GqlCollaboratorOptions = {}) {
+export interface GqlCollaborator {
+  readonly login: string;
+  readonly name: string | null;
+  readonly avatarUrl: string;
+}
+
+export function gqlCollaborator(
+  options: GqlCollaboratorOptions = {},
+): GqlCollaborator {
   const login = options.login ?? "alice";
   return {
     login,
@@ -24,9 +32,23 @@ export interface CollaboratorsResponseOptions {
   readonly endCursor?: string | null;
 }
 
+interface GqlPageInfo {
+  readonly hasNextPage: boolean;
+  readonly endCursor: string | null;
+}
+
+export interface GqlCollaboratorsResponse {
+  readonly repository: {
+    readonly collaborators: {
+      readonly pageInfo: GqlPageInfo;
+      readonly nodes: readonly (GqlCollaborator | null)[] | null;
+    };
+  };
+}
+
 export function collaboratorsResponse(
   options: CollaboratorsResponseOptions = {},
-) {
+): GqlCollaboratorsResponse {
   return {
     repository: {
       collaborators: {
