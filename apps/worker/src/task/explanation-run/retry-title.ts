@@ -69,6 +69,7 @@ interface TitleCheck {
 /**
  * Whether the first reply leaves the title's change out, or explains it with
  * code that is not there. A file that cannot be read says nothing either way.
+ * An explanation of a split pull request names what it leaves out instead.
  */
 async function checkTitle(
   { text }: Reply,
@@ -77,7 +78,8 @@ async function checkTitle(
 ): Promise<TitleCheck> {
   const { titleChanges } = packet;
   const parsed = parseExplanationAnswer(text);
-  if (!parsed.ok || !titleChanges.length) {
+  const isSplit = inputs.parts !== undefined;
+  if (!parsed.ok || isSplit || !titleChanges.length) {
     return { missed: false };
   }
   if (missesTitle(parsed.value, titleChanges)) {

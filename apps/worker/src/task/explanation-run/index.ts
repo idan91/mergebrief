@@ -43,7 +43,8 @@ function matchesPacket(inputs: ExplanationInputs, packet: ExplanationPacket) {
     inputs.mergeBaseSha === packet.mergeBaseSha &&
     inputs.headSha === packet.headSha;
   const exact = hash("sha256", packet.packet) === packet.digest;
-  return pinned && exact && packet.packet.startsWith(EXPLANATION_PROMPT);
+  const prompted = packet.packet.startsWith(EXPLANATION_PROMPT);
+  return pinned && exact && prompted;
 }
 
 function matchesPackets(
@@ -56,9 +57,8 @@ function matchesPackets(
   const exact =
     packets.length === (inputs.parts ?? 1) &&
     inputs.packetDigest === digestPackets(packets);
-  return (
-    frozen && exact && packets.every((packet) => matchesPacket(inputs, packet))
-  );
+  const matched = packets.every((packet) => matchesPacket(inputs, packet));
+  return frozen && exact && matched;
 }
 
 export async function runExplanation(

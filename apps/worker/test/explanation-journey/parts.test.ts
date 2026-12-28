@@ -124,6 +124,21 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
+  "leaves one request the previous release has no room for to a worker that can",
+  async () => {
+    const journey = await openLargeJourney(added.slice(0, 1));
+    expect(journey.inputs.parts).toBeUndefined();
+    const { id } = await journey.request();
+
+    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
+    expect(await journey.drain()).toEqual([id]);
+
+    expect(await journey.countCharges()).toBe(1);
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
   "asks for the longer limit when it comes with its brief",
   async () => {
     const journey = await openLargeJourney();

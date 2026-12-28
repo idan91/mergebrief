@@ -50,7 +50,9 @@ function openCalls(
   const checks = new Set<Promise<unknown>>();
   let isAccessLost = false;
   function hasTime(until: number) {
-    return !signal.aborted && until - Date.now() >= minCallMs;
+    const leftMs = until - Date.now();
+    const hasRoom = leftMs >= minCallMs;
+    return hasRoom && !signal.aborted;
   }
   function settleInTime<Value>(work: Promise<Value>) {
     return Promise.race([work, aborted(signal, deps).then(() => undefined)]);
@@ -58,7 +60,8 @@ function openCalls(
   async function checkAccess() {
     try {
       const access = await settleInTime(deps.checkAccess(id, inputs));
-      return access?.ok && !signal.aborted ? access.value : undefined;
+      const isReadable = access?.ok && !signal.aborted;
+      return isReadable ? access.value : undefined;
     } catch {
       return undefined;
     }
@@ -164,9 +167,9 @@ function nameEnding(
     settlement.reason === ExplanationFailureReasons.UNAVAILABLE;
   const { CANCELLED, TIMEOUT } = ExplanationFailureReasons;
   const reason = stopped?.aborted ? CANCELLED : TIMEOUT;
-  return isOpen && (stopped?.aborted || expired.aborted)
-    ? { dispatch: settlement.dispatch, reason }
-    : settlement;
+  const isCut = stopped?.aborted || expired.aborted;
+  const isRenamed = isOpen && isCut;
+  return isRenamed ? { dispatch: settlement.dispatch, reason } : settlement;
 }
 
 /** Explains a pull request too large for one call: each part in its own call, then one that joins them. */

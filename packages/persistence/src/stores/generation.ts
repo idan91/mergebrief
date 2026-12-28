@@ -1895,7 +1895,9 @@ export function createGenerationProjection(
           return false;
         }
         const claim = await claimAttemptUnits(tx, { ...input, units: 1 });
-        return claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+        const isCharged =
+          claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+        return isCharged;
       });
     },
 

@@ -29,8 +29,8 @@ function fitsOneCall(packet: string, { request }: SplitCalls): boolean {
   const { maxInputTokens, maxOutputTokens, route } = request;
   const framing = { enforcesInputLimit: true, framingTokens: 0 };
   const meter = createWireMeter(maxOutputTokens, framing, route);
-  const tokens = meter.measurePacket(packet);
-  return tokens !== undefined && tokens <= maxInputTokens;
+  const tokens = meter.measurePacket(packet) ?? Infinity;
+  return tokens <= maxInputTokens;
 }
 
 /** Asks for the sections the parts' changes belong in, once more when the first call fails. */

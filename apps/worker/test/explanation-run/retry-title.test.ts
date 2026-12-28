@@ -231,6 +231,23 @@ describe("an answer that leaves out what the title names", () => {
     });
   });
 
+  it("is not asked for again when a file was too large to read", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    const split = { ...inputs, parts: 1 };
+    deps.readQueued.mockResolvedValue(split);
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: split, packets: [titled], isSplit: true }),
+    );
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "First answer." },
+    });
+  });
+
   it("is not asked for again after a push", async () => {
     const deps = makeTitledDeps(MISSED);
     deps.checkAccess

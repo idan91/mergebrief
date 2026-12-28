@@ -60,8 +60,8 @@ async function answerPart(
   const sent = await calls.ask(packet.packet, until);
   if (!sent.ok) {
     const failure = failSent(sent.error);
-    const isOver = failure.error.final;
-    return isOver || (await readAccess()) ? failure : ACCESS_LOST;
+    const stands = failure.error.final || (await readAccess());
+    return stands ? failure : ACCESS_LOST;
   }
   if (!(await readAccess())) {
     return ACCESS_LOST;
@@ -133,7 +133,8 @@ export async function answerParts(
     const result = results.get(packet);
     if (result?.ok === false) {
       failedTwice += 1;
-      return failedTwice > mostFailed ? end(result.error) : asked;
+      const isHopeless = failedTwice > mostFailed;
+      return isHopeless ? end(result.error) : asked;
     }
     return asked;
   }
