@@ -189,11 +189,10 @@ const Answer = z
           ({ section = 0 }) => section > 0 && section <= sections.length,
         )
       : changes.every(({ section }) => section === undefined);
-    return (
-      placed &&
-      outcomes.length <= EXPLANATION_LIMITS.OUTCOMES * parts &&
-      smaller.length <= EXPLANATION_LIMITS.SMALLER_CHANGES * parts
-    );
+    const fitsOutcomes = outcomes.length <= EXPLANATION_LIMITS.OUTCOMES * parts;
+    const fitsSmaller =
+      smaller.length <= EXPLANATION_LIMITS.SMALLER_CHANGES * parts;
+    return placed && fitsOutcomes && fitsSmaller;
   });
 const Source = z.strictObject({
   kind: z.enum(ObservationKinds),
