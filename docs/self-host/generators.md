@@ -193,7 +193,7 @@ The Generator group on the Generation sub-tab also holds these, each saved on it
 | On the page | Config file line it started from | What it does |
 | --- | --- | --- |
 | **Full regeneration** | `fullRegeneration` | **Never** anchors each revision to the previous brief, **On model swap** writes a whole new brief when the provider or model changed, **Always** writes every revision from scratch. |
-| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight. Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
+| **Detail calls at once** | `detailConcurrency` | The detail calls a brief in parts keeps in flight, and the parts of a [very large pull request's explanation](./spend-cap.md#very-large-pull-requests). Lower it for a provider rate limit ([The large pool](#the-large-pool)). |
 | **Full brief threshold** | `hugeSpanRatio` | The share of a pull request's changed lines at which a push is briefed whole instead of from the previous brief ([The 300-file span limit](#the-300-file-span-limit)). |
 | **Revision narrative** | `revisionNarrative` | Off skips the narrative of what changed since the previous brief. |
 | **Brief in parts** | `forceMultiCall` | On briefs every pull request in parts, as a large one is. A diagnostic switch that costs more calls per brief. |
