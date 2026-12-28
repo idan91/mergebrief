@@ -2,6 +2,7 @@ import {
   EXPLANATION_INPUT_TOKENS,
   EXPLANATION_OUTPUT_TOKENS,
   EXPLANATION_TIMEOUT_MS,
+  SPLIT_EXPLANATION_TIMEOUT_MS,
 } from "./consts";
 import {
   ExplanationRefusals,
@@ -9,10 +10,17 @@ import {
   type EffectiveExplanationPolicy,
 } from "./types";
 
-/** Use for both a non-binding estimate and the final check under the dispatch lock. */
+/** The runs an explanation needs: one, or one for each part and one to join them. */
+export function countExplanationRuns(parts = 1): number {
+  const splitRuns = parts + 1;
+  return parts > 1 ? splitRuns : 1;
+}
+
+/** `inputTokens` is the sum over the parts. Use for both a non-binding estimate and the final check under the dispatch lock. */
 export function quoteExplanation(
   policy: EffectiveExplanationPolicy | undefined,
   inputTokens: number,
+  parts = 1,
 ): ExplanationQuoteResult {
   if (!policy) {
     return { ok: false, error: ExplanationRefusals.DISABLED };
@@ -21,7 +29,8 @@ export function quoteExplanation(
   if (!policy.route || !measured) {
     return { ok: false, error: ExplanationRefusals.UNAVAILABLE };
   }
-  if (inputTokens > EXPLANATION_INPUT_TOKENS) {
+  const maxTokens = EXPLANATION_INPUT_TOKENS * parts;
+  if (inputTokens > maxTokens) {
     return { ok: false, error: ExplanationRefusals.INPUT_LIMIT };
   }
   return {
@@ -29,7 +38,8 @@ export function quoteExplanation(
     value: {
       inputTokens,
       maxOutputTokens: EXPLANATION_OUTPUT_TOKENS,
-      timeoutMs: EXPLANATION_TIMEOUT_MS,
+      timeoutMs:
+        parts > 1 ? SPLIT_EXPLANATION_TIMEOUT_MS : EXPLANATION_TIMEOUT_MS,
     },
   };
 }

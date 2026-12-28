@@ -1,6 +1,15 @@
 import { useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import { flushSync } from "react-dom";
+
+export interface CreateFormDisclosure {
+  readonly open: boolean;
+  readonly openerRef: RefObject<HTMLButtonElement | null>;
+  readonly nameRef: RefObject<HTMLInputElement | null>;
+  readonly toggle: () => void;
+  readonly closeOnEscape: (event: KeyboardEvent<HTMLFormElement>) => void;
+  readonly focusAfterToken: () => void;
+}
 
 /**
  * The create form opens from the section's header button. A closed form
@@ -8,7 +17,7 @@ import { flushSync } from "react-dom";
  * and a draft waits for the next open. Opening hands focus to the token
  * name; closing, from the button or with Escape, hands it to the button.
  */
-export function useCreateFormDisclosure() {
+export function useCreateFormDisclosure(): CreateFormDisclosure {
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);

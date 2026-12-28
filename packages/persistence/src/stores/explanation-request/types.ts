@@ -12,6 +12,7 @@ import type {
   HistoryTarget,
   ObservationIdentity,
 } from "../explanation-history/types";
+import type { LiveReadFacts, LiveReadBaseline } from "../live-read";
 import type { ScopeContext } from "../scope-context";
 import type { ExplanationInputsSchema, CredentialSchema } from "./schemas";
 
@@ -44,9 +45,22 @@ export interface ExplanationRequestDetails extends HistoryTarget {
   readonly expiresAt: Date;
 }
 
+export interface ConfirmedExplanationMerge {
+  readonly facts: LiveReadFacts;
+  readonly baseline: LiveReadBaseline;
+}
+
 /** What a reviewer's request states. It has no way to name another origin. */
 export interface ExplanationRequestInput
-  extends ExplanationRequestDetails, ReviewerIdentity {}
+  extends ExplanationRequestDetails, ReviewerIdentity {
+  readonly confirmedMerge?: ConfirmedExplanationMerge | undefined;
+}
+
+export interface CheckedExplanationRequest {
+  readonly sourceIds: readonly string[];
+  readonly merged: boolean;
+  readonly repoSlug: string | undefined;
+}
 
 export interface AttributedExplanationRequest extends ExplanationRequestDetails {
   readonly caller: ExplanationCaller;
@@ -91,7 +105,7 @@ export interface ExplanationRequests {
   read(id: bigint): Promise<StoredExplanationRequest | undefined>;
   status(
     target: HistoryTarget,
-    id: bigint | { briefDigest: string },
+    id: bigint | { briefDigest: string; merged?: boolean },
     check: CheckSource,
   ): Promise<ExplanationStatus | undefined>;
   request(input: ExplanationRequestInput): Promise<ExplanationRequestResult>;

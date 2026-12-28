@@ -3,6 +3,7 @@ import {
   buildOperationPath,
   DIFF_MODE_HEADER,
   DiffModes,
+  ExplanationViewStates,
   InboxQueryKeys,
   ProductQueryIds,
   type DiffMode,
@@ -26,6 +27,7 @@ import {
   buildSpendAnswer,
   conversationAnswer,
   emptyConversationAnswer,
+  explanationTextByHead,
   heldBehindPullMetaAnswer,
   heldPullMetaAnswer,
   heldInboxAnswer,
@@ -76,13 +78,21 @@ function buildPullPath(id: PullReadId, prNumber: number): string {
   return buildOperationPath(id, { repoId: DEMO_PR.repoId, prNumber });
 }
 
-/** The stored brief for an exact `(base, head)` span, as the API looks it up. */
-function answerBrief(query: URLSearchParams): Response {
+/** The text stored for an exact `(base, head)` span, as the API looks it up. */
+function findSpanText(
+  textByHead: Readonly<Record<string, string>>,
+  query: URLSearchParams,
+): string | undefined {
   const head = query.get("head");
-  const text = head === null ? undefined : briefTextByHead[head];
-  const base = query.get("base");
-  const unknownSpan = text === undefined || base !== DEMO_BASE_SHA;
-  if (unknownSpan) {
+  if (head === null || query.get("base") !== DEMO_BASE_SHA) {
+    return undefined;
+  }
+  return textByHead[head];
+}
+
+function answerBrief(query: URLSearchParams): Response {
+  const text = findSpanText(briefTextByHead, query);
+  if (text === undefined) {
     return answerRefusal(ApiErrorCodes.NOT_FOUND);
   }
   return answerStoredJson(text);
@@ -127,6 +137,20 @@ function answerNarrative(query: URLSearchParams): Response {
     return answerRefusal(ApiErrorCodes.NOT_FOUND);
   }
   return answerStoredJson(revisionNarrativeText);
+}
+
+/** Both revisions hold their explanation; the demo writes none, so it offers no request. */
+function answerExplanation(query: URLSearchParams): Response {
+  const text = findSpanText(explanationTextByHead, query);
+  if (text === undefined) {
+    return answerRefusal(ApiErrorCodes.NOT_FOUND);
+  }
+  return answerJson({
+    enabled: true,
+    canRequest: false,
+    state: ExplanationViewStates.CURRENT,
+    result: JSON.parse(text),
+  });
 }
 
 /** The held view narrows the one inbox page; every other filter lists it whole. */
@@ -186,6 +210,10 @@ function buildPullReads({
     {
       path: buildPullPath(ProductQueryIds.READ_BRIEF, prNumber),
       answer: answerBrief,
+    },
+    {
+      path: buildPullPath(ProductQueryIds.READ_EXPLANATION, prNumber),
+      answer: answerExplanation,
     },
     // The fixture stores no counts, so every card sizes from its estimate.
     {
