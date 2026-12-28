@@ -30,8 +30,8 @@ export type NavigateSearch<Search> = (
 export interface BriefAddressPort {
   /** The `l` param as the URL carries it. */
   link: string | undefined;
-  /** Replaces `l`, undefined dropping it; keeps the scroll. */
-  navigateLink: (link: string | undefined) => void;
+  /** Replaces the link unless a deliberate detour asks for a history entry. */
+  navigateLink: (link: string | undefined, options?: ScopeExitOptions) => void;
   /** Replaces `focus`; keeps the scroll. */
   setFocusParam: (focus: boolean) => void;
   /** Drops `diff` with replace, so the stored preference shows. */
@@ -96,4 +96,10 @@ export interface AddressHandle {
   send: (event: AddressEvent) => void;
   /** True for the link this page last wrote on this Brief. */
   isOwnLink: (link: string) => boolean;
+}
+
+/** The outcome a reviewer left to read its code. */
+export interface ExplanationReturn {
+  title: string;
+  opener: HTMLElement;
 }

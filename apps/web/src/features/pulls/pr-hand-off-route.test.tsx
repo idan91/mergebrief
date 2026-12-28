@@ -15,7 +15,9 @@ import { emptySessionPayload } from "../review/session";
 import { buildVersionQueryOptions } from "../version/queries";
 import { VersionStates } from "../version/types";
 import { buildPrDiffQueryOptions, buildPrMetaQueryOptions } from "./queries";
-import { stubQueryClient } from "./test-utils";
+import { buildViewerQueryOptions } from "../account/queries";
+import { ViewerStates, type ViewerState } from "../account/types";
+import { holdRead, stubQueryClient, type HeldRead } from "./test-utils";
 import type { PrSummary } from "./types";
 
 const REPO_ID = "424242";
@@ -60,20 +62,6 @@ const GENERATING_META = stubMeta({
     updatedAt: "2026-07-06T12:00:00.000Z",
   },
 });
-
-/** One read the test answers when it chooses to. */
-interface HeldRead {
-  reply: Promise<Response>;
-  answer: (response: Response) => void;
-}
-
-function holdRead(): HeldRead {
-  let answer: (response: Response) => void = () => undefined;
-  const reply = new Promise<Response>((resolve) => {
-    answer = resolve;
-  });
-  return { reply, answer };
-}
 
 function replyBrief(): Response {
   return new Response(JSON.stringify(briefFixture), { status: 200 });
@@ -121,6 +109,13 @@ async function renderWaitPage(): Promise<{
     }),
   );
   const queryClient = stubQueryClient();
+  const viewer: ViewerState = {
+    kind: ViewerStates.SIGNED_IN,
+    id: "42",
+    avatarUrl: "",
+    operator: false,
+  };
+  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     GENERATING_META,

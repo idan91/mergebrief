@@ -2,6 +2,9 @@ import type { ValueOf } from "./utils";
 
 /** The graphile task ids persistence enqueues and the worker registers. */
 export const QueueTasks = {
+  EXPLANATION: "explanation",
+  /** An `explanation` the previous release cannot send. Its own name, so a worker of that release leaves it in the queue. */
+  EXPLANATION_LARGE: "explanation-large",
   GENERATE: "generate",
   RECOVER_GENERATION: "recover-generation",
   /** The large pool's `generate`: a run the PR read predicts multi-call. */
@@ -53,4 +56,11 @@ export type GenerateJobPayload =
  */
 export interface CheckConnectionJobPayload extends JobTraceContext {
   readonly connection_id: string;
+}
+
+export const JobVersions = { EXPLANATION: 1 } as const;
+
+export interface ExplanationJobPayload {
+  readonly version: typeof JobVersions.EXPLANATION;
+  readonly attempt_id: string;
 }

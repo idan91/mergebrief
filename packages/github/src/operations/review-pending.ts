@@ -111,6 +111,7 @@ export interface AuthoredReview {
   readonly state: PullRequestReviewState;
   readonly body: string;
   readonly submittedAt?: Date;
+  readonly commitId?: string;
 }
 
 const authoredReviewListSchema = z.array(
@@ -119,6 +120,7 @@ const authoredReviewListSchema = z.array(
     state: z.enum(PullRequestReviewStates),
     body: z.string().nullish(),
     user: z.object({ id: z.number().refine(Number.isSafeInteger) }).nullish(),
+    commit_id: z.string().nullish(),
     submitted_at: z.iso.datetime({ offset: true }).nullish(),
   }),
 );
@@ -131,6 +133,9 @@ function shapeAuthoredReview(entry: AuthoredReviewEntry): AuthoredReview {
     state: entry.state,
     body: entry.body ?? "",
   };
+  if (typeof entry.commit_id === "string") {
+    review.commitId = entry.commit_id;
+  }
   if (typeof entry.submitted_at === "string") {
     review.submittedAt = new Date(entry.submitted_at);
   }
@@ -164,45 +169,82 @@ export async function listReviewsByAuthor(
   return { ok: true, value: authored.map(shapeAuthoredReview) };
 }
 
-const REVIEW_COMMENT_COUNT_QUERY = `
-query PullRequestReviewCommentCount($id: ID!) {
+const PENDING_COMMENTS_QUERY = `
+query PendingReviewComments($id: ID!, $cursor: String) {
   node(id: $id) {
     ... on PullRequestReview {
-      comments {
-        totalCount
+      comments(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          path
+          body
+        }
       }
     }
   }
 }`;
 
-const commentCountResponseSchema = z.object({
-  node: z.object({ comments: z.object({ totalCount: z.number() }) }).nullable(),
+const pendingCommentsResponseSchema = z.object({
+  node: z
+    .object({
+      comments: z.object({
+        pageInfo: z.object({
+          hasNextPage: z.boolean(),
+          endCursor: z.string().nullable(),
+        }),
+        nodes: z.array(z.object({ path: z.string(), body: z.string() })),
+      }),
+    })
+    .nullable(),
 });
 
+const MAX_COMMENT_PAGES = 10;
+
+/** One comment a pending review holds, by the words and file it is known by. */
+export interface PendingReviewComment {
+  readonly path: string;
+  readonly body: string;
+}
+
 /**
- * How many comments a pending review carries. A viewer reads their own
- * pending review through GraphQL; zero is the shape of a review a crashed
- * request left behind, anything else is work the viewer has not sent.
+ * Every comment a pending review carries. A viewer reads their own pending
+ * review through GraphQL. A list that cannot be read whole fails the answer:
+ * a comment left out could be work the viewer has not sent.
  */
-export async function countPendingReviewComments(
+export async function listPendingReviewComments(
   octokit: Octokit,
   reviewNodeId: string,
-): Promise<Result<number, GitHubApiError>> {
-  const context = "count pending review comments";
-  let response: unknown;
-  try {
-    response = await octokit.graphql(REVIEW_COMMENT_COUNT_QUERY, {
-      id: reviewNodeId,
-    });
-  } catch (error) {
-    return { ok: false, error: mapGraphqlError(error, context) };
-  }
+): Promise<Result<readonly PendingReviewComment[], GitHubApiError>> {
+  const context = "list pending review comments";
+  const comments: PendingReviewComment[] = [];
+  let cursor: string | null = null;
 
-  const parsed = commentCountResponseSchema.safeParse(response);
-  if (!parsed.success || parsed.data.node === null) {
-    return { ok: false, error: unexpectedResponseError(context) };
+  for (let page = 0; page < MAX_COMMENT_PAGES; page += 1) {
+    let response: unknown;
+    try {
+      response = await octokit.graphql(PENDING_COMMENTS_QUERY, {
+        id: reviewNodeId,
+        cursor,
+      });
+    } catch (error) {
+      return { ok: false, error: mapGraphqlError(error, context) };
+    }
+
+    const parsed = pendingCommentsResponseSchema.safeParse(response);
+    if (!parsed.success || parsed.data.node === null) {
+      break;
+    }
+    const { nodes, pageInfo } = parsed.data.node.comments;
+    comments.push(...nodes);
+    if (!pageInfo.hasNextPage) {
+      return { ok: true, value: comments };
+    }
+    if (pageInfo.endCursor === null) {
+      break;
+    }
+    cursor = pageInfo.endCursor;
   }
-  return { ok: true, value: parsed.data.node.comments.totalCount };
+  return { ok: false, error: unexpectedResponseError(context) };
 }
 
 /** Delete a pending review; one already gone (404) is a success. */

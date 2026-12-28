@@ -201,6 +201,32 @@ describe("DB brief route", () => {
       expect(router.state.location.search.thread).toBe(9001);
       expect(router.state.location.search.reviewers).toBe("alice");
     });
+
+    it("opens a thread link in the full brief, out of Focus", async () => {
+      const router = await renderRoute(
+        meta({}),
+        `${base}&thread=9001&view=changes&focus=true`,
+      );
+      await waitFor(() =>
+        expect(router.state.location.search.view).toBeUndefined(),
+      );
+      expect(router.state.location.search.focus).toBeUndefined();
+      expect(router.state.location.search.thread).toBe(9001);
+    });
+
+    it("keeps the view a reader picks after a thread link", async () => {
+      const router = await renderRoute(meta({}), `${base}&thread=9001`);
+      await screen.findByText(briefFixture.changeGroups[0]!.title);
+      fireEvent.keyDown(window, { key: "z" });
+
+      await waitFor(() =>
+        expect(router.state.location.search.focus).toBe(true),
+      );
+      await waitFor(() =>
+        expect(router.state.location.search.thread).toBeUndefined(),
+      );
+      expect(router.state.location.search.focus).toBe(true);
+    });
   });
 
   it("shows the failed card with attempts and the sanitized error", async () => {

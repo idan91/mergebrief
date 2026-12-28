@@ -166,6 +166,8 @@ export interface PrSummary {
   readonly appInstalled: boolean;
   /** Every push of this PR generates, trigger conditions or not; a server predating the field reads false. */
   readonly generateEveryPush: boolean;
+  /** A new brief opens once its high-level explanation is written. */
+  readonly explainsEveryBrief?: true;
   readonly generation?: GenerationSummary;
   readonly updatedAt: string;
   /** GitHub reports a head the latest brief does not cover; a server predating the field reads false. */

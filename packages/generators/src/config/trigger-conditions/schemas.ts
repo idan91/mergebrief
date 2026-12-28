@@ -10,6 +10,7 @@ import {
 
 import {
   CiModes,
+  type NameListSetting,
   type SizeBounds,
   type SizeSetting,
   type TriggerConditionSetting,
@@ -35,6 +36,31 @@ const nameListSchema = z
   .min(1)
   .max(MAX_LISTED_NAMES)
   .refine(hasUniqueEntries, { error: "an entry is listed twice" });
+
+const nameListMapSchema = z
+  .strictObject({
+    include: nameListSchema.exactOptional(),
+    exclude: nameListSchema.exactOptional(),
+  })
+  .refine((lists) => Object.keys(lists).length > 0, {
+    error: "set include, exclude or both",
+  });
+
+type NameListInput = z.infer<typeof nameListSchema | typeof nameListMapSchema>;
+
+function shapeNameListSetting(input: NameListInput): NameListSetting {
+  if (Array.isArray(input)) {
+    return { include: input, exclude: [] };
+  }
+  return { include: input.include ?? [], exclude: input.exclude ?? [] };
+}
+
+/** A plain list is the include list; the transform follows the union so an entry's own issue keeps its path. */
+const nameListSettingSchema = z
+  .union([nameListSchema, nameListMapSchema], {
+    error: "expected a list of names, or a map with include, exclude or both",
+  })
+  .transform(shapeNameListSetting);
 
 const sizeBoundsSchema = z
   .strictObject({
@@ -160,20 +186,24 @@ export const SETTING_SCHEMAS: SettingSchemas = {
     kind: TriggerConditionKinds.CI,
     value,
   })),
-  [TriggerConditionKinds.PATHS]: nameListSchema.transform((value) => ({
+  [TriggerConditionKinds.PATHS]: nameListSettingSchema.transform((value) => ({
     kind: TriggerConditionKinds.PATHS,
     value,
   })),
-  [TriggerConditionKinds.LABELS]: nameListSchema.transform((value) => ({
+  [TriggerConditionKinds.LABELS]: nameListSettingSchema.transform((value) => ({
     kind: TriggerConditionKinds.LABELS,
     value,
   })),
-  [TriggerConditionKinds.TITLE_KEYWORDS]: nameListSchema.transform((value) => ({
-    kind: TriggerConditionKinds.TITLE_KEYWORDS,
-    value,
-  })),
-  [TriggerConditionKinds.BASE_BRANCHES]: nameListSchema.transform((value) => ({
-    kind: TriggerConditionKinds.BASE_BRANCHES,
-    value,
-  })),
+  [TriggerConditionKinds.TITLE_KEYWORDS]: nameListSettingSchema.transform(
+    (value) => ({
+      kind: TriggerConditionKinds.TITLE_KEYWORDS,
+      value,
+    }),
+  ),
+  [TriggerConditionKinds.BASE_BRANCHES]: nameListSettingSchema.transform(
+    (value) => ({
+      kind: TriggerConditionKinds.BASE_BRANCHES,
+      value,
+    }),
+  ),
 };

@@ -2,6 +2,7 @@
 // sides of materialization, projects the Attention List off the rows it
 // returns, and creates nothing (the invariant the suite exists for). Every
 // case asserts the `review_session` row count across the call.
+import { EXPECTED_VIEWER_HEADER } from "contract";
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { createTenantRepository, type KeyProvider } from "persistence";
 import { AnchorStatuses } from "types/comments";
@@ -99,6 +100,18 @@ describe("read-review-session", () => {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
   }
+
+  it("refuses a private read after the browser changed accounts", async () => {
+    await seedBrief(harness.handle, 1);
+    const response = await app.request(sessionPath("head-1"), {
+      headers: {
+        Cookie: `__Host-mergebrief_session=${cookie}`,
+        [EXPECTED_VIEWER_HEADER]: "another-viewer",
+      },
+    });
+    expect(response.status).toBe(404);
+    expect(await sessionRows()).toBe(0);
+  });
 
   it("answers a first-ever session with no carry-over and no row", async () => {
     await seedBrief(harness.handle, 1);

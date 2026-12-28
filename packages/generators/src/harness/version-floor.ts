@@ -49,6 +49,7 @@ function compareCliVersions(seen: CliVersion, tested: CliVersion): number {
 export function checkCliVersion(
   stdout: string,
   policy: CliVersionPolicy,
+  requireReadable = false,
 ): Result<string | null, ConfigError> {
   const tested = parseCliVersion(policy.tested);
   if (tested === undefined) {
@@ -58,6 +59,9 @@ export function checkCliVersion(
   }
   const seen = parseCliVersion(stdout);
   if (seen === undefined) {
+    if (requireReadable) {
+      return configError(["CLI version could not be verified"]);
+    }
     return {
       ok: true,
       value: `warning: could not read a version from ${policy.cli} --version; the hardening checked on ${policy.tested} is unverifiable`,

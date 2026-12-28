@@ -1,0 +1,26 @@
+@use "layout";
+@use "mixins";
+
+@layer components {
+  .facts {
+    display: none;
+
+    @include layout.when-story-stacks {
+      display: block;
+    }
+  }
+
+  @include mixins.for-phone {
+    :global(.main) .generatedRow {
+      display: none;
+    }
+
+    :global(.main) .facts > .splitRow {
+      border-block-start: 0;
+    }
+
+    :global(.main) .facts:not(:has(.splitRow)) {
+      display: none;
+    }
+  }
+}

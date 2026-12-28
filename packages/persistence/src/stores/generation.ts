@@ -28,6 +28,7 @@ import {
 import type { PgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { type AppDatabase, type AppDrizzle, internal } from "../db/handle";
+import { explanationAttempt } from "../schema/explanation";
 import { generation } from "../schema/generation";
 import { generationAttempt } from "../schema/generation-attempt";
 import { pullRequest } from "../schema/pull-request";
@@ -42,6 +43,7 @@ import {
   readQueueJob,
 } from "./queue";
 import { sanitizeErrorDetail } from "logging";
+import { readChargeDay } from "./charge-day";
 import { selectDailyCap } from "./instance-settings/setting-values";
 import {
   getRunModelColumns,
@@ -195,6 +197,8 @@ export interface EntrySyncJobInput {
 
 export interface ChargeRunInput extends CapWindow, RunSettingsStamp {
   readonly target: GenerationTarget;
+  /** The cap units the run needs at once, one when absent. */
+  readonly units?: number;
 }
 
 /** More cap units for a run that already holds its attempt row. */
@@ -512,6 +516,14 @@ export interface GenerationProjection {
     input: ClaimUnitsInput,
   ): Promise<Result<ClaimUnitsOutcome, GenerationError>>;
   /**
+   * `claimUnits` for one unit, on the day the lock is held: the wait for it
+   * can be long, so `isWanted` can still call it off then. True only when the
+   * unit was counted.
+   */
+  claimWantedUnit(runId: string, isWanted: () => boolean): Promise<boolean>;
+  /** Give back one unit claimed for a call that was never sent. A run id no attempt row in the scope holds is `claim-lost`. */
+  releaseUnit(runId: string): Promise<Result<void, GenerationError>>;
+  /**
    * Give back every unit of a run that finished without a model call: its
    * attempt row stays on the ledger at 0 units, so the day's count and the
    * spend read drop by what it held. Only lowers the count, so it needs no
@@ -684,14 +696,15 @@ function isStartedWithin({ from, to }: { from: Date; to: Date }): SQL {
 
 /**
  * The instance's spend over one UTC day, split into every run and the large
- * runs that claimed more than one unit, with no scope to bind: the spend read
- * answers for the whole instance, as the cap does.
+ * briefs that claimed more than one unit, with no scope to bind: the spend read
+ * answers for the whole instance, as the cap does. An explanation that asked
+ * twice claims two units and was never in parts.
  */
 export async function readSpendBreakdown(
   handle: AppDatabase,
   day: { readonly from: Date; readonly to: Date },
 ): Promise<SpendBreakdown> {
-  const isLarge = sql`${generationAttempt.units} > 1`;
+  const isLarge = sql`${generationAttempt.units} > 1 and ${explanationAttempt.id} is null`;
   const rows = await internal(handle)
     .select({
       startedUnits: sumInteger(generationAttempt.units),
@@ -702,6 +715,10 @@ export async function readSpendBreakdown(
         ),
     })
     .from(generationAttempt)
+    .leftJoin(
+      explanationAttempt,
+      eq(explanationAttempt.runId, generationAttempt.runId),
+    )
     .where(isStartedWithin(day));
   const totals = rows[0];
   return {
@@ -731,6 +748,7 @@ function shapeRunAttempt(row: StoredRunAttempt): RunAttempt {
 interface AttemptRecord extends RunSettingsStamp {
   readonly generationId: bigint;
   readonly runId: string;
+  readonly units?: number;
 }
 
 async function recordAttempt(
@@ -743,14 +761,16 @@ async function recordAttempt(
     runId: attempt.runId,
     generationId: attempt.generationId,
     settingsRevision: attempt.settingsRevision,
+    units: attempt.units ?? 1,
     ...getRunModelColumns(attempt.runModel),
   });
 }
 
-/** The cap and the day's started count when the cap refuses one more run; `undefined` under it or unlimited. */
+/** The cap and the day's started count when the cap refuses `units` more; `undefined` under it or unlimited. */
 async function findCapReached(
   executor: GenerationExecutor,
   window: CapWindow,
+  units = 1,
 ): Promise<ReachedCap | undefined> {
   const cap = await selectDailyCap(executor);
   // An unlimited instance never pays for the count.
@@ -758,14 +778,71 @@ async function findCapReached(
     return undefined;
   }
   const startedRuns = await countStartedRuns(executor, window);
-  if (startedRuns < cap) {
+  const hasRoom = startedRuns + units <= cap;
+  if (hasRoom) {
     return undefined;
   }
   return { cap, startedRuns };
 }
 
+/** Full natural-key predicate; `baseline_sha` matched with IS NULL when null. */
+function keyWhere(scope: RowScope, target: GenerationTarget) {
+  return and(
+    scope.matchesChild(generation.installationId, generation.pullRequestId),
+    eq(generation.pullRequestId, target.pullRequestId),
+    eq(generation.kind, target.kind),
+    eq(generation.headSha, target.headSha),
+    target.baselineSha === null
+      ? isNull(generation.baselineSha)
+      : eq(generation.baselineSha, target.baselineSha),
+  );
+}
+
+/** No row the key and guard both match: another run holds it, or it is gone. */
+function failClaimLost(
+  target: GenerationTarget,
+): Result<never, GenerationError> {
+  return fail(
+    GenerationErrorCodes.CLAIM_LOST,
+    `generation ${target.kind}@${target.headSha} is claimed by another run or gone`,
+  );
+}
+
+export async function chargeRow(
+  executor: GenerationExecutor,
+  scope: RowScope,
+  input: ChargeRunInput,
+): Promise<Result<ChargeRunOutcome, GenerationError>> {
+  const { units = 1 } = input;
+  const reached = await findCapReached(executor, input, units);
+  if (reached !== undefined) {
+    return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
+  }
+
+  const found = await executor
+    .select({ id: generation.id })
+    .from(generation)
+    .where(keyWhere(scope, input.target))
+    .limit(1);
+  const row = found[0];
+  if (row === undefined) {
+    return failClaimLost(input.target);
+  }
+  const runId = randomUUID();
+  await recordAttempt(executor, scope, {
+    generationId: row.id,
+    runId,
+    settingsRevision: input.settingsRevision,
+    runModel: input.runModel,
+    units,
+  });
+  return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
+}
+
 /** Serializes every start on the instance, so the cap count cannot race. */
-async function lockInstanceCap(executor: GenerationExecutor): Promise<void> {
+export async function lockInstanceCap(
+  executor: GenerationExecutor,
+): Promise<void> {
   await executor.execute(
     sql`select pg_advisory_xact_lock(hashtext(${INSTANCE_CAP_LOCK_KEY}))`,
   );
@@ -1231,19 +1308,6 @@ export function createGenerationProjection(
     return inScope[0] !== undefined;
   }
 
-  /** Full natural-key predicate; `baseline_sha` matched with IS NULL when null. */
-  function keyWhere(target: GenerationTarget) {
-    return and(
-      scope.matchesChild(generation.installationId, generation.pullRequestId),
-      eq(generation.pullRequestId, target.pullRequestId),
-      eq(generation.kind, target.kind),
-      eq(generation.headSha, target.headSha),
-      target.baselineSha === null
-        ? isNull(generation.baselineSha)
-        : eq(generation.baselineSha, target.baselineSha),
-    );
-  }
-
   async function transition(
     target: GenerationTarget,
     set: GenerationSet,
@@ -1257,23 +1321,13 @@ export function createGenerationProjection(
     const rows = await executor
       .update(generation)
       .set(write)
-      .where(and(keyWhere(target), options.guard))
+      .where(and(keyWhere(scope, target), options.guard))
       .returning();
     const row = rows[0];
     if (row === undefined) {
       return failClaimLost(target);
     }
     return { ok: true, value: row };
-  }
-
-  /** No row the key and guard both match: another run holds it, or it is gone. */
-  function failClaimLost(
-    target: GenerationTarget,
-  ): Result<never, GenerationError> {
-    return fail(
-      GenerationErrorCodes.CLAIM_LOST,
-      `generation ${target.kind}@${target.headSha} is claimed by another run or gone`,
-    );
   }
 
   /** A transition only the claim holder may make. */
@@ -1395,7 +1449,7 @@ export function createGenerationProjection(
       const stamped = await tx
         .select({ at: generation.generateRequestedAt })
         .from(generation)
-        .where(keyWhere(target))
+        .where(keyWhere(scope, target))
         .limit(1);
       if (stamped[0]?.at !== undefined && stamped[0].at !== null) {
         return fail(
@@ -1416,7 +1470,7 @@ export function createGenerationProjection(
     const rows = await executor
       .select({ status: generation.status })
       .from(generation)
-      .where(keyWhere(target))
+      .where(keyWhere(scope, target))
       .limit(1);
     const status = rows[0]?.status;
     const kept = status !== undefined && KEPT_STATUSES.includes(status);
@@ -1450,7 +1504,7 @@ export function createGenerationProjection(
     const rows = await db
       .select()
       .from(generation)
-      .where(keyWhere(target))
+      .where(keyWhere(scope, target))
       .limit(1);
     return rows[0];
   }
@@ -1535,7 +1589,7 @@ export function createGenerationProjection(
       })
       .where(
         and(
-          keyWhere(target),
+          keyWhere(scope, target),
           ne(generation.status, GenerationStatuses.SUCCEEDED),
           not(isProjectionInFlight()),
           isWrittenBy(pickedUpAt),
@@ -1559,7 +1613,7 @@ export function createGenerationProjection(
         leaseRemainingMs: computeLeaseRemainingMs(),
       })
       .from(generation)
-      .where(keyWhere(target))
+      .where(keyWhere(scope, target))
       .limit(1)
       .for("update");
     const current = found[0];
@@ -1683,6 +1737,20 @@ export function createGenerationProjection(
     );
   }
 
+  async function lowerUnits(
+    runId: string,
+    units: number | SQL,
+  ): Promise<Result<void, GenerationError>> {
+    const rows = await db
+      .update(generationAttempt)
+      .set({ units })
+      .where(matchesAttempt(runId))
+      .returning({ runId: generationAttempt.runId });
+    return rows[0] === undefined
+      ? failAttemptLost(runId)
+      : { ok: true, value: undefined };
+  }
+
   async function claimAttemptUnits(
     executor: GenerationExecutor,
     input: ClaimUnitsInput,
@@ -1732,34 +1800,6 @@ export function createGenerationProjection(
       .set(booking)
       .where(matchesAttempt(input.runId));
     return { ok: true, value: { kind: ChargeOutcomes.CHARGED } };
-  }
-
-  async function chargeRow(
-    executor: GenerationExecutor,
-    input: ChargeRunInput,
-  ): Promise<Result<ChargeRunOutcome, GenerationError>> {
-    const reached = await findCapReached(executor, input);
-    if (reached !== undefined) {
-      return { ok: true, value: { kind: ChargeOutcomes.CAPPED, ...reached } };
-    }
-
-    const found = await executor
-      .select({ id: generation.id })
-      .from(generation)
-      .where(keyWhere(input.target))
-      .limit(1);
-    const row = found[0];
-    if (row === undefined) {
-      return failClaimLost(input.target);
-    }
-    const runId = randomUUID();
-    await recordAttempt(executor, scope, {
-      generationId: row.id,
-      runId,
-      settingsRevision: input.settingsRevision,
-      runModel: input.runModel,
-    });
-    return { ok: true, value: { kind: ChargeOutcomes.CHARGED, runId } };
   }
 
   return traceStore("generationProjection", {
@@ -1847,7 +1887,7 @@ export function createGenerationProjection(
     async chargeRun(input) {
       return db.transaction(async (tx) => {
         await lockInstanceCap(tx);
-        return chargeRow(tx, input);
+        return chargeRow(tx, scope, input);
       });
     },
 
@@ -1863,16 +1903,34 @@ export function createGenerationProjection(
       });
     },
 
-    async refundRun(runId) {
-      const rows = await db
-        .update(generationAttempt)
-        .set({ units: 0 })
-        .where(matchesAttempt(runId))
-        .returning({ runId: generationAttempt.runId });
-      if (rows[0] === undefined) {
-        return failAttemptLost(runId);
-      }
-      return { ok: true, value: undefined };
+    async claimWantedUnit(runId, isWanted) {
+      return db.transaction(async (tx) => {
+        await lockInstanceCap(tx);
+        if (!isWanted()) {
+          return false;
+        }
+        const { from, to } = await readChargeDay(tx);
+        const claim = await claimAttemptUnits(tx, {
+          runId,
+          from,
+          to,
+          units: 1,
+        });
+        const isCharged =
+          claim.ok && claim.value.kind === ChargeOutcomes.CHARGED;
+        return isCharged;
+      });
+    },
+
+    releaseUnit(runId) {
+      return lowerUnits(
+        runId,
+        sql`greatest(${generationAttempt.units} - 1, 0)`,
+      );
+    },
+
+    refundRun(runId) {
+      return lowerUnits(runId, 0);
     },
 
     async recordPartDone(runId) {
@@ -1937,7 +1995,7 @@ export function createGenerationProjection(
           awaitsRecovery: generation.awaitsRecovery,
         })
         .from(generation)
-        .where(keyWhere(target))
+        .where(keyWhere(scope, target))
         .limit(1);
       return rows[0];
     },
