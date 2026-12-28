@@ -117,7 +117,10 @@ export async function buildExplanationPackets(
 ): Promise<ExplanationPacketsResult> {
   const whole = buildExplanationPacket(input, frozenPromptDigest, meter);
   if (whole.ok && whole.value.inputTokens <= maxTokens) {
-    return { ok: true, value: { packets: [whole.value], unread: [] } };
+    return {
+      ok: true,
+      value: { packets: [whole.value], unread: [], isSplit: false },
+    };
   }
   if (!whole.ok && whole.error !== PacketFailures.TOO_LARGE) {
     return whole;

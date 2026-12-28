@@ -67,26 +67,20 @@ function readPart(
   return reading && { groups, reading };
 }
 
-/** Whether one file fits in a part of its own, beside every group that changes it. */
+/** Whether one file fits in a part of its own, beside the groups that part lists. */
 function fitsAlone(
   input: ExplanationPacketInput,
   file: ShownFile,
+  groups: readonly RequestGroup[],
   meter: ExplanationInputMeter,
   maxTokens: number,
 ): boolean {
-  const { groups = [] } = input;
-  const own = groups.filter(({ files = [] }) => files.includes(file.path));
-  const part = readPart([file], own);
+  const part = readPart([file], groups);
   if (!part) {
     return false;
   }
   const place = { number: PARTS, total: PARTS };
-  const built = renderPacket(
-    { ...input, groups: own },
-    part.reading,
-    meter,
-    place,
-  );
+  const built = renderPacket({ ...input, groups }, part.reading, meter, place);
   return built.ok && built.value.inputTokens <= maxTokens;
 }
 
@@ -103,19 +97,21 @@ async function readParts(
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
   const shown = shortenDiff(input);
-  if (shown.diff.length > maxTokens * CHARS_PER_TOKEN * PARTS) {
+  const maxChars = maxTokens * CHARS_PER_TOKEN * PARTS;
+  if (shown.diff.length > maxChars) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
+  const { groups = [] } = input;
   const files = await readFiles(shown, {
     meter,
     capacity,
-    fitsAlone: (file) => fitsAlone(input, file, meter, maxTokens),
+    groups,
+    fitsAlone: (file, own) => fitsAlone(input, file, own, meter, maxTokens),
   });
   if (!files.ok) {
     return files;
   }
 
-  const { groups = [] } = input;
   const total = files.value.reduce((sum, { tokens }) => sum + tokens, 0);
   const plan =
     total <= capacity
@@ -165,5 +161,5 @@ export async function splitPacket(
   const unread = bare.map(({ groups, reading }) =>
     describeCoverage(groups, reading.files),
   );
-  return { ok: true, value: { packets, unread } };
+  return { ok: true, value: { packets, unread, isSplit: true } };
 }

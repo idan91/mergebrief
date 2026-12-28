@@ -3,13 +3,14 @@ import type { Result } from "types/utils";
 import { splitDiffByFile } from "../../diff/file-diff";
 import { describeCut, dropHunks, type ShortenedDiff } from "./comparison";
 import { groupBy } from "./group-by";
-import type { PartFile } from "./plan-parts";
+import { placeGroups, type PartFile } from "./plan-parts";
 import { measureInput, numberRows } from "./render";
 import { hideUnsafeText, MAX_LINE_CHARS } from "./safety";
 import {
   PacketFailures,
   type ExplanationInputMeter,
   type PacketFailure,
+  type RequestGroup,
   type ShortenedPatch,
 } from "./types";
 
@@ -34,8 +35,12 @@ export interface ShownFile extends PartFile {
 export interface PartRoom {
   readonly meter: ExplanationInputMeter;
   readonly capacity: number;
-  /** Measured on the part itself, for a file the estimate finds too large. */
-  readonly fitsAlone: (file: ShownFile) => boolean;
+  readonly groups: readonly RequestGroup[];
+  /** Measured on the part itself, with the groups it would list, for a file the estimate finds too large. */
+  readonly fitsAlone: (
+    file: ShownFile,
+    groups: readonly RequestGroup[],
+  ) => boolean;
 }
 
 function hasLongLine({ patch, cut }: RawPatch): boolean {
@@ -60,7 +65,7 @@ type ShownFileResult = Result<ShownFile, PacketFailure>;
 function showFile(
   path: string,
   raw: readonly RawPatch[],
-  { meter, capacity, fitsAlone }: PartRoom,
+  { meter, capacity, groups, fitsAlone }: PartRoom,
 ): ShownFileResult {
   const patches = raw.map(({ patch, cut }) => ({
     text: hideUnsafeText(`${patch}\n`),
@@ -71,7 +76,7 @@ function showFile(
     return { ok: false, error: PacketFailures.UNMEASURABLE };
   }
   const file = { path, patches, tokens };
-  return tokens <= capacity || fitsAlone(file)
+  return tokens <= capacity || fitsAlone(file, groups)
     ? { ok: true, value: file }
     : { ok: false, error: PacketFailures.TOO_LARGE };
 }
@@ -105,9 +110,13 @@ export async function readFiles(
   const patches = splitDiffByFile(diff.slice(0, -1)).map(
     ({ file, patch }, index) => ({ file, patch, cut: cuts.get(index) }),
   );
+  const byPath = groupBy(patches, ({ file }) => file);
+  const { groups } = room;
+  const places = placeGroups([...byPath.keys()], groups);
   const files: ShownFile[] = [];
-  for (const [path, raw] of groupBy(patches, ({ file }) => file)) {
-    const file = readFile(path, raw, room);
+  for (const [path, raw] of byPath) {
+    const own = places.get(path)?.flatMap((place) => groups[place] ?? []);
+    const file = readFile(path, raw, { ...room, groups: own ?? [] });
     if (!file.ok) {
       return file;
     }

@@ -105,7 +105,7 @@ export function limitGroups(
   return groups.slice(0, REQUEST_LIMITS.GROUPS);
 }
 
-export function cleanGroupTitle(title: string): string {
+function cleanGroupTitle(title: string): string {
   return cleanText(title, REQUEST_LIMITS.GROUP_TEXT);
 }
 

@@ -2,12 +2,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { Mutable } from "types/utils";
 import type { PacketComparison } from "./comparison";
-import {
-  cleanGroupTitle,
-  limitGroups,
-  listPictures,
-  renderRequest,
-} from "./request";
+import { limitGroups, listPictures, renderRequest } from "./request";
 import { listTitleChanges } from "./title-changes";
 import { readTitleType } from "./title-type";
 import {
@@ -70,11 +65,7 @@ export function describeCoverage(
   groups: readonly RequestGroup[] | undefined,
   paths: readonly string[],
 ): PacketCoverage {
-  const listed = limitGroups(groups);
-  return {
-    groups: listed.map(({ title }) => cleanGroupTitle(title)),
-    files: paths,
-  };
+  return { groups: limitGroups(groups), files: paths };
 }
 
 export interface PacketPart {

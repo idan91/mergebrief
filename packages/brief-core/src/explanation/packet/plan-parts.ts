@@ -23,16 +23,15 @@ interface GroupedFile<File extends PartFile> {
 }
 
 /**
- * Each file goes with the first group that changes it, so no row is sent twice.
- * A group left with no file of its own goes with the first file it shares.
+ * The places of the groups each path brings into its part. A file goes with
+ * the first group that changes it, so no row is sent twice. A group left with
+ * no file of its own goes with the first file it shares.
  */
-function groupFiles<File extends PartFile>(
-  files: readonly File[],
+export function placeGroups(
+  paths: readonly string[],
   groups: readonly RequestGroup[],
-): readonly GroupedFile<File>[] {
-  const brought = new Map<string, number[]>(
-    files.map(({ path }) => [path, []]),
-  );
+): ReadonlyMap<string, readonly number[]> {
+  const brought = new Map<string, number[]>(paths.map((path) => [path, []]));
   for (const [place, { files: changed = [] }] of groups.entries()) {
     const shown = [...new Set(changed)].filter((path) => brought.has(path));
     const own = shown.filter((path) => !brought.get(path)?.length);
@@ -40,6 +39,15 @@ function groupFiles<File extends PartFile>(
       brought.get(path)?.push(place);
     }
   }
+  return brought;
+}
+
+function groupFiles<File extends PartFile>(
+  files: readonly File[],
+  groups: readonly RequestGroup[],
+): readonly GroupedFile<File>[] {
+  const paths = files.map(({ path }) => path);
+  const brought = placeGroups(paths, groups);
   const grouped = files.map((file) => ({
     file,
     groups: brought.get(file.path) ?? [],

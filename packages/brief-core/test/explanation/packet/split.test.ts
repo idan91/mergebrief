@@ -22,6 +22,8 @@ const meter: ExplanationInputMeter = {
 const ROW = "a".repeat(99);
 /** The prompt and what each part keeps free leave about 40,000 for rows. */
 const MAX_TOKENS = 85_000;
+/** More than fit once every group that shares the file is listed too. */
+const ROWS_BESIDE_ONE_GROUP = 660;
 
 function writeFile(path: string, rows: number, row = ROW): string {
   const body = Array.from({ length: rows }, () => `+${row}\n`).join("");
@@ -85,9 +87,10 @@ describe("buildExplanationPackets", () => {
       meter,
     );
     expect.assert(whole.ok);
-    const { packets, unread } = await buildPackets(input);
+    const { packets, unread, isSplit } = await buildPackets(input);
     expect(packets).toEqual([whole.value]);
     expect(unread).toEqual([]);
+    expect(isSplit).toBe(false);
   });
 
   it("covers every file once, within the limit, in reading order", async () => {
@@ -107,8 +110,8 @@ describe("buildExplanationPackets", () => {
       ["a.ts", "c.ts"],
     ]);
     expect(packets.map(({ covers }) => covers)).toEqual([
-      { groups: ["Second file first"], files: ["b.ts", "d.ts"] },
-      { groups: ["Then the rest"], files: ["a.ts", "c.ts"] },
+      { groups: [groups[0]], files: ["b.ts", "d.ts"] },
+      { groups: [groups[1]], files: ["a.ts", "c.ts"] },
     ]);
     for (const { inputTokens } of packets) {
       expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
@@ -140,8 +143,9 @@ describe("buildExplanationPackets", () => {
     ["one with an endless line", writeFile("big.ts", 1, "a".repeat(70_000))],
   ])("names %s and reads the rest in one", async (_name, big) => {
     const input = makeInput([big, writeFile("a.ts", 10)]);
-    const { packets } = await buildPackets(input);
+    const { packets, isSplit } = await buildPackets(input);
     expect(packets).toHaveLength(1);
+    expect(isSplit).toBe(true);
     expect(packets[0]).toMatchObject({ shortened: ["big.ts"] });
     expect(packets[0]?.packet).not.toContain("of the pull request. Other");
   });
@@ -154,6 +158,20 @@ describe("buildExplanationPackets", () => {
     for (const { inputTokens } of packets) {
       expect(inputTokens).toBeLessThanOrEqual(MAX_TOKENS);
     }
+  });
+
+  it("reads a file whole beside the groups its own part lists", async () => {
+    const own = { title: "Own", summary: "", files: ["a.ts"] };
+    const sharing = Array.from({ length: 20 }, (_, index) => ({
+      title: `Group ${index}`,
+      summary: "s".repeat(300),
+      files: ["a.ts", `${index}.ts`],
+    }));
+    const others = sharing.map((_, index) => writeFile(`${index}.ts`, 1));
+    const files = [writeFile("a.ts", ROWS_BESIDE_ONE_GROUP), ...others];
+    const groups = [own, ...sharing];
+    const { packets } = await buildPackets(makeInput(files, { groups }));
+    expect(packets.flatMap(({ shortened }) => shortened)).toEqual([]);
   });
 
   it("reports the files of a part with nothing to quote", async () => {
