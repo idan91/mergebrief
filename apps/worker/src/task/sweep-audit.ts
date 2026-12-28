@@ -9,16 +9,19 @@ import {
 } from "persistence";
 import type { Logger } from "logging";
 import { readRetentionWindow } from "./retention-reading";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 /** The registered task name; the crontab line below names the same string. */
 export const SWEEP_AUDIT_TASK = "sweep-audit";
 
 /**
  * Daily, off the hour: the odd minute keeps it out of the crowd of external
- * cron jobs that fire exactly at 03:00. No backfill: a worker down for a week
- * sweeps once on return, not seven times.
+ * cron jobs that fire exactly at 03:00.
  */
-export const SWEEP_AUDIT_CRONTAB = `17 3 * * * ${SWEEP_AUDIT_TASK}`;
+export const SWEEP_AUDIT_CRONTAB = buildScheduledJobCrontab(
+  "17 3 * * *",
+  SWEEP_AUDIT_TASK,
+);
 
 export interface SweepAuditTaskDeps {
   readonly handle: AppDatabase;

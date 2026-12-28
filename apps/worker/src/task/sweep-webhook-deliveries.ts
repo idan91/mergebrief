@@ -3,11 +3,15 @@
 // holds no installation. Always on: a row past the window suppresses nothing.
 import { sweepWebhookDeliveries, type AppDatabase } from "persistence";
 import type { Logger } from "logging";
+import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
 export const SWEEP_WEBHOOK_DELIVERIES_TASK = "sweep-webhook-deliveries";
 
 /** Hourly, off the hour and away from the other sweeps' minutes. */
-export const SWEEP_WEBHOOK_DELIVERIES_CRONTAB = `23 * * * * ${SWEEP_WEBHOOK_DELIVERIES_TASK}`;
+export const SWEEP_WEBHOOK_DELIVERIES_CRONTAB = buildScheduledJobCrontab(
+  "23 * * * *",
+  SWEEP_WEBHOOK_DELIVERIES_TASK,
+);
 
 export interface SweepWebhookDeliveriesTaskDeps {
   readonly handle: AppDatabase;

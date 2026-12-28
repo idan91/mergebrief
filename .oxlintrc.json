@@ -104,7 +104,9 @@
           "blue diff",
           "brief number",
           "incremental brief",
-          "revision delta"
+          "revision delta",
+          "private plan",
+          "combined answer"
         ]
       }
     ],
@@ -126,6 +128,9 @@
     // (packages/logging/src/logger.ts, `{ token: operatorToken }`); any other
     // field name prints verbatim, and `console` redacts nothing.
     "house/no-secret-in-log-message": "error",
+    // An exported function that returns an object names the object's type; a
+    // component's `use*Facade` hook infers.
+    "house/named-return-type": "error",
     // Named exports only; the framework-required default exports are carved
     // out per-path in the overrides.
     "import/no-default-export": "error",
@@ -572,6 +577,8 @@
         "house/no-shout-case-copy": "off",
         "house/no-render-function": "off",
         "house/no-process-env": "off",
+        // The day a test file reads while it loads can end before its tests run.
+        "house/no-load-time-day": "error",
         "typescript/no-non-null-assertion": "off",
         // Sequential awaits in tests are usually the point (step-by-step UI
         // flows where each action depends on the previous one settling).
@@ -658,7 +665,17 @@
       // modules must carry their extension.
       "files": ["tools/oxlint-plugin-house/**"],
       "rules": {
-        "house/extensionless-import": "off"
+        "house/extensionless-import": "off",
+        // A plain JS file has no return annotation to write.
+        "house/named-return-type": "off"
+      }
+    },
+    {
+      // A column group's type is the one drizzle infers from its builders; a
+      // type written by hand would lose the constraints the queries read.
+      "files": ["packages/persistence/src/schema/columns.ts"],
+      "rules": {
+        "house/named-return-type": "off"
       }
     },
     {

@@ -1,6 +1,13 @@
 import { once } from "node:events";
-import { EXPLANATION_PROMPT } from "brief-core/explanation-answer";
-import { describe, expect, it } from "vitest";
+import { askForTitle, EXPLANATION_PROMPT } from "brief-core/explanation-answer";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import {
+  estimateExplanationTokens,
+  renderExplanationBody,
+} from "generators/explanation-body";
+import { sendExplanationSubscription } from "generators/explanation-subscription";
+import { Providers } from "types/generator-config";
+import { describe, expect, it, vi } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
 import {
   ANSWER,
@@ -8,10 +15,13 @@ import {
   RUN,
   inputs,
   makeDeps,
+  makePrepared,
   makeResponse,
   packet,
   usage,
 } from "./helpers";
+
+vi.mock(import("generators/explanation-subscription"));
 
 const TITLE_ENTRY = 1;
 const titled = { ...packet, titleChanges: [TITLE_ENTRY] };
@@ -39,14 +49,32 @@ const COVERED = makeAnswer(TITLE_ENTRY, "Second answer.");
 
 function makeTitledDeps(...replies: string[]) {
   const deps = makeDeps();
-  deps.reprepare.mockResolvedValue({
-    ok: true,
-    value: { inputs, packet: titled },
-  });
+  deps.reprepare.mockResolvedValue(makePrepared({ packets: [titled] }));
   for (const reply of replies) {
     deps.fetch.mockImplementationOnce(async () => makeResponse(reply));
   }
   return deps;
+}
+
+function measureTokens(text: string): number {
+  const { maxOutputTokens, route } = inputs;
+  const body = renderExplanationBody(text, maxOutputTokens, route);
+  return estimateExplanationTokens(body);
+}
+
+/** Tokens the line that asks for the title's change adds to the request. */
+const ADDED_TOKENS =
+  measureTokens(askForTitle(packet.packet, EXPLANATION_PROMPT, [TITLE_ENTRY])) -
+  measureTokens(packet.packet);
+
+/** Leaves `room` tokens under the input limit once the first request is sized. */
+function leaveRoom(deps: ReturnType<typeof makeDeps>, room: number) {
+  const inputTokens = EXPLANATION_INPUT_TOKENS - room;
+  const sized = { ...inputs, inputTokens };
+  deps.readQueued.mockResolvedValue(sized);
+  deps.reprepare.mockResolvedValue(
+    makePrepared({ inputs: sized, packets: [{ ...titled, inputTokens }] }),
+  );
 }
 
 function readSettled(deps: ReturnType<typeof makeDeps>) {
@@ -60,7 +88,11 @@ describe("an answer that leaves out what the title names", () => {
 
     await runExplanation(ID, deps);
 
-    expect(deps.claimRetry.mock.calls).toEqual([[ID, RUN]]);
+    expect(deps.claimRetry).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      RUN,
+      expect.objectContaining({ cause: "title" }),
+    );
     expect(deps.fetch).toHaveBeenCalledTimes(2);
     const { input } = JSON.parse(deps.fetch.mock.calls[1]?.[1].body);
     const added = input.length - packet.packet.length;
@@ -137,6 +169,55 @@ describe("an answer that leaves out what the title names", () => {
     expect(settled).not.toHaveProperty("usage");
   });
 
+  it("is asked for once more when the second fits exactly", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    leaveRoom(deps, ADDED_TOKENS);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "Second answer." },
+    });
+  });
+
+  it("is asked for once more on a CLI plan", async () => {
+    const deps = makeTitledDeps();
+    const { connectionId: _, ...rest } = inputs;
+    const route = { ...inputs.route, provider: Providers.CLAUDE_CODE };
+    const planned = { ...rest, route };
+    deps.readQueued.mockResolvedValue(planned);
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: planned, packets: [titled] }),
+    );
+    const config = { provider: Providers.CLAUDE_CODE };
+    const openSubscription = async () => ({ secrets: [], env: {}, config });
+    vi.mocked(sendExplanationSubscription)
+      .mockResolvedValueOnce({ ok: true, value: { text: MISSED, usage } })
+      .mockResolvedValueOnce({ ok: true, value: { text: COVERED, usage } });
+
+    await runExplanation(ID, { ...deps, openSubscription });
+
+    expect(deps.claimRetry).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      answer: { headline: "Second answer." },
+    });
+  });
+
+  it("is kept, and no run counted, with no room for the second", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    leaveRoom(deps, ADDED_TOKENS - 1);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
+      usage,
+      answer: { headline: "First answer." },
+    });
+  });
+
   it("is kept at the daily cap", async () => {
     const deps = makeTitledDeps(MISSED);
     deps.claimRetry.mockResolvedValue(false);
@@ -146,6 +227,23 @@ describe("an answer that leaves out what the title names", () => {
     expect(deps.fetch).toHaveBeenCalledOnce();
     expect(readSettled(deps)).toMatchObject({
       usage,
+      answer: { headline: "First answer." },
+    });
+  });
+
+  it("is not asked for again when a file was too large to read", async () => {
+    const deps = makeTitledDeps(MISSED, COVERED);
+    const split = { ...inputs, parts: 1 };
+    deps.readQueued.mockResolvedValue(split);
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: split, packets: [titled], isSplit: true }),
+    );
+
+    await runExplanation(ID, deps);
+
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(readSettled(deps)).toMatchObject({
       answer: { headline: "First answer." },
     });
   });
@@ -167,10 +265,9 @@ describe("an answer that leaves out what the title names", () => {
     const deps = makeTitledDeps();
     const bounded = { ...inputs, timeoutMs: 400 };
     deps.readQueued.mockResolvedValue(bounded);
-    deps.reprepare.mockResolvedValue({
-      ok: true,
-      value: { inputs: bounded, packet: titled },
-    });
+    deps.reprepare.mockResolvedValue(
+      makePrepared({ inputs: bounded, packets: [titled] }),
+    );
     deps.fetch.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       return makeResponse(MISSED);
