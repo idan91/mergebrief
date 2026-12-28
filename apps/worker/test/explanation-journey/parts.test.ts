@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { JOIN_PROMPT } from "brief-core/explanation-join";
 import {
   EXPLANATION_INPUT_TOKENS,
@@ -16,6 +17,8 @@ const ROW_COUNT = 600;
 const ROW_LENGTH = 1_000;
 /** Each reads and splits a megabyte twice, beside the database's other suites. */
 const TIMEOUT_MS = 20_000;
+/** Longer than the other part takes to read its files. */
+const CHECK_MS = 50;
 
 /** Two of these are more than one request may hold. */
 function makeLargeFile(name: string): AddedFile {
@@ -166,6 +169,64 @@ it.skipIf(!url)(
     );
     expect(await countCharges()).toBe(0);
     expect(await readFailure(id)).toBe("input-limit");
+  },
+  TIMEOUT_MS,
+);
+
+it.skipIf(!url)(
+  "keeps the answer of a part while access is checked again for another",
+  async () => {
+    const journey = await openLargeJourney();
+    const { inputs, fetch, authorize, request, drain, countCharges } = journey;
+    const { parts = 1 } = inputs;
+    const github = await authorize(undefined, false);
+    expect.assert(github);
+    let asked = 0;
+    const reading = Promise.withResolvers<void>();
+    const refused = Promise.withResolvers<void>();
+    const reader: typeof github = {
+      ...github,
+      async fetchRepoFile(file) {
+        // The files read before the first call are the product's own words.
+        if (asked > 0) {
+          reading.resolve();
+          await refused.promise;
+        }
+        return github.fetchRepoFile(file);
+      },
+    };
+    let failsNext = false;
+    authorize.mockImplementation(async () => {
+      if (failsNext) {
+        failsNext = false;
+        refused.resolve();
+        return undefined;
+      }
+      await setTimeout(CHECK_MS);
+      return reader;
+    });
+    fetch.mockImplementation(async (address, init) => {
+      if (address === COUNT_URL) {
+        return makeCount(700);
+      }
+      asked += 1;
+      const { input } = JSON.parse(z.string().parse(init?.body));
+      if (input.startsWith(JOIN_PROMPT)) {
+        return answerJoin();
+      }
+      if (asked === 2) {
+        await reading.promise;
+        failsNext = true;
+      }
+      return makeResponse();
+    });
+
+    await request();
+    await drain();
+
+    expect(asked).toBe(parts + 1);
+    expect(await countCharges()).toBe(parts + 1);
+    expect(await journey.readAnswers()).toHaveLength(1);
   },
   TIMEOUT_MS,
 );

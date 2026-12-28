@@ -283,11 +283,13 @@ function bindAttempt(
     return refused;
   }
   async function checkAccess() {
-    reader = await readAccess(options, request, verifyInstallation);
-    if (!reader) {
+    const opened = await readAccess(options, request, verifyInstallation);
+    if (!opened) {
       return refuse(SendRefusals.DENIED);
     }
-    const live = await reader.fetchPullRequest(prNumber);
+    // Other parts may be reading files, so a failed check leaves them their reader.
+    reader = opened;
+    const live = await opened.fetchPullRequest(prNumber);
     if (!live.ok || live.value.repoId !== repoId) {
       return refuse(SendRefusals.PULL_REQUEST);
     }
