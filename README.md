@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://demo.mergebrief.com">
-    <img src="./docs/media/delta-view.webp" width="100%" alt="Recording of a brief: the overview and the first Change-group with its diff and Risk Surface, then Changes only switches to the Delta Brief, which lists only what changed since the previous brief." />
+    <img src="./docs/media/delta-view.webp" width="100%" alt="Recording of a brief: the high-level explanation, a link from it to the lines of code behind one change and back, the first Change-group with its diff and Risk Surface, then Changes only switches to the Delta Brief, which lists only what changed since the previous brief." />
   </a>
 </p>
 
@@ -28,6 +28,7 @@ It doesn't hunt for bugs, score the PR or approve it. It organizes the review so
 
 ## Overview
 
+- **High-level explanation.** What the pull request changes for the people who use it, in plain words, with links to the code behind each point. It is off on a new instance until an Operator [turns it on](./docs/self-host/spend-cap.md#turn-them-on).
 - **A story, not a file list.** Change-groups in a reading order, foundations first, each with a Category from a fixed vocabulary.
 - **Risk Surface.** Facts per chunk such as `touches-auth` or `no-tests`, each checkable in seconds. Never a verdict.
 - **Delta Brief.** After new pushes, see only what changed since your last review, with the comments each change addresses.

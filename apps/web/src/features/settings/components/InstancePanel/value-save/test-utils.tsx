@@ -17,6 +17,9 @@ import { InstancePanel } from "..";
 
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
+export const REPOS_PATH = "/api/repos";
+const INBOX_PATH = "/api/inbox";
+export const EXPLANATION_PATH = "/api/instance-settings/explanation-policy";
 export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
@@ -44,6 +47,10 @@ export interface SentRequest {
 }
 
 export interface StubSettingsServer {
+  repos?: () => Response | Promise<Response>;
+  /** The Inbox page a read answers; absent answers a 404. */
+  inbox?: object | undefined;
+  explanation?: (request: SentRequest) => Response | Promise<Response>;
   cap: number | "unlimited";
   /** Seconds, or `null` for no wait, as the wire says it. */
   wait: number | null;
@@ -573,6 +580,24 @@ function route(
   request: SentRequest,
 ): Response | Promise<Response> {
   const saving = request.method === "PUT";
+  if (request.path === REPOS_PATH && request.method === "GET") {
+    return (
+      server.repos?.() ??
+      Response.json({
+        repos: [
+          { repoId: "101", fullName: "acme/api" },
+          { repoId: "102", fullName: "acme/billing" },
+          { repoId: "998877665544332211", fullName: "acme/payments" },
+        ],
+      })
+    );
+  }
+  if (request.path === INBOX_PATH && server.inbox) {
+    return Response.json(server.inbox);
+  }
+  if (request.path === EXPLANATION_PATH && server.explanation) {
+    return server.explanation(request);
+  }
   if (request.path === CONFIG_PATH) {
     const hold = server.configHold;
     return hold === undefined
@@ -722,12 +747,21 @@ export type InstanceAddress = Pick<
   "triggerView" | "onTriggerViewChange"
 >;
 
+export interface MountedInstance {
+  /** Shows another sub-tab, as the address would. */
+  readonly showSection: (shown: InstanceSectionId) => void;
+  /** Reads the Connections again, as the list's poll would. */
+  readonly rereadConnections: () => Promise<void>;
+  /** Reads the config again, as a refocused window would. */
+  readonly rereadConfig: () => Promise<void>;
+}
+
 /** Mounts the Instance panel on `section` for an Operator who signed in `signedInMinutesAgo` minutes ago, one by default. */
 export function mountInstance(
   section: InstanceSectionId,
   signedInMinutesAgo = 1,
   address: InstanceAddress = {},
-) {
+): MountedInstance {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -753,16 +787,13 @@ export function mountInstance(
 
   const view = render(buildPanel(section));
   return {
-    /** Shows another sub-tab, as the address would. */
     showSection: (shown: InstanceSectionId) => {
       view.rerender(buildPanel(shown));
     },
-    /** Reads the Connections again, as the list's poll would. */
     rereadConnections: () =>
       queryClient.refetchQueries({
         queryKey: buildConnectionsQueryOptions().queryKey,
       }),
-    /** Reads the config again, as a refocused window would. */
     rereadConfig: () =>
       queryClient.refetchQueries({
         queryKey: buildInstanceConfigQueryOptions().queryKey,

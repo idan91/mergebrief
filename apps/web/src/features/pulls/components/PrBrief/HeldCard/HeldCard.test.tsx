@@ -211,13 +211,27 @@ describe("HeldCard", () => {
     await renderCard();
 
     const group = screen.getByTestId("held-any-group");
-    expect(within(group).getByText("Needs one of these:")).toBeTruthy();
+    expect(within(group).getByText("One of these must change:")).toBeTruthy();
     expect(
       within(group).getByText("CodeRabbit finished without approving"),
     ).toBeTruthy();
     expect(
       within(group).getByText("1284 changed lines, over the 800 maximum"),
     ).toBeTruthy();
+  });
+
+  it("shows both lists of one any group condition as one line", async () => {
+    const group = makeAnyGroup(
+      UnmetFixtures.LABELS,
+      UnmetFixtures.EXCLUDED_LABELS,
+      UnmetFixtures.READY_FOR_REVIEW,
+    );
+    await renderCard({ unmetConditions: [group] });
+
+    const [labels, ...others] = screen.getAllByTestId("held-condition");
+    expect(labels?.textContent).toContain("Needs the label needs-brief");
+    expect(labels?.textContent).toContain("Has the excluded label wip");
+    expect(others).toHaveLength(1);
   });
 
   it("marks each line with its owner in words, seen and spoken", async () => {

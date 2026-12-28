@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FetchedPr } from "../../src/github/types";
+import { countPullRequestSecrets } from "../../src/generation/pull-request-secrets";
 import {
-  countPullRequestSecrets,
   countSecretKinds,
   redactDiffSecrets,
   redactProseSecrets,

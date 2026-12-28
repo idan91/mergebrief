@@ -53,6 +53,7 @@ export interface ReviewFlowState {
   composer: ComposerState;
   dismissTarget: DismissTarget | null;
   evidenceTarget: EvidenceTarget | null;
+  savedListOpen: boolean;
   /**
    * The lines a reader picked to share or comment on, at most one range in
    * one chunk. Separate from the composer anchor: the composer stays out of
@@ -128,6 +129,7 @@ export interface ReviewFlowActions {
   clearLineSelection: () => void;
   setDismissTarget: (target: DismissTarget | null) => void;
   setEvidenceTarget: (target: EvidenceTarget | null) => void;
+  setSavedListOpen: (open: boolean) => void;
   toggleRiskFlag: (flagId: string) => void;
   /**
    * @description Group toggle: every open member selected → deselect all;
@@ -183,6 +185,7 @@ function initialReviewFlowState(briefId: string | undefined): ReviewFlowState {
     composer: { kind: ComposerStateKinds.CLOSED },
     dismissTarget: null,
     evidenceTarget: null,
+    savedListOpen: false,
     lineSelection: null,
     expandedConversations: new Map(),
     reviewComment: "",
@@ -436,6 +439,9 @@ export function createReviewFlowStore(
         },
         setEvidenceTarget(target) {
           set({ evidenceTarget: target });
+        },
+        setSavedListOpen(open) {
+          set({ savedListOpen: open });
         },
         toggleRiskFlag(flagId) {
           set((state) => ({

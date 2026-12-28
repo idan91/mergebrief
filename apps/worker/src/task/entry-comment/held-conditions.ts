@@ -1,4 +1,10 @@
-import { describeUnmetCondition, sortUnmetConditions } from "i18n";
+import {
+  describeAnyGroupMember,
+  describeUnmetCondition,
+  groupByConfiguredCondition,
+  sortUnmetConditions,
+  type UnmetConditionFormat,
+} from "i18n";
 import type { TFunction } from "i18next";
 import {
   UnmetConditionKinds,
@@ -38,18 +44,22 @@ function formatCheckList(t: TFunction, names: readonly string[]): string {
   return t("triggerCondition.moreChecks", { names: shown, count: rest });
 }
 
+function makeEntryFormat(t: TFunction): UnmetConditionFormat {
+  return {
+    t,
+    formatName: formatInlineCode,
+    formatNames: formatCodeList,
+    formatChecks: (names) => formatCheckList(t, names),
+  };
+}
+
 /** A condition's reasons, each naming whose setting it is. */
 function describeConditionWithSetBy(
   t: TFunction,
   condition: UnmetPlainCondition,
 ): string[] {
   const setBy = t(`triggerCondition.setBy.${condition.setBy}`);
-  const reasons = describeUnmetCondition(condition, {
-    t,
-    formatName: formatInlineCode,
-    formatNames: formatCodeList,
-    formatChecks: (names) => formatCheckList(t, names),
-  });
+  const reasons = describeUnmetCondition(condition, makeEntryFormat(t));
   return reasons.map((reason) =>
     t("triggerCondition.condition", { reason, setBy }),
   );
@@ -71,9 +81,10 @@ export function formatHeldConditionLines(
         (line) => `- ${line}`,
       );
     }
-    const members = condition.conditions.flatMap((member) =>
-      describeConditionWithSetBy(t, member).map((line) => `  - ${line}`),
-    );
+    const format = makeEntryFormat(t);
+    const members = groupByConfiguredCondition(condition.conditions)
+      .flatMap((member) => describeAnyGroupMember(member, format))
+      .map((line) => `  - ${line}`);
     return [`- ${t("triggerCondition.anyGroup")}`, ...members];
   });
   if (unmetConditionsPartial) {
