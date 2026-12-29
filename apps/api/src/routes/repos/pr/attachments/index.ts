@@ -33,6 +33,7 @@ import {
 } from "brief-core/media-address";
 import type { Context, Handler } from "hono";
 import { HttpStatuses } from "types/http";
+import type { Result } from "types/utils";
 import { bindGrantedPullRequestGitHub } from "../../../../access/reviewer-binding";
 import type { AuthzEnv } from "../../../../access/types";
 import {
@@ -165,8 +166,21 @@ interface ThumbnailRequest {
   readonly bytes: BytesReadOptions;
   /** Ends the resize's time limit, so an original answered instead streams at the reader's pace. */
   readonly liftDeadline: () => void;
-  /** Where every viewer's copy of a pasted asset is kept; undefined for a file, whose address may come to name other bytes. */
-  readonly sharedKey: string | undefined;
+  /** Undefined for a committed file, whose address may come to name other bytes. */
+  readonly sharing: ThumbnailSharing | undefined;
+}
+
+/** How a pasted asset's copy is shared between its viewers. */
+interface ThumbnailSharing {
+  readonly key: string;
+  /** Ends when this viewer leaves or the thumbnail's deadline passes. */
+  readonly signal: AbortSignal;
+}
+
+/** The original as read on the viewer's own access, and another read of it there; undefined when GitHub refused or failed. */
+interface ThumbnailSource {
+  readonly original: AttachmentBytes;
+  readonly readAgain: () => Promise<AttachmentBytes | undefined>;
 }
 
 /** A bare id is a GitHub asset; `<id>.<ext>` is a file on the attachments branch. */
@@ -267,20 +281,28 @@ function readThumbnailRequest(
   }, THUMBNAIL_DEADLINE_MS);
   timer.unref();
 
-  const sharedKey =
+  const signal = AbortSignal.any([c.req.raw.signal, deadline.signal]);
+  const sharing =
     pastedAssetId === undefined
       ? undefined
-      : buildResizedImageKey(c.get("repoAccess").repoId, pastedAssetId, form);
+      : {
+          key: buildResizedImageKey(
+            c.get("repoAccess").repoId,
+            pastedAssetId,
+            form,
+          ),
+          signal,
+        };
   // Other viewers may be waiting on a shared resize, so its reader leaving does not end it.
-  const signal =
-    sharedKey === undefined
-      ? AbortSignal.any([c.req.raw.signal, deadline.signal])
-      : deadline.signal;
-  const bytes = { ...media, signal, rangeRequested: false };
+  const bytes = {
+    ...media,
+    signal: sharing === undefined ? signal : deadline.signal,
+    rangeRequested: false,
+  };
   return {
     form,
     bytes,
-    sharedKey,
+    sharing,
     liftDeadline: () => {
       clearTimeout(timer);
     },
@@ -318,21 +340,26 @@ function answerResized(
 /** The asked form as WebP, or the original where a preview would not help, under the same sandboxed no-store headers. */
 async function answerThumbnail(
   c: Context<AuthzEnv>,
-  source: AttachmentBytes,
+  source: ThumbnailSource,
   thumbnail: ThumbnailRequest,
   budget: MediaStreamBudget,
 ): Promise<Response> {
   const { form, bytes, liftDeadline } = thumbnail;
-  const isResizable = findThumbnailRefusal(budget, source) === undefined;
-  const sharedKey = isResizable ? thumbnail.sharedKey : undefined;
-  if (sharedKey !== undefined) {
-    const kept = await takeKeptImage(budget.resizedImages, sharedKey, source);
+  const isResizable =
+    findThumbnailRefusal(budget, source.original) === undefined;
+  const sharing = isResizable ? thumbnail.sharing : undefined;
+  if (sharing !== undefined) {
+    const kept = await takeKeptImage(
+      budget.resizedImages,
+      sharing.key,
+      source.original,
+    );
     if (kept !== undefined) {
       return answerResized(c, kept);
     }
   }
 
-  const planned = await planThumbnail(budget, source, form);
+  const planned = await planThumbnail(budget, source.original, form);
   if (!planned.ok) {
     throwThumbnailFailure(planned.error);
   }
@@ -345,21 +372,25 @@ async function answerThumbnail(
     return answerThumbnailHead(c, original, budget);
   }
 
-  const resize = () =>
-    renderThumbnail(budget, original, { form, signal: bytes.signal });
-  const rendered =
-    sharedKey === undefined
-      ? await resize()
+  const resize = (whole: AttachmentBytes) =>
+    renderThumbnail(budget, whole, { form, signal: bytes.signal });
+  const { resized: rendered, original: held } =
+    sharing === undefined
+      ? { resized: await resize(original), original }
       : await resizeOnce(
           budget.resizedImages,
-          { key: sharedKey, form, original },
+          { ...sharing, form, original, readAgain: source.readAgain },
           resize,
         );
   const isBusy =
     !rendered.ok && rendered.error.kind === ThumbnailFailureKinds.BUSY;
   if (isBusy && isPreviewForm(form)) {
+    const whole = held ?? (await source.readAgain());
+    if (whole === undefined) {
+      throwThumbnailFailure({ kind: ThumbnailFailureKinds.UNREADABLE });
+    }
     liftDeadline();
-    return answerWholeFile(c, original, budget);
+    return answerWholeFile(c, whole, budget);
   }
   if (!rendered.ok) {
     const log = c.get("logger");
@@ -526,6 +557,19 @@ function answerReadFailure(
   throwReadAttachmentFailure(failure);
 }
 
+function buildThumbnailSource(
+  original: AttachmentBytes,
+  readOriginal: () => Promise<Result<AttachmentBytes, ReadAttachmentFailure>>,
+): ThumbnailSource {
+  return {
+    original,
+    async readAgain() {
+      const read = await readOriginal();
+      return read.ok ? read.value : undefined;
+    },
+  };
+}
+
 /** The shared streams held to the file limit in effect for this request. */
 async function readRequestBudget(
   readLimits: ReadAttachmentLimits,
@@ -562,18 +606,21 @@ function createReadAttachmentHandler(
     const github = await bindGrantedPullRequestGitHub(deps, repoAccess, log);
     // Before the upstream read, so no open body waits on the settings.
     const budget = await readRequestBudget(deps.readAttachmentLimits, streams);
-    const read = await readAttachment(
-      { sources, fetch: globalThis.fetch },
-      { ...repoAccess, github },
-      { prNumber: prNumber.data, target, bytes },
-    );
+    const readOriginal = () =>
+      readAttachment(
+        { sources, fetch: globalThis.fetch },
+        { ...repoAccess, github },
+        { prNumber: prNumber.data, target, bytes },
+      );
+    const read = await readOriginal();
     if (!read.ok) {
       return answerReadFailure(c, read.error);
     }
 
     log.debug("attachment proxied", { assetId: readTargetAssetId(target) });
     if (thumbnail !== undefined) {
-      return answerThumbnail(c, read.value, thumbnail, budget);
+      const source = buildThumbnailSource(read.value, readOriginal);
+      return answerThumbnail(c, source, thumbnail, budget);
     }
     return answerAttachmentBytes(c, read.value, { request, budget });
   };
@@ -623,16 +670,18 @@ function createReadCommittedFileHandler(
 
     const bytes = thumbnail?.bytes ?? request.bytes;
     const budget = await readRequestBudget(readLimits, streams);
-    const read = await readCommittedFile(
-      { store, fetch: globalThis.fetch },
-      repoAccess,
-      { pathSegments: source.pathSegments, bytes },
-    );
+    const readOriginal = () =>
+      readCommittedFile({ store, fetch: globalThis.fetch }, repoAccess, {
+        pathSegments: source.pathSegments,
+        bytes,
+      });
+    const read = await readOriginal();
     if (!read.ok) {
       return answerReadFailure(c, read.error);
     }
     if (thumbnail !== undefined) {
-      return answerThumbnail(c, read.value, thumbnail, budget);
+      const thumbnailSource = buildThumbnailSource(read.value, readOriginal);
+      return answerThumbnail(c, thumbnailSource, thumbnail, budget);
     }
     return answerAttachmentBytes(c, read.value, { request, budget });
   };

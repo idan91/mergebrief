@@ -466,7 +466,13 @@ export interface ResizedImagesLimits {
 /** Resized images and the resizes now running, both by repository, asset and form. Answered only to a viewer whose own read of the original succeeded. */
 export interface ResizedImages {
   readonly cache: TtlCache<Uint8Array<ArrayBuffer>>;
-  readonly inFlight: Map<string, Promise<ThumbnailResult>>;
+  readonly inFlight: Map<string, RunningResize>;
+}
+
+/** A resize other requests may wait on. */
+export interface RunningResize {
+  /** Undefined when the outcome says nothing about the image, so each waiting viewer makes their own. */
+  readonly result: Promise<ThumbnailResult | undefined>;
 }
 
 /** One running resize's place in the per-process count; releasing twice frees it once. */

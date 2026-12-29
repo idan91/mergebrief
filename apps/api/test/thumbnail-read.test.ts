@@ -55,6 +55,8 @@ const DOWNLOAD_URL =
   "https://raw.githubusercontent.com/octo/hello/main/docs/after.png?token=RAWTOKEN";
 const THUMBNAIL_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
 const WEBP_TAG = "WEBP";
+/** Past the head a preview is judged on, so its request goes on to the resize. */
+const PEEKED_BYTES = 100 * 1024;
 /** A PNG signature and the start of its header: past the 12 bytes the read sniffs. */
 const PNG_HEAD = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48,
@@ -75,13 +77,17 @@ type UpstreamAnswer = (url: URL, signal?: AbortSignal | null) => Response;
 interface OpenUpstream {
   readonly answer: UpstreamAnswer;
   finish(rest: Uint8Array): void;
+  /** GitHub drops the connection mid-body. */
+  breakOff(): void;
   isCancelled(): boolean;
+  isOpen(): boolean;
 }
 
 /** An image whose body stays open after `head`; ending the request that fetched it fails the body, as fetch does. */
 function openUpstream(head: Uint8Array): OpenUpstream {
   let cancelled = false;
   let failed = false;
+  let finished = false;
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   const body = new ReadableStream<Uint8Array>({
     start(started) {
@@ -104,10 +110,16 @@ function openUpstream(head: Uint8Array): OpenUpstream {
       if (failed) {
         return;
       }
+      finished = true;
       controller?.enqueue(rest);
       controller?.close();
     },
+    breakOff: () => {
+      failed = true;
+      controller?.error(new Error("upstream dropped the connection"));
+    },
     isCancelled: () => cancelled,
+    isOpen: () => !cancelled && !failed && !finished,
   };
 }
 
@@ -659,6 +671,70 @@ describe("thumbnail reads", () => {
       expect((await readThumbnail(response)).format).toBe(WEBP_TAG);
       expect(calls).toHaveLength(2);
     });
+
+    it("answers a waiting viewer when the first viewer's download breaks", async () => {
+      const png = await makePng(1600, 800);
+      const breaking = openUpstream(png.subarray(0, 100));
+      const waiting = openUpstream(PNG_HEAD);
+      const answers = [breaking.answer, waiting.answer];
+      const calls = stubUpstream(fake, (url, signal) => {
+        const answer = answers.shift() ?? answerBytes(png, "image/png");
+        return answer(url, signal);
+      });
+      arrangeRenderedSources([SIGNED_URL]);
+      const app = makeApp();
+      const other = await seedSignIn(harness.handle, kp);
+
+      const first = readAs(app, stripPath, cookie);
+      await vi.waitFor(() => {
+        expect(calls).toHaveLength(1);
+      });
+      const second = readAs(app, stripPath, other.cookie);
+      await vi.waitFor(() => {
+        expect(waiting.isCancelled()).toBe(true);
+      });
+      breaking.breakOff();
+      const [failed, answered] = await Promise.all([first, second]);
+
+      expect(failed.status).toBe(502);
+      expect(answered.status).toBe(200);
+      expect((await readThumbnail(answered)).format).toBe(WEBP_TAG);
+      expect(calls).toHaveLength(3);
+    });
+
+    it.each(["strip", "summary", "inline"])(
+      "holds one download open however many %s requests wait",
+      async (form) => {
+        const photo = await makePhoto(2880, 1800);
+        const downloads = Array.from({ length: 6 }, () =>
+          openUpstream(photo.subarray(0, PEEKED_BYTES)),
+        );
+        const answers = downloads.map(({ answer }) => answer);
+        const calls = stubUpstream(fake, (url, signal) => {
+          const answer = answers.shift() ?? answerBytes(photo, "image/png");
+          return answer(url, signal);
+        });
+        arrangeRenderedSources([SIGNED_URL]);
+        const app = makeApp();
+        const path = stripPath.replace("strip", form);
+
+        const requests = downloads.map(() => readAs(app, path, cookie));
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(downloads.length);
+          const open = downloads.filter((download) => download.isOpen());
+          expect(open).toHaveLength(1);
+        });
+        for (const download of downloads.filter(({ isOpen }) => isOpen())) {
+          download.finish(photo.subarray(PEEKED_BYTES));
+        }
+        const responses = await Promise.all(requests);
+
+        const types = responses.map(({ headers }) =>
+          headers.get("content-type"),
+        );
+        expect(types).toEqual(downloads.map(() => "image/webp"));
+      },
+    );
 
     it("reads upstream again for the other form", async () => {
       const { app, calls } = await warmApp();
