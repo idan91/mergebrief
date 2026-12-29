@@ -96,3 +96,10 @@ export interface TokenFormat {
 }
 
 export interface TokenLineFormat extends TokenFormat, LineFormat {}
+
+/** How the end of a token is found where a removed hidden char joined it to a word. */
+export interface TokenRunPatterns {
+  readonly whole: RegExp;
+  /** The longest run of the format that ends right before one more token char, which `whole` refuses. */
+  readonly runOn: RegExp;
+}

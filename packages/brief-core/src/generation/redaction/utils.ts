@@ -3,6 +3,7 @@ import type {
   LineMatch,
   TokenFormat,
   TokenLineFormat,
+  TokenRunPatterns,
 } from "./types";
 
 const JWT_SEGMENT_COUNT = 3;
@@ -40,14 +41,31 @@ export function isJwt(match: string): boolean {
 /** Escapes whose last char is a token char: `\n`, `%22`, `\u0022`, `\x22`. */
 export const ESCAPE_BEFORE_TOKEN = String.raw`\\[nrt]|%[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\x[0-9A-Fa-f]{2}`;
 
-/** A token starts where no token char precedes it, or right after an escape. */
+/** Where no token char precedes the token, or right after an escape. */
+function buildTokenStart(tokenChars: string): string {
+  return String.raw`(?<=^|[^${tokenChars}]|${ESCAPE_BEFORE_TOKEN})`;
+}
+
 export function buildTokenLineFormat(format: TokenFormat): TokenLineFormat {
   const { prefix, tail, tokenChars } = format;
   return {
     ...format,
-    lead: String.raw`(?<=^|[^${tokenChars}]|${ESCAPE_BEFORE_TOKEN})`,
+    lead: buildTokenStart(tokenChars),
     required: prefix,
     rest: `(?:${tail})(?![${tokenChars}])`,
+  };
+}
+
+export function buildTokenRunPatterns(format: TokenFormat): TokenRunPatterns {
+  const { prefix, tail, tokenChars } = format;
+  const start = buildTokenStart(tokenChars);
+  const body = `(?:${prefix})(?:${tail})`;
+  return {
+    whole: new RegExp(`${start}${body}(?![${tokenChars}])`, "g"),
+    runOn: new RegExp(
+      String.raw`${start}(?=(?<run>${body}))\k<run>(?=[${tokenChars}])`,
+      "g",
+    ),
   };
 }
 

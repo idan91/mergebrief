@@ -4,8 +4,14 @@ import {
   type SecretKind,
   type TokenFormat,
   type TokenLineFormat,
+  type TokenRunPatterns,
 } from "./types";
-import { buildTokenLineFormat, ESCAPE_BEFORE_TOKEN, isJwt } from "./utils";
+import {
+  buildTokenLineFormat,
+  buildTokenRunPatterns,
+  ESCAPE_BEFORE_TOKEN,
+  isJwt,
+} from "./utils";
 
 const KEY_LABEL = String.raw`(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|PGP) )?PRIVATE KEY(?: BLOCK)?-----`;
 
@@ -60,9 +66,13 @@ export const URL_PASSWORD: LineFormat = {
 export const TOKEN_PREFIX =
   /gh[pousr]_|github_pat_|gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-|xox[abcdeprs]-|xapp-|[rs]k_live_|npm_|sk-|AKIA|ASIA|AIza|eyJ/y;
 
-/** The end of each format below whose length is fixed; a longer format takes the glued word in. */
-export const FIXED_TOKEN_END =
-  /(?<=npm_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{48}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{35})/y;
+/** The same starts anywhere in a line: without one, no format below can match. */
+export const ANY_TOKEN_PREFIX = new RegExp(TOKEN_PREFIX.source);
+
+/** What no format below holds: two prefixes without it between them can sit in one token, as in a JWT. */
+export const CHAR_OUTSIDE_TOKENS = /[^A-Za-z0-9_.-]/;
+
+export const JWT_SEGMENT_START = ".eyJ";
 
 /** A URL password git cut at the end of a hunk header, before its `@`; an all-digit run is a port. */
 export const TRUNCATED_URL_PASSWORD = new RegExp(
@@ -195,10 +205,11 @@ export const LONG_ALPHANUMERIC_RUN = /[A-Za-z0-9]{16,}/;
 /**
  * Git cuts a hunk header's function context at 80 bytes, which can end a
  * token short of its pattern's length: a known prefix running to the end of
- * the header is redacted whatever its length.
+ * the header is redacted whatever its length. After a `-` or `_`, only the
+ * formats whose full-length pattern starts there too, in their own alphabet.
  */
 export const TRUNCATED_HEADER_TOKEN = new RegExp(
-  String.raw`(?<=^|[^A-Za-z0-9_-]|${ESCAPE_BEFORE_TOKEN})(?:(?:gh[pousr]_|github_pat_|npm_|AIza|gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-|xox[a-z]-|xapp-|[rs]k_live_|sk-)[A-Za-z0-9_-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{8,}|eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2})$`,
+  String.raw`(?:(?<=^|[^A-Za-z0-9_-]|${ESCAPE_BEFORE_TOKEN})(?:(?:gh[pousr]_|github_pat_|npm_|AIza|gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-|xox[a-z]-|xapp-|[rs]k_live_|sk-)[A-Za-z0-9_-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{8,}|eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2})|(?<=-)(?:(?:gh[pousr]_|npm_|[rs]k_live_)[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,})|(?<=[_-])(?:AKIA|ASIA)[A-Z0-9]{8,})$`,
 );
 
 export const TRUNCATED_TOKEN_KINDS: readonly (readonly [RegExp, SecretKind])[] =
@@ -292,3 +303,6 @@ const TOKEN_FORMATS: readonly TokenFormat[] = [
 
 export const TOKEN_LINE_FORMATS: readonly TokenLineFormat[] =
   TOKEN_FORMATS.map(buildTokenLineFormat);
+
+export const TOKEN_RUN_PATTERNS: readonly TokenRunPatterns[] =
+  TOKEN_FORMATS.map(buildTokenRunPatterns);
