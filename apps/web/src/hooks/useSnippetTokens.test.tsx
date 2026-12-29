@@ -7,6 +7,7 @@ import { DiffLineKinds } from "types/diff-lines";
 import {
   ChunkTokenStatuses,
   GrammarNames,
+  TokenFailureReasons,
   TokenizeModes,
   type ChunkTokensResult,
   type DiffLine,
@@ -105,7 +106,7 @@ describe("useSnippetTokens pending ceiling", () => {
       await Promise.resolve();
     });
 
-    expect(readState()).toBe(ChunkTokenStatuses.PLAIN);
+    expect(readState()).toBe(ChunkTokenStatuses.ON_THE_WAY);
     vi.useRealTimers();
   });
 
@@ -179,10 +180,22 @@ describe("useSnippetTokens before the worker's first answer", () => {
     });
   });
 
-  it("shows the rows plain from the first render", () => {
+  it("says colours are on the way from the first render", () => {
     render(makeSnippet("snippet-1"));
 
-    expect(new Set(states)).toEqual(new Set([ChunkTokenStatuses.PLAIN]));
+    expect(new Set(states)).toEqual(new Set([ChunkTokenStatuses.ON_THE_WAY]));
+  });
+
+  it("stops waiting once the worker refuses the rows", async () => {
+    settleWith({
+      status: ChunkTokenStatuses.FAILED,
+      reason: TokenFailureReasons.TOKENIZE,
+    });
+    render(makeSnippet("snippet-1"));
+
+    await vi.waitFor(() => {
+      expect(states.at(-1)).toBe(ChunkTokenStatuses.PLAIN);
+    });
   });
 
   it("never hides rows already shown once another chunk is answered", () => {

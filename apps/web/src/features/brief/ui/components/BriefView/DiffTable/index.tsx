@@ -46,7 +46,7 @@ export function DiffTable(props: DiffTableProps) {
     conversationComposer,
     reviewCommentLabel,
     tokensByRow,
-    tokensPending = false,
+    tokenStatus,
     fileThreads = NO_HIDDEN_THREADS,
     lineOwners,
     jumpToLine,
@@ -352,7 +352,7 @@ export function DiffTable(props: DiffTableProps) {
             pairs={model.pairs}
             tokensByRow={tokensByRow}
             emphasisByRow={model.emphasisByRow}
-            tokensPending={tokensPending}
+            tokenStatus={tokenStatus}
             anchorAttributes={COMMENT_ANCHOR_ATTRIBUTES}
             lineNumberAttributes={SELECT_ANCHOR_ATTRIBUTES}
             codeTrailer={buildCodeTrailer}

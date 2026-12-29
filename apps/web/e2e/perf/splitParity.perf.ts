@@ -2,7 +2,7 @@
 // every row on the 22px grid. The unified numbers live in tokenParity.
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoBrief } from "../support/page";
+import { gotoBrief, waitForColours } from "../support/page";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 
@@ -24,7 +24,7 @@ async function openLeadingCards(page: Page): Promise<void> {
     }
   }
 
-  await expect(page.locator('tbody[data-tokens="pending"]')).toHaveCount(0, {
+  await waitForColours(page, {
     timeout: PENDING_TIMEOUT_MS,
   });
 }

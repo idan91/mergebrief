@@ -15,6 +15,7 @@ import {
   buildCodeIndentStyle,
   buildDiffRowKey,
   buildDiffRowKeys,
+  getTokensMark,
   isFullWidthDiffRow,
 } from "./utils";
 import styles from "./DiffRows.module.scss";
@@ -31,7 +32,7 @@ export function DiffRows({
   pairs,
   tokensByRow,
   emphasisByRow,
-  tokensPending = false,
+  tokenStatus,
   gutterCell,
   seamCell,
   codeTrailer,
@@ -65,7 +66,7 @@ export function DiffRows({
         rows={rows}
         tokensByRow={tokensByRow}
         emphasisByRow={emphasisByRow}
-        tokensPending={tokensPending}
+        tokenStatus={tokenStatus}
         underRow={underRow}
         fullRow={fullRow}
         beforeRow={beforeRow}
@@ -77,10 +78,7 @@ export function DiffRows({
   const keys = buildDiffRowKeys(rows);
 
   return (
-    <tbody
-      data-tokens={tokensPending ? "pending" : undefined}
-      ref={lineStopsRef}
-    >
+    <tbody data-tokens={getTokensMark(tokenStatus)} ref={lineStopsRef}>
       {rows.map((row, index) => {
         const key = keys[index] ?? buildDiffRowKey(row, index);
         if (isFullWidthDiffRow(row)) {

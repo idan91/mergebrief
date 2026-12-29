@@ -5,13 +5,17 @@ import {
   type RefCallback,
 } from "react";
 
-import { type DiffLine, type RowTokenMap } from "@web/utils/diffTokens/types";
+import {
+  type ChunkTokenStatus,
+  type DiffLine,
+  type RowTokenMap,
+} from "@web/utils/diffTokens/types";
 import { OFF_TAB_ORDER, SPLIT_ARROW_STOPS, SPLIT_TAB_STOPS } from "../consts";
 import { DiffCodeText } from "../DiffCodeText";
 import { DIFF_LINE_SIGNS } from "@web/utils/diffTokens/consts";
 import { findRowStop, readLineStopColumn } from "../line-stops";
 import { pairSplitRows } from "../pairSplitRows";
-import { buildCodeIndentStyle } from "../utils";
+import { buildCodeIndentStyle, getTokensMark } from "../utils";
 import {
   type DiffEdgeRowSlot,
   type DiffFullRowSlot,
@@ -39,7 +43,7 @@ export interface SplitRowsProps {
   pairs?: SplitRow[] | undefined;
   tokensByRow?: RowTokenMap | undefined;
   emphasisByRow?: EmphasisByRow | undefined;
-  tokensPending?: boolean | undefined;
+  tokenStatus?: ChunkTokenStatus | undefined;
   gutterCell?: DiffRowSlot | undefined;
   seamCell?: DiffRowSlot | undefined;
   codeTrailer?: DiffRowSlot | undefined;
@@ -73,7 +77,7 @@ export function SplitRows({
   pairs: givenPairs,
   tokensByRow,
   emphasisByRow,
-  tokensPending = false,
+  tokenStatus,
   gutterCell,
   seamCell,
   codeTrailer,
@@ -96,7 +100,7 @@ export function SplitRows({
 
   return (
     <tbody
-      data-tokens={tokensPending ? "pending" : undefined}
+      data-tokens={getTokensMark(tokenStatus)}
       data-view="split"
       ref={bodyRef}
     >

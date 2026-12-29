@@ -90,7 +90,7 @@ export function FileDiff({ file, colour, view }: FileDiffProps) {
           pairs={pairs}
           rows={file.rows}
           tokensByRow={tokensByRow}
-          tokensPending={tokensPending}
+          tokenStatus={tokens.status}
           view={resolvedView}
         />
       </table>

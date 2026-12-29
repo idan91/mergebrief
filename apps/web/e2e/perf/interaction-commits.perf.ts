@@ -3,7 +3,7 @@
 //   drag-select-*: a line-selection drag down one diff table
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoBrief } from "../support/page";
+import { gotoBrief, waitForColours } from "../support/page";
 import {
   installCommitHook,
   reportCommitStats,
@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
 test("render work during a line-selection drag", async ({ page }) => {
   await gotoBrief(page, PERF_ROUTE_REV1, { timeout: GOTO_TIMEOUT_MS });
   const points = await readDragPoints(page);
-  await expect(page.locator('tbody[data-tokens="pending"]')).toHaveCount(0, {
+  await waitForColours(page, {
     timeout: PENDING_TIMEOUT_MS,
   });
   const [start, ...rest] = points;

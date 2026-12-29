@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { compile } from "sass";
 import { describe, expect, it, vi } from "vitest";
 import { SYNTAX_PALETTE } from "@web/utils/diffTokens/palette";
-import type { DiffLine } from "@web/utils/diffTokens/types";
+import { ChunkTokenStatuses, type DiffLine } from "@web/utils/diffTokens/types";
 import { DiffRows } from ".";
 import { LINE_STEPPING_STATE } from "./consts";
 import { REVEAL_FRAME_BUDGET } from "./line-stops";
@@ -483,15 +483,18 @@ describe("DiffRows", () => {
     expect(plain).toHaveLength(0);
   });
 
-  it("marks the body pending while tokens are on their way", () => {
-    const view = renderRows({ tokensPending: true });
+  it.each([
+    [ChunkTokenStatuses.PENDING, "pending"],
+    [ChunkTokenStatuses.ON_THE_WAY, "on-the-way"],
+    [ChunkTokenStatuses.READY, undefined],
+    [ChunkTokenStatuses.PLAIN, undefined],
+    [undefined, undefined],
+  ])("marks a body whose tokens are %s as %s", (tokenStatus, mark) => {
+    for (const view of [DiffViews.UNIFIED, DiffViews.SPLIT]) {
+      const { container } = renderRows({ tokenStatus, view });
 
-    expect(view.container.querySelector("tbody")?.dataset["tokens"]).toBe(
-      "pending",
-    );
-    expect(
-      renderRows().container.querySelector("tbody")?.dataset["tokens"],
-    ).toBe(undefined);
+      expect(container.querySelector("tbody")?.dataset["tokens"]).toBe(mark);
+    }
   });
 
   it.each([

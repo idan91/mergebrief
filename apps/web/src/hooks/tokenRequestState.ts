@@ -53,6 +53,9 @@ interface RequestRetry {
 const GRAMMAR_LOAD_RETRIES = 1;
 const GRAMMAR_LOAD_RETRY_MS = 300;
 const PENDING_STATE: ChunkTokensState = { status: ChunkTokenStatuses.PENDING };
+const ON_THE_WAY_STATE: ChunkTokensState = {
+  status: ChunkTokenStatuses.ON_THE_WAY,
+};
 const PLAIN_STATE: ChunkTokensState = { status: ChunkTokenStatuses.PLAIN };
 const NO_RETRY: RequestRetry = { requestKey: undefined, attempt: 0 };
 const NOTHING_SETTLED: SettledTokens = {
@@ -151,7 +154,7 @@ export function useTokenRequestState(
     return settled.state;
   }
 
-  return hold.hidden ? PENDING_STATE : PLAIN_STATE;
+  return hold.hidden ? PENDING_STATE : ON_THE_WAY_STATE;
 }
 
 // Decided once per request: rows already shown plain never blank when another

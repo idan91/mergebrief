@@ -103,7 +103,7 @@ export function GuestDiff({
           context: "inline",
         })}
         tokensByRow={tokensByRow}
-        tokensPending={tokens.status === ChunkTokenStatuses.PENDING}
+        tokenStatus={tokens.status}
       />
     </div>
   );

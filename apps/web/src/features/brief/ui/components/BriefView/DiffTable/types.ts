@@ -11,7 +11,11 @@ import type {
   AddressedReviewComment,
   BriefChunk,
 } from "../../../../model/types";
-import type { DiffLine, RowTokenMap } from "@web/utils/diffTokens/types";
+import type {
+  ChunkTokenStatus,
+  DiffLine,
+  RowTokenMap,
+} from "@web/utils/diffTokens/types";
 import type { ValueOf, DiffSide } from "types";
 import type { DiffView, SplitSide } from "@web/components/DiffRows/types";
 import type { ExpandedRows } from "../../../../model/expansion/useExpandedRows";
@@ -42,7 +46,7 @@ export interface DiffTableProps {
   reviewCommentLabel: string;
   /** Syntax tokens keyed by row index; absent renders every row plain. */
   tokensByRow?: RowTokenMap | undefined;
-  tokensPending?: boolean;
+  tokenStatus?: ChunkTokenStatus | undefined;
   /** Paired sides per hunk; the caller resolves the width floor. */
   view?: DiffView;
   /** The chunk's rows with expanded context spliced in; absent renders `chunk.diff`. */
