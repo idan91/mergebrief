@@ -104,6 +104,7 @@ import { sliceStream } from "./logic/slice-stream";
 import { sniffImageMediaType } from "./logic/sniff-image";
 import { createStreamPermits } from "./logic/stream-permits";
 import { reserveUpload } from "./logic/upload-quota";
+import { createViewerDownload } from "./logic/viewer-download";
 import {
   throwMediaReplyRefusal,
   throwReadAttachmentFailure,
@@ -134,6 +135,7 @@ import {
   type StreamWindow,
   type UploadQuota,
   type UploadWindow,
+  type ViewerDownload,
   type WantedRange,
 } from "./types";
 import { uploadAttachment } from "./upload-attachment";
@@ -175,6 +177,7 @@ interface ThumbnailSharing {
   readonly key: string;
   /** Ends when this viewer leaves or the thumbnail's deadline passes. */
   readonly signal: AbortSignal;
+  readonly download: ViewerDownload;
 }
 
 /** The original as read on the viewer's own access, and another read of it there; undefined when GitHub refused or failed. */
@@ -281,7 +284,8 @@ function readThumbnailRequest(
   }, THUMBNAIL_DEADLINE_MS);
   timer.unref();
 
-  const signal = AbortSignal.any([c.req.raw.signal, deadline.signal]);
+  const client = c.req.raw.signal;
+  const signal = AbortSignal.any([client, deadline.signal]);
   const sharing =
     pastedAssetId === undefined
       ? undefined
@@ -292,11 +296,11 @@ function readThumbnailRequest(
             form,
           ),
           signal,
+          download: createViewerDownload(client, deadline.signal),
         };
-  // Other viewers may be waiting on a shared resize, so its reader leaving does not end it.
   const bytes = {
     ...media,
-    signal: sharing === undefined ? signal : deadline.signal,
+    signal: sharing?.download.signal ?? signal,
     rangeRequested: false,
   };
   return {

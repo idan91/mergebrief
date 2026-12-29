@@ -9,6 +9,7 @@ import {
   type ResizedImagesLimits,
   type RunningResize,
   type ThumbnailResult,
+  type ViewerDownload,
 } from "../types";
 import { isPreviewForm } from "./resize-image";
 
@@ -30,6 +31,8 @@ export interface SharedResize {
   readonly readAgain: () => Promise<AttachmentBytes | undefined>;
   /** Ends when this viewer leaves or runs out of time. */
   readonly signal: AbortSignal;
+  /** What `original` and `readAgain` download under. */
+  readonly download: ViewerDownload;
 }
 
 /** One viewer's answer, and the original it was made from; undefined when another viewer's resize answered. */
@@ -129,9 +132,9 @@ function startResize(
   held: AttachmentBytes | undefined,
   resize: ResizeOriginal,
 ): Promise<ViewerResize> {
-  const { key } = request;
+  const { key, download } = request;
   const making = makeOwnResize(request, held, resize);
-  const running = { result: shareResult(images, request, making) };
+  const running = { download, result: shareResult(images, request, making) };
   images.inFlight.set(key, running);
   void running.result.finally(() => {
     if (images.inFlight.get(key) === running) {
@@ -152,11 +155,13 @@ async function waitForResult(
   };
   const timer = setTimeout(giveUp, SHARED_RESIZE_WAIT_MS);
   signal.addEventListener("abort", giveUp, { once: true });
+  const letGo = running.download.hold();
   try {
     return await Promise.race([running.result, gaveUp.promise]);
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", giveUp);
+    letGo();
   }
 }
 

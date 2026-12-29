@@ -703,6 +703,28 @@ describe("thumbnail reads", () => {
     });
 
     it.each(["strip", "summary", "inline"])(
+      "ends the download of a %s request that ends",
+      async (form) => {
+        const photo = await makePhoto(2880, 1800);
+        const download = openUpstream(photo.subarray(0, PEEKED_BYTES));
+        const calls = stubUpstream(fake, download.answer);
+        arrangeRenderedSources([SIGNED_URL]);
+        const leaving = new AbortController();
+        const { signal } = leaving;
+        const path = stripPath.replace("strip", form);
+
+        const request = readAs(makeApp(), path, cookie, { signal });
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(1);
+        });
+        leaving.abort();
+        await request;
+
+        expect(download.isOpen()).toBe(false);
+      },
+    );
+
+    it.each(["strip", "summary", "inline"])(
       "holds one download open however many %s requests wait",
       async (form) => {
         const photo = await makePhoto(2880, 1800);

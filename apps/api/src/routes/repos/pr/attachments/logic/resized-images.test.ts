@@ -19,6 +19,7 @@ import {
   type SharedResize,
   type ViewerResize,
 } from "./resized-images";
+import { createViewerDownload } from "./viewer-download";
 
 const KEY = "1:asset:strip";
 const LIMITS = { maxEntries: 100, maxBytes: 1000 };
@@ -54,6 +55,7 @@ interface TrackedViewer {
   /** What `readAgain` answers. */
   readonly again: TrackedOriginal;
   readonly readAgain: ReturnType<typeof vi.fn>;
+  leave(): void;
 }
 
 function makeViewer(
@@ -65,13 +67,18 @@ function makeViewer(
   const readAgain = vi.fn(
     async (): Promise<AttachmentBytes | undefined> => again.original,
   );
-  const { signal } = new AbortController();
+  const client = new AbortController();
+  const { signal } = client;
+  const download = createViewerDownload(signal, new AbortController().signal);
   const { original } = first;
   return {
-    request: { key, form, original, readAgain, signal },
+    request: { key, form, original, readAgain, signal, download },
     first,
     again,
     readAgain,
+    leave: () => {
+      client.abort();
+    },
   };
 }
 
@@ -238,6 +245,33 @@ describe("resizeOnce", () => {
     ]);
     expect(resize).toHaveBeenCalledTimes(2);
     expect(images.inFlight.size).toBe(0);
+  });
+
+  it("ends the download once its viewer and the last waiting one left", async () => {
+    const images = createResizedImages(LIMITS);
+    const [leader, waiting] = [makeViewer(), makeViewer()];
+    const { signal } = leader.request.download;
+    const resize = vi.fn(
+      () =>
+        new Promise<ThumbnailResult>((resolve) => {
+          signal.addEventListener("abort", () => {
+            resolve(UNREADABLE);
+          });
+        }),
+    );
+
+    const leading = resizeOnce(images, leader.request, resize);
+    const second = resizeOnce(images, waiting.request, resize);
+    leader.leave();
+    const isEndedWhileWaitedOn = signal.aborted;
+    waiting.leave();
+    const answers = await Promise.all([leading, second]);
+
+    expect(isEndedWhileWaitedOn).toBe(false);
+    expect(signal.aborted).toBe(true);
+    expect(readResults(answers)).toEqual([UNREADABLE, UNREADABLE]);
+    expect(resize).toHaveBeenCalledTimes(1);
+    expect(waiting.readAgain).not.toHaveBeenCalled();
   });
 
   it("answers a later caller from the kept copy", async () => {

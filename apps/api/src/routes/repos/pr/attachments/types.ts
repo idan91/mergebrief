@@ -469,8 +469,16 @@ export interface ResizedImages {
   readonly inFlight: Map<string, RunningResize>;
 }
 
-/** A resize other requests may wait on. */
+/** One request's download of an original, open while its request or a waiting one needs it. */
+export interface ViewerDownload {
+  readonly signal: AbortSignal;
+  /** Keeps the download for a request waiting on its resize; call the answer once to let go. */
+  hold(): () => void;
+}
+
+/** A resize other requests may wait on, and the download it is made from. */
 export interface RunningResize {
+  readonly download: ViewerDownload;
   /** Undefined when the outcome says nothing about the image, so each waiting viewer makes their own. */
   readonly result: Promise<ThumbnailResult | undefined>;
 }
