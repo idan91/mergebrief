@@ -86,6 +86,7 @@ export function WaitCard({
   const stalled =
     deriveGenerationWait({ status, waitReason }) === GenerationWaits.STALLED;
   const detail = selectWaitDetail(t, { span, stalled, rerun });
+  const isPlanned = status === "running" && parts !== undefined;
   const prRef =
     repoSlug === undefined
       ? undefined
@@ -126,7 +127,7 @@ export function WaitCard({
             {span === undefined ? null : (
               <PlannedGroups
                 head={span.head}
-                isPlanned={status === "running" && parts !== undefined}
+                isPlanned={isPlanned}
                 prNumber={prNumber}
                 repoId={repoId}
                 startedAt={startedAt}
