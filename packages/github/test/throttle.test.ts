@@ -111,6 +111,16 @@ function measureGapsInSeconds(sent: readonly SentCall[]): number[] {
   });
 }
 
+/** A first send leaves a few limiter hops after its turn, a retry on it. */
+function countMostInOneMinute(sent: readonly SentCall[]): number {
+  const windowMs = MINUTE_MS - LIMITER_HOPS_MS;
+  const counts = sent.map(
+    ({ atMs: from }) =>
+      sent.filter(({ atMs }) => atMs >= from && atMs < from + windowMs).length,
+  );
+  return Math.max(...counts);
+}
+
 /** Runs whatever no limiter holds back. */
 async function settleLimiters(): Promise<void> {
   await vi.advanceTimersByTimeAsync(LIMITER_HOPS_MS);
@@ -392,6 +402,125 @@ describe("createUserOctokit throttle", () => {
       expect(github.sent).toHaveLength(sentBeforeBurst + 4);
     },
   );
+
+  it.each([
+    ["primary", makePrimaryLimitAnswer, RESET_WAIT_SECONDS],
+    ["secondary", makeSecondaryLimitAnswer, RETRY_AFTER_SECONDS],
+  ])(
+    "sends a burst a second apart once it meets a %s limit",
+    async (_limit, limitAnswer, waitSeconds) => {
+      const burst = 30;
+      const limitEndsAt = Date.now() + RETRY_AFTER_SECONDS * MS_PER_SECOND;
+      const github = stubAnsweringGitHub(() =>
+        Date.now() < limitEndsAt ? limitAnswer() : makeOkAnswer(),
+      );
+      const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
+
+      const answers = Array.from({ length: burst }, () =>
+        octokit.graphql(QUERY),
+      );
+      const settled = Promise.allSettled(answers);
+      await vi.advanceTimersByTimeAsync(2 * MINUTE_MS);
+
+      const retryAt = github.sent[0]!.atMs + waitSeconds * MS_PER_SECOND;
+      const afterBurst = github.sent.slice(MAX_CONCURRENT_CALLS - 1);
+      const failed = (await settled).filter(
+        ({ status }) => status === "rejected",
+      );
+      expect(failed).toEqual([]);
+      expect(measureGapsInSeconds(afterBurst)).toEqual(
+        Array.from({ length: afterBurst.length - 1 }, () => 1),
+      );
+      expect(afterBurst.some(({ atMs }) => atMs >= retryAt)).toBe(true);
+    },
+  );
+
+  it("counts retried queries in the minute's sixty", async () => {
+    const limitEndsAt = Date.now() + RETRY_AFTER_SECONDS * MS_PER_SECOND;
+    const github = stubHoldingGitHub();
+    const token = makeToken();
+    const octokit = createUserOctokit(token, { fetch: github.fetch });
+
+    for (let index = 0; index < MAX_QUERIES_PER_WINDOW; index += 1) {
+      void octokit.graphql(QUERY);
+    }
+    await settleLimiters();
+    const answered = MAX_QUERIES_PER_WINDOW - MAX_CONCURRENT_CALLS;
+    for (let index = 0; index < answered; index += 1) {
+      github.answerNext();
+      await vi.advanceTimersByTimeAsync(LIMITER_HOPS_MS / 20);
+    }
+    const sentBeforeLimit = github.sent.length;
+    for (let index = 0; index < MAX_CONCURRENT_CALLS; index += 1) {
+      github.answerNext(makeSecondaryLimitAnswer());
+    }
+    await vi.advanceTimersByTimeAsync(2 * MINUTE_MS);
+
+    const retries = github.sent.slice(sentBeforeLimit);
+    expect(sentBeforeLimit).toBe(MAX_QUERIES_PER_WINDOW);
+    expect(retries[0]!.atMs).toBeGreaterThan(limitEndsAt);
+    expect(countMostInOneMinute(github.sent)).toBe(MAX_QUERIES_PER_WINDOW);
+    expect(measureGapsInSeconds(retries)).toEqual(
+      Array.from({ length: MAX_CONCURRENT_CALLS - 1 }, () => 1),
+    );
+  });
+
+  it("slows queries waiting for a place, and leaves the places to reads", async () => {
+    const github = stubHoldingGitHub();
+    const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
+    const waiting = 5;
+
+    for (let index = 0; index < MAX_CONCURRENT_CALLS + waiting; index += 1) {
+      octokit.graphql(QUERY).catch(() => undefined);
+    }
+    await settleLimiters();
+    github.answerNext(makeSecondaryLimitAnswer());
+    await settleLimiters();
+    for (let index = 1; index < MAX_CONCURRENT_CALLS; index += 1) {
+      github.answerNext();
+    }
+    for (let index = 0; index < MAX_CONCURRENT_CALLS; index += 1) {
+      void octokit.request("GET /user");
+    }
+    await settleLimiters();
+    const sentAtOnce = listNames(github.sent.slice(MAX_CONCURRENT_CALLS));
+    for (let index = 0; index < MAX_CONCURRENT_CALLS; index += 1) {
+      github.answerNext();
+    }
+    await vi.advanceTimersByTimeAsync((waiting + 2) * MS_PER_SECOND);
+
+    const queries = github.sent.filter(({ name }) => name === "query");
+    const spaced = queries.slice(MAX_CONCURRENT_CALLS - 1);
+    expect(sentAtOnce).toEqual(
+      Array.from({ length: MAX_CONCURRENT_CALLS }, () => "GET /user"),
+    );
+    // The five that waited, then the retry of the limited one.
+    expect(measureGapsInSeconds(spaced)).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+
+  it("holds no place while limited queries wait for their retry's turn", async () => {
+    const github = stubHoldingGitHub();
+    const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
+
+    for (let index = 0; index < MAX_CONCURRENT_CALLS; index += 1) {
+      void octokit.graphql(QUERY);
+    }
+    await settleLimiters();
+    for (let index = 0; index < MAX_CONCURRENT_CALLS; index += 1) {
+      github.answerNext(makeSecondaryLimitAnswer());
+    }
+    await vi.advanceTimersByTimeAsync(
+      (RETRY_AFTER_SECONDS + 1) * MS_PER_SECOND,
+    );
+    const readAt = Date.now();
+    void octokit.request("GET /user");
+    await settleLimiters();
+    const read = github.sent.find(({ name }) => name === "GET /user");
+    await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+    expect(read!.atMs - readAt).toBeLessThan(LIMITER_HOPS_MS);
+    expect(github.sent).toHaveLength(2 * MAX_CONCURRENT_CALLS + 1);
+  });
 
   it.each([
     ["query", "primary", QUERY, makePrimaryLimitAnswer, RESET_WAIT_SECONDS],

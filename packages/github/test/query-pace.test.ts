@@ -50,7 +50,8 @@ async function recordTurns(
   const start = performance.now();
   const turns: number[] = [];
   async function recordTurn(index: number) {
-    await waitForQueryTurn(key);
+    const turn = await waitForQueryTurn(key);
+    turn.hasLeft = true;
     turns[index] = performance.now() - start;
   }
 
@@ -101,6 +102,40 @@ describe("waitForQueryTurn", () => {
       expect(late).toEqual([]);
       expect(countMostInOneMinute(octokitTurns)).toBe(MAX_QUERIES_PER_WINDOW);
       expect(countMostInOneMinute(turns)).toBe(MAX_QUERIES_PER_WINDOW);
+    },
+  );
+
+  it.each([1, 2, 3, 4])(
+    "slows the turns already given out once a limit answer comes, seed %i",
+    async (seed) => {
+      const limitedAt = 90 * OCTOKIT_SPACING_MS;
+      const waitSeconds = 30;
+      const slowUntil = limitedAt + waitSeconds * 1_000 + MINUTE_MS;
+      const arrivals = makeArrivals(makeRandom(seed));
+      const key = `limited-${seed}`;
+      setTimeout(() => {
+        slowQueries(key, waitSeconds);
+      }, limitedAt);
+
+      const turns = await recordTurns(key, arrivals);
+
+      const octokitTurns = listOctokitTurns(arrivals);
+      const late = turns.filter(
+        (turn, index) => turn > (octokitTurns[index] ?? -Infinity),
+      );
+      const slowTurns = turns.filter(
+        (turn) => turn > limitedAt && turn < slowUntil,
+      );
+      const tooClose = slowTurns.filter(
+        (turn, index) =>
+          index > 0 && turn - slowTurns[index - 1]! < OCTOKIT_SPACING_MS,
+      );
+      expect(slowTurns.length).toBeGreaterThan(1);
+      expect(tooClose).toEqual([]);
+      expect(late).toEqual([]);
+      expect(countMostInOneMinute(turns)).toBeLessThanOrEqual(
+        MAX_QUERIES_PER_WINDOW,
+      );
     },
   );
 });
