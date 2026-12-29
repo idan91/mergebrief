@@ -42,6 +42,7 @@ import {
   buildInboxQueryOptions,
   cancelInboxReadWhenSuperseded,
   readCachedInboxKind,
+  resolveHomeInboxStaleMs,
 } from "../features/inbox/queries";
 import {
   countChangedFilters,
@@ -165,7 +166,10 @@ function Home() {
   const search = Route.useSearch();
   const queryClient = useQueryClient();
   const params = readInboxParams(search);
-  const inbox = useSuspenseQuery(buildInboxQueryOptions(params));
+  const inbox = useSuspenseQuery({
+    ...buildInboxQueryOptions(params),
+    staleTime: (query) => resolveHomeInboxStaleMs(query.state.data),
+  });
   const state = inbox.data;
   const failed = state.kind === InboxStates.FAILED;
   const gaveUpEarly = failed && state.gaveUpEarly;

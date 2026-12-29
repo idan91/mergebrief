@@ -55,11 +55,14 @@ function resolveInboxPollMs(
   return LIVE_POLL_MS;
 }
 
-/** A failure the page is still asking about counts as fresh, so a mount does not ask beside it. */
 function resolveInboxStaleMs(state: InboxState | undefined): number {
-  const isSettledFailure =
-    state?.kind === InboxStates.FAILED && !state.gaveUpEarly;
-  return isSettledFailure ? 0 : INBOX_STALE_MS;
+  return state?.kind === InboxStates.FAILED ? 0 : INBOX_STALE_MS;
+}
+
+/** Home is still asking about an early failure, so its own mount does not ask beside it. */
+export function resolveHomeInboxStaleMs(state: InboxState | undefined): number {
+  const isStillAsking = state?.kind === InboxStates.FAILED && state.gaveUpEarly;
+  return isStillAsking ? INBOX_STALE_MS : resolveInboxStaleMs(state);
 }
 
 /** `QUICK_READ` is for a caller that asks again itself, `useAskAgain`. */
