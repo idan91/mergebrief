@@ -3,7 +3,9 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { LinkButton } from "@web/components/LinkButton";
+import { focusMainContent } from "@web/utils/main-content";
 import { buildPlannedGroupsQueryOptions } from "../../../../queries";
+import { useFocusReleaseRef } from "../files-reading/useFocusReleaseRef";
 import styles from "./PlannedGroups.module.scss";
 
 export interface PlannedGroupsProps {
@@ -37,6 +39,7 @@ export function PlannedGroups({
     ...buildPlannedGroupsQueryOptions(repoId, prNumber, head, startedAt),
     enabled: isPlanned,
   });
+  const toggleRef = useFocusReleaseRef<HTMLButtonElement>(focusMainContent);
   const groups = data?.groups ?? [];
   if (groups.length === 0) {
     return null;
@@ -52,6 +55,7 @@ export function PlannedGroups({
         aria-controls={open ? sectionId : undefined}
         aria-expanded={open}
         className={styles["toggle"]}
+        ref={toggleRef}
         onClick={() => setOpenedHead(open ? undefined : head)}
       >
         {label}

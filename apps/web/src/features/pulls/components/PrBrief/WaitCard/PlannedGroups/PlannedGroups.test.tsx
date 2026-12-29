@@ -13,6 +13,7 @@ import { WaitReasons, type GenerationPartsView } from "contract";
 import { PrStates } from "types";
 import { GenerationPhases } from "types/generations";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LinkButton } from "@web/components/LinkButton";
 import { I18nProvider } from "@web/i18n/I18nProvider";
 import type * as ApiFetchModule from "@web/data/apiFetch";
 
@@ -22,6 +23,7 @@ vi.mock("@web/data/apiFetch", async (importOriginal) => {
 });
 
 import { apiFetch } from "@web/data/apiFetch";
+import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import { stubQueryClient } from "../../../../test-utils";
 import { WaitCard, type WaitCardProps } from "..";
 import { landDiff, WAIT_SPAN } from "../test-utils";
@@ -284,6 +286,58 @@ describe("PlannedGroups", () => {
 
     expect(screen.queryByText(HEADING)).toBeNull();
     expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
+  });
+
+  it.each<[string, Partial<WaitCardProps>]>([
+    [
+      "a new push replaces the head",
+      { span: NEXT_SPAN, startedAt: SECOND_ATTEMPT, parts: undefined },
+    ],
+    ["a retry plans no groups", { startedAt: SECOND_ATTEMPT }],
+    ["the run stalls", { status: "pending", waitReason: WaitReasons.STALLED }],
+  ])(
+    "hands focus to the page's main region, without scrolling, when %s",
+    async (_, overrides) => {
+      answerGroups({ groups: makeGroups(2) });
+      const view = render(makePage(client));
+      await openGroups();
+      screen.getByRole("button", { name: "Hide groups" }).focus();
+      const main = screen.getByRole("main");
+      const focusMain = vi.spyOn(main, "focus");
+
+      answerGroups({});
+      view.rerender(makePage(client, overrides));
+      await settleReads();
+
+      expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
+      expect(document.activeElement?.id).toBe(MAIN_CONTENT_ID);
+      expect(focusMain).toHaveBeenCalledExactlyOnceWith({
+        preventScroll: true,
+      });
+    },
+  );
+
+  it("leaves focus held elsewhere where it is when the groups leave", async () => {
+    answerGroups({ groups: makeGroups(2) });
+    const view = render(
+      <>
+        <LinkButton>Elsewhere</LinkButton>
+        {makePage(client)}
+      </>,
+    );
+    await openGroups();
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+
+    view.rerender(
+      <>
+        <LinkButton>Elsewhere</LinkButton>
+        {makePage(client, { span: NEXT_SPAN, parts: undefined })}
+      </>,
+    );
+
+    expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("offers a new head's groups closed", async () => {
