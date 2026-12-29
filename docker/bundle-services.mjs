@@ -19,7 +19,8 @@ import { createRequire, isBuiltin } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const REPO_DIR = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
+const CHECKOUT_DIR = fileURLToPath(new URL("..", import.meta.url));
+const REPO_DIR = realpathSync(CHECKOUT_DIR);
 const SPAN_THREAD_DIR = "apps/api/src/routes/repos/pr/reads/logic/span-thread";
 const LOCKFILE_SUMMARIES_DIR =
   "apps/worker/src/task/generate/logic/lockfile-summaries";
@@ -189,7 +190,8 @@ function linkExternals(outDir, externals) {
   for (const [packageName, installed] of externals) {
     const link = join(outDir, "node_modules", packageName);
     mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(relative(dirname(link), installed), link);
+    const target = relative(dirname(link), installed);
+    symlinkSync(target, link);
   }
 }
 
@@ -219,11 +221,11 @@ async function bundleApp(esbuild, app, outRoot) {
   linkExternals(outDir, externals);
 }
 
-const outRoot = resolve(process.argv[2] ?? REPO_DIR);
-mkdirSync(outRoot, { recursive: true });
+const requestedRoot = resolve(process.argv[2] ?? REPO_DIR);
+mkdirSync(requestedRoot, { recursive: true });
+const outRoot = realpathSync(requestedRoot);
 const esbuild = loadEsbuild();
-await Promise.all(
-  Object.keys(APP_ENTRIES).map((app) =>
-    bundleApp(esbuild, app, realpathSync(outRoot)),
-  ),
+const appBundles = Object.keys(APP_ENTRIES).map((app) =>
+  bundleApp(esbuild, app, outRoot),
 );
+await Promise.all(appBundles);
