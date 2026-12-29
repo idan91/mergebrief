@@ -37,6 +37,7 @@ import {
   useControlsFacade,
   useInboxSearchState,
   useHomeShortcuts,
+  useRecoveryAnnouncement,
 } from "@web/features/inbox";
 import {
   buildInboxQueryOptions,
@@ -169,6 +170,7 @@ function Home() {
     staleTime: (query) => resolveHomeInboxStaleMs(query.state.data),
   });
   const state = inbox.data;
+  const recoveryAnnouncement = useRecoveryAnnouncement(state.kind);
   const failed = state.kind === InboxStates.FAILED;
   const gaveUpEarly = failed && state.gaveUpEarly;
   useAskAgain(gaveUpEarly, async (init) => {
@@ -234,6 +236,14 @@ function Home() {
           onRetry={retryRead}
         />
       )}
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="sr-only"
+        role="status"
+      >
+        {recoveryAnnouncement}
+      </p>
     </HomeShell>
   );
 }

@@ -191,6 +191,9 @@ describe("a brief page opened during a GitHub outage", () => {
 
     expect(screen.queryByTestId("pr-brief-error")).toBeNull();
     expect(screen.getAllByText("Fix the parser").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("route-arrival").textContent).toMatch(
+      /Fix the parser/,
+    );
   });
 
   it("stops asking when the outage outlasts every ask", async () => {
@@ -228,6 +231,7 @@ describe("an Inbox opened during a GitHub outage", () => {
     await wait(LONG_AFTER_MS);
 
     expect(screen.queryByText(FAILURE)).toBeNull();
+    expect(screen.getByText("Briefs loaded")).toBeDefined();
   });
 
   it("stops asking when the outage outlasts every ask", async () => {
