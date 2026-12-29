@@ -1,3 +1,4 @@
+import { constants } from "node:http2";
 import type { GenerateRequest } from "../contract/generator";
 import { redactSecrets } from "../harness/redact";
 import type { z } from "zod/v4";
@@ -109,9 +110,8 @@ export function isRefusedRedirect(error: unknown): boolean {
   return false;
 }
 
-const HTTP_ERROR_STATUS_FLOOR = 400;
 const MS_PER_SECOND = 1000;
-/** The longest wait an SDK may sleep on a provider's word. */
+/** The longest wait an SDK may sleep on a rate limit's word. */
 const RETRY_AFTER_MAX_MS = 60_000;
 
 /** The wait a refusal asks for, read as both SDKs read it: milliseconds, then seconds or a date. */
@@ -129,9 +129,10 @@ function readRetryAfterMs(headers: Headers): number {
 
 /**
  * Both SDKs sleep for whatever `retry-after` asks, an hour included, and an
- * abort does not wake them. A refusal asking for more than
- * `RETRY_AFTER_MAX_MS` is marked not to be retried, so the SDK throws it at
- * once and the caller decides how long to wait.
+ * abort does not wake them. A 429 asking for more than `RETRY_AFTER_MAX_MS`
+ * is marked not to be retried, so the SDK throws it at once and the caller
+ * decides how long to wait. Any other status stays the SDK's to retry, since
+ * no caller waits one out.
  */
 export function refuseLongRetryAfter(
   fetch: typeof globalThis.fetch = globalThis.fetch,
@@ -140,7 +141,7 @@ export function refuseLongRetryAfter(
     const response = await fetch(input, init);
     const { status, statusText, headers } = response;
     const isLongWait =
-      status >= HTTP_ERROR_STATUS_FLOOR &&
+      status === constants.HTTP_STATUS_TOO_MANY_REQUESTS &&
       readRetryAfterMs(headers) > RETRY_AFTER_MAX_MS;
     if (!isLongWait) {
       return response;
