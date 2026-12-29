@@ -5,7 +5,6 @@ import {
   MIN_READ_AHEAD_YIELD,
   READ_AHEAD_FILES,
   READ_AHEAD_MAX_CHARS,
-  READ_AHEAD_UNPROVEN_WAIT_MS,
 } from "../consts";
 import {
   BlobReadKinds,
@@ -14,6 +13,7 @@ import {
   type PrSpanRefs,
   type PrSpanSource,
 } from "../types";
+import { createBlobRoundTimes } from "./blob-round-times";
 
 export type BlobReader = Pick<PrSpanSource, "fetchBlob">;
 
@@ -81,15 +81,7 @@ export function createBlobReadAhead(
   let maxFiles = READ_AHEAD_FILES;
   let nextFiles = READ_AHEAD_FILES;
   let lastAnswerMs = 0;
-  let roundStartedAt = 0;
-  let lastReadAt = 0;
-  let textsUsed = 0;
-  let singleReads = 0;
-  let savedRounds = 0;
-  let singleRounds = 0;
-  let waitedMs = 0;
-  // The fastest round of single reads so far: one slow round must not overstate what an answer saves.
-  let singleRoundMs = Infinity;
+  const roundTimes = createBlobRoundTimes();
 
   async function readTexts(
     blobs: readonly BlobRef[],
@@ -130,6 +122,7 @@ export function createBlobReadAhead(
 
   /** Asks for files the single reads will not have reached by the time an answer as slow as the last one is in. */
   function requestNext(start: number): void {
+    const singleRoundMs = roundTimes.getSingleRoundMs();
     const leadRounds = Math.max(Math.ceil(lastAnswerMs / singleRoundMs), 1);
     const reached = start + leadRounds * BLOB_READ_CONCURRENCY;
     const next = Math.max(requestedEnd, reached);
@@ -146,64 +139,43 @@ export function createBlobReadAhead(
     pending = { start: next, end: requestedEnd, answered };
   }
 
-  /** The time answers saved, less the waits. One round of single reads may be a slow one, so it earns little. */
-  function countSpareMs(): number {
-    const savedMs = savedRounds === 0 ? 0 : savedRounds * singleRoundMs;
-    if (singleRounds > 1) {
-      return savedMs - waitedMs;
-    }
-    return Math.min(savedMs, READ_AHEAD_UNPROVEN_WAIT_MS) - waitedMs;
-  }
-
   /** Waits no longer than the spare time, nor than single reads of the request's files left would take. */
   async function waitForPending(start: number): Promise<void> {
-    const spareMs = countSpareMs();
-    if (pending === undefined || spareMs <= 0) {
+    if (pending === undefined) {
       return;
     }
     if (start < pending.start || start >= pending.end) {
       return;
     }
     const rounds = (pending.end - start) / BLOB_READ_CONCURRENCY;
-    const waitStartedAt = performance.now();
-    await waitAtMost(
-      pending.answered,
-      Math.min(spareMs, rounds * singleRoundMs),
-    );
-    waitedMs += performance.now() - waitStartedAt;
-  }
+    const maxWaitMs = roundTimes.getMaxWaitMs(rounds);
+    if (maxWaitMs <= 0) {
+      return;
+    }
 
-  function closeRound(): void {
-    if (textsUsed === 0 && singleReads > 0) {
-      const roundMs = Math.max(lastReadAt - roundStartedAt, 1);
-      singleRoundMs = Math.min(singleRoundMs, roundMs);
-      singleRounds += 1;
-    }
-    if (singleReads === 0 && textsUsed > 0) {
-      savedRounds += 1;
-    }
-    textsUsed = 0;
-    singleReads = 0;
+    const waitStartedAt = performance.now();
+    await waitAtMost(pending.answered, maxWaitMs);
+    roundTimes.countWait(performance.now() - waitStartedAt);
   }
 
   return {
     async openRound(start) {
-      closeRound();
+      roundTimes.closeRound();
       await waitForPending(start);
       requestNext(start);
-      roundStartedAt = performance.now();
+      roundTimes.startRound();
     },
     async fetchBlob(blob, blobSignal) {
       const key = getBlobKey(blob);
       const content = texts.get(key);
       if (content !== undefined) {
         texts.delete(key);
-        textsUsed += 1;
+        roundTimes.countTextUsed();
         return { ok: true, value: { kind: BlobReadKinds.TEXT, content } };
       }
-      singleReads += 1;
+      roundTimes.startSingleRead();
       const read = await source.fetchBlob(blob, blobSignal);
-      lastReadAt = performance.now();
+      roundTimes.endSingleRead();
       return read;
     },
   };
