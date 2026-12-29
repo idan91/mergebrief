@@ -18,10 +18,16 @@ export const MAX_WRITE_HOLD_MS = 10_000;
 
 const MS_PER_SECOND = 1_000;
 
-/** All times are on the monotonic clock. */
+/** One send of one query. All times are on the monotonic clock. */
+export interface QueryTurn {
+  /** A limit answer moves it later while the query has not left. */
+  dueAt: number;
+  hasLeft: boolean;
+}
+
 interface QueryPace {
-  /** When the last window's worth of queries left or will leave, in order. */
-  readonly turns: number[];
+  /** Every turn still to leave and a window's worth before them, in order. */
+  turns: QueryTurn[];
   /** Each resolves once GitHub has answered the write or its hold ran out. */
   readonly openWrites: Set<Promise<void>>;
   slowUntil: number;
@@ -30,9 +36,10 @@ interface QueryPace {
 const paceByKey = new Map<string, QueryPace>();
 
 function isIdle(pace: QueryPace, now: number): boolean {
-  const lastTurn = pace.turns.at(-1) ?? -Infinity;
-  const hasRecentTurn = lastTurn + QUERY_WINDOW_MS > now;
-  return !hasRecentTurn && pace.slowUntil <= now && pace.openWrites.size === 0;
+  const hasLiveTurn = pace.turns.some(
+    ({ dueAt, hasLeft }) => !hasLeft || dueAt + QUERY_WINDOW_MS > now,
+  );
+  return !hasLiveTurn && pace.slowUntil <= now && pace.openWrites.size === 0;
 }
 
 function getPace(key: string): QueryPace {
@@ -56,32 +63,45 @@ function getPace(key: string): QueryPace {
   return pace;
 }
 
-/** How long the next query waits. It leaves no later than octokit's queue would send it. */
-function reserveTurn(pace: QueryPace): number {
-  const { turns } = pace;
+/** When the next query may leave: no later than octokit's queue would send it. */
+function findNextDueAt({ turns, slowUntil }: QueryPace): number {
   const now = performance.now();
-  const lastTurn = turns.at(-1) ?? -Infinity;
-  const spacingMs = now < pace.slowUntil ? SLOW_QUERY_SPACING_MS : 0;
-  const isWindowFull = turns.length === MAX_QUERIES_PER_WINDOW;
-  const oldestTurn = (isWindowFull ? turns.shift() : undefined) ?? -Infinity;
-
-  const turnAt = Math.max(
-    now,
-    lastTurn + spacingMs,
-    oldestTurn + QUERY_WINDOW_MS,
-  );
-  turns.push(turnAt);
-  return turnAt - now;
+  const lastDueAt = turns.at(-1)?.dueAt ?? -Infinity;
+  const windowStart = turns.at(-MAX_QUERIES_PER_WINDOW)?.dueAt ?? -Infinity;
+  const spacingMs = now < slowUntil ? SLOW_QUERY_SPACING_MS : 0;
+  return Math.max(now, lastDueAt + spacingMs, windowStart + QUERY_WINDOW_MS);
 }
 
-export async function waitForQueryTurn(key: string): Promise<void> {
-  const pace = getPace(key);
-  await Promise.all(pace.openWrites);
+function reserveTurn(pace: QueryPace): QueryTurn {
+  const { turns } = pace;
+  while (turns[0]?.hasLeft && turns[MAX_QUERIES_PER_WINDOW]?.hasLeft) {
+    turns.shift();
+  }
 
-  const waitMs = reserveTurn(pace);
-  if (waitMs > 0) {
+  const turn = { dueAt: findNextDueAt(pace), hasLeft: false };
+  turns.push(turn);
+  return turn;
+}
+
+export function isTurnDue(turn: QueryTurn): boolean {
+  return turn.dueAt <= performance.now();
+}
+
+/** Looks again after each wait, since a limit answer may have moved the turn. */
+export async function waitUntilDue(turn: QueryTurn): Promise<void> {
+  while (!isTurnDue(turn)) {
+    const waitMs = turn.dueAt - performance.now();
     await new Promise((resolve) => setTimeout(resolve, waitMs));
   }
+}
+
+export async function waitForQueryTurn(key: string): Promise<QueryTurn> {
+  const { openWrites } = getPace(key);
+  await Promise.all(openWrites);
+
+  const turn = reserveTurn(getPace(key));
+  await waitUntilDue(turn);
+  return turn;
 }
 
 /** Holds the key's later queries back until the returned function is called. */
@@ -98,9 +118,24 @@ export function openWrite(key: string): () => void {
   return closeWrite;
 }
 
+/** Moves the turns given out at full speed a second apart, in their order. */
+function spaceWaitingTurns(pace: QueryPace): void {
+  const waiting = pace.turns.filter(({ hasLeft }) => !hasLeft);
+  pace.turns = pace.turns.filter(({ hasLeft }) => hasLeft);
+  for (const turn of waiting) {
+    turn.dueAt = findNextDueAt(pace);
+    pace.turns.push(turn);
+  }
+}
+
 /** Back to one a second, until a minute past the wait GitHub asked for. */
 export function slowQueries(key: string, retryAfterSeconds: number): void {
   const pace = getPace(key);
-  const retryAt = performance.now() + retryAfterSeconds * MS_PER_SECOND;
+  const now = performance.now();
+  const wasSlow = now < pace.slowUntil;
+  const retryAt = now + retryAfterSeconds * MS_PER_SECOND;
   pace.slowUntil = Math.max(pace.slowUntil, retryAt + QUERY_WINDOW_MS);
+  if (!wasSlow) {
+    spaceWaitingTurns(pace);
+  }
 }

@@ -1,8 +1,15 @@
 import type { Octokit as CoreOctokit } from "@octokit/core";
+import type { OctokitResponse } from "@octokit/types";
 import { Octokit } from "octokit";
 import { HttpMethods, HttpStatuses } from "types/http";
 import { z } from "zod/v4";
-import { openWrite, slowQueries, waitForQueryTurn } from "./query-pace";
+import {
+  isTurnDue,
+  openWrite,
+  slowQueries,
+  waitForQueryTurn,
+  waitUntilDue,
+} from "./query-pace";
 
 const GRAPHQL_ROUTE = "/graphql";
 const MUTATION_KEYWORD = "mutation";
@@ -14,6 +21,9 @@ const SHARED_KEY = "no-id";
 
 /** What the plugin is shown in a query's place: a plain read, which it never queues. */
 const QUERY_AS_READ = { method: HttpMethods.GET, url: "/queries" } as const;
+
+/** Stands in for GitHub's answer when a query gave its place back unsent. */
+const NOT_SENT = { status: 0, url: "", headers: {}, data: undefined };
 
 /** GitHub's advice for a secondary limit that names no wait. */
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
@@ -103,6 +113,38 @@ function slowQueriesOnLimit(key: string, decide: LimitHandler): LimitHandler {
   };
 }
 
+type SendQuery = () => Promise<OctokitResponse<unknown>>;
+
+/** Each send takes a turn, and the plugin's retry is a send of its own. */
+async function sendQueryOnTurn(
+  key: string,
+  sendQuery: SendQuery,
+  runInPlace: (send: SendQuery) => Promise<OctokitResponse<unknown>>,
+): Promise<OctokitResponse<unknown>> {
+  let turn = await waitForQueryTurn(key);
+  const sendIfDue = async () => {
+    if (turn.hasLeft) {
+      // A retry holds none of the plugin's ten places while it waits.
+      turn = await waitForQueryTurn(key);
+    } else if (!isTurnDue(turn)) {
+      return NOT_SENT;
+    }
+    turn.hasLeft = true;
+
+    const response = await sendQuery();
+    checkQueryLimits(key, response);
+    return response;
+  };
+
+  let response = await runInPlace(sendIfDue);
+  while (response === NOT_SENT) {
+    // A limit answer moved the turn while the query waited for a place.
+    await waitUntilDue(turn);
+    response = await runInPlace(sendIfDue);
+  }
+  return response;
+}
+
 /**
  * Throttles a client built with octokit's own throttle off. The plugin queues
  * every GraphQL call as a write, one a second, and has no option to tell a
@@ -127,14 +169,12 @@ export function throttleQueriesApart(
 
   octokit.hook.wrap("request", async (request, options) => {
     if (isGraphqlQuery(options)) {
-      await waitForQueryTurn(key);
-      const sendQuery = async () => {
-        const response = await request(options);
-        checkQueryLimits(key, response);
-        return response;
-      };
       const asRead = { ...options, ...QUERY_AS_READ };
-      return throttled.hook("request", sendQuery, asRead);
+      return sendQueryOnTurn(
+        key,
+        async () => request(options),
+        async (send) => throttled.hook("request", send, asRead),
+      );
     }
     if (!isWrite(options)) {
       return throttled.hook("request", request, options);
