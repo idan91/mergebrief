@@ -174,10 +174,18 @@ async function askAgain(
   timeoutMs: number,
   deps: ExplanationDeps,
 ): Promise<TitledReply> {
-  const { id, runId, packet, request, send } = retry;
+  const { id, runId, inputs, packet, request, send } = retry;
   const asked = renderSecondPacket(retry);
   const window = buildRetryWindow(retry);
-  const second = await send({ ...request, packet: asked, timeoutMs, window });
+  async function canResend() {
+    const access = await deps.checkAccess(id, inputs);
+    return access.ok && access.value.current;
+  }
+
+  const second = await send(
+    { ...request, packet: asked, timeoutMs, window },
+    canResend,
+  );
   if (second.ok) {
     const { text, usage } = second.value;
     const reply = keepReply(first.text, addUsage(first.usage, usage));

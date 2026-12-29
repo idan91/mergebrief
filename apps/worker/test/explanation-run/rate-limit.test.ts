@@ -23,12 +23,28 @@ const HELD_MS = 4_000;
 const TITLE_ENTRY = 1;
 /** An answer without the change the title names. */
 const MISSED_TITLE = renderMissedTitle();
+/** Time enough for two calls and a wait the access check follows. */
+const ROOMY_MS = 10_000;
+/** Long enough for a request to count as held back. */
+const LONG_WAIT_MS = 1_100;
 const NO_EFFORT = "Unsupported parameter: 'reasoning.effort'";
 
 function renderMissedTitle(): string {
   const reply = JSON.parse(ANSWER);
   const outcomes = [{ ...reply.outcomes[0], entry: TITLE_ENTRY + 1 }];
   return JSON.stringify({ ...reply, outcomes });
+}
+
+function denyAccess({ checkAccess }: ReturnType<typeof makeDeps>) {
+  checkAccess.mockResolvedValue({ ok: false, error: "revoked" });
+}
+
+function holdForAWhile(send: typeof fetch, onHold: () => void): typeof fetch {
+  return async (input, init) => {
+    onHold();
+    await sleep(LONG_WAIT_MS);
+    return send(input, init);
+  };
 }
 
 function openGate(firstPauseMs: number) {
@@ -194,6 +210,52 @@ describe("an explanation at the provider's rate limit", () => {
     expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
     expect(deps.settle.mock.calls[0]?.[2]).toHaveProperty("answer");
   });
+
+  it("is not sent once access ended during a long wait", async () => {
+    const { deps, gated } = makeGatedDeps(openGate(5));
+    deps.readQueued.mockResolvedValue(inputs);
+    deps.reprepare.mockResolvedValue(makePrepared());
+
+    await runExplanation(ID, {
+      ...gated,
+      gate: (send) => holdForAWhile(send, () => denyAccess(deps)),
+    });
+
+    expect(deps.fetch).not.toHaveBeenCalled();
+    expect(deps.settle.mock.calls).toEqual([
+      [ID, RUN, { dispatch: "not-sent", reason: "unavailable" }],
+    ]);
+  });
+
+  it.each([
+    ["access ended", { ok: false, error: "revoked" }],
+    ["the pull request moved on", { ok: true, value: { current: false } }],
+  ] as const)(
+    "does not ask again for the title once %s during a long wait",
+    async (_, access) => {
+      const timed = { ...inputs, timeoutMs: ROOMY_MS };
+      const { deps, gated } = makeGatedDeps(openGate(5));
+      deps.readQueued.mockResolvedValue(timed);
+      const titled = { ...packet, titleChanges: [TITLE_ENTRY] };
+      deps.reprepare.mockResolvedValue(
+        makePrepared({ inputs: timed, packets: [titled] }),
+      );
+      deps.fetch.mockImplementation(async () => makeResponse(MISSED_TITLE));
+      const endAccess = () => deps.checkAccess.mockResolvedValue(access);
+      const gate = (send: typeof fetch): typeof fetch =>
+        async function holdSecond(input, init) {
+          const held = holdForAWhile(send, endAccess);
+          return deps.fetch.mock.calls.length
+            ? held(input, init)
+            : send(input, init);
+        };
+
+      await runExplanation(ID, { ...gated, gate });
+
+      expect(deps.fetch).toHaveBeenCalledOnce();
+      expect(deps.releaseRetry).toHaveBeenCalledOnce();
+    },
+  );
 
   it("stays uncertain when a sent call runs out of time", async () => {
     const { deps, gated } = makeGatedDeps(openGate(5));

@@ -194,7 +194,7 @@ async function runAttempt(
       const split = { ...calls, packets, unread, requestText, deadline };
       return await runSplitAttempt(split, deps);
     }
-    const response = await send(attempt);
+    const response = await sendWhole(attempt, { id, inputs, send }, deps);
     if (!response.ok) {
       return response.error;
     }
@@ -268,6 +268,33 @@ function limitToRun(
     limited.window = { endsAt: deadline, minMs };
   }
   return limited;
+}
+
+interface WholeExplanationCall {
+  readonly id: string;
+  readonly inputs: ExplanationInputs;
+  readonly send: ExplanationSend;
+}
+
+/** Makes the one call a whole pull request takes, held back once the repository may no longer be read. */
+async function sendWhole(
+  request: Attempt,
+  { id, inputs, send }: WholeExplanationCall,
+  deps: ExplanationDeps,
+): ReturnType<ExplanationSend> {
+  let isHeldBack = false;
+  async function canResend() {
+    const access = await deps.checkAccess(id, inputs).catch(() => undefined);
+    isHeldBack = !access?.ok;
+    return !isHeldBack;
+  }
+
+  const response = await send(request, canResend);
+  if (response.ok || !isHeldBack) {
+    return response;
+  }
+  const reason = ExplanationFailureReasons.UNAVAILABLE;
+  return { ok: false, error: { ...response.error, reason } };
 }
 
 async function openDelivery(
