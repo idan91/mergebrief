@@ -245,6 +245,14 @@ jobs:
             echo "docs_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+          # What the image runs, tested by the api's and the worker's suites.
+          # pnpm maps both scripts to the excluded root project.
+          if grep -qE '^(docker/bundle-services\.mjs|docker-entrypoint\.sh)$' <<<"$changed"; then
+            echo "image_scripts_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image_scripts_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
           # The packaging files, plus the web source the image copies by name
           # (its entry, its preload, src/server and the build config): an
           # import there that leaves the allow-list resolves in dev and fails
@@ -275,6 +283,7 @@ jobs:
           BASE: ${{ steps.affected.outputs.base }}
           RUN_ALL: ${{ steps.affected.outputs.run_all }}
           DOCS_CHANGED: ${{ steps.affected.outputs.docs_changed }}
+          IMAGE_SCRIPTS_CHANGED: ${{ steps.affected.outputs.image_scripts_changed }}
         run: |
           set -euo pipefail
 
@@ -295,6 +304,16 @@ jobs:
             if grep -qx 'api' <<<"$selected"; then
               echo "API changed; adding its HTTP consumers to the selection."
               filters+=(--filter "web" --filter "mergebrief")
+            fi
+            # The api's suite bundles and starts all three services, and no
+            # import shows pnpm that it reads the worker and the web server.
+            if grep -qxE 'worker|web' <<<"$selected"; then
+              echo "A bundled service changed; adding the api, whose suite starts it."
+              filters+=(--filter "api")
+            fi
+            if [ "$IMAGE_SCRIPTS_CHANGED" = "true" ]; then
+              echo "Image scripts changed; adding the suites that run them."
+              filters+=(--filter "api" --filter "worker")
             fi
             if [ "$DOCS_CHANGED" = "true" ]; then
               echo "Docs changed; adding the docs site to the selection."
