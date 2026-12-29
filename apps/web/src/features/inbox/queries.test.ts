@@ -11,6 +11,7 @@ import {
   deleteOwnPull,
   deletePull,
   purgeAttachments,
+  resolveHomeInboxStaleMs,
   unarchivePull,
 } from "./queries";
 import { wireInboxPageFixture as WIRE_PAGE } from "./test-utils";
@@ -130,7 +131,7 @@ describe("buildInboxQueryOptions", () => {
     expect(readStaleMs(await readInbox())).toBe(0);
   });
 
-  it("a failure given up on early stays fresh while the page asks again", async () => {
+  it("only Home, which asks again, holds an early failure fresh", async () => {
     fetchMock.mockResolvedValue(
       Response.json(
         { error: "refused", code: "github-unavailable" },
@@ -141,7 +142,19 @@ describe("buildInboxQueryOptions", () => {
     const state = await readInbox();
 
     expect(state).toMatchObject({ gaveUpEarly: true });
-    expect(readStaleMs(state)).toBeGreaterThan(0);
+    expect(readStaleMs(state)).toBe(0);
+    expect(resolveHomeInboxStaleMs(state)).toBeGreaterThan(0);
+  });
+
+  it("Home reads a settled failure and a ready page as every reader does", async () => {
+    answerWith(503, { code: "internal-error" });
+    const settledFailure = await readInbox();
+    answerWith(200, WIRE_PAGE);
+    const ready = await readInbox();
+
+    for (const state of [settledFailure, ready]) {
+      expect(resolveHomeInboxStaleMs(state)).toBe(readStaleMs(state));
+    }
   });
 });
 

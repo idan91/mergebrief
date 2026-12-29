@@ -18,11 +18,14 @@ import { QUICK_ANSWER_HEADER } from "contract";
 import { HttpMethods } from "types/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiErrorCodes } from "@web/data/apiFetch";
 import { ASK_AGAIN_DELAYS_MS } from "@web/hooks/useAskAgain";
 import { routeTree } from "../../routeTree.gen";
 import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
+import { buildInboxQueryOptions } from "../inbox/queries";
 import { wireInboxPageFixture } from "../inbox/test-utils";
+import { InboxStates, type InboxState } from "../inbox/types";
 
 const META_PATH = "/api/repos/424242/pulls/7";
 const INBOX_PATH = "/api/inbox";
@@ -91,6 +94,34 @@ function stubOutage({ path, failures, answer, isRateLimit }: Outage): void {
   });
 }
 
+/** How long the api asks GitHub before it answers a read that opted in. */
+const EARLY_ANSWER_MS = 3_000;
+/** An outage a waiting read outlasts. */
+const SHORT_OUTAGE_MS = 8_000;
+
+/** The Inbox under any filters: an early failure for a read that opted in, the list after a wait for any other. */
+function stubShortInboxOutage(): void {
+  const answerOthers = fetchMock.getMockImplementation();
+  const endsAt = Date.now() + SHORT_OUTAGE_MS;
+  fetchMock.mockImplementation(async (input, init) => {
+    if (typeof input !== "string" || !input.startsWith(INBOX_PATH)) {
+      return answerOthers?.(input, init) ?? new Response(null, { status: 404 });
+    }
+    const outageLeftMs = Math.max(endsAt - Date.now(), 0);
+    const isEarly =
+      new Headers(init?.headers).has(QUICK_ANSWER_HEADER) &&
+      outageLeftMs > EARLY_ANSWER_MS;
+    const waitMs = isEarly ? EARLY_ANSWER_MS : outageLeftMs;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    if (isEarly) {
+      const body = { error: "refused", code: "github-unavailable" };
+      const headers = { [QUICK_ANSWER_HEADER]: "1" };
+      return Response.json(body, { status: 502, headers });
+    }
+    return Response.json(wireInboxPageFixture);
+  });
+}
+
 /** Holds the paste box's submit until the returned function refuses it. */
 function holdSubmit(): () => void {
   const answerOthers = fetchMock.getMockImplementation();
@@ -111,7 +142,7 @@ function countReads(path: string): number {
   return fetchMock.mock.calls.filter(([input]) => input === path).length;
 }
 
-async function openPage(path: string): Promise<void> {
+async function openPage(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -129,6 +160,7 @@ async function openPage(path: string): Promise<void> {
       </QueryClientProvider>,
     );
   });
+  return { queryClient, router };
 }
 
 async function wait(ms: number): Promise<void> {
@@ -159,6 +191,9 @@ describe("a brief page opened during a GitHub outage", () => {
 
     expect(screen.queryByTestId("pr-brief-error")).toBeNull();
     expect(screen.getAllByText("Fix the parser").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("route-arrival").textContent).toMatch(
+      /Fix the parser/,
+    );
   });
 
   it("stops asking when the outage outlasts every ask", async () => {
@@ -196,6 +231,7 @@ describe("an Inbox opened during a GitHub outage", () => {
     await wait(LONG_AFTER_MS);
 
     expect(screen.queryByText(FAILURE)).toBeNull();
+    expect(screen.getByText("Briefs loaded")).toBeDefined();
   });
 
   it("stops asking when the outage outlasts every ask", async () => {
@@ -270,5 +306,64 @@ describe("an Inbox opened during a GitHub outage", () => {
       expect(urlField).toBeNull();
       expect(screen.getByRole("button", { name: "New brief" })).toBeDefined();
     });
+  });
+});
+
+describe("an Inbox list on screen when a short GitHub outage starts", () => {
+  const FAILURE = "Briefs could not be loaded";
+  const LIST_ROW = "Retry failed webhook deliveries";
+
+  function getSearchField(): HTMLInputElement {
+    return screen.getByRole("searchbox", {
+      name: "Search briefs by title or number",
+    });
+  }
+
+  /** Steps through the outage, so a failure that shows only for a while is seen. */
+  async function expectListThroughOutage(field: HTMLElement): Promise<void> {
+    for (let waited = 0; waited < LONG_AFTER_MS; waited += 1_000) {
+      await wait(1_000);
+      expect(screen.queryByText(FAILURE)).toBeNull();
+      expect(screen.getByText(LIST_ROW)).toBeDefined();
+      expect(getSearchField()).toBe(field);
+      expect(document.activeElement).toBe(field);
+    }
+  }
+
+  beforeEach(() => {
+    const answer = wireInboxPageFixture;
+    stubOutage({ path: INBOX_PATH, failures: 0, answer });
+  });
+
+  it("keeps the list, the search field and its focus while a search waits", async () => {
+    const { router } = await openPage("/");
+    stubShortInboxOutage();
+    const field = getSearchField();
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "retry" } });
+
+    await expectListThroughOutage(field);
+
+    expect(router.state.location.search).toMatchObject({ q: "retry" });
+    expect(field.value).toBe("retry");
+  });
+
+  it("reads again instead of showing a failure cached for the chosen filters", async () => {
+    const { queryClient, router } = await openPage("/");
+    const { queryKey } = buildInboxQueryOptions({ q: "retry" });
+    const earlyFailure: InboxState = {
+      kind: InboxStates.FAILED,
+      code: ApiErrorCodes.GITHUB_UNAVAILABLE,
+      gaveUpEarly: true,
+    };
+    queryClient.setQueryData(queryKey, earlyFailure);
+    stubShortInboxOutage();
+    const field = getSearchField();
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "retry" } });
+
+    await expectListThroughOutage(field);
+
+    expect(router.state.location.search).toMatchObject({ q: "retry" });
   });
 });

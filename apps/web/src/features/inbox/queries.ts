@@ -19,6 +19,7 @@ import {
   ApiErrorCodes,
   apiFetch,
   apiJsonFromResponse,
+  QUICK_READ,
   readGaveUpEarly,
   readWireCode,
   SIGNED_OUT_READ,
@@ -55,11 +56,14 @@ function resolveInboxPollMs(
   return LIVE_POLL_MS;
 }
 
-/** A failure the page is still asking about counts as fresh, so a mount does not ask beside it. */
 function resolveInboxStaleMs(state: InboxState | undefined): number {
-  const isSettledFailure =
-    state?.kind === InboxStates.FAILED && !state.gaveUpEarly;
-  return isSettledFailure ? 0 : INBOX_STALE_MS;
+  return state?.kind === InboxStates.FAILED ? 0 : INBOX_STALE_MS;
+}
+
+/** Home is still asking about an early failure, so its own mount does not ask beside it. */
+export function resolveHomeInboxStaleMs(state: InboxState | undefined): number {
+  const isStillAsking = state?.kind === InboxStates.FAILED && state.gaveUpEarly;
+  return isStillAsking ? INBOX_STALE_MS : resolveInboxStaleMs(state);
 }
 
 /** `QUICK_READ` is for a caller that asks again itself, `useAskAgain`. */
@@ -140,6 +144,37 @@ export function readCachedInboxKind(
 ): InboxState["kind"] | undefined {
   return queryClient.getQueryData(buildInboxQueryOptions(params).queryKey)
     ?.kind;
+}
+
+function isInboxListShown(queryClient: QueryClient): boolean {
+  const shown = queryClient.getQueriesData<InboxState>({
+    queryKey: [INBOX_QUERY_ROOT],
+    type: "active",
+  });
+  return shown.some(([, state]) => state?.kind === InboxStates.READY);
+}
+
+/**
+ * The page a navigation to Home needs. Only a list on screen has something to
+ * lose, so its next page waits an outage out and never opens on a cached failure.
+ */
+export function loadInbox(
+  queryClient: QueryClient,
+  params: InboxQueryParams,
+): Promise<InboxState> {
+  if (!isInboxListShown(queryClient)) {
+    return queryClient.ensureQueryData({
+      ...buildInboxQueryOptions(params, QUICK_READ),
+      retry: false,
+    });
+  }
+
+  const options = { ...buildInboxQueryOptions(params), retry: false };
+  const failedBefore =
+    readCachedInboxKind(queryClient, params) === InboxStates.FAILED;
+  return failedBefore
+    ? queryClient.fetchQuery(options)
+    : queryClient.ensureQueryData(options);
 }
 
 type ArchiveFailureKind = Exclude<

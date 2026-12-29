@@ -37,11 +37,14 @@ import {
   useControlsFacade,
   useInboxSearchState,
   useHomeShortcuts,
+  useRecoveryAnnouncement,
 } from "@web/features/inbox";
 import {
   buildInboxQueryOptions,
   cancelInboxReadWhenSuperseded,
+  loadInbox,
   readCachedInboxKind,
+  resolveHomeInboxStaleMs,
 } from "../features/inbox/queries";
 import {
   countChangedFilters,
@@ -58,7 +61,7 @@ import {
   readFailedReadCode,
   readInboxEmptiness,
 } from "../features/inbox/utils";
-import { QUICK_READ, type ApiErrorCode } from "../data/apiFetch";
+import type { ApiErrorCode } from "../data/apiFetch";
 import { appI18n } from "../i18n/I18nProvider";
 import { useAskAgain } from "@web/hooks/useAskAgain";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
@@ -79,10 +82,7 @@ export const Route = createFileRoute("/")({
   // apiFetch interface, the same authz gate the browser meets.
   loader: async ({ context, deps, abortController }) => {
     // The server render fails fast; the client's own refetch keeps the retries.
-    const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox, QUICK_READ),
-      retry: false,
-    });
+    const inboxPrefetch = loadInbox(context.queryClient, deps.inbox);
     cancelInboxReadWhenSuperseded(
       context.queryClient,
       deps.inbox,
@@ -165,8 +165,12 @@ function Home() {
   const search = Route.useSearch();
   const queryClient = useQueryClient();
   const params = readInboxParams(search);
-  const inbox = useSuspenseQuery(buildInboxQueryOptions(params));
+  const inbox = useSuspenseQuery({
+    ...buildInboxQueryOptions(params),
+    staleTime: (query) => resolveHomeInboxStaleMs(query.state.data),
+  });
   const state = inbox.data;
+  const recoveryAnnouncement = useRecoveryAnnouncement(state.kind);
   const failed = state.kind === InboxStates.FAILED;
   const gaveUpEarly = failed && state.gaveUpEarly;
   useAskAgain(gaveUpEarly, async (init) => {
@@ -232,6 +236,14 @@ function Home() {
           onRetry={retryRead}
         />
       )}
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="sr-only"
+        role="status"
+      >
+        {recoveryAnnouncement}
+      </p>
     </HomeShell>
   );
 }
