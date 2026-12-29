@@ -210,6 +210,18 @@ export type CallRunner = <Value>(
   context: string,
 ) => GitHubCall<Value>;
 
+/** How long one call sits a rate limit out, in place of its binding's cap. */
+export interface RateLimitPatience {
+  readonly maxRetryAfterSeconds: number;
+}
+
+/** `CallRunner` whose caller may bring a patience for one call. */
+export type PatientCallRunner = <Value>(
+  call: OctokitCall<Value>,
+  context: string,
+  patience?: RateLimitPatience,
+) => GitHubCall<Value>;
+
 /** A read of one pull request. */
 export interface PullRequestReach {
   readonly prNumber: number;
@@ -235,7 +247,7 @@ export interface ReviewerRunners {
   /** The reviewer's token, then the operator token on a denied read in reach. */
   readonly read: RepoReadRunner;
   /** The reviewer's token only. */
-  readonly own: CallRunner;
+  readonly own: PatientCallRunner;
   /** The reviewer's token on a retry-off client. */
   readonly create: CallRunner;
 }
@@ -288,12 +300,14 @@ export interface ReviewerRepoClient extends RepoReader {
   ): GitHubCall<PendingReview | undefined>;
   listPendingReviewComments(
     reviewNodeId: string,
+    patience?: RateLimitPatience,
   ): GitHubCall<readonly PendingReviewComment[]>;
   hasPullRequestReviewPublished(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
   ): GitHubCall<boolean>;
   listReviewsByAuthor(
     input: RepoScoped<ListReviewsByAuthorInput>,
+    patience?: RateLimitPatience,
   ): GitHubCall<readonly AuthoredReview[]>;
   listReviewCommentsSince(
     input: RepoScoped<ListReviewCommentsSinceInput>,
@@ -319,6 +333,7 @@ export interface ReviewerRepoClient extends RepoReader {
   ): GitHubCall<SetReviewThreadResolutionResult>;
   deletePendingPullRequestReview(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
+    patience?: RateLimitPatience,
   ): GitHubCall<void>;
   /** Users GitHub says can be mentioned here that match the typed text. */
   searchMentionableUsers(query: string): GitHubCall<readonly MentionableUser[]>;

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createUserOctokit } from "../../src/auth/oauth";
 import { bindOperatorGitHub } from "../../src/client/operator";
 import { bindReviewerGitHub } from "../../src/client/reviewer";
+import type { ReviewerRepoClient } from "../../src/client/types";
 import { GitHubApiErrorCodes } from "../../src/errors";
 import {
   NOT_FOUND,
@@ -24,6 +25,7 @@ import {
 const REPO_ID = requireRepoId(4242n);
 const REPO_NAME = "acme/widgets";
 const CAP_SECONDS = 5;
+const PATIENCE = { maxRetryAfterSeconds: 5 };
 const MINUTES_TO_RESET = 40;
 /** Long enough for a call that answers at once, far short of any reset. */
 const STILL_WAITING_MS = 400;
@@ -209,6 +211,54 @@ describe.each(LIMIT_STATUSES)("a short limit answered %i", (status) => {
     const read = await github.fetchRepositoryById(REPO_ID);
 
     expect(read.ok).toBe(true);
+    expect(stub.requests).toHaveLength(2);
+  });
+
+  const EMPTY_COMMENTS = {
+    data: {
+      node: {
+        comments: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [],
+        },
+      },
+    },
+  };
+
+  it.each<[string, unknown, (repo: ReviewerRepoClient) => Promise<unknown>]>([
+    [
+      "deletes a pending review",
+      {},
+      (repo) =>
+        repo.deletePendingPullRequestReview(
+          { prNumber: 7, reviewId: 901n },
+          PATIENCE,
+        ),
+    ],
+    [
+      "lists the author's reviews",
+      [],
+      (repo) =>
+        repo.listReviewsByAuthor({ prNumber: 7, authorId: 42n }, PATIENCE),
+    ],
+    [
+      "lists a pending review's comments",
+      EMPTY_COMMENTS,
+      (repo) => repo.listPendingReviewComments("PRR_1", PATIENCE),
+    ],
+  ])("%s on the call's own patience", async (_name, body, ask) => {
+    const { stub, token, bindings } = bindThrottled(
+      limitFirst(status, { status: 200, body }),
+      { maxRetryAfterSeconds: 0 },
+    );
+    const github = bindReviewerGitHub(
+      stubCredential(token, undefined),
+      bindings,
+    );
+
+    const answer = await ask(github.forRepo(REPO));
+
+    expect(answer).toMatchObject({ ok: true });
     expect(stub.requests).toHaveLength(2);
   });
 });
