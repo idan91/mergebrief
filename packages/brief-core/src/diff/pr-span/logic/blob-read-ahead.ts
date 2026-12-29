@@ -24,7 +24,7 @@ export interface BlobReadAhead extends BlobReader {
 }
 
 /** The request in flight, for the files from `start` up to `end`. */
-interface PendingRequest {
+interface PendingBlobTextsRequest {
   readonly start: number;
   readonly end: number;
   readonly answered: Promise<void>;
@@ -76,7 +76,7 @@ export function createBlobReadAhead(
   signal: AbortSignal,
 ): BlobReadAhead {
   const texts = new Map<string, string>();
-  let pending: PendingRequest | undefined;
+  let pending: PendingBlobTextsRequest | undefined;
   let requestedEnd = BLOB_READ_CONCURRENCY;
   let maxFiles = READ_AHEAD_FILES;
   let nextFiles = READ_AHEAD_FILES;
