@@ -21,7 +21,15 @@ const GIVE_UP_MS = 5_000;
 /** Longer than any wait a test lets pass. */
 const HELD_MS = 4_000;
 const TITLE_ENTRY = 1;
+/** An answer without the change the title names. */
+const MISSED_TITLE = renderMissedTitle();
 const NO_EFFORT = "Unsupported parameter: 'reasoning.effort'";
+
+function renderMissedTitle(): string {
+  const reply = JSON.parse(ANSWER);
+  const outcomes = [{ ...reply.outcomes[0], entry: TITLE_ENTRY + 1 }];
+  return JSON.stringify({ ...reply, outcomes });
+}
 
 function openGate(firstPauseMs: number) {
   const waits = { firstPauseMs, maxPauseMs: firstPauseMs, pollMs: 1 };
@@ -151,10 +159,7 @@ describe("an explanation at the provider's rate limit", () => {
   it("still asks again for the title's change after a long wait", async () => {
     const gate = await holdGate(TIMEOUT_MS * 0.8);
     const { deps, gated } = makeGatedDeps(gate, [TITLE_ENTRY]);
-    const reply = JSON.parse(ANSWER);
-    const outcomes = [{ ...reply.outcomes[0], entry: TITLE_ENTRY + 1 }];
-    const missed = JSON.stringify({ ...reply, outcomes });
-    deps.fetch.mockImplementation(async () => makeResponse(missed));
+    deps.fetch.mockImplementation(async () => makeResponse(MISSED_TITLE));
 
     await runExplanation(ID, gated);
 
@@ -163,15 +168,30 @@ describe("an explanation at the provider's rate limit", () => {
 
   it("keeps the first answer when the title's call is never let through", async () => {
     const { deps, gated } = makeGatedDeps(openGate(HELD_MS), [TITLE_ENTRY]);
-    const reply = JSON.parse(ANSWER);
-    const outcomes = [{ ...reply.outcomes[0], entry: TITLE_ENTRY + 1 }];
-    const missed = JSON.stringify({ ...reply, outcomes });
     deps.fetch.mockImplementation(async () => refuseForRate());
-    deps.fetch.mockResolvedValueOnce(makeResponse(missed));
+    deps.fetch.mockResolvedValueOnce(makeResponse(MISSED_TITLE));
 
     await runExplanation(ID, gated);
 
     expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(deps.settle.mock.calls[0]?.[2]).toHaveProperty("answer");
+  });
+
+  it("gives back the run counted for a title's call that was never sent", async () => {
+    const { deps, gated } = makeGatedDeps(openGate(5), [TITLE_ENTRY]);
+    deps.fetch.mockImplementation(async () => makeResponse(MISSED_TITLE));
+    const hold = (send: typeof fetch): typeof fetch =>
+      async function holdSecond(input, init) {
+        return deps.fetch.mock.calls.length
+          ? new Promise(() => undefined)
+          : send(input, init);
+      };
+
+    await runExplanation(ID, { ...gated, gate: hold });
+
+    expect(deps.claimRetry).toHaveBeenCalledOnce();
+    expect(deps.fetch).toHaveBeenCalledOnce();
+    expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
     expect(deps.settle.mock.calls[0]?.[2]).toHaveProperty("answer");
   });
 

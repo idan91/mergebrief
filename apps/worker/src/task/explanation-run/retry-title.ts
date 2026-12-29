@@ -172,8 +172,9 @@ async function askAgain(
   first: Reply,
   retry: TitleRetry,
   timeoutMs: number,
+  deps: ExplanationDeps,
 ): Promise<TitledReply> {
-  const { packet, request, send } = retry;
+  const { id, runId, packet, request, send } = retry;
   const asked = renderSecondPacket(retry);
   const window = buildRetryWindow(retry);
   const second = await send({ ...request, packet: asked, timeoutMs, window });
@@ -183,6 +184,7 @@ async function askAgain(
     return coversTitle(text, packet) ? { ...reply, retried: text } : reply;
   }
   if (second.error.dispatch === ExplanationDispatches.NOT_SENT) {
+    void deps.releaseRetry(id, runId).catch(() => undefined);
     return first;
   }
   return keepReply(first.text, addUsage(first.usage, second.error.usage));
@@ -200,6 +202,8 @@ export async function retryTitle(
 ): Promise<TitledReply> {
   const { missed, answer } = await checkTitle(first, retry, deps);
   const timeoutMs = missed ? await claimRetryMs(retry, deps) : undefined;
-  const reply = timeoutMs ? await askAgain(first, retry, timeoutMs) : first;
+  const reply = timeoutMs
+    ? await askAgain(first, retry, timeoutMs, deps)
+    : first;
   return answer ? { ...reply, answer } : reply;
 }
