@@ -51,6 +51,12 @@
     border-radius: var(--radius-md);
     background: var(--color-surface-1);
     overflow: hidden;
+
+    /* The page scrolls to a line of the table as it mounts, and the height it
+       estimates before its first paint can end above that line. */
+    &[data-state="found"] {
+      --diff-first-paint-visibility: visible;
+    }
   }
 
   .fileName {
@@ -61,8 +67,8 @@
     cursor: pointer;
   }
 
-  /* Tracks a row of DiffRows: find scrolls to a match in this text, and the
-     table that replaces it must put that line at the same height. */
+  /* Tracks a row of DiffRows: the table that replaces this text keeps one line
+     in place, and equal metrics keep the lines around it near theirs. */
   .closedText {
     margin: 0;
     font-family: var(--font-mono);

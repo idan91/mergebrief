@@ -8,7 +8,7 @@ import { Concerns, Roles } from "brief-core/types";
 import { appI18n } from "../../../../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
 
@@ -321,6 +321,28 @@ async function openManyFiles(count: number, options: RenderOptions = {}) {
 function setPanelOpen(panel: HTMLDetailsElement, open: boolean) {
   panel.open = open;
   fireEvent(panel, new Event("toggle"));
+}
+
+const TEXT_LINE_HEIGHT = 20;
+const TABLE_ROW_HEIGHT = 50;
+
+/**
+ * Lays out what a found panel measures, since jsdom has no layout: a closed
+ * file's text at `textTop`, 20px a line, and its table there too, 50px a row.
+ */
+function stubPanelLayout(textTop: number) {
+  Range.prototype.getBoundingClientRect = function (this: Range) {
+    const before = this.startContainer.textContent?.slice(0, this.startOffset);
+    const index = (before?.split("\n").length ?? 1) - 1;
+    return new DOMRect(0, textTop + index * TEXT_LINE_HEIGHT);
+  };
+  vi.spyOn(
+    HTMLTableCellElement.prototype,
+    "getBoundingClientRect",
+  ).mockImplementation(function (this: HTMLElement) {
+    const index = this.closest("tr")?.rowIndex ?? 0;
+    return new DOMRect(0, textTop + (index - 1) * TABLE_ROW_HEIGHT);
+  });
 }
 
 /** The toggle button: its accessible NAME is stable, only aria-pressed flips. */
@@ -660,6 +682,19 @@ describe("RawSpanDiff toggle", () => {
 });
 
 describe("RawSpanDiff file panels", () => {
+  const scrollBy = vi.fn();
+
+  beforeEach(() => {
+    vi.spyOn(window, "scrollBy").mockImplementation(scrollBy);
+    stubPanelLayout(0);
+  });
+
+  afterEach(() => {
+    scrollBy.mockReset();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+  });
+
   it("mounts no table for a file nobody opened", async () => {
     const { panels, countTables } = await openManyFiles(60);
 
@@ -696,6 +731,43 @@ describe("RawSpanDiff file panels", () => {
     // The reader is searching: the next match must be in a table already.
     await waitFor(() => expect(countTables()).toBe(6));
     expect(panels.filter((other) => other.open)).toEqual([panel]);
+  });
+
+  it("keeps the line find scrolled to in place when its table mounts", async () => {
+    const { panels } = await openManyFiles(6);
+    // The fourth line of the text, `validate(a);`, sits in the middle.
+    stubPanelLayout(window.innerHeight / 2 - 3 * TEXT_LINE_HEIGHT);
+
+    setPanelOpen(panels.at(-1)!, true);
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+      top: 3 * (TABLE_ROW_HEIGHT - TEXT_LINE_HEIGHT),
+      behavior: "instant",
+    });
+  });
+
+  it("keeps the line above when find lands on a thread", async () => {
+    const { panels } = await openManyFiles(6, {
+      fileThreads: [stubThread(ReviewCommentSides.RIGHT, 2, "right thread")],
+    });
+    stubPanelLayout(window.innerHeight / 2 - 4 * TEXT_LINE_HEIGHT);
+
+    setPanelOpen(panels.at(-1)!, true);
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+      top: 3 * (TABLE_ROW_HEIGHT - TEXT_LINE_HEIGHT),
+      behavior: "instant",
+    });
+  });
+
+  it("leaves the page where it is when a press opens the panel", async () => {
+    const { panels } = await openManyFiles(6);
+    stubPanelLayout(window.innerHeight / 2 - 3 * TEXT_LINE_HEIGHT);
+
+    fireEvent.click(screen.getByText("src/a.ts"));
+    setPanelOpen(panels.at(-1)!, true);
+
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 
   it.each([
