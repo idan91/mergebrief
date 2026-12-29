@@ -3091,8 +3091,9 @@ describe("check runs and statuses wake a held head", () => {
   });
 
   describe("when the reports cover the whole hold", () => {
-    const EARLY_DELAY_SECONDS = 2;
     const DELAYED_SECONDS = 45;
+    /** The early check, and the usual one kept behind it. */
+    const EARLY_DELAYS = [2, DELAYED_SECONDS];
     const CI_RUN_CHECKS = 40;
 
     interface ReportInput {
@@ -3156,11 +3157,14 @@ describe("check runs and statuses wake a held head", () => {
       expect(await readDelays()).toEqual([DELAYED_SECONDS]);
       await report(app, { name: "e2e" });
 
-      expect(await readDelays()).toEqual([EARLY_DELAY_SECONDS]);
-      expect(await readJobHeads()).toEqual([{ head: HEAD_SHA }]);
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
+      expect(await readJobHeads()).toEqual([
+        { head: HEAD_SHA },
+        { head: HEAD_SHA },
+      ]);
     });
 
-    it("keeps one job through a run of 40 checks and their reruns", async () => {
+    it("adds no job per check through a run of 40 and their reruns", async () => {
       const app = buildApp();
       const names = Array.from(
         { length: CI_RUN_CHECKS },
@@ -3170,7 +3174,7 @@ describe("check runs and statuses wake a held head", () => {
       for (const name of names) {
         await report(app, { name });
       }
-      expect(await readDelays()).toEqual([EARLY_DELAY_SECONDS]);
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
       await harness.raw("delete from graphile_worker.jobs");
 
       for (const name of names) {
@@ -3186,7 +3190,7 @@ describe("check runs and statuses wake a held head", () => {
 
       await deliver(app, "status", makeStatusPayload());
 
-      expect(await readDelays()).toEqual([EARLY_DELAY_SECONDS]);
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
     });
 
     it("keeps the delay when a report never arrived", async () => {
@@ -3230,7 +3234,7 @@ describe("check runs and statuses wake a held head", () => {
 
       await report(app, { name: "build" });
 
-      expect(await readDelays()).toEqual([EARLY_DELAY_SECONDS]);
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
     });
 
     it("counts no report of a commit the PR has pushed past", async () => {

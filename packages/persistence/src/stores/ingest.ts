@@ -47,6 +47,7 @@ import {
   addEntrySyncJob,
   addQueueJob,
   buildJobPayload,
+  getHeldRecheckJobKey,
   getRecoveryJobKey,
   MAX_GENERATION_ATTEMPTS,
   readQueueJob,
@@ -396,15 +397,32 @@ async function recheckLockedHead(
     return HeadRecheckResults.NONE;
   }
   const job = await readQueueJob(tx, getGenerateJobKey(pullRequestId));
+  const heldRecheckKey = getHeldRecheckJobKey(pullRequestId, head.row.headSha);
   if (canRecheckEarly(head.row, job, recheck.reported)) {
     await enqueueGenerateJob(
       tx,
       scope,
-      { headSha: head.row.headSha, refreshRunAt: true, recheckIfHeld: true },
+      { headSha: head.row.headSha, refreshRunAt: true },
       pullRequestId,
       REPORTED_MET_RECHECK_DELAY_SECONDS,
     );
+    await addQueueJob(tx, {
+      identifier: QueueTasks.GENERATE,
+      payload: buildJobPayload(
+        scope,
+        undefined,
+        pullRequestId,
+        head.row.headSha,
+      ),
+      key: heldRecheckKey,
+      delaySeconds: recheck.delaySeconds,
+      keyMode: JobKeyModes.REPLACE,
+    });
     return HeadRecheckResults.QUEUED_EARLY;
+  }
+  const secondLook = await readQueueJob(tx, heldRecheckKey);
+  if (recheck.requiresStatusCheckHold && isJobWaiting(secondLook)) {
+    return HeadRecheckResults.NONE;
   }
   if (!isRecheckOwed(job, head.row)) {
     return HeadRecheckResults.NONE;
@@ -470,34 +488,22 @@ function assertDelaySeconds(name: string, value: number | undefined): void {
   );
 }
 
-interface EnqueueGenerateInput extends Pick<
-  TriggerGenerationInput,
-  "headSha" | "grantId" | "refreshRunAt"
-> {
-  /** The job may run before GitHub's answers settle, so a run that still finds the head held queues the usual re-check. */
-  readonly recheckIfHeld?: boolean;
-}
-
 /** Enqueue on the SAME tx via graphile's public SQL function. */
 async function enqueueGenerateJob(
   tx: IngestTransaction,
   scope: RowScope,
-  input: EnqueueGenerateInput,
+  input: Pick<TriggerGenerationInput, "headSha" | "grantId" | "refreshRunAt">,
   pullRequestId: PullRequestRowId,
   debounceSeconds: number,
 ): Promise<void> {
-  const payload = buildJobPayload(
-    scope,
-    input.grantId,
-    pullRequestId,
-    input.headSha,
-  );
   await addQueueJob(tx, {
     identifier: QueueTasks.GENERATE,
-    payload:
-      input.recheckIfHeld === true
-        ? { ...payload, recheck_if_held: true }
-        : payload,
+    payload: buildJobPayload(
+      scope,
+      input.grantId,
+      pullRequestId,
+      input.headSha,
+    ),
     key: getGenerateJobKey(pullRequestId),
     delaySeconds: debounceSeconds,
     keyMode:

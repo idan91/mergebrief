@@ -14,6 +14,7 @@ import {
   parseTenantContext,
   parseUnmetConditions,
   TriggerOnDemandOutcomes,
+  type PullRequestRowId,
   type RecheckHeadsAtShaInput,
   type RepoId,
   type ScopeContext,
@@ -1106,20 +1107,46 @@ describe("recheckHeadsAtSha", () => {
 
     function readJobs() {
       return shared.harness.raw(
-        "select task_identifier as task, payload->>'recheck_if_held' as marker, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs order by id",
+        "select task_identifier as task, split_part(key, ':', 1) as key, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs order by id",
       );
     }
 
-    const EARLY_JOB = {
-      task: "generate",
-      marker: "true",
-      delay: EARLY_DELAY_SECONDS,
-    };
     const DELAYED_JOB = {
       task: "generate",
-      marker: null,
+      key: "generate",
       delay: STATUS_CHECK_RECHECK_DELAY_SECONDS,
     };
+    const SECOND_LOOK = { ...DELAYED_JOB, key: "recheck-held" };
+    const EARLY_JOBS = [
+      { ...DELAYED_JOB, delay: EARLY_DELAY_SECONDS },
+      SECOND_LOOK,
+    ];
+
+    /** The early job ran and left the head held, or its worker is gone. */
+    function finishEarlyJob() {
+      return shared.harness.raw(
+        "delete from graphile_worker.jobs where key like 'generate:%'",
+      );
+    }
+
+    /** Claims the head as the worker does, its recovery job queued with the claim. */
+    async function claimWithRecovery(pullRequestId: PullRequestRowId) {
+      const claimed = await createGenerationProjection(
+        shared.handle,
+        GATE_CTX,
+      ).claimRun({
+        target: makeBriefTarget(pullRequestId, GATE_HEAD_SHA),
+        leaseMs: 120_000,
+        from: new Date(0),
+        to: new Date("2100-01-01"),
+        settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
+        recovery: { delaySeconds: 125 },
+      });
+      expect(claimed).toMatchObject({
+        value: { kind: ClaimOutcomes.CLAIMED },
+      });
+    }
 
     interface HoldCase {
       readonly name: string;
@@ -1237,7 +1264,7 @@ describe("recheckHeadsAtSha", () => {
         rechecked: [pullRequestId],
         recheckedEarly: hold.early ? [pullRequestId] : [],
       });
-      expect(await readJobs()).toEqual([hold.early ? EARLY_JOB : DELAYED_JOB]);
+      expect(await readJobs()).toEqual(hold.early ? EARLY_JOBS : [DELAYED_JOB]);
     });
 
     it("keeps the delay on a stored item this build cannot read", async () => {
@@ -1251,14 +1278,68 @@ describe("recheckHeadsAtSha", () => {
       expect(await readJobs()).toEqual([DELAYED_JOB]);
     });
 
-    it("brings the waiting delayed job forward and adds none", async () => {
+    it("brings the waiting delayed job forward and keeps a second look", async () => {
       await seedHeldAt({ unmet: [CI] });
       await clearQueue();
       await recheckAtSha();
 
       await reportAtSha(ALL_CI);
 
-      expect(await readJobs()).toEqual([EARLY_JOB]);
+      expect(await readJobs()).toEqual(EARLY_JOBS);
+    });
+
+    it("keeps the second look when a review triggers before the early job runs", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+
+      await seedHeldAt({ unmet: [CI] });
+      await finishEarlyJob();
+
+      expect(await readJobs()).toEqual([SECOND_LOOK]);
+    });
+
+    it("adds no check for a report the second look will read", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+      await finishEarlyJob();
+
+      expect((await recheckAtSha()).rechecked).toEqual([]);
+      expect(await readJobs()).toEqual([SECOND_LOOK]);
+    });
+
+    it("drops the second look once a run claims the head", async () => {
+      const pullRequestId = await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+      await finishEarlyJob();
+
+      await claimWithRecovery(pullRequestId);
+
+      expect(await readJobs()).toEqual([
+        expect.objectContaining({ key: "recover-generation" }),
+      ]);
+    });
+
+    it("keeps the retries of a second look that claims the head itself", async () => {
+      const pullRequestId = await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+      await finishEarlyJob();
+      await shared.harness.raw(
+        "update graphile_worker.jobs set locked_at = now(), attempts = 1",
+      );
+      const readRetries = () =>
+        shared.harness.raw(
+          "select key, attempts, max_attempts from graphile_worker.jobs where key like 'recheck-held:%'",
+        );
+      const before = await readRetries();
+
+      await claimWithRecovery(pullRequestId);
+
+      expect(before).toHaveLength(1);
+      expect(await readRetries()).toEqual(before);
     });
 
     it.each([
