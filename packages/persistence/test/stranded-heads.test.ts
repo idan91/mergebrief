@@ -60,6 +60,14 @@ async function lockJob(age: string, task = "generate", attempts = 1) {
   );
 }
 
+/** Moves the head's last sign of life back to when a worker that died sent it. */
+async function silenceUnclaimedRun() {
+  await shared.client.query(
+    "update generation set unclaimed_run_seen_at = now() - $1::interval",
+    [OLD_LOCK],
+  );
+}
+
 async function readJobs(): Promise<Record<string, unknown>[]> {
   const read = await shared.client.query<Record<string, unknown>>(
     "select task_identifier as task, key, locked_at is not null as locked, max_attempts, payload->>'head_sha' as head from graphile_worker.jobs order by id",
@@ -123,6 +131,21 @@ describe("requeueStrandedHeads", () => {
     await lockJob(RECENT_LOCK);
 
     expect(await requeueStrandedHeads(shared.handle)).toBe(0);
+  });
+
+  it("leaves a head whose unclaimed run still reports, its retry included", async () => {
+    const { projection, target } = await seedQueuedHead();
+    await lockJob(OLD_LOCK);
+    await projection.stampUnclaimedRunSeen(target);
+    expect(await requeueStrandedHeads(shared.handle)).toBe(0);
+
+    await silenceUnclaimedRun();
+    expect(await requeueStrandedHeads(shared.handle)).toBe(1);
+
+    await lockJob(OLD_LOCK);
+    await projection.stampUnclaimedRunSeen(target);
+    expect(await requeueStrandedHeads(shared.handle)).toBe(0);
+    expect(await readJobs()).toHaveLength(2);
   });
 
   it("leaves a head a live claim holds", async () => {

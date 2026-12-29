@@ -17,6 +17,7 @@ import { generation } from "../schema/generation";
 import { pullRequest } from "../schema/pull-request";
 import {
   getGenerateJobKey,
+  hasLiveUnclaimedRun,
   isHopelessFailure,
   projectAwaitingTrigger,
   projectPendingGeneration,
@@ -86,9 +87,9 @@ export const TRIGGER_ON_DEMAND_DELAY_SECONDS = 10;
  */
 export const STATUS_CHECK_RECHECK_DELAY_SECONDS = 45;
 /**
- * How long a job may stay locked with no claim on its head before the head is
- * queued again. A run claims within seconds of its pickup, and a claimed run
- * is its recovery job's to take over.
+ * How long a job may stay locked, its run silent and its head unclaimed,
+ * before the head is queued again. A claimed run is its recovery job's to
+ * take over.
  */
 const STRANDED_LOCK_MS = 2 * 60 * 1000;
 
@@ -411,10 +412,11 @@ async function hasBriefAtHead(
 
 /**
  * Queues an open PR's current head again beside the long-locked job that
- * never claimed it. The lock stays: its worker may be paused, not dead, and
- * the claim lets one of the two runs through. A head with a stored brief is
- * left alone, since a run over one pays with no claim. The new job gets only
- * the attempts the locked one had left, so a head that kills its worker ends.
+ * never claimed it and whose run went silent. The lock stays: its worker may
+ * be paused, not dead, and the claim lets one of the two runs through. A head
+ * with a stored brief is left alone, since a run over one pays with no claim.
+ * The new job gets only the attempts the locked one had left, so a head that
+ * kills its worker ends.
  */
 async function requeueStrandedHead(
   tx: IngestTransaction,
@@ -441,7 +443,7 @@ async function requeueStrandedHead(
     job !== undefined &&
     job.lockAgeMs > STRANDED_LOCK_MS &&
     job.hasAttemptsLeft;
-  if (!stranded) {
+  if (!stranded || (await hasLiveUnclaimedRun(tx, row, STRANDED_LOCK_MS))) {
     return false;
   }
   if (!awaitsTakeover) {
