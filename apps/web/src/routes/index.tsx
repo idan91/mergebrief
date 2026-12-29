@@ -41,6 +41,7 @@ import {
 import {
   buildInboxQueryOptions,
   cancelInboxReadWhenSuperseded,
+  loadInbox,
   readCachedInboxKind,
   resolveHomeInboxStaleMs,
 } from "../features/inbox/queries";
@@ -59,7 +60,7 @@ import {
   readFailedReadCode,
   readInboxEmptiness,
 } from "../features/inbox/utils";
-import { QUICK_READ, type ApiErrorCode } from "../data/apiFetch";
+import type { ApiErrorCode } from "../data/apiFetch";
 import { appI18n } from "../i18n/I18nProvider";
 import { useAskAgain } from "@web/hooks/useAskAgain";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
@@ -80,10 +81,7 @@ export const Route = createFileRoute("/")({
   // apiFetch interface, the same authz gate the browser meets.
   loader: async ({ context, deps, abortController }) => {
     // The server render fails fast; the client's own refetch keeps the retries.
-    const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox, QUICK_READ),
-      retry: false,
-    });
+    const inboxPrefetch = loadInbox(context.queryClient, deps.inbox);
     cancelInboxReadWhenSuperseded(
       context.queryClient,
       deps.inbox,
