@@ -307,9 +307,10 @@ describe("PlannedGroups", () => {
 
       answerGroups({});
       view.rerender(makePage(client, overrides));
-      await settleReads();
 
-      expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
+      await waitFor(() => {
+        expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
+      });
       expect(document.activeElement?.id).toBe(MAIN_CONTENT_ID);
       expect(focusMain).toHaveBeenCalledExactlyOnceWith({
         preventScroll: true,
