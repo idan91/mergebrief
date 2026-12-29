@@ -15,6 +15,12 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-29)
+
+- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `background`, `wait` when absent, any other value `400 invalid-request`. With `background` the server still checks the reader's access on GitHub, then answers the stored rows and reads their current facts from GitHub in the background.
+- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `background` read carries it: at least one listed row, or its repository's open pull request list, is due a live read. Read again without `background` for the current facts.
+- **Added** the optional `liveReadMissed: true` on the `GET /api/inbox` response: the live read left at least one listed row unread, so the rows may be behind GitHub. GitHub refused the read, did not answer in time, or more rows were due than one read takes; the listed rows are read first, so the last case is rare. Before, such a response carried no mark.
+
 ## dev (2026-12-28)
 
 - **Added** to the `answer` of an explanation result, for a pull request too large for one model request: `sections` (`title` and `text`, in reading order) and `section` on each item of `outcomes` and `smaller`, the place of its section counted from 1. Such an answer can hold more than four outcomes. `unexplained` lists the titles of the change groups the explanation could not cover. `sections` and `section` are absent from an answer written in one request. `unexplained` can come with any answer, and so can files in `shortened` that are not generated: one too large to read, or one in a part that could not be explained. During a rolling upgrade, older API processes cannot read answers with `sections` or `unexplained`, even when one call produced the answer. Upgrade all API processes and reload any browser tabs opened before the upgrade.
@@ -23,9 +29,6 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-25)
 
-- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `background`, `wait` when absent, any other value `400 invalid-request`. With `background` the server still checks the reader's access on GitHub, then answers the stored rows and reads their current facts from GitHub in the background.
-- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `background` read carries it: at least one listed row, or its repository's open pull request list, is due a live read. Read again without `background` for the current facts.
-- **Added** the optional `liveReadMissed: true` on the `GET /api/inbox` response: the live read left at least one listed row unread, so the rows may be behind GitHub. GitHub refused the read, did not answer in time, or more rows were due than one read takes; the listed rows are read first, so the last case is rare. Before, such a response carried no mark.
 - **Added** `{ include, exclude }` as a value of `labels`, `titleKeywords` and `baseBranches` in the block `GET` and `PUT /api/instance-settings/trigger-conditions` carry. Either list may be left out. A plain list still means `include`, and the server answers a value without `exclude` as a plain list.
 - **Added** four kinds of `unmetConditions` item for a push an `exclude` list holds: `excluded-labels` (`labels`, the ones the pull request carries), `excluded-title-keywords` (`keywords`, the ones in the title), `excluded-base-branch` (`base`, absent when GitHub named none, and `branches`) and `excluded-paths` (`paths`, the exclude globs, and `include`, empty when none is set). A client that does not know a kind should drop the item and treat the list as partial. Inside an `any` item, a condition's own kind and its `excluded-` kind are one condition: both must clear, and together they are one alternative.
 
