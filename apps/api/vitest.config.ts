@@ -12,6 +12,10 @@ import {
 const STEP_TIMING_SUITE =
   "src/routes/repos/pr/reads/logic/span-thread/index.test.ts";
 
+/** Vitest gives `--maxWorkers` to the root config only, and a count a project
+ * inherits from this file wins over it. Zero makes a project use the root's. */
+const ROOT_WORKER_COUNT = { maxWorkers: 0 };
+
 export default defineConfig({
   test: {
     ...testIsolation,
@@ -23,13 +27,19 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          ...ROOT_WORKER_COUNT,
           name: "threads",
           exclude: [...configDefaults.exclude, STEP_TIMING_SUITE],
         },
       },
       {
         extends: true,
-        test: { name: "forks", include: [STEP_TIMING_SUITE], pool: "forks" },
+        test: {
+          ...ROOT_WORKER_COUNT,
+          name: "forks",
+          include: [STEP_TIMING_SUITE],
+          pool: "forks",
+        },
       },
     ],
     coverage: {
