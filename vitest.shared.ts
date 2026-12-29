@@ -44,6 +44,7 @@ const UNUSED_CACHE_MS = 2 * 24 * 60 * 60 * 1000;
 const LIST_MAX_BYTES = 64 * 1024 * 1024;
 const DIGEST_LENGTH = 16;
 const RESOLUTION_CONFIG = /(^|\/)(package|tsconfig[^/]*)\.json$/;
+const INSTALLED_LOCKFILE = join("node_modules", ".pnpm", "lock.yaml");
 
 /** `-d` lists a deleted file a second time, so a removal counts before it is
  * staged. */
@@ -58,9 +59,12 @@ export function digestImportTargets(root: string): string | undefined {
   }
 
   const hash = createHash("sha256").update(listed.stdout);
-  for (const path of listed.stdout.split("\0")) {
+  const configs = listed.stdout
+    .split("\0")
+    .filter((path) => RESOLUTION_CONFIG.test(path));
+  for (const path of [...configs, INSTALLED_LOCKFILE]) {
     const file = join(root, path);
-    if (RESOLUTION_CONFIG.test(path) && existsSync(file)) {
+    if (existsSync(file)) {
       hash.update(readFileSync(file));
     }
   }

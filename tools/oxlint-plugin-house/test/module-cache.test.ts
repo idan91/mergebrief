@@ -7,12 +7,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { digestImportTargets } from "../../../vitest.shared";
 
 let root: string;
+
+function installDependencies(lockfile: string): void {
+  const installed = join(root, "node_modules", ".pnpm", "lock.yaml");
+  mkdirSync(dirname(installed), { recursive: true });
+  writeFileSync(installed, lockfile);
+}
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "module-cache-"));
@@ -57,6 +63,14 @@ describe("module cache digest", () => {
   it("changes when a manifest does", () => {
     const before = digestImportTargets(root);
     writeFileSync(join(root, "package.json"), '{ "type": "module" }');
+
+    expect(digestImportTargets(root)).not.toBe(before);
+  });
+
+  it("changes when another dependency version is installed", () => {
+    installDependencies("react@19.2.6");
+    const before = digestImportTargets(root);
+    installDependencies("react@19.2.7");
 
     expect(digestImportTargets(root)).not.toBe(before);
   });
