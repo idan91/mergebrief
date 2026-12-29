@@ -226,11 +226,12 @@ function Home() {
       : readFailedReadCode(inbox.error);
     // Offline, the read waits for the connection instead of failing.
     const readStopped = inbox.isError || inbox.isPaused;
+    const liveRead = readLiveReadState(page, readStopped);
     content = (
       <SignedInHome
         canGenerate={canGenerate}
         failedRead={failedRead}
-        liveRead={readLiveReadState(page, readStopped)}
+        liveRead={liveRead}
         page={page}
         readAt={inbox.dataUpdatedAt}
         search={search}
