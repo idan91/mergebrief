@@ -11,6 +11,7 @@ import {
 import type { Mutable } from "types/utils";
 import {
   addPathsMatch,
+  awaitsStatusCheck,
   buildConditionFacts,
   canLaterLabelHold,
   deriveOwedStamps,
@@ -169,18 +170,11 @@ async function writeOwedStamps(
 }
 
 /**
- * A bot often labels a pull request seconds after it opens, later than the
- * short window of a first brief. True when this run ends here because an
- * excluded label may still land before the usual window ends.
+ * The short window of a first brief can end before a bot labels the pull
+ * request or a quick check passes. True when this run ends here and a queued
+ * job judges the head again at the end of the usual window.
  */
-async function waitForLaterLabel(
-  context: RunContext,
-  effective: EffectiveTriggerConditions,
-  facts: ConditionFacts,
-): Promise<boolean> {
-  if (!canLaterLabelHold(effective, facts)) {
-    return false;
-  }
+async function waitForLaterVerdict(context: RunContext): Promise<boolean> {
   const { deps, payload, log } = context;
   const ingest = createIngestRoutines(deps.handle, payload.ctx);
   const { waits } = await ingest.waitForUsualWindow({
@@ -188,7 +182,7 @@ async function waitForLaterLabel(
     headSha: payload.headSha,
   });
   if (waits) {
-    log.info("generate: waiting out the usual window for an excluded label");
+    log.info("generate: waiting out the usual window, the verdict may change");
   }
   return waits;
 }
@@ -200,8 +194,8 @@ async function waitForLaterLabel(
  * condition holds the row and ends the run: no claim, no attempt, no model. A
  * hold the store refuses (a Generate click, a live claim, a kept status) stands
  * the run down; the click's job runs the head, but a PR turned to every push
- * goes on to the claim. A held head gets the held Entry. A met one an excluded
- * label could still hold waits for the usual window, at no cost.
+ * goes on to the claim. A held head gets the held Entry. A verdict a label or
+ * a check may still change waits for the usual window first, at no cost.
  */
 export async function applyConditionCheck(
   context: RunContext,
@@ -225,9 +219,15 @@ export async function applyConditionCheck(
   const facts = addPathsMatch(effective, readFacts, log);
   const unmet = evaluateTriggerConditions(effective, facts);
   await writeOwedStamps(context, effective, facts);
-  if (unmet.length === 0) {
-    const waits = await waitForLaterLabel(context, effective, facts);
-    return waits ? WAITING : buildProceedOutcome(repoConfig, files);
+  const isMet = unmet.length === 0;
+  const verdictMayChange = isMet
+    ? canLaterLabelHold(effective, facts)
+    : awaitsStatusCheck(unmet);
+  if (verdictMayChange && (await waitForLaterVerdict(context))) {
+    return WAITING;
+  }
+  if (isMet) {
+    return buildProceedOutcome(repoConfig, files);
   }
 
   const held = await projection.markHeld(target, unmet);

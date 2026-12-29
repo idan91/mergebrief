@@ -208,6 +208,7 @@ async function readUnmet(pr: PullRequestRow) {
 
 const OPENING_SECONDS = 10;
 const USUAL_SECONDS = 60;
+const CHECK_PASSED_SECONDS = 50;
 /** The queue counts whole seconds, and the test's own steps take a moment. */
 const DELAY_SLACK_SECONDS = 2;
 const EXCLUDED_LABEL_SETTINGS =
@@ -1119,6 +1120,7 @@ describe("generate task, trigger conditions", () => {
 
   it("reads no file list while a failing ci member holds an any group", async () => {
     const { pr, payload } = await trigger(HEAD_1);
+    await passSeconds(USUAL_SECONDS);
     const github = makeGitHub(HEAD_1);
     addSettings(
       github,
@@ -1332,6 +1334,7 @@ describe("generate task, trigger conditions", () => {
 
   it("holds on a bot still running, then generates once its run completes", async () => {
     const { pr, payload } = await trigger(HEAD_1);
+    await passSeconds(USUAL_SECONDS);
     const github = makeGitHub(HEAD_1);
     const botsCondition = makeInstanceConditions({
       bots: { coderabbit: "finished" },
@@ -1374,6 +1377,7 @@ describe("generate task, trigger conditions", () => {
 
   it("holds on a failed required check from the base's rulesets", async () => {
     const { pr, payload } = await trigger(HEAD_1);
+    await passSeconds(USUAL_SECONDS);
     const github = makeGitHub(HEAD_1);
     addSettings(github, "version: 1\ntriggerConditions:\n  ci: required\n");
     github.setRequiredStatusChecks(REPO, "main", [
@@ -1406,6 +1410,7 @@ describe("generate task, trigger conditions", () => {
 
   it("holds on a missing permission when the check-run read is refused", async () => {
     const { pr, payload } = await trigger(HEAD_1);
+    await passSeconds(USUAL_SECONDS);
     const github = makeGitHub(HEAD_1);
     github.failOn("listCheckRuns", FakeFailures.FORBIDDEN);
     const generator = stubGenerator();
@@ -1669,6 +1674,67 @@ describe("generate task, trigger conditions", () => {
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(await readUnmet(pr)).toBeUndefined();
     expect(generator.calls).toEqual([]);
+  });
+});
+
+describe("generate task, a check still running after opening", () => {
+  it("briefs at 60 seconds when the check passes at 50", async () => {
+    const { pr } = await openReady();
+    const github = makeGitHub(HEAD_1);
+    addSettings(
+      github,
+      "version: 1\ntriggerConditions:\n  ci: { checks: [build] }\n",
+    );
+    github.addCheckRun(REPO, HEAD_1, {
+      checkRunId: 1n,
+      name: "build",
+      completed: false,
+    });
+    const task = makeTask({ github });
+
+    await passSeconds(OPENING_SECONDS);
+    await task(await startWaitingJob());
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.PENDING);
+    expect(listCommentCalls(github)).toEqual([]);
+
+    await passSeconds(CHECK_PASSED_SECONDS - OPENING_SECONDS);
+    github.addCheckRun(REPO, HEAD_1, {
+      checkRunId: 2n,
+      name: "build",
+      completed: true,
+      conclusion: "success",
+    });
+    await createIngestRoutines(harness.handle, ctx).recheckHeadsAtSha({
+      repoId: pr.repoId,
+      headSha: HEAD_1,
+    });
+    const [delay] = await readWaitingDelays();
+    const left = USUAL_SECONDS - CHECK_PASSED_SECONDS;
+    expect(delay).toBeGreaterThan(left - DELAY_SLACK_SECONDS);
+    expect(delay).toBeLessThanOrEqual(left);
+
+    await passSeconds(left);
+    await task(await startWaitingJob());
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
+  it("holds at 60 seconds when the check still runs", async () => {
+    const { pr } = await openReady();
+    const github = makeGitHub(HEAD_1);
+    addSettings(
+      github,
+      "version: 1\ntriggerConditions:\n  bots: { coderabbit: finished }\n",
+    );
+    const task = makeTask({ github });
+    await passSeconds(OPENING_SECONDS);
+    await task(await startWaitingJob());
+
+    await passSeconds(USUAL_SECONDS - OPENING_SECONDS);
+    await task(await startWaitingJob());
+
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+    expect(await readWaitingDelays()).toEqual([]);
   });
 });
 

@@ -12,8 +12,13 @@ import type {
   NameListSetting,
   TriggerConditionSetting,
 } from "generators/trigger-conditions";
+import type {
+  UnmetCondition,
+  UnmetPlainCondition,
+} from "types/trigger-conditions";
 import {
   addPathsMatch,
+  awaitsStatusCheck,
   canLaterLabelHold,
   deriveOwedStamps,
   digestPathGlobs,
@@ -1039,6 +1044,48 @@ describe("canLaterLabelHold", () => {
 
     expect(canLaterLabelHold(effective, unread)).toBe(true);
     expect(canLaterLabelHold(effective, { ...unread, stamps })).toBe(false);
+  });
+});
+
+describe("awaitsStatusCheck", () => {
+  const ci: UnmetPlainCondition = {
+    kind: "ci",
+    setBy: "repo",
+    failed: [],
+    running: ["build"],
+    missing: [],
+    permissionMissing: false,
+  };
+  const bot: UnmetPlainCondition = {
+    kind: "bots",
+    setBy: "repo",
+    bot: "coderabbit",
+    verdict: "finished",
+    state: "running",
+  };
+  const labels: UnmetPlainCondition = {
+    kind: "labels",
+    setBy: "repo",
+    labels: ["needs-brief"],
+  };
+
+  it.each<[string, readonly UnmetCondition[], boolean]>([
+    ["a ci item", [ci], true],
+    ["a bots item beside another", [labels, bot], true],
+    [
+      "an any group with a ci member",
+      [{ kind: "any", conditions: [labels, ci] }],
+      true,
+    ],
+    [
+      "an any group without one",
+      [{ kind: "any", conditions: [labels] }],
+      false,
+    ],
+    ["a labels item alone", [labels], false],
+    ["no unmet item", [], false],
+  ])("judges %s", (_, unmet, expected) => {
+    expect(awaitsStatusCheck(unmet)).toBe(expected);
   });
 });
 

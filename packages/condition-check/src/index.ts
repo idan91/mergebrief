@@ -1,5 +1,6 @@
 export {
   addPathsMatch,
+  awaitsStatusCheck,
   canLaterLabelHold,
   deriveOwedStamps,
   digestPathGlobs,

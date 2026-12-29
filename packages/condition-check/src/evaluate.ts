@@ -565,6 +565,22 @@ export function canLaterLabelHold(
   });
 }
 
+function isStatusCheckItem(item: UnmetPlainCondition): boolean {
+  return (
+    item.kind === TriggerConditionKinds.BOTS ||
+    item.kind === TriggerConditionKinds.CI
+  );
+}
+
+/** Whether a check run or status could still release a push, alone or as an `any` member. */
+export function awaitsStatusCheck(unmet: readonly UnmetCondition[]): boolean {
+  return unmet.some((item) =>
+    item.kind === UnmetConditionKinds.ANY
+      ? item.conditions.some(isStatusCheckItem)
+      : isStatusCheckItem(item),
+  );
+}
+
 function findPathsSetting(
   effective: EffectiveTriggerConditions,
 ): PathsSetting | undefined {

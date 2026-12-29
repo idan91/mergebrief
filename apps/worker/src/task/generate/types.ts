@@ -614,7 +614,7 @@ export const ConditionCheckKinds = {
   PROCEED: "proceed",
   /** A trigger condition is unmet, or the hold stood down; the run ends here. */
   HELD: "held",
-  /** Every condition is met, but a label may still come; a queued job checks again. */
+  /** A label or a check may still change the verdict; a queued job checks again. */
   WAITING: "waiting",
 } as const;
 
