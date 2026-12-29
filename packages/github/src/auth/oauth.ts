@@ -552,10 +552,14 @@ export function createUserOctokit(
   // viewer shares one queue, with it the global cap of ten concurrent calls
   // is per token too, which is the ceiling GitHub itself meters per user.
   // `throttle` shallow-replaces octokit's defaults, so the handlers ride too.
-  const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
+  const { maxRetryAfterSeconds } = options;
+  const onLimit = createRateLimitHandler(maxRetryAfterSeconds);
   const octokitOptions: OctokitOptions = {
     auth: accessToken,
-    retry: options.retry === false ? { enabled: false } : retryOptions(),
+    retry:
+      options.retry === false
+        ? { enabled: false }
+        : retryOptions(maxRetryAfterSeconds),
     throttle: {
       enabled: options.throttle ?? true,
       id: deriveThrottleKey(accessToken),
@@ -568,7 +572,7 @@ export function createUserOctokit(
   }
   const octokit = new Octokit(octokitOptions);
   if (options.quickReads !== undefined) {
-    failReadsFast(octokit, options.quickReads);
+    failReadsFast(octokit, options.quickReads, maxRetryAfterSeconds);
   }
   return octokit;
 }

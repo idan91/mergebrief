@@ -109,11 +109,12 @@ async function askWithRetries<Answer>(
  * Makes a client's reads give up in seconds, for a caller that asks again
  * itself. A mutation is left alone, with no deadline and no retry of its own,
  * because GitHub may have applied one it never answered. A 429 falls back to
- * octokit's own patience.
+ * octokit's own patience, unless the client caps its rate-limit wait.
  */
 export function failReadsFast(
   octokit: Octokit,
   { onRateLimit }: QuickReads,
+  maxRetryAfterSeconds?: number,
 ): void {
   octokit.hook.wrap("request", async (request, options) => {
     const patient = options.request;
@@ -138,7 +139,10 @@ export function failReadsFast(
         throw error;
       }
       onRateLimit();
-      if (error.status !== HttpStatuses.TOO_MANY_REQUESTS) {
+      const waitsOutLimit =
+        error.status === HttpStatuses.TOO_MANY_REQUESTS &&
+        maxRetryAfterSeconds === undefined;
+      if (!waitsOutLimit) {
         throw error;
       }
       options.request = patient;

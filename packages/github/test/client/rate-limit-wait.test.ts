@@ -1,6 +1,7 @@
 // How long a binding sits out GitHub's rate limits, over the real clients with
 // their throttling on: the wait lives in that plugin, so a client without it
 // answers at once whatever the binding asked for.
+import { HttpStatuses } from "types/http";
 import { describe, expect, it, vi } from "vitest";
 import { createUserOctokit } from "../../src/auth/oauth";
 import { bindOperatorGitHub } from "../../src/client/operator";
@@ -21,17 +22,22 @@ import {
 } from "./helpers";
 
 const REPO_ID = requireRepoId(4242n);
+const REPO_NAME = "acme/widgets";
 const CAP_SECONDS = 5;
 const MINUTES_TO_RESET = 40;
 /** Long enough for a call that answers at once, far short of any reset. */
 const STILL_WAITING_MS = 400;
 
-const LIMITED = { code: GitHubApiErrorCodes.RATE_LIMITED, status: 403 };
+const LIMITED = { code: GitHubApiErrorCodes.RATE_LIMITED };
+/** GitHub answers either for a limit, primary and secondary alike. */
+const LIMIT_STATUSES = [HttpStatuses.FORBIDDEN, HttpStatuses.TOO_MANY_REQUESTS];
 
-function makeSpentLimit(): StubResponse {
+type LimitStatus = (typeof LIMIT_STATUSES)[number];
+
+function makeSpentLimit(status: LimitStatus): StubResponse {
   const resetAt = Math.floor(Date.now() / 1000) + MINUTES_TO_RESET * 60;
   return {
-    status: 403,
+    status,
     body: { message: "API rate limit exceeded" },
     headers: {
       "x-ratelimit-remaining": "0",
@@ -40,11 +46,23 @@ function makeSpentLimit(): StubResponse {
   };
 }
 
-function makeSecondaryLimit(retryAfterSeconds: number): StubResponse {
+function makeSecondaryLimit(
+  status: LimitStatus,
+  retryAfterSeconds: number,
+): StubResponse {
   return {
-    status: 403,
+    status,
     body: { message: "You have exceeded a secondary rate limit" },
     headers: { "retry-after": String(retryAfterSeconds) },
+  };
+}
+
+/** One second of limit, then `answer`. */
+function limitFirst(status: LimitStatus, answer: StubResponse): RouteHandler {
+  let asked = 0;
+  return () => {
+    asked += 1;
+    return asked === 1 ? makeSecondaryLimit(status, 1) : answer;
   };
 }
 
@@ -82,11 +100,14 @@ async function readWithin<Value>(call: Promise<Value>) {
   return Promise.race([call, waited]);
 }
 
-describe("a spent hourly limit", () => {
+describe.each(LIMIT_STATUSES)("a spent hourly limit answered %i", (status) => {
   it("fails a capped reviewer's read and write at once, asking once each", async () => {
-    const { stub, token, bindings } = bindThrottled(makeSpentLimit, {
-      maxRetryAfterSeconds: CAP_SECONDS,
-    });
+    const { stub, token, bindings } = bindThrottled(
+      () => makeSpentLimit(status),
+      {
+        maxRetryAfterSeconds: CAP_SECONDS,
+      },
+    );
     const github = bindReviewerGitHub(
       stubCredential(token, undefined),
       bindings,
@@ -106,7 +127,7 @@ describe("a spent hourly limit", () => {
 
   it("fails a capped quick read at once and says not to ask again", async () => {
     const { stub, token, bindings, onRateLimit } = bindThrottled(
-      makeSpentLimit,
+      () => makeSpentLimit(status),
       { maxRetryAfterSeconds: CAP_SECONDS },
     );
     const github = bindReviewerGitHub(stubCredential(token, undefined), {
@@ -125,7 +146,7 @@ describe("a spent hourly limit", () => {
     const token = makeToken();
     const operator = makeToken();
     const { bindings } = bindThrottled(
-      answerByToken({ [token]: NOT_FOUND, [operator]: makeSpentLimit() }),
+      answerByToken({ [token]: NOT_FOUND, [operator]: makeSpentLimit(status) }),
       { maxRetryAfterSeconds: CAP_SECONDS },
     );
     const operatorToken = requireOperatorToken(operator);
@@ -152,7 +173,7 @@ describe("a spent hourly limit", () => {
 
   it("holds a binding with no cap until the reset, as a job expects", async () => {
     const { stub, token, operator, bindings } = bindThrottled(
-      makeSpentLimit,
+      () => makeSpentLimit(status),
       {},
     );
     const reviewer = bindReviewerGitHub(
@@ -174,16 +195,10 @@ describe("a spent hourly limit", () => {
   });
 });
 
-describe("a short limit", () => {
+describe.each(LIMIT_STATUSES)("a short limit answered %i", (status) => {
   it("is still sat out under the cap", async () => {
-    let asked = 0;
     const { stub, token, bindings } = bindThrottled(
-      () => {
-        asked += 1;
-        return asked === 1
-          ? makeSecondaryLimit(1)
-          : { status: 200, body: makeRepositoryBody("acme/widgets") };
-      },
+      limitFirst(status, { status: 200, body: makeRepositoryBody(REPO_NAME) }),
       { maxRetryAfterSeconds: CAP_SECONDS },
     );
     const github = bindReviewerGitHub(
