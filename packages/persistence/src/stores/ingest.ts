@@ -63,16 +63,17 @@ import {
   QueueTasks,
   type GenerationStatus,
   type Mutable,
-  type ValueOf,
 } from "types";
 import {
   GenerationKinds,
   JobKeyModes,
   GenerateEveryPushOutcomes,
+  HeadRecheckResults,
   TriggerOnDemandOutcomes,
   type BriefRowId,
   type GenerateEveryPushOutcome,
   type GrantRowId,
+  type HeadRecheckResult,
   type PullRequestRowId,
   type RepoId,
   type TriggerOnDemandOutcome,
@@ -347,13 +348,6 @@ interface HeadRecheck {
   /** What reported on the head; reports covering the whole hold bring its job forward. */
   readonly reported?: ReportedChecks | undefined;
 }
-
-const HeadRecheckResults = {
-  NONE: "none",
-  QUEUED: "queued",
-  QUEUED_EARLY: "queued-early",
-} as const;
-type HeadRecheckResult = ValueOf<typeof HeadRecheckResults>;
 
 /**
  * Whether a held head's job may start now: the reports cover its hold, and the
