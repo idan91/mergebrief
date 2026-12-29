@@ -21,8 +21,8 @@ export interface RateLimitWaits {
   readonly firstPauseMs: number;
   readonly maxPauseMs: number;
   /**
-   * How long refusals may go on before a call fails with the last one, and
-   * how long a limit is remembered once they stopped.
+   * How long a call bears refusals before it fails with its own last one,
+   * and how long a limit is remembered once they stopped.
    */
   readonly giveUpMs: number;
   readonly pollMs: number;
@@ -39,7 +39,15 @@ const DEFAULT_WAITS: RateLimitWaits = {
 interface RefusalStreak {
   readonly since: number;
   readonly lastAt: number;
-  readonly lastError: GeneratorError;
+}
+
+/** One call from its first wait to its answer, over every time it is sent. */
+interface CallWait {
+  readonly arrivedAt: number;
+  refusal?: {
+    readonly firstAt: number;
+    readonly lastError: GeneratorError;
+  };
 }
 
 export interface GatedCall<Output> {
@@ -75,7 +83,8 @@ function isRateLimitError(error: unknown): error is GeneratorError {
  * refused one, every call waits out a pause, and the refused call is sent
  * again under the same job attempt. The limit grows by one after each round
  * of calls that got through. A call fails with the provider's refusal, as it
- * would with no gate, once refusals went on for `giveUpMs`.
+ * would with no gate, once refusals went on for `giveUpMs` since it arrived.
+ * No call fails before it was sent once.
  */
 export function createRateLimitGate(
   log: Pick<Logger, "warn">,
@@ -94,23 +103,41 @@ export function createRateLimitGate(
     return Date.now() - refusedSince >= waits.giveUpMs;
   }
 
+  /** Refusals from before the call arrived used up none of its time. */
+  function hasOutwaitedRefusals({ arrivedAt }: CallWait): boolean {
+    if (!streak) {
+      return false;
+    }
+    const refusedSince = Math.max(streak.since, arrivedAt);
+    return hasGoneOnTooLong(refusedSince);
+  }
+
+  /** An open call may still show that the limit cleared, so its answer comes first. */
+  function isDueToEnd(wait: CallWait): boolean {
+    const isProviderIdle = openCalls === 0;
+    return isProviderIdle && hasOutwaitedRefusals(wait);
+  }
+
   function mustWait(): boolean {
     return openCalls >= openCallsLimit || Date.now() < pausedUntil;
   }
 
-  /** Calls enter in the order they came, so none is overtaken while it waits. */
-  async function enter(signal: AbortSignal): Promise<void> {
+  /**
+   * Calls enter in the order they came, so none is overtaken while it waits.
+   * One whose time is up ends on its own refusal, or skips the pause when it
+   * was never sent.
+   */
+  async function enter(signal: AbortSignal, wait: CallWait): Promise<void> {
     const leaveDoor = await door.lock(signal);
     try {
       if (Date.now() - lastRefusedAt >= waits.giveUpMs) {
         openCallsLimit = Number.POSITIVE_INFINITY;
       }
-      while (mustWait()) {
-        const isProviderIdle = openCalls === 0;
-        if (isProviderIdle && streak && hasGoneOnTooLong(streak.since)) {
-          throw streak.lastError;
-        }
+      while (mustWait() && !isDueToEnd(wait)) {
         await raceAbort(sleep(waits.pollMs), signal);
+      }
+      if (mustWait() && wait.refusal) {
+        throw wait.refusal.lastError;
       }
       openCalls += 1;
     } finally {
@@ -138,17 +165,17 @@ export function createRateLimitGate(
     }
   }
 
-  function recordRefusal(error: GeneratorError, label: string): RefusalStreak {
+  function recordRefusal(label: string): void {
     const now = Date.now();
     const isNewStreak = !streak || now - streak.lastAt >= waits.giveUpMs;
     const since = isNewStreak || !streak ? now : streak.since;
-    streak = { since, lastAt: now, lastError: error };
+    streak = { since, lastAt: now };
     lastRefusedAt = now;
     openCallsLimit = Math.max(MIN_OPEN_CALLS, openCalls);
     passedSinceRaise = 0;
     // Calls refused together are one refusal, so they add one pause.
     if (now < pausedUntil) {
-      return streak;
+      return;
     }
     log.warn(
       "worker: the model provider's rate limit was hit; calls wait and are sent again",
@@ -156,23 +183,23 @@ export function createRateLimitGate(
     );
     pausedUntil = now + pauseMs;
     pauseMs = Math.min(pauseMs * PAUSE_GROWTH, waits.maxPauseMs);
-    return streak;
   }
 
   return {
     async run(call) {
-      let refusedSince: number | undefined;
+      const wait: CallWait = { arrivedAt: Date.now() };
       for (;;) {
-        await enter(call.signal);
+        await enter(call.signal, wait);
         try {
           return await pass(call);
         } catch (error) {
           if (!isRateLimitError(error)) {
             throw error;
           }
-          const { since } = recordRefusal(error, call.label);
-          refusedSince ??= Date.now();
-          if (hasGoneOnTooLong(Math.min(since, refusedSince))) {
+          recordRefusal(call.label);
+          const firstAt = wait.refusal?.firstAt ?? Date.now();
+          wait.refusal = { firstAt, lastError: error };
+          if (hasGoneOnTooLong(firstAt) || hasOutwaitedRefusals(wait)) {
             throw error;
           }
         }

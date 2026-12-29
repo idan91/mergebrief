@@ -174,10 +174,46 @@ describe("createRateLimitGate", () => {
         code: GenerationFailureCodes.PROVIDER_RATE_LIMIT,
       });
     }
-    // The next attempts of the same jobs do not each ask the provider again.
+    expect(new Set(provider.sent).size).toBe(SLOTS);
+  });
+
+  it("gives a call that comes after a give-up a wait of its own", async () => {
+    const provider = stubProvider(REFUSE_ALL);
+    const { gate } = openGate(provider, IMPATIENT);
+    await sendAll(gate, ["first attempt"]);
     provider.sent.length = 0;
-    await sendAll(gate, listLabels(SLOTS));
-    expect(provider.sent.length).toBeLessThan(SLOTS);
+    const askedAt = Date.now();
+
+    await sendAll(gate, ["next attempt"]);
+
+    expect(provider.sent.length).toBeGreaterThan(1);
+    expect(Date.now() - askedAt).toBeGreaterThanOrEqual(IMPATIENT.giveUpMs);
+  });
+
+  it("lets a call that comes after a give-up through once the limit cleared", async () => {
+    const provider = stubProvider(REFUSE_ALL);
+    const { gate } = openGate(provider, IMPATIENT);
+    await sendAll(gate, ["first attempt"]);
+    provider.streams = SLOTS;
+
+    const settled = await sendAll(gate, listLabels(SLOTS));
+
+    expect(countPassed(settled)).toBe(SLOTS);
+  });
+
+  it("asks once for each call in a long line without a pause between them", async () => {
+    const provider = stubProvider(REFUSE_ALL);
+    const waits = { ...IMPATIENT, firstPauseMs: 40, maxPauseMs: 40 };
+    const { gate } = openGate(provider, waits);
+    const labels = listLabels(SLOTS * STREAMS);
+    const askedAt = Date.now();
+
+    const settled = await sendAll(gate, labels);
+
+    expect(countPassed(settled)).toBe(0);
+    expect(new Set(provider.sent).size).toBe(labels.length);
+    const pausedForEach = waits.maxPauseMs * labels.length;
+    expect(Date.now() - askedAt).toBeLessThan(pausedForEach / 2);
   });
 
   it("gives up on one call the provider always refuses while others pass", async () => {
