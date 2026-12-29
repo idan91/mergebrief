@@ -141,6 +141,9 @@ export interface InboxResponse extends Page<InboxItem> {
    * answer to that key carries it, and only while a row or a stack is due.
    */
   readonly liveReadDue?: true;
-  /** The live read failed or ran past its ceiling with a listed row unread, so the rows may be behind GitHub. */
+  /**
+   * The live read left a listed row unread, so the rows may be behind GitHub:
+   * it failed, ran past its ceiling, or found more rows due than one read takes.
+   */
   readonly liveReadMissed?: true;
 }

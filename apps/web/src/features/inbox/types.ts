@@ -123,7 +123,7 @@ export interface InboxPage {
   installUrl?: string;
   /** The rows came ahead of a live read; asking again without `liveRead=background` brings it. */
   liveReadDue?: true;
-  /** GitHub did not answer the rows' live read. */
+  /** The live read left a listed row unread. */
   liveReadMissed?: true;
 }
 

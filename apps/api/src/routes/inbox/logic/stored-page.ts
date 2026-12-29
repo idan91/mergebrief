@@ -1,7 +1,7 @@
 // The Inbox page as stored, for a reader who asks again when a live read is
 // due: the rows arrive without waiting for GitHub.
 import type { InboxResponse } from "contract";
-import type { InboxRow } from "persistence";
+import type { InboxRow, PullRequestRow } from "persistence";
 import { hasInboxRowsDue, isCoolingDown, listsDueRow } from "../../live-read";
 import type { InboxReadSources } from "../../live-read/types";
 import type { InboxPageInput, ListInboxDeps } from "../types";
@@ -19,8 +19,8 @@ export interface StoredPageInput extends Pick<
   readonly pageInput: InboxPageInput;
   /** What the live read this page stands in for would cover. */
   readonly sources: InboxReadSources;
-  /** Starts that live read of the rows; the page never waits for it. */
-  readonly startRowsRead: () => void;
+  /** Starts that live read, the listed rows first; the page never waits for it. */
+  readonly startRowsRead: (listedRows: readonly PullRequestRow[]) => void;
 }
 
 /**
@@ -39,6 +39,7 @@ export async function readStoredPage(
   const readerId = sources.ownerUserId;
   let listsDue = false;
   let rowUnchecked = false;
+  let listedRows: readonly PullRequestRow[] = [];
   async function placeKnownStacks(
     rows: readonly InboxRow[],
   ): Promise<LiveStacks> {
@@ -47,7 +48,8 @@ export async function readStoredPage(
       { sessionTokenHash, rows, repoNames },
     );
     listsDue = known.listsDue;
-    rowUnchecked = listsDueRow(rows);
+    rowUnchecked = listsDueRow(rows, new Date());
+    listedRows = rows.map(({ pullRequest }) => pullRequest);
     return known.stacks;
   }
 
@@ -60,7 +62,7 @@ export async function readStoredPage(
     return undefined;
   }
   if (rowsDue) {
-    input.startRowsRead();
+    input.startRowsRead(listedRows);
   }
   if (rowsDue || listsDue) {
     return { ...page, liveReadDue: true };
