@@ -221,7 +221,7 @@ function SpanFile({
   const showsTable = reached || searching;
   const displayFile = formatDisplayPath(chunk.file);
   const closedText = showsTable
-    ? null
+    ? undefined
     : joinSearchableText(chunk, review?.lineThreadsByFile?.get(chunk.file));
   // The pointer or focus comes before the press, so the press only opens.
   const handleApproach = () => startTransition(() => setReached(true));
