@@ -24,6 +24,7 @@ import {
 } from "types/inbox";
 
 import { FIRST_LOAD_SETTLE_MS, MATCHING_CAP } from "../../consts";
+import type { InboxListSnapshot } from "../../queries";
 import type { InboxItem, InboxQueryParams } from "../../types";
 import { readRowKey, splitAtFold } from "../../utils";
 import { DeleteModal } from "./DeleteModal";
@@ -32,6 +33,7 @@ import { InboxRow } from "./InboxRow";
 import { PurgeAttachmentsModal } from "./PurgeAttachmentsModal";
 import { SelectionHeader } from "./SelectionHeader";
 import { ArchiveScopes, type ArchiveScope } from "./types";
+import { useGoneRows } from "./useGoneRows";
 import { useInboxArchive } from "./useInboxArchive";
 import { useInboxCursor } from "./useInboxCursor";
 import { useInboxDelete } from "./useInboxDelete";
@@ -195,13 +197,16 @@ export function InboxList({
   // The ticks come off the rows that went before the re-read lands, so the
   // bar never offers those rows again while the list still shows them.
   const { remove: removeSelected } = selection;
+  const goneRows = useGoneRows({ params, items, archived });
+  const { shownList, dropRows, restoreRows } = goneRows;
   const handleGone = useCallback(
     (gone: readonly InboxItem[]): void => {
       removeSelected(gone);
       setAllMatching(false);
       focusHeading();
+      dropRows(gone);
     },
-    [focusHeading, removeSelected],
+    [dropRows, focusHeading, removeSelected],
   );
   // Only the selection bar's actions end select mode; a row's own menu keeps it.
   const handleSelectionGone = useCallback(
@@ -232,6 +237,7 @@ export function InboxList({
   });
   // The Undo whose restore is running; an archive made since keeps its own.
   const restoreSource = useRef<ToastAction | undefined>(undefined);
+  const restoreList = useRef<InboxListSnapshot>({ params, items });
   const { showOutcome } = toast;
   const restoring = useInboxArchive({
     scope: ArchiveScopes.SELECTION,
@@ -239,20 +245,25 @@ export function InboxList({
       showOutcome(message, restoreSource.current);
     },
     announceRestoreFailed: (message, failed) => {
-      showOutcome(message, restoreSource.current, buildUndo(failed));
+      showOutcome(
+        message,
+        restoreSource.current,
+        buildUndo(failed, restoreList.current),
+      );
     },
-    onRemoved: keepRestoredRows,
+    onRemoved: (restored) => restoreRows(restored, restoreList.current),
   });
   const latestRestore = useLatestRef(restoring.archive);
   const showToast = toast.show;
   // The row that held the action may be gone by now, so the way back lives here.
   const buildUndo = useCallback(
-    (gone: readonly InboxItem[]): ToastAction => {
+    (gone: readonly InboxItem[], before: InboxListSnapshot): ToastAction => {
       const undo: ToastAction = {
         label: t("home.inbox.actions.undo"),
         hint: t("home.inbox.actions.undoHint"),
         run: () => {
           restoreSource.current = undo;
+          restoreList.current = before;
           headingRef.current?.focus();
           void latestRestore.current(gone, InboxArchivedFilters.ONLY);
         },
@@ -263,9 +274,9 @@ export function InboxList({
   );
   const announceArchived = useCallback(
     (message: string, gone: readonly InboxItem[]): void => {
-      showToast(message, buildUndo(gone));
+      showToast(message, buildUndo(gone, shownList.current));
     },
-    [buildUndo, showToast],
+    [buildUndo, showToast, shownList],
   );
   const archiving = useInboxArchive({
     scope: ArchiveScopes.SELECTION,
@@ -385,7 +396,12 @@ export function InboxList({
   }
 
   return (
-    <section aria-labelledby="inbox-heading" className={styles["inbox"]}>
+    <section
+      aria-labelledby="inbox-heading"
+      className={styles["inbox"]}
+      onClickCapture={goneRows.stopSecondClick}
+      onPointerDownCapture={goneRows.recordPress}
+    >
       <div className={styles["head"]}>
         <h2
           className={styles["heading"]}
@@ -549,8 +565,6 @@ export function InboxList({
 }
 
 const NO_ROWS: readonly InboxItem[] = [];
-
-function keepRestoredRows(): void {}
 
 function useFirstLoad(): boolean {
   const [firstLoad, setFirstLoad] = useState(true);
