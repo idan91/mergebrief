@@ -14,6 +14,10 @@ import {
   type GetRepoFileInput,
   type RepoFileResult,
 } from "../operations/repo-file";
+import type {
+  CommitFileRef,
+  RepoFileTexts,
+} from "../operations/repo-file-texts";
 import type { FakeRunner } from "./runners";
 import type { FakeCompare } from "./types";
 import {
@@ -109,6 +113,23 @@ function readRepoFile(
     });
   }
   return answerOk(file);
+}
+
+/** The texts of the arranged files; one that is absent or fails has none, as on GitHub. */
+function readRepoFileTexts(
+  world: FakeWorld,
+  repo: RepositoryRef,
+  files: readonly CommitFileRef[],
+): FakeAnswer<RepoFileTexts> {
+  if (world.findRepo(repo) === undefined) {
+    return answerNotFound("read repo file texts");
+  }
+  const texts = files.map((file) => {
+    const read = readRepoFile(world, { ...file, ...repo });
+    const isFile = read.ok && read.value.kind === RepoFileKinds.FILE;
+    return isFile ? read.value.content : undefined;
+  });
+  return answerOk(texts);
 }
 
 /** Open pull requests in arrangement order; an absent head repo is the base. */
@@ -209,6 +230,14 @@ export function buildRepoReader(
         answer: () => readRepoFile(world, input),
       });
       return foldNotFoundToAbsent(result);
+    },
+    fetchRepoFileTexts(files) {
+      return run({
+        operation: "fetchRepoFileTexts",
+        input: { ...bound, files },
+        reach: { commits: files.map((file) => file.ref) },
+        answer: () => readRepoFileTexts(world, bound, files),
+      });
     },
     fetchPullRequestConversation(prNumber) {
       const input = { ...bound, prNumber };

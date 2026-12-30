@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { memo, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@web/components/Icon";
 import {
@@ -50,7 +50,7 @@ function SlimSeparator() {
  * A settled thread collapses to the slim variant: one faint line, same single
  * button and handler; the collapsed row carries no actions of its own.
  */
-export function ThreadRowView({
+export const ThreadRowView = memo(function ThreadRowView({
   row,
   previous,
   expanded,
@@ -206,4 +206,4 @@ export function ThreadRowView({
       </div>
     </RowElement>
   );
-}
+});

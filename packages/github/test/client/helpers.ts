@@ -24,6 +24,7 @@ export interface RecordedRequest {
   /** The query string, `?` included; empty when none. */
   readonly search: string;
   readonly authorization: string | undefined;
+  readonly ifNoneMatch?: string | undefined;
 }
 
 export interface StubResponse {
@@ -44,9 +45,12 @@ export interface GitHubFetchStub {
   readonly requests: RecordedRequest[];
 }
 
-function readAuthorization(init: RequestInit | undefined): string | undefined {
+function readHeader(
+  init: RequestInit | undefined,
+  name: string,
+): string | undefined {
   const headers = new Headers(init?.headers);
-  return headers.get("authorization") ?? undefined;
+  return headers.get(name) ?? undefined;
 }
 
 function holdUntilAborted(signal: AbortSignal | null | undefined) {
@@ -56,6 +60,8 @@ function holdUntilAborted(signal: AbortSignal | null | undefined) {
     });
   });
 }
+
+const NOT_MODIFIED = 304;
 
 function isRedirectStatus(status: number): boolean {
   const redirect = status >= 300 && status < 400;
@@ -78,7 +84,8 @@ export function stubGitHubFetch(route: RouteHandler): GitHubFetchStub {
       method: init?.method ?? "GET",
       path: url.pathname,
       search: url.search,
-      authorization: readAuthorization(init),
+      authorization: readHeader(init, "authorization"),
+      ifNoneMatch: readHeader(init, "if-none-match"),
     };
     requests.push(request);
     const answer = route(request);
@@ -94,7 +101,10 @@ export function stubGitHubFetch(route: RouteHandler): GitHubFetchStub {
     if (followed && init?.redirect !== "manual") {
       return answerRequest(new URL(location, url), init);
     }
-    return new Response(answer.rawBody ?? JSON.stringify(answer.body), {
+    // `Response` refuses a body on a 304, as the wire does.
+    const isBodiless = answer.status === NOT_MODIFIED;
+    const body = answer.rawBody ?? JSON.stringify(answer.body);
+    return new Response(isBodiless ? null : body, {
       status: answer.status,
       headers: { "content-type": "application/json", ...answer.headers },
     });

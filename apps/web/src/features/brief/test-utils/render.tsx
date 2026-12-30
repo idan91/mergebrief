@@ -173,8 +173,8 @@ export function FixtureBriefView(overrides: BriefViewOverrides): ReactElement {
 /** The screen's HTML as the server renders it, before any viewport is read. */
 export async function buildBriefViewHtml(
   overrides: BriefViewOverrides = {},
+  { queryClient = new QueryClient() }: MountBriefOptions = {},
 ): Promise<string> {
-  const queryClient = new QueryClient();
   const rootRoute = createRootRoute({
     component: () => (
       <QueryClientProvider client={queryClient}>

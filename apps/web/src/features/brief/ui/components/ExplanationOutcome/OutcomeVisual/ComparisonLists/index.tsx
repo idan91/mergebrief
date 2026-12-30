@@ -41,7 +41,7 @@ export function ComparisonLists({ before, after }: ComparisonListsProps) {
                     {t(`brief.outcome.change.${change}`)}{" "}
                   </ScreenReaderOnly>
                 ) : null}
-                <Tag>
+                <Tag className={styles["entry"]}>
                   <InlineCodeText text={text} />
                 </Tag>
               </dd>

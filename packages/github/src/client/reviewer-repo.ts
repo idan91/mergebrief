@@ -2,6 +2,7 @@ import { createReviewCommentReply } from "../operations/conversation";
 import { createInlineReviewComment } from "../operations/inline-comment";
 import { markPullRequestReadyForReview } from "../operations/mark-ready";
 import { listOpenPullRequests } from "../operations/pull-request";
+import { refreshOpenPullRequests } from "../operations/pull-request/open-pulls";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { setReviewThreadResolution } from "../operations/resolve-thread";
 import { createPullRequestReview } from "../operations/review";
@@ -41,9 +42,12 @@ function buildReviewerReads(
   { own, create }: ReviewerRunners,
 ): ReviewerReads {
   return {
-    listOpenPullRequests() {
+    listOpenPullRequests(held) {
       return own(
-        (octokit) => listOpenPullRequests(octokit, repo),
+        (octokit) =>
+          held === undefined
+            ? listOpenPullRequests(octokit, repo)
+            : refreshOpenPullRequests(octokit, repo, held),
         "list open pull requests",
       );
     },
@@ -54,10 +58,14 @@ function buildReviewerReads(
         "find pending pull request review",
       );
     },
-    listPendingReviewComments(reviewNodeId) {
+    listPendingReviewComments(reviewNodeId, patience) {
       return own(
-        (octokit) => listPendingReviewComments(octokit, reviewNodeId),
+        (octokit) =>
+          listPendingReviewComments(octokit, reviewNodeId, {
+            waitsOutLimit: patience !== undefined,
+          }),
         "list pending review comments",
+        patience,
       );
     },
     listCommentsForReview(review) {
@@ -80,10 +88,11 @@ function buildReviewerReads(
         "check pull request review state",
       );
     },
-    listReviewsByAuthor(input) {
+    listReviewsByAuthor(input, patience) {
       return own(
         (octokit) => listReviewsByAuthor(octokit, { ...input, ...repo }),
         "list reviews by author",
+        patience,
       );
     },
     listReviewCommentsSince(input) {
@@ -175,11 +184,12 @@ function buildReviewerConvergingWrites(
         "set review thread resolution",
       );
     },
-    deletePendingPullRequestReview(review) {
+    deletePendingPullRequestReview(review, patience) {
       return own(
         (octokit) =>
           deletePendingPullRequestReview(octokit, { ...review, ...repo }),
         "delete pending pull request review",
+        patience,
       );
     },
   };

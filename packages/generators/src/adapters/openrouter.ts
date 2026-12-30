@@ -9,6 +9,7 @@ import type { Logger } from "../contract/generator";
 import { GeneratorWarningKinds } from "../contract/types";
 import { OPENROUTER_BASE_URL } from "../config/consts";
 import { createOpenAiClient } from "./openai";
+import { rideOutOverload, type OverloadWaits } from "./provider-overload";
 import {
   CHECK_KEY_VARIABLE_ADVICE,
   isRefusedRedirect,
@@ -59,6 +60,8 @@ export interface OpenRouterAssemblyOptions {
   baseUrl?: string | undefined;
   /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
   maxRetries?: number;
+  /** How long a generation waits out an overloaded provider; absent never waits. The preflight never does. */
+  overloadWaits?: OverloadWaits | undefined;
 }
 
 /** The `/models` entry slice the preflight reads. */
@@ -113,6 +116,7 @@ export async function createOpenRouterCore(
     requested: options.model,
     reasoningSupported,
     providerRouting: options.providerRouting,
+    overloadWaits: options.overloadWaits,
     onMismatch: (served, streamOptions) => {
       // The served id is provider-reported (untrusted): render it through
       // the slug grammar so arbitrary text can't enter logs or the hook.
@@ -158,6 +162,7 @@ function openRouterTransport(
     requested: string;
     reasoningSupported: boolean;
     providerRouting: Record<string, unknown> | undefined;
+    overloadWaits: OverloadWaits | undefined;
     onMismatch: (served: string, streamOptions: StreamChatOptions) => void;
   },
 ): OpenAiChatTransport {
@@ -180,9 +185,14 @@ function openRouterTransport(
       if (config.reasoningSupported && effort !== undefined) {
         wireBody.reasoning = { effort };
       }
-      const stream = await client.chat.completions.create(
-        wireBody,
-        options.signal ? { signal: options.signal } : undefined,
+      const { signal, log = () => {} } = options;
+      const stream = await rideOutOverload(
+        async (resend) =>
+          client.chat.completions.create(
+            wireBody,
+            signal ? { ...resend, signal } : resend,
+          ),
+        { waits: config.overloadWaits, signal, log },
       );
       return verifyServedModel(stream, config.requested, (served) =>
         config.onMismatch(served, options),

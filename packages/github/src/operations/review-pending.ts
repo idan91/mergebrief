@@ -205,6 +205,13 @@ const MAX_COMMENT_PAGES = 10;
  * would otherwise send a 429 again.
  */
 const NEVER_REPLAYED = { replayOnRateLimit: false, retries: 0 } as const;
+/** Sent again only by the throttling plugin, once and within the client's cap. */
+const REPLAYED_ON_LIMIT = { retries: 0 } as const;
+
+export interface ListPendingCommentsOptions {
+  /** Sits a rate limit out up to the client's cap; otherwise a limit fails the read at once. */
+  readonly waitsOutLimit?: boolean;
+}
 
 /** One comment a pending review holds, by the words and file it is known by. */
 export interface PendingReviewComment {
@@ -216,13 +223,16 @@ export interface PendingReviewComment {
  * Every comment a pending review carries. A viewer reads their own pending
  * review through GraphQL. A list that cannot be read whole fails the answer:
  * a comment left out could be work the viewer has not sent. A rate limit fails
- * it at once: a submit asks under its claim, which a long wait outlasts.
+ * it at once unless the caller waits: a submit asks under its claim, which a
+ * long wait outlasts.
  */
 export async function listPendingReviewComments(
   octokit: Octokit,
   reviewNodeId: string,
+  { waitsOutLimit = false }: ListPendingCommentsOptions = {},
 ): Promise<Result<readonly PendingReviewComment[], GitHubApiError>> {
   const context = "list pending review comments";
+  const request = waitsOutLimit ? REPLAYED_ON_LIMIT : NEVER_REPLAYED;
   const comments: PendingReviewComment[] = [];
   let cursor: string | null = null;
 
@@ -232,7 +242,7 @@ export async function listPendingReviewComments(
       response = await octokit.graphql(PENDING_COMMENTS_QUERY, {
         id: reviewNodeId,
         cursor,
-        request: NEVER_REPLAYED,
+        request,
       });
     } catch (error) {
       return { ok: false, error: mapGraphqlErrorWithWait(error, context) };

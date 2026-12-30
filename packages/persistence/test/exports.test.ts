@@ -54,6 +54,7 @@ const ROOT_EXPORTS = [
   "RecheckOutcomes",
   "ReviewAttemptStatuses",
   "ReviewSessionErrorCodes",
+  "STATUS_CHECK_RECHECK_DELAY_SECONDS",
   "SchemaCheckErrorCodes",
   "ScopeContextSchema",
   "ScopeViolationError",

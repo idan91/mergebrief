@@ -3,6 +3,7 @@ import type { Logger } from "logging";
 import type { Octokit } from "octokit";
 import type { InstallationId, RepoId, ReviewerId } from "persistence";
 import type { Brand, Result, ValueOf } from "types/utils";
+import type { QuickReads } from "../auth/quick-reads";
 import type { UserInstallation, UserOctokitFactory } from "../auth/oauth";
 import type { GitHubApiError } from "../errors";
 import type { RenderedMediaSources } from "../operations/attachments";
@@ -38,6 +39,7 @@ import type {
   MentionableUser,
   ResolvedMentionTargets,
 } from "../operations/mentions/types";
+import type { HeldOpenPulls } from "../operations/pull-request/open-pulls";
 import type {
   CheckedCompareDiffRef,
   CompareDiffRef,
@@ -51,6 +53,10 @@ import type {
   RepositoryInfo,
 } from "../operations/repo";
 import type { GetRepoFileInput, RepoFileResult } from "../operations/repo-file";
+import type {
+  CommitFileRef,
+  RepoFileTexts,
+} from "../operations/repo-file-texts";
 import type {
   SetReviewThreadResolutionInput,
   SetReviewThreadResolutionResult,
@@ -184,10 +190,16 @@ export interface ReviewerBindingOptions {
   readonly log: Logger;
   /** Present only for a request the gate passed on the operator token. */
   readonly operatorReads?: OperatorReads;
+  /** Reads on the reviewer's own token give up early; the caller asks again itself. */
+  readonly quickReads?: QuickReads | undefined;
+  /** The longest rate-limit wait a call sits out, creates aside; absent waits for the reset. */
+  readonly maxRetryAfterSeconds?: number;
   readonly octokitFactory?: UserOctokitFactory;
 }
 
 export interface OperatorBindingOptions {
+  /** As in `ReviewerBindingOptions`. */
+  readonly maxRetryAfterSeconds?: number;
   readonly octokitFactory?: UserOctokitFactory;
   /** Told each time GitHub refuses the token with a 401. */
   readonly onRefused?: () => void;
@@ -206,6 +218,18 @@ export type OctokitCall<Value> = (
 export type CallRunner = <Value>(
   call: OctokitCall<Value>,
   context: string,
+) => GitHubCall<Value>;
+
+/** How long one call sits a rate limit out, in place of its binding's cap. */
+export interface RateLimitPatience {
+  readonly maxRetryAfterSeconds: number;
+}
+
+/** `CallRunner` whose caller may bring a patience for one call. */
+export type PatientCallRunner = <Value>(
+  call: OctokitCall<Value>,
+  context: string,
+  patience?: RateLimitPatience,
 ) => GitHubCall<Value>;
 
 /** A read of one pull request. */
@@ -233,7 +257,7 @@ export interface ReviewerRunners {
   /** The reviewer's token, then the operator token on a denied read in reach. */
   readonly read: RepoReadRunner;
   /** The reviewer's token only. */
-  readonly own: CallRunner;
+  readonly own: PatientCallRunner;
   /** The reviewer's token on a retry-off client. */
   readonly create: CallRunner;
 }
@@ -265,6 +289,14 @@ export interface RepoReader {
   fetchRepoFile(
     input: RepoScoped<GetRepoFileInput>,
   ): GitHubCall<RepoFileResult>;
+  /**
+   * The texts one call proves, at most `REPO_FILE_TEXTS_PAGE_SIZE` files; a
+   * file without one is read by `fetchRepoFile`. Operator fallback: only
+   * when every `ref` is a known commit.
+   */
+  fetchRepoFileTexts(
+    files: readonly CommitFileRef[],
+  ): GitHubCall<RepoFileTexts>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
   fetchPullRequestConversation(prNumber: number): GitHubCall<PrConversation>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
@@ -278,14 +310,16 @@ export interface RepoReader {
 export interface ReviewerRepoClient extends RepoReader {
   /**
    * The list names every pull request in the repository, so it never reads
-   * on the operator token.
+   * on the operator token. `held` is this viewer's last read and no other's:
+   * GitHub then sends again only the pages that changed.
    */
-  listOpenPullRequests(): GitHubCall<OpenPullRequest[]>;
+  listOpenPullRequests(held?: HeldOpenPulls): GitHubCall<OpenPullRequest[]>;
   findPendingPullRequestReview(
     prNumber: number,
   ): GitHubCall<PendingReview | undefined>;
   listPendingReviewComments(
     reviewNodeId: string,
+    patience?: RateLimitPatience,
   ): GitHubCall<readonly PendingReviewComment[]>;
   listCommentsForReview(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
@@ -298,6 +332,7 @@ export interface ReviewerRepoClient extends RepoReader {
   ): GitHubCall<boolean>;
   listReviewsByAuthor(
     input: RepoScoped<ListReviewsByAuthorInput>,
+    patience?: RateLimitPatience,
   ): GitHubCall<readonly AuthoredReview[]>;
   listReviewCommentsSince(
     input: RepoScoped<ListReviewCommentsSinceInput>,
@@ -326,6 +361,7 @@ export interface ReviewerRepoClient extends RepoReader {
   ): GitHubCall<SetReviewThreadResolutionResult>;
   deletePendingPullRequestReview(
     review: RepoScoped<DeletePendingPullRequestReviewInput>,
+    patience?: RateLimitPatience,
   ): GitHubCall<void>;
   /** Users GitHub says can be mentioned here that match the typed text. */
   searchMentionableUsers(query: string): GitHubCall<readonly MentionableUser[]>;

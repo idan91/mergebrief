@@ -4,18 +4,22 @@ import type { ExtraProps } from "react-markdown";
 import { ImageOpener } from "@web/components/ImageOpener";
 import { MediaFailedRow } from "@web/components/MediaFailedRow";
 import { MediaFailedRowKinds } from "@web/components/MediaFailedRow/types";
-import { useImageFailure } from "@web/hooks/useMediaFailure";
-import { useInsideLink, useMediaLightbox } from "../context";
+import { usePreviewedImage } from "@web/hooks/usePreviewedImage";
+import {
+  useAttachmentScope,
+  useInsideLink,
+  useMediaLightbox,
+} from "../context";
 import { readImageReferrerPolicy, readOutsideImageHost } from "../media";
 import { dropOriginalSource, readOriginalSource } from "../original-source";
-import { readLightboxMediaKey } from "./utils";
+import { readInlinePreviewSource, readLightboxMediaKey } from "./utils";
 
 export type InlineImageProps = ComponentProps<"img"> & ExtraProps;
 
 /**
  * The renderer's img, keeping every attribute sanitize allowed: loaded
- * lazily, and swapped for a failed row once the browser reports it cannot
- * load. The failure is tagged with its source, so new content at the same
+ * lazily, by its preview where the proxy makes one, and swapped for a failed
+ * row once the browser reports it cannot load. The failure is tagged with its source, so new content at the same
  * place starts as an image again. An image on an outside host is never
  * loaded: the same row names its host and links it. Inside the description,
  * an image the strip holds opens the lightbox at its place, unless the
@@ -27,8 +31,13 @@ export function InlineImage({
   alt,
   ...imageProps
 }: InlineImageProps) {
-  const { mediaRef, failed, markFailed } = useImageFailure(src);
   const originalAddress = readOriginalSource(node);
+  const scope = useAttachmentScope();
+  const previewSource = readInlinePreviewSource(scope, originalAddress);
+  const { mediaRef, failed, markFailed, shownSource } = usePreviewedImage(
+    src,
+    previewSource,
+  );
   const domAttributes = dropOriginalSource(imageProps);
   const lightbox = useMediaLightbox();
   const mediaKey = readLightboxMediaKey(lightbox, originalAddress);
@@ -58,7 +67,7 @@ export function InlineImage({
       loading="lazy"
       ref={mediaRef}
       referrerPolicy={referrerPolicy}
-      src={src}
+      src={shownSource}
       onError={markFailed}
     />
   );

@@ -36,6 +36,18 @@ export const IN_DOUBT_LOOKUP_MARGIN_MS = 5 * 60 * MS_PER_SECOND;
 export const WRITE_DEADLINE_MARGIN_MS = 30 * MS_PER_SECOND;
 
 /**
+ * The longest rate limit a call that settles a failed submit sits out:
+ * octokit's own wait for a secondary limit that names none.
+ */
+export const SETTLE_MAX_RETRY_AFTER_SECONDS = 60;
+
+/**
+ * How long before the write deadline such a wait ends, so the calls after it
+ * still answer inside the web tier's budget for a submit (150 s).
+ */
+export const SETTLE_MARGIN_MS = 15 * MS_PER_SECOND;
+
+/**
  * How many threads one request attaches. GitHub ends a request it has worked
  * on for ten seconds, so this leaves a thread a full second.
  */

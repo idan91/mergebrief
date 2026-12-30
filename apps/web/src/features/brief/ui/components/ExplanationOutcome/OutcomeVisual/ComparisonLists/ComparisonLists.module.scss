@@ -48,7 +48,8 @@ $mark-width: 1.5ch;
       align-items: baseline;
       padding-inline: var(--space-3);
 
-      > :last-child {
+      // A bare :last-child here makes the :has() above restyle the page with every row added.
+      > .entry {
         grid-column: 2;
       }
     }

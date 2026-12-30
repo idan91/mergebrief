@@ -56,10 +56,10 @@ const MS_PER_SECOND = 1000;
 const SECONDARY_RATE_LIMIT_PATTERN = /\bsecondary rate\b/i;
 
 /**
- * GitHub signals throttling with a 403 (NOT 429): `x-ratelimit-remaining: 0`
- * for the primary limit, `retry-after` for a secondary one, or a secondary
- * one with neither header, named only in the message. The message is read
- * here and never copied into the result.
+ * GitHub signals throttling with a 429 or a 403. A 403 names it by
+ * `x-ratelimit-remaining: 0` for the primary limit, `retry-after` for a
+ * secondary one, or only in the message for a secondary one with neither
+ * header. The message is read here and never copied into the result.
  */
 function isRateLimited403(error: RequestError): boolean {
   if (SECONDARY_RATE_LIMIT_PATTERN.test(error.message)) {
@@ -73,6 +73,13 @@ function isRateLimited403(error: RequestError): boolean {
     return true;
   }
   return headers["retry-after"] !== undefined;
+}
+
+/** GitHub is metering the caller, so asking again soon only makes it worse. */
+export function isRateLimited(error: RequestError): boolean {
+  return (
+    error.status === HttpStatuses.TOO_MANY_REQUESTS || isRateLimited403(error)
+  );
 }
 
 const GRAPHQL_RATE_LIMITED = "RATE_LIMITED";
@@ -339,8 +346,8 @@ export function mapGraphqlErrorWithWait(
 ): GitHubApiError {
   const failure = mapGraphqlError(error, context);
   const retryAfterSeconds = readRetryAfterSeconds(error);
-  const isRateLimited = failure.code === GitHubApiErrorCodes.RATE_LIMITED;
-  if (!isRateLimited || retryAfterSeconds === undefined) {
+  const wasRateLimited = failure.code === GitHubApiErrorCodes.RATE_LIMITED;
+  if (!wasRateLimited || retryAfterSeconds === undefined) {
     return failure;
   }
   return { ...failure, retryAfterSeconds };
