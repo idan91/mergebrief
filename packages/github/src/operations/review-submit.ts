@@ -4,7 +4,7 @@
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
-  mapGraphqlError,
+  mapGraphqlErrorWithWait,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -73,7 +73,7 @@ export async function submitPullRequestReview(
       input: variables,
     });
   } catch (error) {
-    return { ok: false, error: mapGraphqlError(error, CONTEXT) };
+    return { ok: false, error: mapGraphqlErrorWithWait(error, CONTEXT) };
   }
 
   const parsed = mutationResponseSchema.safeParse(response);

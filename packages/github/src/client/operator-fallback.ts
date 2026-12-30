@@ -1,5 +1,5 @@
 import type { Logger } from "logging";
-import type { UserOctokitFactory } from "../auth/oauth";
+import type { Octokit } from "octokit";
 import { GitHubApiErrorCodes } from "../errors";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import type {
@@ -81,7 +81,7 @@ export function reportOperatorRefusal(fallback: OperatorFallback): void {
 /** Reads on `own`; a denied read in reach retries on the operator token. */
 export function createRepoReadRunner(
   own: CallRunner,
-  createOctokit: UserOctokitFactory,
+  createOctokit: (token: string) => Octokit,
   fallback: OperatorFallback | undefined,
 ): RepoReadRunner {
   return async (call, context, reach) => {

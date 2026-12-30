@@ -1375,6 +1375,71 @@ describe("generate task, trigger conditions", () => {
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
+  describe("a run a report brought forward", () => {
+    const CI_SETTINGS =
+      "version: 1\ntriggerConditions:\n  ci:\n    checks: [build]\n";
+    const RECHECK_DELAY_SECONDS = 45;
+
+    function makeCheckedGitHub(conclusion: string) {
+      const github = makeGitHub(HEAD_1);
+      addSettings(github, CI_SETTINGS);
+      github.addCheckRun(REPO, HEAD_1, {
+        checkRunId: 1n,
+        name: "build",
+        completed: true,
+        conclusion,
+      });
+      return github;
+    }
+
+    /** Holds the head on a failed check, then reports the check passed. */
+    async function bringForward() {
+      const triggered = await trigger(HEAD_1);
+      await passSeconds(USUAL_SECONDS);
+      await makeTask({ github: makeCheckedGitHub("failure") })(
+        triggered.payload,
+      );
+      await harness.raw("delete from graphile_worker.jobs");
+      await createIngestRoutines(harness.handle, ctx).recheckHeadsAtSha({
+        repoId: triggered.pr.repoId,
+        headSha: HEAD_1,
+        reported: { passed: new Set(["build"]), finishedBots: new Set() },
+      });
+      await harness.raw(
+        "update graphile_worker.jobs set locked_at = now() where key like 'generate:%'",
+      );
+      return triggered;
+    }
+
+    function listWaitingJobs() {
+      return harness.raw(
+        "select payload->>'head_sha' as head, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
+      );
+    }
+
+    it("keeps the delayed re-check when GitHub still holds the head", async () => {
+      const { pr, payload } = await bringForward();
+
+      await makeTask({ github: makeCheckedGitHub("failure") })(payload);
+
+      expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
+      expect(await listWaitingJobs()).toEqual([
+        { head: HEAD_1, delay: RECHECK_DELAY_SECONDS },
+      ]);
+    });
+
+    it("generates and drops the delayed re-check when GitHub agrees", async () => {
+      const { pr, payload } = await bringForward();
+
+      await makeTask({ github: makeCheckedGitHub("success") })(payload);
+
+      expect(await readRowStatus(pr, HEAD_1)).toBe(
+        GenerationStatuses.SUCCEEDED,
+      );
+      expect(await listWaitingJobs()).toEqual([]);
+    });
+  });
+
   it("holds on a failed required check from the base's rulesets", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     await passSeconds(USUAL_SECONDS);

@@ -35,7 +35,12 @@ import {
   readPullRequestRowLive,
   resetLiveReadMemory,
 } from "./index";
-import type { LiveFactsReader, LiveReadDeps, LiveReadOutcome } from "./types";
+import type {
+  LiveFactsReader,
+  LiveReadDeps,
+  LiveReadOutcome,
+  InboxListedRowsReader,
+} from "./types";
 import { registerSharedPglite } from "../../../test/shared-pglite";
 
 const VIEWER_TOKEN = "ghu_viewer";
@@ -241,25 +246,38 @@ function buildLiveDeps(options: DepsOptions = {}): LiveReadDeps {
   return built;
 }
 
+async function listNoRows(): Promise<readonly PullRequestRow[]> {
+  return [];
+}
+
 function readOwnerRowsLive(
   deps: LiveReadDeps,
   ownerUserId: ReviewerId,
 ): Promise<LiveReadOutcome> {
-  return readInboxRowsLive(deps, {
-    ownerUserId,
-    reposByInstallation: new Map(),
-  });
+  return readInboxRowsLive(
+    deps,
+    {
+      ownerUserId,
+      reposByInstallation: new Map(),
+    },
+    listNoRows,
+  );
 }
 
 function readInstallationRowsLive(
   deps: LiveReadDeps,
   installationId: InstallationId,
   repoIds: readonly RepoId[],
+  readListedRows: InboxListedRowsReader = listNoRows,
 ): Promise<LiveReadOutcome> {
-  return readInboxRowsLive(deps, {
-    ownerUserId: OWNER,
-    reposByInstallation: new Map([[installationId, repoIds]]),
-  });
+  return readInboxRowsLive(
+    deps,
+    {
+      ownerUserId: OWNER,
+      reposByInstallation: new Map([[installationId, repoIds]]),
+    },
+    readListedRows,
+  );
 }
 
 describe("readInboxRowsLive for url rows", () => {
@@ -761,6 +779,46 @@ describe("readInboxRowsLive for installation rows", () => {
 
     const urlRow = await readRow(1);
     expect(urlRow.githubReadAt).toEqual(NOW);
+  });
+
+  it("past the cap, reads due listed rows first and skips a closed one", async () => {
+    const cap = LIVE_READ_PAGE_SIZE * LIVE_READ_MAX_CHUNKS;
+    await seedRowsInBulk(cap);
+    const listed = await seedInstallationRow(REPO, 1);
+    const closedRow = await seedInstallationRow(UNREAD_REPO, 1);
+    await harness.raw(
+      "update pull_request set state = 'closed' where id = $1",
+      [closedRow.id.toString()],
+    );
+    const closed = await readInstallationRow(UNREAD_REPO, 1);
+
+    const outcome = await readInstallationRowsLive(
+      buildLiveDeps(),
+      INSTALLATION,
+      [REPO],
+      async () => [listed, closed!],
+    );
+
+    expect(outcome.deferred).toBe(true);
+    expect(listFactReads()).toHaveLength(LIVE_READ_MAX_CHUNKS);
+    const read = await readInstallationRow(REPO, 1);
+    expect(read?.githubReadAt).toEqual(NOW);
+    const left = await readInstallationRow(UNREAD_REPO, 1);
+    expect(left?.githubReadAt).toBeNull();
+  });
+
+  it("never asks for the listed rows when one read takes every due row", async () => {
+    await seedInstallationRow(REPO, 1);
+    const readListedRows = vi.fn(listNoRows);
+
+    await readInstallationRowsLive(
+      buildLiveDeps(),
+      INSTALLATION,
+      [REPO],
+      readListedRows,
+    );
+
+    expect(readListedRows).not.toHaveBeenCalled();
   });
 
   it("never asks the operator about an installation row", async () => {

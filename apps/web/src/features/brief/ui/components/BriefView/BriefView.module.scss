@@ -68,7 +68,8 @@
     }
   }
 
-  .readingColumn:has([data-repeats-lede]) [data-lede="true"] {
+  // On the reading column, or before `*`, this :has() restyles the page with every row added.
+  .explanationSlot:has([data-repeats-lede]) ~ div [data-lede="true"] {
     display: none;
   }
 

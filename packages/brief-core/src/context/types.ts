@@ -27,6 +27,8 @@ export interface ContextReadFailure {
   readonly detail: string;
   /** GitHub shares one number space: the reference was a pull request, so skip it and read the next. */
   readonly resolvedToPullRequest?: true;
+  /** How long the tracker asked to be left alone, when it refused for its rate limit and named a wait. */
+  readonly retryAfterMs?: number;
 }
 
 /**

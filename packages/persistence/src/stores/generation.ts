@@ -38,9 +38,11 @@ import {
   addEntrySyncJob,
   addQueueJob,
   buildJobPayload,
+  getHeldRecheckJobKey,
   getRecoveryJobKey,
   MAX_GENERATION_ATTEMPTS,
   readQueueJob,
+  removeUnlockedJob,
 } from "./queue";
 import { sanitizeErrorDetail } from "logging";
 import { readChargeDay } from "./charge-day";
@@ -171,7 +173,7 @@ export interface ClaimRunInput extends CapWindow, RunSettingsStamp {
   readonly target: GenerationTarget;
   readonly phase?: GenerationPhase;
   readonly leaseMs: number;
-  /** Queue the head's recovery job in the claim's transaction. */
+  /** Queue the head's recovery job in the claim's transaction, in place of its waiting held re-check. */
   readonly recovery?: RecoveryJobInput;
   /** The run stands on the pair's stored brief: an exhausted or capped claim settles the row. */
   readonly storedBrief?: StoredBriefSettle;
@@ -1694,6 +1696,10 @@ export function createGenerationProjection(
       runModel: input.runModel,
     });
     if (input.recovery !== undefined) {
+      await removeUnlockedJob(
+        executor,
+        getHeldRecheckJobKey(target.pullRequestId, target.headSha),
+      );
       await addQueueJob(executor, {
         identifier: QueueTasks.RECOVER_GENERATION,
         payload: buildJobPayload(

@@ -121,7 +121,19 @@ export interface InboxPage {
   reachableInstallations: ReachableInstallation[];
   repositories: InboxRepository[];
   installUrl?: string;
+  /** The rows came ahead of a live read; asking again without `liveRead=background` brings it. */
+  liveReadDue?: true;
+  /** The live read left a listed row unread. */
+  liveReadMissed?: true;
 }
+
+/** Whether the rows on screen were checked with GitHub. */
+export const LiveReadStates = {
+  DONE: "done",
+  CHECKING: "checking",
+  MISSED: "missed",
+} as const;
+export type LiveReadState = ValueOf<typeof LiveReadStates>;
 
 export const AgeUnits = {
   MINUTES: "minutes",
@@ -178,7 +190,12 @@ export type SearchMissReason =
 export type InboxState =
   | { readonly kind: typeof InboxStates.READY; readonly page: InboxPage }
   | { readonly kind: typeof InboxStates.SIGNED_OUT }
-  | { readonly kind: typeof InboxStates.FAILED; readonly code: ApiErrorCode };
+  | {
+      readonly kind: typeof InboxStates.FAILED;
+      readonly code: ApiErrorCode;
+      /** The page keeps asking by itself, `useAskAgain`. */
+      readonly gaveUpEarly: boolean;
+    };
 
 /** The list's parameters as the route holds them; each key is one of the wire's. */
 export interface InboxQueryParams {

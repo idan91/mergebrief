@@ -14,6 +14,8 @@ import {
   parseTenantContext,
   parseUnmetConditions,
   TriggerOnDemandOutcomes,
+  type PullRequestRowId,
+  type RecheckHeadsAtShaInput,
   type RepoId,
   type ScopeContext,
 } from "../src/index";
@@ -30,7 +32,9 @@ import {
   GenerationFailureCodes,
   GenerationStatuses,
   PrStates,
+  type ReviewBot,
   type UnmetCondition,
+  type UnmetPlainCondition,
 } from "types";
 import {
   GATE_CTX,
@@ -552,6 +556,20 @@ describe("recheckCurrentHead", () => {
     expect((await gen.get(target))?.status).toBe(GenerationStatuses.HELD);
   });
 
+  it("collapses a burst of label edits into one job that still waits", async () => {
+    const { pullRequestId } = await seedHeldHead();
+    await clearQueue();
+
+    const first = await recheck(pullRequestId);
+    const second = await recheck(pullRequestId);
+
+    expect([first.queued, second.queued]).toEqual([true, false]);
+    const jobs = await shared.harness.raw(
+      "select run_at > created_at as waits from graphile_worker.jobs",
+    );
+    expect(jobs).toEqual([{ waits: true }]);
+  });
+
   it("queues a fresh job beside a pending head's job a check has locked", async () => {
     const triggered = await trigger();
     await shared.harness.raw(
@@ -1057,6 +1075,333 @@ describe("recheckHeadsAtSha", () => {
 
     expect((await recheckAtSha()).rechecked).toEqual([]);
     expect(await countQueuedJobs(shared)).toBe(0);
+  });
+
+  describe("with what reported on the head", () => {
+    const EARLY_DELAY_SECONDS = 2;
+    const CI: UnmetPlainCondition = {
+      kind: "ci",
+      setBy: "repo",
+      failed: ["lint"],
+      running: ["build"],
+      missing: ["e2e"],
+      permissionMissing: false,
+    };
+    const BOT: UnmetPlainCondition = {
+      kind: "bots",
+      setBy: "repo",
+      bot: "coderabbit",
+      verdict: "finished",
+      state: "running",
+    };
+    const LABELS: UnmetPlainCondition = {
+      kind: "labels",
+      setBy: "repo",
+      labels: ["needs-brief"],
+    };
+    const ALL_CI = ["lint", "build", "e2e"];
+
+    function reportAtSha(
+      passed: readonly string[],
+      finishedBots: readonly ReviewBot[] = [],
+      headSha = GATE_HEAD_SHA,
+    ) {
+      const input: RecheckHeadsAtShaInput = {
+        repoId: GATE_REPO_ID,
+        headSha,
+        reported: {
+          passed: new Set(passed),
+          finishedBots: new Set(finishedBots),
+        },
+      };
+      return createIngestRoutines(shared.handle, GATE_CTX).recheckHeadsAtSha(
+        input,
+      );
+    }
+
+    function readJobs() {
+      return shared.harness.raw(
+        "select task_identifier as task, split_part(key, ':', 1) as key, extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs order by id",
+      );
+    }
+
+    const DELAYED_JOB = {
+      task: "generate",
+      key: "generate",
+      delay: STATUS_CHECK_RECHECK_DELAY_SECONDS,
+    };
+    const SECOND_LOOK = { ...DELAYED_JOB, key: "recheck-held" };
+    const EARLY_JOBS = [
+      { ...DELAYED_JOB, delay: EARLY_DELAY_SECONDS },
+      SECOND_LOOK,
+    ];
+
+    /** The early job ran and left the head held, or its worker is gone. */
+    function finishEarlyJob() {
+      return shared.harness.raw(
+        "delete from graphile_worker.jobs where key like 'generate:%'",
+      );
+    }
+
+    /** Claims the head as the worker does, its recovery job queued with the claim. */
+    async function claimWithRecovery(pullRequestId: PullRequestRowId) {
+      const claimed = await createGenerationProjection(
+        shared.handle,
+        GATE_CTX,
+      ).claimRun({
+        target: makeBriefTarget(pullRequestId, GATE_HEAD_SHA),
+        leaseMs: 120_000,
+        from: new Date(0),
+        to: new Date("2100-01-01"),
+        settingsRevision: TEST_SETTINGS_REVISION,
+        runModel: TEST_RUN_MODEL,
+        recovery: { delaySeconds: 125 },
+      });
+      expect(claimed).toMatchObject({
+        value: { kind: ClaimOutcomes.CLAIMED },
+      });
+    }
+
+    interface HoldCase {
+      readonly name: string;
+      readonly unmet: readonly UnmetCondition[];
+      readonly passed: readonly string[];
+      readonly bots?: readonly ReviewBot[];
+      readonly early: boolean;
+    }
+
+    it.each<HoldCase>([
+      {
+        name: "every ci name passed",
+        unmet: [CI],
+        passed: ALL_CI,
+        early: true,
+      },
+      {
+        name: "one ci name is still out",
+        unmet: [CI],
+        passed: ["lint", "build"],
+        early: false,
+      },
+      {
+        name: "the checks read lacks its permission",
+        unmet: [{ ...CI, permissionMissing: true }],
+        passed: ALL_CI,
+        early: false,
+      },
+      {
+        name: "the stored list was cut at its limit",
+        unmet: [
+          {
+            ...CI,
+            running: Array.from(
+              { length: OVERLONG_LIST_LENGTH },
+              (_, index) => `check-${index}`,
+            ),
+          },
+        ],
+        passed: [
+          ...ALL_CI,
+          ...Array.from(
+            { length: OVERLONG_LIST_LENGTH },
+            (_, index) => `check-${index}`,
+          ),
+        ],
+        early: false,
+      },
+      {
+        name: "the awaited bot finished",
+        unmet: [BOT],
+        passed: [],
+        bots: ["coderabbit"],
+        early: true,
+      },
+      {
+        name: "another bot finished",
+        unmet: [BOT],
+        passed: [],
+        bots: ["claude"],
+        early: false,
+      },
+      {
+        name: "the bot finished but owes an approval",
+        unmet: [{ ...BOT, verdict: "approved", state: "not-approved" }],
+        passed: [],
+        bots: ["coderabbit"],
+        early: false,
+      },
+      {
+        name: "ci passed while the bot still runs",
+        unmet: [CI, BOT],
+        passed: ALL_CI,
+        early: false,
+      },
+      {
+        name: "ci passed and the bot finished",
+        unmet: [CI, BOT],
+        passed: ALL_CI,
+        bots: ["coderabbit"],
+        early: true,
+      },
+      {
+        name: "ci passed while a label is still missing",
+        unmet: [CI, LABELS],
+        passed: ALL_CI,
+        early: false,
+      },
+      {
+        name: "one member of the any group passed",
+        unmet: [{ kind: "any", conditions: [LABELS, CI, BOT] }],
+        passed: [],
+        bots: ["coderabbit"],
+        early: true,
+      },
+      {
+        name: "no member of the any group passed",
+        unmet: [{ kind: "any", conditions: [LABELS, CI, BOT] }],
+        passed: ["lint"],
+        early: false,
+      },
+      {
+        name: "the any group passed and an item outside it did not",
+        unmet: [BOT, { kind: "any", conditions: [LABELS, CI] }],
+        passed: ALL_CI,
+        early: false,
+      },
+    ])("runs early: $early, when $name", async (hold) => {
+      const pullRequestId = await seedHeldAt({ unmet: hold.unmet });
+      await clearQueue();
+
+      const outcome = await reportAtSha(hold.passed, hold.bots);
+
+      expect(outcome).toEqual({
+        rechecked: [pullRequestId],
+        recheckedEarly: hold.early ? [pullRequestId] : [],
+      });
+      expect(await readJobs()).toEqual(hold.early ? EARLY_JOBS : [DELAYED_JOB]);
+    });
+
+    it("keeps the delay on a stored item this build cannot read", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await shared.harness.raw(
+        `update generation set unmet_conditions = '[{"kind":"deploy-window","setBy":"repo"},${JSON.stringify(CI)}]'`,
+      );
+      await clearQueue();
+
+      expect((await reportAtSha(ALL_CI)).recheckedEarly).toEqual([]);
+      expect(await readJobs()).toEqual([DELAYED_JOB]);
+    });
+
+    it("brings the waiting delayed job forward and keeps a second look", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await recheckAtSha();
+
+      await reportAtSha(ALL_CI);
+
+      expect(await readJobs()).toEqual(EARLY_JOBS);
+    });
+
+    it("keeps the second look when a review triggers before the early job runs", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+
+      await seedHeldAt({ unmet: [CI] });
+      await finishEarlyJob();
+
+      expect(await readJobs()).toEqual([SECOND_LOOK]);
+    });
+
+    it("adds no check for a report the second look will read", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+      await finishEarlyJob();
+
+      expect((await recheckAtSha()).rechecked).toEqual([]);
+      expect(await readJobs()).toEqual([SECOND_LOOK]);
+    });
+
+    it("drops the second look once a run claims the head", async () => {
+      const pullRequestId = await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+      await finishEarlyJob();
+
+      await claimWithRecovery(pullRequestId);
+
+      expect(await readJobs()).toEqual([
+        expect.objectContaining({ key: "recover-generation" }),
+      ]);
+    });
+
+    it("keeps the retries of a second look that claims the head itself", async () => {
+      const pullRequestId = await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await reportAtSha(ALL_CI);
+      await finishEarlyJob();
+      await shared.harness.raw(
+        "update graphile_worker.jobs set locked_at = now(), attempts = 1",
+      );
+      const readRetries = () =>
+        shared.harness.raw(
+          "select key, attempts, max_attempts from graphile_worker.jobs where key like 'recheck-held:%'",
+        );
+      const before = await readRetries();
+
+      await claimWithRecovery(pullRequestId);
+
+      expect(before).toHaveLength(1);
+      expect(await readRetries()).toEqual(before);
+    });
+
+    it.each([
+      ["another task", "task_identifier = 'generate-large'"],
+      ["a retry's backoff", "attempts = 1"],
+      ["a due start", "run_at = now() - interval '1 second'"],
+    ])("leaves a job waiting on %s as it is", async (_name, change) => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await recheckAtSha();
+      await shared.harness.raw(`update graphile_worker.jobs set ${change}`);
+      const readRows = () =>
+        shared.harness.raw("select * from graphile_worker.jobs");
+      const before = await readRows();
+
+      expect((await reportAtSha(ALL_CI)).rechecked).toEqual([]);
+      expect(await readRows()).toEqual(before);
+    });
+
+    it("keeps the delay beside a job a worker holds", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await shared.harness.raw(
+        "update graphile_worker.jobs set locked_at = now()",
+      );
+
+      expect((await reportAtSha(ALL_CI)).recheckedEarly).toEqual([]);
+      expect((await readJobs()).at(-1)).toEqual(DELAYED_JOB);
+    });
+
+    it("leaves a new push's debounce alone when the old head reports", async () => {
+      await seedHeldAt({ unmet: [CI] });
+      await clearQueue();
+      await createIngestRoutines(shared.handle, GATE_CTX).triggerGeneration({
+        pullRequest: {
+          repoId: GATE_REPO_ID,
+          prNumber: 7,
+          state: PrStates.OPEN,
+        },
+        headSha: NEXT_HEAD_SHA,
+      });
+      const before = await readJobs();
+
+      expect((await reportAtSha(ALL_CI)).rechecked).toEqual([]);
+      expect(
+        (await reportAtSha(ALL_CI, [], NEXT_HEAD_SHA)).recheckedEarly,
+      ).toEqual([]);
+      expect(await readJobs()).toEqual(before);
+    });
   });
 
   it("queues nothing in the url-box owner world", async () => {
