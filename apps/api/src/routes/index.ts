@@ -29,11 +29,9 @@ import type { AuthDeps } from "./auth/session/types";
 import { generateRoute } from "./generate";
 import { inboxRoutes } from "./inbox";
 import { localBriefsRoutes } from "./local-briefs";
-import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { OperatorTokenSource } from "github";
 import type { Provider } from "types/generator-config";
-import { INBOX_OPEN_PULLS_CACHE_MAX_ENTRIES } from "./inbox/consts";
-import { createTtlCache } from "./ttl-cache";
+import { INBOX_OPEN_PULLS_CACHE_LIMITS } from "./inbox/consts";
 import type {
   InstallationBinder,
   InstallationPresenceReader,
@@ -51,6 +49,7 @@ import type { ExplanationRouteDeps } from "./repos/pr/explanation/types";
 import { reposRoutes } from "./repos";
 import { jiraLinkHostsRoute } from "./jira-link-hosts";
 import { linkFetchRoute } from "./link-fetch";
+import { createOpenPullsCache } from "./open-pulls-cache";
 import { settingValuesRoute } from "./setting-values";
 import { trackersRoute } from "./trackers";
 import { triggerConditionsRoute } from "./trigger-conditions";
@@ -163,8 +162,8 @@ export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
   // The Inbox's own open-PR lists, viewer token only: the Brief page's stack
   // read may fill its cache through the operator PAT, and a list the viewer
   // cannot see must never place their rows.
-  const inboxOpenPullsCache = createTtlCache<readonly OpenPullRequest[]>(
-    INBOX_OPEN_PULLS_CACHE_MAX_ENTRIES,
+  const inboxOpenPullsCache = createOpenPullsCache(
+    INBOX_OPEN_PULLS_CACHE_LIMITS,
   );
   app.route("/auth", authRoutes(deps, instanceAccess));
   const readSnapshot = (): VersionSnapshot =>

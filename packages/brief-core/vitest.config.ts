@@ -4,11 +4,13 @@ import {
   coverageExclude,
   coverageReporter,
   testIsolation,
+  testWorkers,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
+    ...testWorkers,
     // Fixed CPU-heavy work (match budgets, multi-call plans, 4M-line inputs)
     // takes about a second idle and over 80 s on a busy, slow runner.
     testTimeout: 120_000,

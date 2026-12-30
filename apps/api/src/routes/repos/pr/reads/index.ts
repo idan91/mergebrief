@@ -30,9 +30,10 @@ import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
 import type { LiveFactsReader } from "../../../live-read/types";
 import { createTtlCache } from "../../../ttl-cache";
 import {
-  LARGE_DIFF_CACHE_LIMITS,
+  FILE_BLOB_CACHE_MAX_BYTES,
   FILE_BLOB_CACHE_MAX_ENTRIES,
   HELD_OPEN_PULLS_LIMITS,
+  LARGE_DIFF_CACHE_LIMITS,
   OPEN_PULLS_CACHE_MAX_ENTRIES,
   SPAN_DIFF_CACHE_LIMITS,
 } from "./consts";
@@ -49,6 +50,7 @@ import {
   readMarks,
   readNarrative,
 } from "./read-artifact";
+import { measureHeldLineBytes } from "./logic/held-bytes";
 import { createHeldOpenPullsStore } from "./logic/held-open-pulls";
 import { createLargeDiffCache } from "./logic/large-diff-cache";
 import { createSpanThread } from "./logic/span-thread";
@@ -262,6 +264,10 @@ function declareLiveReads(
   // second edge of one file costs neither a GitHub call nor a re-split.
   const fileCache = createTtlCache<readonly string[]>(
     FILE_BLOB_CACHE_MAX_ENTRIES,
+    {
+      maxBytes: FILE_BLOB_CACHE_MAX_BYTES,
+      measureBytes: measureHeldLineBytes,
+    },
   );
   // key `${sessionHash}:${repoId}` → the repo's open PRs, one list per stack walk.
   const openPullsCache = createTtlCache<readonly OpenPullRequest[]>(

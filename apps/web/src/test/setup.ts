@@ -61,6 +61,7 @@ export const intersectionObservers: {
 class IntersectionObserverStub implements IntersectionObserver {
   readonly root = null;
   readonly rootMargin: string;
+  readonly scrollMargin = "";
   readonly thresholds: readonly number[] = [];
   private readonly record: (typeof intersectionObservers)[number];
 
