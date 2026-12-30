@@ -278,6 +278,63 @@ export function readRowKey(item: InboxItem): string {
 }
 
 /**
+ * The page without the rows that left its view, and its total without them:
+ * the finished write proves both. The review and held counts are the server's
+ * to work out, so they wait for the re-read. Absent when there is nothing
+ * to change: it holds none of them, or it would hold no row at all, which
+ * reads as an empty Inbox while the next page's rows are still on their way.
+ */
+export function dropPageRows(
+  page: InboxPage,
+  gone: readonly InboxItem[],
+): InboxPage | undefined {
+  const goneKeys = new Set(gone.map(readRowKey));
+  const items = page.items.filter((item) => !goneKeys.has(readRowKey(item)));
+  const dropped = page.items.length - items.length;
+  if (dropped === 0 || items.length === 0) {
+    return undefined;
+  }
+
+  return { ...page, items, total: page.total - dropped };
+}
+
+/**
+ * The page with the rows an Undo brought back, each after the row it followed
+ * in `before`, the page's order when they left. Absent when none of them left
+ * this page, or when it already shows one: it was read since, or never let
+ * them go. Its total waits for the re-read, which may have landed already.
+ */
+export function restorePageRows(
+  page: InboxPage,
+  restored: readonly InboxItem[],
+  before: readonly InboxItem[],
+): InboxPage | undefined {
+  const restoredKeys = new Set(restored.map(readRowKey));
+  const isRestored = (item: InboxItem): boolean =>
+    restoredKeys.has(readRowKey(item));
+  if (page.items.some(isRestored) || !before.some(isRestored)) {
+    return undefined;
+  }
+
+  const items = [...page.items];
+  let insertAt = 0;
+  for (const row of before) {
+    const rowKey = readRowKey(row);
+    if (isRestored(row)) {
+      items.splice(insertAt, 0, row);
+      insertAt += 1;
+      continue;
+    }
+    const shownAt = items.findIndex((item) => readRowKey(item) === rowKey);
+    if (shownAt >= 0) {
+      insertAt = shownAt + 1;
+    }
+  }
+
+  return { ...page, items: items.slice(0, page.pageSize) };
+}
+
+/**
  * Run `work` over every item with at most `limit` in flight, answering the
  * outcomes in the items' order. A rejection is the caller's to turn into an
  * outcome; one here would drop the whole batch.

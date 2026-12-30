@@ -6,8 +6,12 @@ import type { Result } from "types/utils";
 import type { Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
 import { githubGrant } from "../../schema/github-grant";
-import { explanationObservation } from "../../schema/explanation";
+import {
+  explanationObservation,
+  explanationResult,
+} from "../../schema/explanation";
 import { ExplanationOrigins } from "../../types";
+import { RESULT_VERSION } from "../explanation-history";
 import {
   ObservationSchema,
   StoredResultSchema,
@@ -23,6 +27,12 @@ import {
   ExplanationRejections,
   type ExplanationFailure,
 } from "./types";
+
+/** What a stored answer is checked against and stamped with. */
+export type ResultRequest = Pick<
+  StoredExplanationRequest,
+  "caller" | "pullRequestId" | "briefId" | "inputs" | "sourceIds"
+>;
 
 async function lockGrant(tx: Tx, caller: ExplanationCaller) {
   if (caller.origin === ExplanationOrigins.AUTOMATIC) {
@@ -44,11 +54,7 @@ async function lockGrant(tx: Tx, caller: ExplanationCaller) {
 }
 
 // A newer head may exist. Only the original Brief and caller authorise this answer.
-async function canStoreResult(
-  tx: Tx,
-  scope: RowScope,
-  request: StoredExplanationRequest,
-) {
+async function canStoreResult(tx: Tx, scope: RowScope, request: ResultRequest) {
   const { caller, pullRequestId, briefId, inputs } = request;
   if (!(await lockGrant(tx, caller))) {
     return false;
@@ -74,11 +80,7 @@ async function canStoreResult(
   return digest === inputs.briefDigest;
 }
 
-async function readSources(
-  tx: Tx,
-  scope: RowScope,
-  request: StoredExplanationRequest,
-) {
+async function readSources(tx: Tx, scope: RowScope, request: ResultRequest) {
   const { inputs, pullRequestId, briefId } = request;
   const scoped = scope.matchesChild(
     explanationObservation.installationId,
@@ -139,7 +141,7 @@ async function readSources(
 export async function buildResult(
   tx: Tx,
   scope: RowScope,
-  request: StoredExplanationRequest,
+  request: ResultRequest,
   answer: ExplanationAnswer,
 ): Promise<Result<string, ExplanationFailure>> {
   if (!(await canStoreResult(tx, scope, request))) {
@@ -185,4 +187,26 @@ export async function buildResult(
     }
   }
   return { ok: true, value: JSON.stringify(result.data) };
+}
+
+export async function insertResult(
+  tx: Tx,
+  scope: RowScope,
+  { pullRequestId, briefId }: ResultRequest,
+  attemptId: bigint,
+  body: string,
+): Promise<void> {
+  try {
+    await tx.insert(explanationResult).values({
+      installationId: scope.installationId,
+      pullRequestId,
+      briefId,
+      attemptId,
+      bodyVersion: RESULT_VERSION,
+      body,
+    });
+  } catch {
+    // Drizzle includes the full answer in the failed query parameters.
+    throw new Error("Explanation result write failed");
+  }
 }

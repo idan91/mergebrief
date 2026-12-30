@@ -11,7 +11,9 @@ import { ApiError, ApiErrorCodes } from "../../data/apiFetch";
 import { omitFields } from "@web/test/fields";
 import {
   buildInboxSearch,
+  dropPageRows,
   formatAge,
+  restorePageRows,
   runWithConcurrency,
   needsReviewer,
   pickAgeAt,
@@ -21,7 +23,12 @@ import {
   readInboxEmptiness,
   readSearchMissReason,
 } from "./utils";
-import { InboxEmptinesses, SearchMissKinds, type InboxItem } from "./types";
+import {
+  InboxEmptinesses,
+  SearchMissKinds,
+  type InboxItem,
+  type InboxPage,
+} from "./types";
 
 function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
   return {
@@ -342,6 +349,84 @@ describe("readFailedReadCode", () => {
     expect(readFailedReadCode(new TypeError("Failed to fetch"))).toBe(
       ApiErrorCodes.INTERNAL_ERROR,
     );
+  });
+});
+
+describe("rows that leave or rejoin a page", () => {
+  const first = makeItem({ prNumber: 1 });
+  const second = makeItem({
+    prNumber: 2,
+    reviewState: InboxReviewStates.IN_PROGRESS,
+    generation: { status: "held", updatedAt: "2026-09-20T10:00:00Z" },
+  });
+  const third = makeItem({ prNumber: 3, state: "merged" });
+
+  function makePage(overrides: Partial<InboxPage> = {}): InboxPage {
+    return {
+      items: [first, second, third],
+      page: 1,
+      pageSize: 3,
+      total: 7,
+      archivedTotal: 0,
+      searchMatchTotal: 0,
+      archivedSearchMatchTotal: 0,
+      heldTotal: 2,
+      counts: { new: 4, inProgress: 2, reviewed: 1, updated: 0 },
+      viewer: { avatarUrl: "https://a/1" },
+      reachableInstallations: [],
+      repositories: [],
+      ...overrides,
+    };
+  }
+
+  it("takes the rows and their number off, and no other count", () => {
+    expect(dropPageRows(makePage(), [second, third])).toEqual(
+      makePage({ items: [first], total: 5 }),
+    );
+  });
+
+  it("takes only the rows this page held off its total", () => {
+    const elsewhere = makeItem({ prNumber: 40 });
+
+    expect(dropPageRows(makePage(), [first, elsewhere])?.total).toBe(6);
+  });
+
+  it("changes nothing on a page that holds none of the rows, or only those", () => {
+    const elsewhere = makeItem({ prNumber: 40 });
+
+    expect(dropPageRows(makePage(), [elsewhere])).toBeUndefined();
+    expect(dropPageRows(makePage(), [first, second, third])).toBeUndefined();
+  });
+
+  it("an Undo puts the rows back and leaves every count to the re-read", () => {
+    const page = makePage();
+    const gone = [first, second];
+    const dropped = dropPageRows(page, gone);
+    if (dropped === undefined) {
+      throw new Error("nothing dropped");
+    }
+
+    expect(restorePageRows(dropped, gone, page.items)).toEqual({
+      ...dropped,
+      items: page.items,
+    });
+  });
+
+  it("puts a row back after the one it followed, within the page size", () => {
+    const fourth = makeItem({ prNumber: 4 });
+    const page = makePage({ items: [first, third, fourth] });
+
+    const restored = restorePageRows(page, [second], [first, second, third]);
+
+    expect(restored?.items).toEqual([first, second, third]);
+  });
+
+  it("restores nothing on a page that has a row or never held it", () => {
+    const before = makePage().items;
+    const elsewhere = makeItem({ prNumber: 40 });
+
+    expect(restorePageRows(makePage(), [first], before)).toBeUndefined();
+    expect(restorePageRows(makePage(), [elsewhere], before)).toBeUndefined();
   });
 });
 

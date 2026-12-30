@@ -48,6 +48,7 @@ describe("buildStripEntries", () => {
       alt: "Login",
       source: `${READ_PATH}/attachments/${ASSET_ID}`,
       thumbnailSource: `${READ_PATH}/attachments/${ASSET_ID}?thumbnail=strip`,
+      previewSource: `${READ_PATH}/attachments/${ASSET_ID}?thumbnail=summary`,
       githubLink: ASSET_URL,
     });
   });
@@ -62,6 +63,7 @@ describe("buildStripEntries", () => {
     expect(entry).toMatchObject({
       source: COMMITTED_PATH,
       thumbnailSource: `${COMMITTED_PATH}&thumbnail=strip`,
+      previewSource: `${COMMITTED_PATH}&thumbnail=summary`,
     });
   });
 

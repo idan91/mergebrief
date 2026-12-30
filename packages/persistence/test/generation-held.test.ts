@@ -552,6 +552,20 @@ describe("recheckCurrentHead", () => {
     expect((await gen.get(target))?.status).toBe(GenerationStatuses.HELD);
   });
 
+  it("collapses a burst of label edits into one job that still waits", async () => {
+    const { pullRequestId } = await seedHeldHead();
+    await clearQueue();
+
+    const first = await recheck(pullRequestId);
+    const second = await recheck(pullRequestId);
+
+    expect([first.queued, second.queued]).toEqual([true, false]);
+    const jobs = await shared.harness.raw(
+      "select run_at > created_at as waits from graphile_worker.jobs",
+    );
+    expect(jobs).toEqual([{ waits: true }]);
+  });
+
   it("queues a fresh job beside a pending head's job a check has locked", async () => {
     const triggered = await trigger();
     await shared.harness.raw(
