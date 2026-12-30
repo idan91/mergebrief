@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type FocusEvent,
   type ReactNode,
 } from "react";
 import { Button, ButtonVariants } from "@web/components/Button";
@@ -24,20 +25,29 @@ import {
 } from "types/inbox";
 
 import { FIRST_LOAD_SETTLE_MS, MATCHING_CAP } from "../../consts";
-import type { InboxItem, InboxQueryParams } from "../../types";
+import type { InboxListSnapshot } from "../../queries";
+import {
+  LiveReadStates,
+  type InboxItem,
+  type InboxQueryParams,
+  type LiveReadState,
+} from "../../types";
 import { readRowKey, splitAtFold } from "../../utils";
 import { DeleteModal } from "./DeleteModal";
 import styles from "./InboxList.module.scss";
 import { InboxRow } from "./InboxRow";
+import { LiveReadStatus } from "./LiveReadStatus";
 import { PurgeAttachmentsModal } from "./PurgeAttachmentsModal";
 import { SelectionHeader } from "./SelectionHeader";
 import { ArchiveScopes, type ArchiveScope } from "./types";
+import { useGoneRows } from "./useGoneRows";
 import { useInboxArchive } from "./useInboxArchive";
 import { useInboxCursor } from "./useInboxCursor";
 import { useInboxDelete } from "./useInboxDelete";
 import { useInboxPurge } from "./useInboxPurge";
 import { useInboxSelection } from "./useInboxSelection";
 import { useKeepCursorFocus } from "./useKeepCursorFocus";
+import { useSteadyRows } from "./useSteadyRows";
 import { focusCursorRow, listMatchingRows, readSelectionText } from "./utils";
 
 const NO_PARAMS: InboxQueryParams = {};
@@ -56,6 +66,11 @@ export interface InboxListProps {
   pageSize?: number;
   /** Names the page the rows answer; a change clears the selection. */
   pageKey?: string;
+  /** The rows came ahead of a live read, whose answer must not move them under the reviewer. */
+  liveReadDue?: boolean;
+  liveRead?: LiveReadState;
+  /** Epoch ms the rows were read. */
+  readAt?: number;
   /** The filters and the sort, on the heading's line. */
   controls?: ReactNode;
   /** What stands where the rows would, when there are none to show. */
@@ -81,6 +96,9 @@ export function InboxList({
   params = NO_PARAMS,
   total = 0,
   pageSize = 1,
+  liveReadDue = false,
+  liveRead = LiveReadStates.DONE,
+  readAt = 0,
   controls,
   children,
 }: InboxListProps) {
@@ -93,10 +111,18 @@ export function InboxList({
   const cursorRowRef = useRef<HTMLLIElement>(null);
   const listsRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
-  const { above, below } =
+  const sides =
     layout === InboxLayouts.FOLDED
       ? splitAtFold(items)
       : { above: items, below: [] };
+  const steady = useSteadyRows(
+    { sides, pageKey, liveReadDue, readAt },
+    listsRef,
+  );
+  const { above, below, release } = steady;
+  const doneButBehind =
+    liveRead === LiveReadStates.DONE && steady.showsDroppedRow;
+  const shownLiveRead = doneButBehind ? LiveReadStates.MISSED : liveRead;
   const ordered = [...above, ...below];
   const selection = useInboxSelection(ordered, pageKey);
   const rowKeys = ordered.map(readRowKey);
@@ -189,19 +215,31 @@ export function InboxList({
       setCursorRow: cursor.setCursorRow,
       focusHeading,
     });
+  function handleFocus(event: FocusEvent<HTMLElement>): void {
+    steady.holdForFocus();
+    handleListsFocus(event);
+  }
+  function handleBlur(event: FocusEvent<HTMLElement>): void {
+    steady.releaseFocus(event);
+    handleListsBlur(event);
+  }
   function handleRowFocusIn(item: InboxItem): void {
     handleRowFocus(readRowKey(item));
   }
   // The ticks come off the rows that went before the re-read lands, so the
   // bar never offers those rows again while the list still shows them.
   const { remove: removeSelected } = selection;
+  const goneRows = useGoneRows({ params, items, archived });
+  const { shownList, dropRows, restoreRows } = goneRows;
   const handleGone = useCallback(
     (gone: readonly InboxItem[]): void => {
       removeSelected(gone);
+      release();
       setAllMatching(false);
       focusHeading();
+      dropRows(gone);
     },
-    [focusHeading, removeSelected],
+    [dropRows, focusHeading, release, removeSelected],
   );
   // Only the selection bar's actions end select mode; a row's own menu keeps it.
   const handleSelectionGone = useCallback(
@@ -232,6 +270,7 @@ export function InboxList({
   });
   // The Undo whose restore is running; an archive made since keeps its own.
   const restoreSource = useRef<ToastAction | undefined>(undefined);
+  const restoreList = useRef<InboxListSnapshot>({ params, items });
   const { showOutcome } = toast;
   const restoring = useInboxArchive({
     scope: ArchiveScopes.SELECTION,
@@ -239,20 +278,25 @@ export function InboxList({
       showOutcome(message, restoreSource.current);
     },
     announceRestoreFailed: (message, failed) => {
-      showOutcome(message, restoreSource.current, buildUndo(failed));
+      showOutcome(
+        message,
+        restoreSource.current,
+        buildUndo(failed, restoreList.current),
+      );
     },
-    onRemoved: keepRestoredRows,
+    onRemoved: (restored) => restoreRows(restored, restoreList.current),
   });
   const latestRestore = useLatestRef(restoring.archive);
   const showToast = toast.show;
   // The row that held the action may be gone by now, so the way back lives here.
   const buildUndo = useCallback(
-    (gone: readonly InboxItem[]): ToastAction => {
+    (gone: readonly InboxItem[], before: InboxListSnapshot): ToastAction => {
       const undo: ToastAction = {
         label: t("home.inbox.actions.undo"),
         hint: t("home.inbox.actions.undoHint"),
         run: () => {
           restoreSource.current = undo;
+          restoreList.current = before;
           headingRef.current?.focus();
           void latestRestore.current(gone, InboxArchivedFilters.ONLY);
         },
@@ -263,9 +307,9 @@ export function InboxList({
   );
   const announceArchived = useCallback(
     (message: string, gone: readonly InboxItem[]): void => {
-      showToast(message, buildUndo(gone));
+      showToast(message, buildUndo(gone, shownList.current));
     },
-    [buildUndo, showToast],
+    [buildUndo, showToast, shownList],
   );
   const archiving = useInboxArchive({
     scope: ArchiveScopes.SELECTION,
@@ -385,7 +429,12 @@ export function InboxList({
   }
 
   return (
-    <section aria-labelledby="inbox-heading" className={styles["inbox"]}>
+    <section
+      aria-labelledby="inbox-heading"
+      className={styles["inbox"]}
+      onClickCapture={goneRows.stopSecondClick}
+      onPointerDownCapture={goneRows.recordPress}
+    >
       <div className={styles["head"]}>
         <h2
           className={styles["heading"]}
@@ -414,8 +463,10 @@ export function InboxList({
         className={styles["lists"]}
         data-first-load={firstLoad}
         hidden={ordered.length === 0}
-        onBlur={handleListsBlur}
-        onFocus={handleListsFocus}
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        onPointerEnter={steady.handlePointerEnter}
+        onPointerLeave={steady.handlePointerLeave}
         ref={listsRef}
       >
         <SelectionHeader
@@ -425,6 +476,7 @@ export function InboxList({
           busy={busy}
           cap={MATCHING_CAP}
           deletableCount={deletable.length}
+          liveRead={shownLiveRead}
           pageCount={ordered.length}
           selectedCount={selectedCount}
           selecting={selecting}
@@ -544,13 +596,12 @@ export function InboxList({
       >
         {selectionText}
       </p>
+      <LiveReadStatus liveRead={shownLiveRead} />
     </section>
   );
 }
 
 const NO_ROWS: readonly InboxItem[] = [];
-
-function keepRestoredRows(): void {}
 
 function useFirstLoad(): boolean {
   const [firstLoad, setFirstLoad] = useState(true);

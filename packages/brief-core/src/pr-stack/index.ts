@@ -108,7 +108,7 @@ function sameMembers(
 }
 
 /** A stored shape back to the domain one: no explicit undefined parent. */
-function toPrStack(stack: StoredPrStack): PrStack {
+export function toPrStack(stack: StoredPrStack): PrStack {
   if ("members" in stack) {
     return { members: stack.members.map(toMember), index: stack.index };
   }

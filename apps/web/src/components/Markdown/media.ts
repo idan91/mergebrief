@@ -12,10 +12,10 @@ import {
 import {
   ATTACHMENT_THUMBNAIL_PARAM,
   AttachmentSourceKinds,
-  AttachmentThumbnails,
   buildOperationPath,
   ProductQueryIds,
   type AttachmentSource,
+  type AttachmentThumbnail,
 } from "contract";
 import type { Element, ElementContent, Root } from "hast";
 import type { HTMLAttributeReferrerPolicy } from "react";
@@ -224,20 +224,21 @@ function isSvgAddress(source: string): boolean {
 }
 
 /**
- * The strip's resized copy of an image the proxy serves: its proxy path with
- * the thumbnail option. Absent for an SVG, which the read never resizes, and
+ * One resized form of an image the proxy serves: its proxy path with the
+ * thumbnail option. Absent for an SVG, which the read never resizes, and
  * for an address the proxy does not serve.
  */
 export function buildThumbnailPath(
   scope: AttachmentScope,
   source: string,
+  form: AttachmentThumbnail,
 ): string | undefined {
   const path = isSvgAddress(source) ? undefined : buildProxyPath(scope, source);
   if (path === undefined) {
     return undefined;
   }
   const query = new URLSearchParams({
-    [ATTACHMENT_THUMBNAIL_PARAM]: AttachmentThumbnails.STRIP,
+    [ATTACHMENT_THUMBNAIL_PARAM]: form,
   });
   const separator = path.includes("?") ? "&" : "?";
   return `${path}${separator}${query.toString()}`;

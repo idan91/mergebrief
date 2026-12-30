@@ -121,7 +121,19 @@ export interface InboxPage {
   reachableInstallations: ReachableInstallation[];
   repositories: InboxRepository[];
   installUrl?: string;
+  /** The rows came ahead of a live read; asking again without `liveRead=background` brings it. */
+  liveReadDue?: true;
+  /** The live read left a listed row unread. */
+  liveReadMissed?: true;
 }
+
+/** Whether the rows on screen were checked with GitHub. */
+export const LiveReadStates = {
+  DONE: "done",
+  CHECKING: "checking",
+  MISSED: "missed",
+} as const;
+export type LiveReadState = ValueOf<typeof LiveReadStates>;
 
 export const AgeUnits = {
   MINUTES: "minutes",

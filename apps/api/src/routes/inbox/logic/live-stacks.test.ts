@@ -12,9 +12,14 @@ import {
   type RepoId,
 } from "persistence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createOpenPullsCache } from "../../open-pulls-cache";
 import { createTtlCache } from "../../ttl-cache";
-import { INBOX_OPEN_PULLS_CACHE_TTL_MS } from "../consts";
 import {
+  INBOX_OPEN_PULLS_CACHE_LIMITS,
+  INBOX_OPEN_PULLS_CACHE_TTL_MS,
+} from "../consts";
+import {
+  readKnownStacks,
   readLiveStacks,
   type LiveStacksDeps,
   type LiveStacksInput,
@@ -45,6 +50,7 @@ function makeRow(
   overrides: {
     installationId?: bigint | null;
     githubUnreachableAt?: Date | null;
+    stack?: unknown;
   } = {},
 ): InboxRow {
   const pullRequest = {
@@ -55,6 +61,7 @@ function makeRow(
     installationId:
       overrides.installationId === undefined ? 10n : overrides.installationId,
     githubUnreachableAt: overrides.githubUnreachableAt ?? null,
+    stack: overrides.stack ?? null,
   };
   return { pullRequest } as unknown as InboxRow;
 }
@@ -221,6 +228,37 @@ describe("readLiveStacks", () => {
     expect(listOpenPulls).toHaveBeenCalledTimes(1);
   });
 
+  it("reads each list once a window for 300 viewers of ten repositories", async () => {
+    const viewers = Array.from(
+      { length: 300 },
+      (_, index) => `viewer-${index}`,
+    );
+    const open = Array.from({ length: 60 }, (_, index) =>
+      makeOpen(index + 1, `feature/${index}`, "main"),
+    );
+    const listOpenPulls = stubListOpenPulls({ open });
+    const deps = {
+      ...makeDeps(listOpenPulls),
+      openPullsCache: createOpenPullsCache(INBOX_OPEN_PULLS_CACHE_LIMITS),
+    };
+    const rows = Array.from({ length: 10 }, (_, index) =>
+      makeRow(BigInt(index + 1), BigInt(100 + index), 1),
+    );
+    const readEveryPage = () =>
+      Promise.all(
+        viewers.map((sessionTokenHash) =>
+          readLiveStacks(deps, makeInput(rows, { sessionTokenHash })),
+        ),
+      );
+
+    await readEveryPage();
+    const readsBefore = listOpenPulls.mock.calls.length;
+    await readEveryPage();
+
+    expect(readsBefore).toBe(viewers.length * rows.length);
+    expect(listOpenPulls).toHaveBeenCalledTimes(readsBefore);
+  });
+
   it("reads a repository's list once inside the cache window", async () => {
     const listOpenPulls = stubListOpenPulls({
       open: [makeOpen(7, "one", "main")],
@@ -376,5 +414,52 @@ describe("readLiveStacks", () => {
       "viewer token unreadable, no live stack for any row",
       { repoId: "100", code: CredentialFailureCodes.CREDENTIAL_UNREADABLE },
     );
+  });
+});
+
+describe("readKnownStacks", () => {
+  const RECORDED = {
+    index: 1,
+    members: [
+      { number: 7, title: "PR 7" },
+      { number: 9, title: "PR 9" },
+    ],
+  };
+
+  it("places rows from the held lists and has none due", async () => {
+    const open = [makeOpen(7, "one", "main"), makeOpen(8, "two", "one")];
+    const deps = makeDeps(stubListOpenPulls({ open }));
+    const input = makeInput([makeRow(1n, 100n, 8)]);
+    const live = await readLiveStacks(deps, input);
+
+    const known = readKnownStacks(deps, input);
+
+    expect(known).toEqual({ stacks: live, listsDue: false });
+  });
+
+  it("shows the recorded stack of a row whose list is due", () => {
+    const listOpenPulls = stubListOpenPulls({ open: [] });
+    const row = makeRow(1n, 100n, 7, { stack: RECORDED });
+
+    const known = readKnownStacks(makeDeps(listOpenPulls), makeInput([row]));
+
+    expect(known.stacks.get(row.pullRequest.id)).toEqual({ index: 1, size: 2 });
+    expect(known.listsDue).toBe(true);
+    expect(listOpenPulls).not.toHaveBeenCalled();
+  });
+
+  it("a row whose list can never be read has none due", () => {
+    const row = makeRow(1n, 100n, 7, {
+      installationId: null,
+      githubUnreachableAt: new Date(),
+    });
+    const deps = makeDeps(stubListOpenPulls({ open: [] }));
+
+    const known = readKnownStacks(
+      deps,
+      makeInput([row], { repoNames: new Map() }),
+    );
+
+    expect(known).toEqual({ stacks: new Map(), listsDue: false });
   });
 });

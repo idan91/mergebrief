@@ -74,11 +74,17 @@ interface Outage {
   readonly isRateLimit?: boolean;
 }
 
+/** The path a fetch asked for, without its query. */
+function readPath(input: Parameters<typeof fetch>[0]): string {
+  const url = input instanceof Request ? input.url : input;
+  return new URL(url, "http://localhost").pathname;
+}
+
 /** As the api answers: early for a read that opted in, unless it is a rate limit. */
 function stubOutage({ path, failures, answer, isRateLimit }: Outage): void {
   let asked = 0;
   fetchMock.mockImplementation(async (input, init) => {
-    if (input !== path) {
+    if (readPath(input) !== path) {
       const body = { error: "refused", code: "not-found" };
       return Response.json(body, { status: 404 });
     }
@@ -139,7 +145,8 @@ function holdSubmit(): () => void {
 }
 
 function countReads(path: string): number {
-  return fetchMock.mock.calls.filter(([input]) => input === path).length;
+  return fetchMock.mock.calls.filter(([input]) => readPath(input) === path)
+    .length;
 }
 
 async function openPage(path: string) {

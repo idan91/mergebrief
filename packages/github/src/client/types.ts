@@ -39,6 +39,7 @@ import type {
   MentionableUser,
   ResolvedMentionTargets,
 } from "../operations/mentions/types";
+import type { HeldOpenPulls } from "../operations/pull-request/open-pulls";
 import type {
   CheckedCompareDiffRef,
   CompareDiffRef,
@@ -52,6 +53,10 @@ import type {
   RepositoryInfo,
 } from "../operations/repo";
 import type { GetRepoFileInput, RepoFileResult } from "../operations/repo-file";
+import type {
+  CommitFileRef,
+  RepoFileTexts,
+} from "../operations/repo-file-texts";
 import type {
   SetReviewThreadResolutionInput,
   SetReviewThreadResolutionResult,
@@ -263,6 +268,14 @@ export interface RepoReader {
   fetchRepoFile(
     input: RepoScoped<GetRepoFileInput>,
   ): GitHubCall<RepoFileResult>;
+  /**
+   * The texts one call proves, at most `REPO_FILE_TEXTS_PAGE_SIZE` files; a
+   * file without one is read by `fetchRepoFile`. Operator fallback: only
+   * when every `ref` is a known commit.
+   */
+  fetchRepoFileTexts(
+    files: readonly CommitFileRef[],
+  ): GitHubCall<RepoFileTexts>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
   fetchPullRequestConversation(prNumber: number): GitHubCall<PrConversation>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
@@ -276,9 +289,10 @@ export interface RepoReader {
 export interface ReviewerRepoClient extends RepoReader {
   /**
    * The list names every pull request in the repository, so it never reads
-   * on the operator token.
+   * on the operator token. `held` is this viewer's last read and no other's:
+   * GitHub then sends again only the pages that changed.
    */
-  listOpenPullRequests(): GitHubCall<OpenPullRequest[]>;
+  listOpenPullRequests(held?: HeldOpenPulls): GitHubCall<OpenPullRequest[]>;
   findPendingPullRequestReview(
     prNumber: number,
   ): GitHubCall<PendingReview | undefined>;

@@ -23,7 +23,7 @@ export function SortMenu({ sort, direction, compact = false }: SortMenuProps) {
   const label = t("home.filters.sort");
   const sortLabel = describeFilterValue(sort) ?? "";
   // Newest first is the default and goes unsaid, so a changed direction is this one.
-  const oldestFirst = t("home.filters.sortOldestFirst", { context: "inline" });
+  const oldestFirst = t("home.filters.sortOldestFirst_inline");
   const value = direction.changed
     ? t("home.filters.sortValueWithDirection", {
         sort: sortLabel,

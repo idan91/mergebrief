@@ -125,6 +125,19 @@ export const REPO_READER_CASES: readonly ContractCase<RepoReader>[] = [
     notFound: { kind: "absent" },
   }),
   defineCase({
+    operation: "fetchRepoFileTexts",
+    operatorReach: true,
+    call: (client: RepoReader) =>
+      client.fetchRepoFileTexts([
+        {
+          path: ".mergebrief.yml",
+          ref: HEAD_SHA,
+          maxBytes: REPO_FILE_MAX_BYTES,
+        },
+      ]),
+    expected: ["hello"],
+  }),
+  defineCase({
     operation: "fetchPullRequestConversation",
     operatorReach: true,
     call: (client: RepoReader) => client.fetchPullRequestConversation(7),

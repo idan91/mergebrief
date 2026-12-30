@@ -21,6 +21,7 @@ import {
   type AttachmentAssetId,
   type DiffMode,
   type OperationParams,
+  type PlannedGroupsResponse,
   type ProductQueryId,
   type VideoAssetsResponse,
 } from "contract";
@@ -60,6 +61,7 @@ import {
 } from "./consts";
 import {
   briefLayoutReplySchema,
+  plannedGroupsSchema,
   prSummarySchema,
   pullStackSchema,
   videoAssetsSchema,
@@ -230,6 +232,36 @@ export function buildDbBriefLayoutQueryOptions(
     queryFn: () => readDbBriefLayout(repoId, prNumber, base, head),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: BRIEF_READ_GC_MS,
+  });
+}
+
+/**
+ * The groups a running first brief is written from, read once per attempt:
+ * a later attempt may plan others. Until its read lands, an attempt shows
+ * what the last one planned for the same head, never for another head.
+ */
+export function buildPlannedGroupsQueryOptions(
+  repoId: string,
+  prNumber: number,
+  head: string,
+  startedAt: string | undefined,
+) {
+  const headKey = ["planned-groups", repoId, prNumber, head];
+  return queryOptions({
+    queryKey: [...headKey, startedAt],
+    queryFn: (): Promise<PlannedGroupsResponse> =>
+      request(
+        ProductQueryIds.READ_PLANNED_GROUPS,
+        { params: { repoId, prNumber }, query: { head } },
+        plannedGroupsSchema,
+      ),
+    placeholderData: (planned, query) => {
+      const isSameHead =
+        query !== undefined &&
+        hashKey(query.queryKey.slice(0, headKey.length)) === hashKey(headKey);
+      return isSameHead ? planned : undefined;
+    },
+    staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
@@ -591,14 +623,17 @@ function buildPrDiffRequest(
   };
 }
 
-function readPrDiff(
+/** Never pass the query's own `signal`: consuming it makes a reader's unmount abort the download. */
+export function readPrDiff(
   repoId: string,
   prNumber: number,
   base: string,
   head: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const args = buildPrDiffRequest(repoId, prNumber, base, head);
-  return requestText(ProductQueryIds.READ_DIFF, args);
+  const abortableArgs = signal === undefined ? args : { ...args, signal };
+  return requestText(ProductQueryIds.READ_DIFF, abortableArgs);
 }
 
 /** The exact path the span diff read fetches, for a preload that must match it. */

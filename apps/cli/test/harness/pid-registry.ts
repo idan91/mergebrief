@@ -1,6 +1,6 @@
-// Vitest SIGKILLs a worker that overruns a timeout, and neither `afterEach`
-// nor a `finally` runs when it does, so the API process that worker spawned is
-// reparented to init. Its PGlite socket server died with the worker, so it
+// Vitest kills a worker that overruns a timeout, and neither `afterEach` nor a
+// `finally` runs when it does, so the API process that worker spawned outlives
+// it. Its PGlite socket server died with the worker, so it
 // spins on reconnect and starves the next test, which times out and leaks
 // another. `globalTeardown` is the one hook that still runs in the main
 // process afterwards: it sweeps what the workers could not.
@@ -13,7 +13,7 @@ function getPidFile(): string | undefined {
   return process.env[PID_FILE_ENV];
 }
 
-/** Called by `globalSetup`, before any worker forks and inherits the env. */
+/** Called by `globalSetup`, before any worker starts and inherits the env. */
 export function setPidFile(path: string): void {
   process.env[PID_FILE_ENV] = path;
 }

@@ -203,6 +203,7 @@ export {
   type GenerationClaimsView,
   type GenerationPartsView,
   type GenerationSummaryView,
+  type PlannedGroupsResponse,
   type RunningTakeoverView,
   type ScheduledTakeoverView,
   type SpentTakeoverView,

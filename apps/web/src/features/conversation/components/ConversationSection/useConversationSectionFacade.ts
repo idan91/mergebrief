@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { buildMentionSource } from "../../utils/mentions";
@@ -16,7 +16,7 @@ import { buildThreadComposer, listHeadSummaryParts } from "./utils";
  * thread's composer writes through.
  */
 export function useConversationSectionFacade(props: ConversationSectionProps) {
-  const { plan, chunks, focusThreadId, open } = props;
+  const { plan, chunks, focusThreadId, open, readOnlyReason } = props;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useQuery(plan.queryOptions);
@@ -57,19 +57,34 @@ export function useConversationSectionFacade(props: ConversationSectionProps) {
     beginSmoothScroll: props.beginSmoothScroll,
   });
 
-  const refresh = () =>
-    void queryClient.invalidateQueries({
-      queryKey: plan.queryOptions.queryKey,
-    });
+  const refresh = useCallback(
+    () =>
+      void queryClient.invalidateQueries({
+        queryKey: plan.queryOptions.queryKey,
+      }),
+    [plan.queryOptions.queryKey, queryClient],
+  );
 
-  const composer = buildThreadComposer({
-    plan,
-    readOnlyReason: props.readOnlyReason,
-    mentionSource,
-    focusThreadId,
-    refresh,
-    relandInPlace,
-  });
+  // Every thread row is memoized on this identity.
+  const composer = useMemo(
+    () =>
+      buildThreadComposer({
+        plan,
+        readOnlyReason,
+        mentionSource,
+        focusThreadId,
+        refresh,
+        relandInPlace,
+      }),
+    [
+      focusThreadId,
+      mentionSource,
+      plan,
+      readOnlyReason,
+      refresh,
+      relandInPlace,
+    ],
+  );
 
   // Empty-bodied COMMENTED reviews (GitHub's envelope around inline
   // comments) are already dropped by `applyConversationFilter`.
