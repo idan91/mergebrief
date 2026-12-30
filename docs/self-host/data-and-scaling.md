@@ -152,6 +152,8 @@ With the defaults that is `1 x 10 + 1 x (2 x 10 + 1 + 2) = 33`. The bundled Post
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "show max_connections" -c "select count(*) from pg_stat_activity"'
 ```
 
+An api keeps up to 3 unused connections open for 3 minutes, and closes the rest after 10 seconds, as a worker does with all of its own. So a count taken after a burst of requests can be higher than the work in progress.
+
 To fit, lower `DATABASE_POOL_MAX` in `.env` (at least 2: a job queue holds one connection for its listener and needs another to claim jobs), or raise the bundled Postgres's limit in `docker-compose.override.yml`:
 
 ```yaml
