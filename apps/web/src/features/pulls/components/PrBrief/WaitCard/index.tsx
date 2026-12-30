@@ -16,6 +16,7 @@ import { FileRail } from "./FileRail";
 import { FilesReadStates } from "./files-reading/types";
 import { useFilesReading } from "./files-reading/useFilesReading";
 import { holdsFileRail } from "./files-reading/utils";
+import { PlannedGroups } from "./PlannedGroups";
 import { StatusHead } from "./StatusHead";
 import { TrackBar } from "./TrackBar";
 import { selectWaitDetail } from "./utils";
@@ -85,6 +86,7 @@ export function WaitCard({
   const stalled =
     deriveGenerationWait({ status, waitReason }) === GenerationWaits.STALLED;
   const detail = selectWaitDetail(t, { span, stalled, rerun });
+  const isPlanned = status === "running" && parts !== undefined;
   const prRef =
     repoSlug === undefined
       ? undefined
@@ -121,7 +123,17 @@ export function WaitCard({
             phase={phase}
             startedAt={startedAt}
             status={status}
-          />
+          >
+            {span === undefined ? null : (
+              <PlannedGroups
+                head={span.head}
+                isPlanned={isPlanned}
+                prNumber={prNumber}
+                repoId={repoId}
+                startedAt={startedAt}
+              />
+            )}
+          </TrackBar>
         )}
         {detail === undefined ? null : (
           <p className={styles["detail"]}>{detail}</p>

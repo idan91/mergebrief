@@ -59,6 +59,7 @@ import { createSpanDiffCache } from "./logic/span-diff-cache";
 import { readDiff, warmDiff } from "./read-diff";
 import { readFileRange } from "./read-file-range";
 import { readGenerationClaims } from "./read-generation-claims";
+import { readPlannedGroups } from "./read-planned-groups";
 import { readPull } from "./read-pull";
 import { readStack } from "./read-stack";
 import {
@@ -68,6 +69,7 @@ import {
   fileRangeQuerySchema,
   marksQuerySchema,
   narrativeQuerySchema,
+  plannedGroupsQuerySchema,
 } from "./schemas";
 import type {
   ReadArtifactResult,
@@ -458,6 +460,23 @@ export function readsRoutes(
       briefQuerySchema,
       ["base", "head"],
       readBriefLayout,
+    ),
+  );
+  app.query(
+    {
+      id: ProductQueryIds.READ_PLANNED_GROUPS,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/planned-groups",
+    createArtifactHandler(
+      deps,
+      plannedGroupsQuerySchema,
+      ["head"],
+      readPlannedGroups,
     ),
   );
   declareLiveReads(app, deps, diffReads);
