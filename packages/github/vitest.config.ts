@@ -4,11 +4,13 @@ import {
   coverageExclude,
   coverageReporter,
   testIsolation,
+  testWorkers,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
+    ...testWorkers,
     coverage: {
       // Whole-tree measurement: without an explicit `include`, vitest 4 only
       // reports files a test happened to import, so untested modules would
