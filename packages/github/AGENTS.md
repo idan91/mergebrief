@@ -12,6 +12,7 @@ What the layout can't show:
 
 - HMAC verification is raw-body and constant-time (`webhook/verify.ts`).
 - `operations/repo-file.ts` reads with ref unset = default branch (the trust rule).
+- `operations/repo-file-texts.ts` reads up to 100 files' texts at given commits in one GraphQL call, asked once under `REPO_FILE_TEXTS_TIMEOUT_MS`. GitHub documents no size past which `Blob.text` is cut, decodes it lossily and serves a symlink's target as text, so a text counts only at a regular file's mode and when it hashes to the blob's id. Anything else, an absent path included, has no text and is read by `getRepoFile`.
 - `operations/collaborators.ts` lists with affiliation ALL (org/team-granted included).
 - `operations/mentions/` reads only on the reviewer token, so nobody GitHub hides from the viewer is suggested. Teams need the org permission Members read; an installation that has not approved it answers forbidden.
 - `operations/installation/` holds the reads that confirm an installation event: presence on the App's own JWT (a deleted installation cannot mint; 404 reads `gone`, a suspended one reads `present`) and `listInstallationRepoIds` on the installation binding, paginated to exhaustion. Both ask GitHub once, no retry, under `CONFIRMATION_READ_TIMEOUT_MS`; a timeout is `request-failed`, never `gone`. A refused mint surfaces inside the call as `not-found` (octokit mints lazily).
