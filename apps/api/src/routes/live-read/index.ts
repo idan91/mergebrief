@@ -147,7 +147,7 @@ async function listStoreDue(
  * Read the due rows of one Inbox load, up to the chunk cap across every
  * source: the reader's own url rows first, then each installation's rows in
  * the repositories the reader's token can see, stalest first. One cap for
- * the load, since the reader's GraphQL calls queue one at a time.
+ * the load, since every chunk spends the reader's own GraphQL turns.
  */
 export async function readInboxRowsLive(
   deps: LiveReadDeps,
