@@ -162,6 +162,8 @@ services:
 
 Then run `docker compose up -d --wait`. On a managed database, the provider sets the limit. A pool that cannot get a connection waits up to 10 seconds, then the request or job fails ([Postgres refuses connections](./troubleshooting.md#postgres-refuses-connections)).
 
+The api's pool and the worker's store pool run `set jit = off` first on every connection they open, whatever the server's setting or `options` in `DATABASE_URL` say. Without it, Postgres spends longer compiling the Inbox queries of a large instance than running them.
+
 ## What else is deleted, and when
 
 - **Uninstalling the App or removing a repository from an installation** purges that installation's or repository's pull requests and briefs at once.
