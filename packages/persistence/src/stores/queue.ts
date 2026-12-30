@@ -77,6 +77,17 @@ export function getRecoveryJobKey(
   return `${QueueTasks.RECOVER_GENERATION}:${pullRequestId}:${headSha}`;
 }
 
+/**
+ * One pending second look per held head, beside its early re-check: neither a
+ * trigger that rewrites the early job nor the release of its worker drops it.
+ */
+export function getHeldRecheckJobKey(
+  pullRequestId: bigint,
+  headSha: string,
+): string {
+  return `recheck-held:${pullRequestId}:${headSha}`;
+}
+
 /** One pending Entry sync per head; a later queue moves it. */
 export function getEntrySyncJobKey(
   pullRequestId: bigint,
@@ -221,6 +232,8 @@ export async function addConnectionRecheckJob(
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
   readonly identifier: string;
+  /** No attempt has failed, so `runAt` is the enqueue's delay and not graphile's backoff. */
+  readonly isFirstAttempt: boolean;
   readonly locked: boolean;
   /** How long a worker has held the lock; 0 while unlocked. */
   readonly lockAgeMs: number;
@@ -238,6 +251,7 @@ export async function readQueueJob(
   const rows = await reader
     .select({
       identifier: sql<string>`job.task_identifier`,
+      isFirstAttempt: sql<boolean>`job.attempts = 0`,
       locked: sql<boolean>`job.locked_at is not null`,
       lockAgeMs:
         sql<number>`coalesce(extract(epoch from now() - job.locked_at) * 1000, 0)`.mapWith(
@@ -253,6 +267,20 @@ export async function readQueueJob(
     .where(sql`job.key = ${jobKey}`)
     .limit(1);
   return rows[0];
+}
+
+/** Removes a job no worker holds; `remove_job` would spend a locked one's retries. */
+export async function removeUnlockedJob(
+  executor: QueueReader,
+  jobKey: string,
+): Promise<void> {
+  const job = await readQueueJob(executor, jobKey);
+  if (job === undefined || job.locked) {
+    return;
+  }
+  await executor
+    .select()
+    .from(sql`graphile_worker.remove_job(${jobKey}) as job`);
 }
 
 const EXPLANATION_MAX_ATTEMPTS = 1;

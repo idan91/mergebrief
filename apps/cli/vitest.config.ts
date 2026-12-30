@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 import {
   coverageExclude,
   coverageReporter,
+  moduleCache,
   pgliteTestWorkers,
   testIsolation,
 } from "../../vitest.shared";
@@ -21,6 +22,7 @@ export default defineConfig({
   test: {
     ...testIsolation,
     ...pgliteTestWorkers,
+    experimental: moduleCache,
     // Warms the migrated-PGlite snapshot before the workers start; see the file.
     globalSetup: ["./test/global-setup.ts"],
     testTimeout: API_HARNESS_TIMEOUT_MS,

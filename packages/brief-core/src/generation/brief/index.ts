@@ -3,7 +3,9 @@ import type { Effort } from "types/generator-config";
 import type { Mutable } from "types/utils";
 import { planAnchoredGeneration, stitchBrief } from "../../anchoring";
 import type { AnchorPlan, AnchorPlanArgs } from "../../anchoring/types";
+import type { FetchedPr, PrMetadata } from "../../github/types";
 import type { MediaItem } from "../../media";
+import { toPrStack } from "../../pr-stack";
 import type { AnchorWarning, Brief } from "../../types";
 import {
   carryDraftBrief,
@@ -74,8 +76,6 @@ function stampWarnings(
 
 interface BriefRun {
   readonly options: GenerateBriefOptions;
-  /** What this run reads beside the diff; a no-call carry needs the previous brief's to match. */
-  readonly inputFingerprint: string;
   readonly effort: Effort;
   readonly lockfileSummaries: ReadonlyMap<string, LockfileSummary>;
   readonly log: Logger;
@@ -293,18 +293,29 @@ function stitchAnchoredBrief(
   return { brief, anchoring: { plan, ...anchoring } };
 }
 
+/** The pull request as fetched, under the stack the previous brief was written over. */
+function restorePreviousStack(pr: FetchedPr, previous: Brief): FetchedPr {
+  const { stack: _current, ...metaOutsideStack } = pr.meta;
+  const meta: PrMetadata = metaOutsideStack;
+  if (previous.pr.stack !== undefined) {
+    meta.stack = toPrStack(previous.pr.stack);
+  }
+  return { ...pr, meta };
+}
+
 /**
  * A push whose span changed no file, left every group carrying and moved
- * nothing the previous brief read beside the diff: that brief carried whole
- * over the new head, with no model call. The hop goes to `onPlan` first, so
- * a Brief row never lands without it.
+ * nothing the previous brief read beside the diff but the stack around the
+ * PR: that brief carried whole over the new head, with no model call. It
+ * keeps the stack and the fingerprint it was written over, so the page can
+ * tell that stack from the live one. The hop goes to `onPlan` first, so a
+ * Brief row never lands without it.
  */
 async function carryUnchangedSpan(
   run: BriefRun,
-  previous: PreviousBriefInput,
 ): Promise<GenerateBriefOutput | undefined> {
-  const isUnchanged = previous.span?.changedFiles.length === 0;
-  if (!isUnchanged) {
+  const { previous, repoContext } = run.options;
+  if (previous?.span?.changedFiles.length !== 0) {
     return undefined;
   }
   const plan = planAnchoredGeneration(buildPlanArgs(previous));
@@ -312,15 +323,20 @@ async function carryUnchangedSpan(
     return undefined;
   }
 
-  if (previous.brief.inputFingerprint !== run.inputFingerprint) {
+  const pr = restorePreviousStack(run.options.pr, previous.brief);
+  const inputFingerprint = readInputFingerprint(pr, repoContext);
+  if (previous.brief.inputFingerprint !== inputFingerprint) {
     return undefined;
   }
-  const draft = carryDraftBrief(buildDraftOptions(run), previous.brief);
+  const draft = carryDraftBrief(
+    { ...buildDraftOptions(run), pr },
+    previous.brief,
+  );
 
   await previous.onPlan?.(plan);
   const stitched = stitchAnchoredBrief(run, plan, draft);
   return buildBriefOutput(
-    stitched.brief,
+    { ...stitched.brief, inputFingerprint },
     run.warnings,
     CallPlanKinds.SINGLE,
     stitched.anchoring,
@@ -369,19 +385,12 @@ async function runSingleCall(run: BriefRun): Promise<GenerateBriefOutput> {
   );
 }
 
-/** A no-call carry when D12 holds, else the single or multi-call run the call plan and hooks pick. */
+/** The single or multi-call run the call plan and hooks pick. */
 async function routeBrief(
   run: BriefRun,
   callPlan: CallPlan,
 ): Promise<GenerateBriefOutput> {
   const { options, log, warnings } = run;
-  if (options.previous !== undefined) {
-    const carried = await carryUnchangedSpan(run, options.previous);
-    if (carried !== undefined) {
-      return carried;
-    }
-  }
-
   const hooks = options.multiCallHooks;
   const plansMultiCall = callPlan.kind === CallPlanKinds.MULTI;
   if (hooks === undefined) {
@@ -437,13 +446,8 @@ export async function generateBrief(
     forceMultiCall: options.forceMultiCall,
   });
   log(describeCallPlan(callPlan));
-  const inputFingerprint = readInputFingerprint(
-    options.pr,
-    options.repoContext,
-  );
   const run: BriefRun = {
     options,
-    inputFingerprint,
     effort: options.effort ?? DEFAULT_EFFORT,
     lockfileSummaries: options.lockfileSummaries ?? new Map(),
     log,
@@ -451,6 +455,14 @@ export async function generateBrief(
     media: readDescriptionMedia(options.pr),
   };
 
+  const carried = await carryUnchangedSpan(run);
+  if (carried !== undefined) {
+    return carried;
+  }
   const output = await routeBrief(run, callPlan);
+  const inputFingerprint = readInputFingerprint(
+    options.pr,
+    options.repoContext,
+  );
   return { ...output, brief: { ...output.brief, inputFingerprint } };
 }

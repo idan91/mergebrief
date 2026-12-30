@@ -20,6 +20,7 @@ import {
   createSessionAuth,
   createTokenAuth,
   type GithubGrantRow,
+  type GrantAuthError,
   type GrantRefreshPatch,
 } from "persistence";
 import type { Logger } from "logging";
@@ -226,6 +227,29 @@ async function refuseUnlistedRotation(
 }
 
 /**
+ * For a request the row lock turned away: once the renewal that held it ends,
+ * reads what that one stored. It never calls GitHub, and `undefined` leaves the
+ * request to the lock timeout's own answer.
+ */
+async function readEndedRenewal(
+  deps: AuthRouteDeps,
+  session: ViewerPrincipal,
+): Promise<Result<GithubGrantRow, GrantAuthError> | undefined> {
+  const hasEnded = await deps.runningRenewals?.waitForEnd(session.grantId);
+  if (hasEnded !== true) {
+    return undefined;
+  }
+  const stored = await createGrantAuth(deps.handle).refreshGrant(
+    session.grantId,
+    session.ghTokenCiphertext,
+    () => Promise.resolve(rejectRotation(RotationFailures.GRANT_BUSY)),
+  );
+  const isUnchanged =
+    !stored.ok && stored.error.code === GrantAuthErrorCodes.REFRESH_REJECTED;
+  return isUnchanged ? undefined : stored;
+}
+
+/**
  * ONE refresh orchestrator for both channels, anchored on the grant row. The
  * caller passes the principal it ALREADY held when GitHub 401ed, never a
  * re-resolved one: its `ghTokenCiphertext` is the compare-and-swap seed. If it
@@ -247,20 +271,30 @@ export async function refreshSessionToken(
   });
   let rotatedAccessToken: string | undefined;
   let rotationFailure: RotationRejection | undefined;
+  let endRenewal: (() => void) | undefined;
 
-  const refreshed = await createGrantAuth(deps.handle).refreshGrant(
-    session.grantId,
-    session.ghTokenCiphertext,
-    async (locked) => {
-      const rotated = await rotateGitHubTokens(deps, oauthApp, locked);
-      if (!rotated.ok) {
-        rotationFailure = rotated.error;
-        return rotated;
-      }
-      rotatedAccessToken = rotated.value.accessToken;
-      return { ok: true, value: rotated.value.patch };
-    },
-  );
+  let refreshed = await createGrantAuth(deps.handle)
+    .refreshGrant(
+      session.grantId,
+      session.ghTokenCiphertext,
+      async (locked) => {
+        endRenewal = deps.runningRenewals?.start(session.grantId);
+        const rotated = await rotateGitHubTokens(deps, oauthApp, locked);
+        if (!rotated.ok) {
+          rotationFailure = rotated.error;
+          return rotated;
+        }
+        rotatedAccessToken = rotated.value.accessToken;
+        return { ok: true, value: rotated.value.patch };
+      },
+    )
+    .finally(() => endRenewal?.());
+  if (
+    !refreshed.ok &&
+    refreshed.error.code === GrantAuthErrorCodes.LOCK_TIMEOUT
+  ) {
+    refreshed = (await readEndedRenewal(deps, session)) ?? refreshed;
+  }
 
   if (!refreshed.ok) {
     // The grant's last referent was deleted concurrently; nothing to clean up.

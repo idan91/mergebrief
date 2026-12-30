@@ -1,6 +1,9 @@
 /** The first segment of every Inbox query key; invalidating it re-reads the list. */
 export const INBOX_QUERY_ROOT = "inbox";
 
+/** Names the server run whose pages this browser has loaded Home's scripts for. */
+export const LOADED_RUN_COOKIE = "mergebrief.loadedRun";
+
 /** A pending or running row re-reads its status at the Brief page's cadence. */
 export const ROW_POLL_MS = 4_000;
 

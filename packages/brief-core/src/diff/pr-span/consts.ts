@@ -47,6 +47,19 @@ export const LINE_DIFF_CONTEXT_LINES = 3;
 /** Blob reads in flight at once. */
 export const BLOB_READ_CONCURRENCY = 8;
 
+export const READ_AHEAD_FILES = 48;
+
+export const MIN_READ_AHEAD_FILES = 16;
+
+/** Text one request may ask for, judged by the files the last one answered. The first cannot tell, so only its file count bounds it. */
+export const READ_AHEAD_MAX_CHARS = 8_000_000;
+
+/** The most a span waits for requests while only its first round shows how long single reads take. */
+export const READ_AHEAD_UNPROVEN_WAIT_MS = 1_000;
+
+/** A request that answers a smaller share of its blobs failed. */
+export const MIN_READ_AHEAD_YIELD = 0.5;
+
 /** The trailing stretch's window: every line below the last run demotes. */
 export const REST_OF_FILE_LINES = Number.MAX_SAFE_INTEGER;
 

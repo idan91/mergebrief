@@ -4,6 +4,7 @@ import {
   PrStackMemberStates,
   WaitReasons,
   type AttachmentAssetId,
+  type PlannedGroupsResponse,
 } from "contract";
 import { ChunkLayoutBodySchema } from "brief-core/artifact";
 import { z } from "zod/v4";
@@ -478,6 +479,13 @@ export const briefLayoutReplySchema = dropNullKeys(
   z.object({ layout: ChunkLayoutBodySchema.exactOptional() }),
   ["layout"],
 );
+
+/** `read-planned-groups`: absent groups draw nothing. */
+export const plannedGroupsSchema = z.object({
+  groups: z
+    .array(z.object({ id: z.string(), title: z.string(), summary: z.string() }))
+    .exactOptional(),
+}) satisfies z.ZodType<PlannedGroupsResponse>;
 
 const attachmentAssetIdSchema = z.custom<AttachmentAssetId>(
   (value) => typeof value === "string" && isAttachmentAssetId(value),
