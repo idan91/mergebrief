@@ -60,8 +60,31 @@ export function createDb(
   pool.on("release", (_error, client) => {
     client.removeListener("error", forwardError);
   });
+  return { [INTERNAL]: { db: openDrizzle(pool), pool } };
+}
+
+/**
+ * On a pool, drizzle sends `begin` before the `try` that gives the connection
+ * back, so each failed `begin` would cost the pool one until restart. On a
+ * client it leaves the checkout to its caller. A connection that failed its
+ * `begin` is closed: Postgres may be ending it, and the next caller would get
+ * it before its socket closes.
+ */
+function openDrizzle(pool: Pool): AppDrizzle {
   const db = drizzle(pool);
-  return { [INTERNAL]: { db, pool } };
+  db.transaction = async (run, config) => {
+    const client = await pool.connect();
+    let hasBegun = false;
+    try {
+      return await drizzle(client).transaction((tx) => {
+        hasBegun = true;
+        return run(tx);
+      }, config);
+    } finally {
+      client.release(!hasBegun);
+    }
+  };
+  return db;
 }
 
 export function fromDrizzle(db: AppDrizzle): AppDatabase {
