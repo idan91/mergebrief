@@ -151,6 +151,7 @@ services:
     environment:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
       MERGEBRIEF_API_ORIGIN: http://api:3001
+      MERGEBRIEF_RUN_SOURCE: ${MERGEBRIEF_RUN_SOURCE:-}
       # Tracing, off unless an endpoint is set in `.env`. OTLP headers stay
       # out: point the web tier at a local collector or Agent, so the
       # internet-facing process holds no vendor key.
@@ -197,8 +198,8 @@ services:
     volumes:
       - *instance-config
     # Worker containers. Concurrent generations = WORKER_COUNT x
-    # (WORKER_CONCURRENCY + WORKER_LARGE_CONCURRENCY), both slot counts set in
-    # .env (docs/self-host/generators.md, "Worker slots"). `docker compose up
+    # (WORKER_CONCURRENCY + WORKER_LARGE_CONCURRENCY), 8 + 1 unless .env sets
+    # them (docs/self-host/generators.md, "Worker slots"). `docker compose up
     # --scale worker=N` wins over this for that run. No container_name and no
     # ports, so scaling needs nothing else.
     deploy:

@@ -1,0 +1,1 @@
+ALTER TABLE "generation" ADD COLUMN "unclaimed_run_seen_at" timestamp with time zone;

@@ -466,7 +466,10 @@ function BriefViewContent(props: BriefViewProps) {
                       ) : null}
 
                       {storyPaneMounted && explanationScope ? (
-                        <div hidden={!regions.overview}>
+                        <div
+                          className={styles["explanationSlot"]}
+                          hidden={!regions.overview}
+                        >
                           <ExplanationPanel
                             key={JSON.stringify(explanationScope)}
                             readOnly={pr?.explanationReadOnly === true}

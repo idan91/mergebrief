@@ -188,6 +188,28 @@ describe("generate task, url-box world", () => {
     expect(stamped?.githubUpdatedAt).toEqual(new Date("2026-09-20T10:00:00Z"));
   });
 
+  it("calls no model for a second job of a pasted head mid-run", async () => {
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
+    const generator = stubGenerator();
+    const second = stubGenerator();
+    const runFirst = generator.generate;
+    generator.generate = async (request) => {
+      await makeTask({ github: makeGitHub(HEAD_1), generator: second })(
+        payload,
+      );
+      return runFirst(request);
+    };
+
+    await makeTask({ github: makeGitHub(HEAD_1), generator })(payload);
+
+    expect(generator.calls).toHaveLength(1);
+    expect(second.calls).toEqual([]);
+    const row = await createGenerationProjection(harness.handle, ownerCtx).get(
+      makeTarget(pr, HEAD_1),
+    );
+    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+  });
+
   it("queries the context providers main.ts injected with the PR's metadata", async () => {
     const ownerCtx = parseScopeContext({ ownerUserId: 555 });
     const grantId = await seedViewerGrant();

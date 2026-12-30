@@ -28,6 +28,7 @@ import {
   hashSha256Hex,
   getRequestUrl,
   SAME_ORIGIN_HEADERS,
+  makeExpiryYearFromNow,
 } from "./fixtures";
 import {
   LISTED_REVIEWER_DEPS,
@@ -188,7 +189,7 @@ async function seedApiToken(
     grantId: grant.id,
     expiresAt:
       overrides.expiresAt === undefined
-        ? new Date("2027-01-01T00:00:00Z")
+        ? makeExpiryYearFromNow()
         : overrides.expiresAt,
   });
   if (overrides.revoke === true) {

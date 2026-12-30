@@ -22,7 +22,10 @@ type PrSpanFailureKind = PrSpanFailure["kind"];
 /** The reads a span needs from the viewer's binding to one repository. */
 export type SpanReader = Pick<
   ReviewerRepoClient,
-  "fetchCheckedCompareDiff" | "fetchMergeBase" | "fetchRepoFile"
+  | "fetchCheckedCompareDiff"
+  | "fetchMergeBase"
+  | "fetchRepoFile"
+  | "fetchRepoFileTexts"
 >;
 
 /** The span source, and the GitHub failure behind each failure kind it answered. */
@@ -122,6 +125,11 @@ export function buildApiPrSpanSource(
         return { ok: true, value: { kind: BlobReadKinds.UNREADABLE } };
       }
       return failSpan(file.error);
+    },
+    async fetchBlobTexts(blobs, signal) {
+      const call = reader.fetchRepoFileTexts(blobs);
+      const texts = await awaitBeforeAbort(call, signal);
+      return texts.ok ? texts.value : [];
     },
     async fetchMergeBase(span, signal) {
       const call = reader.fetchMergeBase(span);

@@ -12,6 +12,7 @@ import {
   LEAKED_TOKEN,
   UPSTREAM_TEXT,
   graphqlResponseError,
+  makeSecondaryLimitError,
 } from "./fixtures/graphql-error";
 
 function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
@@ -117,6 +118,23 @@ describe("submitPullRequestReview", () => {
       expect(result.ok).toBe(false);
     },
   );
+
+  it("passes on the wait a rate limit names", async () => {
+    const graphql = vi.fn().mockRejectedValue(makeSecondaryLimitError(60));
+
+    const result = await submitPullRequestReview(mockGraphqlOctokit(graphql), {
+      reviewNodeId: REVIEW_NODE_ID,
+      event: ReviewEvents.COMMENT,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: GitHubApiErrorCodes.RATE_LIMITED,
+        retryAfterSeconds: 60,
+      },
+    });
+  });
 
   it("flags an ill-shaped mutation response as an unexpected shape", async () => {
     const graphql = vi.fn().mockResolvedValue({ submitPullRequestReview: 1 });

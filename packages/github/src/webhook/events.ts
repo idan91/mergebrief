@@ -10,6 +10,11 @@ import {
   reviewerIdSchema,
 } from "../ids";
 import { isPrivateRepository } from "../operations/repo-visibility";
+import {
+  CommitStatusStates,
+  type CheckRun,
+  type CommitStatus,
+} from "../operations/status-checks/types";
 import type { Mutable, Result, ValueOf } from "types/utils";
 import {
   CHECK_RUN_COMPLETED_STATUS,
@@ -220,7 +225,7 @@ export interface ParsedInstallationRepositoriesEvent {
 }
 
 /** What a status check names: a commit in a repository, never a PR a fork opened. */
-export interface ParsedStatusCheck {
+interface ParsedStatusCheck {
   readonly installationId: InstallationId;
   readonly repoId: RepoId;
   /** The account holding the repository, which `allowed.accounts` matches. */
@@ -230,14 +235,30 @@ export interface ParsedStatusCheck {
   readonly headSha: string;
 }
 
+/** What a delivery says of its run. Deliveries come late and out of order, so it is a hint, never proof. */
+export type ReportedCheckRun = Pick<
+  CheckRun,
+  "name" | "appId" | "completed" | "conclusion"
+>;
+
+/** What a delivery says of its status, by the same rule. */
+export type ReportedCommitStatus = Pick<
+  CommitStatus,
+  "context" | "state" | "creatorId"
+>;
+
 export interface ParsedCheckRunEvent extends ParsedStatusCheck {
   readonly kind: typeof ParsedWebhookEventKinds.CHECK_RUN;
   readonly action: CheckRunAction;
+  /** Absent when the delivery names no run. */
+  readonly run?: ReportedCheckRun;
 }
 
 /** A commit status in any state; a status names no PR. */
 export interface ParsedStatusEvent extends ParsedStatusCheck {
   readonly kind: typeof ParsedWebhookEventKinds.STATUS;
+  /** Absent when the delivery names no context, or a state we do not know. */
+  readonly status?: ReportedCommitStatus;
 }
 
 /** A user revoked their authorization of the App; it carries no installation. */
@@ -385,16 +406,31 @@ const installationRepositoriesEventSchema = z.object({
   repositories_removed: z.array(z.object({ id: repoIdSchema })).default([]),
 });
 
+/** A field only a hint is read from: one that will not parse is absent, never a refused delivery. */
+function buildHintSchema<Output>(schema: z.ZodType<Output>) {
+  return schema.optional().catch(undefined);
+}
+
 const checkRunEventSchema = z.object({
   installation: installationRefSchema,
   repository: repositoryRefSchema,
-  check_run: z.object({ head_sha: z.string().min(1), status: z.string() }),
+  check_run: z.object({
+    head_sha: z.string().min(1),
+    status: z.string(),
+    name: buildHintSchema(z.string()),
+    conclusion: buildHintSchema(z.string()),
+    app: buildHintSchema(z.object({ id: positiveBigIntSchema })),
+  }),
 });
 
 const statusEventSchema = z.object({
   installation: installationRefSchema,
   repository: repositoryRefSchema,
   sha: z.string().min(1),
+  context: buildHintSchema(z.string()),
+  state: buildHintSchema(z.enum(CommitStatusStates)),
+  /** The account that posted the status. */
+  sender: buildHintSchema(z.object({ id: positiveBigIntSchema })),
 });
 
 const githubAppAuthorizationEventSchema = z.object({
@@ -656,6 +692,39 @@ function shapeStatusCheck(
   return statusCheck;
 }
 
+function shapeReportedRun(
+  checkRun: z.infer<typeof checkRunEventSchema>["check_run"],
+): ReportedCheckRun | undefined {
+  const { name, status, conclusion, app } = checkRun;
+  if (name === undefined) {
+    return undefined;
+  }
+  const completed = status === CHECK_RUN_COMPLETED_STATUS;
+  const run: Mutable<ReportedCheckRun> = { name, completed };
+  if (app !== undefined) {
+    run.appId = app.id;
+  }
+  if (completed && conclusion !== undefined) {
+    run.conclusion = conclusion;
+  }
+  return run;
+}
+
+function shapeReportedStatus({
+  context,
+  state,
+  sender,
+}: z.infer<typeof statusEventSchema>): ReportedCommitStatus | undefined {
+  if (context === undefined || state === undefined) {
+    return undefined;
+  }
+  const status: Mutable<ReportedCommitStatus> = { context, state };
+  if (sender !== undefined) {
+    status.creatorId = sender.id;
+  }
+  return status;
+}
+
 function parseCheckRun(
   payload: unknown,
   action: CheckRunAction,
@@ -676,10 +745,16 @@ function parseCheckRun(
     repository,
     checkRun.head_sha,
   );
-  return {
-    ok: true,
-    value: { ...statusCheck, kind: ParsedWebhookEventKinds.CHECK_RUN, action },
+  const event: Mutable<ParsedCheckRunEvent> = {
+    ...statusCheck,
+    kind: ParsedWebhookEventKinds.CHECK_RUN,
+    action,
   };
+  const run = shapeReportedRun(checkRun);
+  if (run !== undefined) {
+    event.run = run;
+  }
+  return { ok: true, value: event };
 }
 
 function parseStatus(
@@ -690,11 +765,15 @@ function parseStatus(
     return invalidPayload(HANDLED_EVENT_NAMES.STATUS, parsed.error);
   }
   const { installation, repository, sha } = parsed.data;
-  const statusCheck = shapeStatusCheck(installation.id, repository, sha);
-  return {
-    ok: true,
-    value: { ...statusCheck, kind: ParsedWebhookEventKinds.STATUS },
+  const event: Mutable<ParsedStatusEvent> = {
+    ...shapeStatusCheck(installation.id, repository, sha),
+    kind: ParsedWebhookEventKinds.STATUS,
   };
+  const status = shapeReportedStatus(parsed.data);
+  if (status !== undefined) {
+    event.status = status;
+  }
+  return { ok: true, value: event };
 }
 
 // ---------------------------------------------------------------------------

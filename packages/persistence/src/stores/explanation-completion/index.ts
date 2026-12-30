@@ -3,10 +3,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { PrStates } from "types/pull-requests";
 import { ExplanationAttemptStates } from "types/explanation";
 import { internal, type AppDatabase, type Tx } from "../../db/handle";
-import {
-  explanationAttempt,
-  explanationResult,
-} from "../../schema/explanation";
+import { explanationAttempt } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
 import { ExplanationOrigins } from "../../types";
 import { addExplanationJob } from "../queue";
@@ -14,14 +11,13 @@ import {
   hasActiveCaller,
   stillAuthorized,
 } from "../explanation-dispatch/access";
-import { RESULT_VERSION } from "../explanation-history";
 import {
   matchesCaller,
   readStoredRequest,
 } from "../explanation-request/caller";
 import type { StoredExplanationRequest } from "../explanation-request/types";
 import { resolveScope, type RowScope } from "../scope";
-import { buildResult } from "./result";
+import { buildResult, insertResult } from "./result";
 import { RunIdSchema, UsageSchema } from "./schemas";
 import { readFailure } from "./reasons";
 import {
@@ -261,19 +257,7 @@ export async function finishExplanation(
       })
       .where(attempt.owned);
     if (body !== undefined) {
-      try {
-        await tx.insert(explanationResult).values({
-          installationId: scope.installationId,
-          pullRequestId: request.pullRequestId,
-          briefId: request.briefId,
-          attemptId: request.id,
-          bodyVersion: RESULT_VERSION,
-          body,
-        });
-      } catch {
-        // Drizzle includes the full answer in the failed query parameters.
-        throw new Error("Explanation result write failed");
-      }
+      await insertResult(tx, scope, request, request.id, body);
     }
     return failure ? { state, failure } : { state };
   });

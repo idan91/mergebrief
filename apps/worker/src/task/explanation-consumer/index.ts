@@ -45,6 +45,7 @@ import {
 } from "persistence";
 import { ExplanationAttemptStates } from "types/explanation";
 import { ConnectionStates } from "types/connections";
+import { gateFetch } from "../../rate-limit-gate";
 import type { ConsumeExplanation } from "../explanation";
 import { runExplanation } from "../explanation-run";
 import {
@@ -237,6 +238,18 @@ function logRefusal(
   logger.info("explanation not sent", fields);
 }
 
+function gateCalls(
+  { rateLimits }: ConsumerOptions,
+  { id, inputs }: StoredExplanationRequest,
+): ExplanationDeps["gate"] {
+  const { connectionId, route } = inputs;
+  if (!connectionId) {
+    return undefined;
+  }
+  const gate = rateLimits.forCalls(connectionId, route.model);
+  return (send) => gateFetch(send, gate, `explanation ${id}`);
+}
+
 function bindAttempt(
   options: ConsumerOptions,
   request: StoredExplanationRequest,
@@ -284,6 +297,7 @@ function bindAttempt(
     deadline,
     providerRouting: route?.providerRouting,
     fetch: options.fetch,
+    gate: gateCalls(options, request),
     readQueued: async () => inputs,
     async reprepare() {
       if (!route) {
@@ -390,6 +404,11 @@ function bindAttempt(
           signal ? { ...count, signal } : count,
           { connection: opened.value, fetch: options.fetch },
           {
+            label: `explanation count ${request.id}`,
+            gate: options.rateLimits.forCounts(
+              quoted.connectionId,
+              selected.model,
+            ),
             atOnce: await readConcurrency(handle),
             maxMs: Math.min(MAX_COUNTING_MS, remaining),
             async canCount() {

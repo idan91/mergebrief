@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
-import { InboxSorts } from "types/inbox";
+import { QUICK_ANSWER_HEADER } from "contract";
+import { InboxLiveReads, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,10 +11,11 @@ import {
   deleteOwnPull,
   deletePull,
   purgeAttachments,
+  resolveHomeInboxStaleMs,
   unarchivePull,
 } from "./queries";
 import { wireInboxPageFixture as WIRE_PAGE } from "./test-utils";
-import { InboxStates } from "./types";
+import { InboxStates, type InboxState } from "./types";
 
 const fetchMock = vi.fn<typeof fetch>();
 const assign = vi.fn();
@@ -93,6 +95,7 @@ describe("buildInboxQueryOptions", () => {
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "github-unavailable",
+      gaveUpEarly: false,
     });
   });
 
@@ -103,25 +106,122 @@ describe("buildInboxQueryOptions", () => {
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "internal-error",
+      gaveUpEarly: false,
     });
 
     answerWith(504, { error: "service unavailable" });
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "internal-error",
+      gaveUpEarly: false,
     });
   });
 
-  it("a failed answer is stale at once, so a focus re-reads it", async () => {
-    answerWith(503, { code: "internal-error" });
-    const options = buildInboxQueryOptions({});
-    const staleTime = options.staleTime;
+  function readStaleMs(state: InboxState): unknown {
+    const { staleTime } = buildInboxQueryOptions({});
     if (typeof staleTime !== "function") {
       throw new Error("staleTime is fixed");
     }
-    const query = { state: { data: await readInbox() } };
+    return staleTime({ state: { data: state } } as never);
+  }
 
-    expect(staleTime(query as never)).toBe(0);
+  it("a failed answer is stale at once, so a focus re-reads it", async () => {
+    answerWith(503, { code: "internal-error" });
+
+    expect(readStaleMs(await readInbox())).toBe(0);
+  });
+
+  it("only Home, which asks again, holds an early failure fresh", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: "refused", code: "github-unavailable" },
+        { status: 502, headers: { [QUICK_ANSWER_HEADER]: "1" } },
+      ),
+    );
+
+    const state = await readInbox();
+
+    expect(state).toMatchObject({ gaveUpEarly: true });
+    expect(readStaleMs(state)).toBe(0);
+    expect(resolveHomeInboxStaleMs(state)).toBeGreaterThan(0);
+  });
+
+  it("Home reads a settled failure and a ready page as every reader does", async () => {
+    answerWith(503, { code: "internal-error" });
+    const settledFailure = await readInbox();
+    answerWith(200, WIRE_PAGE);
+    const ready = await readInbox();
+
+    for (const state of [settledFailure, ready]) {
+      expect(resolveHomeInboxStaleMs(state)).toBe(readStaleMs(state));
+    }
+  });
+});
+
+describe("a first read that leaves the live read to the background", () => {
+  const params = { sort: InboxSorts.GENERATED };
+  const options = buildInboxQueryOptions(params, InboxLiveReads.BACKGROUND);
+
+  function readUrls(): unknown[] {
+    return fetchMock.mock.calls.map(([url]) => url);
+  }
+
+  function readTwice(): Promise<unknown> {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const read = () => client.fetchQuery({ ...options, staleTime: 0 });
+    return read().then(read);
+  }
+
+  it("asks for stored rows once, then waits for every read over them", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ ...WIRE_PAGE, liveReadDue: true }),
+    );
+
+    await readTwice();
+
+    expect(readUrls()).toEqual([
+      expect.stringMatching(
+        /\/api\/inbox\?sort=generated&liveRead=background$/,
+      ),
+      expect.stringMatching(/\/api\/inbox\?sort=generated$/),
+    ]);
+  });
+
+  it("asks for stored rows again after a failed answer", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ code: "github-unavailable" }, { status: 502 }),
+    );
+
+    await readTwice();
+
+    expect(readUrls()).toEqual([
+      expect.stringContaining("liveRead=background"),
+      expect.stringContaining("liveRead=background"),
+    ]);
+  });
+
+  it("waits for the live read unless the caller says otherwise", async () => {
+    answerWith(200, WIRE_PAGE);
+
+    await readInbox(params);
+
+    expect(readCall().url).toMatch(/\/api\/inbox\?sort=generated$/);
+  });
+
+  it.each([
+    ["is stale at once while a live read is due", { liveReadDue: true }, 0],
+    ["keeps its freshness window otherwise", {}, 15_000],
+  ])("a page %s", async (_title, mark, staleMs) => {
+    answerWith(200, { ...WIRE_PAGE, ...mark });
+    const { staleTime } = options;
+    if (typeof staleTime !== "function") {
+      throw new Error("staleTime is fixed");
+    }
+    const query = { state: { data: await readInbox(params) } };
+
+    expect(staleTime(query as never)).toBe(staleMs);
   });
 });
 
@@ -181,6 +281,17 @@ describe("the inbox list poll", () => {
     expect(state?.data?.kind).toBe(InboxStates.READY);
     expect(state?.error).toMatchObject({ code: "internal-error" });
     expect(readPollMs(client)).toBe(false);
+  });
+
+  it("keeps polling rows whose first live read failed", async () => {
+    const client = makeClient();
+    answerWith(200, { ...WIRE_PAGE, liveReadDue: true });
+    await fetchFresh(client);
+    answerWith(503, { code: "internal-error" });
+    await fetchFresh(client);
+
+    expect(client.getQueryState(options.queryKey)?.status).toBe("error");
+    expect(readPollMs(client)).toBe(30_000);
   });
 
   it("stops polling once a re-read throws over a ready page", async () => {

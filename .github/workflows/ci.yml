@@ -245,11 +245,19 @@ jobs:
             echo "docs_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+          # What the image runs, tested by the api's and the worker's suites.
+          # pnpm maps both scripts to the excluded root project.
+          if grep -qE '^(docker/bundle-services\.mjs|docker-entrypoint\.sh)$' <<<"$changed"; then
+            echo "image_scripts_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image_scripts_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
           # The packaging files, plus the web source the image copies by name
           # (its entry, its preload, src/server and the build config): an
           # import there that leaves the allow-list resolves in dev and fails
           # only in the image. Other source changes are covered by the tests.
-          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(Dockerfile|docker-entrypoint\.sh|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
+          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(Dockerfile|docker-entrypoint\.sh|docker/bundle-services\.mjs|\.dockerignore|docker-compose[^/]*\.yml|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|(apps|packages|tools)/[^/]+/package\.json|\.github/workflows/(ci|release)\.yml|\.github/scripts/image-boot-smoke\.sh|apps/web/src/(serve|instrument)\.ts|apps/web/src/server/.*|apps/web/vite\.config\.ts)$' <<<"$changed"; then
             echo "packaging=true" >> "$GITHUB_OUTPUT"
           else
             echo "packaging=false" >> "$GITHUB_OUTPUT"
@@ -275,6 +283,7 @@ jobs:
           BASE: ${{ steps.affected.outputs.base }}
           RUN_ALL: ${{ steps.affected.outputs.run_all }}
           DOCS_CHANGED: ${{ steps.affected.outputs.docs_changed }}
+          IMAGE_SCRIPTS_CHANGED: ${{ steps.affected.outputs.image_scripts_changed }}
         run: |
           set -euo pipefail
 
@@ -295,6 +304,16 @@ jobs:
             if grep -qx 'api' <<<"$selected"; then
               echo "API changed; adding its HTTP consumers to the selection."
               filters+=(--filter "web" --filter "mergebrief")
+            fi
+            # The api's suite bundles and starts all three services, and no
+            # import shows pnpm that it reads the worker and the web server.
+            if grep -qxE 'worker|web' <<<"$selected"; then
+              echo "A bundled service changed; adding the api, whose suite starts it."
+              filters+=(--filter "api")
+            fi
+            if [ "$IMAGE_SCRIPTS_CHANGED" = "true" ]; then
+              echo "Image scripts changed; adding the suites that run them."
+              filters+=(--filter "api" --filter "worker")
             fi
             if [ "$DOCS_CHANGED" = "true" ]; then
               echo "Docs changed; adding the docs site to the selection."
@@ -595,6 +614,12 @@ jobs:
       # throwaway Postgres. A runtime import the prod install dropped fails
       # here; the entrypoint smoke above cannot see one.
       - name: Boot the image
+        run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
+
+      # The operator's way back when a bundle misbehaves.
+      - name: Boot the image from source
+        env:
+          MERGEBRIEF_RUN_SOURCE: "true"
         run: bash .github/scripts/image-boot-smoke.sh mergebrief:pr
 
   required-checks-passed:

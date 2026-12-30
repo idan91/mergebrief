@@ -284,17 +284,21 @@ export const attemptSchema = z
   .readonly();
 
 export function buildExplanationSchema(scope: ExplanationScope) {
-  return z
-    .object({
-      state: buildOpenEnumSchema(ExplanationViewStates),
-      enabled: z.boolean(),
-      canRequest: z.boolean(),
-      offForInstance: z.boolean().exactOptional(),
-      awaitsAutomatic: z.boolean().exactOptional(),
-      result: resultSchema.exactOptional(),
-      attempt: attemptSchema.exactOptional(),
-      limitation: z.string().exactOptional(),
-    })
+  const outdatedResult = resultSchema.refine(
+    (value) => value.baseSha === scope.base && value.headSha === scope.head,
+  );
+  const view = z.object({
+    state: buildOpenEnumSchema(ExplanationViewStates),
+    enabled: z.boolean(),
+    canRequest: z.boolean(),
+    offForInstance: z.boolean().exactOptional(),
+    awaitsAutomatic: z.boolean().exactOptional(),
+    result: resultSchema.exactOptional(),
+    outdatedResult: outdatedResult.exactOptional(),
+    attempt: attemptSchema.exactOptional(),
+    limitation: z.string().exactOptional(),
+  });
+  return dropInvalidKeys(view, ["outdatedResult"])
     .refine(({ state, result }) => {
       if (state !== ExplanationViewStates.CURRENT) {
         return result === undefined;

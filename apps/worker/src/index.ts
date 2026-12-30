@@ -30,7 +30,14 @@ export {
 export type { GenerateTaskDeps } from "./task/generate";
 
 // The scheduled jobs (graphile cron): audit retention, expired sessions,
-// pull request retention, webhook delivery expiry and retired Connections.
+// pull request retention, webhook delivery expiry, retired Connections and
+// heads whose worker died before its claim.
+export {
+  createRequeueStrandedHeadsTask,
+  REQUEUE_STRANDED_HEADS_CRONTAB,
+  REQUEUE_STRANDED_HEADS_TASK,
+} from "./task/requeue-stranded-heads";
+export type { RequeueStrandedHeadsTaskDeps } from "./task/requeue-stranded-heads";
 export {
   createSweepAuditTask,
   SWEEP_AUDIT_CRONTAB,

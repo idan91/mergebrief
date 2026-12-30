@@ -13,7 +13,8 @@ import { failAttempt } from "./utils";
 const MAX_RESPONSE_BYTES = 1_048_576;
 /** A provider may name the dated release it served for the model asked for. */
 const RELEASE_DATE = /^-\d{4}-?\d{2}-?\d{2}$/;
-const REJECTIONS = new Set<number>([
+/** Statuses of a request refused before any model ran. */
+export const REJECTIONS = new Set<number>([
   constants.HTTP_STATUS_BAD_REQUEST,
   constants.HTTP_STATUS_UNAUTHORIZED,
   constants.HTTP_STATUS_FORBIDDEN,

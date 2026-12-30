@@ -184,6 +184,8 @@ export type JobKeyMode = ValueOf<typeof JobKeyModes>;
 
 /** graphile runs lower numbers first. */
 export const JobPriorities = {
+  /** Ahead of every brief that waits, since it puts a lost one back in line. */
+  RESCUE: -1,
   NORMAL: 0,
   /** Behind every brief that waits: a scheduled job is safe to run late. */
   SCHEDULED: 5,
@@ -191,6 +193,16 @@ export const JobPriorities = {
   AUTOMATIC: 10,
 } as const;
 export type JobPriority = ValueOf<typeof JobPriorities>;
+
+/** What a wake did for one PR's current head. */
+export const HeadRecheckResults = {
+  /** Nothing was queued: no check is owed, or one already waits. */
+  NONE: "none",
+  QUEUED: "queued",
+  /** The reports cover the whole hold, so its check starts now. */
+  QUEUED_EARLY: "queued-early",
+} as const;
+export type HeadRecheckResult = ValueOf<typeof HeadRecheckResults>;
 
 /** What triggering the PR's current head on demand found: a failed head's rerun, or an awaiting head's approval. */
 export const TriggerOnDemandOutcomes = {

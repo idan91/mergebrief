@@ -9,6 +9,7 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
+import { LIVE_READ_PAGE_SIZE } from "github";
 import {
   createArtifactStore,
   createGenerationProjection,
@@ -23,13 +24,14 @@ import {
   type ReviewerId,
   type ScopeContext,
 } from "persistence";
-import { InboxQueryBounds } from "contract";
+import { InboxQueryBounds, QUICK_ANSWER_HEADER } from "contract";
 import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { INBOX_PAGE_SIZE } from "../src/routes/wire-bounds";
 import { resetLiveReadMemory } from "../src/routes/live-read";
+import { LIVE_READ_MAX_CHUNKS } from "../src/routes/live-read/consts";
 import { testLogger, testLogging, type TestLogging } from "./logging";
 import {
   INSTALLATION_ID,
@@ -50,7 +52,7 @@ import {
   stubRefusedTokenRefresh,
   stubTokenRefreshAnswer,
 } from "./reviewer-github";
-import { registerSharedPglite } from "./shared-pglite";
+import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 const OPERATOR_PAT = "ghp_OPERATOR_PAT";
@@ -62,6 +64,8 @@ const HEAD = "a".repeat(40);
 const APP_SLUG = "mergebrief-test";
 const REPO = { owner: "o", repo: "r" };
 const URL_PR_NUMBER = 7;
+/** Rows one live read asks GitHub about; the rest wait for the next. */
+const MOST_ROWS_READ = LIVE_READ_PAGE_SIZE * LIVE_READ_MAX_CHUNKS;
 
 function brand<T extends bigint>(
   guard: (v: bigint) => v is T,
@@ -128,6 +132,26 @@ function arrangeGitHub(fake: FakeGitHub, options: InboxGitHub = {}): void {
   }
 }
 
+/** Holds every live read of rows at GitHub until the returned call. */
+function holdLiveReads(fake: FakeGitHub): () => void {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const bind = fake.bindReviewerGitHub.bind(fake);
+  vi.spyOn(fake, "bindReviewerGitHub").mockImplementation((...args) => {
+    const bound = bind(...args);
+    return {
+      ...bound,
+      readPullRequestFacts: async (refs) => {
+        await held;
+        return bound.readPullRequestFacts(refs);
+      },
+    };
+  });
+  return release;
+}
+
 /** The pasted pull request as GitHub holds it now, for the live read. */
 function arrangeLiveUrlPull(fake: FakeGitHub): void {
   const info = {
@@ -138,6 +162,24 @@ function arrangeLiveUrlPull(fake: FakeGitHub): void {
     updatedAt: new Date("2026-09-20T10:00:00Z"),
   };
   fake.addPullRequest({ ...REPO, prNumber: URL_PR_NUMBER }, { info });
+}
+
+/** Pull requests `first..last` of `o/r`, closed on GitHub after their stored update. */
+function arrangeClosedPulls(
+  fake: FakeGitHub,
+  first: number,
+  last: number,
+): void {
+  const closedAt = new Date("2026-12-01T00:00:00Z");
+  const info = {
+    ...makeFakePullRequestInfo({ repoId: REPO_A }),
+    state: "closed" as const,
+    closedAt,
+    updatedAt: closedAt,
+  };
+  for (let prNumber = first; prNumber <= last; prNumber += 1) {
+    fake.addPullRequest({ ...REPO, prNumber }, { info });
+  }
 }
 
 /** The live read shows the viewer's own token no pull request at all. */
@@ -262,6 +304,28 @@ async function recordStack(
   }
 }
 
+/** Open rows `1..count` of `o/r`, never read; the higher the number, the later its update. */
+async function seedUnreadRows(
+  harness: SharedPglite,
+  count: number,
+): Promise<void> {
+  const source = await seedPr(harness.handle, {
+    ctx: TENANT,
+    repoId: REPO_A,
+    prNumber: 1,
+    title: "stored title",
+  });
+  await harness.raw(
+    `insert into pull_request
+       (installation_id, owner_user_id, source, repo_id, pr_number, repo_slug, state, title, author_login, github_updated_at)
+     select installation_id, owner_user_id, source, repo_id, number, repo_slug, state, title, author_login,
+       github_updated_at + number * interval '1 minute'
+     from pull_request, generate_series(2, $2) as number
+     where id = $1`,
+    [source.id.toString(), count],
+  );
+}
+
 interface InboxBody {
   items: Array<Record<string, unknown>>;
   page: number;
@@ -275,6 +339,8 @@ interface InboxBody {
   reachableInstallations: Array<Record<string, unknown>>;
   repositories: Array<Record<string, unknown>>;
   installUrl: string | null;
+  liveReadDue?: boolean;
+  liveReadMissed?: boolean;
 }
 
 describe("GET /api/inbox", () => {
@@ -949,6 +1015,23 @@ describe("GET /api/inbox", () => {
     expect(await res.json()).toMatchObject({ code: "github-unavailable" });
   });
 
+  it("says when it gave up on GitHub early, for a page that asks again", async () => {
+    fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+    const bind = vi.spyOn(fake, "bindReviewerGitHub");
+    const { cookie } = await seedSignIn(harness.handle, kp);
+
+    const res = await app.request("/api/inbox", {
+      headers: {
+        [QUICK_ANSWER_HEADER]: "1",
+        Cookie: `__Host-mergebrief_session=${cookie}`,
+      },
+    });
+
+    expect(res.status).toBe(502);
+    expect(res.headers.has(QUICK_ANSWER_HEADER)).toBe(true);
+    expect(bind.mock.lastCall?.[1].quickReads).toBeDefined();
+  });
+
   it("a denied repositories walk leaves that installation out, not the list", async () => {
     arrangeGitHub(fake);
     fake.failOn("listInstallationRepositories", FakeFailures.FORBIDDEN);
@@ -1103,6 +1186,267 @@ describe("GET /api/inbox", () => {
       title: "Live title",
       githubUpdatedAt: "2026-09-20T10:00:00.000Z",
       githubCreatedAt: "2025-12-01T00:00:00.000Z",
+    });
+  });
+
+  describe("a read that leaves the live read to the background", () => {
+    const OPEN_LIST = [{ number: 3, head: "feature", base: "main" }];
+
+    /** An open row a webhook left a draft with an old title, and GitHub's own word on it. */
+    async function arrangeStaleRow(): Promise<string> {
+      arrangeGitHub(fake, { openList: OPEN_LIST });
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedPr(harness.handle, {
+        ctx: TENANT,
+        repoId: REPO_A,
+        prNumber: 3,
+        title: "stored title",
+        draft: true,
+        updatedAt: new Date("2025-12-01T00:00:00Z"),
+      });
+      return cookie;
+    }
+
+    it("answers the stored rows and starts their live read", async () => {
+      const cookie = await arrangeStaleRow();
+
+      const res = await get("/api/inbox?liveRead=background", cookie);
+
+      const body = await readBody(res);
+      expect(body.items[0]).toMatchObject({ title: "stored title" });
+      expect(body.liveReadDue).toBe(true);
+      expect(fake.listCalls("listOpenPullRequests")).toEqual([]);
+      await vi.waitFor(() => expect(countLiveReads(fake)).toBe(1));
+    });
+
+    it("a waiting read joins the live read, and says when it ran late", async () => {
+      const cookie = await arrangeStaleRow();
+      const release = holdLiveReads(fake);
+
+      const stored = await readBody(
+        await get("/api/inbox?liveRead=background", cookie),
+      );
+      const waited = await readBody(await get("/api/inbox", cookie));
+      release();
+
+      expect(stored.liveReadDue).toBe(true);
+      expect(waited.liveReadMissed).toBe(true);
+      expect(waited.items[0]).toMatchObject({ title: "stored title" });
+      await vi.waitFor(async () => {
+        const settled = await readBody(await get("/api/inbox", cookie));
+        expect(settled.items[0]).toMatchObject({ title: "PR 3" });
+        expect(settled).not.toHaveProperty("liveReadMissed");
+      });
+      expect(countLiveReads(fake)).toBe(1);
+    });
+
+    it("costs GitHub no call past those of one waiting read", async () => {
+      const cookie = await arrangeStaleRow();
+
+      await get("/api/inbox?liveRead=background", cookie);
+      const res = await get("/api/inbox", cookie);
+
+      expect(fake.calls.map((call) => call.operation)).toEqual([
+        "listUserInstallations",
+        "listInstallationRepositories",
+        "readPullRequestFacts",
+        "listOpenPullRequests",
+      ]);
+      const body = await readBody(res);
+      expect(body.items[0]).toMatchObject({ title: "PR 3", draft: false });
+      expect(body).not.toHaveProperty("liveReadDue");
+    });
+
+    it("answers one page, not marked, when nothing is due", async () => {
+      const cookie = await arrangeStaleRow();
+      const waited = await readBody(await get("/api/inbox", cookie));
+      const callsBefore = fake.calls.length;
+
+      const res = await get("/api/inbox?liveRead=background", cookie);
+
+      expect(await readBody(res)).toEqual(waited);
+      expect(fake.calls).toHaveLength(callsBefore);
+    });
+
+    it("waits when it has no row to show and one is due", async () => {
+      const cookie = await arrangeStaleRow();
+
+      const res = await get(
+        "/api/inbox?liveRead=background&state=open",
+        cookie,
+      );
+
+      const body = await readBody(res);
+      expect(countLiveReads(fake)).toBe(1);
+      expect(body.items).toHaveLength(1);
+      expect(body).not.toHaveProperty("liveReadDue");
+    });
+
+    it("never waits on an Inbox that holds no row", async () => {
+      arrangeGitHub(fake);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+
+      const res = await get("/api/inbox?liveRead=background", cookie);
+
+      const body = await readBody(res);
+      expect(body.items).toEqual([]);
+      expect(body).not.toHaveProperty("liveReadDue");
+      expect(countLiveReads(fake)).toBe(0);
+    });
+
+    it("an open row shows its recorded stack until its list is read", async () => {
+      arrangeGitHub(fake, { openList: OPEN_LIST });
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      const row = await seedPr(harness.handle, {
+        ctx: TENANT,
+        repoId: REPO_A,
+        prNumber: 3,
+        fresh: true,
+      });
+      await recordStack(harness.handle, TENANT, row.id, {
+        index: 2,
+        members: [
+          { number: 2, title: "PR 2" },
+          { number: 3, title: "PR 3" },
+        ],
+      });
+
+      const stored = await readBody(
+        await get("/api/inbox?liveRead=background", cookie),
+      );
+      const live = await readBody(await get("/api/inbox", cookie));
+
+      expect(stored.items[0]?.["stack"]).toEqual({ index: 2, size: 2 });
+      expect(stored.liveReadDue).toBe(true);
+      expect(live.items[0]?.["stack"]).toBeNull();
+    });
+
+    it("a repository the viewer cannot read stays off the stored rows", async () => {
+      const cookie = await arrangeStaleRow();
+      await seedPr(harness.handle, {
+        ctx: TENANT,
+        repoId: REPO_PRIVATE,
+        prNumber: 9,
+      });
+
+      const res = await get("/api/inbox?liveRead=background", cookie);
+
+      const numbers = (await readBody(res)).items.map(
+        (item) => item["prNumber"],
+      );
+      expect(numbers).toEqual([3]);
+    });
+
+    it("an unproven reach fails it, never the stored rows", async () => {
+      const cookie = await arrangeStaleRow();
+      fake.failOn("listInstallationRepositories", FakeFailures.SERVER_ERROR);
+
+      const res = await get("/api/inbox?liveRead=background", cookie);
+
+      expect(res.status).toBe(502);
+    });
+
+    it("a refused live read marks every read of the window as missed", async () => {
+      const cookie = await arrangeStaleRow();
+      fake.failOn("readPullRequestFacts", FakeFailures.SERVER_ERROR);
+
+      const refused = await readBody(await get("/api/inbox", cookie));
+      await get("/api/inbox?liveRead=wait", cookie);
+      const stored = await readBody(
+        await get("/api/inbox?liveRead=background", cookie),
+      );
+
+      expect(refused.liveReadMissed).toBe(true);
+      expect(refused.items[0]).toMatchObject({ title: "stored title" });
+      expect(stored.liveReadMissed).toBe(true);
+      expect(stored).not.toHaveProperty("liveReadDue");
+      expect(countLiveReads(fake)).toBe(1);
+    });
+
+    it("a refused live read marks no page whose rows were just read", async () => {
+      const cookie = await arrangeStaleRow();
+      fake.failOn("readPullRequestFacts", FakeFailures.SERVER_ERROR);
+      await get("/api/inbox", cookie);
+      await seedPr(harness.handle, {
+        ctx: TENANT,
+        repoId: REPO_A,
+        prNumber: 4,
+        title: "just read",
+        fresh: true,
+      });
+
+      const waited = await readBody(await get("/api/inbox?q=just", cookie));
+      const stored = await readBody(
+        await get("/api/inbox?q=just&liveRead=background", cookie),
+      );
+
+      expect(waited.items).toHaveLength(1);
+      expect(waited).not.toHaveProperty("liveReadMissed");
+      expect(stored.items).toHaveLength(1);
+      expect(stored).not.toHaveProperty("liveReadMissed");
+    });
+
+    it.each(["", "?liveRead=background"])(
+      "past the cap, the listed rows are read first, asked with '%s'",
+      async (search) => {
+        const listed = MOST_ROWS_READ + 1;
+        arrangeGitHub(fake);
+        const { cookie } = await seedSignIn(harness.handle, kp);
+        await seedUnreadRows(harness, listed);
+
+        await get(`/api/inbox${search}`, cookie);
+
+        const { pullRequests } = createTenantRepository(harness.handle, TENANT);
+        await vi.waitFor(async () => {
+          const row = await pullRequests.getByNumber(
+            brand(isRepoId, REPO_A),
+            listed,
+          );
+          expect(row?.githubReadAt).toBeInstanceOf(Date);
+        });
+        expect(countLiveReads(fake)).toBe(LIVE_READ_MAX_CHUNKS);
+      },
+    );
+
+    it("a listed row the cap left out marks the page as missed until read", async () => {
+      const rowCount = MOST_ROWS_READ + 2 * INBOX_PAGE_SIZE;
+      arrangeGitHub(fake);
+      arrangeClosedPulls(fake, rowCount - INBOX_PAGE_SIZE + 1, rowCount);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedUnreadRows(harness, rowCount);
+
+      const capped = await readBody(await get("/api/inbox?state=open", cookie));
+      const settled = await readBody(
+        await get("/api/inbox?state=open", cookie),
+      );
+
+      expect(capped.items[0]).toMatchObject({
+        prNumber: rowCount - INBOX_PAGE_SIZE,
+      });
+      expect(capped.liveReadMissed).toBe(true);
+      expect(settled).not.toHaveProperty("liveReadMissed");
+    });
+
+    it("a closed row no live read asks about never marks the page as missed", async () => {
+      arrangeGitHub(fake);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedUnreadRows(harness, MOST_ROWS_READ + 2);
+      await harness.raw(
+        "update pull_request set state = 'closed' where pr_number = 1",
+      );
+
+      const body = await readBody(await get("/api/inbox?state=closed", cookie));
+
+      expect(body.items).toHaveLength(1);
+      expect(body).not.toHaveProperty("liveReadMissed");
+    });
+
+    it("a value outside the vocabulary is a 400", async () => {
+      const cookie = await arrangeStaleRow();
+
+      const res = await get("/api/inbox?liveRead=later", cookie);
+
+      expect(res.status).toBe(400);
     });
   });
 });

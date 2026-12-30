@@ -105,6 +105,21 @@ export interface GenerationClaimsResponse {
   readonly generation?: GenerationClaimsView;
 }
 
+/** One change-group as a run's grouping planned it; the brief may still drop it. */
+interface PlannedGroupView {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+}
+
+/**
+ * What `read-planned-groups` answers, in reading order; no `groups` unless a
+ * first brief for the head is running and its groups are planned.
+ */
+export interface PlannedGroupsResponse {
+  readonly groups?: readonly PlannedGroupView[];
+}
+
 /** `generate-brief`: a GitHub pull request URL. */
 export interface GenerateBriefBody {
   readonly url: string;
