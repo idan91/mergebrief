@@ -35,6 +35,7 @@
     "knip": "^6.31.0",
     "oxlint": "1.72.0",
     "oxlint-tsgolint": "0.24.0",
-    "prettier": "3.8.4"
+    "prettier": "3.8.4",
+    "typescript-7": "npm:typescript@7.1.2"
   }
 }

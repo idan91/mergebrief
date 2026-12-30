@@ -70,5 +70,7 @@ export type SecretKindCounts = Partial<Record<SecretKind, number>>;
 export interface TokenPattern {
   readonly kind: SecretKind;
   readonly pattern: RegExp;
+  /** The longest run of the format that ends right before one more token char, which `pattern` refuses. */
+  readonly runOnPattern: RegExp;
   readonly accepts?: (match: string) => boolean;
 }

@@ -6,7 +6,7 @@
   "description": "The baseline gate: the suppression and boundary records only ever lose entries, and a file this branch edits leaves none behind.",
   "license": "FSL-1.1-ALv2",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage",
     "check": "tsx src/main.ts"
   },
