@@ -50,7 +50,7 @@
     }
   }
 
-  .afterFailure {
+  .urlBox:not(:first-child) {
     margin-block-start: var(--space-8);
   }
 

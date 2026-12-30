@@ -132,7 +132,7 @@ Every replica serves every request: sessions, the audit log and the job queue li
 - **Short caches**, such as a pull request's conversation for 60 seconds. A write evicts only the cache of the replica it landed on, so a comment a reviewer just posted can be missing from a read on another replica for up to a minute. A load balancer that keeps a session on one replica removes that.
 - **The attachment upload quota** is counted per replica, so two replicas let one reviewer attach up to twice the limit per window.
 - **The update check:** each replica fetches `version.json` on its own schedule, so N replicas make N fetches an hour, log N `update.available` lines per release, and can answer `GET /api/version` differently for up to an hour after a release.
-- **Memory:** size each api container for its diff caches on top of its baseline, up to 128 MiB of diffs under 1 MB each plus up to 256 MiB of larger ones (64 MiB at most each, four per viewer, kept 10 minutes), plus up to 32 MiB of resized images.
+- **Memory:** size each api container for its diff caches on top of its baseline, up to 128 MiB of diffs under 1 MB each plus up to 256 MiB of larger ones (64 MiB at most each, four per viewer, kept 10 minutes), for the Inbox's lists of open pull requests, up to 128 MiB, and for resized images, up to 32 MiB.
 
 `web` reaches the replicas through Docker's DNS, which spreads new connections unevenly and keeps sending to a replica that is stuck but still accepts connections. For an even spread and health-aware routing, put a load balancer in front of the apis and point `MERGEBRIEF_API_ORIGIN` at it. `web` is stateless too and scales the same way behind your proxy.
 
@@ -152,6 +152,8 @@ With the defaults that is `1 x 10 + 1 x (2 x 10 + 1 + 2) = 33`. The bundled Post
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "show max_connections" -c "select count(*) from pg_stat_activity"'
 ```
 
+An api keeps up to 3 unused connections open for 3 minutes, and closes the rest after 10 seconds, as a worker does with all of its own. So a count taken after a burst of requests can be higher than the work in progress.
+
 To fit, lower `DATABASE_POOL_MAX` in `.env` (at least 2: a job queue holds one connection for its listener and needs another to claim jobs), or raise the bundled Postgres's limit in `docker-compose.override.yml`:
 
 ```yaml
@@ -161,6 +163,8 @@ services:
 ```
 
 Then run `docker compose up -d --wait`. On a managed database, the provider sets the limit. A pool that cannot get a connection waits up to 10 seconds, then the request or job fails ([Postgres refuses connections](./troubleshooting.md#postgres-refuses-connections)).
+
+The api's pool and the worker's store pool run `set jit = off` first on every connection they open, whatever the server's setting or `options` in `DATABASE_URL` say. Without it, Postgres spends longer compiling the Inbox queries of a large instance than running them.
 
 ## What else is deleted, and when
 

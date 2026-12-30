@@ -1,30 +1,46 @@
 // The Inbox's queryOptions door: one numbered page over the isomorphic
 // `apiFetch` boundary, so the Home loader prefetches it through the same
 // authz gate the browser meets. A 401 is the signed-out Home and any other
-// refusal is the failed list, both answers rather than throws, so the page
-// keeps its header and URL box. A refusal over a ready page throws instead,
-// so the reader keeps the list they are working in. A ready list polls while
-// the tab is visible; any other answer stops the poll and a window focus
-// re-reads it, at once after a failure.
+// refusal is the failed list, both answers rather than throws; a refusal over
+// a ready page throws, so the reader keeps the list they are working in. A
+// ready list polls while the tab is visible, and so does one whose first live
+// read failed; any other answer stops the poll until a window focus, which
+// reads a failure again at once unless the page is still asking about it.
 import {
   queryOptions,
+  type Query,
   type QueryClient,
   type QueryFunctionContext,
+  type QueryKey,
   type QueryState,
 } from "@tanstack/react-query";
-import { ProductActionIds, ProductOperations, ProductQueryIds } from "contract";
+import {
+  InboxQueryKeys,
+  ProductActionIds,
+  ProductOperations,
+  ProductQueryIds,
+} from "contract";
 
 import {
   ApiError,
   ApiErrorCodes,
   apiFetch,
   apiJsonFromResponse,
+  QUICK_READ,
+  readGaveUpEarly,
   readWireCode,
   SIGNED_OUT_READ,
+  type ApiFetchInit,
 } from "../../data/apiFetch";
 import { readFailureKind, request } from "../../data/request";
 import type { WriteKindTable } from "../../data/request/types";
 import { LIVE_POLL_MS } from "@web/features/pulls/consts";
+import {
+  InboxArchivedFilters,
+  InboxLiveReads,
+  type InboxArchivedFilter,
+  type InboxLiveRead,
+} from "types/inbox";
 import { INBOX_QUERY_ROOT } from "./consts";
 import { parseInboxResponse } from "./schemas";
 import {
@@ -32,12 +48,14 @@ import {
   RowWriteResultKinds,
   type ArchivePullResult,
   type DeletePullResult,
+  type InboxItem,
+  type InboxPage,
   type InboxQueryParams,
   type InboxState,
   type PurgeAttachmentsResult,
   type RowWriteFailureKind,
 } from "./types";
-import { buildInboxSearch } from "./utils";
+import { buildInboxSearch, dropPageRows, restorePageRows } from "./utils";
 
 const INBOX_PATH = ProductOperations[ProductQueryIds.LIST_INBOX].path;
 const INBOX_STALE_MS = 15_000;
@@ -45,28 +63,67 @@ const INBOX_STALE_MS = 15_000;
 function resolveInboxPollMs(
   read: Pick<QueryState<InboxState>, "data" | "status">,
 ): number | false {
-  const ready =
-    read.status === "success" && read.data?.kind === InboxStates.READY;
-  if (!ready) {
+  if (read.data?.kind !== InboxStates.READY) {
     return false;
   }
-  return LIVE_POLL_MS;
+  const neverChecked = read.data.page.liveReadDue === true;
+  return read.status === "success" || neverChecked ? LIVE_POLL_MS : false;
 }
 
-export function buildInboxQueryOptions(params: InboxQueryParams) {
+/** A failed answer, and rows shown ahead of their live read, are stale at once. */
+function resolveInboxStaleMs(state: InboxState | undefined): number {
+  const provisional =
+    state?.kind === InboxStates.READY && state.page.liveReadDue === true;
+  if (provisional || state?.kind === InboxStates.FAILED) {
+    return 0;
+  }
+  return INBOX_STALE_MS;
+}
+
+/** Home is still asking about an early failure, so its own mount does not ask beside it. */
+export function resolveHomeInboxStaleMs(state: InboxState | undefined): number {
+  const isStillAsking = state?.kind === InboxStates.FAILED && state.gaveUpEarly;
+  return isStillAsking ? INBOX_STALE_MS : resolveInboxStaleMs(state);
+}
+
+function buildInboxPath(search: string, liveRead: InboxLiveRead): string {
+  if (liveRead === InboxLiveReads.WAIT) {
+    return `${INBOX_PATH}${search}`;
+  }
+  const separator = search === "" ? "?" : "&";
+  return `${INBOX_PATH}${search}${separator}${InboxQueryKeys.LIVE_READ}=${liveRead}`;
+}
+
+/**
+ * `firstLiveRead` is what a read asks for while no page is on screen; one
+ * over a ready page always waits for the live read, so it never puts a
+ * staler page in its place. `QUICK_READ` is an `init` for a caller that asks
+ * again itself, `useAskAgain`.
+ */
+export function buildInboxQueryOptions(
+  params: InboxQueryParams,
+  firstLiveRead: InboxLiveRead = InboxLiveReads.WAIT,
+  init: ApiFetchInit = {},
+) {
   const search = buildInboxSearch(params);
-  const path = `${INBOX_PATH}${search}`;
   return queryOptions({
     queryKey: [INBOX_QUERY_ROOT, search],
-    staleTime: (query) =>
-      query.state.data?.kind === InboxStates.FAILED ? 0 : INBOX_STALE_MS,
+    staleTime: (query) => resolveInboxStaleMs(query.state.data),
     refetchInterval: (query) => resolveInboxPollMs(query.state),
     queryFn: async ({
       client,
       queryKey,
       signal,
     }: QueryFunctionContext): Promise<InboxState> => {
-      const response = await apiFetch(path, { ...SIGNED_OUT_READ, signal });
+      const shown = client.getQueryData<InboxState>(queryKey);
+      const pageShown = shown?.kind === InboxStates.READY;
+      const liveRead = pageShown ? InboxLiveReads.WAIT : firstLiveRead;
+      const path = buildInboxPath(search, liveRead);
+      const response = await apiFetch(path, {
+        ...init,
+        ...SIGNED_OUT_READ,
+        signal,
+      });
       if (response.status === 401) {
         return { kind: InboxStates.SIGNED_OUT };
       }
@@ -75,11 +132,11 @@ export function buildInboxQueryOptions(params: InboxQueryParams) {
         // proxy speaking for a down server, never GitHub.
         const body: unknown = await response.json().catch(() => undefined);
         const code = readWireCode(body) ?? ApiErrorCodes.INTERNAL_ERROR;
-        const shown = client.getQueryData<InboxState>(queryKey);
-        if (shown?.kind === InboxStates.READY) {
+        if (pageShown) {
           throw new ApiError(code, response.status, path);
         }
-        return { kind: InboxStates.FAILED, code };
+        const gaveUpEarly = readGaveUpEarly(response, code);
+        return { kind: InboxStates.FAILED, code, gaveUpEarly };
       }
 
       const parsed = parseInboxResponse(
@@ -123,6 +180,41 @@ export function readCachedInboxKind(
 ): InboxState["kind"] | undefined {
   return queryClient.getQueryData(buildInboxQueryOptions(params).queryKey)
     ?.kind;
+}
+
+function isInboxListShown(queryClient: QueryClient): boolean {
+  const shown = queryClient.getQueriesData<InboxState>({
+    queryKey: [INBOX_QUERY_ROOT],
+    type: "active",
+  });
+  return shown.some(([, state]) => state?.kind === InboxStates.READY);
+}
+
+/**
+ * The page a navigation to Home needs. Only a list on screen has something to
+ * lose, so its next page waits an outage out and never opens on a cached failure.
+ */
+export function loadInbox(
+  queryClient: QueryClient,
+  params: InboxQueryParams,
+  firstLiveRead: InboxLiveRead = InboxLiveReads.WAIT,
+): Promise<InboxState> {
+  if (!isInboxListShown(queryClient)) {
+    return queryClient.ensureQueryData({
+      ...buildInboxQueryOptions(params, firstLiveRead, QUICK_READ),
+      retry: false,
+    });
+  }
+
+  const options = {
+    ...buildInboxQueryOptions(params, firstLiveRead),
+    retry: false,
+  };
+  const failedBefore =
+    readCachedInboxKind(queryClient, params) === InboxStates.FAILED;
+  return failedBefore
+    ? queryClient.fetchQuery(options)
+    : queryClient.ensureQueryData(options);
 }
 
 type ArchiveFailureKind = Exclude<
@@ -236,4 +328,96 @@ export async function unarchivePull(
   } catch (error) {
     return { kind: readFailureKind(error, ArchiveKinds) };
   }
+}
+
+/**
+ * Stores a page the browser worked out, still due the server's own answer. A
+ * write into the cache counts as a good read, so a failed one is put back: the
+ * page keeps saying the list could not be updated.
+ */
+function writeInboxPage(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  change: (page: InboxPage) => InboxPage | undefined,
+): void {
+  const list = queryClient
+    .getQueryCache()
+    .find<InboxState>({ queryKey, exact: true });
+  if (list?.state.data?.kind !== InboxStates.READY) {
+    return;
+  }
+  const { error, status, data } = list.state;
+  const page = change(data.page);
+  if (page === undefined) {
+    return;
+  }
+  const next: InboxState = { kind: InboxStates.READY, page };
+  queryClient.setQueryData(queryKey, next);
+  list.setState({ error, status, isInvalidated: true });
+}
+
+function isListOfView(query: Query, archived: InboxArchivedFilter): boolean {
+  const search = new URLSearchParams(String(query.queryKey[1]));
+  const view = search.get(InboxQueryKeys.ARCHIVED) ?? InboxArchivedFilters.HIDE;
+  return view === archived;
+}
+
+/** Takes the rows that left a view out of every cached list of it, ahead of the re-read. */
+export function dropInboxRows(
+  queryClient: QueryClient,
+  gone: readonly InboxItem[],
+  archived: InboxArchivedFilter,
+): void {
+  const lists = queryClient.getQueryCache().findAll({
+    queryKey: [INBOX_QUERY_ROOT],
+    predicate: (query) => isListOfView(query, archived),
+  });
+  for (const list of lists) {
+    writeInboxPage(queryClient, list.queryKey, (page) =>
+      dropPageRows(page, gone),
+    );
+  }
+}
+
+/**
+ * Keeps the gone rows out of a list whose read was already on its way when
+ * they went and which no component shows yet, such as a page being opened.
+ * The re-read after a write replaces a shown list's read, never that one.
+ */
+export function dropInboxRowsFromLateReads(
+  queryClient: QueryClient,
+  gone: readonly InboxItem[],
+  archived: InboxArchivedFilter,
+): void {
+  const lateReads = queryClient.getQueryCache().findAll({
+    queryKey: [INBOX_QUERY_ROOT],
+    type: "inactive",
+    fetchStatus: "fetching",
+    predicate: (query) => isListOfView(query, archived),
+  });
+  for (const { queryKey, promise } of lateReads) {
+    const dropAndReadAgain = (): void => {
+      writeInboxPage(queryClient, queryKey, (page) => dropPageRows(page, gone));
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    };
+    void promise?.then(dropAndReadAgain, () => undefined);
+  }
+}
+
+/** The list rows were archived from, as it stood then: where an Undo puts them back. */
+export interface InboxListSnapshot {
+  readonly params: InboxQueryParams;
+  readonly items: readonly InboxItem[];
+}
+
+/** Puts the rows an Undo brought back into the list they left, ahead of the re-read. */
+export function restoreInboxRows(
+  queryClient: QueryClient,
+  restored: readonly InboxItem[],
+  before: InboxListSnapshot,
+): void {
+  const { queryKey } = buildInboxQueryOptions(before.params);
+  writeInboxPage(queryClient, queryKey, (page) =>
+    restorePageRows(page, restored, before.items),
+  );
 }

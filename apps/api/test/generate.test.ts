@@ -217,7 +217,7 @@ describe("POST /api/generate: the url-box door", () => {
     ]);
 
     const jobs = await harness.raw(
-      "select payload, run_at from graphile_worker.jobs where task_identifier = 'generate'",
+      "select payload, run_at <= now() as due from graphile_worker.jobs where task_identifier = 'generate'",
     );
     expect(jobs).toHaveLength(1);
     const payload = jobs[0]?.["payload"];
@@ -229,12 +229,7 @@ describe("POST /api/generate: the url-box door", () => {
     expect(
       typeof payload === "object" && payload !== null && "grant_id" in payload,
     ).toBe(true);
-    // A paste takes the short trailing window, never zero: a claimed job
-    // cannot be replaced, so an immediate re-paste would generate twice.
-    const runAt = new Date(String(jobs[0]?.["run_at"]));
-    const delaySeconds = (runAt.getTime() - Date.now()) / 1000;
-    expect(delaySeconds).toBeGreaterThan(1);
-    expect(delaySeconds).toBeLessThanOrEqual(30);
+    expect(jobs[0]?.["due"]).toBe(true);
 
     const audits = await harness.raw(
       "select installation_id, source, operation, outcome from audit_log",
@@ -357,24 +352,14 @@ describe("POST /api/generate: the url-box door", () => {
     const cookie = await seedOwnerSignIn(harness, kp);
     const app = buildApp();
     expect((await post(app, cookie, PR_URL)).status).toBe(202);
-    const first = await harness.raw(
-      "select run_at from graphile_worker.jobs where task_identifier = 'generate'",
-    );
     expect((await post(app, cookie, PR_URL)).status).toBe(202);
 
     const prs = await harness.raw("select id from pull_request");
     expect(prs).toHaveLength(1);
     const jobs = await harness.raw(
-      "select id, run_at from graphile_worker.jobs where task_identifier = 'generate'",
+      "select id from graphile_worker.jobs where task_identifier = 'generate'",
     );
     expect(jobs).toHaveLength(1);
-    // Trailing, not fixed: the re-paste re-schedules the one job off the LAST
-    // trigger, so its window never runs down while pastes keep arriving.
-    const rescheduled = new Date(String(jobs[0]?.["run_at"])).getTime();
-    expect(rescheduled).toBeGreaterThanOrEqual(
-      new Date(String(first[0]?.["run_at"])).getTime(),
-    );
-    expect(rescheduled).toBeGreaterThan(Date.now() + 1000);
   });
 
   it("an expired viewer token spends the one refresh and retries rotated", async () => {

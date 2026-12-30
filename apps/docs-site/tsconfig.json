@@ -14,7 +14,7 @@
     "module": "ESNext",
     "target": "ESNext",
     "lib": ["ESNext"],
-    "types": ["node"],
+    "types": ["node", "vitepress/client"],
     "noEmit": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true

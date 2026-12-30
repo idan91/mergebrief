@@ -88,6 +88,12 @@ export interface ReviewAttempts {
     claim: string,
     content: ReviewDispatch,
   ): Promise<boolean>;
+  /**
+   * The sender stopped and its review may still be on GitHub: another request
+   * may settle it now, without waiting for the lease. The previewed body was
+   * never sent, so `UNSENT_BODY` replaces it.
+   */
+  leaveOpen(key: ReviewAttemptKey, claim: string): Promise<void>;
   reject(
     key: ReviewAttemptKey,
     claim: string,

@@ -14,6 +14,7 @@ import {
   ClaimStates,
   createArtifactStore,
   createReviewAttempts,
+  UNSENT_BODY,
   createTenantRepository,
   deriveClaimState,
   PUBLISH_CLAIM_LEASE_MS,
@@ -1369,20 +1370,53 @@ describe("review attempts", () => {
       throw new Error("claim refused");
     }
     const { claim } = result.value.claim;
-    await attempts.pending(key, claim, {
-      reviewId: 88n,
-      reviewNodeId: "node",
-      comments: "[]",
+    const opened = { reviewId: 88n, reviewNodeId: "node", comments: "[]" };
+    const reopened = { ...opened, reviewId: 89n, reviewNodeId: "node-2" };
+    expect(await attempts.pending(key, claim, opened)).toBe(true);
+    // A submit that starts its review over records the one it sends.
+    expect(await attempts.pending(key, claim, reopened)).toBe(true);
+    const { previewId } = preview.value;
+    expect(await attempts.progress(key, previewId)).toMatchObject({
+      reviewId: 89n,
     });
     await attempts.dispatch(key, claim, {
       body: "Submitted with MergeBrief",
       comments: "[]",
     });
+    expect(await attempts.pending(key, claim, opened)).toBe(false);
     expect(await sessions.releaseClaim(key, { claim })).toMatchObject({
       ok: false,
       error: { code: "draft-publish-in-doubt" },
     });
     expect(await attempts.shared(briefId)).toEqual([]);
+  });
+
+  it("lists a review its sender left open at once", async () => {
+    const briefId = await seedBrief(shared.handle, CTX_A);
+    const key = { briefId, reviewerId: REVIEWER, account: "reviewer" };
+    const attempts = createReviewAttempts(shared.handle, CTX_A);
+    const content = { outcome: ReviewOutcomes.COMMENT, body: "Looks fine" };
+    const preview = await attempts.preview(key, () => ({
+      ok: true,
+      value: content,
+    }));
+    expect.assert(preview.ok);
+    const reserved = await attempts.claim(key, preview.value.previewId);
+    expect.assert(reserved.ok && "claim" in reserved.value);
+    const { claim } = reserved.value.claim;
+
+    // Nothing is on GitHub yet, so there is no review to settle.
+    await attempts.leaveOpen(key, claim);
+    expect(await attempts.listUnsettled(key)).toEqual([]);
+
+    const opened = { reviewId: 88n, reviewNodeId: "node", comments: "[]" };
+    expect(await attempts.pending(key, claim, opened)).toBe(true);
+    expect(await attempts.listUnsettled(key)).toEqual([]);
+    await attempts.leaveOpen(key, claim);
+
+    expect(await attempts.listUnsettled(key)).toMatchObject([
+      { publishClaim: claim, reviewId: 88n, body: UNSENT_BODY },
+    ]);
   });
 
   it("reserves an empty preview once and only opens a session on claim", async () => {

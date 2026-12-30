@@ -24,6 +24,8 @@ afterEach(() => {
   document.title = "";
 });
 
+const readFailingPage = vi.fn<() => Promise<null>>();
+
 /**
  * A router whose root holds the region, a field and the main landmark, so
  * all three outlive a move; the "/" page holds a button that leaves with it.
@@ -50,8 +52,15 @@ async function renderArrivalRouter(): Promise<AnyRouter> {
     path: "/other",
     component: () => null,
   });
+  const failing = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/failing",
+    loader: readFailingPage,
+    component: () => <p>Back again</p>,
+    errorComponent: () => <Button>Leaves with the failure</Button>,
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, other]),
+    routeTree: rootRoute.addChildren([home, other, failing]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
@@ -129,5 +138,25 @@ describe("RouteArrival", () => {
 
     expect(document.activeElement?.id).toBe(MAIN_CONTENT_ID);
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+  });
+  it("names a page that takes the place of its own failure", async () => {
+    readFailingPage.mockRejectedValue(new Error("no answer"));
+    const router = await renderArrivalRouter();
+    await navigateTo(router, { to: "/failing" });
+    await waitOneFrame();
+    screen.getByRole("button", { name: "Leaves with the failure" }).focus();
+    document.title = OTHER_PAGE_TITLE;
+
+    await act(async () => router.invalidate());
+    await waitOneFrame();
+    expect(readStatus()).toBe("");
+
+    screen.getByRole("button", { name: "Leaves with the failure" }).focus();
+    readFailingPage.mockResolvedValue(null);
+    await act(async () => router.invalidate());
+
+    expect(screen.getByText("Back again")).toBeDefined();
+    await waitFor(() => expect(readStatus()).toBe(OTHER_PAGE_TITLE));
+    expect(document.activeElement?.id).toBe(MAIN_CONTENT_ID);
   });
 });

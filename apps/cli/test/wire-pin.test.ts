@@ -1,10 +1,11 @@
-// The API composes its wire lines from this template map and the catalog
-// renders the same lines from `errors.<code>`. The catalog may depend only on
-// `types`, so it cannot import the vocabulary; the equality is pinned here
-// instead, beside the map both sides answer to.
+// The API composes its wire lines from `contract`'s map and the catalog renders
+// the same lines from `errors.<code>`. The catalog may depend only on `types`,
+// so it cannot import the vocabulary. The equality is pinned here because the
+// CLI depends on both; a pin in `contract` would make every catalog edit
+// select the API suite.
 import { describe, expect, it } from "vitest";
 import { en } from "i18n";
-import { ApiErrorCodes, ApiErrorEnglishByCode } from "../src/index";
+import { ApiErrorCodes, ApiErrorEnglishByCode } from "contract";
 
 describe("wire error pin between api and catalog", () => {
   it("errors.* keys equal the ApiErrorCode vocabulary exactly", () => {

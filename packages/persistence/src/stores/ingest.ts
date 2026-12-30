@@ -6,9 +6,14 @@
 // is a LEADING-edge debounce: the first push fixes `run_at`, later pushes only
 // replace the payload head, a locked job gets its key detached and a fresh
 // job, and a head a live run holds is neither reset nor re-enqueued.
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { expectsEarlyPush } from "./early-push";
 import { traceStore } from "./trace-store";
-import { isHeldOnStatusChecks } from "./unmet-conditions";
+import {
+  isHeldOnStatusChecks,
+  isHoldReportedMet,
+  type ReportedChecks,
+} from "./unmet-conditions";
 import { type AppDatabase, internal } from "../db/handle";
 import { brief } from "../schema/brief";
 import { checkpoint } from "../schema/checkpoint";
@@ -43,6 +48,7 @@ import {
   addEntrySyncJob,
   addQueueJob,
   buildJobPayload,
+  getHeldRecheckJobKey,
   getRecoveryJobKey,
   MAX_GENERATION_ATTEMPTS,
   readQueueJob,
@@ -64,10 +70,12 @@ import {
   GenerationKinds,
   JobKeyModes,
   GenerateEveryPushOutcomes,
+  HeadRecheckResults,
   TriggerOnDemandOutcomes,
   type BriefRowId,
   type GenerateEveryPushOutcome,
   type GrantRowId,
+  type HeadRecheckResult,
   type PullRequestRowId,
   type RepoId,
   type TriggerOnDemandOutcome,
@@ -76,14 +84,28 @@ import {
 } from "../types";
 
 const DEFAULT_DEBOUNCE_SECONDS = 60;
-/** How far out a Generate or Regenerate click queues the head's job. */
-export const TRIGGER_ON_DEMAND_DELAY_SECONDS = 10;
+/**
+ * A Generate or Regenerate click's job waits for nothing. A second click finds
+ * the head pending or running, and the claim keeps a second run off it.
+ */
+const TRIGGER_ON_DEMAND_DELAY_SECONDS = 0;
+/**
+ * How far out a head's job runs after its pull request changed. A burst of
+ * label edits collapses into one check, and GitHub's API has time to agree: a
+ * check that runs before it does leaves the head held until the next event.
+ */
+const HEAD_CHANGE_DELAY_SECONDS = 10;
 /**
  * How far out a status check queues a held head's re-check. A CI run reports
  * by the dozen, and a waiting job keeps its first `run_at`, so a burst inside
  * this window collapses into one re-check.
  */
 export const STATUS_CHECK_RECHECK_DELAY_SECONDS = 45;
+/**
+ * How far out the re-check runs once the reports cover the whole hold: GitHub
+ * can deliver a report before its own API answers with it.
+ */
+const REPORTED_MET_RECHECK_DELAY_SECONDS = 2;
 
 /**
  * A head a live read stamped, cleared when this newer event reports another:
@@ -334,6 +356,31 @@ interface HeadRecheck {
   readonly delaySeconds: number;
   /** A status check's recheck: a held head no run holds wakes only while a `bots` or `ci` item holds it. */
   readonly requiresStatusCheckHold: boolean;
+  /** What reported on the head; reports covering the whole hold bring its job forward. */
+  readonly reported?: ReportedChecks | undefined;
+}
+
+/**
+ * Whether a held head's job may start now: the reports cover its hold, and the
+ * job is absent or an untouched `generate` still waiting out its delay. A
+ * locked job may be reading these reports already, and moving a
+ * `generate-large` job or a retry's backoff would undo a choice made elsewhere.
+ */
+function canRecheckEarly(
+  row: GenerationRow,
+  job: QueueJobState | undefined,
+  reported: ReportedChecks | undefined,
+): boolean {
+  if (reported === undefined || row.status !== GenerationStatuses.HELD) {
+    return false;
+  }
+  const waitsOutItsDelay =
+    job?.identifier === QueueTasks.GENERATE &&
+    job.isFirstAttempt &&
+    !job.locked &&
+    job.startsLater;
+  const canMove = job === undefined || waitsOutItsDelay;
+  return canMove && isHoldReportedMet(row.unmetConditions, reported);
 }
 
 /**
@@ -345,23 +392,50 @@ async function recheckLockedHead(
   tx: IngestTransaction,
   scope: RowScope,
   recheck: HeadRecheck,
-): Promise<boolean> {
+): Promise<HeadRecheckResult> {
   const { pullRequestId, headSha } = recheck;
   const prRow = await lockPullRequestRow(tx, scope, pullRequestId);
   if (prRow?.state !== PrStates.OPEN) {
-    return false;
+    return HeadRecheckResults.NONE;
   }
   const head = await readCurrentBriefHead(tx, scope, pullRequestId);
   if (head === undefined) {
-    return false;
+    return HeadRecheckResults.NONE;
   }
   const headMoved = headSha !== undefined && head.row.headSha !== headSha;
   if (headMoved) {
-    return false;
+    return HeadRecheckResults.NONE;
   }
   const job = await readQueueJob(tx, getGenerateJobKey(pullRequestId));
+  const heldRecheckKey = getHeldRecheckJobKey(pullRequestId, head.row.headSha);
+  if (canRecheckEarly(head.row, job, recheck.reported)) {
+    await enqueueGenerateJob(
+      tx,
+      scope,
+      { headSha: head.row.headSha, refreshRunAt: true },
+      pullRequestId,
+      REPORTED_MET_RECHECK_DELAY_SECONDS,
+    );
+    await addQueueJob(tx, {
+      identifier: QueueTasks.GENERATE,
+      payload: buildJobPayload(
+        scope,
+        undefined,
+        pullRequestId,
+        head.row.headSha,
+      ),
+      key: heldRecheckKey,
+      delaySeconds: recheck.delaySeconds,
+      keyMode: JobKeyModes.REPLACE,
+    });
+    return HeadRecheckResults.QUEUED_EARLY;
+  }
+  const secondLook = await readQueueJob(tx, heldRecheckKey);
+  if (recheck.requiresStatusCheckHold && isJobWaiting(secondLook)) {
+    return HeadRecheckResults.NONE;
+  }
   if (!isRecheckOwed(job, head.row)) {
-    return false;
+    return HeadRecheckResults.NONE;
   }
   const jobLocked = job?.locked === true;
   const statusCheckCannotMove =
@@ -369,7 +443,7 @@ async function recheckLockedHead(
     !jobLocked &&
     !isHeldOnStatusChecks(head.row.unmetConditions);
   if (statusCheckCannotMove) {
-    return false;
+    return HeadRecheckResults.NONE;
   }
 
   await enqueueGenerateJob(
@@ -379,7 +453,7 @@ async function recheckLockedHead(
     pullRequestId,
     recheck.delaySeconds,
   );
-  return true;
+  return HeadRecheckResults.QUEUED;
 }
 
 /**
@@ -422,6 +496,34 @@ function assertDelaySeconds(name: string, value: number | undefined): void {
   throw new RangeError(
     `${name} must be a non-negative finite number, got ${value}`,
   );
+}
+
+/**
+ * Whole seconds, rounded up, until the usual window counted from the pull
+ * request's first trigger ends; 0 once it has, or with no trigger stored.
+ */
+async function readUsualWindowSecondsLeft(
+  tx: IngestTransaction,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+): Promise<number> {
+  const [first] = await tx
+    .select({
+      elapsedSeconds: sql<
+        number | null
+      >`extract(epoch from now() - min(${generation.createdAt}))::float8`,
+    })
+    .from(generation)
+    .where(
+      and(
+        scope.matchesChild(generation.installationId, generation.pullRequestId),
+        eq(generation.pullRequestId, pullRequestId),
+        eq(generation.kind, GenerationKinds.BRIEF),
+      ),
+    );
+  const elapsedSeconds = first?.elapsedSeconds ?? DEFAULT_DEBOUNCE_SECONDS;
+  const secondsLeft = Math.ceil(DEFAULT_DEBOUNCE_SECONDS - elapsedSeconds);
+  return Math.max(0, secondsLeft);
 }
 
 /** Enqueue on the SAME tx via graphile's public SQL function. */
@@ -696,6 +798,16 @@ async function applyTrigger(
       effectiveDebounceSeconds = input.regenerationDebounceSeconds;
     }
   }
+  const { openingDebounceSeconds } = input;
+  if (openingDebounceSeconds !== undefined) {
+    const waitsForPush = await expectsEarlyPush(tx, scope, prRow, {
+      fromSeconds: openingDebounceSeconds,
+      toSeconds: debounceSeconds,
+    });
+    if (!waitsForPush) {
+      effectiveDebounceSeconds = openingDebounceSeconds;
+    }
+  }
 
   // 2. Project the brief generation as `pending`, or `awaiting-trigger`
   // while the PR owes an approval. An in-flight head is never
@@ -766,6 +878,12 @@ export interface TriggerGenerationInput {
    * store owns only the transactional prior-success check.
    */
   readonly regenerationDebounceSeconds?: number;
+  /**
+   * The shorter window of a pull request's first brief, applied INSTEAD of
+   * `debounceSeconds` unless the repository's newest pull requests tend to get
+   * a second push between the two, which would pay for a second run.
+   */
+  readonly openingDebounceSeconds?: number;
   /**
    * The url-box job's credential REFERENCE, REQUIRED under an owner scope
    * (the worker resolves and decrypts it), forbidden under an installation
@@ -868,6 +986,14 @@ export interface IngestRoutines {
    */
   requeueGenerateJob(input: RequeueGenerateJobInput): Promise<RequeueOutcome>;
   /**
+   * Put a run that started on `openingDebounceSeconds` back until the usual
+   * window, counted from the pull request's first trigger, ends. While it
+   * lasts the caller stands down: its head is queued again for that moment,
+   * or an unlocked job already waiting under the key follows it. Once it has
+   * ended, or for a PR outside the scope, nothing is queued and the run goes on.
+   */
+  waitForUsualWindow(input: UsualWindowInput): Promise<UsualWindowOutcome>;
+  /**
    * Move the running job to the large pool: a `generate-large` job due now
    * under the PR's generate key, or `recover-generation-large` under the
    * head's recovery key for a recovery run, beside the locked job that holds
@@ -929,7 +1055,7 @@ export interface IngestRoutines {
   ): Promise<RecheckHeadsOutcome>;
   /**
    * A pusher's fresh run of the PR's current head, claims reset and the job
-   * queued a few seconds out over a waiting one (a locked job's key detaches,
+   * queued to run now over a waiting one (a locked job's key detaches,
    * as on a push). A held head is released to `pending` with its conditions
    * cleared, and every queued head gets the Generate stamp. A head awaiting its
    * trigger also records the approver's Trigger approval, and is refused when
@@ -942,7 +1068,7 @@ export interface IngestRoutines {
    * Turn on generating on every push for the PR, under its row lock: while
    * on, trigger conditions hold no push of it. An open PR's current head
    * trigger conditions hold is released as a Generate click releases it,
-   * stamped and its job queued a few seconds out; any other head is left as
+   * stamped and its job queued to run now; any other head is left as
    * it is. The first stamp stands. An owner scope and a PR outside the scope
    * write nothing.
    */
@@ -986,6 +1112,13 @@ export interface RequeueGenerateJobInput {
   readonly delaySeconds: number;
 }
 
+export type UsualWindowInput = Omit<RequeueGenerateJobInput, "delaySeconds">;
+
+export interface UsualWindowOutcome {
+  /** True while the window lasts: a queued job runs the pull request later. */
+  readonly waits: boolean;
+}
+
 export interface RouteToLargePoolInput {
   readonly pullRequestId: PullRequestRowId;
   readonly headSha: string;
@@ -1014,11 +1147,20 @@ export interface RecheckCurrentHeadInput {
 export interface RecheckHeadsAtShaInput {
   readonly repoId: RepoId;
   readonly headSha: string;
+  /**
+   * What reported on the SHA so far; absent keeps every wake on the usual delay.
+   * Reports covering everything a held head waits on run its job now, and the
+   * worker queues the usual re-check if GitHub does not agree. The caller bounds
+   * how often it passes this.
+   */
+  readonly reported?: ReportedChecks | undefined;
 }
 
 export interface RecheckHeadsOutcome {
   /** The PRs whose head at the SHA got a recheck job queued, in id order. */
   readonly rechecked: readonly PullRequestRowId[];
+  /** Those of them whose reports covered the whole hold, so the job runs now. */
+  readonly recheckedEarly: readonly PullRequestRowId[];
 }
 
 export interface RequeueOutcome {
@@ -1050,6 +1192,10 @@ export function createIngestRoutines(
         "regenerationDebounceSeconds",
         input.regenerationDebounceSeconds,
       );
+      assertDelaySeconds(
+        "openingDebounceSeconds",
+        input.openingDebounceSeconds,
+      );
 
       return db.transaction((tx) => applyTrigger(tx, scope, input));
     },
@@ -1079,7 +1225,7 @@ export function createIngestRoutines(
             left.row.status === GenerationStatuses.AWAITING_TRIGGER,
         };
         if (carriesRequest) {
-          trigger.debounceSeconds = TRIGGER_ON_DEMAND_DELAY_SECONDS;
+          trigger.debounceSeconds = HEAD_CHANGE_DELAY_SECONDS;
         } else if (input.regenerationDebounceSeconds !== undefined) {
           trigger.regenerationDebounceSeconds =
             input.regenerationDebounceSeconds;
@@ -1112,6 +1258,36 @@ export function createIngestRoutines(
           input.delaySeconds,
         );
         return { queued: true };
+      });
+    },
+
+    async waitForUsualWindow(input) {
+      return db.transaction(async (tx) => {
+        const { pullRequestId } = input;
+        const inScope = await lockPullRequestInScope(tx, scope, pullRequestId);
+        if (!inScope) {
+          return { waits: false };
+        }
+        const secondsLeft = await readUsualWindowSecondsLeft(
+          tx,
+          scope,
+          pullRequestId,
+        );
+        if (secondsLeft === 0) {
+          return { waits: false };
+        }
+
+        const alreadyQueued = await hasQueuedGenerateJob(tx, pullRequestId);
+        if (!alreadyQueued) {
+          await enqueueGenerateJob(
+            tx,
+            scope,
+            input,
+            pullRequestId,
+            secondsLeft,
+          );
+        }
+        return { waits: true };
       });
     },
 
@@ -1217,35 +1393,41 @@ export function createIngestRoutines(
       }
 
       return db.transaction(async (tx) => {
-        const queued = await recheckLockedHead(tx, scope, {
+        const result = await recheckLockedHead(tx, scope, {
           pullRequestId: input.pullRequestId,
-          delaySeconds: TRIGGER_ON_DEMAND_DELAY_SECONDS,
+          delaySeconds: HEAD_CHANGE_DELAY_SECONDS,
           requiresStatusCheckHold: false,
         });
-        return { queued };
+        return { queued: result !== HeadRecheckResults.NONE };
       });
     },
 
     async recheckHeadsAtSha(input) {
       if (scope.ownerUserId !== null) {
-        return { rechecked: [] };
+        return { rechecked: [], recheckedEarly: [] };
       }
 
       return db.transaction(async (tx) => {
         const candidates = await listRecheckCandidates(tx, scope, input);
         const rechecked: PullRequestRowId[] = [];
+        const recheckedEarly: PullRequestRowId[] = [];
         for (const pullRequestId of candidates) {
-          const queued = await recheckLockedHead(tx, scope, {
+          const result = await recheckLockedHead(tx, scope, {
             pullRequestId,
             headSha: input.headSha,
             delaySeconds: STATUS_CHECK_RECHECK_DELAY_SECONDS,
             requiresStatusCheckHold: true,
+            reported: input.reported,
           });
-          if (queued) {
-            rechecked.push(pullRequestId);
+          if (result === HeadRecheckResults.NONE) {
+            continue;
+          }
+          rechecked.push(pullRequestId);
+          if (result === HeadRecheckResults.QUEUED_EARLY) {
+            recheckedEarly.push(pullRequestId);
           }
         }
-        return { rechecked };
+        return { rechecked, recheckedEarly };
       });
     },
 

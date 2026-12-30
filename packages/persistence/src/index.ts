@@ -492,12 +492,16 @@ export type {
   QueueMovedHeadInput,
   RequeueGenerateJobInput,
   RouteToLargePoolInput,
+  UsualWindowInput,
+  UsualWindowOutcome,
   RequeueOutcome,
   RecheckCurrentHeadInput,
   RecheckHeadsAtShaInput,
   RecheckHeadsOutcome,
   TriggerGenerationInput,
 } from "./stores/ingest";
+export { STATUS_CHECK_RECHECK_DELAY_SECONDS } from "./stores/ingest";
+export type { ReportedChecks } from "./stores/unmet-conditions";
 
 // Purge + retention routines: the tenant-scoped deletion boundary, plus the
 // instance-wide sweeps (operator settings, so they have no ctx to bind to).
@@ -640,6 +644,7 @@ export {
 export {
   createReviewAttempts,
   isReviewLeftOpen,
+  UNSENT_BODY,
 } from "./stores/review-attempt";
 export { ReviewAttemptStatuses } from "./types";
 export type {

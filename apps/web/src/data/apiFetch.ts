@@ -4,7 +4,11 @@
 // A transport failure returns a sanitized 503 without internal details.
 import { createSerializationAdapter } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { ApiErrorCodes, parseApiErrorBody } from "contract";
+import {
+  ApiErrorCodes,
+  parseApiErrorBody,
+  QUICK_ANSWER_HEADER,
+} from "contract";
 import {
   HttpMethods,
   HttpStatuses,
@@ -43,13 +47,21 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly status: number;
   readonly path: string;
+  /** The api gave up on GitHub early, for a page that asks again by itself. */
+  readonly gaveUpEarly: boolean;
 
-  constructor(code: ApiErrorCode, status: number, path: string) {
+  constructor(
+    code: ApiErrorCode,
+    status: number,
+    path: string,
+    gaveUpEarly = false,
+  ) {
     super(`api request failed: ${code} (${status}) for ${path}`);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
     this.path = path;
+    this.gaveUpEarly = gaveUpEarly;
   }
 }
 
@@ -60,10 +72,11 @@ export function isSignedOutError(error: unknown): boolean {
   );
 }
 
-/** An `ApiError` as SSR dehydration carries it: code and status, never the path. */
+/** An `ApiError` as SSR dehydration carries it: everything but the path. */
 interface SerializedApiError {
   readonly code: ApiErrorCode;
   readonly status: number;
+  readonly gaveUpEarly: boolean;
 }
 
 /** The path a dehydrated `ApiError` carries: none, so the page never ships it. */
@@ -81,9 +94,13 @@ export const apiErrorSerializationAdapter = createSerializationAdapter<
 >({
   key: "api-error",
   test: (value): value is ApiError => value instanceof ApiError,
-  toSerializable: (error) => ({ code: error.code, status: error.status }),
-  fromSerializable: (value) =>
-    new ApiError(value.code, value.status, DEHYDRATED_PATH),
+  toSerializable: ({ code, status, gaveUpEarly }) => ({
+    code,
+    status,
+    gaveUpEarly,
+  }),
+  fromSerializable: ({ code, status, gaveUpEarly }) =>
+    new ApiError(code, status, DEHYDRATED_PATH, gaveUpEarly),
 });
 
 /** Any other error, as dehydration carries it: without its message. */
@@ -126,6 +143,17 @@ function codeForStatus(status: number): ApiErrorCode {
   }
 }
 
+/** Whether a refusal is an outage the api stopped waiting on early, not a rate limit. */
+export function readGaveUpEarly(
+  response: Response,
+  code: ApiErrorCode,
+): boolean {
+  return (
+    code === WebApiErrorCodes.GITHUB_UNAVAILABLE &&
+    response.headers.has(QUICK_ANSWER_HEADER)
+  );
+}
+
 /**
  * Map a non-2xx response to its typed error, reading the wire body
  * TOLERANTLY: a `{ code }` in the closed wire vocabulary wins; anything else
@@ -146,7 +174,12 @@ export async function errorFromResponse(
   } catch {
     // Non-JSON error body, the status bucket stands.
   }
-  return new ApiError(code, response.status, path);
+  return new ApiError(
+    code,
+    response.status,
+    path,
+    readGaveUpEarly(response, code),
+  );
 }
 
 /**
@@ -177,6 +210,11 @@ export interface ApiFetchInit {
 
 /** The init for a read whose 401 is the signed-out state it renders. */
 export const SIGNED_OUT_READ: ApiFetchInit = { unauthorizedIsSignedOut: true };
+
+/** The init for a read whose page asks again by itself, so GitHub's outage may show early. */
+export const QUICK_READ: ApiFetchInit = {
+  headers: { [QUICK_ANSWER_HEADER]: "1" },
+};
 
 /** The wire code of a 401, read off a clone so the caller keeps the body. */
 async function readUnauthorizedCode(

@@ -15,6 +15,13 @@ The contract discipline: response shapes change additively
 within a major; removals/renames ship expand/contract: new field first,
 deprecation note here, removal only at a major.
 
+## dev (2026-12-29)
+
+- **Added** `GET /api/repos/:repoId/pulls/:prNumber/planned-groups?head=`, to whoever may read the pull request's brief. While a pull request's first brief is written in more than one model call, it answers `{ groups }`, each `{ id, title, summary }` in reading order, from the moment the PR meta's `parts` appears. A retry may plan other groups. In every other state, a `head` that is not the newest included, it answers `{}`.
+- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `background`, `wait` when absent, any other value `400 invalid-request`. With `background` the server still checks the reader's access on GitHub, then answers the stored rows and reads their current facts from GitHub in the background.
+- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `background` read carries it: at least one row the reader may see, on this page or another, or a listed row's open pull request list, is due a live read. Read again without `background` for the current facts.
+- **Added** the optional `liveReadMissed: true` on the `GET /api/inbox` response: the live read left at least one listed row unread, so the rows may be behind GitHub. GitHub refused the read, did not answer in time, or more rows were due than one read takes; the listed rows are read first, so the last case is rare. Before, such a response carried no mark.
+
 ## dev (2026-12-28)
 
 - **Added** to the `answer` of an explanation result, for a pull request too large for one model request: `sections` (`title` and `text`, in reading order) and `section` on each item of `outcomes` and `smaller`, the place of its section counted from 1. Such an answer can hold more than four outcomes. `unexplained` lists the titles of the change groups the explanation could not cover. `sections` and `section` are absent from an answer written in one request. `unexplained` can come with any answer, and so can files in `shortened` that are not generated: one too large to read, or one in a part that could not be explained. During a rolling upgrade, older API processes cannot read answers with `sections` or `unexplained`, even when one call produced the answer. Upgrade all API processes and reload any browser tabs opened before the upgrade.

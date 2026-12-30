@@ -6,6 +6,7 @@ import { DEFAULT_NOTION_TOKEN_ENV, type ConfigError } from "generators";
 import {
   ContextProviderTypes,
   type ContextProviderDeps,
+  type ContextReadFailure,
   type PrimarySnippet,
 } from "../../types";
 import { truncateToCodeUnits } from "../../utils";
@@ -13,8 +14,15 @@ import { failRead, type ReadResult } from "../read-failure";
 import { refuseTrackerRead } from "../refusal";
 import { resolveCredentialByName } from "../tokens";
 import type { PrimaryRead, SharedRootDeps, TicketReference } from "../types";
+import { ChildLists, type ChildList } from "./child-lists";
+import { waitOutRateLimits } from "./rate-limit";
+import {
+  PROCESS_READ_AHEAD_BUDGET,
+  type ReadAheadBudget,
+} from "./read-ahead-budget";
 import type {
   NotionBlock,
+  NotionBlockPage,
   NotionDataSource,
   NotionPage,
   NotionSession,
@@ -220,12 +228,6 @@ class BodyCollector {
     return this.length >= MAX_TICKET_CHARS;
   }
 
-  /** Children requests that answered; zero means the page itself was unreadable. */
-  pagesRead = 0;
-
-  /** Children requests sent, answered or not. */
-  listCalls = 0;
-
   add(line: string): void {
     this.lines.push(line);
     this.length += line.length + 1;
@@ -236,6 +238,17 @@ class BodyCollector {
   }
 }
 
+/** What the walk still has to do, in page order: write a line, or read a child list and put its blocks in its place. */
+type WalkStep =
+  | { readonly kind: "line"; readonly text: string }
+  | { readonly kind: "list"; readonly list: ChildList; readonly depth: number };
+
+interface PageWalk {
+  /** Child lists that answered; zero means the page itself was unreadable. */
+  readonly listsRead: number;
+  readonly failure: ContextReadFailure | undefined;
+}
+
 function shouldDescend(block: NotionBlock, depth: number): boolean {
   return (
     block.hasChildren &&
@@ -244,76 +257,101 @@ function shouldDescend(block: NotionBlock, depth: number): boolean {
   );
 }
 
+/** Each block's line, then its children one level deeper; the list's next page of 100 comes last. */
+function expandPage(
+  page: NotionBlockPage,
+  list: ChildList,
+  depth: number,
+): WalkStep[] {
+  const steps: WalkStep[] = [];
+  for (const block of page.blocks) {
+    const line = renderBlockLine(block.type, block.payload);
+    if (line !== "") {
+      steps.push({ kind: "line", text: `${"  ".repeat(depth)}${line}` });
+    }
+    if (shouldDescend(block, depth)) {
+      const children = { blockId: block.id, cursor: undefined };
+      steps.push({ kind: "list", list: children, depth: depth + 1 });
+    }
+  }
+
+  if (page.nextCursor !== undefined) {
+    const rest = { blockId: list.blockId, cursor: page.nextCursor };
+    steps.push({ kind: "list", list: rest, depth });
+  }
+  return steps;
+}
+
+/** The lists the steps name, as far as the call cap can reach. */
+function listUpcoming(
+  steps: readonly WalkStep[],
+  callsLeft: number,
+): ChildList[] {
+  return steps
+    .flatMap((step) => (step.kind === "list" ? [step.list] : []))
+    .slice(0, callsLeft);
+}
+
 /**
  * Walk a block tree depth-first, one line per block, children indented.
- * Pages of 100 are followed; the walk stops at the char cap, the depth cap,
- * the child-list call cap, or the first failed call, keeping what was read.
+ * Lists may be read ahead, but only the walk decides the text: it takes them
+ * in page order and stops at the char cap, the depth cap, the child-list call
+ * cap, or the first failed call, keeping what was read.
  */
 async function collectBlockLines(
-  client: NotionClient,
-  blockId: string,
-  depth: number,
+  lists: ChildLists,
+  pageId: string,
   collector: BodyCollector,
-): Promise<ReadResult<void>> {
-  let cursor: string | undefined;
-  do {
-    if (collector.listCalls >= MAX_CHILD_LIST_CALLS) {
-      return { ok: true, value: undefined };
+): Promise<PageWalk> {
+  const root: ChildList = { blockId: pageId, cursor: undefined };
+  const steps: WalkStep[] = [{ kind: "list", list: root, depth: 0 }];
+  let listsRead = 0;
+
+  while (!collector.full) {
+    const step = steps.shift();
+    if (step === undefined) {
+      break;
     }
-    collector.listCalls += 1;
-    const page = await client.transport.listBlockChildren(
-      client.session,
-      blockId,
-      cursor,
-    );
+    if (step.kind === "line") {
+      collector.add(step.text);
+      continue;
+    }
+    if (listsRead >= MAX_CHILD_LIST_CALLS) {
+      continue;
+    }
+
+    const callsLeft = MAX_CHILD_LIST_CALLS - listsRead - 1;
+    const upcoming = listUpcoming(steps, callsLeft);
+    const page = await lists.read(step.list, upcoming);
     if (!page.ok) {
-      return page;
+      return { listsRead, failure: page.error };
     }
-    collector.pagesRead += 1;
-
-    for (const block of page.value.blocks) {
-      if (collector.full) {
-        return { ok: true, value: undefined };
-      }
-      const line = renderBlockLine(block.type, block.payload);
-      if (line !== "") {
-        collector.add(`${"  ".repeat(depth)}${line}`);
-      }
-
-      if (!shouldDescend(block, depth)) {
-        continue;
-      }
-      const nested = await collectBlockLines(
-        client,
-        block.id,
-        depth + 1,
-        collector,
-      );
-      if (!nested.ok) {
-        return nested;
-      }
-    }
-
-    cursor = page.value.nextCursor;
-  } while (cursor !== undefined && !collector.full);
-  return { ok: true, value: undefined };
+    listsRead += 1;
+    const below = expandPage(page.value, step.list, step.depth);
+    steps.unshift(...below);
+  }
+  return { listsRead, failure: undefined };
 }
 
 async function readPageBody(
-  client: NotionClient,
+  lists: ChildLists,
   pageId: string,
   log: Log,
 ): Promise<ReadResult<string>> {
   const collector = new BodyCollector();
-  const walked = await collectBlockLines(client, pageId, 0, collector);
+  const { listsRead, failure } = await collectBlockLines(
+    lists,
+    pageId,
+    collector,
+  );
   // Only the page's own first children call decides readability; a failure
   // deeper in the walk ends it and what was read is returned.
-  if (!walked.ok && collector.pagesRead === 0) {
-    return walked;
+  if (failure !== undefined && listsRead === 0) {
+    return { ok: false, error: failure };
   }
-  if (!walked.ok) {
+  if (failure !== undefined) {
     log(
-      `notion: block walk ended early (${walked.error.reason}), keeping what was read`,
+      `notion: block walk ended early (${failure.reason}), keeping what was read`,
     );
   }
   return { ok: true, value: collector.render() };
@@ -500,7 +538,9 @@ async function readNotionPrimary(
   token: string,
   reference: TicketReference,
   deps: ContextProviderDeps,
+  budget: ReadAheadBudget,
 ): Promise<ReadResult<PrimarySnippet>> {
+  const deadline = Date.now() + transport.timeoutMs;
   const controller = new AbortController();
   const abort = (): void => controller.abort();
   const timer = setTimeout(abort, transport.timeoutMs);
@@ -508,17 +548,23 @@ async function readNotionPrimary(
   if (deps.signal.aborted) {
     abort();
   }
+  const { signal } = controller;
   const client: NotionClient = {
-    transport,
-    session: { token, signal: controller.signal },
+    transport: waitOutRateLimits(transport, { deadline, signal, budget }),
+    session: { token, signal },
   };
+  const lists = new ChildLists({
+    ...client,
+    aheadTransport: transport,
+    budget,
+  });
 
   try {
     const page = await findPage(client, reference);
     if (!page.ok) {
       return page;
     }
-    const body = await readPageBody(client, page.value.id, deps.log);
+    const body = await readPageBody(lists, page.value.id, deps.log);
     if (!body.ok) {
       return body;
     }
@@ -545,6 +591,8 @@ async function readNotionPrimary(
   } finally {
     clearTimeout(timer);
     deps.signal.removeEventListener("abort", abort);
+    // Ends the lists read ahead that the walk no longer needs.
+    abort();
   }
 }
 
@@ -579,6 +627,7 @@ function resolveNotionToken(
 export function createNotionRead(
   shared: SharedRootDeps,
   transport: NotionTransport | undefined,
+  budget: ReadAheadBudget = PROCESS_READ_AHEAD_BUDGET,
 ): Result<PrimaryRead, ConfigError> {
   if (transport === undefined) {
     return refuseTrackerRead(["notion: no transport bound at this root"]);
@@ -601,7 +650,7 @@ export function createNotionRead(
     value: {
       kind: TicketTrackers.NOTION,
       readPrimary: (reference, deps) =>
-        readNotionPrimary(transport, token.value, reference, deps),
+        readNotionPrimary(transport, token.value, reference, deps, budget),
     },
   };
 }
