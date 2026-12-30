@@ -25,15 +25,14 @@ import {
 import { authRoutes } from "./auth";
 import { createInstanceAccessCheck } from "../access/instance-access";
 import { createAccessibleInstallationsResolver } from "./auth/accessible-installations";
-import type { AuthDeps } from "./auth/session/types";
+import { createRunningRenewals } from "./auth/session/logic/running-renewals";
+import type { AuthDeps, RunningRenewals } from "./auth/session/types";
 import { generateRoute } from "./generate";
 import { inboxRoutes } from "./inbox";
 import { localBriefsRoutes } from "./local-briefs";
-import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { OperatorTokenSource } from "github";
 import type { Provider } from "types/generator-config";
-import { INBOX_OPEN_PULLS_CACHE_MAX_ENTRIES } from "./inbox/consts";
-import { createTtlCache } from "./ttl-cache";
+import { INBOX_OPEN_PULLS_CACHE_LIMITS } from "./inbox/consts";
 import type {
   InstallationBinder,
   InstallationPresenceReader,
@@ -51,6 +50,7 @@ import type { ExplanationRouteDeps } from "./repos/pr/explanation/types";
 import { reposRoutes } from "./repos";
 import { jiraLinkHostsRoute } from "./jira-link-hosts";
 import { linkFetchRoute } from "./link-fetch";
+import { createOpenPullsCache } from "./open-pulls-cache";
 import { settingValuesRoute } from "./setting-values";
 import { trackersRoute } from "./trackers";
 import { triggerConditionsRoute } from "./trigger-conditions";
@@ -126,10 +126,11 @@ export interface AppDeps extends ExplanationRouteDeps {
   readonly localBriefsDir?: string | undefined;
 }
 
-/** The deps every route sees: the settings-backed values resolved once, so every route shares one reader's cache. */
+/** The deps every route sees: the settings-backed values resolved once, so every route shares one reader's cache, and the one set of running token renewals. */
 interface RouteDeps extends AppDeps {
   readonly settingValues: SettingValuesSource;
   readonly readAttachmentLimits: ReadAttachmentLimits;
+  readonly runningRenewals: RunningRenewals;
 }
 
 function resolveRouteDeps(deps: AppDeps): RouteDeps {
@@ -145,7 +146,12 @@ function resolveRouteDeps(deps: AppDeps): RouteDeps {
       toAttachmentLimitsInEffect(
         (await settingValues.read()).attachmentLimits,
       ));
-  return { ...deps, settingValues, readAttachmentLimits };
+  return {
+    ...deps,
+    settingValues,
+    readAttachmentLimits,
+    runningRenewals: createRunningRenewals(),
+  };
 }
 
 /** Compose the `/api` router over injected deps. */
@@ -163,8 +169,8 @@ export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
   // The Inbox's own open-PR lists, viewer token only: the Brief page's stack
   // read may fill its cache through the operator PAT, and a list the viewer
   // cannot see must never place their rows.
-  const inboxOpenPullsCache = createTtlCache<readonly OpenPullRequest[]>(
-    INBOX_OPEN_PULLS_CACHE_MAX_ENTRIES,
+  const inboxOpenPullsCache = createOpenPullsCache(
+    INBOX_OPEN_PULLS_CACHE_LIMITS,
   );
   app.route("/auth", authRoutes(deps, instanceAccess));
   const readSnapshot = (): VersionSnapshot =>

@@ -163,7 +163,7 @@ const RISK_DESCRIPTION_KEYS: Record<RiskSurfaceAttribute, TranslationKey> = {
 };
 
 // Category and risk labels also land mid-sentence, so every key here carries
-// an `_inline` variant; i18next types `{ context: "inline" }` only on those.
+// an `_inline` variant, read by its full key.
 const CATEGORY_LABEL_KEYS = {
   [ChangeGroupCategories.BUGFIX]: "brief.category.bugfix",
   [ChangeGroupCategories.LOGIC_REFACTOR]: "brief.category.logicRefactor",
@@ -395,7 +395,7 @@ export function getCategoryInlineLabel(
   t: TFunction,
   category: ChangeGroupCategory,
 ): CategoryLabel {
-  return t(CATEGORY_LABEL_KEYS[category], { context: "inline" });
+  return t(`${CATEGORY_LABEL_KEYS[category]}_inline`);
 }
 
 function spaceAttributeName(attr: string): string {
@@ -428,7 +428,7 @@ export function getRiskAttributeInlineLabel(
   attr: RiskKey,
 ): string {
   if (isBuiltInAttribute(attr)) {
-    return t(RISK_LABEL_KEYS[attr], { context: "inline" });
+    return t(`${RISK_LABEL_KEYS[attr]}_inline`);
   }
   return spaceAttributeName(attr);
 }

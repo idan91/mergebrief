@@ -17,6 +17,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-29)
 
+- **Added** `GET /api/repos/:repoId/pulls/:prNumber/planned-groups?head=`, to whoever may read the pull request's brief. While a pull request's first brief is written in more than one model call, it answers `{ groups }`, each `{ id, title, summary }` in reading order, from the moment the PR meta's `parts` appears. A retry may plan other groups. In every other state, a `head` that is not the newest included, it answers `{}`.
 - **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `background`, `wait` when absent, any other value `400 invalid-request`. With `background` the server still checks the reader's access on GitHub, then answers the stored rows and reads their current facts from GitHub in the background.
 - **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `background` read carries it: at least one row the reader may see, on this page or another, or a listed row's open pull request list, is due a live read. Read again without `background` for the current facts.
 - **Added** the optional `liveReadMissed: true` on the `GET /api/inbox` response: the live read left at least one listed row unread, so the rows may be behind GitHub. GitHub refused the read, did not answer in time, or more rows were due than one read takes; the listed rows are read first, so the last case is rare. Before, such a response carried no mark.
@@ -29,6 +30,7 @@ deprecation note here, removal only at a major.
 
 ## dev (2026-12-25)
 
+- **Added** `thumbnail=summary` and `thumbnail=inline` on the attachment and committed-file reads of a pull request, beside `thumbnail=strip`: a WebP at most 1600 or 2560 pixels wide. An image that needs no resize (a GIF, a WebP, one of 100 KB or less, or one no wider than the form), and any image while the server is busy resizing others, answers `200` with its original bytes and type. One that cannot be resized, or whose WebP is not smaller, answers `404 not-found`.
 - **Added** `{ include, exclude }` as a value of `labels`, `titleKeywords` and `baseBranches` in the block `GET` and `PUT /api/instance-settings/trigger-conditions` carry. Either list may be left out. A plain list still means `include`, and the server answers a value without `exclude` as a plain list.
 - **Added** four kinds of `unmetConditions` item for a push an `exclude` list holds: `excluded-labels` (`labels`, the ones the pull request carries), `excluded-title-keywords` (`keywords`, the ones in the title), `excluded-base-branch` (`base`, absent when GitHub named none, and `branches`) and `excluded-paths` (`paths`, the exclude globs, and `include`, empty when none is set). A client that does not know a kind should drop the item and treat the list as partial. Inside an `any` item, a condition's own kind and its `excluded-` kind are one condition: both must clear, and together they are one alternative.
 

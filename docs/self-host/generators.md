@@ -309,7 +309,9 @@ A rebase or force push does not retell the commits it rewrote, and merging the b
 
 #### A push that changes nothing
 
-When the span shows no change, the narrative and the delta make no model call and the page says "No change since the previous brief." The brief makes no model call either if nothing else it reads moved: the title, branch names, stack position, description, linked pages, primary ticket and the repository's `.mergebrief/` files. That run costs nothing against the daily cap. Edit the description and push a rebase, and the brief still calls the model.
+When the span shows no change, the narrative and the delta make no model call and the page says "No change since the previous brief." The brief makes no model call either if nothing else it reads moved: the title, branch names, description, linked pages, primary ticket and the repository's `.mergebrief/` files. That run costs nothing against the daily cap. Edit the description and push a rebase, and the brief still calls the model.
+
+A change to the rest of the stack is not a reason to write the brief again. When a pull request joins, leaves, moves in or is retitled in the stack and this one is only rebased, the brief stays and keeps the stack it was written with. The stack chip shows the live stack and, when its members or their order differ, lets you switch to the brief's. A pull request retargeted to another base branch, as GitHub does once its parent merges, gets a new brief on the next push.
 
 #### What carries over
 

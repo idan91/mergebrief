@@ -65,7 +65,9 @@ import {
   readLiveReadState,
 } from "../features/inbox/utils";
 import type { ApiErrorCode } from "../data/apiFetch";
+import { listRouteFiles } from "../data/route-files";
 import { appI18n } from "../i18n/I18nProvider";
+import { useIdleFileDownloads } from "@web/hooks/useIdleFileDownloads";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPageTitle } from "@web/utils/pageTitle";
@@ -133,7 +135,8 @@ export const Route = createFileRoute("/")({
     await Promise.all(prefetches);
 
     // The reason renders only signed out; anywhere else it drops from the address.
-    const signedOut = (await inboxPrefetch).kind === InboxStates.SIGNED_OUT;
+    const inbox = await inboxPrefetch;
+    const signedOut = inbox.kind === InboxStates.SIGNED_OUT;
     const failureOutlivedSignIn =
       deps.signInFailure !== undefined && !signedOut;
     if (failureOutlivedSignIn) {
@@ -145,7 +148,12 @@ export const Route = createFileRoute("/")({
       });
     }
 
-    return { signedOut, serverRunId: readServerRunId() };
+    const rowsShown =
+      inbox.kind === InboxStates.READY && inbox.page.items.length > 0;
+    const briefFiles = rowsShown
+      ? await listRouteFiles("/repos/$repoId/pulls/$prNumber")
+      : [];
+    return { signedOut, briefFiles, serverRunId: readServerRunId() };
   },
   head: ({ loaderData, match }) => {
     // Home renders the cached inbox, which a read since the last load may have moved.
@@ -170,11 +178,12 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { t } = useTranslation();
   const search = Route.useSearch();
+  const { briefFiles, serverRunId } = Route.useLoaderData();
+  useIdleFileDownloads(briefFiles);
   const inbox = useSuspenseQuery(
     buildInboxQueryOptions(readInboxParams(search), InboxLiveReads.BACKGROUND),
   );
   useDueLiveRead(inbox);
-  const { serverRunId } = Route.useLoaderData();
   useEffect(() => {
     if (serverRunId !== undefined) {
       recordLoadedRun(serverRunId);

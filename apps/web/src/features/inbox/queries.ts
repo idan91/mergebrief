@@ -7,8 +7,10 @@
 // read failed; any other answer stops the poll until a window focus.
 import {
   queryOptions,
+  type Query,
   type QueryClient,
   type QueryFunctionContext,
+  type QueryKey,
   type QueryState,
 } from "@tanstack/react-query";
 import {
@@ -17,7 +19,6 @@ import {
   ProductOperations,
   ProductQueryIds,
 } from "contract";
-import { InboxLiveReads, type InboxLiveRead } from "types";
 
 import {
   ApiError,
@@ -30,6 +31,12 @@ import {
 import { readFailureKind, request } from "../../data/request";
 import type { WriteKindTable } from "../../data/request/types";
 import { LIVE_POLL_MS } from "@web/features/pulls/consts";
+import {
+  InboxArchivedFilters,
+  InboxLiveReads,
+  type InboxArchivedFilter,
+  type InboxLiveRead,
+} from "types/inbox";
 import { INBOX_QUERY_ROOT } from "./consts";
 import { parseInboxResponse } from "./schemas";
 import {
@@ -37,12 +44,14 @@ import {
   RowWriteResultKinds,
   type ArchivePullResult,
   type DeletePullResult,
+  type InboxItem,
+  type InboxPage,
   type InboxQueryParams,
   type InboxState,
   type PurgeAttachmentsResult,
   type RowWriteFailureKind,
 } from "./types";
-import { buildInboxSearch } from "./utils";
+import { buildInboxSearch, dropPageRows, restorePageRows } from "./utils";
 
 const INBOX_PATH = ProductOperations[ProductQueryIds.LIST_INBOX].path;
 const INBOX_STALE_MS = 15_000;
@@ -267,4 +276,96 @@ export async function unarchivePull(
   } catch (error) {
     return { kind: readFailureKind(error, ArchiveKinds) };
   }
+}
+
+/**
+ * Stores a page the browser worked out, still due the server's own answer. A
+ * write into the cache counts as a good read, so a failed one is put back: the
+ * page keeps saying the list could not be updated.
+ */
+function writeInboxPage(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  change: (page: InboxPage) => InboxPage | undefined,
+): void {
+  const list = queryClient
+    .getQueryCache()
+    .find<InboxState>({ queryKey, exact: true });
+  if (list?.state.data?.kind !== InboxStates.READY) {
+    return;
+  }
+  const { error, status, data } = list.state;
+  const page = change(data.page);
+  if (page === undefined) {
+    return;
+  }
+  const next: InboxState = { kind: InboxStates.READY, page };
+  queryClient.setQueryData(queryKey, next);
+  list.setState({ error, status, isInvalidated: true });
+}
+
+function isListOfView(query: Query, archived: InboxArchivedFilter): boolean {
+  const search = new URLSearchParams(String(query.queryKey[1]));
+  const view = search.get(InboxQueryKeys.ARCHIVED) ?? InboxArchivedFilters.HIDE;
+  return view === archived;
+}
+
+/** Takes the rows that left a view out of every cached list of it, ahead of the re-read. */
+export function dropInboxRows(
+  queryClient: QueryClient,
+  gone: readonly InboxItem[],
+  archived: InboxArchivedFilter,
+): void {
+  const lists = queryClient.getQueryCache().findAll({
+    queryKey: [INBOX_QUERY_ROOT],
+    predicate: (query) => isListOfView(query, archived),
+  });
+  for (const list of lists) {
+    writeInboxPage(queryClient, list.queryKey, (page) =>
+      dropPageRows(page, gone),
+    );
+  }
+}
+
+/**
+ * Keeps the gone rows out of a list whose read was already on its way when
+ * they went and which no component shows yet, such as a page being opened.
+ * The re-read after a write replaces a shown list's read, never that one.
+ */
+export function dropInboxRowsFromLateReads(
+  queryClient: QueryClient,
+  gone: readonly InboxItem[],
+  archived: InboxArchivedFilter,
+): void {
+  const lateReads = queryClient.getQueryCache().findAll({
+    queryKey: [INBOX_QUERY_ROOT],
+    type: "inactive",
+    fetchStatus: "fetching",
+    predicate: (query) => isListOfView(query, archived),
+  });
+  for (const { queryKey, promise } of lateReads) {
+    const dropAndReadAgain = (): void => {
+      writeInboxPage(queryClient, queryKey, (page) => dropPageRows(page, gone));
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    };
+    void promise?.then(dropAndReadAgain, () => undefined);
+  }
+}
+
+/** The list rows were archived from, as it stood then: where an Undo puts them back. */
+export interface InboxListSnapshot {
+  readonly params: InboxQueryParams;
+  readonly items: readonly InboxItem[];
+}
+
+/** Puts the rows an Undo brought back into the list they left, ahead of the re-read. */
+export function restoreInboxRows(
+  queryClient: QueryClient,
+  restored: readonly InboxItem[],
+  before: InboxListSnapshot,
+): void {
+  const { queryKey } = buildInboxQueryOptions(before.params);
+  writeInboxPage(queryClient, queryKey, (page) =>
+    restorePageRows(page, restored, before.items),
+  );
 }

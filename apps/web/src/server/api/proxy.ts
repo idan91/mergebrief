@@ -68,7 +68,8 @@ export interface ApiTransportDeps {
   readonly explanationStartTimeoutMs: number;
 }
 
-const REVIEW_SUBMIT_PATH = /^\/api\/repos\/[^/]+\/pulls\/\d+\/review$/;
+const REVIEW_SUBMIT_PATH =
+  /^\/api\/repos\/[^/]+\/pulls\/\d+\/review(?:\/confirm)?$/;
 const ATTACHMENT_UPLOAD_PATH = /^\/api\/repos\/[^/]+\/pulls\/\d+\/attachments$/;
 const EXPLANATION_REQUEST_PATH =
   /^\/api\/repos\/[^/]+\/pulls\/\d+\/explanation\/requests$/;

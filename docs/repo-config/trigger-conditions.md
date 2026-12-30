@@ -340,7 +340,7 @@ A held push generates by itself once every condition passes. MergeBrief checks i
 
 - a label is added or removed, the pull request moves to draft or out of it, its title or base branch is edited, or a review is requested or a request withdrawn;
 - someone submits a review;
-- a check run finishes or a commit status lands on the push, while a `bots` or `ci` condition holds it. MergeBrief waits about 45 seconds first, so a burst of CI results costs one check.
+- a check run finishes or a commit status lands on the push, while a `bots` or `ci` condition holds it. MergeBrief waits about 45 seconds first, so a burst of CI results costs one check. It checks at once when the results it has seen cover everything the push still waits on.
 
 The Entry comment follows the hold without notifying anyone again. A held push edits an existing Entry comment in place, and a pull request with no Entry comment gets one posted. The comment names each unmet condition and whose setting it is, with a Generate link and a link to the last brief. When the push generates, the comment turns to the generating line the same quiet way, and the ready brief is the one notification.
 
