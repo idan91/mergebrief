@@ -53,6 +53,7 @@ import { createFallbackTokenSource } from "./connections/fallback-token";
 import { createRecheckFailureLog } from "./connections/recheck-failure";
 import { seedInstanceSettings } from "./first-boot";
 import { createSettingsPushPolicy } from "./push-policy";
+import { createRateLimitGates } from "./rate-limit-gate";
 import { createSettingsTriggerConditions } from "./trigger-conditions";
 import { takeBootReading } from "./boot-reading";
 import { createRunSettingsSource } from "./run-settings";
@@ -74,6 +75,7 @@ import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
+import { createRequeueStrandedHeadsTask } from "./task/requeue-stranded-heads";
 import { createSweepAuditTask } from "./task/sweep-audit";
 import { createSweepConnectionsTask } from "./task/sweep-connections";
 import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
@@ -83,7 +85,11 @@ import { createSweepWebhookDeliveriesTask } from "./task/sweep-webhook-deliverie
 import { loadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
-import { buildLargePoolTaskList, buildTaskList } from "./task-list";
+import {
+  buildCheckTaskList,
+  buildLargePoolTaskList,
+  buildTaskList,
+} from "./task-list";
 import { WORKER_CRONTAB } from "./worker-crontab";
 import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
@@ -236,12 +242,14 @@ async function main(): Promise<void> {
     requestCheck: requestConnectionCheck,
     log: logger,
   });
+  const rateLimits = createRateLimitGates(logger);
   const runSettings = createRunSettingsSource({
     reader: settingsReader,
     fileGenerator: config.value.generator,
     buildGenerator,
     connections,
     envSecrets,
+    rateLimits,
     log: logger,
   });
   const appClient = createAppClient(githubConfig.value);
@@ -256,6 +264,7 @@ async function main(): Promise<void> {
     handle,
     connections,
     fetch,
+    rateLimits,
     secrets: envSecrets,
     failureDir: FAILURE_DUMP_DIR,
     authorize: (request, verifyInstallation) =>
@@ -337,6 +346,10 @@ async function main(): Promise<void> {
     log: logger,
   });
   const sweepConnections = createSweepConnectionsTask({ handle, log: logger });
+  const requeueStrandedHeads = createRequeueStrandedHeadsTask({
+    handle,
+    log: logger,
+  });
   const checkConnection = createCheckConnectionTask({
     store: connectionStore,
     models: createProviderModelStore(handle),
@@ -385,6 +398,9 @@ async function main(): Promise<void> {
           recoverGenerationLarge(payload, helpers),
       }),
     },
+    checkTasks: buildCheckTaskList({
+      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
+    }),
     poolMax: config.value.poolMax,
     // helpers.abortSignal is graphile's graceful-shutdown signal: SIGTERM
     // aborts an in-flight stream (job back to queue) instead of riding out the
@@ -404,6 +420,7 @@ async function main(): Promise<void> {
       sweepGenerationParts: () => sweepGenerationParts(),
       sweepConnections: () => sweepConnections(),
       reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
+      requeueStrandedHeads: () => requeueStrandedHeads(),
     }),
     // No stored window → a retention job still runs and deletes nothing.
     crontab: WORKER_CRONTAB,

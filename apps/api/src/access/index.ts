@@ -60,7 +60,12 @@ import {
   REPO_ID_PARAM,
 } from "./consts";
 import { resolveOperatorRepoAccess } from "./operator-token";
-import { bindRequestGitHub, type RequestGitHub } from "./reviewer-binding";
+import { readQuickReads } from "./quick-reads";
+import {
+  bindAccessReads,
+  bindRequestGitHub,
+  type RequestGitHub,
+} from "./reviewer-binding";
 import { sessionLayer } from "./session-layer";
 import { deriveScopeContext } from "./utils";
 import {
@@ -288,8 +293,14 @@ export function repoAuthzLayer(
         if (cacheHit) {
           return { grant: cached, decision: "200" };
         }
+        const accessReads = bindAccessReads(
+          deps,
+          bound,
+          readQuickReads(c),
+          c.get("logger"),
+        );
         const proof = await proveRepoAccess(
-          { deps, installations, context: c, bound },
+          { deps, installations, context: c, bound: accessReads },
           { repoId, requestedPr },
         );
         c.set(

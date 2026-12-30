@@ -15,6 +15,7 @@ import type { ConnectionId, InstanceSettingsReader } from "persistence";
 import type { ConnectionType } from "types/connections";
 import type { Result } from "types/utils";
 import type { ConnectionSource, ConnectionsReading } from "../connections";
+import type { RateLimitGates } from "../rate-limit-gate";
 import type { OutputSecret } from "../task/generate/logic/output-secret";
 import type { RunModel } from "types/generations";
 import type { Effort, FullRegeneration } from "types/generator-config";
@@ -93,6 +94,8 @@ export interface RunSettingsSourceOptions {
   readonly connections: ConnectionSource;
   /** The secrets the env holds, in every form the output secret guard scans for. */
   readonly envSecrets: readonly OutputSecret[];
+  /** One limit per Connection, kept across the generators built on it. */
+  readonly rateLimits: RateLimitGates;
   readonly log: Pick<Logger, "error" | "warn">;
 }
 

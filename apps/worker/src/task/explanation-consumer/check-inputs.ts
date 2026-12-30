@@ -3,6 +3,7 @@ import {
   ExplanationInputChecks,
   type ExplanationInputCheck,
 } from "generators/explanation";
+import { gateCheck, type RateLimitGate } from "../../rate-limit-gate";
 import { runInLanes } from "../explanation-run/run-in-lanes";
 
 /**
@@ -14,6 +15,9 @@ export const MAX_COUNTING_MS = 300_000;
 type CountRequest = Parameters<typeof checkExplanationInput>[0];
 
 interface CountLimits {
+  readonly label: string;
+  /** Shared by every count under one provider limit; waiting for it uses up `maxMs`. */
+  readonly gate: RateLimitGate;
   readonly canCount: () => Promise<boolean>;
   /** The most requests counted at once. */
   readonly atOnce: number;
@@ -26,7 +30,7 @@ export async function checkInputs(
   packets: readonly string[],
   count: Omit<CountRequest, "packet">,
   transport: Parameters<typeof checkExplanationInput>[1],
-  { atOnce, maxMs, canCount }: CountLimits,
+  { label, gate, atOnce, maxMs, canCount }: CountLimits,
 ): Promise<ExplanationInputCheck> {
   const expired = AbortSignal.timeout(maxMs);
   const lost = new AbortController();
@@ -44,11 +48,18 @@ export async function checkInputs(
   }
   let refusal: ExplanationInputCheck | undefined;
   await runInLanes(packets, atOnce, async (packet) => {
-    const measured = await checkExplanationInput(
-      { ...count, packet, signal },
-      transport,
-      authorize,
-    );
+    const counted = await gateCheck(gate, {
+      label,
+      signal,
+      fetch: transport.fetch,
+      check: (fetch) =>
+        checkExplanationInput(
+          { ...count, packet, signal },
+          { ...transport, fetch },
+          authorize,
+        ),
+    });
+    const measured = counted ?? ExplanationInputChecks.UNCOUNTED;
     const fits = measured === ExplanationInputChecks.FITS;
     if (!fits) {
       refusal ??= measured;

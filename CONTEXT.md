@@ -220,7 +220,7 @@ One GitHub user-to-server authorization: the one row holding a reviewer's encryp
 _Avoid_: credential (the pair inside it), token (one half of it)
 
 **Live read**:
-Reading a pull request's facts from GitHub at request time, on the reader's token: a **URL** one at paste, on Inbox load and on Brief open; an installation one on Inbox load and on Brief open, a backstop for a webhook that never arrived. A row read within the last five minutes is not read again; a merged one never is. A read never queues a generation.
+Reading a pull request's facts from GitHub at request time, on the reader's token: a **URL** one at paste, on Inbox load and on Brief open; an installation one on Inbox load and on Brief open, a backstop for a webhook that never arrived. A row read within the last five minutes is not read again; a merged one never is. A read never queues a generation. Home shows the stored rows first, while the read runs, and says when it could not check them.
 _Avoid_: refresh (means token refresh), sync (GitHub's push action), status check (GitHub's CI term)
 
 **Unreachable**:
@@ -228,7 +228,7 @@ A **URL** pull request GitHub no longer shows to this reviewer. The row and its 
 _Avoid_: stale (means newer commits exist)
 
 **Trigger**:
-What causes a **Brief** to compute: every push, PR open included, debounced about 60s from the first push, which fixes the start time; later pushes only swap the head. A draft computes too unless a `readyForReview` **Trigger condition** holds it; `drafts.debounceSeconds` lengthens the window for a draft's regenerations once it has one successful Brief. A ready flip and a URL paste take a 10s window. A submitted review also queues a run, which builds the reviewer's **Delta Brief** from their **Checkpoint** when they hold one. No compute-on-first-click gate for a **Trusted author**: spend is bounded by the debounce and the **Daily cap**, not by withholding compute, unless a **Trigger condition** holds it. Any other author's PR waits for a **Trigger approval**.
+What causes a **Brief** to compute: every push, PR open included, debounced about 60s from the first push, which fixes the start time; later pushes only swap the head. A draft computes too unless a `readyForReview` **Trigger condition** holds it; `drafts.debounceSeconds` lengthens the window for a draft's regenerations once it has one successful Brief. A PR opened ready and a ready flip take a 10s window; a Generate click and a URL paste take none; where a **Trigger condition** excludes labels, or waits for a check or a review bot, a run in the first 60s after the PR's first push waits for their end. A submitted review also queues a run, which builds the reviewer's **Delta Brief** from their **Checkpoint** when they hold one. No compute-on-first-click gate for a **Trusted author**: spend is bounded by the debounce and the **Daily cap**, not by withholding compute, unless a **Trigger condition** holds it. Any other author's PR waits for a **Trigger approval**.
 _Avoid_: activation (as "what fires compute"), cost gate, click-to-activate
 
 **Entry**:
@@ -292,7 +292,7 @@ The unit of queued work the worker picks up to drive one **Generation**. A Job i
 _Avoid_: task, generation (the record), queued generation
 
 **Slot**:
-One concurrent **Job** a worker process admits. The slot count is the operator's throughput knob; one slot serializes every Brief behind whichever Job holds it. A worker holds two pools of slots: the normal pool, and the **Large pool**.
+One concurrent **Job** a worker process admits. The slot count is the operator's throughput knob; one slot serializes every Brief behind whichever Job holds it. A worker holds two pools of slots for Briefs: the normal pool, and the **Large pool**. One more slot only checks a **Connection**'s saved secret.
 _Avoid_: thread, concurrency (as a noun for the thing), lane
 
 **Large pool**:
@@ -326,6 +326,10 @@ _Avoid_: split generation, chunked generation (collides with **Chunk**), batch r
 **Grouping call**:
 The first call of a **Multi-call run**: it reads the PR text and the **Outline** of the diff and returns the **Change-groups**, the **Summary**, the **Reading order**, the **Intent check** and the hunk map, which names the group each hunk of the diff belongs to. A hunk it lists twice goes to the earlier group in reading order; a hunk it leaves out joins the **Unattributed remainder**. It writes no Chunk.
 _Avoid_: planning call, outline call, first pass
+
+**Planned groups**:
+The titles and summaries of the **Change-groups** a **Grouping call** returned, shown in reading order on the wait page of a pull request's first **Brief** while the **Detail calls** run. They may still change: a retry can plan others. They take no review marks and no comments, and the finished Brief replaces them.
+_Avoid_: outline (that is what the grouping call reads), draft brief, preview
 
 **Detail call**:
 One call of a **Multi-call run** after the **Grouping call**: it reads the full code of a batch of whole **Change-groups** in reading order (a group too large for one batch is split by file) together with the groups and summary the grouping call produced, and returns the **Chunks** of that batch alone, each attached to the group the hunk map gave its hunk. A hunk over the batch budget alone shows only the head lines that fit, with a note naming how many lines were left off. It never forms, renames or moves a group. A detail call of two or more hunks whose answer runs out of room is split once into two halves; a cut one-hunk call fails the run.

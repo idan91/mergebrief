@@ -2,7 +2,7 @@ import {
   REVISION_JUMP_ATTRIBUTE,
   restoreReviewControl,
 } from "@web/utils/review-return";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { prefersReducedMotion } from "@web/utils/motion";
 import type { ThreadRevisionJump } from "../../../wiring";
@@ -134,9 +134,9 @@ export function useThreadLanding(input: ThreadLandingInput): ThreadLanding {
       }
     });
   };
-  const relandInPlace = () => {
+  const relandInPlace = useCallback(() => {
     landedThreadRef.current = undefined;
     setLandingRequest((count) => count + 1);
-  };
+  }, []);
   return { relandInPlace, landOnThread };
 }

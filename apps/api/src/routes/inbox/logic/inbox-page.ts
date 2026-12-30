@@ -4,7 +4,9 @@ import type { InboxResponse } from "contract";
 import {
   createGenerationProjection,
   createInboxStore,
+  type AppDatabase,
   type GenerationRow,
+  type InboxPage,
   type InboxRow,
   type PullRequestRow,
   type PullRequestRowId,
@@ -74,11 +76,11 @@ async function readLatestGenerations(
   return merged;
 }
 
-export async function readInboxPage(
-  deps: InboxPageDeps,
+function listStoredPage(
+  handle: AppDatabase,
   input: InboxPageInput,
-): Promise<InboxResponse> {
-  const page = await createInboxStore(deps.handle).list({
+): Promise<InboxPage> {
+  return createInboxStore(handle).list({
     installationIds: input.installations.map((entry) => entry.installationId),
     allowedRepoIds: input.allowedRepoIds,
     ownerUserId: input.reviewerId,
@@ -91,6 +93,22 @@ export async function readInboxPage(
     page: input.page,
     pageSize: INBOX_PAGE_SIZE,
   });
+}
+
+/** The page's rows as stored, without what `readInboxPage` adds to each. */
+export async function readListedRows(
+  handle: AppDatabase,
+  input: InboxPageInput,
+): Promise<readonly PullRequestRow[]> {
+  const page = await listStoredPage(handle, input);
+  return page.items.map(({ pullRequest }) => pullRequest);
+}
+
+export async function readInboxPage(
+  deps: InboxPageDeps,
+  input: InboxPageInput,
+): Promise<InboxResponse> {
+  const page = await listStoredPage(deps.handle, input);
   const [generations, liveStacks] = await Promise.all([
     readLatestGenerations(deps, page.items),
     deps.readLiveStacks(page.items),

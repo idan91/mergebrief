@@ -2,11 +2,15 @@ import { buildAddressMediaKey } from "brief-core/media";
 import { describe, expect, it } from "vitest";
 
 import {
+  ATTACHMENT_ASSET_ID,
+  ATTACHMENT_ASSET_URL,
+  ATTACHMENT_SCOPE,
   COMMITTED_IMAGE_NORMALISED_URL,
   COMMITTED_IMAGE_URL,
+  OUTSIDE_IMAGE_URL,
 } from "@web/test/attachments";
 import type { MediaLightboxHandle } from "../context";
-import { readLightboxMediaKey } from "./utils";
+import { readInlinePreviewSource, readLightboxMediaKey } from "./utils";
 
 function stubLightbox(addresses: readonly string[]): MediaLightboxHandle {
   const keys = new Set(
@@ -34,5 +38,30 @@ describe("readLightboxMediaKey", () => {
       readLightboxMediaKey(lightbox, "https://example.com/other.png"),
     ).toBeUndefined();
     expect(readLightboxMediaKey(lightbox, undefined)).toBeUndefined();
+  });
+});
+
+describe("readInlinePreviewSource", () => {
+  it("names the inline form of an image the proxy serves", () => {
+    const preview = readInlinePreviewSource(
+      ATTACHMENT_SCOPE,
+      ATTACHMENT_ASSET_URL,
+    );
+
+    expect(preview).toContain(
+      `/attachments/${ATTACHMENT_ASSET_ID}?thumbnail=inline`,
+    );
+  });
+
+  it("names none without a scope, an address or a served host", () => {
+    expect(
+      readInlinePreviewSource(undefined, ATTACHMENT_ASSET_URL),
+    ).toBeUndefined();
+    expect(
+      readInlinePreviewSource(ATTACHMENT_SCOPE, undefined),
+    ).toBeUndefined();
+    expect(
+      readInlinePreviewSource(ATTACHMENT_SCOPE, OUTSIDE_IMAGE_URL),
+    ).toBeUndefined();
   });
 });

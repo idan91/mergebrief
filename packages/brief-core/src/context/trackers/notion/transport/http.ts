@@ -34,7 +34,13 @@ export interface NotionHttpTransportOptions {
 
 // --- wire shapes: what api.notion.com answers, decoded here and nowhere else
 
-const errorBodySchema = z.looseObject({ code: z.string().optional() });
+const errorBodySchema = z.looseObject({
+  code: z.string().optional(),
+  additional_data: z
+    .looseObject({ rate_limit_reason: z.string().optional() })
+    .optional()
+    .catch(undefined),
+});
 
 const databaseSchema = z.looseObject({
   data_sources: z.array(z.looseObject({ id: z.string() })),
@@ -74,6 +80,11 @@ const blockSchema = z.looseObject({
   has_children: z.boolean().optional(),
 });
 
+/** The one 429 no wait ends: Notion restricted this integration. */
+const BLOCKED_RATE_LIMIT_REASON = "public_api_request_blocked";
+const RETRY_AFTER_SECONDS = /^[1-9]\d{0,5}$/;
+const MS_PER_SECOND = 1_000;
+
 /** Notion error codes are snake_case words; anything else is not echoed. */
 const ERROR_CODE_TOKEN = /^[a-z_]{1,40}$/;
 
@@ -92,13 +103,36 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Notion names its wait in whole seconds; any other spelling is no wait at all. */
+function readRetryAfterMs(headers: Headers): number | undefined {
+  const seconds = headers.get("retry-after") ?? "";
+  if (!RETRY_AFTER_SECONDS.test(seconds)) {
+    return undefined;
+  }
+  return Number(seconds) * MS_PER_SECOND;
+}
+
+function failRateLimited(
+  detail: string,
+  retryAfterMs: number | undefined,
+): ReadResult<never> {
+  const error = { reason: TicketUnreadReasons.RATE_LIMITED, detail };
+  if (retryAfterMs === undefined) {
+    return { ok: false, error };
+  }
+  return { ok: false, error: { ...error, retryAfterMs } };
+}
+
 /**
  * Map a non-2xx answer to the closed reason set. Notion cannot tell a
  * missing page from one not shared with the integration, so both are
  * `not-found`; anything else that is not a credential or a rate limit is
  * "no usable answer", the fan-out's own shape for a broken read.
  */
-function describeHttpFailure(status: number, body: string): ReadResult<never> {
+function describeHttpFailure(
+  { status, headers }: Response,
+  body: string,
+): ReadResult<never> {
   const parsed = errorBodySchema.safeParse(parseJson(body));
   const code = parsed.success ? parsed.data.code : undefined;
   const codeSuffix =
@@ -112,7 +146,11 @@ function describeHttpFailure(status: number, body: string): ReadResult<never> {
     return failRead(TicketUnreadReasons.NO_CREDENTIAL, detail);
   }
   if (status === 429 || status === 529) {
-    return failRead(TicketUnreadReasons.RATE_LIMITED, detail);
+    const isBlocked =
+      parsed.data?.additional_data?.rate_limit_reason ===
+      BLOCKED_RATE_LIMIT_REASON;
+    const retryAfterMs = isBlocked ? undefined : readRetryAfterMs(headers);
+    return failRateLimited(detail, retryAfterMs);
   }
   return failRead(TicketUnreadReasons.TIMEOUT, detail);
 }
@@ -206,7 +244,7 @@ async function requestHttp(
   }
 
   if (response.status < 200 || response.status >= 300) {
-    return describeHttpFailure(response.status, text);
+    return describeHttpFailure(response, text);
   }
   const json = parseJson(text);
   if (json === undefined) {

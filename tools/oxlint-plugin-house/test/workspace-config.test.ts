@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { capTestWorkers } from "../../../vitest.shared";
 import { listMembers, readManifest, readRepoFile, REPO_ROOT } from "./utils";
 
 const PACKAGE_ENTRY = "./src/index.ts";
@@ -103,6 +104,19 @@ describe("workspace config", () => {
 
     expect(imageVersion).toBe(readRepoFile(".nvmrc").trim());
   });
+
+  it.each([
+    { coreCount: 1, options: {} },
+    { coreCount: 8, options: {} },
+    { coreCount: 11, options: {} },
+    { coreCount: 12, options: { maxWorkers: 6 } },
+    { coreCount: 32, options: { maxWorkers: 6 } },
+  ])(
+    "never raises a vitest worker default on $coreCount cores",
+    ({ coreCount, options }) => {
+      expect(capTestWorkers(coreCount)).toEqual(options);
+    },
+  );
 
   it.each(PINNED_TOOLS)("pins the plugin's %s to the root's", (tool) => {
     const root = readManifest("package.json").devDependencies?.[tool];

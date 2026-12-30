@@ -42,6 +42,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createConnectionSource } from "../src/connections";
 import { seedInstanceSettings } from "../src/first-boot";
+import { createRateLimitGates } from "../src/rate-limit-gate";
 import {
   ConnectionKeyRefusedError,
   ConnectionUnavailableError,
@@ -58,7 +59,9 @@ import {
 } from "../src/task/generate/logic/output-secret";
 import {
   captureLogger,
+  makeRateLimitError,
   makeTrackerTransports,
+  stubAdapter,
   stubNoGitHubCheck,
 } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
@@ -141,7 +144,7 @@ function stubBuilder(): StubBuilder {
         },
         origin: (effort) => ({ provider: "stub", model: "stub-model", effort }),
       };
-      return Promise.resolve({ ok: true, value: generator });
+      return Promise.resolve({ ok: true, value: stubAdapter(generator) });
     },
   };
   return builder;
@@ -196,6 +199,7 @@ async function openSource(
       markFailing: (id, error) => connections.markFailing(id, error),
     },
     envSecrets: collectOutputSecrets(inputs.env ?? {}),
+    rateLimits: createRateLimitGates(log.logger),
     log: log.logger,
   });
   return {
@@ -205,8 +209,12 @@ async function openSource(
   };
 }
 
-function generate(generator: Generator): Promise<{ summary: string }> {
+function generate(
+  generator: Generator,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<{ summary: string }> {
   return generator.generate({
+    signal,
     schema: OUTPUT_SCHEMA,
     system: "system",
     user: "user",
@@ -245,6 +253,31 @@ describe("a reading's generator for an API provider", () => {
     await source.read();
 
     expect(authorizations).toEqual([`Bearer ${LIVE_KEY}`]);
+  });
+
+  it("waits out a rate limit under the call's own abort signal", async () => {
+    await seed();
+    const builder = stubBuilder();
+    builder.answer = () => {
+      throw makeRateLimitError();
+    };
+    const { source, readLogLines } = await openSource(builder.build);
+    const reading = await source.read();
+    const stop = new AbortController();
+    const reason = new Error("head advanced");
+
+    const call = generate(reading.generator, stop.signal);
+    await vi.waitFor(() =>
+      expect(readLogLines()).toContainEqual(
+        expect.objectContaining({
+          msg: expect.stringContaining("rate limit was hit"),
+        }),
+      ),
+    );
+    stop.abort(reason);
+
+    await expect(call).rejects.toBe(reason);
+    expect(builder.builds[0]?.calls).toBe(1);
   });
 
   it("is built on the live Connection's key", async () => {
@@ -405,6 +438,20 @@ describe("a reading for a harness provider", () => {
       summary: "a brief with no secret in it",
     });
     expect(builder.builds.map((build) => build.apiKey)).toEqual([undefined]);
+  });
+
+  it("hands a rate limit on at once, with no wait of the worker's own", async () => {
+    const builder = stubBuilder();
+    const refusal = makeRateLimitError();
+    builder.answer = () => {
+      throw refusal;
+    };
+    const { source } = await openSource(builder.build, { file: HARNESS_FILE });
+
+    const reading = await source.read();
+
+    await expect(generate(reading.generator)).rejects.toBe(refusal);
+    expect(builder.builds[0]?.calls).toBe(1);
   });
 
   it("still guards its output against a Connection's secret", async () => {

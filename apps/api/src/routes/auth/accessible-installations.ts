@@ -11,6 +11,7 @@ import type { Result } from "types/utils";
 import type { RequestGitHub } from "../../access/reviewer-binding";
 import type { ViewerPrincipal } from "./session/types";
 import { AUTHZ_CACHE_TTL_MS } from "../../access/consts";
+import { createWalkSharer } from "../shared-walk";
 import { createTtlCache } from "../ttl-cache";
 
 /** Bounded like the other per-credential caches: hashes are never reused. */
@@ -79,7 +80,7 @@ async function fetchAccessibleInstallations(
 /** Build the shared resolver. ONE instance per app; the cache is its identity. */
 export function createAccessibleInstallationsResolver(): AccessibleInstallationsResolver {
   const cache = createTtlCache<CachedSet>(INSTALLATIONS_CACHE_MAX_ENTRIES);
-  const inFlight = new Map<string, Promise<AccessibleSetResolution>>();
+  const shareWalk = createWalkSharer<AccessibleSetResolution>();
 
   async function walk(
     request: RequestGitHub,
@@ -109,17 +110,10 @@ export function createAccessibleInstallationsResolver(): AccessibleInstallations
         };
       }
 
-      const pending = inFlight.get(cacheKey);
-      if (pending !== undefined) {
-        return pending;
-      }
-      const started = walk(request, cacheKey);
-      inFlight.set(cacheKey, started);
-      try {
-        return await started;
-      } finally {
-        inFlight.delete(cacheKey);
-      }
+      const isQuick = request.isQuick === true;
+      return shareWalk({ key: cacheKey, isQuick }, () =>
+        walk(request, cacheKey),
+      );
     },
   };
 }

@@ -21,6 +21,7 @@ function getTask(
     sweepGenerationParts: skip,
     sweepConnections: skip,
     reconcileWebhookDeliveries: skip,
+    requeueStrandedHeads: skip,
     consumeExplanation,
   });
   const task = list[name];

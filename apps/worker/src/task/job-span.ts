@@ -5,6 +5,7 @@ import { readPayloadTraceparent } from "./payload";
 import type { SWEEP_AUDIT_TASK } from "./sweep-audit";
 import type { SWEEP_CONNECTIONS_TASK } from "./sweep-connections";
 import type { RECONCILE_WEBHOOK_DELIVERIES_TASK } from "./reconcile-webhook-deliveries/consts";
+import type { REQUEUE_STRANDED_HEADS_TASK } from "./requeue-stranded-heads";
 import type { SWEEP_GENERATION_PARTS_TASK } from "./sweep-generation-parts";
 import type { SWEEP_PULL_REQUESTS_TASK } from "./sweep-pull-requests";
 import type { SWEEP_SESSIONS_TASK } from "./sweep-sessions";
@@ -19,7 +20,8 @@ type WorkerTaskId =
   | typeof SWEEP_WEBHOOK_DELIVERIES_TASK
   | typeof SWEEP_GENERATION_PARTS_TASK
   | typeof SWEEP_CONNECTIONS_TASK
-  | typeof RECONCILE_WEBHOOK_DELIVERIES_TASK;
+  | typeof RECONCILE_WEBHOOK_DELIVERIES_TASK
+  | typeof REQUEUE_STRANDED_HEADS_TASK;
 
 const MESSAGING_SYSTEM = "graphile_worker";
 

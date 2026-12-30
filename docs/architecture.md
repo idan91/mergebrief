@@ -35,7 +35,7 @@ Both kinds produce the same brief. A pasted pull request is not private to the r
 ## When a brief is generated
 
 1. **A push arrives.** The api checks the webhook's signature, records the pull request and queues one job. It answers GitHub at once and calls no model.
-2. **The job waits about 60 seconds** from the first push. A push inside that window swaps in the newer head without moving the start time, so a burst of pushes becomes one run. Marking a draft ready for review, and pasting a URL, wait 10 seconds instead. The operator can lengthen the wait for drafts that already have a brief (`drafts.debounceSeconds`, [configuration.md](./self-host/configuration.md#drafts-spend-operators-allowed)).
+2. **The job waits about 60 seconds** from the first push. A push inside that window swaps in the newer head without moving the start time, so a burst of pushes becomes one run. Opening a pull request that is not a draft and marking a draft ready for review wait 10 seconds instead. A Generate click and a pasted URL start at once. A pull request opened in a repository where two of the ten newest others got a second push 10 to 60 seconds after their first keeps the 60 seconds, so that push does not pay for a second run. So does one that meets its conditions while an excluded label could still hold it ([trigger-conditions.md](./repo-config/trigger-conditions.md#leave-some-pull-requests-out)), and one still waiting for a `ci` or `bots` condition. The operator can lengthen the wait for drafts that already have a brief (`drafts.debounceSeconds`, [configuration.md](./self-host/configuration.md#drafts-spend-operators-allowed)).
 3. **The worker checks whether it may run:**
    - The author must be on the repository's team, or a bot the repository trusts. Anyone else's pull request shows **Brief available on demand** until someone with push access starts it ([Who triggers a brief](./self-host/github-app.md#who-triggers-a-brief)).
    - Every **trigger condition** the instance and the repository set must pass, such as "ready for review" or "CI passed". If one does not, the push is **held**: nothing runs and nothing is spent, and it generates by itself once the conditions pass ([trigger-conditions.md](./repo-config/trigger-conditions.md)).
@@ -48,7 +48,7 @@ A push during a run stops that run as `superseded` and the newer head generates 
 
 - **Temporary failures retry by themselves.** A rate limit, a provider or GitHub outage, or a network error puts the job back on the queue with a growing delay.
 - **Failures a retry cannot fix stop at once** and mark the brief `failed` with a reason, such as GitHub refusing a diff that is too large.
-- **One push gets at most three tries** before it is marked failed. A worker that dies mid-run is detected when its two-minute lease lapses, and another try takes the push over.
+- **One push gets at most three tries** before it is marked failed. A worker that dies mid-run is detected when its two-minute lease lapses, and another try takes the push over. One that dies just before its run starts is noticed within about three minutes.
 - **A failed brief can be run again**, when a rerun can help, with Generate on the pull request's page in MergeBrief or `mergebrief generate <number>`, by someone with push access. The Entry comment and the page say what went wrong; [troubleshooting.md](./self-host/troubleshooting.md) lists each failure with its fix.
 
 ## The Entry comment

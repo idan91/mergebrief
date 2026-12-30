@@ -1,3 +1,4 @@
+import { constants } from "node:http2";
 import type { GenerateRequest } from "../contract/generator";
 import { redactSecrets } from "../harness/redact";
 import type { z } from "zod/v4";
@@ -11,6 +12,18 @@ export const SDK_LOG_LEVEL = "warn";
 /** What a refused key's message tells the operator when the key came from the env by name. */
 export const CHECK_KEY_VARIABLE_ADVICE =
   "check the configured apiKeyEnv variable's value";
+
+/** How a 429 names a spent limit rather than a rate: OpenAI's code, then Anthropic's. */
+export const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
+export const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
+
+/** Sends one provider request, through the caller's `runRequest` when it gave one. */
+export function sendRequest<Output>(
+  { runRequest }: Pick<GenerateRequest<z.ZodType>, "runRequest">,
+  send: () => Promise<Output>,
+): Promise<Output> {
+  return runRequest ? runRequest(send) : send();
+}
 
 export function redactProviderMessage(message: string): string {
   return redactSecrets(message).slice(0, PROVIDER_MESSAGE_MAX_CHARS);
@@ -95,4 +108,46 @@ export function isRefusedRedirect(error: unknown): boolean {
     current = current.cause;
   }
   return false;
+}
+
+const MS_PER_SECOND = 1000;
+/** The longest wait an SDK may sleep on a rate limit's word. */
+const RETRY_AFTER_MAX_MS = 60_000;
+
+/** The wait a refusal asks for, read as both SDKs read it: milliseconds, then seconds or a date. */
+function readRetryAfterMs(headers: Headers): number {
+  const askedMs = Number.parseFloat(headers.get("retry-after-ms") ?? "");
+  if (askedMs > 0) {
+    return askedMs;
+  }
+  const asked = headers.get("retry-after") ?? "";
+  const askedSeconds = Number.parseFloat(asked);
+  return Number.isNaN(askedSeconds)
+    ? Date.parse(asked) - Date.now()
+    : askedSeconds * MS_PER_SECOND;
+}
+
+/**
+ * Both SDKs sleep for whatever `retry-after` asks, an hour included, and an
+ * abort does not wake them. A 429 asking for more than `RETRY_AFTER_MAX_MS`
+ * is marked not to be retried, so the SDK throws it at once and the caller
+ * decides how long to wait. Any other status stays the SDK's to retry, since
+ * no caller waits one out.
+ */
+export function refuseLongRetryAfter(
+  fetch: typeof globalThis.fetch = globalThis.fetch,
+): typeof globalThis.fetch {
+  return async (input, init) => {
+    const response = await fetch(input, init);
+    const { status, statusText, headers } = response;
+    const isLongWait =
+      status === constants.HTTP_STATUS_TOO_MANY_REQUESTS &&
+      readRetryAfterMs(headers) > RETRY_AFTER_MAX_MS;
+    if (!isLongWait) {
+      return response;
+    }
+    const marked = new Headers(headers);
+    marked.set("x-should-retry", "false");
+    return new Response(response.body, { status, statusText, headers: marked });
+  };
 }
