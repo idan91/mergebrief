@@ -4,7 +4,12 @@ import type {
   OperatorTokenSource,
 } from "github";
 import type { LoadedInstancePolicy } from "generators/instance-policy";
-import type { AppDatabase, AuthSessionRow, KeyProvider } from "persistence";
+import type {
+  AppDatabase,
+  AuthSessionRow,
+  GrantRowId,
+  KeyProvider,
+} from "persistence";
 import type { ValueOf, AccessLevel } from "types";
 import type { AllowedAccessSource } from "../../../instance-settings/allowed-access";
 
@@ -41,6 +46,8 @@ export interface AuthRouteDeps {
   readonly operatorIds?: LoadedInstancePolicy["operatorIds"];
   /** Who besides Operators may use the instance, read before each use; omitted = nobody. */
   readonly allowedAccess?: AllowedAccessSource;
+  /** One instance per app; omitted = a request the grant's row lock turns away fails at once. */
+  readonly runningRenewals?: RunningRenewals;
 }
 
 // A cookie session and a Bearer token resolve into the SAME principal shape,
@@ -108,4 +115,15 @@ export interface RotationRejection {
 export interface RefreshedSession {
   readonly session: ViewerPrincipal;
   readonly accessToken: string;
+}
+
+/**
+ * The token renewals this process is running, by grant. Nothing but the end is
+ * shared: a request that waited reads the stored outcome for itself.
+ */
+export interface RunningRenewals {
+  /** Called while holding the grant's row lock; the returned function ends it. */
+  start(grantId: GrantRowId): () => void;
+  /** Whether a renewal of the grant was running and has ended, within a bound. */
+  waitForEnd(grantId: GrantRowId): Promise<boolean>;
 }

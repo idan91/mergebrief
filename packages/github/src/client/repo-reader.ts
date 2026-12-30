@@ -10,6 +10,7 @@ import {
 } from "../operations/pull-request";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { foldNotFoundToAbsent, getRepoFile } from "../operations/repo-file";
+import { fetchRepoFileTexts } from "../operations/repo-file-texts";
 import type { RepoReader, RepoReadRunner } from "./types";
 
 export function buildRepoReader(
@@ -66,6 +67,13 @@ export function buildRepoReader(
         { commits: [input.ref] },
       );
       return foldNotFoundToAbsent(result);
+    },
+    fetchRepoFileTexts(files) {
+      return run(
+        (octokit) => fetchRepoFileTexts(octokit, { ...repo, files }),
+        "fetch repo file texts",
+        { commits: files.map((file) => file.ref) },
+      );
     },
     fetchPullRequestConversation(prNumber) {
       return run(

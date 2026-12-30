@@ -863,7 +863,7 @@ export function buildRepoPolicyCaption(
     const followsLead = captions.length > 0;
     captions.push(
       followsLead
-        ? t("brief.riskBadge.deEmphasized", { context: "inline" })
+        ? t("brief.riskBadge.deEmphasized_inline")
         : t("brief.riskBadge.deEmphasized"),
     );
   }

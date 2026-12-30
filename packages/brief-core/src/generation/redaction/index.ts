@@ -1,8 +1,10 @@
 import { HIDDEN_CHARS } from "../../hidden-chars";
 import {
-  FIXED_TOKEN_END,
+  ANY_TOKEN_PREFIX,
+  CHAR_OUTSIDE_TOKENS,
   HUNK_HEADER_RANGES,
   INTERPOLATION,
+  JWT_SEGMENT_START,
   KEYED_BARE_VALUE,
   KEYED_QUOTED_VALUE,
   KEY_ARMOR_LINE,
@@ -23,8 +25,9 @@ import {
   PPK_PRIVATE_LINES,
   PUBLIC_END,
   PLACEHOLDER_WORD,
-  TOKEN_PATTERNS,
+  TOKEN_LINE_FORMATS,
   TOKEN_PREFIX,
+  TOKEN_RUN_PATTERNS,
   TRUNCATED_HEADER_TOKEN,
   TRUNCATED_KEYED_VALUE,
   TRUNCATED_TOKEN_KINDS,
@@ -38,12 +41,23 @@ import {
   type DiffSide,
   type InferredSpan,
   type KeyBlock,
+  type LineFormat,
+  type LineMatch,
   type SecretHit,
   type SecretKind,
   type SecretKindCounts,
   type SecretRedaction,
   type SecretSpan,
 } from "./types";
+import { createLineScan } from "./utils";
+
+const scanTokens = createLineScan(TOKEN_LINE_FORMATS);
+const scanUrlPasswords = createLineScan([URL_PASSWORD]);
+/** One pattern a scan: the cover check needs its spans in order of start. */
+const KEYED_SCANS = [
+  createLineScan([KEYED_QUOTED_VALUE], "i"),
+  createLineScan([KEYED_BARE_VALUE]),
+];
 
 const DIFF_LINE_SIDES: ReadonlyMap<string, readonly DiffSide[]> = new Map([
   ["+", [DiffSides.NEW]],
@@ -96,6 +110,13 @@ interface ScanRun {
   /** Spans the current inferred block added; a public END fence within reach drops them. */
   readonly inferred: InferredSpan[];
   hunkStart: number;
+}
+
+interface AssignedValue {
+  readonly key: string;
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
 }
 
 /** A line with its hidden chars removed, the raw offset of each kept unit, and where each removed run sat. */
@@ -241,6 +262,22 @@ function readKeyedKind(value: string, key: string): SecretKind {
   return namesSomething ? SecretKinds.KEYED_NAME : SecretKinds.KEYED_SECRET;
 }
 
+/** The value a match assigns, and what stands before its separator: a key, or a URL's scheme. */
+function readAssignedValue(
+  { match }: LineMatch<LineFormat>,
+  offset: number,
+): AssignedValue {
+  const {
+    lead = "",
+    required = "",
+    separator = "",
+    value = "",
+  } = match.groups ?? {};
+  const key = `${lead}${required}`;
+  const start = offset + match.index + key.length + separator.length;
+  return { key, value, start, end: start + value.length };
+}
+
 /** Whether one of `taken` holds the whole span, for spans asked in increasing order of start. */
 function createCoverCheck(
   taken: readonly SecretSpan[],
@@ -274,12 +311,10 @@ function findKeyedSpans(
 ): SecretSpan[] {
   const taken = mergeSpans(found);
   const spans: SecretSpan[] = [];
-  for (const pattern of [KEYED_QUOTED_VALUE, KEYED_BARE_VALUE]) {
+  for (const scanKeyed of KEYED_SCANS) {
     const isCovered = createCoverCheck(taken);
-    for (const match of text.matchAll(pattern)) {
-      const { head = "", key = "", value = "" } = match.groups ?? {};
-      const start = offset + match.index + head.length;
-      const end = start + value.length;
+    for (const assignment of scanKeyed(text)) {
+      const { key, value, start, end } = readAssignedValue(assignment, offset);
       const covered = isCovered(start, end);
       const literal = isKeyedLiteral(value, key);
       if (literal && !covered) {
@@ -309,28 +344,33 @@ function findTruncatedKeyedValue(
   return { start, end: start + value.length, kind: SecretKinds.KEYED_SECRET };
 }
 
-function findTokenSpans(text: string, offset: number): SecretSpan[] {
+function findFormatSpans(text: string, offset: number): SecretSpan[] {
   const spans: SecretSpan[] = [];
-  for (const { kind, pattern, accepts } of TOKEN_PATTERNS) {
-    for (const match of text.matchAll(pattern)) {
-      if (accepts === undefined || accepts(match[0])) {
-        const start = offset + match.index;
-        spans.push({ start, end: start + match[0].length, kind });
-      }
+  for (const { format, match } of scanTokens(text)) {
+    const { kind, accepts } = format;
+    if (accepts === undefined || accepts(match[0])) {
+      const start = offset + match.index;
+      spans.push({ start, end: start + match[0].length, kind });
     }
   }
+  return spans;
+}
 
-  for (const match of text.matchAll(URL_PASSWORD)) {
-    const [, head = "", password = ""] = match;
-    if (!isPlaceholderPassword(password)) {
-      const start = offset + match.index + head.length;
-      spans.push({
-        start,
-        end: start + password.length,
-        kind: SecretKinds.URL_PASSWORD,
-      });
+function findUrlPasswordSpans(text: string, offset: number): SecretSpan[] {
+  const spans: SecretSpan[] = [];
+  for (const url of scanUrlPasswords(text)) {
+    const { value, start, end } = readAssignedValue(url, offset);
+    if (!isPlaceholderPassword(value)) {
+      spans.push({ start, end, kind: SecretKinds.URL_PASSWORD });
     }
   }
+  return spans;
+}
+
+function findTokenSpans(text: string, offset: number): SecretSpan[] {
+  const formatSpans = findFormatSpans(text, offset);
+  const urlSpans = findUrlPasswordSpans(text, offset);
+  const spans = [...formatSpans, ...urlSpans];
   return [...spans, ...findKeyedSpans(text, offset, spans)];
 }
 
@@ -609,36 +649,101 @@ function stripHiddenLine(line: string): StrippedLine {
   return { text: kept.join(""), rawOffsets, cuts };
 }
 
-/**
- * The stripped line with a space where a removed hidden char sat right before
- * a token prefix or right after a token of fixed length: the char was the
- * boundary between the token and a word, and without it the token's own
- * boundary check fails.
- */
-function separateGluedTokens(stripped: StrippedLine): StrippedLine {
-  const glued = stripped.cuts.filter((cut) => {
+/** Where a removed hidden char sat right before a token prefix. */
+function findTokenStarts({ text, cuts }: StrippedLine): number[] {
+  return cuts.filter((cut) => {
     TOKEN_PREFIX.lastIndex = cut;
-    FIXED_TOKEN_END.lastIndex = cut;
-    const gluesTokenPrefix = cut > 0 && TOKEN_PREFIX.test(stripped.text);
-    return gluesTokenPrefix || FIXED_TOKEN_END.test(stripped.text);
+    return cut > 0 && TOKEN_PREFIX.test(text);
   });
-  if (glued.length === 0) {
-    return stripped;
+}
+
+/** The first of the token starts in each run of token chars; a later one can lie inside the token the first one opens. */
+function findOutermostStarts(line: StrippedLine): number[] {
+  return findTokenStarts(line).filter((start, index, starts) => {
+    const previous = starts[index - 1];
+    if (previous === undefined) {
+      return true;
+    }
+    const between = line.text.slice(previous, start);
+    return CHAR_OUTSIDE_TOKENS.test(between);
+  });
+}
+
+/** The token starts without the later segments of a JWT, whose `.` is a boundary already. */
+function findStartsOutsideJwt(line: StrippedLine): number[] {
+  return findTokenStarts(line).filter((start) => {
+    const opensSegment = line.text.startsWith(JWT_SEGMENT_START, start - 1);
+    return !opensSegment;
+  });
+}
+
+/** Where a removed hidden char sat between a whole token and the word after it. */
+function findTokenEnds({ text, cuts }: StrippedLine): number[] {
+  if (cuts.length === 0 || !ANY_TOKEN_PREFIX.test(text)) {
+    return [];
   }
 
+  const ends = new Set<number>();
+  for (const { whole, runOn } of TOKEN_RUN_PATTERNS) {
+    let next = 0;
+    for (const run of text.matchAll(runOn)) {
+      const runEnd = run.index + run[0].length;
+      while ((cuts[next] ?? Infinity) <= runEnd) {
+        next += 1;
+      }
+      const lastCut = cuts[next - 1] ?? 0;
+      const token = text.slice(run.index, lastCut);
+      const [match] = token.match(whole) ?? [];
+      if (match === token) {
+        ends.add(lastCut);
+      }
+    }
+  }
+  return [...ends].toSorted((left, right) => left - right);
+}
+
+/** The line with a space at each of `positions`, some of its cuts; the cuts move along. */
+function insertSpaces(
+  line: StrippedLine,
+  positions: readonly number[],
+): StrippedLine {
+  if (positions.length === 0) {
+    return line;
+  }
   const kept: string[] = [];
   const offsetRuns: (readonly number[])[] = [];
   let cursor = 0;
-  for (const cut of glued) {
-    kept.push(stripped.text.slice(cursor, cut), " ");
-    offsetRuns.push(stripped.rawOffsets.slice(cursor, cut), [
-      stripped.rawOffsets[cut] ?? 0,
+  for (const position of positions) {
+    kept.push(line.text.slice(cursor, position), " ");
+    offsetRuns.push(line.rawOffsets.slice(cursor, position), [
+      line.rawOffsets[position] ?? 0,
     ]);
-    cursor = cut;
+    cursor = position;
   }
-  kept.push(stripped.text.slice(cursor));
-  offsetRuns.push(stripped.rawOffsets.slice(cursor));
-  return { text: kept.join(""), rawOffsets: offsetRuns.flat(), cuts: [] };
+  kept.push(line.text.slice(cursor));
+  offsetRuns.push(line.rawOffsets.slice(cursor));
+
+  let inserted = 0;
+  const cuts = line.cuts.map((cut) => {
+    if (cut === positions[inserted]) {
+      inserted += 1;
+    }
+    return cut + inserted;
+  });
+  return { text: kept.join(""), rawOffsets: offsetRuns.flat(), cuts };
+}
+
+/**
+ * The stripped line with a space at each of `starts` and after each token a
+ * word follows: the removed char was the boundary there, and without one the
+ * token's own boundary check fails.
+ */
+function separateGluedTokens(
+  stripped: StrippedLine,
+  starts: readonly number[],
+): StrippedLine {
+  const started = insertSpaces(stripped, starts);
+  return insertSpaces(started, findTokenEnds(started));
 }
 
 function mapToRawLine(span: SecretSpan, stripped: StrippedLine): SecretSpan {
@@ -700,21 +805,40 @@ function keepText(text: string): string {
   return text;
 }
 
-function mapSpans(
-  spans: readonly SecretSpan[] | undefined,
-  stripped: StrippedLine | undefined,
-): SecretSpan[] {
-  if (stripped === undefined) {
-    return [];
-  }
-  return (spans ?? []).map((span) => mapToRawLine(span, stripped));
+/** The scan of one stripped form of every line, as spans of the raw lines. */
+function scanStripped(
+  lines: readonly StrippedLine[],
+  shape: LineShape,
+): SecretSpan[][] {
+  const texts = lines.map((line) => line.text);
+  const spans = scanLines(texts, shape);
+  return lines.map((line, index) =>
+    (spans[index] ?? []).map((span) => mapToRawLine(span, line)),
+  );
+}
+
+function scanPastHiddenChars(
+  lines: readonly string[],
+  shape: LineShape,
+): SecretSpan[][][] {
+  const stripped = lines.map(stripHiddenLine);
+  const separated = [
+    findTokenStarts,
+    findStartsOutsideJwt,
+    findOutermostStarts,
+  ].map((findStarts) =>
+    stripped.map((line) => separateGluedTokens(line, findStarts(line))),
+  );
+  return [stripped, ...separated].map((form) => scanStripped(form, shape));
 }
 
 /**
- * Three passes, merged per line: the raw text; the text with hidden chars
- * removed, so none can split a credential; and that text with a space where a
- * removed char glued a word onto either end of a token, for a token both glued
- * and split. Text outside a redacted run goes through `renderText`.
+ * The spans of several passes, merged per line: the raw text; the text with
+ * hidden chars removed, so none can split a credential; and that text with a
+ * space where a removed char glued a word onto either end of a token, for a
+ * token both glued and split. A prefix can also sit inside a token, so the
+ * last pass runs once for each way to pick the starts. Text outside a redacted
+ * run goes through `renderText`.
  */
 function redactLines(
   text: string,
@@ -722,25 +846,17 @@ function redactLines(
   renderText: (text: string) => string,
 ): SecretRedaction {
   const lines = text.split("\n");
-  const stripped = lines.map(stripHiddenLine);
-  const separated = stripped.map(separateGluedTokens);
-  const rawSpans = scanLines(lines, shape);
-  const strippedSpans = scanLines(
-    stripped.map((line) => line.text),
-    shape,
-  );
-  const separatedSpans = scanLines(
-    separated.map((line) => line.text),
-    shape,
-  );
+  const passes = [scanLines(lines, shape)];
+  const holdsHiddenChars = text.search(HIDDEN_CHARS) !== -1;
+  if (holdsHiddenChars) {
+    const pastHiddenChars = scanPastHiddenChars(lines, shape);
+    passes.push(...pastHiddenChars);
+  }
 
   const hits: SecretHit[] = [];
   const rendered = lines.map((line, index) => {
-    const spans = mergeSpans([
-      ...(rawSpans[index] ?? []),
-      ...mapSpans(strippedSpans[index], stripped[index]),
-      ...mapSpans(separatedSpans[index], separated[index]),
-    ]);
+    const lineSpans = passes.flatMap((pass) => pass[index] ?? []);
+    const spans = mergeSpans(lineSpans);
     for (const { kind } of spans) {
       hits.push({ kind, line: index });
     }

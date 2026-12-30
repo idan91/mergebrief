@@ -28,9 +28,12 @@ export function useExplanationPanelFacade({
   });
 
   const outdated = view?.state === ExplanationViewStates.HISTORICAL;
-  const saved = useQuery(buildSavedExplanationQueryOptions(scope, outdated));
-  const readable = outdated && !lostAccess(saved.error);
-  const older = readable ? (saved.data ?? undefined) : undefined;
+  const delivered = outdated ? view.outdatedResult : undefined;
+  // An API one release behind says only that there is one.
+  const missing = outdated && !delivered;
+  const saved = useQuery(buildSavedExplanationQueryOptions(scope, missing));
+  const readable = missing && !lostAccess(saved.error);
+  const older = readable ? (saved.data ?? undefined) : delivered;
   const result = view?.result ?? older;
 
   const off = isTurnedOff(view);

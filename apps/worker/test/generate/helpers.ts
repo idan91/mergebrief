@@ -1221,6 +1221,8 @@ export interface TriggerOptions {
   /** A push carries this; a trigger without it can't move the PR to a head it left. */
   readonly githubUpdatedAt?: Date;
   readonly prNumber?: number;
+  readonly debounceSeconds?: number;
+  readonly openingDebounceSeconds?: number;
 }
 
 /** Enqueue via the REAL ingest boundary and return {pr row, job payload}. */

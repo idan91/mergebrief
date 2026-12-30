@@ -1,4 +1,4 @@
-import { JobKeyModes, JobPriorities } from "persistence";
+import { JobKeyModes, JobPriorities, type JobPriority } from "persistence";
 
 /**
  * A process that slept wakes with every missed run due at once, and graphile
@@ -8,11 +8,12 @@ import { JobKeyModes, JobPriorities } from "persistence";
 export function buildScheduledJobCrontab(
   schedule: string,
   task: string,
+  priority: JobPriority = JobPriorities.SCHEDULED,
 ): string {
   const options = new URLSearchParams({
     jobKey: task,
     jobKeyMode: JobKeyModes.REPLACE,
-    priority: String(JobPriorities.SCHEDULED),
+    priority: String(priority),
   });
   return `${schedule} ${task} ?${options.toString()}`;
 }

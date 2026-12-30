@@ -116,6 +116,20 @@ function openStore(ctx: TenantContext | OwnerContext): GenerationPartStore {
   return createGenerationPartStore(shared.handle, ctx);
 }
 
+async function openSpan(): Promise<GenerationSpan> {
+  const pr = await openPullRequest(CTX_A);
+  return { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
+}
+
+function makeGroupingBody() {
+  return {
+    kind: GenerationPartKinds.GROUPING,
+    grouping: GROUPING,
+    gitAttributesDigest: GIT_ATTRIBUTES_DIGEST,
+    anchorPlanDigest: GIT_ATTRIBUTES_DIGEST,
+  };
+}
+
 describe("createGenerationPartStore.write", () => {
   it("stores a part and lists it back with its chunks parsed", async () => {
     const pr = await openPullRequest(CTX_A);
@@ -362,20 +376,6 @@ describe("createGenerationPartStore.listForSpan", () => {
 });
 
 describe("a part's run model", () => {
-  async function openSpan(): Promise<GenerationSpan> {
-    const pr = await openPullRequest(CTX_A);
-    return { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
-  }
-
-  function makeGroupingBody() {
-    return {
-      kind: GenerationPartKinds.GROUPING,
-      grouping: GROUPING,
-      gitAttributesDigest: GIT_ATTRIBUTES_DIGEST,
-      anchorPlanDigest: GIT_ATTRIBUTES_DIGEST,
-    };
-  }
-
   it("is stored with the part and listed back", async () => {
     const span = await openSpan();
     const store = openStore(CTX_A);
@@ -479,6 +479,49 @@ describe("a part's run model", () => {
     });
 
     expect(await openStore(CTX_B).readRunModel(span)).toBeUndefined();
+  });
+});
+
+describe("createGenerationPartStore.readGrouping", () => {
+  it("reads a head's grouping without knowing its base", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    const part = { ...span, body: makeGroupingBody(), runModel: RUN_MODEL };
+    await store.write({ ...part, partKey: "grouping" });
+    await store.write({
+      ...part,
+      partKey: "detail:1",
+      body: makeDetailBody([]),
+    });
+
+    expect((await store.readGrouping(span))?.changeGroups).toEqual(
+      GROUPING.changeGroups,
+    );
+  });
+
+  it("is absent when each of two bases holds one", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    const part = { ...span, body: makeGroupingBody(), runModel: RUN_MODEL };
+    await store.write({ ...part, partKey: "grouping" });
+    await store.write({ ...part, baseSha: OTHER_HEAD, partKey: "grouping" });
+
+    expect(await store.readGrouping(span)).toBeUndefined();
+  });
+
+  it("is absent for another head and outside the scope that wrote it", async () => {
+    const span = await openSpan();
+    const store = openStore(CTX_A);
+    await store.write({
+      ...span,
+      partKey: "grouping",
+      body: makeGroupingBody(),
+      runModel: RUN_MODEL,
+    });
+
+    const otherHead = { ...span, headSha: OTHER_HEAD };
+    expect(await store.readGrouping(otherHead)).toBeUndefined();
+    expect(await openStore(CTX_B).readGrouping(span)).toBeUndefined();
   });
 });
 

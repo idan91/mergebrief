@@ -16,10 +16,15 @@ import {
 import { deriveGenerationWait } from "@web/utils/generation-wait";
 import { GenerationWaits } from "@web/utils/generation-wait/types";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { IN_FLIGHT_POLL_MS, LIVE_POLL_MS } from "../consts";
+import {
+  IN_FLIGHT_POLL_MS,
+  LIVE_POLL_MS,
+  RUNNING_BRIEF_POLL_MS,
+} from "../consts";
 import type { DbTimelineSelection } from "./dbTimeline";
 import { readSupersededStop } from "./pr-state";
 import { isOwnDraft } from "./ownDraft";
+import { resolvePollMs, type PollRead } from "./poll-backoff";
 import type { HeldCondition } from "@web/utils/unmet-conditions/types";
 import type { GenerationSummary, PrSummary } from "../types";
 
@@ -284,10 +289,36 @@ export function shouldPollMeta(meta: PrSummary): boolean {
   return lastReviewPending;
 }
 
-/** In-flight work re-reads fast; a settled page still picks up the row's state, draft and new commits. */
-export function resolveMetaPollMs(meta: PrSummary): number {
-  const pollMs = shouldPollMeta(meta) ? IN_FLIGHT_POLL_MS : LIVE_POLL_MS;
-  return pollMs;
+/** The worker stores a Brief only while its run is `running`: a queued head cannot finish. */
+function isHeadBriefRunning(meta: PrSummary): boolean {
+  const { generation } = meta;
+  const inFlight =
+    deriveGenerationWait(generation) === GenerationWaits.IN_FLIGHT;
+  const running = inFlight && generation?.status === GenerationStatuses.RUNNING;
+  return running && !hasStoredHeadBrief(meta);
+}
+
+/**
+ * In-flight work re-reads fast; a settled page still picks up the row's state,
+ * draft and new commits. A failed read drops the one-second cadence, and an
+ * outage backs off as it does from the four-second one: the backoff grows from
+ * the last success, so that success counts as the difference older.
+ */
+export function resolveMetaPollMs(
+  meta: PrSummary,
+  read: PollRead,
+): number | false {
+  const healthyMs = shouldPollMeta(meta) ? IN_FLIGHT_POLL_MS : LIVE_POLL_MS;
+  if (!isHeadBriefRunning(meta)) {
+    return resolvePollMs(read, healthyMs);
+  }
+  if (read.error === null) {
+    return RUNNING_BRIEF_POLL_MS;
+  }
+
+  const cadenceGapMs = IN_FLIGHT_POLL_MS - RUNNING_BRIEF_POLL_MS;
+  const dataUpdatedAt = read.dataUpdatedAt - cadenceGapMs;
+  return resolvePollMs({ ...read, dataUpdatedAt }, healthyMs);
 }
 
 /**

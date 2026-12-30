@@ -16,11 +16,10 @@ import type {
   GenerateOutcome,
 } from "./types";
 
-// A paste is deliberate human intent, so it takes the App door's short
-// intent window (ready_for_review), not its 60s push-storm window. A re-paste
-// of a head that is already running is dropped by ingest; a re-paste of the
-// same pending head only refreshes the payload.
-const PASTE_DEBOUNCE_SECONDS = 10;
+// A paste is deliberate human intent, so its job waits for nothing. Ingest
+// drops a re-paste of a running head, a run the claim refuses calls no model,
+// and one that follows a finished brief finds it stored.
+const PASTE_DEBOUNCE_SECONDS = 0;
 
 /**
  * The viewer's read is the access check. The operator answers only a denied

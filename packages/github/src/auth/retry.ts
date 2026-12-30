@@ -19,7 +19,15 @@ export interface RetryOptions {
   doNotRetry: number[];
 }
 
-/** The `retry` options block passed at client construction. */
-export function retryOptions(): RetryOptions {
-  return { doNotRetry: [...DO_NOT_RETRY_STATUSES] };
+/**
+ * The `retry` options block passed at client construction. A client that caps
+ * its rate-limit wait leaves a 429 to the throttling plugin, which holds the
+ * cap; the retry plugin would ask again before the cap is read.
+ */
+export function retryOptions(maxRetryAfterSeconds?: number): RetryOptions {
+  const doNotRetry: number[] = [...DO_NOT_RETRY_STATUSES];
+  if (maxRetryAfterSeconds !== undefined) {
+    doNotRetry.push(HttpStatuses.TOO_MANY_REQUESTS);
+  }
+  return { doNotRetry };
 }

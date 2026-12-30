@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FailureBlock } from "@web/components/FailureBlock";
@@ -17,18 +17,28 @@ export interface FailedInboxProps {
 /**
  * The list's failure in the personal line's slot: which side did not
  * answer, and Try again. A retry that fails again is announced anew and
- * keeps focus on the button; one that succeeds hands focus to the main
- * landmark, since the block that held it is gone.
+ * keeps focus on the button. When the list takes the block's place, focus
+ * that was inside it goes to the main landmark.
  */
 export function FailedInbox({ code, onRetry }: FailedInboxProps) {
   const { t } = useTranslation();
   const announcer = useAnnouncer();
   const [pending, setPending] = useState(false);
+  const blockRef = useRef<HTMLDivElement>(null);
   const side = readFailureSide(code);
   const detail =
     side === FailureSides.GITHUB
       ? t("home.failed.github")
       : t("home.failed.server");
+
+  useLayoutEffect(() => {
+    const block = blockRef.current;
+    return () => {
+      if (block?.contains(document.activeElement)) {
+        focusMainContent();
+      }
+    };
+  }, []);
 
   async function retry(): Promise<void> {
     setPending(true);
@@ -40,24 +50,24 @@ export function FailedInbox({ code, onRetry }: FailedInboxProps) {
     } finally {
       setPending(false);
     }
-    if (arrived) {
-      focusMainContent();
-      return;
+    if (!arrived) {
+      announcer.announce(detail);
     }
-    announcer.announce(detail);
   }
 
   return (
     <>
-      <FailureBlock
-        detail={detail}
-        heading={<h1>{t("home.failed.heading")}</h1>}
-        pending={pending}
-        retryLabel={t("home.failed.retry")}
-        onRetry={() => {
-          void retry();
-        }}
-      />
+      <div ref={blockRef}>
+        <FailureBlock
+          detail={detail}
+          heading={<h1>{t("home.failed.heading")}</h1>}
+          pending={pending}
+          retryLabel={t("home.failed.retry")}
+          onRetry={() => {
+            void retry();
+          }}
+        />
+      </div>
       <p
         aria-atomic="true"
         aria-live="polite"

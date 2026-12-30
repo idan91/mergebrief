@@ -8,6 +8,7 @@ export const NotionTransports = {
 export { type NotionHttpTransportOptions } from "./http";
 export {
   type NotionBlock,
+  type NotionBlockPage,
   type NotionDataSource,
   type NotionPage,
   type NotionSession,
