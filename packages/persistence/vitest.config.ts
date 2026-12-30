@@ -4,11 +4,13 @@ import {
   coverageExclude,
   coverageReporter,
   testIsolation,
+  testWorkers,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
+    ...testWorkers,
     // Warms the migrated-PGlite snapshot before the workers fork; see the file.
     globalSetup: ["./test/global-setup.ts"],
     coverage: {

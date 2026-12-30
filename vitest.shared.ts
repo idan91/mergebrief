@@ -1,3 +1,5 @@
+import { availableParallelism } from "node:os";
+
 /** Terminal summary only: the floor gate reads the numbers off stdout. Browse
  * the annotated report with `pnpm -C <pkg> test --coverage.reporter=html`. */
 export const coverageReporter = ["text"];
@@ -23,3 +25,21 @@ export const testIsolation = {
   unstubGlobals: true,
   unstubEnvs: true,
 };
+
+const MAX_TEST_WORKERS = 6;
+
+interface TestWorkerOptions {
+  readonly maxWorkers?: number;
+}
+
+/** Past six workers a suite gains memory, not speed. Vitest starts one worker
+ * per core less one, or per two cores in watch mode, and a config cannot see
+ * which. So the cap is set only where it raises neither. */
+export function capTestWorkers(coreCount: number): TestWorkerOptions {
+  const watchModeDefault = Math.floor(coreCount / 2);
+  return watchModeDefault >= MAX_TEST_WORKERS
+    ? { maxWorkers: MAX_TEST_WORKERS }
+    : {};
+}
+
+export const testWorkers = capTestWorkers(availableParallelism());
