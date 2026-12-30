@@ -46,6 +46,9 @@ export interface InboxReadSources {
   readonly reposByInstallation: ReadonlyMap<InstallationId, readonly RepoId[]>;
 }
 
+/** Reads the rows on the page the reader asked for, as stored. */
+export type InboxListedRowsReader = () => Promise<readonly PullRequestRow[]>;
+
 /** One row, as the request loaded it, and where to ask GitHub about it. */
 export interface PullRequestReadTarget {
   readonly scope: ScopeContext;

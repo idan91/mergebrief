@@ -1,4 +1,5 @@
 import type { PrLevelCommentView } from "contract";
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { Markdown } from "@web/components/Markdown";
 import { RowButton } from "@web/components/RowButton";
@@ -18,7 +19,7 @@ export interface PrCommentRowProps {
  * A PR-level (non-thread) comment row, same disclosure pattern as the thread
  * rows, with the comment body as its detail.
  */
-export function PrCommentRow({
+export const PrCommentRow = memo(function PrCommentRow({
   comment,
   expanded,
   toggle,
@@ -60,4 +61,4 @@ export function PrCommentRow({
       ) : null}
     </li>
   );
-}
+});

@@ -12,14 +12,18 @@ interface SeenCall {
   readonly redirect: string | undefined;
 }
 
-function stubAnswer(status: number, body: unknown) {
+function stubAnswer(
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
   const calls: SeenCall[] = [];
   const fetch = async (
     url: string,
     init: { headers: Record<string, string>; redirect?: "error" },
   ): Promise<Response> => {
     calls.push({ url, headers: init.headers, redirect: init.redirect });
-    return new Response(JSON.stringify(body), { status });
+    return new Response(JSON.stringify(body), { status, headers });
   };
   return { fetch, calls };
 }
@@ -67,5 +71,32 @@ describe("readBotUser", () => {
       ok: false,
       error: { reason: TicketUnreadReasons.TIMEOUT },
     });
+  });
+});
+
+describe("the wait a rate limit names", () => {
+  const RESTRICTED = {
+    code: "rate_limited",
+    additional_data: { rate_limit_reason: "public_api_request_blocked" },
+  };
+
+  it.each([
+    ["429 with whole seconds", 429, "7", {}, 7_000],
+    ["529 with whole seconds", 529, "2", {}, 2_000],
+    ["429 with no header", 429, undefined, {}, undefined],
+    ["429 with zero seconds", 429, "0", {}, undefined],
+    ["429 with a date", 429, "Fri, 01 Jan 2027 00:00:00 GMT", {}, undefined],
+    ["429 for a restricted integration", 429, "7", RESTRICTED, undefined],
+    ["503, whatever it names", 503, "7", {}, undefined],
+  ])("is read from a %s", async (_case, status, header, body, expected) => {
+    const headers: Record<string, string> =
+      header === undefined ? {} : { "retry-after": header };
+    const { fetch } = stubAnswer(status, body, headers);
+    const transport = NotionTransports.HTTP.create({ fetch });
+    const { signal } = new AbortController();
+
+    const answer = await transport.getPage({ token: TOKEN, signal }, "p");
+
+    expect(answer.ok || answer.error.retryAfterMs).toBe(expected);
   });
 });

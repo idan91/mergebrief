@@ -6,6 +6,7 @@ import {
   coverageReporter,
   moduleCache,
   testIsolation,
+  testWorkers,
 } from "../../vitest.shared";
 
 /** Command tests boot the API as its own process; under `pnpm -r test`
@@ -20,6 +21,7 @@ export default defineConfig({
   define: { __CLI_VERSION__: JSON.stringify(pkg.version) },
   test: {
     ...testIsolation,
+    ...testWorkers,
     experimental: moduleCache,
     // Warms the migrated-PGlite snapshot before the workers fork; see the file.
     globalSetup: ["./test/global-setup.ts"],

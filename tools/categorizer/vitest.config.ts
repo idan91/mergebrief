@@ -5,11 +5,13 @@ import {
   coverageReporter,
   moduleCache,
   testIsolation,
+  testWorkers,
 } from "../../vitest.shared";
 
 export default defineConfig({
   test: {
     ...testIsolation,
+    ...testWorkers,
     experimental: moduleCache,
     coverage: {
       // `eval/cases/` and `eval/pair-cases/` are fixtures, not code, and would

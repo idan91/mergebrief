@@ -36,6 +36,7 @@ import {
   hashSha256Hex,
   getRequestUrl,
   SAME_ORIGIN_HEADERS,
+  makeExpiryYearFromNow,
 } from "./fixtures";
 import {
   BAD_REFRESH_TOKEN_BODY,
@@ -1234,7 +1235,7 @@ describe("reviewer auth routes", () => {
       },
     });
     const { cookieHash: hash } = await seedSignIn(harness.handle, kp, {
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: makeExpiryYearFromNow(),
     });
     const stale = await createSessionAuth(harness.handle).findSession(hash);
     if (stale === undefined) {
@@ -1355,7 +1356,7 @@ describe("reviewer auth routes", () => {
       refreshToken: REFRESH_TOKEN,
       keyProvider: kp,
       keyRef: KEY_REF,
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
+      refreshExpiresAt: makeExpiryYearFromNow(),
     });
     const bearerHash = hashSha256Hex(randomBytes(32).toString("base64url"));
     const minted = await createTokenAuth(harness.handle).mintToken({

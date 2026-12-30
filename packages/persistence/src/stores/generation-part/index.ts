@@ -30,11 +30,15 @@ import {
   GenerationPartKeySchema,
   type GenerationPartBody,
 } from "./schemas";
-import type {
-  GenerationPartRow,
-  GenerationPartStore,
-  GenerationSpan,
+import {
+  GenerationPartKinds,
+  type GenerationPartRow,
+  type GenerationPartStore,
+  type GenerationSpan,
 } from "./types";
+
+/** Enough to tell a second base's grouping from none. */
+const GROUPING_ROW_LIMIT = 2;
 
 /** A span no part was written to for this long is past any retry or re-trigger worth resuming. */
 const GENERATION_PART_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -170,6 +174,33 @@ export function createGenerationPartStore(
         .limit(1);
       const row = rows[0];
       return row === undefined ? undefined : shapeRunModel(row);
+    },
+
+    async readGrouping(head) {
+      const rows = await db
+        .select({ body: generationPart.body })
+        .from(generationPart)
+        .where(
+          and(
+            scope.matchesChild(
+              generationPart.installationId,
+              generationPart.pullRequestId,
+            ),
+            eq(generationPart.pullRequestId, head.pullRequestId),
+            eq(generationPart.headSha, head.headSha),
+            eq(generationPart.partKey, GROUPING_PART_KEY),
+          ),
+        )
+        .limit(GROUPING_ROW_LIMIT);
+      const [row, otherBase] = rows;
+      if (row === undefined || otherBase !== undefined) {
+        return undefined;
+      }
+
+      const body = parseStoredBody(row.body);
+      return body.kind === GenerationPartKinds.GROUPING
+        ? body.grouping
+        : undefined;
     },
 
     async deleteForSpan(span) {

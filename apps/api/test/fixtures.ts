@@ -205,3 +205,10 @@ export function makeDraftCommentRow(
     ...patch,
   } as ReviewDraftCommentRow;
 }
+
+const MS_PER_YEAR = 365 * 24 * 60 * 60 * 1000;
+
+/** An expiry a year from now, so no test run ever outlives a seeded sign-in. */
+export function makeExpiryYearFromNow(): Date {
+  return new Date(Date.now() + MS_PER_YEAR);
+}
