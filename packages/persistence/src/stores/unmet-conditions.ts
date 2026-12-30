@@ -9,7 +9,9 @@ import {
   TriggerConditionKinds,
   TriggerConditionSetters,
   UnmetConditionKinds,
+  type ReviewBot,
   type UnmetBaseBranches,
+  type UnmetCi,
   type UnmetCondition,
   type UnmetConditionKind,
   type UnmetExcludedBaseBranch,
@@ -273,6 +275,67 @@ export function isHeldOnStatusChecks(stored: string | null): boolean {
     }
     return condition.conditions.some(isStatusCheckKind);
   });
+}
+
+/** What recent deliveries reported on one head: a hint, never proof. */
+export interface ReportedChecks {
+  /** Check runs and statuses whose latest delivery passed, by name. */
+  readonly passed: ReadonlySet<string>;
+  readonly finishedBots: ReadonlySet<ReviewBot>;
+}
+
+/** A full list may have been cut when it was stored, so no report covers it. */
+function areChecksReported(ci: UnmetCi, reported: ReportedChecks): boolean {
+  const lists = [ci.failed, ci.running, ci.missing];
+  const isWhole = lists.every((names) => names.length < MAX_STORED_NAMES);
+  const allPassed = lists.flat().every((name) => reported.passed.has(name));
+  const covered = !ci.permissionMissing && isWhole && allPassed;
+  return covered;
+}
+
+function isReportedMet(
+  condition: UnmetPlainCondition,
+  reported: ReportedChecks,
+): boolean {
+  switch (condition.kind) {
+    case TriggerConditionKinds.CI: {
+      return areChecksReported(condition, reported);
+    }
+    case TriggerConditionKinds.BOTS: {
+      const isReviewOnly = condition.verdict === BotVerdicts.APPROVED;
+      const finished = reported.finishedBots.has(condition.bot);
+      return finished && !isReviewOnly;
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+/**
+ * Whether the reports cover everything a held head still waits on, so its next
+ * check should release it. A document read only in part, an item no report
+ * moves and an `approved` verdict, which only a review gives, are never
+ * covered.
+ */
+export function isHoldReportedMet(
+  stored: string | null,
+  reported: ReportedChecks,
+): boolean {
+  const parsed = parseUnmetConditions(stored);
+  if (parsed === undefined || parsed.partial) {
+    return false;
+  }
+  const { conditions } = parsed;
+  const allMet = conditions.every((condition) => {
+    if (condition.kind !== UnmetConditionKinds.ANY) {
+      return isReportedMet(condition, reported);
+    }
+    return condition.conditions.some((member) =>
+      isReportedMet(member, reported),
+    );
+  });
+  return conditions.length > 0 && allMet;
 }
 
 /**
