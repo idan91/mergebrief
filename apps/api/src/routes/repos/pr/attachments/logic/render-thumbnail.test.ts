@@ -1,15 +1,20 @@
+import { setTimeout as wait } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { AttachmentThumbnails } from "contract";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeNeverAbortingSignal } from "../../../../../../test/signals";
 import {
   MAX_WAITING_RESIZES,
+  PREVIEW_TURN_LIMITS,
   RESIZE_TURN_WAIT_MS,
   THUMBNAIL_SOURCE_MAX_BYTES,
 } from "../consts";
 import { createResizeTurns } from "./resize-turns";
 import { sniffImageMediaType } from "./sniff-image";
 import { createStreamPermits } from "./stream-permits";
-import { renderThumbnail } from "./render-thumbnail";
+import { renderThumbnail, type ThumbnailRender } from "./render-thumbnail";
 import type { AttachmentBytes, MediaStreamBudget } from "../types";
 
 const MIB = 1024 * 1024;
@@ -24,7 +29,12 @@ function makeBudget(maxFileBytes = MEDIA_MAX_BYTES): MediaStreamBudget {
   return {
     maxFileBytes,
     permits: createStreamPermits(1),
-    resizeTurns: createResizeTurns(1, RESIZE_TURN_WAIT_MS, MAX_WAITING_RESIZES),
+    resizeTurns: createResizeTurns(
+      1,
+      RESIZE_TURN_WAIT_MS,
+      MAX_WAITING_RESIZES,
+      PREVIEW_TURN_LIMITS,
+    ),
   };
 }
 
@@ -64,6 +74,35 @@ async function makePng(width = 800, height = 400): Promise<Uint8Array> {
     .toBuffer();
 }
 
+/** The body alone, as the attachment reads hand it on: nothing keeps its Response. */
+async function fetchBody(png: Uint8Array): Promise<ReadableStream<Uint8Array>> {
+  const encoded = Buffer.from(png).toString("base64");
+  const response = await fetch(`data:image/png;base64,${encoded}`);
+  if (response.body === null) {
+    throw new Error("the fetched image has no body");
+  }
+  return response.body;
+}
+
+function makeStripRender(): ThumbnailRender {
+  return {
+    form: AttachmentThumbnails.STRIP,
+    signal: makeNeverAbortingSignal(),
+  };
+}
+
+async function collectGarbage(): Promise<void> {
+  setFlagsFromString("--expose-gc");
+  const collect: unknown = runInNewContext("gc");
+  if (typeof collect !== "function") {
+    throw new Error("this runtime cannot force a collection");
+  }
+  // The first turn lets the fetch's own references go, the second runs the cleanup.
+  await wait(20);
+  collect();
+  await wait(20);
+}
+
 describe("renderThumbnail", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -76,7 +115,7 @@ describe("renderThumbnail", () => {
     const rendered = await renderThumbnail(
       budget,
       makeOriginal(body),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
 
     expect(rendered.ok && sniffImageMediaType(rendered.value)).toBe(
@@ -93,7 +132,7 @@ describe("renderThumbnail", () => {
       const rendered = await renderThumbnail(
         makeBudget(),
         makeOriginal(tracked.body, contentType),
-        makeNeverAbortingSignal(),
+        makeStripRender(),
       );
 
       expect(rendered).toEqual({ ok: false, error: { kind: "not-a-raster" } });
@@ -108,7 +147,7 @@ describe("renderThumbnail", () => {
     const rendered = await renderThumbnail(
       makeBudget(),
       makeOriginal(tracked.body, "image/png", total),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
 
     expect(rendered).toEqual({ ok: false, error: { kind: "too-large" } });
@@ -122,7 +161,7 @@ describe("renderThumbnail", () => {
     const rendered = await renderThumbnail(
       makeBudget(png.byteLength - 1),
       makeOriginal(tracked.body),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
 
     expect(rendered).toEqual({ ok: false, error: { kind: "too-large" } });
@@ -135,7 +174,7 @@ describe("renderThumbnail", () => {
     const rendered = await renderThumbnail(
       makeBudget(png.byteLength - 1),
       makeOriginal(tracked.body, "image/png"),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
 
     expect(rendered).toEqual({ ok: false, error: { kind: "too-large" } });
@@ -153,13 +192,52 @@ describe("renderThumbnail", () => {
     const rendered = renderThumbnail(
       budget,
       makeOriginal(tracked.body),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
     await vi.advanceTimersByTimeAsync(RESIZE_TURN_WAIT_MS);
 
     expect(await rendered).toEqual({ ok: false, error: { kind: "busy" } });
     expect(tracked.isCancelled()).toBe(true);
     held?.release();
+  });
+
+  it("leaves a busy preview's original whole for the caller to answer", async () => {
+    vi.useFakeTimers();
+    const budget = makeBudget();
+    const held = await budget.resizeTurns.waitForTurn(
+      makeNeverAbortingSignal(),
+    );
+    const bytes = new Uint8Array([1, 2, 3]);
+    const { body } = trackBody(bytes);
+
+    const rendered = renderThumbnail(budget, makeOriginal(body), {
+      form: AttachmentThumbnails.INLINE,
+      signal: makeNeverAbortingSignal(),
+    });
+    await vi.advanceTimersByTimeAsync(PREVIEW_TURN_LIMITS.maxWaitMs);
+
+    expect(await rendered).toEqual({ ok: false, error: { kind: "busy" } });
+    const served = await new Response(body).arrayBuffer();
+    expect(new Uint8Array(served)).toEqual(bytes);
+    held?.release();
+  });
+
+  it("reads an original whose response was collected while it waited", async () => {
+    const budget = makeBudget();
+    const held = await budget.resizeTurns.waitForTurn(
+      makeNeverAbortingSignal(),
+    );
+    const body = await fetchBody(await makePng());
+
+    const rendered = renderThumbnail(
+      budget,
+      makeOriginal(body),
+      makeStripRender(),
+    );
+    await collectGarbage();
+    held?.release();
+
+    expect(await rendered).toMatchObject({ ok: true });
   });
 
   it("fails an original that is no image and frees its turn", async () => {
@@ -169,7 +247,7 @@ describe("renderThumbnail", () => {
     const rendered = await renderThumbnail(
       budget,
       makeOriginal(body),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
 
     expect(rendered).toEqual({ ok: false, error: { kind: "not-a-raster" } });
@@ -187,7 +265,7 @@ describe("renderThumbnail", () => {
     const rendered = await renderThumbnail(
       budget,
       makeOriginal(body),
-      makeNeverAbortingSignal(),
+      makeStripRender(),
     );
 
     expect(rendered).toEqual({ ok: false, error: { kind: "unreadable" } });

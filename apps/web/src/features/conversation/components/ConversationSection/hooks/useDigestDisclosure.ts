@@ -76,14 +76,18 @@ export function useDigestDisclosure(
     [],
   );
 
+  const toggleThread = useCallback((threadId: number) => {
+    setChoices((current) => {
+      const expand = current.get(threadId) !== true;
+      return new Map(current).set(threadId, expand);
+    });
+  }, []);
+
   return {
     expandedThreads,
     expandedGroups,
     shownAllGroups,
-    toggleThread: (threadId) => {
-      const expand = !expandedThreads.has(threadId);
-      setChoices((current) => new Map(current).set(threadId, expand));
-    },
+    toggleThread,
     toggleGroup: (key) =>
       setExpandedGroups((current) => toggleSet(current, key)),
     showAll: (groupId) =>

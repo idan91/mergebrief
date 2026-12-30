@@ -23,11 +23,13 @@ import { appI18n } from "../i18n/I18nProvider";
 import { buildSignInHref } from "@web/data/sign-in";
 import { useBriefAddress } from "@web/features/brief";
 import {
+  isBriefPath,
   prefetchSupportingReads,
   prefetchSpanDiff,
   readDiffPreloadPath,
   resolveDbTimeline,
   selectBriefRouteState,
+  setWantedPull,
   type BriefRouteState,
   type RevisionRequest,
   type Span,
@@ -206,6 +208,14 @@ function prefetchWaitDiff(
 export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
   validateSearch: parsePrSearch,
   loaderDeps: ({ search }) => readRevisionRequest(search),
+  // A second hover runs the loader again, which restarts a diff that a hover
+  // elsewhere ended; every other read it makes is still cached.
+  preloadStaleTime: 0,
+  beforeLoad: ({ params, preload }) => {
+    const { repoId } = params;
+    const prNumber = Number(params.prNumber);
+    setWantedPull({ repoId, prNumber }, preload);
+  },
   loader: async ({ context, params, deps, location, preload }) => {
     const repoId = assertRepoId(params.repoId);
     const prNumber = parsePrNumber(params.prNumber);
@@ -383,9 +393,6 @@ function PrBriefErrorRoute({ error }: ErrorComponentProps) {
   return <PrBriefError error={error} returnTo={returnTo} />;
 }
 
-/** Exactly a PR-brief page, never any other repos surface. */
-const PR_BRIEF_PATH_PATTERN = /^\/repos\/[^/]+\/pulls\/[^/]+$/;
-
 function PrBriefRoute() {
   // Route-level so BriefView itself stays renderable without a router.
   useUnsavedComposerBlocker();
@@ -396,8 +403,7 @@ function PrBriefRoute() {
   // Leaving the page must not dim the brief.
   const revisionPending = useRouterState({
     select: (state) =>
-      state.status === "pending" &&
-      PR_BRIEF_PATH_PATTERN.test(state.location.pathname),
+      state.status === "pending" && isBriefPath(state.location.pathname),
   });
   const address = useBriefAddress(search, navigate);
   const page = usePrBriefPage({

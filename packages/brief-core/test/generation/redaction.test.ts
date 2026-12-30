@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FetchedPr } from "../../src/github/types";
 import { countPullRequestSecrets } from "../../src/generation/pull-request-secrets";
 import {
@@ -6,11 +6,16 @@ import {
   redactDiffSecrets,
   redactProseSecrets,
 } from "../../src/generation/redaction";
-import { TOKEN_PREFIX } from "../../src/generation/redaction/consts";
+import {
+  KEY_BEGIN,
+  TOKEN_LINE_FORMATS,
+  TOKEN_PREFIX,
+} from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
   type SecretKind,
 } from "../../src/generation/redaction/types";
+import { createLineScan } from "../../src/generation/redaction/utils";
 import {
   FAKE_PEM_BEGIN,
   FAKE_PEM_BODY,
@@ -258,6 +263,36 @@ describe("redactDiffSecrets around key blocks and headers", () => {
     "const task_live_dashboard",
     "keyJhbGciOiJIUz",
   ])("keeps the name %j at the end of a hunk header", (name) => {
+    const header = `@@ -9,6 +9,7 @@ ${name}`;
+
+    expect(redactDiffSecrets(header).text).toBe(header);
+  });
+
+  it.each([
+    [SecretKinds.GITHUB_TOKEN, "bot-", "ghp_A1b2C3d4E5"],
+    [SecretKinds.GITHUB_TOKEN, "bot-", "github_pat_A1b2C3d4_E5"],
+    [
+      SecretKinds.STRIPE_KEY,
+      "pay-",
+      FAKE_SECRETS[SecretKinds.STRIPE_KEY].slice(0, 18),
+    ],
+    [SecretKinds.NPM_TOKEN, "ci-", "npm_A1b2C3d4E5"],
+    [SecretKinds.AWS_ACCESS_KEY_ID, "id-", "AKIAA1B2C3D4E5"],
+    [SecretKinds.AWS_ACCESS_KEY_ID, "id_", "ASIAA1B2C3D4E5"],
+  ])("redacts a %s cut short right after %j", (kind, name, cut) => {
+    const header = `@@ -9,6 +9,7 @@ ${name}`;
+
+    expect(redactDiffSecrets(`${header}${cut}`).text).toBe(
+      `${header}${stubMarker(kind)}`,
+    );
+  });
+
+  it.each([
+    "run-npm_config_registry",
+    "a-task_live_dashboard",
+    "area_ASIAN_food",
+    "load-ghp_short",
+  ])("keeps the joined name %j at the end of a hunk header", (name) => {
     const header = `@@ -9,6 +9,7 @@ ${name}`;
 
     expect(redactDiffSecrets(header).text).toBe(header);
@@ -675,6 +710,116 @@ describe("redaction around hidden chars", () => {
     );
   });
 
+  it.each(["\u200B", "\u2060", "\u00AD", "\uFE0F", "\u202E"])(
+    "redacts a JWT with the hidden char %j before each segment",
+    (hidden) => {
+      const segments = FAKE_SECRETS[SecretKinds.JWT].split(".");
+      const [first = "", ...rest] = segments.map((part) => `${hidden}${part}`);
+      const marker = stubMarker(SecretKinds.JWT);
+      const text = `key${first}.${rest.join(".")}`;
+      const kept = `key${hidden}${marker}${hidden}${hidden}`;
+
+      expect(redactProseSecrets(text).text).toBe(kept);
+      expect(redactDiffSecrets(`+${text}`).text).toBe(`+${kept}`);
+    },
+  );
+
+  it.each([
+    ["a split JWT after a dotted word", "eyJub25l.", "\u200B", ""],
+    [
+      "a split JWT after an unsigned one",
+      "eyJhbGciOiJub25lIn0.eyJhIjoxfQ.",
+      "\u200B",
+      "",
+    ],
+    [
+      "a JWT whose payload holds another object",
+      "key\u200B",
+      "",
+      "eyJhYiI6\u200BeyJjIjoxfX0",
+    ],
+  ])("redacts %s", (_name, before, hidden, nested) => {
+    const header = `eyJhbGciOiJI${hidden}UzI1NiJ9`;
+    const payload = nested || "eyJzdWIiOiIxMjM0In0";
+    const token = `${header}.${payload}.c2lnbmF0dXJl`;
+
+    const { text } = redactProseSecrets(`${before}${hidden}${token} next`);
+
+    expect(text).toContain(stubMarker(SecretKinds.JWT));
+    expect(text).toMatch(/ next$/);
+    expect(text).not.toContain("c2lnbmF0dXJl");
+    expect(text).not.toContain(payload);
+  });
+
+  it.each([
+    [
+      "two JWTs",
+      "eyJhbGciOiJub25lIn0.\u200BeyJhIjoxfQ.c2lnbmF0dXJlMQ\u200B",
+      SecretKinds.JWT,
+    ],
+    [
+      "a GitHub token and a JWT",
+      `x\u200B${FAKE_SECRETS[SecretKinds.GITHUB_TOKEN]}\u200B`,
+      SecretKinds.GITHUB_TOKEN,
+    ],
+  ])("redacts %s joined by a hidden char", (_name, before, kind) => {
+    const token = "eyJhbGciOiJIUzI1NiJ9.\u200BeyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl";
+
+    const { text } = redactProseSecrets(`${before}${token} next`);
+
+    expect(text).toContain(stubMarker(kind));
+    expect(text).toMatch(/ next$/);
+    expect(text).not.toContain("eyJzdWIiOiIxMjM0In0");
+    expect(text).not.toContain("c2lnbmF0dXJl");
+  });
+
+  it("redacts a cut-short JWT with a hidden char before each segment", () => {
+    const header = "@@ -9,6 +9,7 @@ key\u200B";
+    const cut = "eyJhbGciOiJIUzI1NiJ9.\u200BeyJzdWIi";
+
+    expect(redactDiffSecrets(`${header}${cut}`).text).toBe(
+      `${header}${stubMarker(SecretKinds.JWT)}\u200B`,
+    );
+  });
+
+  it.each(WHOLE_VALUE_KINDS)(
+    "redacts a %s with hidden chars inside and on both ends",
+    (kind) => {
+      const token = FAKE_SECRETS[kind];
+      const split = `${token.slice(0, 7)}\u200B${token.slice(7)}`;
+      const redacted = redactProseSecrets(`key\u200B${split}\u200B_next`).text;
+
+      expect(redacted).toContain(stubMarker(kind));
+      expect(redacted.replaceAll("\u200B", "")).not.toContain(token.slice(-10));
+    },
+  );
+
+  it("keeps the word a hidden char joins to the end of a token", () => {
+    const token = FAKE_SECRETS[SecretKinds.AWS_ACCESS_KEY_ID];
+    const split = `${token.slice(0, 7)}\u200B${token.slice(7)}`;
+
+    expect(redactDiffSecrets(`+id ${split}\u200Bnext word`).text).toBe(
+      `+id ${stubMarker(SecretKinds.AWS_ACCESS_KEY_ID)}\u200B\u200Bnext word`,
+    );
+  });
+
+  it("redacts two tokens hidden chars join to each other", () => {
+    const token = FAKE_SECRETS[SecretKinds.AWS_ACCESS_KEY_ID];
+    const split = `${token.slice(0, 7)}\u200B${token.slice(7)}`;
+    const marker = stubMarker(SecretKinds.AWS_ACCESS_KEY_ID);
+
+    expect(redactProseSecrets(`${split}\u200B${split}\u200Bnext`).text).toBe(
+      `${marker}\u200B\u200B${marker}\u200B\u200Bnext`,
+    );
+  });
+
+  it("keeps a run longer than its format with hidden chars inside it", () => {
+    const run = `AKIA${"A1B2C3D4".repeat(4)}`;
+    const split = `${run.slice(0, 9)}\u200B${run.slice(9, 25)}\u200B${run.slice(25)}`;
+
+    expect(redactProseSecrets(split).text).toBe(split);
+  });
+
   it("puts the hidden chars of a redacted run after its marker", () => {
     const token = FAKE_SECRETS[SecretKinds.SLACK_TOKEN];
     const split = `${token.slice(0, 10)}\u202E${token.slice(10)}`;
@@ -1074,6 +1219,240 @@ describe("redaction of a value assigned to a secret-named key", () => {
   });
 });
 
+describe("redaction passes", () => {
+  /** The raw text, the text without its hidden chars, and that text with glued tokens set apart. */
+  const HIDDEN_TEXT_PASSES = 5;
+  const lines = ["+const total = rows.length;", "-return total;", " }"];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads each line once when the text holds no hidden char", () => {
+    const readLine = vi.spyOn(KEY_BEGIN, "exec");
+
+    redactDiffSecrets(lines.join("\n"));
+
+    expect(readLine).toHaveBeenCalledTimes(lines.length);
+  });
+
+  it("reads each line five times when one line holds a hidden char", () => {
+    const readLine = vi.spyOn(KEY_BEGIN, "exec");
+
+    redactDiffSecrets([...lines, "+// \u200B"].join("\n"));
+
+    expect(readLine).toHaveBeenCalledTimes(
+      (lines.length + 1) * HIDDEN_TEXT_PASSES,
+    );
+  });
+});
+
+describe("createLineScan", () => {
+  function readMatches(
+    scan: ReturnType<typeof createLineScan>,
+    text: string,
+  ): string[] {
+    return scan(text).map(({ match }) => match[0]);
+  }
+
+  it("scans every line for a format that requires nothing", () => {
+    const scan = createLineScan([
+      { lead: "", required: "", rest: String.raw`pin-\d+` },
+      { lead: "", required: "key_", rest: String.raw`\d+` },
+    ]);
+
+    expect(readMatches(scan, "a pin-42")).toEqual(["pin-42"]);
+  });
+
+  it("scans every line for a format that omits what it requires", () => {
+    // @ts-expect-error -- `required` is mandatory
+    const scan = createLineScan([{ lead: "", rest: String.raw`pin-\d+` }]);
+
+    expect(readMatches(scan, "a pin-42")).toEqual(["pin-42"]);
+  });
+
+  it("never matches without what the format requires", () => {
+    const scan = createLineScan([
+      { lead: "a|b", required: "X|Y", rest: "c|d" },
+    ]);
+
+    expect(readMatches(scan, "a b c d ac bd")).toEqual([]);
+    expect(readMatches(scan, "aXc bYd")).toEqual(["aXc", "bYd"]);
+  });
+
+  it("looks for what a format requires in the case the pattern reads", () => {
+    const format = { lead: "", required: "key", rest: "=1" };
+
+    expect(readMatches(createLineScan([format], "i"), "KeY=1")).toEqual([
+      "KeY=1",
+    ]);
+    expect(readMatches(createLineScan([format]), "KeY=1")).toEqual([]);
+  });
+
+  it.each([
+    ["a lead that opens an alternative", { lead: "x)|(?:y" }],
+    ["a requirement that closes its group", { required: "x)?(?:y" }],
+    ["a rest that opens an alternative", { rest: "x)|(?:y" }],
+  ])("refuses %s", (_label, part) => {
+    const format = { lead: "a", required: "b", rest: "c", ...part };
+
+    expect(() => createLineScan([format])).toThrow("Unmatched ')'");
+  });
+
+  it.each([String.raw`\k<lead>`, String.raw`\1`])(
+    "refuses a requirement that refers back with %s",
+    (required) => {
+      expect(() =>
+        createLineScan([{ lead: "a", required, rest: "c" }]),
+      ).toThrow("cannot refer to a group");
+    },
+  );
+});
+
+describe("the checks that skip a line", () => {
+  /** Every start each format allows, written out by hand, with a tail that completes it. */
+  const TOKEN_STARTS: readonly (readonly [
+    SecretKind,
+    readonly string[],
+    string,
+  ])[] = [
+    [
+      SecretKinds.GITHUB_TOKEN,
+      ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"],
+      "A1b2C3d4".repeat(5),
+    ],
+    [
+      SecretKinds.GITLAB_TOKEN,
+      [
+        "glpat-",
+        "glrt-",
+        "gldt-",
+        "glptt-",
+        "glcbt-",
+        "gloas-",
+        "glimt-",
+        "glsoat-",
+        "glffct-",
+        "glagent-",
+      ],
+      "A1b2C3d4".repeat(3),
+    ],
+    [
+      SecretKinds.SLACK_TOKEN,
+      [
+        "xoxa-",
+        "xoxb-",
+        "xoxc-",
+        "xoxd-",
+        "xoxe-",
+        "xoxp-",
+        "xoxr-",
+        "xoxs-",
+        "xapp-",
+      ],
+      "A1b2C3d4".repeat(3),
+    ],
+    [SecretKinds.STRIPE_KEY, ["sk_live_", "rk_live_"], "A1b2C3d4".repeat(3)],
+    [SecretKinds.NPM_TOKEN, ["npm_"], "A1b2C3".repeat(6)],
+    [SecretKinds.ANTHROPIC_KEY, ["sk-ant-"], "A1b2C3d4".repeat(3)],
+    [
+      SecretKinds.OPENAI_KEY,
+      ["sk-", "sk-proj-", "sk-svcacct-", "sk-admin-"],
+      "A1b2C3d4".repeat(6),
+    ],
+    [SecretKinds.AWS_ACCESS_KEY_ID, ["AKIA", "ASIA"], "A1B2C3D4".repeat(2)],
+    [SecretKinds.GOOGLE_API_KEY, ["AIza"], "A1b2C".repeat(7)],
+    [SecretKinds.JWT, ["eyJ"], FAKE_SECRETS[SecretKinds.JWT].slice(3)],
+  ];
+  const TOKEN_ROWS = TOKEN_STARTS.flatMap(([kind, starts, tail]) =>
+    starts.map((start) => [start, kind, tail] as const),
+  );
+  const SECRET_NAMES = [
+    "password",
+    "passwd",
+    "passphrase",
+    "secret",
+    "token",
+    ...["api", "secret", "access", "private"].flatMap((word) => [
+      `${word}key`,
+      `${word}_key`,
+      `${word}-key`,
+    ]),
+  ];
+
+  function capitalize(name: string): string {
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  }
+
+  function alternateCase(name: string): string {
+    return name.replace(/..?/g, capitalize);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(TOKEN_ROWS)(
+    "lets a token starting %s through",
+    (start, kind, tail) => {
+      expect(redactProseSecrets(`x ${start}${tail} y`).text).toBe(
+        `x ${stubMarker(kind)} y`,
+      );
+    },
+  );
+
+  it("has a sample start for every format", () => {
+    const starts = TOKEN_ROWS.map(([start]) => start);
+    const unsampled = TOKEN_LINE_FORMATS.filter(({ prefix }) => {
+      const opener = new RegExp(`^(?:${prefix})$`);
+      return !starts.some((start) => opener.test(start));
+    });
+
+    expect(unsampled).toEqual([]);
+  });
+
+  it.each(
+    SECRET_NAMES.flatMap((name) => [
+      name,
+      name.toUpperCase(),
+      capitalize(name),
+      alternateCase(name),
+    ]),
+  )("lets a quoted value under %s through", (name) => {
+    expect(redactProseSecrets(`${name}: "a1b2c3d4e5"`).text).not.toContain(
+      "a1b2c3d4e5",
+    );
+  });
+
+  it.each(
+    SECRET_NAMES.filter((name) => !name.includes("-")).map((name) =>
+      name.toUpperCase(),
+    ),
+  )("lets a bare value under %s through", (name) => {
+    expect(redactProseSecrets(`${name}=a1b2c3d4e5`).text).not.toContain(
+      "a1b2c3d4e5",
+    );
+  });
+
+  it.each([
+    ["no pattern over a line that holds none", "+const total = 1;", 0],
+    [
+      "the token patterns alone over a token prefix",
+      "+import sk-learn",
+      TOKEN_LINE_FORMATS.length,
+    ],
+    ["the URL pattern alone over a URL", "+see https://example.com", 1],
+    ["the quoted keyed pattern alone over a name", "+type Token = 1;", 1],
+    ["both keyed patterns alone over an env name", "+TOKEN=1", 2],
+  ])("runs %s", (_label, line, patternCount) => {
+    const runPattern = vi.spyOn(RegExp.prototype, Symbol.matchAll);
+
+    redactDiffSecrets(line);
+
+    expect(runPattern).toHaveBeenCalledTimes(patternCount);
+  });
+});
+
 describe("hunk header cost", () => {
   it.each([
     [
@@ -1087,6 +1466,14 @@ describe("hunk header cost", () => {
     [
       "key ids that run past their class",
       (chars: number) => `${"AKIAA1B2C3D4 ".repeat(chars / 13)}!`,
+    ],
+    [
+      "dashed tokens that never reach its end",
+      (chars: number) => `${"-npm_A1b2C3d4".repeat(chars / 13)}!`,
+    ],
+    [
+      "joined key ids that never reach its end",
+      (chars: number) => `${"_AKIAA1B2C3D4".repeat(chars / 13)}!`,
     ],
     [
       "cut values that open the next",
@@ -1209,6 +1596,15 @@ describe("pattern cost", () => {
   it.each([
     ["one long word", (chars: number) => "a".repeat(chars)],
     [
+      "one word in a line no check skips",
+      (chars: number) => `AKIA :// token ${"a".repeat(chars)}`,
+    ],
+    [
+      "words that almost pass a check",
+      (chars: number) =>
+        "github_pa passwor private_ke glagent :/ ".repeat(chars / 40),
+    ],
+    [
       "repeated prefixes",
       (chars: number) => "ghp_sk-ant-xoxb-AKIAeyJ.".repeat(chars / 24),
     ],
@@ -1231,6 +1627,15 @@ describe("pattern cost", () => {
     [
       "hidden chars inside a run",
       (chars: number) => "\u200Bsk-a".repeat(chars / 5),
+    ],
+    [
+      "tokens joined to words by hidden chars",
+      (chars: number) =>
+        "AKIAA1B2C3D4E5F6G7H8\u200Bnext \u200B".repeat(chars / 27),
+    ],
+    [
+      "hidden chars in one token joined to a word",
+      (chars: number) => `sk_live_${"A1b2\u200B".repeat(chars / 5)}_next`,
     ],
     [
       "secret names with no value",

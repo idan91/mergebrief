@@ -3,7 +3,7 @@ import type { MediaLightboxHandle } from "@web/components/Markdown/context";
 import { readImageReferrerPolicy } from "@web/components/Markdown/media";
 import { MediaFailedRow } from "@web/components/MediaFailedRow";
 import { MediaFailedRowKinds } from "@web/components/MediaFailedRow/types";
-import { useImageFailure } from "@web/hooks/useMediaFailure";
+import { usePreviewedImage } from "@web/hooks/usePreviewedImage";
 import type { ImageStripEntry } from "../../../MediaStrip/types";
 import styles from "./ShownImage.module.scss";
 
@@ -14,7 +14,10 @@ export interface ShownImageProps {
 
 /** A shown image at a capped height that opens the lightbox at its place, or the failed row. */
 export function ShownImage({ entry, onOpen }: ShownImageProps) {
-  const { mediaRef, failed, markFailed } = useImageFailure(entry.source);
+  const { mediaRef, failed, markFailed, shownSource } = usePreviewedImage(
+    entry.source,
+    entry.previewSource,
+  );
 
   if (failed) {
     return (
@@ -42,7 +45,7 @@ export function ShownImage({ entry, onOpen }: ShownImageProps) {
         loading="lazy"
         ref={mediaRef}
         referrerPolicy={referrerPolicy}
-        src={entry.source}
+        src={shownSource}
         onError={markFailed}
       />
     </ImageOpener>

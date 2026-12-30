@@ -2,6 +2,7 @@ import { createReviewCommentReply } from "../operations/conversation";
 import { createInlineReviewComment } from "../operations/inline-comment";
 import { markPullRequestReadyForReview } from "../operations/mark-ready";
 import { listOpenPullRequests } from "../operations/pull-request";
+import { refreshOpenPullRequests } from "../operations/pull-request/open-pulls";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import { setReviewThreadResolution } from "../operations/resolve-thread";
 import { createPullRequestReview } from "../operations/review";
@@ -34,9 +35,12 @@ function buildReviewerReads(
   { own }: ReviewerRunners,
 ): ReviewerReads {
   return {
-    listOpenPullRequests() {
+    listOpenPullRequests(held) {
       return own(
-        (octokit) => listOpenPullRequests(octokit, repo),
+        (octokit) =>
+          held === undefined
+            ? listOpenPullRequests(octokit, repo)
+            : refreshOpenPullRequests(octokit, repo, held),
         "list open pull requests",
       );
     },

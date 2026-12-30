@@ -54,12 +54,16 @@ async function listOpenPulls(
     return { ok: true, value: cached };
   }
 
-  const listed = await reader.listOpenPullRequests();
+  const held = deps.heldOpenPulls.take(cacheKey, now);
+  const listed = await reader.listOpenPullRequests(held);
   if (!listed.ok) {
     return wrapDenied(listed.error);
   }
   const expiresAt = now + PR_STACK_OPEN_PULLS_CACHE_TTL_MS;
   deps.openPullsCache.set(cacheKey, listed.value, expiresAt, now);
+  if (held !== undefined) {
+    deps.heldOpenPulls.keep(cacheKey, held, now, deps.log);
+  }
   return listed;
 }
 

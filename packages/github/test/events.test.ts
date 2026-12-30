@@ -1044,7 +1044,33 @@ describe("parseWebhookEvent, check_run", () => {
       repoOwnerId: 21031067n,
       repoFullName: "Codertocat/Hello-World",
       headSha: "ec26c3e57ca3a959ca5aad62de7213c562f8c821",
+      run: {
+        name: "Octocoders-linter",
+        appId: 29310n,
+        completed: true,
+        conclusion: "success",
+      },
     });
+  });
+
+  it("parses a run whose report fields are malformed, without them", () => {
+    const payload = makeCheckRunFixture((checkRun) => {
+      checkRun["conclusion"] = 7;
+      checkRun["app"] = { id: "not-an-id" };
+    });
+    const event = parseCheckRunEvent(payload);
+    expect(
+      event.kind === ParsedWebhookEventKinds.CHECK_RUN && event.run,
+    ).toEqual({ name: "Octocoders-linter", completed: true });
+  });
+
+  it("parses a run without a name, reporting nothing of it", () => {
+    const payload = makeCheckRunFixture((checkRun) => {
+      delete checkRun["name"];
+    });
+    const event = parseCheckRunEvent(payload);
+    expect(event.kind).toBe(ParsedWebhookEventKinds.CHECK_RUN);
+    expect(event).not.toHaveProperty("run");
   });
 
   it("parses created when the run arrived finished", () => {
@@ -1118,7 +1144,19 @@ describe("parseWebhookEvent, status", () => {
       repoOwnerId: 21031067n,
       repoFullName: "Codertocat/Hello-World",
       headSha: "ec26c3e57ca3a959ca5aad62de7213c562f8c821",
+      status: { context: "default", state: "success", creatorId: 21031067n },
     });
+  });
+
+  it.each([
+    ["an unknown state", { state: "paused" }],
+    ["no context", { context: undefined }],
+  ])("parses a status with %s, reporting nothing of it", (_name, patch) => {
+    const fixture = jsonFixture("status.json");
+    const payload = isRecord(fixture) ? { ...fixture, ...patch } : {};
+    const event = expectOk(parseWebhookEvent({ eventName: "status", payload }));
+    expect(event.kind).toBe(ParsedWebhookEventKinds.STATUS);
+    expect(event).not.toHaveProperty("status");
   });
 
   it.each(["pending", "success", "failure", "error"])(

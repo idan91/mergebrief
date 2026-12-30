@@ -130,7 +130,8 @@ export type {
   ParsedGitHubAppAuthorizationEvent,
   ParsedCheckRunEvent,
   ParsedStatusEvent,
-  ParsedStatusCheck,
+  ReportedCheckRun,
+  ReportedCommitStatus,
   IgnoredWebhookEvent,
   EventParseError,
   EventParseErrorCode,
@@ -200,6 +201,10 @@ export type {
   RepoFileResult,
   RepoFileTooLarge,
 } from "./operations/repo-file";
+export type {
+  CommitFileRef,
+  RepoFileTexts,
+} from "./operations/repo-file-texts";
 export {
   fetchPullRequest,
   fetchPullRequestFiles,
@@ -218,6 +223,10 @@ export type {
   CompareDiffRef,
   CommitRef,
 } from "./operations/pull-request";
+export {
+  createHeldOpenPulls,
+  type HeldOpenPulls,
+} from "./operations/pull-request/open-pulls";
 export {
   getLiveReadKey,
   LIVE_READ_PAGE_SIZE,

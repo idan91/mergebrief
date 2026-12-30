@@ -2,7 +2,7 @@
 // the ONE place env is read and real dependencies are wired; every module
 // below stays env-INJECTED. A misconfigured API must fail LOUDLY at boot
 // rather than serve a half-wired surface.
-import { serve, type ServerType } from "@hono/node-server";
+import { serve } from "@hono/node-server";
 import {
   listRunnableProviders,
   readProviderRouting,
@@ -37,8 +37,11 @@ import {
 } from "./access/operator-token";
 import { createApp } from "./app";
 import { createBootLogger, exitOnConfigError, loadBootConfig } from "./boot";
+import { DATABASE_IDLE_TIMEOUT_MS } from "./boot/consts";
 import { loadEnvFiles } from "./boot/env-file";
 import { resolveLocalBriefsDir } from "./boot/local-briefs-dir";
+import { API_SERVER_OPTIONS } from "./boot/server-options";
+import { prepareServerStop, type ServerStop } from "./boot/server-stop";
 import { ExitCodes } from "./boot/types";
 import { handleHealthRequest } from "./health";
 import { openInstanceSettings } from "./instance-settings/first-boot";
@@ -87,6 +90,7 @@ async function main(): Promise<void> {
   const handle: AppDatabase = createDb(databaseUrl, {
     onError: (error) => logger.warn("postgres client error", { err: error }),
     maxConnections: boot.persistence.poolMax,
+    idleTimeoutMs: DATABASE_IDLE_TIMEOUT_MS,
   });
 
   // Before anything serves: the one copy of each moved key out of the file.
@@ -189,6 +193,7 @@ async function main(): Promise<void> {
       },
       hostname: boot.api.host,
       port: boot.api.port,
+      serverOptions: API_SERVER_OPTIONS,
     },
     (info) => {
       logger.info("api listening", { port: info.port });
@@ -196,13 +201,13 @@ async function main(): Promise<void> {
     },
   );
 
-  installShutdown(server, handle, updateCheck);
+  installShutdown(prepareServerStop(server), handle, updateCheck);
 }
 
 /** SIGTERM and SIGINT stop accepting, release the pool, then flush the last
  * spans before exiting. */
 function installShutdown(
-  server: ServerType,
+  stopServer: ServerStop,
   handle: AppDatabase,
   updateCheck: UpdateCheck,
 ): void {
@@ -214,13 +219,13 @@ function installShutdown(
     closing = true;
     logger.info("api shutting down", { signal });
     updateCheck.stop();
-    server.close(() => {
-      const poolClosed = closeDb(handle).catch((error: unknown) => {
+    const poolClosed = stopServer()
+      .then(() => closeDb(handle))
+      .catch((error: unknown) => {
         logger.warn("api shutdown: closing the pool failed", { err: error });
       });
-      const tracingStopped = poolClosed.then(() => stopTracing(logger));
-      void tracingStopped.finally(() => process.exit(ExitCodes.SUCCESS));
-    });
+    const tracingStopped = poolClosed.then(() => stopTracing(logger));
+    void tracingStopped.finally(() => process.exit(ExitCodes.SUCCESS));
   };
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));

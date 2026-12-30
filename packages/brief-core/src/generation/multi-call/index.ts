@@ -508,6 +508,7 @@ async function hasStoredHalf(
 async function runDetailCall(
   batch: DetailBatch,
   step: DetailStep,
+  onResponseStart?: () => void,
 ): Promise<DetailOutcome> {
   const { hooks, log } = step.options;
   const key = readPartKey(batch);
@@ -529,7 +530,7 @@ async function runDetailCall(
     return runSplitDetailCall(batch, halves, step);
   }
   try {
-    return await runFreshDetailCall(batch, step);
+    return await runFreshDetailCall(batch, step, onResponseStart);
   } catch (error) {
     const splitsOnCut = isOutputCut(error) && halves !== undefined;
     if (!splitsOnCut) {
@@ -542,6 +543,7 @@ async function runDetailCall(
 async function runFreshDetailCall(
   batch: DetailBatch,
   step: DetailStep,
+  onResponseStart?: () => void,
 ): Promise<DetailOutcome> {
   const { hooks, log } = step.options;
   const key = readPartKey(batch);
@@ -559,6 +561,9 @@ async function runFreshDetailCall(
     log,
     onWarning: step.options.warnings.recordGeneratorWarning,
   };
+  if (onResponseStart !== undefined) {
+    generateRequest.onResponseStart = onResponseStart;
+  }
   const output = await step.generator.generate(generateRequest);
   const shown = restoreRawGroupIds(output.chunks, listBatchGroupIds(batch));
   await hooks?.onPartDone?.(key, {
@@ -568,7 +573,11 @@ async function runFreshDetailCall(
   return { batch, chunks: output.chunks };
 }
 
-/** Call 1 alone warms the shared prefix's cache; the rest run up to `detailConcurrency` at once. */
+/**
+ * Up to `detailConcurrency` calls at once. Call 1 writes the shared prefix to
+ * the provider's cache, so the rest wait until its answer starts, or until it
+ * ends when the adapter never tells; if it fails before that, none is sent.
+ */
 async function runDetailCalls(
   options: MultiCallOptions,
   inputs: RunInputs,
@@ -606,11 +615,18 @@ async function runDetailCalls(
     return [];
   }
   await options.hooks?.onDetailStart?.();
-  const firstOutcome = await runDetailCall(first, detail);
-  const restOutcomes = await runPool(rest, laneLimit, (batch) =>
-    runDetailCall(batch, detail),
-  );
-  return [firstOutcome, ...restOutcomes];
+  let markPrefixCached: (() => void) | undefined;
+  const prefixCached = new Promise<void>((resolve) => {
+    markPrefixCached = resolve;
+  });
+  const firstCall = runDetailCall(first, detail, markPrefixCached);
+  return runPool([first, ...rest], laneLimit, async (batch) => {
+    if (batch === first) {
+      return firstCall;
+    }
+    await Promise.race([prefixCached, firstCall]);
+    return runDetailCall(batch, detail);
+  });
 }
 
 /** The groups a batch shows, each once; the merge and the stored part read a chunk's id against these. */
