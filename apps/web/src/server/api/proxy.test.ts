@@ -338,7 +338,10 @@ describe("requestApi", () => {
     upstream = await startUpstream();
   });
 
-  it("gives the review submit POST its own longer budget", async () => {
+  it.each([
+    { route: "one-step submit", path: "review" },
+    { route: "review confirm", path: "review/confirm" },
+  ])("gives the $route POST its own longer budget", async ({ path }) => {
     upstream.reply(
       (_request, respond) =>
         new Promise<void>((resolve) => {
@@ -349,8 +352,7 @@ describe("requestApi", () => {
         }),
     );
     const deps = transportFor(upstream.origin, 40, 2000);
-    const submitPath =
-      "https://public.example/api/repos/42/pulls/7/review?base=a&head=b";
+    const submitPath = `https://public.example/api/repos/42/pulls/7/${path}?base=a&head=b`;
     const submitted = await requestApi(
       new Request(submitPath, { method: "POST", body: "{}" }),
       deps,

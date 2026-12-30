@@ -24,6 +24,8 @@ export interface ExplanationResponse {
   /** The worker may still queue this Brief's automatic explanation: read again soon. */
   readonly awaitsAutomatic?: boolean;
   readonly result?: ExplanationResult;
+  /** The newest saved explanation when the state is `historical`. */
+  readonly outdatedResult?: ExplanationResult;
   readonly attempt?: ExplanationAttemptResponse;
   readonly limitation?: string;
 }

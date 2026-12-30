@@ -19,6 +19,7 @@ import {
   brandReviewerId,
   buildAuthDeps,
   createKeyProvider,
+  makeExpiryYearFromNow,
 } from "./fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
 import { seedApiToken, seedSignIn } from "./sign-in";
@@ -130,7 +131,7 @@ describe("GET /api/capabilities", () => {
       refreshToken: "ghr_REFRESH",
       keyProvider: kp,
       keyRef: KEY_REF,
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
+      refreshExpiresAt: makeExpiryYearFromNow(),
     });
     await createTokenAuth(harness.handle).mintToken({
       scope: AccessLevels.READ,
