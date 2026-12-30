@@ -18,7 +18,6 @@ import {
   type ScopeContext,
   type TenantContext,
 } from "../src/index";
-import { TRIGGER_ON_DEMAND_DELAY_SECONDS } from "../src/stores/ingest";
 import {
   claimTestRun,
   succeedTestRun,
@@ -49,7 +48,6 @@ const ANY_DAY = {
   from: new Date(0),
   to: new Date("2100-01-01T00:00:00.000Z"),
 } as const;
-const DELAY_SLACK_SECONDS = 2;
 const APPROVER = brandWith(isReviewerId, 900n);
 const LATER_APPROVER = brandWith(isReviewerId, 901n);
 const TIMEOUT: GenerationFailure = {
@@ -103,7 +101,7 @@ async function readRow(world: TriggerOnDemandWorld): Promise<GenerationRow> {
 
 async function readJobs(): Promise<Record<string, unknown>[]> {
   return shared.harness.raw(
-    "select key, payload->>'head_sha' as head, extract(epoch from (run_at - now()))::float8 as delay from graphile_worker.jobs order by id",
+    "select key, payload->>'head_sha' as head, run_at <= now() as due from graphile_worker.jobs order by id",
   );
 }
 
@@ -222,14 +220,10 @@ describe("triggerOnDemand", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["key"]).toBe(`generate:${world.pullRequestId}`);
     expect(jobs[0]?.["head"]).toBe(HEAD);
-    const delay = Number(jobs[0]?.["delay"]);
-    expect(delay).toBeGreaterThan(
-      TRIGGER_ON_DEMAND_DELAY_SECONDS - DELAY_SLACK_SECONDS,
-    );
-    expect(delay).toBeLessThanOrEqual(TRIGGER_ON_DEMAND_DELAY_SECONDS);
+    expect(jobs[0]?.["due"]).toBe(true);
   });
 
-  it("pulls a failed head's waiting retry job in to the short window", async () => {
+  it("pulls a failed head's waiting retry job in to run now", async () => {
     const world = await makeWorld();
     await failHead(world);
     await createIngestRoutines(shared.handle, CTX).requeueGenerateJob({
@@ -242,9 +236,7 @@ describe("triggerOnDemand", () => {
 
     const jobs = await readJobs();
     expect(jobs).toHaveLength(1);
-    expect(Number(jobs[0]?.["delay"])).toBeLessThanOrEqual(
-      TRIGGER_ON_DEMAND_DELAY_SECONDS,
-    );
+    expect(jobs[0]?.["due"]).toBe(true);
   });
 
   it("gives the head a fresh budget of claims", async () => {
@@ -477,9 +469,7 @@ describe("triggerOnDemand", () => {
     const jobs = await readJobs();
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["head"]).toBe(HEAD);
-    expect(Number(jobs[0]?.["delay"])).toBeLessThanOrEqual(
-      TRIGGER_ON_DEMAND_DELAY_SECONDS,
-    );
+    expect(jobs[0]?.["due"]).toBe(true);
   });
 
   it("stamps the approved head so its runs skip the trigger conditions", async () => {

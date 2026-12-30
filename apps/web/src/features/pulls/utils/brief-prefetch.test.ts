@@ -9,6 +9,7 @@ vi.mock("../../../data/apiFetch", async (importOriginal) => {
 
 import { apiFetch } from "../../../data/apiFetch";
 import { buildExplanationQueryOptions } from "@web/features/brief";
+import { makeExplanationResult } from "@web/features/brief/test-utils";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { stubQueryClient } from "../test-utils";
@@ -95,6 +96,25 @@ describe("the explanation read in the server render", () => {
     await vi.advanceTimersByTimeAsync(EXPLANATION_READ_CAP_MS * 2);
 
     expect(queryClient.getQueryState(queryKey)).toBeUndefined();
+  });
+
+  it("brings an outdated explanation's text in its one read", async () => {
+    const outdatedResult = {
+      ...makeExplanationResult(TARGET.span, "2026-12-20T12:00:00.000Z"),
+      current: false,
+    };
+    const outdated = { ...VIEW, state: "historical", outdatedResult };
+    const read = vi.fn(async () => Response.json(outdated));
+    stubExplanationRead(read);
+    const { queryClient } = startPrefetch();
+
+    await vi.advanceTimersByTimeAsync(EXPLANATION_READ_CAP_MS);
+
+    expect(queryClient.getQueryData(queryKey)).toEqual(outdated);
+    const reads = vi
+      .mocked(apiFetch)
+      .mock.calls.filter(([path]) => path.includes("/explanation"));
+    expect(reads).toHaveLength(1);
   });
 
   it("leaves a failed read to the browser", async () => {

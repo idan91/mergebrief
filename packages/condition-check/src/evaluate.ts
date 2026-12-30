@@ -48,6 +48,7 @@ interface KindSetting<Kind extends TriggerConditionKind> {
 }
 
 type PathsSetting = KindSetting<typeof TriggerConditionKinds.PATHS>;
+type LabelsSetting = KindSetting<typeof TriggerConditionKinds.LABELS>;
 
 /** The stamps a run writes for the sticky conditions it saw met by evidence, not by a stamp. */
 export interface OwedStamps {
@@ -528,6 +529,56 @@ export function isVerdictOnPaths(
 
   const others = effective.any.filter((item) => !isOnPaths(item));
   return !others.some((item) => isConditionMet(item, facts));
+}
+
+function isLabelsSetting(
+  setting: TriggerConditionSetting,
+): setting is LabelsSetting {
+  return setting.kind === TriggerConditionKinds.LABELS;
+}
+
+function excludesLabels({ setting }: EffectiveCondition): boolean {
+  return isLabelsSetting(setting) && setting.value.exclude.length > 0;
+}
+
+/**
+ * Whether a label added later could still hold a push whose conditions are
+ * met now. Only an exclude list does that: under an include list alone, a new
+ * label can only release. In the `any` group another met member keeps the push
+ * free, but unread paths prove nothing.
+ */
+export function canLaterLabelHold(
+  effective: EffectiveTriggerConditions,
+  facts: ConditionFacts,
+): boolean {
+  if (effective.all.some(excludesLabels)) {
+    return true;
+  }
+  if (!effective.any.some(excludesLabels)) {
+    return false;
+  }
+
+  const others = effective.any.filter((item) => !excludesLabels(item));
+  return !others.some((item) => {
+    const unproven = isPathsUnseen(facts) && isUnstampedPaths(item, facts);
+    return !unproven && isConditionMet(item, facts);
+  });
+}
+
+function isStatusCheckItem(item: UnmetPlainCondition): boolean {
+  return (
+    item.kind === TriggerConditionKinds.BOTS ||
+    item.kind === TriggerConditionKinds.CI
+  );
+}
+
+/** Whether a check run or status could still release a push, alone or as an `any` member. */
+export function awaitsStatusCheck(unmet: readonly UnmetCondition[]): boolean {
+  return unmet.some((item) =>
+    item.kind === UnmetConditionKinds.ANY
+      ? item.conditions.some(isStatusCheckItem)
+      : isStatusCheckItem(item),
+  );
 }
 
 function findPathsSetting(

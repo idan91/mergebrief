@@ -13,7 +13,7 @@ import {
   type KeyProvider,
 } from "persistence";
 import { PrStates } from "types/pull-requests";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { FILE_BLOB_MAX_BYTES } from "../src/routes/repos/pr/reads/consts";
 import {
@@ -43,6 +43,7 @@ const HEAD_SHA = `${"0".repeat(39)}a`;
 const FILE_PATH = "src/app.ts";
 const RANGE_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/file-range`;
 const OVER_CAP_BYTES = 9_000_000;
+const MINUTE_MS = 60_000;
 
 function makeTextFile(content: string, size = content.length): RepoFileResult {
   return { kind: RepoFileKinds.FILE, content, blobSha: "blob-sha", size };
@@ -76,6 +77,10 @@ describe("file range read", () => {
     });
     ({ cookie } = await seedSignIn(harness.handle, kp));
     await seedPullRequest(harness.handle);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function readRange(query: string, sessionCookie = cookie) {
@@ -135,6 +140,38 @@ describe("file range read", () => {
     expect(first.status).toBe(200);
     expect(await second.json()).toMatchObject({ lines: ["a"] });
     expect(listFileReads()).toHaveLength(1);
+  });
+
+  it("reads the blob again once a minute has passed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeFile(makeTextFile("a\nb\nc\nd\n"));
+
+    await readWindow(2, 3);
+    vi.advanceTimersByTime(MINUTE_MS - 1);
+    await readWindow(1, 1);
+    expect(listFileReads()).toHaveLength(1);
+
+    vi.advanceTimersByTime(1);
+    await readWindow(1, 1);
+    expect(listFileReads()).toHaveLength(2);
+  });
+
+  it("drops the oldest file once the held lines pass the byte budget", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    const emptyLines = makeTextFile("\n".repeat(FILE_BLOB_MAX_BYTES));
+    const paths = ["a.txt", "b.txt", "c.txt", "d.txt"];
+    for (const path of paths) {
+      fake.addRepoFile(REPO, { path, ref: HEAD_SHA }, emptyLines);
+    }
+
+    for (const path of [...paths, "d.txt", "a.txt"]) {
+      await readRange(`ref=${HEAD_SHA}&path=${path}&from=1&to=2`);
+    }
+
+    expect(listFileReads().map((call) => call.input)).toMatchObject(
+      [...paths, "a.txt"].map((path) => ({ path })),
+    );
   });
 
   it("never serves one session the blob another session cached", async () => {

@@ -39,8 +39,9 @@ RUN pnpm install --frozen-lockfile \
   --filter worker... \
   --filter web...
 
-# `vite build` produces dist/server/server.js and dist/client; `src/serve.ts`
-# serves them at runtime: the whole web tier, no CDN.
+# The build produces dist/server/server.js, dist/client and its brotli and gzip
+# encodings in dist/client-encoded; `src/serve.ts` serves them at runtime: the
+# whole web tier, no CDN.
 RUN pnpm --dir apps/web build
 
 FROM workspace AS runtime-deps

@@ -11,7 +11,7 @@
   "scripts": {
     "start": "tsx --import ./src/instrument.ts src/main.ts",
     "migrate": "tsx src/migrate.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage"
   },
   "dependencies": {

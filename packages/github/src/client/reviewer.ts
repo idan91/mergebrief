@@ -16,7 +16,8 @@ import {
   type TokenState,
 } from "./reviewer-token";
 import type {
-  CallRunner,
+  PatientCallRunner,
+  RateLimitPatience,
   ReviewerBindingOptions,
   ReviewerCredential,
   ReviewerGitHub,
@@ -26,10 +27,10 @@ import type {
 
 function createTokenRunner(
   state: TokenState,
-  buildClient: (token: string) => Octokit,
-): CallRunner {
-  return (call) =>
-    runOnReviewerToken(state, (token) => call(buildClient(token)));
+  buildClient: (token: string, patience?: RateLimitPatience) => Octokit,
+): PatientCallRunner {
+  return (call, _context, patience) =>
+    runOnReviewerToken(state, (token) => call(buildClient(token, patience)));
 }
 
 /**
@@ -42,8 +43,11 @@ export function bindReviewerGitHub(
   options: ReviewerBindingOptions,
 ): ReviewerGitHub {
   const createOctokit = options.octokitFactory ?? createUserOctokit;
+  const { quickReads, maxRetryAfterSeconds } = options;
   const state = createTokenState(credential);
-  const own = createTokenRunner(state, (token) => createOctokit(token));
+  const own = createTokenRunner(state, (token, patience) =>
+    createOctokit(token, { quickReads, maxRetryAfterSeconds, ...patience }),
+  );
   const create = createTokenRunner(state, (token) =>
     createOctokit(token, CREATE_OCTOKIT_OPTIONS),
   );
@@ -55,7 +59,11 @@ export function bindReviewerGitHub(
       options.log,
     );
     const runners: ReviewerRunners = {
-      read: createRepoReadRunner(own, createOctokit, fallback),
+      read: createRepoReadRunner(
+        own,
+        (token) => createOctokit(token, { maxRetryAfterSeconds }),
+        fallback,
+      ),
       own,
       create,
     };

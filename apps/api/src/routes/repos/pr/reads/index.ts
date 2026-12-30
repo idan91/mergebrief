@@ -28,10 +28,12 @@ import {
 import { NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
 import type { LiveFactsReader } from "../../../live-read/types";
-import { createTtlCache, type TtlCache } from "../../../ttl-cache";
+import { createTtlCache } from "../../../ttl-cache";
 import {
-  LARGE_DIFF_CACHE_LIMITS,
+  FILE_BLOB_CACHE_MAX_BYTES,
   FILE_BLOB_CACHE_MAX_ENTRIES,
+  HELD_OPEN_PULLS_LIMITS,
+  LARGE_DIFF_CACHE_LIMITS,
   OPEN_PULLS_CACHE_MAX_ENTRIES,
   SPAN_DIFF_CACHE_LIMITS,
 } from "./consts";
@@ -48,6 +50,8 @@ import {
   readMarks,
   readNarrative,
 } from "./read-artifact";
+import { measureHeldLineBytes } from "./logic/held-bytes";
+import { createHeldOpenPullsStore } from "./logic/held-open-pulls";
 import { createLargeDiffCache } from "./logic/large-diff-cache";
 import { createSpanThread } from "./logic/span-thread";
 import { createSpanKeyReader } from "./logic/span-keys";
@@ -55,6 +59,7 @@ import { createSpanDiffCache } from "./logic/span-diff-cache";
 import { readDiff, warmDiff } from "./read-diff";
 import { readFileRange } from "./read-file-range";
 import { readGenerationClaims } from "./read-generation-claims";
+import { readPlannedGroups } from "./read-planned-groups";
 import { readPull } from "./read-pull";
 import { readStack } from "./read-stack";
 import {
@@ -64,12 +69,14 @@ import {
   fileRangeQuerySchema,
   marksQuerySchema,
   narrativeQuerySchema,
+  plannedGroupsQuerySchema,
 } from "./schemas";
 import type {
   ReadArtifactResult,
   ReadDiffDeps,
   ReadFileRangeDeps,
   ReadsRouteDeps,
+  ReadStackDeps,
 } from "./types";
 import { parseQuery } from "./utils";
 
@@ -213,12 +220,12 @@ function createReadFileRangeHandler(
 
 function createReadStackHandler(
   deps: AuthRouteDeps,
-  openPullsCache: TtlCache<readonly OpenPullRequest[]>,
+  caches: Pick<ReadStackDeps, "openPullsCache" | "heldOpenPulls">,
 ): Handler<PullRequestEnv> {
   return async (c) => {
     const stackDeps = {
+      ...caches,
       handle: deps.handle,
-      openPullsCache,
       log: c.get("logger"),
     };
     const read = await readStack(stackDeps, c.get("pullRequestAccess"));
@@ -259,11 +266,16 @@ function declareLiveReads(
   // second edge of one file costs neither a GitHub call nor a re-split.
   const fileCache = createTtlCache<readonly string[]>(
     FILE_BLOB_CACHE_MAX_ENTRIES,
+    {
+      maxBytes: FILE_BLOB_CACHE_MAX_BYTES,
+      measureBytes: measureHeldLineBytes,
+    },
   );
   // key `${sessionHash}:${repoId}` → the repo's open PRs, one list per stack walk.
   const openPullsCache = createTtlCache<readonly OpenPullRequest[]>(
     OPEN_PULLS_CACHE_MAX_ENTRIES,
   );
+  const heldOpenPulls = createHeldOpenPullsStore(HELD_OPEN_PULLS_LIMITS);
   app.query(
     {
       id: ProductQueryIds.READ_DIFF,
@@ -298,7 +310,7 @@ function declareLiveReads(
       requiresStoredPullRequest: true,
     },
     "/stack",
-    createReadStackHandler(deps, openPullsCache),
+    createReadStackHandler(deps, { openPullsCache, heldOpenPulls }),
   );
 }
 
@@ -448,6 +460,23 @@ export function readsRoutes(
       briefQuerySchema,
       ["base", "head"],
       readBriefLayout,
+    ),
+  );
+  app.query(
+    {
+      id: ProductQueryIds.READ_PLANNED_GROUPS,
+      browserSessionOnly: false,
+      requiresOperator: false,
+      requiresPushAccess: false,
+      requiresInstallation: false,
+      requiresStoredPullRequest: true,
+    },
+    "/planned-groups",
+    createArtifactHandler(
+      deps,
+      plannedGroupsQuerySchema,
+      ["head"],
+      readPlannedGroups,
     ),
   );
   declareLiveReads(app, deps, diffReads);

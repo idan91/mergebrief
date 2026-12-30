@@ -194,6 +194,16 @@ export const JobPriorities = {
 } as const;
 export type JobPriority = ValueOf<typeof JobPriorities>;
 
+/** What a wake did for one PR's current head. */
+export const HeadRecheckResults = {
+  /** Nothing was queued: no check is owed, or one already waits. */
+  NONE: "none",
+  QUEUED: "queued",
+  /** The reports cover the whole hold, so its check starts now. */
+  QUEUED_EARLY: "queued-early",
+} as const;
+export type HeadRecheckResult = ValueOf<typeof HeadRecheckResults>;
+
 /** What triggering the PR's current head on demand found: a failed head's rerun, or an awaiting head's approval. */
 export const TriggerOnDemandOutcomes = {
   /** Projected `pending` with a fresh claim budget, and the PR's job queued. */

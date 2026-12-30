@@ -60,7 +60,7 @@ Only a browser session can confirm it, on a fresh check of the admin permission:
 
 ### How images and videos are served
 
-Every image or video a brief shows from a private source, pasted into the pull request or committed to its repository, is read by the API with the viewer's own access and streamed to the browser from the instance's own origin. Nothing is cached; every reply is `no-store`, sandboxed and `nosniff`, under a content type from the API's own list: PNG, JPEG, GIF, WebP, MP4, WebM and QuickTime, and SVG for a committed file only. A committed file's type is read from its bytes; a pasted file keeps the type GitHub names only when it is on the list. A Git LFS pointer committed under a video name is refused like any file whose bytes are not the type its name claims.
+Every image or video a brief shows from a private source, pasted into the pull request or committed to its repository, is read by the API with the viewer's own access and streamed to the browser from the instance's own origin. No original is kept, on the server or in the browser. The api keeps the resized copies of pasted images in memory, up to 32 MiB per process for at most 24 hours, and answers one only after GitHub has answered the viewer's own request for that image; the rest of the original is then not downloaded. Every reply is `no-store`, sandboxed and `nosniff`, under a content type from the API's own list: PNG, JPEG, GIF, WebP, MP4, WebM and QuickTime, and SVG for a committed file only. A committed file's type is read from its bytes; a pasted file keeps the type GitHub names only when it is on the list. A Git LFS pointer committed under a video name is refused like any file whose bytes are not the type its name claims.
 
 Limits per api process:
 
@@ -69,10 +69,15 @@ Limits per api process:
 | Open media streams | 64, whole images included | `503 media-streams-busy` until one ends |
 | One video piece | 4 MiB per `206` reply, 30 seconds from its headers | the player asks for the rest as its next piece |
 | GitHub's headers | 15 seconds | the read fails |
-| Strip previews resizing at once | 4, each waiting up to 10 seconds for a turn | `503 thumbnails-busy` |
-| A strip preview's original | PNG, JPEG, WebP or GIF, at most 20 MB (or `mediaMaxMb` when lower) and 40 megapixels | `404`, and the page shows the original |
+| Strip previews resizing at once | 4, with 64 more waiting up to 10 seconds for a turn | `503 thumbnails-busy` |
+| Page images resizing at once | 2 of those 4, only while no strip preview waits, with 8 more waiting up to 1 second | the same request answers with the original |
+| An image that is resized | at most 20 MB (or `mediaMaxMb` when lower) and 40 megapixels | `404`, and the page shows the original |
 
-The Media strip's previews are one WebP size, fitting 496x156, never enlarged, with metadata dropped; an animated GIF gives its first frame. The image carries the notices and licence texts of the libvips the resizer uses in `/app/THIRD_PARTY_NOTICES/`.
+The Media strip's previews are one WebP size, fitting 496x156, never enlarged, with metadata dropped; an animated GIF gives its first frame.
+
+Images in the description, the Summary, an explanation and comments load as a smaller WebP too: at most 1600 pixels wide in the Summary and an explanation, and at most 2560 in the description and comments. Only a PNG or JPEG over 100 KB that is wider than that is resized. Every other image, and every GIF, is served as the original. The lightbox always loads the original.
+
+The Docker image carries the notices and licence texts of the libvips the resizer uses in `/app/THIRD_PARTY_NOTICES/`.
 
 ### What the audit log records
 

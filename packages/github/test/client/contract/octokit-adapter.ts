@@ -46,6 +46,9 @@ import {
   type ContractOutcome,
 } from "./types";
 
+/** The git blob id of `hello`. */
+const HELLO_BLOB = "b6fc4c620b67d95f953a5c1c1230aaab5db5a1b0";
+
 const REVIEW_LIST = [
   { id: 77, node_id: "PRR_77", state: "PENDING", body: "", user: { id: 501 } },
   {
@@ -113,6 +116,13 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
     sha: "f".repeat(40),
     content: Buffer.from("hello").toString("base64"),
     encoding: "base64",
+  }),
+  fetchRepoFileTexts: answerGraphql({
+    repository: {
+      c0: {
+        f0: { mode: 0o100644, object: { oid: HELLO_BLOB, text: "hello" } },
+      },
+    },
   }),
   fetchPullRequestConversation: answerGraphql({
     repository: {
@@ -190,6 +200,51 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
       },
     },
   }),
+  listCommentsForReview: answerOk([
+    { id: 901, path: "src/a.ts", body: "why" },
+    { id: 902, path: "src/b.ts", body: "rename" },
+  ]),
+  readPendingReviewThreads: answerGraphql({
+    node: {
+      comments: {
+        totalCount: 2,
+        nodes: [
+          {
+            id: "PRRC_2",
+            fullDatabaseId: "9007199254740994",
+            path: "src/b.ts",
+            body: "rename",
+          },
+          {
+            id: "PRRC_1",
+            fullDatabaseId: "9007199254740993",
+            path: "src/a.ts",
+            body: "why",
+          },
+        ],
+      },
+    },
+    nodes: [
+      {
+        path: "src/a.ts",
+        subjectType: "LINE",
+        diffSide: "RIGHT",
+        originalLine: 3,
+        startDiffSide: "LEFT",
+        originalStartLine: 1,
+        comments: { nodes: [{ id: "PRRC_1", body: "why" }] },
+      },
+      {
+        path: "src/b.ts",
+        subjectType: "FILE",
+        diffSide: "RIGHT",
+        originalLine: null,
+        startDiffSide: null,
+        originalStartLine: null,
+        comments: { nodes: [{ id: "PRRC_2", body: "rename" }] },
+      },
+    ],
+  }),
   hasPullRequestReviewPublished: answerOk(REVIEW_LIST),
   listReviewsByAuthor: answerOk(REVIEW_LIST),
   listReviewCommentsSince: answerOk([
@@ -231,6 +286,20 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   createPullRequestReview: answerOk({ id: 77, node_id: "PRR_77" }),
   addPullRequestReviewThread: answerGraphql({
     addPullRequestReviewThread: { thread: { id: "PRRT_1" } },
+  }),
+  addPullRequestReviewThreads: answerOk({
+    data: {
+      thread0: { thread: { id: "PRRT_1" } },
+      thread1: null,
+      thread2: { thread: { id: "PRRT_2" } },
+    },
+    errors: [
+      {
+        type: "UNPROCESSABLE",
+        path: ["thread1"],
+        message: "Pull request review thread line must be part of the diff",
+      },
+    ],
   }),
   submitPullRequestReview: answerGraphql({
     submitPullRequestReview: { pullRequestReview: { id: "PRR_77" } },
@@ -279,14 +348,13 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   postEntryComment: answerOk({ id: 1001 }),
   deleteComment: answerOk({}),
   editComment: answerOk({ id: 1001, body: "Entry, edited" }),
-  // Every git-data step of the commit reads the field it needs from this one
-  // body: the blob, tree and commit `sha`, the ref's `object`, the `tree`.
+  // The ref read and the one write read the field they need from this one
+  // body: the ref's `object` and the written `commit`.
   commitAttachment: {
     status: 201,
     body: {
-      sha: ATTACHMENT_COMMIT_SHA,
       object: { sha: "d".repeat(40) },
-      tree: { sha: "e".repeat(40) },
+      commit: { sha: ATTACHMENT_COMMIT_SHA },
     },
   },
   deleteAttachmentBranch: answerOk({}),

@@ -661,8 +661,8 @@ describe("POST /api/webhooks/github", () => {
       head_sha: HEAD_SHA,
     });
     const runAt = epochMs(jobs[0]?.["run_at"]);
-    expect(runAt - before).toBeGreaterThan(55_000);
-    expect(runAt - before).toBeLessThan(65_000);
+    expect(runAt - before).toBeGreaterThan(5_000);
+    expect(runAt - before).toBeLessThan(15_000);
   });
 
   it("traces a delivery as verify, dispatch and trigger under its route", async () => {
@@ -2695,6 +2695,15 @@ describe("POST /api/webhooks/github", () => {
       await expectQueued(false);
     });
 
+    it("a second open of the briefed pair queues nothing", async () => {
+      await openWithStoredBrief();
+      const redelivered = makeDistinctEvent(
+        pullRequestPayload({ action: "opened" }),
+      );
+      await deliver(app, "pull_request", redelivered);
+      await expectQueued(false);
+    });
+
     it("a reopen of the briefed pair queues nothing", async () => {
       await openWithStoredBrief();
       await deliver(
@@ -2753,6 +2762,60 @@ describe("POST /api/webhooks/github", () => {
     });
   });
 
+  async function jobRunAtDelta(before: number): Promise<number> {
+    const jobs = await harness.raw("select run_at from graphile_worker.jobs");
+    expect(jobs).toHaveLength(1);
+    return epochMs(jobs[0]?.["run_at"]) - before;
+  }
+
+  describe("a pull request opened ready", () => {
+    const PUSHED_SHA = "9d1c3f5b7a2e4c6d8f0a1b3c5d7e9f2a4b6c8d0e";
+
+    it("waits 10 seconds, and a push inside them moves only the head", async () => {
+      const before = Date.now();
+      await deliver(
+        app,
+        "pull_request",
+        pullRequestPayload({ action: "opened" }),
+      );
+      await deliver(
+        app,
+        "pull_request",
+        pullRequestPayload({ action: "synchronize", headSha: PUSHED_SHA }),
+      );
+
+      const delta = await jobRunAtDelta(before);
+      expect(delta).toBeGreaterThan(5_000);
+      expect(delta).toBeLessThan(15_000);
+      const jobs = await harness.raw(
+        "select payload from graphile_worker.jobs",
+      );
+      expect(jobs[0]?.["payload"]).toMatchObject({ head_sha: PUSHED_SHA });
+    });
+
+    it.each(["synchronize", "reopened"])(
+      "keeps the 60 seconds of a later %s",
+      async (action) => {
+        await deliver(
+          app,
+          "pull_request",
+          pullRequestPayload({ action: "opened" }),
+        );
+        await harness.raw("delete from graphile_worker.jobs");
+
+        const before = Date.now();
+        await deliver(
+          app,
+          "pull_request",
+          pullRequestPayload({ action, headSha: PUSHED_SHA }),
+        );
+        const delta = await jobRunAtDelta(before);
+        expect(delta).toBeGreaterThan(55_000);
+        expect(delta).toBeLessThan(65_000);
+      },
+    );
+  });
+
   describe("draft generation policy", () => {
     async function appWithPolicy(policy: {
       debounceSeconds: number | null;
@@ -2766,12 +2829,6 @@ describe("POST /api/webhooks/github", () => {
         ...UNUSED_INSTALLATION_DEPS,
         ...LISTED_OWNER_DEPS,
       });
-    }
-
-    async function jobRunAtDelta(before: number): Promise<number> {
-      const jobs = await harness.raw("select run_at from graphile_worker.jobs");
-      expect(jobs).toHaveLength(1);
-      return epochMs(jobs[0]?.["run_at"]) - before;
     }
 
     it("damps draft regeneration only after success and when configured", async () => {
@@ -3088,6 +3145,189 @@ describe("check runs and statuses wake a held head", () => {
 
     expect(res.status).toBe(200);
     expect(await readJobHeads()).toEqual([]);
+  });
+
+  describe("when the reports cover the whole hold", () => {
+    const DELAYED_SECONDS = 45;
+    /** The early check, and the usual one kept behind it. */
+    const EARLY_DELAYS = [2, DELAYED_SECONDS];
+    const CI_RUN_CHECKS = 40;
+
+    interface ReportInput {
+      readonly name: string;
+      readonly conclusion?: string;
+      readonly headSha?: string;
+    }
+
+    function makeReport(input: ReportInput): Record<string, unknown> {
+      const { headSha = HEAD_SHA, conclusion = "success", name } = input;
+      return {
+        action: "completed",
+        installation: { id: INSTALLATION_ID },
+        repository: makeRepository(REPO_ID, "public"),
+        check_run: {
+          name,
+          head_sha: headSha,
+          status: "completed",
+          conclusion,
+          app: { id: 1 },
+        },
+      };
+    }
+
+    function report(app: ApiApp, input: ReportInput): Promise<Response> {
+      return deliver(app, "check_run", makeReport(input));
+    }
+
+    async function openHeldOn(
+      app: ApiApp,
+      running: readonly string[],
+    ): Promise<void> {
+      await openHead(app, true);
+      const [ci] = JSON.parse(HELD_ON_CI);
+      const unmet = JSON.stringify([{ ...ci, running }]);
+      await harness.raw(
+        `update generation set unmet_conditions = '${unmet}' where status = 'held'`,
+      );
+    }
+
+    async function readDelays(): Promise<number[]> {
+      const rows = await harness.raw(
+        "select extract(epoch from run_at - updated_at)::int as delay from graphile_worker.jobs order by id",
+      );
+      return rows.map((row) => Number(row["delay"]));
+    }
+
+    /** Every insert the queue saw, so a job added and taken away still counts. */
+    async function countJobsAdded(): Promise<number> {
+      const rows = await harness.raw(
+        "select last_value::int as added from graphile_worker.jobs_id_seq",
+      );
+      return Number(rows[0]?.["added"]);
+    }
+
+    it("brings the job forward on the last of the awaited checks", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build", "e2e"]);
+
+      await report(app, { name: "build" });
+      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
+      await report(app, { name: "e2e" });
+
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
+      expect(await readJobHeads()).toEqual([
+        { head: HEAD_SHA },
+        { head: HEAD_SHA },
+      ]);
+    });
+
+    it("adds no job per check through a run of 40 and their reruns", async () => {
+      const app = buildApp();
+      const names = Array.from(
+        { length: CI_RUN_CHECKS },
+        (_, index) => `check-${index}`,
+      );
+      await openHeldOn(app, names);
+      for (const name of names) {
+        await report(app, { name });
+      }
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
+      await harness.raw("delete from graphile_worker.jobs");
+
+      for (const name of names) {
+        await report(app, { name, conclusion: "neutral" });
+      }
+
+      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
+    });
+
+    it("runs early on a passed status as on a passed run", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["ci/build"]);
+
+      await deliver(app, "status", makeStatusPayload());
+
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
+    });
+
+    it("keeps the delay when a report never arrived", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build", "e2e"]);
+
+      await report(app, { name: "e2e" });
+
+      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
+    });
+
+    it("queues nothing more for the same delivery sent twice", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build"]);
+      await report(app, { name: "build" });
+      const added = await countJobsAdded();
+      await harness.raw("delete from graphile_worker.jobs");
+
+      await report(app, { name: "build" });
+
+      expect(await readDelays()).toEqual([]);
+      expect(await countJobsAdded()).toBe(added);
+    });
+
+    it("keeps the delay when a check turns red after its pass", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build", "e2e"]);
+      await report(app, { name: "build" });
+      await report(app, { name: "build", conclusion: "failure" });
+
+      await report(app, { name: "e2e" });
+
+      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
+    });
+
+    it("runs early on reports that land in any order", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build", "e2e"]);
+      await report(app, { name: "e2e", conclusion: "failure" });
+      await report(app, { name: "e2e" });
+
+      await report(app, { name: "build" });
+
+      expect(await readDelays()).toEqual(EARLY_DELAYS);
+    });
+
+    it("counts no report of a commit the PR has pushed past", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build"]);
+
+      await report(app, { name: "build", headSha: NEXT_HEAD_SHA });
+      expect(await readDelays()).toEqual([]);
+      await report(app, { name: "unrelated" });
+
+      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
+    });
+
+    it("keeps the delay after a restart lost the earlier reports", async () => {
+      const app = buildApp();
+      await openHeldOn(app, ["build", "e2e"]);
+      await report(app, { name: "build" });
+
+      await report(buildApp(), { name: "e2e" });
+
+      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
+    });
+
+    it("brings no job forward for an owner the instance does not list", async () => {
+      await openHeldOn(buildApp(), ["build"]);
+      const unlisted = buildApp({
+        allowedAccess: createFixedAllowedAccess({
+          users: new Set(),
+          accounts: new Set([9919n]),
+        }),
+      });
+
+      await report(unlisted, { name: "build" });
+
+      expect(await readDelays()).toEqual([]);
+    });
   });
 
   it("drops a report from a repository owner the instance does not list", async () => {

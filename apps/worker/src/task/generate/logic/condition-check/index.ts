@@ -3,11 +3,17 @@ import {
   resolveStoredTriggerConditions,
   type EffectiveTriggerConditions,
 } from "generators/trigger-conditions";
-import { readConditionStamps, type ConditionStamps } from "persistence";
+import {
+  createIngestRoutines,
+  readConditionStamps,
+  type ConditionStamps,
+} from "persistence";
 import type { Mutable } from "types/utils";
 import {
   addPathsMatch,
+  awaitsStatusCheck,
   buildConditionFacts,
+  canLaterLabelHold,
   deriveOwedStamps,
   evaluateTriggerConditions,
   isVerdictOnPaths,
@@ -28,6 +34,7 @@ import { isBoundForLargePool } from "../pool-routing";
 import { postHeldEntry } from "./held-entry";
 
 const HELD: ConditionCheckOutcome = { kind: ConditionCheckKinds.HELD };
+const WAITING: ConditionCheckOutcome = { kind: ConditionCheckKinds.WAITING };
 
 function buildProceedOutcome(
   repoConfig: AcquiredRepoConfig | undefined,
@@ -163,13 +170,32 @@ async function writeOwedStamps(
 }
 
 /**
+ * The short window of a first brief can end before a bot labels the pull
+ * request or a quick check passes. True when this run ends here and a queued
+ * job judges the head again at the end of the usual window.
+ */
+async function waitForLaterVerdict(context: RunContext): Promise<boolean> {
+  const { deps, payload, log } = context;
+  const ingest = createIngestRoutines(deps.handle, payload.ctx);
+  const { waits } = await ingest.waitForUsualWindow({
+    pullRequestId: payload.pullRequestId,
+    headSha: payload.headSha,
+  });
+  if (waits) {
+    log.info("generate: waiting out the usual window, the verdict may change");
+  }
+  return waits;
+}
+
+/**
  * Whether the run may go on to its claim. The instance's and the default
  * branch's conditions merge per kind (`resolveStoredTriggerConditions`); a
  * repo settings read a retry may clear is retried in the run. An unmet
  * condition holds the row and ends the run: no claim, no attempt, no model. A
  * hold the store refuses (a Generate click, a live claim, a kept status) stands
  * the run down; the click's job runs the head, but a PR turned to every push
- * goes on to the claim. A held head gets the held Entry.
+ * goes on to the claim. A held head gets the held Entry. A verdict a label or
+ * a check may still change waits for the usual window first, at no cost.
  */
 export async function applyConditionCheck(
   context: RunContext,
@@ -193,7 +219,14 @@ export async function applyConditionCheck(
   const facts = addPathsMatch(effective, readFacts, log);
   const unmet = evaluateTriggerConditions(effective, facts);
   await writeOwedStamps(context, effective, facts);
-  if (unmet.length === 0) {
+  const isMet = unmet.length === 0;
+  const verdictMayChange = isMet
+    ? canLaterLabelHold(effective, facts)
+    : awaitsStatusCheck(unmet);
+  if (verdictMayChange && (await waitForLaterVerdict(context))) {
+    return WAITING;
+  }
+  if (isMet) {
     return buildProceedOutcome(repoConfig, files);
   }
 
