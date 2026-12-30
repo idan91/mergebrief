@@ -4,6 +4,7 @@ import {
   type AttachmentAssetId,
   type AttachmentFile,
   type AttachmentSourceKinds,
+  type AttachmentThumbnail,
 } from "contract";
 import type { QualifiedRefNamespace } from "brief-core/media-address";
 import type {
@@ -397,6 +398,24 @@ export type WholeReplyRefusal = Extract<
   MediaReplyRefusal,
   { readonly kind: typeof MediaReplyRefusalKinds.TOO_LARGE }
 >;
+
+/** The bounds one form fits inside; with no height, only the width is bound. */
+export interface ThumbnailBox {
+  readonly width: number;
+  readonly height?: number;
+}
+
+export type ThumbnailBoxes = Readonly<
+  Record<AttachmentThumbnail, ThumbnailBox>
+>;
+
+/** An original judged before a turn is spent on it; its body is still whole. */
+export interface PlannedThumbnail {
+  readonly original: AttachmentBytes;
+  /** The original itself is the answer, streamed as a read with no thumbnail streams it. */
+  readonly servesOriginal: boolean;
+}
+
 export const ResizeImageFailureKinds = {
   /** The bytes are not PNG, JPEG, WebP or GIF, whatever upstream named them. */
   NOT_A_RASTER: "not-a-raster",
@@ -404,11 +423,14 @@ export const ResizeImageFailureKinds = {
   TOO_MANY_PIXELS: "too-many-pixels",
   /** sharp refused them: corrupt, or past its time limit. */
   UNDECODABLE: "undecodable",
+  /** A preview would drop motion, or be no narrower or no lighter than the original. */
+  NOT_WORTH_RESIZING: "not-worth-resizing",
 } as const;
 
 export type ResizeImageFailure =
   | { readonly kind: typeof ResizeImageFailureKinds.NOT_A_RASTER }
   | { readonly kind: typeof ResizeImageFailureKinds.TOO_MANY_PIXELS }
+  | { readonly kind: typeof ResizeImageFailureKinds.NOT_WORTH_RESIZING }
   | {
       readonly kind: typeof ResizeImageFailureKinds.UNDECODABLE;
       readonly reason: string;
@@ -424,7 +446,7 @@ export const ThumbnailFailureKinds = {
   UNREADABLE: "unreadable",
 } as const;
 
-/** Why a strip thumbnail could not be made; only `busy` answers other than a failed read. */
+/** Why a thumbnail could not be made; only `busy` answers other than a failed read. */
 export type ThumbnailFailure =
   | ResizeImageFailure
   | {
@@ -439,10 +461,18 @@ export interface ResizeTurn {
   release(): void;
 }
 
+export interface SpareTurnLimits {
+  readonly maxRunning: number;
+  readonly maxWaiting: number;
+  readonly maxWaitMs: number;
+}
+
 /** The per-process count of running resizes; past its limit a request waits its turn, then gives up. */
 export interface ResizeTurns {
   /** Undefined when no turn came inside the wait, the queue was full, or the request was aborted first. */
   waitForTurn(signal: AbortSignal): Promise<ResizeTurn | undefined>;
+  /** A turn no strip tile is waiting for; undefined on its own shorter wait and queue. */
+  waitForSpareTurn(signal: AbortSignal): Promise<ResizeTurn | undefined>;
   countRunning(): number;
   countWaiting(): number;
 }
