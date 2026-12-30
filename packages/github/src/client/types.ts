@@ -38,6 +38,7 @@ import type {
   MentionableUser,
   ResolvedMentionTargets,
 } from "../operations/mentions/types";
+import type { HeldOpenPulls } from "../operations/pull-request/open-pulls";
 import type {
   CheckedCompareDiffRef,
   CompareDiffRef,
@@ -273,9 +274,10 @@ export interface RepoReader {
 export interface ReviewerRepoClient extends RepoReader {
   /**
    * The list names every pull request in the repository, so it never reads
-   * on the operator token.
+   * on the operator token. `held` is this viewer's last read and no other's:
+   * GitHub then sends again only the pages that changed.
    */
-  listOpenPullRequests(): GitHubCall<OpenPullRequest[]>;
+  listOpenPullRequests(held?: HeldOpenPulls): GitHubCall<OpenPullRequest[]>;
   findPendingPullRequestReview(
     prNumber: number,
   ): GitHubCall<PendingReview | undefined>;

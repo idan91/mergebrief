@@ -1,7 +1,7 @@
 import type { PrSpanRefs, PrSpanRunner } from "brief-core/pr-span";
 import type { DiffMode } from "contract";
 import type { OpenPullRequest } from "brief-core/pr-stack";
-import type { GitHubCallFailure } from "github";
+import type { GitHubCallFailure, HeldOpenPulls } from "github";
 import type { Logger } from "logging";
 import type { AppDatabase, SpanBaseRefs } from "persistence";
 import type { DraftPolicy, Result, ValueOf } from "types";
@@ -126,7 +126,23 @@ export interface ReadStackDeps {
   readonly handle: AppDatabase;
   /** The repo's open PRs keyed per session and repo: one list per stack walk. */
   readonly openPullsCache: TtlCache<readonly OpenPullRequest[]>;
+  /** Same keys: what GitHub last sent this viewer, never served unasked. */
+  readonly heldOpenPulls: HeldOpenPullsStore;
   readonly log: Logger;
+}
+
+export interface HeldOpenPullsStore {
+  /** `undefined` asks GitHub for the plain list, with no tag and none kept. */
+  take(key: string, now: number): HeldOpenPulls | undefined;
+  /** Holds a list again after its read refilled it. */
+  keep(key: string, held: HeldOpenPulls, now: number, log: Logger): void;
+}
+
+/** Together the held lists stay under both bounds. */
+export interface HeldOpenPullsLimits {
+  readonly maxBytes: number;
+  readonly maxEntries: number;
+  readonly ttlMs: number;
 }
 
 /** The gate's verified slug would not split into owner and name. */

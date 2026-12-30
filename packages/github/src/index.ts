@@ -217,6 +217,10 @@ export type {
   CommitRef,
 } from "./operations/pull-request";
 export {
+  createHeldOpenPulls,
+  type HeldOpenPulls,
+} from "./operations/pull-request/open-pulls";
+export {
   getLiveReadKey,
   LIVE_READ_PAGE_SIZE,
   readPullRequestFacts,

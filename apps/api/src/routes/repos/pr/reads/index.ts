@@ -28,10 +28,11 @@ import {
 import { NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
 import type { LiveFactsReader } from "../../../live-read/types";
-import { createTtlCache, type TtlCache } from "../../../ttl-cache";
+import { createTtlCache } from "../../../ttl-cache";
 import {
   FILE_BLOB_CACHE_MAX_BYTES,
   FILE_BLOB_CACHE_MAX_ENTRIES,
+  HELD_OPEN_PULLS_LIMITS,
   LARGE_DIFF_CACHE_LIMITS,
   OPEN_PULLS_CACHE_MAX_ENTRIES,
   SPAN_DIFF_CACHE_LIMITS,
@@ -50,6 +51,7 @@ import {
   readNarrative,
 } from "./read-artifact";
 import { measureHeldLineBytes } from "./logic/held-bytes";
+import { createHeldOpenPullsStore } from "./logic/held-open-pulls";
 import { createLargeDiffCache } from "./logic/large-diff-cache";
 import { createSpanThread } from "./logic/span-thread";
 import { createSpanKeyReader } from "./logic/span-keys";
@@ -72,6 +74,7 @@ import type {
   ReadDiffDeps,
   ReadFileRangeDeps,
   ReadsRouteDeps,
+  ReadStackDeps,
 } from "./types";
 import { parseQuery } from "./utils";
 
@@ -215,12 +218,12 @@ function createReadFileRangeHandler(
 
 function createReadStackHandler(
   deps: AuthRouteDeps,
-  openPullsCache: TtlCache<readonly OpenPullRequest[]>,
+  caches: Pick<ReadStackDeps, "openPullsCache" | "heldOpenPulls">,
 ): Handler<PullRequestEnv> {
   return async (c) => {
     const stackDeps = {
+      ...caches,
       handle: deps.handle,
-      openPullsCache,
       log: c.get("logger"),
     };
     const read = await readStack(stackDeps, c.get("pullRequestAccess"));
@@ -270,6 +273,7 @@ function declareLiveReads(
   const openPullsCache = createTtlCache<readonly OpenPullRequest[]>(
     OPEN_PULLS_CACHE_MAX_ENTRIES,
   );
+  const heldOpenPulls = createHeldOpenPullsStore(HELD_OPEN_PULLS_LIMITS);
   app.query(
     {
       id: ProductQueryIds.READ_DIFF,
@@ -304,7 +308,7 @@ function declareLiveReads(
       requiresStoredPullRequest: true,
     },
     "/stack",
-    createReadStackHandler(deps, openPullsCache),
+    createReadStackHandler(deps, { openPullsCache, heldOpenPulls }),
   );
 }
 
