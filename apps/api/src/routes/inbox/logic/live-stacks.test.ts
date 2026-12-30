@@ -12,8 +12,12 @@ import {
   type RepoId,
 } from "persistence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createOpenPullsCache } from "../../open-pulls-cache";
 import { createTtlCache } from "../../ttl-cache";
-import { INBOX_OPEN_PULLS_CACHE_TTL_MS } from "../consts";
+import {
+  INBOX_OPEN_PULLS_CACHE_LIMITS,
+  INBOX_OPEN_PULLS_CACHE_TTL_MS,
+} from "../consts";
 import {
   readLiveStacks,
   type LiveStacksDeps,
@@ -219,6 +223,37 @@ describe("readLiveStacks", () => {
     clock.mockRestore();
 
     expect(listOpenPulls).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads each list once a window for 300 viewers of ten repositories", async () => {
+    const viewers = Array.from(
+      { length: 300 },
+      (_, index) => `viewer-${index}`,
+    );
+    const open = Array.from({ length: 60 }, (_, index) =>
+      makeOpen(index + 1, `feature/${index}`, "main"),
+    );
+    const listOpenPulls = stubListOpenPulls({ open });
+    const deps = {
+      ...makeDeps(listOpenPulls),
+      openPullsCache: createOpenPullsCache(INBOX_OPEN_PULLS_CACHE_LIMITS),
+    };
+    const rows = Array.from({ length: 10 }, (_, index) =>
+      makeRow(BigInt(index + 1), BigInt(100 + index), 1),
+    );
+    const readEveryPage = () =>
+      Promise.all(
+        viewers.map((sessionTokenHash) =>
+          readLiveStacks(deps, makeInput(rows, { sessionTokenHash })),
+        ),
+      );
+
+    await readEveryPage();
+    const readsBefore = listOpenPulls.mock.calls.length;
+    await readEveryPage();
+
+    expect(readsBefore).toBe(viewers.length * rows.length);
+    expect(listOpenPulls).toHaveBeenCalledTimes(readsBefore);
   });
 
   it("reads a repository's list once inside the cache window", async () => {

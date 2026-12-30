@@ -132,7 +132,7 @@ Every replica serves every request: sessions, the audit log and the job queue li
 - **Short caches**, such as a pull request's conversation for 60 seconds. A write evicts only the cache of the replica it landed on, so a comment a reviewer just posted can be missing from a read on another replica for up to a minute. A load balancer that keeps a session on one replica removes that.
 - **The attachment upload quota** is counted per replica, so two replicas let one reviewer attach up to twice the limit per window.
 - **The update check:** each replica fetches `version.json` on its own schedule, so N replicas make N fetches an hour, log N `update.available` lines per release, and can answer `GET /api/version` differently for up to an hour after a release.
-- **Memory:** size each api container for its diff caches on top of its baseline, up to 128 MiB of diffs under 1 MB each plus up to 256 MiB of larger ones (64 MiB at most each, four per viewer, kept 10 minutes).
+- **Memory:** size each api container for its diff caches on top of its baseline, up to 128 MiB of diffs under 1 MB each plus up to 256 MiB of larger ones (64 MiB at most each, four per viewer, kept 10 minutes), and for the Inbox's lists of open pull requests, up to 128 MiB.
 
 `web` reaches the replicas through Docker's DNS, which spreads new connections unevenly and keeps sending to a replica that is stuck but still accepts connections. For an even spread and health-aware routing, put a load balancer in front of the apis and point `MERGEBRIEF_API_ORIGIN` at it. `web` is stateless too and scales the same way behind your proxy.
 
