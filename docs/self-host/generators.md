@@ -276,13 +276,15 @@ A slot is one generation a worker runs at a time. Three optional `.env` dials se
 
 | Variable | Default | What it sets |
 | --- | --- | --- |
-| `WORKER_CONCURRENCY` | `1` | Ordinary generations one worker runs at once. |
+| `WORKER_CONCURRENCY` | `8` | Ordinary generations one worker runs at once. From a checkout the default is `1`, since a CLI provider runs a process per slot. |
 | `WORKER_LARGE_CONCURRENCY` | `1` | Slots of the large pool, for pull requests briefed in several model calls. |
 | `WORKER_COUNT` | `1` | Worker containers compose starts. |
 
+Each worker also keeps one slot that only checks saved keys, so a key saved while every generation slot is busy is checked at once.
+
 Concurrent generations are `WORKER_COUNT` x (`WORKER_CONCURRENCY` + `WORKER_LARGE_CONCURRENCY`). Prefer more slots in one worker: a second worker buys restart isolation, not throughput. [Add worker capacity](./data-and-scaling.md#add-worker-capacity) has the steps and the check.
 
-An API provider holds one response stream per slot. A [high-level explanation in parts](./spend-cap.md#very-large-pull-requests) holds up to **Detail calls at once** of them in one slot: that of its brief when it comes with one, or an ordinary slot when it runs on its own, as one a reviewer asks for does. So the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). A slot whose run reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap, so plan that much memory per slot.
+An API provider holds one response stream per slot. A [high-level explanation in parts](./spend-cap.md#very-large-pull-requests) holds up to **Detail calls at once** of them in one slot: that of its brief when it comes with one, or an ordinary slot when it runs on its own, as one a reviewer asks for does. So the limits that matter are the provider's rate limit and the [daily cap](./spend-cap.md). When the provider refuses a call for its rate, the worker keeps fewer calls open, waits and sends the refused call again, so more slots than your provider plan allows cost waiting, not failed briefs. Explanations wait their turn the same way. An attempt whose calls are refused for five minutes fails, and the job's next attempt waits as long again. A run that reads a changed lockfile also starts a short-lived child process with a 512 MB heap cap. A worker runs one at a time, so plan that memory once per worker. A slot itself is cheap: with sixteen of the largest one-call pull requests queued, one worker process peaked at about 270 MB with one slot and 360 MB with eight.
 
 ### The large pool
 
@@ -309,7 +311,9 @@ A rebase or force push does not retell the commits it rewrote, and merging the b
 
 #### A push that changes nothing
 
-When the span shows no change, the narrative and the delta make no model call and the page says "No change since the previous brief." The brief makes no model call either if nothing else it reads moved: the title, branch names, stack position, description, linked pages, primary ticket and the repository's `.mergebrief/` files. That run costs nothing against the daily cap. Edit the description and push a rebase, and the brief still calls the model.
+When the span shows no change, the narrative and the delta make no model call and the page says "No change since the previous brief." The brief makes no model call either if nothing else it reads moved: the title, branch names, description, linked pages, primary ticket and the repository's `.mergebrief/` files. That run costs nothing against the daily cap. Edit the description and push a rebase, and the brief still calls the model.
+
+A change to the rest of the stack is not a reason to write the brief again. When a pull request joins, leaves, moves in or is retitled in the stack and this one is only rebased, the brief stays and keeps the stack it was written with. The stack chip shows the live stack and, when its members or their order differ, lets you switch to the brief's. A pull request retargeted to another base branch, as GitHub does once its parent merges, gets a new brief on the next push.
 
 #### What carries over
 

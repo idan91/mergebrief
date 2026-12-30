@@ -8,7 +8,7 @@ import { Concerns, Roles } from "brief-core/types";
 import { appI18n } from "../../../../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
 
@@ -287,6 +287,62 @@ function findSpanRow(container: HTMLElement, content: string): HTMLElement {
     throw new Error(`no span row shows ${content}`);
   }
   return row;
+}
+
+/** `count` files, each with one added line no other file has. */
+function makeManyFileDiff(count: number): string {
+  return Array.from({ length: count }, (_, index) =>
+    [
+      `diff --git a/src/f${String(index)}.ts b/src/f${String(index)}.ts`,
+      `--- a/src/f${String(index)}.ts`,
+      `+++ b/src/f${String(index)}.ts`,
+      "@@ -1,1 +1,2 @@",
+      " const a = 1;",
+      `+validateFile${String(index)}(a);`,
+    ].join("\n"),
+  ).join("\n");
+}
+
+/** Opens the raw diff of a span with `count` files; the last is `src/a.ts`. */
+async function openManyFiles(count: number, options: RenderOptions = {}) {
+  const body = [makeManyFileDiff(count - 1), DIFF].join("\n");
+  const view = renderRaw(diffQuery("prev", "head", body), options);
+  fireEvent.click(toggleButton());
+  await waitFor(() =>
+    expect(view.container.querySelectorAll("details")).toHaveLength(count),
+  );
+  const panels = Array.from(view.container.querySelectorAll("details"));
+  const countTables = () => view.container.querySelectorAll("table").length;
+
+  return { panels, countTables };
+}
+
+/** What the browser does to a panel on a press of its summary or on a find. */
+function setPanelOpen(panel: HTMLDetailsElement, open: boolean) {
+  panel.open = open;
+  fireEvent(panel, new Event("toggle"));
+}
+
+const TEXT_LINE_HEIGHT = 20;
+const TABLE_ROW_HEIGHT = 50;
+
+/**
+ * Lays out what a found panel measures, since jsdom has no layout: a closed
+ * file's text at `textTop`, 20px a line, and its table there too, 50px a row.
+ */
+function stubPanelLayout(textTop: number) {
+  Range.prototype.getBoundingClientRect = function (this: Range) {
+    const before = this.startContainer.textContent?.slice(0, this.startOffset);
+    const index = (before?.split("\n").length ?? 1) - 1;
+    return new DOMRect(0, textTop + index * TEXT_LINE_HEIGHT);
+  };
+  vi.spyOn(
+    HTMLTableCellElement.prototype,
+    "getBoundingClientRect",
+  ).mockImplementation(function (this: HTMLElement) {
+    const index = this.closest("tr")?.rowIndex ?? 0;
+    return new DOMRect(0, textTop + (index - 1) * TABLE_ROW_HEIGHT);
+  });
 }
 
 /** The toggle button: its accessible NAME is stable, only aria-pressed flips. */
@@ -622,5 +678,174 @@ describe("RawSpanDiff toggle", () => {
       ).toBeTruthy(),
     );
     expect(queryFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("RawSpanDiff file panels", () => {
+  const scrollBy = vi.fn();
+
+  beforeEach(() => {
+    vi.spyOn(window, "scrollBy").mockImplementation(scrollBy);
+    stubPanelLayout(0);
+  });
+
+  afterEach(() => {
+    scrollBy.mockReset();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+  });
+
+  it("mounts no table for a file nobody opened", async () => {
+    const { panels, countTables } = await openManyFiles(60);
+
+    expect(panels.some((panel) => panel.open)).toBe(false);
+    expect(countTables()).toBe(0);
+  });
+
+  it("opens every panel of a short span with its table", async () => {
+    const { panels, countTables } = await openManyFiles(5);
+
+    expect(panels.every((panel) => panel.open)).toBe(true);
+    expect(countTables()).toBe(5);
+  });
+
+  it("mounts one table when its summary is pressed, before the panel opens", async () => {
+    const { panels, countTables } = await openManyFiles(6);
+
+    fireEvent.click(screen.getByText("src/f3.ts"));
+
+    expect(countTables()).toBe(1);
+    expect(panels[3]?.querySelector("table")?.textContent).toContain(
+      "validateFile3(a);",
+    );
+    expect(panels[3]?.querySelector("pre")).toBeNull();
+  });
+
+  it("mounts the table when find opens the panel without a press", async () => {
+    const { panels, countTables } = await openManyFiles(6);
+    const panel = panels[2]!;
+
+    setPanelOpen(panel, true);
+
+    expect(panel.querySelector("table")).not.toBeNull();
+    // The reader is searching: the next match must be in a table already.
+    await waitFor(() => expect(countTables()).toBe(6));
+    expect(panels.filter((other) => other.open)).toEqual([panel]);
+  });
+
+  it("keeps the line find scrolled to in place when its table mounts", async () => {
+    const { panels } = await openManyFiles(6);
+    // The fourth line of the text, `validate(a);`, sits in the middle.
+    stubPanelLayout(window.innerHeight / 2 - 3 * TEXT_LINE_HEIGHT);
+
+    setPanelOpen(panels.at(-1)!, true);
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+      top: 3 * (TABLE_ROW_HEIGHT - TEXT_LINE_HEIGHT),
+      behavior: "instant",
+    });
+  });
+
+  it("keeps the line above when find lands on a thread", async () => {
+    const { panels } = await openManyFiles(6, {
+      fileThreads: [stubThread(ReviewCommentSides.RIGHT, 2, "right thread")],
+    });
+    stubPanelLayout(window.innerHeight / 2 - 4 * TEXT_LINE_HEIGHT);
+
+    setPanelOpen(panels.at(-1)!, true);
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+      top: 3 * (TABLE_ROW_HEIGHT - TEXT_LINE_HEIGHT),
+      behavior: "instant",
+    });
+  });
+
+  it("leaves the page where it is when a press opens the panel", async () => {
+    const { panels } = await openManyFiles(6);
+    stubPanelLayout(window.innerHeight / 2 - 3 * TEXT_LINE_HEIGHT);
+
+    fireEvent.click(screen.getByText("src/a.ts"));
+    setPanelOpen(panels.at(-1)!, true);
+
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Cmd+F", { key: "f", metaKey: true }],
+    ["Ctrl+F", { key: "f", ctrlKey: true }],
+    [
+      "Ctrl+F on a Hebrew layout",
+      { key: "\u05DB", code: "KeyF", ctrlKey: true },
+    ],
+    ["Cmd+G", { key: "g", metaKey: true }],
+    ["F3", { key: "F3" }],
+  ])("mounts every table, still closed, on %s", async (_name, press) => {
+    const { panels, countTables } = await openManyFiles(6);
+
+    const passedOn = fireEvent.keyDown(document.body, press);
+
+    await waitFor(() => expect(countTables()).toBe(6));
+    expect(passedOn).toBe(true);
+    expect(panels.some((panel) => panel.open)).toBe(false);
+  });
+
+  it("mounts nothing on a plain f", async () => {
+    const { countTables } = await openManyFiles(6);
+
+    fireEvent.keyDown(document.body, { key: "f", code: "KeyF" });
+
+    expect(countTables()).toBe(0);
+  });
+
+  it.each([
+    ["the pointer", fireEvent.pointerEnter],
+    ["focus", fireEvent.focus],
+  ])(
+    "mounts one closed table when %s reaches its summary",
+    async (_name, reach) => {
+      const { panels, countTables } = await openManyFiles(6);
+
+      reach(screen.getByText("src/f3.ts"));
+
+      await waitFor(() => expect(countTables()).toBe(1));
+      expect(panels[3]?.querySelector("table")).not.toBeNull();
+      expect(panels[3]?.open).toBe(false);
+    },
+  );
+
+  it("keeps the same table through a collapse and a reopen", async () => {
+    const { panels, countTables } = await openManyFiles(6);
+    const panel = panels[1]!;
+    fireEvent.click(screen.getByText("src/f1.ts"));
+    setPanelOpen(panel, true);
+    const table = panel.querySelector("table");
+
+    setPanelOpen(panel, false);
+    expect(panel.querySelector("table")).toBe(table);
+    setPanelOpen(panel, true);
+
+    expect(panel.querySelector("table")).toBe(table);
+    expect(countTables()).toBe(1);
+  });
+
+  it("keeps the lines of a closed file in the page for find", async () => {
+    const { panels } = await openManyFiles(6);
+
+    panels.slice(0, -1).forEach((panel, index) => {
+      expect(panel.textContent).toContain(`validateFile${String(index)}(a);`);
+    });
+  });
+
+  it("keeps a closed file's thread in the page under its line", async () => {
+    const { panels } = await openManyFiles(6, {
+      fileThreads: [
+        stubThread(ReviewCommentSides.RIGHT, 2, "right thread"),
+        stubThread(ReviewCommentSides.LEFT, 2, "left thread"),
+      ],
+    });
+    const closed = panels.at(-1)?.querySelector("pre");
+
+    expect(closed?.textContent).toContain("validate(a);\n@alice right thread");
+    expect(closed?.textContent).not.toContain("left thread");
   });
 });

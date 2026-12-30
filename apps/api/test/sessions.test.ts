@@ -24,6 +24,7 @@ import {
   createKeyProvider,
   getRequestUrl,
   hashSha256Hex,
+  makeExpiryYearFromNow,
 } from "./fixtures";
 import { testLogger } from "./logging";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
@@ -50,14 +51,14 @@ async function seedSessionFor(
     refreshToken: "ghr_REFRESH",
     keyProvider: kp,
     keyRef: KEY_REF,
-    refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
+    refreshExpiresAt: makeExpiryYearFromNow(),
   });
   await createSessionAuth(handle).createSession({
     sessionTokenHash: hashSha256Hex(cookie),
     reviewerId,
     reviewerLogin: `reviewer-${String(reviewerId)}`,
     grantId: grant.id,
-    expiresAt: new Date("2027-01-01T00:00:00Z"),
+    expiresAt: makeExpiryYearFromNow(),
   });
   return { cookie, grantId: grant.id };
 }
@@ -158,7 +159,7 @@ describe("DELETE /api/auth/sessions", () => {
       name: "ci-token",
       tokenHash: hashSha256Hex(plaintext),
       grantId: seeded.grantId,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: makeExpiryYearFromNow(),
     });
 
     const res = await revokeAll(seeded.cookie);
@@ -182,7 +183,7 @@ describe("DELETE /api/auth/sessions", () => {
       name: "ci-token",
       tokenHash: hashSha256Hex(plaintext),
       grantId: seeded.grantId,
-      expiresAt: new Date("2027-01-01T00:00:00Z"),
+      expiresAt: makeExpiryYearFromNow(),
     });
 
     const bare = await app.request(REVOKE_PATH, {

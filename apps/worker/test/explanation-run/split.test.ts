@@ -6,7 +6,9 @@ import {
   type ExplanationPacket,
 } from "brief-core/explanation-packet";
 import { describe, expect, it } from "vitest";
+import { createRateLimitGate, gateFetch } from "../../src/rate-limit-gate";
 import { runExplanation } from "../../src/task/explanation-run";
+import { captureLogger } from "../generate/helpers";
 import {
   ANSWER,
   ID,
@@ -881,3 +883,77 @@ it.each(["reprepare", "checkAccess"] as const)(
     expect(deps.dispatch).not.toHaveBeenCalled();
   },
 );
+
+describe("an explanation in parts at the provider's rate limit", () => {
+  const refuseForRate: Reply = async () =>
+    Response.json({ error: { code: "rate_limit_exceeded" } }, { status: 429 });
+  const answerPart: Reply = async () => makeResponse();
+
+  function openGate(pauseMs: number) {
+    const waits = { firstPauseMs: pauseMs, maxPauseMs: pauseMs, pollMs: 1 };
+    const { logger } = captureLogger();
+    const gate = createRateLimitGate(logger, { ...waits, giveUpMs: 5_000 });
+    return (send: typeof fetch) => gateFetch(send, gate, "explanation");
+  }
+
+  it("sends a refused part again without counting another run", async () => {
+    const { deps, asked } = openSplit(2, { 1: [refuseForRate, answerPart] });
+
+    await runExplanation(ID, { ...deps, gate: openGate(5) });
+
+    expect(asked.filter((target) => target === 1)).toHaveLength(2);
+    expect(deps.claimRetry).not.toHaveBeenCalled();
+    expect(readSettled(deps)).toMatchObject({
+      failedParts: 0,
+      usage: countUsage(3),
+    });
+  });
+
+  it("checks access again before a refused part goes out again", async () => {
+    const { deps, asked } = openSplit(2, {
+      1: [
+        async () => {
+          deps.checkAccess.mockImplementation(deny);
+          return refuseForRate();
+        },
+      ],
+      2: [hang],
+    });
+
+    const sendTwice = (send: typeof fetch): typeof fetch =>
+      async function sendAgain(input, init) {
+        await send(input, init);
+        return send(input, init);
+      };
+
+    await runExplanation(ID, { ...deps, gate: sendTwice });
+
+    expect(asked.filter((target) => target === 1)).toHaveLength(1);
+    expect(readSettled(deps)).not.toHaveProperty("answer");
+  });
+
+  it("checks access again when the wait for a turn was long", async () => {
+    const { deps, asked } = openSplit(2, {}, 10_000);
+    const hold = (send: typeof fetch): typeof fetch =>
+      async function sendLate(input, init) {
+        deps.checkAccess.mockImplementation(deny);
+        await sleep(1_100);
+        return send(input, init);
+      };
+
+    await runExplanation(ID, { ...deps, gate: hold });
+
+    expect(asked).toEqual([]);
+    expect(readSettled(deps)).not.toHaveProperty("answer");
+  });
+
+  it("does not report a part that never got its turn as sent", async () => {
+    const { deps, asked } = openSplit(2, {}, 400);
+    const holdForGood = (): typeof fetch => () => new Promise(() => undefined);
+
+    await runExplanation(ID, { ...deps, gate: holdForGood });
+
+    expect(asked).toEqual([]);
+    expect(readSettled(deps)).toMatchObject({ dispatch: "not-sent" });
+  });
+});

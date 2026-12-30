@@ -11,6 +11,9 @@ const VALID_ENV = {
   PUBLIC_BASE_URL: "https://brief.example",
 };
 
+/** What the Dockerfile bakes into the worker's image. */
+const IMAGE_ENV = { MERGEBRIEF_RUNTIME: "compose-worker" };
+
 const tempDirs: string[] = [];
 function configFile(contents: string): string {
   const dir = mkdtempSync(join(tmpdir(), "worker-config-"));
@@ -268,6 +271,24 @@ describe("loadConfig", () => {
 
   it("defaults the slot count to one when unset", () => {
     const result = loadConfig(VALID_ENV);
+    expect(result.ok && result.value.concurrency).toBe(1);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["unset", {}],
+    ["empty, as compose passes an unset one", { WORKER_CONCURRENCY: "" }],
+  ])("defaults the image's slot count to eight when %s", (_state, slots) => {
+    const result = loadConfig({ ...VALID_ENV, ...IMAGE_ENV, ...slots });
+    expect(result.ok && result.value.concurrency).toBe(8);
+    expect(result.ok && result.value.largeConcurrency).toBe(1);
+  });
+
+  it("keeps the slot count an operator set on the image, one included", () => {
+    const result = loadConfig({
+      ...VALID_ENV,
+      ...IMAGE_ENV,
+      WORKER_CONCURRENCY: "1",
+    });
     expect(result.ok && result.value.concurrency).toBe(1);
   });
 

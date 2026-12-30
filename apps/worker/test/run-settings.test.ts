@@ -27,6 +27,7 @@ import type { Result } from "types/utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, type WorkerConfig } from "../src/config";
 import { seedInstanceSettings } from "../src/first-boot";
+import { createRateLimitGates } from "../src/rate-limit-gate";
 import {
   createRunSettingsSource,
   isUnreadableGeneratorRowError,
@@ -137,6 +138,7 @@ function openSource(
     buildGenerator,
     connections: stubConnectionSource(),
     envSecrets: [],
+    rateLimits: createRateLimitGates(log),
     log,
   });
 }

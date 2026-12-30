@@ -16,13 +16,14 @@ import {
   REVIEWER_ID,
   brandReviewerId,
   hashSha256Hex,
+  makeExpiryYearFromNow,
 } from "./fixtures";
 import type { AccessLevel } from "types/access-levels";
 
 export const ACCESS_TOKEN = "ghu_ACCESS_TOKEN_PLAINTEXT";
 export const REFRESH_TOKEN = "ghr_REFRESH_TOKEN_PLAINTEXT";
 
-const SIGN_IN_EXPIRES_AT = new Date("2027-01-01T00:00:00Z");
+const SIGN_IN_EXPIRES_AT = makeExpiryYearFromNow();
 
 export interface SeededReviewer {
   readonly id: ReviewerId;
@@ -105,7 +106,7 @@ export async function seedApiToken(
     name: "ci-token",
     tokenHash: hashSha256Hex(plaintext),
     grantId: await seedReviewerGrant(handle, kp, userId),
-    expiresAt: new Date("2027-01-01T00:00:00Z"),
+    expiresAt: SIGN_IN_EXPIRES_AT,
   });
   return plaintext;
 }

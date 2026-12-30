@@ -88,7 +88,8 @@ function openCalls(
       const canSend = Boolean(allowed) && hasTime(until);
       return canSend;
     }
-    return send({ ...request, packet, timeoutMs }, canResend);
+    const window = { endsAt: until, minMs: minCallMs };
+    return send({ ...request, packet, timeoutMs, window }, canResend);
   }
 
   function releaseRetry() {

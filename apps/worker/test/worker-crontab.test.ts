@@ -21,6 +21,7 @@ import {
 } from "persistence/testing";
 import { QueueTasks } from "types";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { REQUEUE_STRANDED_HEADS_TASK } from "../src/task/requeue-stranded-heads";
 import { SWEEP_CONNECTIONS_TASK } from "../src/task/sweep-connections";
 import { WORKER_CRONTAB } from "../src/worker-crontab";
 
@@ -37,6 +38,12 @@ const WOKE_AT = "2026-01-06T00:53:59.500Z";
 const LAST_MISSED_TICK = "2026-01-06T00:53:00.000Z";
 
 const SCHEDULED_TASKS = parseCrontab(WORKER_CRONTAB).map((item) => item.task);
+
+function getExpectedPriority(task: string): number {
+  return task === REQUEUE_STRANDED_HEADS_TASK
+    ? JobPriorities.RESCUE
+    : JobPriorities.SCHEDULED;
+}
 
 interface QueuedJobCount {
   readonly task: string;
@@ -114,7 +121,7 @@ afterEach(() => {
 });
 
 describe("WORKER_CRONTAB", () => {
-  it("keys every scheduled job by its task and runs it after briefs", () => {
+  it("keys every job by its task and runs only the rescue before briefs", () => {
     const items = parseCrontab(WORKER_CRONTAB);
 
     expect(items.map((item) => item.options)).toEqual(
@@ -122,12 +129,13 @@ describe("WORKER_CRONTAB", () => {
         expect.objectContaining({
           jobKey: task,
           jobKeyMode: "replace",
-          priority: JobPriorities.SCHEDULED,
+          priority: getExpectedPriority(task),
         }),
       ),
     );
     expect(SCHEDULED_TASKS.toSorted()).toEqual([
       "reconcile-webhook-deliveries",
+      "requeue-stranded-heads",
       "sweep-audit",
       "sweep-connections",
       "sweep-generation-parts",
@@ -189,7 +197,7 @@ describe.skipIf(serverUrl === undefined)("a day asleep", () => {
   );
 
   it(
-    "runs a requested brief first and an automatic explanation last",
+    "runs the rescue first and an automatic explanation last",
     () =>
       withQueue(async (url, utils) => {
         const cron = await startCron(url, { idle: () => undefined });
@@ -225,7 +233,10 @@ describe.skipIf(serverUrl === undefined)("a day asleep", () => {
           ),
         });
 
-        expect(order.at(0)).toBe(QueueTasks.GENERATE);
+        expect(order.slice(0, 2)).toEqual([
+          REQUEUE_STRANDED_HEADS_TASK,
+          QueueTasks.GENERATE,
+        ]);
         expect(order.at(-1)).toBe(QueueTasks.EXPLANATION);
         expect(order).toHaveLength(tasks.length);
       }),

@@ -22,13 +22,21 @@ import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type { Generation } from "../contract/generation";
 import { DEFAULT_ANTHROPIC_BASE_URL } from "../config/consts";
 import {
+  rideOutOverload,
+  type OverloadWaits,
+  type ResendOptions,
+} from "./provider-overload";
+import {
   CLAUDE_OUTPUT_MAX_TOKENS,
   NO_REDIRECT_FETCH_OPTIONS,
   readClaudeOutputCeiling,
   redactProviderMessage,
+  refuseLongRetryAfter,
   REFUSED_REDIRECT_MESSAGE,
+  SPEND_CAP_ERROR_CODE,
   sanitizeProviderCause,
   SDK_LOG_LEVEL,
+  sendRequest,
   isRefusedRedirect,
 } from "./utils";
 
@@ -60,7 +68,7 @@ export interface AnthropicStreamingClient {
   messages: {
     stream(
       body: Parameters<Anthropic["messages"]["stream"]>[0],
-      options?: { signal?: AbortSignal },
+      options?: ResendOptions & { signal?: AbortSignal },
     ): AnthropicStreamHandle;
   };
 }
@@ -74,7 +82,6 @@ export interface AnthropicStreamingClient {
 const CUT_STOP_REASON: Anthropic.StopReason = "max_tokens";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
-const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
 /** The documented openings of the 400 for a spend limit the operator set. */
 const OWN_SPEND_LIMIT_MESSAGE_PREFIXES = [
   "You have reached your specified API usage limits",
@@ -144,11 +151,9 @@ export function createAnthropicClient(
     logLevel: SDK_LOG_LEVEL,
     baseURL: options.baseUrl ?? DEFAULT_ANTHROPIC_BASE_URL,
     fetchOptions: NO_REDIRECT_FETCH_OPTIONS,
+    fetch: refuseLongRetryAfter(options.fetch),
   };
 
-  if (options.fetch) {
-    clientOptions.fetch = options.fetch;
-  }
   if (options.maxRetries !== undefined) {
     clientOptions.maxRetries = options.maxRetries;
   }
@@ -159,15 +164,18 @@ export class AnthropicGenerator implements Generator {
   private readonly client: AnthropicStreamingClient;
   private readonly failureDir: string;
   private readonly model: string;
+  private readonly overloadWaits: OverloadWaits | undefined;
 
   constructor(
     client: AnthropicStreamingClient,
     failureDir = "out",
     model: string = DEFAULT_ANTHROPIC_MODEL,
+    overloadWaits?: OverloadWaits,
   ) {
     this.client = client;
     this.failureDir = failureDir;
     this.model = model;
+    this.overloadWaits = overloadWaits;
   }
 
   origin(effort: Effort): Generation {
@@ -214,7 +222,16 @@ export class AnthropicGenerator implements Generator {
             ]
           : baseMessages;
 
-        const outcome = await this.request(req, wireSchema, messages, log);
+        const outcome = await sendRequest(req, () =>
+          rideOutOverload(
+            (resend) => this.request(req, wireSchema, messages, log, resend),
+            { waits: this.overloadWaits, signal: req.signal, log },
+          ).catch((error: unknown) => {
+            // Recognized SDK failures adopt the shared taxonomy; anything
+            // unrecognized, most importantly aborts, propagates UNTOUCHED.
+            throw classifySdkError(error);
+          }),
+        );
         if ("sdkParseFailure" in outcome) {
           // The SDK's eager JSON.parse rejected (non-JSON output): hand the
           // delta-accumulated raw to the pipeline as a failed attempt so
@@ -272,6 +289,7 @@ export class AnthropicGenerator implements Generator {
     wireSchema: Record<string, unknown>,
     messages: Anthropic.MessageParam[],
     log: Logger,
+    resend: ResendOptions,
   ): Promise<
     | { response: AnthropicStreamResponse }
     | {
@@ -304,7 +322,7 @@ export class AnthropicGenerator implements Generator {
         ],
         messages,
       },
-      req.signal ? { signal: req.signal } : undefined,
+      req.signal ? { ...resend, signal: req.signal } : resend,
     );
 
     // Live progress: phase + elapsed + output size. A heartbeat covers the long
@@ -331,6 +349,7 @@ export class AnthropicGenerator implements Generator {
     } = { current: null };
     stream.on("streamEvent", (event) => {
       if (event.type === "message_start") {
+        req.onResponseStart?.();
         streamUsage.current = {
           input: event.message.usage.input_tokens,
           output: event.message.usage.output_tokens,
@@ -382,9 +401,7 @@ export class AnthropicGenerator implements Generator {
         }
         return { sdkParseFailure: error.message, raw: collected, stopReason };
       }
-      // Recognized SDK failures adopt the shared taxonomy; anything
-      // unrecognized, most importantly aborts, propagates UNTOUCHED.
-      throw classifySdkError(error);
+      throw error;
     } finally {
       clearInterval(heartbeat);
     }

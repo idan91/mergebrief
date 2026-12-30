@@ -3,6 +3,7 @@
 ## Generation claim
 
 - A `generation` row is claimed while `run_id` is set and `lease_expires_at > now()`. `claims` counts the claims since a trigger last projected the row.
+- `unclaimed_run_seen_at` is when a run that holds no claim last reported itself (`stampUnclaimedRunSeen`). Only the stranded-head requeue reads it, and it moves no other column.
 - `claimRun` refuses a fourth claim as `exhausted` (`MAX_GENERATION_ATTEMPTS`, also every job's graphile `max_attempts`), and an `awaiting-trigger` row outright, so no run spends on a head waiting for its trigger approval.
 - A `failed` row whose code is Cannot-help (`isHopelessFailure`) is refused as `hopeless`, writing nothing: a stray job such as a fact event's recheck never pays for a rerun that fails the same way, and only a trigger's fresh projection runs that head again.
 - A `held` row (trigger conditions unmet, `unmet_conditions` set) is claimable: the worker checks its conditions before the claim, and the claim clears them, as does every writer that moves a row out of `held` (`CLAIM_CLEARED`). The CHECK binds one way only (a `held` row has conditions), so a rolled-back release that moves a held row without clearing them still writes. A trigger on a held head's key keeps the row as stored.

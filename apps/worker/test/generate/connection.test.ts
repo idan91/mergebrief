@@ -35,6 +35,7 @@ import {
 } from "./helpers";
 import { createConnectionSource } from "../../src/connections";
 import { seedInstanceSettings } from "../../src/first-boot";
+import { createRateLimitGates } from "../../src/rate-limit-gate";
 import { createRunSettingsSource } from "../../src/run-settings";
 import type { RunSettingsSource } from "../../src/run-settings/types";
 
@@ -103,6 +104,7 @@ async function openStoredSource(
       log: log.logger,
     }),
     envSecrets: [],
+    rateLimits: createRateLimitGates(log.logger),
     log: log.logger,
   });
   return { runSettings, handedKeys, generators, log };

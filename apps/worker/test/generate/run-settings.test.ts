@@ -34,6 +34,7 @@ import {
   type StubRunSettingsSource,
 } from "./helpers";
 import { seedInstanceSettings } from "../../src/first-boot";
+import { createRateLimitGates } from "../../src/rate-limit-gate";
 import { createRunSettingsSource } from "../../src/run-settings";
 import type {
   RunSettings,
@@ -156,6 +157,7 @@ async function openStoredSettingsSource(): Promise<StoredSettingsSource> {
     },
     connections: stubConnectionSource(),
     envSecrets: [],
+    rateLimits: createRateLimitGates(log),
     log,
   });
   return { source, builds };

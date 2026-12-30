@@ -7,7 +7,7 @@ import {
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 import { unreadableRequestSchema, workerRequestSchema } from "./schemas";
-import { MERGEBRIEF_DARK } from "./theme";
+import { MERGEBRIEF_DARK, MERGEBRIEF_THEME_NAME } from "./theme";
 import { tokenizeRows } from "./tokenizeChunk";
 import {
   GrammarNames,
@@ -80,6 +80,7 @@ const GRAMMAR_LOADERS: Record<GrammarName, GrammarLoader> = {
 
 let highlighterPromise: Promise<HighlighterCore> | undefined;
 const grammarLoads = new Map<GrammarName, Promise<void>>();
+const startedGrammars = new Set<GrammarName>();
 const cancelledRequests = new Set<number>();
 const inFlightRequests = new Set<number>();
 
@@ -149,6 +150,7 @@ function tokenizeRequest(
 
   try {
     const startedAt = performance.now();
+    startGrammar(highlighter, request.grammar);
     const byRow = tokenizeRows(
       highlighter,
       request.rows,
@@ -167,6 +169,27 @@ function tokenizeRequest(
   } catch {
     return shapeFailure(request, TokenFailureReasons.TOKENIZE);
   }
+}
+
+/**
+ * shiki gives up on a line after 500 ms and leaves the rest miscoloured, and a
+ * grammar's first line also pays to compile its patterns. A line nobody reads
+ * pays that instead, with no limit, so the limit only measures real code.
+ */
+function startGrammar(
+  highlighter: HighlighterCore,
+  grammar: GrammarName,
+): void {
+  if (startedGrammars.has(grammar)) {
+    return;
+  }
+
+  highlighter.codeToTokensBase("x", {
+    lang: grammar,
+    theme: MERGEBRIEF_THEME_NAME,
+    tokenizeTimeLimit: 0,
+  });
+  startedGrammars.add(grammar);
 }
 
 function shapeFailure(

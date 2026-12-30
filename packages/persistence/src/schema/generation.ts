@@ -95,6 +95,10 @@ export const generation = pgTable(
     runId: uuid("run_id"),
     /** The claim lapses at this database time unless its holder renews it. */
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    /** When a run that has not claimed the head last reported itself alive. */
+    unclaimedRunSeenAt: timestamp("unclaimed_run_seen_at", {
+      withTimezone: true,
+    }),
     /**
      * A recovery takeover ended owing a retry (a transient failure or a
      * shutdown): the head's next recovery job reruns the row. Any later claim,

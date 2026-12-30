@@ -1,5 +1,5 @@
 // The telemetry preload and the api's second composition root: the image runs
-// `node --import tsx --import ./src/instrument.ts src/main.ts`, so tracing
+// `node --import ./dist/instrument.js dist/main.js`, so tracing
 // starts before main.ts imports what it instruments. It reads telemetry
 // config only.
 import { createLogger, type Logger } from "logging";

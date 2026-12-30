@@ -276,9 +276,10 @@ describe("draft attach over the real api app", () => {
     const gitCalls = world.github.requested.filter((path) =>
       path.includes("/git/"),
     );
-    expect(gitCalls.map((path) => path.split("?")[0])).toEqual([
-      "/repos/octo/hello/git/blobs",
+    const gitPaths = gitCalls.map((path) => path.split("?")[0]);
+    expect(gitPaths).toEqual([
       "/repos/octo/hello/git/ref/heads%2Fmergebrief%2Fattachments",
+      "/repos/octo/hello/git/blobs",
       "/repos/octo/hello/git/trees",
       "/repos/octo/hello/git/commits",
       "/repos/octo/hello/git/refs",

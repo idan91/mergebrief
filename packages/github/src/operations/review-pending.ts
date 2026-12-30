@@ -7,7 +7,7 @@ import type { Octokit } from "octokit";
 import { RequestError } from "octokit";
 import { z } from "zod/v4";
 import {
-  mapGraphqlError,
+  mapGraphqlErrorWithWait,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
@@ -200,6 +200,19 @@ const pendingCommentsResponseSchema = z.object({
 
 const MAX_COMMENT_PAGES = 10;
 
+/**
+ * The throttling plugin reads the first, the retry plugin the second, which
+ * would otherwise send a 429 again.
+ */
+const NEVER_REPLAYED = { replayOnRateLimit: false, retries: 0 } as const;
+/** Sent again only by the throttling plugin, once and within the client's cap. */
+const REPLAYED_ON_LIMIT = { retries: 0 } as const;
+
+export interface ListPendingCommentsOptions {
+  /** Sits a rate limit out up to the client's cap; otherwise a limit fails the read at once. */
+  readonly waitsOutLimit?: boolean;
+}
+
 /** One comment a pending review holds, by the words and file it is known by. */
 export interface PendingReviewComment {
   readonly path: string;
@@ -209,13 +222,17 @@ export interface PendingReviewComment {
 /**
  * Every comment a pending review carries. A viewer reads their own pending
  * review through GraphQL. A list that cannot be read whole fails the answer:
- * a comment left out could be work the viewer has not sent.
+ * a comment left out could be work the viewer has not sent. A rate limit fails
+ * it at once unless the caller waits: a submit asks under its claim, which a
+ * long wait outlasts.
  */
 export async function listPendingReviewComments(
   octokit: Octokit,
   reviewNodeId: string,
+  { waitsOutLimit = false }: ListPendingCommentsOptions = {},
 ): Promise<Result<readonly PendingReviewComment[], GitHubApiError>> {
   const context = "list pending review comments";
+  const request = waitsOutLimit ? REPLAYED_ON_LIMIT : NEVER_REPLAYED;
   const comments: PendingReviewComment[] = [];
   let cursor: string | null = null;
 
@@ -225,9 +242,10 @@ export async function listPendingReviewComments(
       response = await octokit.graphql(PENDING_COMMENTS_QUERY, {
         id: reviewNodeId,
         cursor,
+        request,
       });
     } catch (error) {
-      return { ok: false, error: mapGraphqlError(error, context) };
+      return { ok: false, error: mapGraphqlErrorWithWait(error, context) };
     }
 
     const parsed = pendingCommentsResponseSchema.safeParse(response);
@@ -243,6 +261,53 @@ export async function listPendingReviewComments(
       break;
     }
     cursor = pageInfo.endCursor;
+  }
+  return { ok: false, error: unexpectedResponseError(context) };
+}
+
+const REST_COMMENTS_PER_PAGE = 100;
+
+const restCommentsSchema = z.array(
+  z.object({ path: z.string(), body: z.string() }),
+);
+
+/**
+ * Every comment a review carries, over REST, whose rate limit is counted apart
+ * from GraphQL's. It fails as `listPendingReviewComments` does. Paged by hand:
+ * octokit's own paging drops `request`, and with it the no-replay rule.
+ */
+export async function listCommentsForReview(
+  octokit: Octokit,
+  input: DeletePendingPullRequestReviewInput,
+): Promise<Result<readonly PendingReviewComment[], GitHubApiError>> {
+  const context = "list comments for a review";
+  const comments: PendingReviewComment[] = [];
+
+  for (let page = 1; page <= MAX_COMMENT_PAGES; page += 1) {
+    let data: unknown;
+    try {
+      const response = await octokit.rest.pulls.listCommentsForReview({
+        owner: input.owner,
+        repo: input.repo,
+        pull_number: input.prNumber,
+        review_id: Number(input.reviewId),
+        per_page: REST_COMMENTS_PER_PAGE,
+        page,
+        request: NEVER_REPLAYED,
+      });
+      data = response.data;
+    } catch (error) {
+      return { ok: false, error: mapRequestError(error, context) };
+    }
+
+    const parsed = restCommentsSchema.safeParse(data);
+    if (!parsed.success) {
+      break;
+    }
+    comments.push(...parsed.data);
+    if (parsed.data.length < REST_COMMENTS_PER_PAGE) {
+      return { ok: true, value: comments };
+    }
   }
   return { ok: false, error: unexpectedResponseError(context) };
 }

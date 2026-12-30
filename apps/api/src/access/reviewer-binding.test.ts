@@ -26,7 +26,9 @@ import {
   type AuthRouteDeps,
   type ViewerPrincipal,
 } from "../routes/auth/session/types";
+import { REQUEST_MAX_RETRY_AFTER_SECONDS } from "./consts";
 import {
+  bindAccessReads,
   bindGrantedPullRequestGitHub,
   bindRequestGitHub,
 } from "./reviewer-binding";
@@ -171,5 +173,22 @@ describe("bindGrantedPullRequestGitHub", () => {
     const github = await bindGrantedPullRequestGitHub(deps, access, log);
 
     expect(github).toBe(access.github);
+  });
+
+  it("never lets a request sit out a long rate limit, on any binding", async () => {
+    const bind = vi.spyOn(fake, "bindReviewerGitHub");
+    const access = makeAccess(AccessFootings.OPERATOR);
+    await bindGrantedPullRequestGitHub(deps, access, log);
+    const quickReads = { onRateLimit: vi.fn() };
+    bindAccessReads(deps, access, quickReads, log);
+
+    const caps = bind.mock.calls.map(
+      ([, options]) => options.maxRetryAfterSeconds,
+    );
+    expect(caps).toEqual([
+      REQUEST_MAX_RETRY_AFTER_SECONDS,
+      REQUEST_MAX_RETRY_AFTER_SECONDS,
+      REQUEST_MAX_RETRY_AFTER_SECONDS,
+    ]);
   });
 });

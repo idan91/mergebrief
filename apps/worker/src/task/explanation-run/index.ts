@@ -4,9 +4,10 @@ import {
 } from "brief-core/explanation-policy";
 import { sendExplanationSubscription } from "generators/explanation-subscription";
 import type { ExplanationInputs } from "persistence";
+import { gateSend } from "./gate-send";
 import { readBestEvidence } from "./read-evidence";
 import { rejectReply } from "./reject-reply";
-import { retryTitle } from "./retry-title";
+import { retryTitle, TimeShares } from "./retry-title";
 import { settleInTime } from "./split/settle-in-time";
 import { runSplitAttempt } from "./split";
 import {
@@ -18,6 +19,7 @@ import {
   buildOutputSecrets,
   findOutputSecret,
 } from "../generate/logic/output-secret";
+import type { Mutable } from "types/utils";
 import { isDeepStrictEqual } from "node:util";
 import { hash } from "node:crypto";
 import { digestPackets, nameMissing } from "brief-core/explanation-join";
@@ -165,10 +167,6 @@ async function runAttempt(
     }
     const { secrets, send } = delivery;
     const { maxOutputTokens, timeoutMs, route } = inputs;
-    failure = {
-      dispatch: ExplanationDispatches.UNCERTAIN,
-      reason: ExplanationFailureReasons.TRANSPORT,
-    };
     const request = {
       packet: packet.packet,
       maxInputTokens: EXPLANATION_INPUT_TOKENS,
@@ -181,23 +179,27 @@ async function runAttempt(
       return failure;
     }
     const selected = wire ? { ...request, route: wire } : request;
-    const attempt = deps.signal
-      ? { ...selected, signal: deps.signal }
-      : selected;
-    const deadline = Math.min(
-      Date.now() + timeoutMs,
-      deps.deadline ?? Infinity,
-    );
+    let sentAt = Date.now();
+    function onSend() {
+      sentAt = Date.now();
+    }
+    const attempt = limitToRun({ ...selected, onSend }, deps);
+    failure = {
+      dispatch: ExplanationDispatches.UNCERTAIN,
+      reason: ExplanationFailureReasons.TRANSPORT,
+    };
     if (packets.length > 1) {
       const calls = { id, runId, inputs, request: attempt, send, secrets };
+      const deadline = Math.min(sentAt + timeoutMs, deps.deadline ?? Infinity);
       const split = { ...calls, packets, unread, requestText, deadline };
       return await runSplitAttempt(split, deps);
     }
-    const response = await send(attempt);
+    const response = await sendWhole(attempt, { id, inputs, send }, deps);
     if (!response.ok) {
       return response.error;
     }
 
+    const deadline = Math.min(sentAt + timeoutMs, deps.deadline ?? Infinity);
     const {
       text,
       usage,
@@ -250,6 +252,51 @@ async function runAttempt(
   }
 }
 
+type Attempt = Parameters<typeof sendExplanationAttempt>[0];
+
+/** Keeps the call inside the run around this one, if any. */
+function limitToRun(
+  request: Attempt,
+  { signal, deadline }: ExplanationDeps,
+): Attempt {
+  const limited: Mutable<Attempt> = { ...request };
+  if (signal) {
+    limited.signal = signal;
+  }
+  if (deadline) {
+    const minMs = request.timeoutMs * TimeShares.MIN_CALL;
+    limited.window = { endsAt: deadline, minMs };
+  }
+  return limited;
+}
+
+interface WholeExplanationCall {
+  readonly id: string;
+  readonly inputs: ExplanationInputs;
+  readonly send: ExplanationSend;
+}
+
+/** Makes the one call a whole pull request takes, held back once the repository may no longer be read. */
+async function sendWhole(
+  request: Attempt,
+  { id, inputs, send }: WholeExplanationCall,
+  deps: ExplanationDeps,
+): ReturnType<ExplanationSend> {
+  let isHeldBack = false;
+  async function canResend() {
+    const access = await deps.checkAccess(id, inputs).catch(() => undefined);
+    isHeldBack = !access?.ok;
+    return !isHeldBack;
+  }
+
+  const response = await send(request, canResend);
+  if (response.ok || !isHeldBack) {
+    return response;
+  }
+  const reason = ExplanationFailureReasons.UNAVAILABLE;
+  return { ok: false, error: { ...response.error, reason } };
+}
+
 async function openDelivery(
   id: string,
   inputs: ExplanationInputs,
@@ -282,17 +329,12 @@ async function openDelivery(
   const secrets = [...connection.secrets, ...keySecrets];
   const isOutputSafe = (text: string) =>
     findOutputSecret(text, secrets) === undefined;
-  const send: ExplanationSend = (request, canResend) => {
-    let sent = false;
-    const fetch: typeof deps.fetch = async (address, init) => {
-      if (sent && canResend && !(await canResend())) {
-        throw new Error("Explanation access lost");
-      }
-      init?.signal?.throwIfAborted();
-      sent = true;
-      return deps.fetch(address, init);
-    };
-    return sendExplanationAttempt(request, { connection, fetch, isOutputSafe });
-  };
+  const send: ExplanationSend = (request, canResend) =>
+    sendExplanationAttempt(request, {
+      connection,
+      fetch: deps.fetch,
+      gate: (forward) => gateSend(forward, deps, canResend),
+      isOutputSafe,
+    });
   return { secrets, send };
 }
