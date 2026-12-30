@@ -25,8 +25,9 @@ import {
   PPK_PRIVATE_LINES,
   PUBLIC_END,
   PLACEHOLDER_WORD,
-  TOKEN_PATTERNS,
+  TOKEN_LINE_FORMATS,
   TOKEN_PREFIX,
+  TOKEN_RUN_PATTERNS,
   TRUNCATED_HEADER_TOKEN,
   TRUNCATED_KEYED_VALUE,
   TRUNCATED_TOKEN_KINDS,
@@ -40,12 +41,23 @@ import {
   type DiffSide,
   type InferredSpan,
   type KeyBlock,
+  type LineFormat,
+  type LineMatch,
   type SecretHit,
   type SecretKind,
   type SecretKindCounts,
   type SecretRedaction,
   type SecretSpan,
 } from "./types";
+import { createLineScan } from "./utils";
+
+const scanTokens = createLineScan(TOKEN_LINE_FORMATS);
+const scanUrlPasswords = createLineScan([URL_PASSWORD]);
+/** One pattern a scan: the cover check needs its spans in order of start. */
+const KEYED_SCANS = [
+  createLineScan([KEYED_QUOTED_VALUE], "i"),
+  createLineScan([KEYED_BARE_VALUE]),
+];
 
 const DIFF_LINE_SIDES: ReadonlyMap<string, readonly DiffSide[]> = new Map([
   ["+", [DiffSides.NEW]],
@@ -98,6 +110,13 @@ interface ScanRun {
   /** Spans the current inferred block added; a public END fence within reach drops them. */
   readonly inferred: InferredSpan[];
   hunkStart: number;
+}
+
+interface AssignedValue {
+  readonly key: string;
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
 }
 
 /** A line with its hidden chars removed, the raw offset of each kept unit, and where each removed run sat. */
@@ -243,6 +262,22 @@ function readKeyedKind(value: string, key: string): SecretKind {
   return namesSomething ? SecretKinds.KEYED_NAME : SecretKinds.KEYED_SECRET;
 }
 
+/** The value a match assigns, and what stands before its separator: a key, or a URL's scheme. */
+function readAssignedValue(
+  { match }: LineMatch<LineFormat>,
+  offset: number,
+): AssignedValue {
+  const {
+    lead = "",
+    required = "",
+    separator = "",
+    value = "",
+  } = match.groups ?? {};
+  const key = `${lead}${required}`;
+  const start = offset + match.index + key.length + separator.length;
+  return { key, value, start, end: start + value.length };
+}
+
 /** Whether one of `taken` holds the whole span, for spans asked in increasing order of start. */
 function createCoverCheck(
   taken: readonly SecretSpan[],
@@ -276,12 +311,10 @@ function findKeyedSpans(
 ): SecretSpan[] {
   const taken = mergeSpans(found);
   const spans: SecretSpan[] = [];
-  for (const pattern of [KEYED_QUOTED_VALUE, KEYED_BARE_VALUE]) {
+  for (const scanKeyed of KEYED_SCANS) {
     const isCovered = createCoverCheck(taken);
-    for (const match of text.matchAll(pattern)) {
-      const { head = "", key = "", value = "" } = match.groups ?? {};
-      const start = offset + match.index + head.length;
-      const end = start + value.length;
+    for (const assignment of scanKeyed(text)) {
+      const { key, value, start, end } = readAssignedValue(assignment, offset);
       const covered = isCovered(start, end);
       const literal = isKeyedLiteral(value, key);
       if (literal && !covered) {
@@ -311,28 +344,33 @@ function findTruncatedKeyedValue(
   return { start, end: start + value.length, kind: SecretKinds.KEYED_SECRET };
 }
 
-function findTokenSpans(text: string, offset: number): SecretSpan[] {
+function findFormatSpans(text: string, offset: number): SecretSpan[] {
   const spans: SecretSpan[] = [];
-  for (const { kind, pattern, accepts } of TOKEN_PATTERNS) {
-    for (const match of text.matchAll(pattern)) {
-      if (accepts === undefined || accepts(match[0])) {
-        const start = offset + match.index;
-        spans.push({ start, end: start + match[0].length, kind });
-      }
+  for (const { format, match } of scanTokens(text)) {
+    const { kind, accepts } = format;
+    if (accepts === undefined || accepts(match[0])) {
+      const start = offset + match.index;
+      spans.push({ start, end: start + match[0].length, kind });
     }
   }
+  return spans;
+}
 
-  for (const match of text.matchAll(URL_PASSWORD)) {
-    const [, head = "", password = ""] = match;
-    if (!isPlaceholderPassword(password)) {
-      const start = offset + match.index + head.length;
-      spans.push({
-        start,
-        end: start + password.length,
-        kind: SecretKinds.URL_PASSWORD,
-      });
+function findUrlPasswordSpans(text: string, offset: number): SecretSpan[] {
+  const spans: SecretSpan[] = [];
+  for (const url of scanUrlPasswords(text)) {
+    const { value, start, end } = readAssignedValue(url, offset);
+    if (!isPlaceholderPassword(value)) {
+      spans.push({ start, end, kind: SecretKinds.URL_PASSWORD });
     }
   }
+  return spans;
+}
+
+function findTokenSpans(text: string, offset: number): SecretSpan[] {
+  const formatSpans = findFormatSpans(text, offset);
+  const urlSpans = findUrlPasswordSpans(text, offset);
+  const spans = [...formatSpans, ...urlSpans];
   return [...spans, ...findKeyedSpans(text, offset, spans)];
 }
 
@@ -646,17 +684,17 @@ function findTokenEnds({ text, cuts }: StrippedLine): number[] {
   }
 
   const ends = new Set<number>();
-  for (const { pattern, runOnPattern } of TOKEN_PATTERNS) {
+  for (const { whole, runOn } of TOKEN_RUN_PATTERNS) {
     let next = 0;
-    for (const match of text.matchAll(runOnPattern)) {
-      const runEnd = match.index + match[0].length;
+    for (const run of text.matchAll(runOn)) {
+      const runEnd = run.index + run[0].length;
       while ((cuts[next] ?? Infinity) <= runEnd) {
         next += 1;
       }
       const lastCut = cuts[next - 1] ?? 0;
-      const token = text.slice(match.index, lastCut);
-      const [whole] = token.match(pattern) ?? [];
-      if (whole === token) {
+      const token = text.slice(run.index, lastCut);
+      const [match] = token.match(whole) ?? [];
+      if (match === token) {
         ends.add(lastCut);
       }
     }
