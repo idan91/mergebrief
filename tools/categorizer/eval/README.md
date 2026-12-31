@@ -497,8 +497,11 @@ attempt and Brief. Use IDs only for joins. Match dispatch to the next terminal
 event of the same kind and `invocationId`, including for unclaimed retries.
 Deltas run sequentially. Differences in `generatorInvocations` count generator
 entries within one invocation. Use provider records for actual request counts,
-schema retries and token costs, including failed attempts. Measure ready time from
-input preparation. A settled automatic job does not prove a usable answer.
+schema retries and token costs, including failed attempts. Measure `visibleByMs` from
+input preparation. This upper bound uses the earlier of explicit opening
+and write acknowledgement plus the configured hold, excluding subsequent
+cleanup for immediate writes. Stored retries have no visibility sample.
+Use browser measurements for actual reviewer wait. A settled automatic job does not prove a usable answer.
 Join to the matching authorised result at the event time, otherwise keep
 availability unknown. Never infer absence from a missing log.
 

@@ -3,6 +3,16 @@ import { type readRatioProbe, type ComparisonLimit } from "brief-core";
 import { resolveSpanBaseline } from "./revision-span";
 import type { BriefRef, RunContext } from "../types";
 
+/** The database starts the hold no later than the write acknowledgement. */
+export function calculateVisibilityBound(
+  writtenAt: number,
+  holdMs: number | undefined,
+  openedBy: number,
+): number {
+  const deadline = writtenAt + (holdMs ?? 0);
+  return Math.min(deadline, openedBy);
+}
+
 type ComparisonStage =
   | ComparisonLimit
   | "dispatch"
@@ -75,7 +85,7 @@ export function createComparisonMeasures(
           merged: prInfo.merged,
           source: context.existingBrief ? "stored" : "fresh",
           elapsedMs: Math.round(performance.now() - started),
-          readyMs: run.briefReadyMs,
+          visibleByMs: run.briefVisibleByMs,
           generatorInvocations: run.providerCalls,
           automatic: run.explanationPhase ?? "unknown",
         });

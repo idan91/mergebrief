@@ -260,10 +260,10 @@ describe("generate task, a checkpoint span too large for its delta", () => {
       "marks-ready",
     ]);
     expect(events[0]).toMatchObject({
-      readyMs: expect.any(Number),
+      visibleByMs: expect.any(Number),
       automatic: "failed",
     });
-    expect(events[2]).not.toHaveProperty("readyMs");
+    expect(events[2]).not.toHaveProperty("visibleByMs");
     const spans = events.map((line) => line["spanId"]);
     expect(spans[0]).toEqual(expect.any(String));
     expect(new Set(spans).size).toBe(1);

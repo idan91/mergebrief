@@ -1,5 +1,6 @@
 import type { Generator } from "generators";
 import type { Logger } from "logging";
+import { calculateVisibilityBound } from "./logic/comparison-measures";
 import {
   createGenerationProjection,
   type GenerationFailure,
@@ -527,9 +528,14 @@ async function generateArtifacts(
         )
       : undefined;
   try {
-    if (decision.kind === RunDecisionKinds.FRESH) {
-      context.run.briefReadyMs = Math.round(
-        performance.now() - context.run.comparisonStart,
+    if (brief.writtenAt !== undefined) {
+      const visibleBy = calculateVisibilityBound(
+        brief.writtenAt,
+        context.run.explanationTimes?.waitMs,
+        performance.now(),
+      );
+      context.run.briefVisibleByMs = Math.ceil(
+        visibleBy - context.run.comparisonStart,
       );
     }
     // The ready Entry lands before the slower revision and delta work.

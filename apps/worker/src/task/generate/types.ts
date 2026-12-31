@@ -490,7 +490,7 @@ export interface EntryCommentManager {
  */
 export interface RunState {
   comparisonStart?: number;
-  briefReadyMs?: number;
+  briefVisibleByMs?: number;
   explanationPhase?:
     | "running"
     | "settled"
@@ -681,6 +681,7 @@ export interface RunInputs {
 
 /** The brief the run stands on; a stored body that does not recover has none. */
 export interface ProducedBrief {
+  readonly writtenAt?: number;
   readonly briefRef: BriefRef;
   readonly generatedBrief: Brief | undefined;
 }
@@ -889,6 +890,7 @@ export interface MultiCallRunInputs {
 }
 
 export interface GeneratedBrief {
+  readonly writtenAt: number;
   readonly briefRef: BriefRef;
   /** The stamped brief this run generated. */
   readonly generatedBrief: Brief;
