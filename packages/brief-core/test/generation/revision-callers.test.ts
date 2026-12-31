@@ -97,6 +97,20 @@ describe("unchanged direct consumers", () => {
     const fullDiff = [comment, testFile, CALLER].join("\n");
     expect(findRevisionCallers({ ...INPUT, fullDiff })).toHaveLength(1);
   });
+  it.each([
+    ["9007199254740992", "9007199254740993"],
+    ["010", "10"],
+    ["10", "030"],
+  ])("rejects uncertain integer changes %#", (before, after) => {
+    const diff = SPAN.replace("10;", before + ";").replace("30;", after + ";");
+    expect(
+      findRevisionCallers({
+        ...INPUT,
+        filteredDiff: diff,
+        unfilteredDiff: diff,
+      }),
+    ).toEqual([]);
+  });
   it("bounds known candidates", () => {
     const fullDiff = ["one", "two", "three"]
       .map((name) => CALLER.replaceAll("page.js", name + ".js"))

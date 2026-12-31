@@ -10,7 +10,7 @@ const MAX_PATCH_BYTES = 8192;
 const MAX_FULL_DIFF = 400_000;
 const EXCLUDED =
   /(?:token|secret|credential|password|private|api[_-]?key|fixture|mock|test|spec|vendor|generated)/i;
-const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (\d+);$/;
+const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (0|[1-9]\d*);$/;
 const DIRECT_IMPORT =
   /^import \{ ([A-Z][A-Z_0-9]*) \} from (["'])\.\/([\w-]+\.js)\2;$/;
 const DIRECT_USE = /^export const ([a-zA-Z_]\w*) = ([A-Z][A-Z_0-9]*);$/;
@@ -65,7 +65,9 @@ function readExport({ file, patch }: FileDiff): ChangedExport | undefined {
     !name ||
     EXCLUDED.test(name) ||
     name !== current?.[1] ||
-    old?.[2] === current[2]
+    !Number.isSafeInteger(Number(old?.[2])) ||
+    !Number.isSafeInteger(Number(current[2])) ||
+    Number(old?.[2]) === Number(current[2])
   ) {
     return undefined;
   }
