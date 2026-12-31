@@ -376,8 +376,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # One runner for all three: a runner takes longer to set up than
-      # `build` or `docs:check` takes to run.
       - name: Run the checks on affected packages
         env:
           PACKAGES: ${{ needs.select.outputs.packages }}
@@ -629,9 +627,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # No browser cache: entries are scoped to one pull request and the
-      # repository's cache is over its size limit, so most runs missed it.
-      # Headless runs use the shell build alone.
       - name: Install the headless browser and its system dependencies
         run: pnpm -C apps/web exec playwright install --with-deps --only-shell chromium
 
