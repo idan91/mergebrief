@@ -32,26 +32,41 @@ export interface RevisionViewContext {
   readonly latestPendingProbe: (baselineSha: string) => Promise<boolean>;
 }
 
-export async function buildRevisionView(
+export function buildRevisionViews(
+  ctx: RevisionViewContext,
+): Promise<RevisionView[]> {
+  const priorByHead = new Map<string, BriefSpanRow>();
+  let latest: BriefSpanRow | undefined;
+  let previous: BriefSpanRow | undefined;
+  const views = ctx.briefs.map((entry) => {
+    if (entry.headSha !== latest?.headSha) {
+      previous = latest;
+    }
+    const checkpoint =
+      ctx.checkpoint && priorByHead.get(ctx.checkpoint.lastSubmittedSha);
+    const candidates = ctx.certificates.get(entry.headSha) ?? [];
+    const rows = candidates.filter((row) =>
+      matchesRevision(row, entry, priorByHead.get(row.baselineSha)),
+    );
+    latest = entry;
+    priorByHead.set(entry.headSha, entry);
+    return buildRevisionView(entry, ctx, rows, previous, checkpoint);
+  });
+  return Promise.all(views);
+}
+
+async function buildRevisionView(
   entry: BriefSpanRow,
   ctx: RevisionViewContext,
+  rows: ComparisonCertificate[],
+  previous: BriefSpanRow | undefined,
+  prior: BriefSpanRow | undefined,
 ): Promise<RevisionView> {
   const isCurrentHead = entry.headSha === ctx.currentHeadSha;
-  const priorByHead = new Map<string, BriefSpanRow>();
-  for (const brief of ctx.briefs) {
-    if (brief.headIndex >= entry.headIndex) {
-      break;
-    }
-    priorByHead.set(brief.headSha, brief);
-  }
-  const candidates = ctx.certificates.get(entry.headSha) ?? [];
-  const rows = candidates.filter((row) =>
-    matchesRevision(row, entry, priorByHead.get(row.baselineSha)),
-  );
   const marks = comparisonSpanSet(rows);
   const previousBrief = derivePreviousBriefComparison(
     entry,
-    ctx.briefs,
+    previous ? [previous] : [],
     marks,
     ctx.narrativeSpans,
     isCurrentHead && ctx.latestBriefPending,
@@ -59,7 +74,7 @@ export async function buildRevisionView(
   const lastReview = await deriveLastReviewComparison(
     entry.headSha,
     ctx.checkpoint,
-    ctx.briefs,
+    prior ? [prior] : [],
     marks,
     ctx.deltaSpans,
     isCurrentHead ? ctx.latestPendingProbe : undefined,
@@ -95,7 +110,6 @@ export async function buildRevisionView(
       (item) => item.baselineSha === lastReview.baselineSha,
     );
     if (row) {
-      const prior = priorByHead.get(lastReview.baselineSha);
       const view: Mutable<AvailableLastReviewComparisonView> = {
         baselineSha: lastReview.baselineSha,
         spanSelection: buildSelection(row, "span"),

@@ -35,6 +35,7 @@ export const delta = pgTable(
     effort: text("effort").notNull(),
     bodyVersion: bodyVersionColumn(),
     ...artifactColumns(),
+    bodyDigest: text("body_digest").notNull().default(""),
   },
   (table) => [
     unique("delta_natural_key")

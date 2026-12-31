@@ -225,6 +225,20 @@
       "when": 1798531229923,
       "tag": "0031_unclaimed_run_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798749769419,
+      "tag": "0032_comparison_body_digests",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798749782522,
+      "tag": "0033_stamp_comparison_bodies",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@
 // span → one row, body updated in place), cross-tenant rejection without a DB
 // write, brief-anchoring for revision_narrative, and the coordinates-only Zod
 // guard on comparison_marks and hunk_span.
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -1191,16 +1192,16 @@ describe("createArtifactStore query shape", () => {
   const SIDECAR_DROP =
     'delete from "chunk_layout" where ("chunk_layout"."installation_id" = $1 and "chunk_layout"."brief_id" = $2)';
   const DELTA_COLUMNS =
-    '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "skipped", "unchanged", "provider", "model", "effort", "body_version", "body", "created_at"';
-  const DELTA_UPSERT = `insert into "delta" (${DELTA_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "skipped" = $12, "unchanged" = $13, "provider" = $14, "model" = $15, "effort" = $16, "body_version" = $17, "body" = $18 returning ${DELTA_COLUMNS}`;
+    '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "skipped", "unchanged", "provider", "model", "effort", "body_version", "body", "created_at", "body_digest"';
+  const DELTA_UPSERT = `insert into "delta" (${DELTA_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, default, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "skipped" = $12, "unchanged" = $13, "provider" = $14, "model" = $15, "effort" = $16, "body_version" = $17, "body" = $18 returning ${DELTA_COLUMNS}`;
   const BRIEF_ANCHOR_CHECK =
     'select "id" from "brief" where ("brief"."installation_id" = $1 and "brief"."id" = $2 and "brief"."pull_request_id" = $3) limit $4';
   const NARRATIVE_COLUMNS =
-    '"id", "installation_id", "pull_request_id", "brief_id", "prev_head_sha", "head_sha", "unchanged", "skipped", "provider", "model", "effort", "body_version", "body", "created_at"';
-  const NARRATIVE_UPSERT = `insert into "revision_narrative" (${NARRATIVE_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, default) on conflict ("installation_id","pull_request_id","prev_head_sha","head_sha") do update set "brief_id" = $13, "unchanged" = $14, "skipped" = $15, "provider" = $16, "model" = $17, "effort" = $18, "body_version" = $19, "body" = $20 returning ${NARRATIVE_COLUMNS}`;
+    '"id", "installation_id", "pull_request_id", "brief_id", "prev_head_sha", "head_sha", "unchanged", "skipped", "provider", "model", "effort", "body_version", "body", "created_at", "body_digest"';
+  const NARRATIVE_UPSERT = `insert into "revision_narrative" (${NARRATIVE_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, default, default) on conflict ("installation_id","pull_request_id","prev_head_sha","head_sha") do update set "brief_id" = $13, "unchanged" = $14, "skipped" = $15, "provider" = $16, "model" = $17, "effort" = $18, "body_version" = $19, "body" = $20 returning ${NARRATIVE_COLUMNS}`;
   const MARKS_COLUMNS =
-    '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "prev_base_sha", "new_base_sha", "body", "created_at"';
-  const MARKS_UPSERT = `insert into "comparison_marks" (${MARKS_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "prev_base_sha" = $8, "new_base_sha" = $9, "body" = $10 returning ${MARKS_COLUMNS}`;
+    '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "prev_base_sha", "new_base_sha", "body", "created_at", "body_digest"';
+  const MARKS_UPSERT = `insert into "comparison_marks" (${MARKS_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, default, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "prev_base_sha" = $8, "new_base_sha" = $9, "body" = $10 returning ${MARKS_COLUMNS}`;
   const HUNK_COLUMNS =
     '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "spans", "created_at"';
   const HUNK_UPSERT = `insert into "hunk_span" (${HUNK_COLUMNS}) values (default, $1, $2, $3, $4, $5, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "spans" = $6 returning ${HUNK_COLUMNS}`;
@@ -1418,6 +1419,28 @@ describe("createArtifactStore query shape", () => {
     expect(marks.statements).toEqual([
       `select ${MARKS_COLUMNS} from "comparison_marks" ${buildSpanWhere("comparison_marks", "baseline_sha")}`,
     ]);
+  });
+
+  it("lists updated comparison digests without reading artifact bodies", async () => {
+    const { log, store, pr } = await makeLoggedStore(38);
+    for (const marks of [
+      validMarks("prev", "head"),
+      { ...validMarks("prev", "head"), files: [] },
+    ]) {
+      const written = await store.comparisonMarks.write({
+        pullRequestId: pr.id,
+        marks,
+        refs: { prevBase: "main", newBase: "main" },
+      });
+      const digest = createHash("sha256").update(written.body).digest("hex");
+      const rows = await store.comparisonMarks.listCertificates(pr.id);
+      expect(rows).toMatchObject([{ marksDigest: digest }]);
+    }
+    const listing = await recordStatements(log, () =>
+      store.comparisonMarks.listCertificates(pr.id),
+    );
+    expect(listing.statements).toHaveLength(1);
+    expect(listing.statements[0]).not.toContain('"body"');
   });
 
   it("each listing selects its span columns only, in its own order", async () => {

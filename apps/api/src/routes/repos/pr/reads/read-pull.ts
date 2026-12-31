@@ -29,7 +29,7 @@ import {
   makeLatestPendingProbe,
   buildNarrativeSpanSets,
 } from "./logic/revision-comparisons";
-import { buildRevisionView } from "./logic/revision-views";
+import { buildRevisionViews } from "./logic/revision-views";
 import { readRunProgress } from "./logic/run-progress";
 import { deriveWaitReason } from "./logic/wait-reason";
 import type { ReadPullDeps } from "./types";
@@ -133,7 +133,7 @@ async function readRevisions(
       latestGeneration,
     ),
   };
-  return Promise.all(briefs.map((entry) => buildRevisionView(entry, context)));
+  return buildRevisionViews(context);
 }
 
 /**

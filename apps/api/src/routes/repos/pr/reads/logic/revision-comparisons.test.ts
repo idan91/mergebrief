@@ -1,3 +1,4 @@
+import { buildRevisionViews } from "./revision-views";
 import { describe, expect, it, vi } from "vitest";
 import { isBriefRowId, type BriefSpanRow } from "persistence";
 import {
@@ -58,6 +59,23 @@ describe("derivePreviousBriefComparison", () => {
     brief(2, "h1"),
     brief(3, "h3"),
   ];
+
+  it("uses the latest earlier distinct head on each retarget", async () => {
+    const views = await buildRevisionViews({
+      briefs,
+      certificates: new Map(),
+      checkpoint: undefined,
+      currentHeadSha: "h3",
+      deltaSpans: NO_DELTAS,
+      narrativeSpans: NO_NARRATIVES,
+      generatedAtByHead: new Map(),
+      latestBriefPending: false,
+      latestPendingProbe: async () => false,
+    });
+    expect(
+      views.map((view) => view.comparisons.previousBrief?.baselineIndex),
+    ).toEqual([undefined, 0, 0, 2]);
+  });
 
   it("picks the highest lower-index brief whose head differs", () => {
     const marks = new Set([spanKey("h1", "h3")]);

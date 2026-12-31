@@ -396,15 +396,11 @@ export function createArtifactStore(
         headSha: comparisonMarks.headSha,
         prevBaseSha: comparisonMarks.prevBaseSha,
         newBaseSha: comparisonMarks.newBaseSha,
-        marksDigest: sql<string>`encode(sha256(convert_to(${comparisonMarks.body}, 'UTF8')), 'hex')`,
-        narrativeDigest: sql<
-          string | null
-        >`encode(sha256(convert_to(${revisionNarrative.body}, 'UTF8')), 'hex')`,
+        marksDigest: comparisonMarks.bodyDigest,
+        narrativeDigest: revisionNarrative.bodyDigest,
         narrativeBriefId: revisionNarrative.briefId,
         narrativeUnchanged: revisionNarrative.unchanged,
-        deltaDigest: sql<
-          string | null
-        >`encode(sha256(convert_to(${delta.body}, 'UTF8')), 'hex')`,
+        deltaDigest: delta.bodyDigest,
         deltaSkipped: delta.skipped,
         deltaUnchanged: delta.unchanged,
       })
