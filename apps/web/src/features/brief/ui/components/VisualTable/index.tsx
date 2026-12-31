@@ -6,9 +6,10 @@ import styles from "./VisualTable.module.scss";
 
 export interface VisualTableProps {
   table: TableVisual;
+  literalValues?: boolean;
 }
 
-export function VisualTable({ table }: VisualTableProps) {
+export function VisualTable({ table, literalValues }: VisualTableProps) {
   const { caption, columns, rows } = table;
   const { scrollerRef, scrollable } = useVisualTableFacade();
   const region = scrollable ? "region" : undefined;
@@ -39,7 +40,7 @@ export function VisualTable({ table }: VisualTableProps) {
               </th>
               {cells.map((cell, index) => (
                 <td key={index}>
-                  <InlineCodeText text={cell} />
+                  {literalValues ? cell : <InlineCodeText text={cell} />}
                 </td>
               ))}
             </tr>

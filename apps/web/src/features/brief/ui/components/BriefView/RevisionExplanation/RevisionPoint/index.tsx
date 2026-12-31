@@ -67,7 +67,7 @@ export function RevisionPoint({
         : null}
       {!mobile && table ? (
         <div className={styles["values"]}>
-          <VisualTable table={table} />
+          <VisualTable table={table} literalValues />
         </div>
       ) : null}
       {effect ? (

@@ -864,6 +864,11 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
             before: "10 seconds",
             after: "30 seconds",
           },
+          {
+            condition: "Expression",
+            before: "`defaultMode`",
+            after: "defaultMode",
+          },
         ],
       },
       {
@@ -892,6 +897,8 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
   expect(screen.getByRole("rowheader", { name: "Brief pages" })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Before" })).toBeTruthy();
   expect(screen.getByRole("cell", { name: "30 seconds" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "`defaultMode`" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "defaultMode" })).toBeTruthy();
   expect(screen.getByText("The Inbox keeps its timer.")).toBeTruthy();
 });
 
