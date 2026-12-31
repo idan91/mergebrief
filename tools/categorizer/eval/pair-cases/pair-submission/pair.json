@@ -76,6 +76,7 @@
     "unfilteredSpan": "diff --git a/packages/api/src/routes/health.ts b/packages/api/src/routes/health.ts\n--- a/packages/api/src/routes/health.ts\n+++ b/packages/api/src/routes/health.ts\n@@ -3,11 +3,12 @@\n \n const STARTED_AT = Date.now();\n \n+// Uptime is measured from process start, not deploy time.\n export function healthRoute(): Route {\n   return {\n     method: \"GET\",\n     path: \"/api/health\",\n-    handler: () => json({ ok: true, uptimeMs: Date.now() - STARTED_AT }),\n+    handler: () => json({ ok: true, uptimeMs: Date.now() - STARTED_AT, pid: process.pid }),\n   };\n }\n \n"
   },
   "checkpoint": {
+    "unpairableFiles": [],
     "baselineSha": "3333333333333333333333333333333333333333",
     "headSha": "69ceecc1b23af1d7d76fc38fcfdaa88b2497d776",
     "prevBaseSha": "a9d00c17fe47efb1bfa9618a008ef55ee865d197",

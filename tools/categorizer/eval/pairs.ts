@@ -802,12 +802,17 @@ async function runPairWithSpan(
     return run;
   }
 
-  const { checkpoint, recordedSpan } = fixture;
+  const { checkpoint } = fixture;
+  const span = readPairSpan(fixture);
+  const previous = [
+    ...(span.evidenceExclusions ?? span.unpairableFiles),
+    ...(span.syntheticFiles ?? []),
+  ];
   const shared = checkpoint?.baselineSha === fixture.base.commitRange.head;
   const exclusions = shared ? checkpoint.unpairableFiles : undefined;
   const unpairableFiles = exclusions
-    ? [...new Set([...(recordedSpan?.unpairableFiles ?? []), ...exclusions])]
-    : recordedSpan?.unpairableFiles;
+    ? [...new Set([...previous, ...exclusions])]
+    : previous;
   const inputs: RevisionSpanInputs = {
     revised: fixture.revised,
     prevHeadSha: fixture.base.commitRange.head,
