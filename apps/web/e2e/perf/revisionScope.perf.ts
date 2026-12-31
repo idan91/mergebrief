@@ -93,14 +93,14 @@ test("scope flip timing", async ({ page }) => {
 
   const changes = await findScopeOption(page, "Changes only");
   const full = await findScopeOption(page, "Full brief");
-  const changesEyebrow = page.getByText("Changes since the previous brief");
+  const changesPane = page.getByTestId("previous-brief-changes");
 
   // Warmup: both scope paths render once before timing.
   await changes.label.click();
-  await expect(changesEyebrow).toBeVisible({ timeout: 30_000 });
+  await expect(changesPane).toBeVisible({ timeout: 30_000 });
   await expect(changes.radio).toBeChecked();
   await full.label.click();
-  await expect(changesEyebrow).toBeHidden({ timeout: 30_000 });
+  await expect(changesPane).toBeHidden({ timeout: 30_000 });
   await expect(full.radio).toBeChecked();
 
   const toChanges: number[] = [];
@@ -108,7 +108,7 @@ test("scope flip timing", async ({ page }) => {
   for (let i = 0; i < SAMPLES; i += 1) {
     const changesStart = Date.now();
     await changes.label.click();
-    await expect(changesEyebrow).toBeVisible({ timeout: 30_000 });
+    await expect(changesPane).toBeVisible({ timeout: 30_000 });
     toChanges.push(Date.now() - changesStart);
     await expect(changes.radio).toBeChecked();
 
@@ -118,7 +118,7 @@ test("scope flip timing", async ({ page }) => {
     // the tree in the same commit that renders the full view.
     const fullStart = Date.now();
     await full.label.click();
-    await expect(changesEyebrow).toBeHidden({ timeout: 30_000 });
+    await expect(changesPane).toBeHidden({ timeout: 30_000 });
     toFull.push(Date.now() - fullStart);
     await expect(full.radio).toBeChecked();
   }
@@ -157,9 +157,9 @@ test("the hidden story pane keeps its windowed cards across a flip", async ({
 
   const changes = await findScopeOption(page, "Changes only");
   const full = await findScopeOption(page, "Full brief");
-  const changesEyebrow = page.getByText("Changes since the previous brief");
+  const changesPane = page.getByTestId("previous-brief-changes");
   await changes.label.click();
-  await expect(changesEyebrow).toBeVisible({ timeout: 30_000 });
+  await expect(changesPane).toBeVisible({ timeout: 30_000 });
   await expect(changes.radio).toBeChecked();
 
   // The hidden pane still holds the deep window it was showing.
@@ -171,7 +171,7 @@ test("the hidden story pane keeps its windowed cards across a flip", async ({
   expect(hiddenIds).toContain(deepCard);
 
   await full.label.click();
-  await expect(changesEyebrow).toBeHidden({ timeout: 30_000 });
+  await expect(changesPane).toBeHidden({ timeout: 30_000 });
   await expect(full.radio).toBeChecked();
   await page.waitForTimeout(500);
 

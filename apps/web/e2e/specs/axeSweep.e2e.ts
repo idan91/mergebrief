@@ -63,7 +63,7 @@ const CHANGES_ONLY: SweptState = {
       page.getByRole("radio", { name: "Previous brief", exact: true }),
     ).toBeChecked();
     const main = page.locator("#main-content");
-    await expect(main).toContainText("Changes since the previous brief");
+    await expect(main.getByTestId("previous-brief-changes")).toBeVisible();
     await expect(main).toContainText(
       "This revision extracts the chunk scroller",
     );

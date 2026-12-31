@@ -22,6 +22,7 @@ export type CompareParam = ValueOf<typeof CompareParams>;
  */
 export interface BriefComparisonPlan {
   readonly previousBrief?: {
+    readonly unchanged?: boolean;
     readonly baseline?: string | number;
     readonly marks: ComparisonQuery<ComparisonMarks>;
     /** Present when a narrative artifact exists to fetch (may be a skip stub). */

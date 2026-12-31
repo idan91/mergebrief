@@ -207,12 +207,10 @@ export function useComparisonOverlay(
     timedOut: deltaSpanRetry !== undefined,
   });
 
-  const {
-    narrative,
-    skipReason,
-    isUnchanged: narrativeUnchanged,
-  } = discriminateNarrativeArtifact(narrativeArtifact);
+  const { narrative, skipReason, isUnchanged } =
+    discriminateNarrativeArtifact(narrativeArtifact);
 
+  const narrativeUnchanged = isUnchanged || planPrevious?.unchanged === true;
   // Narrative cards show the lines a revision removed from the span diff,
   // whose old side is the previous head; the brief's own rows run base to
   // head and cannot name them. Same query the raw toggle runs.

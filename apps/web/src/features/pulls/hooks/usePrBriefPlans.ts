@@ -105,6 +105,7 @@ export function usePrBriefPlans(
     if (previous?.kind === "available") {
       const previousBrief: PreviousBriefPlan = {
         baseline: previous.baselineIndex,
+        unchanged: previous.unchanged === true,
         marks: buildDbComparisonMarksQueryOptions(
           repoId,
           prNumber,

@@ -956,7 +956,7 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
     ),
   );
   expect(screen.getByText("Surviving effect.")).toBeTruthy();
-  expect(screen.getByText(/Commit abcdef1 → Brief 3/)).toBeTruthy();
+  expect(screen.getByText(/Commit abcdef1 → brief 3/)).toBeTruthy();
 });
 
 it("keeps selected endpoints when skipped prose has no artifact", () => {

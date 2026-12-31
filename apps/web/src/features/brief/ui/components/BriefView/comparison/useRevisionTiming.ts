@@ -30,10 +30,11 @@ export function useRevisionTiming(
     selectionKey,
     revisionPending,
   } = overlay;
+  const review = comparison === CompareParams.LAST_REVIEW;
+  const lead = review ? overlay.delta?.summary : overlay.narrative?.overview;
+  const effects = review ? overlay.delta?.effects : overlay.narrative?.effects;
   const prose = Boolean(
-    comparison === CompareParams.LAST_REVIEW
-      ? overlay.delta
-      : overlay.narrative,
+    lead?.trim() || effects?.some((effect) => effect.text?.trim()),
   );
   useEffect(() => {
     if (comparison === CompareParams.OFF) {

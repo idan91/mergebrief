@@ -12,6 +12,7 @@ import type { ComparisonQuery } from "../../../../model/comparison/comparison-qu
 import type { BriefComparisonPlan } from "../../../../model/comparison/types";
 import type { Brief, ComparisonMarks } from "../../../../model/types";
 import { DeltaSpanStatuses } from "../types";
+import { useRevisionTiming } from "./useRevisionTiming";
 import { useComparisonOverlay } from "./useComparisonOverlay";
 
 const PR = {
@@ -396,3 +397,48 @@ describe("useComparisonOverlay narrative span gate", () => {
     expect(spanFn).not.toHaveBeenCalled();
   });
 });
+
+it("keeps a certified unchanged span closed before the stub loads", () => {
+  const { result } = renderOverlay(
+    {
+      previousBrief: {
+        marks: stubQuery("marks", async () => MARKS),
+        unchanged: true,
+      },
+    },
+    "previous-brief",
+  );
+  expect(result.current.narrativeUnchanged).toBe(true);
+});
+
+it.each([false, true])(
+  "measures surviving revision text with a blank lead %#",
+  async (partial) => {
+    const mark = vi.spyOn(performance, "mark");
+    try {
+      const effects = partial
+        ? [
+            {
+              text: "A second effect.",
+              support: [{ side: "new" as const, line: 1, chunkId: "c1" }],
+            },
+          ]
+        : [];
+      const { result } = renderOverlay(
+        stubNarrativePlan(async () => "", {
+          ...NARRATIVE,
+          overview: "  ",
+          effects,
+        }),
+        "previous-brief",
+      );
+      await waitFor(() => expect(result.current.narrative).not.toBeNull());
+      renderHook(() => useRevisionTiming(result.current, "off"));
+      expect(mark).toHaveBeenCalledWith("comparison.ready", {
+        detail: expect.objectContaining({ prose: partial }),
+      });
+    } finally {
+      mark.mockRestore();
+    }
+  },
+);

@@ -262,7 +262,7 @@ function PreviousBriefChanges({
   const modelChunks = model.groups.flatMap((group) => group.chunks);
 
   return (
-    <div className={styles["changesOnly"]}>
+    <div className={styles["changesOnly"]} data-testid="previous-brief-changes">
       {restartNote}
       {lengthNote}
       {model.groups.map((group) => {
