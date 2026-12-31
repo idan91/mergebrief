@@ -432,6 +432,7 @@ describe("revision-pending treatment", () => {
 });
 
 it("keeps Full revision prose closed and scoped to the comparison", async () => {
+  const mark = vi.spyOn(performance, "mark");
   const comparisonPlan = {
     previousBrief: {
       marks: { queryKey: ["marks-a"], queryFn: async () => previousBriefMarks },
@@ -446,6 +447,21 @@ it("keeps Full revision prose closed and scoped to the comparison", async () => 
     searchParams: { view: "full", compare: "previous-brief" },
   });
   const lead = await screen.findByText(narrative.overview);
+  expect(mark).toHaveBeenCalledWith("comparison.view", {
+    detail: expect.objectContaining({
+      comparison: "previous-brief",
+      view: "full",
+      explanation: "off",
+    }),
+  });
+  expect(mark).toHaveBeenCalledWith("comparison.ready", {
+    detail: expect.objectContaining({
+      comparison: "previous-brief",
+      view: "full",
+      prose: true,
+    }),
+  });
+  mark.mockRestore();
   const disclosure = lead.closest("details");
   expect(disclosure?.open).toBe(false);
   const summary = disclosure?.querySelector("summary");

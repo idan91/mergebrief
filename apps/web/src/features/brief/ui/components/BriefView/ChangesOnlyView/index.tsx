@@ -70,6 +70,7 @@ import styles from "./ChangesOnlyView.module.scss";
  * Only copy ("Delta" never appears as a primary label).
  */
 export interface ChangesOnlyViewProps {
+  revisionPending?: boolean;
   /** The active baseline; `off` is normalized away before Changes Only renders. */
   compare: Exclude<CompareParam, typeof CompareParams.OFF>;
   /** The full Brief at the selected head, owns the Change-group taxonomy. */
@@ -111,6 +112,7 @@ function ignoreJump(): void {
 }
 
 export function ChangesOnlyView(props: ChangesOnlyViewProps) {
+  const { t } = useTranslation();
   const jumpToChunk = props.jumpToChunk ?? ignoreJump;
   const groups =
     props.compare === CompareParams.LAST_REVIEW ? (
@@ -137,7 +139,9 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         spanRows={props.narrativeSpanRows}
       />
     );
-  const summary = (
+  const summary = props.revisionPending ? (
+    <EmptyState>{t("brief.changes.loadingRevision")}</EmptyState>
+  ) : (
     <>
       <RevisionExplanation
         compare={props.compare}

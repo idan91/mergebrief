@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import type { RevisionEffect } from "brief-core/types";
@@ -7,6 +7,7 @@ import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { useFileRows } from "../../../../../model/file-rows/useFileRows";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
+import { markComparison } from "../../comparison/useRevisionTiming";
 import { readEvidence } from "./utils";
 import styles from "./SupportingCode.module.scss";
 
@@ -30,6 +31,17 @@ export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
       : [];
   const expected = effect.support.length + (effect.related ? 2 : 0);
   const pending = enabled && span.isLoading;
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      reported.current = false;
+      return;
+    }
+    if (!pending && !reported.current) {
+      reported.current = true;
+      markComparison("evidence.ready", { complete: rows.length === expected });
+    }
+  }, [open, pending, rows.length, expected]);
   const labels = {
     related: t("brief.changes.relatedCode"),
     old: t("brief.changes.before"),
@@ -54,7 +66,14 @@ export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
         variant={ButtonVariants.QUIET}
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) {
+            markComparison("evidence.open", {
+              related: Boolean(effect.related),
+            });
+          }
+          setOpen(!open);
+        }}
       >
         {t("brief.changes.supportingCode")}
       </Button>

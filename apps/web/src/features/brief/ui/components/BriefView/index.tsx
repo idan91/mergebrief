@@ -25,6 +25,7 @@ import {
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
 import { RevisionExplanation } from "./RevisionExplanation";
+import { useRevisionTiming } from "./comparison/useRevisionTiming";
 import { ChangesOnlyView } from "./ChangesOnlyView";
 import { FocusIndicator } from "./FocusIndicator";
 import { FocusPanel } from "./FocusPanel";
@@ -210,6 +211,8 @@ function BriefViewContent(props: BriefViewProps) {
     chunkWindowsRef.current,
   );
   const explanation = useExplanation(explanationScope);
+  useRevisionTiming(overlay, explanation);
+  useHeldCardPosition(overlay.revisionPending, chunkWindowsRef.current);
   const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
@@ -640,6 +643,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 }
                                 brief={brief}
                                 model={model}
+                                revisionPending={overlay.revisionPending}
                                 narrative={overlay.narrative}
                                 skipReason={overlay.skipReason}
                                 narrativeUnchanged={overlay.narrativeUnchanged}

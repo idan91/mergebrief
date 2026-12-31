@@ -67,9 +67,8 @@ interface RawSpanDiffState {
 
 /**
  * Facade hook: owns the ephemeral toggle and the span-diff fetch, and
- * reshapes the diff text into one guest chunk per file. The query stays
- * disabled until the reviewer opens the raw view, so the span diff is never
- * fetched for a pane nobody expanded.
+ * reshapes the diff text into one guest chunk per file. Missing prose opens
+ * the raw view until the reviewer chooses a mode or the summary arrives.
  */
 function useRawSpanDiff(
   query: ComparisonQuery<string>,

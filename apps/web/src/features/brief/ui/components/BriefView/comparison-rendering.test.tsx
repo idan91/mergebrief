@@ -308,6 +308,27 @@ describe("Full Brief comparison overlay", () => {
 });
 
 describe("Changes Only rendering", () => {
+  it.each(["previous-brief", "last-review"] as const)(
+    "keeps %s pending distinct from a missing account",
+    (compare) => {
+      render(
+        withClient(
+          <ChangesOnlyView
+            compare={compare}
+            brief={fullBrief}
+            model={buildBriefViewModel(fullBrief)}
+            narrative={null}
+            delta={null}
+            skipReason={null}
+            revisionPending
+          />,
+        ),
+      );
+      expect(screen.getByRole("status").textContent).toBe("Loading revision…");
+      expect(screen.queryByText(/summary unavailable/i)).toBeNull();
+    },
+  );
+
   it("Previous Brief groups narrative chunks under full Brief groups", () => {
     render(
       withClient(
@@ -838,10 +859,18 @@ it("reads removed evidence from the selected span only when opened", async () =>
     ),
   );
   expect(fetch).not.toHaveBeenCalled();
+  const mark = vi.spyOn(performance, "mark");
   const control = screen.getByRole("button", { name: "Supporting code" });
   fireEvent.click(control);
   expect(await screen.findByText("oldCheck(a);")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.open", {
+    detail: { related: false },
+  });
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.ready", {
+    detail: { complete: true },
+  });
+  mark.mockRestore();
   fireEvent.keyDown(screen.getByRole("button", { name: "Back to change" }), {
     key: "Escape",
   });
