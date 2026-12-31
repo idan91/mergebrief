@@ -12,10 +12,10 @@ import type { FileDiff } from "../diff/file-diff";
 import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
 import { isAddedRow, isRemovedRow, parsePatchRows } from "../diff/patch-rows";
 
-const MAX_QUOTE_LENGTH = 180;
+export const MAX_REVISION_QUOTE_LENGTH = 180;
 const EffectFields = RevisionEffectsSchema.element.shape;
 const ProposedSupportSchema = EffectFields.support.element.extend({
-  quote: z.string().trim().min(1).max(MAX_QUOTE_LENGTH),
+  quote: z.string().trim().min(1).max(MAX_REVISION_QUOTE_LENGTH),
 });
 export const ProposedEffectSchema = z.strictObject({
   caller: z.number().int().positive().optional(),

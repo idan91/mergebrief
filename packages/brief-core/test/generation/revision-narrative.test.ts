@@ -683,7 +683,77 @@ describe("effort threading, delta + narrative", () => {
     expect(checkDeltaForWrite(delta).ok).toBe(true);
     for (const request of generator.requests) {
       expect(request.system).toContain("most important consequence");
+      expect(request.system).toContain("current QA contradicts");
+      expect(request.system).toContain("current result is unknown");
     }
+  });
+  it("preserves support when both writers restore a hidden path marker", async () => {
+    const raw = "src/a\u200B.ts";
+    const patch = incrementalDiff.replaceAll("src/a.ts", raw);
+    const context = { ...revisionContext, unfilteredDiff: patch };
+    const makeSupport = (chunkId: string) => [
+      {
+        text: "",
+        caller: 0,
+        rows: [],
+        support: [{ chunkId, side: "new", line: 6, quote: "inc1" }],
+      },
+    ];
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects: makeSupport("c1") },
+      "revision narrative": { ...narrativeGen, effects: makeSupport("rc1") },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, incrementalDiff: patch, revisionContext: context },
+      generator,
+    );
+    const brief = {
+      ...narrativeInput.brief,
+      chunks: narrativeInput.brief.chunks.map((chunk) => ({
+        ...chunk,
+        file: raw,
+      })),
+    };
+    const narrative = await categorizeRevisionNarrative(
+      {
+        ...narrativeInput,
+        brief,
+        incrementalDiff: patch,
+        revisionContext: context,
+      },
+      generator,
+    );
+    expect(delta.effects).toHaveLength(1);
+    expect(narrative.effects).toHaveLength(1);
+  });
+  it.each([180, 181])("handles a changed line of length %i", async (length) => {
+    const quote = "x".repeat(length);
+    const patch = incrementalDiff.replace("inc1", quote);
+    const effects =
+      length === 180
+        ? [
+            {
+              text: "",
+              caller: 0,
+              rows: [],
+              support: [{ chunkId: "c1", side: "new", line: 6, quote }],
+            },
+          ]
+        : [];
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects },
+    });
+    const delta = await categorizeDelta(
+      {
+        ...deltaInput,
+        incrementalDiff: patch,
+        revisionContext: { ...revisionContext, unfilteredDiff: patch },
+      },
+      generator,
+    );
+    expect(delta.summary).toBe(deltaGen.summary);
+    expect(delta.effects?.length ?? 0).toBe(effects.length);
+    expect(generator.requests[0]?.system).toContain("180");
   });
   it("filters unseen links after promoting a supported Delta effect", async () => {
     const generator = makeLabelRoutedGenerator({

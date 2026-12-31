@@ -966,7 +966,7 @@ export async function categorizeDelta(
 
   const revision = fitRevisionEffects({
     files: fileDiffs,
-    original: generated.chunks,
+    original: restored,
     surviving: flagged.chunks,
     proposals,
     lead: generated.summary,
@@ -1251,7 +1251,7 @@ export async function categorizeRevisionNarrative(
   const groupIds = new Set(input.brief.changeGroups.map((group) => group.id));
   const revision = fitRevisionEffects({
     files: fileDiffs,
-    original: generated.chunks,
+    original: restored,
     surviving: chunks.filter((chunk) => groupIds.has(chunk.briefChangeGroupId)),
     proposals,
     lead: generated.overview,
