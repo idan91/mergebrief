@@ -28,6 +28,7 @@ import {
 } from "brief-core/types";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
+import { withHighlightTrial, type HighlightTrial } from "./highlight-trial";
 import type { EvalFixture } from "./loadCase";
 
 type DeltaBriefGeneration = z.infer<typeof DeltaBriefGenerationSchema>;
@@ -87,6 +88,7 @@ export interface DeltaEvalProperty {
 export interface RevisionSpanInputs {
   deltaReadsReviewComments?: boolean;
   unpairableFiles: readonly string[] | undefined;
+  highlightTrial?: HighlightTrial;
   prevBaseSha?: string;
   baselineIndex?: number | null;
   revised: EvalFixture;
@@ -170,7 +172,7 @@ export async function generateNarrativeRun(
 ): Promise<NarrativeRun> {
   const { revised } = inputs;
   const marksFiles = parseChangedRanges(inputs.filteredSpan);
-  const recorded = recordOutputs(inputs.generator);
+  const recorded = recordOutputs(selectGenerator(inputs));
   if (isSpanUnchanged(inputs.filteredSpan)) {
     const unchanged: RevisionNarrativeUnchanged = {
       artifactKind: "revisionNarrativeUnchanged",
@@ -247,7 +249,7 @@ export async function generateDeltaRun(
   inputs: RevisionSpanInputs,
 ): Promise<DeltaRun> {
   const { revised } = inputs;
-  const recorded = recordOutputs(inputs.generator);
+  const recorded = recordOutputs(selectGenerator(inputs));
   if (isSpanUnchanged(inputs.filteredSpan)) {
     const unchanged = shapeDeltaUnchanged({
       locator: revised.pr.locator,
@@ -302,6 +304,23 @@ export async function generateDeltaRun(
     unknownGroupChunkIds: listUnknownGroupChunkIds(answer),
     modelCalls: recorded.outputs.length,
   };
+}
+
+function selectGenerator(inputs: RevisionSpanInputs) {
+  const { highlightTrial, generator, revised } = inputs;
+  if (!highlightTrial) {
+    return generator;
+  }
+  const { snapshot, capture } = highlightTrial;
+  if (
+    snapshot.baseline !== inputs.prevHeadSha ||
+    snapshot.previousBase !== inputs.prevBaseSha ||
+    snapshot.head !== revised.commitRange.head ||
+    snapshot.base !== revised.commitRange.base
+  ) {
+    return generator;
+  }
+  return withHighlightTrial(generator, snapshot, capture);
 }
 
 interface RecordedGenerator {

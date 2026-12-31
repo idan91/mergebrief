@@ -1,0 +1,259 @@
+import {
+  SupportedDeltaSchema,
+  SupportedNarrativeSchema,
+} from "brief-core/types";
+import { Efforts } from "types/generator-config";
+import { withHighlightTrial } from "../eval/highlight-trial";
+import { SequenceGenerator } from "./pair-fixtures";
+import { expect, it } from "vitest";
+import {
+  locateHighlight,
+  scoreHighlights,
+  summarizeHighlights,
+  overlappingPoints,
+  type HighlightSnapshot,
+} from "../eval/highlights";
+import {
+  submissionFields,
+  submissionTargets,
+} from "../eval/pair-cases/pair-submission/highlights";
+
+const snapshot: HighlightSnapshot = {
+  comparison: "previous",
+  baseline: "a",
+  head: "b",
+  base: "c",
+  previousBase: "c",
+  briefDigest: "brief",
+  resultId: "current",
+  answerDigest: "answer",
+  current: true,
+  authorized: true,
+  fields: submissionFields,
+};
+const [pid, redaction] = submissionTargets;
+const proposal = { ...pid, effect: 1 };
+const run = {
+  sent: snapshot,
+  viewed: snapshot,
+  effects: [1],
+  claims: [[pid]],
+  proposals: [proposal],
+};
+
+it("locates a single changed prediction in the displayed string", () => {
+  const text = "📋 " + pid.quote + "!  Unchanged.";
+  const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
+  const hit = locateHighlight(view, proposal);
+  expect(hit?.start).toBe(3);
+  expect(text.slice(hit?.start, hit?.end)).toBe(pid.quote);
+  for (const changed of [
+    pid.quote + " " + pid.quote,
+    "",
+    pid.quote.replace("ID", "<ID>"),
+  ]) {
+    expect(
+      locateHighlight(
+        { ...view, fields: [{ ...submissionFields[0], text: changed }] },
+        proposal,
+      ),
+    ).toBeUndefined();
+  }
+});
+
+it("separates exact scope, folded results and removals", () => {
+  const review = {
+    ...snapshot,
+    comparison: "review" as const,
+    baseline: "older",
+  };
+  const checkpoint = scoreHighlights({
+    ...run,
+    sent: review,
+    viewed: review,
+    claims: [[pid], [redaction]],
+    proposals: [proposal, { ...redaction, effect: 2 }],
+    effects: [1, 2],
+  });
+  expect(checkpoint).toMatchObject({ located: 2, visible: 1 });
+  const summary = summarizeHighlights([
+    scoreHighlights(run),
+    checkpoint,
+    scoreHighlights({ ...run, claims: [], proposals: [] }),
+  ]);
+  expect(summary.previous).toMatchObject({
+    precision: 1,
+    coverage: 1,
+    abstentions: 1,
+    noTarget: 1,
+  });
+  expect(summary.review.byScope.outcome).toMatchObject({ precision: 1 });
+  expect(summary.review.byScope.part.precision).toBeNull();
+});
+
+it("rejects stable exceptions, overbroad and unlinked claims", () => {
+  const broad = { ...proposal, quote: submissionFields[0].text };
+  for (const wrong of [
+    broad,
+    { ...proposal, quote: "Uptime still starts at process launch." },
+    { ...proposal, effect: 2 },
+  ]) {
+    const row = scoreHighlights({ ...run, proposals: [wrong] });
+    expect(row).toMatchObject({ located: 0, wrong: 1 });
+  }
+  expect(
+    scoreHighlights({ ...run, proposals: [proposal, proposal] }),
+  ).toMatchObject({ located: 1, wrong: 1 });
+  expect(scoreHighlights({ ...run, claims: [] })).toMatchObject({
+    noTargetFalse: 1,
+  });
+  const empty = summarizeHighlights([
+    scoreHighlights({ ...run, proposals: [] }),
+  ]);
+  expect(empty.previous).toMatchObject({ precision: null, coverage: 0 });
+});
+
+it("rejects stale answers, changed refs and revoked access", () => {
+  for (const change of [
+    { comparison: "review" as const },
+    { baseline: "d" },
+    { head: "d" },
+    { base: "d" },
+    { briefDigest: "d" },
+    { resultId: "d" },
+    { answerDigest: "d" },
+    { current: false },
+    { authorized: false },
+    { fields: [] },
+  ]) {
+    const row = scoreHighlights({ ...run, viewed: { ...snapshot, ...change } });
+    expect(row).toMatchObject({ valid: false, located: 0, expressible: 0 });
+  }
+  expect(scoreHighlights({ ...run, sent: undefined })).toMatchObject({
+    opportunity: false,
+    valid: false,
+  });
+});
+
+it("uses code overlap as a negative control", () => {
+  const passage = {
+    point: "p0",
+    file: "health.ts",
+    head: "b",
+    line: 4,
+    text: "return uptime;",
+  };
+  const hits = overlappingPoints(
+    "b",
+    [
+      passage,
+      { ...passage, head: "a", point: "older" },
+      { ...passage, point: "blank", text: " " },
+    ],
+    [{ file: "health.ts", line: 4 }],
+  );
+  expect(hits).toEqual(["p0"]);
+});
+
+it("adds only the permitted current fields to the same revision request", async () => {
+  const provider = new SequenceGenerator([
+    {
+      overview: "Health adds the process ID.",
+      chunks: [],
+      effects: [],
+      highlights: [proposal],
+    },
+  ]);
+  const captures: unknown[] = [];
+  const trial = withHighlightTrial(provider, snapshot, (entry) =>
+    captures.push(entry),
+  );
+  const output = await trial.generate({
+    schema: SupportedNarrativeSchema,
+    system: "write",
+    user: "patch",
+    label: "revision narrative",
+    effort: Efforts.MEDIUM,
+  });
+  expect(provider.calls).toBe(1);
+  expect(provider.requests[0]?.user).toContain(pid.quote);
+  expect(provider.requests[0]?.user).not.toContain("briefDigest");
+  expect(output).not.toHaveProperty("highlights");
+  expect(captures).toEqual([[proposal]]);
+});
+
+it("never sends a snapshot on a different comparison or without access", async () => {
+  const provider = new SequenceGenerator(
+    Array.from({ length: 3 }, () => ({
+      summary: "New ID",
+      commentsAddressed: "",
+      changedGroups: [],
+      chunks: [],
+      wholePrImpact: "",
+      effects: [],
+    })),
+  );
+  const review = { ...snapshot, comparison: "review" as const };
+  for (const view of [
+    snapshot,
+    { ...review, authorized: false },
+    { ...review, fields: [{ ...submissionFields[0], text: "x".repeat(9000) }] },
+  ]) {
+    const trial = withHighlightTrial(provider, view, () => {
+      throw new Error("unexpected capture");
+    });
+    await trial.generate({
+      schema: SupportedDeltaSchema,
+      system: "write",
+      user: "patch",
+      label: "delta",
+      effort: Efforts.MEDIUM,
+    });
+  }
+  expect(provider.requests.map((request) => request.user)).toEqual([
+    "patch",
+    "patch",
+    "patch",
+  ]);
+});
+
+it("keeps a new untitled part separate from a mixed parent", () => {
+  const part = {
+    point: "p1",
+    field: "how" as const,
+    scope: "part" as const,
+    quote: submissionFields[2].text,
+  };
+  const result = scoreHighlights({
+    ...run,
+    claims: [[part]],
+    proposals: [
+      { ...part, effect: 1 },
+      { ...redaction, effect: 1 },
+    ],
+  });
+  expect(result).toMatchObject({ visible: 0, located: 1, wrong: 1 });
+  expect(summarizeHighlights([result]).previous.byScope).toMatchObject({
+    part: { precision: 1 },
+    outcome: { precision: 0 },
+  });
+});
+
+it("blocks a retargeted baseline even when both heads still match", () => {
+  const viewed = { ...snapshot, previousBase: "other" };
+  expect(scoreHighlights({ ...run, viewed })).toMatchObject({
+    valid: false,
+    located: 0,
+    stale: true,
+  });
+});
+
+it("reports omitted large packets separately from abstentions", () => {
+  const tooLong = {
+    ...snapshot,
+    fields: [{ ...submissionFields[0], text: "📋".repeat(3000) }],
+  };
+  expect(
+    scoreHighlights({ ...run, sent: tooLong, viewed: tooLong, proposals: [] }),
+  ).toMatchObject({ opportunity: false, abstained: false });
+});

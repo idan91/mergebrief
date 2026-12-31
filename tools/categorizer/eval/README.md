@@ -562,3 +562,49 @@ pair-force-push-amend for preserved coverage. The ratio probe cases remain
 outside ordinary generation. Compare at least five scored runs per property.
 Record any reversed values, false caller claims, missed exceptions or
 invented resolution as independent failures even when coverage passes.
+
+### Optional highlight research
+
+Use the revision explanation alone as the control. No ordinary suite or
+production run asks for annotations. A separately approved experiment can
+supply `RevisionSpanInputs.highlightTrial` to `generateNarrativeRun` or
+`generateDeltaRun`. Use a frozen, permitted current answer. Record its result
+ID, answer and Brief digests, the comparison, both heads and both bases at
+dispatch and again at first view. Supply the actual sanitised display fields
+with local point IDs and visibility for that viewport. Never send previous
+answers, review text, expected labels or private evidence as context.
+
+The trial only extends a supported revision request. The input budget is
+32 fields and 8 KiB of serialised text per answer. Omit the entire annotation
+when it does not fit. Record the added prompt, schema and answer bytes,
+provider usage, reasoning, retries and elapsed time against the same case
+without annotations. Preserve the capture separately from the returned
+revision. A missing capture is different from a valid empty array.
+
+Freeze one list of acceptable alternatives for each expressible changed
+claim before examining replies. Use the same displayed strings in each
+alternative, including punctuation. Verify all children before labelling
+a whole outcome. Use its title, a titled part's heading, a whole untitled
+paragraph or the exact changed words in mixed text. Exclude unchanged
+exceptions. Test a new description of old behaviour and a removed outcome
+with no surviving text as no-target cases. Score the removal in the revision
+account. Use `pair-submission/highlights.ts` with the process ID for both
+comparisons and the redaction helper only for the submitted Checkpoint.
+
+Pass the captured proposals, independently verified one-based effect
+numbers and frozen alternatives to `scoreHighlights`. Check the link between
+each effect and the selected claim during adjudication. Pass no sent
+snapshot for unavailable inputs. Use `summarizeHighlights` by provider and
+cohort. Keep blocked stale proposals separate from valid opportunities.
+The overlap control takes verified current-side passage lines and changed
+lines and scores **points**, not quotes. It cannot establish changed
+behaviour. Never pool its results with the quote scorer.
+
+Report at least 95% precise scope and 60% coverage as separate targets,
+with zero material false highlights and zero wrong comparisons. Empty
+predictions have undefined precision. Separate inline, part and outcome
+precision, first-view visibility, no-target errors and abstentions. Group
+uncertainty by PR. Require independent reviewers and evidence of faster
+correct location without more confident errors or assumptions about
+unmarked changes. Passing a small fixture set cannot establish a release
+decision. Keep highlights out of production pending separate approval.
