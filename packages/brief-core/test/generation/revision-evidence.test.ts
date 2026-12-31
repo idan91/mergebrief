@@ -1,0 +1,120 @@
+import { describe, it, expect } from "vitest";
+import { fitRevisionEffects } from "../../src/generation/revision-evidence";
+import { splitDiffByFile } from "../../src/diff/file-diff";
+
+const PATCH = `diff --git a/old.ts b/new.ts
+rename from old.ts
+rename to new.ts
+--- a/old.ts
++++ b/new.ts
+@@ -2,2 +2,2 @@
+-const delay = 10;
++const delay = 30;
+ const inbox = 10;`;
+const RANGE = [{ start: 2, end: 2 }];
+const CHUNK = {
+  id: "change",
+  file: "new.ts",
+  addedRanges: RANGE,
+  removedRanges: RANGE,
+};
+const INPUT = {
+  files: splitDiffByFile(PATCH),
+  original: [CHUNK],
+  surviving: [CHUNK],
+  lead: "Pages refresh less often.",
+};
+const OLD = {
+  chunkId: "change",
+  side: "old",
+  line: 2,
+  quote: "const delay = 10;",
+};
+const NEW = {
+  chunkId: "change",
+  side: "new",
+  line: 2,
+  quote: "const delay = 30;",
+};
+const ROW = { condition: "Interval in seconds", before: "10", after: "30" };
+
+describe("revision evidence", () => {
+  it("binds both sides of a rename and removes source text", () => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.effects).toEqual([
+      {
+        support: [
+          { chunkId: "change", side: "old", line: 2 },
+          { chunkId: "change", side: "new", line: 2 },
+        ],
+        rows: [ROW],
+      },
+    ]);
+  });
+  it("allows evidence on the removed side alone", () => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      proposals: [{ support: [OLD] }],
+    });
+    expect(result.lead).toBe(INPUT.lead);
+    expect(result.effects?.[0]?.support[0]?.side).toBe("old");
+  });
+  it.each([
+    { quote: "const delay = 300;" },
+    { line: 3, quote: "const inbox = 10;" },
+    { side: "old" },
+    { chunkId: "unknown" },
+    { line: 0 },
+    { file: "other.ts" },
+  ])("rejects a fabricated reference %#", (bad) => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      proposals: [{ support: [{ ...NEW, ...bad }] }],
+    });
+    expect(result.effects).toBeUndefined();
+    expect(result.lead).not.toBe(INPUT.lead);
+  });
+  it.each([
+    { original: [{ ...CHUNK, addedRanges: [] }] },
+    { original: [{ ...CHUNK, file: "old.ts" }] },
+    { surviving: [] },
+    { surviving: [CHUNK, CHUNK] },
+    { surviving: [{ ...CHUNK, addedRanges: [] }] },
+    { files: splitDiffByFile(PATCH + "\n" + PATCH) },
+  ])("refuses snapped, ambiguous or discarded support %#", (overrides) => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      ...overrides,
+      proposals: [{ support: [NEW] }],
+    });
+    expect(result.effects).toBeUndefined();
+  });
+  it("promotes independent evidence after rejecting the lead", () => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      proposals: [
+        { support: [{ ...OLD, line: 9 }] },
+        { text: "Another change.", support: [NEW] },
+      ],
+    });
+    expect(result.lead).toBe("Another change.");
+    expect(result.effects?.[0]?.text).toBeUndefined();
+  });
+  it("drops reversed or substring values", () => {
+    for (const before of ["30", "1"]) {
+      const result = fitRevisionEffects({
+        ...INPUT,
+        proposals: [{ support: [OLD, NEW], rows: [{ ...ROW, before }] }],
+      });
+      expect(result.effects?.[0]?.rows).toBeUndefined();
+    }
+  });
+  it("keeps a plain lead without optional details", () => {
+    expect(fitRevisionEffects({ ...INPUT, proposals: [] }).lead).toBe(
+      INPUT.lead,
+    );
+  });
+});
