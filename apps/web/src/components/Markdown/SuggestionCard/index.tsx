@@ -79,7 +79,7 @@ export function SuggestionCard({
             lineNumbers={withNumbers}
             rows={rows}
             tokensByRow={tokensByRow}
-            tokensPending={tokens.status === ChunkTokenStatuses.PENDING}
+            tokenStatus={tokens.status}
           />
         </table>
       </div>

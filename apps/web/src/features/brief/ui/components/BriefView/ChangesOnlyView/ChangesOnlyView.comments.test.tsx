@@ -41,6 +41,7 @@ vi.mock("@web/utils/diffTokens/client", async (importOriginal) => {
   return {
     ...actual,
     canTokenizeChunks: () => true,
+    hasWorkerAnswered: () => true,
     requestSnippetTokens,
     warmDiffTokenWorker: () => undefined,
   };

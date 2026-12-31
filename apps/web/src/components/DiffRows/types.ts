@@ -6,6 +6,7 @@ import type {
   ReactNode,
 } from "react";
 import type {
+  ChunkTokenStatus,
   DiffLine,
   RowToken,
   RowTokenMap,
@@ -134,8 +135,8 @@ export interface DiffRowsProps {
   tokensByRow?: RowTokenMap | undefined;
   /** Changed character runs per row against its paired line. */
   emphasisByRow?: EmphasisByRow | undefined;
-  /** Tokens are on their way: the code text holds its space but stays unpainted. */
-  tokensPending?: boolean;
+  /** Where the tokens stand: while pending, the code text holds its space but stays unpainted. */
+  tokenStatus?: ChunkTokenStatus | undefined;
   /**
    * Leading cell per row: exactly one `<td>` for every row that has columns,
    * never null, because the column count is fixed for the whole table. Rows

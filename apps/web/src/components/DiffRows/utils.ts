@@ -1,5 +1,9 @@
 import { DiffLineKinds, DiffSides, type DiffSide } from "types";
-import { type DiffLine } from "@web/utils/diffTokens/types";
+import {
+  type ChunkTokenStatus,
+  ChunkTokenStatuses,
+  type DiffLine,
+} from "@web/utils/diffTokens/types";
 
 import { LINE_ATTRIBUTES, LINE_STOP_ATTRIBUTE } from "./consts";
 import {
@@ -58,6 +62,17 @@ export function buildDiffRowKeys(rows: readonly DiffLine[]): string[] {
 
     return count === 0 ? key : `${key}#${String(count)}`;
   });
+}
+
+/** The table body's `data-tokens` while its colours are on the way; absent once they settle. */
+export function getTokensMark(
+  status: ChunkTokenStatus | undefined,
+): ChunkTokenStatus | undefined {
+  const isOnTheWay =
+    status === ChunkTokenStatuses.PENDING ||
+    status === ChunkTokenStatuses.ON_THE_WAY;
+
+  return isOnTheWay ? status : undefined;
 }
 
 /** The view a switch leads to from `view`. */

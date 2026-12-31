@@ -37,6 +37,26 @@ async function holdResponses(page: Page, pattern: RegExp) {
   return release;
 }
 
+test("a settled Brief has its colours when the highlighter starts late", async ({
+  page,
+}) => {
+  const releaseHighlighter = await holdResponses(page, /\/worker-[^/]*\.js$/);
+  await page.goto(FIXTURE_ROUTE_REV2);
+  await waitForShortcutsBound(page);
+  const waiting = page.locator('main tbody[data-tokens="on-the-way"]').first();
+  await expect(waiting).toBeAttached();
+  await expect(waiting.locator("[data-line-kind] td").last()).not.toHaveCSS(
+    "color",
+    "rgba(0, 0, 0, 0)",
+  );
+
+  releaseHighlighter();
+  await waitForSettledDiffs(page);
+
+  const coloured = page.locator('main td span[class*="syn-"]');
+  expect(await coloured.count()).toBeGreaterThan(0);
+});
+
 for (const path of [MEDIA_ROUTE, FIXTURE_ROUTE_REV2]) {
   test(`direct navigation to ${path} paints the inline legend before fonts and hydration`, async ({
     page,

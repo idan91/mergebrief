@@ -86,6 +86,23 @@ export async function waitForInteractive(
   await expect(dialog).toBeHidden();
 }
 
+/** A diff table whose colours are on the way, its code hidden or shown plain. */
+const UNCOLOURED_TABLE_SELECTOR = "tbody[data-tokens]";
+
+/**
+ * Resolve once no diff on a hydrated page is waiting on its colours. The
+ * server sends its rows without the mark, so a call before hydration returns
+ * at once.
+ */
+export async function waitForColours(
+  page: Page,
+  { timeout = HYDRATION_BUDGET_MS }: WaitOptions = {},
+): Promise<void> {
+  await expect(page.locator(UNCOLOURED_TABLE_SELECTOR)).toHaveCount(0, {
+    timeout,
+  });
+}
+
 /**
  * Resolve once no diff is still loading or waiting on its colours. Both land
  * after first paint and move the rows below them, so a click aimed before
@@ -96,12 +113,12 @@ export async function waitForSettledDiffs(
   { timeout = HYDRATION_BUDGET_MS }: WaitOptions = {},
 ): Promise<void> {
   await page.waitForFunction(
-    () => {
+    (uncolouredTable) => {
       const loading = document.querySelector("main [aria-busy='true']");
-      const uncoloured = document.querySelector('tbody[data-tokens="pending"]');
+      const uncoloured = document.querySelector(uncolouredTable);
       return loading === null && uncoloured === null;
     },
-    undefined,
+    UNCOLOURED_TABLE_SELECTOR,
     { timeout },
   );
 }

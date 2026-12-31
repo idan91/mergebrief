@@ -19,7 +19,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { gotoBrief } from "../support/page";
+import { gotoBrief, waitForColours } from "../support/page";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 import {
@@ -284,7 +284,7 @@ async function prepareMode(page: Page, mode: string): Promise<void> {
       .click();
     await expect(page.getByTestId("focus-indicator")).toBeVisible();
   }
-  await expect(page.locator('tbody[data-tokens="pending"]')).toHaveCount(0, {
+  await waitForColours(page, {
     timeout: TOKENS_TIMEOUT_MS,
   });
   await page.waitForTimeout(SETTLE_WINDOW_MS);

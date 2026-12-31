@@ -5,7 +5,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { STORAGE_STATE_PATH } from "../harness/env";
-import { gotoBrief } from "../support/page";
+import { gotoBrief, waitForColours } from "../support/page";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 
@@ -33,7 +33,7 @@ interface RowCounts {
 interface LeadingCards {
   /** Cards the window mounted at load, capped at `MAX_LEADING_CARDS`. */
   count: number;
-  /** From the last click to no row pending. */
+  /** From the last click to no row waiting on its colours. */
   paintMs: number;
 }
 
@@ -51,7 +51,7 @@ async function openLeadingCards(page: Page): Promise<LeadingCards> {
   }
 
   const clickedAt = Date.now();
-  await expect(page.locator('tbody[data-tokens="pending"]')).toHaveCount(0, {
+  await waitForColours(page, {
     timeout: PENDING_TIMEOUT_MS,
   });
 

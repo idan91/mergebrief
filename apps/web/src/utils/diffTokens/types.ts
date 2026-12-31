@@ -205,12 +205,14 @@ export const TokenFailureReasons = {
 export type TokenFailureReason = ValueOf<typeof TokenFailureReasons>;
 
 export const ChunkTokenStatuses = {
+  /** Colours are on the way and the code is hidden until they land. */
   PENDING: "pending",
+  /** Colours are on the way and the code shows plain until they land. */
+  ON_THE_WAY: "on-the-way",
   READY: "ready",
   PLAIN: "plain",
   FAILED: "failed",
 } as const;
-/** @public */
 export type ChunkTokenStatus = ValueOf<typeof ChunkTokenStatuses>;
 
 export interface ChunkTokensReady {
@@ -226,6 +228,10 @@ export interface ChunkTokensPending {
   status: typeof ChunkTokenStatuses.PENDING;
 }
 
+export interface ChunkTokensOnTheWay {
+  status: typeof ChunkTokenStatuses.ON_THE_WAY;
+}
+
 export interface ChunkTokensFailed {
   status: typeof ChunkTokenStatuses.FAILED;
   reason: TokenFailureReason;
@@ -239,7 +245,8 @@ export type ChunkTokensResult =
 export type ChunkTokensState =
   | ChunkTokensReady
   | ChunkTokensPlain
-  | ChunkTokensPending;
+  | ChunkTokensPending
+  | ChunkTokensOnTheWay;
 
 // The wire shapes are the schemas; a consumer never names schemas.ts for a type.
 export type TokenizeRequest = z.infer<typeof tokenizeRequestSchema>;

@@ -212,7 +212,6 @@ export const ChunkCard = memo(function ChunkCard({
       ? tokenRequest
       : { ...tokenRequest, expansionKey: expansion.expansionKey },
   );
-  const diffPending = chunkTokens.status === ChunkTokenStatuses.PENDING;
   const tokensByRow =
     chunkTokens.status === ChunkTokenStatuses.READY
       ? chunkTokens.tokensByRow
@@ -483,7 +482,7 @@ export const ChunkCard = memo(function ChunkCard({
             ) : (
               <DiffTable
                 tokensByRow={tokensByRow}
-                tokensPending={diffPending}
+                tokenStatus={chunkTokens.status}
                 view={diffView}
                 expansion={expansion}
                 hiddenThreads={hiddenThreads}

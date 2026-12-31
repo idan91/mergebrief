@@ -1,7 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useLatestRef } from "@web/hooks/useLatestRef";
-import { canTokenizeChunks } from "@web/utils/diffTokens/client";
+import {
+  canTokenizeChunks,
+  hasWorkerAnswered,
+} from "@web/utils/diffTokens/client";
 import { PENDING_CEILING_MS } from "@web/utils/diffTokens/consts";
 import { resolveGrammar } from "@web/utils/diffTokens/grammarMap";
 import {
@@ -33,6 +36,13 @@ interface SettledTokens {
   state: ChunkTokensState;
 }
 
+/** Whether a request's rows stay hidden while its colour is on the way. */
+interface RowHold {
+  /** Undefined while the rows cannot colour. */
+  requestKey: string | undefined;
+  hidden: boolean;
+}
+
 /** How many times this request's grammar load has been retried. */
 interface RequestRetry {
   requestKey: string | undefined;
@@ -43,6 +53,9 @@ interface RequestRetry {
 const GRAMMAR_LOAD_RETRIES = 1;
 const GRAMMAR_LOAD_RETRY_MS = 300;
 const PENDING_STATE: ChunkTokensState = { status: ChunkTokenStatuses.PENDING };
+const ON_THE_WAY_STATE: ChunkTokensState = {
+  status: ChunkTokenStatuses.ON_THE_WAY,
+};
 const PLAIN_STATE: ChunkTokensState = { status: ChunkTokenStatuses.PLAIN };
 const NO_RETRY: RequestRetry = { requestKey: undefined, attempt: 0 };
 const NOTHING_SETTLED: SettledTokens = {
@@ -78,7 +91,11 @@ export function useTokenRequestState(
   // Counted per request: a card the virtualizer reuses starts its retry fresh.
   const [retry, setRetry] = useState<RequestRetry>(NO_RETRY);
   const attempt = retry.requestKey === requestKey ? retry.attempt : 0;
-  const [lapsedKey, setLapsedKey] = useState<string | undefined>(undefined);
+  const heldKey = tokenizable ? requestKey : undefined;
+  const [hold, setHold] = useState<RowHold>(() => startHold(heldKey));
+  if (hold.requestKey !== heldKey) {
+    setHold(startHold(heldKey));
+  }
   const latestStart = useLatestRef(input.startRequest);
 
   useEffect(() => {
@@ -90,7 +107,7 @@ export function useTokenRequestState(
     const handle = latestStart.current();
     const timer = setTimeout(() => {
       if (live) {
-        setLapsedKey(requestKey);
+        setHold(endHold);
       }
     }, PENDING_CEILING_MS);
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -137,7 +154,17 @@ export function useTokenRequestState(
     return settled.state;
   }
 
-  return lapsedKey === requestKey ? PLAIN_STATE : PENDING_STATE;
+  return hold.hidden ? PENDING_STATE : ON_THE_WAY_STATE;
+}
+
+// Decided once per request: rows already shown plain never blank when another
+// chunk brings the worker's first answer.
+function startHold(requestKey: string | undefined): RowHold {
+  return { requestKey, hidden: hasWorkerAnswered() };
+}
+
+function endHold(hold: RowHold): RowHold {
+  return hold.hidden ? { ...hold, hidden: false } : hold;
 }
 
 function isTokenizableInput(
