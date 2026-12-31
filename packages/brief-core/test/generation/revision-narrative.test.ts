@@ -669,15 +669,17 @@ describe("effort threading, delta + narrative", () => {
       expect(narrative.overview).toBe(narrativeGen.overview);
       expect(generator.requests).toHaveLength(2);
       for (const request of generator.requests) {
-        if (kind === "all") {
-          expect(request.system).not.toContain("Support each with");
-        } else if (kind === "mixed") {
-          expect(request.system).toContain(
+        expect(request.system.includes("Support each with")).toBe(
+          kind !== "all",
+        );
+        expect(
+          request.system.includes(
             "Do not cite incremental diff file numbers 1.",
-          );
-        } else {
-          expect(request.system).toContain("Cite only new lines");
-        }
+          ),
+        ).toBe(kind === "mixed");
+        expect(request.system.includes("Cite only new lines")).toBe(
+          kind === "unknown",
+        );
       }
     },
   );
@@ -820,9 +822,15 @@ describe("effort threading, delta + narrative", () => {
         generator,
       );
       for (const artifact of [delta, narrative]) {
-        if (kind === "partial prefix" || kind === "commented prefix") {
-          expect(artifact.effects?.[0]?.support).toHaveLength(2);
-        }
+        const cited = [
+          "paired",
+          "filtered",
+          "partial prefix",
+          "commented prefix",
+        ].includes(kind);
+        expect(artifact.effects?.[0]?.support.length).toBe(
+          cited ? 2 : undefined,
+        );
         expect(Boolean(artifact.effects?.[0]?.rows)).toBe(
           kind === "paired" || kind === "filtered",
         );
