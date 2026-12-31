@@ -14,6 +14,7 @@ import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
 import { isAddedRow, isRemovedRow, parsePatchRows } from "../diff/patch-rows";
 
 export const MAX_REVISION_QUOTE_LENGTH = 180;
+const MAX_REVISION_LINE_OFFSET = 2;
 const EffectFields = RevisionEffectsSchema.element.shape;
 const ProposedSupportSchema = EffectFields.support.element.extend({
   quote: z.string().trim().min(1).max(MAX_REVISION_QUOTE_LENGTH),
@@ -70,48 +71,96 @@ function findOwner(
     : undefined;
 }
 
-function verifyReference(
+function resolveReference(
   input: RevisionEvidence,
   ref: RevisionReference,
-): boolean {
+): RevisionReference | undefined {
   const original = findOwner(input.original, ref);
   const fitted = findOwner(input.surviving, ref);
-  if (!original || !fitted || original.file !== fitted.file) {
-    return false;
+  const sameFile = original && fitted && original.file === fitted.file;
+  if (!sameFile) {
+    return undefined;
   }
   const unreliable =
     input.unpairableFiles?.includes(original.file) ||
     (ref.side === "old" && !input.unpairableFiles);
   if (unreliable) {
-    return false;
+    return undefined;
   }
-  return (
-    matchesReference(input.files, original.file, ref) &&
-    (!input.endpoints || matchesReference(input.endpoints, original.file, ref))
-  );
+
+  const location = resolvePatchReference(input.files, original.file, ref);
+  if (!location) {
+    return undefined;
+  }
+  const { line } = location;
+  if (input.endpoints) {
+    const endpoint = resolvePatchReference(input.endpoints, original.file, ref);
+    const agrees =
+      endpoint && endpoint.line === line && endpoint.pre === location.pre;
+    if (!agrees) {
+      return undefined;
+    }
+  }
+  if (line === ref.line) {
+    return ref;
+  }
+  const corrected = { ...ref, line };
+  const retained =
+    findOwner(input.original, corrected) === original &&
+    findOwner(input.surviving, corrected) === fitted;
+  return retained ? corrected : undefined;
 }
 
-function matchesReference(
+function resolvePatchReference(
   patches: readonly FileDiff[],
   path: string,
   ref: RevisionReference,
-): boolean {
+) {
   const files = patches.filter((file) => file.file === path);
   const [file] = files;
-  if (
-    !file ||
-    files.length !== 1 ||
-    parsePatchPaths(file.patch)?.post !== file.file
-  ) {
-    return false;
+  if (!file || files.length !== 1) {
+    return undefined;
   }
-  const rows = parsePatchRows(sanitizeUntrustedDiff(file.patch)).filter(
-    (row) =>
-      ref.side === "old"
-        ? row.oldLine === ref.line && row.newLine === undefined
-        : row.newLine === ref.line && row.oldLine === undefined,
+  const paths = parsePatchPaths(file.patch);
+  if (paths?.post !== path) {
+    return undefined;
+  }
+
+  const patch = sanitizeUntrustedDiff(file.patch);
+  const rows = parsePatchRows(patch);
+  const changed = ref.side === "old" ? isRemovedRow : isAddedRow;
+  const side = ref.side === "old" ? "oldLine" : "newLine";
+  const cited = rows.filter((row) => row[side] === ref.line && changed(row));
+  const [reported] = cited;
+  if (!reported || cited.length !== 1) {
+    return undefined;
+  }
+  if (reported.content.trim() === ref.quote) {
+    return { line: ref.line, pre: paths.pre };
+  }
+
+  const matches = rows.filter(
+    (row) => changed(row) && row.content.trim() === ref.quote,
   );
-  return rows.length === 1 && rows[0]?.content.trim() === ref.quote;
+  const [match] = matches;
+  if (!match || matches.length !== 1) {
+    return undefined;
+  }
+  const line = match[side];
+  const nearby =
+    line !== undefined && Math.abs(line - ref.line) <= MAX_REVISION_LINE_OFFSET;
+  const unique = rows.filter((row) => row[side] === line).length === 1;
+  const eligible = nearby && unique && match.hunk === reported.hunk;
+  if (!eligible) {
+    return undefined;
+  }
+  if (patch !== file.patch) {
+    const source = file.patch.split("\n")[match.patchLine];
+    if (source?.slice(1) !== match.content) {
+      return undefined;
+    }
+  }
+  return { line, pre: paths.pre };
 }
 
 function readValueContext(
@@ -298,13 +347,18 @@ function fitEffect(
   if (!parsed.success) {
     return undefined;
   }
-  const proposal = parsed.data;
-  if (
-    first !== (proposal.text === undefined) ||
-    !proposal.support.every((ref) => verifyReference(input, ref))
-  ) {
+  if (first !== (parsed.data.text === undefined)) {
     return undefined;
   }
+  const support: RevisionReference[] = [];
+  for (const ref of parsed.data.support) {
+    const resolved = resolveReference(input, ref);
+    if (!resolved) {
+      return undefined;
+    }
+    support.push(resolved);
+  }
+  const proposal = { ...parsed.data, support };
   const effect: RevisionEffect = {
     support: proposal.support.map(({ chunkId, side, line }) => ({
       chunkId,
