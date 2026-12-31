@@ -936,6 +936,39 @@ describe("effort threading, delta + narrative", () => {
     expect(delta.wholePrImpact).toBe("");
   });
 
+  it("clears the impact when only a secondary effect fails", async () => {
+    const rejected = "The missing caller retries.";
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        wholePrImpact: rejected,
+        effects: [
+          {
+            text: "",
+            caller: 0,
+            rows: [],
+            support: [{ chunkId: "c1", side: "new", line: 6, quote: "inc1" }],
+          },
+          {
+            text: rejected,
+            caller: 0,
+            rows: [],
+            support: [
+              { chunkId: "missing", side: "new", line: 7, quote: "inc2" },
+            ],
+          },
+        ],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toBe(deltaGen.summary);
+    expect(delta.effects).toHaveLength(1);
+    expect(delta.wholePrImpact).toBe("");
+  });
+
   it("checks narrative length on the surviving overview", async () => {
     const generator = makeLabelRoutedGenerator({
       "revision narrative": {
@@ -948,7 +981,7 @@ describe("effort threading, delta + narrative", () => {
       { ...narrativeInput, revisionContext },
       generator,
     );
-    expect(narrative.overview.length).toBeLessThan(100);
+    expect(narrative.overview).toBe("This comparison covers one file.");
     expect(narrative.lengthViolations).toBeUndefined();
     expect(narrative.generationWarnings?.join(" ") ?? "").not.toContain(
       "text length issues",
@@ -965,7 +998,7 @@ describe("effort threading, delta + narrative", () => {
     );
     expect(generator.requests).toHaveLength(1);
     expect(delta.effects).toBeUndefined();
-    expect(delta.summary).not.toBe(deltaGen.summary);
+    expect(delta.summary).toBe("This comparison covers one file.");
     expect(delta.wholePrImpact).toBe("");
   });
 

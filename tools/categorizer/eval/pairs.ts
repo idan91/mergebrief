@@ -819,6 +819,7 @@ async function runPairWithSpan(
     prevBaseSha: fixture.base.commitRange.base,
     filteredSpan: fixture.filteredSpan,
     unfilteredSpan: fixture.unfilteredSpan,
+    deltaReadsReviewComments: pairCase.deltaReadsReviewComments,
     reviewComments: selectDeltaComments(pairCase),
     unpairableFiles,
     generator,

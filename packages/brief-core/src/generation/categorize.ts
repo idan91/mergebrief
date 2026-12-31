@@ -892,6 +892,16 @@ function listEmptiedChunkIssues(
   });
 }
 
+function describeRevisionFiles(count: number): string {
+  if (!count) {
+    return "No file changes could be verified.";
+  }
+  if (count === 1) {
+    return "This comparison covers one file.";
+  }
+  return `This comparison covers ${count} files.`;
+}
+
 export async function categorizeDelta(
   input: DeltaInput,
   generator: Generator,
@@ -979,7 +989,8 @@ export async function categorizeDelta(
         ? splitDiffByFile(input.revisionContext.unfilteredDiff)
         : undefined,
   });
-  const summary = removeUnseenLinks(revision.lead, user);
+  const lead = revision.lead || describeRevisionFiles(fileDiffs.length);
+  const summary = removeUnseenLinks(lead, user);
   const commentsAddressed = removeUnseenLinks(
     generated.commentsAddressed,
     user,
@@ -1004,7 +1015,9 @@ export async function categorizeDelta(
   if (revision.effects) {
     delta.effects = revision.effects;
   }
-  if (revision.lead !== generated.summary) {
+  const rejectedEffect = (revision.effects?.length ?? 0) < proposals.length;
+  const impactUnverified = rejectedEffect || lead !== generated.summary;
+  if (impactUnverified) {
     delta.wholePrImpact = "";
   }
   if (input.revisionContext && !input.comments?.length) {
@@ -1272,13 +1285,14 @@ export async function categorizeRevisionNarrative(
         : undefined,
   });
   // Warn-only length floor: overview + hover-callout summaries.
-  const textLength = validateNarrativeTextLength(revision.lead, chunks);
+  const overview = revision.lead || describeRevisionFiles(fileDiffs.length);
+  const textLength = validateNarrativeTextLength(overview, chunks);
   collector.reportIssues("text length", textLength.issues);
   const warnings = collector.listWarnings();
   const narrative: RevisionNarrative = {
     artifactKind: "revisionNarrative",
     ...generated,
-    overview: revision.lead,
+    overview,
     chunks,
     pr: buildPrRef(input.locator, input.meta, input.headSha),
     prevHeadSha: input.prevHeadSha,

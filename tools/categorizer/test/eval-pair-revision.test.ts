@@ -467,6 +467,28 @@ describe("runPairCase with the narrative and delta opt-in", () => {
     expect(countPairGenerations(pairCase)).toBe(2);
   });
 
+  it("honours Delta comment opt-in with an empty list", async () => {
+    const pairCase = await loadOnlyCase(
+      writePairCase(
+        "empty-comments",
+        COMMENTS_OPTED_IN_TS,
+        makeSpanPairJson({ reviewComments: [] }),
+      ),
+    );
+    const generator = new SequenceGenerator([
+      BASE_OUTPUT,
+      REVISED_OUTPUT,
+      makeNarrativeOutput("g1"),
+      makeDeltaOutput("d1"),
+    ]);
+    const result = await runPairCase(pairCase, generator, "medium", 1);
+    expect(generator.requests[3]?.label).toBe("delta");
+    expect(generator.requests[3]?.system).not.toContain(
+      "most important consequence",
+    );
+    expect(result.deltas[0]?.reviewComments).toEqual([]);
+  });
+
   it("sends the delta the case's comments when it opts in", async () => {
     const pairCase = await loadOnlyCase(
       writePairCase(

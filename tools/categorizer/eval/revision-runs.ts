@@ -85,6 +85,7 @@ export interface DeltaEvalProperty {
 
 /** One pair run's inputs to the narrative and the delta, both over the filtered span. */
 export interface RevisionSpanInputs {
+  deltaReadsReviewComments?: boolean;
   unpairableFiles: readonly string[] | undefined;
   prevBaseSha?: string;
   baselineIndex?: number | null;
@@ -270,7 +271,9 @@ export async function generateDeltaRun(
     };
   }
   const deltaInput = buildDeltaInput(inputs);
-  if (!inputs.reviewComments.length) {
+  const readsComments =
+    inputs.deltaReadsReviewComments ?? inputs.reviewComments.length > 0;
+  if (!readsComments) {
     deltaInput.revisionContext = {
       unpairableFiles: inputs.unpairableFiles,
       fullDiff: revised.pr.diff,
