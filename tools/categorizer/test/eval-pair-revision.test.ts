@@ -927,7 +927,7 @@ const CHECKPOINT = {
 };
 
 describe("submitted Checkpoint", () => {
-  it.each(["shared", "distinct"])(
+  it.each(["shared", "distinct", "checkpoint only", "conflicting"])(
     "preserves recorded exclusions on a %s Checkpoint",
     async (kind) => {
       const span = {
@@ -940,11 +940,20 @@ describe("submitted Checkpoint", () => {
       };
       const pair = makeSpanPairJson(
         {
-          increment: { span },
+          increment:
+            kind === "checkpoint only"
+              ? {}
+              : {
+                  span:
+                    kind === "conflicting"
+                      ? { ...span, unpairableFiles: [] }
+                      : span,
+                },
           checkpoint: {
             ...CHECKPOINT,
-            baselineSha: kind === "shared" ? PREV_HEAD : CHECKPOINT.baselineSha,
-            baselineIndex: kind === "shared" ? 1 : null,
+            baselineSha:
+              kind === "distinct" ? CHECKPOINT.baselineSha : PREV_HEAD,
+            baselineIndex: kind === "distinct" ? null : 1,
             unpairableFiles: ["b.ts"],
             filteredSpan: DIFF_B,
             unfilteredSpan: DIFF_B,

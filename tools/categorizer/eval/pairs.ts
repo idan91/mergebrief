@@ -802,6 +802,12 @@ async function runPairWithSpan(
     return run;
   }
 
+  const { checkpoint, recordedSpan } = fixture;
+  const shared = checkpoint?.baselineSha === fixture.base.commitRange.head;
+  const exclusions = shared ? checkpoint.unpairableFiles : undefined;
+  const unpairableFiles = exclusions
+    ? [...new Set([...(recordedSpan?.unpairableFiles ?? []), ...exclusions])]
+    : recordedSpan?.unpairableFiles;
   const inputs: RevisionSpanInputs = {
     revised: fixture.revised,
     prevHeadSha: fixture.base.commitRange.head,
@@ -809,7 +815,7 @@ async function runPairWithSpan(
     filteredSpan: fixture.filteredSpan,
     unfilteredSpan: fixture.unfilteredSpan,
     reviewComments: selectDeltaComments(pairCase),
-    unpairableFiles: fixture.recordedSpan?.unpairableFiles,
+    unpairableFiles,
     generator,
     effort,
   };

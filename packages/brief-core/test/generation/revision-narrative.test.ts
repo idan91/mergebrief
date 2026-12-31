@@ -699,10 +699,13 @@ describe("effort threading, delta + narrative", () => {
     async (kind) => {
       const patch = incrementalDiff
         .replace("-5,2 +5,4", "-5,3 +5,3")
-        .replace("+inc1\n+inc2", "-const delay = 10;\n+const delay = 30;");
+        .replace(
+          "+inc1\n+inc2",
+          "-const delay = 60_000;\n+const delay = 30_000;",
+        );
       let unfilteredDiff = patch;
       if (kind === "different patch") {
-        unfilteredDiff = patch.replace("10;", "20;");
+        unfilteredDiff = patch.replace("60_000;", "20;");
       } else if (kind === "filtered") {
         unfilteredDiff = patch + "\n@@ -100 +100 @@\n-ignore\n+upstream";
       }
@@ -720,10 +723,10 @@ describe("effort threading, delta + narrative", () => {
             caller: 0,
             text: "",
             support: [
-              { chunkId, side: "old", line: 6, quote: "const delay = 10;" },
-              { chunkId, side: "new", line: 6, quote: "const delay = 30;" },
+              { chunkId, side: "old", line: 6, quote: "const delay = 60_000;" },
+              { chunkId, side: "new", line: 6, quote: "const delay = 30_000;" },
             ],
-            rows: [{ condition: "Delay", before: "10", after: "30" }],
+            rows: [{ condition: "Delay", before: "60_000", after: "30_000" }],
           },
         ];
       }
