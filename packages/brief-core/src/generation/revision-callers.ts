@@ -10,6 +10,8 @@ const MAX_PATCH_BYTES = 8192;
 const MAX_FULL_DIFF = 400_000;
 const EXCLUDED =
   /(?:token|secret|credential|password|private|api[_-]?key|fixture|mock|test|spec|vendor|generated)/i;
+const MODULE_REMAP =
+  /import[-_]?map|["'](?:imports|scopes|alias|paths)["']\s*:|\bresolve\s*:\s*\{/i;
 const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (0|[1-9]\d*);$/;
 const DIRECT_IMPORT =
   /^import \{ ([A-Z][A-Z_0-9]*) \} from (["'])\.\/([\w-]+\.js)\2;$/;
@@ -131,7 +133,8 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
   if (
     !input.sameBase ||
     input.unpairableFiles.length > 0 ||
-    input.fullDiff.length > MAX_FULL_DIFF
+    input.fullDiff.length > MAX_FULL_DIFF ||
+    MODULE_REMAP.test(input.fullDiff)
   ) {
     return [];
   }

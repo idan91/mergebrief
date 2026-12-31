@@ -35,6 +35,16 @@ describe("unchanged direct consumers", () => {
   });
   it.each([
     { sameBase: false },
+    {
+      fullDiff:
+        CALLER +
+        '\ndiff --git a/index.html b/index.html\n@@ -0,0 +1 @@\n+<script type="importmap">{"imports":{"/src/timer.js":"/src/other.js"}}</script>',
+    },
+    {
+      fullDiff:
+        CALLER +
+        '\ndiff --git a/import-map.json b/import-map.json\n@@ -0,0 +1 @@\n+{"imports":{"./timer.js":"./other.js"}}',
+    },
     { unpairableFiles: ["src/timer.js"] },
     { unpairableFiles: ["src/page.js"] },
     { fullDiff: CALLER.replace("pageDelay", "ghp_" + "A".repeat(36)) },
