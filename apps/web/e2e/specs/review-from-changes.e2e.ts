@@ -114,6 +114,20 @@ function findFirstCommentableRow(page: Page): Locator {
   return page.locator("tr[data-commentable]").filter({ visible: true }).first();
 }
 
+async function openSpanFile(page: Page, label: string) {
+  const file = page
+    .locator("details")
+    .filter({ has: page.locator("summary").filter({ hasText: label }) });
+  await expect(file).toHaveJSProperty("open", false);
+  await file.locator("summary").click();
+}
+
+async function openSpanFiles(page: Page) {
+  await page.getByRole("button", { name: "Raw diff" }).click();
+  await openSpanFile(page, "BriefPage.tsx");
+  await openSpanFile(page, SPAN_LINE.file);
+}
+
 function findFirstInertDeletedRow(page: Page): Locator {
   return page
     .locator('tr[data-line-kind="del"][aria-disabled="true"]')
@@ -226,7 +240,7 @@ test("the raw span diff takes a comment and a left row opens its reason", async 
 }, testInfo) => {
   const body = makeDraftBody("Comment made from the raw span diff", testInfo);
   await gotoSettledBrief(page, CHANGES);
-  await page.getByRole("button", { name: "Raw diff" }).click();
+  await openSpanFiles(page);
   const row = findSpanRowOnLine(page, SPAN_LINE.file, SPAN_LINE.line);
   await row.scrollIntoViewIfNeeded();
   await row.locator("[data-comment-anchor]").first().click();
@@ -293,7 +307,7 @@ test("Changes Only with a composer and a reason row open is clean", async ({
   });
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Raw diff" }).click();
+  await openSpanFiles(page);
   const deleted = findFirstInertDeletedRow(page);
   await deleted.scrollIntoViewIfNeeded();
   await deleted.focus();

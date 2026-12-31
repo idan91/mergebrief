@@ -1129,6 +1129,8 @@
       "missingCode": "Some supporting lines are unavailable for this comparison.",
       "relatedCode": "Related code",
       "backToChange": "Back to change",
+      "revisionReadFailed": "Could not load the revision explanation.",
+      "revisionReadMissing": "This revision explanation is no longer available.",
       "loadingRevision": "Loading revision…",
       "eyebrowPreviousBrief": "Changes since the previous brief",
       "eyebrowLastReview": "Changes since your last review",

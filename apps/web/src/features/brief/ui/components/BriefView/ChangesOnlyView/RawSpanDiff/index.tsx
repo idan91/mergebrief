@@ -40,6 +40,7 @@ import { joinClosedFileLines, listClosedFileLines } from "./utils";
 
 export interface RawSpanDiffProps {
   fallback?: boolean;
+  pending?: boolean;
   /** Live span-diff descriptor for the active baseline → selected head. */
   query: ComparisonQuery<string>;
   /** What the guest tables need to take a comment; absent leaves every row inert. */
@@ -75,17 +76,20 @@ interface RawSpanDiffState {
 function useRawSpanDiff(
   query: ComparisonQuery<string>,
   fallback: boolean,
+  pending: boolean,
 ): RawSpanDiffState {
   const [requested, setShowRaw] = useState<boolean>();
-  const showRaw = requested ?? fallback;
+  const shouldFetch = requested ?? (fallback && !pending);
   // The toggle GATES the descriptor's own `enabled`, never overrides it: a
   // descriptor guarding an unavailable span stays unfetched even when the
   // reviewer opens the raw view.
   const guarded = query.enabled === false;
   const diff = useQuery({
     ...query,
-    enabled: showRaw && !guarded,
+    enabled: shouldFetch && !guarded,
   });
+  const cached = !guarded && diff.data !== undefined;
+  const showRaw = requested ?? (fallback && (!pending || cached));
   const filesRef = useRef<HTMLDivElement>(null);
   const unavailableRef = useRef<HTMLParagraphElement>(null);
   const landing = useDiffRetryLanding(
@@ -141,9 +145,10 @@ export function RawSpanDiff({
   review,
   children,
   fallback = false,
+  pending = false,
 }: RawSpanDiffProps) {
   const { t } = useTranslation();
-  const raw = useRawSpanDiff(query, fallback);
+  const raw = useRawSpanDiff(query, fallback, pending);
   return (
     <div className={styles["wrap"]}>
       <div className={styles["toolbar"]}>

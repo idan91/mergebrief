@@ -649,6 +649,8 @@ function BriefViewContent(props: BriefViewProps) {
                                 model={model}
                                 range={overlay.range}
                                 revisionPending={overlay.revisionPending}
+                                selectionKey={overlay.selectionKey}
+                                revisionFailure={overlay.revisionFailure}
                                 narrative={overlay.narrative}
                                 skipReason={overlay.skipReason}
                                 narrativeUnchanged={overlay.narrativeUnchanged}

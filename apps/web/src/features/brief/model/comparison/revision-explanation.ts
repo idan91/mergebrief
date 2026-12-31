@@ -21,9 +21,15 @@ export interface RevisionSource {
   narrativeUnchanged?: boolean;
   deltaUnchanged?: boolean;
   revisionPending?: boolean;
+  selectionKey?: string | undefined;
+  revisionFailure?:
+    | "brief.changes.revisionReadFailed"
+    | "brief.changes.revisionReadMissing"
+    | undefined;
 }
 
 export interface RevisionPresentation {
+  selectionKey?: string | undefined;
   title:
     | "brief.changes.eyebrowPreviousBrief"
     | "brief.changes.eyebrowLastReview";
@@ -34,6 +40,7 @@ export interface RevisionPresentation {
   baseline: number | string | undefined;
   head: number | undefined;
   message?:
+    | RevisionSource["revisionFailure"]
     | "brief.changes.unchangedSinceReviewLead"
     | "brief.changes.unchangedSincePreviousLead"
     | "brief.changes.noRevisionSummaryTooLarge"
@@ -60,6 +67,7 @@ export function projectRevision(
     delta?.baselineSha ??
     narrative?.prevIndex;
   const view: RevisionPresentation = {
+    selectionKey: source.selectionKey,
     title: checkpoint
       ? "brief.changes.eyebrowLastReview"
       : "brief.changes.eyebrowPreviousBrief",
@@ -75,6 +83,8 @@ export function projectRevision(
   }
   if (source.revisionPending) {
     view.message = "brief.changes.loadingRevision";
+  } else if (source.revisionFailure) {
+    view.message = source.revisionFailure;
   } else if (checkpoint) {
     if (source.deltaUnchanged) {
       view.message = "brief.changes.unchangedSinceReviewLead";

@@ -473,3 +473,46 @@ it("times late prose without restarting the selected span", async () => {
     mark.mockRestore();
   }
 });
+
+it.each(["previous-brief", "last-review"] as const)(
+  "reports a failed %s read without losing comparison marks",
+  async (compare) => {
+    const fail = async (): Promise<never> => {
+      throw new Error("Unavailable");
+    };
+    const plan: BriefComparisonPlan = {
+      previousBrief: {
+        marks: stubQuery("marks", async () => MARKS),
+        narrative: stubQuery<StoredRevisionNarrative>("narrative", fail),
+      },
+      lastReview: {
+        marks: stubQuery("review", async () => MARKS),
+        delta: stubQuery<Brief>("delta", fail),
+      },
+    };
+    const { result } = renderOverlay(plan, compare);
+    await waitFor(() =>
+      expect(result.current.revisionFailure).toBe(
+        "brief.changes.revisionReadFailed",
+      ),
+    );
+    expect(result.current.marks).toEqual(MARKS);
+  },
+);
+
+it("distinguishes a missing revision after a replacement", async () => {
+  const plan: BriefComparisonPlan = {
+    lastReview: {
+      marks: stubQuery("marks", async () => MARKS),
+      delta: stubQuery<Brief>("delta", async () => {
+        throw new ApiError(ApiErrorCodes.NOT_FOUND, 404, "/delta");
+      }),
+    },
+  };
+  const { result } = renderOverlay(plan, "last-review");
+  await waitFor(() =>
+    expect(result.current.revisionFailure).toBe(
+      "brief.changes.revisionReadMissing",
+    ),
+  );
+});

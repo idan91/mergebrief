@@ -53,6 +53,7 @@ export function SupportingCode({
     [ready, narrative, delta, effect, patch, full],
   );
   const evidence = JSON.stringify([
+    view.selectionKey,
     query?.queryKey,
     view.delta?.baselineSha,
     view.narrative?.prevHeadSha,

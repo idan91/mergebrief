@@ -683,7 +683,10 @@ function rawDiffQuery(base: string): ComparisonQuery<string> {
 }
 
 /** Changes Only hosts guest tables, which read the session stores like Full. */
-function withClient(node: ReactNode) {
+function withClient(
+  node: ReactNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const flowStore = createReviewFlowStore(
     {
       saveComment: vi.fn(),
@@ -695,11 +698,7 @@ function withClient(node: ReactNode) {
     appI18n.t,
   );
   return (
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <ReviewSessionProvider
         briefId="test-brief"
         model={buildBriefViewModel(fullBrief)}
@@ -878,6 +877,91 @@ it("keeps a large fallback file available without mounting its table", async () 
   );
   expect(summary.closest("details")?.open).toBe(false);
   expect(screen.queryByRole("table")).toBeNull();
+});
+
+it.each(["previous-brief", "last-review"] as const)(
+  "keeps cached %s rows while prose loads and respects a closed toggle",
+  async (compare) => {
+    const client = new QueryClient();
+    const fetch = vi.fn(async () => RAW_DIFF);
+    const query = { ...rawDiffQuery("prev1234"), queryFn: fetch };
+    client.setQueryData(query.queryKey, RAW_DIFF);
+    function renderRevision(pending: boolean) {
+      return withClient(
+        <ChangesOnlyView
+          compare={compare}
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={null}
+          delta={null}
+          revisionPending={pending}
+          skipReason={null}
+          rawSpanDiff={query}
+        />,
+        client,
+      );
+    }
+    const { rerender } = render(renderRevision(true));
+    expect(
+      await screen.findByText("src/a.ts", { selector: "summary" }),
+    ).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Raw diff" }));
+    rerender(renderRevision(false));
+    expect(screen.queryByText("src/a.ts", { selector: "summary" })).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+it("resets snippet navigation when only the explanation changes", () => {
+  const client = new QueryClient();
+  function renderRevision(selectionKey: string) {
+    return withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        selectionKey={selectionKey}
+        narrative={null}
+        delta={{ ...localDelta, summary: selectionKey }}
+        skipReason={null}
+      />,
+      client,
+    );
+  }
+  const { rerender, container } = render(renderRevision("First explanation"));
+  const readKey = () =>
+    container
+      .querySelector("[data-revision-evidence]")
+      ?.getAttribute("data-revision-evidence");
+  const opener = () => screen.getByRole("button", { name: /Supporting code/ });
+  fireEvent.click(opener());
+  expect(opener().getAttribute("aria-expanded")).toBe("true");
+  const prior = readKey();
+  expect(prior).toBeTruthy();
+  rerender(renderRevision("Second explanation"));
+  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  expect(readKey()).not.toBe(prior);
+});
+
+it("distinguishes a failed read from an unavailable summary", () => {
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        delta={null}
+        skipReason={null}
+        revisionFailure="brief.changes.revisionReadFailed"
+      />,
+    ),
+  );
+  expect(
+    screen.getByText("Could not load the revision explanation."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/summary unavailable/i)).toBeNull();
 });
 
 it("waits for the summary before fetching automatic fallback code", () => {

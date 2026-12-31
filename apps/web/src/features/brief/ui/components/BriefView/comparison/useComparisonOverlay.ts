@@ -1,4 +1,9 @@
-import type { RevisionEndpoints } from "../../../../model/comparison/revision-explanation";
+import { ApiError } from "@web/data/apiFetch";
+import { HttpStatuses } from "types/http";
+import type {
+  RevisionEndpoints,
+  RevisionSource,
+} from "../../../../model/comparison/revision-explanation";
 // The comparison overlay: resolves the View/Compare state and the
 // active baseline's data from the supplied plan's descriptors.
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
@@ -67,6 +72,7 @@ export interface UseComparisonOverlayValue {
   range: RevisionEndpoints | undefined;
   revisionPending: boolean;
   selectionKey: string;
+  revisionFailure?: RevisionSource["revisionFailure"];
   /** The overlay state machine the story view paints from. */
   comparison: ComparisonOverlayState;
   /** Active baseline's mechanical marks, or null. */
@@ -285,16 +291,29 @@ export function useComparisonOverlay(
     skipReason,
   ]);
 
+  const checkpoint = activeCompare === CompareParams.LAST_REVIEW;
+  const revision = checkpoint ? planDelta : planNarrative;
+  const bodyKey = checkpoint
+    ? planDeltaOptions.queryKey
+    : planNarrativeOptions.queryKey;
+  const selectionKey = JSON.stringify([
+    activeCompare,
+    planMarksOptions.queryKey,
+    bodyKey,
+  ]);
+  const failed = revision.isError && revision.data === undefined;
+  const revisionFailure = failed
+    ? describeRevisionFailure(revision.error)
+    : undefined;
+
   return {
     availability,
     compareState,
     activeCompare,
     range,
-    selectionKey: JSON.stringify(planMarksOptions.queryKey),
-    revisionPending:
-      activeCompare === CompareParams.LAST_REVIEW
-        ? planDelta.isLoading
-        : planNarrative.isLoading,
+    selectionKey,
+    revisionFailure,
+    revisionPending: revision.isLoading,
     comparison,
     marks,
     narrative,
@@ -309,6 +328,16 @@ export function useComparisonOverlay(
     narrativeSpanRows,
     sinceReviewMarks,
   };
+}
+
+function describeRevisionFailure(
+  error: unknown,
+): RevisionSource["revisionFailure"] {
+  const missing =
+    error instanceof ApiError && error.status === HttpStatuses.NOT_FOUND;
+  return missing
+    ? "brief.changes.revisionReadMissing"
+    : "brief.changes.revisionReadFailed";
 }
 
 interface DeltaSpanRead {

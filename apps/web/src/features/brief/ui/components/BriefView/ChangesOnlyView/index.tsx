@@ -1,4 +1,7 @@
-import type { RevisionEndpoints } from "../../../../model/comparison/revision-explanation";
+import type {
+  RevisionEndpoints,
+  RevisionSource,
+} from "../../../../model/comparison/revision-explanation";
 import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
@@ -75,6 +78,8 @@ export interface ChangesOnlyViewProps {
   evidenceReview?: EvidenceReview | undefined;
   range?: RevisionEndpoints | undefined;
   revisionPending?: boolean;
+  selectionKey?: string | undefined;
+  revisionFailure?: RevisionSource["revisionFailure"];
   /** The active baseline; `off` is normalized away before Changes Only renders. */
   compare: Exclude<CompareParam, typeof CompareParams.OFF>;
   /** The full Brief at the selected head, owns the Change-group taxonomy. */
@@ -143,19 +148,27 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         spanRows={props.narrativeSpanRows}
       />
     );
-  const summary = props.revisionPending ? (
-    <EmptyState>{t("brief.changes.loadingRevision")}</EmptyState>
-  ) : (
-    <>
-      <RevisionExplanation
-        compare={props.compare}
-        source={props}
-        review={props.evidenceReview}
-        query={props.rawSpanDiff}
-      />
-      {groups}
-    </>
-  );
+  const hasBody =
+    props.compare === CompareParams.LAST_REVIEW ? props.delta : props.narrative;
+  const pending = props.revisionPending && !hasBody;
+  const status = pending
+    ? "brief.changes.loadingRevision"
+    : props.revisionFailure;
+  const summary =
+    status && !hasBody ? (
+      <EmptyState>{t(status)}</EmptyState>
+    ) : (
+      <>
+        <RevisionExplanation
+          key={props.selectionKey}
+          compare={props.compare}
+          source={props}
+          review={props.evidenceReview}
+          query={props.rawSpanDiff}
+        />
+        {groups}
+      </>
+    );
   if (props.rawSpanDiff === undefined) {
     return summary;
   }
@@ -163,7 +176,6 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     props.compare === CompareParams.LAST_REVIEW
       ? !props.delta && !props.deltaUnchanged
       : !props.narrative && !props.narrativeUnchanged;
-  const fallback = !props.revisionPending && missing;
   // Key on the COMPARISON plus the addressed span so a comparison switch or
   // revision change remounts and resets to the summary, both comparisons can
   // resolve to the SAME span, and a comparison switch is still a view change.
@@ -171,7 +183,8 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     <RawSpanDiff
       key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
       query={props.rawSpanDiff}
-      fallback={fallback}
+      fallback={missing}
+      pending={pending === true}
       review={props.review}
     >
       {summary}
