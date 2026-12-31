@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { buildFastForwardSpan } from "../../src/diff/pr-span";
 import { fitRevisionEffects } from "../../src/generation/revision-evidence";
 import { splitDiffByFile } from "../../src/diff/file-diff";
 
@@ -40,6 +41,32 @@ const NEW = {
 const ROW = { condition: "Delay", before: "10", after: "30" };
 
 describe("revision evidence", () => {
+  it("keeps an exact fast-forward rename without remapping ranges", () => {
+    const span = buildFastForwardSpan({
+      betweenHeadsDiff: PATCH,
+      newPrDiff: PATCH,
+    });
+    expect(span.unpairableFiles).toEqual(["new.ts"]);
+    const result = fitRevisionEffects({
+      ...INPUT,
+      unpairableFiles: span.evidenceExclusions ?? span.unpairableFiles,
+      files: splitDiffByFile(span.filteredDiff),
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.effects?.[0]?.rows).toEqual([ROW]);
+  });
+  it.each([
+    'test("delay changes to 30", check);',
+    '// {"chunkId":"change","line":2,"quote":"const delay = 30;"}',
+  ])("does not take a value from source prose %#", (quote) => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(PATCH.replace(NEW.quote, quote)),
+      proposals: [{ support: [OLD, { ...NEW, quote }], rows: [ROW] }],
+    });
+    expect(result.effects).toBeUndefined();
+    expect(result.lead).not.toBe(INPUT.lead);
+  });
   it("binds both sides of a rename and removes source text", () => {
     const result = fitRevisionEffects({
       ...INPUT,

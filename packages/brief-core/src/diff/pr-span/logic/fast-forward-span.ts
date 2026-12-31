@@ -1,3 +1,4 @@
+import type { Mutable } from "types/utils";
 import { parsePatchPaths } from "../../chunk-layout/logic/header-paths";
 import { splitDiffByFile } from "../../file-diff";
 import { parseHunkSpans, type FileHunkSpans, type HunkSpan } from "../../remap";
@@ -5,6 +6,7 @@ import { IDENTITY_SPAN } from "../consts";
 import type { FastForwardSpanInput, PrSpan } from "../types";
 
 interface BetweenHeadsEntry {
+  readonly renamed: boolean;
   readonly prevPath: string;
   readonly path: string;
   readonly hunks: readonly HunkSpan[];
@@ -17,7 +19,11 @@ function readBetweenHeadsEntries(diff: string): BetweenHeadsEntry[] {
     const path = paths?.post ?? file;
     // A range cannot stay on a path that moved; a file with no hunks (binary, mode-only) cannot place one.
     const hunks = prevPath === path ? parseHunkSpans(patch) : [];
-    return { prevPath, path, hunks };
+    const renamed =
+      prevPath !== path &&
+      /^rename from /m.test(patch) &&
+      /^rename to /m.test(patch);
+    return { prevPath, path, hunks, renamed };
   });
 }
 
@@ -72,7 +78,7 @@ export function buildFastForwardSpan(input: FastForwardSpanInput): PrSpan {
     .filter((entry) => entry.hunks.length === 0)
     .flatMap((entry) => pathsByPrevPath.get(entry.file) ?? []);
   const diff = entries.length === 0 ? "" : input.betweenHeadsDiff;
-  return {
+  const span: Mutable<PrSpan> = {
     changedFiles,
     unchangedFiles,
     unpairableFiles,
@@ -82,4 +88,22 @@ export function buildFastForwardSpan(input: FastForwardSpanInput): PrSpan {
     oldSideHop,
     isUnchanged: entries.length === 0,
   };
+  const verified = new Set<string>();
+  const destinations = new Set<string>();
+  for (const { prevPath, path, renamed } of entries) {
+    const unique =
+      pathsByPrevPath.get(prevPath)?.length === 1 && !destinations.has(path);
+    if (renamed && unique) {
+      verified.add(path);
+    } else {
+      verified.delete(path);
+    }
+    destinations.add(path);
+  }
+  if (verified.size) {
+    span.evidenceExclusions = unpairableFiles.filter(
+      (path) => !verified.has(path),
+    );
+  }
+  return span;
 }

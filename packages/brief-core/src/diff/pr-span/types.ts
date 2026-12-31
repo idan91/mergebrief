@@ -128,6 +128,8 @@ export interface PrSpan {
   /** Paths at the new head. */
   readonly changedFiles: readonly string[];
   readonly unchangedFiles: readonly string[];
+  /** Files without range remapping can still have direct evidence across an exact rename. */
+  readonly evidenceExclusions?: readonly string[];
   /** Files whose hop entry has no spans, so every range on them demotes. */
   readonly unpairableFiles: readonly string[];
   readonly filteredDiff: string;
