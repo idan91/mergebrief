@@ -427,6 +427,37 @@ it("reports omitted large packets separately from abstentions", () => {
   ).toMatchObject({ opportunity: false, abstained: false });
 });
 
+it("matches overlapping claims in either order", () => {
+  const other = { ...redaction, effect: 1 };
+  const both = [proposal, other];
+  const highlights = fitHighlights(snapshot, verified, both);
+  for (const claims of [
+    [both, [other]],
+    [[other], both],
+  ]) {
+    for (const proposals of [both, [other, proposal]]) {
+      const score = scoreHighlights({
+        ...run,
+        claims,
+        proposals,
+        artifact: { effects: verified, highlights },
+      });
+      expect(score).toMatchObject({
+        wrong: 0,
+        located: 2,
+        rendered: 2,
+        delivered: 2,
+        visible: 2,
+      });
+    }
+    const repeated = scoreHighlights({
+      ...run,
+      claims,
+      proposals: [other, other],
+    });
+    expect(repeated).toMatchObject({ located: 1, wrong: 1 });
+  }
+});
 it("separates retained false highlights from rejected guesses", () => {
   const retained = {
     ...proposal,

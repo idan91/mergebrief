@@ -115,10 +115,22 @@ export function scoreHighlights({
       valid &&
       effects.includes(proposal.effect) &&
       locateHighlight(viewed, proposal);
-    const index = claims.findIndex((options) =>
-      options.some((option) => matchesTarget(option, proposal)),
-    );
-    const correct = Boolean(location && index >= 0);
+    const alternatives = location
+      ? claims.flatMap((options, index) => {
+          const matches = options.some((option) =>
+            matchesTarget(option, proposal),
+          );
+          return matches ? [index] : [];
+        })
+      : [];
+    const identity = JSON.stringify([
+      proposal.point,
+      proposal.field,
+      proposal.scope,
+      proposal.effect,
+      proposal.quote,
+    ]);
+    const correct = alternatives.length > 0;
     const delivered =
       correct &&
       Boolean(location) &&
@@ -133,7 +145,8 @@ export function scoreHighlights({
           range.end === location.end,
       );
     return {
-      index,
+      alternatives,
+      identity,
       scope: proposal.scope,
       correct,
       delivered,
@@ -141,21 +154,40 @@ export function scoreHighlights({
     };
   });
   const matched = new Map<number, (typeof candidates)[number]>();
-  for (const candidate of candidates) {
-    if (!candidate.correct) {
-      continue;
+  function assign(
+    candidate: (typeof candidates)[number],
+    seen: Set<number>,
+  ): boolean {
+    for (const claim of candidate.alternatives) {
+      if (seen.has(claim)) {
+        continue;
+      }
+      seen.add(claim);
+      const prior = matched.get(claim);
+      if (!prior || assign(prior, seen)) {
+        matched.set(claim, candidate);
+        return true;
+      }
     }
-    const prior = matched.get(candidate.index);
-    const preferred =
-      !prior ||
-      (candidate.visible && !prior.visible) ||
-      (candidate.delivered && !prior.delivered);
-    if (preferred) {
-      matched.set(candidate.index, candidate);
+    return false;
+  }
+  // Keep each higher-priority match when a later proposal needs its claim.
+  const ranked = candidates.toSorted(
+    (left, right) =>
+      Number(right.visible) - Number(left.visible) ||
+      Number(right.delivered) - Number(left.delivered) ||
+      left.identity.localeCompare(right.identity),
+  );
+  const used = new Set<string>();
+  for (const candidate of ranked) {
+    if (candidate.correct && !used.has(candidate.identity)) {
+      used.add(candidate.identity);
+      assign(candidate, new Set());
     }
   }
+  const credited = new Set(matched.values());
   const scores = candidates.map((candidate) => {
-    const correct = matched.get(candidate.index) === candidate;
+    const correct = credited.has(candidate);
     return {
       scope: candidate.scope,
       correct,
