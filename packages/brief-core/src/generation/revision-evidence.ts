@@ -3,6 +3,7 @@ import {
   RevisionEffectsSchema,
   MAX_REVISION_EFFECTS,
   MAX_EFFECT_SUPPORT,
+  MAX_COMPARISON_ROWS,
   type RevisionEffect,
 } from "../types";
 import type { ChunkLayoutSource } from "../diff/chunk-layout/types";
@@ -18,7 +19,17 @@ const ProposedSupportSchema = EffectFields.support.element.extend({
 export const ProposedEffectSchema = z.strictObject({
   text: EffectFields.text,
   support: z.array(ProposedSupportSchema).min(1).max(MAX_EFFECT_SUPPORT),
-  rows: EffectFields.rows,
+  rows: z
+    .array(
+      EffectFields.rows.unwrap().element.extend({
+        condition: ProposedSupportSchema.shape.quote,
+        before: ProposedSupportSchema.shape.quote,
+        after: ProposedSupportSchema.shape.quote,
+      }),
+    )
+    .min(1)
+    .max(MAX_COMPARISON_ROWS)
+    .optional(),
 });
 
 type RevisionProposal = z.infer<typeof ProposedEffectSchema>;
@@ -228,8 +239,9 @@ function fitEffect(
   for (const pair of proposedPairs) {
     pairedLines.add(pair);
   }
-  if (rows?.length) {
-    effect.rows = rows;
+  const display = EffectFields.rows.safeParse(rows);
+  if (display.success && display.data) {
+    effect.rows = display.data;
   }
   if (proposal.text !== undefined) {
     effect.text = proposal.text;
@@ -258,13 +270,7 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
     effects.push(effect);
   }
   if (!effects.length) {
-    const count = new Set(input.files.map((file) => file.file)).size;
-    return {
-      lead:
-        count === 1
-          ? "This revision changes one file."
-          : `This revision changes ${count} files.`,
-    };
+    return { lead: "" };
   }
   return { lead, effects };
 }

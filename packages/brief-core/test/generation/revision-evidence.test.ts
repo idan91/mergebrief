@@ -247,8 +247,27 @@ describe("revision evidence", () => {
         lead: "Delay was " + before,
         proposals: [{ support: [OLD, NEW], rows: [{ ...ROW, before }] }],
       });
-      expect(result.lead).toBe("This revision changes one file.");
+      expect(result.lead).toBe("");
     }
+  });
+  it("keeps the consequence when verified literals exceed the display limit", () => {
+    const before = JSON.stringify("a".repeat(81));
+    const after = JSON.stringify("b".repeat(81));
+    const old = { ...OLD, quote: "const delay = " + before + ";" };
+    const current = { ...NEW, quote: "const delay = " + after + ";" };
+    const files = splitDiffByFile(
+      PATCH.replace(OLD.quote, old.quote).replace(NEW.quote, current.quote),
+    );
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files,
+      proposals: [
+        { support: [old, current], rows: [{ ...ROW, before, after }] },
+      ],
+    });
+    expect(result.lead).toBe(INPUT.lead);
+    expect(result.effects?.[0]?.support).toHaveLength(2);
+    expect(result.effects?.[0]).not.toHaveProperty("rows");
   });
   it("keeps a plain lead without optional details", () => {
     expect(fitRevisionEffects({ ...INPUT, proposals: [] }).lead).toBe(
