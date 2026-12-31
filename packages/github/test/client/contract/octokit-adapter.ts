@@ -200,6 +200,51 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
       },
     },
   }),
+  listCommentsForReview: answerOk([
+    { id: 901, path: "src/a.ts", body: "why" },
+    { id: 902, path: "src/b.ts", body: "rename" },
+  ]),
+  readPendingReviewThreads: answerGraphql({
+    node: {
+      comments: {
+        totalCount: 2,
+        nodes: [
+          {
+            id: "PRRC_2",
+            fullDatabaseId: "9007199254740994",
+            path: "src/b.ts",
+            body: "rename",
+          },
+          {
+            id: "PRRC_1",
+            fullDatabaseId: "9007199254740993",
+            path: "src/a.ts",
+            body: "why",
+          },
+        ],
+      },
+    },
+    nodes: [
+      {
+        path: "src/a.ts",
+        subjectType: "LINE",
+        diffSide: "RIGHT",
+        originalLine: 3,
+        startDiffSide: "LEFT",
+        originalStartLine: 1,
+        comments: { nodes: [{ id: "PRRC_1", body: "why" }] },
+      },
+      {
+        path: "src/b.ts",
+        subjectType: "FILE",
+        diffSide: "RIGHT",
+        originalLine: null,
+        startDiffSide: null,
+        originalStartLine: null,
+        comments: { nodes: [{ id: "PRRC_2", body: "rename" }] },
+      },
+    ],
+  }),
   hasPullRequestReviewPublished: answerOk(REVIEW_LIST),
   listReviewsByAuthor: answerOk(REVIEW_LIST),
   listReviewCommentsSince: answerOk([
@@ -241,6 +286,20 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   createPullRequestReview: answerOk({ id: 77, node_id: "PRR_77" }),
   addPullRequestReviewThread: answerGraphql({
     addPullRequestReviewThread: { thread: { id: "PRRT_1" } },
+  }),
+  addPullRequestReviewThreads: answerOk({
+    data: {
+      thread0: { thread: { id: "PRRT_1" } },
+      thread1: null,
+      thread2: { thread: { id: "PRRT_2" } },
+    },
+    errors: [
+      {
+        type: "UNPROCESSABLE",
+        path: ["thread1"],
+        message: "Pull request review thread line must be part of the diff",
+      },
+    ],
   }),
   submitPullRequestReview: answerGraphql({
     submitPullRequestReview: { pullRequestReview: { id: "PRR_77" } },

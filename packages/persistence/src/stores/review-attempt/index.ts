@@ -11,7 +11,6 @@ import {
   getTableColumns,
   inArray,
   lt,
-  isNull,
   isNotNull,
   or,
 } from "drizzle-orm";
@@ -56,6 +55,9 @@ const IN_DOUBT = {
     message: "review delivery is unconfirmed",
   },
 } as const;
+
+/** The body of an attempt that stopped before its review had one to send. */
+export const UNSENT_BODY = "";
 
 function isLeaseOver(createdAt: Date): boolean {
   return Date.now() >= createdAt.getTime() + RECOVERY_AFTER_MS;
@@ -382,7 +384,6 @@ export function createReviewAttempts(
             and(
               held(key, claim),
               eq(reviewAttempt.status, ReviewAttemptStatuses.CLAIMED),
-              isNull(reviewAttempt.reviewId),
             ),
           )
           .returning({ id: reviewAttempt.id });
@@ -408,6 +409,22 @@ export function createReviewAttempts(
           )
           .returning({ id: reviewAttempt.id });
         return rows.length === 1;
+      });
+    },
+    async leaveOpen(key, claim) {
+      await db.transaction(async (tx) => {
+        await lockTarget(tx, key);
+        await tx
+          .update(reviewAttempt)
+          .set({ status: ReviewAttemptStatuses.DISPATCHED, body: UNSENT_BODY })
+          .where(
+            and(
+              held(key, claim),
+              eq(reviewAttempt.status, ReviewAttemptStatuses.CLAIMED),
+              isNotNull(reviewAttempt.reviewId),
+              isNotNull(reviewAttempt.comments),
+            ),
+          );
       });
     },
     async reject(key, claim, reason) {

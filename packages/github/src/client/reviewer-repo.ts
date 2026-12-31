@@ -8,14 +8,19 @@ import { setReviewThreadResolution } from "../operations/resolve-thread";
 import { createPullRequestReview } from "../operations/review";
 import { listReviewCommentsSince } from "../operations/review-comment-list";
 import {
+  listCommentsForReview,
   listPendingReviewComments,
   deletePendingPullRequestReview,
   findPendingPullRequestReview,
   hasPullRequestReviewPublished,
   listReviewsByAuthor,
 } from "../operations/review-pending";
+import { readPendingReviewThreads } from "../operations/pending-review-threads";
 import { submitPullRequestReview } from "../operations/review-submit";
-import { addPullRequestReviewThread } from "../operations/review-thread";
+import {
+  addPullRequestReviewThread,
+  addPullRequestReviewThreads,
+} from "../operations/review-thread";
 import { buildRepoReader } from "./repo-reader";
 import { buildReviewerMentionReads } from "./reviewer-mentions";
 import type { ReviewerRepoClient, ReviewerRunners } from "./types";
@@ -25,6 +30,8 @@ type ReviewerReads = Pick<
   | "listOpenPullRequests"
   | "findPendingPullRequestReview"
   | "listPendingReviewComments"
+  | "listCommentsForReview"
+  | "readPendingReviewThreads"
   | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
@@ -32,7 +39,7 @@ type ReviewerReads = Pick<
 
 function buildReviewerReads(
   repo: RepositoryRef,
-  { own }: ReviewerRunners,
+  { own, create }: ReviewerRunners,
 ): ReviewerReads {
   return {
     listOpenPullRequests(held) {
@@ -53,9 +60,25 @@ function buildReviewerReads(
     },
     listPendingReviewComments(reviewNodeId, patience) {
       return own(
-        (octokit) => listPendingReviewComments(octokit, reviewNodeId),
+        (octokit) =>
+          listPendingReviewComments(octokit, reviewNodeId, {
+            waitsOutLimit: patience !== undefined,
+          }),
         "list pending review comments",
         patience,
+      );
+    },
+    listCommentsForReview(review) {
+      return own(
+        (octokit) => listCommentsForReview(octokit, { ...review, ...repo }),
+        "list comments for a review",
+      );
+    },
+    // Read inside a submit's claim, which an uncapped rate-limit wait outlasts.
+    readPendingReviewThreads(input) {
+      return create(
+        (octokit) => readPendingReviewThreads(octokit, input),
+        "read pending review threads",
       );
     },
     hasPullRequestReviewPublished(review) {
@@ -85,6 +108,7 @@ type ReviewerCreates = Pick<
   ReviewerRepoClient,
   | "createPullRequestReview"
   | "addPullRequestReviewThread"
+  | "addPullRequestReviewThreads"
   | "submitPullRequestReview"
   | "createInlineReviewComment"
   | "createReviewCommentReply"
@@ -105,6 +129,12 @@ function buildReviewerCreates(
       return create(
         (octokit) => addPullRequestReviewThread(octokit, input),
         "add pull request review thread",
+      );
+    },
+    addPullRequestReviewThreads(inputs) {
+      return create(
+        (octokit) => addPullRequestReviewThreads(octokit, inputs),
+        "add pull request review threads",
       );
     },
     submitPullRequestReview(input) {

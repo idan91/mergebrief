@@ -47,6 +47,24 @@ export const SETTLE_MAX_RETRY_AFTER_SECONDS = 60;
  */
 export const SETTLE_MARGIN_MS = 15 * MS_PER_SECOND;
 
+/**
+ * How many threads one request attaches. GitHub ends a request it has worked
+ * on for ten seconds, so this leaves a thread a full second.
+ */
+export const THREADS_PER_REQUEST = 10;
+
+/** The try after one of those went unanswered: half the work a request. */
+export const THREADS_PER_SMALLER_REQUEST = 5;
+
+/** Below this a shared request saves none: reading the review back costs one. */
+export const MIN_THREADS_TO_SHARE = 3;
+
+/** The wait GitHub asks for when a rate limit names none. */
+export const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 60;
+
+/** What a submit keeps before its write deadline to send every thread again. */
+export const RESEND_MARGIN_MS = 30 * MS_PER_SECOND;
+
 /** The FE's outcome vocabulary → GitHub's review event (1:1, never inferred). */
 export const OutcomeToEvent: Readonly<Record<ReviewOutcome, ReviewEvent>> = {
   [ReviewOutcomes.COMMENT]: ReviewEvents.COMMENT,

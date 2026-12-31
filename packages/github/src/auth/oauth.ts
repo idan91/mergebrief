@@ -590,7 +590,11 @@ export function deriveThrottleKey(accessToken: string): string {
 }
 
 interface ThrottledRequest {
-  readonly request: { readonly retryCount: number };
+  readonly request: {
+    readonly retryCount: number;
+    /** False where a replay could apply twice, or the caller cannot wait. */
+    readonly replayOnRateLimit?: boolean;
+  };
 }
 
 export type RateLimitHandler = (
@@ -608,7 +612,7 @@ export function createRateLimitHandler(
   return (retryAfter, options) => {
     const pastCap =
       maxRetryAfterSeconds !== undefined && retryAfter > maxRetryAfterSeconds;
-    if (pastCap) {
+    if (pastCap || options.request.replayOnRateLimit === false) {
       return false;
     }
     return options.request.retryCount === 0;

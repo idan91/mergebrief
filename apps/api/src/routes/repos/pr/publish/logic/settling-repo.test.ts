@@ -19,6 +19,9 @@ import { arrangeFakePullRequest } from "../../../../../../test/reviewer-github";
 import { testLogger } from "../../../../../../test/logging";
 import { publishReview } from "../index";
 
+// The submit sleeps a limit out before it settles, which no fake timer reaches.
+vi.mock("node:timers/promises", () => ({ setTimeout: async () => {} }));
+
 /** octokit's own wait for a secondary limit that names none. */
 const LIMIT_SECONDS = 60;
 /** The write deadline of a claim taken this moment. */
@@ -130,7 +133,7 @@ describe("a submit GitHub starts limiting", () => {
     const { result, patiences } = await submitWithin(50_000);
 
     expect(result).toEqual(UNCONFIRMED);
-    expect(patiences).toEqual([35]);
+    expect(patiences).toEqual([35, 35]);
   });
 
   it("keeps a request's usual patience once that time is spent", async () => {
@@ -138,6 +141,6 @@ describe("a submit GitHub starts limiting", () => {
 
     const { patiences } = await submitWithin(1_000);
 
-    expect(patiences).toEqual([5]);
+    expect(patiences).toEqual([5, 5]);
   });
 });

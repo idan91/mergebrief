@@ -5,6 +5,7 @@
 import { RequestError } from "octokit";
 import type { ValueOf } from "types/utils";
 import { HttpStatuses } from "types/http";
+import { z } from "zod/v4";
 
 export const GitHubApiErrorCodes = {
   NOT_FOUND: "not-found",
@@ -42,7 +43,14 @@ export interface GitHubApiError {
    * (which may carry the installation token).
    */
   readonly message: string;
+  /**
+   * How long GitHub asked a rate-limited caller to wait. Only the calls a
+   * review submit makes under its claim say so; every other one waits by itself.
+   */
+  readonly retryAfterSeconds?: number;
 }
+
+const MS_PER_SECOND = 1000;
 
 /** The phrase octokit's throttling plugin keys its secondary-limit retry on. */
 const SECONDARY_RATE_LIMIT_PATTERN = /\bsecondary rate\b/i;
@@ -72,6 +80,63 @@ export function isRateLimited(error: RequestError): boolean {
   return (
     error.status === HttpStatuses.TOO_MANY_REQUESTS || isRateLimited403(error)
   );
+}
+
+const GRAPHQL_RATE_LIMITED = "RATE_LIMITED";
+
+// GraphQL reports a spent limit with status 200. octokit's throttling plugin
+// throws a plain Error for it, with the whole response attached.
+const throttledGraphqlErrorSchema = z.object({
+  response: z.object({
+    headers: z.record(z.string(), z.unknown()),
+    data: z.object({
+      errors: z.array(z.object({ type: z.string().optional() })),
+    }),
+  }),
+});
+
+type ResponseHeaders = Readonly<Record<string, unknown>>;
+
+/** The headers of a rate limit the throttling plugin threw, else `undefined`. */
+function readThrottledGraphqlHeaders(
+  error: unknown,
+): ResponseHeaders | undefined {
+  const parsed = throttledGraphqlErrorSchema.safeParse(error);
+  if (!parsed.success) {
+    return undefined;
+  }
+  const { headers, data } = parsed.data.response;
+  const isLimited = data.errors.some(
+    ({ type }) => type === GRAPHQL_RATE_LIMITED,
+  );
+  return isLimited ? headers : undefined;
+}
+
+function readSecondsToReset(headers: ResponseHeaders): number | undefined {
+  const resetAt = Number(headers["x-ratelimit-reset"]);
+  if (!(resetAt > 0)) {
+    return undefined;
+  }
+  const secondsLeft = Math.ceil(resetAt - Date.now() / MS_PER_SECOND);
+  return Math.max(secondsLeft, 0) + 1;
+}
+
+/**
+ * The wait a rate-limited response names, in whole seconds: `retry-after`, or
+ * the time to `x-ratelimit-reset` once the primary limit is spent.
+ */
+function readRetryAfterSeconds(error: unknown): number | undefined {
+  const throttledHeaders = readThrottledGraphqlHeaders(error);
+  const isRequestError = error instanceof RequestError;
+  const refusedHeaders = isRequestError ? error.response?.headers : undefined;
+  const headers: ResponseHeaders = throttledHeaders ?? refusedHeaders ?? {};
+  const retryAfter = Number(headers["retry-after"]);
+  if (retryAfter > 0) {
+    return retryAfter;
+  }
+  const isSpent =
+    throttledHeaders !== undefined || headers["x-ratelimit-remaining"] === "0";
+  return isSpent ? readSecondsToReset(headers) : undefined;
 }
 
 function codeForStatus(status: number): GitHubApiErrorCode {
@@ -233,7 +298,7 @@ const GRAPHQL_TYPE_PRECEDENCE: ReadonlyArray<{
   readonly type: string;
   readonly code: GitHubApiErrorCode;
 }> = [
-  { type: "RATE_LIMITED", code: GitHubApiErrorCodes.RATE_LIMITED },
+  { type: GRAPHQL_RATE_LIMITED, code: GitHubApiErrorCodes.RATE_LIMITED },
   { type: "FORBIDDEN", code: GitHubApiErrorCodes.FORBIDDEN },
   { type: "NOT_FOUND", code: GitHubApiErrorCodes.NOT_FOUND },
 ];
@@ -262,8 +327,28 @@ export function mapGraphqlError(
       message: `failed to ${context}: GitHub GraphQL query failed`,
     };
   }
+  if (readThrottledGraphqlHeaders(error) !== undefined) {
+    return {
+      code: GitHubApiErrorCodes.RATE_LIMITED,
+      message: `failed to ${context}: GitHub GraphQL query failed`,
+    };
+  }
   return {
     code: GitHubApiErrorCodes.REQUEST_FAILED,
     message: `failed to ${context}: GitHub GraphQL request did not complete`,
   };
+}
+
+/** `mapGraphqlError` with the wait GitHub named, for a caller that decides on it. */
+export function mapGraphqlErrorWithWait(
+  error: unknown,
+  context: string,
+): GitHubApiError {
+  const failure = mapGraphqlError(error, context);
+  const retryAfterSeconds = readRetryAfterSeconds(error);
+  const wasRateLimited = failure.code === GitHubApiErrorCodes.RATE_LIMITED;
+  if (!wasRateLimited || retryAfterSeconds === undefined) {
+    return failure;
+  }
+  return { ...failure, retryAfterSeconds };
 }

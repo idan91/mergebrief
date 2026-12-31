@@ -38,6 +38,10 @@ import type {
 } from "../operations/repo";
 import type { RepoFileResult } from "../operations/repo-file";
 import type { ReviewCommentListing } from "../operations/review-comment-list";
+import type {
+  AddReviewThreadInput,
+  ReviewThread,
+} from "../operations/review-thread";
 import type { PullRequestReviewState } from "../operations/review";
 import type { PendingReviewComment } from "../operations/review-pending";
 import type {
@@ -133,6 +137,10 @@ export const FakeFactsHidings = {
 } as const;
 export type FakeFactsHiding = ValueOf<typeof FakeFactsHidings>;
 
+export interface FakeReviewThread extends ReviewThread {
+  readonly input: AddReviewThreadInput;
+}
+
 export interface FakeReview {
   readonly reviewId: bigint;
   readonly reviewNodeId: string;
@@ -145,8 +153,10 @@ export interface FakeReview {
   readonly submittedAt?: Date;
   /** The head the review was submitted against. */
   readonly commitId?: string;
-  /** Threads attached while pending. */
+  /** Those the viewer wrote on GitHub. */
   readonly comments?: readonly PendingReviewComment[];
+  /** Those a client attached, in order. */
+  readonly threads?: readonly FakeReviewThread[];
 }
 
 /** A pull request as a test arranges it; absent parts read as empty. */
