@@ -216,6 +216,12 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
       </p>
     );
   }
+  const expand =
+    state.chunks.length <= MAX_EXPANDED_FILES &&
+    state.chunks.reduce(
+      (total, chunk) => total + (chunk.diff?.length ?? 0),
+      0,
+    ) <= MAX_EXPANDED_ROWS;
   return (
     <div
       className={styles["files"]}
@@ -230,7 +236,7 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
           chunk={chunk}
           key={chunk.id}
           onFound={mountEveryTable}
-          openByDefault={state.chunks.length <= 5}
+          openByDefault={expand}
           review={review}
           searching={searching}
         />
@@ -238,6 +244,9 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
     </div>
   );
 }
+
+const MAX_EXPANDED_FILES = 5;
+const MAX_EXPANDED_ROWS = 500;
 
 interface SpanFileProps {
   chunk: BriefChunk;

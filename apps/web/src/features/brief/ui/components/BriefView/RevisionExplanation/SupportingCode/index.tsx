@@ -1,8 +1,18 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import type { RevisionEffect } from "brief-core/types";
-import { formatDisplayPath } from "brief-core/hidden-chars";
+import {
+  formatDisplayDiffLine,
+  formatDisplayPath,
+} from "brief-core/hidden-chars";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { useFileRows } from "../../../../../model/file-rows/useFileRows";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
@@ -34,10 +44,14 @@ export function SupportingCode({
   const enabled = Boolean(query && query.enabled !== false);
   const descriptor = query ?? disabledComparisonQuery<string>("support");
   const span = useQuery({ ...descriptor, enabled: open && enabled });
-  const rows =
-    open && (!query || (enabled && span.data))
-      ? readEvidence(view, effect, query ? span.data : undefined, full)
-      : [];
+  const { narrative, delta } = view;
+  const patch = query && enabled ? span.data : undefined;
+  const ready = open && (!query || Boolean(patch));
+  const rows = useMemo(
+    () =>
+      ready ? readEvidence({ narrative, delta }, effect, patch, full) : [],
+    [ready, narrative, delta, effect, patch, full],
+  );
   const evidence = JSON.stringify([
     query?.queryKey,
     view.delta?.baselineSha,
@@ -47,11 +61,16 @@ export function SupportingCode({
     effect.related,
     effect.support,
   ]);
-  const links = rows.map((row) => ({
-    row,
-    target: review && findReviewTarget(row, review.chunks, full),
-    returnKey: JSON.stringify([evidence, row.file, row.side, row.line]),
-  }));
+  const chunks = review?.chunks;
+  const links = useMemo(
+    () =>
+      rows.map((row) => ({
+        row,
+        target: chunks && findReviewTarget(row, chunks, full),
+        returnKey: JSON.stringify([evidence, row.file, row.side, row.line]),
+      })),
+    [rows, chunks, full, evidence],
+  );
   const expected = effect.support.length + (effect.related ? 2 : 0);
   const awaitingCaller =
     effect.related &&
@@ -120,7 +139,7 @@ export function SupportingCode({
                 {formatDisplayPath(row.file)}:{row.line}
               </code>
               <pre>
-                <code>{row.content}</code>
+                <code>{formatDisplayDiffLine(row.content)}</code>
               </pre>
               {target && review ? (
                 <Button

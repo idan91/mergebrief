@@ -19,7 +19,7 @@ export interface EvidenceLine {
 }
 
 export function readEvidence(
-  view: RevisionPresentation,
+  view: Pick<RevisionPresentation, "narrative" | "delta">,
   effect: RevisionEffect,
   diff: string | undefined,
   full: FileRowsCache | undefined,

@@ -847,6 +847,39 @@ const localDelta: Brief = {
   ],
 };
 
+it("keeps a large fallback file available without mounting its table", async () => {
+  const patch = RAW_DIFF.replace("+1,2", "+1,1001").replace(
+    "+validate(a);",
+    Array.from(
+      { length: 1000 },
+      (_, index) => "+validate(" + index + ");",
+    ).join("\n"),
+  );
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason="span too large"
+        delta={null}
+        rawSpanDiff={{
+          ...rawDiffQuery("prev1234"),
+          queryFn: async () => patch,
+        }}
+      />,
+    ),
+  );
+  const summary = await screen.findByText(
+    "src/a.ts",
+    { selector: "summary" },
+    { timeout: 5000 },
+  );
+  expect(summary.closest("details")?.open).toBe(false);
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
 it("waits for the summary before fetching automatic fallback code", () => {
   const fetch = vi.fn(async () => "");
   render(
@@ -1007,7 +1040,7 @@ it("stacks labelled values on a phone", () => {
 it("reads removed evidence from the selected span only when opened", async () => {
   const query = rawDiffQuery("prev1234");
   const fetch = vi.fn(async () =>
-    RAW_DIFF.replace("+validate(a);", "-oldCheck(a);"),
+    RAW_DIFF.replace("+validate(a);", "-old\u200DCheck(a);\u202E"),
   );
   const rich: RevisionNarrative = {
     ...narrative,
@@ -1034,7 +1067,7 @@ it("reads removed evidence from the selected span only when opened", async () =>
   const mark = vi.spyOn(performance, "mark");
   const control = screen.getByRole("button", { name: "Supporting code" });
   fireEvent.click(control);
-  expect(await screen.findByText("oldCheck(a);")).toBeTruthy();
+  expect(await screen.findByText("old[U+200D]Check(a);[U+202E]")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(mark).toHaveBeenCalledWith("comparison.evidence.open", {
     detail: { related: false },
