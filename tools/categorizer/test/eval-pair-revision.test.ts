@@ -979,10 +979,18 @@ describe("submitted Checkpoint", () => {
       ]);
       const result = await runPairCase(pairCase, generator, "medium", 1);
       expect(result.failureMessages).toEqual([]);
-      expect(
-        result.narratives[0]?.narrative.effects?.[0]?.support,
-      ).toHaveLength(2);
-      expect(result.deltas[0]?.delta.effects?.[0]?.support).toHaveLength(2);
+      const expected = {
+        effects: [
+          {
+            support: [
+              { side: "old", line: 2 },
+              { side: "new", line: 2 },
+            ],
+          },
+        ],
+      };
+      expect(result.narratives[0]?.narrative).toMatchObject(expected);
+      expect(result.deltas[0]?.delta).toMatchObject(expected);
     },
   );
 
