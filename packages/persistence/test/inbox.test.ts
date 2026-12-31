@@ -1384,6 +1384,122 @@ describe("createInboxStore.list, held heads", () => {
   });
 });
 
+describe("createInboxStore.list, the newest run", () => {
+  it("a url row and an installation row for one pull request keep their own", async () => {
+    const handle = shared.handle;
+    const installed = await seedRow(handle, {
+      ctx: CTX_ACME,
+      repoId: REPO_A,
+      prNumber: 1,
+    });
+    const pasted = await seedRow(handle, {
+      ctx: CTX_OWNER,
+      repoId: REPO_A,
+      prNumber: 1,
+    });
+    await seedGeneration(
+      handle,
+      CTX_ACME,
+      installed,
+      "h1",
+      GenerationStatuses.HELD,
+    );
+    await seedGeneration(
+      handle,
+      CTX_OWNER,
+      pasted,
+      "h1",
+      GenerationStatuses.PENDING,
+      LATER,
+    );
+    const store = createInboxStore(handle);
+
+    const reached = await store.list(makeListInput());
+    const unreached = await store.list(
+      makeListInput({ installationIds: [OCTO] }),
+    );
+
+    expect(
+      reached.items.map((item) => [
+        item.pullRequest.id,
+        item.latestGeneration?.status,
+      ]),
+    ).toEqual([[installed, GenerationStatuses.HELD]]);
+    expect(
+      unreached.items.map((item) => [
+        item.pullRequest.id,
+        item.latestGeneration?.status,
+      ]),
+    ).toEqual([[pasted, GenerationStatuses.PENDING]]);
+  });
+
+  it("never comes from another installation or owner", async () => {
+    const handle = shared.handle;
+    const installed = await seedRow(handle, {
+      ctx: CTX_ACME,
+      repoId: REPO_A,
+      prNumber: 1,
+    });
+    const pasted = await seedRow(handle, {
+      ctx: CTX_OWNER,
+      repoId: REPO_B,
+      prNumber: 2,
+    });
+    const succeeded = GenerationStatuses.SUCCEEDED;
+    const pending = GenerationStatuses.PENDING;
+    await seedGeneration(handle, CTX_ACME, installed, "own", succeeded);
+    await seedGeneration(handle, CTX_OCTO, installed, "x1", pending, LATER);
+    await seedGeneration(handle, CTX_OWNER, installed, "x2", pending, LATER);
+    await seedGeneration(handle, CTX_ACME, pasted, "x3", pending, LATER);
+
+    const page = await createInboxStore(handle).list(makeListInput());
+
+    expect(
+      page.items.map((item) => [
+        item.pullRequest.id,
+        item.latestGeneration?.status,
+      ]),
+    ).toEqual([
+      [pasted, undefined],
+      [installed, succeeded],
+    ]);
+  });
+
+  it("is the last triggered one, the later row winning a tie", async () => {
+    const handle = shared.handle;
+    const moved = await seedRow(handle, {
+      ctx: CTX_ACME,
+      repoId: REPO_A,
+      prNumber: 1,
+    });
+    const tied = await seedRow(handle, {
+      ctx: CTX_ACME,
+      repoId: REPO_A,
+      prNumber: 2,
+    });
+    const { HELD, PENDING, SUCCEEDED } = GenerationStatuses;
+    await seedGeneration(handle, CTX_ACME, moved, "new", PENDING, LATER);
+    await seedGeneration(handle, CTX_ACME, moved, "old", SUCCEEDED, EARLIER);
+    await seedGeneration(handle, CTX_ACME, tied, "first", SUCCEEDED);
+    await seedGeneration(handle, CTX_ACME, tied, "second", HELD);
+
+    const page = await createInboxStore(handle).list(makeListInput());
+
+    expect(page.items.map((item) => item.latestGeneration)).toEqual([
+      {
+        status: HELD,
+        phase: null,
+        attempts: 0,
+        errorCode: null,
+        errorParams: null,
+        unmetConditions: HELD_CONDITIONS,
+        updatedAt: expect.any(Date),
+      },
+      expect.objectContaining({ status: PENDING }),
+    ]);
+  });
+});
+
 describe("createInboxStore.list, pages", () => {
   it("refuses a page or page size that is not a whole number of at least 1", async () => {
     const handle = shared.handle;
