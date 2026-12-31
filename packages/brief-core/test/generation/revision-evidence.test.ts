@@ -126,6 +126,30 @@ describe("revision evidence", () => {
     expect(result.effects).toHaveLength(1);
     expect(result.effects?.[0]?.rows).toBeUndefined();
   });
+  it("rejects pairing different entries in a repeated block", () => {
+    const patch = PATCH.replace(
+      "-const delay = 10;\n+const delay = 30;",
+      "-{ delay: 10 },\n-{ delay: 20 },\n+{ delay: 15 },\n+{ delay: 30 },",
+    ).replace("-2,2 +2,2", "-2,3 +2,3");
+    const chunk = {
+      ...CHUNK,
+      addedRanges: [{ start: 2, end: 3 }],
+      removedRanges: [{ start: 2, end: 3 }],
+    };
+    const support = [
+      { ...OLD, quote: "{ delay: 10 }," },
+      { ...NEW, line: 3, quote: "{ delay: 30 }," },
+    ];
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      original: [chunk],
+      surviving: [chunk],
+      proposals: [{ support, rows: [ROW] }],
+    });
+    expect(result.effects).toHaveLength(1);
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
   it("drops reversed or substring values", () => {
     for (const before of ["30", "1"]) {
       const result = fitRevisionEffects({

@@ -8,7 +8,7 @@ import {
 import type { ChunkLayoutSource } from "../diff/chunk-layout/types";
 import type { FileDiff } from "../diff/file-diff";
 import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
-import { parsePatchRows } from "../diff/patch-rows";
+import { isAddedRow, isRemovedRow, parsePatchRows } from "../diff/patch-rows";
 
 const MAX_QUOTE_LENGTH = 180;
 const EffectFields = RevisionEffectsSchema.element.shape;
@@ -95,7 +95,44 @@ function readValueContext(source: string, value: string): string | undefined {
   return JSON.stringify([prefix, suffix]);
 }
 
-function fitComparisonRows(proposal: RevisionProposal): RevisionEffect["rows"] {
+function isSingleReplacement(
+  input: RevisionEvidence,
+  before: RevisionReference,
+  after: RevisionReference,
+): boolean {
+  const owner = findOwner(input.original, before);
+  const file = input.files.find((item) => item.file === owner?.file);
+  if (!file) {
+    return false;
+  }
+  const rows = parsePatchRows(file.patch);
+  const index = rows.findIndex(
+    (row) => isRemovedRow(row) && row.oldLine === before.line,
+  );
+  const removed = rows[index];
+  const added = rows[index + 1];
+  if (
+    !removed ||
+    !added ||
+    !isAddedRow(added) ||
+    added.newLine !== after.line ||
+    added.hunk !== removed.hunk
+  ) {
+    return false;
+  }
+  const isolated = [rows[index - 1], rows[index + 2]].every(
+    (row) =>
+      !row ||
+      row.hunk !== removed.hunk ||
+      (!isAddedRow(row) && !isRemovedRow(row)),
+  );
+  return isolated;
+}
+
+function fitComparisonRows(
+  input: RevisionEvidence,
+  proposal: RevisionProposal,
+): RevisionEffect["rows"] {
   return proposal.rows?.filter((row) => {
     if (row.before === row.after) {
       return false;
@@ -117,7 +154,10 @@ function fitComparisonRows(proposal: RevisionProposal): RevisionEffect["rows"] {
       return false;
     }
     const context = readValueContext(before.quote, row.before);
-    return context === readValueContext(after.quote, row.after);
+    const paired =
+      context === readValueContext(after.quote, row.after) &&
+      isSingleReplacement(input, before, after);
+    return paired;
   });
 }
 
@@ -144,7 +184,7 @@ function fitEffect(
       line,
     })),
   };
-  const rows = fitComparisonRows(proposal);
+  const rows = fitComparisonRows(input, proposal);
   if (rows?.length) {
     effect.rows = rows;
   }
