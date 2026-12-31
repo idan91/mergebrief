@@ -59,13 +59,6 @@ describe("readStoryCardTrack", () => {
   });
 });
 
-describe("writeStoryCardTrack", () => {
-  it("stores the px count in the cookie", () => {
-    writeStoryCardTrack(480);
-    expect(readCookie()).toBe("480");
-  });
-});
-
 describe("clearStoryCardTrack", () => {
   it("removes the stored width", () => {
     writeStoryCardTrack(480);

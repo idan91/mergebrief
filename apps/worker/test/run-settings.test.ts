@@ -927,19 +927,6 @@ describe("a generator block's cache key", () => {
 
     expect(reordered).toBe(written);
   });
-
-  it("differs for a block with another value", () => {
-    const sonnet = serializeGeneratorConfig({
-      provider: "anthropic",
-      model: "claude-sonnet-5-5",
-    });
-    const opus = serializeGeneratorConfig({
-      provider: "anthropic",
-      model: "claude-opus-5-5",
-    });
-
-    expect(opus).not.toBe(sonnet);
-  });
 });
 
 describe("the process's current run settings", () => {

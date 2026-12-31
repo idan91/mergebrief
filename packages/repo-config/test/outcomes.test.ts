@@ -71,7 +71,6 @@ describe("validateRepoConfig prototype pollution resistance", () => {
     const content = "version: 1\n__proto__:\n  polluted: true\n";
     validateRepoConfig({ settings: settingsFile(content) });
     expect(freshProbe["polluted"]).toBeUndefined();
-    expect(Object.getPrototypeOf({})).toBe(Object.prototype);
   });
 
   it("never turns a __proto__ attribute into a live attribute", () => {

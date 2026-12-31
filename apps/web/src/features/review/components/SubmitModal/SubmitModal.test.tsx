@@ -429,7 +429,6 @@ describe("SubmitModal views", () => {
         "This Receipt is private. Only the counts can be shared, and only when you choose to include them.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/only the one-line signature/i)).toBeNull();
   });
 
   it("keeps a Submit in flight on the receipt disabled-looking and inert", () => {

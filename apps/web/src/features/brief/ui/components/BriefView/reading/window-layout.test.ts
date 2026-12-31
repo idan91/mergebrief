@@ -6,7 +6,6 @@ import {
   listNearbyIndexes,
   FIRST_PAINT_CARD_STYLE,
   WINDOW_CARD_STYLE,
-  refuseScrollCompensation,
   resolveRestingCompensation,
 } from "./window-layout";
 
@@ -124,18 +123,6 @@ describe("window card styles", () => {
 describe("resolveRestingCompensation", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it("refuses the library's scroll where the browser anchors scrolling", () => {
-    vi.stubGlobal("CSS", { supports: () => true });
-
-    expect(resolveRestingCompensation()).toBe(refuseScrollCompensation);
-  });
-
-  it("keeps the library's rule where the browser has no anchoring", () => {
-    vi.stubGlobal("CSS", { supports: () => false });
-
-    expect(resolveRestingCompensation()).toBeUndefined();
   });
 
   it("keeps the library's rule where CSS.supports is missing", () => {

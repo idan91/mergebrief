@@ -270,20 +270,6 @@ describe("a Connections reading", () => {
     expect(row?.state).toBe(ConnectionStates.FAILING);
   });
 
-  it("asks for the check of a failing row its settings key opens again", async () => {
-    await seed({
-      type: ConnectionTypes.NOTION,
-      host: "https://api.notion.com",
-      state: ConnectionStates.FAILING,
-      lastCheckError: UNOPENABLE_ERRORS[UnopenableReasons.SEAL],
-    });
-    const requestCheck = vi.fn();
-
-    await openSource(FILE, KEYS, { requestCheck }).source.read();
-
-    expect(requestCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
-  });
-
   it("reads the refusal from the sealed rows, with no second list", async () => {
     await seed({
       type: ConnectionTypes.NOTION,

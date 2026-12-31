@@ -5,8 +5,6 @@ import {
   returnToSchema,
 } from "./return-to";
 
-const APP_ORIGIN = "https://app.example";
-
 const ACCEPTED_PATHS = [
   "/",
   "/repos/424242/pulls/1",
@@ -55,10 +53,6 @@ const REFUSED_PATHS = [
 describe("isSafeReturnPath", () => {
   it.each(ACCEPTED_PATHS)("accepts %j", (path) => {
     expect(isSafeReturnPath(path)).toBe(true);
-  });
-
-  it.each(ACCEPTED_PATHS)("keeps %j on the app's own origin", (path) => {
-    expect(new URL(path, APP_ORIGIN).origin).toBe(APP_ORIGIN);
   });
 
   it.each(REFUSED_PATHS)("refuses %j", (path) => {

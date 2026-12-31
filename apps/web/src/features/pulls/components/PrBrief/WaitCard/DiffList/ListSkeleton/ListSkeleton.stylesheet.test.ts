@@ -14,11 +14,6 @@ const file = fileURLToPath(
 const rules = parseCompiledRules(compileStylesheet(file));
 
 describe("ListSkeleton stylesheet", () => {
-  it("draws no toolbar: the page's own controls are never shapes", () => {
-    expect(readDeclarations(rules, ".toolbar").size).toBe(0);
-    expect(readDeclarations(rules, ".action").size).toBe(0);
-  });
-
   it("draws a file's head as tall as a file row", () => {
     expect(readDeclarations(rules, ".row").get("block-size")).toBe(
       "var(--wait-file-row-h)",

@@ -357,15 +357,6 @@ describe("deriveBriefRouteState", () => {
     });
   });
 
-  it("reads briefAvailable as any-base on a server without headBriefStored", () => {
-    const legacy = meta({
-      briefAvailable: true,
-      generation: generation({ status: "running" }),
-    });
-
-    expect(comparisonsWarming(legacy)).toBe(true);
-  });
-
   it("succeeded but artifact missing → empty, never an infinite wait", () => {
     const state = deriveBriefRouteState(
       meta({

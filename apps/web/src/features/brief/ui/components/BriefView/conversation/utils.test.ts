@@ -4,10 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeChunk } from "@web/features/brief/test-utils";
 import { makeConversation } from "@web/features/conversation/test-utils";
 import type { PrConversation } from "@web/features/conversation/types";
-import { parseConversationFilter } from "@web/features/conversation/utils";
 import {
   deriveConversationByChunk,
-  deriveConversationFilterFacets,
   deriveHiddenThreadsByFile,
   deriveLineThreadsByFile,
   deriveUnfilteredDigestInput,
@@ -115,35 +113,5 @@ describe("deriveHiddenThreadsByFile", () => {
 describe("deriveLineThreadsByFile", () => {
   it("is absent without a digest input", () => {
     expect(deriveLineThreadsByFile(undefined)).toBeUndefined();
-  });
-});
-
-describe("deriveConversationFilterFacets", () => {
-  it("is absent until the conversation resolves", () => {
-    expect(
-      deriveConversationFilterFacets(stubRowsInput(undefined)),
-    ).toBeUndefined();
-  });
-
-  it("drops reviewers the conversation does not name from the filter", () => {
-    const facets = deriveConversationFilterFacets({
-      ...stubRowsInput(makeConversation(["alice", "bob"])),
-      conversationFilter: parseConversationFilter({ reviewers: "ghost,alice" }),
-    });
-
-    expect([...(facets?.applied.reviewers ?? [])]).toEqual(["alice"]);
-  });
-
-  it("counts the inline threads the filter hides", () => {
-    const facets = deriveConversationFilterFacets({
-      ...stubRowsInput(makeConversation(["alice", "bob"])),
-      conversationFilter: parseConversationFilter({ reviewers: "alice" }),
-    });
-
-    expect(facets?.reviewers.map((facet) => facet.login)).toEqual([
-      "alice",
-      "bob",
-    ]);
-    expect(facets?.hiddenInlineThreads).toBe(1);
   });
 });

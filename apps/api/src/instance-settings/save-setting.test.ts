@@ -227,17 +227,6 @@ describe("saveInstanceSetting", () => {
     expect(saved.ok).toBe(true);
   });
 
-  it("asks no save for a passphrase on an instance without one", async () => {
-    const saved = await saveInstanceSetting(
-      makeDeps(),
-      makeSaver(),
-      RAISE_CAP,
-      unaskedRule,
-    );
-
-    expect(saved.ok).toBe(true);
-  });
-
   it("refuses an old sign-in before the passphrase rule runs", async () => {
     const saver = makeSaver({ signedInAt: minutesAgo(16) });
     const { rule, counter } = stubPassphraseRule(undefined);

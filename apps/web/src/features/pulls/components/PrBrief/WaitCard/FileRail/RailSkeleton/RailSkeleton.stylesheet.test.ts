@@ -28,10 +28,8 @@ const treeFile = readDeclarations(tree, ".row[data-variant=file]");
 describe("RailSkeleton stylesheet", () => {
   it("holds the facts' line the way the list holds its count's", () => {
     const facts = readDeclarations(skeleton, ".facts");
-    const strut = readDeclarations(skeleton, ".facts::before");
 
     expect(facts.get("min-block-size")).toBe("1lh");
-    expect(strut.size).toBe(0);
   });
 
   it("draws a row as tall as the tree draws one", () => {

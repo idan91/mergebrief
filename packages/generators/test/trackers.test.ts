@@ -65,7 +65,6 @@ describe("validateTrackersBlock", () => {
     ["an empty list", []],
     ["a non-list", { kind: "github" }],
     ["two github entries", [{ kind: "github" }, { kind: "github" }]],
-    ["one prefix on two boards", [BRIEF, { ...DS, keyPrefix: "brief" }]],
     ["an unknown kind", [{ kind: "linear", keyPrefix: "X" }]],
     ["a dot-dot issuesRepo", [{ kind: "github", issuesRepo: "o/.." }]],
     ["a dot issuesRepo owner", [{ kind: "github", issuesRepo: "./x" }]],

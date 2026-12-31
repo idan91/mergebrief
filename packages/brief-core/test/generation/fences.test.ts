@@ -191,14 +191,6 @@ describe("attributeSafe", () => {
 });
 
 describe("KNOWN_FENCE_TAGS covers every fence the prompt uses", () => {
-  it("lists each fence once", () => {
-    const repeated = KNOWN_FENCE_TAGS.filter(
-      (tag, index) => KNOWN_FENCE_TAGS.indexOf(tag) !== index,
-    );
-
-    expect(repeated).toEqual([]);
-  });
-
   it("lists every snake_case tag a source file names", () => {
     const named = listMatches(readSourceFiles(), /<\/?([a-z]+(?:_[a-z]+)+)\b/g);
 

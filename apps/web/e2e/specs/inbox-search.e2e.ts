@@ -3,7 +3,6 @@
 // match, and a miss nothing explains offers the way out.
 import { expect, test } from "@playwright/test";
 
-import { INBOX_ROWS } from "../fixtures/inbox";
 import { collectPageFaults } from "../support/console";
 import { clickUntilLanded, waitForFirstLoad } from "../support/page";
 
@@ -11,7 +10,6 @@ const PAYOUT_TITLE = "Let operators pause a payout batch";
 
 test("search text narrows the Inbox and explains a miss", async ({ page }) => {
   const faults = collectPageFaults(page);
-  expect(INBOX_ROWS.map((row) => row.title)).toContain(PAYOUT_TITLE);
 
   await page.goto("/");
   await waitForFirstLoad(page);

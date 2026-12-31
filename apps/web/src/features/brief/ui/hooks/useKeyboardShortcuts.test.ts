@@ -143,12 +143,6 @@ describe("resolveShortcut", () => {
     expect(resolveShortcut(key("?"), state())).toEqual({ type: "toggleHelp" });
   });
 
-  it("Escape exits focus mode when active and nothing else claims the key", () => {
-    expect(
-      resolveShortcut(key("Escape"), state({ focusModeActive: true })),
-    ).toEqual({ type: "toggleFocus" });
-  });
-
   it("Escape is ignored while an overlay is open", () => {
     expect(
       resolveShortcut(

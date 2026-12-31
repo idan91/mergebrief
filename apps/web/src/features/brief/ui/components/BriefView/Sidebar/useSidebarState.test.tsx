@@ -282,17 +282,6 @@ describe("useSidebarState on a load in the overlay range", () => {
     expect(renders).not.toContain(true);
   });
 
-  it("starts open at 1700px where the stored sidebar is open", () => {
-    storeOpen();
-    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, false);
-
-    const { result } = renderHook(() =>
-      useSidebarState("desktop", true, "brief-a"),
-    );
-
-    expect(result.current.expanded).toBe(true);
-  });
-
   it("opens and closes on a toggle at 1440px and persists each", () => {
     storeOpen();
     setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);

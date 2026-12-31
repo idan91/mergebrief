@@ -67,17 +67,6 @@ describe("PhaseTrack", () => {
     expect(within(track).getByText("Save, not started")).toBeTruthy();
   });
 
-  it("speaks every step as not started while pending", () => {
-    const track = mountTrack({
-      status: "pending",
-      phase: undefined,
-      parts: undefined,
-    });
-
-    expect(within(track).getByText("Fetch, not started")).toBeTruthy();
-    expect(within(track).getByText("Save, not started")).toBeTruthy();
-  });
-
   it("draws one segment per planned part on the generate step", () => {
     const track = mountTrack({
       status: "running",

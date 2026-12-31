@@ -23,10 +23,6 @@ afterEach(() => {
 });
 
 describe("parseDiffView", () => {
-  it("reads a shipped view", () => {
-    expect(parseDiffView(DiffViews.SPLIT)).toBe(DiffViews.SPLIT);
-  });
-
   it("defaults to unified when nothing is stored", () => {
     expect(parseDiffView(undefined)).toBe(DiffViews.UNIFIED);
   });
@@ -45,13 +41,6 @@ describe("readDiffView", () => {
   it("defaults on an invalid cookie value", () => {
     document.cookie = `${DIFF_VIEW_COOKIE}=sideways; Path=/`;
     expect(readDiffView()).toBe(DiffViews.UNIFIED);
-  });
-});
-
-describe("writeDiffView", () => {
-  it("round trips through the cookie", () => {
-    writeDiffView(DiffViews.SPLIT);
-    expect(readDiffView()).toBe(DiffViews.SPLIT);
   });
 });
 

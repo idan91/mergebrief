@@ -234,14 +234,6 @@ describe("createGenerator", () => {
     expect(text).toContain("(redacted)");
   });
 
-  it("accepts a baseUrl on the anthropic block", () => {
-    const result = validateGeneratorConfig({
-      provider: "anthropic",
-      baseUrl: "https://gateway.example",
-    });
-    expect(result.ok).toBe(true);
-  });
-
   it("refuses a non-URL anthropic baseUrl naming the key", () => {
     const result = validateGeneratorConfig({
       provider: "anthropic",

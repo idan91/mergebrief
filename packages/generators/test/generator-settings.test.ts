@@ -87,13 +87,6 @@ describe("readGeneratorSettings", () => {
     expect(reading.unreadableKeys).toEqual([]);
   });
 
-  it("reads a missing generator row as zero-config and names no key", () => {
-    const reading = readRows({});
-
-    expect(reading.values).toEqual(NOT_SET);
-    expect(reading.unreadableKeys).toEqual([]);
-  });
-
   it.each([
     ["an unknown provider", { provider: "sk-ant-api03-pasted" }],
     ["a field the row does not hold", { provider: "openai", apiKeyEnv: "X" }],

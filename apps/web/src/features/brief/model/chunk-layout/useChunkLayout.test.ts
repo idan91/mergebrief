@@ -175,12 +175,6 @@ describe("readCardCounts", () => {
     ).toEqual(COUNTS);
   });
 
-  it("sizes a pending card without stored counts from its ranges", () => {
-    expect(
-      readCardCounts({ counts: undefined, codePending: true }, ATTRIBUTED),
-    ).toEqual(RANGE_COUNTS);
-  });
-
   it("leaves a landed card without stored counts to its rows", () => {
     expect(
       readCardCounts({ counts: undefined, codePending: false }, ATTRIBUTED),

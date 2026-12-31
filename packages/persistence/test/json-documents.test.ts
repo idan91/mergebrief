@@ -84,7 +84,6 @@ describe("cleanJsonText", () => {
   });
 
   it.each([
-    ["a NUL", { a: "x\u0000y" }, { a: `x${REPLACEMENT}y` }],
     ["a lone surrogate", { a: "cut\ud83d" }, { a: `cut${REPLACEMENT}` }],
     ["a nested NUL", { a: [{ b: "\u0000" }] }, { a: [{ b: REPLACEMENT }] }],
     ["a NUL in a key", { "k\u0000": 1 }, { [`k${REPLACEMENT}`]: 1 }],

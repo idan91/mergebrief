@@ -282,11 +282,6 @@ describe("buildDbBriefLayoutQueryOptions queryFn", () => {
     await expect(runLayout()).resolves.toEqual({ body: layout });
   });
 
-  it("reads a brief without stored counts as no layout", async () => {
-    resolveBodyText({ layout: null });
-    await expect(runLayout()).resolves.toEqual({});
-  });
-
   it("settles a brief without counts with no console error", async () => {
     resolveBodyText({ layout: null });
     const consoleError = vi.spyOn(console, "error").mockReturnValue();

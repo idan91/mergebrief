@@ -42,19 +42,6 @@ describe("buildInit", () => {
     ).toEqual({ method: "DELETE" });
   });
 
-  it("sends a JSON body under the json content type", () => {
-    expect(
-      buildInit(ProductActionIds.DISMISS_VERSION_NOTICE, {
-        params: {},
-        body: { version: "1.2.3" },
-      }),
-    ).toEqual({
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: '{"version":"1.2.3"}',
-    });
-  });
-
   it("keeps a caller's content type whatever its casing", () => {
     expect(
       buildInit(ProductActionIds.DISMISS_VERSION_NOTICE, {

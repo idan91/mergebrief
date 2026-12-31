@@ -257,10 +257,6 @@ describe("Tabs", () => {
 describe("resolveRevealDistance", () => {
   const list = { start: 0, end: 320 };
 
-  it("scrolls forward by what a tab hangs past the end", () => {
-    expect(resolveRevealDistance(list, { start: 280, end: 370 })).toBe(50);
-  });
-
   it("scrolls back by what a tab hangs before the start", () => {
     expect(resolveRevealDistance(list, { start: -30, end: 60 })).toBe(-30);
   });

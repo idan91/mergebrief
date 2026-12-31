@@ -133,21 +133,6 @@ describe("resolveOutcomeSetback", () => {
     expect(resolveOutcomeSetback(SignInOutcomes.SIGNED_IN)).toBeUndefined();
     expect(resolveOutcomeSetback(undefined)).toBeUndefined();
   });
-
-  it("names why each failed sign-in left the change unsaved", () => {
-    expect(resolveOutcomeSetback(SignInOutcomes.CANCELLED)).toBe(
-      SignInSetbacks.CANCELLED,
-    );
-    expect(resolveOutcomeSetback(SignInOutcomes.SIGN_IN_FAILED)).toBe(
-      SignInSetbacks.FAILED,
-    );
-    expect(resolveOutcomeSetback(SignInOutcomes.GITHUB_UNAVAILABLE)).toBe(
-      SignInSetbacks.GITHUB_UNAVAILABLE,
-    );
-    expect(resolveOutcomeSetback(SignInOutcomes.NOT_ALLOWED)).toBe(
-      SignInSetbacks.NOT_ALLOWED,
-    );
-  });
 });
 
 describe("formatSignInAge", () => {

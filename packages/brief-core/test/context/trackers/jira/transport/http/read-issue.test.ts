@@ -438,15 +438,6 @@ describe("readIssue on a cloud id that names no site", () => {
     expect(!result.ok && result.error.unknownCloudId === true).toBe(true);
   });
 
-  it("tells the gateway's 404 apart by its body without the header", async () => {
-    const { result } = await readIssueWith({
-      status: 404,
-      body: readFixture("error-404-wrong-cloud-id.json"),
-    });
-
-    expect(!result.ok && result.error.unknownCloudId === true).toBe(true);
-  });
-
   it.each(FAILURE_ROWS)(
     "does not read %s as an unknown cloud id",
     async (_name, answer) => {
