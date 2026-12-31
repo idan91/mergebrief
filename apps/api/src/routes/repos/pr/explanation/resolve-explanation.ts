@@ -3,7 +3,11 @@ import {
   isExplanationTurnedOff,
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
-import { createArtifactStore, isOwnerContext } from "persistence";
+import {
+  createArtifactStore,
+  isOwnerContext,
+  type HistoryTarget,
+} from "persistence";
 import { AccessLevels, PrStates } from "types";
 import {
   AccessFootings,
@@ -18,11 +22,7 @@ import type {
   MergedExplanationRevision,
 } from "./types";
 
-export async function resolveExplanationBrief(
-  ctx: ExplanationContext,
-  access: PullRequestAccess,
-  span: BriefQuery,
-): Promise<ExplanationBrief | undefined> {
+async function readPolicy(ctx: ExplanationContext, access: PullRequestAccess) {
   const { settings } = await ctx.settings.read();
   const installed =
     access.installation.kind === "installation" &&
@@ -31,6 +31,37 @@ export async function resolveExplanationBrief(
     repoId: String(access.repoId),
     installed,
   });
+  const offForInstance = isExplanationTurnedOff(settings);
+  return { policy, installed, offForInstance };
+}
+
+/** Names the Brief without reading its body, for a reader that polls. */
+export async function resolveExplanationTarget(
+  ctx: ExplanationContext,
+  access: PullRequestAccess,
+  span: BriefQuery,
+): Promise<HistoryTarget | undefined> {
+  const pullRequestId = access.row.id;
+  const { briefs } = createArtifactStore(ctx.handle, access.rowScope);
+  const [{ policy }, stored] = await Promise.all([
+    readPolicy(ctx, access),
+    briefs.listForPullRequest(pullRequestId),
+  ]);
+  const brief = stored.find(
+    ({ baseSha, headSha }) => baseSha === span.base && headSha === span.head,
+  );
+  if (!policy || !brief) {
+    return undefined;
+  }
+  return { pullRequestId, briefId: brief.id };
+}
+
+async function resolveExplanationBrief(
+  ctx: ExplanationContext,
+  access: PullRequestAccess,
+  span: BriefQuery,
+): Promise<ExplanationBrief | undefined> {
+  const reading = await readPolicy(ctx, access);
   const pullRequestId = access.row.id;
   const { briefs } = createArtifactStore(ctx.handle, access.rowScope);
   const brief = await briefs.get(pullRequestId, span.base, span.head);
@@ -38,10 +69,8 @@ export async function resolveExplanationBrief(
     return undefined;
   }
   return {
+    ...reading,
     brief,
-    policy,
-    installed,
-    offForInstance: isExplanationTurnedOff(settings),
     target: { pullRequestId, briefId: brief.id },
   };
 }
