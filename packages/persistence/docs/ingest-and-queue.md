@@ -6,8 +6,10 @@ The transactional webhook→upsert→enqueue boundary.
 
 - Every trigger and approval takes the pull request's row lock before the head's generation row (`generation.md`).
 - A trigger with no GitHub time, such as a review, naming a head that has a row and is not current counts for the current head. Naming a head with no row it keeps, since that push may have been lost, unless the review came before the current head's trigger.
+- `openingDebounceSeconds` shortens the first brief's window, unless `expectsEarlyPush` (`stores/early-push.ts`) finds two of the repository's ten newest other PRs with a second push between that window and the usual one. It is one read, on the trigger's own transaction and only for a trigger that names the short window.
 - `queueMovedHead`: the worker's trigger for the head a run found its PR on, in case the push's webhook was lost. It goes through `triggerGeneration`'s own steps, only while the head the run left is still current, and carries over an owed Trigger approval and a Generate click no run has claimed.
 - `requeueGenerateJob`: the worker's re-enqueue of the job a live claim turned away.
+- `waitForUsualWindow`: puts a running job back until 60 seconds after the PR's first brief row was created, by the database clock, for a run a later label could still hold or a later check release. It answers `waits: false` once they have passed, and leaves a job already waiting under the key as it is.
 - `routeToLargePool`: moves a running job to the large pool's task under the same key (`generate-large`, or `recover-generation-large` for a recovery run), and stands down when an unlocked job already waits there.
 - `scheduleClaimRecovery`: moves a head's `recover-generation` job past a live lease.
 - `queueEntrySync`: the head's keyed `sync-entry` job (installation scope only, `ENTRY_SYNC_MAX_ATTEMPTS`).

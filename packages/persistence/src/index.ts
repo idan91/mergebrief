@@ -492,6 +492,8 @@ export type {
   QueueMovedHeadInput,
   RequeueGenerateJobInput,
   RouteToLargePoolInput,
+  UsualWindowInput,
+  UsualWindowOutcome,
   RequeueOutcome,
   RecheckCurrentHeadInput,
   RecheckHeadsAtShaInput,

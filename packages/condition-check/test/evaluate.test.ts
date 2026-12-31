@@ -12,8 +12,14 @@ import type {
   NameListSetting,
   TriggerConditionSetting,
 } from "generators/trigger-conditions";
+import type {
+  UnmetCondition,
+  UnmetPlainCondition,
+} from "types/trigger-conditions";
 import {
   addPathsMatch,
+  awaitsStatusCheck,
+  canLaterLabelHold,
   deriveOwedStamps,
   digestPathGlobs,
   evaluateTriggerConditions,
@@ -983,6 +989,102 @@ describe("evaluateTriggerConditions, excluded paths", () => {
     expect(evaluateTriggerConditions(effective, matched)).toHaveLength(1);
     expect(owed.pathsDigest).toBeUndefined();
     expect(lines).toEqual([expect.objectContaining({ level: "warn" })]);
+  });
+});
+
+describe("canLaterLabelHold", () => {
+  const excluded: TriggerConditionSetting = {
+    kind: "labels",
+    value: excludeNames(["wip"]),
+  };
+  const included: TriggerConditionSetting = {
+    kind: "labels",
+    value: includeNames(["needs-brief"]),
+  };
+  const ready: TriggerConditionSetting = {
+    kind: "ready-for-review",
+    value: true,
+  };
+  const large: TriggerConditionSetting = {
+    kind: "size",
+    value: { "changed-lines": { min: 500 } },
+  };
+  const paths: TriggerConditionSetting = {
+    kind: "paths",
+    value: includeNames(["src/payments/**"]),
+  };
+
+  function makeAnyGroup(
+    ...settings: readonly TriggerConditionSetting[]
+  ): EffectiveTriggerConditions {
+    const any = settings.map((setting) => ({
+      setting,
+      setBy: "repo" as const,
+    }));
+    return { all: [], any };
+  }
+
+  it.each<[string, EffectiveTriggerConditions, boolean]>([
+    ["an exclude list", makeEffective(excluded), true],
+    ["an include list alone", makeEffective(included), false],
+    ["no labels condition", makeEffective(ready), false],
+    ["an any group only the labels meet", makeAnyGroup(excluded, large), true],
+    ["an any group another member meets", makeAnyGroup(excluded, ready), false],
+  ])("judges %s", (_, effective, expected) => {
+    const facts = makeFacts({ labels: ["needs-brief"] });
+
+    expect(canLaterLabelHold(effective, facts)).toBe(expected);
+  });
+
+  it("does not count unread paths as a met member of the any group", () => {
+    const effective = makeAnyGroup(excluded, paths);
+    const unread = makeFacts({ changedPaths: undefined });
+    const stamps = { pathsMetDigest: digestIncluded("src/payments/**") };
+
+    expect(canLaterLabelHold(effective, unread)).toBe(true);
+    expect(canLaterLabelHold(effective, { ...unread, stamps })).toBe(false);
+  });
+});
+
+describe("awaitsStatusCheck", () => {
+  const ci: UnmetPlainCondition = {
+    kind: "ci",
+    setBy: "repo",
+    failed: [],
+    running: ["build"],
+    missing: [],
+    permissionMissing: false,
+  };
+  const bot: UnmetPlainCondition = {
+    kind: "bots",
+    setBy: "repo",
+    bot: "coderabbit",
+    verdict: "finished",
+    state: "running",
+  };
+  const labels: UnmetPlainCondition = {
+    kind: "labels",
+    setBy: "repo",
+    labels: ["needs-brief"],
+  };
+
+  it.each<[string, readonly UnmetCondition[], boolean]>([
+    ["a ci item", [ci], true],
+    ["a bots item beside another", [labels, bot], true],
+    [
+      "an any group with a ci member",
+      [{ kind: "any", conditions: [labels, ci] }],
+      true,
+    ],
+    [
+      "an any group without one",
+      [{ kind: "any", conditions: [labels] }],
+      false,
+    ],
+    ["a labels item alone", [labels], false],
+    ["no unmet item", [], false],
+  ])("judges %s", (_, unmet, expected) => {
+    expect(awaitsStatusCheck(unmet)).toBe(expected);
   });
 });
 

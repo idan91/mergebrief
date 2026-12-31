@@ -6,7 +6,8 @@
 // is a LEADING-edge debounce: the first push fixes `run_at`, later pushes only
 // replace the payload head, a locked job gets its key detached and a fresh
 // job, and a head a live run holds is neither reset nor re-enqueued.
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { expectsEarlyPush } from "./early-push";
 import { traceStore } from "./trace-store";
 import {
   isHeldOnStatusChecks,
@@ -497,6 +498,34 @@ function assertDelaySeconds(name: string, value: number | undefined): void {
   );
 }
 
+/**
+ * Whole seconds, rounded up, until the usual window counted from the pull
+ * request's first trigger ends; 0 once it has, or with no trigger stored.
+ */
+async function readUsualWindowSecondsLeft(
+  tx: IngestTransaction,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+): Promise<number> {
+  const [first] = await tx
+    .select({
+      elapsedSeconds: sql<
+        number | null
+      >`extract(epoch from now() - min(${generation.createdAt}))::float8`,
+    })
+    .from(generation)
+    .where(
+      and(
+        scope.matchesChild(generation.installationId, generation.pullRequestId),
+        eq(generation.pullRequestId, pullRequestId),
+        eq(generation.kind, GenerationKinds.BRIEF),
+      ),
+    );
+  const elapsedSeconds = first?.elapsedSeconds ?? DEFAULT_DEBOUNCE_SECONDS;
+  const secondsLeft = Math.ceil(DEFAULT_DEBOUNCE_SECONDS - elapsedSeconds);
+  return Math.max(0, secondsLeft);
+}
+
 /** Enqueue on the SAME tx via graphile's public SQL function. */
 async function enqueueGenerateJob(
   tx: IngestTransaction,
@@ -769,6 +798,16 @@ async function applyTrigger(
       effectiveDebounceSeconds = input.regenerationDebounceSeconds;
     }
   }
+  const { openingDebounceSeconds } = input;
+  if (openingDebounceSeconds !== undefined) {
+    const waitsForPush = await expectsEarlyPush(tx, scope, prRow, {
+      fromSeconds: openingDebounceSeconds,
+      toSeconds: debounceSeconds,
+    });
+    if (!waitsForPush) {
+      effectiveDebounceSeconds = openingDebounceSeconds;
+    }
+  }
 
   // 2. Project the brief generation as `pending`, or `awaiting-trigger`
   // while the PR owes an approval. An in-flight head is never
@@ -839,6 +878,12 @@ export interface TriggerGenerationInput {
    * store owns only the transactional prior-success check.
    */
   readonly regenerationDebounceSeconds?: number;
+  /**
+   * The shorter window of a pull request's first brief, applied INSTEAD of
+   * `debounceSeconds` unless the repository's newest pull requests tend to get
+   * a second push between the two, which would pay for a second run.
+   */
+  readonly openingDebounceSeconds?: number;
   /**
    * The url-box job's credential REFERENCE, REQUIRED under an owner scope
    * (the worker resolves and decrypts it), forbidden under an installation
@@ -940,6 +985,14 @@ export interface IngestRoutines {
    * Throws `RangeError` on a negative or non-finite delay.
    */
   requeueGenerateJob(input: RequeueGenerateJobInput): Promise<RequeueOutcome>;
+  /**
+   * Put a run that started on `openingDebounceSeconds` back until the usual
+   * window, counted from the pull request's first trigger, ends. While it
+   * lasts the caller stands down: its head is queued again for that moment,
+   * or an unlocked job already waiting under the key follows it. Once it has
+   * ended, or for a PR outside the scope, nothing is queued and the run goes on.
+   */
+  waitForUsualWindow(input: UsualWindowInput): Promise<UsualWindowOutcome>;
   /**
    * Move the running job to the large pool: a `generate-large` job due now
    * under the PR's generate key, or `recover-generation-large` under the
@@ -1059,6 +1112,13 @@ export interface RequeueGenerateJobInput {
   readonly delaySeconds: number;
 }
 
+export type UsualWindowInput = Omit<RequeueGenerateJobInput, "delaySeconds">;
+
+export interface UsualWindowOutcome {
+  /** True while the window lasts: a queued job runs the pull request later. */
+  readonly waits: boolean;
+}
+
 export interface RouteToLargePoolInput {
   readonly pullRequestId: PullRequestRowId;
   readonly headSha: string;
@@ -1132,6 +1192,10 @@ export function createIngestRoutines(
         "regenerationDebounceSeconds",
         input.regenerationDebounceSeconds,
       );
+      assertDelaySeconds(
+        "openingDebounceSeconds",
+        input.openingDebounceSeconds,
+      );
 
       return db.transaction((tx) => applyTrigger(tx, scope, input));
     },
@@ -1194,6 +1258,36 @@ export function createIngestRoutines(
           input.delaySeconds,
         );
         return { queued: true };
+      });
+    },
+
+    async waitForUsualWindow(input) {
+      return db.transaction(async (tx) => {
+        const { pullRequestId } = input;
+        const inScope = await lockPullRequestInScope(tx, scope, pullRequestId);
+        if (!inScope) {
+          return { waits: false };
+        }
+        const secondsLeft = await readUsualWindowSecondsLeft(
+          tx,
+          scope,
+          pullRequestId,
+        );
+        if (secondsLeft === 0) {
+          return { waits: false };
+        }
+
+        const alreadyQueued = await hasQueuedGenerateJob(tx, pullRequestId);
+        if (!alreadyQueued) {
+          await enqueueGenerateJob(
+            tx,
+            scope,
+            input,
+            pullRequestId,
+            secondsLeft,
+          );
+        }
+        return { waits: true };
       });
     },
 
