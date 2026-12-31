@@ -96,6 +96,20 @@ export function scoreHighlights({
     valid && artifact.effects && artifact.highlights
       ? readHighlights(viewed, artifact.effects, artifact.highlights)
       : [];
+  const retained = ranges.map((range) => {
+    const field = viewed.fields.find(
+      (item) => item.point === range.point && item.field === range.field,
+    );
+    const quote = field?.text.slice(range.start, range.end) ?? "";
+    const actual = { ...range, quote };
+    const correct =
+      effects.includes(range.effect) &&
+      claims.some((options) =>
+        options.some((expected) => matchesTarget(expected, actual)),
+      );
+    return { correct, visible: field?.visible === true };
+  });
+  const retainedErrors = retained.filter((item) => !item.correct);
   const candidates = (proposals ?? []).map((proposal) => {
     const location =
       valid &&
@@ -156,6 +170,9 @@ export function scoreHighlights({
     valid,
     stale: opportunity && !valid,
     expressible: opportunity ? claims.length : 0,
+    rendered: retained.length,
+    renderedFalse: retainedErrors.length,
+    visibleFalse: retainedErrors.filter((item) => item.visible).length,
     located: matched.size,
     delivered: scores.filter((item) => item.delivered).length,
     visible: scores.filter((item) => item.visible).length,
@@ -174,6 +191,9 @@ export interface HighlightScore {
   valid: boolean;
   stale: boolean;
   expressible: number;
+  rendered: number;
+  renderedFalse: number;
+  visibleFalse: number;
   located: number;
   delivered: number;
   visible: number;
@@ -203,9 +223,19 @@ function summarize(rows: readonly HighlightScore[]) {
   const scores = rows.filter((row) => row.valid).flatMap((row) => row.scores);
   const expressible = rows.reduce((sum, row) => sum + row.expressible, 0);
   const totals = precision(scores);
+  const rendered = rows.reduce((sum, row) => sum + row.rendered, 0);
+  const renderedFalse = rows.reduce((sum, row) => sum + row.renderedFalse, 0);
+  const visibleFalse = rows.reduce((sum, row) => sum + row.visibleFalse, 0);
+  const renderedPrecision = rendered
+    ? (rendered - renderedFalse) / rendered
+    : undefined;
   const delivered = scores.filter((item) => item.delivered).length;
   return {
     ...totals,
+    rendered,
+    renderedFalse,
+    visibleFalse,
+    renderedPrecision,
     cases: rows.length,
     opportunities: rows.filter((row) => row.opportunity).length,
     valid: rows.filter((row) => row.valid).length,

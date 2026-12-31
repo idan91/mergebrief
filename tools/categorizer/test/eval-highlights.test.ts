@@ -1,4 +1,5 @@
 import {
+  type HighlightProposal,
   SupportedDeltaSchema,
   SupportedNarrativeSchema,
 } from "brief-core/types";
@@ -426,6 +427,46 @@ it("reports omitted large packets separately from abstentions", () => {
   ).toMatchObject({ opportunity: false, abstained: false });
 });
 
+it("separates retained false highlights from rejected guesses", () => {
+  const retained = {
+    ...proposal,
+    quote: "Uptime still starts at process launch.",
+  };
+  const rejected = { ...proposal, quote: "Invented text." };
+  function assess(selection: HighlightProposal) {
+    const proposals = [selection];
+    const highlights = fitHighlights(snapshot, verified, proposals);
+    return scoreHighlights({
+      ...run,
+      proposals,
+      artifact: { effects: verified, highlights },
+    });
+  }
+  const first = assess(retained);
+  const second = assess(rejected);
+  expect(first).toMatchObject({
+    wrong: 1,
+    delivered: 0,
+    rendered: 1,
+    renderedFalse: 1,
+    visibleFalse: 1,
+  });
+  expect(second).toMatchObject({
+    wrong: 1,
+    delivered: 0,
+    rendered: 0,
+    renderedFalse: 0,
+    visibleFalse: 0,
+  });
+  const report = summarizeHighlights([first, second, scoreHighlights(run)]);
+  expect(report.previous).toMatchObject({
+    rendered: 2,
+    renderedFalse: 1,
+    renderedPrecision: 0.5,
+    visibleFalse: 1,
+    precision: 1 / 3,
+  });
+});
 it("rejects swapped links between two verified effects", () => {
   const score = scoreHighlights({
     ...run,

@@ -610,6 +610,10 @@ artifact or include raw excerpts in reports.
 Pass the captured proposals, independently verified one-based effect
 numbers, frozen alternatives and the returned revision artifact to
 `scoreHighlights`. Precision uses all raw proposals on valid opportunities.
+Separately, `rendered` counts surviving ranges on the viewed answer.
+`renderedFalse` counts surviving ranges without a verified matching claim
+and `visibleFalse` counts the subset visible on first view. A rejected guess
+lowers raw precision only. `renderedPrecision` is undefined with no ranges.
 Coverage credits only claims whose exact ranges survive `readHighlights`
 on the returned artifact. A rejected conflict earns zero coverage. Eligible
 claims stay in the denominator when a later view invalidates the answer. For a
