@@ -688,6 +688,72 @@ describe("effort threading, delta + narrative", () => {
       expect(request.system).toContain("current result is unknown");
     }
   });
+  it.each(["paired", "fallback", "different patch", "unknown"] as const)(
+    "checks the previous value against the %s span in both writers",
+    async (kind) => {
+      const patch = incrementalDiff
+        .replace("-5,2 +5,4", "-5,3 +5,3")
+        .replace("+inc1\n+inc2", "-const delay = 10;\n+const delay = 30;");
+      const context = {
+        ...revisionContext,
+        unfilteredDiff:
+          kind === "different patch" ? patch.replace("10;", "20;") : patch,
+        unpairableFiles:
+          kind === "unknown"
+            ? undefined
+            : kind === "fallback"
+              ? ["src/a.ts"]
+              : [],
+      };
+      const removedRanges = [{ start: 6, end: 6 }];
+      const addedRanges = removedRanges;
+      function makeEffects(chunkId: string) {
+        return [
+          {
+            caller: 0,
+            text: "",
+            support: [
+              { chunkId, side: "old", line: 6, quote: "const delay = 10;" },
+              { chunkId, side: "new", line: 6, quote: "const delay = 30;" },
+            ],
+            rows: [{ condition: "Delay", before: "10", after: "30" }],
+          },
+        ];
+      }
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          chunks: deltaGen.chunks.map((chunk) => ({
+            ...chunk,
+            removedRanges,
+            addedRanges,
+          })),
+          effects: makeEffects("c1"),
+        },
+        "revision narrative": {
+          ...narrativeGen,
+          chunks: narrativeGen.chunks.map((chunk) => ({
+            ...chunk,
+            removedRanges,
+            addedRanges,
+          })),
+          effects: makeEffects("rc1"),
+        },
+      });
+      const changes = { incrementalDiff: patch, revisionContext: context };
+      const delta = await categorizeDelta(
+        { ...deltaInput, ...changes },
+        generator,
+      );
+      const narrative = await categorizeRevisionNarrative(
+        { ...narrativeInput, ...changes },
+        generator,
+      );
+      for (const artifact of [delta, narrative]) {
+        expect(Boolean(artifact.effects?.[0]?.rows)).toBe(kind === "paired");
+      }
+    },
+  );
   it("preserves support when both writers restore a hidden path marker", async () => {
     const raw = "src/a\u200B.ts";
     const patch = incrementalDiff
