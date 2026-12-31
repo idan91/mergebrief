@@ -1746,7 +1746,8 @@ describe("generate task", () => {
     const first = await trigger(HEAD_1);
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_1);
-    const task = makeTask({ generator, github });
+    const { logger, readLines } = captureLogger();
+    const task = makeTask({ generator, github, log: logger });
     await task(first.payload);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
@@ -1764,6 +1765,9 @@ describe("generate task", () => {
       task(second.payload, { abortSignal: shutdown.signal }),
     ).rejects.toThrow("aborted");
 
+    expect(readLines()).toContainEqual(
+      expect.objectContaining({ kind: "narrative", stage: "cancelled" }),
+    );
     const projection = createGenerationProjection(harness.handle, ctx);
     const target = makeTarget(second.pr, HEAD_2);
     expect((await projection.get(target))?.status).toBe(
