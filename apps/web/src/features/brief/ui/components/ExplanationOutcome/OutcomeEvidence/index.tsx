@@ -77,7 +77,9 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
           >
             {t("brief.outcome.how")}
             {!howOpen && hasHighlight ? (
-              <mark>{t("brief.changes.highlightInside")}</mark>
+              <mark data-revision-highlight="">
+                {t("brief.changes.highlightInside")}
+              </mark>
             ) : null}
           </DisclosureButton>
         ) : null}

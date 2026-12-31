@@ -1,4 +1,12 @@
 // @vitest-environment jsdom
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  parseCompiledRules,
+  compileStylesheet,
+  readDeclarations,
+  FORCED_COLORS_MEDIA,
+} from "@web/test/compiled-css";
 import { buildHighlightSnapshot, fitHighlights } from "brief-core/highlights";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -453,6 +461,9 @@ it.each(["previous", "review"] as const)(
       <Explanation result={result} highlights={highlights} />,
     );
     expect(container.querySelector("mark")?.textContent).toBe("sooner");
+    expect(
+      container.querySelector("mark")?.hasAttribute("data-revision-highlight"),
+    ).toBe(true);
     expect(screen.getByText(/^Highlights show/).textContent).toContain(
       comparison === "previous" ? "previous brief" : "your last review",
     );
@@ -487,3 +498,24 @@ it.each(["previous", "review"] as const)(
     expect(screen.queryByText(/^Highlights show/)).toBeNull();
   },
 );
+
+it("keeps the revision treatment off ordinary whole-PR comparison marks", () => {
+  const path = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "Explanation.module.scss",
+  );
+  const rules = parseCompiledRules(compileStylesheet(path));
+  const selector = ".explanation mark[data-revision-highlight]";
+  expect(readDeclarations(rules, ".explanation mark").size).toBe(0);
+  expect(
+    readDeclarations(rules, ".explanation mark", FORCED_COLORS_MEDIA).size,
+  ).toBe(0);
+  expect(readDeclarations(rules, selector).get("background-color")).toBe(
+    "var(--color-revision-fill)",
+  );
+  expect(
+    readDeclarations(rules, selector, FORCED_COLORS_MEDIA).get(
+      "text-decoration",
+    ),
+  ).toBe("underline");
+});

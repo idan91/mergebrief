@@ -5,7 +5,7 @@
     overflow-wrap: anywhere;
     container-type: inline-size;
 
-    mark {
+    mark[data-revision-highlight] {
       color: var(--color-revision-text);
       background-color: var(--color-revision-fill);
       border-radius: var(--radius-xs);

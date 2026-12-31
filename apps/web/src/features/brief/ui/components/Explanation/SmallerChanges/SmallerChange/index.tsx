@@ -64,7 +64,9 @@ export function SmallerChange({
             />
             {name}
             {!open && hasHighlight ? (
-              <mark>{t("brief.changes.highlightInside")}</mark>
+              <mark data-revision-highlight="">
+                {t("brief.changes.highlightInside")}
+              </mark>
             ) : null}
           </RowButton>
         ) : (

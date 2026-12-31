@@ -20,7 +20,7 @@ export function TermText<Field extends TermField>({
   const ranges = useContext(TermHighlightContext)
     .get(source)
     ?.filter((range) => range.field === field)
-    .toSorted((a, b) => a.start - b.start);
+    .toSorted((left, right) => left.start - right.start);
   const terms = uses?.get(source)?.[field] ?? [];
   const segments = splitTerms(source[field] ?? "", terms);
   return segments.map(({ offset, text: part, term }) =>
@@ -60,7 +60,9 @@ function markText(
     }
     pieces.push(
       text.slice(cursor, start),
-      <mark key={start}>{text.slice(start, end)}</mark>,
+      <mark key={start} data-revision-highlight="">
+        {text.slice(start, end)}
+      </mark>,
     );
     cursor = end;
   }
