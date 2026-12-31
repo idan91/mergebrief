@@ -132,6 +132,43 @@ it("locates a single changed prediction in the displayed string", () => {
   }
 });
 
+it("locates only the complete compound in a numeric limit", () => {
+  const text = "Use the 500-row setting.";
+  const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
+  expect(locateHighlight(view, { ...proposal, quote: "500" })).toBeUndefined();
+  expect(
+    locateHighlight(view, { ...proposal, quote: "500-row" }),
+  ).toMatchObject({
+    start: 8,
+    end: 15,
+  });
+});
+
+it("keeps the first six verified selections on overflow", () => {
+  const words = ["one", "two", "three", "four", "five", "six", "seven"];
+  const fields = [{ ...submissionFields[0], text: words.join(" ") }];
+  const view = { ...snapshot, fields };
+  const selections = ["absent", ...words].map((quote) => ({
+    ...proposal,
+    quote,
+  }));
+  const conflict = { ...proposal, quote: "one two" };
+  expect(
+    fitHighlights(view, verified, [...selections, conflict]),
+  ).toBeUndefined();
+  const saved = fitHighlights(view, verified, selections)!;
+  const ranges = readHighlights(view, verified, saved);
+  expect(
+    ranges.map(({ start, end }) => fields[0]!.text.slice(start, end)),
+  ).toEqual(words.slice(0, 6));
+  expect(
+    readHighlights(view, verified, {
+      ...saved,
+      ranges: [...ranges, ranges[0]!],
+    }),
+  ).toEqual([]);
+});
+
 it.each([
   ["unavailable", "available"],
   ["available", "avail"],
@@ -469,6 +506,44 @@ it("reports omitted large packets separately from abstentions", () => {
     scoreHighlights({ ...run, sent: tooLong, viewed: tooLong, proposals: [] }),
   ).toMatchObject({ opportunity: false, abstained: false });
 });
+
+it.each([
+  [", and ", 1, 3],
+  [", except for existing files, and ", 1, 0],
+  [" or ", 1, 0],
+  [", and ", 2, 0],
+] as const)(
+  "scores adjacent claims with connector %s and effect %i",
+  (join, effect, count) => {
+    const first = { ...proposal, quote: "Links open nearby code." };
+    const second = { ...proposal, quote: "They follow renames" };
+    const third = { ...proposal, quote: "open before loading", effect };
+    const quote = first.quote + " " + second.quote + join + third.quote + ".";
+    const view = {
+      ...snapshot,
+      fields: [{ ...submissionFields[0], text: quote }],
+    };
+    const proposals = [{ ...proposal, quote }];
+    const highlights = fitHighlights(view, verified, proposals);
+    const score = scoreHighlights({
+      ...run,
+      claims: [[first], [second], [third]],
+      proposals,
+      sent: view,
+      viewed: view,
+      artifact: { effects: verified, highlights },
+    });
+    expect(summarizeHighlights([score]).previous).toMatchObject({
+      proposed: 1,
+      correct: count ? 1 : 0,
+      rendered: 1,
+      renderedFalse: count ? 0 : 1,
+      delivered: count,
+      visible: count,
+      coverage: count ? 1 : 0,
+    });
+  },
+);
 
 it("matches overlapping claims in either order", () => {
   const other = { ...redaction, effect: 1 };

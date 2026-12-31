@@ -260,22 +260,43 @@ function readValueContext(
   return JSON.stringify([declaration, suffix.trim()]);
 }
 
-function isSingleReplacement(
+function isStandaloneComment(content: string): boolean {
+  const line = content.trim();
+  if (/[\r\n\u2028\u2029]/.test(line)) {
+    return false;
+  }
+  return (
+    line.startsWith("//") ||
+    (line.startsWith("/*") && line.indexOf("*/", 2) === line.length - 2)
+  );
+}
+
+function classifyReplacement(
   input: IndexedRevisionEvidence,
   before: RevisionReference,
   after: RevisionReference,
-): boolean {
+): "isolated" | "annotated" | undefined {
   const owner = findOwner(input.original, before);
   const file = owner && input.files(owner.file);
   if (!file) {
-    return false;
+    return undefined;
   }
   const rows = file.original;
   const index = rows.findIndex(
     (row) => isRemovedRow(row) && row.oldLine === before.line,
   );
   const removed = rows[index];
-  const added = rows[index + 1];
+  let addedIndex = index + 1;
+  let added = rows[addedIndex];
+  while (
+    added &&
+    isAddedRow(added) &&
+    added.hunk === removed?.hunk &&
+    isStandaloneComment(added.content)
+  ) {
+    addedIndex += 1;
+    added = rows[addedIndex];
+  }
   if (
     !removed ||
     !added ||
@@ -285,15 +306,18 @@ function isSingleReplacement(
     added.newLine !== after.line ||
     added.hunk !== removed.hunk
   ) {
-    return false;
+    return undefined;
   }
-  const isolated = [rows[index - 1], rows[index + 2]].every(
+  const isolated = [rows[index - 1], rows[addedIndex + 1]].every(
     (row) =>
       !row ||
       row.hunk !== removed.hunk ||
       (!isAddedRow(row) && !isRemovedRow(row)),
   );
-  return isolated;
+  if (!isolated) {
+    return undefined;
+  }
+  return addedIndex === index + 1 ? "isolated" : "annotated";
 }
 
 // A missing prefix can hide a block comment, template or continued string.
@@ -356,12 +380,12 @@ function fitComparisonRows(
       return undefined;
     }
     const context = readValueContext(before.quote, row.before, row.condition);
-    const paired =
-      context === readValueContext(after.quote, row.after, row.condition) &&
-      isSingleReplacement(input, before, after);
+    const paired = classifyReplacement(input, before, after);
+    const sameContext =
+      context === readValueContext(after.quote, row.after, row.condition);
     const owner = findOwner(input.original, before);
     const key = JSON.stringify([owner?.file, before.line, after.line]);
-    if (!paired || pairedLines.has(key)) {
+    if (!paired || !sameContext || pairedLines.has(key)) {
       return undefined;
     }
     pairedLines.add(key);
@@ -376,7 +400,7 @@ function fitComparisonRows(
         hasAssignmentContext(file, after);
       return matched;
     });
-    if (complete) {
+    if (complete && paired === "isolated") {
       rows.push(row);
     }
   }

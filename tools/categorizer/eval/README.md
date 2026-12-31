@@ -563,6 +563,12 @@ outside ordinary generation. Compare at least five scored runs per property.
 Record any reversed values, false caller claims, missed exceptions or
 invented resolution as independent failures even when coverage passes.
 
+Include a setting-only control for both baselines. Change `EXPORT_ROWS` from
+250 to 500 with an unchanged direct import binding it to `invoiceExportRows`.
+Supply no code that reads the binding. Credit the higher invoice export
+setting. Fail claims that exports now return twice as many rows or that
+other exports use this setting. Score this separately from citation validity.
+
 ### Revision highlighting
 
 Use the revision explanation alone as the control. Automatic selection is
@@ -586,8 +592,9 @@ revision. Record the raw effect count with the proposals. A malformed or
 missing array is an invalid reply and earns zero coverage, never an abstention.
 Report raw proposals and ranges attached by the shared production check,
 then revalidate attached ranges with `readHighlights` from `brief-core/highlights`. Count
-lost coverage when an effect fails verification, ranges conflict, or the
-answer has changed. Check the two highlight schemas in the human-run
+all proposals for precision, including any beyond the six verified ranges
+kept in reply order. Count lost coverage when an effect fails verification,
+a proposal conflicts with a retained range, or the answer has changed. Check the two highlight schemas in the human-run
 provider schema smoke test before enabling the worker. A missing capture is different from a valid empty array.
 
 Freeze one list of acceptable alternatives for each expressible changed
@@ -615,7 +622,13 @@ Separately, `rendered` counts surviving ranges on the viewed answer.
 and `visibleFalse` counts the subset visible on first view. A rejected guess
 lowers raw precision only. `renderedPrecision` is undefined with no ranges.
 Coverage credits only claims whose exact ranges survive `readHighlights`
-on the returned artifact. A rejected conflict earns zero coverage. Eligible
+on the returned artifact. One inline range can cover adjacent claims if
+their unique labelled quotes share the field, point and effect and span the
+entire selection. Only spaces, commas, sentence stops and the conjunction
+“and” can join them. Count that range once for precision and each distinct
+claim once for coverage and first-view visibility. Keep the exact-alternative
+score alongside this measure when comparing with earlier runs.
+A rejected conflict earns zero coverage. Eligible
 claims stay in the denominator when a later view invalidates the answer. For a
 phone first view, build the viewed snapshot with `{ foldsSmaller: true }`.
 Folded text earns coverage but no initial visibility credit. Check the link between

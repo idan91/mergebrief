@@ -3,6 +3,7 @@ import {
   type HighlightProposal,
   type RevisionEffect,
   type RevisionHighlights,
+  MAX_HIGHLIGHTS,
   RevisionHighlightsSchema,
 } from "./types";
 import { digestText } from "./digest-text";
@@ -342,7 +343,9 @@ export function fitHighlights(
     if (conflict) {
       return undefined;
     }
-    ranges.push({ effect, point, field, scope, start, end });
+    if (ranges.length < MAX_HIGHLIGHTS) {
+      ranges.push({ effect, point, field, scope, start, end });
+    }
   }
   if (!ranges.length) {
     return undefined;
@@ -359,6 +362,7 @@ export function readHighlights(
 ): readonly StoredHighlightRange[] {
   if (
     !renderHighlightFields(view) ||
+    stored.ranges.length > MAX_HIGHLIGHTS ||
     digestHighlights(view, effects, stored.ranges) !== stored.digest
   ) {
     return [];

@@ -642,6 +642,47 @@ describe("effort threading, delta + narrative", () => {
     sameBase: true,
     unpairableFiles: [],
   };
+  it("limits both writers to the setting when only a binding is shown", async () => {
+    const patch = `diff --git a/limits.js b/limits.js
+--- a/limits.js
++++ b/limits.js
+@@ -1 +1 @@
+-export const EXPORT_ROWS = 250;
++export const EXPORT_ROWS = 500;
+`;
+    const fullDiff = `diff --git a/limits.js b/limits.js
+new file mode 100644
+--- /dev/null
++++ b/limits.js
+@@ -0,0 +1 @@
++export const EXPORT_ROWS = 500;
+diff --git a/invoices.js b/invoices.js
+new file mode 100644
+--- /dev/null
++++ b/invoices.js
+@@ -0,0 +1,2 @@
++import { EXPORT_ROWS } from "./limits.js";
++export const invoiceExportRows = EXPORT_ROWS;
+`;
+    const changes = {
+      incrementalDiff: patch,
+      revisionContext: { ...revisionContext, fullDiff, unfilteredDiff: patch },
+    };
+    const generator = makeLabelRoutedGenerator({
+      delta: deltaGen,
+      "revision narrative": narrativeGen,
+    });
+    await categorizeDelta({ ...deltaInput, ...changes }, generator);
+    await categorizeRevisionNarrative(
+      { ...narrativeInput, ...changes },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(2);
+    for (const request of generator.requests) {
+      expect(request.user).toContain("invoiceExportRows");
+      expect(request.system).toContain("returned counts or enforced limits");
+    }
+  });
   it.each(["all", "mixed", "unknown"] as const)(
     "limits citations in both writers when exclusions are %s",
     async (kind) => {
@@ -760,6 +801,8 @@ describe("effort threading, delta + narrative", () => {
     expect(generator.requests).toHaveLength(2);
     for (const request of generator.requests) {
       expect(request.user).toContain("Lists now retry.");
+      expect(request.system).toContain("at most 6 highlights");
+      expect(request.system).toContain("30-second");
       expect(request.system).toContain("unchanged");
     }
     for (const artifact of [delta, narrative]) {

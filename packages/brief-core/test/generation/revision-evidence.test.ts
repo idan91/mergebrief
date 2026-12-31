@@ -68,6 +68,31 @@ const TIMER_INPUT = {
 };
 
 describe("revision evidence", () => {
+  it.each([
+    ["/** Allow time in the queue. */", true],
+    ["// Allow time in the queue.", true],
+    ["// Wait for a slot.\n+// Then allow time to run.", true],
+    ["/* unfinished", false],
+    ["/* note */ start(); /* more */", false],
+    ["const delay = 20;", false],
+  ] as const)("checks prose separately across %s", (insert, supported) => {
+    const line = NEW.line + insert.split("\n").length;
+    const patch = PATCH.replace("+1,3", "+1," + (line + 1)).replace(
+      "+const delay",
+      `+${insert}\n+const delay`,
+    );
+    const chunk = { ...CHUNK, addedRanges: [{ start: 2, end: line }] };
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      original: [chunk],
+      surviving: [chunk],
+      proposals: [{ support: [OLD, { ...NEW, line }], rows: [ROW] }],
+    });
+    expect(result.lead).toBe(supported ? INPUT.lead : "");
+    expect(result.effects?.[0]?.support.length).toBe(supported ? 2 : undefined);
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
   it("does not relocate a synthetic display quote onto hidden source text", () => {
     const patch = REPLACEMENT.replace("30;", "3\u200B0;");
     const ref = { ...NEW, line: 11, quote: "const delay = 3[U+200B]0;" };

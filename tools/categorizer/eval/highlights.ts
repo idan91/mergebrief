@@ -81,6 +81,72 @@ function matchesTarget(
   );
 }
 
+function adjacentClaims(
+  viewed: HighlightSnapshot,
+  claims: HighlightRun["claims"],
+  actual: HighlightProposal,
+): number[] {
+  if (actual.scope !== "inline") {
+    return [];
+  }
+  const pieces = claims.flatMap((options, claim) =>
+    options.flatMap((option) => {
+      if (
+        option.scope !== "inline" ||
+        option.effect !== actual.effect ||
+        option.point !== actual.point ||
+        option.field !== actual.field ||
+        !actual.quote.includes(option.quote) ||
+        !locateHighlight(viewed, option)
+      ) {
+        return [];
+      }
+      return [{ claim, quote: option.quote }];
+    }),
+  );
+  // Prefer atomic labels when the key also allows a longer phrase.
+  pieces.sort((left, right) => left.quote.length - right.quote.length);
+  const covered = new Set<number>();
+  let rest = actual.quote;
+  while (rest && rest !== ".") {
+    const next = pieces.find((piece) => rest.startsWith(piece.quote));
+    if (!next || covered.has(next.claim)) {
+      return [];
+    }
+    const ambiguous = pieces.some(
+      (piece) => piece.quote === next.quote && piece.claim !== next.claim,
+    );
+    if (ambiguous) {
+      return [];
+    }
+    covered.add(next.claim);
+    rest = rest.slice(next.quote.length);
+    if (rest && rest !== ".") {
+      const separator = /^(?:,? and |[.,]? )/.exec(rest);
+      if (!separator || separator[0] === rest) {
+        return [];
+      }
+      rest = rest.slice(separator[0].length);
+    }
+  }
+  return covered.size > 1 ? [...covered] : [];
+}
+
+function matchClaims(
+  viewed: HighlightSnapshot,
+  claims: HighlightRun["claims"],
+  actual: HighlightProposal,
+) {
+  const combined = adjacentClaims(viewed, claims, actual);
+  const alternatives = combined.length
+    ? combined
+    : claims.flatMap((options, index) => {
+        const matches = options.some((option) => matchesTarget(option, actual));
+        return matches ? [index] : [];
+      });
+  return { alternatives, combined };
+}
+
 export function scoreHighlights({
   sent,
   viewed,
@@ -104,9 +170,7 @@ export function scoreHighlights({
     const actual = { ...range, quote };
     const correct =
       effects.includes(range.effect) &&
-      claims.some((options) =>
-        options.some((expected) => matchesTarget(expected, actual)),
-      );
+      matchClaims(viewed, claims, actual).alternatives.length > 0;
     return { correct, visible: field?.visible === true };
   });
   const retainedErrors = retained.filter((item) => !item.correct);
@@ -115,14 +179,9 @@ export function scoreHighlights({
       valid &&
       effects.includes(proposal.effect) &&
       locateHighlight(viewed, proposal);
-    const alternatives = location
-      ? claims.flatMap((options, index) => {
-          const matches = options.some((option) =>
-            matchesTarget(option, proposal),
-          );
-          return matches ? [index] : [];
-        })
-      : [];
+    const { alternatives, combined } = location
+      ? matchClaims(viewed, claims, proposal)
+      : { alternatives: [], combined: [] };
     const identity = JSON.stringify([
       proposal.point,
       proposal.field,
@@ -146,6 +205,7 @@ export function scoreHighlights({
       );
     return {
       alternatives,
+      combined,
       identity,
       scope: proposal.scope,
       correct,
@@ -185,6 +245,19 @@ export function scoreHighlights({
       assign(candidate, new Set());
     }
   }
+  const delivered = new Set<number>();
+  const visible = new Set<number>();
+  for (const [claim, candidate] of matched) {
+    if (!candidate.delivered) {
+      continue;
+    }
+    for (const index of [claim, ...candidate.combined]) {
+      delivered.add(index);
+      if (candidate.visible) {
+        visible.add(index);
+      }
+    }
+  }
   const credited = new Set(matched.values());
   const scores = candidates.map((candidate) => {
     const correct = credited.has(candidate);
@@ -206,8 +279,8 @@ export function scoreHighlights({
     renderedFalse: retainedErrors.length,
     visibleFalse: retainedErrors.filter((item) => item.visible).length,
     located: matched.size,
-    delivered: scores.filter((item) => item.delivered).length,
-    visible: scores.filter((item) => item.visible).length,
+    delivered: delivered.size,
+    visible: visible.size,
     wrong,
     noTarget: valid && !claims.length,
     noTargetFalse: valid && !claims.length ? wrong : 0,
@@ -261,7 +334,7 @@ function summarize(rows: readonly HighlightScore[]) {
   const renderedPrecision = rendered
     ? (rendered - renderedFalse) / rendered
     : undefined;
-  const delivered = scores.filter((item) => item.delivered).length;
+  const delivered = rows.reduce((sum, row) => sum + row.delivered, 0);
   return {
     ...totals,
     rendered,

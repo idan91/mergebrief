@@ -1434,7 +1434,7 @@ export const HighlightProposalSchema = z.strictObject({
 });
 
 export type HighlightProposal = z.infer<typeof HighlightProposalSchema>;
-const MAX_HIGHLIGHTS = 6;
+export const MAX_HIGHLIGHTS = 6;
 export const RevisionHighlightsSchema = z.strictObject({
   digest: z.string().regex(INPUT_FINGERPRINT_PATTERN),
   ranges: z
