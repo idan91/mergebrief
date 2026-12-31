@@ -28,6 +28,7 @@ import { traceProviderCalls } from "./logic/model-span";
 import { bindRunStops, listRunStops, traceRunStep } from "./logic/step-span";
 import { postFailedEntry } from "./logic/failed-entry";
 import { reportJobFailure } from "./logic/job-failure";
+import { startUnclaimedRunHeartbeat } from "./logic/unclaimed-run-heartbeat";
 import { postOwedReadyEntry, postReadyEntry } from "./logic/ready-entry";
 import {
   finishRun,
@@ -211,10 +212,13 @@ async function runJob(
   work: (progress: RunProgress) => Promise<void>,
 ): Promise<void> {
   const progress: RunProgress = {};
+  const stopHeartbeat = startUnclaimedRunHeartbeat(start);
   try {
     await work(progress);
   } catch (error) {
     await settleFailedRun(start, error, progress);
+  } finally {
+    stopHeartbeat();
   }
 }
 

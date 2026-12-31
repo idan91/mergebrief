@@ -74,6 +74,7 @@ import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
+import { createRequeueStrandedHeadsTask } from "./task/requeue-stranded-heads";
 import { createSweepAuditTask } from "./task/sweep-audit";
 import { createSweepConnectionsTask } from "./task/sweep-connections";
 import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
@@ -337,6 +338,10 @@ async function main(): Promise<void> {
     log: logger,
   });
   const sweepConnections = createSweepConnectionsTask({ handle, log: logger });
+  const requeueStrandedHeads = createRequeueStrandedHeadsTask({
+    handle,
+    log: logger,
+  });
   const checkConnection = createCheckConnectionTask({
     store: connectionStore,
     models: createProviderModelStore(handle),
@@ -404,6 +409,7 @@ async function main(): Promise<void> {
       sweepGenerationParts: () => sweepGenerationParts(),
       sweepConnections: () => sweepConnections(),
       reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
+      requeueStrandedHeads: () => requeueStrandedHeads(),
     }),
     // No stored window → a retention job still runs and deletes nothing.
     crontab: WORKER_CRONTAB,

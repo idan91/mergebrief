@@ -1,4 +1,5 @@
 import { RECONCILE_WEBHOOK_DELIVERIES_CRONTAB } from "./task/reconcile-webhook-deliveries/consts";
+import { REQUEUE_STRANDED_HEADS_CRONTAB } from "./task/requeue-stranded-heads";
 import { SWEEP_AUDIT_CRONTAB } from "./task/sweep-audit";
 import { SWEEP_CONNECTIONS_CRONTAB } from "./task/sweep-connections";
 import { SWEEP_GENERATION_PARTS_CRONTAB } from "./task/sweep-generation-parts";
@@ -15,4 +16,5 @@ export const WORKER_CRONTAB = [
   SWEEP_GENERATION_PARTS_CRONTAB,
   SWEEP_CONNECTIONS_CRONTAB,
   RECONCILE_WEBHOOK_DELIVERIES_CRONTAB,
+  REQUEUE_STRANDED_HEADS_CRONTAB,
 ].join("\n");

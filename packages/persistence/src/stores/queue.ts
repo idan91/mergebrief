@@ -1,11 +1,12 @@
 // Every touch of graphile's queue this package makes: `graphile_worker.add_job`
-// called BY NAME on the caller's transaction, and the one read of its job
+// called BY NAME on the caller's transaction, and the reads of its job
 // table (graphile owns its schema; this package never imports it). Ids cross as STRINGS, since JSON cannot carry
 // bigint; the worker re-brands them through `TenantContextSchema`.
 import { sql } from "drizzle-orm";
 import { JobVersions, type ExplanationJobPayload } from "types/jobs";
 import { readActiveTraceparent } from "logging";
 import type { AppDrizzle } from "../db/handle";
+import { pullRequest } from "../schema/pull-request";
 import {
   ExplanationOrigins,
   JobKeyModes,
@@ -15,6 +16,7 @@ import {
   type GrantRowId,
   type JobKeyMode,
   type JobPriority,
+  type PullRequestRowId,
 } from "../types";
 import type { RowScope } from "./scope";
 import {
@@ -47,6 +49,8 @@ export const ENTRY_SYNC_MAX_ATTEMPTS = 10;
  * the key is refused as unchecked.
  */
 export const CONNECTION_CHECK_MAX_ATTEMPTS = 5;
+
+const MS_PER_SECOND = 1000;
 
 type QueueExecutor = Pick<AppDrizzle, "execute">;
 type QueueReader = Pick<AppDrizzle, "select">;
@@ -231,7 +235,7 @@ export async function addConnectionRecheckJob(
 
 /** Where one keyed job stands, judged by the database clock. */
 export interface QueueJobState {
-  readonly identifier: string;
+  readonly identifier: QueueTask;
   /** No attempt has failed, so `runAt` is the enqueue's delay and not graphile's backoff. */
   readonly isFirstAttempt: boolean;
   readonly locked: boolean;
@@ -240,17 +244,18 @@ export interface QueueJobState {
   readonly startsLater: boolean;
   /** False once graphile spent the attempts: the job stays, unlocked, and never runs. */
   readonly hasAttemptsLeft: boolean;
+  readonly attemptsLeft: number;
   readonly runAt: Date;
 }
 
-/** The one read of graphile's job table; `undefined` when no job holds the key. */
+/** One keyed job of graphile's table; `undefined` when no job holds the key. */
 export async function readQueueJob(
   reader: QueueReader,
   jobKey: string,
 ): Promise<QueueJobState | undefined> {
   const rows = await reader
     .select({
-      identifier: sql<string>`job.task_identifier`,
+      identifier: sql<QueueTask>`job.task_identifier`,
       isFirstAttempt: sql<boolean>`job.attempts = 0`,
       locked: sql<boolean>`job.locked_at is not null`,
       lockAgeMs:
@@ -259,6 +264,9 @@ export async function readQueueJob(
         ),
       startsLater: sql<boolean>`job.run_at > now()`,
       hasAttemptsLeft: sql<boolean>`job.attempts < job.max_attempts`,
+      attemptsLeft: sql<number>`job.max_attempts - job.attempts`.mapWith(
+        Number,
+      ),
       runAt: sql<Date>`job.run_at`.mapWith(
         (value: Date | string) => new Date(value),
       ),
@@ -388,4 +396,28 @@ export async function promoteExplanationJob(
     keyMode: JobKeyModes.PRESERVE_RUN_AT,
   });
   return true;
+}
+
+/**
+ * The pull requests whose keyed run a worker has held for over `lockAgeMs`,
+ * by the database clock, in id order.
+ */
+export async function listLongLockedPullRequests(
+  reader: QueueReader,
+  lockAgeMs: number,
+): Promise<PullRequestRowId[]> {
+  const rows = await reader
+    .select({
+      id: sql<PullRequestRowId>`split_part(job.key, ':', 2)::bigint`.mapWith(
+        pullRequest.id,
+      ),
+    })
+    .from(sql`graphile_worker.jobs as job`)
+    .where(
+      sql`split_part(job.key, ':', 1) in (${QueueTasks.GENERATE}, ${QueueTasks.RECOVER_GENERATION})
+        and job.locked_at < now() - make_interval(secs => ${lockAgeMs / MS_PER_SECOND})`,
+    )
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+  return rows.map((row) => row.id);
 }

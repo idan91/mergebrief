@@ -554,6 +554,8 @@ export interface GenerationProjection {
     runId: string,
     phase: GenerationPhase,
   ): Promise<Result<GenerationRow, GenerationError>>;
+  /** A run reports itself alive before its claim; `updated_at` stays, and a missing row is left missing. */
+  stampUnclaimedRunSeen(target: GenerationTarget): Promise<void>;
   /** The holder pushes its lease to `now() + leaseMs`; `updated_at` stays. */
   renewLease(
     target: GenerationTarget,
@@ -1249,6 +1251,22 @@ export async function readCurrentBriefHead(
     .orderBy(...orderNewestBriefFirst())
     .limit(1);
   return rows[0];
+}
+
+/** Whether a run that holds no claim on the row reported itself within `silenceMs`. */
+export async function hasLiveUnclaimedRun(
+  executor: GenerationExecutor,
+  row: GenerationRow,
+  silenceMs: number,
+): Promise<boolean> {
+  const silenceSeconds = silenceMs / 1000;
+  const reportedSince = sql`${generation.unclaimedRunSeenAt} > now() - make_interval(secs => ${silenceSeconds})`;
+  const rows = await executor
+    .select({ id: generation.id })
+    .from(generation)
+    .where(and(eq(generation.id, row.id), reportedSince))
+    .limit(1);
+  return rows.length > 0;
 }
 
 function shapeFailure(failure: GenerationFailure) {
@@ -2033,6 +2051,14 @@ export function createGenerationProjection(
         status: GenerationStatuses.RUNNING,
         phase,
       });
+    },
+
+    async stampUnclaimedRunSeen(target) {
+      await transition(
+        target,
+        { unclaimedRunSeenAt: stampWriteTime() },
+        { keepUpdatedAt: true },
+      );
     },
 
     async renewLease(target, runId, leaseMs) {

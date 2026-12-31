@@ -184,6 +184,8 @@ export type JobKeyMode = ValueOf<typeof JobKeyModes>;
 
 /** graphile runs lower numbers first. */
 export const JobPriorities = {
+  /** Ahead of every brief that waits, since it puts a lost one back in line. */
+  RESCUE: -1,
   NORMAL: 0,
   /** Behind every brief that waits: a scheduled job is safe to run late. */
   SCHEDULED: 5,

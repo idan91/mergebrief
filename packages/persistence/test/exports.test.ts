@@ -148,6 +148,7 @@ const ROOT_EXPORTS = [
   "readSettingsRefusal",
   "readSpendBreakdown",
   "readStoredRetention",
+  "requeueStrandedHeads",
   "resolveMigrateCommand",
   "resolveUrlBoxOwner",
   "safeParseScopeContext",
