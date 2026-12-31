@@ -1,0 +1,160 @@
+import { splitDiffByFile, type FileDiff } from "../diff/file-diff";
+import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
+import { parsePatchRows } from "../diff/patch-rows";
+
+const MAX_CALLERS = 2;
+const MAX_CALLER_BYTES = 1024;
+const MAX_PATCH_BYTES = 8192;
+const MAX_FULL_DIFF = 400_000;
+const SAFE_FILE = /^(?:[\w-]+\/)*[\w-]+\.js$/;
+const EXCLUDED =
+  /(?:token|secret|credential|password|private|api[_-]?key|fixture|mock|test|spec|vendor|generated)/i;
+const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (\d+);$/;
+const DIRECT_IMPORT =
+  /^import \{ ([A-Z][A-Z_0-9]*) \} from ["']\.\/([\w-]+\.js)["'];$/;
+const DIRECT_USE = /^export const ([a-zA-Z_]\w*) = ([A-Z][A-Z_0-9]*);$/;
+
+interface CallerInputs {
+  fullDiff: string;
+  filteredDiff: string;
+  unfilteredDiff: string;
+  sameBase: boolean;
+}
+
+interface ChangedExport {
+  source: string;
+  name: string;
+  oldLine: number;
+  newLine: number;
+}
+
+export interface RevisionCaller extends ChangedExport {
+  file: string;
+  importLine: number;
+  line: number;
+  binding: string;
+}
+
+function readExport({ file, patch }: FileDiff): ChangedExport | undefined {
+  const paths = parsePatchPaths(patch);
+  if (
+    !SAFE_FILE.test(file) ||
+    EXCLUDED.test(file) ||
+    paths?.pre !== file ||
+    paths.post !== file
+  ) {
+    return undefined;
+  }
+  const changes = parsePatchRows(patch).filter(
+    (row) => !row.oldLine || !row.newLine,
+  );
+  const [before, after] = changes;
+  if (changes.length !== 2 || !before?.oldLine || !after?.newLine) {
+    return undefined;
+  }
+  const old = DECLARATION.exec(before.content);
+  const current = DECLARATION.exec(after.content);
+  const name = old?.[1];
+  if (
+    !name ||
+    EXCLUDED.test(name) ||
+    name !== current?.[1] ||
+    old?.[2] === current[2]
+  ) {
+    return undefined;
+  }
+  return {
+    source: file,
+    name,
+    oldLine: before.oldLine,
+    newLine: after.newLine,
+  };
+}
+
+/** A complete, already supplied module. No resolution of aliases, defaults or arbitrary code. */
+function readCaller(
+  { file, patch }: FileDiff,
+  changed: ChangedExport,
+): RevisionCaller | undefined {
+  if (
+    !SAFE_FILE.test(file) ||
+    EXCLUDED.test(file) ||
+    patch.length > MAX_PATCH_BYTES
+  ) {
+    return undefined;
+  }
+  const complete =
+    patch.includes("\nnew file mode 100644\n") &&
+    patch.includes("\n--- /dev/null\n") &&
+    patch.includes("\n@@ -0,0 +1,2 @@\n");
+  if (!complete) {
+    return undefined;
+  }
+  const rows = parsePatchRows(patch);
+  const [first, second] = rows;
+  if (rows.length !== 2 || first?.newLine !== 1 || second?.newLine !== 2) {
+    return undefined;
+  }
+  const imported = DIRECT_IMPORT.exec(first.content);
+  const use = DIRECT_USE.exec(second.content);
+  if (
+    imported?.[1] !== changed.name ||
+    use?.[2] !== changed.name ||
+    !use[1] ||
+    use[1] === changed.name ||
+    EXCLUDED.test(use[1])
+  ) {
+    return undefined;
+  }
+  const directory = file.slice(0, file.lastIndexOf("/") + 1);
+  if (directory + imported[2] !== changed.source) {
+    return undefined;
+  }
+  return {
+    ...changed,
+    file,
+    importLine: first.newLine,
+    line: second.newLine,
+    binding: use[1],
+  };
+}
+
+export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
+  if (!input.sameBase || input.fullDiff.length > MAX_FULL_DIFF) {
+    return [];
+  }
+  const changes = splitDiffByFile(input.filteredDiff);
+  const [only] = changes;
+  if (
+    changes.length !== 1 ||
+    !only ||
+    input.filteredDiff !== input.unfilteredDiff
+  ) {
+    return [];
+  }
+  const changed = readExport(only);
+  if (!changed) {
+    return [];
+  }
+  const callers: RevisionCaller[] = [];
+  const files = splitDiffByFile(input.fullDiff);
+  const candidates = files.filter(
+    (item) => item.file !== changed.source && item.patch.includes(changed.name),
+  );
+  for (const file of candidates.slice(0, MAX_CALLERS)) {
+    const caller = readCaller(file, changed);
+    if (
+      !caller ||
+      files.filter((item) => item.file === file.file).length !== 1
+    ) {
+      continue;
+    }
+    const size = new TextEncoder().encode(
+      JSON.stringify([...callers, caller]),
+    ).length;
+    if (size <= MAX_CALLER_BYTES) {
+      callers.push(caller);
+    }
+  }
+  return callers;
+}

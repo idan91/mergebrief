@@ -1376,6 +1376,13 @@ const ComparisonRowSchema = z.strictObject({
 const RevisionEffectSchema = z
   .strictObject({
     text: z.string().trim().min(1).max(MAX_EFFECT_TEXT).optional(),
+    related: z
+      .strictObject({
+        file: z.string().regex(/^(?:[\w-]+\/)*[\w-]+\.js$/),
+        importLine: z.number().int().positive(),
+        line: z.number().int().positive(),
+      })
+      .optional(),
     support: z.array(RevisionSupportSchema).min(1).max(MAX_EFFECT_SUPPORT),
     rows: z
       .array(ComparisonRowSchema)

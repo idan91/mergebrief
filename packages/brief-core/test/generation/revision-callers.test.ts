@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { findRevisionCallers } from "../../src/generation/revision-callers";
+
+const SPAN = `diff --git a/src/timer.js b/src/timer.js
+--- a/src/timer.js
++++ b/src/timer.js
+@@ -1 +1 @@
+-export const PERIOD = 10;
++export const PERIOD = 30;`;
+const CALLER = `diff --git a/src/page.js b/src/page.js
+new file mode 100644
+--- /dev/null
++++ b/src/page.js
+@@ -0,0 +1,2 @@
++import { PERIOD } from "./timer.js";
++export const pageDelay = PERIOD;`;
+const INPUT = {
+  filteredDiff: SPAN,
+  unfilteredDiff: SPAN,
+  fullDiff: CALLER,
+  sameBase: true,
+};
+describe("unchanged direct consumers", () => {
+  it("binds a direct use of the changed export at both heads", () => {
+    expect(findRevisionCallers(INPUT)).toMatchObject([
+      {
+        file: "src/page.js",
+        importLine: 1,
+        line: 2,
+        source: "src/timer.js",
+        name: "PERIOD",
+      },
+    ]);
+  });
+  it.each([
+    { sameBase: false },
+    { unfilteredDiff: SPAN + "\n" + CALLER },
+    { fullDiff: CALLER.replace("./timer", "./other") },
+    { fullDiff: CALLER.replace("pageDelay = PERIOD", "pageDelay = 10") },
+    {
+      fullDiff: CALLER.replace(
+        "pageDelay = PERIOD",
+        "pageDelay = PERIOD || 10",
+      ),
+    },
+    {
+      fullDiff: CALLER.replace(
+        "import { PERIOD }",
+        "import { PERIOD as OTHER }",
+      ),
+    },
+    { fullDiff: CALLER.replace("new file mode 100644", "") },
+    { fullDiff: CALLER.replace("+1,2", "+1,3") },
+    { fullDiff: CALLER + "\n+const PERIOD = 5;" },
+    { filteredDiff: SPAN.replace("PERIOD = 30", "OTHER = 30") },
+    { fullDiff: CALLER.replaceAll("page.js", "../page.js") },
+    { fullDiff: CALLER.replaceAll("page.js", "page.test.js") },
+  ])("abstains when binding or visibility is uncertain %#", (overrides) => {
+    expect(findRevisionCallers({ ...INPUT, ...overrides })).toEqual([]);
+  });
+  it("bounds known candidates", () => {
+    const fullDiff = ["one", "two", "three"]
+      .map((name) => CALLER.replaceAll("page.js", name + ".js"))
+      .join("\n");
+    expect(findRevisionCallers({ ...INPUT, fullDiff })).toHaveLength(2);
+  });
+});
