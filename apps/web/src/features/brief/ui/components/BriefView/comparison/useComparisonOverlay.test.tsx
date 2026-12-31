@@ -433,7 +433,14 @@ it.each([false, true])(
         "previous-brief",
       );
       await waitFor(() => expect(result.current.narrative).not.toBeNull());
-      renderHook(() => useRevisionTiming(result.current, "off"));
+      renderHook(() =>
+        useRevisionTiming(result.current, "current", "current-result"),
+      );
+      expect(mark).toHaveBeenCalledWith("comparison.answer", {
+        detail: expect.objectContaining({
+          permittedResultId: "current-result",
+        }),
+      });
       expect(mark).toHaveBeenCalledWith("comparison.ready", {
         detail: expect.objectContaining({ prose: partial }),
       });

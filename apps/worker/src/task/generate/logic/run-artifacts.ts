@@ -196,12 +196,11 @@ export async function writeFollowOnArtifacts(
     brief.briefRef,
     checkpointShas.length,
   );
-  const highlightResult =
-    context.prevBrief || checkpointShas.length
-      ? await readHighlightResult(context, brief.briefRef)
-      : undefined;
+  const readHighlight = context.deps.revisionHighlights
+    ? () => readHighlightResult(context, brief.briefRef)
+    : undefined;
   const spend = {
-    highlightResult,
+    readHighlight,
     generator,
     chargeSpend,
     measure: measures.narrative,
@@ -217,7 +216,7 @@ export async function writeFollowOnArtifacts(
     async (span) => {
       const written = await generateCheckpointDeltas(payload, {
         measure: measures.delta,
-        highlightResult,
+        readHighlight,
         defaultRatio: settings.defaultRatio,
         hugeSpanRatio: settings.hugeSpanRatio,
         store: context.store,
@@ -300,7 +299,7 @@ async function writeRevisionSpan(
   brief: ProducedBrief,
   spend: Pick<
     RevisionArtifactInputs,
-    "generator" | "chargeSpend" | "highlightResult"
+    "generator" | "chargeSpend" | "readHighlight"
   > & {
     measure: RecordComparison;
   },
@@ -329,7 +328,7 @@ async function writeRevisionSpan(
   const refs = readSpanBaseRefs(prevBrief, context.prInfo.baseSha);
   const marksDuty = await writeRevisionArtifacts(payload, {
     measure: spend.measure,
-    highlightResult: spend.highlightResult,
+    readHighlight: spend.readHighlight,
     defaultRatio: settings.defaultRatio,
     revisionNarrative: settings.revisionNarrative,
     hugeSpanRatio: settings.hugeSpanRatio,

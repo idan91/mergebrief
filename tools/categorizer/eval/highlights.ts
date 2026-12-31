@@ -53,6 +53,21 @@ function sameAnswer(sent: HighlightSnapshot, viewed: HighlightSnapshot) {
   );
 }
 
+function matchesQuote(
+  expected: HighlightAlternative,
+  actual: HighlightProposal,
+) {
+  if (expected.quote === actual.quote) {
+    return true;
+  }
+  const inline = expected.scope === "inline" && actual.scope === "inline";
+  return (
+    inline &&
+    (expected.quote === actual.quote + "." ||
+      actual.quote === expected.quote + ".")
+  );
+}
+
 function matchesTarget(
   expected: HighlightAlternative,
   actual: HighlightProposal,
@@ -62,7 +77,7 @@ function matchesTarget(
     expected.scope === actual.scope &&
     expected.point === actual.point &&
     expected.field === actual.field &&
-    expected.quote === actual.quote
+    matchesQuote(expected, actual)
   );
 }
 

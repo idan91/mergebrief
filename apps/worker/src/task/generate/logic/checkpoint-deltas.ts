@@ -197,13 +197,6 @@ async function writeSpanDeltaRecord(
     incrementalDiff: filteredDiff,
     revisionContext: {
       fullDiff: fetched.span.currentPrDiff ?? "",
-      highlightSource: inputs.highlightResult
-        ? {
-            result: inputs.highlightResult,
-            previousBase: fetched.refs.prevBase,
-          }
-        : undefined,
-      fullDiff: inputs.fullDiff ?? "",
       sameBase: fetched.refs.prevBase === fetched.refs.newBase,
       unpairableFiles: [
         ...(fetched.span.evidenceExclusions ?? fetched.span.unpairableFiles),
@@ -342,12 +335,18 @@ async function writeSpanDelta(
 
   await checkComparison(inputs, () => inputs.watch.assertCurrent());
   await checkComparison(inputs, () => inputs.chargeSpend());
-  await inputs.watch.assertCurrent();
-  await inputs.chargeSpend();
-  if (deltaInput.revisionContext && inputs.watch.getObserved()) {
-    deltaInput.revisionContext.highlightSource = undefined;
+  const answer = await inputs.readHighlight?.();
+  if (answer && deltaInput.revisionContext && !inputs.watch.getObserved()) {
+    deltaInput.revisionContext.highlightSource = {
+      result: answer,
+      previousBase: refs.prevBase,
+    };
   }
-  inputs.measure?.("dispatch");
+  inputs.measure?.(
+    "dispatch",
+    undefined,
+    deltaInput.revisionContext?.highlightSource?.result.id,
+  );
   try {
     const delta = await runDeltaCall(deltaInput, inputs);
     if (delta === undefined) {

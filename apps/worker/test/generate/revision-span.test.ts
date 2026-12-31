@@ -259,7 +259,7 @@ describe("generate task, the revision span on the PR's own diffs", () => {
     expect(generator.calls).toContain("delta");
   });
 
-  it.each(["off", "ready", "changed", "discussion", "moved"])(
+  it.each(["off", "ready", "changed", "discussion", "moved", "disabled later"])(
     "checks saved answer eligibility for %s",
     async (state) => {
       const github = makeGitHub(HEAD_1);
@@ -268,9 +268,11 @@ describe("generate task, the revision span on the PR's own diffs", () => {
       const second = await pushSecondHead(github);
       const generator = stubMultiCallGenerator();
       const title = "Clients can retry.";
+      const { logger, readLines } = captureLogger();
       await makeTask({
         github,
         generator,
+        log: logger,
         revisionHighlights: state !== "off",
         fullRegeneration:
           state === "moved"
@@ -279,7 +281,10 @@ describe("generate task, the revision span on the PR's own diffs", () => {
         forceMultiCall: state === "moved",
         explainer: {
           async isOwed() {
-            return true;
+            return (
+              state !== "disabled later" ||
+              !generator.calls.includes("revision narrative")
+            );
           },
           async queue() {
             throw new Error("Unexpected explanation job");
@@ -352,8 +357,21 @@ describe("generate task, the revision span on the PR's own diffs", () => {
       );
       expect(calls).toHaveLength(2);
       for (const call of calls) {
-        expect(call.user.includes(title)).toBe(state === "ready");
+        const allowed =
+          state === "ready" ||
+          (state === "disabled later" && call.label === "revision narrative");
+        expect(call.user.includes(title)).toBe(allowed);
         expect(call.user).not.toContain("packetDigest");
+      }
+      if (state === "ready") {
+        const events = readLines().filter(
+          (line) => line["stage"] === "dispatch",
+        );
+        expect(events).toHaveLength(2);
+        expect(events[0]?.["permittedResultId"]).toEqual(expect.any(String));
+        expect(events[1]?.["permittedResultId"]).toBe(
+          events[0]?.["permittedResultId"],
+        );
       }
     },
   );

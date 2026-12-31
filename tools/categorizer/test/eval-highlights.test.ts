@@ -55,6 +55,19 @@ const run = {
   proposals: [proposal],
 };
 
+it("accepts an optional final period on located inline text", () => {
+  const shortened = { ...proposal, quote: proposal.quote.slice(0, -1) };
+  const score = scoreHighlights({
+    ...run,
+    proposals: [shortened],
+    artifact: {
+      effects: verified,
+      highlights: fitHighlights(snapshot, verified, [shortened]),
+    },
+  });
+  expect(score).toMatchObject({ located: 1, delivered: 1 });
+});
+
 it("locates a single changed prediction in the displayed string", () => {
   const text = "📋 " + pid.quote + "!  Unchanged.";
   const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };

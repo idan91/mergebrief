@@ -220,10 +220,6 @@ async function writeSpanNarrative(
     incrementalDiff: revDiff,
     revisionContext: {
       fullDiff: span.currentPrDiff ?? "",
-      highlightSource: record.highlightResult
-        ? { result: record.highlightResult, previousBase: record.refs.prevBase }
-        : undefined,
-      fullDiff: record.fullDiff ?? "",
       sameBase: record.refs.prevBase === record.refs.newBase,
       unpairableFiles: [
         ...(span.evidenceExclusions ?? span.unpairableFiles),
@@ -281,11 +277,18 @@ async function writeSpanNarrative(
   }
 
   await checkComparison(record, () => record.chargeSpend());
-  await record.chargeSpend();
-  if (narrativeInput.revisionContext && record.watch.getObserved()) {
-    narrativeInput.revisionContext.highlightSource = undefined;
+  const answer = await record.readHighlight?.();
+  if (answer && narrativeInput.revisionContext && !record.watch.getObserved()) {
+    narrativeInput.revisionContext.highlightSource = {
+      result: answer,
+      previousBase: record.refs.prevBase,
+    };
   }
-  record.measure?.("dispatch");
+  record.measure?.(
+    "dispatch",
+    undefined,
+    narrativeInput.revisionContext?.highlightSource?.result.id,
+  );
   return writeGeneratedNarrative(payload, record, narrativeInput);
 }
 

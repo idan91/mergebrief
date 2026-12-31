@@ -293,7 +293,9 @@ export type RevisionSpanReader = (
 ) => Promise<PrSpanResult>;
 
 export interface RevisionArtifactInputs {
-  readonly highlightResult?: HighlightResult | undefined;
+  readonly readHighlight?:
+    | (() => Promise<HighlightResult | undefined>)
+    | undefined;
   readonly store: ArtifactStore;
   /** The revision-narrative gate main.ts read; absent means enabled. */
   readonly revisionNarrative?: RevisionNarrativeConfig | undefined;
@@ -327,7 +329,9 @@ export interface RevisionArtifactInputs {
 }
 
 export interface CheckpointDeltasInputs {
-  readonly highlightResult?: HighlightResult | undefined;
+  readonly readHighlight?:
+    | (() => Promise<HighlightResult | undefined>)
+    | undefined;
   readonly store: ArtifactStore;
   /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;
