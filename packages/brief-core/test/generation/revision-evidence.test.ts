@@ -228,6 +228,24 @@ describe("revision evidence", () => {
     expect(result.effects).toBeUndefined();
     expect(result.lead).not.toBe(INPUT.lead);
   });
+  it("reads a cited patch once per fit even with two sides and a row", () => {
+    let reads = 0;
+    const file = {
+      file: CHUNK.file,
+      get patch() {
+        reads += 1;
+        return PATCH;
+      },
+    };
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: [file],
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.effects?.[0]?.rows).toEqual([ROW]);
+    expect(reads).toBe(1);
+  });
+
   it("binds both sides of a rename and removes source text", () => {
     const result = fitRevisionEffects({
       ...INPUT,

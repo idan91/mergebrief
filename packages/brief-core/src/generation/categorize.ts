@@ -973,6 +973,7 @@ export async function categorizeDelta(
     callers: writing.callers,
     unpairableFiles: input.revisionContext?.unpairableFiles,
     endpoints:
+      proposals.length > 0 &&
       input.revisionContext &&
       input.revisionContext.unfilteredDiff !== input.incrementalDiff
         ? splitDiffByFile(input.revisionContext.unfilteredDiff)
@@ -1264,6 +1265,7 @@ export async function categorizeRevisionNarrative(
     callers: writing.callers,
     unpairableFiles: input.revisionContext?.unpairableFiles,
     endpoints:
+      proposals.length > 0 &&
       input.revisionContext &&
       input.revisionContext.unfilteredDiff !== input.incrementalDiff
         ? splitDiffByFile(input.revisionContext.unfilteredDiff)

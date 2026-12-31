@@ -49,6 +49,47 @@ interface RevisionEvidence {
   proposals: readonly unknown[];
 }
 
+function parseRevisionPatch({ patch }: FileDiff) {
+  const safe = sanitizeUntrustedDiff(patch);
+  const rows = parsePatchRows(safe);
+  const altered = safe !== patch;
+  return {
+    paths: parsePatchPaths(patch),
+    rows,
+    original: altered ? parsePatchRows(patch) : rows,
+    source: altered ? patch.split("\n") : undefined,
+  };
+}
+
+type RevisionPatch = ReturnType<typeof parseRevisionPatch>;
+
+function indexRevisionPatches(files: readonly FileDiff[]) {
+  const grouped = Map.groupBy(files, (file) => file.file);
+  const parsed = new Map<string, RevisionPatch>();
+  return (path: string) => {
+    const matches = grouped.get(path);
+    const file = matches?.[0];
+    if (!file || matches.length !== 1) {
+      return undefined;
+    }
+    let entry = parsed.get(path);
+    if (!entry) {
+      entry = parseRevisionPatch(file);
+      parsed.set(path, entry);
+    }
+    return entry;
+  };
+}
+
+type RevisionPatches = ReturnType<typeof indexRevisionPatches>;
+interface IndexedRevisionEvidence extends Omit<
+  RevisionEvidence,
+  "files" | "endpoints"
+> {
+  files: RevisionPatches;
+  endpoints: RevisionPatches | undefined;
+}
+
 interface FittedRevision {
   lead: string;
   effects?: RevisionEffect[];
@@ -72,7 +113,7 @@ function findOwner(
 }
 
 function resolveReference(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   ref: RevisionReference,
 ): RevisionReference | undefined {
   const original = findOwner(input.original, ref);
@@ -112,22 +153,15 @@ function resolveReference(
 }
 
 function resolvePatchReference(
-  patches: readonly FileDiff[],
+  patches: RevisionPatches,
   path: string,
   ref: RevisionReference,
 ) {
-  const files = patches.filter((file) => file.file === path);
-  const [file] = files;
-  if (!file || files.length !== 1) {
+  const file = patches(path);
+  if (!file || file.paths?.post !== path) {
     return undefined;
   }
-  const paths = parsePatchPaths(file.patch);
-  if (paths?.post !== path) {
-    return undefined;
-  }
-
-  const patch = sanitizeUntrustedDiff(file.patch);
-  const rows = parsePatchRows(patch);
+  const { paths, rows } = file;
   const changed = ref.side === "old" ? isRemovedRow : isAddedRow;
   const side = ref.side === "old" ? "oldLine" : "newLine";
   const cited = rows.filter((row) => row[side] === ref.line && changed(row));
@@ -154,8 +188,8 @@ function resolvePatchReference(
   if (!eligible) {
     return undefined;
   }
-  if (patch !== file.patch) {
-    const source = file.patch.split("\n")[match.patchLine];
+  if (file.source) {
+    const source = file.source[match.patchLine];
     if (source?.slice(1) !== match.content) {
       return undefined;
     }
@@ -201,16 +235,16 @@ function readValueContext(
 }
 
 function isSingleReplacement(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   before: RevisionReference,
   after: RevisionReference,
 ): boolean {
   const owner = findOwner(input.original, before);
-  const file = input.files.find((item) => item.file === owner?.file);
+  const file = owner && input.files(owner.file);
   if (!file) {
     return false;
   }
-  const rows = parsePatchRows(file.patch);
+  const rows = file.original;
   const index = rows.findIndex(
     (row) => isRemovedRow(row) && row.oldLine === before.line,
   );
@@ -237,8 +271,11 @@ function isSingleReplacement(
 }
 
 // A missing prefix can hide a block comment, template or continued string.
-function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
-  const paths = parsePatchPaths(file.patch);
+function hasAssignmentContext(
+  file: RevisionPatch,
+  ref: RevisionReference,
+): boolean {
+  const paths = file.paths;
   const path = ref.side === "old" ? paths?.pre : paths?.post;
   const source =
     path && /\.[cm]?[jt]s$/.test(path) && !/\.d\.[cm]?ts$/.test(path);
@@ -246,7 +283,7 @@ function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
     return false;
   }
   let expected = 1;
-  for (const row of parsePatchRows(file.patch)) {
+  for (const row of file.original) {
     const line = ref.side === "old" ? row.oldLine : row.newLine;
     if (line === undefined) {
       continue;
@@ -267,7 +304,7 @@ function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
 }
 
 function fitComparisonRows(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   proposal: RevisionProposal,
   pairedLines: Set<string>,
 ): RevisionEffect["rows"] {
@@ -306,7 +343,7 @@ function fitComparisonRows(
       ? [input.files, input.endpoints]
       : [input.files];
     const complete = sources.every((files) => {
-      const file = files.find((item) => item.file === owner?.file);
+      const file = owner && files(owner.file);
       const matched =
         file &&
         hasAssignmentContext(file, before) &&
@@ -321,7 +358,7 @@ function fitComparisonRows(
 }
 
 function matchesCaller(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   caller: RevisionCaller,
   refs: RevisionReference[],
 ): boolean {
@@ -338,7 +375,7 @@ function matchesCaller(
 }
 
 function fitEffect(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   raw: unknown,
   first: boolean,
   pairedLines: Set<string>,
@@ -399,13 +436,18 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
   if (input.proposals.length === 0) {
     return { lead: input.lead };
   }
+  const indexed = {
+    ...input,
+    files: indexRevisionPatches(input.files),
+    endpoints: input.endpoints && indexRevisionPatches(input.endpoints),
+  };
   const effects: RevisionEffect[] = [];
   const pairedLines = new Set<string>();
   let lead = input.lead;
   for (const [index, raw] of input.proposals
     .slice(0, MAX_REVISION_EFFECTS)
     .entries()) {
-    const effect = fitEffect(input, raw, index === 0, pairedLines);
+    const effect = fitEffect(indexed, raw, index === 0, pairedLines);
     if (!effect) {
       continue;
     }
