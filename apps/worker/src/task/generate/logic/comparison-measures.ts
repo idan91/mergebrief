@@ -51,7 +51,7 @@ export type RecordComparison = (
 ) => void;
 
 interface ComparisonWatch {
-  watch: SupersessionWatch;
+  watch: Pick<SupersessionWatch, "signal" | "getObserved">;
   measure?: RecordComparison | undefined;
 }
 
@@ -59,20 +59,25 @@ export function recordComparisonStop(
   { watch, measure }: ComparisonWatch,
   error: unknown,
 ) {
-  if (
+  const { signal } = watch;
+  const lost =
     error instanceof ClaimLostSignal ||
-    watch.signal.reason instanceof ClaimLostSignal
-  ) {
-    measure?.("claim-lost");
-  } else if (
+    signal.reason instanceof ClaimLostSignal;
+  const superseded =
     error instanceof SupersededSignal ||
-    (watch.signal.aborted && watch.getObserved())
-  ) {
+    signal.reason instanceof SupersededSignal ||
+    (signal.aborted && watch.getObserved());
+  if (lost) {
+    measure?.("claim-lost");
+  } else if (superseded) {
     measure?.("superseded");
-  } else if (error instanceof SpendCappedSignal) {
+  } else if (
+    error instanceof SpendCappedSignal ||
+    signal.reason instanceof SpendCappedSignal
+  ) {
     measure?.("capped");
   } else {
-    measure?.("cancelled");
+    measure?.(signal.aborted ? "cancelled" : "failed");
   }
 }
 
