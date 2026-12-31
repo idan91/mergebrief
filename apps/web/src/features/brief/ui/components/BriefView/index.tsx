@@ -595,6 +595,10 @@ function BriefViewContent(props: BriefViewProps) {
                           ])}
                           compare={overlay.activeCompare}
                           source={overlay}
+                          review={{
+                            chunks: session.readingOrderedChunks,
+                            open: openPassage,
+                          }}
                           query={overlay.activeRawSpanDiff}
                           collapsed
                         />

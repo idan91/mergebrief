@@ -63,6 +63,19 @@
     }
   }
 
+  .stacked {
+    margin: 0;
+
+    dt {
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+    }
+
+    dd {
+      margin: 0 0 var(--space-3);
+    }
+  }
+
   .values {
     width: 100%;
     max-width: 68ch;

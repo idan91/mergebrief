@@ -21,6 +21,7 @@ import {
 import type { ComparisonQuery } from "../../../model/comparison/comparison-query";
 import type { Brief, BriefChunk, ComparisonMarks } from "../../../model/types";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
+import { RevisionExplanation } from "./RevisionExplanation";
 import { ChangesOnlyView } from "./ChangesOnlyView";
 import { ComparisonCallout } from "./DiffTable/ComparisonCallout";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
@@ -834,6 +835,93 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
   expect(screen.getByText("The Inbox keeps its timer.")).toBeTruthy();
 });
 
+const localDelta: Brief = {
+  ...delta,
+  effects: [
+    {
+      support: [{ chunkId: "dchunk-a", side: "new", line: 11 }],
+      rows: [
+        { condition: "Brief pages", before: "10 seconds", after: "30 seconds" },
+      ],
+    },
+  ],
+};
+
+it("opens matching Full brief code from local Delta evidence", () => {
+  const jump = vi.fn();
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={localDelta}
+        jumpToChunk={jump}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  const open = screen.getByRole("button", { name: "Show in Full brief" });
+  fireEvent.click(open);
+  expect(document.activeElement).toBe(open);
+  expect(jump).toHaveBeenCalledWith(chunkA.id);
+});
+
+it("keeps the Full brief disclosure open for review return", () => {
+  const open = vi.fn();
+  render(
+    withClient(
+      <RevisionExplanation
+        collapsed
+        compare="last-review"
+        source={{ narrative: null, skipReason: null, delta: localDelta }}
+        review={{ chunks: [chunkA], open }}
+      />,
+    ),
+  );
+  const summary = document.querySelector("summary");
+  if (!summary) {
+    throw new Error("Missing disclosure");
+  }
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Show in Full brief" }));
+  expect(open).toHaveBeenCalledWith(
+    { chunkId: chunkA.id, side: "new", startLine: 11, endLine: 11 },
+    expect.any(String),
+  );
+  expect(summary.closest("details")?.open).toBe(true);
+});
+
+it("stacks labelled values on a phone", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  try {
+    render(
+      withClient(
+        <RevisionExplanation
+          compare="last-review"
+          source={{ narrative: null, skipReason: null, delta: localDelta }}
+        />,
+      ),
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("Before").nextElementSibling?.textContent).toBe(
+      "10 seconds",
+    );
+    expect(screen.getByText("After").nextElementSibling?.textContent).toBe(
+      "30 seconds",
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("reads removed evidence from the selected span only when opened", async () => {
   const query = rawDiffQuery("prev1234");
   const fetch = vi.fn(async () =>
@@ -902,6 +990,46 @@ it("opens available span rows immediately when the summary is missing", async ()
   ).toBe("true");
   expect(await screen.findByText("validate(a);")).toBeTruthy();
 });
+
+it.each(["scroll", "find", "unrelated"])(
+  "ignores %s outside visible raw code",
+  async (action) => {
+    function changes(value: RevisionNarrative | null) {
+      return withClient(
+        <div data-testid="pane">
+          <div data-testid="other" />
+          <ChangesOnlyView
+            compare="previous-brief"
+            brief={fullBrief}
+            model={buildBriefViewModel(fullBrief)}
+            narrative={value}
+            skipReason={null}
+            delta={null}
+            rawSpanDiff={rawDiffQuery("prev1234")}
+          />
+        </div>,
+      );
+    }
+    const { rerender } = render(changes(null));
+    await screen.findByText("validate(a);");
+    const pane = screen.getByTestId("pane");
+    pane.hidden = action !== "unrelated";
+    if (action === "find") {
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    } else {
+      fireEvent.scroll(
+        action === "scroll" ? window : screen.getByTestId("other"),
+      );
+    }
+    pane.hidden = false;
+    rerender(changes(narrative));
+    expect(
+      screen
+        .getByRole("button", { name: "Raw diff" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+  },
+);
 
 it.each(["pointer", "find", "wheel", "page"])(
   "keeps the same raw table after %s when prose arrives",

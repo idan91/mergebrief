@@ -1,3 +1,5 @@
+import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import type { EvidenceReview } from "./SupportingCode/utils";
 import { SupportingCode } from "./SupportingCode";
 import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
 import { useTranslation } from "react-i18next";
@@ -11,6 +13,7 @@ import { DeltaContext } from "../DeltaContext";
 import styles from "./RevisionExplanation.module.scss";
 
 export interface RevisionExplanationProps {
+  review?: EvidenceReview | undefined;
   compare: CompareParam;
   source: RevisionSource;
   collapsed?: boolean;
@@ -19,11 +22,13 @@ export interface RevisionExplanationProps {
 
 export function RevisionExplanation({
   compare,
+  review,
   source,
   collapsed,
   query,
 }: RevisionExplanationProps) {
   const { t } = useTranslation();
+  const mobile = useMobileViewport();
   const view = projectRevision(compare, source);
   if (!view) {
     return null;
@@ -60,7 +65,19 @@ export function RevisionExplanation({
       {view.effects.map((effect, index) => (
         <div key={index} className={styles["effect"]}>
           {effect.text ? <p>{effect.text}</p> : null}
-          {effect.rows?.length ? (
+          {mobile
+            ? effect.rows?.map((row, position) => (
+                <dl key={position} className={styles["stacked"]}>
+                  <dt>{t("brief.changes.condition")}</dt>
+                  <dd>{row.condition}</dd>
+                  <dt>{t("brief.changes.before")}</dt>
+                  <dd>{row.before}</dd>
+                  <dt>{t("brief.changes.after")}</dt>
+                  <dd>{row.after}</dd>
+                </dl>
+              ))
+            : null}
+          {!mobile && effect.rows?.length ? (
             <table className={styles["values"]}>
               <thead>
                 <tr>
@@ -80,9 +97,12 @@ export function RevisionExplanation({
               </tbody>
             </table>
           ) : null}
-          {query ? (
-            <SupportingCode query={query} view={view} effect={effect} />
-          ) : null}
+          <SupportingCode
+            review={review}
+            query={query}
+            view={view}
+            effect={effect}
+          />
         </div>
       ))}
       {view.delta ? <DeltaContext brief={view.delta} /> : null}

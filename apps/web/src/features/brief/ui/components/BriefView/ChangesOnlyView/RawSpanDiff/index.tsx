@@ -100,8 +100,20 @@ function useRawSpanDiff(
     if (!automatic) {
       return;
     }
-    const keep = () => setShowRaw(true);
-    window.addEventListener("scroll", keep, { capture: true, once: true });
+    function keep(event: Event) {
+      const files = filesRef.current;
+      if (!files || files.closest("[hidden], [inert]")) {
+        return;
+      }
+      const { target } = event;
+      const inPane =
+        target instanceof Node &&
+        (target.contains(files) || files.contains(target));
+      if (target === event.currentTarget || inPane) {
+        setShowRaw(true);
+      }
+    }
+    window.addEventListener("scroll", keep, true);
     return () => window.removeEventListener("scroll", keep, true);
   }, [automatic]);
   const { t } = useTranslation();
@@ -165,6 +177,10 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
   // Find needs every table, and the reader still has to type the words, so
   // they mount in slices the page can interrupt.
   const mountEveryTable = () => {
+    const files = state.filesRef.current;
+    if (!files || files.closest("[hidden], [inert]")) {
+      return;
+    }
     state.keepRaw();
     startTransition(() => setSearching(true));
   };

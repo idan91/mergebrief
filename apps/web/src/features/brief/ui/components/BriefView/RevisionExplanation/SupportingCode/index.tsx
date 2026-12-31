@@ -8,26 +8,34 @@ import { useFileRows } from "../../../../../model/file-rows/useFileRows";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
 import { markComparison } from "../../comparison/useRevisionTiming";
-import { readEvidence } from "./utils";
+import { disabledComparisonQuery } from "../../utils";
+import { findReviewTarget, type EvidenceReview, readEvidence } from "./utils";
 import styles from "./SupportingCode.module.scss";
 
 export interface SupportingCodeProps {
-  query: ComparisonQuery<string>;
+  review?: EvidenceReview | undefined;
+  query: ComparisonQuery<string> | undefined;
   view: RevisionPresentation;
   effect: RevisionEffect;
 }
 
-export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
+export function SupportingCode({
+  query,
+  view,
+  effect,
+  review,
+}: SupportingCodeProps) {
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const full = useFileRows();
-  const enabled = query.enabled !== false;
-  const span = useQuery({ ...query, enabled: open && enabled });
+  const enabled = Boolean(query && query.enabled !== false);
+  const descriptor = query ?? disabledComparisonQuery<string>("support");
+  const span = useQuery({ ...descriptor, enabled: open && enabled });
   const rows =
-    open && enabled && span.data
-      ? readEvidence(view, effect, span.data, full)
+    open && (!query || (enabled && span.data))
+      ? readEvidence(view, effect, query ? span.data : undefined, full)
       : [];
   const expected = effect.support.length + (effect.related ? 2 : 0);
   const awaitingCaller =
@@ -89,17 +97,36 @@ export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
               : t("brief.changes.missingCode")}
           </p>
         ) : null}
-        {rows.map((row, index) => (
-          <div key={index} className={styles["line"]}>
-            <span>{labels[row.side]}</span>
-            <code>
-              {formatDisplayPath(row.file)}:{row.line}
-            </code>
-            <pre>
-              <code>{row.content}</code>
-            </pre>
-          </div>
-        ))}
+        {rows.map((row, index) => {
+          const target = review && findReviewTarget(row, review.chunks, full);
+          return (
+            <div key={index} className={styles["line"]}>
+              <span>{labels[row.side]}</span>
+              <code>
+                {formatDisplayPath(row.file)}:{row.line}
+              </code>
+              <pre>
+                <code>{row.content}</code>
+              </pre>
+              {target && review ? (
+                <Button
+                  size={ButtonSizes.SM}
+                  variant={ButtonVariants.GHOST}
+                  onKeyDown={handleEscape}
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    review.open(
+                      target,
+                      view.lead || t("brief.changes.supportingCode"),
+                    );
+                  }}
+                >
+                  {t("brief.changes.showInFull")}
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
         {open ? (
           <Button
             variant={ButtonVariants.GHOST}

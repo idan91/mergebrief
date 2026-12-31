@@ -3,6 +3,9 @@ import {
   splitUnifiedDiffByFile,
   parsePatchPaths,
 } from "brief-core/chunk-layout";
+import type { BriefChunk } from "../../../../../model/types";
+import type { LineLinkTarget } from "@web/features/review/utils";
+import { DiffSides } from "types/comments";
 import { DiffLineKinds } from "types";
 import type { RevisionEffect } from "brief-core/types";
 import type { FileRowsCache } from "../../../../../model/file-rows/cache";
@@ -18,10 +21,10 @@ export interface EvidenceLine {
 export function readEvidence(
   view: RevisionPresentation,
   effect: RevisionEffect,
-  diff: string,
+  diff: string | undefined,
   full: FileRowsCache | undefined,
 ): EvidenceLine[] {
-  const patches = splitUnifiedDiffByFile(diff);
+  const patches = diff === undefined ? undefined : splitUnifiedDiffByFile(diff);
   const chunks = view.narrative?.chunks ?? view.delta?.chunks ?? [];
   const result: EvidenceLine[] = [];
   for (const ref of effect.support) {
@@ -37,20 +40,29 @@ export function readEvidence(
     ) {
       continue;
     }
-    const patch = patches.get(chunk.file);
-    if (!patch) {
+    const patch = patches?.get(chunk.file);
+    let source;
+    if (patch) {
+      source = parseUnifiedDiffPatch(patch);
+    } else if (!patches) {
+      source = view.delta?.chunks.find(
+        (entry) => entry.id === ref.chunkId,
+      )?.diff;
+    }
+    if (!source) {
       continue;
     }
-    const rows = parseUnifiedDiffPatch(patch).filter((row) =>
+    const rows = source.filter((row) =>
       removed
         ? row.kind === DiffLineKinds.DEL && row.oldLine === ref.line
         : row.kind === DiffLineKinds.ADD && row.newLine === ref.line,
     );
     const [row] = rows;
     if (row && rows.length === 1) {
-      const file = removed
-        ? (parsePatchPaths(patch)?.pre ?? chunk.file)
-        : chunk.file;
+      const file =
+        removed && patch
+          ? (parsePatchPaths(patch)?.pre ?? chunk.file)
+          : chunk.file;
       result.push({
         file,
         line: ref.line,
@@ -75,4 +87,43 @@ export function readEvidence(
     }
   }
   return result;
+}
+
+export interface EvidenceReview {
+  chunks: readonly BriefChunk[];
+  open: (target: LineLinkTarget, title: string) => void;
+}
+
+export function findReviewTarget(
+  row: EvidenceLine,
+  chunks: readonly BriefChunk[],
+  full: FileRowsCache | undefined,
+): LineLinkTarget | undefined {
+  if (row.side !== "new") {
+    return undefined;
+  }
+  const owners = chunks.filter(
+    (chunk) =>
+      chunk.file === row.file &&
+      chunk.addedRanges.some(
+        ({ start, end }) => start <= row.line && row.line <= end,
+      ),
+  );
+  const [owner] = owners;
+  if (!owner || owners.length !== 1) {
+    return undefined;
+  }
+  const rows = full?.getFileRows(row.file) ?? owner.diff;
+  const matches = rows?.filter(
+    (entry) => entry.kind === DiffLineKinds.ADD && entry.newLine === row.line,
+  );
+  if (matches?.length !== 1 || matches[0]?.content !== row.content) {
+    return undefined;
+  }
+  return {
+    chunkId: owner.id,
+    side: DiffSides.NEW,
+    startLine: row.line,
+    endLine: row.line,
+  };
 }

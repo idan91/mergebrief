@@ -148,6 +148,14 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
       <RevisionExplanation
         compare={props.compare}
         source={props}
+        review={
+          props.jumpToChunk
+            ? {
+                chunks: props.brief.chunks,
+                open: (target) => jumpToChunk(target.chunkId),
+              }
+            : undefined
+        }
         query={props.rawSpanDiff}
       />
       {groups}
