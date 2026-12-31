@@ -2,6 +2,7 @@ import type { StoredBrief } from "brief-core/artifact";
 import type {
   Chunk,
   LineRange,
+  RevisionEffect,
   UnattributedFile as StoredUnattributedFile,
 } from "brief-core/types";
 import type { LocalBriefKind, PrStackMemberState } from "contract";
@@ -153,6 +154,7 @@ export interface Brief extends Omit<
   commentsAddressed?: string;
   reviewComments?: AddressedReviewComment[];
   wholePrImpact?: string;
+  effects?: RevisionEffect[] | undefined;
   /** A Delta Brief's flagged files that no delta chunk covers. */
   packageSourceFiles?: string[] | undefined;
 }
