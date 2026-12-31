@@ -308,7 +308,14 @@ it("adds only the permitted current fields to the same revision request", async 
   expect(provider.requests[0]?.user).toContain(pid.quote);
   expect(provider.requests[0]?.user).not.toContain("briefDigest");
   expect(output).not.toHaveProperty("highlights");
-  expect(captures).toEqual([{ proposals: [proposal], effectCount: 0 }]);
+  expect(captures).toEqual([
+    {
+      proposals: [proposal],
+      effectCount: 0,
+      lead: "Health adds the process ID.",
+      effects: [],
+    },
+  ]);
 });
 
 it("never sends a snapshot on a different comparison or without access", async () => {
@@ -455,7 +462,7 @@ it.each([undefined, [{ bad: true }]])(
       effort: Efforts.MEDIUM,
     });
     expect(output.overview).toBe("Health changes.");
-    expect(captures).toEqual([{ proposals: undefined, effectCount: 2 }]);
+    expect(captures).toMatchObject([{ proposals: undefined, effectCount: 2 }]);
     const score = scoreHighlights({ ...run, proposals: undefined });
     expect(score).toMatchObject({
       abstained: false,
@@ -470,30 +477,58 @@ it.each([undefined, [{ bad: true }]])(
   },
 );
 
-it("does not attach a proposal after an earlier effect is discarded", async () => {
-  const provider = new SequenceGenerator([
-    {
-      overview: "Health changes.",
-      chunks: [],
-      effects: [{}, {}],
-      highlights: [proposal],
-    },
-  ]);
-  const captures: unknown[] = [];
-  const trial = prepareHighlightTrial(provider, snapshot, (entry) =>
-    captures.push(entry),
-  );
-  await trial.writer.generate({
-    schema: SupportedNarrativeSchema,
-    system: "write",
-    user: "patch",
-    label: "revision narrative",
-    effort: Efforts.MEDIUM,
-  });
-  const artifact = {
-    effects: [{ support: [{ side: "new" as const, chunkId: "rc1", line: 1 }] }],
-  };
-  trial.attach(artifact);
-  expect(artifact).not.toHaveProperty("highlights");
-  expect(captures).toEqual([{ proposals: [proposal], effectCount: 2 }]);
-});
+it.each(["previous", "review"] as const)(
+  "keeps original attribution after an earlier %s effect is discarded",
+  async (comparison) => {
+    const lead = "Health changes.";
+    const effects = ["", "The response includes its process ID."].map(
+      (text, index) => ({
+        text,
+        caller: 0,
+        rows: [],
+        support: [
+          {
+            side: "new",
+            line: index + 1,
+            chunkId: "rc1",
+            quote: index ? "pid" : "absent",
+          },
+        ],
+      }),
+    );
+    const answer =
+      comparison === "previous"
+        ? { overview: lead }
+        : {
+            summary: lead,
+            commentsAddressed: "",
+            changedGroups: [],
+            wholePrImpact: "",
+          };
+    const provider = new SequenceGenerator([
+      { ...answer, chunks: [], effects, highlights: [proposal] },
+    ]);
+    const captures: unknown[] = [];
+    const trial = prepareHighlightTrial(
+      provider,
+      { ...snapshot, comparison },
+      (entry) => captures.push(entry),
+    );
+    await trial.writer.generate({
+      schema:
+        comparison === "previous"
+          ? SupportedNarrativeSchema
+          : SupportedDeltaSchema,
+      system: "write",
+      user: "patch",
+      label: comparison === "previous" ? "revision narrative" : "delta",
+      effort: Efforts.MEDIUM,
+    });
+    const artifact = { effects: verified };
+    trial.attach(artifact);
+    expect(artifact).not.toHaveProperty("highlights");
+    expect(captures).toEqual([
+      { proposals: [proposal], effectCount: 2, lead, effects },
+    ]);
+  },
+);

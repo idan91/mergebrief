@@ -227,6 +227,8 @@ export interface SupersessionWatch {
   readHead(): Promise<HeadRead>;
   /** The newer PR a moved read saw, the successor, already read. */
   getObserved(): PullRequestInfo | undefined;
+  /** Base confirmed by the last pre-call check of this head. */
+  getCheckedBase?(): string | undefined;
   /** From here a moved head no longer ends the run; a lost claim still does. */
   pin(): void;
   isPinned(): boolean;

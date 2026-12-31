@@ -602,6 +602,11 @@ with no surviving text as no-target cases. Score the removal in the revision
 account. Use `pair-submission/highlights.ts` with the process ID for both
 comparisons and the redaction helper only for the submitted Checkpoint.
 
+Use the local trial capture's `lead` and ordered `effects` before evidence
+filtering to adjudicate original effect numbers. Invalid schema entries may
+already be placeholders. Do not infer their meaning from the renumbered
+artifact or include raw excerpts in reports.
+
 Pass the captured proposals, independently verified one-based effect
 numbers, frozen alternatives and the returned revision artifact to
 `scoreHighlights`. Precision uses all raw proposals on valid opportunities.

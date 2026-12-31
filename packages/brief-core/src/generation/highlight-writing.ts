@@ -37,6 +37,8 @@ const instructions = `Use the current answer fields in brief_context only to loc
 export interface HighlightCapture {
   proposals: HighlightProposal[] | undefined;
   effectCount: number;
+  lead: string;
+  effects: z.output<typeof SupportedDeltaSchema>["effects"];
 }
 
 export interface HighlightTrial {
@@ -102,6 +104,8 @@ export function withHighlightSelection(
     capture({
       proposals: highlights === INVALID_SELECTION ? undefined : highlights,
       effectCount: revision.effects?.length ?? 0,
+      lead: "overview" in revision ? revision.overview : revision.summary,
+      effects: revision.effects,
     });
     return output;
   }

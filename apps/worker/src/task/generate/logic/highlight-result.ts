@@ -11,6 +11,7 @@ export async function readHighlightResult(
   const { deps, payload, prInfo, prRow, run, store, log } = context;
   if (
     !deps.revisionHighlights ||
+    context.watch.getCheckedBase?.() !== prInfo.baseSha ||
     context.watch.signal.aborted ||
     context.watch.getObserved() ||
     (run.explanationPhase !== "settled" && run.explanationPhase !== "reused")

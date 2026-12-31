@@ -259,119 +259,125 @@ describe("generate task, the revision span on the PR's own diffs", () => {
     expect(generator.calls).toContain("delta");
   });
 
-  it.each(["off", "ready", "changed", "discussion", "moved", "disabled later"])(
-    "checks saved answer eligibility for %s",
-    async (state) => {
-      const github = makeGitHub(HEAD_1);
-      arrangePrDiffs(github, A_PR_DIFF, A_PR_DIFF + C_PR_DIFF);
-      arrangeForcePush(github);
-      const second = await pushSecondHead(github);
-      const generator = stubMultiCallGenerator();
-      const title = "Clients can retry.";
-      const { logger, readLines } = captureLogger();
-      await makeTask({
-        github,
-        generator,
-        log: logger,
-        revisionHighlights: state !== "off",
-        fullRegeneration:
-          state === "moved"
-            ? FullRegenerations.ALWAYS
-            : FullRegenerations.NEVER,
-        forceMultiCall: state === "moved",
-        explainer: {
-          async isOwed() {
-            return (
-              state !== "disabled later" ||
-              !generator.calls.includes("revision narrative")
-            );
-          },
-          async queue() {
-            throw new Error("Unexpected explanation job");
-          },
-          async write({ briefId, pullRequestId }) {
-            const store = createArtifactStore(harness.handle, ctx);
-            const brief = await store.briefs.get(pullRequestId, BASE, HEAD_2);
-            const briefDigest =
-              state === "changed" ? "old" : hash("sha256", brief!.body);
-            const kind = state === "discussion" ? "discussion" : "request";
-            const first = {
-              kind: "code",
-              path: "c.ts",
-              ref: HEAD_2,
-              side: "new",
-              hunk: 0,
-              startId: 1,
-              endId: 1,
-              startLine: 1,
-              endLine: 1,
-              lines: ["one"],
-            };
-            const body = JSON.stringify({
-              briefDigest,
-              mergeBaseSha: BASE,
-              packetDigest: "packet",
-              configurationDigest: "config",
-              promptDigest: "prompt",
-              filterDigest: "filter",
-              provider: "stub",
-              model: "test",
-              effort: "medium",
-              sources: [
+  it.each([
+    "off",
+    "ready",
+    "changed",
+    "discussion",
+    "moved",
+    "retargeted",
+    "disabled later",
+  ])("checks saved answer eligibility for %s", async (state) => {
+    const github = makeGitHub(HEAD_1);
+    arrangePrDiffs(github, A_PR_DIFF, A_PR_DIFF + C_PR_DIFF);
+    arrangeForcePush(github);
+    const second = await pushSecondHead(github);
+    const generator = stubMultiCallGenerator();
+    const title = "Clients can retry.";
+    const { logger, readLines } = captureLogger();
+    await makeTask({
+      github,
+      generator,
+      log: logger,
+      revisionHighlights: state !== "off",
+      fullRegeneration:
+        state === "moved" ? FullRegenerations.ALWAYS : FullRegenerations.NEVER,
+      forceMultiCall: state === "moved",
+      explainer: {
+        async isOwed() {
+          return (
+            state !== "disabled later" ||
+            !generator.calls.includes("revision narrative")
+          );
+        },
+        async queue() {
+          throw new Error("Unexpected explanation job");
+        },
+        async write({ briefId, pullRequestId }) {
+          const store = createArtifactStore(harness.handle, ctx);
+          const brief = await store.briefs.get(pullRequestId, BASE, HEAD_2);
+          const briefDigest =
+            state === "changed" ? "old" : hash("sha256", brief!.body);
+          const kind = state === "discussion" ? "discussion" : "request";
+          const first = {
+            kind: "code",
+            path: "c.ts",
+            ref: HEAD_2,
+            side: "new",
+            hunk: 0,
+            startId: 1,
+            endId: 1,
+            startLine: 1,
+            endLine: 1,
+            lines: ["one"],
+          };
+          const body = JSON.stringify({
+            briefDigest,
+            mergeBaseSha: BASE,
+            packetDigest: "packet",
+            configurationDigest: "config",
+            promptDigest: "prompt",
+            filterDigest: "filter",
+            provider: "stub",
+            model: "test",
+            effort: "medium",
+            sources: [
+              {
+                kind,
+                reference: "source",
+                version: "1",
+                observedAt: new Date().toISOString(),
+              },
+            ],
+            answer: {
+              headline: "Retry changes",
+              summary: "",
+              outcomes: [
                 {
-                  kind,
-                  reference: "source",
-                  version: "1",
-                  observedAt: new Date().toISOString(),
+                  id: "1",
+                  title,
+                  explanation: "Only one retry.",
+                  gaps: [],
+                  related: [],
+                  first,
                 },
               ],
-              answer: {
-                headline: "Retry changes",
-                summary: "",
-                outcomes: [
-                  {
-                    id: "1",
-                    title,
-                    explanation: "Only one retry.",
-                    gaps: [],
-                    related: [],
-                    first,
-                  },
-                ],
-              },
-            });
-            await harness.raw(`with attempt as (
+            },
+          });
+          await harness.raw(`with attempt as (
           insert into explanation_attempt(installation_id,pull_request_id,brief_id,request_key,reviewer_id,state,inputs,completed_at)
           values (42,${pullRequestId},${briefId},'test',555,'completed','{}',now()) returning id
         ) insert into explanation_result(installation_id,pull_request_id,brief_id,attempt_id,body_version,body)
           select 42,${pullRequestId},${briefId},id,2,'${body}' from attempt`);
-            if (state === "moved") {
-              github.updatePullRequest(PR_REF, { headSha: NEWER_HEAD });
-            }
-          },
+          if (state === "retargeted") {
+            github.updatePullRequest(PR_REF, { baseSha: OTHER_BASE });
+          }
+          if (state === "moved") {
+            github.updatePullRequest(PR_REF, { headSha: NEWER_HEAD });
+          }
         },
-      })(second.payload);
-      const calls = generator.requests.filter(
-        (request) =>
-          request.label === "delta" || request.label === "revision narrative",
-      );
-      expect(calls).toHaveLength(2);
-      for (const call of calls) {
-        const allowed =
-          state === "ready" ||
-          (state === "disabled later" && call.label === "revision narrative");
-        expect(call.user.includes(title)).toBe(allowed);
-        expect(call.user).not.toContain("packetDigest");
-      }
-      const events = readLines().filter((line) => line["stage"] === "dispatch");
-      const ids = events.map((event) => event["permittedResultId"]);
-      const [firstId] = ids;
-      const permitted = state === "ready" || state === "disabled later";
-      const resultId = expect.any(String);
-      const expected = permitted ? resultId : undefined;
-      expect(ids).toEqual([expected, state === "ready" ? firstId : undefined]);
-    },
-  );
+      },
+    })(second.payload);
+    const calls = generator.requests.filter(
+      (request) =>
+        request.label === "delta" || request.label === "revision narrative",
+    );
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      const allowed =
+        state === "ready" ||
+        (state === "disabled later" && call.label === "revision narrative");
+      expect(call.user.includes(title)).toBe(allowed);
+      expect(call.user).not.toContain("packetDigest");
+    }
+    const events = readLines().filter((line) => line["stage"] === "dispatch");
+    const ids = events.map((event) => event["permittedResultId"]);
+    const [firstId] = ids;
+    const permitted = state === "ready" || state === "disabled later";
+    const resultId = expect.any(String);
+    const expected = permitted ? resultId : undefined;
+    expect(ids).toEqual([expected, state === "ready" ? firstId : undefined]);
+  });
 
   it("marks a plain push from the compare between the heads", async () => {
     const github = makeGitHub(HEAD_1);
