@@ -8,7 +8,8 @@ rename from old.ts
 rename to new.ts
 --- a/old.ts
 +++ b/new.ts
-@@ -2,2 +2,2 @@
+@@ -1,3 +1,3 @@
+ const ready = true;
 -const delay = 10;
 +const delay = 30;
  const inbox = 10;`;
@@ -203,12 +204,42 @@ describe("revision evidence", () => {
       expect(result.effects?.[0]?.rows).toEqual(valid ? [row] : undefined);
     },
   );
+  it.each([
+    ["/*", "*/"],
+    ["const example = `", "`;"],
+    ['const example = "\\', '";'],
+  ])("omits comparisons inside %s", (start, end) => {
+    const patch = PATCH.replace("const ready = true;", start).replace(
+      "const inbox = 10;",
+      end,
+    );
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
+  it("keeps cited prose without a table for a missing prefix", () => {
+    const patch = PATCH.replace(
+      "@@ -1,3 +1,3 @@\n const ready = true;",
+      "@@ -2,2 +2,2 @@",
+    );
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.lead).toBe(INPUT.lead);
+    expect(result.effects?.[0]?.support).toHaveLength(2);
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
   it("rejects the fallback arm of a conditional expression", () => {
     const before = "delay : 10;";
     const after = "delay : 30;";
     const patch = PATCH.replace(
-      "@@ -2,2 +2,2 @@",
-      "@@ -1,3 +1,3 @@\n const active = custom ?",
+      "const ready = true;",
+      "const active = custom ?",
     )
       .replace(OLD.quote, before)
       .replace(NEW.quote, after);
@@ -264,7 +295,7 @@ describe("revision evidence", () => {
     const patch = PATCH.replace(
       "-const delay = 10;\n+const delay = 30;",
       "-delay = 20;\n-delay = 10;\n+delay = 30;\n+delay = 15;",
-    ).replace("-2,2 +2,2", "-2,3 +2,3");
+    ).replace("-1,3 +1,3", "-1,4 +1,4");
     const chunk = {
       ...CHUNK,
       addedRanges: [{ start: 2, end: 3 }],

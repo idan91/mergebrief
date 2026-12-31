@@ -168,14 +168,41 @@ function isSingleReplacement(
   return isolated;
 }
 
+// A missing prefix can hide a block comment, template or continued string.
+function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
+  if (!/\.[cm]?[jt]s$/.test(file.file)) {
+    return false;
+  }
+  let expected = 1;
+  for (const row of parsePatchRows(file.patch)) {
+    const line = ref.side === "old" ? row.oldLine : row.newLine;
+    if (line === undefined) {
+      continue;
+    }
+    if (line !== expected) {
+      return false;
+    }
+    if (line === ref.line) {
+      return row.content.trim() === ref.quote;
+    }
+    const ambiguous = /\/\*|`|\\\s*$/.test(row.content);
+    if (ambiguous) {
+      return false;
+    }
+    expected += 1;
+  }
+  return false;
+}
+
 function fitComparisonRows(
   input: RevisionEvidence,
   proposal: RevisionProposal,
   pairedLines: Set<string>,
 ): RevisionEffect["rows"] {
-  return proposal.rows?.filter((row) => {
+  const rows: NonNullable<RevisionEffect["rows"]> = [];
+  for (const row of proposal.rows ?? []) {
     if (row.before === row.after) {
-      return false;
+      return undefined;
     }
     const old = proposal.support.filter(
       (ref) =>
@@ -191,7 +218,7 @@ function fitComparisonRows(
     const [after] = current;
     const unique = old.length === 1 && current.length === 1;
     if (!unique || !before || !after || before.chunkId !== after.chunkId) {
-      return false;
+      return undefined;
     }
     const context = readValueContext(before.quote, row.before, row.condition);
     const paired =
@@ -200,11 +227,19 @@ function fitComparisonRows(
     const owner = findOwner(input.original, before);
     const key = JSON.stringify([owner?.file, before.line, after.line]);
     if (!paired || pairedLines.has(key)) {
-      return false;
+      return undefined;
     }
     pairedLines.add(key);
-    return true;
-  });
+    const file = input.files.find((item) => item.file === owner?.file);
+    const complete =
+      file &&
+      hasAssignmentContext(file, before) &&
+      hasAssignmentContext(file, after);
+    if (complete) {
+      rows.push(row);
+    }
+  }
+  return rows;
 }
 
 function fitEffect(
@@ -233,7 +268,7 @@ function fitEffect(
   };
   const proposedPairs = new Set(pairedLines);
   const rows = fitComparisonRows(input, proposal, proposedPairs);
-  if (rows?.length !== proposal.rows?.length) {
+  if (!rows) {
     return undefined;
   }
   for (const pair of proposedPairs) {
