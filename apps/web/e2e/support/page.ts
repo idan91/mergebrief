@@ -123,6 +123,38 @@ export async function waitForSettledDiffs(
   );
 }
 
+/** Frames in a row without movement that count as a page at rest. */
+const REST_FRAMES = 10;
+
+/** How far the target and the page moved over the next `frames` frames. */
+async function measureDrift(element: Element, frames: number): Promise<number> {
+  const { top } = element.getBoundingClientRect();
+  const { scrollY } = window;
+  let drift = 0;
+  for (let frame = 0; frame < frames; frame += 1) {
+    await new Promise(requestAnimationFrame);
+    const targetDrift = Math.abs(element.getBoundingClientRect().top - top);
+    const pageDrift = Math.abs(window.scrollY - scrollY);
+    drift = Math.max(drift, targetDrift, pageDrift);
+  }
+  return drift;
+}
+
+/**
+ * Centre a target of the Full brief and resolve once it stays there. Groups
+ * mount as the scroll reaches them, and their measured heights move the rows
+ * below after `waitForSettledDiffs` has already returned.
+ */
+export async function scrollToRest(target: Locator): Promise<void> {
+  await expect(async () => {
+    await target.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await waitForSettledDiffs(target.page());
+    expect(await target.evaluate(measureDrift, REST_FRAMES)).toBe(0);
+  }).toPass({ timeout: HYDRATION_BUDGET_MS });
+}
+
 /**
  * Navigate to a brief URL (repo route) and wait for it to answer its keys.
  * The perf suite's gate: it does not wait for the diffs.
