@@ -567,6 +567,7 @@ function selectCheckpoint<
     baselineIndex: checkpoint.baselineIndex,
     filteredSpan: checkpoint.filteredSpan,
     unfilteredSpan: checkpoint.unfilteredSpan,
+    unpairableFiles: undefined,
   };
 }
 
@@ -807,6 +808,7 @@ async function runPairWithSpan(
     filteredSpan: fixture.filteredSpan,
     unfilteredSpan: fixture.unfilteredSpan,
     reviewComments: selectDeltaComments(pairCase),
+    unpairableFiles: fixture.recordedSpan?.unpairableFiles,
     generator,
     effort,
   };

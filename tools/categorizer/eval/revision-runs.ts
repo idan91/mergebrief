@@ -85,6 +85,7 @@ export interface DeltaEvalProperty {
 
 /** One pair run's inputs to the narrative and the delta, both over the filtered span. */
 export interface RevisionSpanInputs {
+  unpairableFiles: readonly string[] | undefined;
   prevBaseSha?: string;
   baselineIndex?: number | null;
   revised: EvalFixture;
@@ -198,6 +199,7 @@ export async function generateNarrativeRun(
     incrementalDiff: inputs.filteredSpan,
     revisionContext: {
       fullDiff: revised.pr.diff,
+      unpairableFiles: inputs.unpairableFiles,
       sameBase: inputs.prevBaseSha === revised.commitRange.base,
       unfilteredDiff: inputs.unfilteredSpan,
     },
@@ -268,11 +270,14 @@ export async function generateDeltaRun(
     };
   }
   const deltaInput = buildDeltaInput(inputs);
-  deltaInput.revisionContext = {
-    fullDiff: revised.pr.diff,
-    sameBase: inputs.prevBaseSha === revised.commitRange.base,
-    unfilteredDiff: inputs.unfilteredSpan,
-  };
+  if (!inputs.reviewComments.length) {
+    deltaInput.revisionContext = {
+      unpairableFiles: inputs.unpairableFiles,
+      fullDiff: revised.pr.diff,
+      sameBase: inputs.prevBaseSha === revised.commitRange.base,
+      unfilteredDiff: inputs.unfilteredSpan,
+    };
+  }
 
   const delta = await categorizeDelta(
     deltaInput,

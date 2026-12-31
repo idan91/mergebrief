@@ -478,6 +478,7 @@ describe("runPairCase with the narrative and delta opt-in", () => {
 
     const deltaRequest = generator.requests[3];
     expect(deltaRequest?.label).toBe("delta");
+    expect(deltaRequest?.system).not.toContain("most important consequence");
     expect(deltaRequest?.user).toContain(`Baseline SHA: ${PREV_HEAD}`);
     expect(deltaRequest?.user).toContain("please add the second line");
     expect(deltaRequest?.user).not.toContain("base branch edit");
@@ -537,6 +538,9 @@ describe("runPairCase with the narrative and delta opt-in", () => {
     expect(result.failureMessages).toEqual([]);
     expect(generator.requests[3]?.user).not.toContain(
       "please add the second line",
+    );
+    expect(generator.requests[3]?.system).toContain(
+      "most important consequence",
     );
     expect(result.deltas[0]?.reviewComments).toEqual([]);
   });

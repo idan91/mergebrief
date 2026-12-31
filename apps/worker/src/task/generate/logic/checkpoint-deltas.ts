@@ -198,6 +198,7 @@ async function writeSpanDeltaRecord(
     revisionContext: {
       fullDiff: inputs.fullDiff ?? "",
       sameBase: fetched.refs.prevBase === fetched.refs.newBase,
+      unpairableFiles: fetched.span.unpairableFiles,
       unfilteredDiff: fetched.span.unfilteredDiff,
     },
   };

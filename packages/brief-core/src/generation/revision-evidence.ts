@@ -1,3 +1,4 @@
+import { sanitizeUntrustedDiff } from "./untrusted-text";
 import type { RevisionCaller } from "./revision-callers";
 import { z } from "zod/v4";
 import {
@@ -92,10 +93,11 @@ function verifyReference(
   ) {
     return false;
   }
-  const rows = parsePatchRows(file.patch).filter((row) =>
-    ref.side === "old"
-      ? row.oldLine === ref.line && row.newLine === undefined
-      : row.newLine === ref.line && row.oldLine === undefined,
+  const rows = parsePatchRows(sanitizeUntrustedDiff(file.patch)).filter(
+    (row) =>
+      ref.side === "old"
+        ? row.oldLine === ref.line && row.newLine === undefined
+        : row.newLine === ref.line && row.oldLine === undefined,
   );
   return rows.length === 1 && rows[0]?.content.trim() === ref.quote;
 }

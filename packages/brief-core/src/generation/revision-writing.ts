@@ -13,6 +13,7 @@ import { sanitizeUntrustedLine } from "./untrusted-text";
 export interface RevisionContext {
   fullDiff: string;
   unfilteredDiff: string;
+  unpairableFiles: readonly string[] | undefined;
   sameBase: boolean;
 }
 
@@ -32,10 +33,15 @@ export function prepareRevisionWriting(
   if (!input.revisionContext) {
     return lean;
   }
-  const callers = findRevisionCallers({
-    ...input.revisionContext,
-    filteredDiff: input.incrementalDiff,
-  });
+  const { unpairableFiles } = input.revisionContext;
+  const callers =
+    unpairableFiles === undefined
+      ? []
+      : findRevisionCallers({
+          ...input.revisionContext,
+          unpairableFiles,
+          filteredDiff: input.incrementalDiff,
+        });
   const instructions =
     schema === SupportedDeltaSchema ? buildDeltaSystemPrompt(true) : system;
   const policy = callers.length

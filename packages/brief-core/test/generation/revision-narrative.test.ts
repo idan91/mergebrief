@@ -636,6 +636,7 @@ describe("effort threading, delta + narrative", () => {
     fullDiff: "",
     unfilteredDiff: incrementalDiff,
     sameBase: true,
+    unpairableFiles: [],
   };
   it("fits evidence in the existing narrative and Delta calls", async () => {
     function makeRevisionEffects(chunkId: string) {
@@ -689,14 +690,16 @@ describe("effort threading, delta + narrative", () => {
   });
   it("preserves support when both writers restore a hidden path marker", async () => {
     const raw = "src/a\u200B.ts";
-    const patch = incrementalDiff.replaceAll("src/a.ts", raw);
+    const patch = incrementalDiff
+      .replaceAll("src/a.ts", raw)
+      .replace("inc1", "inc\u200B1");
     const context = { ...revisionContext, unfilteredDiff: patch };
     const makeSupport = (chunkId: string) => [
       {
         text: "",
         caller: 0,
         rows: [],
-        support: [{ chunkId, side: "new", line: 6, quote: "inc1" }],
+        support: [{ chunkId, side: "new", line: 6, quote: "inc[U+200B]1" }],
       },
     ];
     const generator = makeLabelRoutedGenerator({
