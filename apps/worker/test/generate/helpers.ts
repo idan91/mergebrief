@@ -186,6 +186,26 @@ export function makeConnectionError(): GeneratorError {
   );
 }
 
+/** A provider's rate limit as every API adapter hands it over once its SDK's retries ran out. */
+export function makeRateLimitError(): GeneratorError {
+  return new GeneratorError(
+    GeneratorErrorKinds.PROVIDER_TRANSIENT,
+    "429 rate limited",
+    { cause: Object.assign(new Error("rate limited"), { status: 429 }) },
+  );
+}
+
+/** A stub whose every generation is one provider request, run as an API adapter runs its own. */
+export function stubAdapter(generator: Generator): Generator {
+  return {
+    origin: generator.origin,
+    generate(req) {
+      const send = () => generator.generate(req);
+      return req.runRequest ? req.runRequest(send) : send();
+    },
+  };
+}
+
 function makeAbortError(): Error {
   return Object.assign(new Error("Request was aborted."), {
     name: "APIUserAbortError",

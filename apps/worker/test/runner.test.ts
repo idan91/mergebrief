@@ -102,10 +102,37 @@ describe("startWorker", () => {
     expect(large).not.toHaveProperty("crontab");
   });
 
-  it("stops both runners together", async () => {
+  it("gives the Connection checks a one-slot runner of their own", async () => {
+    vi.mocked(run).mockResolvedValue(stubRunner());
+    const checkTasks = { "check-connection": () => Promise.resolve() };
+
+    await startWorker({
+      databaseUrl: DATABASE_URL,
+      taskList: { generate: () => Promise.resolve() },
+      crontab: "",
+      checkTasks,
+    });
+
+    expect(run).toHaveBeenCalledTimes(2);
+    const checks = vi.mocked(run).mock.calls[1]?.[0];
+    expect(checks).toMatchObject({
+      connectionString: DATABASE_URL,
+      concurrency: 1,
+      taskList: checkTasks,
+      maxPoolSize: 2,
+      noHandleSignals: true,
+      parsedCronItems: [],
+    });
+  });
+
+  it("stops every runner together", async () => {
     const first = stubRunner();
     const large = stubRunner();
-    vi.mocked(run).mockResolvedValueOnce(first).mockResolvedValueOnce(large);
+    const checks = stubRunner();
+    vi.mocked(run)
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(large)
+      .mockResolvedValueOnce(checks);
 
     const worker = await startWorker({
       databaseUrl: DATABASE_URL,
@@ -115,12 +142,14 @@ describe("startWorker", () => {
         taskList: { "generate-large": () => Promise.resolve() },
         concurrency: 1,
       },
+      checkTasks: { "check-connection": () => Promise.resolve() },
     });
     await worker.stop();
     await worker.promise;
 
     expect(first.stop).toHaveBeenCalledTimes(1);
     expect(large.stop).toHaveBeenCalledTimes(1);
+    expect(checks.stop).toHaveBeenCalledTimes(1);
   });
 
   it("stops the first runner when the large pool fails to start", async () => {

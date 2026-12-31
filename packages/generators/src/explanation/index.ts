@@ -7,6 +7,7 @@ import {
   renderExplanationBody,
 } from "./body";
 import { sendWithEffort } from "./effort";
+import { findLastSendAt, startRequestTiming } from "./request-timing";
 import { readAnswer } from "./response";
 import { AttemptSchema } from "./schemas";
 import {
@@ -24,6 +25,7 @@ import {
 } from "./utils";
 
 export { checkExplanationInput } from "./input";
+export { isRateLimitResponse } from "./rate-limit";
 export {
   ExplanationDispatches,
   ExplanationFailureReasons,
@@ -65,33 +67,45 @@ export async function sendExplanationAttempt(
     );
   }
 
+  if (findLastSendAt(request) < Date.now()) {
+    return failAttempt(
+      ExplanationFailureReasons.TIMEOUT,
+      ExplanationDispatches.NOT_SENT,
+    );
+  }
+
   const controller = new AbortController();
   const stopped = Promise.withResolvers<ExplanationAttemptResult>();
   function stop(reason: ExplanationFailureReason) {
-    stopped.resolve(failAttempt(reason, ExplanationDispatches.UNCERTAIN));
+    stopped.resolve(failAttempt(reason, timing.readDispatch()));
     controller.abort();
   }
   const cancel = () => stop(ExplanationFailureReasons.CANCELLED);
-  const timer = setTimeout(
-    () => stop(ExplanationFailureReasons.TIMEOUT),
-    request.timeoutMs,
+  const timing = startRequestTiming(
+    request,
+    transport.fetch,
+    controller.signal,
+    stop,
   );
   request.signal?.addEventListener("abort", cancel, { once: true });
   try {
     const pending = dispatchAttempt(
       request,
-      transport,
+      { ...transport, fetch: transport.gate?.(timing.fetch) ?? timing.fetch },
       controller.signal,
       endpoint.url,
     );
-    return await Promise.race([pending, stopped.promise]);
+    const result = await Promise.race([pending, stopped.promise]);
+    const dispatch = timing.readDispatch();
+    const neverSent = !result.ok && dispatch === ExplanationDispatches.NOT_SENT;
+    return neverSent ? failAttempt(result.error.reason, dispatch) : result;
   } catch {
     return failAttempt(
       ExplanationFailureReasons.TRANSPORT,
-      ExplanationDispatches.UNCERTAIN,
+      timing.readDispatch(),
     );
   } finally {
-    clearTimeout(timer);
+    timing.end();
     request.signal?.removeEventListener("abort", cancel);
   }
 }

@@ -212,7 +212,7 @@ Only `web` is reachable, through Caddy. Postgres's host port stays on loopback; 
 - **A direct or session-mode connection, never a transaction pooler.** The worker holds `LISTEN`/`NOTIFY` sessions and the boot migrations take a session advisory lock. A provider's REST API does not replace Postgres.
 - **Verified TLS.** The connection string ends in `sslmode=verify-full`; MergeBrief refuses `require` at boot. If the provider's certificate does not chain to a public root, the string also names a CA file, `sslrootcert=/etc/ssl/certs/provider-ca.pem`. If TLS fails, fix the certificate. Never turn verification off to get past it.
 - **A login that owns the database**, so the boot migrations can create the application and queue schemas.
-- **Room for 12 connections** from this instance, plus administration and provider reservations ([pool budget](#store-the-connection-string)).
+- **Room for 14 connections** from this instance, plus administration and provider reservations ([pool budget](#store-the-connection-string)).
 
 Set it up as a [database over the internet](#database-over-the-internet) or a [private database in the same cloud](#private-database-in-the-same-cloud), check [your provider's specifics](#provider-specifics), then [store the connection string](#store-the-connection-string).
 
@@ -328,7 +328,7 @@ What the steps above mean on the providers this guide has been checked against.
 - Follows Supabase's [connection documentation](https://supabase.com/docs/guides/database/connecting-to-postgres); not run end to end yet.
 - The direct connection is IPv6 only without the paid IPv4 add-on, and Compose containers have no IPv6 route by default, so use the **Session pooler**. Keep its host and `postgres.<project-ref>` username. The transaction pooler drops the session state the worker relies on.
 - The CA certificate is under the project's **Database Settings → SSL Configuration**.
-- The session pooler holds one database connection per client, and the Free plan's default pool size is 15. `DATABASE_POOL_MAX=3` needs up to 12, so leave it at 3. Session mode is the least proven path: in [section 6](#6-check-the-stack-end-to-end), confirm that a push actually produces a brief.
+- The session pooler holds one database connection per client, and the Free plan's default pool size is 15. `DATABASE_POOL_MAX=3` needs up to 14, so leave it at 3. Session mode is the least proven path: in [section 6](#6-check-the-stack-end-to-end), confirm that a push actually produces a brief.
 
 #### Amazon RDS
 
@@ -413,7 +413,7 @@ Run these on the server, from `~/deploy/mergebrief`.
 
 The overlay removes the bundled `postgres` service, so the `POSTGRES_*` settings no longer apply. `COMPOSE_FILE` lists the override because setting it turns off the automatic override load. Compose file-backed secrets are mounted files, not an encrypted vault, so keep the `secrets` folder private.
 
-A pool max of 3 suits a small instance. With one api, one worker, and large concurrency 1, the pool budget is 12 connections: `3 + (2 * 3 + 1 + 2)`. Leave room for migrations, administration and provider reservations, and raise the pool size only within the database's limit.
+A pool max of 3 suits a small instance. With one api, one worker, and large concurrency 1, the pool budget is 14 connections: `3 + (2 * 3 + 1 + 4)`. Leave room for migrations, administration and provider reservations, and raise the pool size only within the database's limit.
 
 The app login applies migrations at startup, so it needs DDL permissions. For separate migration and runtime roles, follow the [restricted-role migration instructions](compose.md#restricted-database-roles-mergebrief_auto_migratefalse) instead. Setting `MERGEBRIEF_AUTO_MIGRATE=false` alone does not initialize a database.
 

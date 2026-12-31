@@ -49,9 +49,9 @@ interface TitleRetry {
 }
 
 /** Shares of the time one explanation has. */
-const TimeShares = {
-  /** Less than this for a second call, and it is not made. */
-  MIN_RETRY: 0.4,
+export const TimeShares = {
+  /** With less than this left for a call, it is not made. */
+  MIN_CALL: 0.4,
   /** Kept for the evidence, which reads files after the last call. */
   EVIDENCE: 0.1,
 } as const;
@@ -104,11 +104,18 @@ async function checkTitle(
   }
 }
 
-/** The time a second call may take, or `undefined` when too little is left. */
-function measureRetryMs({ request, deadline }: TitleRetry): number | undefined {
+/** The time a second call has, the wait for its turn included. */
+function buildRetryWindow({ request, deadline }: TitleRetry) {
   const kept = request.timeoutMs * TimeShares.EVIDENCE;
-  const left = Math.floor(deadline - Date.now() - kept);
-  return left < request.timeoutMs * TimeShares.MIN_RETRY ? undefined : left;
+  const minMs = request.timeoutMs * TimeShares.MIN_CALL;
+  return { endsAt: deadline - kept, minMs };
+}
+
+/** The time a second call may take, or `undefined` when too little is left. */
+function measureRetryMs(retry: TitleRetry): number | undefined {
+  const { endsAt, minMs } = buildRetryWindow(retry);
+  const left = Math.floor(endsAt - Date.now());
+  return left < minMs ? undefined : left;
 }
 
 function keepReply(text: string, usage: ExplanationUsage | undefined): Reply {
@@ -165,16 +172,27 @@ async function askAgain(
   first: Reply,
   retry: TitleRetry,
   timeoutMs: number,
+  deps: ExplanationDeps,
 ): Promise<TitledReply> {
-  const { packet, request, send } = retry;
+  const { id, runId, inputs, packet, request, send } = retry;
   const asked = renderSecondPacket(retry);
-  const second = await send({ ...request, packet: asked, timeoutMs });
+  const window = buildRetryWindow(retry);
+  async function canResend() {
+    const access = await deps.checkAccess(id, inputs);
+    return access.ok && access.value.current;
+  }
+
+  const second = await send(
+    { ...request, packet: asked, timeoutMs, window },
+    canResend,
+  );
   if (second.ok) {
     const { text, usage } = second.value;
     const reply = keepReply(first.text, addUsage(first.usage, usage));
     return coversTitle(text, packet) ? { ...reply, retried: text } : reply;
   }
   if (second.error.dispatch === ExplanationDispatches.NOT_SENT) {
+    void deps.releaseRetry(id, runId).catch(() => undefined);
     return first;
   }
   return keepReply(first.text, addUsage(first.usage, second.error.usage));
@@ -192,6 +210,8 @@ export async function retryTitle(
 ): Promise<TitledReply> {
   const { missed, answer } = await checkTitle(first, retry, deps);
   const timeoutMs = missed ? await claimRetryMs(retry, deps) : undefined;
-  const reply = timeoutMs ? await askAgain(first, retry, timeoutMs) : first;
+  const reply = timeoutMs
+    ? await askAgain(first, retry, timeoutMs, deps)
+    : first;
   return answer ? { ...reply, answer } : reply;
 }
