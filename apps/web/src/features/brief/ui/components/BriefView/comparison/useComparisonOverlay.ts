@@ -320,7 +320,7 @@ export function useComparisonOverlay(
 
   const span = activePlanSlot?.highlightSpan;
   const revision = review ? delta : narrative;
-  const baseline = review ? delta?.baselineSha : narrative?.prevHeadSha;
+  const baselineSha = review ? delta?.baselineSha : narrative?.prevHeadSha;
   const failed =
     planMarks.isError || (review ? planDelta.isError : planNarrative.isError);
   const highlights = useMemo(
@@ -335,10 +335,10 @@ export function useComparisonOverlay(
       revision.effects &&
       span.headIndex === revision.headIndex &&
       span.head === revision.headSha &&
-      span.baseline === baseline
+      span.baseline === baselineSha
         ? { span, effects: revision.effects, stored: revision.highlights }
         : undefined,
-    [span, comparison.available, failed, review, marks, revision, baseline],
+    [span, comparison.available, failed, review, marks, revision, baselineSha],
   );
   return {
     highlights,
