@@ -79,9 +79,13 @@ function verifyReference(
   return rows.length === 1 && rows[0]?.content.trim() === ref.quote;
 }
 
-function readValueContext(source: string, value: string): string | undefined {
+function readValueContext(
+  source: string,
+  value: string,
+  condition: string,
+): string | undefined {
   const assignment =
-    /^(?:(?:export\s+)?(?:const|let|var)\s+)?(?:[a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*|"[\w-]+"|'[\w-]+')\s*[:=]\s*/.exec(
+    /^(?:(?:export\s+)?(?:const|let|var)\s+)?([a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*|"[\w-]+"|'[\w-]+')\s*[:=]\s*/.exec(
       source,
     );
   if (
@@ -90,7 +94,17 @@ function readValueContext(source: string, value: string): string | undefined {
   ) {
     return undefined;
   }
-  const [prefix] = assignment;
+  const [prefix, key] = assignment;
+  const name = key?.replace(/^["']|["']$/g, "");
+  const label = name
+    ?.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_.-]+/g, " ");
+  if (
+    !name ||
+    (condition !== name && condition.toLowerCase() !== label?.toLowerCase())
+  ) {
+    return undefined;
+  }
   const rest = source.slice(prefix.length);
   const suffix = rest.slice(value.length);
   if (!rest.startsWith(value) || !/^[ \t]*[,;]?$/.test(suffix)) {
@@ -136,6 +150,7 @@ function isSingleReplacement(
 function fitComparisonRows(
   input: RevisionEvidence,
   proposal: RevisionProposal,
+  pairedLines: Set<string>,
 ): RevisionEffect["rows"] {
   return proposal.rows?.filter((row) => {
     if (row.before === row.after) {
@@ -144,12 +159,12 @@ function fitComparisonRows(
     const old = proposal.support.filter(
       (ref) =>
         ref.side === "old" &&
-        readValueContext(ref.quote, row.before) !== undefined,
+        readValueContext(ref.quote, row.before, row.condition) !== undefined,
     );
     const current = proposal.support.filter(
       (ref) =>
         ref.side === "new" &&
-        readValueContext(ref.quote, row.after) !== undefined,
+        readValueContext(ref.quote, row.after, row.condition) !== undefined,
     );
     const [before] = old;
     const [after] = current;
@@ -157,11 +172,17 @@ function fitComparisonRows(
     if (!unique || !before || !after || before.chunkId !== after.chunkId) {
       return false;
     }
-    const context = readValueContext(before.quote, row.before);
+    const context = readValueContext(before.quote, row.before, row.condition);
     const paired =
-      context === readValueContext(after.quote, row.after) &&
+      context === readValueContext(after.quote, row.after, row.condition) &&
       isSingleReplacement(input, before, after);
-    return paired;
+    const owner = findOwner(input.original, before);
+    const key = JSON.stringify([owner?.file, before.line, after.line]);
+    if (!paired || pairedLines.has(key)) {
+      return false;
+    }
+    pairedLines.add(key);
+    return true;
   });
 }
 
@@ -169,6 +190,7 @@ function fitEffect(
   input: RevisionEvidence,
   raw: unknown,
   first: boolean,
+  pairedLines: Set<string>,
 ): RevisionEffect | undefined {
   const parsed = ProposedEffectSchema.safeParse(raw);
   if (!parsed.success) {
@@ -188,7 +210,7 @@ function fitEffect(
       line,
     })),
   };
-  const rows = fitComparisonRows(input, proposal);
+  const rows = fitComparisonRows(input, proposal, pairedLines);
   if (rows?.length) {
     effect.rows = rows;
   }
@@ -203,11 +225,12 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
     return { lead: input.lead };
   }
   const effects: RevisionEffect[] = [];
+  const pairedLines = new Set<string>();
   let lead = input.lead;
   for (const [index, raw] of input.proposals
     .slice(0, MAX_REVISION_EFFECTS)
     .entries()) {
-    const effect = fitEffect(input, raw, index === 0);
+    const effect = fitEffect(input, raw, index === 0, pairedLines);
     if (!effect) {
       continue;
     }

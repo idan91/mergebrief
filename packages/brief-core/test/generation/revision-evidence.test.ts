@@ -36,7 +36,7 @@ const NEW = {
   line: 2,
   quote: "const delay = 30;",
 };
-const ROW = { condition: "Interval in seconds", before: "10", after: "30" };
+const ROW = { condition: "Delay", before: "10", after: "30" };
 
 describe("revision evidence", () => {
   it("binds both sides of a rename and removes source text", () => {
@@ -129,10 +129,22 @@ describe("revision evidence", () => {
     expect(result.effects).toHaveLength(1);
     expect(result.effects?.[0]?.rows).toBeUndefined();
   });
+  it("allows only one label backed by the assigned name", () => {
+    const rows = [ROW, { ...ROW, condition: "Inbox" }];
+    const result = fitRevisionEffects({
+      ...INPUT,
+      proposals: [
+        { support: [OLD, NEW], rows },
+        { text: "Related.", support: [OLD, NEW], rows: [ROW] },
+      ],
+    });
+    expect(result.effects?.[0]?.rows).toEqual([ROW]);
+    expect(result.effects?.[1]?.rows).toBeUndefined();
+  });
   it("rejects pairing different entries in a repeated block", () => {
     const patch = PATCH.replace(
       "-const delay = 10;\n+const delay = 30;",
-      "-{ delay: 10 },\n-{ delay: 20 },\n+{ delay: 15 },\n+{ delay: 30 },",
+      "-delay: 20,\n-delay: 10,\n+delay: 30,\n+delay: 15,",
     ).replace("-2,2 +2,2", "-2,3 +2,3");
     const chunk = {
       ...CHUNK,
@@ -140,8 +152,8 @@ describe("revision evidence", () => {
       removedRanges: [{ start: 2, end: 3 }],
     };
     const support = [
-      { ...OLD, quote: "{ delay: 10 }," },
-      { ...NEW, line: 3, quote: "{ delay: 30 }," },
+      { ...OLD, line: 3, quote: "delay: 10," },
+      { ...NEW, line: 2, quote: "delay: 30," },
     ];
     const result = fitRevisionEffects({
       ...INPUT,
