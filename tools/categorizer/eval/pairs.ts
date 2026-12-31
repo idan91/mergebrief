@@ -121,12 +121,31 @@ const PairFixtureSchema = z
     reviewComments: z.array(ReviewCommentSchema).optional(),
   })
   .refine(
-    ({ checkpoint, revised }) =>
-      checkpoint === undefined ||
-      (checkpoint.headSha === revised.commitRange.head &&
-        checkpoint.newBaseSha === revised.commitRange.base &&
-        (checkpoint.baselineIndex !== null ||
-          checkpoint.prevBaseSha === revised.commitRange.base)),
+    ({ checkpoint, revised, base, increment }) => {
+      if (!checkpoint) {
+        return true;
+      }
+      const target = revised.commitRange;
+      const invalidTarget =
+        checkpoint.headSha !== target.head ||
+        checkpoint.newBaseSha !== target.base ||
+        checkpoint.baselineSha === target.head;
+      if (invalidTarget) {
+        return false;
+      }
+      if (checkpoint.baselineSha === base.commitRange.head) {
+        const shared =
+          checkpoint.prevBaseSha === base.commitRange.base &&
+          checkpoint.baselineIndex === BASE_BRIEF_INDEX &&
+          checkpoint.filteredSpan === increment.filteredSpan &&
+          checkpoint.unfilteredSpan === increment.unfilteredSpan;
+        return shared;
+      }
+      const distinct =
+        checkpoint.baselineIndex === null &&
+        checkpoint.prevBaseSha === target.base;
+      return distinct;
+    },
     { message: "checkpoint refs must match the revised head and base" },
   );
 

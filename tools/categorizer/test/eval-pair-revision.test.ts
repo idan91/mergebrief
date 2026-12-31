@@ -955,6 +955,17 @@ describe("submitted Checkpoint", () => {
       ).toContain("checkpoint");
     },
   );
+  it.each([
+    { baselineSha: NEW_HEAD },
+    { baselineSha: PREV_HEAD, baselineIndex: 1 },
+  ])("rejects a contradictory Checkpoint %#", async (overrides) => {
+    const pair = makeSpanPairJson({
+      checkpoint: { ...CHECKPOINT, ...overrides },
+    });
+    expect(
+      await readLoadError(writePairCase("contradiction", OPTED_IN_TS, pair)),
+    ).toContain("checkpoint");
+  });
   it("checks the submitted span against the ratio", async () => {
     const pair = makeSpanPairJson({
       checkpoint: { ...CHECKPOINT, filteredSpan: makeManyHunkSpan(5) },
