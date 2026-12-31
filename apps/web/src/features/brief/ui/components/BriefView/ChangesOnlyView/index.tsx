@@ -72,7 +72,7 @@ import styles from "./ChangesOnlyView.module.scss";
  * Only copy ("Delta" never appears as a primary label).
  */
 export interface ChangesOnlyViewProps {
-  openEvidence?: EvidenceReview["open"] | undefined;
+  evidenceReview?: EvidenceReview | undefined;
   range?: RevisionEndpoints | undefined;
   revisionPending?: boolean;
   /** The active baseline; `off` is normalized away before Changes Only renders. */
@@ -150,14 +150,7 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
       <RevisionExplanation
         compare={props.compare}
         source={props}
-        review={
-          props.openEvidence
-            ? {
-                chunks: props.brief.chunks,
-                open: props.openEvidence,
-              }
-            : undefined
-        }
+        review={props.evidenceReview}
         query={props.rawSpanDiff}
       />
       {groups}

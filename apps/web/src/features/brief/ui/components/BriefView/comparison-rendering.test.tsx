@@ -879,7 +879,7 @@ it("distinguishes two consequences supported by the same line", () => {
         narrative={null}
         skipReason={null}
         delta={{ ...localDelta, effects: [{ support }, { support, text }] }}
-        openEvidence={jump}
+        evidenceReview={{ chunks: fullBrief.chunks, open: jump }}
       />,
     ),
   );
@@ -900,6 +900,28 @@ it("distinguishes two consequences supported by the same line", () => {
   );
 });
 
+it("opens the rendered remainder when no authored chunk owns the line", () => {
+  const open = vi.fn();
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={{ ...fullBrief, chunks: [] }}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={localDelta}
+        evidenceReview={{ chunks: [chunkA], open }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Show in Full brief" }));
+  expect(open).toHaveBeenCalledWith(
+    expect.objectContaining({ chunkId: chunkA.id }),
+    expect.any(String),
+  );
+});
 it("opens matching Full brief code from local Delta evidence", () => {
   const jump = vi.fn();
   render(
@@ -911,7 +933,7 @@ it("opens matching Full brief code from local Delta evidence", () => {
         narrative={null}
         skipReason={null}
         delta={localDelta}
-        openEvidence={jump}
+        evidenceReview={{ chunks: fullBrief.chunks, open: jump }}
       />,
     ),
   );

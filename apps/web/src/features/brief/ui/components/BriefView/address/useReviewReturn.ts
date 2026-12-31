@@ -133,16 +133,48 @@ export function useReviewReturn(
   const pending = useRef<string | undefined>(undefined);
   const [openReturn, setOpenReturn] = useState<OpenReturn>();
 
+  const frame = useRef(0);
+  const scheduleRestore = useCallback(
+    (point: ReturnPoint, key: string) => {
+      if (!router) {
+        return;
+      }
+      cancelAnimationFrame(frame.current);
+      let remaining = MOUNT_FRAMES;
+      let mount = point.evidence ? undefined : point.change;
+      const land = () => {
+        if (router.history.location.state[HISTORY_KEY] !== key) {
+          return;
+        }
+        if (restoreControl(point, flow)) {
+          return;
+        }
+        if (mount && windows.current.scrollToChunk(mount)) {
+          mount = undefined;
+          frame.current = requestAnimationFrame(land);
+          return;
+        }
+        remaining -= 1;
+        if (remaining > 0) {
+          frame.current = requestAnimationFrame(land);
+        } else if (point.evidence) {
+          focusRevisionHeading();
+        }
+      };
+      frame.current = requestAnimationFrame(land);
+    },
+    [router, flow, windows],
+  );
+
   useEffect(() => {
     if (!router) {
       return;
     }
     const points = returns.current;
-    let frame = 0;
     // The router restores pixels on commit. Restore the invoking control
     // after that write, with the destination scope mounted and measured.
     const unsubscribe = router.subscribe("onRendered", ({ toLocation }) => {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame.current);
       const { [HISTORY_KEY]: key, [HISTORY_INDEX]: index } = toLocation.state;
       setOpenReturn((open) => {
         const returned =
@@ -151,38 +183,17 @@ export function useReviewReturn(
       });
       const point = points.findLast((entry) => entry.key === key);
       if (point) {
-        let remaining = MOUNT_FRAMES;
-        let mount = point.evidence ? undefined : point.change;
-        const land = () => {
-          if (router.history.location.state[HISTORY_KEY] !== key) {
-            return;
-          }
-          if (restoreControl(point, flow)) {
-            return;
-          }
-          if (mount && windows.current.scrollToChunk(mount)) {
-            mount = undefined;
-            frame = requestAnimationFrame(land);
-            return;
-          }
-          remaining -= 1;
-          if (remaining > 0) {
-            frame = requestAnimationFrame(land);
-          } else if (point.evidence) {
-            focusRevisionHeading();
-          }
-        };
-        frame = requestAnimationFrame(land);
+        scheduleRestore(point, point.key);
       }
     });
     return () => {
       unsubscribe();
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame.current);
       points.length = 0;
       pending.current = undefined;
       setOpenReturn(undefined);
     };
-  }, [briefId, flow, router, windows]);
+  }, [briefId, router, scheduleRestore]);
 
   const detour = useCallback(
     (jump: () => boolean, link?: string, title?: string) => {
@@ -256,7 +267,10 @@ export function useReviewReturn(
     }
     // Opening the passage the URL already named added no entry to leave.
     if (!restoreControl(point, flow) && point.evidence) {
-      focusRevisionHeading();
+      scheduleRestore(
+        point,
+        router.history.location.state[HISTORY_KEY] ?? point.key,
+      );
     }
   };
 
