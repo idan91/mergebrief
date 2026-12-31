@@ -2,6 +2,8 @@ import {
   HISTORY_INDEX,
   HISTORY_KEY,
   CHANGE_RETURN_ATTRIBUTE,
+  REVISION_EVIDENCE_SELECTOR,
+  REVISION_HEADING_SELECTOR,
   restoreReviewControl,
 } from "@web/utils/review-return";
 import { useRouter } from "@tanstack/react-router";
@@ -41,7 +43,7 @@ const MOUNT_FRAMES = 12;
 function findControl(point: ReturnPoint) {
   if (point.evidence) {
     const containers = document.querySelectorAll<HTMLElement>(
-      "[data-revision-evidence]",
+      REVISION_EVIDENCE_SELECTOR,
     );
     const matches = Array.from(containers).filter(
       (node) =>
@@ -64,7 +66,7 @@ function findControl(point: ReturnPoint) {
       return undefined;
     }
     return Array.from(
-      container.querySelectorAll<HTMLElement>("[data-change-return]"),
+      container.querySelectorAll<HTMLElement>(`[${CHANGE_RETURN_ATTRIBUTE}]`),
     ).find((control) => control.dataset["changeReturn"] === point.change);
   }
   const prior = point.control.deref();
@@ -85,7 +87,7 @@ function findControl(point: ReturnPoint) {
 
 function focusRevisionHeading() {
   const headings = document.querySelectorAll<HTMLElement>(
-    "[data-revision-heading]",
+    REVISION_HEADING_SELECTOR,
   );
   const heading = Array.from(headings).find(
     (node) => node.getClientRects().length > 0,
@@ -198,7 +200,7 @@ export function useReviewReturn(
         key,
         index: entry[HISTORY_INDEX],
         change: control.dataset["changeReturn"],
-        evidence: control.closest<HTMLElement>("[data-revision-evidence]")
+        evidence: control.closest<HTMLElement>(REVISION_EVIDENCE_SELECTOR)
           ?.dataset["revisionEvidence"],
         control: new WeakRef(control),
         top: control.getBoundingClientRect().top,
