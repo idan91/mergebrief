@@ -1373,12 +1373,14 @@ const ComparisonRowSchema = z.strictObject({
   after: ComparisonValueSchema,
 });
 
+export const REVISION_CALLER_FILE = /^(?:[\w-]+\/)*[\w-]+\.js$/;
+
 const RevisionEffectSchema = z
   .strictObject({
     text: z.string().trim().min(1).max(MAX_EFFECT_TEXT).optional(),
     related: z
       .strictObject({
-        file: z.string().regex(/^(?:[\w-]+\/)*[\w-]+\.js$/),
+        file: z.string().regex(REVISION_CALLER_FILE),
         importLine: z.number().int().positive(),
         line: z.number().int().positive(),
       })

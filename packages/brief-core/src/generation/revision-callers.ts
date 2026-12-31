@@ -1,3 +1,4 @@
+import { REVISION_CALLER_FILE } from "../types";
 import { splitDiffByFile, type FileDiff } from "../diff/file-diff";
 import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
 import { parsePatchRows } from "../diff/patch-rows";
@@ -6,7 +7,6 @@ const MAX_CALLERS = 2;
 const MAX_CALLER_BYTES = 1024;
 const MAX_PATCH_BYTES = 8192;
 const MAX_FULL_DIFF = 400_000;
-const SAFE_FILE = /^(?:[\w-]+\/)*[\w-]+\.js$/;
 const EXCLUDED =
   /(?:token|secret|credential|password|private|api[_-]?key|fixture|mock|test|spec|vendor|generated)/i;
 const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (\d+);$/;
@@ -38,7 +38,7 @@ export interface RevisionCaller extends ChangedExport {
 function readExport({ file, patch }: FileDiff): ChangedExport | undefined {
   const paths = parsePatchPaths(patch);
   if (
-    !SAFE_FILE.test(file) ||
+    !REVISION_CALLER_FILE.test(file) ||
     EXCLUDED.test(file) ||
     paths?.pre !== file ||
     paths.post !== file
@@ -49,7 +49,9 @@ function readExport({ file, patch }: FileDiff): ChangedExport | undefined {
     (row) => !row.oldLine || !row.newLine,
   );
   const [before, after] = changes;
-  if (changes.length !== 2 || !before?.oldLine || !after?.newLine) {
+  // A partial prefix cannot rule out a multiline comment or template literal.
+  const firstLine = before?.oldLine === 1 && after?.newLine === 1;
+  if (changes.length !== 2 || !firstLine) {
     return undefined;
   }
   const old = DECLARATION.exec(before.content);
@@ -77,7 +79,7 @@ function readCaller(
   changed: ChangedExport,
 ): RevisionCaller | undefined {
   if (
-    !SAFE_FILE.test(file) ||
+    !REVISION_CALLER_FILE.test(file) ||
     EXCLUDED.test(file) ||
     patch.length > MAX_PATCH_BYTES
   ) {

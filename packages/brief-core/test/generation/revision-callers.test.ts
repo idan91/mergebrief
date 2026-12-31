@@ -58,6 +58,23 @@ describe("unchanged direct consumers", () => {
   ])("abstains when binding or visibility is uncertain %#", (overrides) => {
     expect(findRevisionCallers({ ...INPUT, ...overrides })).toEqual([]);
   });
+  it.each([
+    ["/*", "*/"],
+    ["const example = `", "`;"],
+  ])("rejects an inactive export inside %s", (start, end) => {
+    const span =
+      SPAN.replace("@@ -1 +1 @@", "@@ -1,4 +1,4 @@\n " + start) +
+      "\n " +
+      end +
+      "\n export const PERIOD = 40;";
+    expect(
+      findRevisionCallers({
+        ...INPUT,
+        filteredDiff: span,
+        unfilteredDiff: span,
+      }),
+    ).toEqual([]);
+  });
   it("bounds known candidates", () => {
     const fullDiff = ["one", "two", "three"]
       .map((name) => CALLER.replaceAll("page.js", name + ".js"))
