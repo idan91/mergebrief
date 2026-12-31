@@ -275,8 +275,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The one place the selection is decided. `checks`, `test` and `e2e`
-      # all read the package names it emits, so none needs the base history.
+      # The one place the selection is decided. Every job that runs packages
+      # reads the names it emits, so none needs the base history.
       - name: Resolve the selection
         id: resolve
         env:
@@ -331,17 +331,17 @@ jobs:
             exit 1
           fi
 
-          # web, api and worker each fill a runner. Sharing one made every
-          # suite wait on the other two, so each gets its own and the light
-          # suites share a fourth. Only web has no real-Postgres suite.
+          # api and worker each fill a runner. Sharing one made every suite
+          # wait on the other, so each gets its own and the light suites
+          # share a third. web fills two, in the `test-web` job.
           test_shards="$(jq -c '
-            ["web", "api", "worker"] as $heavy
-            | . as $names
+            ["api", "worker"] as $heavy
+            | (. - ["web"]) as $names
             | [$heavy[]
                 | select(. as $name | $names | index($name))
-                | {name: ., packages: [.], postgres: (. != "web")}]
+                | {name: ., packages: [.]}]
               + (($names - $heavy)
-                | if length > 0 then [{name: "rest", packages: ., postgres: true}] else [] end)
+                | if length > 0 then [{name: "rest", packages: .}] else [] end)
           ' <<<"$packages")"
 
           echo "Selected: $packages"
@@ -435,11 +435,11 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.select.outputs.test_shards) }}
 
-    # The real-Postgres suites: the runner skips a service whose image is
-    # empty. Throwaway credentials for an ephemeral container.
+    # The real-Postgres suites. Throwaway credentials for an ephemeral
+    # container.
     services:
       postgres:
-        image: ${{ matrix.shard.postgres && 'postgres:17-alpine' || '' }}
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: mergebrief
           POSTGRES_PASSWORD: mergebrief
@@ -474,9 +474,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard.name }}
           PACKAGES: ${{ toJSON(matrix.shard.packages) }}
-          # Empty where the shard has no service: a suite that reads it then
-          # fails under CI instead of skipping unseen.
-          MERGEBRIEF_TEST_POSTGRES_URL: ${{ matrix.shard.postgres && 'postgres://mergebrief:mergebrief@127.0.0.1:5432/mergebrief_test' || '' }}
+          MERGEBRIEF_TEST_POSTGRES_URL: postgres://mergebrief:mergebrief@127.0.0.1:5432/mergebrief_test
         run: |
           set -euo pipefail
 
@@ -510,8 +508,96 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  test-web:
+    name: test (web, ${{ matrix.part }} of 2)
+    needs: select
+    if: needs.select.outputs.full_run != 'false' && contains(fromJSON(needs.select.outputs.packages), 'web')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Half the files do not measure the floor. It is lifted here, and
+      # `coverage-web` holds it over both halves.
+      - name: Run half of the web suite
+        env:
+          PART: ${{ matrix.part }}
+        run: >-
+          pnpm -C apps/web test
+          --shard="$PART/2"
+          --coverage.thresholds.lines=0
+          --reporter=default
+          --reporter=blob
+          --outputFile.blob="$RUNNER_TEMP/web-report/$PART.json"
+
+      - name: Upload the half's report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-report-${{ matrix.part }}
+          path: ${{ runner.temp }}/web-report/
+          retention-days: 1
+          if-no-files-found: error
+
+  coverage-web:
+    name: coverage (web)
+    needs: test-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download both halves
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: web-report-*
+          path: ${{ runner.temp }}/web-report
+          merge-multiple: true
+
+      - name: Hold the coverage floor over the whole suite
+        run: pnpm -C apps/web test --merge-reports="$RUNNER_TEMP/web-report"
+
   e2e:
-    name: E2E (browser)
+    name: E2E (browser, ${{ matrix.part }} of 2)
     # The suite drives apps/web AND starts the real `api` executable. `web`
     # stands for both: `select` adds it whenever `api` is affected.
     needs: select
@@ -520,6 +606,10 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
 
     steps:
       - name: Check out repository
@@ -545,8 +635,20 @@ jobs:
       - name: Install the headless browser and its system dependencies
         run: pnpm -C apps/web exec playwright install --with-deps --only-shell chromium
 
-      - name: Run the browser suite
-        run: pnpm -C apps/web test:e2e
+      # `--shard` alone would repeat every read-only spec on both runners: the
+      # project that writes to the database depends on them, and Playwright
+      # runs a dependency whole on each shard. The second runner starts that
+      # project itself, on a fresh database, once its own half has passed.
+      - name: Run half of the browser suite
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+
+          pnpm -C apps/web test:e2e --project=readonly --shard="$PART/2"
+          if [ "$PART" = "2" ]; then
+            pnpm -C apps/web test:e2e --project=mutating --no-deps
+          fi
 
       # Failure only, 7 days: the trace of the retried run is what makes a red
       # browser test diagnosable without reproducing it locally.
@@ -554,7 +656,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: e2e-diagnostics
+          name: e2e-${{ matrix.part }}-diagnostics
           path: |
             apps/web/test-results/**
             apps/web/playwright-report/**
@@ -640,6 +742,8 @@ jobs:
       - select
       - checks
       - test
+      - test-web
+      - coverage-web
       - e2e
       - image
 
