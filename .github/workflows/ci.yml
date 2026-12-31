@@ -99,29 +99,19 @@ jobs:
       # Full workspace install: --type-aware needs each package's tsconfig
       # and dependency types, not just the oxlint binary.
       - name: Install dependencies
-        id: install
         run: pnpm install --frozen-lockfile
 
-      # Its own step ahead of `pnpm lint`: this is a correctness gate
-      # (CLI-map exhaustiveness and the only evaluation of a gap's expiry
-      # against the real date), and a style finding in an untouched file must
-      # not be what stops it from running. Unfiltered and deterministic: no
-      # network, a couple of seconds.
-      - name: Run the product operation catalog gate
-        run: pnpm check:catalog
-
-      # Unfiltered on purpose: `pnpm lint` is a whole-repo gate (oxlint with
-      # the house plugin, knip, `prettier --check .`, stylelint, and the
-      # product operation catalog gate: CLI-map exhaustiveness).
-      # Prettier and knip read files no package owns — docs, root config —
-      # so there is no change set that provably cannot break it.
+      # Unfiltered on purpose: the root `lint` script is a whole-repo gate.
+      # Prettier and knip read files no package owns, docs and root config,
+      # so there is no change set that provably cannot break it. Every step
+      # of the script runs at once and to its end, so a style finding in an
+      # untouched file cannot hide the operation catalog gate's verdict.
       - name: Run lint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           # The PR base, named explicitly: the gate's local default is `main`,
           # which is not the base of a stacked PR.
           MERGEBRIEF_BASELINE_BASE: HEAD^1
-        run: pnpm lint
+        run: bash .github/scripts/lint-concurrently.sh
 
   secrets:
     name: Secret scan
