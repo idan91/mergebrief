@@ -1,7 +1,7 @@
 import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
 import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
-import type { RevisionNarrative } from "brief-core/types";
+import type { RevisionNarrative, RevisionEffect } from "brief-core/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -1056,23 +1056,22 @@ it.each([
     addedRanges: [{ start: 2, end: 2 }],
     removedRanges: [{ start: 2, end: 2 }],
   }));
+  const effect: RevisionEffect = {
+    support: [
+      {
+        chunkId: "rc1",
+        side: reason === "wrong side" ? "old" : "new",
+        line: reason === "outside" ? 3 : 2,
+      },
+    ],
+  };
+  if (reason === "missing caller") {
+    effect.related = { file: "page.js", importLine: 1, line: 2 };
+  }
   const rich: RevisionNarrative = {
     ...narrative,
     chunks: reason === "duplicate" ? [...chunks, ...chunks] : chunks,
-    effects: [
-      {
-        support: [
-          {
-            chunkId: "rc1",
-            side: reason === "wrong side" ? "old" : "new",
-            line: reason === "outside" ? 3 : 2,
-          },
-        ],
-        ...(reason === "missing caller"
-          ? { related: { file: "page.js", importLine: 1, line: 2 } }
-          : {}),
-      },
-    ],
+    effects: [effect],
   };
   const patch =
     reason === "missing patch"
