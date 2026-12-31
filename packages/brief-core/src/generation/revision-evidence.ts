@@ -170,7 +170,11 @@ function isSingleReplacement(
 
 // A missing prefix can hide a block comment, template or continued string.
 function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
-  if (!/\.[cm]?[jt]s$/.test(file.file)) {
+  const paths = parsePatchPaths(file.patch);
+  const path = ref.side === "old" ? paths?.pre : paths?.post;
+  const source =
+    path && /\.[cm]?[jt]s$/.test(path) && !/\.d\.[cm]?ts$/.test(path);
+  if (!source) {
     return false;
   }
   let expected = 1;

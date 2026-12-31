@@ -42,6 +42,29 @@ const NEW = {
 const ROW = { condition: "Delay", before: "10", after: "30" };
 
 describe("revision evidence", () => {
+  it.each([
+    ["example.md", "new.ts"],
+    ["old.ts", "example.md"],
+    ["old.d.ts", "new.ts"],
+    ["old.ts", "new.d.ts"],
+  ])("keeps prose without a runtime table from %s to %s", (source, file) => {
+    const patch = PATCH.replaceAll("old.ts", source).replaceAll("new.ts", file);
+    const chunk = { ...CHUNK, file };
+    const span = buildFastForwardSpan({
+      betweenHeadsDiff: patch,
+      newPrDiff: patch,
+    });
+    const result = fitRevisionEffects({
+      ...INPUT,
+      original: [chunk],
+      surviving: [chunk],
+      unpairableFiles: span.evidenceExclusions ?? span.unpairableFiles,
+      files: splitDiffByFile(span.filteredDiff),
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.effects?.[0]?.support).toHaveLength(2);
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
   it("keeps an exact fast-forward rename without remapping ranges", () => {
     const span = buildFastForwardSpan({
       betweenHeadsDiff: PATCH,
