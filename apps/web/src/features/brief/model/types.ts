@@ -3,6 +3,7 @@ import type {
   Chunk,
   LineRange,
   RevisionEffect,
+  RevisionHighlights,
   UnattributedFile as StoredUnattributedFile,
 } from "brief-core/types";
 import type { LocalBriefKind, PrStackMemberState } from "contract";
@@ -155,6 +156,7 @@ export interface Brief extends Omit<
   reviewComments?: AddressedReviewComment[];
   wholePrImpact?: string;
   effects?: RevisionEffect[] | undefined;
+  highlights?: RevisionHighlights | undefined;
   /** A Delta Brief's flagged files that no delta chunk covers. */
   packageSourceFiles?: string[] | undefined;
 }

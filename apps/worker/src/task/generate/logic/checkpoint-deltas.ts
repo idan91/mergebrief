@@ -197,6 +197,13 @@ async function writeSpanDeltaRecord(
     incrementalDiff: filteredDiff,
     revisionContext: {
       fullDiff: fetched.span.currentPrDiff ?? "",
+      highlightSource: inputs.highlightResult
+        ? {
+            result: inputs.highlightResult,
+            previousBase: fetched.refs.prevBase,
+          }
+        : undefined,
+      fullDiff: inputs.fullDiff ?? "",
       sameBase: fetched.refs.prevBase === fetched.refs.newBase,
       unpairableFiles: [
         ...(fetched.span.evidenceExclusions ?? fetched.span.unpairableFiles),

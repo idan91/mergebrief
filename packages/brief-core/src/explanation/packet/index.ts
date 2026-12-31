@@ -9,7 +9,8 @@ import {
   renderExplanationBody,
 } from "generators/explanation-body";
 import { readComparison, shortenDiff } from "./comparison";
-import { digestText, renderPacket } from "./render";
+import { digestText } from "../../digest-text";
+import { renderPacket } from "./render";
 import { renderSharedRequest } from "./request";
 import { fitsPacketLimits, hideUnsafeText } from "./safety";
 import { splitPacket } from "./split";

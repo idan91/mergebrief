@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { AnchorWarnings } from "brief-core/types";
 import { claimTestRun } from "persistence/testing";
 import {
@@ -256,6 +257,97 @@ describe("generate task, the revision span on the PR's own diffs", () => {
     expect(generator.calls).toContain("revision narrative");
     expect(generator.calls).toContain("delta");
   });
+
+  it.each(["off", "ready", "changed", "discussion"])(
+    "checks saved answer eligibility for %s",
+    async (state) => {
+      const github = makeGitHub(HEAD_1);
+      arrangePrDiffs(github, A_PR_DIFF, A_PR_DIFF + C_PR_DIFF);
+      arrangeForcePush(github);
+      const second = await pushSecondHead(github);
+      const generator = stubGenerator();
+      const title = "Clients can retry.";
+      await makeTask({
+        github,
+        generator,
+        revisionHighlights: state !== "off",
+        explainer: {
+          async isOwed() {
+            return true;
+          },
+          async queue() {
+            throw new Error("Unexpected explanation job");
+          },
+          async write({ briefId, pullRequestId }) {
+            const store = createArtifactStore(harness.handle, ctx);
+            const brief = await store.briefs.get(pullRequestId, BASE, HEAD_2);
+            const briefDigest =
+              state === "changed" ? "old" : hash("sha256", brief!.body);
+            const kind = state === "discussion" ? "discussion" : "request";
+            const first = {
+              kind: "code",
+              path: "c.ts",
+              ref: HEAD_2,
+              side: "new",
+              hunk: 0,
+              startId: 1,
+              endId: 1,
+              startLine: 1,
+              endLine: 1,
+              lines: ["one"],
+            };
+            const body = JSON.stringify({
+              briefDigest,
+              mergeBaseSha: BASE,
+              packetDigest: "packet",
+              configurationDigest: "config",
+              promptDigest: "prompt",
+              filterDigest: "filter",
+              provider: "stub",
+              model: "test",
+              effort: "medium",
+              sources: [
+                {
+                  kind,
+                  reference: "source",
+                  version: "1",
+                  observedAt: new Date().toISOString(),
+                },
+              ],
+              answer: {
+                headline: "Retry changes",
+                summary: "",
+                outcomes: [
+                  {
+                    id: "1",
+                    title,
+                    explanation: "Only one retry.",
+                    gaps: [],
+                    related: [],
+                    first,
+                  },
+                ],
+              },
+            });
+            await harness.raw(`with attempt as (
+          insert into explanation_attempt(installation_id,pull_request_id,brief_id,request_key,reviewer_id,state,inputs,completed_at)
+          values (42,${pullRequestId},${briefId},'test',555,'completed','{}',now()) returning id
+        ) insert into explanation_result(installation_id,pull_request_id,brief_id,attempt_id,body_version,body)
+          select 42,${pullRequestId},${briefId},id,2,'${body}' from attempt`);
+          },
+        },
+      })(second.payload);
+      const calls = generator.requests.filter(
+        (request) =>
+          request.label === "delta" || request.label === "revision narrative",
+      );
+      expect(calls).toHaveLength(2);
+      for (const call of calls) {
+        expect(call.user.includes(title)).toBe(state === "ready");
+        expect(call.user).not.toContain("packetDigest");
+      }
+    },
+  );
 
   it("marks a plain push from the compare between the heads", async () => {
     const github = makeGitHub(HEAD_1);

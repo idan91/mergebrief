@@ -502,6 +502,7 @@ function BriefViewContent(props: BriefViewProps) {
                             renderResult={(result) => (
                               <Explanation
                                 key={result.id}
+                                highlights={overlay.highlights}
                                 result={result}
                                 summary={brief.summary}
                                 intentCheck={brief.intentCheck}

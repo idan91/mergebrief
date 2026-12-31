@@ -1134,6 +1134,8 @@
       "revisionReadFailed": "Could not load the revision explanation.",
       "revisionReadMissing": "This revision explanation is no longer available.",
       "loadingRevision": "Loading revision…",
+      "highlightPrevious": "Highlights show some changes since the previous brief.",
+      "highlightReview": "Highlights show some changes since your last review.",
       "eyebrowPreviousBrief": "Changes since the previous brief",
       "eyebrowLastReview": "Changes since your last review",
       "otherChanges": "Other changes",

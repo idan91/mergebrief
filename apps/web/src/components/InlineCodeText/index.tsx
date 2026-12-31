@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import styles from "./InlineCodeText.module.scss";
 import { splitInlineCode } from "./utils";
@@ -6,20 +6,27 @@ import { splitInlineCode } from "./utils";
 export interface InlineCodeTextProps {
   /** Plain model or tracker text; only backtick spans gain markup. */
   text: string;
+  renderText?: ((text: string, offset: number) => ReactNode) | undefined;
 }
 
 /** Text with its backtick spans set as inline code, inside any text element. */
-export function InlineCodeText({ text }: InlineCodeTextProps) {
+export function InlineCodeText({ text, renderText }: InlineCodeTextProps) {
   const segments = splitInlineCode(text);
   return (
     <>
       {segments.map((segment) =>
         segment.code ? (
           <code className={styles["code"]} key={segment.offset}>
-            {segment.text}
+            {renderText
+              ? renderText(segment.text, segment.offset + 1)
+              : segment.text}
           </code>
         ) : (
-          <Fragment key={segment.offset}>{segment.text}</Fragment>
+          <Fragment key={segment.offset}>
+            {renderText
+              ? renderText(segment.text, segment.offset)
+              : segment.text}
+          </Fragment>
         ),
       )}
     </>

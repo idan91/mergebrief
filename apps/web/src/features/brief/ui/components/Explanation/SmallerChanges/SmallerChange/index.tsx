@@ -8,7 +8,6 @@ import {
   IconRotations,
   IconSizes,
 } from "@web/components/Icon/types";
-import { InlineCodeText } from "@web/components/InlineCodeText";
 import { RowButton, RowButtonVariants } from "@web/components/RowButton";
 import { PassageLink } from "../../../PassageLink";
 import { TermText } from "../../../TermText";
@@ -30,7 +29,7 @@ export function SmallerChange({
   onOpenCode,
 }: SmallerChangeProps) {
   const { t } = useTranslation();
-  const { title, passage } = change;
+  const { passage } = change;
   const titleId = useId();
   const detailId = useId();
   const [open, setOpen] = useState(false);
@@ -39,7 +38,7 @@ export function SmallerChange({
   const rotation = open ? IconRotations.NONE : IconRotations.THREE_QUARTERS;
   const name = (
     <span id={titleId}>
-      <InlineCodeText text={title} />
+      <TermText source={change} field="title" />
     </span>
   );
 

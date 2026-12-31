@@ -1,90 +1,23 @@
-import { z } from "zod/v4";
-
-const HighlightFields = {
-  TITLE: "title",
-  EXPLANATION: "explanation",
-  HOW: "how",
-  TEXT: "text",
-} as const;
-const HighlightScopes = {
-  INLINE: "inline",
-  PART: "part",
-  OUTCOME: "outcome",
-} as const;
-
-export const HighlightProposalSchema = z.strictObject({
-  point: z.string(),
-  field: z.enum(HighlightFields),
-  quote: z.string(),
-  scope: z.enum(HighlightScopes),
-  effect: z.number().int(),
-});
-
-type Proposal = z.infer<typeof HighlightProposalSchema>;
-type Target = Omit<Proposal, "effect">;
-interface DisplayField extends Pick<Target, "point" | "field"> {
-  text: string;
-  visible: boolean;
-}
-
-export interface HighlightSnapshot {
-  comparison: "previous" | "review";
-  baseline: string;
-  head: string;
-  base: string;
-  previousBase: string;
-  briefDigest: string;
-  resultId: string;
-  answerDigest: string;
-  authorized: boolean;
-  current: boolean;
-  fields: readonly DisplayField[];
-}
+import type { HighlightProposal } from "brief-core/types";
+import {
+  renderHighlightFields,
+  locateHighlight,
+  type HighlightSnapshot,
+  type HighlightTarget,
+} from "brief-core/highlights";
 
 interface HighlightRun {
   sent: HighlightSnapshot | undefined;
   viewed: HighlightSnapshot;
   /** One-based numbers of independently verified effects in the raw reply. */
   effects: readonly number[];
-  claims: readonly (readonly Target[])[];
-  proposals: readonly Proposal[];
-}
-
-const MAX_FIELD_BYTES = 8192;
-const MAX_FIELDS = 32;
-
-export function renderHighlightFields(
-  view: HighlightSnapshot,
-): string | undefined {
-  if (!canAnnotate(view) || view.fields.length > MAX_FIELDS) {
-    return undefined;
-  }
-  const fields = JSON.stringify(
-    view.fields.map(({ point, field, text }) => ({ point, field, text })),
-  );
-  return Buffer.byteLength(fields) <= MAX_FIELD_BYTES ? fields : undefined;
-}
-
-function canAnnotate(view: HighlightSnapshot) {
-  return (
-    view.current &&
-    view.authorized &&
-    view.fields.length > 0 &&
-    [
-      view.resultId,
-      view.answerDigest,
-      view.briefDigest,
-      view.base,
-      view.previousBase,
-      view.baseline,
-      view.head,
-    ].every(Boolean)
-  );
+  claims: readonly (readonly HighlightTarget[])[];
+  proposals: readonly HighlightProposal[];
 }
 
 function sameAnswer(sent: HighlightSnapshot, viewed: HighlightSnapshot) {
   return (
-    canAnnotate(viewed) &&
+    renderHighlightFields(viewed) !== undefined &&
     sent.comparison === viewed.comparison &&
     sent.baseline === viewed.baseline &&
     sent.head === viewed.head &&
@@ -94,50 +27,20 @@ function sameAnswer(sent: HighlightSnapshot, viewed: HighlightSnapshot) {
     sent.answerDigest === viewed.answerDigest &&
     sent.briefDigest === viewed.briefDigest &&
     sent.fields.length === viewed.fields.length &&
-    sent.fields.every(({ point, field, text }, index) => {
+    sent.fields.every(({ point, field, text, group, incomplete }, index) => {
       const actual = viewed.fields[index];
       return (
         actual?.point === point &&
         actual.field === field &&
+        actual.group === group &&
+        actual.incomplete === incomplete &&
         actual.text === text
       );
     })
   );
 }
 
-interface HighlightRange {
-  start: number;
-  end: number;
-  visible: boolean;
-}
-
-/** UTF-16 offsets refer only to this exact displayed field, after sanitisation. */
-export function locateHighlight(
-  view: HighlightSnapshot,
-  target: Target,
-): HighlightRange | undefined {
-  const { point, field, quote } = target;
-  const matches = view.fields.filter(
-    (item) => item.point === point && item.field === field,
-  );
-  const [match] = matches;
-  if (!canAnnotate(view) || !match || matches.length !== 1 || !quote.trim()) {
-    return undefined;
-  }
-  const start = match.text.indexOf(quote);
-  if (start < 0 || start !== match.text.lastIndexOf(quote)) {
-    return undefined;
-  }
-  if (target.scope !== "inline" && quote !== match.text) {
-    return undefined;
-  }
-  if (target.scope === "outcome" && field !== "title") {
-    return undefined;
-  }
-  return { start, end: start + quote.length, visible: match.visible };
-}
-
-function sameTarget(a: Target, b: Target) {
+function sameTarget(a: HighlightTarget, b: HighlightTarget) {
   return (
     a.scope === b.scope &&
     a.point === b.point &&
@@ -204,7 +107,11 @@ export interface HighlightScore {
   noTarget: boolean;
   noTargetFalse: number;
   abstained: boolean;
-  scores: { scope: Proposal["scope"]; correct: boolean; visible: boolean }[];
+  scores: {
+    scope: HighlightProposal["scope"];
+    correct: boolean;
+    visible: boolean;
+  }[];
 }
 
 function precision(scores: HighlightScore["scores"]) {

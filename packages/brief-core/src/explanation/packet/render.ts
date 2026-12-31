@@ -1,6 +1,5 @@
 import { EXPLANATION_PROMPT, EXPLANATION_FLOW_RULES } from "../answer/consts";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { digestText } from "../../digest-text";
 import type { Mutable } from "types/utils";
 import type { PacketComparison } from "./comparison";
 import { limitGroups, listPictures, renderRequest } from "./request";
@@ -15,11 +14,6 @@ import {
   type PacketCoverage,
   type RequestGroup,
 } from "./types";
-
-export function digestText(text: string): string {
-  const hash = sha256(utf8ToBytes(text));
-  return bytesToHex(hash);
-}
 
 export function measureInput(
   packet: string,

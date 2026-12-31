@@ -1,3 +1,4 @@
+import type { HighlightSource } from "../highlights";
 import { buildDeltaSystemPrompt } from "./prompt/delta";
 import { enumPreservingJsonSchema } from "generators";
 import {
@@ -12,6 +13,7 @@ import { REVISION_EFFECTS } from "./prompt/revision-effects";
 import { sanitizeUntrustedLine } from "./untrusted-text";
 
 export interface RevisionContext {
+  highlightSource?: HighlightSource | undefined;
   fullDiff: string;
   unfilteredDiff: string;
   unpairableFiles: readonly string[] | undefined;

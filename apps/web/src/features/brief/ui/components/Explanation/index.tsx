@@ -11,6 +11,8 @@ import { useId, useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
+import { TermHighlightContext } from "../TermText/highlights";
+import { locateHighlights, type ExplanationHighlights } from "./highlights";
 import { TermText } from "../TermText";
 import { locateTerms } from "../TermText/utils";
 import { AnswerSection } from "./AnswerSection";
@@ -30,6 +32,7 @@ import styles from "./Explanation.module.scss";
 
 export interface ExplanationProps {
   result: ExplanationResult;
+  highlights?: ExplanationHighlights | undefined;
   summary?: string;
   /** The brief's own check of the stated goals, never the explanation's. */
   intentCheck?: IntentCheck | undefined;
@@ -47,6 +50,7 @@ export interface ExplanationProps {
 
 export function Explanation({
   result,
+  highlights,
   summary,
   intentCheck,
   onShowIntentCheck,
@@ -63,6 +67,10 @@ export function Explanation({
   const snippets = useSnippets(answer.outcomes);
   const phone = useMobileViewport();
   const sections = useMemo(() => listSections(answer), [answer]);
+  const marked = useMemo(
+    () => locateHighlights(result, sections, highlights),
+    [result, sections, highlights],
+  );
   const terms = useMemo(
     () => locateTerms(answer, { sections, foldsSmaller: phone }),
     [answer, sections, phone],
@@ -99,7 +107,7 @@ export function Explanation({
     <SnippetSwitch checked={snippets.all} onToggle={snippets.toggleAll} />
   );
 
-  return (
+  const content = (
     <section
       className={styles["explanation"]}
       data-repeats-lede={repeats || undefined}
@@ -120,6 +128,13 @@ export function Explanation({
         onShowIntentCheck={onShowIntentCheck}
       />
       {answer.flow ? <FlowDiagram flow={answer.flow} /> : null}
+      {marked.size > 0 ? (
+        <p className={styles["highlights"]} role="status">
+          {highlights?.span.comparison === "review"
+            ? t("brief.changes.highlightReview")
+            : t("brief.changes.highlightPrevious")}
+        </p>
+      ) : null}
       {sections ? (
         <div className={styles["main"]} data-sections>
           <SectionIndex
@@ -178,5 +193,10 @@ export function Explanation({
         </div>
       ) : null}
     </section>
+  );
+  return (
+    <TermHighlightContext.Provider value={marked}>
+      {content}
+    </TermHighlightContext.Provider>
   );
 }

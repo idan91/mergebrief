@@ -220,6 +220,10 @@ async function writeSpanNarrative(
     incrementalDiff: revDiff,
     revisionContext: {
       fullDiff: span.currentPrDiff ?? "",
+      highlightSource: record.highlightResult
+        ? { result: record.highlightResult, previousBase: record.refs.prevBase }
+        : undefined,
+      fullDiff: record.fullDiff ?? "",
       sameBase: record.refs.prevBase === record.refs.newBase,
       unpairableFiles: [
         ...(span.evidenceExclusions ?? span.unpairableFiles),

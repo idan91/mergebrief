@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
 import { InlineCodeText } from "@web/components/InlineCodeText";
@@ -8,7 +8,7 @@ import { useDefinedTermFacade } from "./useDefinedTermFacade";
 export interface DefinedTermProps {
   meaning: string;
   /** The term as the sentence writes it. */
-  children: string;
+  children: ReactNode;
 }
 
 /** A word that opens its meaning on hover, on keyboard focus and on a tap. */

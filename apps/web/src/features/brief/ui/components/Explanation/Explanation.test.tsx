@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { buildHighlightSnapshot, fitHighlights } from "brief-core/highlights";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeExplanationResult } from "../../../test-utils/fixtures";
@@ -101,6 +102,78 @@ describe("an answer in sections", () => {
       { title: "Shorter wait", text: "Two seconds.", passage, section: 2 },
     ],
   };
+
+  it("marks a whole area once and preserves inline code and terms", () => {
+    const span = {
+      comparison: "review" as const,
+      baseline: "c".repeat(40),
+      head: result.headSha,
+      base: result.baseSha,
+      headIndex: result.headIndex,
+      previousBase: result.baseSha,
+    };
+    const text = "The queue waits `2s` before retrying.";
+    const current = {
+      ...result,
+      answer: {
+        ...answer,
+        terms: [{ term: "queue", meaning: "Waiting jobs." }],
+        smaller: [{ ...answer.smaller[0]!, text }],
+      },
+    };
+    const snapshot = buildHighlightSnapshot(
+      { result: current, previousBase: span.previousBase },
+      span,
+    )!;
+    const effects = [
+      { support: [{ side: "new" as const, chunkId: "c1", line: 4 }] },
+    ];
+    const stored = fitHighlights(snapshot, effects, [
+      {
+        point: "g0",
+        field: "title",
+        scope: "part",
+        quote: "Billing",
+        effect: 1,
+      },
+      {
+        point: "s0",
+        field: "text",
+        scope: "inline",
+        quote: "queue waits `2s`",
+        effect: 1,
+      },
+    ])!;
+    const highlights = { span, stored, effects };
+    const { container, rerender } = render(
+      <Explanation result={current} highlights={highlights} />,
+    );
+    const title = screen.getByRole("heading", { name: "Billing" });
+    expect(title.querySelector("mark")?.textContent).toBe("Billing");
+    expect(container.querySelector("nav mark")).toBeNull();
+    expect(container.querySelector("code mark")?.textContent).toBe("2s");
+    expect(
+      screen.getByRole("button", { name: "queue" }).querySelector("mark")
+        ?.textContent,
+    ).toBe("queue");
+    rerender(
+      <Explanation
+        result={{ ...current, id: "replacement" }}
+        highlights={highlights}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+    rerender(
+      <Explanation
+        result={current}
+        highlights={{
+          ...highlights,
+          effects: [{ support: [{ chunkId: "c1", line: 5, side: "new" }] }],
+        }}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+  });
 
   it("puts each change under its own section", () => {
     render(<Explanation result={{ ...result, answer }} />);
@@ -287,3 +360,69 @@ it("keeps a linked warning visible when snippets are closed", () => {
   expect(screen.getByText("Check 1")).toBeTruthy();
   expect(screen.queryByText("poll();")).toBeNull();
 });
+
+it.each(["previous", "review"] as const)(
+  "marks only the selected %s comparison",
+  (comparison) => {
+    const span = {
+      comparison,
+      baseline: "c".repeat(40),
+      head: result.headSha,
+      base: result.baseSha,
+      headIndex: result.headIndex,
+      previousBase: result.baseSha,
+    };
+    const snapshot = buildHighlightSnapshot(
+      { result, previousBase: span.previousBase },
+      span,
+    )!;
+    const effects = [
+      { support: [{ side: "new" as const, chunkId: "c1", line: 4 }] },
+    ];
+    const proposal = {
+      effect: 1,
+      point: "p0",
+      field: "explanation" as const,
+      scope: "inline" as const,
+      quote: "sooner",
+    };
+    const stored = fitHighlights(snapshot, effects, [proposal])!;
+    const highlights = { span, effects, stored };
+    const { container, rerender } = render(
+      <Explanation result={result} highlights={highlights} />,
+    );
+    expect(container.querySelector("mark")?.textContent).toBe("sooner");
+    expect(screen.getByText(/^Highlights show/).textContent).toContain(
+      comparison === "previous" ? "previous brief" : "your last review",
+    );
+    const title = fitHighlights(snapshot, effects, [
+      { ...proposal, quote: "Refresh", field: "title", scope: "outcome" },
+    ])!;
+    rerender(
+      <Explanation
+        result={result}
+        highlights={{ ...highlights, stored: title }}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Refresh" }).querySelector("mark")
+        ?.textContent,
+    ).toBe("Refresh");
+    rerender(
+      <Explanation
+        result={result}
+        highlights={{ ...highlights, span: { ...span, baseline: "different" } }}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+    rerender(
+      <Explanation
+        result={{ ...result, current: false }}
+        highlights={highlights}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+    rerender(<Explanation result={result} />);
+    expect(screen.queryByText(/^Highlights show/)).toBeNull();
+  },
+);

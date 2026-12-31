@@ -1413,6 +1413,44 @@ export const RevisionEffectsSchema = z
       index === 0 ? effect.text === undefined : effect.text !== undefined,
     ),
   );
+export const HighlightFields = {
+  TITLE: "title",
+  EXPLANATION: "explanation",
+  HOW: "how",
+  TEXT: "text",
+} as const;
+export const HighlightScopes = {
+  INLINE: "inline",
+  PART: "part",
+  OUTCOME: "outcome",
+} as const;
+
+export const HighlightProposalSchema = z.strictObject({
+  point: z.string(),
+  field: z.enum(HighlightFields),
+  quote: z.string(),
+  scope: z.enum(HighlightScopes),
+  effect: z.number().int(),
+});
+
+export type HighlightProposal = z.infer<typeof HighlightProposalSchema>;
+const MAX_HIGHLIGHTS = 6;
+export const RevisionHighlightsSchema = z.strictObject({
+  digest: z.string().regex(INPUT_FINGERPRINT_PATTERN),
+  ranges: z
+    .array(
+      HighlightProposalSchema.omit({ quote: true }).extend({
+        point: z.string().regex(/^[pgs]\d{1,3}$/),
+        effect: z.int().positive().max(MAX_REVISION_EFFECTS),
+        start: z.int().nonnegative(),
+        end: z.int().positive(),
+      }),
+    )
+    .min(1)
+    .max(MAX_HIGHLIGHTS),
+});
+export type RevisionHighlights = z.infer<typeof RevisionHighlightsSchema>;
+
 export type RevisionEffect = z.infer<typeof RevisionEffectSchema>;
 
 /** The model-facing delta chunk: same omission - no counts on the wire. */
@@ -1421,6 +1459,7 @@ export const DeltaChunkGenerationSchema =
 
 export const DeltaBriefSchema = z.object({
   effects: RevisionEffectsSchema.optional(),
+  highlights: RevisionHighlightsSchema.optional(),
   pr: PrRefSchema,
   baselineSha: z.string().describe("the SHA the reviewer last looked at"),
   headSha: z.string().describe("the current head SHA"),
@@ -1486,6 +1525,7 @@ export const DeltaBriefSchema = z.object({
  */
 export const DeltaBriefGenerationSchema = DeltaBriefSchema.omit({
   effects: true,
+  highlights: true,
   pr: true,
   baselineSha: true,
   headSha: true,
@@ -1542,6 +1582,7 @@ export const RevisionNarrativeSchema = z
   .object({
     artifactKind: z.literal("revisionNarrative"),
     effects: RevisionEffectsSchema.optional(),
+    highlights: RevisionHighlightsSchema.optional(),
     pr: PrRefSchema,
     prevHeadSha: z.string().describe("the previous briefed head SHA"),
     headSha: z.string().describe("the current head SHA"),
@@ -1578,6 +1619,7 @@ export const RevisionNarrativeSchema = z
  */
 export const RevisionNarrativeGenerationSchema = RevisionNarrativeSchema.omit({
   effects: true,
+  highlights: true,
   artifactKind: true,
   pr: true,
   prevHeadSha: true,

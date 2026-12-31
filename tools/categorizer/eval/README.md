@@ -563,10 +563,13 @@ outside ordinary generation. Compare at least five scored runs per property.
 Record any reversed values, false caller claims, missed exceptions or
 invented resolution as independent failures even when coverage passes.
 
-### Optional highlight research
+### Revision highlighting
 
-Use the revision explanation alone as the control. No ordinary suite or
-production run asks for annotations. A separately approved experiment can
+Use the revision explanation alone as the control. Automatic selection is
+off by default. Both comparison writers use the same schema and selector
+as the trial. The worker only considers a finished or reused answer and
+never waits for one. The browser checks the selected span, the saved
+answer and the surviving effects again before it renders a range. A separately approved experiment can
 supply `RevisionSpanInputs.highlightTrial` to `generateNarrativeRun` or
 `generateDeltaRun`. Use a frozen, permitted current answer. Record its result
 ID, answer and Brief digests, the comparison, both heads and both bases at
@@ -579,7 +582,11 @@ The trial only extends a supported revision request. The input budget is
 when it does not fit. Record the added prompt, schema and answer bytes,
 provider usage, reasoning, retries and elapsed time against the same case
 without annotations. Preserve the capture separately from the returned
-revision. A missing capture is different from a valid empty array.
+revision. Report both raw proposals and ranges retained by
+`fitHighlights` and `readHighlights` from `brief-core/highlights`. Count
+lost coverage when an effect fails verification, ranges conflict, or the
+answer has changed. Check the two highlight schemas in the human-run
+provider schema smoke test before enabling the worker. A missing capture is different from a valid empty array.
 
 Freeze one list of acceptable alternatives for each expressible changed
 claim before examining replies. Use the same displayed strings in each

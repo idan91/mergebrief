@@ -1,3 +1,4 @@
+import { readHighlightResult } from "./highlight-result";
 import {
   createComparisonMeasures,
   type RecordComparison,
@@ -195,7 +196,16 @@ export async function writeFollowOnArtifacts(
     brief.briefRef,
     checkpointShas.length,
   );
-  const spend = { generator, chargeSpend, measure: measures.narrative };
+  const highlightResult =
+    context.prevBrief || checkpointShas.length
+      ? await readHighlightResult(context, brief.briefRef)
+      : undefined;
+  const spend = {
+    highlightResult,
+    generator,
+    chargeSpend,
+    measure: measures.narrative,
+  };
   const prevSpan = await traceRunStep(
     "generation.revision",
     listRunStops(context),
@@ -207,6 +217,7 @@ export async function writeFollowOnArtifacts(
     async (span) => {
       const written = await generateCheckpointDeltas(payload, {
         measure: measures.delta,
+        highlightResult,
         defaultRatio: settings.defaultRatio,
         hugeSpanRatio: settings.hugeSpanRatio,
         store: context.store,
@@ -287,7 +298,10 @@ async function writeRevisionSpan(
   context: RunContext,
   inputs: RunInputs,
   brief: ProducedBrief,
-  spend: Pick<RevisionArtifactInputs, "generator" | "chargeSpend"> & {
+  spend: Pick<
+    RevisionArtifactInputs,
+    "generator" | "chargeSpend" | "highlightResult"
+  > & {
     measure: RecordComparison;
   },
   checkpointShas: readonly string[],
@@ -315,6 +329,7 @@ async function writeRevisionSpan(
   const refs = readSpanBaseRefs(prevBrief, context.prInfo.baseSha);
   const marksDuty = await writeRevisionArtifacts(payload, {
     measure: spend.measure,
+    highlightResult: spend.highlightResult,
     defaultRatio: settings.defaultRatio,
     revisionNarrative: settings.revisionNarrative,
     hugeSpanRatio: settings.hugeSpanRatio,

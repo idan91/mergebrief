@@ -19,7 +19,7 @@ export type Declarations = ReadonlyMap<string, string>;
 const DECLARATION = /^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gm;
 const VAR_REFERENCE = /var\((--[a-z0-9-]+)\)/g;
 const OKLCH_LITERAL =
-  /^oklch\(\s*([\d.]+)%\s+((?:calc\([^)]*\))|[\d.]+)\s+([\d.]+)\s*\)$/;
+  /^oklch\(\s*([\d.]+)%\s+((?:calc\([^)]*\))|[\d.]+)\s+([\d.]+)(?:deg)?\s*\)$/;
 const CALC_STEP = /^calc\(\s*([\d.]+)\s*([*/])\s*([\d.]+)\s*\)$/;
 const HEX_LITERAL = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i;
 

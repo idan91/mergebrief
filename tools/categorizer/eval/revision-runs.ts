@@ -28,7 +28,10 @@ import {
 } from "brief-core/types";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
-import { withHighlightTrial, type HighlightTrial } from "./highlight-trial";
+import {
+  withHighlightSelection,
+  type HighlightTrial,
+} from "brief-core/highlight-writing";
 import type { EvalFixture } from "./loadCase";
 
 type DeltaBriefGeneration = z.infer<typeof DeltaBriefGenerationSchema>;
@@ -320,7 +323,7 @@ function selectGenerator(inputs: RevisionSpanInputs) {
   ) {
     return generator;
   }
-  return withHighlightTrial(generator, snapshot, capture);
+  return withHighlightSelection(generator, snapshot, capture);
 }
 
 interface RecordedGenerator {

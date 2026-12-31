@@ -1,3 +1,4 @@
+import type { HighlightResult } from "brief-core/highlights";
 import type { RecordComparison } from "./logic/comparison-measures";
 import type {
   Brief,
@@ -83,6 +84,8 @@ export interface ExplanationTimes {
 }
 
 export interface GenerateTaskDeps {
+  /** Disabled until passage selection passes the revision evaluations. */
+  readonly revisionHighlights?: boolean;
   readonly handle: AppDatabase;
   /** The generator and its values: a run takes one reading at its claim and keeps it. */
   readonly runSettings: RunSettingsSource;
@@ -290,6 +293,7 @@ export type RevisionSpanReader = (
 ) => Promise<PrSpanResult>;
 
 export interface RevisionArtifactInputs {
+  readonly highlightResult?: HighlightResult | undefined;
   readonly store: ArtifactStore;
   /** The revision-narrative gate main.ts read; absent means enabled. */
   readonly revisionNarrative?: RevisionNarrativeConfig | undefined;
@@ -323,6 +327,7 @@ export interface RevisionArtifactInputs {
 }
 
 export interface CheckpointDeltasInputs {
+  readonly highlightResult?: HighlightResult | undefined;
   readonly store: ArtifactStore;
   /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;

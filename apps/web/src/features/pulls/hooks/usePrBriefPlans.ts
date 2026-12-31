@@ -1,6 +1,7 @@
 // The comparison plan keys on the pr-meta cache's own envelope objects, so its
 // identity across equal poll ticks rides on react-query structural sharing;
 // `structuralSharing: false` on that query rebuilds it every tick.
+import type { HighlightSelection } from "brief-core/highlights";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
@@ -99,13 +100,55 @@ export function usePrBriefPlans(
     (currentHead ? meta.comparisons : undefined);
   const previous = effectiveComparisons?.previousBrief;
   const lastReview = effectiveComparisons?.lastReview;
+  const selectedIndex =
+    timeline &&
+    !timeline.degraded &&
+    timeline.selected.headSha === span.head &&
+    timeline.selected.baseSha === span.base
+      ? timeline.selected.headIndex
+      : undefined;
+  function findBase(baseline: string | undefined) {
+    if (!baseline || selectedIndex === undefined) {
+      return undefined;
+    }
+    const earlier = timeline?.points.findLast(
+      (point) => point.headSha === baseline && point.headIndex < selectedIndex,
+    );
+    return earlier?.baseSha ?? span.base;
+  }
+  const previousBase = findBase(
+    previous?.kind === "available" ? previous.baselineSha : undefined,
+  );
+  const reviewBase = findBase(
+    lastReview?.kind === "available" ? lastReview.baselineSha : undefined,
+  );
   const comparisonPlan = useMemo<BriefComparisonPlan>(() => {
     const plan: Mutable<BriefComparisonPlan> = {};
+    function selectHighlights(
+      comparison: HighlightSelection["comparison"],
+      baseline: string,
+      prior: string | undefined,
+    ): HighlightSelection | undefined {
+      if (!prior || selectedIndex === undefined) {
+        return undefined;
+      }
+      return {
+        comparison,
+        baseline,
+        base: span.base,
+        head: span.head,
+        previousBase: prior,
+        headIndex: selectedIndex,
+      };
+    }
 
     if (previous?.kind === "available") {
       const previousBrief: PreviousBriefPlan = {
         baseline: previous.baselineIndex,
         unchanged: previous.unchanged === true,
+        highlightSpan: previous.selection
+          ? selectHighlights("previous", previous.baselineSha, previousBase)
+          : undefined,
         marks: buildDbComparisonMarksQueryOptions(
           repoId,
           prNumber,
@@ -141,6 +184,9 @@ export function usePrBriefPlans(
     if (lastReview !== undefined && lastReview.kind === "available") {
       const lastReviewPlan: LastReviewPlan = {
         baseline: lastReview.baselineIndex ?? lastReview.baselineSha,
+        highlightSpan: lastReview.selection
+          ? selectHighlights("review", lastReview.baselineSha, reviewBase)
+          : undefined,
         marks: buildDbComparisonMarksQueryOptions(
           repoId,
           prNumber,
@@ -182,7 +228,17 @@ export function usePrBriefPlans(
     }
 
     return plan;
-  }, [lastReview, prNumber, previous, repoId, span.head]);
+  }, [
+    lastReview,
+    prNumber,
+    previous,
+    repoId,
+    span.head,
+    span.base,
+    selectedIndex,
+    previousBase,
+    reviewBase,
+  ]);
   const availability: CompareOptionFlags = {
     previousBrief: comparisonPlan.previousBrief !== undefined,
     lastReview: comparisonPlan.lastReview !== undefined,

@@ -5,6 +5,19 @@
     overflow-wrap: anywhere;
     container-type: inline-size;
 
+    mark {
+      color: var(--color-revision-text);
+      background-color: var(--color-revision-fill);
+      border-radius: var(--radius-xs);
+      box-decoration-break: clone;
+
+      @media (forced-colors: active) {
+        color: HighlightText;
+        background-color: Highlight;
+        text-decoration: underline;
+      }
+    }
+
     h2 {
       @include explanation-text.headline;
     }
@@ -17,6 +30,12 @@
     font-size: var(--font-size-overview-body);
     line-height: var(--line-height-body);
     text-wrap: pretty;
+  }
+
+  .highlights {
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
   }
 
   .main {

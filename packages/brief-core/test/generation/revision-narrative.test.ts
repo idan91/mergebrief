@@ -7,7 +7,11 @@ import {
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
 } from "../../src/generation/categorize";
-import { checkDeltaForWrite } from "../../src/artifact";
+import {
+  checkDeltaForWrite,
+  readStoredDeltaBrief,
+  readStoredRevisionNarrative,
+} from "../../src/artifact";
 import {
   BriefSchema,
   DeltaSkipReasons,
@@ -683,6 +687,93 @@ describe("effort threading, delta + narrative", () => {
       }
     },
   );
+<<<<<<< HEAD
+=======
+  it("selects exact current phrases inside each supported call", async () => {
+    const result = {
+      current: true,
+      id: "15",
+      briefDigest: "digest",
+      headIndex: 2,
+      headSha: HEAD_2,
+      baseSha: narrativeInput.meta.baseSha,
+      answer: {
+        headline: "Lists",
+        summary: "",
+        outcomes: [],
+        sections: [
+          {
+            title: "Limits",
+            text: "Lists now retry. Manual refresh still works.",
+          },
+        ],
+      },
+    };
+    const context = {
+      ...revisionContext,
+      highlightSource: { result, previousBase: result.baseSha },
+    };
+    const highlights = [
+      {
+        point: "g0",
+        field: "text",
+        scope: "inline",
+        quote: "now retry",
+        effect: 1,
+      },
+    ];
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects: makeRevisionEffects("c1"), highlights },
+      "revision narrative": {
+        ...narrativeGen,
+        effects: makeRevisionEffects("rc1"),
+        highlights,
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, headIndex: 2, revisionContext: context },
+      generator,
+    );
+    const narrative = await categorizeRevisionNarrative(
+      { ...narrativeInput, revisionContext: context },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(2);
+    for (const request of generator.requests) {
+      expect(request.user).toContain("Lists now retry.");
+      expect(request.system).toContain("unchanged");
+    }
+    for (const artifact of [delta, narrative]) {
+      expect(artifact.highlights?.ranges).toMatchObject([
+        { start: 6, end: 15, effect: 1 },
+      ]);
+      expect(JSON.stringify(artifact.highlights)).not.toContain("now retry");
+    }
+    expect(delta.highlights?.digest).not.toBe(narrative.highlights?.digest);
+    const malformed = { digest: "bad", ranges: [] };
+    const storedDelta = readStoredDeltaBrief(
+      JSON.stringify({ ...delta, highlights: malformed }),
+    );
+    const storedNarrative = readStoredRevisionNarrative(
+      JSON.stringify({ ...narrative, highlights: malformed }),
+    );
+    expect(storedDelta).toMatchObject({
+      ok: true,
+      value: { summary: delta.summary, effects: delta.effects },
+    });
+    expect(storedNarrative).toMatchObject({
+      ok: true,
+      value: {
+        narrative: { overview: narrative.overview, effects: narrative.effects },
+      },
+    });
+    expect(storedDelta.ok && storedDelta.value.highlights).toBeUndefined();
+    expect(
+      storedNarrative.ok && storedNarrative.value.narrative,
+    ).not.toHaveProperty("highlights");
+  });
+
+>>>>>>> 9286a32cb (Select and render verified revision passages in the Full brief (BRIEF-544))
   function makeRevisionEffects(chunkId: string) {
     return [
       {
