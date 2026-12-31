@@ -1,3 +1,4 @@
+import { buildSelection } from "../src/routes/repos/pr/reads/logic/comparison-selection";
 // The stored artifact reads (brief, brief-context, brief-layout, marks, delta,
 // narrative)
 // over PGlite: each serves its stored body verbatim from the row the access
@@ -282,6 +283,52 @@ describe("stored artifact reads", () => {
       headSha: "head-2",
     });
     expect(missing.status).toBe(404);
+  });
+
+  it("rejects stale marks and Delta selections and the wrong writer", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    const pr = await seedPullRequest(harness.handle);
+    const store = createArtifactStore(harness.handle, CTX);
+    const span = { baselineSha: "cp-1", headSha: "head-2" };
+    const marks = { pullRequestId: pr.id, marks: { ...span, files: [] } };
+    await store.comparisonMarks.write({
+      ...marks,
+      refs: { prevBase: "main", newBase: "main" },
+    });
+    const delta = {
+      ...span,
+      pullRequestId: pr.id,
+      provider: "anthropic",
+      model: "claude",
+      effort: "high",
+      bodyVersion: STORED_BODY_VERSION,
+    } as const;
+    await store.deltas.write({ ...delta, body: DELTA_BODY });
+    const row = await store.comparisonMarks.certificate(
+      pr.id,
+      span.baselineSha,
+      span.headSha,
+    );
+    if (!row) {
+      throw new Error("Missing span certificate");
+    }
+    const query = "?baseline=cp-1&head=head-2&selection=";
+    const selected = query + buildSelection(row, "delta");
+    expect((await get("/marks" + selected)).status).toBe(200);
+    expect((await get("/delta" + selected)).status).toBe(200);
+    expect(
+      (await get("/delta" + query + buildSelection(row, "narrative"))).status,
+    ).toBe(404);
+    await store.deltas.write({ ...delta, body: "{}" });
+    expect((await get("/delta" + selected)).status).toBe(404);
+    await store.comparisonMarks.write({
+      ...marks,
+      refs: { prevBase: "main", newBase: "other" },
+    });
+    expect(
+      (await get("/marks" + query + buildSelection(row, "narrative"))).status,
+    ).toBe(404);
+    expect(listCallsPastGate(fake)).toEqual([]);
   });
 
   it("serves stored deltas and 404s a missing span", async () => {

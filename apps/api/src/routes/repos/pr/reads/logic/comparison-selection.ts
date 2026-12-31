@@ -55,15 +55,11 @@ export function certifiesBody(
 export function matchesRevision(
   row: ComparisonCertificate,
   target: BriefSpanRow,
-  briefs: readonly BriefSpanRow[],
+  prior: BriefSpanRow | undefined,
 ): boolean {
-  const prior = briefs.findLast(
-    (brief) =>
-      brief.headIndex < target.headIndex && brief.headSha === row.baselineSha,
-  );
-  return (
+  const matches =
     row.headSha === target.headSha &&
     row.newBaseSha === target.baseSha &&
-    row.prevBaseSha === (prior?.baseSha ?? target.baseSha)
-  );
+    row.prevBaseSha === (prior?.baseSha ?? target.baseSha);
+  return matches;
 }

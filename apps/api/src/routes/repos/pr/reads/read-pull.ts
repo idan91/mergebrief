@@ -22,6 +22,8 @@ import type { PullRequestAccess } from "../../../../access/types";
 import { readPullRequestRowLive } from "../../../live-read";
 import { buildPrView } from "../../../pr-view";
 import {
+  comparisonSpanSet,
+  spanKey,
   buildDeltaSpanSets,
   isBriefGenerationPending,
   makeLatestPendingProbe,
@@ -108,11 +110,18 @@ async function readRevisions(
   const generatedAtByHead = new Map(
     generated.map((row) => [row.headSha, row.createdAt]),
   );
+  const certified = comparisonSpanSet(markRows);
+  const unmarkedDeltas = deltaRows.filter(
+    (row) => !certified.has(spanKey(row.baselineSha, row.headSha)),
+  );
+  const unmarkedNarratives = narrativeRows.filter(
+    (row) => !certified.has(spanKey(row.prevHeadSha, row.headSha)),
+  );
   const context = {
     briefs,
-    certificates: markRows,
-    deltaSpans: buildDeltaSpanSets(deltaRows),
-    narrativeSpans: buildNarrativeSpanSets(narrativeRows),
+    certificates: Map.groupBy(markRows, (row) => row.headSha),
+    deltaSpans: buildDeltaSpanSets(unmarkedDeltas),
+    narrativeSpans: buildNarrativeSpanSets(unmarkedNarratives),
     checkpoint,
     generatedAtByHead,
     currentHeadSha: headSha,

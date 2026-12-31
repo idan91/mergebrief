@@ -20,7 +20,7 @@ import {
 
 export interface RevisionViewContext {
   readonly briefs: readonly BriefSpanRow[];
-  readonly certificates: readonly ComparisonCertificate[];
+  readonly certificates: ReadonlyMap<string, readonly ComparisonCertificate[]>;
   readonly deltaSpans: DeltaSpanSets;
   readonly narrativeSpans: NarrativeSpanSets;
   readonly checkpoint: CheckpointBaseline | undefined;
@@ -37,8 +37,16 @@ export async function buildRevisionView(
   ctx: RevisionViewContext,
 ): Promise<RevisionView> {
   const isCurrentHead = entry.headSha === ctx.currentHeadSha;
-  const rows = ctx.certificates.filter((row) =>
-    matchesRevision(row, entry, ctx.briefs),
+  const priorByHead = new Map<string, BriefSpanRow>();
+  for (const brief of ctx.briefs) {
+    if (brief.headIndex >= entry.headIndex) {
+      break;
+    }
+    priorByHead.set(brief.headSha, brief);
+  }
+  const candidates = ctx.certificates.get(entry.headSha) ?? [];
+  const rows = candidates.filter((row) =>
+    matchesRevision(row, entry, priorByHead.get(row.baselineSha)),
   );
   const marks = comparisonSpanSet(rows);
   const previousBrief = derivePreviousBriefComparison(
@@ -86,11 +94,7 @@ export async function buildRevisionView(
       (item) => item.baselineSha === lastReview.baselineSha,
     );
     if (row) {
-      const prior = ctx.briefs.findLast(
-        (brief) =>
-          brief.headIndex < entry.headIndex &&
-          brief.headSha === lastReview.baselineSha,
-      );
+      const prior = priorByHead.get(lastReview.baselineSha);
       const view: Mutable<AvailableLastReviewComparisonView> = {
         baselineSha: lastReview.baselineSha,
         selection: buildSelection(row, "delta"),

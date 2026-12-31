@@ -1578,6 +1578,60 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
   });
 
+  it("keeps a retarget's skips out of the earlier revision", async () => {
+    stubGate();
+    const cookie = await signIn();
+    const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
+    const store = createArtifactStore(harness.handle, CTX);
+    await seedBriefs(pr);
+    await writeBrief(pr.id, "other", "head-2", 3);
+    await seedCheckpoint(pr.id, REVIEWER_ID, "head-1");
+    const briefs = await store.briefs.listForPullRequest(pr.id);
+    const current = briefs.find((brief) => brief.headIndex === 3);
+    if (!current) {
+      throw new Error("Missing retarget");
+    }
+    const span = { baselineSha: "head-1", headSha: "head-2" };
+    await store.comparisonMarks.write({
+      pullRequestId: pr.id,
+      refs: { prevBase: "base", newBase: "other" },
+      marks: { ...span, files: [] },
+    });
+    const origin = {
+      pullRequestId: pr.id,
+      headSha: span.headSha,
+      provider: "anthropic",
+      model: "claude",
+      effort: "high",
+      bodyVersion: STORED_BODY_VERSION,
+    } as const;
+    await store.deltas.write({
+      ...origin,
+      baselineSha: span.baselineSha,
+      body: JSON.stringify({
+        artifactKind: "deltaSkipped",
+        skipped: "span-too-large",
+      }),
+    });
+    await store.revisionNarratives.write({
+      ...origin,
+      briefId: current.id,
+      prevHeadSha: span.baselineSha,
+      body: JSON.stringify({
+        artifactKind: "revisionNarrativeSkipped",
+        skipped: "span too large",
+      }),
+    });
+    const meta = await metaBody(cookie);
+    expect(meta.revisions?.[1]?.comparisons).toMatchObject({
+      previousBrief: { unavailable: "baseline-unavailable" },
+      lastReview: { unavailable: "baseline-unavailable" },
+    });
+    expect(meta.revisions?.[2]?.comparisons.lastReview).toMatchObject({
+      deltaSkipped: true,
+    });
+  });
+
   it("meta: offers forward-span lastReview even with marks only", async () => {
     stubGate();
     const cookie = await signIn();
