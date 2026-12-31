@@ -189,13 +189,13 @@ jobs:
           fi
 
           # A draft below had no tests of its own, and changing this pull
-          # request's base starts no run, so its code is tested here. A failed
-          # lookup counts as a draft.
+          # request's base starts no run, so its code is tested here. A branch
+          # with no open pull request and a failed lookup count as a draft.
           every_package="$LABELLED"
           if [ "$READY" = "true" ] && [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
             base_is_draft="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
               -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$BASE_REF" \
-              --jq 'any(.[]; .draft)' || true)"
+              --jq 'length == 0 or any(.[]; .draft)' || true)"
             [ "$base_is_draft" = "false" ] || every_package=true
           fi
           echo "every_package=$every_package" >> "$GITHUB_OUTPUT"
