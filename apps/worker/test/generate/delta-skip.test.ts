@@ -34,6 +34,7 @@ import {
   makeTask,
   PR_REF,
   setUpHarness,
+  stubAdapter,
   stubGenerator,
   trigger,
   type StubGenerator,
@@ -122,6 +123,25 @@ function stubCutDeltaGenerator(generator: StubGenerator): Generator {
 }
 
 describe("generate task, a checkpoint span too large for its delta", () => {
+  it("ties each provider send to its comparison", async () => {
+    const github = makeGitHub(HEAD_1);
+    const { logger, readLines } = captureLogger();
+    const task = makeTask({
+      generator: stubAdapter(stubGenerator()),
+      github,
+      log: logger,
+    });
+    const second = await pushPastCheckpoint(task, github, SMALL_SPAN_DIFF);
+    await task(second.payload);
+
+    const sends = readLines().filter(
+      (line) => line["stage"] === "provider-send",
+    );
+    expect(sends.map((line) => line["kind"])).toEqual(["narrative", "delta"]);
+    expect(sends[0]?.["spanId"]).toEqual(expect.any(String));
+    expect(sends[1]?.["spanId"]).toBe(sends[0]?.["spanId"]);
+  });
+
   it("writes the skip record at the huge-span ratio, marks kept", async () => {
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_1);
@@ -132,8 +152,8 @@ describe("generate task, a checkpoint span too large for its delta", () => {
     await task(second.payload);
     const refusals = readLines().filter((line) => line["stage"] === "ratio");
     expect(refusals.map((line) => line["probe"])).toEqual([
-      "eligible",
-      "eligible",
+      "input-fits",
+      "input-fits",
     ]);
     expect(refusals[0]).toMatchObject({
       invocationId: expect.any(String),

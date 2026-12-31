@@ -32,7 +32,10 @@ import {
   type GenerationOrigin,
   type PrefetchedSpan,
 } from "../types";
-import type { RecordComparison } from "./comparison-measures";
+import {
+  measureComparisonRequests,
+  type RecordComparison,
+} from "./comparison-measures";
 import { getGenerationOrigin } from "../utils";
 import { warnOnFailedCheck } from "./artifact-check";
 import { isOutputCut, runGenerator } from "./errors";
@@ -345,7 +348,7 @@ async function runDeltaCall(
       () =>
         categorizeDelta(
           deltaInput,
-          generator,
+          measureComparisonRequests(generator, inputs.measure),
           (message) => log.info(message),
           effort,
         ),

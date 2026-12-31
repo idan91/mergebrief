@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type readRatioProbe, type ComparisonLimit } from "brief-core";
+import type { Generator } from "generators";
 import { resolveSpanBaseline } from "./revision-span";
 import type { BriefRef, RunContext } from "../types";
 
@@ -16,6 +17,9 @@ export function calculateVisibilityBound(
 type ComparisonStage =
   | ComparisonLimit
   | "dispatch"
+  | "provider-send"
+  | "provider-return"
+  | "provider-error"
   | "marks-ready"
   | "marks-current"
   | "written"
@@ -33,6 +37,35 @@ export type RecordComparison = (
   stage: ComparisonStage,
   probe?: ReturnType<typeof readRatioProbe>,
 ) => void;
+
+export function measureComparisonRequests(
+  generator: Generator,
+  record: RecordComparison | undefined,
+): Generator {
+  if (!record) {
+    return generator;
+  }
+  return {
+    origin: (effort) => generator.origin(effort),
+    generate: (request) =>
+      generator.generate({
+        ...request,
+        runRequest: async (send) => {
+          record("provider-send");
+          try {
+            const result = await (request.runRequest
+              ? request.runRequest(send)
+              : send());
+            record("provider-return");
+            return result;
+          } catch (error) {
+            record("provider-error");
+            throw error;
+          }
+        },
+      }),
+  };
+}
 
 interface ComparisonMeasures {
   narrative: RecordComparison;

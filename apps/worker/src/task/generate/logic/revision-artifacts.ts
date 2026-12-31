@@ -1,3 +1,4 @@
+import { measureComparisonRequests } from "./comparison-measures";
 import { isOutputCut } from "./errors";
 import {
   buildComparisonMarks,
@@ -270,7 +271,7 @@ async function writeGeneratedNarrative(
   try {
     const narrative = await categorizeRevisionNarrative(
       narrativeInput,
-      record.generator,
+      measureComparisonRequests(record.generator, record.measure),
       (message) => log.info(message),
       record.effort,
     );

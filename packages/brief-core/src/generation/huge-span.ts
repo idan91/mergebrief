@@ -63,7 +63,7 @@ export function readRatioProbe(
   lines: number,
   defaultPolicy: boolean | undefined,
   fitsRequest: boolean | undefined | (() => boolean | undefined),
-): "eligible" | "excluded" | "unknown" {
+): "input-fits" | "excluded" | "unknown" {
   const excluded =
     defaultPolicy === false ||
     fitsRequest === false ||
@@ -82,7 +82,7 @@ export function readRatioProbe(
     if (fits === undefined) {
       return "unknown";
     }
-    return fits ? "eligible" : "excluded";
+    return fits ? "input-fits" : "excluded";
   } catch {
     return "unknown";
   }

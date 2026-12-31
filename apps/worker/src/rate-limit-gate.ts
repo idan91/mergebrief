@@ -249,7 +249,7 @@ export function gateGenerator(
           gate.run({
             label: req.label,
             signal: req.signal ?? NEVER_ABORTED,
-            send,
+            send: () => (req.runRequest ? req.runRequest(send) : send()),
           }),
       }),
   };

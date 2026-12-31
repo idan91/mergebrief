@@ -97,7 +97,7 @@ describe("comparison limit diagnosis", () => {
   });
   it("counts only otherwise eligible small default skips", () => {
     const span = makeDiff(2);
-    expect(readRatioProbe(span, 20, true, true)).toBe("eligible");
+    expect(readRatioProbe(span, 20, true, true)).toBe("input-fits");
     expect(readRatioProbe(span, 20, true, undefined)).toBe("unknown");
     expect(readRatioProbe(span, 20, undefined, true)).toBe("unknown");
     expect(readRatioProbe(span, 20, false, true)).toBe("excluded");

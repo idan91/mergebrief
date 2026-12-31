@@ -582,6 +582,7 @@ describe("a stored generator value the worker cannot use", () => {
     await source.read();
 
     expect(reading.hugeSpanRatio).toBe(0.65);
+    expect(reading.defaultRatio).toBeUndefined();
     expect(reading.detailConcurrency).toBe(3);
     const errors = captured
       .readLines()

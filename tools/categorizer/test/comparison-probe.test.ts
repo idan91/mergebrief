@@ -8,11 +8,41 @@ import {
   readRatioProbe,
 } from "brief-core";
 import { loadPairCases } from "../eval/pairs";
+import {
+  boundComparisonSpend,
+  comparePermittedResults,
+} from "../eval/comparison-probe";
 import { makeBrief } from "./eval-fixtures";
 
 const ROOT = fileURLToPath(new URL("../eval/pair-cases", import.meta.url));
 
 describe("default ratio counterfactual", () => {
+  it("requires the same usable answer at send and first view", () => {
+    expect(comparePermittedResults("a", "a")).toBe("same");
+    expect(comparePermittedResults("a", "b")).toBe("different");
+    expect(comparePermittedResults("a", null)).toBe("unavailable");
+    expect(comparePermittedResults(undefined, "a")).toBe("unknown");
+  });
+
+  it("bounds every attempt across all distinct Checkpoints", () => {
+    const attempt = {
+      input: 4000,
+      schema: 1000,
+      output: 500,
+      reasoning: 500,
+      reads: 0,
+      sends: 2,
+      price: { inputPerMTok: 1, outputPerMTok: 5 },
+    };
+    expect(boundComparisonSpend([attempt, attempt, attempt])).toBeCloseTo(0.06);
+    expect(
+      boundComparisonSpend([attempt, { ...attempt, reasoning: undefined }]),
+    ).toBeUndefined();
+    expect(
+      boundComparisonSpend([attempt, { ...attempt, reads: 1 }]),
+    ).toBeUndefined();
+  });
+
   it.each([
     ["pair-intent-transition", 12, 16],
     ["pair-risk-remove", 10, 6],
@@ -57,10 +87,10 @@ describe("default ratio counterfactual", () => {
       });
       expect(
         readRatioProbe(filteredSpan, changed, true, delta === undefined),
-      ).toBe("eligible");
+      ).toBe("input-fits");
       expect(
         readRatioProbe(filteredSpan, changed, true, narrative === undefined),
-      ).toBe("eligible");
+      ).toBe("input-fits");
     },
   );
 });

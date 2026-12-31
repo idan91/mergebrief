@@ -496,8 +496,10 @@ The worker's `comparison.stage` log separates fresh and stored work by run,
 attempt and Brief. Use IDs only for joins. Match dispatch to the next terminal
 event of the same kind and `invocationId`, including for unclaimed retries.
 Deltas run sequentially. Differences in `generatorInvocations` count generator
-entries within one invocation. Use provider records for actual request counts,
-schema retries and token costs, including failed attempts. Measure `visibleByMs` from
+entries within one invocation. Count `provider-send` events inside the API
+gate, including retries. Match each to `provider-return` or `provider-error`.
+A return can still fail schema validation. For adapters without request hooks,
+keep sends unknown. Use provider records for billed usage, including failures. Measure `visibleByMs` from
 input preparation. This upper bound uses the earlier of explicit opening
 and write acknowledgement plus the configured hold, excluding subsequent
 cleanup for immediate writes. Stored retries have no visibility sample.
@@ -515,7 +517,10 @@ A missing `marks-ready` after a deferred write is not success. A stored
 The default-policy probe only considers ratio refusals up to 20 changed
 lines and two hunks. An explicit override excludes the span, including 0.65.
 The worker never loads missing context to settle a probe. Unknown requests
-stay out of the eligible count.
+stay out of the eligible count. An `input-fits` result covers input only.
+Join scoped result history by Brief and endpoint as of each send and first
+view. Require the same permitted result ID at both events. Without either
+observation, leave that sample unknown.
 
 The offline controls use a synthetic current Brief and one distinct
 Checkpoint each. The three spans change 12 of 16, 10 of 6 and 14 of 4 lines.
@@ -524,3 +529,12 @@ therefore add three narratives and three Deltas in this sample. Recheck
 with actual Brief context, provider schemas, output and reasoning budgets,
 all distinct Checkpoints and spend headroom before extrapolating. No live
 price or latency estimate follows from this sample.
+
+For an offline replay, pass one request budget per narrative and distinct
+Checkpoint to `boundComparisonSpend`. Supply worst-case token counts per
+send, including retry context, an upper bound on sends, uncached prices and
+separate schema, visible output and reasoning allowances. Extra source reads
+or any missing request budget exclude the entire Brief. The three fixtures
+have no verified spend bound. For `comparePermittedResults`, supply scoped,
+current answer IDs, null for confirmed absence and undefined for missing
+observations. Never put answer IDs in metric labels.

@@ -455,8 +455,16 @@ describe("gateGenerator over an API adapter", () => {
       ]);
       const gate = await openAdapter(provider);
 
-      const output = await gate.generate(makeRequest("brief"));
+      let sends = 0;
+      const output = await gate.generate({
+        ...makeRequest("brief"),
+        runRequest: async (send) => {
+          sends += 1;
+          return send();
+        },
+      });
 
+      expect(sends).toBe(turns.length);
       expect(turns).toEqual([FIRST, CORRECTION, CORRECTION, CORRECTION]);
       expect(output).toEqual({ label: "brief" });
     },
