@@ -468,9 +468,7 @@ maintainer runs them. If none can move, write one line that starts
 `Eval-harness gate:` with the reason instead. The Eval presence check
 looks for one of the two.
 
-## License and the DCO
+## License
 
-Contributions land under the repository license, `FSL-1.1-ALv2` (see `LICENSE`).
-By opening a pull request you certify the Developer Certificate of Origin for its
-commits: that you may contribute the change under that license. No contributor
-license agreement, no sign-off trailer.
+By submitting a contribution, you agree to license it under
+the project's [FSL-1.1-ALv2 license](./LICENSE).
