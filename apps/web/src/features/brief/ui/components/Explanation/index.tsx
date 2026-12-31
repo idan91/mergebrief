@@ -19,14 +19,14 @@ import { AnswerSection } from "./AnswerSection";
 import { FlowDiagram } from "./FlowDiagram";
 import { OpeningFacts } from "./OpeningFacts";
 import { OutcomeList } from "./OutcomeList";
-import { SectionHeading } from "./SectionHeading";
+import { SectionHeading } from "../SectionHeading";
 import { SectionIndex } from "./SectionIndex";
 import { listSections } from "./sections";
 import { ShortenedFiles } from "./ShortenedFiles";
 import { SmallerChanges } from "./SmallerChanges";
-import { SnippetSwitch } from "./SnippetSwitch";
+import { SnippetSwitch } from "../SnippetSwitch";
 import { UnexplainedGroups } from "./UnexplainedGroups";
-import { useSnippets } from "./useSnippets";
+import { useSnippets } from "../../hooks/useSnippets";
 import { buildHeadingId, buildSectionId, showHeading } from "./utils";
 import styles from "./Explanation.module.scss";
 

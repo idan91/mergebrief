@@ -159,6 +159,12 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         head={view.head}
       />
     ) : null;
+  const revisionKey = JSON.stringify([
+    props.compare,
+    props.selectionKey,
+    view?.delta?.baselineSha ?? view?.narrative?.prevHeadSha,
+    view?.delta?.headSha ?? view?.narrative?.headSha,
+  ]);
   const hasBody =
     props.compare === CompareParams.LAST_REVIEW ? props.delta : props.narrative;
   const pending = props.revisionPending && !hasBody;
@@ -171,7 +177,7 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     ) : (
       <>
         <RevisionExplanation
-          key={props.selectionKey}
+          key={revisionKey}
           view={view}
           review={props.evidenceReview}
           query={props.rawSpanDiff}

@@ -1,9 +1,8 @@
-@use "mixins";
-
 @layer components {
   .disclosure,
   .account {
-    min-width: 0;
+    container-type: inline-size;
+    min-inline-size: 0;
     color: var(--color-text-1);
     overflow-wrap: anywhere;
     font-size: var(--font-size-3);
@@ -11,16 +10,9 @@
   }
 
   .disclosure {
+    position: relative;
     margin-block: var(--space-5);
     border-block: 1px solid var(--color-line);
-
-    summary {
-      @include mixins.focus-visible;
-
-      padding-block: var(--space-4);
-      cursor: pointer;
-      font-weight: 500;
-    }
   }
 
   .label {
@@ -28,20 +20,23 @@
     color: var(--color-text-2);
   }
 
-  .range {
-    margin-inline-start: var(--space-4);
-    color: var(--color-text-2);
-    font-size: var(--font-size-2);
-    font-weight: 400;
-    white-space: nowrap;
-  }
-
   .body {
-    container-type: inline-size;
     padding-block-end: var(--space-5);
   }
 
+  .account:has(.body[data-list]) {
+    padding-block-start: var(--space-3);
+  }
+
+  .account .body[data-list] {
+    margin-block-start: var(--space-3);
+  }
+
   .disclosure .body {
-    padding-block: var(--space-3) var(--space-6);
+    padding-block-end: var(--space-6);
+  }
+
+  .disclosure .body:not([data-list]) {
+    padding-block-start: var(--space-3);
   }
 }

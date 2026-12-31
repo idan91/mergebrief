@@ -1,0 +1,42 @@
+@use "functions";
+@use "../explanation-text";
+
+@layer components {
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3-5);
+    align-items: center;
+    min-block-size: functions.to-rem(32px);
+
+    h2,
+    h3,
+    h4 {
+      scroll-margin-block-start: calc(
+        var(--sticky-stack-h, 0px) + var(--space-4)
+      );
+    }
+
+    h2,
+    h3 {
+      @include explanation-text.section-title;
+    }
+
+    h4 {
+      @include explanation-text.title;
+    }
+
+    @container (width < #{functions.to-rem(340px)}) {
+      column-gap: var(--space-3);
+
+      h2,
+      h3 {
+        font-size: var(--font-size-4);
+      }
+    }
+  }
+
+  .count {
+    @include explanation-text.section-count;
+  }
+}

@@ -5,10 +5,11 @@ $two-column-width: functions.to-rem(860px);
 
 @layer components {
   .outcome {
+    @include explanation-text.change-start;
+
     container-type: inline-size;
     min-inline-size: 0;
-    padding-block: var(--space-6);
-    border-block-start: 1px solid var(--color-line);
+    padding-block-end: var(--space-6);
     overflow-wrap: anywhere;
   }
 

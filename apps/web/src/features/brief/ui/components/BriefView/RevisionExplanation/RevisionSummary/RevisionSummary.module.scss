@@ -1,0 +1,67 @@
+@use "mixins";
+@use "functions";
+@use "../../../explanation-text";
+
+@layer components {
+  .summary {
+    @include mixins.focus-visible;
+
+    padding-block: var(--space-4);
+    cursor: pointer;
+
+    h2 {
+      display: inline;
+      font: inherit;
+      font-weight: 500;
+    }
+  }
+
+  .count {
+    @include explanation-text.section-count;
+
+    display: none;
+    margin-inline-start: var(--space-3-5);
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    color: var(--color-text-2);
+  }
+
+  details[open] > .summary:has(+ .controls) h2 {
+    @include explanation-text.section-title;
+  }
+
+  @container (width >= #{functions.to-rem(680px)}) {
+    details[open] > .summary:has(+ .controls) {
+      inline-size: fit-content;
+      max-inline-size: 75%;
+    }
+
+    details[open] > .summary .count {
+      display: inline;
+    }
+
+    .controls {
+      position: absolute;
+      inset-block-start: var(--space-3-5);
+      inset-inline-end: 0;
+
+      > span {
+        display: none;
+      }
+    }
+  }
+
+  .range {
+    margin-inline-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-weight: 400;
+    letter-spacing: normal;
+    white-space: nowrap;
+  }
+}

@@ -5,7 +5,6 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -38,6 +37,8 @@ export interface SupportingCodeProps {
   view: RevisionPresentation;
   effect: RevisionEffect;
   headingId: string;
+  expanded: boolean;
+  onToggle: () => void;
 }
 
 export function SupportingCode({
@@ -46,10 +47,11 @@ export function SupportingCode({
   effect,
   review,
   headingId,
+  expanded: open,
+  onToggle,
 }: SupportingCodeProps) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const full = useFileRows();
   const enabled = Boolean(query && query.enabled !== false);
@@ -113,7 +115,7 @@ export function SupportingCode({
     }
   }
   function close() {
-    setOpen(false);
+    onToggle();
     opener.current?.focus();
   }
   return (
@@ -124,16 +126,9 @@ export function SupportingCode({
         headingId={headingId}
         expanded={open}
         panelId={id}
-        onToggle={() => {
-          if (!open) {
-            markComparison("evidence.open", {
-              related: Boolean(effect.related),
-            });
-          }
-          setOpen(!open);
-        }}
+        onToggle={onToggle}
       >
-        {t("brief.changes.supportingCode")}
+        {t("brief.outcome.snippet")}
       </DisclosureButton>
       <div id={id} hidden={!open} className={styles["panel"]}>
         {open && rows.length < expected ? (
@@ -189,9 +184,7 @@ export function SupportingCode({
                       event.currentTarget.focus({ preventScroll: true });
                       review.open(
                         target,
-                        effect.text ||
-                          view.lead ||
-                          t("brief.changes.supportingCode"),
+                        effect.text || view.lead || t("brief.outcome.snippet"),
                       );
                     }}
                   >

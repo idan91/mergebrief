@@ -3,10 +3,10 @@ import type { ExplanationSmallerChange } from "types/explanation";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
 import { OutcomeList, type ExplanationOutcomeSlots } from "../OutcomeList";
-import { SectionHeading } from "../SectionHeading";
+import { SectionHeading } from "../../SectionHeading";
 import { SmallerChanges } from "../SmallerChanges";
 import type { ExplanationSectionView } from "../sections";
-import type { SnippetToggles } from "../useSnippets";
+import type { SnippetToggles } from "../../../hooks/useSnippets";
 import { buildSectionId } from "../utils";
 import styles from "./AnswerSection.module.scss";
 

@@ -1128,7 +1128,7 @@
       "after": "After",
       "highlightInside": "Highlights inside",
       "changeDetails": "Change details",
-      "supportingCode": "Supporting code",
+      "revisionChanges": "Revision changes",
       "loadingCode": "Loading supporting code…",
       "missingCode": "Some supporting lines are unavailable for this comparison.",
       "relatedCode": "Related code",

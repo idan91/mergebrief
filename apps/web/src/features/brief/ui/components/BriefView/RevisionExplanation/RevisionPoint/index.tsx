@@ -15,20 +15,27 @@ import styles from "./RevisionPoint.module.scss";
 export interface RevisionPointProps {
   review?: EvidenceReview | undefined;
   view: RevisionPresentation;
-  effect?: RevisionEffect | undefined;
+  effect: RevisionEffect | undefined;
+  nested: boolean;
+  expanded: boolean;
+  onToggle: () => void;
   query?: ComparisonQuery<string> | undefined;
 }
 
 export function RevisionPoint({
   view,
   effect,
+  nested,
+  expanded,
+  onToggle,
   query,
   review,
 }: RevisionPointProps) {
   const { t } = useTranslation();
   const mobile = useMobileViewport();
   const headingId = useId();
-  const Heading = effect?.text ? "h3" : "h2";
+  const multiple = view.effects.length > 1;
+  const Heading = nested ? "h3" : "h2";
   const { headline, detail } = splitRevisionPoint(
     (effect?.text ?? view.lead).trim() || t("brief.changes.changeDetails"),
   );
@@ -46,7 +53,7 @@ export function RevisionPoint({
     : undefined;
 
   return (
-    <div className={styles["point"]}>
+    <div className={styles["point"]} data-list={multiple || undefined}>
       <Heading id={headingId}>
         <InlineCodeText text={headline} />
       </Heading>
@@ -76,6 +83,8 @@ export function RevisionPoint({
         <SupportingCode
           review={review}
           headingId={headingId}
+          expanded={expanded}
+          onToggle={onToggle}
           query={query}
           view={view}
           effect={effect}

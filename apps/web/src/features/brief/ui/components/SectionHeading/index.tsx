@@ -6,8 +6,7 @@ export interface SectionHeadingProps {
   id: string;
   title: ReactNode;
   count: number;
-  /** It sits inside another section, so it takes the level below. */
-  nested?: boolean | undefined;
+  level?: 2 | 3 | 4;
   /** A control for the whole section, at the end of the line. */
   children?: ReactNode;
 }
@@ -16,10 +15,10 @@ export function SectionHeading({
   id,
   title,
   count,
-  nested = false,
+  level = 3,
   children,
 }: SectionHeadingProps) {
-  const Heading = nested ? "h4" : "h3";
+  const Heading = `h${level}` as const;
 
   return (
     <div className={styles["heading"]}>
