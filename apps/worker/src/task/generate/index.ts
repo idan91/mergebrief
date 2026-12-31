@@ -512,6 +512,7 @@ async function generateArtifacts(
   reads: PreClaimReads,
 ): Promise<BriefRef> {
   const stops = listRunStops(context);
+  context.run.comparisonStart = performance.now();
   const inputs = await traceRunStep("generation.inputs", stops, () =>
     prepareRunInputs(context, decision, reads),
   );
@@ -526,6 +527,9 @@ async function generateArtifacts(
         )
       : undefined;
   try {
+    context.run.briefReadyMs = Math.round(
+      performance.now() - context.run.comparisonStart,
+    );
     // The ready Entry lands before the slower revision and delta work.
     await traceRunStep("entry.ready", stops, () =>
       postReadyEntry(

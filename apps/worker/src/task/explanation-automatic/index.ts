@@ -145,7 +145,7 @@ export function createBriefExplainer(
       }
     },
 
-    async write(brief, log, limit) {
+    async write(brief, log, limit, observe) {
       try {
         const delay = FALLBACK_JOB_DELAY_SECONDS;
         const receipt = await enqueue(options, brief, log, delay);
@@ -153,6 +153,8 @@ export function createBriefExplainer(
         if (receipt?.disposition === ExplanationRequestDispositions.QUEUED) {
           const deadline = limit.extendTo(receipt.timeoutMs);
           await runAttempt(options, receipt.id, log, limit.signal, deadline);
+        } else {
+          observe?.(receipt?.disposition ?? "refused");
         }
       } catch (error) {
         reportQueueFailure(log, error);

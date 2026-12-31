@@ -30,6 +30,7 @@ export interface RunValues {
   readonly fullRegeneration: FullRegeneration;
   readonly revisionNarrative: RevisionNarrativeConfig;
   readonly hugeSpanRatio: number;
+  readonly defaultRatio?: boolean;
   readonly detailConcurrency: number;
   readonly forceMultiCall: boolean;
   /** The links the run's context providers may fetch: off when a stored value does not parse. */

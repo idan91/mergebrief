@@ -76,6 +76,13 @@ describe("generate task, a refused revision span", () => {
     ).toBeUndefined();
     expect(generator.calls).not.toContain("revision narrative");
     expect(readLines()).toContainEqual(
+      expect.objectContaining({
+        evt: "comparison.stage",
+        kind: "narrative",
+        stage: "upstream-refusal",
+      }),
+    );
+    expect(readLines()).toContainEqual(
       expect.objectContaining({ msg: expect.stringContaining("skip stub") }),
     );
   });
@@ -132,6 +139,13 @@ describe("generate task, a refused revision span", () => {
     expect(
       await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
     ).toBeUndefined();
+    expect(readLines()).toContainEqual(
+      expect.objectContaining({
+        evt: "comparison.stage",
+        kind: "narrative",
+        stage: "upstream-refusal",
+      }),
+    );
     expect(readLines()).toContainEqual(
       expect.objectContaining({
         level: "warn",

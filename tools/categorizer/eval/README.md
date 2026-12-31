@@ -489,3 +489,27 @@ Record missing, contradicted and unsupported predictions separately. An
 answer replayed from the latest push must fail submitted coverage even if
 the target SHA and the health prediction are correct. These are synthetic
 controls, with no private review comments or observed human scores.
+
+### Ratio probe
+
+The worker's `comparison.stage` log separates fresh and stored work by run,
+attempt and Brief. Use IDs only for joins. Match dispatch to the next terminal
+event of the same kind within the run. Deltas run sequentially. Provider call
+counts are cumulative. Take differences within an attempt and use billing
+records for token costs, including failed attempts. Measure ready time from
+input preparation. A settled automatic job does not prove a usable answer.
+Join to the matching authorised result at the event time, otherwise keep
+availability unknown. Never infer absence from a missing log.
+
+The default-policy probe only considers ratio refusals up to 20 changed
+lines and two hunks. An explicit override excludes the span, including 0.65.
+The worker never loads missing context to settle a probe. Unknown requests
+stay out of the eligible count.
+
+The offline controls use a synthetic current Brief and one distinct
+Checkpoint each. The three spans change 12 of 16, 10 of 6 and 14 of 4 lines.
+All six rendered requests fit under these assumptions. Relaxation could
+therefore add three narratives and three Deltas in this sample. Recheck
+with actual Brief context, provider schemas, output and reasoning budgets,
+all distinct Checkpoints and spend headroom before extrapolating. No live
+price or latency estimate follows from this sample.

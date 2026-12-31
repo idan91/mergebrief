@@ -3,7 +3,8 @@ import {
   categorizeDelta,
   countChangedLines,
   DeltaSkipReasons,
-  exceedsDeltaCallLimits,
+  readDeltaLimit,
+  readRatioProbe,
   isHugeSpan,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
@@ -102,6 +103,7 @@ async function warmCheckpointSpan(
     "marksDuty" in prevSpan &&
     prevSpan.marksDuty === MarksDuties.WITHHELD;
   if (isWithheld || (await isDeltaCurrent(payload, inputs, baselineSha))) {
+    inputs.measure?.(isWithheld ? "withheld" : "reused");
     return false;
   }
 
@@ -118,6 +120,7 @@ async function warmCheckpointSpan(
   };
   const key = { pullRequestId: payload.pullRequestId, baselineSha, headSha };
   if ("unread" in span) {
+    inputs.measure?.("upstream-refusal");
     // A span GitHub will not render has no marks; the record says why.
     if (span.diffTooLarge) {
       const baseline = resolveSpanBaseline(
@@ -171,6 +174,7 @@ async function writeSpanDeltaRecord(
 ): Promise<boolean> {
   const { filteredDiff, isUnchanged } = fetched.span;
   if (isUnchanged) {
+    inputs.measure?.("unchanged");
     await writeDeltaUnchanged(payload, inputs, spanRef);
     return false;
   }
@@ -249,19 +253,31 @@ async function writeSpanDelta(
   refs: SpanBaseRefs,
 ): Promise<boolean> {
   const { SPAN_TOO_LARGE, OUTPUT_CUT } = DeltaSkipReasons;
+  const changed = countChangedLines(spanInput.incrementalDiff);
   const ratioHuge = isHugeSpan(
-    countChangedLines(spanInput.incrementalDiff),
+    changed,
     inputs.wholePrChangedLines,
     inputs.hugeSpanRatio,
   );
   if (ratioHuge) {
+    inputs.measure?.(
+      "ratio",
+      readRatioProbe(
+        spanInput.incrementalDiff,
+        changed,
+        inputs.defaultRatio,
+        undefined,
+      ),
+    );
     await writeDeltaSkip(payload, inputs, spanInput, SPAN_TOO_LARGE);
     return false;
   }
 
   const { links, primaryTicket } = await inputs.loadContext();
   const promptInput: DeltaInput = { ...spanInput, links, primaryTicket };
-  if (exceedsDeltaCallLimits(promptInput)) {
+  const limit = readDeltaLimit(promptInput);
+  if (limit) {
+    inputs.measure?.(limit);
     await writeDeltaSkip(payload, inputs, spanInput, SPAN_TOO_LARGE);
     return false;
   }
@@ -284,14 +300,17 @@ async function writeSpanDelta(
 
   await inputs.watch.assertCurrent();
   await inputs.chargeSpend();
+  inputs.measure?.("dispatch");
   const delta = await runDeltaCall(deltaInput, inputs);
   if (delta === undefined) {
+    inputs.measure?.("output-cut");
     await writeDeltaSkip(payload, inputs, spanInput, OUTPUT_CUT);
     return false;
   }
 
   const origin = getGenerationOrigin(delta.generation);
   await writeDeltaRecord(payload, inputs, delta, origin);
+  inputs.measure?.("written");
   return true;
 }
 
@@ -318,6 +337,8 @@ async function runDeltaCall(
     if (isOutputCut(error)) {
       return undefined;
     }
+    const stopped = inputs.stops.some((signal) => signal?.aborted);
+    inputs.measure?.(stopped ? "stopped" : "failed");
     throw error;
   }
 }

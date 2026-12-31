@@ -52,6 +52,7 @@ function resolveRunValues(
     revisionNarrative: {
       enabled: stored.revisionNarrative ?? DEFAULT_REVISION_NARRATIVE_ENABLED,
     },
+    defaultRatio: stored.hugeSpanRatio === undefined,
     hugeSpanRatio: stored.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
     detailConcurrency: stored.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY,
     forceMultiCall: stored.forceMultiCall ?? false,
@@ -157,6 +158,9 @@ export function shapeRunSettings(
     trackers: values.trackers,
   };
 
+  if (values.defaultRatio !== undefined) {
+    settings.defaultRatio = values.defaultRatio;
+  }
   if (values.effort !== undefined) {
     settings.effort = values.effort;
   }

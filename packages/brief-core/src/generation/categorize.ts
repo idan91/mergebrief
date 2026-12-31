@@ -46,7 +46,7 @@ import {
 } from "./loc";
 import { snapChunkRanges } from "./snap-ranges";
 import { alignAndSnapChunkRanges, alignChunkRanges } from "./align-ranges";
-import { exceedsCallLimits } from "./huge-span";
+import { readCallLimit, type ComparisonLimit } from "./huge-span";
 import {
   dropUnknownGroupChunks,
   fanOutIntentCheck,
@@ -812,7 +812,11 @@ ${DATA_REMINDER}`;
 
 /** True when the delta call for this span would exceed a single call's limits. */
 export function exceedsDeltaCallLimits(input: DeltaInput): boolean {
-  return exceedsCallLimits(
+  return readDeltaLimit(input) !== undefined;
+}
+
+export function readDeltaLimit(input: DeltaInput): ComparisonLimit | undefined {
+  return readCallLimit(
     input.incrementalDiff,
     () => `${buildDeltaSystemPrompt()}${renderDeltaUser(input)}`,
   );
@@ -1131,7 +1135,13 @@ function buildRevisionNarrativeRequest(
 export function exceedsNarrativeCallLimits(
   input: RevisionNarrativeInput,
 ): boolean {
-  return exceedsCallLimits(input.incrementalDiff, () => {
+  return readNarrativeLimit(input) !== undefined;
+}
+
+export function readNarrativeLimit(
+  input: RevisionNarrativeInput,
+): ComparisonLimit | undefined {
+  return readCallLimit(input.incrementalDiff, () => {
     const { user } = buildRevisionNarrativeRequest(input);
     return `${buildRevisionNarrativeSystemPrompt()}${user}`;
   });

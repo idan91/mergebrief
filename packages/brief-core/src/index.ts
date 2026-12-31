@@ -34,6 +34,8 @@ export {
   categorizeDelta,
   categorizeRevisionNarrative,
   exceedsDeltaCallLimits,
+  readDeltaLimit,
+  readNarrativeLimit,
   exceedsNarrativeCallLimits,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
@@ -54,7 +56,12 @@ export {
   writeComparisonMarks,
   type ComparisonMarks,
 } from "./diff/comparison";
-export { DEFAULT_HUGE_SPAN_RATIO, isHugeSpan } from "./generation/huge-span";
+export {
+  DEFAULT_HUGE_SPAN_RATIO,
+  isHugeSpan,
+  readRatioProbe,
+  type ComparisonLimit,
+} from "./generation/huge-span";
 export {
   INSTRUCTIONS_INJECTION_BUDGET_BYTES,
   PARKED_ATTRIBUTE_CANDIDATES,

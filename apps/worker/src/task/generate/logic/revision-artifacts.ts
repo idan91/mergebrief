@@ -1,9 +1,11 @@
+import { isOutputCut } from "./errors";
 import {
   buildComparisonMarks,
   categorizeRevisionNarrative,
   type ComparisonMarks,
   countChangedLines,
-  exceedsNarrativeCallLimits,
+  readNarrativeLimit,
+  readRatioProbe,
   isHugeSpan,
   type Brief,
   type RevisionNarrativeConfig,
@@ -63,6 +65,7 @@ export async function writeRevisionArtifacts(
   if (generatedBrief === undefined) {
     // Nothing to narrate: the stored refs hold, or the stored brief could not be read back.
     const isCurrent = marksState === MarksStates.CURRENT;
+    inputs.measure?.(isCurrent ? "reused" : "withheld");
     return isCurrent ? MarksDuties.CURRENT : MarksDuties.WITHHELD;
   }
 
@@ -149,6 +152,7 @@ async function writeUnchangedNarrative(
   record: NarrativeCallInputs,
 ): Promise<boolean> {
   const skipped = resolveNarrativeSkip(record.revisionNarrative, false);
+  record.measure?.(skipped ? "disabled" : "unchanged");
   if (skipped !== undefined) {
     await writeSkippedNarrative(payload, record, skipped);
     return true;
@@ -186,13 +190,22 @@ async function writeSpanNarrative(
 ): Promise<boolean> {
   const { locator, meta, span, prevBrief, briefRef, log } = record;
   const revDiff = span.filteredDiff;
+  const changed = countChangedLines(revDiff);
   const revSpanHuge = isHugeSpan(
-    countChangedLines(revDiff),
+    changed,
     record.wholePrChangedLines,
     record.hugeSpanRatio,
   );
   const skipped = resolveNarrativeSkip(record.revisionNarrative, revSpanHuge);
   if (skipped !== undefined) {
+    if (skipped === RevisionNarrativeSkipReasons.DISABLED_BY_CONFIG) {
+      record.measure?.("disabled");
+    } else {
+      record.measure?.(
+        "ratio",
+        readRatioProbe(revDiff, changed, record.defaultRatio, undefined),
+      );
+    }
     await writeSkippedNarrative(payload, record, skipped);
     return true;
   }
@@ -215,7 +228,9 @@ async function writeSpanNarrative(
     brief: record.generatedBrief,
     marksFiles,
   };
-  if (exceedsNarrativeCallLimits(narrativeInput)) {
+  const limit = readNarrativeLimit(narrativeInput);
+  if (limit) {
+    record.measure?.(limit);
     await writeSkippedNarrative(
       payload,
       record,
@@ -226,6 +241,7 @@ async function writeSpanNarrative(
   }
 
   await record.chargeSpend();
+  record.measure?.("dispatch");
   return writeGeneratedNarrative(payload, record, narrativeInput);
 }
 
@@ -249,14 +265,17 @@ async function writeGeneratedNarrative(
       narrative,
       narrative.generation,
     );
+    record.measure?.("written");
     return true;
   } catch (error) {
     // A newer push or a shutdown stopped the call: the run settles that, and
     // a shutdown's retry still owes the narrative.
     const stopped = record.stops.some((signal) => signal?.aborted === true);
     if (stopped) {
+      record.measure?.("stopped");
       throw error;
     }
+    record.measure?.(isOutputCut(error) ? "output-cut" : "failed");
     const message = `generate: revision narrative failed (Brief unaffected): ${
       error instanceof Error ? error.message : String(error)
     }`;
