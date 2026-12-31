@@ -55,6 +55,7 @@ export interface GenerationSummary {
 
 /** The wire discriminates by the unavailable key; parsing adds kind for consumers. */
 export interface AvailablePreviousBriefComparison {
+  readonly selection?: string;
   readonly kind: "available";
   readonly baselineSha: string;
   readonly baselineIndex: number;
@@ -80,6 +81,7 @@ export type PreviousBriefComparison =
  * An absent comparison means no prior submission and therefore no control to explain.
  */
 export interface AvailableLastReviewComparison {
+  readonly selection?: string;
   readonly kind: "available";
   /** False = marks-only tier: still an offer, the delta core was skipped. */
   readonly deltaAvailable: boolean;

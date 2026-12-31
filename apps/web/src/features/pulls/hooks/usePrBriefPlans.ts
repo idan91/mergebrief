@@ -92,7 +92,8 @@ export function usePrBriefPlans(
   // plan, each envelope is scoped to its head. On the legacy non-timeline
   // path, meta.comparisons applies only to the current head: a pinned older
   // span must not borrow the current head's baselines.
-  const currentHead = meta.headSha === span.head;
+  const currentHead =
+    meta.headSha === span.head && (!meta.baseSha || meta.baseSha === span.base);
   const effectiveComparisons =
     timeline?.selected.comparisons ??
     (currentHead ? meta.comparisons : undefined);
@@ -110,6 +111,7 @@ export function usePrBriefPlans(
           span.head,
           "previous-brief",
           previous.baselineIndex,
+          previous.selection,
         ),
         // Raw span diff toggle: previous head → selected head.
         rawDiff: buildPrSpanDiffQueryOptions(
@@ -117,6 +119,7 @@ export function usePrBriefPlans(
           prNumber,
           previous.baselineSha,
           span.head,
+          previous.selection,
         ),
       };
 
@@ -126,6 +129,7 @@ export function usePrBriefPlans(
           prNumber,
           previous.baselineSha,
           span.head,
+          previous.selection,
         );
       }
 
@@ -141,6 +145,7 @@ export function usePrBriefPlans(
           span.head,
           "checkpoint",
           lastReview.baselineIndex ?? null,
+          lastReview.selection,
         ),
         // Raw span diff toggle: checkpoint → selected head.
         rawDiff: buildPrSpanDiffQueryOptions(
@@ -148,6 +153,7 @@ export function usePrBriefPlans(
           prNumber,
           lastReview.baselineSha,
           span.head,
+          lastReview.selection,
         ),
       };
 
@@ -159,6 +165,7 @@ export function usePrBriefPlans(
           prNumber,
           lastReview.baselineSha,
           span.head,
+          lastReview.selection,
         );
       }
       if (lastReview.deltaSkipped === true) {

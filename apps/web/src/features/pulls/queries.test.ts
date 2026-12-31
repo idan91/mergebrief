@@ -832,3 +832,55 @@ describe("buildDbBriefContextQueryOptions queryFn", () => {
     });
   });
 });
+
+it("isolates every comparison query across same-head replacements", async () => {
+  function keys(selection: string) {
+    return [
+      buildDbComparisonMarksQueryOptions(
+        "42",
+        7,
+        "old",
+        "new",
+        "previous-brief",
+        1,
+        selection,
+      ),
+      buildDbDeltaQueryOptions("42", 7, "old", "new", selection),
+      buildDbRevisionNarrativeQueryOptions("42", 7, "old", "new", selection),
+      buildPrSpanDiffQueryOptions("42", 7, "old", "new", selection),
+    ].map((options) => options.queryKey);
+  }
+  const first = keys("first");
+  const second = keys("second");
+  for (const [index, key] of first.entries()) {
+    expect(key).not.toEqual(second[index]);
+  }
+  expect(keys("first")).toEqual(first);
+  const options = buildPrSpanDiffQueryOptions("42", 7, "old", "new", "second");
+  answerText(200, "diff");
+  await (options.queryFn as () => Promise<string>)();
+  expect(apiFetchMock.mock.calls.at(-1)?.[0]).toContain("selection=second");
+});
+
+it("refreshes metadata once when certified marks have been replaced", async () => {
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  answerText(404, "{}");
+  const options = buildDbComparisonMarksQueryOptions(
+    "42",
+    7,
+    "old",
+    "new",
+    "previous-brief",
+    1,
+    "stale",
+  );
+  await expect(client.fetchQuery(options)).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(invalidate).toHaveBeenCalledTimes(1);
+  expect(invalidate.mock.calls[0]?.[0]).toMatchObject({
+    queryKey: ["pr-meta", "42", 7],
+  });
+  client.clear();
+});
