@@ -592,6 +592,7 @@ function BriefViewContent(props: BriefViewProps) {
                           ])}
                           compare={overlay.activeCompare}
                           source={overlay}
+                          query={overlay.activeRawSpanDiff}
                           collapsed
                         />
                       ) : null}

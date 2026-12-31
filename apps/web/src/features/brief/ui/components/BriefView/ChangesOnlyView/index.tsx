@@ -139,7 +139,11 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     );
   const summary = (
     <>
-      <RevisionExplanation compare={props.compare} source={props} />
+      <RevisionExplanation
+        compare={props.compare}
+        source={props}
+        query={props.rawSpanDiff}
+      />
       {groups}
     </>
   );
@@ -153,6 +157,11 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     <RawSpanDiff
       key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
       query={props.rawSpanDiff}
+      fallback={
+        props.compare === CompareParams.LAST_REVIEW
+          ? !props.delta && !props.deltaUnchanged
+          : !props.narrative && !props.narrativeUnchanged
+      }
       review={props.review}
     >
       {summary}

@@ -810,3 +810,64 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
   expect(screen.getByRole("cell", { name: "30 seconds" })).toBeTruthy();
   expect(screen.getByText("The Inbox keeps its timer.")).toBeTruthy();
 });
+
+it("reads removed evidence from the selected span only when opened", async () => {
+  const query = rawDiffQuery("prev1234");
+  const fetch = vi.fn(async () =>
+    RAW_DIFF.replace("+validate(a);", "-oldCheck(a);"),
+  );
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: narrative.chunks.map((chunk) => ({
+      ...chunk,
+      removedRanges: [{ start: 2, end: 2 }],
+    })),
+    effects: [{ support: [{ chunkId: "rc1", side: "old", line: 2 }] }],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        skipReason={null}
+        delta={null}
+        rawSpanDiff={{ ...query, queryFn: fetch }}
+      />,
+    ),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  const control = screen.getByRole("button", { name: "Supporting code" });
+  fireEvent.click(control);
+  expect(await screen.findByText("oldCheck(a);")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Back to change" }), {
+    key: "Escape",
+  });
+  expect(document.activeElement).toBe(control);
+  expect(control.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("opens available span rows immediately when the summary is missing", async () => {
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={null}
+        rawSpanDiff={rawDiffQuery("prev1234")}
+      />,
+    ),
+  );
+  expect(screen.getByText(/Revision summary unavailable/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Raw diff" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(await screen.findByText("validate(a);")).toBeTruthy();
+});

@@ -38,6 +38,7 @@ import styles from "./RawSpanDiff.module.scss";
 import { joinClosedFileLines, listClosedFileLines } from "./utils";
 
 export interface RawSpanDiffProps {
+  fallback?: boolean;
   /** Live span-diff descriptor for the active baseline → selected head. */
   query: ComparisonQuery<string>;
   /** What the guest tables need to take a comment; absent leaves every row inert. */
@@ -70,8 +71,12 @@ interface RawSpanDiffState {
  * disabled until the reviewer opens the raw view, so the span diff is never
  * fetched for a pane nobody expanded.
  */
-function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
-  const [showRaw, setShowRaw] = useState(false);
+function useRawSpanDiff(
+  query: ComparisonQuery<string>,
+  fallback: boolean,
+): RawSpanDiffState {
+  const [requested, setShowRaw] = useState<boolean>();
+  const showRaw = requested ?? fallback;
   // The toggle GATES the descriptor's own `enabled`, never overrides it: a
   // descriptor guarding an unavailable span stays unfetched even when the
   // reviewer opens the raw view.
@@ -96,7 +101,7 @@ function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
   );
   return {
     showRaw,
-    toggle: () => setShowRaw((current) => !current),
+    toggle: () => setShowRaw(!showRaw),
     isLoading: !guarded && diff.isLoading,
     isError: !guarded && diff.isError,
     isSuccess: !guarded && diff.isSuccess,
@@ -108,9 +113,14 @@ function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
   };
 }
 
-export function RawSpanDiff({ query, review, children }: RawSpanDiffProps) {
+export function RawSpanDiff({
+  query,
+  review,
+  children,
+  fallback = false,
+}: RawSpanDiffProps) {
   const { t } = useTranslation();
-  const raw = useRawSpanDiff(query);
+  const raw = useRawSpanDiff(query, fallback);
   return (
     <div className={styles["wrap"]}>
       <div className={styles["toolbar"]}>
@@ -124,7 +134,8 @@ export function RawSpanDiff({ query, review, children }: RawSpanDiffProps) {
           {t("brief.diff.rawToggle")}
         </ToolbarButton>
       </div>
-      {raw.showRaw ? <RawSpanDiffBody review={review} state={raw} /> : children}
+      {fallback || !raw.showRaw ? children : null}
+      {raw.showRaw ? <RawSpanDiffBody review={review} state={raw} /> : null}
       <p className="sr-only" role="status">
         {raw.announcement}
       </p>

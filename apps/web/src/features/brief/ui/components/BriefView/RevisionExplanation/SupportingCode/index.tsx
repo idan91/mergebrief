@@ -1,0 +1,93 @@
+import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
+import type { RevisionEffect } from "brief-core/types";
+import { formatDisplayPath } from "brief-core/hidden-chars";
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { useFileRows } from "../../../../../model/file-rows/useFileRows";
+import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
+import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
+import { readEvidence } from "./utils";
+import styles from "./SupportingCode.module.scss";
+
+export interface SupportingCodeProps {
+  query: ComparisonQuery<string>;
+  view: RevisionPresentation;
+  effect: RevisionEffect;
+}
+
+export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const full = useFileRows();
+  const enabled = query.enabled !== false;
+  const span = useQuery({ ...query, enabled: open && enabled });
+  const rows =
+    open && enabled && span.data
+      ? readEvidence(view, effect, span.data, full)
+      : [];
+  const expected = effect.support.length + (effect.related ? 2 : 0);
+  const pending = enabled && span.isLoading;
+  const labels = {
+    related: t("brief.changes.relatedCode"),
+    old: t("brief.changes.before"),
+    new: t("brief.changes.after"),
+  };
+  function handleEscape(event: KeyboardEvent<HTMLButtonElement>) {
+    if (open && event.key === "Escape") {
+      event.stopPropagation();
+      close();
+    }
+  }
+  function close() {
+    setOpen(false);
+    opener.current?.focus({ preventScroll: true });
+  }
+  return (
+    <div className={styles["support"]}>
+      <Button
+        ref={opener}
+        onKeyDown={handleEscape}
+        size={ButtonSizes.SM}
+        variant={ButtonVariants.QUIET}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        {t("brief.changes.supportingCode")}
+      </Button>
+      <div id={id} hidden={!open}>
+        {open && rows.length < expected ? (
+          <p role="status">
+            {pending
+              ? t("brief.changes.loadingCode")
+              : t("brief.changes.missingCode")}
+          </p>
+        ) : null}
+        {rows.map((row, index) => (
+          <div key={index} className={styles["line"]}>
+            <span>{labels[row.side]}</span>
+            <code>
+              {formatDisplayPath(row.file)}:{row.line}
+            </code>
+            <pre>
+              <code>{row.content}</code>
+            </pre>
+          </div>
+        ))}
+        {open ? (
+          <Button
+            variant={ButtonVariants.GHOST}
+            size={ButtonSizes.SM}
+            onKeyDown={handleEscape}
+            onClick={close}
+          >
+            {t("brief.changes.backToChange")}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

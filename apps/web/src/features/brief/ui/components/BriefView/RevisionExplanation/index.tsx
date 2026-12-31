@@ -1,3 +1,5 @@
+import { SupportingCode } from "./SupportingCode";
+import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
 import { useTranslation } from "react-i18next";
 import { Markdown } from "@web/components/Markdown";
 import {
@@ -12,12 +14,14 @@ export interface RevisionExplanationProps {
   compare: CompareParam;
   source: RevisionSource;
   collapsed?: boolean;
+  query?: ComparisonQuery<string> | undefined;
 }
 
 export function RevisionExplanation({
   compare,
   source,
   collapsed,
+  query,
 }: RevisionExplanationProps) {
   const { t } = useTranslation();
   const view = projectRevision(compare, source);
@@ -67,6 +71,9 @@ export function RevisionExplanation({
                 ))}
               </tbody>
             </table>
+          ) : null}
+          {query ? (
+            <SupportingCode query={query} view={view} effect={effect} />
           ) : null}
         </div>
       ))}
