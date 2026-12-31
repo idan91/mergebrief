@@ -6,13 +6,17 @@ import {
   type HighlightTarget,
 } from "brief-core/highlights";
 
+interface HighlightAlternative extends HighlightTarget {
+  effect: number;
+}
+
 interface HighlightRun {
   sent: HighlightSnapshot | undefined;
   viewed: HighlightSnapshot;
   /** One-based numbers of independently verified effects in the raw reply. */
   effects: readonly number[];
-  claims: readonly (readonly HighlightTarget[])[];
-  proposals: readonly HighlightProposal[];
+  claims: readonly (readonly HighlightAlternative[])[];
+  proposals: readonly HighlightProposal[] | undefined;
 }
 
 function sameAnswer(sent: HighlightSnapshot, viewed: HighlightSnapshot) {
@@ -40,12 +44,16 @@ function sameAnswer(sent: HighlightSnapshot, viewed: HighlightSnapshot) {
   );
 }
 
-function sameTarget(a: HighlightTarget, b: HighlightTarget) {
+function matchesTarget(
+  expected: HighlightAlternative,
+  actual: HighlightProposal,
+) {
   return (
-    a.scope === b.scope &&
-    a.point === b.point &&
-    a.field === b.field &&
-    a.quote === b.quote
+    expected.effect === actual.effect &&
+    expected.scope === actual.scope &&
+    expected.point === actual.point &&
+    expected.field === actual.field &&
+    expected.quote === actual.quote
   );
 }
 
@@ -60,13 +68,13 @@ export function scoreHighlights({
     sent !== undefined && renderHighlightFields(sent) !== undefined;
   const valid = opportunity && sameAnswer(sent, viewed);
   const matched = new Set<number>();
-  const scores = proposals.map((proposal) => {
+  const scores = (proposals ?? []).map((proposal) => {
     const location =
       valid &&
       effects.includes(proposal.effect) &&
       locateHighlight(viewed, proposal);
     const index = claims.findIndex((options) =>
-      options.some((option) => sameTarget(option, proposal)),
+      options.some((option) => matchesTarget(option, proposal)),
     );
     const correct = Boolean(location && index >= 0 && !matched.has(index));
     if (correct) {
@@ -90,7 +98,8 @@ export function scoreHighlights({
     wrong,
     noTarget: valid && !claims.length,
     noTargetFalse: valid && !claims.length ? wrong : 0,
-    abstained: valid && !proposals.length,
+    abstained: valid && proposals?.length === 0,
+    malformed: valid && proposals === undefined,
     scores,
   };
 }
@@ -107,6 +116,7 @@ export interface HighlightScore {
   noTarget: boolean;
   noTargetFalse: number;
   abstained: boolean;
+  malformed: boolean;
   scores: {
     scope: HighlightProposal["scope"];
     correct: boolean;
@@ -139,6 +149,7 @@ function summarize(rows: readonly HighlightScore[]) {
     expressible,
     visible: rows.reduce((sum, row) => sum + row.visible, 0),
     coverage: expressible ? totals.correct / expressible : null,
+    malformed: rows.filter((row) => row.malformed).length,
     abstentions: rows.filter((row) => row.abstained).length,
     noTarget: rows.filter((row) => row.noTarget).length,
     noTargetFalse: rows.reduce((sum, row) => sum + row.noTargetFalse, 0),

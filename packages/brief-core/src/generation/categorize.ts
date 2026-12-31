@@ -1048,7 +1048,7 @@ export async function categorizeDelta(
   };
   if (revision.effects && usableLead) {
     delta.effects = revision.effects;
-    highlights.attach(delta, proposals.length);
+    highlights.attach(delta);
   }
   const rejectedEffect = (revision.effects?.length ?? 0) < proposals.length;
   const impactUnverified =
@@ -1352,7 +1352,7 @@ export async function categorizeRevisionNarrative(
 
   if (revision.effects) {
     narrative.effects = revision.effects;
-    highlights.attach(narrative, proposals.length);
+    highlights.attach(narrative);
   }
   if (textLength.violations.length > 0) {
     narrative.lengthViolations = textLength.violations;

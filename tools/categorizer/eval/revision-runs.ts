@@ -29,7 +29,7 @@ import {
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
 import {
-  withHighlightSelection,
+  prepareHighlightTrial,
   type HighlightTrial,
 } from "brief-core/highlight-writing";
 import type { EvalFixture } from "./loadCase";
@@ -175,7 +175,8 @@ export async function generateNarrativeRun(
 ): Promise<NarrativeRun> {
   const { revised } = inputs;
   const marksFiles = parseChangedRanges(inputs.filteredSpan);
-  const recorded = recordOutputs(selectGenerator(inputs));
+  const trial = selectTrial(inputs);
+  const recorded = recordOutputs(trial.writer);
   if (isSpanUnchanged(inputs.filteredSpan)) {
     const unchanged: RevisionNarrativeUnchanged = {
       artifactKind: "revisionNarrativeUnchanged",
@@ -226,6 +227,7 @@ export async function generateNarrativeRun(
     () => {},
     inputs.effort,
   );
+  trial.attach(narrative);
   const answer = RevisionNarrativeGenerationSchema.strip().parse(
     recorded.outputs.at(-1),
   );
@@ -252,7 +254,8 @@ export async function generateDeltaRun(
   inputs: RevisionSpanInputs,
 ): Promise<DeltaRun> {
   const { revised } = inputs;
-  const recorded = recordOutputs(selectGenerator(inputs));
+  const trial = selectTrial(inputs);
+  const recorded = recordOutputs(trial.writer);
   if (isSpanUnchanged(inputs.filteredSpan)) {
     const unchanged = shapeDeltaUnchanged({
       locator: revised.pr.locator,
@@ -293,6 +296,7 @@ export async function generateDeltaRun(
     () => {},
     inputs.effort,
   );
+  trial.attach(delta);
   const answer = DeltaBriefGenerationSchema.parse(recorded.outputs.at(-1));
   const knownChunks = listKnownGroupChunks(answer);
   return {
@@ -309,10 +313,10 @@ export async function generateDeltaRun(
   };
 }
 
-function selectGenerator(inputs: RevisionSpanInputs) {
+function selectTrial(inputs: RevisionSpanInputs) {
   const { highlightTrial, generator, revised } = inputs;
   if (!highlightTrial) {
-    return generator;
+    return prepareHighlightTrial(generator, undefined);
   }
   const { snapshot, capture } = highlightTrial;
   if (
@@ -321,9 +325,9 @@ function selectGenerator(inputs: RevisionSpanInputs) {
     snapshot.head !== revised.commitRange.head ||
     snapshot.base !== revised.commitRange.base
   ) {
-    return generator;
+    return prepareHighlightTrial(generator, undefined);
   }
-  return withHighlightSelection(generator, snapshot, capture);
+  return prepareHighlightTrial(generator, snapshot, capture);
 }
 
 interface RecordedGenerator {

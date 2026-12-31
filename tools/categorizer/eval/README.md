@@ -582,14 +582,18 @@ The trial only extends a supported revision request. The input budget is
 when it does not fit. Record the added prompt, schema and answer bytes,
 provider usage, reasoning, retries and elapsed time against the same case
 without annotations. Preserve the capture separately from the returned
-revision. Report both raw proposals and ranges retained by
-`fitHighlights` and `readHighlights` from `brief-core/highlights`. Count
+revision. Record the raw effect count with the proposals. A malformed or
+missing array is an invalid reply and earns zero coverage, never an abstention.
+Report raw proposals and ranges attached by the shared production check,
+then revalidate attached ranges with `readHighlights` from `brief-core/highlights`. Count
 lost coverage when an effect fails verification, ranges conflict, or the
 answer has changed. Check the two highlight schemas in the human-run
 provider schema smoke test before enabling the worker. A missing capture is different from a valid empty array.
 
 Freeze one list of acceptable alternatives for each expressible changed
-claim before examining replies. Use the same displayed strings in each
+claim before examining replies. Independently label the one-based raw effect
+numbers supporting each claim before inspecting proposed links. Pair each
+alternative with its allowed effect number, repeating it for multiple matches. Use the same displayed strings in each
 alternative, including punctuation. Verify all children before labelling
 a whole outcome. Use its title, a titled part's heading, a whole untitled
 paragraph or the exact changed words in mixed text. Exclude unchanged

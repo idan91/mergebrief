@@ -9,7 +9,10 @@ import {
   type HighlightSnapshot,
 } from "brief-core/highlights";
 import { Efforts } from "types/generator-config";
-import { withHighlightSelection } from "brief-core/highlight-writing";
+import {
+  prepareHighlightTrial,
+  withHighlightSelection,
+} from "brief-core/highlight-writing";
 import { SequenceGenerator } from "./pair-fixtures";
 import { expect, it } from "vitest";
 import {
@@ -41,7 +44,7 @@ const run = {
   sent: snapshot,
   viewed: snapshot,
   effects: [1],
-  claims: [[pid]],
+  claims: [[proposal]],
   proposals: [proposal],
 };
 
@@ -111,7 +114,7 @@ it("separates exact scope, folded results and removals", () => {
     ...run,
     sent: review,
     viewed: review,
-    claims: [[pid], [redaction]],
+    claims: [[proposal], [{ ...redaction, effect: 2 }]],
     proposals: [proposal, { ...redaction, effect: 2 }],
     effects: [1, 2],
   });
@@ -219,7 +222,7 @@ it("adds only the permitted current fields to the same revision request", async 
   expect(provider.requests[0]?.user).toContain(pid.quote);
   expect(provider.requests[0]?.user).not.toContain("briefDigest");
   expect(output).not.toHaveProperty("highlights");
-  expect(captures).toEqual([[proposal]]);
+  expect(captures).toEqual([{ proposals: [proposal], effectCount: 0 }]);
 });
 
 it("never sends a snapshot on a different comparison or without access", async () => {
@@ -271,7 +274,7 @@ it("keeps a new untitled part separate from a mixed parent", () => {
   };
   const result = scoreHighlights({
     ...run,
-    claims: [[part]],
+    claims: [[{ ...part, effect: 1 }]],
     proposals: [
       { ...part, effect: 1 },
       { ...redaction, effect: 1 },
@@ -301,4 +304,83 @@ it("reports omitted large packets separately from abstentions", () => {
   expect(
     scoreHighlights({ ...run, sent: tooLong, viewed: tooLong, proposals: [] }),
   ).toMatchObject({ opportunity: false, abstained: false });
+});
+
+it("rejects swapped links between two verified effects", () => {
+  const score = scoreHighlights({
+    ...run,
+    effects: [1, 2],
+    claims: [[proposal], [{ ...redaction, effect: 2 }]],
+    proposals: [
+      { ...pid, effect: 2 },
+      { ...redaction, effect: 1 },
+    ],
+  });
+  expect(score).toMatchObject({ located: 0, wrong: 2 });
+});
+
+it.each([undefined, [{ bad: true }]])(
+  "distinguishes malformed selection %# from abstention",
+  async (highlights) => {
+    const provider = new SequenceGenerator([
+      {
+        overview: "Health changes.",
+        chunks: [],
+        effects: [{}, {}],
+        highlights,
+      },
+    ]);
+    const captures: unknown[] = [];
+    const writer = withHighlightSelection(provider, snapshot, (entry) =>
+      captures.push(entry),
+    );
+    const output = await writer.generate({
+      schema: SupportedNarrativeSchema,
+      system: "write",
+      user: "patch",
+      label: "revision narrative",
+      effort: Efforts.MEDIUM,
+    });
+    expect(output.overview).toBe("Health changes.");
+    expect(captures).toEqual([{ proposals: undefined, effectCount: 2 }]);
+    const score = scoreHighlights({ ...run, proposals: undefined });
+    expect(score).toMatchObject({
+      abstained: false,
+      malformed: true,
+      expressible: 1,
+    });
+    expect(summarizeHighlights([score]).previous).toMatchObject({
+      abstentions: 0,
+      malformed: 1,
+      coverage: 0,
+    });
+  },
+);
+
+it("does not attach a proposal after an earlier effect is discarded", async () => {
+  const provider = new SequenceGenerator([
+    {
+      overview: "Health changes.",
+      chunks: [],
+      effects: [{}, {}],
+      highlights: [proposal],
+    },
+  ]);
+  const captures: unknown[] = [];
+  const trial = prepareHighlightTrial(provider, snapshot, (entry) =>
+    captures.push(entry),
+  );
+  await trial.writer.generate({
+    schema: SupportedNarrativeSchema,
+    system: "write",
+    user: "patch",
+    label: "revision narrative",
+    effort: Efforts.MEDIUM,
+  });
+  const artifact = {
+    effects: [{ support: [{ side: "new" as const, chunkId: "rc1", line: 1 }] }],
+  };
+  trial.attach(artifact);
+  expect(artifact).not.toHaveProperty("highlights");
+  expect(captures).toEqual([{ proposals: [proposal], effectCount: 2 }]);
 });
