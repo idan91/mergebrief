@@ -494,9 +494,10 @@ controls, with no private review comments or observed human scores.
 
 The worker's `comparison.stage` log separates fresh and stored work by run,
 attempt and Brief. Use IDs only for joins. Match dispatch to the next terminal
-event of the same kind within the run. Deltas run sequentially. Provider call
-counts are cumulative. Take differences within an attempt and use billing
-records for token costs, including failed attempts. Measure ready time from
+event of the same kind and `invocationId`, including for unclaimed retries.
+Deltas run sequentially. Differences in `generatorInvocations` count generator
+entries within one invocation. Use provider records for actual request counts,
+schema retries and token costs, including failed attempts. Measure ready time from
 input preparation. A settled automatic job does not prove a usable answer.
 Join to the matching authorised result at the event time, otherwise keep
 availability unknown. Never infer absence from a missing log.

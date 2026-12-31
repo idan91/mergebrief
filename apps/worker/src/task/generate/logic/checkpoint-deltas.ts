@@ -266,7 +266,16 @@ async function writeSpanDelta(
         spanInput.incrementalDiff,
         changed,
         inputs.defaultRatio,
-        undefined,
+        () => {
+          const cached = inputs.loadContext.peek?.();
+          if (!cached) {
+            return undefined;
+          }
+          const { links, primaryTicket } = cached;
+          return (
+            readDeltaLimit({ ...spanInput, links, primaryTicket }) === undefined
+          );
+        },
       ),
     );
     await writeDeltaSkip(payload, inputs, spanInput, SPAN_TOO_LARGE);
@@ -301,17 +310,23 @@ async function writeSpanDelta(
   await inputs.watch.assertCurrent();
   await inputs.chargeSpend();
   inputs.measure?.("dispatch");
-  const delta = await runDeltaCall(deltaInput, inputs);
-  if (delta === undefined) {
-    inputs.measure?.("output-cut");
-    await writeDeltaSkip(payload, inputs, spanInput, OUTPUT_CUT);
-    return false;
-  }
+  try {
+    const delta = await runDeltaCall(deltaInput, inputs);
+    if (delta === undefined) {
+      await writeDeltaSkip(payload, inputs, spanInput, OUTPUT_CUT);
+      inputs.measure?.("output-cut");
+      return false;
+    }
 
-  const origin = getGenerationOrigin(delta.generation);
-  await writeDeltaRecord(payload, inputs, delta, origin);
-  inputs.measure?.("written");
-  return true;
+    const origin = getGenerationOrigin(delta.generation);
+    await writeDeltaRecord(payload, inputs, delta, origin);
+    inputs.measure?.("written");
+    return true;
+  } catch (error) {
+    const stopped = inputs.stops.some((signal) => signal?.aborted);
+    inputs.measure?.(stopped ? "stopped" : "failed");
+    throw error;
+  }
 }
 
 /** The generated Delta Brief, or undefined when its output hit the cap. */
@@ -337,8 +352,6 @@ async function runDeltaCall(
     if (isOutputCut(error)) {
       return undefined;
     }
-    const stopped = inputs.stops.some((signal) => signal?.aborted);
-    inputs.measure?.(stopped ? "stopped" : "failed");
     throw error;
   }
 }

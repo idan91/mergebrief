@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type readRatioProbe, type ComparisonLimit } from "brief-core";
 import type { BriefRef, RunContext } from "../types";
 
@@ -31,12 +32,14 @@ export function createComparisonMeasures(
   checkpoints: number,
 ): ComparisonMeasures {
   const { run, log, prInfo } = context;
+  const invocationId = randomUUID();
   const started = run.comparisonStart ?? performance.now();
   function recorder(kind: "narrative" | "delta"): RecordComparison {
     return (stage, probe) => {
       try {
         log.info("comparison stage", {
           evt: "comparison.stage",
+          invocationId,
           kind,
           stage,
           probe,
@@ -48,7 +51,7 @@ export function createComparisonMeasures(
           source: context.existingBrief ? "stored" : "fresh",
           elapsedMs: Math.round(performance.now() - started),
           readyMs: run.briefReadyMs,
-          providerCalls: run.providerCalls,
+          generatorInvocations: run.providerCalls,
           automatic: run.explanationPhase ?? "unknown",
         });
       } catch {

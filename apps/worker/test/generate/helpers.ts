@@ -1340,6 +1340,7 @@ function shapeStubRunSettings(initial: StubRunSettings): RunSettings {
     revisionNarrative: initial.revisionNarrative ?? {
       enabled: DEFAULT_REVISION_NARRATIVE_ENABLED,
     },
+    defaultRatio: initial.hugeSpanRatio === undefined,
     hugeSpanRatio: initial.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
     detailConcurrency: initial.detailConcurrency ?? DEFAULT_DETAIL_CONCURRENCY,
     forceMultiCall: initial.forceMultiCall ?? false,

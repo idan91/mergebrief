@@ -785,7 +785,10 @@ export interface RecordStackInputs {
 }
 
 /** The ticket context, loaded on first use so a rerun that spends nothing fetches nothing. */
-export type TicketContextLoader = () => Promise<ContextFetch>;
+export interface TicketContextLoader {
+  (): Promise<ContextFetch>;
+  peek?(): ContextFetch | undefined;
+}
 
 export interface TicketContextInputs {
   readonly deps: GenerateTaskDeps;

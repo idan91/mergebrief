@@ -169,6 +169,7 @@ export function createTicketContextLoader(
     trackers: instanceTrackers,
     ...trackerAccess,
   };
+  let cached: ContextFetch | undefined;
   let contextLoad: Promise<ContextFetch> | undefined;
   const loadContext = (): Promise<ContextFetch> => {
     contextLoad ??= fetchTicketContext();
@@ -232,8 +233,10 @@ export function createTicketContextLoader(
         key: primaryTicket.snippet.key,
       });
     }
+    cached = context;
     return context;
   }
 
+  loadContext.peek = () => cached;
   return loadContext;
 }

@@ -196,6 +196,17 @@ async function writeSpanNarrative(
     record.wholePrChangedLines,
     record.hugeSpanRatio,
   );
+  const spanInput = {
+    locator,
+    meta,
+    prevHeadSha: prevBrief.headSha,
+    headSha: payload.headSha,
+    prevIndex: prevBrief.headIndex,
+    headIndex: briefRef.headIndex,
+    incrementalDiff: revDiff,
+    brief: record.generatedBrief,
+    marksFiles,
+  };
   const skipped = resolveNarrativeSkip(record.revisionNarrative, revSpanHuge);
   if (skipped !== undefined) {
     if (skipped === RevisionNarrativeSkipReasons.DISABLED_BY_CONFIG) {
@@ -203,7 +214,17 @@ async function writeSpanNarrative(
     } else {
       record.measure?.(
         "ratio",
-        readRatioProbe(revDiff, changed, record.defaultRatio, undefined),
+        readRatioProbe(revDiff, changed, record.defaultRatio, () => {
+          const cached = record.loadContext.peek?.();
+          if (!cached) {
+            return undefined;
+          }
+          const { links, primaryTicket } = cached;
+          return (
+            readNarrativeLimit({ ...spanInput, links, primaryTicket }) ===
+            undefined
+          );
+        }),
       );
     }
     await writeSkippedNarrative(payload, record, skipped);
@@ -216,17 +237,9 @@ async function writeSpanNarrative(
   await record.watch.assertCurrent();
   const { links, primaryTicket } = await record.loadContext();
   const narrativeInput: RevisionNarrativeInput = {
-    locator,
-    meta,
-    prevHeadSha: prevBrief.headSha,
-    headSha: payload.headSha,
-    prevIndex: prevBrief.headIndex,
-    headIndex: briefRef.headIndex,
-    incrementalDiff: revDiff,
+    ...spanInput,
     links,
     primaryTicket,
-    brief: record.generatedBrief,
-    marksFiles,
   };
   const limit = readNarrativeLimit(narrativeInput);
   if (limit) {

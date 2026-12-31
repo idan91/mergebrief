@@ -20,6 +20,8 @@ import {
   BASE,
   captureLogger,
   ctx,
+  FIRST_ATTEMPT,
+  openPerTestHarness,
   harness,
   HEAD_1,
   HEAD_2,
@@ -122,10 +124,21 @@ describe("generate task, a checkpoint span too large for its delta", () => {
   it("writes the skip record at the huge-span ratio, marks kept", async () => {
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_1);
-    const task = makeTask({ generator, github });
+    const { logger, readLines } = captureLogger();
+    const task = makeTask({ generator, github, log: logger });
     const second = await pushPastCheckpoint(task, github, RATIO_HUGE_DIFF);
 
     await task(second.payload);
+    const refusals = readLines().filter((line) => line["stage"] === "ratio");
+    expect(refusals.map((line) => line["probe"])).toEqual([
+      "eligible",
+      "eligible",
+    ]);
+    expect(refusals[0]).toMatchObject({
+      invocationId: expect.any(String),
+      generatorInvocations: expect.any(Number),
+    });
+    expect(refusals[1]?.["invocationId"]).toBe(refusals[0]?.["invocationId"]);
 
     const row = await readDeltaRow(second.pr);
     expect(JSON.parse(row?.body ?? "{}")).toMatchObject({
@@ -203,6 +216,39 @@ describe("generate task, a checkpoint span too large for its delta", () => {
       skipped: "output-cut",
     });
     expect(countDeltaCalls(generator)).toBe(1);
+  });
+
+  it("closes a failed Delta write and separates the stored retry", async () => {
+    await openPerTestHarness();
+    const github = makeGitHub(HEAD_1);
+    const { logger, readLines } = captureLogger();
+    const task = makeTask({ github, log: logger });
+    const second = await pushPastCheckpoint(task, github, SMALL_SPAN_DIFF);
+    await harness.raw(`create function refuse_delta() returns trigger language plpgsql as
+      $$ begin raise exception 'delta write refused'; end $$`);
+    await harness.raw(`create trigger refuse_delta before insert on delta
+      for each row execute function refuse_delta()`);
+    await expect(task(second.payload, { job: FIRST_ATTEMPT })).rejects.toThrow(
+      'insert into "delta"',
+    );
+    await harness.raw("drop trigger refuse_delta on delta");
+    await harness.raw("drop function refuse_delta()");
+    await task(second.payload);
+    const events = readLines().filter(
+      (line) => line["evt"] === "comparison.stage" && line["kind"] === "delta",
+    );
+    expect(events.map((line) => line["stage"])).toEqual([
+      "dispatch",
+      "failed",
+      "dispatch",
+      "written",
+    ]);
+    const ids = events.map((line) => line["invocationId"]);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).toEqual(expect.any(String));
+    expect(ids[2]).not.toBe(ids[0]);
+    expect(ids[2]).toBe(ids[3]);
   });
 
   it("logs a cut delta call as skipped, not failed", async () => {

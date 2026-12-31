@@ -62,16 +62,28 @@ export function readRatioProbe(
   diff: string,
   lines: number,
   defaultPolicy: boolean | undefined,
-  fitsRequest: boolean | undefined,
+  fitsRequest: boolean | undefined | (() => boolean | undefined),
 ): "eligible" | "excluded" | "unknown" {
-  if (
+  const excluded =
     defaultPolicy === false ||
     fitsRequest === false ||
     lines > PROBE_LINES ||
     countHunks(diff) > PROBE_HUNKS ||
-    exceedsInputLimit(diff)
-  ) {
+    exceedsInputLimit(diff);
+  if (excluded) {
     return "excluded";
   }
-  return defaultPolicy && fitsRequest ? "eligible" : "unknown";
+  if (!defaultPolicy) {
+    return "unknown";
+  }
+  try {
+    const fits =
+      typeof fitsRequest === "function" ? fitsRequest() : fitsRequest;
+    if (fits === undefined) {
+      return "unknown";
+    }
+    return fits ? "eligible" : "excluded";
+  } catch {
+    return "unknown";
+  }
 }
