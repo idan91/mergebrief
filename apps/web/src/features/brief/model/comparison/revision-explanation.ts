@@ -3,10 +3,17 @@ import type {
   RevisionNarrativeSkipReason,
   RevisionEffect,
 } from "brief-core/types";
+import { getShortSha } from "../utils/short-sha";
 import type { Brief } from "../types";
 import { CompareParams, type CompareParam } from "./types";
 
+export interface RevisionEndpoints {
+  baseline: number | string;
+  head: number;
+}
+
 export interface RevisionSource {
+  range?: RevisionEndpoints | undefined;
   narrative: RevisionNarrative | null;
   delta: Brief | null;
   skipReason: RevisionNarrativeSkipReason | null;
@@ -47,6 +54,11 @@ export function projectRevision(
   const checkpoint = compare === CompareParams.LAST_REVIEW;
   const delta = checkpoint ? source.delta : null;
   const narrative = checkpoint ? null : source.narrative;
+  const baseline =
+    source.range?.baseline ??
+    delta?.baselineIndex ??
+    delta?.baselineSha ??
+    narrative?.prevIndex;
   const view: RevisionPresentation = {
     title: checkpoint
       ? "brief.changes.eyebrowLastReview"
@@ -55,13 +67,10 @@ export function projectRevision(
     effects: delta?.effects ?? narrative?.effects ?? [],
     delta,
     narrative,
-    baseline:
-      delta?.baselineIndex ??
-      delta?.baselineSha?.slice(0, 8) ??
-      narrative?.prevIndex,
-    head: delta?.headIndex ?? narrative?.headIndex,
+    baseline: typeof baseline === "string" ? getShortSha(baseline) : baseline,
+    head: source.range?.head ?? delta?.headIndex ?? narrative?.headIndex,
   };
-  if (view.lead) {
+  if (view.lead.trim()) {
     return view;
   }
   if (source.revisionPending) {

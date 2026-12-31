@@ -30,7 +30,11 @@ export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
       ? readEvidence(view, effect, span.data, full)
       : [];
   const expected = effect.support.length + (effect.related ? 2 : 0);
-  const pending = enabled && span.isLoading;
+  const awaitingCaller =
+    effect.related &&
+    full === undefined &&
+    rows.length === effect.support.length;
+  const pending = enabled && (span.isLoading || awaitingCaller);
   const reported = useRef(false);
   useEffect(() => {
     if (!open) {
@@ -55,7 +59,7 @@ export function SupportingCode({ query, view, effect }: SupportingCodeProps) {
   }
   function close() {
     setOpen(false);
-    opener.current?.focus({ preventScroll: true });
+    opener.current?.focus();
   }
   return (
     <div className={styles["support"]}>

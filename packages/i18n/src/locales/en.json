@@ -1119,6 +1119,7 @@
       "unchangedSincePreviousBody": "The push only rebased, merged the base branch in, or rewrote history. The pull request's own changes are the same.",
       "unchangedSinceReviewLead": "No change since your last review.",
       "unchangedSinceReviewBody": "Pushes since then only rebased, merged the base branch in, or rewrote history. The pull request's own changes are the same.",
+      "commitRange": "Commit {{from}} → Brief {{to}}",
       "briefRange": "Brief {{from}} → {{to}}",
       "condition": "When",
       "before": "Before",

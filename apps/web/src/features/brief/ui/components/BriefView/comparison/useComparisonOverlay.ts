@@ -1,3 +1,4 @@
+import type { RevisionEndpoints } from "../../../../model/comparison/revision-explanation";
 // The comparison overlay: resolves the View/Compare state and the
 // active baseline's data from the supplied plan's descriptors.
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
@@ -63,6 +64,7 @@ export interface UseComparisonOverlayValue {
   compareState: ResolvedBriefSearch;
   /** The active Compare baseline (`compareState.compare`, named for reach). */
   activeCompare: CompareParam;
+  range: RevisionEndpoints | undefined;
   revisionPending: boolean;
   selectionKey: string;
   /** The overlay state machine the story view paints from. */
@@ -133,6 +135,11 @@ export function useComparisonOverlay(
     [CompareParams.OFF]: undefined,
   };
   const activePlanSlot = planSlotByCompare[activeCompare];
+  const baseline = activePlanSlot?.baseline;
+  const range =
+    baseline === undefined || brief.index === undefined
+      ? undefined
+      : { baseline, head: brief.index };
   const planActive = activePlanSlot !== undefined;
   // Each slot carries its own baseline's raw span diff. Absent, or Compare
   // off, hides the Changes Only toggle.
@@ -284,6 +291,7 @@ export function useComparisonOverlay(
     availability,
     compareState,
     activeCompare,
+    range,
     selectionKey: JSON.stringify(planMarksOptions.queryKey),
     revisionPending:
       activeCompare === CompareParams.LAST_REVIEW

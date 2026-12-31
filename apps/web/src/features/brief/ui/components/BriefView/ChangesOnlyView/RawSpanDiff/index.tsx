@@ -49,6 +49,7 @@ export interface RawSpanDiffProps {
 
 interface RawSpanDiffState {
   showRaw: boolean;
+  keepRaw: () => void;
   toggle: () => void;
   isLoading: boolean;
   isError: boolean;
@@ -100,6 +101,7 @@ function useRawSpanDiff(
   );
   return {
     showRaw,
+    keepRaw: () => setShowRaw(true),
     toggle: () => setShowRaw(!showRaw),
     isLoading: !guarded && diff.isLoading,
     isError: !guarded && diff.isError,
@@ -186,7 +188,13 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
     );
   }
   return (
-    <div className={styles["files"]} ref={state.filesRef} tabIndex={-1}>
+    <div
+      className={styles["files"]}
+      ref={state.filesRef}
+      tabIndex={-1}
+      onPointerDownCapture={state.keepRaw}
+      onFocusCapture={state.keepRaw}
+    >
       {state.chunks.map((chunk) => (
         <SpanFile
           chunk={chunk}

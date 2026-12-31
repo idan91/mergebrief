@@ -1,3 +1,4 @@
+import type { RevisionEndpoints } from "../../../../model/comparison/revision-explanation";
 import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
@@ -70,6 +71,7 @@ import styles from "./ChangesOnlyView.module.scss";
  * Only copy ("Delta" never appears as a primary label).
  */
 export interface ChangesOnlyViewProps {
+  range?: RevisionEndpoints | undefined;
   revisionPending?: boolean;
   /** The active baseline; `off` is normalized away before Changes Only renders. */
   compare: Exclude<CompareParam, typeof CompareParams.OFF>;

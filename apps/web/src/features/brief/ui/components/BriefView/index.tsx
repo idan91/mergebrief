@@ -643,6 +643,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 }
                                 brief={brief}
                                 model={model}
+                                range={overlay.range}
                                 revisionPending={overlay.revisionPending}
                                 narrative={overlay.narrative}
                                 skipReason={overlay.skipReason}

@@ -25,15 +25,21 @@ export function RevisionExplanation({
 }: RevisionExplanationProps) {
   const { t } = useTranslation();
   const view = projectRevision(compare, source);
-  if (!view || (!collapsed && view.message)) {
+  if (!view) {
     return null;
   }
+  const hasArtifact = view.delta || view.narrative;
+  const showMessage = collapsed || hasArtifact;
+  const rangeKey =
+    typeof view.baseline === "string"
+      ? "brief.changes.commitRange"
+      : "brief.changes.briefRange";
   const title = (
     <>
       {t(view.title)}
       {view.baseline !== undefined && view.head !== undefined ? (
         <span className={styles["range"]}>
-          {t("brief.changes.briefRange", {
+          {t(rangeKey, {
             from: view.baseline,
             to: view.head,
           })}
@@ -43,7 +49,9 @@ export function RevisionExplanation({
   );
   const body = (
     <div className={styles["body"]}>
-      {view.message ? <p role="status">{t(view.message)}</p> : null}
+      {showMessage && view.message ? (
+        <p role="status">{t(view.message)}</p>
+      ) : null}
       {view.delta && !view.effects.length ? (
         <Markdown content={view.lead} />
       ) : (
@@ -87,6 +95,9 @@ export function RevisionExplanation({
         {body}
       </details>
     );
+  }
+  if (!hasArtifact && !view.baseline) {
+    return null;
   }
   return (
     <section className={styles["account"]}>

@@ -1,3 +1,5 @@
+import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
+import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
 import type { RevisionNarrative } from "brief-core/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -899,4 +901,138 @@ it("opens available span rows immediately when the summary is missing", async ()
       .getAttribute("aria-pressed"),
   ).toBe("true");
   expect(await screen.findByText("validate(a);")).toBeTruthy();
+});
+
+it("keeps the same raw table after interaction when prose arrives", async () => {
+  function renderChanges(value: RevisionNarrative | null) {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={value}
+        skipReason={null}
+        delta={null}
+        rawSpanDiff={rawDiffQuery("prev1234")}
+      />,
+    );
+  }
+  const { rerender } = render(renderChanges(null));
+  const line = await screen.findByText("validate(a);");
+  fireEvent.pointerDown(line);
+  rerender(renderChanges(narrative));
+  expect(line.isConnected).toBe(true);
+  expect(
+    screen
+      .getByRole("button", { name: "Raw diff" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+});
+
+it("keeps effects and labels an unbriefed Checkpoint when its lead is empty", () => {
+  const partial = {
+    ...delta,
+    summary: "",
+    baselineIndex: null,
+    headIndex: 3,
+    baselineSha: "abcdef12345",
+    effects: [
+      {
+        text: "Surviving effect.",
+        support: [{ chunkId: "c1", side: "new" as const, line: 1 }],
+      },
+    ],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={partial}
+      />,
+    ),
+  );
+  expect(screen.getByText("Surviving effect.")).toBeTruthy();
+  expect(screen.getByText(/Commit abcdef1 → Brief 3/)).toBeTruthy();
+});
+
+it("keeps selected endpoints when skipped prose has no artifact", () => {
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        range={{ baseline: 2, head: 3 }}
+        narrative={null}
+        skipReason="span too large"
+        delta={null}
+      />,
+    ),
+  );
+  expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
+});
+
+it("waits for the full diff before recording related evidence", async () => {
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: narrative.chunks.map((chunk) => ({
+      ...chunk,
+      addedRanges: [{ start: 2, end: 2 }],
+    })),
+    effects: [
+      {
+        support: [{ chunkId: "rc1", side: "new", line: 2 }],
+        related: { file: "page.js", importLine: 1, line: 2 },
+      },
+    ],
+  };
+  const mark = vi.spyOn(performance, "mark");
+  const cache = createFileRowsCache(
+    new Map([
+      [
+        "page.js",
+        "@@ -0,0 +1,2 @@\n+import { PERIOD } from './timer.js';\n+export const pageDelay = PERIOD;",
+      ],
+    ]),
+  );
+  function renderEvidence(ready: boolean) {
+    return withClient(
+      <FileRowsProvider cache={ready ? cache : undefined}>
+        <ChangesOnlyView
+          compare="previous-brief"
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={rich}
+          skipReason={null}
+          delta={null}
+          rawSpanDiff={rawDiffQuery("prev1234")}
+        />
+      </FileRowsProvider>,
+    );
+  }
+  const { rerender } = render(renderEvidence(false));
+  const opener = screen.getByRole("button", { name: "Supporting code" });
+  fireEvent.click(opener);
+  expect(await screen.findByText("validate(a);")).toBeTruthy();
+  expect(screen.getByText(/Loading supporting code/)).toBeTruthy();
+  expect(mark).not.toHaveBeenCalledWith(
+    "comparison.evidence.ready",
+    expect.anything(),
+  );
+  rerender(renderEvidence(true));
+  expect(
+    await screen.findByText("export const pageDelay = PERIOD;"),
+  ).toBeTruthy();
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.ready", {
+    detail: { complete: true },
+  });
+  mark.mockRestore();
+  const focus = vi.spyOn(opener, "focus");
+  fireEvent.click(screen.getByRole("button", { name: "Back to change" }));
+  expect(focus).toHaveBeenCalledWith();
+  expect(document.activeElement).toBe(opener);
 });
