@@ -151,6 +151,7 @@ services:
     environment:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
       MERGEBRIEF_API_ORIGIN: http://api:3001
+      MERGEBRIEF_RUN_SOURCE: ${MERGEBRIEF_RUN_SOURCE:-}
       # Tracing, off unless an endpoint is set in `.env`. OTLP headers stay
       # out: point the web tier at a local collector or Agent, so the
       # internet-facing process holds no vendor key.

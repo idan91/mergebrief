@@ -1,5 +1,5 @@
 // The telemetry preload and the web tier's second composition root: the image
-// runs `node --import tsx --import ./src/instrument.ts src/serve.ts`, so
+// runs `node --import ./dist/instrument.js dist/serve.js`, so
 // tracing starts before the server imports what it instruments. It reads
 // telemetry config only.
 import type { Logger } from "logging";
