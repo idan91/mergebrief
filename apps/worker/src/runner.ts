@@ -20,6 +20,8 @@ import {
 
 /** One slot keeps a self-hosted worker's spend and memory bounded by default. */
 const DEFAULT_CONCURRENCY = 1;
+/** Stays under graphile's 10 s idle connection limit, or slots reconnect on most polls. */
+const QUEUE_POLL_INTERVAL_MS = 5_000;
 /** graphile holds a connection per slot plus its listener and its job release. */
 const LARGE_POOL_SPARE_CONNECTIONS = 2;
 /** A Connection check is short, so one slot serves them all: its listener, and one connection to claim and release on. */
@@ -126,6 +128,7 @@ export async function startWorker(
   const runnerOptions: RunnerOptions = {
     connectionString: options.databaseUrl,
     concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
+    pollInterval: QUEUE_POLL_INTERVAL_MS,
     taskList: options.taskList,
     crontab: options.crontab,
     // The process owns its stop signals, so its shutdown path can close the
@@ -175,6 +178,7 @@ function runBeside(
   const poolOptions: RunnerOptions = {
     ...pool,
     connectionString: options.databaseUrl,
+    pollInterval: QUEUE_POLL_INTERVAL_MS,
     noHandleSignals: true,
     // Graphile reads an empty crontab string as unset and looks for a crontab file.
     parsedCronItems: [],

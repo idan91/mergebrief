@@ -27,6 +27,7 @@ beforeEach(() => {
 
 const DATABASE_URL = "postgres://worker@127.0.0.1:5432/app";
 const LARGE_SLOTS = 2;
+const QUEUE_POLL_INTERVAL_MS = 5_000;
 
 function stubRunner(): Runner {
   const runner: Pick<Runner, "promise" | "stop"> = {
@@ -123,6 +124,30 @@ describe("startWorker", () => {
       noHandleSignals: true,
       parsedCronItems: [],
     });
+  });
+
+  it("polls the queue every five seconds on all three runners", async () => {
+    vi.mocked(run).mockResolvedValue(stubRunner());
+
+    await startWorker({
+      databaseUrl: DATABASE_URL,
+      taskList: { generate: () => Promise.resolve() },
+      crontab: "",
+      largePool: {
+        taskList: { "generate-large": () => Promise.resolve() },
+        concurrency: LARGE_SLOTS,
+      },
+      checkTasks: { "check-connection": () => Promise.resolve() },
+    });
+
+    const intervals = vi
+      .mocked(run)
+      .mock.calls.map(([options]) => options.pollInterval);
+    expect(intervals).toEqual([
+      QUEUE_POLL_INTERVAL_MS,
+      QUEUE_POLL_INTERVAL_MS,
+      QUEUE_POLL_INTERVAL_MS,
+    ]);
   });
 
   it("stops every runner together", async () => {
