@@ -9,7 +9,7 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import { LIVE_READ_PAGE_SIZE } from "github";
+import { LIVE_READ_PAGE_SIZE, type OperatorTokenSource } from "github";
 import {
   createArtifactStore,
   createGenerationProjection,
@@ -308,9 +308,10 @@ async function recordStack(
 async function seedUnreadRows(
   harness: SharedPglite,
   count: number,
+  ctx: ScopeContext = TENANT,
 ): Promise<void> {
   const source = await seedPr(harness.handle, {
-    ctx: TENANT,
+    ctx,
     repoId: REPO_A,
     prNumber: 1,
     title: "stored title",
@@ -1075,15 +1076,19 @@ describe("GET /api/inbox", () => {
     expect(await res.json()).toMatchObject({ code: "github-unavailable" });
   });
 
-  function buildAppWithOperatorToken(ownerId: number): ApiApp {
+  function buildAppWithTokenSource(operatorToken: OperatorTokenSource): ApiApp {
     return createApp({
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
       ...UNUSED_INSTALLATION_DEPS,
-      operatorToken: buildOperatorToken(OPERATOR_PAT, ownerId),
+      operatorToken,
     });
+  }
+
+  function buildAppWithOperatorToken(ownerId: number): ApiApp {
+    return buildAppWithTokenSource(buildOperatorToken(OPERATOR_PAT, ownerId));
   }
 
   it("retries the owner's live read on the operator token", async () => {
@@ -1139,6 +1144,41 @@ describe("GET /api/inbox", () => {
     expect(res.status).toBe(200);
     expect(listFakeCallTokens(fake)).not.toContain(OPERATOR_PAT);
     expect((await readBody(res)).items[0]).toMatchObject({ title: "PR 7" });
+  });
+
+  it("never reads the operator token while the viewer sees their url rows", async () => {
+    arrangeGitHub(fake);
+    arrangeLiveUrlPull(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPr(harness.handle, { ctx: OWNER, repoId: REPO_URL, prNumber: 7 });
+    await seedPr(harness.handle, { ctx: TENANT, repoId: REPO_A, prNumber: 1 });
+    const operatorToken = buildOperatorToken(OPERATOR_PAT);
+    const openFor = vi.spyOn(operatorToken, "openFor");
+    app = buildAppWithTokenSource(operatorToken);
+
+    const res = await get("/api/inbox", cookie);
+
+    expect(res.status).toBe(200);
+    expect(countLiveReads(fake)).toBe(1);
+    expect(openFor).not.toHaveBeenCalled();
+  });
+
+  it("reads the operator token once for every chunk of a load that needs it", async () => {
+    arrangeGitHub(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedUnreadRows(harness, LIVE_READ_PAGE_SIZE + 1, OWNER);
+    const operatorToken = buildOperatorToken(OPERATOR_PAT);
+    const openFor = vi.spyOn(operatorToken, "openFor");
+    app = buildAppWithTokenSource(operatorToken);
+
+    const res = await get("/api/inbox", cookie);
+
+    expect(res.status).toBe(200);
+    const operatorReads = fake
+      .listCalls("readPullRequestFacts")
+      .filter((call) => call.credential.kind === CredentialKinds.OPERATOR);
+    expect(operatorReads).toHaveLength(2);
+    expect(openFor).toHaveBeenCalledTimes(1);
   });
 
   it("reads an installation row live, past a webhook that never came", async () => {

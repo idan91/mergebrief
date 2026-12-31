@@ -12,6 +12,8 @@ import type {
 /** The one GitHub read the live read makes, on whichever credential. */
 export type LiveFactsReader = Pick<GitHubReader, "readPullRequestFacts">;
 
+export type OperatorReaderFinder = () => Promise<LiveFactsReader | undefined>;
+
 /** Narrow slices only, never `AppDeps`. */
 export interface LiveReadDeps {
   readonly handle: AppDatabase;
@@ -19,8 +21,8 @@ export interface LiveReadDeps {
   readonly github: LiveFactsReader;
   /** Whose token reads: the cooldown and the in-flight join are keyed by it. */
   readonly readerId: ReviewerId;
-  /** The operator's reader, asked once for url rows the reader's token could not see. */
-  readonly operator?: LiveFactsReader | undefined;
+  /** Asked by every chunk with url rows the reader's token could not see, so a costly finder keeps its answer. */
+  readonly findOperatorReader: OperatorReaderFinder;
   readonly log: Logger;
   readonly waitMs?: number;
   readonly now?: () => Date;

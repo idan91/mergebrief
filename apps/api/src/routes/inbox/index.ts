@@ -7,6 +7,7 @@
 // so a pasted row whose repository nobody can read any more still goes.
 import { InboxQueryKeys, ProductActionIds, ProductQueryIds } from "contract";
 import type { Context, Handler } from "hono";
+import type { ReviewerId } from "persistence";
 import { HttpStatuses } from "types/http";
 import { bindOperatorReader } from "../../access/operator-token";
 import { readQuickReads } from "../../access/quick-reads";
@@ -23,6 +24,7 @@ import {
 } from "../../product-operations/product-router";
 import { BadRequest, NotFound } from "../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../auth/session/types";
+import type { OperatorReaderFinder } from "../live-read/types";
 import { parseRepoIdParam, prNumberSchema } from "../wire-bounds";
 import { deleteOwnPull } from "./delete-own-pull";
 import { listInbox } from "./list-inbox";
@@ -54,6 +56,18 @@ function parseInboxQuery(c: Context<AuthzEnv>): InboxQuery {
   return query.data;
 }
 
+/** Remembers the reader it finds, so it is built per request: a longer-lived one would keep the token. */
+function createOperatorReaderFinder(
+  deps: AuthRouteDeps,
+  reviewerId: ReviewerId,
+): OperatorReaderFinder {
+  let found: ReturnType<OperatorReaderFinder> | undefined;
+  return () => {
+    found ??= bindOperatorReader(deps, reviewerId);
+    return found;
+  };
+}
+
 function createListInboxHandler(
   deps: AuthRouteDeps,
   shared: InboxShared,
@@ -67,7 +81,7 @@ function createListInboxHandler(
     const listDeps = {
       ...shared,
       handle: deps.handle,
-      operator: await bindOperatorReader(deps, session.reviewerId),
+      findOperatorReader: createOperatorReaderFinder(deps, session.reviewerId),
       githubAppSlug: deps.githubAppSlug,
       log,
     };
