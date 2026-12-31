@@ -927,8 +927,19 @@ describe("effort threading, delta + narrative", () => {
       incrementalDiff: incrementalDiff + " ".repeat(room),
     };
     expect(exceedsDeltaCallLimits(padded)).toBe(false);
-    const generator = makeLabelRoutedGenerator();
-    await categorizeDelta(padded, generator);
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        commentsAddressed: "Resolved",
+        chunks: deltaGen.chunks.map((chunk) => ({
+          ...chunk,
+          addressesComments: ["fake"],
+        })),
+      },
+    });
+    const result = await categorizeDelta(padded, generator);
+    expect(result.commentsAddressed).toBe("");
+    expect(result.chunks[0]?.addressesComments).toEqual([]);
     expect(generator.requests).toHaveLength(1);
     expect(generator.requests[0]?.system).toBe(request.system);
   });

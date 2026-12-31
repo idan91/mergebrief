@@ -134,6 +134,7 @@ export interface PrSpan {
   readonly unpairableFiles: readonly string[];
   /** PR patches substituted for a diff between the two heads. */
   readonly syntheticFiles?: readonly string[];
+  readonly currentPrDiff?: string;
   readonly filteredDiff: string;
   readonly unfilteredDiff: string;
   readonly hop: Hop;

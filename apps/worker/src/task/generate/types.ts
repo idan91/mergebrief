@@ -297,7 +297,6 @@ export interface RevisionArtifactInputs {
   readonly hugeSpanRatio?: number | undefined;
   readonly defaultRatio?: boolean | undefined;
   readonly measure?: RecordComparison;
-  readonly fullDiff?: string;
   readonly locator: PrLocator;
   readonly meta: PrMetadata;
   /** The revision span from the previous briefed head, read once by the caller. */
@@ -329,7 +328,6 @@ export interface CheckpointDeltasInputs {
   readonly hugeSpanRatio?: number | undefined;
   readonly defaultRatio?: boolean | undefined;
   readonly measure?: RecordComparison;
-  readonly fullDiff?: string;
   /** Each distinct checkpoint SHA but the run's head, the revision span's key first. */
   readonly baselineShas: readonly string[];
   readonly locator: PrLocator;

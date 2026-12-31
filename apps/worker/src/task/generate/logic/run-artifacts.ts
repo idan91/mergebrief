@@ -206,7 +206,6 @@ export async function writeFollowOnArtifacts(
     listRunStops(context),
     async (span) => {
       const written = await generateCheckpointDeltas(payload, {
-        fullDiff: inputs.diff,
         measure: measures.delta,
         defaultRatio: settings.defaultRatio,
         hugeSpanRatio: settings.hugeSpanRatio,
@@ -315,7 +314,6 @@ async function writeRevisionSpan(
   const span = spanRead.value;
   const refs = readSpanBaseRefs(prevBrief, context.prInfo.baseSha);
   const marksDuty = await writeRevisionArtifacts(payload, {
-    fullDiff: inputs.diff,
     measure: spend.measure,
     defaultRatio: settings.defaultRatio,
     revisionNarrative: settings.revisionNarrative,

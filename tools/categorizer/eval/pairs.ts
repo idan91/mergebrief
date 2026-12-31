@@ -100,6 +100,7 @@ const PairIncrementSchema = z.object({
 });
 
 const CheckpointSchema = z.object({
+  unpairableFiles: RecordedSpanSchema.shape.unpairableFiles.optional(),
   baselineSha: z.string().min(1),
   prevBaseSha: z.string().min(1),
   newBaseSha: z.string().min(1),
@@ -567,7 +568,7 @@ function selectCheckpoint<
     baselineIndex: checkpoint.baselineIndex,
     filteredSpan: checkpoint.filteredSpan,
     unfilteredSpan: checkpoint.unfilteredSpan,
-    unpairableFiles: undefined,
+    unpairableFiles: checkpoint.unpairableFiles,
   };
 }
 

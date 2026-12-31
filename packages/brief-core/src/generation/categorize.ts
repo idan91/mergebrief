@@ -1006,7 +1006,7 @@ export async function categorizeDelta(
   if (revision.lead !== generated.summary) {
     delta.wholePrImpact = "";
   }
-  if (writing.supported && !input.comments?.length) {
+  if (input.revisionContext && !input.comments?.length) {
     delta.commentsAddressed = "";
     for (const chunk of delta.chunks) {
       chunk.addressesComments = [];
