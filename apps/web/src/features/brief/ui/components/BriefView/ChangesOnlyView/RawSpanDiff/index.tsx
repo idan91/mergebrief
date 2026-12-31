@@ -15,11 +15,13 @@ import { useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
   type RefObject,
+  startTransition,
   type SyntheticEvent,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import { buildRawSpanDiffChunks } from "../../../../../model/utils/raw-span-diff";
@@ -30,7 +32,10 @@ import { useDiffRetryLanding } from "../../../DiffTimeoutNotice/useDiffRetryLand
 import { GuestDiff } from "../GuestDiff";
 import { GuestDiffVariants } from "../GuestDiff/types";
 import type { ChangesReviewWiring } from "../types";
+import { readFoundLine, scrollToFoundLine } from "./found-line";
+import { useFindKeys } from "./hooks/useFindKeys";
 import styles from "./RawSpanDiff.module.scss";
+import { joinClosedFileLines, listClosedFileLines } from "./utils";
 
 export interface RawSpanDiffProps {
   /** Live span-diff descriptor for the active baseline → selected head. */
@@ -134,6 +139,11 @@ interface RawSpanDiffBodyProps {
 
 function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
   const { t } = useTranslation();
+  const [searching, setSearching] = useState(false);
+  // Find needs every table, and the reader still has to type the words, so
+  // they mount in slices the page can interrupt.
+  const mountEveryTable = () => startTransition(() => setSearching(true));
+  useFindKeys(mountEveryTable);
   if (state.isLoading) {
     return (
       <p className={styles["meta"]} role="status">
@@ -171,8 +181,10 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
         <SpanFile
           chunk={chunk}
           key={chunk.id}
+          onFound={mountEveryTable}
           openByDefault={state.chunks.length <= 5}
           review={review}
+          searching={searching}
         />
       ))}
     </div>
@@ -182,21 +194,63 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
 interface SpanFileProps {
   chunk: BriefChunk;
   openByDefault: boolean;
+  /** The reader is searching the page, so the table mounts while closed. */
+  searching: boolean;
+  /** The browser's find opened this panel before its table was there. */
+  onFound: () => void;
   review: ChangesReviewWiring | undefined;
 }
 
 /**
- * One file's panel. Collapsing it keeps the table mounted, so a composer
- * it hosts is dismissed here rather than left open out of sight.
+ * One file's panel. The table mounts when the reader reaches for the panel or
+ * searches the page. Until then the closed panel holds the file's text
+ * without markup, because the browser's find opens a closed panel only when
+ * the text is inside it. Collapsing keeps the table mounted, so a composer it
+ * hosts is dismissed here rather than left open out of sight.
  */
-function SpanFile({ chunk, openByDefault, review }: SpanFileProps) {
+function SpanFile({
+  chunk,
+  openByDefault,
+  searching,
+  onFound,
+  review,
+}: SpanFileProps) {
   const { dismissComposer } = useReviewActions();
   const hostsComposer = useReviewFlow(
     (state) => getComposerHost(state.composer) === chunk.id,
   );
+  const [reached, setReached] = useState(openByDefault);
+  const [found, setFound] = useState(false);
+  const showsTable = reached || searching;
   const displayFile = formatDisplayPath(chunk.file);
+  const closedTextRef = useRef<HTMLPreElement>(null);
+  const threads = review?.lineThreadsByFile?.get(chunk.file);
+  const closedText = showsTable
+    ? undefined
+    : joinClosedFileLines(listClosedFileLines(chunk, threads));
+  // The pointer or focus comes before the press, so the press only opens.
+  const handleApproach = () => startTransition(() => setReached(true));
+  // The press comes before the panel opens, so its first frame has the table.
+  const handlePress = () => setReached(true);
+  // Find has already scrolled to its match in the text, and the table that
+  // takes over wraps its lines differently.
+  const mountFoundTable = (panel: HTMLDetailsElement) => {
+    const lines = listClosedFileLines(chunk, threads);
+    const line = readFoundLine(closedTextRef.current, lines);
+    flushSync(() => {
+      setFound(true);
+      setReached(true);
+    });
+    scrollToFoundLine(panel, line);
+    onFound();
+  };
   const handleToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
-    if (!event.currentTarget.open && hostsComposer) {
+    const panel = event.currentTarget;
+    if (panel.open) {
+      if (!showsTable) {
+        mountFoundTable(panel);
+      }
+    } else if (hostsComposer) {
       dismissComposer();
     }
   };
@@ -204,15 +258,29 @@ function SpanFile({ chunk, openByDefault, review }: SpanFileProps) {
   return (
     <details
       className={styles["file"]}
+      data-state={found ? "found" : undefined}
       onToggle={handleToggle}
       open={openByDefault}
     >
-      <summary className={styles["fileName"]}>{displayFile}</summary>
-      <GuestDiff
-        chunk={chunk}
-        review={review}
-        variant={GuestDiffVariants.FILE}
-      />
+      <summary
+        className={styles["fileName"]}
+        onClick={handlePress}
+        onFocus={handleApproach}
+        onPointerEnter={handleApproach}
+      >
+        {displayFile}
+      </summary>
+      {showsTable ? (
+        <GuestDiff
+          chunk={chunk}
+          review={review}
+          variant={GuestDiffVariants.FILE}
+        />
+      ) : (
+        <pre className={styles["closedText"]} ref={closedTextRef}>
+          {closedText}
+        </pre>
+      )}
     </details>
   );
 }
