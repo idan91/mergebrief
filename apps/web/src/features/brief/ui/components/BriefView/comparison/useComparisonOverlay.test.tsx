@@ -517,7 +517,8 @@ it("distinguishes a missing revision after a replacement", async () => {
     ),
   );
 });
-it("switches highlighted comparisons and withholds mismatched or failed marks", async () => {
+
+it("withholds stale or failed marks after switching comparisons", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -568,7 +569,7 @@ it("switches highlighted comparisons and withholds mismatched or failed marks", 
       baseline: MARKS.baselineSha,
     },
 
-    delta: stubQuery("delta", async () => ({
+    delta: stubQuery<Brief>("delta", async () => ({
       ...DELTA,
       ...evidence,
       headIndex: 2,

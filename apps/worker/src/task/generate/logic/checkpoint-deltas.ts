@@ -342,6 +342,11 @@ async function writeSpanDelta(
 
   await checkComparison(inputs, () => inputs.watch.assertCurrent());
   await checkComparison(inputs, () => inputs.chargeSpend());
+  await inputs.watch.assertCurrent();
+  await inputs.chargeSpend();
+  if (deltaInput.revisionContext && inputs.watch.getObserved()) {
+    deltaInput.revisionContext.highlightSource = undefined;
+  }
   inputs.measure?.("dispatch");
   try {
     const delta = await runDeltaCall(deltaInput, inputs);

@@ -21,6 +21,7 @@ import {
   type HighlightSnapshot,
 } from "../highlights";
 import { sanitizeUntrustedLine } from "./untrusted-text";
+import { reserveRevisionSchema } from "./revision-writing";
 import { readCallLimit } from "./huge-span";
 
 // Zod returns this exact fallback on parse failure, distinct from a parsed [].
@@ -84,7 +85,8 @@ export function withHighlightSelection(
       request.user;
     const limit = readCallLimit(
       "",
-      () => system + user + JSON.stringify(enumPreservingJsonSchema(schema)),
+      () =>
+        system + user + reserveRevisionSchema(enumPreservingJsonSchema(schema)),
     );
     if (limit) {
       return inner.generate(request);

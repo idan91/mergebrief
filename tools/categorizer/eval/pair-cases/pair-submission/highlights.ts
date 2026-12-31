@@ -10,7 +10,7 @@ export const submissionFields = [
     point: "p1",
     field: "title",
     text: "Query tokens can be redacted",
-    visible: false,
+    visible: true,
   },
   {
     point: "p1",

@@ -311,13 +311,24 @@ export function fitHighlights(
       continue;
     }
     const { start, end } = located;
-    const conflict = ranges.some(
-      (other) =>
-        other.point === point &&
-        (other.field === "title" ||
-          field === "title" ||
-          (other.field === field && other.start < end && start < other.end)),
-    );
+    const conflict = ranges.some((other) => {
+      if (other.point !== point) {
+        return view.fields.some(
+          (item) =>
+            (item.group === point &&
+              item.point === other.point &&
+              field === "title") ||
+            (item.group === other.point &&
+              item.point === point &&
+              other.field === "title"),
+        );
+      }
+      return (
+        other.field === "title" ||
+        field === "title" ||
+        (other.field === field && other.start < end && start < other.end)
+      );
+    });
     if (conflict) {
       return undefined;
     }

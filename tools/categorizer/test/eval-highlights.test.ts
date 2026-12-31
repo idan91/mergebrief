@@ -88,6 +88,32 @@ it.each([
   expect(locateHighlight(view, { ...proposal, quote })).toBeUndefined();
 });
 
+it.each(["p0", "s0"])(
+  "rejects a section and its child %s in either order",
+  (point) => {
+    const heading = {
+      point: "g0",
+      field: "title" as const,
+      scope: "part" as const,
+      quote: "Health",
+      effect: 1,
+    };
+    const child = { ...proposal, point };
+    const view: HighlightSnapshot = {
+      ...snapshot,
+      fields: [
+        { point: "g0", field: "title", text: "Health", visible: true },
+        { point, field: "title", text: "Status", visible: true, group: "g0" },
+        { ...submissionFields[0], point },
+      ],
+    };
+    expect(fitHighlights(view, verified, [heading])).toBeDefined();
+    expect(fitHighlights(view, verified, [child])).toBeDefined();
+    expect(fitHighlights(view, verified, [heading, child])).toBeUndefined();
+    expect(fitHighlights(view, verified, [child, heading])).toBeUndefined();
+  },
+);
+
 it("drops ambiguous, removed or tampered ranges", () => {
   const effects = [
     { support: [{ side: "new" as const, chunkId: "rc1", line: 1 }] },
@@ -160,7 +186,7 @@ it("separates exact scope, folded results and removals", () => {
     proposals: [proposal, { ...redaction, effect: 2 }],
     effects: [1, 2],
   });
-  expect(checkpoint).toMatchObject({ located: 2, delivered: 2, visible: 1 });
+  expect(checkpoint).toMatchObject({ located: 2, delivered: 2, visible: 2 });
   const summary = summarizeHighlights([
     scoreHighlights(run),
     checkpoint,

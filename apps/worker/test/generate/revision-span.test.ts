@@ -13,7 +13,7 @@ import { GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
-import type { Effort } from "types/generator-config";
+import { FullRegenerations, type Effort } from "types/generator-config";
 import {
   findCheckpointBrief,
   resolveSpanBaseline,
@@ -44,6 +44,7 @@ import {
   openPerTestHarness,
   setUpHarness,
   stubGenerator,
+  stubMultiCallGenerator,
   trigger,
   type TriggerOptions,
   type StubGenerator,
@@ -258,19 +259,24 @@ describe("generate task, the revision span on the PR's own diffs", () => {
     expect(generator.calls).toContain("delta");
   });
 
-  it.each(["off", "ready", "changed", "discussion"])(
+  it.each(["off", "ready", "changed", "discussion", "moved"])(
     "checks saved answer eligibility for %s",
     async (state) => {
       const github = makeGitHub(HEAD_1);
       arrangePrDiffs(github, A_PR_DIFF, A_PR_DIFF + C_PR_DIFF);
       arrangeForcePush(github);
       const second = await pushSecondHead(github);
-      const generator = stubGenerator();
+      const generator = stubMultiCallGenerator();
       const title = "Clients can retry.";
       await makeTask({
         github,
         generator,
         revisionHighlights: state !== "off",
+        fullRegeneration:
+          state === "moved"
+            ? FullRegenerations.ALWAYS
+            : FullRegenerations.NEVER,
+        forceMultiCall: state === "moved",
         explainer: {
           async isOwed() {
             return true;
@@ -334,6 +340,9 @@ describe("generate task, the revision span on the PR's own diffs", () => {
           values (42,${pullRequestId},${briefId},'test',555,'completed','{}',now()) returning id
         ) insert into explanation_result(installation_id,pull_request_id,brief_id,attempt_id,body_version,body)
           select 42,${pullRequestId},${briefId},id,2,'${body}' from attempt`);
+            if (state === "moved") {
+              github.updatePullRequest(PR_REF, { headSha: NEWER_HEAD });
+            }
           },
         },
       })(second.payload);

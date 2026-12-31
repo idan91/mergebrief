@@ -101,6 +101,7 @@ export function usePrBriefPlans(
   const previous = effectiveComparisons?.previousBrief;
   const lastReview = effectiveComparisons?.lastReview;
   const selectedIndex =
+    currentHead &&
     timeline &&
     !timeline.degraded &&
     timeline.selected.headSha === span.head &&

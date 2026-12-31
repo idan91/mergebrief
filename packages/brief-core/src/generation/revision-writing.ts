@@ -24,6 +24,10 @@ export interface RevisionContext {
 const ADAPTER_RESERVE = " ".repeat(16 * 1024);
 const SCHEMA_COPIES = 2;
 
+export function reserveRevisionSchema(schema: unknown): string {
+  return JSON.stringify(schema).repeat(SCHEMA_COPIES) + ADAPTER_RESERVE;
+}
+
 interface WritingRequest {
   system: string;
   callers: RevisionCaller[];
@@ -92,8 +96,7 @@ export function prepareRevisionWriting(
       candidate +
       user +
       extra +
-      JSON.stringify(enumPreservingJsonSchema(schema)).repeat(SCHEMA_COPIES) +
-      ADAPTER_RESERVE,
+      reserveRevisionSchema(enumPreservingJsonSchema(schema)),
   );
   if (limit) {
     return lean;

@@ -11,6 +11,7 @@ export async function readHighlightResult(
   const { deps, payload, prInfo, prRow, run, store, log } = context;
   if (
     !deps.revisionHighlights ||
+    context.watch.getObserved() ||
     (run.explanationPhase !== "settled" && run.explanationPhase !== "reused")
   ) {
     return undefined;
@@ -44,6 +45,9 @@ export async function readHighlightResult(
       row.id !== brief.id ||
       hash("sha256", row.body) !== result.briefDigest
     ) {
+      return undefined;
+    }
+    if (context.watch.getObserved()) {
       return undefined;
     }
     return { ...result, current: true };

@@ -673,7 +673,8 @@ it("isolates late reads across retargets, PR switches and logout", async () => {
   expect(client.getQueryCache().getAll()).toHaveLength(0);
   vi.mocked(apiFetch).mockReset();
 });
-it("binds both highlight spans to the selected bases and refuses degraded history", () => {
+
+it("binds both spans and rejects stale history", () => {
   const comparisons: PrComparisons = {
     previousBrief: {
       kind: "available",
@@ -722,6 +723,8 @@ it("binds both highlight spans to the selected bases and refuses degraded histor
     previousBase: "base-2",
   });
   for (const bounds of [
+    { timeline, meta: meta({ headSha: "head-3" }) },
+    { timeline, meta: meta({ baseSha: "base-3" }) },
     { timeline: resolveDbTimeline(revisions, { rev: 3 }) },
     { timeline, span: { head: "head-2", base: "retarget" } },
   ]) {

@@ -281,6 +281,10 @@ async function writeSpanNarrative(
   }
 
   await checkComparison(record, () => record.chargeSpend());
+  await record.chargeSpend();
+  if (narrativeInput.revisionContext && record.watch.getObserved()) {
+    narrativeInput.revisionContext.highlightSource = undefined;
+  }
   record.measure?.("dispatch");
   return writeGeneratedNarrative(payload, record, narrativeInput);
 }
