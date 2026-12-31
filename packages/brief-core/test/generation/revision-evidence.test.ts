@@ -104,6 +104,9 @@ describe("revision evidence", () => {
     expect(result.effects?.[0]?.text).toBeUndefined();
   });
   it.each([
+    ['const delay = "10,000";', 'const delay = "30,000";'],
+    ['const delay = "10:00";', 'const delay = "30:00";'],
+    ["const delay = 10/2;", "const delay = 30/2;"],
     ["const delay = -10;", NEW.quote],
     [OLD.quote, "const delay = -30;"],
     [

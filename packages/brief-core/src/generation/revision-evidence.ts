@@ -80,16 +80,20 @@ function verifyReference(
 }
 
 function readValueContext(source: string, value: string): string | undefined {
-  const start = source.indexOf(value);
-  const ambiguous = start < 0 || start !== source.lastIndexOf(value);
-  if (ambiguous) {
+  const assignment =
+    /^(?:(?:export\s+)?(?:const|let|var)\s+)?(?:[a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*|"[\w-]+"|'[\w-]+')\s*[:=]\s*/.exec(
+      source,
+    );
+  if (
+    !assignment ||
+    !/^(?:[+-]?\d+(?:\.\d+)?|[a-zA-Z_$][\w$]*|"[^"\\]*"|'[^'\\]*')$/.test(value)
+  ) {
     return undefined;
   }
-  const prefix = source.slice(0, start);
-  const suffix = source.slice(start + value.length);
-  const adjacent = (prefix.at(-1) ?? "") + (suffix[0] ?? "");
-  const partial = /[\p{L}\p{N}_.+-]/u.test(adjacent) || /[+-]\s*$/.test(prefix);
-  if (partial) {
+  const [prefix] = assignment;
+  const rest = source.slice(prefix.length);
+  const suffix = rest.slice(value.length);
+  if (!rest.startsWith(value) || !/^[ \t]*[,;]?$/.test(suffix)) {
     return undefined;
   }
   return JSON.stringify([prefix, suffix]);
