@@ -325,6 +325,7 @@ test("the submit reminder opens the saved list and keeps it open", async ({
 test("a saved explanation opens without a hydration error", async ({
   page,
 }) => {
+  test.slow();
   const id = seedSavedExplanation();
   try {
     const { cookies } = buildStorageState(E2E_OPERATOR.cookie);

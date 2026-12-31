@@ -20,6 +20,7 @@ import {
 } from "../../types";
 import { readInboxEmptiness } from "../../utils";
 import { InboxList } from ".";
+import { DOUBLE_CLICK_MS } from "./consts";
 
 const PAGE_SIZE = 3;
 const FIRST_LIST: InboxQueryParams = {};
@@ -219,8 +220,11 @@ async function click(element: HTMLElement): Promise<void> {
 async function press(
   element: HTMLElement,
   spot: { readonly clientX: number; readonly clientY: number },
+  at: number,
 ): Promise<void> {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(at);
   fireEvent.pointerDown(element, spot);
+  clock.mockRestore();
   await act(async () => {
     fireEvent.click(element, { ...spot, detail: 1 });
   });
@@ -476,21 +480,21 @@ describe("rows that went, ahead of the re-read", () => {
     await renderInbox();
     server.holdReads();
     const [trigger] = screen.getAllByRole("button", { name: "More actions" });
-    await press(trigger as HTMLElement, { clientX: 700, clientY: 100 });
+    await press(trigger as HTMLElement, { clientX: 700, clientY: 100 }, 0);
     const spot = { clientX: 700, clientY: 140 };
-    await press(screen.getByRole("menuitem", { name: "Archive" }), spot);
+    await press(screen.getByRole("menuitem", { name: "Archive" }), spot, 0);
     await waitFor(() => {
       expect(readTitles()).toEqual(["PR 2", "PR 3"]);
     });
     const next = screen.getByRole("checkbox", { name: "Select PR 2" });
 
-    await press(next, spot);
+    await press(next, spot, DOUBLE_CLICK_MS - 1);
     expect((next as HTMLInputElement).checked).toBe(false);
 
     // Elsewhere, or from the keyboard, a click is a click.
     await click(next);
     expect((next as HTMLInputElement).checked).toBe(true);
-    await press(next, { clientX: 700, clientY: 400 });
+    await press(next, { clientX: 700, clientY: 400 }, DOUBLE_CLICK_MS - 1);
     expect((next as HTMLInputElement).checked).toBe(false);
   });
 });
