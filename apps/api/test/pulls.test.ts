@@ -942,7 +942,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Marks for the previous-brief span → available, narrative not yet.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base", newBase: "base" },
       marks: {
         baselineSha: "head-1",
         headSha: "head-2",
@@ -962,9 +962,13 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(markedBody.comparisons?.previousBrief).toEqual({
       baselineSha: "head-1",
       baselineIndex: 1,
+      selection: expect.any(String),
       narrativeAvailable: false,
     });
 
+    const pending = (
+      markedBody.comparisons?.previousBrief as { selection: string } | undefined
+    )?.selection;
     // Narrative lands → narrativeAvailable flips.
     await store.revisionNarratives.write({
       pullRequestId: pr.id,
@@ -981,9 +985,20 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const fullBody = (await full.json()) as {
       comparisons?: { previousBrief?: unknown };
     };
+    const selection = (
+      fullBody.comparisons?.previousBrief as { selection: string } | undefined
+    )?.selection;
+    expect(selection).not.toBe(pending);
+    if (!selection || !pending) {
+      throw new Error("Missing comparison selection");
+    }
+    const path = `/api/repos/${REPO_A}/pulls/7/narrative?prevHead=head-1&head=head-2&selection=`;
+    expect((await get(path + pending, cookie)).status).toBe(404);
+    expect((await get(path + selection, cookie)).status).toBe(200);
     expect(fullBody.comparisons?.previousBrief).toEqual({
       baselineSha: "head-1",
       baselineIndex: 1,
+      selection: expect.any(String),
       narrativeAvailable: true,
     });
   });
@@ -1127,7 +1142,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base", newBase: "base" },
       marks: {
         baselineSha: "head-1",
         headSha: "head-2",
@@ -1143,6 +1158,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     // Marks-only: an OFFER with the delta core absent.
     expect(await metaLastReview(cookie)).toEqual({
+      selection: expect.any(String),
       deltaAvailable: false,
       baselineSha: "head-1",
       baselineIndex: 1,
@@ -1160,6 +1176,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
 
     expect(await metaLastReview(cookie)).toEqual({
+      selection: expect.any(String),
       deltaAvailable: true,
       baselineSha: "head-1",
       baselineIndex: 1,
@@ -1181,6 +1198,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
 
     expect(await metaLastReview(cookie)).toEqual({
+      selection: expect.any(String),
       deltaAvailable: false,
       deltaSkipped: true,
       baselineSha: "head-1",
@@ -1527,7 +1545,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Marks for the (head-2 → head-3) span only.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base", newBase: "base" },
       marks: {
         baselineSha: "head-2",
         headSha: "head-3",
@@ -1555,6 +1573,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(byHead.get("head-3")?.comparisons.previousBrief).toEqual({
       baselineSha: "head-2",
       baselineIndex: 2,
+      selection: expect.any(String),
       narrativeAvailable: false,
     });
   });
@@ -1573,7 +1592,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Forward marks (head-2 → head-3) exist; the backward span never will.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base", newBase: "base" },
       marks: {
         baselineSha: "head-2",
         headSha: "head-3",
@@ -1598,6 +1617,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(byHead.get("head-2")?.comparisons.lastReview).toBeUndefined();
     // head-3: forward span with marks, delta core absent → marks-only offer.
     expect(byHead.get("head-3")?.comparisons.lastReview).toEqual({
+      selection: expect.any(String),
       deltaAvailable: false,
       baselineSha: "head-2",
       baselineIndex: 2,
@@ -1616,7 +1636,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Previous-brief marks + last-review marks both land on the latest span.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base", newBase: "base" },
       marks: {
         baselineSha: "head-1",
         headSha: "head-2",
@@ -1638,9 +1658,11 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       previousBrief: {
         baselineSha: "head-1",
         baselineIndex: 1,
+        selection: expect.any(String),
         narrativeAvailable: false,
       },
       lastReview: {
+        selection: expect.any(String),
         deltaAvailable: false,
         baselineSha: "head-1",
         baselineIndex: 1,
@@ -1664,7 +1686,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Marks for the current revision's previous-brief span (head-3 → head-2).
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base-a", newBase: "base-b" },
       marks: {
         baselineSha: "head-3",
         headSha: "head-2",
@@ -1693,6 +1715,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const current = {
       baselineSha: "head-3",
       baselineIndex: 2,
+      selection: expect.any(String),
       narrativeAvailable: false,
     };
     expect(body.revisions?.[2]?.comparisons.previousBrief).toEqual(current);
@@ -1701,9 +1724,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(body.comparisons).toEqual({ previousBrief: current });
   });
 
-  it("meta: shares lastReview across revisions with the same head", async () => {
-    // A checkpoint/head pair has the same marks across duplicate-head revisions.
-    // Offer both even when the baseline brief index exceeds the earlier duplicate's index.
+  it("meta: offers lastReview only on the certified base", async () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
@@ -1717,7 +1738,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-3");
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
+      refs: { prevBase: "base-a", newBase: "base-b" },
       marks: {
         baselineSha: "head-3",
         headSha: "head-2",
@@ -1733,12 +1754,14 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     const body = await metaBody(cookie);
     const expected = {
+      selection: expect.any(String),
       deltaAvailable: false,
       baselineSha: "head-3",
       baselineIndex: 2,
     };
-    // Both head-2 entries (idx 1 and idx 3) carry the identical offer.
-    expect(body.revisions?.[0]?.comparisons.lastReview).toEqual(expected);
+    expect(body.revisions?.[0]?.comparisons.lastReview).toEqual({
+      unavailable: "baseline-unavailable",
+    });
     expect(body.revisions?.[2]?.comparisons.lastReview).toEqual(expected);
     // The head-3 entry IS the checkpoint (empty span), nothing to explain.
     expect(body.revisions?.[1]?.comparisons.lastReview).toBeUndefined();

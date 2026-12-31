@@ -1,3 +1,4 @@
+import { matchesSelection } from "./comparison-selection";
 import { isSpanTooLargeSkipRecord } from "brief-core/artifact";
 import { createArtifactStore, type AppDatabase } from "persistence";
 import type { Mutable } from "types/utils";
@@ -47,7 +48,24 @@ async function readSpanKeyFacts(
 export function createSpanKeyReader(handle: AppDatabase): SpanKeyReader {
   return {
     async classify(access, pair): Promise<SpanRead> {
-      const { briefs } = createArtifactStore(handle, access.rowScope);
+      const { briefs, comparisonMarks } = createArtifactStore(
+        handle,
+        access.rowScope,
+      );
+      if (pair.selection) {
+        const row = await comparisonMarks.certificate(
+          access.row.id,
+          pair.base,
+          pair.head,
+        );
+        if (!row || !matchesSelection(row, pair.selection)) {
+          return { kind: SpanReadKinds.COMPARE };
+        }
+        return classifySpanKey(pair, {
+          isRefused: false,
+          marksRefs: { prevBase: row.prevBaseSha, newBase: row.newBaseSha },
+        });
+      }
       const briefRows = await briefs.listForPullRequest(access.row.id);
       const briefPairs = briefRows.map((row) => ({
         base: row.baseSha,

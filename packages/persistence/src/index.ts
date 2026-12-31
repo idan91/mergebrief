@@ -405,6 +405,7 @@ export type {
   ChunkLayoutStore,
   ChunkLayoutBackfillInput,
   ComparisonSpanRow,
+  ComparisonCertificate,
   DeltaSpanRow,
   NarrativeSpanRow,
   DeltaRow,

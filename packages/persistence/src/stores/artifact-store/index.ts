@@ -387,7 +387,62 @@ export function createArtifactStore(
     },
   };
 
+  // One snapshot pairs the marks with the bodies they certify, including an absent writer.
+  function selectCertificates() {
+    return db
+      .select({
+        pullRequestId: comparisonMarks.pullRequestId,
+        baselineSha: comparisonMarks.baselineSha,
+        headSha: comparisonMarks.headSha,
+        prevBaseSha: comparisonMarks.prevBaseSha,
+        newBaseSha: comparisonMarks.newBaseSha,
+        marksDigest: sql<string>`encode(sha256(convert_to(${comparisonMarks.body}, 'UTF8')), 'hex')`,
+        narrativeDigest: sql<
+          string | null
+        >`encode(sha256(convert_to(${revisionNarrative.body}, 'UTF8')), 'hex')`,
+        narrativeBriefId: revisionNarrative.briefId,
+        narrativeUnchanged: revisionNarrative.unchanged,
+        deltaDigest: sql<
+          string | null
+        >`encode(sha256(convert_to(${delta.body}, 'UTF8')), 'hex')`,
+        deltaSkipped: delta.skipped,
+        deltaUnchanged: delta.unchanged,
+      })
+      .from(comparisonMarks)
+      .leftJoin(
+        revisionNarrative,
+        and(
+          scope.matchesChild(
+            revisionNarrative.installationId,
+            revisionNarrative.pullRequestId,
+          ),
+          eq(revisionNarrative.pullRequestId, comparisonMarks.pullRequestId),
+          eq(revisionNarrative.prevHeadSha, comparisonMarks.baselineSha),
+          eq(revisionNarrative.headSha, comparisonMarks.headSha),
+        ),
+      )
+      .leftJoin(
+        delta,
+        and(
+          scope.matchesChild(delta.installationId, delta.pullRequestId),
+          eq(delta.pullRequestId, comparisonMarks.pullRequestId),
+          eq(delta.baselineSha, comparisonMarks.baselineSha),
+          eq(delta.headSha, comparisonMarks.headSha),
+        ),
+      )
+      .$dynamic();
+  }
+
   const comparisonMarksStore: ComparisonMarksStore = {
+    listCertificates(pullRequestId) {
+      return marksSpans.list(pullRequestId, selectCertificates());
+    },
+    certificate(pullRequestId, baselineSha, headSha) {
+      return marksSpans.get(
+        { pullRequestId, lowerSha: baselineSha, headSha },
+        selectCertificates(),
+      );
+    },
     async write(input) {
       const parsed = ComparisonMarksBodySchema.safeParse(input.marks);
       if (!parsed.success) {

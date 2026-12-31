@@ -22,7 +22,6 @@ import type { PullRequestAccess } from "../../../../access/types";
 import { readPullRequestRowLive } from "../../../live-read";
 import { buildPrView } from "../../../pr-view";
 import {
-  comparisonSpanSet,
   buildDeltaSpanSets,
   isBriefGenerationPending,
   makeLatestPendingProbe,
@@ -97,7 +96,7 @@ async function readRevisions(
   const [briefs, markRows, deltaRows, narrativeRows, checkpoint, generated] =
     await Promise.all([
       stores.artifacts.briefs.listOpenForPullRequest(pr.id),
-      stores.artifacts.comparisonMarks.listForPullRequest(pr.id),
+      stores.artifacts.comparisonMarks.listCertificates(pr.id),
       stores.artifacts.deltas.listForPullRequest(pr.id),
       stores.artifacts.revisionNarratives.listForPullRequest(pr.id),
       stores.tenant.checkpoints.get(pr.id, reviewerId),
@@ -111,7 +110,7 @@ async function readRevisions(
   );
   const context = {
     briefs,
-    markSpans: comparisonSpanSet(markRows),
+    certificates: markRows,
     deltaSpans: buildDeltaSpanSets(deltaRows),
     narrativeSpans: buildNarrativeSpanSets(narrativeRows),
     checkpoint,

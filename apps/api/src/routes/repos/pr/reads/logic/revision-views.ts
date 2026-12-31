@@ -1,12 +1,16 @@
+import type { Mutable } from "types/utils";
 // Shapes one browsable revision entry from the pre-joined artifact listings,
 // pure composition over the tested derivations in revision-comparisons.
-import type { BriefSpanRow } from "persistence";
+import { buildSelection, matchesRevision } from "./comparison-selection";
+import type { BriefSpanRow, ComparisonCertificate } from "persistence";
 import type {
+  AvailableLastReviewComparisonView,
   LastReviewComparisonView,
   PreviousBriefComparisonView,
   RevisionView,
 } from "contract";
 import {
+  comparisonSpanSet,
   derivePreviousBriefComparison,
   deriveLastReviewComparison,
   type CheckpointBaseline,
@@ -16,7 +20,7 @@ import {
 
 export interface RevisionViewContext {
   readonly briefs: readonly BriefSpanRow[];
-  readonly markSpans: ReadonlySet<string>;
+  readonly certificates: readonly ComparisonCertificate[];
   readonly deltaSpans: DeltaSpanSets;
   readonly narrativeSpans: NarrativeSpanSets;
   readonly checkpoint: CheckpointBaseline | undefined;
@@ -33,10 +37,14 @@ export async function buildRevisionView(
   ctx: RevisionViewContext,
 ): Promise<RevisionView> {
   const isCurrentHead = entry.headSha === ctx.currentHeadSha;
+  const rows = ctx.certificates.filter((row) =>
+    matchesRevision(row, entry, ctx.briefs),
+  );
+  const marks = comparisonSpanSet(rows);
   const previousBrief = derivePreviousBriefComparison(
     entry,
     ctx.briefs,
-    ctx.markSpans,
+    marks,
     ctx.narrativeSpans,
     isCurrentHead && ctx.latestBriefPending,
   );
@@ -44,7 +52,7 @@ export async function buildRevisionView(
     entry.headSha,
     ctx.checkpoint,
     ctx.briefs,
-    ctx.markSpans,
+    marks,
     ctx.deltaSpans,
     isCurrentHead ? ctx.latestPendingProbe : undefined,
   );
@@ -52,10 +60,55 @@ export async function buildRevisionView(
     previousBrief?: PreviousBriefComparisonView;
     lastReview?: LastReviewComparisonView;
   } = {};
-  if (previousBrief !== undefined) {
+  if (previousBrief && "narrativeAvailable" in previousBrief) {
+    const row = rows.find(
+      (item) => item.baselineSha === previousBrief.baselineSha,
+    );
+    if (row) {
+      const available =
+        row.narrativeBriefId === entry.id && row.narrativeDigest !== null;
+      const view = {
+        baselineSha: previousBrief.baselineSha,
+        baselineIndex: previousBrief.baselineIndex,
+        selection: buildSelection(row, "narrative"),
+        narrativeAvailable: available,
+      };
+      comparisons.previousBrief =
+        available && row.narrativeUnchanged
+          ? { ...view, unchanged: true }
+          : view;
+    }
+  } else if (previousBrief) {
     comparisons.previousBrief = previousBrief;
   }
-  if (lastReview !== undefined) {
+  if (lastReview && "deltaAvailable" in lastReview) {
+    const row = rows.find(
+      (item) => item.baselineSha === lastReview.baselineSha,
+    );
+    if (row) {
+      const prior = ctx.briefs.findLast(
+        (brief) =>
+          brief.headIndex < entry.headIndex &&
+          brief.headSha === lastReview.baselineSha,
+      );
+      const view: Mutable<AvailableLastReviewComparisonView> = {
+        baselineSha: lastReview.baselineSha,
+        selection: buildSelection(row, "delta"),
+        deltaAvailable:
+          row.deltaDigest !== null && !row.deltaSkipped && !row.deltaUnchanged,
+      };
+      if (prior) {
+        view.baselineIndex = prior.headIndex;
+      }
+      if (row.deltaSkipped) {
+        view.deltaSkipped = true;
+      }
+      if (row.deltaUnchanged) {
+        view.deltaUnchanged = true;
+      }
+      comparisons.lastReview = view;
+    }
+  } else if (lastReview) {
     comparisons.lastReview = lastReview;
   }
   return {

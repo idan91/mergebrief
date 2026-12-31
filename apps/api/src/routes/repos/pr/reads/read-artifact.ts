@@ -1,3 +1,4 @@
+import { certifiesBody } from "./logic/comparison-selection";
 import { createArtifactStore, type AppDatabase } from "persistence";
 import type { PullRequestAccess } from "../../../../access/types";
 import { composeBriefContextBody } from "./logic/keys";
@@ -70,6 +71,17 @@ export async function readMarks(
     query.baseline,
     query.head,
   );
+  if (stored && query.selection) {
+    const store = createArtifactStore(handle, access.rowScope);
+    const row = await store.comparisonMarks.certificate(
+      access.row.id,
+      query.baseline,
+      query.head,
+    );
+    if (!certifiesBody(row, query.selection, "marks", stored.body)) {
+      return NOT_FOUND;
+    }
+  }
   return answerBody(stored);
 }
 
@@ -88,6 +100,17 @@ export async function readDelta(
   if (noDelta) {
     return NOT_FOUND;
   }
+  if (stored && query.selection) {
+    const store = createArtifactStore(handle, access.rowScope);
+    const row = await store.comparisonMarks.certificate(
+      access.row.id,
+      query.baseline,
+      query.head,
+    );
+    if (!certifiesBody(row, query.selection, "delta", stored.body)) {
+      return NOT_FOUND;
+    }
+  }
   return answerBody(stored);
 }
 
@@ -103,6 +126,17 @@ export async function readNarrative(
     query.prevHead,
     query.head,
   );
+  if (stored && query.selection) {
+    const store = createArtifactStore(handle, access.rowScope);
+    const row = await store.comparisonMarks.certificate(
+      access.row.id,
+      query.prevHead,
+      query.head,
+    );
+    if (!certifiesBody(row, query.selection, "narrative", stored.body)) {
+      return NOT_FOUND;
+    }
+  }
   return answerBody(stored);
 }
 
