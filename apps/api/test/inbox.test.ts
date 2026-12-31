@@ -657,6 +657,62 @@ describe("GET /api/inbox", () => {
     expect(unknown.status).toBe(400);
   });
 
+  it("each row carries its newest run from the read that listed it", async () => {
+    arrangeGitHub(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPr(harness.handle, {
+      ctx: TENANT,
+      repoId: REPO_A,
+      prNumber: 1,
+      fresh: true,
+    });
+    await seedHeldHead(harness.handle, TENANT, 1);
+    const pasted = await seedPr(harness.handle, {
+      ctx: OWNER,
+      repoId: REPO_URL,
+      prNumber: URL_PR_NUMBER,
+      fresh: true,
+    });
+    await createGenerationProjection(harness.handle, OWNER).upsertPending({
+      pullRequestId: pasted.id,
+      kind: "brief",
+      headSha: HEAD,
+      baselineSha: null,
+    });
+    const query = vi.spyOn(harness.database, "query");
+
+    const res = await get("/api/inbox", cookie);
+
+    const body = await readBody(res);
+    const runsBySource = Object.fromEntries(
+      body.items.map((item) => [item["source"], item["generation"]]),
+    );
+    expect(runsBySource).toEqual({
+      installation: {
+        status: "held",
+        phase: null,
+        attempts: 0,
+        errorCode: null,
+        errorParams: null,
+        updatedAt: expect.any(String),
+        unmetConditions: HELD_CONDITIONS,
+      },
+      url: {
+        status: "pending",
+        phase: null,
+        attempts: 0,
+        errorCode: null,
+        errorParams: null,
+        updatedAt: expect.any(String),
+      },
+    });
+    const runReads = query.mock.calls.filter(
+      ([statement]) =>
+        statement.includes('"generation"') && !statement.includes('"viewable"'),
+    );
+    expect(runReads).toEqual([]);
+  });
+
   it("an app composed without a slug serves no install link", async () => {
     arrangeGitHub(fake);
     const { cookie } = await seedSignIn(harness.handle, kp);

@@ -16,6 +16,7 @@ import {
   parseUnmetConditions,
   type BriefSpanRow,
   type GenerationRow,
+  type InboxGenerationRef,
   type PullRequestRow,
 } from "persistence";
 import { GenerationStatuses, type Mutable } from "types";
@@ -50,7 +51,7 @@ export function deriveViewerIsAuthor(
 }
 
 export function buildGenerationSummary(
-  latestGeneration: GenerationRow | undefined,
+  latestGeneration: InboxGenerationRef | undefined,
   waitReason: WaitReason | undefined,
   progress?: MetaRunProgress,
 ): GenerationSummaryView | null {

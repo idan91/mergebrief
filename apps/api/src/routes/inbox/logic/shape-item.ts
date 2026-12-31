@@ -4,7 +4,7 @@
 // slice as the PR meta reports it.
 import { PrStackSchema } from "brief-core/pr-stack";
 import type { InboxItem, InboxStackView } from "contract";
-import type { GenerationRow, InboxRow } from "persistence";
+import type { InboxRow } from "persistence";
 import { PrStates, PullRequestSources } from "types/pull-requests";
 import { buildGenerationSummary } from "../../pr-view";
 import type { InboxPageInput } from "../types";
@@ -44,11 +44,10 @@ export function resolveRowPermissions(
 
 export function shapeInboxItem(
   row: InboxRow,
-  latestGeneration: GenerationRow | undefined,
   permissions: RowPermissions,
   liveStack?: InboxStackView | null,
 ): InboxItem {
-  const { pullRequest, latestBrief } = row;
+  const { pullRequest, latestBrief, latestGeneration } = row;
   const storedStack =
     pullRequest.state === PrStates.OPEN ? null : shapeStack(pullRequest.stack);
   return {
