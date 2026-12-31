@@ -638,7 +638,7 @@ describe("effort threading, delta + narrative", () => {
     sameBase: true,
   };
   it("fits evidence in the existing narrative and Delta calls", async () => {
-    function effects(chunkId: string) {
+    function makeRevisionEffects(chunkId: string) {
       return [
         {
           text: "",
@@ -651,14 +651,17 @@ describe("effort threading, delta + narrative", () => {
     const generator = makeLabelRoutedGenerator({
       delta: {
         ...deltaGen,
-        effects: effects("c1"),
+        effects: makeRevisionEffects("c1"),
         commentsAddressed: "Resolved",
         chunks: deltaGen.chunks.map((chunk) => ({
           ...chunk,
           addressesComments: ["pretend"],
         })),
       },
-      "revision narrative": { ...narrativeGen, effects: effects("rc1") },
+      "revision narrative": {
+        ...narrativeGen,
+        effects: makeRevisionEffects("rc1"),
+      },
     });
     const delta = await categorizeDelta(
       { ...deltaInput, revisionContext },
@@ -682,6 +685,54 @@ describe("effort threading, delta + narrative", () => {
       expect(request.system).toContain("most important consequence");
     }
   });
+  it("filters unseen links after promoting a supported Delta effect", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        effects: [
+          {
+            text: "",
+            caller: 0,
+            rows: [],
+            support: [{ chunkId: "bad", side: "new", line: 6, quote: "inc1" }],
+          },
+          {
+            text: "See [details](https://unseen.invalid/).",
+            caller: 0,
+            rows: [],
+            support: [{ chunkId: "c1", side: "new", line: 6, quote: "inc1" }],
+          },
+        ],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toContain("details");
+    expect(delta.summary).not.toContain("unseen.invalid");
+    expect(delta.wholePrImpact).toBe("");
+  });
+
+  it("checks narrative length on the surviving overview", async () => {
+    const generator = makeLabelRoutedGenerator({
+      "revision narrative": {
+        ...narrativeGen,
+        overview: "o".repeat(300),
+        effects: [{ caller: "invalid" }],
+      },
+    });
+    const narrative = await categorizeRevisionNarrative(
+      { ...narrativeInput, revisionContext },
+      generator,
+    );
+    expect(narrative.overview.length).toBeLessThan(100);
+    expect(narrative.lengthViolations).toBeUndefined();
+    expect(narrative.generationWarnings?.join(" ") ?? "").not.toContain(
+      "text length issues",
+    );
+  });
+
   it("drops invalid evidence without requesting repair", async () => {
     const generator = makeLabelRoutedGenerator({
       delta: { ...deltaGen, effects: [{ caller: "injected" }] },

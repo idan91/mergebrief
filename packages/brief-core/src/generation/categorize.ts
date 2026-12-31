@@ -964,7 +964,15 @@ export async function categorizeDelta(
   );
   collector.reportIssues("text length", textLength.issues);
 
-  const summary = removeUnseenLinks(generated.summary, user);
+  const revision = fitRevisionEffects({
+    files: fileDiffs,
+    original: generated.chunks,
+    surviving: flagged.chunks,
+    proposals,
+    lead: generated.summary,
+    callers: writing.callers,
+  });
+  const summary = removeUnseenLinks(revision.lead, user);
   const commentsAddressed = removeUnseenLinks(
     generated.commentsAddressed,
     user,
@@ -974,17 +982,9 @@ export async function categorizeDelta(
     ...listUnseenLinkIssues("commentsAddressed", commentsAddressed),
   ]);
 
-  const revision = fitRevisionEffects({
-    files: fileDiffs,
-    original: generated.chunks,
-    surviving: flagged.chunks,
-    proposals,
-    lead: summary.text,
-    callers: writing.callers,
-  });
   const delta: DeltaBrief = {
     ...generated,
-    summary: revision.lead,
+    summary: summary.text,
     commentsAddressed: commentsAddressed.text,
     chunks: flagged.chunks,
     pr: buildPrRef(input.locator, input.meta, input.meta.sha),
@@ -997,7 +997,7 @@ export async function categorizeDelta(
   if (revision.effects) {
     delta.effects = revision.effects;
   }
-  if (revision.lead !== summary.text) {
+  if (revision.lead !== generated.summary) {
     delta.wholePrImpact = "";
   }
   if (writing.supported && !input.comments?.length) {
@@ -1248,22 +1248,6 @@ export async function categorizeRevisionNarrative(
       validateMarksNarrativeCoverage(input.marksFiles, chunks),
     );
   }
-  // Warn-only length floor: overview + hover-callout summaries.
-  const textLength = validateNarrativeTextLength(generated.overview, chunks);
-  collector.reportIssues("text length", textLength.issues);
-  const warnings = collector.listWarnings();
-  const narrative: RevisionNarrative = {
-    artifactKind: "revisionNarrative",
-    ...generated,
-    chunks,
-    pr: buildPrRef(input.locator, input.meta, input.headSha),
-    prevHeadSha: input.prevHeadSha,
-    headSha: input.headSha,
-    prevIndex: input.prevIndex,
-    headIndex: input.headIndex,
-    generation: generator.origin(effort),
-  };
-
   const groupIds = new Set(input.brief.changeGroups.map((group) => group.id));
   const revision = fitRevisionEffects({
     files: fileDiffs,
@@ -1273,7 +1257,23 @@ export async function categorizeRevisionNarrative(
     lead: generated.overview,
     callers: writing.callers,
   });
-  narrative.overview = revision.lead;
+  // Warn-only length floor: overview + hover-callout summaries.
+  const textLength = validateNarrativeTextLength(revision.lead, chunks);
+  collector.reportIssues("text length", textLength.issues);
+  const warnings = collector.listWarnings();
+  const narrative: RevisionNarrative = {
+    artifactKind: "revisionNarrative",
+    ...generated,
+    overview: revision.lead,
+    chunks,
+    pr: buildPrRef(input.locator, input.meta, input.headSha),
+    prevHeadSha: input.prevHeadSha,
+    headSha: input.headSha,
+    prevIndex: input.prevIndex,
+    headIndex: input.headIndex,
+    generation: generator.origin(effort),
+  };
+
   if (revision.effects) {
     narrative.effects = revision.effects;
   }

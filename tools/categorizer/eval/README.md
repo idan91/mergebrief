@@ -557,7 +557,7 @@ readers and the selection checks before rolling out the richer writer.
 Run the full suite for the shared writing instruction and the provider
 schema smoke check with both supported schemas before release. Inspect
 pair-submission for scope, pair-ask-edit for the explicit comment input,
-pair-rebase-noise for no replay, pair-merge-main-noop for no calls and
+pair-rebase-upstream-same-file for no replay, pair-merge-main-noop for no calls and
 pair-force-push-amend for preserved coverage. The ratio probe cases remain
 outside ordinary generation. Compare at least five scored runs per property.
 Record any reversed values, false caller claims, missed exceptions or
