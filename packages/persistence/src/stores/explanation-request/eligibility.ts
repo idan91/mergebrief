@@ -49,9 +49,10 @@ async function matchesBrief(
 }
 
 export async function readSourceIds(
-  tx: AppDrizzle,
+  db: AppDrizzle,
   scope: RowScope,
   request: ExplanationRequestDetails,
+  options: { readonly lock?: boolean } = {},
 ): Promise<string[] | undefined> {
   const { pullRequestId, briefId, inputs } = request;
   const scoped = scope.matchesChild(
@@ -59,7 +60,7 @@ export async function readSourceIds(
     explanationObservation.pullRequestId,
   );
   const versions = inputs.sources.map((source) => source.version);
-  const rows = await tx
+  const stored = db
     .select({
       id: explanationObservation.id,
       version: explanationObservation.sourceVersion,
@@ -73,8 +74,8 @@ export async function readSourceIds(
         eq(explanationObservation.briefId, briefId),
         inArray(explanationObservation.sourceVersion, versions),
       ),
-    )
-    .for("share");
+    );
+  const rows = await (options.lock ? stored.for("share") : stored);
 
   const seen = new Map<string, string>();
   for (const row of rows) {
@@ -167,7 +168,7 @@ export async function checkRequest(
   if (!(await matchesBrief(tx, scope, request))) {
     return ExplanationRequestErrors.STALE;
   }
-  const ids = await readSourceIds(tx, scope, request);
+  const ids = await readSourceIds(tx, scope, request, { lock: true });
   if (!ids) {
     return ExplanationRequestErrors.STALE;
   }
