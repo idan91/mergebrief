@@ -2,11 +2,11 @@
 // `dumpDataDir()` the migrated cluster, and boot every instance from that
 // snapshot via `loadDataDir` (~0.12s against ~0.6s for a virgin migrate).
 // Per-test isolation is unchanged; only the migration work is shared. Two
-// levels, since vitest gives each test FILE its own process: an in-process
+// levels, since vitest loads this module anew for each test FILE: a per-file
 // memo, and a content-addressed file in `os.tmpdir()` that every other worker,
 // package and run reuses. The key digests every input the snapshot derives
 // from, so a stale one is never read; test/pglite-snapshot.test.ts pins that.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   access,
   mkdir,
@@ -87,12 +87,12 @@ async function snapshotFile(): Promise<string> {
     return file;
   }
 
-  // Publish under a per-process staging name and rename: on a cold cache every
+  // Publish under a per-builder staging name and rename: on a cold cache every
   // worker builds concurrently, and a half-written file must never become
   // readable under the final name. Concurrent builders produce identical bytes,
   // so the last rename winning is harmless.
   await mkdir(CACHE_DIR, { recursive: true });
-  const staging = `${file}.${process.pid}.staging`;
+  const staging = `${file}.${randomUUID()}.staging`;
   await writeFile(staging, await buildSnapshot());
   await rename(staging, file);
   return file;
@@ -100,7 +100,7 @@ async function snapshotFile(): Promise<string> {
 
 /**
  * Build the snapshot without booting an instance. A vitest `globalSetup` calls
- * this so the cold-cache migration happens once, before the workers fork,
+ * this so the cold-cache migration happens once, before the workers start,
  * instead of inside whichever test each worker reaches first.
  */
 export async function warmPgliteSnapshot(): Promise<void> {
@@ -108,7 +108,7 @@ export async function warmPgliteSnapshot(): Promise<void> {
 }
 
 /**
- * Process-wide memo. A rejected promise stays memoized on purpose: a broken
+ * Per-file memo. A rejected promise stays memoized on purpose: a broken
  * migration set is an infra error, and re-running it per caller would only
  * multiply the failure output.
  */

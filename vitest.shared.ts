@@ -57,6 +57,10 @@ export function capTestWorkers(coreCount: number): TestWorkerOptions {
 
 export const testWorkers = capTestWorkers(availableParallelism());
 
+/** For suites on PGlite: threads share one compiled copy of its WebAssembly,
+ * where every forked process compiles its own. */
+export const pgliteTestWorkers = { ...testWorkers, pool: "threads" } as const;
+
 const REPO_ROOT = fileURLToPath(new URL(".", import.meta.url));
 const MODULE_CACHES = join(REPO_ROOT, "node_modules", ".vitest-modules");
 const UNUSED_CACHE_MS = 2 * 24 * 60 * 60 * 1000;
