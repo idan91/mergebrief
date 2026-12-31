@@ -85,11 +85,12 @@ export interface DeltaEvalProperty {
 
 /** One pair run's inputs to the narrative and the delta, both over the filtered span. */
 export interface RevisionSpanInputs {
+  prevBaseSha?: string;
   baselineIndex?: number | null;
   revised: EvalFixture;
   prevHeadSha: string;
   filteredSpan: string;
-  /** Read only by the no-replay predicates: the lines it changes that `filteredSpan` does not are base noise. */
+  /** Rows absent from the filtered span can be base noise. */
   unfilteredSpan: string;
   /** What the delta sends; empty unless the case opts in. */
   reviewComments: readonly ReviewComment[];
@@ -195,6 +196,11 @@ export async function generateNarrativeRun(
     prevIndex: BASE_BRIEF_INDEX,
     headIndex: REVISED_BRIEF_INDEX,
     incrementalDiff: inputs.filteredSpan,
+    revisionContext: {
+      fullDiff: revised.pr.diff,
+      sameBase: inputs.prevBaseSha === revised.commitRange.base,
+      unfilteredDiff: inputs.unfilteredSpan,
+    },
     links: revised.pr.links,
     primaryTicket: revised.pr.primaryTicket,
     brief,
@@ -212,7 +218,7 @@ export async function generateNarrativeRun(
     () => {},
     inputs.effort,
   );
-  const answer = RevisionNarrativeGenerationSchema.parse(
+  const answer = RevisionNarrativeGenerationSchema.strip().parse(
     recorded.outputs.at(-1),
   );
   const rawPaths = [
@@ -262,6 +268,11 @@ export async function generateDeltaRun(
     };
   }
   const deltaInput = buildDeltaInput(inputs);
+  deltaInput.revisionContext = {
+    fullDiff: revised.pr.diff,
+    sameBase: inputs.prevBaseSha === revised.commitRange.base,
+    unfilteredDiff: inputs.unfilteredSpan,
+  };
 
   const delta = await categorizeDelta(
     deltaInput,

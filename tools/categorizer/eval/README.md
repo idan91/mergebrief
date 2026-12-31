@@ -545,3 +545,20 @@ These are scenario assumptions. Without verified provider limits the actual
 cost stays unknown and none qualify for automatic relaxation. For `comparePermittedResults`, supply scoped,
 current answer IDs, null for confirmed absence and undefined for missing
 observations. Never put answer IDs in metric labels.
+
+### Revision writer release checks
+
+A comparison with revision context uses the supported schema when the
+rendered request, including that schema, fits. The lean writer remains the
+control when context is omitted. Removing the worker's revision context
+restores that control without modifying stored results. Deploy compatible
+readers and the selection checks before rolling out the richer writer.
+
+Run the full suite for the shared writing instruction and the provider
+schema smoke check with both supported schemas before release. Inspect
+pair-submission for scope, pair-ask-edit for the explicit comment input,
+pair-rebase-noise for no replay, pair-merge-main-noop for no calls and
+pair-force-push-amend for preserved coverage. The ratio probe cases remain
+outside ordinary generation. Compare at least five scored runs per property.
+Record any reversed values, false caller claims, missed exceptions or
+invented resolution as independent failures even when coverage passes.

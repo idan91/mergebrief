@@ -632,6 +632,90 @@ describe("effort threading, delta + narrative", () => {
     }),
   };
 
+  const revisionContext = {
+    fullDiff: "",
+    unfilteredDiff: incrementalDiff,
+    sameBase: true,
+  };
+  it("fits evidence in the existing narrative and Delta calls", async () => {
+    function effects(chunkId: string) {
+      return [
+        {
+          text: "",
+          caller: 0,
+          rows: [],
+          support: [{ chunkId, side: "new", line: 6, quote: "inc1" }],
+        },
+      ];
+    }
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        effects: effects("c1"),
+        commentsAddressed: "Resolved",
+        chunks: deltaGen.chunks.map((chunk) => ({
+          ...chunk,
+          addressesComments: ["pretend"],
+        })),
+      },
+      "revision narrative": { ...narrativeGen, effects: effects("rc1") },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    const narrative = await categorizeRevisionNarrative(
+      { ...narrativeInput, revisionContext },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(2);
+    expect(delta.effects?.[0]?.support).toEqual([
+      { chunkId: "c1", side: "new", line: 6 },
+    ]);
+    expect(narrative.effects?.[0]?.support).toEqual([
+      { chunkId: "rc1", side: "new", line: 6 },
+    ]);
+    expect(delta.commentsAddressed).toBe("");
+    expect(delta.chunks[0]?.addressesComments).toEqual([]);
+    expect(checkDeltaForWrite(delta).ok).toBe(true);
+    for (const request of generator.requests) {
+      expect(request.system).toContain("most important consequence");
+    }
+  });
+  it("drops invalid evidence without requesting repair", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects: [{ caller: "injected" }] },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(1);
+    expect(delta.effects).toBeUndefined();
+    expect(delta.summary).not.toBe(deltaGen.summary);
+    expect(delta.wholePrImpact).toBe("");
+  });
+
+  it("uses the lean request when extra context would cross the limit", async () => {
+    const probe = makeLabelRoutedGenerator();
+    await categorizeDelta(deltaInput, probe);
+    const [request] = probe.requests;
+    if (!request) {
+      throw new Error("Missing request");
+    }
+    const bytes = Buffer.byteLength(request.system + request.user);
+    const room = INPUT_LIMIT_BYTES - bytes;
+    const padded = {
+      ...deltaInput,
+      revisionContext,
+      incrementalDiff: incrementalDiff + " ".repeat(room),
+    };
+    expect(exceedsDeltaCallLimits(padded)).toBe(false);
+    const generator = makeLabelRoutedGenerator();
+    await categorizeDelta(padded, generator);
+    expect(generator.requests).toHaveLength(1);
+    expect(generator.requests[0]?.system).toBe(request.system);
+  });
   it("delta defaults to medium in request and origin, pinned byte-identical", async () => {
     const generator = makeLabelRoutedGenerator();
     const delta = await categorizeDelta(deltaInput, generator);

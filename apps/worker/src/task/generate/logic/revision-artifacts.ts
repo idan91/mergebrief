@@ -218,6 +218,11 @@ async function writeSpanNarrative(
     prevIndex: prevBrief.headIndex,
     headIndex: briefRef.headIndex,
     incrementalDiff: revDiff,
+    revisionContext: {
+      fullDiff: record.fullDiff ?? "",
+      sameBase: record.refs.prevBase === record.refs.newBase,
+      unfilteredDiff: span.unfilteredDiff,
+    },
     brief: record.generatedBrief,
     marksFiles,
   };

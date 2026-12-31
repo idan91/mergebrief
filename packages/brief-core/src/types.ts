@@ -1588,6 +1588,41 @@ export const RevisionNarrativeGenerationSchema = RevisionNarrativeSchema.omit({
   generationWarnings: true,
   lengthViolations: true,
 });
+const INVALID_EFFECT = { text: "", caller: 0, rows: [], support: [] };
+const EffectAnswerSchema = z
+  .strictObject({
+    text: z.string(),
+    caller: z.number().int(),
+    support: z.array(
+      z.strictObject({
+        chunkId: z.string(),
+        side: z.enum(["old", "new"]),
+        line: z.number().int(),
+        quote: z.string(),
+      }),
+    ),
+    rows: z.array(
+      z.strictObject({
+        condition: z.string(),
+        before: z.string(),
+        after: z.string(),
+      }),
+    ),
+  })
+  .catch(INVALID_EFFECT);
+export const EffectAnswersSchema = z
+  .array(EffectAnswerSchema)
+  .optional()
+  .catch([INVALID_EFFECT]);
+
+export const SupportedDeltaSchema = DeltaBriefGenerationSchema.extend({
+  summary: z
+    .string()
+    .describe("Most important consequence in one or two short sentences."),
+  effects: EffectAnswersSchema,
+});
+export const SupportedNarrativeSchema =
+  RevisionNarrativeGenerationSchema.extend({ effects: EffectAnswersSchema });
 
 /**
  * Explicit skip stub for a comparison span that never got a generated narrative

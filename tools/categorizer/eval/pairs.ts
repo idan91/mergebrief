@@ -537,6 +537,7 @@ function readOptInSpanSkip(
   const source = {
     revised: fixture.revised,
     prevHeadSha: fixture.base.commitRange.head,
+    prevBaseSha: fixture.base.commitRange.base,
     filteredSpan: fixture.filteredSpan,
     reviewComments: readsReviewComments ? (fixture.reviewComments ?? []) : [],
   };
@@ -562,6 +563,7 @@ function selectCheckpoint<
   return {
     ...source,
     prevHeadSha: checkpoint.baselineSha,
+    prevBaseSha: checkpoint.prevBaseSha,
     baselineIndex: checkpoint.baselineIndex,
     filteredSpan: checkpoint.filteredSpan,
     unfilteredSpan: checkpoint.unfilteredSpan,
@@ -801,6 +803,7 @@ async function runPairWithSpan(
   const inputs: RevisionSpanInputs = {
     revised: fixture.revised,
     prevHeadSha: fixture.base.commitRange.head,
+    prevBaseSha: fixture.base.commitRange.base,
     filteredSpan: fixture.filteredSpan,
     unfilteredSpan: fixture.unfilteredSpan,
     reviewComments: selectDeltaComments(pairCase),

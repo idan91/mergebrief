@@ -192,7 +192,15 @@ async function writeSpanDeltaRecord(
     await writeDeltaUnchanged(payload, inputs, spanRef);
     return false;
   }
-  const spanInput: DeltaInput = { ...spanRef, incrementalDiff: filteredDiff };
+  const spanInput: DeltaInput = {
+    ...spanRef,
+    incrementalDiff: filteredDiff,
+    revisionContext: {
+      fullDiff: inputs.fullDiff ?? "",
+      sameBase: fetched.refs.prevBase === fetched.refs.newBase,
+      unfilteredDiff: fetched.span.unfilteredDiff,
+    },
+  };
   return writeSpanDelta(payload, inputs, spanInput, fetched.refs);
 }
 
