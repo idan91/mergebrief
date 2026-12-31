@@ -14,7 +14,7 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { IconButton } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
-import { Markdown } from "@web/components/Markdown";
+import { RevisionExplanation } from "../RevisionExplanation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
 import { useViewportShape } from "@web/hooks/useViewportShape";
 import { getComposerHost, useReviewFlow } from "@web/features/review/session";
@@ -44,7 +44,6 @@ import type { ComparisonQuery } from "../../../../model/comparison/comparison-qu
 import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import { DiffTimeoutNotice } from "../../DiffTimeoutNotice";
-import { DeltaContext } from "../DeltaContext";
 import {
   type DeltaSpanLanding,
   type DeltaSpanStatus,
@@ -113,7 +112,7 @@ function ignoreJump(): void {
 
 export function ChangesOnlyView(props: ChangesOnlyViewProps) {
   const jumpToChunk = props.jumpToChunk ?? ignoreJump;
-  const summary =
+  const groups =
     props.compare === CompareParams.LAST_REVIEW ? (
       <LastReviewChanges
         brief={props.brief}
@@ -138,6 +137,12 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         spanRows={props.narrativeSpanRows}
       />
     );
+  const summary = (
+    <>
+      <RevisionExplanation compare={props.compare} source={props} />
+      {groups}
+    </>
+  );
   if (props.rawSpanDiff === undefined) {
     return summary;
   }
@@ -243,12 +248,8 @@ function PreviousBriefChanges({
 
   return (
     <div className={styles["changesOnly"]}>
-      <div className={styles["eyebrow"]}>
-        {t("brief.changes.eyebrowPreviousBrief")}
-      </div>
       {restartNote}
       {lengthNote}
-      <p className={styles["overview"]}>{narrative.overview}</p>
       {model.groups.map((group) => {
         if (group.kind !== GroupViewKinds.ATTRIBUTED) {
           return null;
@@ -627,14 +628,7 @@ function LastReviewChanges({
       ref={deltaSpanLanding?.sectionRef}
       tabIndex={-1}
     >
-      <div className={styles["eyebrow"]}>
-        {t("brief.changes.eyebrowLastReview")}
-      </div>
       {hasLengthViolations(delta) ? <LengthGuidanceNote /> : null}
-      <div className={styles["overview"]}>
-        <Markdown content={delta.summary} />
-      </div>
-      <DeltaContext brief={delta} />
       {spanRetry === undefined ? null : <DiffTimeoutNotice retry={spanRetry} />}
       <p className="sr-only" role="status">
         {deltaSpanLanding?.announcement}

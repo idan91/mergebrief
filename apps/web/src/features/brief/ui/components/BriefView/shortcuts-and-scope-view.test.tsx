@@ -430,3 +430,41 @@ describe("revision-pending treatment", () => {
     ).toMatchObject({ dataset: { state: "closed" } });
   });
 });
+
+it("keeps Full revision prose closed and scoped to the comparison", async () => {
+  const comparisonPlan = {
+    previousBrief: {
+      marks: { queryKey: ["marks-a"], queryFn: async () => previousBriefMarks },
+      narrative: { queryKey: ["narrative-a"], queryFn: async () => narrative },
+    },
+    lastReview: {
+      marks: { queryKey: ["marks-b"], queryFn: async () => lastReviewMarks },
+    },
+  };
+  const host = await mountBriefView({
+    comparisonPlan,
+    searchParams: { view: "full", compare: "previous-brief" },
+  });
+  const lead = await screen.findByText(narrative.overview);
+  const disclosure = lead.closest("details");
+  expect(disclosure?.open).toBe(false);
+  const summary = disclosure?.querySelector("summary");
+  if (!summary) {
+    throw new Error("Missing revision disclosure");
+  }
+  fireEvent.click(summary);
+  expect(disclosure?.open).toBe(true);
+  host.rerender({
+    comparisonPlan,
+    searchParams: { view: "full", compare: "last-review" },
+  });
+  expect(screen.queryByText(narrative.overview)).toBeNull();
+  expect(
+    screen.getByText("Changes since your last review").closest("details")?.open,
+  ).toBe(false);
+  host.rerender({
+    comparisonPlan,
+    searchParams: { view: "full", compare: "off" },
+  });
+  expect(screen.queryByText("Changes since your last review")).toBeNull();
+});

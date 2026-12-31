@@ -63,6 +63,8 @@ export interface UseComparisonOverlayValue {
   compareState: ResolvedBriefSearch;
   /** The active Compare baseline (`compareState.compare`, named for reach). */
   activeCompare: CompareParam;
+  revisionPending: boolean;
+  selectionKey: string;
   /** The overlay state machine the story view paints from. */
   comparison: ComparisonOverlayState;
   /** Active baseline's mechanical marks, or null. */
@@ -282,6 +284,11 @@ export function useComparisonOverlay(
     availability,
     compareState,
     activeCompare,
+    selectionKey: JSON.stringify(planMarksOptions.queryKey),
+    revisionPending:
+      activeCompare === CompareParams.LAST_REVIEW
+        ? planDelta.isLoading
+        : planNarrative.isLoading,
     comparison,
     marks,
     narrative,

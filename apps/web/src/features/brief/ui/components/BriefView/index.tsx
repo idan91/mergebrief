@@ -24,6 +24,7 @@ import {
 } from "@web/features/review/session";
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
+import { RevisionExplanation } from "./RevisionExplanation";
 import { ChangesOnlyView } from "./ChangesOnlyView";
 import { FocusIndicator } from "./FocusIndicator";
 import { FocusPanel } from "./FocusPanel";
@@ -580,6 +581,20 @@ function BriefViewContent(props: BriefViewProps) {
                         </Activity>
                       ) : null}
 
+                      {regions.overview &&
+                      overlay.activeCompare !== CompareParams.OFF ? (
+                        <RevisionExplanation
+                          key={JSON.stringify([
+                            briefId,
+                            overlay.activeCompare,
+                            overlay.activeRawSpanDiff?.queryKey,
+                            overlay.selectionKey,
+                          ])}
+                          compare={overlay.activeCompare}
+                          source={overlay}
+                          collapsed
+                        />
+                      ) : null}
                       {regions.toolbar ? (
                         <ReadingToolbar
                           key={`toolbar-${briefId}`}

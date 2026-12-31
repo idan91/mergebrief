@@ -768,3 +768,45 @@ describe("Changes Only raw span diff toggle", () => {
     ).toBe("false");
   });
 });
+
+it("shows one lead and a labelled comparison above the reviewable code", () => {
+  const rich: RevisionNarrative = {
+    ...narrative,
+    effects: [
+      {
+        support: [
+          { chunkId: "rc1", line: 11, side: "new" },
+          { chunkId: "rc1", line: 11, side: "old" },
+        ],
+        rows: [
+          {
+            condition: "Brief pages",
+            before: "10 seconds",
+            after: "30 seconds",
+          },
+        ],
+      },
+      {
+        text: "The Inbox keeps its timer.",
+        support: [{ chunkId: "rc1", line: 11, side: "new" }],
+      },
+    ],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        skipReason={null}
+        delta={null}
+      />,
+    ),
+  );
+  expect(screen.getAllByText(rich.overview)).toHaveLength(1);
+  expect(screen.getByRole("rowheader", { name: "Brief pages" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Before" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "30 seconds" })).toBeTruthy();
+  expect(screen.getByText("The Inbox keeps its timer.")).toBeTruthy();
+});
