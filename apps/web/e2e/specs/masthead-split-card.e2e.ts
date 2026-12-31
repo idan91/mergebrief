@@ -822,6 +822,8 @@ for (const width of [390, 1350]) {
   }) => {
     const height = 550;
     await page.setViewportSize({ width, height });
+    // The popover resizes while the click's own smooth scroll still runs.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
     const folds = page.getByTestId("masthead-folds");
     await folds.getByRole("button", { name: /Intent check/ }).click();

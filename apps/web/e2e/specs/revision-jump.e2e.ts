@@ -16,7 +16,11 @@ import {
   FIXTURE_UNBRIEFED_ANCHOR_THREAD_ID,
   FIXTURE_UNBRIEFED_SHA,
 } from "../fixtures/ids";
-import { gotoSettledBrief, waitForSettledDiffs } from "../support/page";
+import {
+  gotoSettledBrief,
+  scrollToRest,
+  waitForSettledDiffs,
+} from "../support/page";
 
 const SHORT_SHA = 7;
 const REV1_GROUP_TITLE =
@@ -165,11 +169,7 @@ test("keyboard scrolling reaches the end of a short revision preview", async ({
   const marker = page.getByRole("button", {
     name: /New this revision.*New line 37$/,
   });
-  await marker.evaluate((element) =>
-    element.scrollIntoView({ block: "center" }),
-  );
-  await waitForSettledDiffs(page);
-  await marker.hover({ trial: true });
+  await scrollToRest(marker);
   await marker.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -225,11 +225,7 @@ test.describe("revision callouts", () => {
     });
     await gotoSettledBrief(page, COMPARED_SPLIT);
     const marker = page.locator("#c4 [data-jump-target]").first();
-    await marker.evaluate((element) =>
-      element.scrollIntoView({ block: "center" }),
-    );
-    await waitForSettledDiffs(page);
-    await marker.hover({ trial: true });
+    await scrollToRest(marker);
     await marker.focus();
     const tip = page.getByRole("tooltip");
     await expect(tip).toHaveAttribute("data-compact", "");
@@ -253,19 +249,14 @@ test.describe("revision callouts", () => {
     );
     const buttons = row.locator("[data-gutter]").getByRole("button");
     await expect(buttons).toHaveCount(2);
-    // The first scroll mounts offscreen groups. Their measured heights
-    // can move this row, and any scroll dismisses a revision preview.
-    await row.evaluate((target) =>
-      target.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
-    await waitForSettledDiffs(page);
+    // Any scroll dismisses a revision preview.
+    await scrollToRest(row);
     const preview = page.getByRole("tooltip");
     const sides = [
       { trigger: buttons.first(), location: "Old line 360" },
       { trigger: buttons.last(), location: "New line 539" },
     ];
     for (const { trigger, location } of sides) {
-      await trigger.hover({ trial: true });
       await trigger.hover();
       await expect(preview).toContainText(location);
       await expect(preview).toBeInViewport({ ratio: 1 });
