@@ -603,7 +603,12 @@ account. Use `pair-submission/highlights.ts` with the process ID for both
 comparisons and the redaction helper only for the submitted Checkpoint.
 
 Pass the captured proposals, independently verified one-based effect
-numbers and frozen alternatives to `scoreHighlights`. Check the link between
+numbers, frozen alternatives and the returned revision artifact to
+`scoreHighlights`. Precision uses all raw proposals on valid opportunities.
+Coverage credits only claims whose exact ranges survive `readHighlights`
+on the returned artifact. A rejected conflict earns zero coverage. For a
+phone first view, build the viewed snapshot with `{ foldsSmaller: true }`.
+Folded text earns coverage but no initial visibility credit. Check the link between
 each effect and the selected claim during adjudication. Pass no sent
 snapshot for unavailable inputs. Use `summarizeHighlights` by provider and
 cohort. Keep blocked stale proposals separate from valid opportunities.

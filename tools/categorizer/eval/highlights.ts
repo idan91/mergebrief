@@ -1,6 +1,11 @@
-import type { HighlightProposal } from "brief-core/types";
+import type {
+  HighlightProposal,
+  RevisionEffect,
+  RevisionHighlights,
+} from "brief-core/types";
 import {
   renderHighlightFields,
+  readHighlights,
   locateHighlight,
   type HighlightSnapshot,
   type HighlightTarget,
@@ -11,6 +16,10 @@ interface HighlightAlternative extends HighlightTarget {
 }
 
 interface HighlightRun {
+  artifact: {
+    effects?: readonly RevisionEffect[] | undefined;
+    highlights?: RevisionHighlights | undefined;
+  };
   sent: HighlightSnapshot | undefined;
   viewed: HighlightSnapshot;
   /** One-based numbers of independently verified effects in the raw reply. */
@@ -60,6 +69,7 @@ function matchesTarget(
 export function scoreHighlights({
   sent,
   viewed,
+  artifact,
   effects,
   claims,
   proposals,
@@ -67,6 +77,10 @@ export function scoreHighlights({
   const opportunity =
     sent !== undefined && renderHighlightFields(sent) !== undefined;
   const valid = opportunity && sameAnswer(sent, viewed);
+  const ranges =
+    valid && artifact.effects && artifact.highlights
+      ? readHighlights(viewed, artifact.effects, artifact.highlights)
+      : [];
   const matched = new Set<number>();
   const scores = (proposals ?? []).map((proposal) => {
     const location =
@@ -80,10 +94,24 @@ export function scoreHighlights({
     if (correct) {
       matched.add(index);
     }
+    const delivered =
+      correct &&
+      Boolean(location) &&
+      ranges.some(
+        (range) =>
+          location &&
+          range.effect === proposal.effect &&
+          range.point === proposal.point &&
+          range.field === proposal.field &&
+          range.scope === proposal.scope &&
+          range.start === location.start &&
+          range.end === location.end,
+      );
     return {
       scope: proposal.scope,
       correct,
-      visible: correct && Boolean(location && location.visible),
+      delivered,
+      visible: delivered && Boolean(location && location.visible),
     };
   });
   const wrong = scores.length - matched.size;
@@ -94,6 +122,7 @@ export function scoreHighlights({
     stale: opportunity && !valid,
     expressible: valid ? claims.length : 0,
     located: matched.size,
+    delivered: scores.filter((item) => item.delivered).length,
     visible: scores.filter((item) => item.visible).length,
     wrong,
     noTarget: valid && !claims.length,
@@ -111,6 +140,7 @@ export interface HighlightScore {
   stale: boolean;
   expressible: number;
   located: number;
+  delivered: number;
   visible: number;
   wrong: number;
   noTarget: boolean;
@@ -120,6 +150,7 @@ export interface HighlightScore {
   scores: {
     scope: HighlightProposal["scope"];
     correct: boolean;
+    delivered: boolean;
     visible: boolean;
   }[];
 }
@@ -137,6 +168,7 @@ function summarize(rows: readonly HighlightScore[]) {
   const scores = rows.filter((row) => row.valid).flatMap((row) => row.scores);
   const expressible = rows.reduce((sum, row) => sum + row.expressible, 0);
   const totals = precision(scores);
+  const delivered = scores.filter((item) => item.delivered).length;
   return {
     ...totals,
     cases: rows.length,
@@ -148,7 +180,8 @@ function summarize(rows: readonly HighlightScore[]) {
       .reduce((sum, row) => sum + row.scores.length, 0),
     expressible,
     visible: rows.reduce((sum, row) => sum + row.visible, 0),
-    coverage: expressible ? totals.correct / expressible : null,
+    delivered,
+    coverage: expressible ? delivered / expressible : null,
     malformed: rows.filter((row) => row.malformed).length,
     abstentions: rows.filter((row) => row.abstained).length,
     noTarget: rows.filter((row) => row.noTarget).length,

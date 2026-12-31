@@ -155,6 +155,7 @@ export interface HighlightSelection extends HighlightSpan {
 export function buildHighlightSnapshot(
   source: HighlightSource,
   span: HighlightSpan,
+  options?: { foldsSmaller: boolean },
 ): HighlightSnapshot | undefined {
   const { result, previousBase } = source;
   if (
@@ -221,7 +222,13 @@ export function buildHighlightSnapshot(
   return {
     ...span,
     previousBase,
-    fields,
+    fields: options?.foldsSmaller
+      ? fields.map((item) =>
+          item.point.startsWith("s") && item.field === "text"
+            ? { ...item, visible: false }
+            : item,
+        )
+      : fields,
     current: true,
     authorized: true,
     briefDigest: result.briefDigest,

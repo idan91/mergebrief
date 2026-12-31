@@ -29,7 +29,9 @@ export function RevisionPoint({
   const mobile = useMobileViewport();
   const headingId = useId();
   const Heading = effect?.text ? "h3" : "h2";
-  const { headline, detail } = splitRevisionPoint(effect?.text ?? view.lead);
+  const { headline, detail } = splitRevisionPoint(
+    (effect?.text ?? view.lead).trim() || t("brief.changes.changeDetails"),
+  );
   const table: TableVisual | undefined = effect?.rows?.length
     ? {
         kind: ExplanationVisualKinds.TABLE,

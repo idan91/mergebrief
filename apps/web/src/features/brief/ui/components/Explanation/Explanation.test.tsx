@@ -103,6 +103,67 @@ describe("an answer in sections", () => {
     ],
   };
 
+  it("points to highlighted text inside folded details on phones", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const span = {
+      comparison: "review" as const,
+      baseline: "c".repeat(40),
+      head: result.headSha,
+      base: result.baseSha,
+      headIndex: result.headIndex,
+      previousBase: result.baseSha,
+    };
+    const [first, ...rest] = answer.outcomes;
+    const outcomes = [{ ...first!, how: "It retries." }, ...rest];
+    const current = { ...result, answer: { ...answer, outcomes } };
+    const snapshot = buildHighlightSnapshot(
+      { result: current, previousBase: span.previousBase },
+      span,
+      { foldsSmaller: true },
+    )!;
+    const effects = [
+      { support: [{ side: "new" as const, chunkId: "c1", line: 4 }] },
+    ];
+    const stored = fitHighlights(snapshot, effects, [
+      {
+        point: "p0",
+        field: "how",
+        scope: "inline",
+        quote: "retries",
+        effect: 1,
+      },
+      {
+        point: "s0",
+        field: "text",
+        scope: "inline",
+        quote: "seconds",
+        effect: 1,
+      },
+    ])!;
+    render(
+      <Explanation result={current} highlights={{ span, effects, stored }} />,
+    );
+    const controls = screen.getAllByRole("button", {
+      name: /Highlights inside/,
+    });
+    expect(controls).toHaveLength(2);
+    expect(
+      snapshot.fields.find(
+        (item) => item.point === "s0" && item.field === "text",
+      )?.visible,
+    ).toBe(false);
+    for (const control of controls) {
+      fireEvent.click(control);
+    }
+    expect(screen.queryByText("Highlights inside")).toBeNull();
+    expect(screen.getByText("retries").closest("[hidden]")).toBeNull();
+    expect(screen.getByText("seconds").closest("[hidden]")).toBeNull();
+  });
+
   it("marks a whole area once and preserves inline code and terms", () => {
     const span = {
       comparison: "review" as const,

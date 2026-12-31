@@ -40,7 +40,14 @@ const snapshot: HighlightSnapshot = {
 };
 const [pid, redaction] = submissionTargets;
 const proposal = { ...pid, effect: 1 };
+const verified = [
+  { support: [{ side: "new" as const, chunkId: "rc1", line: 1 }] },
+];
 const run = {
+  artifact: {
+    effects: verified,
+    highlights: fitHighlights(snapshot, verified, [proposal]),
+  },
   sent: snapshot,
   viewed: snapshot,
   effects: [1],
@@ -104,6 +111,20 @@ it("drops ambiguous, removed or tampered ranges", () => {
   ).toBeUndefined();
 });
 
+it("counts rejected conflicts against delivered coverage", () => {
+  const proposals = [proposal, proposal];
+  const artifact = {
+    effects: verified,
+    highlights: fitHighlights(snapshot, verified, proposals),
+  };
+  const score = scoreHighlights({ ...run, proposals, artifact });
+  expect(summarizeHighlights([score]).previous).toMatchObject({
+    precision: 0.5,
+    coverage: 0,
+    visible: 0,
+  });
+});
+
 it("separates exact scope, folded results and removals", () => {
   const review = {
     ...snapshot,
@@ -112,13 +133,21 @@ it("separates exact scope, folded results and removals", () => {
   };
   const checkpoint = scoreHighlights({
     ...run,
+    artifact: {
+      effects: [...verified, ...verified],
+      highlights: fitHighlights(
+        review,
+        [...verified, ...verified],
+        [proposal, { ...redaction, effect: 2 }],
+      ),
+    },
     sent: review,
     viewed: review,
     claims: [[proposal], [{ ...redaction, effect: 2 }]],
     proposals: [proposal, { ...redaction, effect: 2 }],
     effects: [1, 2],
   });
-  expect(checkpoint).toMatchObject({ located: 2, visible: 1 });
+  expect(checkpoint).toMatchObject({ located: 2, delivered: 2, visible: 1 });
   const summary = summarizeHighlights([
     scoreHighlights(run),
     checkpoint,

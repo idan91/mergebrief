@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
+import { TermHighlightContext } from "../../../TermText/highlights";
 import { useTranslation } from "react-i18next";
 import type { ExplanationSmallerChange } from "types/explanation";
 
@@ -29,6 +30,9 @@ export function SmallerChange({
   onOpenCode,
 }: SmallerChangeProps) {
   const { t } = useTranslation();
+  const hasHighlight = useContext(TermHighlightContext)
+    .get(change)
+    ?.some((range) => range.field === "text");
   const { passage } = change;
   const titleId = useId();
   const detailId = useId();
@@ -59,6 +63,9 @@ export function SmallerChange({
               size={IconSizes.SM}
             />
             {name}
+            {!open && hasHighlight ? (
+              <mark>{t("brief.changes.highlightInside")}</mark>
+            ) : null}
           </RowButton>
         ) : (
           name

@@ -1406,7 +1406,6 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
     baselineSha: "abcdef12345",
     effects: [
       {
-        text: "Surviving effect.",
         support: [{ chunkId: "c1", side: "new" as const, line: 1 }],
       },
     ],
@@ -1423,7 +1422,9 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
       />,
     ),
   );
-  expect(screen.getByText("Surviving effect.")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Change details", level: 2 }),
+  ).toBeTruthy();
   expect(screen.getByText("abcdef1")).toBeTruthy();
   expect(screen.getByText("Brief 3")).toBeTruthy();
 });

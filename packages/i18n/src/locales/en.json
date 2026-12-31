@@ -1126,6 +1126,8 @@
       "condition": "When",
       "before": "Before",
       "after": "After",
+      "highlightInside": "Highlights inside",
+      "changeDetails": "Change details",
       "supportingCode": "Supporting code",
       "loadingCode": "Loading supporting code…",
       "missingCode": "Some supporting lines are unavailable for this comparison.",
