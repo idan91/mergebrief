@@ -217,13 +217,21 @@ export function buildHighlightSnapshot(
   const partial = Boolean(
     answer.omitted || answer.unexplained?.length || answer.shortened?.length,
   );
-  for (const [index, section] of (answer.sections ?? []).entries()) {
+  const sections = answer.sections ?? [];
+  const grouped = [...answer.outcomes, ...(answer.smaller ?? [])].every(
+    ({ section }) => {
+      const placed = section !== undefined && section <= sections.length;
+      return placed;
+    },
+  );
+  const displayed = grouped ? sections : [];
+  for (const [index, section] of displayed.entries()) {
     const point = "g" + index;
     const children = fields.filter((child) => child.group === point);
-    const incomplete =
-      partial ||
-      children.length === 0 ||
-      children.some((child) => child.incomplete);
+    if (!children.length) {
+      continue;
+    }
+    const incomplete = partial || children.some((child) => child.incomplete);
     fields.push(
       { point, field: "title", text: section.title, visible: true, incomplete },
       { point, field: "text", text: section.text, visible: true },

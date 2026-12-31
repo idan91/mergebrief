@@ -4,6 +4,7 @@ import {
   SupportedNarrativeSchema,
 } from "brief-core/types";
 import {
+  buildHighlightSnapshot,
   fitHighlights,
   readHighlights,
   locateHighlight,
@@ -55,6 +56,48 @@ const run = {
   claims: [[proposal]],
   proposals: [proposal],
 };
+
+it("never credits text from a section with no displayed changes", () => {
+  const view = buildHighlightSnapshot(
+    {
+      previousBase: snapshot.previousBase,
+      result: {
+        current: true,
+        id: "15",
+        briefDigest: "digest",
+        headSha: "b",
+        headIndex: 2,
+        baseSha: "c",
+        answer: {
+          headline: "Lists",
+          summary: "",
+          outcomes: [],
+          sections: [{ title: "Retry", text: "Lists retry." }],
+        },
+      },
+    },
+    { ...snapshot, headIndex: 2 },
+  )!;
+  const target: HighlightProposal = {
+    point: "g0",
+    field: "text",
+    scope: "inline",
+    quote: "Lists retry.",
+    effect: 1,
+  };
+  const record = scoreHighlights({
+    ...run,
+    sent: view,
+    viewed: view,
+    proposals: [target],
+    claims: [[target]],
+    artifact: {
+      effects: verified,
+      highlights: fitHighlights(view, verified, [target]),
+    },
+  });
+  expect(record).toMatchObject({ located: 0, delivered: 0, visible: 0 });
+});
 
 it("accepts an optional final period on located inline text", () => {
   const shortened = { ...proposal, quote: proposal.quote.slice(0, -1) };

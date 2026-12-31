@@ -701,6 +701,25 @@ describe("effort threading, delta + narrative", () => {
         headline: "Lists",
         summary: "",
         outcomes: [],
+        smaller: [
+          {
+            section: 1,
+            title: "Retries",
+            text: "Failed lists refresh again.",
+            passage: {
+              kind: "code" as const,
+              path: "src/a.ts",
+              ref: HEAD_2,
+              side: "new" as const,
+              hunk: 0,
+              startId: 1,
+              endId: 1,
+              startLine: 6,
+              endLine: 6,
+              lines: ["inc1"],
+            },
+          },
+        ],
         sections: [
           {
             title: "Limits",
