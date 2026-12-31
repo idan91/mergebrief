@@ -638,6 +638,49 @@ describe("effort threading, delta + narrative", () => {
     sameBase: true,
     unpairableFiles: [],
   };
+  it.each(["all", "mixed", "unknown"] as const)(
+    "limits citations in both writers when exclusions are %s",
+    async (kind) => {
+      const patch =
+        kind === "mixed"
+          ? incrementalDiff + incrementalDiff.replaceAll("src/a.ts", "src/b.ts")
+          : incrementalDiff;
+      const changes = {
+        incrementalDiff: patch,
+        revisionContext: {
+          ...revisionContext,
+          unfilteredDiff: patch,
+          unpairableFiles: kind === "unknown" ? undefined : ["src/a.ts"],
+        },
+      };
+      const generator = makeLabelRoutedGenerator({
+        delta: deltaGen,
+        "revision narrative": narrativeGen,
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, ...changes },
+        generator,
+      );
+      const narrative = await categorizeRevisionNarrative(
+        { ...narrativeInput, ...changes },
+        generator,
+      );
+      expect(delta.summary).toBe(deltaGen.summary);
+      expect(narrative.overview).toBe(narrativeGen.overview);
+      expect(generator.requests).toHaveLength(2);
+      for (const request of generator.requests) {
+        if (kind === "all") {
+          expect(request.system).not.toContain("Support each with");
+        } else if (kind === "mixed") {
+          expect(request.system).toContain(
+            "Do not cite incremental diff file numbers 1.",
+          );
+        } else {
+          expect(request.system).toContain("Cite only new lines");
+        }
+      }
+    },
+  );
   it("fits evidence in the existing narrative and Delta calls", async () => {
     function makeRevisionEffects(chunkId: string) {
       return [
@@ -690,6 +733,8 @@ describe("effort threading, delta + narrative", () => {
   });
   it.each([
     "paired",
+    "partial prefix",
+    "commented prefix",
     "fallback",
     "different patch",
     "unknown",
@@ -698,13 +743,28 @@ describe("effort threading, delta + narrative", () => {
     "checks the previous value against the %s span in both writers",
     async (kind) => {
       const patch = incrementalDiff
-        .replace("-5,2 +5,4", "-5,3 +5,3")
+        .replace(
+          "-5,2 +5,4",
+          kind === "partial prefix" ? "-5,3 +5,3" : "-1,7 +1,7",
+        )
+        .replace(
+          " ctx\n",
+          kind === "partial prefix"
+            ? " ctx\n"
+            : " // Timer\n const hour = 60;\n const day = 24;\n const minute = 60;\n const ready = true;\n",
+        )
         .replace(
           "+inc1\n+inc2",
           "-const delay = 60_000;\n+const delay = 30_000;",
         );
-      let unfilteredDiff = patch;
-      if (kind === "different patch") {
+      const span =
+        kind === "fallback"
+          ? patch + incrementalDiff.replaceAll("src/a.ts", "src/b.ts")
+          : patch;
+      let unfilteredDiff = span;
+      if (kind === "commented prefix") {
+        unfilteredDiff = patch.replace("// Timer", "/*").replace("ctx2", "*/");
+      } else if (kind === "different patch") {
         unfilteredDiff = patch.replace("60_000;", "20;");
       } else if (kind === "filtered") {
         unfilteredDiff = patch + "\n@@ -100 +100 @@\n-ignore\n+upstream";
@@ -750,7 +810,7 @@ describe("effort threading, delta + narrative", () => {
           effects: makeEffects("rc1"),
         },
       });
-      const changes = { incrementalDiff: patch, revisionContext: context };
+      const changes = { incrementalDiff: span, revisionContext: context };
       const delta = await categorizeDelta(
         { ...deltaInput, ...changes },
         generator,
@@ -760,6 +820,9 @@ describe("effort threading, delta + narrative", () => {
         generator,
       );
       for (const artifact of [delta, narrative]) {
+        if (kind === "partial prefix" || kind === "commented prefix") {
+          expect(artifact.effects?.[0]?.support).toHaveLength(2);
+        }
         expect(Boolean(artifact.effects?.[0]?.rows)).toBe(
           kind === "paired" || kind === "filtered",
         );

@@ -253,11 +253,17 @@ function fitComparisonRows(
       return undefined;
     }
     pairedLines.add(key);
-    const file = input.files.find((item) => item.file === owner?.file);
-    const complete =
-      file &&
-      hasAssignmentContext(file, before) &&
-      hasAssignmentContext(file, after);
+    const sources = input.endpoints
+      ? [input.files, input.endpoints]
+      : [input.files];
+    const complete = sources.every((files) => {
+      const file = files.find((item) => item.file === owner?.file);
+      const matched =
+        file &&
+        hasAssignmentContext(file, before) &&
+        hasAssignmentContext(file, after);
+      return matched;
+    });
     if (complete) {
       rows.push(row);
     }
