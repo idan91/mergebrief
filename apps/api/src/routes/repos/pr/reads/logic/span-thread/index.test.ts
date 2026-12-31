@@ -718,6 +718,7 @@ describe("readPrSpan on the span thread", () => {
       );
       expect(result.ok && result.value.changedFiles).toEqual(["big.txt"]);
       expect(result.ok && result.value.unpairableFiles).toEqual(["big.txt"]);
+      expect(result.ok && result.value.syntheticFiles).toEqual(["big.txt"]);
       expect(result.ok && result.value.filteredDiff).toContain("+old 0");
     },
     SHORT_DIFF_TEST_TIMEOUT_MS,

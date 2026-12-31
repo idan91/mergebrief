@@ -124,6 +124,7 @@ const PrSpanSchema = z.strictObject({
   unchangedFiles: z.array(z.string()),
   unpairableFiles: z.array(z.string()),
   evidenceExclusions: z.array(z.string()).exactOptional(),
+  syntheticFiles: z.array(z.string()).exactOptional(),
   filteredDiff: z.string(),
   unfilteredDiff: z.string(),
   hop: HopSchema,
