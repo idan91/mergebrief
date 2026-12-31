@@ -78,6 +78,7 @@ export async function buildRevisionView(
       const view = {
         baselineSha: previousBrief.baselineSha,
         baselineIndex: previousBrief.baselineIndex,
+        spanSelection: buildSelection(row, "span"),
         selection: buildSelection(row, "narrative"),
         narrativeAvailable: available,
       };
@@ -97,6 +98,7 @@ export async function buildRevisionView(
       const prior = priorByHead.get(lastReview.baselineSha);
       const view: Mutable<AvailableLastReviewComparisonView> = {
         baselineSha: lastReview.baselineSha,
+        spanSelection: buildSelection(row, "span"),
         selection: buildSelection(row, "delta"),
         deltaAvailable:
           row.deltaDigest !== null && !row.deltaSkipped && !row.deltaUnchanged,

@@ -119,7 +119,7 @@ export function usePrBriefPlans(
           prNumber,
           previous.baselineSha,
           span.head,
-          previous.selection,
+          previous.spanSelection ?? previous.selection,
         ),
       };
 
@@ -153,7 +153,7 @@ export function usePrBriefPlans(
           prNumber,
           lastReview.baselineSha,
           span.head,
-          lastReview.selection,
+          lastReview.spanSelection ?? lastReview.selection,
         ),
       };
 

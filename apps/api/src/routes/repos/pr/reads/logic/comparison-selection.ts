@@ -9,7 +9,7 @@ function digest(value: string): string {
 
 export function buildSelection(
   row: ComparisonCertificate,
-  source: ComparisonSource,
+  source: ComparisonSource | "span",
 ): string {
   const body = source === "narrative" ? row.narrativeDigest : row.deltaDigest;
   const inputs = [
@@ -20,7 +20,7 @@ export function buildSelection(
     row.prevBaseSha,
     row.newBaseSha,
     row.marksDigest,
-    body,
+    source === "span" ? null : body,
   ];
   return source + "-" + digest(JSON.stringify(inputs));
 }
@@ -29,6 +29,9 @@ export function matchesSelection(
   row: ComparisonCertificate,
   selection: string,
 ): boolean {
+  if (selection.startsWith("span-")) {
+    return buildSelection(row, "span") === selection;
+  }
   const source = selection.startsWith("delta-") ? "delta" : "narrative";
   return buildSelection(row, source) === selection;
 }

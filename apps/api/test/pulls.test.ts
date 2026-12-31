@@ -931,7 +931,9 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // No marks and nothing generating: the comparison says why it is off.
     const before = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     const beforeBody = (await before.json()) as {
-      comparisons?: { previousBrief?: unknown };
+      comparisons?: {
+        previousBrief?: { selection?: string; spanSelection?: string };
+      };
     };
     expect(beforeBody.comparisons?.previousBrief).toEqual({
       baselineSha: "head-1",
@@ -957,12 +959,15 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
     const marked = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     const markedBody = (await marked.json()) as {
-      comparisons?: { previousBrief?: unknown };
+      comparisons?: {
+        previousBrief?: { selection?: string; spanSelection?: string };
+      };
     };
     expect(markedBody.comparisons?.previousBrief).toEqual({
       baselineSha: "head-1",
       baselineIndex: 1,
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       narrativeAvailable: false,
     });
 
@@ -983,11 +988,19 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
     const full = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     const fullBody = (await full.json()) as {
-      comparisons?: { previousBrief?: unknown };
+      comparisons?: {
+        previousBrief?: { selection?: string; spanSelection?: string };
+      };
     };
     const selection = (
       fullBody.comparisons?.previousBrief as { selection: string } | undefined
     )?.selection;
+    const marksOnly = markedBody.comparisons?.previousBrief;
+    const withProse = fullBody.comparisons?.previousBrief;
+    expect(withProse).toMatchObject({ spanSelection: expect.any(String) });
+    expect(marksOnly).toMatchObject({
+      spanSelection: withProse?.spanSelection,
+    });
     expect(selection).not.toBe(pending);
     if (!selection || !pending) {
       throw new Error("Missing comparison selection");
@@ -999,6 +1012,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       baselineSha: "head-1",
       baselineIndex: 1,
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       narrativeAvailable: true,
     });
   });
@@ -1159,6 +1173,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Marks-only: an OFFER with the delta core absent.
     expect(await metaLastReview(cookie)).toEqual({
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       deltaAvailable: false,
       baselineSha: "head-1",
       baselineIndex: 1,
@@ -1177,6 +1192,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     expect(await metaLastReview(cookie)).toEqual({
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       deltaAvailable: true,
       baselineSha: "head-1",
       baselineIndex: 1,
@@ -1199,6 +1215,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     expect(await metaLastReview(cookie)).toEqual({
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       deltaAvailable: false,
       deltaSkipped: true,
       baselineSha: "head-1",
@@ -1574,6 +1591,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       baselineSha: "head-2",
       baselineIndex: 2,
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       narrativeAvailable: false,
     });
   });
@@ -1672,6 +1690,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // head-3: forward span with marks, delta core absent → marks-only offer.
     expect(byHead.get("head-3")?.comparisons.lastReview).toEqual({
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       deltaAvailable: false,
       baselineSha: "head-2",
       baselineIndex: 2,
@@ -1713,10 +1732,12 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
         baselineSha: "head-1",
         baselineIndex: 1,
         selection: expect.any(String),
+        spanSelection: expect.stringMatching(/^span-/),
         narrativeAvailable: false,
       },
       lastReview: {
         selection: expect.any(String),
+        spanSelection: expect.stringMatching(/^span-/),
         deltaAvailable: false,
         baselineSha: "head-1",
         baselineIndex: 1,
@@ -1770,6 +1791,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       baselineSha: "head-3",
       baselineIndex: 2,
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       narrativeAvailable: false,
     };
     expect(body.revisions?.[2]?.comparisons.previousBrief).toEqual(current);
@@ -1809,6 +1831,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const body = await metaBody(cookie);
     const expected = {
       selection: expect.any(String),
+      spanSelection: expect.stringMatching(/^span-/),
       deltaAvailable: false,
       baselineSha: "head-3",
       baselineIndex: 2,

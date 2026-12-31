@@ -396,7 +396,7 @@ describe("diff read of a marked span", () => {
     arrangeSpanWorld(fake, makeRewriteWorld(RETARGET_REFS, "aaaaaaa..1111111"));
     const selected = {
       ...SPAN_PAIR,
-      selection: buildSelection(row, "narrative"),
+      selection: buildSelection(row, "span"),
     };
     expect((await readDiff(selected)).status).toBe(200);
     await seedMarks(harness.handle, pr, {

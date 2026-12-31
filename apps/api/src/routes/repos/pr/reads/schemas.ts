@@ -34,7 +34,9 @@ export const diffRefSchema = shaSchema.refine((value) => !value.includes(":"), {
   message: "diff ref must not select a cross-repo owner:ref span",
 });
 export const diffQuerySchema = z.object({
-  selection,
+  selection: selection
+    .or(z.string().regex(/^span-[a-f0-9]{64}$/))
+    .exactOptional(),
   base: diffRefSchema,
   head: diffRefSchema,
 });

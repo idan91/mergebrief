@@ -181,6 +181,44 @@ describe("usePrBriefPlans", () => {
       expect(result.current.comparisonPlan.lastReview?.delta).toBeUndefined();
     });
 
+    it("keeps both raw tables mounted when comparison prose arrives", () => {
+      function readPlan(selection: string) {
+        const selected: PrSummary["comparisons"] = {
+          previousBrief: {
+            kind: "available",
+            baselineSha: "head-1",
+            baselineIndex: 1,
+            selection,
+            spanSelection: "span-a",
+            narrativeAvailable: true,
+          },
+          lastReview: {
+            kind: "available",
+            baselineSha: "cp-1",
+            selection,
+            spanSelection: "span-b",
+            deltaAvailable: true,
+          },
+        };
+        return renderPlans({ meta: meta({ comparisons: selected }) }).result
+          .current.comparisonPlan;
+      }
+      const before = readPlan("pending");
+      const after = readPlan("available");
+      expect(after.previousBrief?.rawDiff?.queryKey).toEqual(
+        before.previousBrief?.rawDiff?.queryKey,
+      );
+      expect(after.lastReview?.rawDiff?.queryKey).toEqual(
+        before.lastReview?.rawDiff?.queryKey,
+      );
+      expect(after.previousBrief?.narrative?.queryKey).not.toEqual(
+        before.previousBrief?.narrative?.queryKey,
+      );
+      expect(after.lastReview?.delta?.queryKey).not.toEqual(
+        before.lastReview?.delta?.queryKey,
+      );
+    });
+
     it("reads both raw span diffs as revision spans", () => {
       const { result } = renderPlans({ meta: meta({ comparisons }) });
       const { previousBrief, lastReview } = result.current.comparisonPlan;

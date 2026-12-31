@@ -17,6 +17,7 @@ export type LastReviewUnavailableReason = ValueOf<
 
 /** Marks existence IS the offer; `deltaAvailable` is optional richness. */
 export interface AvailableLastReviewComparisonView {
+  readonly spanSelection?: string;
   readonly selection?: string;
   readonly deltaAvailable: boolean;
   /** No delta will come: the span was too large for one call or the call was cut, and a skip record stands in for it. */
@@ -33,6 +34,7 @@ export type LastReviewComparisonView =
   | { readonly unavailable: LastReviewUnavailableReason };
 
 export interface AvailablePreviousBriefComparisonView {
+  readonly spanSelection?: string;
   readonly selection?: string;
   readonly baselineSha: string;
   readonly baselineIndex: number;

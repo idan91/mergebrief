@@ -328,6 +328,7 @@ export const availablePreviousBriefSchema = z
   .object({
     baselineSha: z.string(),
     baselineIndex: z.number(),
+    spanSelection: z.string().min(1).exactOptional(),
     selection: z.string().min(1).exactOptional(),
     narrativeAvailable: z.boolean(),
     unchanged: z.literal(true).exactOptional(),
@@ -358,6 +359,7 @@ export const unavailableLastReviewSchema = z
 /** The wire union discriminates on the `unavailable` key: its presence rules this arm out. */
 export const availableLastReviewSchema = z
   .object({
+    spanSelection: z.string().min(1).exactOptional(),
     selection: z.string().min(1).exactOptional(),
     deltaAvailable: z.boolean(),
     deltaSkipped: z.literal(true).exactOptional(),
