@@ -2,6 +2,7 @@ import { REVISION_CALLER_FILE } from "../types";
 import { splitDiffByFile, type FileDiff } from "../diff/file-diff";
 import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
 import { parsePatchRows } from "../diff/patch-rows";
+import { redactProseSecrets } from "./redaction";
 
 const MAX_CALLERS = 2;
 const MAX_CALLER_BYTES = 1024;
@@ -18,6 +19,7 @@ interface CallerInputs {
   fullDiff: string;
   filteredDiff: string;
   unfilteredDiff: string;
+  unpairableFiles: readonly string[];
   sameBase: boolean;
 }
 
@@ -124,7 +126,11 @@ function readCaller(
 }
 
 export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
-  if (!input.sameBase || input.fullDiff.length > MAX_FULL_DIFF) {
+  if (
+    !input.sameBase ||
+    input.unpairableFiles.length > 0 ||
+    input.fullDiff.length > MAX_FULL_DIFF
+  ) {
     return [];
   }
   const changes = splitDiffByFile(input.filteredDiff);
@@ -166,6 +172,9 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
     const caller = readCaller(file, changed);
     if (
       !caller ||
+      [caller.source, caller.name, caller.file, caller.binding].some(
+        (text) => redactProseSecrets(text).hits.length > 0,
+      ) ||
       files.filter((item) => item.file === file.file).length !== 1
     ) {
       continue;

@@ -19,6 +19,7 @@ const INPUT = {
   unfilteredDiff: SPAN,
   fullDiff: CALLER,
   sameBase: true,
+  unpairableFiles: [],
 };
 describe("unchanged direct consumers", () => {
   it("binds a direct use of the changed export at both heads", () => {
@@ -34,6 +35,10 @@ describe("unchanged direct consumers", () => {
   });
   it.each([
     { sameBase: false },
+    { unpairableFiles: ["src/timer.js"] },
+    { unpairableFiles: ["src/page.js"] },
+    { fullDiff: CALLER.replace("pageDelay", "ghp_" + "A".repeat(36)) },
+    { fullDiff: CALLER.replaceAll("page.js", "ghp_" + "A".repeat(36) + ".js") },
     { unfilteredDiff: SPAN + "\n" + CALLER },
     { fullDiff: CALLER.replace("./timer", "./other") },
     { fullDiff: CALLER.replace("pageDelay = PERIOD", "pageDelay = 10") },
