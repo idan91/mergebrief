@@ -75,6 +75,19 @@ it("locates a single changed prediction in the displayed string", () => {
   }
 });
 
+it.each([
+  ["unavailable", "available"],
+  ["available", "avail"],
+  ["300 seconds", "30"],
+  ["30,000 seconds", "30"],
+  ["1.30 seconds", "30"],
+  ["-30 seconds", "30"],
+  ["non-refundable", "refundable"],
+])("rejects partial tokens in %s", (text, quote) => {
+  const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
+  expect(locateHighlight(view, { ...proposal, quote })).toBeUndefined();
+});
+
 it("drops ambiguous, removed or tampered ranges", () => {
   const effects = [
     { support: [{ side: "new" as const, chunkId: "rc1", line: 1 }] },
@@ -199,7 +212,9 @@ it("rejects stale answers, changed refs and revoked access", () => {
     { fields: [] },
   ]) {
     const row = scoreHighlights({ ...run, viewed: { ...snapshot, ...change } });
-    expect(row).toMatchObject({ valid: false, located: 0, expressible: 0 });
+    expect(row).toMatchObject({ valid: false, located: 0, expressible: 1 });
+    const totals = summarizeHighlights([scoreHighlights(run), row]).previous;
+    expect(totals).toMatchObject({ stale: 1, precision: 1, coverage: 0.5 });
   }
   expect(scoreHighlights({ ...run, sent: undefined })).toMatchObject({
     opportunity: false,

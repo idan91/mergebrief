@@ -606,7 +606,8 @@ Pass the captured proposals, independently verified one-based effect
 numbers, frozen alternatives and the returned revision artifact to
 `scoreHighlights`. Precision uses all raw proposals on valid opportunities.
 Coverage credits only claims whose exact ranges survive `readHighlights`
-on the returned artifact. A rejected conflict earns zero coverage. For a
+on the returned artifact. A rejected conflict earns zero coverage. Eligible
+claims stay in the denominator when a later view invalidates the answer. For a
 phone first view, build the viewed snapshot with `{ foldsSmaller: true }`.
 Folded text earns coverage but no initial visibility credit. Check the link between
 each effect and the selected claim during adjudication. Pass no sent

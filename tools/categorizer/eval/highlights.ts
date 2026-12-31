@@ -120,7 +120,7 @@ export function scoreHighlights({
     opportunity,
     valid,
     stale: opportunity && !valid,
-    expressible: valid ? claims.length : 0,
+    expressible: opportunity ? claims.length : 0,
     located: matched.size,
     delivered: scores.filter((item) => item.delivered).length,
     visible: scores.filter((item) => item.visible).length,

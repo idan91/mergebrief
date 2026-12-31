@@ -673,3 +673,60 @@ it("isolates late reads across retargets, PR switches and logout", async () => {
   expect(client.getQueryCache().getAll()).toHaveLength(0);
   vi.mocked(apiFetch).mockReset();
 });
+it("binds both highlight spans to the selected bases and refuses degraded history", () => {
+  const comparisons: PrComparisons = {
+    previousBrief: {
+      kind: "available",
+      baselineSha: "head-1",
+      baselineIndex: 1,
+      narrativeAvailable: true,
+      selection: "narrative-a",
+    },
+    lastReview: {
+      kind: "available",
+      baselineSha: "checkpoint",
+      deltaAvailable: true,
+      selection: "delta-b",
+    },
+  };
+  const createdAt = "2026-07-06T12:00:00.000Z";
+  const revisions = [
+    {
+      headSha: "head-1",
+      baseSha: "base-1",
+      headIndex: 1,
+      createdAt,
+      comparisons: {},
+    },
+    {
+      headSha: "head-2",
+      baseSha: "base-2",
+      headIndex: 2,
+      createdAt,
+      comparisons,
+    },
+  ];
+  const timeline = resolveDbTimeline(revisions, {});
+  const plan = renderPlans({ timeline }).result.current.comparisonPlan;
+  expect(plan.previousBrief?.highlightSpan).toEqual({
+    comparison: "previous",
+    baseline: "head-1",
+    previousBase: "base-1",
+    head: "head-2",
+    base: "base-2",
+    headIndex: 2,
+  });
+  expect(plan.lastReview?.highlightSpan).toMatchObject({
+    comparison: "review",
+    baseline: "checkpoint",
+    previousBase: "base-2",
+  });
+  for (const bounds of [
+    { timeline: resolveDbTimeline(revisions, { rev: 3 }) },
+    { timeline, span: { head: "head-2", base: "retarget" } },
+  ]) {
+    const unavailable = renderPlans(bounds).result.current.comparisonPlan;
+    expect(unavailable.previousBrief?.highlightSpan).toBeUndefined();
+    expect(unavailable.lastReview?.highlightSpan).toBeUndefined();
+  }
+});

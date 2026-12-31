@@ -80,6 +80,20 @@ interface HighlightRange {
   visible: boolean;
 }
 
+function splitsToken(text: string, offset: number): boolean {
+  const left = text.slice(0, offset);
+  const right = text.slice(offset);
+  const word =
+    /[\p{L}\p{M}\p{N}_]$/u.test(left) && /^[\p{L}\p{M}\p{N}_]/u.test(right);
+  const compound =
+    (/[\p{L}\p{N}][-’']$/u.test(left) && /^[\p{L}\p{N}]/u.test(right)) ||
+    (/[\p{L}\p{N}]$/u.test(left) && /^[-’'][\p{L}\p{N}]/u.test(right));
+  const number =
+    (/(?:[+−-]|\d[.,:/])$/u.test(left) && /^\d/u.test(right)) ||
+    (/\d$/u.test(left) && /^[.,:/]\d/u.test(right));
+  return word || compound || number;
+}
+
 /** UTF-16 offsets refer only to this exact displayed field, after sanitisation. */
 export function locateHighlight(
   view: HighlightSnapshot,
@@ -110,6 +124,9 @@ export function locateHighlight(
     return undefined;
   }
   const end = start + quote.length;
+  if (splitsToken(match.text, start) || splitsToken(match.text, end)) {
+    return undefined;
+  }
   const title = field === "title";
   if (
     title &&
