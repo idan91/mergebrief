@@ -8,6 +8,7 @@ import { useFileRows } from "../../../../../model/file-rows/useFileRows";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
 import { markComparison } from "../../comparison/useRevisionTiming";
+import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { disabledComparisonQuery } from "../../utils";
 import { findReviewTarget, type EvidenceReview, readEvidence } from "./utils";
 import styles from "./SupportingCode.module.scss";
@@ -37,6 +38,18 @@ export function SupportingCode({
     open && (!query || (enabled && span.data))
       ? readEvidence(view, effect, query ? span.data : undefined, full)
       : [];
+  const evidence = JSON.stringify([
+    query?.queryKey,
+    view.delta?.baselineSha,
+    view.narrative?.prevHeadSha,
+    view.delta?.headSha ?? view.narrative?.headSha,
+    effect.support,
+  ]);
+  const links = rows.map((row) => ({
+    row,
+    target: review && findReviewTarget(row, review.chunks, full),
+    returnKey: JSON.stringify([evidence, row.file, row.side, row.line]),
+  }));
   const expected = effect.support.length + (effect.related ? 2 : 0);
   const awaitingCaller =
     effect.related &&
@@ -70,7 +83,7 @@ export function SupportingCode({
     opener.current?.focus();
   }
   return (
-    <div className={styles["support"]}>
+    <div className={styles["support"]} data-revision-evidence={evidence}>
       <Button
         ref={opener}
         onKeyDown={handleEscape}
@@ -97,8 +110,7 @@ export function SupportingCode({
               : t("brief.changes.missingCode")}
           </p>
         ) : null}
-        {rows.map((row, index) => {
-          const target = review && findReviewTarget(row, review.chunks, full);
+        {links.map(({ row, target, returnKey }, index) => {
           return (
             <div key={index} className={styles["line"]}>
               <span>{labels[row.side]}</span>
@@ -110,6 +122,7 @@ export function SupportingCode({
               </pre>
               {target && review ? (
                 <Button
+                  {...{ [CHANGE_RETURN_ATTRIBUTE]: returnKey }}
                   size={ButtonSizes.SM}
                   variant={ButtonVariants.GHOST}
                   onKeyDown={handleEscape}

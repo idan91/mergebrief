@@ -111,7 +111,7 @@ export function RevisionExplanation({
   if (collapsed) {
     return (
       <details className={styles["disclosure"]}>
-        <summary>{title}</summary>
+        <summary data-revision-heading="">{title}</summary>
         {body}
       </details>
     );
@@ -121,7 +121,9 @@ export function RevisionExplanation({
   }
   return (
     <section className={styles["account"]}>
-      <h2>{title}</h2>
+      <h2 tabIndex={-1} data-revision-heading="">
+        {title}
+      </h2>
       {body}
     </section>
   );

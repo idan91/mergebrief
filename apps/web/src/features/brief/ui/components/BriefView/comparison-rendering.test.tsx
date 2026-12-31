@@ -858,7 +858,7 @@ it("opens matching Full brief code from local Delta evidence", () => {
         narrative={null}
         skipReason={null}
         delta={localDelta}
-        jumpToChunk={jump}
+        openEvidence={jump}
       />,
     ),
   );
@@ -866,7 +866,11 @@ it("opens matching Full brief code from local Delta evidence", () => {
   const open = screen.getByRole("button", { name: "Show in Full brief" });
   fireEvent.click(open);
   expect(document.activeElement).toBe(open);
-  expect(jump).toHaveBeenCalledWith(chunkA.id);
+  expect(jump).toHaveBeenCalledWith(
+    { chunkId: chunkA.id, side: "new", startLine: 11, endLine: 11 },
+    expect.any(String),
+  );
+  expect(open.dataset["changeReturn"]).toBeTruthy();
 });
 
 it("keeps the Full brief disclosure open for review return", () => {
@@ -893,6 +897,9 @@ it("keeps the Full brief disclosure open for review return", () => {
     expect.any(String),
   );
   expect(summary.closest("details")?.open).toBe(true);
+  expect(
+    document.activeElement?.getAttribute("data-change-return"),
+  ).toBeTruthy();
 });
 
 it("stacks labelled values on a phone", () => {

@@ -15,6 +15,7 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { IconButton } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
+import type { EvidenceReview } from "../RevisionExplanation/SupportingCode/utils";
 import { RevisionExplanation } from "../RevisionExplanation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
 import { useViewportShape } from "@web/hooks/useViewportShape";
@@ -71,6 +72,7 @@ import styles from "./ChangesOnlyView.module.scss";
  * Only copy ("Delta" never appears as a primary label).
  */
 export interface ChangesOnlyViewProps {
+  openEvidence?: EvidenceReview["open"] | undefined;
   range?: RevisionEndpoints | undefined;
   revisionPending?: boolean;
   /** The active baseline; `off` is normalized away before Changes Only renders. */
@@ -149,10 +151,10 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         compare={props.compare}
         source={props}
         review={
-          props.jumpToChunk
+          props.openEvidence
             ? {
                 chunks: props.brief.chunks,
-                open: (target) => jumpToChunk(target.chunkId),
+                open: props.openEvidence,
               }
             : undefined
         }

@@ -24,6 +24,7 @@ interface ReturnPoint {
   index: number;
   control: WeakRef<HTMLElement>;
   change: string | undefined;
+  evidence: string | undefined;
   top: number;
   selection: LineSelection | null;
 }
@@ -38,6 +39,34 @@ const MOUNT_FRAMES = 12;
 // A virtualised change may have remounted. Its guest host key belongs
 // to the same comparison, never just a matching path or line number.
 function findControl(point: ReturnPoint) {
+  if (point.evidence) {
+    const containers = document.querySelectorAll<HTMLElement>(
+      "[data-revision-evidence]",
+    );
+    const matches = Array.from(containers).filter(
+      (node) =>
+        !node.closest("[hidden]") &&
+        node.dataset["revisionEvidence"] === point.evidence,
+    );
+    const [container] = matches;
+    if (!container || matches.length !== 1) {
+      return undefined;
+    }
+    const disclosure = container.closest("details");
+    if (disclosure && !disclosure.open) {
+      disclosure.open = true;
+    }
+    const button = container.querySelector<HTMLButtonElement>(
+      'button[aria-expanded="false"]',
+    );
+    if (button) {
+      button.click();
+      return undefined;
+    }
+    return Array.from(
+      container.querySelectorAll<HTMLElement>("[data-change-return]"),
+    ).find((control) => control.dataset["changeReturn"] === point.change);
+  }
   const prior = point.control.deref();
   if (prior?.isConnected && prior.dataset["changeReturn"] === point.change) {
     return prior;
@@ -52,6 +81,16 @@ function findControl(point: ReturnPoint) {
     (control) => control.dataset["changeReturn"] === point.change,
   );
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+function focusRevisionHeading() {
+  const headings = document.querySelectorAll<HTMLElement>(
+    "[data-revision-heading]",
+  );
+  const heading = Array.from(headings).find(
+    (node) => node.getClientRects().length > 0,
+  );
+  heading?.focus();
 }
 
 function restoreControl(point: ReturnPoint, flow: ReviewFlowStore) {
@@ -111,7 +150,7 @@ export function useReviewReturn(
       const point = points.findLast((entry) => entry.key === key);
       if (point) {
         let remaining = MOUNT_FRAMES;
-        let mount = point.change;
+        let mount = point.evidence ? undefined : point.change;
         const land = () => {
           if (router.history.location.state[HISTORY_KEY] !== key) {
             return;
@@ -127,6 +166,8 @@ export function useReviewReturn(
           remaining -= 1;
           if (remaining > 0) {
             frame = requestAnimationFrame(land);
+          } else if (point.evidence) {
+            focusRevisionHeading();
           }
         };
         frame = requestAnimationFrame(land);
@@ -157,6 +198,8 @@ export function useReviewReturn(
         key,
         index: entry[HISTORY_INDEX],
         change: control.dataset["changeReturn"],
+        evidence: control.closest<HTMLElement>("[data-revision-evidence]")
+          ?.dataset["revisionEvidence"],
         control: new WeakRef(control),
         top: control.getBoundingClientRect().top,
         selection: flow.getState().lineSelection,
@@ -210,7 +253,9 @@ export function useReviewReturn(
       return;
     }
     // Opening the passage the URL already named added no entry to leave.
-    restoreControl(point, flow);
+    if (!restoreControl(point, flow) && point.evidence) {
+      focusRevisionHeading();
+    }
   };
 
   return {

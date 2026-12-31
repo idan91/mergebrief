@@ -159,28 +159,31 @@ describe("useLineLinkScroll", () => {
     endLine: 4,
   };
 
-  it("scrolls a failed read to the card by replace", async () => {
-    const { input, provideQueryClient, settleRead } = stubLineLinkInput();
-    const { result } = renderHook(() => useLineLinkScroll(input), {
-      wrapper: provideQueryClient,
-    });
+  it.each([ScrollHistories.PUSH, ScrollHistories.REPLACE])(
+    "keeps the requested history on failed read %s",
+    async (history) => {
+      const { input, provideQueryClient, settleRead } = stubLineLinkInput();
+      const { result } = renderHook(() => useLineLinkScroll(input), {
+        wrapper: provideQueryClient,
+      });
 
-    act(() => {
-      result.current.scrollToLine(folded);
-    });
-    await act(async () => {
-      settleRead({ kind: FileRangeResultKinds.UNAVAILABLE });
-      await Promise.resolve();
-    });
+      act(() => {
+        result.current.scrollToLine(folded, history);
+      });
+      await act(async () => {
+        settleRead({ kind: FileRangeResultKinds.UNAVAILABLE });
+        await Promise.resolve();
+      });
 
-    expect(input.jumpToChunkFromConversation).toHaveBeenCalledWith(
-      "chunk-a",
-      undefined,
-      "instant",
-      ScrollHistories.REPLACE,
-    );
-    expect(input.announce).toHaveBeenCalledWith("brief.lineLink.readFailed");
-  });
+      expect(input.jumpToChunkFromConversation).toHaveBeenCalledWith(
+        "chunk-a",
+        undefined,
+        "instant",
+        history,
+      );
+      expect(input.announce).toHaveBeenCalledWith("brief.lineLink.readFailed");
+    },
+  );
 
   it("acts on nothing when the read settles after a brief switch", async () => {
     const { input, provideQueryClient, settleRead } = stubLineLinkInput();

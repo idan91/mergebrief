@@ -659,6 +659,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 deltaSpan={overlay.deltaSpanStatus}
                                 deltaSpanLanding={overlay.deltaSpanLanding}
                                 narrativeSpanRows={overlay.narrativeSpanRows}
+                                openEvidence={openPassage}
                                 jumpToChunk={queueChunkJumpFromChanges}
                                 review={changesReview}
                               />

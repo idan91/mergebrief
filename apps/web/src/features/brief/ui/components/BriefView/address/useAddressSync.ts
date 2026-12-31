@@ -77,9 +77,13 @@ export function useAddressSync(input: UseAddressSyncInput): AddressSync {
     return opened;
   };
   const openPassage: AddressSync["openPassage"] = (target, title) => {
+    const fromChanges = scope === "changes";
+    const history = fromChanges
+      ? ScrollHistories.PUSH
+      : ScrollHistories.REPLACE;
     const opened = detour(
-      () => lineLinkScroll.scrollToLine(target),
-      deriveLineLink(target),
+      () => lineLinkScroll.scrollToLine(target, history),
+      fromChanges ? undefined : deriveLineLink(target),
       title,
     );
     // Until the diff loads there is no line to land on, only the change's card.
