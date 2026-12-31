@@ -130,7 +130,8 @@ function readValueContext(
   if (!complete) {
     return undefined;
   }
-  return JSON.stringify([prefix, suffix]);
+  const declaration = prefix.slice(0, prefix.indexOf("=")).trim().split(/\s+/);
+  return JSON.stringify([declaration, suffix.trim()]);
 }
 
 function isSingleReplacement(

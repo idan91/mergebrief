@@ -236,10 +236,34 @@ describe("revision evidence", () => {
     expect(result.effects?.[0]?.rows).toEqual([ROW]);
     expect(result.effects?.[1]?.rows).toBeUndefined();
   });
+  it.each([
+    ["const delay=10;", "const   delay = 30 ;", true],
+    ["delay = 10;", "delay = 30;", true],
+    ["const delay = 10;", "let delay = 30;", false],
+    ["export const delay = 10;", "export   const delay=30;", true],
+    ["const delay = 10;", "const delay = 30,", false],
+  ] as const)(
+    "compares assignments from %s to %s",
+    (before, after, eligible) => {
+      const files = splitDiffByFile(
+        PATCH.replace(OLD.quote, before).replace(NEW.quote, after),
+      );
+      const support = [
+        { ...OLD, quote: before },
+        { ...NEW, quote: after },
+      ];
+      const result = fitRevisionEffects({
+        ...INPUT,
+        files,
+        proposals: [{ support, rows: [ROW] }],
+      });
+      expect(result.effects?.[0]?.rows).toEqual(eligible ? [ROW] : undefined);
+    },
+  );
   it("rejects pairing different entries in a repeated block", () => {
     const patch = PATCH.replace(
       "-const delay = 10;\n+const delay = 30;",
-      "-delay: 20,\n-delay: 10,\n+delay: 30,\n+delay: 15,",
+      "-delay = 20;\n-delay = 10;\n+delay = 30;\n+delay = 15;",
     ).replace("-2,2 +2,2", "-2,3 +2,3");
     const chunk = {
       ...CHUNK,
@@ -247,8 +271,8 @@ describe("revision evidence", () => {
       removedRanges: [{ start: 2, end: 3 }],
     };
     const support = [
-      { ...OLD, line: 3, quote: "delay: 10," },
-      { ...NEW, line: 2, quote: "delay: 30," },
+      { ...OLD, line: 3, quote: "delay = 10;" },
+      { ...NEW, line: 2, quote: "delay = 30;" },
     ];
     const result = fitRevisionEffects({
       ...INPUT,
