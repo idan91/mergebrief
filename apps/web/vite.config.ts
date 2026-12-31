@@ -4,6 +4,7 @@ import { defineConfig, mergeConfig } from "vite";
 import {
   coverageExclude,
   coverageReporter,
+  moduleCache,
   testIsolation,
   testWorkers,
 } from "../../vitest.shared";
@@ -31,6 +32,7 @@ export default defineConfig(
     test: {
       ...testIsolation,
       ...testWorkers,
+      experimental: moduleCache,
       // Node 25+ defines a global localStorage that shadows jsdom's and reads
       // undefined without --localstorage-file. --no-webstorage breaks on Node 24.
       execArgv: ["--no-experimental-webstorage"],
