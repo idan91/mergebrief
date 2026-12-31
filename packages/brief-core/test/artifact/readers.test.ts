@@ -848,7 +848,7 @@ describe("comparison effects", () => {
     { condition: "Brief pages", before: "10 seconds", after: "30 seconds" },
   ];
   const effects = [
-    { support, rows },
+    { support, rows, related: { file: "page.js", importLine: 1, line: 2 } },
     { support, text: "The Inbox keeps its timer." },
   ];
   it("retains the same optional details on both comparison paths", () => {
@@ -875,6 +875,25 @@ describe("comparison effects", () => {
   it.each([
     { bad: [{ support, rows: [{ condition: "Timer", before: "10" }] }] },
     { bad: [{ support: [support[0]], rows }] },
+    {
+      bad: [
+        {
+          support: [support[0]],
+          related: { file: "page.js", importLine: 1, line: 2 },
+        },
+      ],
+    },
+    {
+      bad: [
+        {
+          support: [support[1]],
+          related: { file: "page.js", importLine: 1, line: 2 },
+        },
+      ],
+    },
+    {
+      bad: [{ support, related: { file: "page.js", importLine: 1, line: 1 } }],
+    },
     { bad: [{ support, text: "Repeated lead" }] },
     { bad: [{ support }, { support }] },
     { bad: [{ support: [] }] },
