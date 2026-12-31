@@ -1,6 +1,7 @@
-import type {
-  RevisionEndpoints,
-  RevisionSource,
+import {
+  projectRevision,
+  type RevisionEndpoints,
+  type RevisionSource,
 } from "../../../../model/comparison/revision-explanation";
 import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,6 @@ import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { IconButton } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import type { EvidenceReview } from "../RevisionExplanation/SupportingCode/utils";
-import { projectRevision } from "../../../../model/comparison/revision-explanation";
 import { RevisionRange } from "./RevisionRange";
 import { RevisionExplanation } from "../RevisionExplanation";
 import { RegionBoundary } from "@web/components/RegionBoundary";

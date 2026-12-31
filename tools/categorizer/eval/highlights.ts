@@ -89,47 +89,61 @@ function adjacentClaims(
   if (actual.scope !== "inline") {
     return [];
   }
-  const pieces = claims.flatMap((options, claim) =>
-    options.flatMap((option) => {
-      if (
-        option.scope !== "inline" ||
-        option.effect !== actual.effect ||
-        option.point !== actual.point ||
-        option.field !== actual.field ||
-        !actual.quote.includes(option.quote) ||
-        !locateHighlight(viewed, option)
-      ) {
-        return [];
+  const owners = new Map<string, number | undefined>();
+  for (const [claim, options] of claims.entries()) {
+    for (const option of options) {
+      const eligible =
+        option.scope === "inline" &&
+        option.effect === actual.effect &&
+        option.point === actual.point &&
+        option.field === actual.field &&
+        actual.quote.includes(option.quote);
+      if (!eligible) {
+        continue;
       }
-      return [{ claim, quote: option.quote }];
-    }),
-  );
-  // Prefer atomic labels when the key also allows a longer phrase.
-  pieces.sort((left, right) => left.quote.length - right.quote.length);
-  const covered = new Set<number>();
-  let rest = actual.quote;
-  while (rest && rest !== ".") {
-    const next = pieces.find((piece) => rest.startsWith(piece.quote));
-    if (!next || covered.has(next.claim)) {
-      return [];
-    }
-    const ambiguous = pieces.some(
-      (piece) => piece.quote === next.quote && piece.claim !== next.claim,
-    );
-    if (ambiguous) {
-      return [];
-    }
-    covered.add(next.claim);
-    rest = rest.slice(next.quote.length);
-    if (rest && rest !== ".") {
-      const separator = /^(?:,? and |[.,]? )/.exec(rest);
-      if (!separator || separator[0] === rest) {
-        return [];
+      if (!locateHighlight(viewed, option)) {
+        continue;
       }
-      rest = rest.slice(separator[0].length);
+      const ambiguous =
+        owners.has(option.quote) && owners.get(option.quote) !== claim;
+      owners.set(option.quote, ambiguous ? undefined : claim);
     }
   }
-  return covered.size > 1 ? [...covered] : [];
+  const pieces = [...owners].sort(
+    ([left], [right]) => left.length - right.length,
+  );
+  const covered = new Set<number>();
+  // A shorter label may leave words that only its longer alternative covers.
+  function cover(rest: string): boolean {
+    for (const [quote, claim] of pieces) {
+      if (claim === undefined) {
+        continue;
+      }
+      const available = !covered.has(claim) && rest.startsWith(quote);
+      if (!available) {
+        continue;
+      }
+      const tail = rest.slice(quote.length);
+      const complete = !tail || tail === ".";
+      if (complete && covered.size > 0) {
+        covered.add(claim);
+        return true;
+      }
+      const separator = /^(?:,? and |[.,]? )/.exec(tail);
+      if (!separator || separator[0] === tail) {
+        continue;
+      }
+      covered.add(claim);
+      if (cover(tail.slice(separator[0].length))) {
+        return true;
+      }
+      covered.delete(claim);
+    }
+    return false;
+  }
+
+  const matched = cover(actual.quote);
+  return matched ? [...covered] : [];
 }
 
 function matchClaims(

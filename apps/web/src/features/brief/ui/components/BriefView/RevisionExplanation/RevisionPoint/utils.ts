@@ -1,4 +1,4 @@
-import { splitInlineCode } from "@web/components/InlineCodeText/utils";
+import { splitInlineCode } from "brief-core/inline-code";
 
 const sentences =
   typeof Intl.Segmenter === "function"

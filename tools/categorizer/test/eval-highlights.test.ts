@@ -144,6 +144,30 @@ it("locates only the complete compound in a numeric limit", () => {
   });
 });
 
+it.each([
+  ["Use the `500`-row setting.", "500"],
+  ["Use the `500`-row setting.", "`500`"],
+  ["Use the 500-`row` setting.", "500"],
+  ["Use the `+`500 setting.", "500"],
+  ["Use the -`500` setting.", "500"],
+  ["Use the 1.`25` setting.", "25"],
+  ["Use the un`available` setting.", "available"],
+])("rejects a partial visible token in %s for %s", (text, quote) => {
+  const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
+  expect(locateHighlight(view, { ...proposal, quote })).toBeUndefined();
+  expect(
+    fitHighlights(view, verified, [{ ...proposal, quote }]),
+  ).toBeUndefined();
+});
+it("keeps source offsets for complete inline compounds", () => {
+  const quote = "`500`-row";
+  const text = "Set `n` to " + quote + ".";
+  const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
+  const saved = fitHighlights(view, verified, [{ ...proposal, quote }]);
+  const [range] = readHighlights(view, verified, saved!);
+  expect(range).toMatchObject({ start: 11, end: 20 });
+});
+
 it("keeps the first six verified selections on overflow", () => {
   const words = ["one", "two", "three", "four", "five", "six", "seven"];
   const fields = [{ ...submissionFields[0], text: words.join(" ") }];
@@ -545,6 +569,34 @@ it.each([
   },
 );
 
+it("skips a shorter alternative that leaves unmatched text", () => {
+  const first = { ...proposal, quote: "Uploads retry automatically" };
+  const shorter = { ...proposal, quote: "Uploads retry" };
+  const second = { ...proposal, quote: "downloads resume" };
+  const quote = "Uploads retry automatically and downloads resume.";
+  const view = {
+    ...snapshot,
+    fields: [{ ...submissionFields[0], text: quote }],
+  };
+  const proposals = [{ ...proposal, quote }];
+  const highlights = fitHighlights(view, verified, proposals);
+  for (const alternatives of [[first], [first, shorter], [shorter, first]]) {
+    const score = scoreHighlights({
+      ...run,
+      claims: [alternatives, [second]],
+      proposals,
+      sent: view,
+      viewed: view,
+      artifact: { effects: verified, highlights },
+    });
+    expect(score).toMatchObject({
+      wrong: 0,
+      renderedFalse: 0,
+      delivered: 2,
+      visible: 2,
+    });
+  }
+});
 it("matches overlapping claims in either order", () => {
   const other = { ...redaction, effect: 1 };
   const both = [proposal, other];

@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
 import styles from "./InlineCodeText.module.scss";
-import { splitInlineCode } from "./utils";
+import { splitInlineCode } from "brief-core/inline-code";
 
 export interface InlineCodeTextProps {
   /** Plain model or tracker text; only backtick spans gain markup. */

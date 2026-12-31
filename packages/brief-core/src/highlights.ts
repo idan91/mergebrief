@@ -6,6 +6,7 @@ import {
   MAX_HIGHLIGHTS,
   RevisionHighlightsSchema,
 } from "./types";
+import { splitInlineCode } from "./inline-code";
 import { digestText } from "./digest-text";
 
 export type HighlightTarget = Omit<HighlightProposal, "effect">;
@@ -97,6 +98,40 @@ function splitsToken(text: string, offset: number): boolean {
   return word || compound || number;
 }
 
+function hasVisibleBoundaries(
+  text: string,
+  start: number,
+  end: number,
+): boolean {
+  if (!text.includes("`")) {
+    const split = splitsToken(text, start) || splitsToken(text, end);
+    return !split;
+  }
+  let visibleStart = start;
+  let visibleEnd = end;
+  const segments = splitInlineCode(text);
+  for (const segment of segments) {
+    if (!segment.code) {
+      continue;
+    }
+    const closing = segment.offset + segment.text.length + 1;
+    for (const marker of [segment.offset, closing]) {
+      if (marker < start) {
+        visibleStart--;
+      }
+      if (marker < end) {
+        visibleEnd--;
+      }
+    }
+  }
+  const visible = segments.map((segment) => segment.text).join("");
+  const selection = visible.slice(visibleStart, visibleEnd);
+  const split =
+    splitsToken(visible, visibleStart) || splitsToken(visible, visibleEnd);
+  const complete = Boolean(selection.trim()) && !split;
+  return complete;
+}
+
 /** UTF-16 offsets refer only to this exact displayed field, after sanitisation. */
 export function locateHighlight(
   view: HighlightSnapshot,
@@ -127,7 +162,7 @@ export function locateHighlight(
     return undefined;
   }
   const end = start + quote.length;
-  if (splitsToken(match.text, start) || splitsToken(match.text, end)) {
+  if (!hasVisibleBoundaries(match.text, start, end)) {
     return undefined;
   }
   const title = field === "title";

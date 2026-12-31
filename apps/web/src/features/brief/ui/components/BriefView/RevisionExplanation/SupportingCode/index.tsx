@@ -146,6 +146,7 @@ export function SupportingCode({
           return (
             <Fragment key={snippetKey}>
               <CodeSnippet
+                preserveIndent
                 showFullPath
                 path={path}
                 startLine={startLine}

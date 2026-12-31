@@ -321,8 +321,7 @@ export function useComparisonOverlay(
   const span = activePlanSlot?.highlightSpan;
   const revision = review ? delta : narrative;
   const baselineSha = review ? delta?.baselineSha : narrative?.prevHeadSha;
-  const failed =
-    planMarks.isError || (review ? planDelta.isError : planNarrative.isError);
+  const failed = planMarks.isError || revisionRead.isError;
   const highlights = useMemo(
     () =>
       span &&

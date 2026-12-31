@@ -108,21 +108,24 @@ export function usePrBriefPlans(
     timeline.selected.baseSha === span.base
       ? timeline.selected.headIndex
       : undefined;
-  function findBase(baseline: string | undefined) {
-    if (!baseline || selectedIndex === undefined) {
+  function findBase(baseline: string, index: number | undefined) {
+    if (selectedIndex === undefined) {
       return undefined;
     }
-    const earlier = timeline?.points.findLast(
-      (point) => point.headSha === baseline && point.headIndex < selectedIndex,
-    );
-    return earlier?.baseSha ?? span.base;
+    if (index === undefined) {
+      return span.base;
+    }
+    const point = timeline?.points.find((item) => item.headIndex === index);
+    return point?.headSha === baseline ? point.baseSha : undefined;
   }
-  const previousBase = findBase(
-    previous?.kind === "available" ? previous.baselineSha : undefined,
-  );
-  const reviewBase = findBase(
-    lastReview?.kind === "available" ? lastReview.baselineSha : undefined,
-  );
+  const previousBase =
+    previous?.kind === "available"
+      ? findBase(previous.baselineSha, previous.baselineIndex)
+      : undefined;
+  const reviewBase =
+    lastReview?.kind === "available"
+      ? findBase(lastReview.baselineSha, lastReview.baselineIndex)
+      : undefined;
   const comparisonPlan = useMemo<BriefComparisonPlan>(() => {
     const plan: Mutable<BriefComparisonPlan> = {};
     function selectHighlights(

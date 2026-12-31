@@ -24,6 +24,24 @@ const passage: ExplanationPassage = {
 };
 
 describe("buildPassageRows", () => {
+  it.each(["    ", "\t"])(
+    "preserves indentation changes across separately displayed sides with %j",
+    (indent) => {
+      const before = buildPassageRows({
+        ...passage,
+        side: DiffSides.OLD,
+        lines: [indent + "save()"],
+        preserveIndent: true,
+      });
+      const after = buildPassageRows({
+        ...passage,
+        lines: [indent + indent + "save()"],
+        preserveIndent: true,
+      });
+      expect(before[0]?.content).toBe(indent + "save()");
+      expect(after[0]?.content).toBe(indent + indent + "save()");
+    },
+  );
   it("numbers the rows on the passage's own side", () => {
     expect(buildPassageRows(passage)).toEqual([
       { kind: DiffLineKinds.ADD, content: "open();", newLine: 8 },

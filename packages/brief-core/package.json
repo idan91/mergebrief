@@ -7,6 +7,7 @@
   "license": "FSL-1.1-ALv2",
   "exports": {
     ".": "./src/index.ts",
+    "./inline-code": "./src/inline-code.ts",
     "./highlights": "./src/highlights.ts",
     "./highlight-writing": "./src/generation/highlight-writing.ts",
     "./types": "./src/types.ts",

@@ -11,6 +11,7 @@ import styles from "./CodeSnippet.module.scss";
 export interface CodeSnippetProps {
   path: string;
   showFullPath?: boolean;
+  preserveIndent?: boolean;
   startLine: number;
   label: string;
   notes: readonly string[];
@@ -26,14 +27,15 @@ export function CodeSnippet({
   notes,
   side,
   lines: source,
+  preserveIndent = false,
 }: CodeSnippetProps) {
   const plan = useTokenPlan();
   const file = showFullPath ? path : readFileName(path);
   const endLine = startLine + source.length - 1;
   const range = formatRange(startLine, endLine);
   const rows = useMemo(
-    () => buildPassageRows({ side, startLine, lines: source }),
-    [side, startLine, source],
+    () => buildPassageRows({ side, startLine, lines: source, preserveIndent }),
+    [side, startLine, source, preserveIndent],
   );
   const snippetKey = useMemo(
     () => getSnippetTokenKey(path, rows),

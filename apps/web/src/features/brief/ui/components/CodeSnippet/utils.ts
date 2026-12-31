@@ -34,10 +34,15 @@ export function trimSharedIndent(lines: readonly string[]): string[] {
 
 /** A passage as diff rows of its one side, numbered as the file numbers them. */
 export function buildPassageRows(
-  passage: Pick<CodeSnippetProps, "side" | "lines" | "startLine">,
+  passage: Pick<
+    CodeSnippetProps,
+    "side" | "lines" | "startLine" | "preserveIndent"
+  >,
 ): DiffLine[] {
   const { side, startLine } = passage;
-  const lines = trimSharedIndent(passage.lines);
+  const lines = passage.preserveIndent
+    ? passage.lines
+    : trimSharedIndent(passage.lines);
 
   return lines.map((content, index) => {
     const line = startLine + index;

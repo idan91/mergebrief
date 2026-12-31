@@ -1010,13 +1010,13 @@ it("resets snippet navigation when only the explanation changes", () => {
     container
       .querySelector("[data-revision-evidence]")
       ?.getAttribute("data-revision-evidence");
-  const opener = () => screen.getByRole("button", { name: /Supporting code/ });
-  fireEvent.click(opener());
-  expect(opener().getAttribute("aria-expanded")).toBe("true");
+  const getOpener = () => screen.getByRole("button", { name: "Snippet" });
+  fireEvent.click(getOpener());
+  expect(getOpener().getAttribute("aria-expanded")).toBe("true");
   const prior = readKey();
   expect(prior).toBeTruthy();
   rerender(renderRevision("Second explanation"));
-  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  expect(getOpener().getAttribute("aria-expanded")).toBe("false");
   expect(readKey()).not.toBe(prior);
 });
 
