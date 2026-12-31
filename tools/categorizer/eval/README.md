@@ -502,6 +502,13 @@ input preparation. A settled automatic job does not prove a usable answer.
 Join to the matching authorised result at the event time, otherwise keep
 availability unknown. Never infer absence from a missing log.
 
+Join retries and shared marks by `spanId` across both kinds. It identifies
+the PR and both endpoints, independent of reviewer or invocation. A `written`
+event times a body write only. For availability require current marks too,
+using the later event when marks are deferred until the shared Delta write.
+A missing `marks-ready` after a deferred write is not success. A stored
+`marks-current` says nothing about the presence of a narrative.
+
 The default-policy probe only considers ratio refusals up to 20 changed
 lines and two hunks. An explicit override excludes the span, including 0.65.
 The worker never loads missing context to settle a probe. Unknown requests

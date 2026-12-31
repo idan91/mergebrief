@@ -32,6 +32,7 @@ import {
   type GenerationOrigin,
   type PrefetchedSpan,
 } from "../types";
+import type { RecordComparison } from "./comparison-measures";
 import { getGenerationOrigin } from "../utils";
 import { warnOnFailedCheck } from "./artifact-check";
 import { isOutputCut, runGenerator } from "./errors";
@@ -72,12 +73,15 @@ export async function listCheckpointBaselines(
  */
 export async function generateCheckpointDeltas(
   payload: ParsedGeneratePayload,
-  inputs: CheckpointDeltasInputs,
+  inputs: Omit<CheckpointDeltasInputs, "measure"> & {
+    measure: (baselineSha: string) => RecordComparison;
+  },
 ): Promise<number> {
   let generated = 0;
   for (const baselineSha of inputs.baselineShas) {
+    const scoped = { ...inputs, measure: inputs.measure(baselineSha) };
     // oxlint-disable-next-line no-await-in-loop -- spans run sequentially by design (one model call at a time)
-    const wroteDelta = await warmCheckpointSpan(payload, inputs, baselineSha);
+    const wroteDelta = await warmCheckpointSpan(payload, scoped, baselineSha);
     if (wroteDelta) {
       generated += 1;
     }
@@ -143,6 +147,7 @@ async function warmCheckpointSpan(
   await dropStaleMarks(inputs.store, key, span.refs);
   const wroteDelta = await writeSpanDeltaRecord(payload, inputs, spanRef, span);
   await writeCheckpointMarks(payload, inputs, spanRef, span);
+  inputs.measure?.("marks-ready");
   return wroteDelta;
 }
 

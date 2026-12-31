@@ -242,7 +242,11 @@ describe("generate task, a checkpoint span too large for its delta", () => {
       "failed",
       "dispatch",
       "written",
+      "marks-ready",
     ]);
+    const spans = events.map((line) => line["spanId"]);
+    expect(spans[0]).toEqual(expect.any(String));
+    expect(new Set(spans).size).toBe(1);
     const ids = events.map((line) => line["invocationId"]);
     expect(ids[0]).toEqual(expect.any(String));
     expect(ids[0]).toBe(ids[1]);

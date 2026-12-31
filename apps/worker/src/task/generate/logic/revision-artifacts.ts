@@ -65,7 +65,7 @@ export async function writeRevisionArtifacts(
   if (generatedBrief === undefined) {
     // Nothing to narrate: the stored refs hold, or the stored brief could not be read back.
     const isCurrent = marksState === MarksStates.CURRENT;
-    inputs.measure?.(isCurrent ? "reused" : "withheld");
+    inputs.measure?.(isCurrent ? "marks-current" : "withheld");
     return isCurrent ? MarksDuties.CURRENT : MarksDuties.WITHHELD;
   }
 
@@ -78,6 +78,7 @@ export async function writeRevisionArtifacts(
   const isKeyEmpty = await isSpanKeyEmpty(store, key, marksState);
   if (isKeyEmpty) {
     await writeSpanMarks(store, payload.pullRequestId, marks, refs);
+    inputs.measure?.("marks-ready");
   }
   const narrated = span.isUnchanged
     ? await writeUnchangedNarrative(payload, record)
@@ -94,6 +95,7 @@ export async function writeRevisionArtifacts(
     return MarksDuties.AFTER_SHARED_DELTA;
   }
   await writeSpanMarks(store, payload.pullRequestId, marks, refs);
+  inputs.measure?.("marks-ready");
   return MarksDuties.CURRENT;
 }
 

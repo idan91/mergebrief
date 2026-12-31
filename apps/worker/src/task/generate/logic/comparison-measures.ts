@@ -1,10 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { type readRatioProbe, type ComparisonLimit } from "brief-core";
+import { resolveSpanBaseline } from "./revision-span";
 import type { BriefRef, RunContext } from "../types";
 
 type ComparisonStage =
   | ComparisonLimit
   | "dispatch"
+  | "marks-ready"
+  | "marks-current"
   | "written"
   | "failed"
   | "stopped"
@@ -23,7 +26,7 @@ export type RecordComparison = (
 
 interface ComparisonMeasures {
   narrative: RecordComparison;
-  delta: RecordComparison;
+  delta: (baselineSha: string) => RecordComparison;
 }
 
 export function createComparisonMeasures(
@@ -34,10 +37,32 @@ export function createComparisonMeasures(
   const { run, log, prInfo } = context;
   const invocationId = randomUUID();
   const started = run.comparisonStart ?? performance.now();
-  function recorder(kind: "narrative" | "delta"): RecordComparison {
+  function createRecorder(
+    kind: "narrative" | "delta",
+    baselineSha: string | undefined,
+  ): RecordComparison {
+    let spanId: string | undefined;
     return (stage, probe) => {
       try {
+        if (!spanId && baselineSha) {
+          const baseline = resolveSpanBaseline(
+            context.priorBriefs,
+            baselineSha,
+            prInfo.baseSha,
+          );
+          const endpoints = [
+            String(context.payload.pullRequestId),
+            baseline.baseSha,
+            baselineSha,
+            prInfo.baseSha,
+            context.payload.headSha,
+          ];
+          spanId = createHash("sha256")
+            .update(JSON.stringify(endpoints))
+            .digest("hex");
+        }
         log.info("comparison stage", {
+          spanId,
           evt: "comparison.stage",
           invocationId,
           kind,
@@ -59,5 +84,8 @@ export function createComparisonMeasures(
       }
     };
   }
-  return { narrative: recorder("narrative"), delta: recorder("delta") };
+  return {
+    narrative: createRecorder("narrative", context.prevBrief?.headSha),
+    delta: (baseline) => createRecorder("delta", baseline),
+  };
 }

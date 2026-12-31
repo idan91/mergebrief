@@ -408,10 +408,24 @@ describe("generate task, the revision span on the PR's own diffs", () => {
     );
     arrangeForcePush(github, UNBRIEFED_HEAD);
     const second = await pushSecondHead(github);
-    await checkpointReviewerAt(second.pr, UNBRIEFED_HEAD);
+    await createTenantRepository(
+      harness.handle,
+      ctx,
+    ).checkpoints.upsertOnSubmit({
+      pullRequestId: second.pr.id,
+      reviewerId: makeReviewerId(200n),
+      lastSubmittedSha: UNBRIEFED_HEAD,
+      submittedAt: new Date(),
+    });
     github.updatePullRequest(PR_REF, { headSha: HEAD_2, baseSha: OTHER_BASE });
-
-    await makeTask({ github })(second.payload);
+    const { logger, readLines } = captureLogger();
+    await makeTask({ github, log: logger })(second.payload);
+    const spans = readLines()
+      .filter(
+        (line) => line["stage"] === "marks-ready" && line["kind"] === "delta",
+      )
+      .map((line) => line["spanId"]);
+    expect(new Set(spans).size).toBe(2);
 
     expect(listCompareSpans(github)).toContain("e...d");
     const { delta } = await readSpanBodies(second.pr, UNBRIEFED_HEAD);
@@ -626,8 +640,15 @@ describe("generate task, the refs a span's marks row certifies", () => {
     await makeTask({ github })(second.payload);
     const generator = stubGenerator();
 
-    await makeTask({ github, generator })(second.payload);
-
+    const { logger, readLines } = captureLogger();
+    await makeTask({ github, generator, log: logger })(second.payload);
+    const events = readLines().filter(
+      (line) => line["evt"] === "comparison.stage",
+    );
+    expect(events.map((line) => line["stage"])).toEqual([
+      "marks-current",
+      "reused",
+    ]);
     expect(listSpanCalls(generator)).toEqual([]);
   });
 
@@ -694,8 +715,14 @@ describe("generate task, the refs a span's marks row certifies", () => {
         for each row execute function refuse_marks()
     `);
 
-    const failed = makeTask({ github })(second.payload, { job: FIRST_ATTEMPT });
+    const { logger, readLines } = captureLogger();
+    const failed = makeTask({ github, log: logger })(second.payload, {
+      job: FIRST_ATTEMPT,
+    });
     await expect(failed).rejects.toThrow('insert into "comparison_marks"');
+    expect(readLines().some((line) => line["stage"] === "marks-ready")).toBe(
+      false,
+    );
     const afterFailure = await readSpanBodies(second.pr);
     await harness.raw("drop trigger refuse_marks on comparison_marks");
     await harness.raw("drop function refuse_marks()");
