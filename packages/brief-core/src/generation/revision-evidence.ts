@@ -40,7 +40,7 @@ type RevisionReference = z.infer<typeof ProposedSupportSchema>;
 interface RevisionEvidence {
   callers?: readonly RevisionCaller[];
   unpairableFiles: readonly string[] | undefined;
-  previousUnverified?: boolean;
+  endpoints?: readonly FileDiff[] | undefined;
   files: readonly FileDiff[];
   original: readonly ChunkLayoutSource[];
   surviving: readonly ChunkLayoutSource[];
@@ -81,11 +81,22 @@ function verifyReference(
   }
   const unreliable =
     input.unpairableFiles?.includes(original.file) ||
-    (ref.side === "old" && (!input.unpairableFiles || input.previousUnverified));
+    (ref.side === "old" && !input.unpairableFiles);
   if (unreliable) {
     return false;
   }
-  const files = input.files.filter((file) => file.file === original.file);
+  return (
+    matchesReference(input.files, original.file, ref) &&
+    (!input.endpoints || matchesReference(input.endpoints, original.file, ref))
+  );
+}
+
+function matchesReference(
+  patches: readonly FileDiff[],
+  path: string,
+  ref: RevisionReference,
+): boolean {
+  const files = patches.filter((file) => file.file === path);
   const [file] = files;
   if (
     !file ||

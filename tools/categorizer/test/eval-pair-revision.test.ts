@@ -927,6 +927,51 @@ const CHECKPOINT = {
 };
 
 describe("submitted Checkpoint", () => {
+  it("preserves recorded exclusions on a shared Checkpoint", async () => {
+    const span = {
+      changedFiles: ["b.ts"],
+      unchangedFiles: [],
+      unpairableFiles: ["b.ts"],
+      hop: [],
+      oldSideHop: [],
+      isUnchanged: false,
+    };
+    const pair = makeSpanPairJson(
+      {
+        increment: { span },
+        checkpoint: {
+          ...CHECKPOINT,
+          baselineSha: PREV_HEAD,
+          baselineIndex: 1,
+          filteredSpan: DIFF_B,
+          unfilteredSpan: DIFF_B,
+        },
+      },
+      DIFF_B,
+    );
+    const pairCase = await loadOnlyCase(
+      writePairCase("shared", OPTED_IN_TS, pair),
+    );
+    const delta = Object.assign({}, makeDeltaOutput("d1"), {
+      effects: [
+        {
+          caller: 0,
+          text: "",
+          rows: [],
+          support: [{ chunkId: "dc1", side: "new", line: 2, quote: "added" }],
+        },
+      ],
+    });
+    const generator = new SequenceGenerator([
+      BASE_OUTPUT,
+      REVISED_OUTPUT,
+      makeNarrativeOutput("g1"),
+      delta,
+    ]);
+    const result = await runPairCase(pairCase, generator, "medium", 1);
+    expect(result.failureMessages).toEqual([]);
+    expect(result.deltas[0]?.delta).not.toHaveProperty("effects");
+  });
   it("counts and writes an unchanged Delta independently of a changed push", async () => {
     const pair = makeSpanPairJson({ checkpoint: CHECKPOINT });
     const pairCase = await loadOnlyCase(

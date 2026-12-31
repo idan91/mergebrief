@@ -122,6 +122,7 @@ describe("readPrSpan with an injected span runner", () => {
     );
 
     expect(result.ok && result.value.changedFiles).toEqual(["a.ts", "b.ts"]);
+    expect(result.ok && result.value.syntheticFiles).toEqual(["a.ts", "b.ts"]);
     expect(result.ok && result.value.unpairableFiles).toEqual(["a.ts", "b.ts"]);
     expect(result.ok && result.value.filteredDiff).toContain("+p1");
   });

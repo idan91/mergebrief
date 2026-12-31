@@ -972,9 +972,11 @@ export async function categorizeDelta(
     lead: generated.summary,
     callers: writing.callers,
     unpairableFiles: input.revisionContext?.unpairableFiles,
-    previousUnverified:
-      input.revisionContext?.unpairableFiles === undefined ||
-      input.revisionContext.unfilteredDiff !== input.incrementalDiff,
+    endpoints:
+      input.revisionContext &&
+      input.revisionContext.unfilteredDiff !== input.incrementalDiff
+        ? splitDiffByFile(input.revisionContext.unfilteredDiff)
+        : undefined,
   });
   const summary = removeUnseenLinks(revision.lead, user);
   const commentsAddressed = removeUnseenLinks(
@@ -1261,9 +1263,11 @@ export async function categorizeRevisionNarrative(
     lead: generated.overview,
     callers: writing.callers,
     unpairableFiles: input.revisionContext?.unpairableFiles,
-    previousUnverified:
-      input.revisionContext?.unpairableFiles === undefined ||
-      input.revisionContext.unfilteredDiff !== input.incrementalDiff,
+    endpoints:
+      input.revisionContext &&
+      input.revisionContext.unfilteredDiff !== input.incrementalDiff
+        ? splitDiffByFile(input.revisionContext.unfilteredDiff)
+        : undefined,
   });
   // Warn-only length floor: overview + hover-callout summaries.
   const textLength = validateNarrativeTextLength(revision.lead, chunks);

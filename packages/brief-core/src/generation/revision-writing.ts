@@ -17,6 +17,10 @@ export interface RevisionContext {
   sameBase: boolean;
 }
 
+/** Allow for adapter instructions, framing and strict-schema expansion. */
+const ADAPTER_RESERVE = " ".repeat(16 * 1024);
+const SCHEMA_COPIES = 2;
+
 interface WritingRequest {
   system: string;
   callers: RevisionCaller[];
@@ -55,7 +59,8 @@ export function prepareRevisionWriting(
       candidate +
       user +
       extra +
-      JSON.stringify(enumPreservingJsonSchema(schema)),
+      JSON.stringify(enumPreservingJsonSchema(schema)).repeat(SCHEMA_COPIES) +
+      ADAPTER_RESERVE,
   );
   if (limit) {
     return lean;

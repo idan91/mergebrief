@@ -122,7 +122,7 @@ function recordSpan(span: PrSpan): RecordedSpan {
   return {
     changedFiles: [...span.changedFiles],
     unchangedFiles: [...span.unchangedFiles],
-    unpairableFiles: [...span.unpairableFiles],
+    unpairableFiles: [...span.unpairableFiles, ...(span.syntheticFiles ?? [])],
     hop: copyHop(span.hop),
     oldSideHop: copyHop(span.oldSideHop),
     isUnchanged: span.isUnchanged,

@@ -446,6 +446,7 @@ describe("buildPrSpan when the base took or gave back part of the change", () =>
 
     expect(span.isUnchanged).toBe(false);
     expect(span.changedFiles).toEqual([FILE]);
+    expect(span.syntheticFiles).toEqual([FILE]);
     expect(span.filteredDiff).toContain("+p2");
     expect(span.filteredDiff).not.toContain("+b");
     expect(span.filteredDiff).not.toContain("+p\n");

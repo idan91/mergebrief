@@ -221,7 +221,10 @@ async function writeSpanNarrative(
     revisionContext: {
       fullDiff: record.fullDiff ?? "",
       sameBase: record.refs.prevBase === record.refs.newBase,
-      unpairableFiles: span.unpairableFiles,
+      unpairableFiles: [
+        ...span.unpairableFiles,
+        ...(span.syntheticFiles ?? []),
+      ],
       unfilteredDiff: span.unfilteredDiff,
     },
     brief: record.generatedBrief,

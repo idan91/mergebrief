@@ -557,7 +557,7 @@ function selectCheckpoint<
   Source extends { prevHeadSha: string; filteredSpan: string },
 >(source: Source, fixture: PairFixture): Source {
   const { checkpoint } = fixture;
-  if (!checkpoint) {
+  if (!checkpoint || checkpoint.baselineSha === source.prevHeadSha) {
     return source;
   }
   return {

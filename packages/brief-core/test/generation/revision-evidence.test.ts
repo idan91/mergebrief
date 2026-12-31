@@ -314,7 +314,7 @@ describe("revision evidence", () => {
       expect(result.effects?.[0]?.rows).toEqual(eligible ? [ROW] : undefined);
     },
   );
-  it("keeps the escaped citation but omits the synthetic display value", () => {
+  it("keeps escaped citations only without synthetic values", () => {
     const patch = PATCH.replace("10;", '"1\u200B0";').replace("30;", '"30";');
     const before = '"1[U+200B]0"';
     const after = '"30"';
@@ -327,8 +327,13 @@ describe("revision evidence", () => {
       files: splitDiffByFile(patch),
       proposals: [{ support, rows: [{ ...ROW, before, after }] }],
     });
-    expect(result.effects).toHaveLength(1);
-    expect(result.effects?.[0]?.rows).toBeUndefined();
+    expect(result.effects).toBeUndefined();
+    const citation = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support }],
+    });
+    expect(citation.effects).toHaveLength(1);
   });
   it("rejects pairing different entries in a repeated block", () => {
     const patch = PATCH.replace(

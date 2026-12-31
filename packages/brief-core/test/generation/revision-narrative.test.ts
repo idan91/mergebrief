@@ -688,22 +688,29 @@ describe("effort threading, delta + narrative", () => {
       expect(request.system).toContain("current result is unknown");
     }
   });
-  it.each(["paired", "fallback", "different patch", "unknown"] as const)(
+  it.each([
+    "paired",
+    "fallback",
+    "different patch",
+    "unknown",
+    "filtered",
+  ] as const)(
     "checks the previous value against the %s span in both writers",
     async (kind) => {
       const patch = incrementalDiff
         .replace("-5,2 +5,4", "-5,3 +5,3")
         .replace("+inc1\n+inc2", "-const delay = 10;\n+const delay = 30;");
+      let unfilteredDiff = patch;
+      if (kind === "different patch") {
+        unfilteredDiff = patch.replace("10;", "20;");
+      } else if (kind === "filtered") {
+        unfilteredDiff = patch + "\n@@ -100 +100 @@\n-ignore\n+upstream";
+      }
+      const excluded = kind === "fallback" ? ["src/a.ts"] : [];
       const context = {
         ...revisionContext,
-        unfilteredDiff:
-          kind === "different patch" ? patch.replace("10;", "20;") : patch,
-        unpairableFiles:
-          kind === "unknown"
-            ? undefined
-            : kind === "fallback"
-              ? ["src/a.ts"]
-              : [],
+        unfilteredDiff,
+        unpairableFiles: kind === "unknown" ? undefined : excluded,
       };
       const removedRanges = [{ start: 6, end: 6 }];
       const addedRanges = removedRanges;
@@ -750,7 +757,9 @@ describe("effort threading, delta + narrative", () => {
         generator,
       );
       for (const artifact of [delta, narrative]) {
-        expect(Boolean(artifact.effects?.[0]?.rows)).toBe(kind === "paired");
+        expect(Boolean(artifact.effects?.[0]?.rows)).toBe(
+          kind === "paired" || kind === "filtered",
+        );
       }
     },
   );
@@ -886,6 +895,23 @@ describe("effort threading, delta + narrative", () => {
     expect(delta.wholePrImpact).toBe("");
   });
 
+  it("reserves adapter overhead in both writers", async () => {
+    const padding = " ".repeat(INPUT_LIMIT_BYTES - 16000);
+    const generator = makeLabelRoutedGenerator();
+    const changes = {
+      incrementalDiff: incrementalDiff + padding,
+      revisionContext,
+    };
+    await categorizeDelta({ ...deltaInput, ...changes }, generator);
+    await categorizeRevisionNarrative(
+      { ...narrativeInput, ...changes },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(2);
+    for (const request of generator.requests) {
+      expect(request.system).not.toContain("most important consequence");
+    }
+  });
   it("uses the lean request when extra context would cross the limit", async () => {
     const probe = makeLabelRoutedGenerator();
     await categorizeDelta(deltaInput, probe);
