@@ -3,7 +3,12 @@ import { PassageKinds, type ExplanationPassage } from "types/explanation";
 import { DiffLineKinds } from "types/diff-lines";
 import { describe, expect, it } from "vitest";
 
-import { buildPassageRows, formatRange, trimSharedIndent } from "./utils";
+import {
+  buildPassageRows,
+  formatRange,
+  getSnippetTokenKey,
+  trimSharedIndent,
+} from "./utils";
 
 const passage: ExplanationPassage = {
   kind: PassageKinds.CODE,
@@ -55,4 +60,14 @@ describe("trimSharedIndent", () => {
   it("leaves an empty passage empty", () => {
     expect(trimSharedIndent(["   ", ""])).toEqual(["   ", ""]);
   });
+});
+
+it("keeps long citations intact without requesting syntax tokens", () => {
+  const text = "value,".repeat(1_000);
+  const rows = buildPassageRows({ ...passage, lines: [text] });
+  expect(rows[0]?.content).toBe(text);
+  expect(getSnippetTokenKey(passage.path, rows)).toBeUndefined();
+  expect(
+    getSnippetTokenKey(passage.path, buildPassageRows(passage)),
+  ).toBeTruthy();
 });

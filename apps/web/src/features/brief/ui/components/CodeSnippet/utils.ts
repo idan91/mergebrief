@@ -1,8 +1,10 @@
 import { DiffLineKinds } from "types/diff-lines";
 import { DiffSides } from "types/comments";
+import type { DiffLine } from "@web/utils/diffTokens/types";
+import { buildSnippetKey } from "@web/utils/diffTokens/utils";
 import type { CodeSnippetProps } from ".";
 
-import type { DiffLine } from "@web/utils/diffTokens/types";
+const MAX_TOKEN_CHARS = 4_096;
 const LEADING_SPACE = /^\s*/u;
 
 function readIndent(line: string): string {
@@ -17,9 +19,12 @@ export function trimSharedIndent(lines: readonly string[]): string[] {
   const [first = "", ...others] = indents;
   let shared = first;
   for (const indent of others) {
-    while (!indent.startsWith(shared)) {
-      shared = shared.slice(0, -1);
+    const limit = Math.min(shared.length, indent.length);
+    let length = 0;
+    while (length < limit && shared[length] === indent[length]) {
+      length++;
     }
+    shared = shared.slice(0, length);
   }
 
   return lines.map((line) =>
@@ -45,4 +50,18 @@ export function buildPassageRows(
 /** `37–38`, or `37` for a single line. */
 export function formatRange(startLine: number, endLine: number): string {
   return startLine === endLine ? String(startLine) : `${startLine}–${endLine}`;
+}
+
+export function getSnippetTokenKey(
+  path: string,
+  rows: readonly DiffLine[],
+): string | undefined {
+  let remaining = MAX_TOKEN_CHARS;
+  for (const row of rows) {
+    remaining -= row.content.length;
+    if (remaining < 0) {
+      return undefined;
+    }
+  }
+  return buildSnippetKey(path, rows);
 }

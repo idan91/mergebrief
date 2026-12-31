@@ -4,13 +4,13 @@ import { DiffCodeText } from "@web/components/DiffRows/DiffCodeText";
 import { useSnippetTokens } from "@web/hooks/useSnippetTokens";
 import { useTokenPlan } from "@web/hooks/useTokenPlan";
 import { ChunkTokenStatuses } from "@web/utils/diffTokens/types";
-import { buildSnippetKey } from "@web/utils/diffTokens/utils";
 import { readFileName } from "../PassageLink/utils";
-import { buildPassageRows, formatRange } from "./utils";
+import { buildPassageRows, formatRange, getSnippetTokenKey } from "./utils";
 import styles from "./CodeSnippet.module.scss";
 
 export interface CodeSnippetProps {
   path: string;
+  showFullPath?: boolean;
   startLine: number;
   label: string;
   notes: readonly string[];
@@ -20,6 +20,7 @@ export interface CodeSnippetProps {
 
 export function CodeSnippet({
   path,
+  showFullPath,
   startLine,
   label,
   notes,
@@ -27,17 +28,21 @@ export function CodeSnippet({
   lines: source,
 }: CodeSnippetProps) {
   const plan = useTokenPlan();
-  const file = readFileName(path);
+  const file = showFullPath ? path : readFileName(path);
   const endLine = startLine + source.length - 1;
   const range = formatRange(startLine, endLine);
   const rows = useMemo(
     () => buildPassageRows({ side, startLine, lines: source }),
     [side, startLine, source],
   );
-  const snippetKey = useMemo(() => buildSnippetKey(path, rows), [path, rows]);
+  const snippetKey = useMemo(
+    () => getSnippetTokenKey(path, rows),
+    [path, rows],
+  );
   const syntax = useSnippetTokens({
     briefKey: plan.briefKey,
-    snippetKey,
+    snippetKey: snippetKey ?? "",
+    enabled: snippetKey !== undefined,
     filePath: path,
     rows,
     admitted: plan.admitted,

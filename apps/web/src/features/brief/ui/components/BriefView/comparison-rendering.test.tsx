@@ -1172,6 +1172,7 @@ it("reads supporting code in file order and fills only available gaps", () => {
     ],
     diff: [
       { kind: "add", content: "return reason;", newLine: 53 },
+      { kind: "add", content: "large".repeat(1_000), newLine: 54 },
       { kind: "hunk", content: "@@ -45,0 +78,5 @@" },
       { kind: "add", content: "const candidates = needs;", newLine: 78 },
       {
@@ -1207,7 +1208,8 @@ it("reads supporting code in file order and fills only available gaps", () => {
   });
   expect(snippets).toHaveLength(2);
   expect(snippets[0]?.textContent).toContain("return reason;");
-  expect(snippets[1]?.textContent).toContain("a.ts · 78–82");
+  expect(snippets[0]?.textContent).not.toContain("large");
+  expect(snippets[1]?.textContent).toContain("src/a.ts · 78–82");
   expect(snippets[1]?.textContent).toContain(
     "const excluded = candidates.find(",
   );

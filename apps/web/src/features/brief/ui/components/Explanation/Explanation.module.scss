@@ -34,17 +34,22 @@
 
   .highlights {
     display: flex;
-    align-items: baseline;
+    align-items: flex-start;
     gap: var(--space-3);
     margin-block-start: var(--space-4);
     color: var(--color-text-2);
     font-size: var(--font-size-2);
 
     &::before {
+      --swatch-height: 0.9em;
+      --first-line-inset: calc((1lh - var(--swatch-height)) / 2);
+
       content: "";
       flex: none;
-      inline-size: 1.25em;
-      block-size: 0.8em;
+      box-sizing: border-box;
+      inline-size: 1.35em;
+      block-size: var(--swatch-height);
+      margin-block-start: var(--first-line-inset);
       border: 1px solid
         color-mix(
           in srgb,

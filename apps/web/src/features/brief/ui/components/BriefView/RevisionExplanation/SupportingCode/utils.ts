@@ -27,6 +27,7 @@ export interface EvidenceLine {
 }
 
 const CONTEXT_LINES = 4;
+const MAX_CONTEXT_LINE_CHARS = 512;
 
 function readExcerpt(
   source: readonly DiffLine[],
@@ -37,7 +38,10 @@ function readExcerpt(
   const old = anchor.kind === DiffLineKinds.DEL;
   function matches(offset: number) {
     const row = source[index + offset];
-    if (!row || row.kind !== anchor.kind || !row.content.trim()) {
+    if (!row || row.kind !== anchor.kind) {
+      return false;
+    }
+    if (row.content.length > MAX_CONTEXT_LINE_CHARS || !row.content.trim()) {
       return false;
     }
     const number = old ? row.oldLine : row.newLine;

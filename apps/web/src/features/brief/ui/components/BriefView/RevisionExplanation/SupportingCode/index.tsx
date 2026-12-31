@@ -151,6 +151,7 @@ export function SupportingCode({
           return (
             <Fragment key={snippetKey}>
               <CodeSnippet
+                showFullPath
                 path={path}
                 startLine={startLine}
                 label={t("brief.outcome.snippetOf", { path })}
