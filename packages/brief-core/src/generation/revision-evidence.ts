@@ -64,12 +64,14 @@ function parseRevisionPatch({ patch }: FileDiff) {
 type RevisionPatch = ReturnType<typeof parseRevisionPatch>;
 
 function indexRevisionPatches(files: readonly FileDiff[]) {
-  const grouped = Map.groupBy(files, (file) => file.file);
+  const unique = new Map<string, FileDiff | undefined>();
+  for (const file of files) {
+    unique.set(file.file, unique.has(file.file) ? undefined : file);
+  }
   const parsed = new Map<string, RevisionPatch>();
   return (path: string) => {
-    const matches = grouped.get(path);
-    const file = matches?.[0];
-    if (!file || matches.length !== 1) {
+    const file = unique.get(path);
+    if (!file) {
       return undefined;
     }
     let entry = parsed.get(path);
