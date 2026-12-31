@@ -38,6 +38,12 @@ describe("unchanged direct consumers", () => {
     {
       fullDiff:
         CALLER +
+        '\ndiff --git a/index.html b/index.html\n@@ -10 +10 @@\n-  "/src/timer.js": "/src/timer.js"\n+  "/src/timer.js": "/src/other.js"',
+    },
+
+    {
+      fullDiff:
+        CALLER +
         '\ndiff --git a/index.html b/index.html\n@@ -0,0 +1 @@\n+<script type="importmap">{"imports":{"/src/timer.js":"/src/other.js"}}</script>',
     },
     {
@@ -120,6 +126,18 @@ describe("unchanged direct consumers", () => {
         unfilteredDiff: diff,
       }),
     ).toEqual([]);
+  });
+  it("counts only complete callers towards the evidence limit", () => {
+    const rejected =
+      CALLER.replace("1,2", "1,3") + "\n+export const unused = 0;";
+    const fullDiff = [
+      rejected.replaceAll("page.js", "a.js"),
+      rejected.replaceAll("page.js", "b.js"),
+      CALLER,
+    ].join("\n");
+    expect(findRevisionCallers({ ...INPUT, fullDiff })).toMatchObject([
+      { file: "src/page.js" },
+    ]);
   });
   it("bounds known candidates", () => {
     const fullDiff = ["one", "two", "three"]

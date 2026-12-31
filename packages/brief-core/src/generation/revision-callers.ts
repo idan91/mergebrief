@@ -11,7 +11,7 @@ const MAX_FULL_DIFF = 400_000;
 const EXCLUDED =
   /(?:token|secret|credential|password|private|api[_-]?key|fixture|mock|test|spec|vendor|generated)/i;
 const MODULE_REMAP =
-  /import[-_]?map|["'](?:imports|scopes|alias|paths)["']\s*:|\bresolve\s*:\s*\{/i;
+  /import[-_]?map|["'](?:imports|scopes|alias|paths)["']\s*:|\bresolve\s*:\s*\{|["'][^"'\r\n]*(?:\.js|\/)["']\s*:/i;
 const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (0|[1-9]\d*);$/;
 const DIRECT_IMPORT =
   /^import \{ ([A-Z][A-Z_0-9]*) \} from (["'])\.\/([\w-]+\.js)\2;$/;
@@ -162,10 +162,15 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
   const imports = ['"', "'"].map(
     (quote) => prefix + quote + "./" + moduleName + quote + ";\n",
   );
+  const counts = new Map<string, number>();
+  for (const { file } of files) {
+    counts.set(file, (counts.get(file) ?? 0) + 1);
+  }
   const candidates = files.filter(({ file, patch }) => {
     const sameDirectory =
       file.slice(0, file.lastIndexOf("/") + 1) === directory;
     const eligible =
+      counts.get(file) === 1 &&
       file !== changed.source &&
       sameDirectory &&
       !EXCLUDED.test(file) &&
@@ -173,14 +178,13 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
       imports.some((line) => patch.includes(line));
     return eligible;
   });
-  for (const file of candidates.slice(0, MAX_CALLERS)) {
+  for (const file of candidates) {
     const caller = readCaller(file, changed);
     if (
       !caller ||
       [caller.source, caller.name, caller.file, caller.binding].some(
         (text) => redactProseSecrets(text).hits.length > 0,
-      ) ||
-      files.filter((item) => item.file === file.file).length !== 1
+      )
     ) {
       continue;
     }
@@ -189,6 +193,9 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
     ).length;
     if (size <= MAX_CALLER_BYTES) {
       callers.push(caller);
+      if (callers.length === MAX_CALLERS) {
+        break;
+      }
     }
   }
   return callers;
