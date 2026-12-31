@@ -456,6 +456,33 @@ export type ThumbnailFailure =
         | typeof ThumbnailFailureKinds.UNREADABLE;
     };
 
+export type ThumbnailResult = Result<Uint8Array<ArrayBuffer>, ThumbnailFailure>;
+
+export interface ResizedImagesLimits {
+  readonly maxEntries: number;
+  readonly maxBytes: number;
+}
+
+/** Resized images and the resizes now running, both by repository, asset and form. Answered only to a viewer whose own read of the original succeeded. */
+export interface ResizedImages {
+  readonly cache: TtlCache<Uint8Array<ArrayBuffer>>;
+  readonly inFlight: Map<string, RunningResize>;
+}
+
+/** One request's download of an original, open while its request or a waiting one needs it. */
+export interface ViewerDownload {
+  readonly signal: AbortSignal;
+  /** Keeps the download for a request waiting on its resize; call the answer once to let go. */
+  hold(): () => void;
+}
+
+/** A resize other requests may wait on, and the download it is made from. */
+export interface RunningResize {
+  readonly download: ViewerDownload;
+  /** Undefined when the outcome says nothing about the image, so each waiting viewer makes their own. */
+  readonly result: Promise<ThumbnailResult | undefined>;
+}
+
 /** One running resize's place in the per-process count; releasing twice frees it once. */
 export interface ResizeTurn {
   release(): void;
@@ -482,6 +509,7 @@ export interface ResizeTurns {
 export interface SharedMediaStreams {
   readonly permits: StreamPermits;
   readonly resizeTurns: ResizeTurns;
+  readonly resizedImages: ResizedImages;
 }
 
 /** The shared streams with the request's own file limit. */

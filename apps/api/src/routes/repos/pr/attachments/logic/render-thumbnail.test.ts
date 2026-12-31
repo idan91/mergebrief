@@ -12,6 +12,7 @@ import {
   THUMBNAIL_SOURCE_MAX_BYTES,
 } from "../consts";
 import { createResizeTurns } from "./resize-turns";
+import { createResizedImages } from "./resized-images";
 import { sniffImageMediaType } from "./sniff-image";
 import { createStreamPermits } from "./stream-permits";
 import { renderThumbnail, type ThumbnailRender } from "./render-thumbnail";
@@ -35,6 +36,7 @@ function makeBudget(maxFileBytes = MEDIA_MAX_BYTES): MediaStreamBudget {
       MAX_WAITING_RESIZES,
       PREVIEW_TURN_LIMITS,
     ),
+    resizedImages: createResizedImages({ maxEntries: 1, maxBytes: 1 }),
   };
 }
 
