@@ -914,7 +914,7 @@ describe("a multi-call twin case", () => {
 
 const CHECKPOINT = {
   baselineSha: "c".repeat(40),
-  prevBaseSha: "d".repeat(40),
+  prevBaseSha: "base".padEnd(40, "0"),
   newBaseSha: "base".padEnd(40, "0"),
   headSha: NEW_HEAD,
   baselineIndex: null,
@@ -944,7 +944,7 @@ describe("submitted Checkpoint", () => {
       delta: { baselineSha: CHECKPOINT.baselineSha, baselineIndex: null },
     });
   });
-  it.each(["headSha", "newBaseSha"])(
+  it.each(["headSha", "newBaseSha", "prevBaseSha"])(
     "rejects a different target %s",
     async (field) => {
       const pair = makeSpanPairJson({

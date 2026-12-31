@@ -124,8 +124,10 @@ const PairFixtureSchema = z
     ({ checkpoint, revised }) =>
       checkpoint === undefined ||
       (checkpoint.headSha === revised.commitRange.head &&
-        checkpoint.newBaseSha === revised.commitRange.base),
-    { message: "checkpoint must end at the revised head and base" },
+        checkpoint.newBaseSha === revised.commitRange.base &&
+        (checkpoint.baselineIndex !== null ||
+          checkpoint.prevBaseSha === revised.commitRange.base)),
+    { message: "checkpoint refs must match the revised head and base" },
   );
 
 /** A pair.json as written to disk, before parsing. */
