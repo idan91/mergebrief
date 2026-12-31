@@ -13,14 +13,21 @@ import {
 } from "./types";
 import { deriveExplanation, lostAccess } from "./utils";
 
-function selectReading(view: ExplanationView) {
+interface ExplanationReading {
+  state: ExplanationState;
+  resultId: string | undefined;
+}
+
+function selectReading(view: ExplanationView): ExplanationReading {
   const state = deriveExplanation(view);
   const current = state === ExplanationStates.CURRENT && view.result?.current;
   return { state, resultId: current ? view.result?.id : undefined };
 }
 
 /** Follows the explanation the panel reads, without a request of its own. */
-export function useExplanationReading(scope: ExplanationScope | undefined) {
+export function useExplanationReading(
+  scope: ExplanationScope | undefined,
+): ExplanationReading {
   const { data, error } = useQuery({
     queryKey: buildExplanationKey(scope),
     queryFn: scope ? (context) => readExplanation(scope, context) : skipToken,

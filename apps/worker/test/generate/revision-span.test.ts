@@ -363,16 +363,13 @@ describe("generate task, the revision span on the PR's own diffs", () => {
         expect(call.user.includes(title)).toBe(allowed);
         expect(call.user).not.toContain("packetDigest");
       }
-      if (state === "ready") {
-        const events = readLines().filter(
-          (line) => line["stage"] === "dispatch",
-        );
-        expect(events).toHaveLength(2);
-        expect(events[0]?.["permittedResultId"]).toEqual(expect.any(String));
-        expect(events[1]?.["permittedResultId"]).toBe(
-          events[0]?.["permittedResultId"],
-        );
-      }
+      const events = readLines().filter((line) => line["stage"] === "dispatch");
+      const ids = events.map((event) => event["permittedResultId"]);
+      const [firstId] = ids;
+      const permitted = state === "ready" || state === "disabled later";
+      const resultId = expect.any(String);
+      const expected = permitted ? resultId : undefined;
+      expect(ids).toEqual([expected, state === "ready" ? firstId : undefined]);
     },
   );
 
