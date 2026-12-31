@@ -32,11 +32,16 @@
     }
 
     dd {
+      white-space: pre-wrap;
       margin: 0 0 var(--space-3);
     }
   }
 
   .values {
+    td {
+      white-space: pre-wrap;
+    }
+
     margin-block-start: var(--space-5);
     max-inline-size: 68ch;
     font-size: var(--font-size-2);

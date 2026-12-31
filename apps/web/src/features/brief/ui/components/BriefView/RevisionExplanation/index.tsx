@@ -70,7 +70,11 @@ export function RevisionExplanation({
     );
   }
   return (
-    <section className={styles["account"]} tabIndex={-1} data-revision-heading="">
+    <section
+      className={styles["account"]}
+      tabIndex={-1}
+      data-revision-heading=""
+    >
       {!hasRange ? <p className={styles["label"]}>{t(view.title)}</p> : null}
       {body}
     </section>

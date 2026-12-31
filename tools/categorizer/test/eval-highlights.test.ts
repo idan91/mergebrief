@@ -96,6 +96,9 @@ it.each([
   ["1.30 seconds", "30"],
   ["-30 seconds", "30"],
   ["non-refundable", "refundable"],
+  ["non‑refundable", "refundable"],
+  ["non‐refundable", "non"],
+  ["non\u00adrefundable", "refundable"],
 ])("rejects partial tokens in %s", (text, quote) => {
   const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
   expect(locateHighlight(view, { ...proposal, quote })).toBeUndefined();
