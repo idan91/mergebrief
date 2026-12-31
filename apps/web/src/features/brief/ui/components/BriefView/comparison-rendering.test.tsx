@@ -929,7 +929,7 @@ it("keeps the same raw table after interaction when prose arrives", async () => 
   ).toBe("true");
 });
 
-it("keeps effects and labels an unbriefed Checkpoint when its lead is empty", () => {
+it("keeps effects and the Checkpoint commit without a lead", () => {
   const partial = {
     ...delta,
     summary: "",
