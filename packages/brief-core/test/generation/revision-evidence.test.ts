@@ -103,6 +103,29 @@ describe("revision evidence", () => {
     expect(result.lead).toBe("Another change.");
     expect(result.effects?.[0]?.text).toBeUndefined();
   });
+  it.each([
+    ["const delay = -10;", NEW.quote],
+    [OLD.quote, "const delay = -30;"],
+    [
+      "const bounds = { min: 10, max: 20 };",
+      "const bounds = { min: 10, max: 30 };",
+    ],
+    ["const min = 10;", "const max = 30;"],
+    ["const delay = 10e2;", "const delay = 30e2;"],
+  ])("rejects a misleading value pair in %s", (before, after) => {
+    const patch = PATCH.replace(OLD.quote, before).replace(NEW.quote, after);
+    const support = [
+      { ...OLD, quote: before },
+      { ...NEW, quote: after },
+    ];
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support, rows: [ROW] }],
+    });
+    expect(result.effects).toHaveLength(1);
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
   it("drops reversed or substring values", () => {
     for (const before of ["30", "1"]) {
       const result = fitRevisionEffects({

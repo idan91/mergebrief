@@ -4,8 +4,8 @@ import {
   MAX_REVISION_EFFECTS,
   MAX_EFFECT_SUPPORT,
   type RevisionEffect,
-  type LineRange,
 } from "../types";
+import type { ChunkLayoutSource } from "../diff/chunk-layout/types";
 import type { FileDiff } from "../diff/file-diff";
 import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
 import { parsePatchRows } from "../diff/patch-rows";
@@ -21,19 +21,12 @@ export const ProposedEffectSchema = z.strictObject({
   rows: EffectFields.rows,
 });
 
-type Proposal = z.infer<typeof ProposedEffectSchema>;
-type Reference = z.infer<typeof ProposedSupportSchema>;
-interface EvidenceChunk {
-  id: string;
-  file: string;
-  addedRanges: readonly LineRange[];
-  removedRanges: readonly LineRange[];
-}
-
+type RevisionProposal = z.infer<typeof ProposedEffectSchema>;
+type RevisionReference = z.infer<typeof ProposedSupportSchema>;
 interface RevisionEvidence {
   files: readonly FileDiff[];
-  original: readonly EvidenceChunk[];
-  surviving: readonly EvidenceChunk[];
+  original: readonly ChunkLayoutSource[];
+  surviving: readonly ChunkLayoutSource[];
   lead: string;
   proposals: readonly unknown[];
 }
@@ -44,9 +37,9 @@ interface FittedRevision {
 }
 
 function findOwner(
-  chunks: readonly EvidenceChunk[],
-  ref: Reference,
-): EvidenceChunk | undefined {
+  chunks: readonly ChunkLayoutSource[],
+  ref: RevisionReference,
+): ChunkLayoutSource | undefined {
   const owners = chunks.filter((chunk) => chunk.id === ref.chunkId);
   const [owner] = owners;
   if (!owner || owners.length !== 1) {
@@ -60,7 +53,10 @@ function findOwner(
     : undefined;
 }
 
-function verifyReference(input: RevisionEvidence, ref: Reference): boolean {
+function verifyReference(
+  input: RevisionEvidence,
+  ref: RevisionReference,
+): boolean {
   const original = findOwner(input.original, ref);
   const fitted = findOwner(input.surviving, ref);
   if (!original || !fitted || original.file !== fitted.file) {
@@ -83,25 +79,45 @@ function verifyReference(input: RevisionEvidence, ref: Reference): boolean {
   return rows.length === 1 && rows[0]?.content.trim() === ref.quote;
 }
 
-function containsValue(source: string, value: string): boolean {
+function readValueContext(source: string, value: string): string | undefined {
   const start = source.indexOf(value);
-  if (start < 0 || start !== source.lastIndexOf(value)) {
-    return false;
+  const ambiguous = start < 0 || start !== source.lastIndexOf(value);
+  if (ambiguous) {
+    return undefined;
   }
-  const adjacent =
-    (source[start - 1] ?? "") + (source[start + value.length] ?? "");
-  return !/[\p{L}\p{N}_.]/u.test(adjacent);
+  const prefix = source.slice(0, start);
+  const suffix = source.slice(start + value.length);
+  const adjacent = (prefix.at(-1) ?? "") + (suffix[0] ?? "");
+  const partial = /[\p{L}\p{N}_.+-]/u.test(adjacent) || /[+-]\s*$/.test(prefix);
+  if (partial) {
+    return undefined;
+  }
+  return JSON.stringify([prefix, suffix]);
 }
 
-function supportedRows(proposal: Proposal): RevisionEffect["rows"] {
+function fitComparisonRows(proposal: RevisionProposal): RevisionEffect["rows"] {
   return proposal.rows?.filter((row) => {
-    const before = proposal.support.some(
-      (ref) => ref.side === "old" && containsValue(ref.quote, row.before),
+    if (row.before === row.after) {
+      return false;
+    }
+    const old = proposal.support.filter(
+      (ref) =>
+        ref.side === "old" &&
+        readValueContext(ref.quote, row.before) !== undefined,
     );
-    const after = proposal.support.some(
-      (ref) => ref.side === "new" && containsValue(ref.quote, row.after),
+    const current = proposal.support.filter(
+      (ref) =>
+        ref.side === "new" &&
+        readValueContext(ref.quote, row.after) !== undefined,
     );
-    return before && after && row.before !== row.after;
+    const [before] = old;
+    const [after] = current;
+    const unique = old.length === 1 && current.length === 1;
+    if (!unique || !before || !after || before.chunkId !== after.chunkId) {
+      return false;
+    }
+    const context = readValueContext(before.quote, row.before);
+    return context === readValueContext(after.quote, row.after);
   });
 }
 
@@ -128,7 +144,7 @@ function fitEffect(
       line,
     })),
   };
-  const rows = supportedRows(proposal);
+  const rows = fitComparisonRows(proposal);
   if (rows?.length) {
     effect.rows = rows;
   }
