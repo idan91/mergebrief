@@ -12,14 +12,18 @@ import {
 } from "github";
 import {
   createLiveReadStore,
+  type InboxRow,
+  type InstallationId,
   type LiveReadBaseline,
   type LiveReadFacts,
   type LiveReadStore,
   type PullRequestRow,
   type PullRequestRowId,
   type RepoId,
+  type ScopeContext,
 } from "persistence";
 import {
+  LIVE_READ_DUE_CHECK_WIDTH,
   LIVE_READ_MAX_CHUNKS,
   LIVE_READ_STALE_MS,
   LIVE_READ_WAIT_MS,
@@ -32,12 +36,14 @@ import {
   type ReadPlan,
   type ReadTarget,
 } from "./logic/due";
+import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import { runInBatches } from "../batches";
 import { parseOwnerAndName } from "../repos/utils";
 import { deriveLifecycle } from "./logic/lifecycle";
 import type {
   InboxReadSources,
+  InboxListedRowsReader,
   LiveReadDeps,
   LiveReadOutcome,
   PullRequestRead,
@@ -61,11 +67,15 @@ const NOTHING_READ: LiveReadOutcome = {
  */
 const cooldownUntil = new Map<string, number>();
 
-function readerKey(deps: LiveReadDeps): string {
+function readerKey(deps: Pick<LiveReadDeps, "readerId">): string {
   return String(deps.readerId);
 }
 
-function isCoolingDown(deps: LiveReadDeps, now: Date): boolean {
+/** Whether GitHub refused the reader's last read so recently that none is asked for now. */
+export function isCoolingDown(
+  deps: Pick<LiveReadDeps, "readerId">,
+  now: Date,
+): boolean {
   const until = cooldownUntil.get(readerKey(deps));
   return until !== undefined && until > now.getTime();
 }
@@ -88,8 +98,20 @@ interface DueRow {
   readonly store: LiveReadStore;
 }
 
+/** One scope an Inbox load reads, and the repositories it may read there. */
+interface DueScope {
+  readonly ctx: ScopeContext;
+  readonly repoIds?: readonly RepoId[];
+}
+
 function isUrlRow(row: PullRequestRow): boolean {
   return row.installationId === null;
+}
+
+/** Whether an Inbox load reads the row: `LiveReadStore.listDue`'s rule for a row already in hand. */
+function isInboxRowDue(row: PullRequestRow, now: Date): boolean {
+  const readable = isUrlRow(row) || row.state === PrStates.OPEN;
+  return readable && isDue(row, now, LIVE_READ_STALE_MS);
 }
 
 function getRowStore(stores: RowStores, row: PullRequestRow): LiveReadStore {
@@ -128,6 +150,28 @@ function compareDue(left: DueRow, right: DueRow): number {
   return 1;
 }
 
+/** The due ones of `rows`, each with its scope's store; a row outside every scope is left out. */
+function pairDueRows(
+  rows: readonly PullRequestRow[],
+  now: Date,
+  findStore: (row: PullRequestRow) => LiveReadStore | undefined,
+): DueRow[] {
+  return rows.flatMap((row) => {
+    const store = findStore(row);
+    const due = isInboxRowDue(row, now);
+    return store !== undefined && due ? [{ row, store }] : [];
+  });
+}
+
+function placeListedFirst(
+  listed: readonly DueRow[],
+  due: readonly DueRow[],
+): DueRow[] {
+  const listedIds = new Set(listed.map(({ row }) => row.id));
+  const others = due.filter(({ row }) => !listedIds.has(row.id));
+  return [...listed, ...others];
+}
+
 async function listStoreDue(
   store: LiveReadStore,
   now: Date,
@@ -143,15 +187,52 @@ async function listStoreDue(
   return rows.map((row) => ({ row, store }));
 }
 
+/** Whether `readInboxRowsLive` would ask GitHub for anything now; asks GitHub nothing itself. */
+export async function hasInboxRowsDue(
+  deps: Pick<LiveReadDeps, "handle" | "readerId" | "now">,
+  sources: InboxReadSources,
+): Promise<boolean> {
+  const now = deps.now?.() ?? new Date();
+  if (isCoolingDown(deps, now)) {
+    return false;
+  }
+  const { ownerUserId, reposByInstallation } = sources;
+  const scopes: DueScope[] = [
+    { ctx: { ownerUserId } },
+    ...[...reposByInstallation].map(([installationId, repoIds]) => ({
+      ctx: { installationId },
+      repoIds,
+    })),
+  ];
+  const found = await runInBatches(
+    scopes,
+    LIVE_READ_DUE_CHECK_WIDTH,
+    async ({ ctx, repoIds }) => {
+      const store = createLiveReadStore(deps.handle, ctx);
+      const due = await listStoreDue(store, now, 1, repoIds);
+      return due.length > 0;
+    },
+    (due) => due,
+  );
+  return found.some((due) => due);
+}
+
+/** Whether a listed row was due at `now`, so a read that did not reach it left it unchecked. */
+export function listsDueRow(rows: readonly InboxRow[], now: Date): boolean {
+  return rows.some(({ pullRequest }) => isInboxRowDue(pullRequest, now));
+}
+
 /**
  * Read the due rows of one Inbox load, up to the chunk cap across every
  * source: the reader's own url rows first, then each installation's rows in
- * the repositories the reader's token can see, stalest first. One cap for
- * the load, since every chunk spends the reader's own GraphQL turns.
+ * the repositories the reader's token can see, stalest first. When more are
+ * due than the cap, the listed ones lead. One cap for the load, since every
+ * chunk spends the reader's own GraphQL turns.
  */
 export async function readInboxRowsLive(
   deps: LiveReadDeps,
   sources: InboxReadSources,
+  readListedRows: InboxListedRowsReader,
 ): Promise<LiveReadOutcome> {
   const now = deps.now?.() ?? new Date();
   if (isCoolingDown(deps, now)) {
@@ -161,17 +242,28 @@ export async function readInboxRowsLive(
   const { ownerUserId } = sources;
   const ownerStore = createLiveReadStore(deps.handle, { ownerUserId });
   const listings = [listStoreDue(ownerStore, now, cap + 1)];
+  const installationStores = new Map<InstallationId, LiveReadStore>();
   for (const [installationId, repoIds] of sources.reposByInstallation) {
     const store = createLiveReadStore(deps.handle, { installationId });
+    installationStores.set(installationId, store);
     listings.push(listStoreDue(store, now, cap + 1, repoIds));
   }
   const listed = await Promise.all(listings);
 
   const due = listed.flat().toSorted(compareDue);
-  const chosen = due.slice(0, cap);
+  const deferred = due.length > cap;
+  let chosen = due;
+  if (deferred) {
+    const listedRows = await readListedRows();
+    const listedDue = pairDueRows(listedRows, now, (row) =>
+      row.installationId === null
+        ? ownerStore
+        : installationStores.get(row.installationId),
+    );
+    chosen = placeListedFirst(listedDue, due).slice(0, cap);
+  }
   const stores = new Map(chosen.map((entry) => [entry.row.id, entry.store]));
   const plan = planReadTargets(chosen.map((entry) => entry.row));
-  const deferred = due.length > cap;
   const key = `inbox:${ownerUserId}`;
   const result = await readWithinCeiling(
     deps,

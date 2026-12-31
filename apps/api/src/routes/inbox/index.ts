@@ -42,6 +42,7 @@ function parseInboxQuery(c: Context<AuthzEnv>): InboxQuery {
     [InboxQueryKeys.ARCHIVED]: c.req.query(InboxQueryKeys.ARCHIVED),
     [InboxQueryKeys.GENERATION]: c.req.query(InboxQueryKeys.GENERATION),
     [InboxQueryKeys.SEARCH_TEXT]: c.req.query(InboxQueryKeys.SEARCH_TEXT),
+    [InboxQueryKeys.LIVE_READ]: c.req.query(InboxQueryKeys.LIVE_READ),
   });
   if (!query.success) {
     throw new BadRequest();

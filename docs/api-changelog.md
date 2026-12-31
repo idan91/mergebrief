@@ -18,6 +18,9 @@ deprecation note here, removal only at a major.
 ## dev (2026-12-29)
 
 - **Added** `GET /api/repos/:repoId/pulls/:prNumber/planned-groups?head=`, to whoever may read the pull request's brief. While a pull request's first brief is written in more than one model call, it answers `{ groups }`, each `{ id, title, summary }` in reading order, from the moment the PR meta's `parts` appears. A retry may plan other groups. In every other state, a `head` that is not the newest included, it answers `{}`.
+- **Added** the `liveRead` query key on `GET /api/inbox`: `wait` or `background`, `wait` when absent, any other value `400 invalid-request`. With `background` the server still checks the reader's access on GitHub, then answers the stored rows and reads their current facts from GitHub in the background.
+- **Added** the optional `liveReadDue: true` on the `GET /api/inbox` response. Only a `background` read carries it: at least one row the reader may see, on this page or another, or a listed row's open pull request list, is due a live read. Read again without `background` for the current facts.
+- **Added** the optional `liveReadMissed: true` on the `GET /api/inbox` response: the live read left at least one listed row unread, so the rows may be behind GitHub. GitHub refused the read, did not answer in time, or more rows were due than one read takes; the listed rows are read first, so the last case is rare. Before, such a response carried no mark.
 
 ## dev (2026-12-28)
 

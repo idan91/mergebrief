@@ -7,6 +7,7 @@ import { Checkbox } from "@web/components/Checkbox";
 import { Icon } from "@web/components/Icon";
 import { IconNames } from "@web/components/Icon/types";
 import { LinkButton } from "@web/components/LinkButton";
+import { LiveReadStates, type LiveReadState } from "../../../types";
 import styles from "./SelectionHeader.module.scss";
 
 export interface SelectionHeaderProps {
@@ -23,6 +24,8 @@ export interface SelectionHeaderProps {
   someSelected: boolean;
   /** The reviewer chose every matching row, beyond this page. */
   allMatching: boolean;
+  /** Anything but done stands where the total would: a list not checked with GitHub has none to state. */
+  liveRead?: LiveReadState;
   /** The view: Archive in the Inbox, Unarchive in the archived view. */
   archived: InboxArchivedFilter;
   /** A bulk action is running: every action holds. */
@@ -55,6 +58,7 @@ export function SelectionHeader({
   allSelected,
   someSelected,
   allMatching,
+  liveRead = LiveReadStates.DONE,
   archived,
   busy,
   selecting,
@@ -122,9 +126,14 @@ export function SelectionHeader({
       </>
     );
   } else if (!selecting) {
-    const totalText = beyondPage
+    let totalText: string = beyondPage
       ? t("home.inbox.select.showing", { page: pageCount, count: total })
       : t("home.inbox.select.total", { count: total });
+    if (liveRead === LiveReadStates.CHECKING) {
+      totalText = t("home.inbox.liveRead.checking");
+    } else if (liveRead === LiveReadStates.MISSED) {
+      totalText = t("home.inbox.liveRead.missed");
+    }
     middle = <span className={styles["total"]}>{totalText}</span>;
   } else if (!hasSelection) {
     middle = <span>{t("home.inbox.select.none")}</span>;
