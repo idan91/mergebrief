@@ -4,7 +4,8 @@
 // refusal is the failed list, both answers rather than throws; a refusal over
 // a ready page throws, so the reader keeps the list they are working in. A
 // ready list polls while the tab is visible, and so does one whose first live
-// read failed; any other answer stops the poll until a window focus.
+// read failed; any other answer stops the poll until a window focus, which
+// reads a failure again at once unless the page is still asking about it.
 import {
   queryOptions,
   type Query,
@@ -25,8 +26,11 @@ import {
   ApiErrorCodes,
   apiFetch,
   apiJsonFromResponse,
+  QUICK_READ,
+  readGaveUpEarly,
   readWireCode,
   SIGNED_OUT_READ,
+  type ApiFetchInit,
 } from "../../data/apiFetch";
 import { readFailureKind, request } from "../../data/request";
 import type { WriteKindTable } from "../../data/request/types";
@@ -76,6 +80,12 @@ function resolveInboxStaleMs(state: InboxState | undefined): number {
   return INBOX_STALE_MS;
 }
 
+/** Home is still asking about an early failure, so its own mount does not ask beside it. */
+export function resolveHomeInboxStaleMs(state: InboxState | undefined): number {
+  const isStillAsking = state?.kind === InboxStates.FAILED && state.gaveUpEarly;
+  return isStillAsking ? INBOX_STALE_MS : resolveInboxStaleMs(state);
+}
+
 function buildInboxPath(search: string, liveRead: InboxLiveRead): string {
   if (liveRead === InboxLiveReads.WAIT) {
     return `${INBOX_PATH}${search}`;
@@ -87,11 +97,13 @@ function buildInboxPath(search: string, liveRead: InboxLiveRead): string {
 /**
  * `firstLiveRead` is what a read asks for while no page is on screen; one
  * over a ready page always waits for the live read, so it never puts a
- * staler page in its place.
+ * staler page in its place. `QUICK_READ` is an `init` for a caller that asks
+ * again itself, `useAskAgain`.
  */
 export function buildInboxQueryOptions(
   params: InboxQueryParams,
   firstLiveRead: InboxLiveRead = InboxLiveReads.WAIT,
+  init: ApiFetchInit = {},
 ) {
   const search = buildInboxSearch(params);
   return queryOptions({
@@ -107,7 +119,11 @@ export function buildInboxQueryOptions(
       const pageShown = shown?.kind === InboxStates.READY;
       const liveRead = pageShown ? InboxLiveReads.WAIT : firstLiveRead;
       const path = buildInboxPath(search, liveRead);
-      const response = await apiFetch(path, { ...SIGNED_OUT_READ, signal });
+      const response = await apiFetch(path, {
+        ...init,
+        ...SIGNED_OUT_READ,
+        signal,
+      });
       if (response.status === 401) {
         return { kind: InboxStates.SIGNED_OUT };
       }
@@ -119,7 +135,8 @@ export function buildInboxQueryOptions(
         if (pageShown) {
           throw new ApiError(code, response.status, path);
         }
-        return { kind: InboxStates.FAILED, code };
+        const gaveUpEarly = readGaveUpEarly(response, code);
+        return { kind: InboxStates.FAILED, code, gaveUpEarly };
       }
 
       const parsed = parseInboxResponse(
@@ -163,6 +180,41 @@ export function readCachedInboxKind(
 ): InboxState["kind"] | undefined {
   return queryClient.getQueryData(buildInboxQueryOptions(params).queryKey)
     ?.kind;
+}
+
+function isInboxListShown(queryClient: QueryClient): boolean {
+  const shown = queryClient.getQueriesData<InboxState>({
+    queryKey: [INBOX_QUERY_ROOT],
+    type: "active",
+  });
+  return shown.some(([, state]) => state?.kind === InboxStates.READY);
+}
+
+/**
+ * The page a navigation to Home needs. Only a list on screen has something to
+ * lose, so its next page waits an outage out and never opens on a cached failure.
+ */
+export function loadInbox(
+  queryClient: QueryClient,
+  params: InboxQueryParams,
+  firstLiveRead: InboxLiveRead = InboxLiveReads.WAIT,
+): Promise<InboxState> {
+  if (!isInboxListShown(queryClient)) {
+    return queryClient.ensureQueryData({
+      ...buildInboxQueryOptions(params, firstLiveRead, QUICK_READ),
+      retry: false,
+    });
+  }
+
+  const options = {
+    ...buildInboxQueryOptions(params, firstLiveRead),
+    retry: false,
+  };
+  const failedBefore =
+    readCachedInboxKind(queryClient, params) === InboxStates.FAILED;
+  return failedBefore
+    ? queryClient.fetchQuery(options)
+    : queryClient.ensureQueryData(options);
 }
 
 type ArchiveFailureKind = Exclude<

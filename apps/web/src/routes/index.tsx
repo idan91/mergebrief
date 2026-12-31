@@ -1,6 +1,6 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { GhostMark } from "@web/components/GhostMark";
@@ -41,11 +41,14 @@ import {
   useDueLiveRead,
   useInboxSearchState,
   useHomeShortcuts,
+  useRecoveryAnnouncement,
 } from "@web/features/inbox";
 import {
   buildInboxQueryOptions,
   cancelInboxReadWhenSuperseded,
+  loadInbox,
   readCachedInboxKind,
+  resolveHomeInboxStaleMs,
 } from "../features/inbox/queries";
 import {
   countChangedFilters,
@@ -67,6 +70,7 @@ import {
 import type { ApiErrorCode } from "../data/apiFetch";
 import { listRouteFiles } from "../data/route-files";
 import { appI18n } from "../i18n/I18nProvider";
+import { useAskAgain } from "@web/hooks/useAskAgain";
 import { useIdleFileDownloads } from "@web/hooks/useIdleFileDownloads";
 import { useReloadOnChange } from "@web/hooks/useReloadOnChange";
 import { isDemoBuild } from "@web/utils/demo-build";
@@ -88,10 +92,11 @@ export const Route = createFileRoute("/")({
   loader: async ({ context, deps, abortController }) => {
     const firstLiveRead = readFirstLiveRead();
     // The server render fails fast; the client's own refetch keeps the retries.
-    const inboxPrefetch = context.queryClient.ensureQueryData({
-      ...buildInboxQueryOptions(deps.inbox, firstLiveRead),
-      retry: false,
-    });
+    const inboxPrefetch = loadInbox(
+      context.queryClient,
+      deps.inbox,
+      firstLiveRead,
+    );
     cancelInboxReadWhenSuperseded(
       context.queryClient,
       deps.inbox,
@@ -180,9 +185,12 @@ function Home() {
   const search = Route.useSearch();
   const { briefFiles, serverRunId } = Route.useLoaderData();
   useIdleFileDownloads(briefFiles);
-  const inbox = useSuspenseQuery(
-    buildInboxQueryOptions(readInboxParams(search), InboxLiveReads.BACKGROUND),
-  );
+  const queryClient = useQueryClient();
+  const params = readInboxParams(search);
+  const inbox = useSuspenseQuery({
+    ...buildInboxQueryOptions(params, InboxLiveReads.BACKGROUND),
+    staleTime: (query) => resolveHomeInboxStaleMs(query.state.data),
+  });
   useDueLiveRead(inbox);
   useEffect(() => {
     if (serverRunId !== undefined) {
@@ -190,12 +198,30 @@ function Home() {
     }
   }, [serverRunId]);
   const state = inbox.data;
+  const recoveryAnnouncement = useRecoveryAnnouncement(state.kind);
+  const failed = state.kind === InboxStates.FAILED;
+  const gaveUpEarly = failed && state.gaveUpEarly;
+  useAskAgain(gaveUpEarly, async (init) => {
+    const options = buildInboxQueryOptions(
+      params,
+      InboxLiveReads.BACKGROUND,
+      init,
+    );
+    const answer = await queryClient
+      .fetchQuery({ ...options, staleTime: 0 })
+      .catch(() => undefined);
+    return answer === undefined || answer.kind === InboxStates.FAILED;
+  });
   const listShown = state.kind === InboxStates.READY;
   const signedOut = state.kind === InboxStates.SIGNED_OUT;
   const shortcuts = useHomeShortcuts(listShown);
   useReloadOnChange(signedOut);
   // The hosted demo has no generator behind it, so the box would only refuse.
   const canGenerate = !isDemoBuild();
+  const [urlBoxUsed, setUrlBoxUsed] = useState(false);
+  // A box the reader has used stays mounted when the list arrives, with its
+  // text, focus and submit; the list then offers no second one.
+  const urlBoxShown = canGenerate && (failed || urlBoxUsed);
 
   async function retryRead(): Promise<boolean> {
     const result = await inbox.refetch();
@@ -212,19 +238,18 @@ function Home() {
     );
   }
 
-  let content: ReactNode;
-  if (state.kind === InboxStates.FAILED) {
-    content = (
-      <div className={styles["lead"]}>
-        <FailedInbox code={state.code} onRetry={retryRead} />
-        {canGenerate ? (
-          <div className={styles["afterFailure"]}>
-            <UrlBox />
-          </div>
-        ) : null}
-      </div>
-    );
-  } else {
+  const urlBox = urlBoxShown ? (
+    <div
+      className={styles["urlBox"]}
+      onChange={() => setUrlBoxUsed(true)}
+      onFocus={() => setUrlBoxUsed(true)}
+    >
+      <UrlBox />
+    </div>
+  ) : null;
+
+  let signedInHome: ReactNode = null;
+  if (!failed) {
     const { page } = state;
     // The failure line pushes the rows down, so the first failure over rows
     // that were just shown leaves it to the list's own mark.
@@ -236,9 +261,9 @@ function Home() {
     // Offline, the read waits for the connection instead of failing.
     const readStopped = inbox.isError || inbox.isPaused;
     const liveRead = readLiveReadState(page, readStopped);
-    content = (
+    signedInHome = (
       <SignedInHome
-        canGenerate={canGenerate}
+        canGenerate={canGenerate && !urlBoxShown}
         failedRead={failedRead}
         liveRead={liveRead}
         page={page}
@@ -253,7 +278,23 @@ function Home() {
   // state change and focus handed to it after a retry lands on a node that stays.
   return (
     <HomeShell shortcuts={listShown ? shortcuts : undefined}>
-      {content}
+      {failed || urlBoxShown ? (
+        <div className={styles["lead"]}>
+          {failed ? (
+            <FailedInbox code={state.code} onRetry={retryRead} />
+          ) : null}
+          {urlBox}
+        </div>
+      ) : null}
+      {signedInHome}
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="sr-only"
+        role="status"
+      >
+        {recoveryAnnouncement}
+      </p>
     </HomeShell>
   );
 }
@@ -309,7 +350,7 @@ export interface SignedInHomeProps {
   /** Epoch ms the page was read. */
   readAt: number;
   search: InboxSearch;
-  /** False in the hosted demo, which cannot generate. */
+  /** False in the hosted demo, which cannot generate, and while Home shows its own paste box. */
   canGenerate: boolean;
   /** Why the last read of the page on screen failed; absent while it is current. */
   failedRead: ApiErrorCode | undefined;

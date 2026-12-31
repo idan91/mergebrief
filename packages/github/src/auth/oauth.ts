@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
 import { Octokit as CoreOctokit } from "@octokit/core";
 import { OAuthApp, type Options } from "@octokit/oauth-app";
+import { failReadsFast, type QuickReads } from "./quick-reads";
 import { retryOptions } from "./retry";
 import { throttleQueriesApart } from "./throttle";
 import { createTimedFetch } from "./utils";
@@ -535,6 +536,8 @@ export interface UserOctokitOptions {
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
   readonly maxRetryAfterSeconds?: number;
+  /** Reads give up early, `failReadsFast`; only for a caller that asks again itself. */
+  readonly quickReads?: QuickReads | undefined;
   readonly fetch?: typeof fetch;
 }
 
@@ -554,19 +557,21 @@ export function createUserOctokit(
     octokitOptions.request = { fetch: options.fetch };
   }
   const octokit = new Octokit(octokitOptions);
-  if (options.throttle === false) {
-    return octokit;
+  if (options.throttle !== false) {
+    // The id keys every limiter, not only the write queue: without it every
+    // viewer shares one queue, with it the cap of ten concurrent calls is per
+    // token too, which is the ceiling GitHub itself meters per user.
+    const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
+    throttleQueriesApart(octokit, {
+      id: deriveThrottleKey(accessToken),
+      onRateLimit: onLimit,
+      onSecondaryRateLimit: onLimit,
+    });
   }
-
-  // The id keys every limiter, not only the write queue: without it every
-  // viewer shares one queue, with it the cap of ten concurrent calls is per
-  // token too, which is the ceiling GitHub itself meters per user.
-  const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
-  throttleQueriesApart(octokit, {
-    id: deriveThrottleKey(accessToken),
-    onRateLimit: onLimit,
-    onSecondaryRateLimit: onLimit,
-  });
+  // Last, so it wraps the throttle: its early retries take a turn too.
+  if (options.quickReads !== undefined) {
+    failReadsFast(octokit, options.quickReads);
+  }
   return octokit;
 }
 

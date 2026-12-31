@@ -24,7 +24,7 @@ import {
   type ReviewerId,
   type ScopeContext,
 } from "persistence";
-import { InboxQueryBounds } from "contract";
+import { InboxQueryBounds, QUICK_ANSWER_HEADER } from "contract";
 import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -1013,6 +1013,23 @@ describe("GET /api/inbox", () => {
 
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ code: "github-unavailable" });
+  });
+
+  it("says when it gave up on GitHub early, for a page that asks again", async () => {
+    fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+    const bind = vi.spyOn(fake, "bindReviewerGitHub");
+    const { cookie } = await seedSignIn(harness.handle, kp);
+
+    const res = await app.request("/api/inbox", {
+      headers: {
+        [QUICK_ANSWER_HEADER]: "1",
+        Cookie: `__Host-mergebrief_session=${cookie}`,
+      },
+    });
+
+    expect(res.status).toBe(502);
+    expect(res.headers.has(QUICK_ANSWER_HEADER)).toBe(true);
+    expect(bind.mock.lastCall?.[1].quickReads).toBeDefined();
   });
 
   it("a denied repositories walk leaves that installation out, not the list", async () => {
