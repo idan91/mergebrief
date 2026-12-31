@@ -2,7 +2,9 @@
 
 @layer components {
   .snippet {
+    min-inline-size: 0;
     overflow: hidden;
+    overflow-wrap: anywhere;
     margin-block-start: var(--space-3-5);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
@@ -23,11 +25,17 @@
     line-height: var(--line-height-compact);
   }
 
+  .head > span:first-child {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
   .note {
     font-family: var(--font-sans);
   }
 
   .code {
+    margin: 0;
     padding: var(--space-3-5) var(--space-4);
     background: var(--color-positive-tint-faint);
     color: var(--color-diff-add-text);
@@ -39,6 +47,11 @@
   .snippet[data-side="old"] .code {
     background: var(--color-negative-tint-faint);
     color: var(--color-diff-del-text);
+  }
+
+  .snippet[data-side="related"] .code {
+    background: var(--color-well);
+    color: var(--color-text-soft);
   }
 
   .line {

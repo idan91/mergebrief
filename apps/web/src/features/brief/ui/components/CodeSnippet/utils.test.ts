@@ -18,23 +18,6 @@ const passage: ExplanationPassage = {
   lines: ["  open();", "    close();"],
 };
 
-describe("trimSharedIndent", () => {
-  it("drops only the indentation every line shares", () => {
-    expect(
-      trimSharedIndent(["    if (a) {", "", "      b();", "    }"]),
-    ).toEqual(["if (a) {", "", "  b();", "}"]);
-  });
-
-  it("keeps lines that mix tabs and spaces apart", () => {
-    expect(trimSharedIndent(["\t\ta", "\t  b"])).toEqual(["\ta", "  b"]);
-    expect(trimSharedIndent(["\ta", "  b"])).toEqual(["\ta", "  b"]);
-  });
-
-  it("leaves an empty passage empty", () => {
-    expect(trimSharedIndent(["   ", ""])).toEqual(["   ", ""]);
-  });
-});
-
 describe("buildPassageRows", () => {
   it("numbers the rows on the passage's own side", () => {
     expect(buildPassageRows(passage)).toEqual([
@@ -54,5 +37,22 @@ describe("formatRange", () => {
   it("names one line once", () => {
     expect(formatRange(37, 38)).toBe("37–38");
     expect(formatRange(37, 37)).toBe("37");
+  });
+});
+
+describe("trimSharedIndent", () => {
+  it("drops only the indentation every line shares", () => {
+    expect(
+      trimSharedIndent(["    if (a) {", "", "      b();", "    }"]),
+    ).toEqual(["if (a) {", "", "  b();", "}"]);
+  });
+
+  it("keeps lines that mix tabs and spaces apart", () => {
+    expect(trimSharedIndent(["\t\ta", "\t  b"])).toEqual(["\ta", "  b"]);
+    expect(trimSharedIndent(["\ta", "  b"])).toEqual(["\ta", "  b"]);
+  });
+
+  it("leaves an empty passage empty", () => {
+    expect(trimSharedIndent(["   ", ""])).toEqual(["   ", ""]);
   });
 });

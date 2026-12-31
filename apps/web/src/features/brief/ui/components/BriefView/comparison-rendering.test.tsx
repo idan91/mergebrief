@@ -1163,6 +1163,103 @@ it("opens the rendered remainder when no authored chunk owns the line", () => {
     expect.any(String),
   );
 });
+it("reads supporting code in file order and fills only available gaps", () => {
+  const chunk: BriefChunk = {
+    ...chunkA,
+    addedRanges: [
+      { start: 53, end: 53 },
+      { start: 78, end: 82 },
+    ],
+    diff: [
+      { kind: "add", content: "return reason;", newLine: 53 },
+      { kind: "hunk", content: "@@ -45,0 +78,5 @@" },
+      { kind: "add", content: "const candidates = needs;", newLine: 78 },
+      {
+        kind: "add",
+        content: "const excluded = candidates.find(",
+        newLine: 79,
+      },
+      { kind: "add", content: "  isExcluded,", newLine: 80 },
+      { kind: "add", content: ");", newLine: 81 },
+      { kind: "add", content: "return excluded;", newLine: 82 },
+    ],
+  };
+  const support = [78, 80, 82, 53].map((line) => ({
+    chunkId: chunk.id,
+    side: "new" as const,
+    line,
+  }));
+  render(
+    withClient(
+      <RevisionExplanation
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: { ...delta, chunks: [chunk], effects: [{ support }] },
+        })}
+        review={{ chunks: [chunk], open: vi.fn() }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  const snippets = screen.getAllByRole("group", {
+    name: /Snippet from src\/a.ts/,
+  });
+  expect(snippets).toHaveLength(2);
+  expect(snippets[0]?.textContent).toContain("return reason;");
+  expect(snippets[1]?.textContent).toContain("a.ts · 78–82");
+  expect(snippets[1]?.textContent).toContain(
+    "const excluded = candidates.find(",
+  );
+  expect(snippets[1]?.textContent).toContain("  isExcluded,");
+  expect(snippets[1]?.textContent).toContain(");");
+  expect(
+    screen.getAllByRole("button", { name: /Show in Full brief/ }),
+  ).toHaveLength(4);
+});
+
+it("groups lines in one snippet and keeps each Full brief jump distinct", () => {
+  const jump = vi.fn();
+  const chunk: BriefChunk = {
+    ...chunkA,
+    addedRanges: [{ start: 11, end: 12 }],
+    diff: [
+      { kind: "add", content: "validate(a);", newLine: 11 },
+      { kind: "add", content: "save(a);", newLine: 12 },
+    ],
+  };
+  const support = [11, 12].map((line) => ({
+    chunkId: chunk.id,
+    side: "new" as const,
+    line,
+  }));
+  render(
+    withClient(
+      <RevisionExplanation
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: { ...delta, chunks: [chunk], effects: [{ support }] },
+        })}
+        review={{ chunks: [chunk], open: jump }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  const snippet = screen.getByRole("group", {
+    name: /Snippet from src\/a\.ts/,
+  });
+  expect(snippet.textContent).toContain("validate(a);");
+  expect(snippet.textContent).toContain("save(a);");
+  const jumps = screen.getAllByRole("button", { name: /Show in Full brief/ });
+  expect(jumps).toHaveLength(2);
+  fireEvent.click(jumps[1]!);
+  expect(jump).toHaveBeenCalledWith(
+    { chunkId: chunk.id, side: "new", startLine: 12, endLine: 12 },
+    expect.any(String),
+  );
+});
+
 it("opens matching Full brief code from local Delta evidence", () => {
   const jump = vi.fn();
   render(
@@ -1179,7 +1276,10 @@ it("opens matching Full brief code from local Delta evidence", () => {
     ),
   );
   fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
-  const open = screen.getByRole("button", { name: "Show in Full brief" });
+  const open = screen.getByRole("button", {
+    name: "Show in Full brief",
+    description: /src\/a\.ts:11/,
+  });
   fireEvent.click(open);
   expect(document.activeElement).toBe(open);
   expect(jump).toHaveBeenCalledWith(
@@ -1290,7 +1390,7 @@ it("reads removed evidence from the selected span only when opened", async () =>
     detail: { complete: true },
   });
   mark.mockRestore();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Back to change" }), {
+  fireEvent.keyDown(control, {
     key: "Escape",
   });
   expect(document.activeElement).toBe(control);
@@ -1586,9 +1686,10 @@ it("waits for the full diff before recording related evidence", async () => {
     detail: { complete: true },
   });
   mark.mockRestore();
-  const focus = vi.spyOn(opener, "focus");
-  fireEvent.click(screen.getByRole("button", { name: "Back to change" }));
-  expect(focus).toHaveBeenCalledWith();
+  expect(screen.queryByRole("button", { name: "Back to change" })).toBeNull();
+  opener.focus();
+  fireEvent.click(opener);
+  expect(opener.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(opener);
 });
 

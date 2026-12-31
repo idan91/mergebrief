@@ -9,7 +9,12 @@ import {
   CompareParams,
   type CompareParam,
 } from "../../../../../model/comparison/types";
+import OneStep from "./range-one.svg?react";
+import TwoSteps from "./range-two.svg?react";
+import ThreeSteps from "./range-three.svg?react";
 import styles from "./RevisionRange.module.scss";
+
+const REVISION_STEPS = [OneStep, TwoSteps, ThreeSteps];
 
 export interface RevisionRangeProps {
   compare: Exclude<CompareParam, typeof CompareParams.OFF>;
@@ -23,6 +28,9 @@ export function RevisionRange({ compare, baseline, head }: RevisionRangeProps) {
     compare === CompareParams.LAST_REVIEW
       ? t("pulls.compare.lastReview")
       : t("pulls.compare.previousBrief");
+  const distance = typeof baseline === "number" ? head - baseline : 0;
+  const Steps = REVISION_STEPS[distance - 1];
+  const showCount = distance > REVISION_STEPS.length;
   const start =
     typeof baseline === "number" ? (
       t("brief.changes.briefIndex", { index: baseline })
@@ -36,11 +44,20 @@ export function RevisionRange({ compare, baseline, head }: RevisionRangeProps) {
         <dt>{label}</dt>
         <dd>{start}</dd>
       </dl>
-      <Icon
-        name={IconNames.ARROW_UP}
-        rotation={IconRotations.QUARTER}
-        size={IconSizes.LG}
-      />
+      <span className={styles["connector"]} aria-hidden="true">
+        {Steps ? (
+          <Steps className={styles["steps"]} />
+        ) : (
+          <>
+            {showCount ? <span>+{distance}</span> : null}
+            <Icon
+              name={IconNames.ARROW_UP}
+              rotation={IconRotations.QUARTER}
+              size={IconSizes.LG}
+            />
+          </>
+        )}
+      </span>
       <dl>
         <dt>{t("brief.changes.current")}</dt>
         <dd>{t("brief.changes.briefIndex", { index: head })}</dd>

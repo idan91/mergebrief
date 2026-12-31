@@ -2,20 +2,22 @@
 
 @layer components {
   .range {
-    display: flex;
-    align-items: end;
-    gap: var(--space-5);
+    display: inline-flex;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    align-items: center;
+    gap: var(--space-4);
     color: var(--color-text-2);
-    line-height: var(--line-height-body);
+    line-height: var(--line-height-compact);
     overflow-wrap: anywhere;
-
-    @include mixins.for-phone {
-      gap: var(--space-3);
-    }
 
     dl,
     dd {
       margin: 0;
+    }
+
+    dl {
+      min-inline-size: 0;
     }
 
     dt {
@@ -23,20 +25,54 @@
     }
 
     dd {
+      margin-block-start: var(--space-1);
       font-size: var(--font-size-overview-body);
       font-weight: 500;
       font-variant-numeric: tabular-nums;
       color: var(--color-text-soft);
     }
 
-    dl:last-child dd {
-      color: var(--color-text-1);
-      font-weight: 600;
+    dl:last-child {
+      padding: var(--space-2-5) var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--color-revision-fill);
+      color: var(--color-revision-text);
+
+      dd {
+        color: inherit;
+        font-weight: 600;
+      }
     }
 
-    svg {
-      flex: none;
-      margin-block-end: var(--space-2);
+    @include mixins.for-phone {
+      gap: var(--space-3);
+
+      dl:last-child {
+        padding-inline: var(--space-3-5);
+      }
+    }
+  }
+
+  .connector {
+    display: grid;
+    justify-items: center;
+    flex: none;
+    color: color-mix(
+      in srgb,
+      var(--color-revision-text) 75%,
+      var(--color-revision-fill)
+    );
+    font-size: var(--font-size-2);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-heading);
+  }
+
+  .steps {
+    inline-size: 44px;
+    block-size: 28px;
+
+    @include mixins.for-phone {
+      inline-size: 32px;
     }
   }
 }

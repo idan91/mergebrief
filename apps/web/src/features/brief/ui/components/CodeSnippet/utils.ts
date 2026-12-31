@@ -1,9 +1,8 @@
 import { DiffLineKinds } from "types/diff-lines";
 import { DiffSides } from "types/comments";
-import type { ExplanationPassage } from "types/explanation";
+import type { CodeSnippetProps } from ".";
 
 import type { DiffLine } from "@web/utils/diffTokens/types";
-
 const LEADING_SPACE = /^\s*/u;
 
 function readIndent(line: string): string {
@@ -29,7 +28,9 @@ export function trimSharedIndent(lines: readonly string[]): string[] {
 }
 
 /** A passage as diff rows of its one side, numbered as the file numbers them. */
-export function buildPassageRows(passage: ExplanationPassage): DiffLine[] {
+export function buildPassageRows(
+  passage: Pick<CodeSnippetProps, "side" | "lines" | "startLine">,
+): DiffLine[] {
   const { side, startLine } = passage;
   const lines = trimSharedIndent(passage.lines);
 
