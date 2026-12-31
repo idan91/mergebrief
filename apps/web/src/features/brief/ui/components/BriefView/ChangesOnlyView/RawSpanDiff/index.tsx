@@ -154,7 +154,10 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
   const [searching, setSearching] = useState(false);
   // Find needs every table, and the reader still has to type the words, so
   // they mount in slices the page can interrupt.
-  const mountEveryTable = () => startTransition(() => setSearching(true));
+  const mountEveryTable = () => {
+    state.keepRaw();
+    startTransition(() => setSearching(true));
+  };
   useFindKeys(mountEveryTable);
   if (state.isLoading) {
     return (

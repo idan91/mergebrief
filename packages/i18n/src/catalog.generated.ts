@@ -261,7 +261,7 @@ export type Catalog = typeof en & {
       splitterValueText: "Change-group column {{width}} pixels wide";
     };
     changes: (typeof en)["brief"]["changes"] & {
-      commitRange: "Commit {{from}} → Brief {{to}}";
+      commitRange: "Commit {{from}} → brief {{to}}";
       briefRange: "Brief {{from}} → {{to}}";
       showInFullAria: "Show in Full brief, {{file}}";
       removedLines_one: "−{{count}} line removed";

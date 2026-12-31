@@ -903,31 +903,38 @@ it("opens available span rows immediately when the summary is missing", async ()
   expect(await screen.findByText("validate(a);")).toBeTruthy();
 });
 
-it("keeps the same raw table after interaction when prose arrives", async () => {
-  function renderChanges(value: RevisionNarrative | null) {
-    return withClient(
-      <ChangesOnlyView
-        compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={value}
-        skipReason={null}
-        delta={null}
-        rawSpanDiff={rawDiffQuery("prev1234")}
-      />,
-    );
-  }
-  const { rerender } = render(renderChanges(null));
-  const line = await screen.findByText("validate(a);");
-  fireEvent.pointerDown(line);
-  rerender(renderChanges(narrative));
-  expect(line.isConnected).toBe(true);
-  expect(
-    screen
-      .getByRole("button", { name: "Raw diff" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
-});
+it.each(["pointer", "find"])(
+  "keeps the same raw table after %s when prose arrives",
+  async (interaction) => {
+    function renderChanges(value: RevisionNarrative | null) {
+      return withClient(
+        <ChangesOnlyView
+          compare="previous-brief"
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={value}
+          skipReason={null}
+          delta={null}
+          rawSpanDiff={rawDiffQuery("prev1234")}
+        />,
+      );
+    }
+    const { rerender } = render(renderChanges(null));
+    const line = await screen.findByText("validate(a);");
+    if (interaction === "find") {
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    } else {
+      fireEvent.pointerDown(line);
+    }
+    rerender(renderChanges(narrative));
+    expect(line.isConnected).toBe(true);
+    expect(
+      screen
+        .getByRole("button", { name: "Raw diff" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  },
+);
 
 it("keeps effects and the Checkpoint commit without a lead", () => {
   const partial = {
@@ -1035,4 +1042,67 @@ it("waits for the full diff before recording related evidence", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Back to change" }));
   expect(focus).toHaveBeenCalledWith();
   expect(document.activeElement).toBe(opener);
+});
+
+it.each([
+  "duplicate",
+  "outside",
+  "wrong side",
+  "missing patch",
+  "missing caller",
+])("reports incomplete supporting code for %s", async (reason) => {
+  const chunks = narrative.chunks.map((chunk) => ({
+    ...chunk,
+    addedRanges: [{ start: 2, end: 2 }],
+    removedRanges: [{ start: 2, end: 2 }],
+  }));
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: reason === "duplicate" ? [...chunks, ...chunks] : chunks,
+    effects: [
+      {
+        support: [
+          {
+            chunkId: "rc1",
+            side: reason === "wrong side" ? "old" : "new",
+            line: reason === "outside" ? 3 : 2,
+          },
+        ],
+        ...(reason === "missing caller"
+          ? { related: { file: "page.js", importLine: 1, line: 2 } }
+          : {}),
+      },
+    ],
+  };
+  const patch =
+    reason === "missing patch"
+      ? RAW_DIFF.replaceAll("src/a.ts", "other.js")
+      : RAW_DIFF;
+  render(
+    withClient(
+      <FileRowsProvider cache={createFileRowsCache(new Map())}>
+        <ChangesOnlyView
+          compare="previous-brief"
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={rich}
+          skipReason={null}
+          delta={null}
+          rawSpanDiff={{
+            ...rawDiffQuery("prev1234"),
+            queryFn: async () => patch,
+          }}
+        />
+      </FileRowsProvider>,
+    ),
+  );
+  const mark = vi.spyOn(performance, "mark");
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(
+    await screen.findByText(/Some supporting lines are unavailable/),
+  ).toBeTruthy();
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.ready", {
+    detail: { complete: false },
+  });
+  mark.mockRestore();
 });
