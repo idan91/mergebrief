@@ -11,7 +11,7 @@ const EXCLUDED =
   /(?:token|secret|credential|password|private|api[_-]?key|fixture|mock|test|spec|vendor|generated)/i;
 const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (\d+);$/;
 const DIRECT_IMPORT =
-  /^import \{ ([A-Z][A-Z_0-9]*) \} from ["']\.\/([\w-]+\.js)["'];$/;
+  /^import \{ ([A-Z][A-Z_0-9]*) \} from (["'])\.\/([\w-]+\.js)\2;$/;
 const DIRECT_USE = /^export const ([a-zA-Z_]\w*) = ([A-Z][A-Z_0-9]*);$/;
 
 interface CallerInputs {
@@ -111,7 +111,7 @@ function readCaller(
     return undefined;
   }
   const directory = file.slice(0, file.lastIndexOf("/") + 1);
-  if (directory + imported[2] !== changed.source) {
+  if (directory + imported[3] !== changed.source) {
     return undefined;
   }
   return {
@@ -142,9 +142,26 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
   }
   const callers: RevisionCaller[] = [];
   const files = splitDiffByFile(input.fullDiff);
-  const candidates = files.filter(
-    (item) => item.file !== changed.source && item.patch.includes(changed.name),
+  const directory = changed.source.slice(
+    0,
+    changed.source.lastIndexOf("/") + 1,
   );
+  const moduleName = changed.source.slice(directory.length);
+  const prefix = "\n+import { " + changed.name + " } from ";
+  const imports = ['"', "'"].map(
+    (quote) => prefix + quote + "./" + moduleName + quote + ";\n",
+  );
+  const candidates = files.filter(({ file, patch }) => {
+    const sameDirectory =
+      file.slice(0, file.lastIndexOf("/") + 1) === directory;
+    const eligible =
+      file !== changed.source &&
+      sameDirectory &&
+      !EXCLUDED.test(file) &&
+      patch.length <= MAX_PATCH_BYTES &&
+      imports.some((line) => patch.includes(line));
+    return eligible;
+  });
   for (const file of candidates.slice(0, MAX_CALLERS)) {
     const caller = readCaller(file, changed);
     if (

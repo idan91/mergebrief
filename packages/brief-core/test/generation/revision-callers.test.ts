@@ -75,6 +75,23 @@ describe("unchanged direct consumers", () => {
       }),
     ).toEqual([]);
   });
+  it("rejects mismatched delimiters on an import", () => {
+    expect(
+      findRevisionCallers({
+        ...INPUT,
+        fullDiff: CALLER.replace('timer.js";', "timer.js';"),
+      }),
+    ).toEqual([]);
+  });
+  it("does not spend candidate slots on comments or test files", () => {
+    const comment = CALLER.replaceAll("page.js", "note.js").replace(
+      "+import",
+      "+// import",
+    );
+    const testFile = CALLER.replaceAll("page.js", "timer.test.js");
+    const fullDiff = [comment, testFile, CALLER].join("\n");
+    expect(findRevisionCallers({ ...INPUT, fullDiff })).toHaveLength(1);
+  });
   it("bounds known candidates", () => {
     const fullDiff = ["one", "two", "three"]
       .map((name) => CALLER.replaceAll("page.js", name + ".js"))
