@@ -166,6 +166,11 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
   if (props.rawSpanDiff === undefined) {
     return summary;
   }
+  const missing =
+    props.compare === CompareParams.LAST_REVIEW
+      ? !props.delta && !props.deltaUnchanged
+      : !props.narrative && !props.narrativeUnchanged;
+  const fallback = !props.revisionPending && missing;
   // Key on the COMPARISON plus the addressed span so a comparison switch or
   // revision change remounts and resets to the summary, both comparisons can
   // resolve to the SAME span, and a comparison switch is still a view change.
@@ -173,11 +178,7 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     <RawSpanDiff
       key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
       query={props.rawSpanDiff}
-      fallback={
-        props.compare === CompareParams.LAST_REVIEW
-          ? !props.delta && !props.deltaUnchanged
-          : !props.narrative && !props.narrativeUnchanged
-      }
+      fallback={fallback}
       review={props.review}
     >
       {summary}

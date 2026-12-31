@@ -847,6 +847,59 @@ const localDelta: Brief = {
   ],
 };
 
+it("waits for the summary before fetching automatic fallback code", () => {
+  const fetch = vi.fn(async () => "");
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={null}
+        revisionPending
+        rawSpanDiff={{ ...rawDiffQuery("prev1234"), queryFn: fetch }}
+      />,
+    ),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("distinguishes two consequences supported by the same line", () => {
+  const jump = vi.fn();
+  const text = "The client keeps the last result.";
+  const support = [{ chunkId: "dchunk-a", side: "new" as const, line: 11 }];
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={{ ...localDelta, effects: [{ support }, { support, text }] }}
+        openEvidence={jump}
+      />,
+    ),
+  );
+  for (const button of screen.getAllByRole("button", {
+    name: /Supporting code/,
+  })) {
+    fireEvent.click(button);
+  }
+  const controls = screen.getAllByRole("button", {
+    name: "Show in Full brief",
+  });
+  expect(controls).toHaveLength(2);
+  const [first, second] = controls;
+  fireEvent.click(second!);
+  expect(jump).toHaveBeenCalledWith(expect.anything(), text);
+  expect(first?.dataset["changeReturn"]).not.toBe(
+    second?.dataset["changeReturn"],
+  );
+});
+
 it("opens matching Full brief code from local Delta evidence", () => {
   const jump = vi.fn();
   render(

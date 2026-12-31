@@ -43,6 +43,8 @@ export function SupportingCode({
     view.delta?.baselineSha,
     view.narrative?.prevHeadSha,
     view.delta?.headSha ?? view.narrative?.headSha,
+    view.effects.indexOf(effect),
+    effect.related,
     effect.support,
   ]);
   const links = rows.map((row) => ({
@@ -130,7 +132,9 @@ export function SupportingCode({
                     event.currentTarget.focus({ preventScroll: true });
                     review.open(
                       target,
-                      view.lead || t("brief.changes.supportingCode"),
+                      effect.text ||
+                        view.lead ||
+                        t("brief.changes.supportingCode"),
                     );
                   }}
                 >

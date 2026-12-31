@@ -94,7 +94,7 @@ function useRawSpanDiff(
   );
   // `enabled: false` only blocks fetching, react-query still serves a cached
   // body for the same key, so the guard has to veto the cache too.
-  const body = guarded ? undefined : diff.data;
+  const body = guarded || !showRaw ? undefined : diff.data;
   const automatic = requested === undefined && fallback && Boolean(body);
   useEffect(() => {
     if (!automatic) {
