@@ -15,6 +15,11 @@ const MODULE_REMAP =
 const DECLARATION = /^export const ([A-Z][A-Z_0-9]*) = (0|[1-9]\d*);$/;
 const DIRECT_IMPORT =
   /^import \{ ([A-Z][A-Z_0-9]*) \} from (["'])\.\/([\w-]+\.js)\2;$/;
+const INVALID_MODULE_BINDINGS = new Set(
+  "arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield".split(
+    " ",
+  ),
+);
 const DIRECT_USE = /^export const ([a-zA-Z_]\w*) = ([A-Z][A-Z_0-9]*);$/;
 
 interface CallerInputs {
@@ -111,6 +116,7 @@ function readCaller(
     imported?.[1] !== changed.name ||
     use?.[2] !== changed.name ||
     !use[1] ||
+    INVALID_MODULE_BINDINGS.has(use[1]) ||
     use[1] === changed.name ||
     EXCLUDED.test(use[1])
   ) {

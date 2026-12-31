@@ -96,6 +96,18 @@ describe("unchanged direct consumers", () => {
       }),
     ).toEqual([]);
   });
+  it.each([
+    "default",
+    "await",
+    "yield",
+    "arguments",
+    "eval",
+    "implements",
+    "null",
+  ])("rejects %s as a module binding", (binding) => {
+    const fullDiff = CALLER.replace("pageDelay", binding);
+    expect(findRevisionCallers({ ...INPUT, fullDiff })).toEqual([]);
+  });
   it("rejects mismatched delimiters on an import", () => {
     expect(
       findRevisionCallers({
