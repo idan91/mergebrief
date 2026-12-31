@@ -588,6 +588,23 @@ describe("diff read of a marked span", () => {
     expect(res.headers.get(DIFF_MODE_HEADER)).toBe(DiffModes.COMPARE);
     expect(await res.text()).toBe(wholePr);
     expect(fake.listCalls("fetchMergeBase")).toEqual([]);
+    const refs = { ...RETARGET_REFS, newBase: HEAD_1 };
+    const store = createArtifactStore(harness.handle, CTX);
+    const row = await store.comparisonMarks.certificate(pr.id, HEAD_1, HEAD_2);
+    if (!row) {
+      throw new Error("Missing span certificate");
+    }
+    const world = makeRewriteWorld(refs, "aaaaaaa..1111111");
+    arrangeSpanWorld(fake, world);
+    fake.addCompare(REPO, SPAN_PAIR, { diff: wholePr, mergeBase: FORK_POINT });
+    const selected = { ...SPAN_PAIR, selection: buildSelection(row, "span") };
+    const span = await readDiff(selected);
+    expect(span.headers.get(DIFF_MODE_HEADER)).toBe(DiffModes.REVISION_SPAN);
+    const patch = await span.text();
+    expect(patch).not.toBe(wholePr);
+    expect(patch).toContain(FIRST_EDIT);
+    expect(await (await readDiff(SPAN_PAIR)).text()).toBe(wholePr);
+    expect(await (await readDiff(selected)).text()).toBe(patch);
   });
 
   it("answers a span past the file bound 413 before any blob read", async () => {

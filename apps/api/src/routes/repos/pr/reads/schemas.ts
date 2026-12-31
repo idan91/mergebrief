@@ -13,8 +13,11 @@ const selection = z
   .string()
   .regex(/^(?:delta|narrative)-[a-f0-9]{64}$/)
   .exactOptional();
+const spanSelection = selection
+  .or(z.string().regex(/^span-[a-f0-9]{64}$/))
+  .exactOptional();
 export const marksQuerySchema = z.object({
-  selection,
+  selection: spanSelection,
   baseline: shaSchema,
   head: shaSchema,
 });
@@ -34,9 +37,7 @@ export const diffRefSchema = shaSchema.refine((value) => !value.includes(":"), {
   message: "diff ref must not select a cross-repo owner:ref span",
 });
 export const diffQuerySchema = z.object({
-  selection: selection
-    .or(z.string().regex(/^span-[a-f0-9]{64}$/))
-    .exactOptional(),
+  selection: spanSelection,
   base: diffRefSchema,
   head: diffRefSchema,
 });

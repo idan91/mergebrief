@@ -1001,6 +1001,10 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(marksOnly).toMatchObject({
       spanSelection: withProse?.spanSelection,
     });
+    const marksPath = `/api/repos/${REPO_A}/pulls/7/marks?baseline=head-1&head=head-2&selection=`;
+    expect(
+      (await get(marksPath + marksOnly?.spanSelection, cookie)).status,
+    ).toBe(200);
     expect(selection).not.toBe(pending);
     if (!selection || !pending) {
       throw new Error("Missing comparison selection");

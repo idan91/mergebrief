@@ -205,6 +205,12 @@ describe("usePrBriefPlans", () => {
       }
       const before = readPlan("pending");
       const after = readPlan("available");
+      expect(after.previousBrief?.marks.queryKey).toEqual(
+        before.previousBrief?.marks.queryKey,
+      );
+      expect(after.lastReview?.marks.queryKey).toEqual(
+        before.lastReview?.marks.queryKey,
+      );
       expect(after.previousBrief?.rawDiff?.queryKey).toEqual(
         before.previousBrief?.rawDiff?.queryKey,
       );

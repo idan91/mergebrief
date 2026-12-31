@@ -111,7 +111,7 @@ export function usePrBriefPlans(
           span.head,
           "previous-brief",
           previous.baselineIndex,
-          previous.selection,
+          previous.spanSelection ?? previous.selection,
         ),
         // Raw span diff toggle: previous head → selected head.
         rawDiff: buildPrSpanDiffQueryOptions(
@@ -145,7 +145,7 @@ export function usePrBriefPlans(
           span.head,
           "checkpoint",
           lastReview.baselineIndex ?? null,
-          lastReview.selection,
+          lastReview.spanSelection ?? lastReview.selection,
         ),
         // Raw span diff toggle: checkpoint → selected head.
         rawDiff: buildPrSpanDiffQueryOptions(
