@@ -1,3 +1,4 @@
+import type { Mutable } from "types/utils";
 import { parseHunkSpans, type FileHunkSpans, type HunkSpan } from "../../remap";
 import { IDENTITY_SPAN } from "../consts";
 import {
@@ -213,10 +214,9 @@ function assemblePrSpan(
   const unpairableFiles = hopEntries
     .filter((entry) => entry.hunks.length === 0)
     .flatMap((entry) => pathsByPrevPath.get(entry.file) ?? []);
-  return {
+  const span: Mutable<PrSpan> = {
     changedFiles,
     unchangedFiles,
-    ...(syntheticFiles.length ? { syntheticFiles } : {}),
     unpairableFiles,
     filteredDiff,
     unfilteredDiff: unfiltered.join("\n"),
@@ -224,6 +224,10 @@ function assemblePrSpan(
     oldSideHop: [...oldSideHop.values()],
     isUnchanged: isSpanUnchanged(filteredDiff),
   };
+  if (syntheticFiles.length) {
+    span.syntheticFiles = syntheticFiles;
+  }
+  return span;
 }
 
 /**
