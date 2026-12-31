@@ -96,8 +96,7 @@ export function scoreHighlights({
     valid && artifact.effects && artifact.highlights
       ? readHighlights(viewed, artifact.effects, artifact.highlights)
       : [];
-  const matched = new Set<number>();
-  const scores = (proposals ?? []).map((proposal) => {
+  const candidates = (proposals ?? []).map((proposal) => {
     const location =
       valid &&
       effects.includes(proposal.effect) &&
@@ -105,10 +104,7 @@ export function scoreHighlights({
     const index = claims.findIndex((options) =>
       options.some((option) => matchesTarget(option, proposal)),
     );
-    const correct = Boolean(location && index >= 0 && !matched.has(index));
-    if (correct) {
-      matched.add(index);
-    }
+    const correct = Boolean(location && index >= 0);
     const delivered =
       correct &&
       Boolean(location) &&
@@ -123,10 +119,34 @@ export function scoreHighlights({
           range.end === location.end,
       );
     return {
+      index,
       scope: proposal.scope,
       correct,
       delivered,
       visible: delivered && Boolean(location && location.visible),
+    };
+  });
+  const matched = new Map<number, (typeof candidates)[number]>();
+  for (const candidate of candidates) {
+    if (!candidate.correct) {
+      continue;
+    }
+    const prior = matched.get(candidate.index);
+    const preferred =
+      !prior ||
+      (candidate.visible && !prior.visible) ||
+      (candidate.delivered && !prior.delivered);
+    if (preferred) {
+      matched.set(candidate.index, candidate);
+    }
+  }
+  const scores = candidates.map((candidate) => {
+    const correct = matched.get(candidate.index) === candidate;
+    return {
+      scope: candidate.scope,
+      correct,
+      delivered: correct && candidate.delivered,
+      visible: correct && candidate.visible,
     };
   });
   const wrong = scores.length - matched.size;

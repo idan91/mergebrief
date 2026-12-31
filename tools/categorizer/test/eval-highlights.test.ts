@@ -348,6 +348,33 @@ it("never sends a snapshot on a different comparison or without access", async (
   ]);
 });
 
+it("counts a visible alternative even when the folded option arrives first", () => {
+  const folded = {
+    ...proposal,
+    point: "p1",
+    field: "how" as const,
+    quote: submissionFields[2].text,
+  };
+  const claims = [[folded, proposal]];
+  for (const proposals of [
+    [folded, proposal],
+    [proposal, folded],
+  ]) {
+    const highlights = fitHighlights(snapshot, verified, proposals);
+    const score = scoreHighlights({
+      ...run,
+      claims,
+      proposals,
+      artifact: { effects: verified, highlights },
+    });
+    expect(score).toMatchObject({
+      located: 1,
+      delivered: 1,
+      visible: 1,
+      wrong: 1,
+    });
+  }
+});
 it("keeps a new untitled part separate from a mixed parent", () => {
   const part = {
     point: "p1",

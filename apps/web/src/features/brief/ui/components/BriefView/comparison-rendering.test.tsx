@@ -1,4 +1,5 @@
 import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
+import { REVISION_HEADING_SELECTOR } from "@web/utils/review-return";
 import { projectRevision } from "../../../model/comparison/revision-explanation";
 import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
 import { createFileRowsCache } from "../../../model/file-rows/cache";
@@ -1445,6 +1446,11 @@ it("keeps selected endpoints when skipped prose has no artifact", () => {
   );
   expect(screen.getByText("Brief 2")).toBeTruthy();
   expect(screen.getByText("Brief 3")).toBeTruthy();
+  const fallback = screen
+    .getByText("Brief 2")
+    .closest<HTMLElement>(REVISION_HEADING_SELECTOR);
+  fallback?.focus();
+  expect(document.activeElement).toBe(fallback);
 });
 
 it("keeps open rows when only the navigation callback changes", () => {

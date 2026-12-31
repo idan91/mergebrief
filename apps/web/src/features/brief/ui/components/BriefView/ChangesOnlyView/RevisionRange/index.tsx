@@ -31,7 +31,7 @@ export function RevisionRange({ compare, baseline, head }: RevisionRangeProps) {
     );
 
   return (
-    <div className={styles["range"]}>
+    <div className={styles["range"]} tabIndex={-1} data-revision-heading="">
       <dl>
         <dt>{label}</dt>
         <dd>{start}</dd>
