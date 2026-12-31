@@ -17,6 +17,7 @@ import {
   type RefObject,
   startTransition,
   type SyntheticEvent,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -94,6 +95,15 @@ function useRawSpanDiff(
   // `enabled: false` only blocks fetching, react-query still serves a cached
   // body for the same key, so the guard has to veto the cache too.
   const body = guarded ? undefined : diff.data;
+  const automatic = requested === undefined && fallback && Boolean(body);
+  useEffect(() => {
+    if (!automatic) {
+      return;
+    }
+    const keep = () => setShowRaw(true);
+    window.addEventListener("scroll", keep, { capture: true, once: true });
+    return () => window.removeEventListener("scroll", keep, true);
+  }, [automatic]);
   const { t } = useTranslation();
   const chunks = useMemo(
     () => (body === undefined ? [] : buildRawSpanDiffChunks(t, body)),
@@ -195,6 +205,7 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
       className={styles["files"]}
       ref={state.filesRef}
       tabIndex={-1}
+      onWheelCapture={state.keepRaw}
       onPointerDownCapture={state.keepRaw}
       onFocusCapture={state.keepRaw}
     >

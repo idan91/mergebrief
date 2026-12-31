@@ -903,7 +903,7 @@ it("opens available span rows immediately when the summary is missing", async ()
   expect(await screen.findByText("validate(a);")).toBeTruthy();
 });
 
-it.each(["pointer", "find"])(
+it.each(["pointer", "find", "wheel", "page"])(
   "keeps the same raw table after %s when prose arrives",
   async (interaction) => {
     function renderChanges(value: RevisionNarrative | null) {
@@ -923,6 +923,11 @@ it.each(["pointer", "find"])(
     const line = await screen.findByText("validate(a);");
     if (interaction === "find") {
       fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    } else if (interaction === "wheel") {
+      fireEvent.wheel(line);
+    } else if (interaction === "page") {
+      fireEvent.keyDown(window, { key: "PageDown" });
+      fireEvent.scroll(window);
     } else {
       fireEvent.pointerDown(line);
     }

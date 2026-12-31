@@ -442,3 +442,34 @@ it.each([false, true])(
     }
   },
 );
+
+it("times late prose without restarting the selected span", async () => {
+  const { result } = renderOverlay(
+    stubNarrativePlan(async () => "", NARRATIVE),
+    "previous-brief",
+  );
+  await waitFor(() => expect(result.current.narrative).not.toBeNull());
+  const mark = vi.spyOn(performance, "mark");
+  try {
+    const { rerender } = renderHook(
+      (arrived: boolean) =>
+        useRevisionTiming(
+          {
+            ...result.current,
+            narrative: arrived ? result.current.narrative : null,
+          },
+          "off",
+        ),
+      { initialProps: false },
+    );
+    rerender(true);
+    rerender(true);
+    expect(mark.mock.calls.map(([name]) => name)).toEqual([
+      "comparison.view",
+      "comparison.ready",
+      "comparison.prose",
+    ]);
+  } finally {
+    mark.mockRestore();
+  }
+});

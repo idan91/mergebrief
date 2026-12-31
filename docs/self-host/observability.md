@@ -291,7 +291,9 @@ With [tracing](#tracing) on, the same story is two linked traces: the delivery's
 
 Record a single switch in the browser performance panel. The User Timing
 marks `comparison.view` and `comparison.ready` bracket the first render
-and the end of the pending summary state. Inspect `prose` for availability
+and the end of the pending summary state. The first nonempty explanation
+for that selection emits `comparison.prose`, including after a marks-only
+view. Inspect `prose` on the ready event for initial availability
 and `explanation` for the Full brief state visible to this page. A closed
 disclosure can be ready before a reviewer reads it. Pair an isolated
 `comparison.evidence.open` with `comparison.evidence.ready` to time

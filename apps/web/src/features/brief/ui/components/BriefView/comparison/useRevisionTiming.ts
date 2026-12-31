@@ -6,6 +6,7 @@ import type { UseComparisonOverlayValue } from "./useComparisonOverlay";
 interface SelectionTiming {
   selection: string;
   ready: boolean;
+  prose: boolean;
 }
 
 export function markComparison(
@@ -43,12 +44,16 @@ export function useRevisionTiming(
     }
     const selection = JSON.stringify([comparison, view, selectionKey]);
     if (last.current?.selection !== selection) {
-      last.current = { selection, ready: false };
+      last.current = { selection, ready: false, prose: false };
       markComparison("view", { comparison, view, explanation });
     }
     if (!revisionPending && !last.current.ready) {
       last.current.ready = true;
       markComparison("ready", { comparison, view, explanation, prose });
+    }
+    if (!revisionPending && prose && !last.current.prose) {
+      last.current.prose = true;
+      markComparison("prose", { comparison, view, explanation });
     }
   }, [comparison, view, selectionKey, revisionPending, explanation, prose]);
 }
