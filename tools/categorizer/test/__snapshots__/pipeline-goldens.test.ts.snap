@@ -12466,6 +12466,210 @@ exports[`adversarial stitch goldens > pair-risk-remove stitches the adversarial 
 }"
 `;
 
+exports[`adversarial stitch goldens > pair-submission stitches the adversarial output 1`] = `
+"{
+  "anchor": {
+    "state": "anchored"
+  },
+  "anchoring": {
+    "carried": [
+      "g1"
+    ],
+    "regenerated": [
+      "g2"
+    ]
+  },
+  "changeGroups": [
+    {
+      "dominantCategory": "logic-refactor",
+      "id": "g1",
+      "secondaryCategories": [],
+      "summary": "Touches packages/logging/src/redact.ts. canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler c",
+      "title": "Changes under packages/logging/src",
+      "uncertain": false,
+      "uncertainBetween": []
+    },
+    {
+      "dominantCategory": "logic-refactor",
+      "id": "g2",
+      "secondaryCategories": [],
+      "summary": "Touches packages/api/src/routes/health.ts. canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned fille",
+      "title": "Reuses g1",
+      "uncertain": false,
+      "uncertainBetween": []
+    }
+  ],
+  "chunks": [
+    {
+      "addedRanges": [
+        {
+          "end": 7,
+          "start": 4
+        }
+      ],
+      "changeGroupId": "g1",
+      "concern": "implementation",
+      "file": "packages/logging/src/redact.ts",
+      "id": "c1",
+      "loc": {
+        "added": 4,
+        "deleted": 0
+      },
+      "removedRanges": [],
+      "riskSurface": [],
+      "role": "core"
+    },
+    {
+      "addedRanges": [
+        {
+          "end": 14,
+          "start": 4
+        },
+        {
+          "end": 16,
+          "start": 16
+        }
+      ],
+      "changeGroupId": "g2",
+      "concern": "implementation",
+      "file": "packages/api/src/routes/health.ts",
+      "id": "c2",
+      "loc": {
+        "added": 12,
+        "deleted": 1
+      },
+      "removedRanges": [
+        {
+          "end": 5,
+          "start": 5
+        }
+      ],
+      "riskSurface": [],
+      "role": "core"
+    },
+    {
+      "addedRanges": [
+        {
+          "end": 14,
+          "start": 4
+        },
+        {
+          "end": 16,
+          "start": 16
+        }
+      ],
+      "changeGroupId": "g2",
+      "concern": "implementation",
+      "file": "packages/api/src/routes/health.ts",
+      "id": "c4",
+      "loc": {
+        "added": 12,
+        "deleted": 1
+      },
+      "removedRanges": [
+        {
+          "end": 5,
+          "start": 5
+        }
+      ],
+      "riskSurface": [],
+      "role": "supporting"
+    }
+  ],
+  "commitRange": {
+    "base": "a9d00c17fe47efb1bfa9618a008ef55ee865d197",
+    "commitCount": 2,
+    "head": "69ceecc1b23af1d7d76fc38fcfdaa88b2497d776"
+  },
+  "concernView": [
+    {
+      "added": 28,
+      "concern": "implementation",
+      "deleted": 2
+    }
+  ],
+  "diffTotals": {
+    "added": 16,
+    "deleted": 1
+  },
+  "generation": {
+    "effort": "medium",
+    "model": "canned-model",
+    "provider": "canned"
+  },
+  "generationWarnings": [
+    "chunk ranges aligned to the diff: 0 range(s) moved one line onto the change beside them, 1 claimed line(s) off the changed lines clipped",
+    "⚠ anchored stitch issues:\\ngenerated chunk on packages/departed/src/gone.ts dropped — the PR no longer changes it\\ngenerated group reused frozen id g1 without its files — treated as a numbering slip, not a claim",
+    "⚠ loc overlap issues:\\nchunks c2 and c4 (packages/api/src/routes/health.ts) both claim added line(s) 4-14, 16 — counted in both\\nchunks c2 and c4 (packages/api/src/routes/health.ts) both claim removed line(s) 5 — counted in both",
+    "⚠ reading order issues:\\nreadingOrder references unknown group \\"t2\\"",
+    "⚠ intent check issues:\\ndoneButUnstated item references an unknown group — pruned\\ndoneButUnstated item has no valid group anchor — dropped (no grounding)",
+    "⚠ risk attrs issues:\\nchunk c2 (packages/api/src/routes/health.ts): dropped comment-contradicts-code — no riskNotes citation",
+    "⚠ text length issues:\\ngroup g1 summary is 251 chars — exceeds the 250-char cap\\ngroup g2 summary is 251 chars — exceeds the 250-char cap"
+  ],
+  "index": 2,
+  "inputFingerprint": "c9fa94906b8feced88a8f8c70de5bcc4cd61c8ee25ef5e095b33ff16a3db00d7",
+  "intentCheck": {
+    "accomplished": [],
+    "deviations": [],
+    "doneButUnstated": [
+      {
+        "acknowledged": false,
+        "groupIds": [
+          "g2"
+        ],
+        "intent": "Canned unstated work in g1",
+        "quote": "",
+        "sourceUrl": ""
+      },
+      {
+        "acknowledged": false,
+        "groupIds": [
+          "g1"
+        ],
+        "intent": "Canned unstated work in t1",
+        "quote": "",
+        "sourceUrl": ""
+      }
+    ],
+    "maskedFixes": [],
+    "scopeNote": "",
+    "specificity": "precise",
+    "statedButMissing": [],
+    "ticketTitles": [],
+    "ticketUrls": []
+  },
+  "lengthViolations": [
+    {
+      "actual": 251,
+      "cap": 250,
+      "field": "group g1 summary",
+      "surface": "group-summary"
+    },
+    {
+      "actual": 251,
+      "cap": 250,
+      "field": "group g2 summary",
+      "surface": "group-summary"
+    }
+  ],
+  "pr": {
+    "description": "Adds a GET /api/health route returning process uptime, and extends the logging redaction to strip \`token=\` query parameters.",
+    "number": 9001,
+    "repo": "acme/mergebrief",
+    "sha": "69ceecc1b23af1d7d76fc38fcfdaa88b2497d776",
+    "title": "Add a health endpoint and redact query tokens in logs",
+    "url": "https://github.com/acme/mergebrief/pull/9001"
+  },
+  "productDiff": {
+    "availability": "available",
+    "changes": [],
+    "hasMore": false
+  },
+  "summary": "Canned adversarial brief over 4 chunk(s).",
+  "unattributed": []
+}"
+`;
+
 exports[`adversarial stitch goldens > pair-subtractive stitches the adversarial output 1`] = `
 "{
   "anchor": {
@@ -13898,6 +14102,41 @@ exports[`anchoring goldens > 'pair-risk-add-new-file' records the plan and the c
 `;
 
 exports[`anchoring goldens > 'pair-risk-remove' records the plan and the carried set 1`] = `
+"{
+  "baseGroupIds": [
+    "g1",
+    "g2"
+  ],
+  "carriedChunkIds": [
+    "c1"
+  ],
+  "carriedGroupIds": [
+    "g1"
+  ],
+  "frozenGroupIds": [
+    "g1"
+  ],
+  "groupIds": [
+    "g1",
+    "g2"
+  ],
+  "previousGroupIds": [
+    "g1",
+    "g2"
+  ],
+  "reLook": [
+    {
+      "id": "g2",
+      "reason": "packages/api/src/routes/health.ts: the push changed the PR's change"
+    }
+  ],
+  "regeneratedGroupIds": [
+    "g2"
+  ]
+}"
+`;
+
+exports[`anchoring goldens > 'pair-submission' records the plan and the carried set 1`] = `
 "{
   "baseGroupIds": [
     "g1",
@@ -25526,6 +25765,304 @@ exports[`brief goldens > pair-risk-remove produces the recorded brief 1`] = `
 }"
 `;
 
+exports[`brief goldens > pair-submission produces the recorded brief 1`] = `
+"{
+  "base": {
+    "changeGroups": [
+      {
+        "dominantCategory": "logic-refactor",
+        "id": "g1",
+        "secondaryCategories": [],
+        "summary": "Touches packages/logging/src/redact.ts. canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler c",
+        "title": "Changes under packages/logging/src",
+        "uncertain": false,
+        "uncertainBetween": []
+      },
+      {
+        "dominantCategory": "logic-refactor",
+        "id": "g2",
+        "secondaryCategories": [],
+        "summary": "Touches packages/api/src/routes/health.ts.",
+        "title": "Changes under packages/api/src/routes",
+        "uncertain": false,
+        "uncertainBetween": []
+      }
+    ],
+    "chunks": [
+      {
+        "addedRanges": [
+          {
+            "end": 7,
+            "start": 4
+          }
+        ],
+        "changeGroupId": "g1",
+        "concern": "implementation",
+        "file": "packages/logging/src/redact.ts",
+        "id": "c1",
+        "loc": {
+          "added": 4,
+          "deleted": 0
+        },
+        "removedRanges": [],
+        "riskSurface": [],
+        "role": "core"
+      },
+      {
+        "addedRanges": [
+          {
+            "end": 13,
+            "start": 4
+          },
+          {
+            "end": 15,
+            "start": 15
+          }
+        ],
+        "changeGroupId": "g2",
+        "concern": "implementation",
+        "file": "packages/api/src/routes/health.ts",
+        "id": "c2",
+        "loc": {
+          "added": 11,
+          "deleted": 1
+        },
+        "removedRanges": [
+          {
+            "end": 5,
+            "start": 5
+          }
+        ],
+        "riskSurface": [],
+        "role": "core"
+      }
+    ],
+    "commitRange": {
+      "base": "a9d00c17fe47efb1bfa9618a008ef55ee865d197",
+      "commitCount": 1,
+      "head": "6c165563af5ba90182693db67080056d2b5d7b27"
+    },
+    "concernView": [
+      {
+        "added": 15,
+        "concern": "implementation",
+        "deleted": 1
+      }
+    ],
+    "diffTotals": {
+      "added": 15,
+      "deleted": 1
+    },
+    "generation": {
+      "effort": "medium",
+      "model": "canned-model",
+      "provider": "canned"
+    },
+    "generationWarnings": [
+      "⚠ text length issues:\\ngroup g1 summary is 251 chars — exceeds the 250-char cap"
+    ],
+    "index": 1,
+    "inputFingerprint": "c9fa94906b8feced88a8f8c70de5bcc4cd61c8ee25ef5e095b33ff16a3db00d7",
+    "intentCheck": {
+      "accomplished": [],
+      "deviations": [],
+      "doneButUnstated": [],
+      "maskedFixes": [],
+      "scopeNote": "",
+      "specificity": "none",
+      "statedButMissing": [],
+      "ticketTitles": [],
+      "ticketUrls": []
+    },
+    "lengthViolations": [
+      {
+        "actual": 251,
+        "cap": 250,
+        "field": "group g1 summary",
+        "surface": "group-summary"
+      }
+    ],
+    "pr": {
+      "description": "Adds a GET /api/health route returning process uptime, and extends the logging redaction to strip \`token=\` query parameters.",
+      "number": 9001,
+      "repo": "acme/mergebrief",
+      "sha": "6c165563af5ba90182693db67080056d2b5d7b27",
+      "title": "Add a health endpoint and redact query tokens in logs",
+      "url": "https://github.com/acme/mergebrief/pull/9001"
+    },
+    "productDiff": {
+      "availability": "available",
+      "changes": [],
+      "hasMore": false
+    },
+    "readingOrder": [
+      {
+        "groupId": "g1",
+        "why": "follows the diff order"
+      },
+      {
+        "groupId": "g2",
+        "why": "follows the diff order"
+      }
+    ],
+    "summary": "Canned brief over 2 changed file(s).",
+    "unattributed": []
+  },
+  "revised": {
+    "anchor": {
+      "state": "anchored"
+    },
+    "anchoring": {
+      "carried": [
+        "g1"
+      ],
+      "regenerated": [
+        "g2"
+      ]
+    },
+    "changeGroups": [
+      {
+        "dominantCategory": "logic-refactor",
+        "id": "g1",
+        "secondaryCategories": [],
+        "summary": "Touches packages/logging/src/redact.ts. canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler canned filler c",
+        "title": "Changes under packages/logging/src",
+        "uncertain": false,
+        "uncertainBetween": []
+      },
+      {
+        "dominantCategory": "logic-refactor",
+        "id": "g2",
+        "secondaryCategories": [],
+        "summary": "Touches packages/api/src/routes/health.ts.",
+        "title": "Changes under packages/api/src/routes",
+        "uncertain": false,
+        "uncertainBetween": []
+      }
+    ],
+    "chunks": [
+      {
+        "addedRanges": [
+          {
+            "end": 7,
+            "start": 4
+          }
+        ],
+        "changeGroupId": "g1",
+        "concern": "implementation",
+        "file": "packages/logging/src/redact.ts",
+        "id": "c1",
+        "loc": {
+          "added": 4,
+          "deleted": 0
+        },
+        "removedRanges": [],
+        "riskSurface": [],
+        "role": "core"
+      },
+      {
+        "addedRanges": [
+          {
+            "end": 14,
+            "start": 4
+          },
+          {
+            "end": 16,
+            "start": 16
+          }
+        ],
+        "changeGroupId": "g2",
+        "concern": "implementation",
+        "file": "packages/api/src/routes/health.ts",
+        "id": "c2",
+        "loc": {
+          "added": 12,
+          "deleted": 1
+        },
+        "removedRanges": [
+          {
+            "end": 5,
+            "start": 5
+          }
+        ],
+        "riskSurface": [],
+        "role": "core"
+      }
+    ],
+    "commitRange": {
+      "base": "a9d00c17fe47efb1bfa9618a008ef55ee865d197",
+      "commitCount": 2,
+      "head": "69ceecc1b23af1d7d76fc38fcfdaa88b2497d776"
+    },
+    "concernView": [
+      {
+        "added": 16,
+        "concern": "implementation",
+        "deleted": 1
+      }
+    ],
+    "diffTotals": {
+      "added": 16,
+      "deleted": 1
+    },
+    "generation": {
+      "effort": "medium",
+      "model": "canned-model",
+      "provider": "canned"
+    },
+    "generationWarnings": [
+      "⚠ text length issues:\\ngroup g1 summary is 251 chars — exceeds the 250-char cap"
+    ],
+    "index": 2,
+    "inputFingerprint": "c9fa94906b8feced88a8f8c70de5bcc4cd61c8ee25ef5e095b33ff16a3db00d7",
+    "intentCheck": {
+      "accomplished": [],
+      "deviations": [],
+      "doneButUnstated": [],
+      "maskedFixes": [],
+      "scopeNote": "",
+      "specificity": "none",
+      "statedButMissing": [],
+      "ticketTitles": [],
+      "ticketUrls": []
+    },
+    "lengthViolations": [
+      {
+        "actual": 251,
+        "cap": 250,
+        "field": "group g1 summary",
+        "surface": "group-summary"
+      }
+    ],
+    "pr": {
+      "description": "Adds a GET /api/health route returning process uptime, and extends the logging redaction to strip \`token=\` query parameters.",
+      "number": 9001,
+      "repo": "acme/mergebrief",
+      "sha": "69ceecc1b23af1d7d76fc38fcfdaa88b2497d776",
+      "title": "Add a health endpoint and redact query tokens in logs",
+      "url": "https://github.com/acme/mergebrief/pull/9001"
+    },
+    "productDiff": {
+      "availability": "available",
+      "changes": [],
+      "hasMore": false
+    },
+    "readingOrder": [
+      {
+        "groupId": "g1",
+        "why": "follows the diff order"
+      },
+      {
+        "groupId": "g2",
+        "why": "follows the diff order"
+      }
+    ],
+    "summary": "Canned brief over 2 changed file(s).",
+    "unattributed": []
+  }
+}"
+`;
+
 exports[`brief goldens > pair-subtractive produces the recorded brief 1`] = `
 "{
   "base": {
@@ -35426,6 +35963,71 @@ exports[`request goldens > pair-risk-remove sends the recorded request digests 1
     "user": {
       "bytes": 1791,
       "sha256": "3edce2189504d9ce42d94707541fa17f08006db50a8875900525a02331c9acc5"
+    }
+  }
+]"
+`;
+
+exports[`request goldens > pair-submission sends the recorded request digests 1`] = `
+"[
+  {
+    "label": "brief",
+    "schema": {
+      "bytes": 10590,
+      "sha256": "38bdc613b0b503c6ad71534ee664825b7425df77c45d921722ae4e2b77b0bf7d"
+    },
+    "system": {
+      "bytes": 26077,
+      "sha256": "3ff7d80028f1ec806c72a7b34eb6e5d1690641bd0134f2364f2e16deebaf2e8d"
+    },
+    "user": {
+      "bytes": 1766,
+      "sha256": "f3e6140cf030b8ba267dcbab2542c174dd417fa7abddbe3ee1eee1fb903f9083"
+    }
+  },
+  {
+    "label": "product-diff",
+    "schema": {
+      "bytes": 1331,
+      "sha256": "033d6775708e9f1c19ce72d8a969d0c347b0cb5e6bc211992b935d5b88dae04d"
+    },
+    "system": {
+      "bytes": 5317,
+      "sha256": "b7925e0242106ff4b9fa402b2b09c6a25585d2d07282e0a7857390990141a44f"
+    },
+    "user": {
+      "bytes": 1937,
+      "sha256": "1f9ae146c8070a0fff389e4f9033bd532d154f6330c7ac2a6399199457eaee7b"
+    }
+  },
+  {
+    "label": "brief",
+    "schema": {
+      "bytes": 10590,
+      "sha256": "38bdc613b0b503c6ad71534ee664825b7425df77c45d921722ae4e2b77b0bf7d"
+    },
+    "system": {
+      "bytes": 31187,
+      "sha256": "1f379c581e21ab446c5d7e6a480b74886ee11d9ef89cfb3318dbc4dede014196"
+    },
+    "user": {
+      "bytes": 2865,
+      "sha256": "42a2714280203901a7039407c24f16001c80be3e603586fd56a8b0c9d43acdb4"
+    }
+  },
+  {
+    "label": "product-diff",
+    "schema": {
+      "bytes": 1331,
+      "sha256": "033d6775708e9f1c19ce72d8a969d0c347b0cb5e6bc211992b935d5b88dae04d"
+    },
+    "system": {
+      "bytes": 5317,
+      "sha256": "b7925e0242106ff4b9fa402b2b09c6a25585d2d07282e0a7857390990141a44f"
+    },
+    "user": {
+      "bytes": 2015,
+      "sha256": "7845bf9f364c80e6ef8fb99789e23ea96838e9424b93791f1661ac34d67c21f2"
     }
   }
 ]"
