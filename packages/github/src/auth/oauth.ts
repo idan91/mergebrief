@@ -535,7 +535,7 @@ export interface UserOctokitOptions {
   /** False on a mutation path: a replayed mutation is a second mutation. */
   readonly retry?: boolean;
   /** The longest rate-limit wait honoured; a longer one fails the call. */
-  readonly maxRetryAfterSeconds?: number;
+  readonly maxRetryAfterSeconds?: number | undefined;
   /** Reads give up early, `failReadsFast`; only for a caller that asks again itself. */
   readonly quickReads?: QuickReads | undefined;
   readonly fetch?: typeof fetch;
@@ -548,9 +548,13 @@ export function createUserOctokit(
   // Same permanent-status retry tuning as the App's installation clients,
   // notably 406 (diff too large): the read API's diff proxy must fail fast to
   // its 413 mapping, not retry an unrenderable span.
+  const { maxRetryAfterSeconds } = options;
   const octokitOptions: OctokitOptions = {
     auth: accessToken,
-    retry: options.retry === false ? { enabled: false } : retryOptions(),
+    retry:
+      options.retry === false
+        ? { enabled: false }
+        : retryOptions(maxRetryAfterSeconds),
     throttle: { enabled: false },
   };
   if (options.fetch !== undefined) {
@@ -561,7 +565,7 @@ export function createUserOctokit(
     // The id keys every limiter, not only the write queue: without it every
     // viewer shares one queue, with it the cap of ten concurrent calls is per
     // token too, which is the ceiling GitHub itself meters per user.
-    const onLimit = createRateLimitHandler(options.maxRetryAfterSeconds);
+    const onLimit = createRateLimitHandler(maxRetryAfterSeconds);
     throttleQueriesApart(octokit, {
       id: deriveThrottleKey(accessToken),
       onRateLimit: onLimit,
@@ -570,7 +574,7 @@ export function createUserOctokit(
   }
   // Last, so it wraps the throttle: its early retries take a turn too.
   if (options.quickReads !== undefined) {
-    failReadsFast(octokit, options.quickReads);
+    failReadsFast(octokit, options.quickReads, maxRetryAfterSeconds);
   }
   return octokit;
 }

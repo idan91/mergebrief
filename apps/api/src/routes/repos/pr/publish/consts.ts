@@ -35,6 +35,18 @@ export const IN_DOUBT_LOOKUP_MARGIN_MS = 5 * 60 * MS_PER_SECOND;
 /** How long before a claim's lease runs out its last GitHub write may leave. */
 export const WRITE_DEADLINE_MARGIN_MS = 30 * MS_PER_SECOND;
 
+/**
+ * The longest rate limit a call that settles a failed submit sits out:
+ * octokit's own wait for a secondary limit that names none.
+ */
+export const SETTLE_MAX_RETRY_AFTER_SECONDS = 60;
+
+/**
+ * How long before the write deadline such a wait ends, so the calls after it
+ * still answer inside the web tier's budget for a submit (150 s).
+ */
+export const SETTLE_MARGIN_MS = 15 * MS_PER_SECOND;
+
 /** The FE's outcome vocabulary → GitHub's review event (1:1, never inferred). */
 export const OutcomeToEvent: Readonly<Record<ReviewOutcome, ReviewEvent>> = {
   [ReviewOutcomes.COMMENT]: ReviewEvents.COMMENT,

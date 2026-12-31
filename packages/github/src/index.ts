@@ -89,6 +89,7 @@ export type {
   OperatorToken,
   OperatorTokenRead,
   OperatorTokenSource,
+  RateLimitPatience,
   RepoReader,
   RepoScoped,
   ReviewerBindingOptions,

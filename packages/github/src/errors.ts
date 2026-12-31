@@ -48,10 +48,10 @@ export interface GitHubApiError {
 const SECONDARY_RATE_LIMIT_PATTERN = /\bsecondary rate\b/i;
 
 /**
- * GitHub signals throttling with a 403 (NOT 429): `x-ratelimit-remaining: 0`
- * for the primary limit, `retry-after` for a secondary one, or a secondary
- * one with neither header, named only in the message. The message is read
- * here and never copied into the result.
+ * GitHub signals throttling with a 429 or a 403. A 403 names it by
+ * `x-ratelimit-remaining: 0` for the primary limit, `retry-after` for a
+ * secondary one, or only in the message for a secondary one with neither
+ * header. The message is read here and never copied into the result.
  */
 function isRateLimited403(error: RequestError): boolean {
   if (SECONDARY_RATE_LIMIT_PATTERN.test(error.message)) {

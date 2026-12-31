@@ -42,6 +42,7 @@ import {
   readReviewDelivery,
   submitPendingReview,
 } from "./logic/pending-review";
+import { buildSettlingRepoClient } from "./logic/settling-repo";
 import { postReviewThreads } from "./logic/threads";
 import {
   ReviewDeliveries,
@@ -191,7 +192,8 @@ export function publishReview(
 ): Promise<ReviewPublishResult> {
   const attributes = { "mergebrief.drafts": input.drafts.length };
   return traceStep("github.publish_review", attributes, async (span) => {
-    const published = await postReview(deps, input);
+    const repo = buildSettlingRepoClient(deps.repo, input.writeDeadline);
+    const published = await postReview({ ...deps, repo }, input);
     const publishFailed = !published.ok && isPublishFault(published.error);
     if (publishFailed) {
       span.markFailed();

@@ -51,10 +51,11 @@ function buildReviewerReads(
         "find pending pull request review",
       );
     },
-    listPendingReviewComments(reviewNodeId) {
+    listPendingReviewComments(reviewNodeId, patience) {
       return own(
         (octokit) => listPendingReviewComments(octokit, reviewNodeId),
         "list pending review comments",
+        patience,
       );
     },
     hasPullRequestReviewPublished(review) {
@@ -64,10 +65,11 @@ function buildReviewerReads(
         "check pull request review state",
       );
     },
-    listReviewsByAuthor(input) {
+    listReviewsByAuthor(input, patience) {
       return own(
         (octokit) => listReviewsByAuthor(octokit, { ...input, ...repo }),
         "list reviews by author",
+        patience,
       );
     },
     listReviewCommentsSince(input) {
@@ -152,11 +154,12 @@ function buildReviewerConvergingWrites(
         "set review thread resolution",
       );
     },
-    deletePendingPullRequestReview(review) {
+    deletePendingPullRequestReview(review, patience) {
       return own(
         (octokit) =>
           deletePendingPullRequestReview(octokit, { ...review, ...repo }),
         "delete pending pull request review",
+        patience,
       );
     },
   };
