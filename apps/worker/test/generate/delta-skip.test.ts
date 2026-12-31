@@ -6,6 +6,7 @@ import {
   createTenantRepository,
   type PullRequestRow,
 } from "persistence";
+import { createBriefExplainer } from "../../src/task/explanation-automatic";
 import { GenerationStatuses } from "types/generations";
 import {
   GeneratorError,
@@ -222,7 +223,21 @@ describe("generate task, a checkpoint span too large for its delta", () => {
     await openPerTestHarness();
     const github = makeGitHub(HEAD_1);
     const { logger, readLines } = captureLogger();
-    const task = makeTask({ github, log: logger });
+    const explainer = createBriefExplainer({
+      handle: harness.handle,
+      route: { providers: [] },
+      openReader: async () => {
+        throw new Error("unavailable");
+      },
+      consume: async () => {
+        throw new Error("unexpected attempt");
+      },
+    });
+    const task = makeTask({
+      github,
+      log: logger,
+      explainer: { ...explainer, isOwed: async () => true },
+    });
     const second = await pushPastCheckpoint(task, github, SMALL_SPAN_DIFF);
     await harness.raw(`create function refuse_delta() returns trigger language plpgsql as
       $$ begin raise exception 'delta write refused'; end $$`);
@@ -244,6 +259,11 @@ describe("generate task, a checkpoint span too large for its delta", () => {
       "written",
       "marks-ready",
     ]);
+    expect(events[0]).toMatchObject({
+      readyMs: expect.any(Number),
+      automatic: "failed",
+    });
+    expect(events[2]).not.toHaveProperty("readyMs");
     const spans = events.map((line) => line["spanId"]);
     expect(spans[0]).toEqual(expect.any(String));
     expect(new Set(spans).size).toBe(1);

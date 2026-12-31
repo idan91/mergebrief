@@ -527,9 +527,11 @@ async function generateArtifacts(
         )
       : undefined;
   try {
-    context.run.briefReadyMs = Math.round(
-      performance.now() - context.run.comparisonStart,
-    );
+    if (decision.kind === RunDecisionKinds.FRESH) {
+      context.run.briefReadyMs = Math.round(
+        performance.now() - context.run.comparisonStart,
+      );
+    }
     // The ready Entry lands before the slower revision and delta work.
     await traceRunStep("entry.ready", stops, () =>
       postReadyEntry(

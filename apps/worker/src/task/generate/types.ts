@@ -491,7 +491,13 @@ export interface EntryCommentManager {
 export interface RunState {
   comparisonStart?: number;
   briefReadyMs?: number;
-  explanationPhase?: "running" | "settled" | "reused" | "joined" | "refused";
+  explanationPhase?:
+    | "running"
+    | "settled"
+    | "reused"
+    | "joined"
+    | "refused"
+    | "failed";
   leaveRow: boolean;
   /** The claim's run id once the run holds the row; every later row write names it. */
   runId?: string;
