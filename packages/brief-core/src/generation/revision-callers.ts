@@ -50,8 +50,10 @@ function readExport({ file, patch }: FileDiff): ChangedExport | undefined {
   );
   const [before, after] = changes;
   // A partial prefix cannot rule out a multiline comment or template literal.
-  const firstLine = before?.oldLine === 1 && after?.newLine === 1;
-  if (changes.length !== 2 || !firstLine) {
+  const oldLine = before?.oldLine;
+  const newLine = after?.newLine;
+  const firstLine = oldLine === 1 && newLine === 1;
+  if (changes.length !== 2 || !before || !after || !firstLine) {
     return undefined;
   }
   const old = DECLARATION.exec(before.content);
@@ -68,8 +70,8 @@ function readExport({ file, patch }: FileDiff): ChangedExport | undefined {
   return {
     source: file,
     name,
-    oldLine: before.oldLine,
-    newLine: after.newLine,
+    oldLine,
+    newLine,
   };
 }
 
