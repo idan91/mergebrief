@@ -1,4 +1,4 @@
-@use "mixins";
+@use "../explanation-text";
 
 @layer components {
   .explanation {
@@ -6,19 +6,7 @@
     container-type: inline-size;
 
     h2 {
-      @include mixins.lead-heading;
-
-      max-inline-size: 64ch;
-      text-wrap: balance;
-
-      code {
-        font-size: var(--font-size-group-title);
-        vertical-align: baseline;
-
-        @include mixins.for-phone {
-          font-size: var(--font-size-5);
-        }
-      }
+      @include explanation-text.headline;
     }
   }
 

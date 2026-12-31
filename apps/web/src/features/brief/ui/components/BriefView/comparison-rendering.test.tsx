@@ -1,4 +1,5 @@
 import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
+import { projectRevision } from "../../../model/comparison/revision-explanation";
 import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
 import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
@@ -795,6 +796,59 @@ describe("Changes Only raw span diff toggle", () => {
   });
 });
 
+it("leads with the consequence and links each point to its evidence", () => {
+  const revised: Brief = {
+    ...delta,
+    baselineIndex: 2,
+    headIndex: 4,
+    summary:
+      "Brief pages refresh every 30 seconds. The Inbox keeps its own timer.",
+    effects: [
+      { support: [{ chunkId: "dchunk-a", line: 11, side: "new" }] },
+      {
+        text: "The client retries failed requests. A 503 keeps the last result.",
+        support: [{ chunkId: "dchunk-a", line: 11, side: "new" }],
+      },
+    ],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={revised}
+        rawSpanDiff={rawDiffQuery("chk1234")}
+      />,
+    ),
+  );
+  expect(screen.getByText("Your last review")).toBeTruthy();
+  expect(screen.getByText("Brief 2")).toBeTruthy();
+  expect(screen.getByText("Brief 4")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", {
+      level: 2,
+      name: "Brief pages refresh every 30 seconds.",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText("The Inbox keeps its own timer.")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", {
+      level: 3,
+      name: "The client retries failed requests.",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText("A 503 keeps the last result.")).toBeTruthy();
+  expect(
+    screen.getByRole("button", {
+      name: "Supporting code",
+      description: "The client retries failed requests.",
+    }),
+  ).toBeTruthy();
+});
+
 it("shows one lead and a labelled comparison above the reviewable code", () => {
   const rich: RevisionNarrative = {
     ...narrative,
@@ -830,6 +884,10 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
       />,
     ),
   );
+  expect(screen.getByText("Previous brief")).toBeTruthy();
+  expect(screen.getByText("Brief 2")).toBeTruthy();
+  expect(screen.getByText("Current")).toBeTruthy();
+  expect(screen.getByText("Brief 3")).toBeTruthy();
   expect(screen.getAllByText(rich.overview)).toHaveLength(1);
   expect(screen.getByRole("rowheader", { name: "Brief pages" })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Before" })).toBeTruthy();
@@ -1129,8 +1187,11 @@ it("keeps the Full brief disclosure open for review return", () => {
     withClient(
       <RevisionExplanation
         collapsed
-        compare="last-review"
-        source={{ narrative: null, skipReason: null, delta: localDelta }}
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: localDelta,
+        })}
         review={{ chunks: [chunkA], open }}
       />,
     ),
@@ -1162,8 +1223,11 @@ it("stacks labelled values on a phone", () => {
     render(
       withClient(
         <RevisionExplanation
-          compare="last-review"
-          source={{ narrative: null, skipReason: null, delta: localDelta }}
+          view={projectRevision("last-review", {
+            narrative: null,
+            skipReason: null,
+            delta: localDelta,
+          })}
         />,
       ),
     );
@@ -1353,7 +1417,8 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
     ),
   );
   expect(screen.getByText("Surviving effect.")).toBeTruthy();
-  expect(screen.getByText(/Commit abcdef1 → brief 3/)).toBeTruthy();
+  expect(screen.getByText("abcdef1")).toBeTruthy();
+  expect(screen.getByText("Brief 3")).toBeTruthy();
 });
 
 it("keeps selected endpoints when skipped prose has no artifact", () => {
@@ -1370,7 +1435,8 @@ it("keeps selected endpoints when skipped prose has no artifact", () => {
       />,
     ),
   );
-  expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
+  expect(screen.getByText("Brief 2")).toBeTruthy();
+  expect(screen.getByText("Brief 3")).toBeTruthy();
 });
 
 it("keeps open rows when only the navigation callback changes", () => {

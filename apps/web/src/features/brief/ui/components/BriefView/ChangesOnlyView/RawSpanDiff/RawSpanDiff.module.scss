@@ -8,12 +8,15 @@
 
   .toolbar {
     display: flex;
-    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
 
   /* Raw-toggle deltas on ToolbarButton's box: filled, roomier, lg label —
      re-pinned at the box's state-selector specificity. */
   .toggle {
+    margin-inline-start: auto;
     padding-block: var(--space-2-5);
     padding-inline: var(--space-4);
     border-radius: var(--radius-md);

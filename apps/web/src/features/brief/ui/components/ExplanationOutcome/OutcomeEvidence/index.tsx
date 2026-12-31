@@ -4,7 +4,7 @@ import type { ExplanationOutcome, ExplanationPassage } from "types/explanation";
 import { PassageLink } from "../../PassageLink";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
-import { DisclosureButton } from "./DisclosureButton";
+import { DisclosureButton } from "../../DisclosureButton";
 import { PassageSnippet } from "./PassageSnippet";
 import { useOutcomeEvidenceFacade } from "./useOutcomeEvidenceFacade";
 import styles from "./OutcomeEvidence.module.scss";

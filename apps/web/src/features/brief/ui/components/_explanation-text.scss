@@ -1,0 +1,35 @@
+@use "mixins";
+
+@mixin headline {
+  @include mixins.lead-heading;
+
+  max-inline-size: 64ch;
+  text-wrap: balance;
+
+  code {
+    font-size: var(--font-size-group-title);
+    vertical-align: baseline;
+
+    @include mixins.for-phone {
+      font-size: var(--font-size-5);
+    }
+  }
+}
+
+@mixin title {
+  font-size: var(--font-size-4);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--line-height-compact);
+  text-wrap: balance;
+}
+
+@mixin detail {
+  max-inline-size: 65ch;
+  margin-block-start: var(--space-2);
+  color: var(--color-text-soft);
+  font-size: var(--font-size-overview-body);
+  line-height: var(--line-height-body);
+  text-wrap: pretty;
+  white-space: pre-line;
+}

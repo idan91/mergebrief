@@ -17,6 +17,7 @@ import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { useFileRows } from "../../../../../model/file-rows/useFileRows";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
+import { DisclosureButton } from "../../../DisclosureButton";
 import { markComparison } from "../../comparison/useRevisionTiming";
 import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { disabledComparisonQuery } from "../../utils";
@@ -28,6 +29,7 @@ export interface SupportingCodeProps {
   query: ComparisonQuery<string> | undefined;
   view: RevisionPresentation;
   effect: RevisionEffect;
+  headingId: string;
 }
 
 export function SupportingCode({
@@ -35,6 +37,7 @@ export function SupportingCode({
   view,
   effect,
   review,
+  headingId,
 }: SupportingCodeProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -100,7 +103,7 @@ export function SupportingCode({
     old: t("brief.changes.before"),
     new: t("brief.changes.after"),
   };
-  function handleEscape(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleEscape(event: KeyboardEvent) {
     if (open && event.key === "Escape") {
       event.stopPropagation();
       close();
@@ -112,14 +115,13 @@ export function SupportingCode({
   }
   return (
     <div className={styles["support"]} data-revision-evidence={evidence}>
-      <Button
+      <DisclosureButton
         ref={opener}
         onKeyDown={handleEscape}
-        size={ButtonSizes.SM}
-        variant={ButtonVariants.QUIET}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => {
+        headingId={headingId}
+        expanded={open}
+        panelId={id}
+        onToggle={() => {
           if (!open) {
             markComparison("evidence.open", {
               related: Boolean(effect.related),
@@ -129,7 +131,7 @@ export function SupportingCode({
         }}
       >
         {t("brief.changes.supportingCode")}
-      </Button>
+      </DisclosureButton>
       <div id={id} hidden={!open}>
         {open && rows.length < expected ? (
           <p role="status">

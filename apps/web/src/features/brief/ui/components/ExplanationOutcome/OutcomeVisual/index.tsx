@@ -10,7 +10,7 @@ import { CaseTable } from "./CaseTable";
 import { ComparisonLists } from "./ComparisonLists";
 import { ResultList } from "./ResultList";
 import { StepList } from "./StepList";
-import { VisualTable } from "./VisualTable";
+import { VisualTable } from "../../VisualTable";
 import styles from "./OutcomeVisual.module.scss";
 
 export interface OutcomeVisualProps {

@@ -1,0 +1,42 @@
+@use "mixins";
+
+@layer components {
+  .range {
+    display: flex;
+    align-items: end;
+    gap: var(--space-5);
+    color: var(--color-text-2);
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
+
+    @include mixins.for-phone {
+      gap: var(--space-3);
+    }
+
+    dl,
+    dd {
+      margin: 0;
+    }
+
+    dt {
+      font-size: var(--font-size-2);
+    }
+
+    dd {
+      font-size: var(--font-size-overview-body);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text-soft);
+    }
+
+    dl:last-child dd {
+      color: var(--color-text-1);
+      font-weight: 600;
+    }
+
+    svg {
+      flex: none;
+      margin-block-end: var(--space-2);
+    }
+  }
+}

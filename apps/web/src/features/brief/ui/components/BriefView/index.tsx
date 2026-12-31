@@ -24,6 +24,7 @@ import {
 } from "@web/features/review/session";
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
+import { projectRevision } from "../../../model/comparison/revision-explanation";
 import { RevisionExplanation } from "./RevisionExplanation";
 import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
 import { useRevisionTiming } from "./comparison/useRevisionTiming";
@@ -230,6 +231,7 @@ function BriefViewContent(props: BriefViewProps) {
       readSpan,
     ],
   );
+  const revision = projectRevision(overlay.activeCompare, overlay);
   useHeldCardPosition(overlay.revisionPending, chunkWindowsRef.current);
   const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
@@ -611,9 +613,8 @@ function BriefViewContent(props: BriefViewProps) {
                             overlay.activeRawSpanDiff?.queryKey,
                             overlay.selectionKey,
                           ])}
-                          compare={overlay.activeCompare}
-                          source={overlay}
                           review={evidenceReview}
+                          view={revision}
                           query={overlay.activeRawSpanDiff}
                           collapsed
                         />

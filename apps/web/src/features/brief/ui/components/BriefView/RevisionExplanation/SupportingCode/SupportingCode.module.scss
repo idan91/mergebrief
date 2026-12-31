@@ -1,6 +1,7 @@
 @layer components {
   .support {
     min-width: 0;
+    margin-block-start: var(--space-4-5);
     font-size: var(--font-size-2);
   }
 

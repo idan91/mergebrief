@@ -19,6 +19,8 @@ import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { IconButton } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import type { EvidenceReview } from "../RevisionExplanation/SupportingCode/utils";
+import { projectRevision } from "../../../../model/comparison/revision-explanation";
+import { RevisionRange } from "./RevisionRange";
 import { RevisionExplanation } from "../RevisionExplanation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
 import { useViewportShape } from "@web/hooks/useViewportShape";
@@ -148,37 +150,43 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         spanRows={props.narrativeSpanRows}
       />
     );
+  const view = projectRevision(props.compare, props);
+  const range =
+    view?.baseline !== undefined && view.head !== undefined ? (
+      <RevisionRange
+        compare={props.compare}
+        baseline={view.baseline}
+        head={view.head}
+      />
+    ) : null;
   const hasBody =
     props.compare === CompareParams.LAST_REVIEW ? props.delta : props.narrative;
-  const checkpoint = props.compare === CompareParams.LAST_REVIEW;
-  const unchanged = checkpoint
-    ? props.deltaUnchanged
-    : props.narrativeUnchanged;
-  const pending = !unchanged && props.revisionPending && !hasBody;
+  const pending = props.revisionPending && !hasBody;
   const status = pending
     ? "brief.changes.loadingRevision"
     : props.revisionFailure;
-  const showStatus = !unchanged && !hasBody && status;
-  const label = checkpoint
-    ? "brief.changes.eyebrowLastReview"
-    : "brief.changes.eyebrowPreviousBrief";
-  const summary = (
-    <>
-      {showStatus ? (
-        <EmptyState>{t(showStatus)}</EmptyState>
-      ) : (
+  const summary =
+    status && !hasBody ? (
+      <EmptyState>{t(status)}</EmptyState>
+    ) : (
+      <>
         <RevisionExplanation
           key={props.selectionKey}
-          compare={props.compare}
-          source={props}
+          view={view}
           review={props.evidenceReview}
           query={props.rawSpanDiff}
         />
-      )}
-
-      {showStatus ? null : groups}
-    </>
-  );
+        {groups}
+      </>
+    );
+  if (props.rawSpanDiff === undefined) {
+    return (
+      <>
+        {range}
+        {summary}
+      </>
+    );
+  }
   const missing =
     props.compare === CompareParams.LAST_REVIEW
       ? !props.delta && !props.deltaUnchanged
@@ -186,29 +194,17 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
   // Key on the COMPARISON plus the addressed span so a comparison switch or
   // revision change remounts and resets to the summary, both comparisons can
   // resolve to the SAME span, and a comparison switch is still a view change.
-  const content =
-    props.rawSpanDiff === undefined ? (
-      summary
-    ) : (
-      <RawSpanDiff
-        key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
-        query={props.rawSpanDiff}
-        fallback={missing}
-        pending={pending === true}
-        review={props.review}
-      >
-        {summary}
-      </RawSpanDiff>
-    );
   return (
-    <div
-      role="group"
-      tabIndex={-1}
-      data-revision-heading=""
-      aria-label={t(label)}
+    <RawSpanDiff
+      key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
+      query={props.rawSpanDiff}
+      range={range}
+      fallback={missing}
+      pending={pending === true}
+      review={props.review}
     >
-      {content}
-    </div>
+      {summary}
+    </RawSpanDiff>
   );
 }
 
