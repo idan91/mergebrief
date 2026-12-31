@@ -19,6 +19,7 @@ const CHUNK = {
   removedRanges: RANGE,
 };
 const INPUT = {
+  unpairableFiles: [],
   files: splitDiffByFile(PATCH),
   original: [CHUNK],
   surviving: [CHUNK],
@@ -53,6 +54,32 @@ describe("revision evidence", () => {
         rows: [ROW],
       },
     ]);
+  });
+  it.each([{ unpairableFiles: undefined }, { unpairableFiles: ["new.ts"] }])(
+    "ignores unverified previous values %#",
+    ({ unpairableFiles }) => {
+      const result = fitRevisionEffects({
+        ...INPUT,
+        unpairableFiles,
+        proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+      });
+      expect(result.effects).toBeUndefined();
+    },
+  );
+  it("keeps invalid secondary values out of promoted prose", () => {
+    const result = fitRevisionEffects({
+      ...INPUT,
+      proposals: [
+        { support: [{ ...OLD, line: 8 }] },
+        {
+          text: "Delay was 1.",
+          support: [OLD, NEW],
+          rows: [{ ...ROW, before: "1" }],
+        },
+        { text: "New delay is 30.", support: [NEW] },
+      ],
+    });
+    expect(result.lead).toBe("New delay is 30.");
   });
   it("allows evidence on the removed side alone", () => {
     const result = fitRevisionEffects({
@@ -126,7 +153,7 @@ describe("revision evidence", () => {
       files: splitDiffByFile(patch),
       proposals: [{ support, rows: [ROW] }],
     });
-    expect(result.effects).toHaveLength(1);
+    expect(result.effects).toBeUndefined();
     expect(result.effects?.[0]?.rows).toBeUndefined();
   });
   it("allows only one label backed by the assigned name", () => {
@@ -138,6 +165,7 @@ describe("revision evidence", () => {
         { text: "Related.", support: [OLD, NEW], rows: [ROW] },
       ],
     });
+    expect(result.lead).toBe("Related.");
     expect(result.effects?.[0]?.rows).toEqual([ROW]);
     expect(result.effects?.[1]?.rows).toBeUndefined();
   });
@@ -162,16 +190,17 @@ describe("revision evidence", () => {
       surviving: [chunk],
       proposals: [{ support, rows: [ROW] }],
     });
-    expect(result.effects).toHaveLength(1);
+    expect(result.effects).toBeUndefined();
     expect(result.effects?.[0]?.rows).toBeUndefined();
   });
   it("drops reversed or substring values", () => {
     for (const before of ["30", "1"]) {
       const result = fitRevisionEffects({
         ...INPUT,
+        lead: "Delay was " + before,
         proposals: [{ support: [OLD, NEW], rows: [{ ...ROW, before }] }],
       });
-      expect(result.effects?.[0]?.rows).toBeUndefined();
+      expect(result.lead).toBe("This revision changes one file.");
     }
   });
   it("keeps a plain lead without optional details", () => {

@@ -24,6 +24,7 @@ export const ProposedEffectSchema = z.strictObject({
 type RevisionProposal = z.infer<typeof ProposedEffectSchema>;
 type RevisionReference = z.infer<typeof ProposedSupportSchema>;
 interface RevisionEvidence {
+  unpairableFiles: readonly string[] | undefined;
   files: readonly FileDiff[];
   original: readonly ChunkLayoutSource[];
   surviving: readonly ChunkLayoutSource[];
@@ -60,6 +61,12 @@ function verifyReference(
   const original = findOwner(input.original, ref);
   const fitted = findOwner(input.surviving, ref);
   if (!original || !fitted || original.file !== fitted.file) {
+    return false;
+  }
+  if (
+    input.unpairableFiles?.includes(original.file) ||
+    (ref.side === "old" && !input.unpairableFiles)
+  ) {
     return false;
   }
   const files = input.files.filter((file) => file.file === original.file);
@@ -210,7 +217,14 @@ function fitEffect(
       line,
     })),
   };
-  const rows = fitComparisonRows(input, proposal, pairedLines);
+  const proposedPairs = new Set(pairedLines);
+  const rows = fitComparisonRows(input, proposal, proposedPairs);
+  if (rows?.length !== proposal.rows?.length) {
+    return undefined;
+  }
+  for (const pair of proposedPairs) {
+    pairedLines.add(pair);
+  }
   if (rows?.length) {
     effect.rows = rows;
   }
