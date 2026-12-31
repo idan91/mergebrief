@@ -6,6 +6,7 @@ import type {
   ExplanationSmallerChange,
 } from "types/explanation";
 import type { Mutable, Result } from "types/utils";
+import { RANK_BY_CONSEQUENCE } from "../consts";
 import { AnswerFailures, type AnswerFailure } from "../answer";
 import { findReplyObject } from "../answer/find-reply-object";
 import { hideUnsafeText } from "../packet/safety";
@@ -58,6 +59,23 @@ interface PlacedChanges {
   readonly ids: ReadonlyMap<number, string>;
 }
 
+function orderPoints(
+  section: ParsedJoinSection,
+  places: readonly (ParsedJoinSection | undefined)[],
+) {
+  const assigned = places.flatMap((place, index) =>
+    place === section ? [index] : [],
+  );
+  if (!RANK_BY_CONSEQUENCE) {
+    return assigned;
+  }
+  const remaining = new Set(assigned);
+  const ranked = section.points.flatMap((number) =>
+    remaining.delete(number - 1) ? [number - 1] : [],
+  );
+  return [...ranked, ...remaining];
+}
+
 /** Main points are numbered again in the order the sections show them. */
 function placeChanges(
   wanted: readonly ParsedJoinSection[],
@@ -74,8 +92,9 @@ function placeChanges(
   const ids = new Map<number, string>();
   for (const [index, wantedSection] of sections.entries()) {
     const section = index + 1;
-    for (const [at, point] of points.entries()) {
-      if (places[at] !== wantedSection) {
+    for (const at of orderPoints(wantedSection, places)) {
+      const point = points[at];
+      if (!point) {
         continue;
       }
       if ("smaller" in point) {
