@@ -103,7 +103,7 @@ function readValueContext(
   condition: string,
 ): string | undefined {
   const assignment =
-    /^(?:(?:export\s+)?(?:const|let|var)\s+)?([a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*|"[\w-]+"|'[\w-]+')\s*[:=]\s*/.exec(
+    /^(?:(?:export\s+)?(?:const|let|var)\s+)?([a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*)\s*=\s*/.exec(
       source,
     );
   if (
@@ -114,8 +114,7 @@ function readValueContext(
   ) {
     return undefined;
   }
-  const [prefix, key] = assignment;
-  const name = key?.replace(/^["']|["']$/g, "");
+  const [prefix, name] = assignment;
   const label = name
     ?.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_.-]+/g, " ");

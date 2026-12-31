@@ -203,6 +203,26 @@ describe("revision evidence", () => {
       expect(result.effects?.[0]?.rows).toEqual(valid ? [row] : undefined);
     },
   );
+  it("rejects the fallback arm of a conditional expression", () => {
+    const before = "delay : 10;";
+    const after = "delay : 30;";
+    const patch = PATCH.replace(
+      "@@ -2,2 +2,2 @@",
+      "@@ -1,3 +1,3 @@\n const active = custom ?",
+    )
+      .replace(OLD.quote, before)
+      .replace(NEW.quote, after);
+    const support = [
+      { ...OLD, quote: before },
+      { ...NEW, quote: after },
+    ];
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support, rows: [ROW] }],
+    });
+    expect(result.effects?.[0]?.rows).toBeUndefined();
+  });
   it("allows only one label backed by the assigned name", () => {
     const rows = [ROW, { ...ROW, condition: "Inbox" }];
     const result = fitRevisionEffects({
