@@ -67,7 +67,7 @@ describe("default ratio counterfactual", () => {
       expect(size).toBe(total);
       expect(countChangedLines(filteredSpan)).toBe(changed);
       expect(isHugeSpan(changed, total)).toBe(true);
-      const input = {
+      const requestInput = {
         locator,
         meta,
         links,
@@ -76,13 +76,13 @@ describe("default ratio counterfactual", () => {
       };
       const baselineSha = base.commitRange.head;
       const deltaInput = {
-        ...input,
+        ...requestInput,
         baselineSha,
         baselineIndex: null,
         headIndex: 2,
       };
       const narrativeInput = {
-        ...input,
+        ...requestInput,
         prevHeadSha: baselineSha,
         prevIndex: 1,
         headIndex: 2,
