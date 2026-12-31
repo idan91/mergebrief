@@ -9,17 +9,19 @@ import {
   StubQueryError,
 } from "./helpers";
 
-const FAILED_JOB = {
+const JOB_ROW = {
   id: "7",
   task_identifier: "generate",
   attempts: 1,
   max_attempts: 3,
 };
 
-function setup(env: NodeJS.ProcessEnv = {}) {
+const QUIET_TASK = "requeue-stranded-heads";
+
+function setup(env: NodeJS.ProcessEnv = {}, quietTasks?: ReadonlySet<string>) {
   const destination = captureDestination();
   const logger = createLogger({ env, destination });
-  return { destination, factory: createGraphileLogFactory(logger) };
+  return { destination, factory: createGraphileLogFactory(logger, quietTasks) };
 }
 
 describe("createGraphileLogFactory", () => {
@@ -158,7 +160,7 @@ describe("createGraphileLogFactory", () => {
 
     factory({})("error", "Failed task", {
       failure: true,
-      job: FAILED_JOB,
+      job: JOB_ROW,
       error,
     });
 
@@ -177,7 +179,7 @@ describe("createGraphileLogFactory", () => {
 
     factory({})("error", "Failed task", {
       failure: true,
-      job: FAILED_JOB,
+      job: JOB_ROW,
       error,
     });
 
@@ -191,12 +193,51 @@ describe("createGraphileLogFactory", () => {
 
     factory({})("error", "Failed task", {
       failure: true,
-      job: FAILED_JOB,
+      job: JOB_ROW,
       error: "plain reason",
     });
 
     expect(destination.lines()[0]?.["msg"]).toBe(
       "Failed task 7 (generate, attempt 1 of 3): plain reason",
     );
+  });
+
+  it("logs a quiet task's success at debug", () => {
+    const { destination, factory } = setup(
+      { LOG_LEVEL: "debug" },
+      new Set([QUIET_TASK]),
+    );
+
+    factory({})("info", "Completed task 7 with success", {
+      job: { ...JOB_ROW, task_identifier: QUIET_TASK },
+      duration: 12,
+      success: true,
+    });
+
+    expect(destination.lines()[0]?.["level"]).toBe("debug");
+  });
+
+  it("keeps a quiet task's failure at error", () => {
+    const { destination, factory } = setup({}, new Set([QUIET_TASK]));
+
+    factory({})("error", "Failed task", {
+      failure: true,
+      job: { ...JOB_ROW, task_identifier: QUIET_TASK },
+      error: new Error("sweep failed"),
+    });
+
+    expect(destination.lines()[0]?.["level"]).toBe("error");
+  });
+
+  it("keeps another task's success at info", () => {
+    const { destination, factory } = setup({}, new Set([QUIET_TASK]));
+
+    factory({})("info", "Completed task 7 with success", {
+      job: { ...JOB_ROW, task_identifier: "sweep-sessions" },
+      duration: 12,
+      success: true,
+    });
+
+    expect(destination.lines()[0]?.["level"]).toBe("info");
   });
 });
