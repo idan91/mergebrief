@@ -467,10 +467,7 @@ async function readComparison<Value>(
       error.status === HttpStatuses.NOT_FOUND
     ) {
       const meta = buildPrMetaQueryOptions(repoId, prNumber);
-      void client?.invalidateQueries(
-        { queryKey: meta.queryKey, exact: true },
-        { cancelRefetch: false },
-      );
+      void client?.invalidateQueries({ queryKey: meta.queryKey, exact: true });
     }
     throw error;
   }

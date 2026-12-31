@@ -1,6 +1,10 @@
 import { buildRevisionViews } from "./revision-views";
 import { describe, expect, it, vi } from "vitest";
-import { isBriefRowId, type BriefSpanRow } from "persistence";
+import {
+  isBriefRowId,
+  isPullRequestRowId,
+  type BriefSpanRow,
+} from "persistence";
 import {
   buildDeltaSpanSets,
   buildNarrativeSpanSets,
@@ -66,6 +70,7 @@ describe("derivePreviousBriefComparison", () => {
       certificates: new Map(),
       checkpoint: undefined,
       currentHeadSha: "h3",
+      currentBaseSha: "b0",
       deltaSpans: NO_DELTAS,
       narrativeSpans: NO_NARRATIVES,
       generatedAtByHead: new Map(),
@@ -332,7 +337,72 @@ describe("deriveLastReviewComparison", () => {
     });
   });
 
-  it("resolves duplicate checkpoint heads to the lowest brief index", async () => {
+  it("resolves a later Checkpoint only for the returning live revision", async () => {
+    const pullRequestId = 1n;
+    if (!isPullRequestRowId(pullRequestId)) {
+      throw new Error("Invalid fixture");
+    }
+    const certificate = {
+      pullRequestId,
+      baselineSha: "review",
+      headSha: "target",
+      prevBaseSha: "second",
+      newBaseSha: "first",
+      marksDigest: "marks",
+      narrativeDigest: null,
+      narrativeBriefId: null,
+      narrativeUnchanged: null,
+      deltaDigest: "delta",
+      deltaSkipped: false,
+      deltaUnchanged: false,
+    };
+    const context = {
+      briefs: [
+        brief(1, "review", "first"),
+        brief(2, "target", "first"),
+        brief(3, "review", "second"),
+      ],
+      certificates: new Map([["target", [certificate]]]),
+      checkpoint: { lastSubmittedSha: "review" },
+      currentHeadSha: "target",
+      currentBaseSha: "first",
+      deltaSpans: NO_DELTAS,
+      narrativeSpans: NO_NARRATIVES,
+      generatedAtByHead: new Map(),
+      latestBriefPending: false,
+      latestPendingProbe: async () => false,
+    };
+    const sameBase = await buildRevisionViews({
+      ...context,
+      currentHeadSha: "other",
+      briefs: [brief(1, "target", "first"), brief(2, "review", "first")],
+      certificates: new Map([
+        ["target", [{ ...certificate, prevBaseSha: "first" }]],
+      ]),
+    });
+    expect(sameBase[0]?.comparisons.lastReview).toEqual({
+      unavailable: "baseline-unavailable",
+    });
+    const live = await buildRevisionViews(context);
+    expect(live[1]?.comparisons.lastReview).toMatchObject({
+      baselineIndex: 3,
+      deltaAvailable: true,
+    });
+    expect(live[1]?.comparisons.previousBrief).toMatchObject({
+      unavailable: "baseline-unavailable",
+    });
+    for (const other of [
+      { currentBaseSha: "second" },
+      { currentHeadSha: "other" },
+    ]) {
+      const history = await buildRevisionViews({ ...context, ...other });
+      expect(history[1]?.comparisons.lastReview).toEqual({
+        unavailable: "baseline-unavailable",
+      });
+    }
+  });
+
+  it("resolves duplicate checkpoint heads to the latest brief index", async () => {
     const withDuplicates = [
       brief(0, "base-sha"),
       brief(1, "base-sha"),
@@ -349,7 +419,7 @@ describe("deriveLastReviewComparison", () => {
     expect(view).toEqual({
       deltaAvailable: false,
       baselineSha: "base-sha",
-      baselineIndex: 0,
+      baselineIndex: 1,
     });
   });
 

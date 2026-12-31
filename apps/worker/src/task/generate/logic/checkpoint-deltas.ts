@@ -43,7 +43,11 @@ import { warnOnFailedCheck } from "./artifact-check";
 import { isOutputCut, runGenerator } from "./errors";
 import { readLockfileSummaries } from "./lockfile-summaries";
 import { LockfileSpanKinds } from "./lockfile-summaries/types";
-import { readSpanBaseRefs, resolveSpanBaseline } from "./revision-span";
+import {
+  findCheckpointBrief,
+  readSpanBaseRefs,
+  resolveSpanBaseline,
+} from "./revision-span";
 import { dropStaleMarks, readMarksState, writeSpanMarks } from "./span-marks";
 
 /**
@@ -118,7 +122,7 @@ async function warmCheckpointSpan(
 
   const span = await readCheckpointSpan(inputs, baselineSha);
   const baselineIndex =
-    priorBriefs.find((row) => row.headSha === baselineSha)?.headIndex ?? null;
+    findCheckpointBrief(priorBriefs, baselineSha)?.headIndex ?? null;
   const spanRef: DeltaSpanRef = {
     locator,
     meta,

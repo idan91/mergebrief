@@ -125,6 +125,7 @@ async function readRevisions(
     checkpoint,
     generatedAtByHead,
     currentHeadSha: headSha,
+    currentBaseSha: pr.baseSha,
     latestBriefPending: isBriefGenerationPending(latestGeneration, headSha),
     latestPendingProbe: makeLatestPendingProbe(
       stores.generations,

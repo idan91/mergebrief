@@ -11,6 +11,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
+import { apiFetch } from "@web/data/apiFetch";
+import { useFixtureComparisonOverlay } from "@web/features/brief/test-utils";
 import type * as PostCommentModule from "../transport/postComment";
 
 import { buildPrMetaQueryOptions } from "../queries";
@@ -19,6 +21,10 @@ import { resolveDbTimeline } from "../utils/dbTimeline";
 import type { PrComparisons, PrSummary } from "../types";
 import { usePrBriefPlans } from "./usePrBriefPlans";
 
+vi.mock(import("@web/data/apiFetch"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  apiFetch: vi.fn(),
+}));
 vi.mock("../transport/submitReview", () => ({
   submitReview: vi.fn(),
   previewReview: vi.fn(),
@@ -461,4 +467,134 @@ describe("usePrBriefPlans", () => {
       expect(result.current.conversationPlan.resolution?.canResolve).toBe(true);
     });
   });
+});
+
+it("isolates late reads across retargets, PR switches and logout", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const pr = {
+    repo: "octo/hello",
+    number: 7,
+    title: "t",
+    url: "https://github.com/octo/hello/pull/7",
+    sha: "head-2",
+    description: "",
+  };
+  const pending = new Map<string, () => void>();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  vi.mocked(apiFetch).mockImplementation((path) => {
+    const url = new URL(path, "https://example.org");
+    const selection = url.searchParams.get("selection");
+    const number = url.pathname.includes("/pulls/8/") ? 8 : 7;
+    const id = number + "-" + selection;
+    if (url.pathname.endsWith("/marks")) {
+      const marks = {
+        baselineSha: "cp",
+        headSha: pr.sha,
+        files: [
+          { file: id, addedRanges: [{ start: 1, end: 1 }], removedRanges: [] },
+        ],
+      };
+      return Promise.resolve(Response.json(marks));
+    }
+    if (url.pathname.endsWith("/delta")) {
+      const delta = {
+        pr: { ...pr, number },
+        baselineSha: "cp",
+        headSha: pr.sha,
+        baselineIndex: 1,
+        headIndex: 2,
+        generation: { provider: "anthropic", model: "m", effort: null },
+        summary: id,
+        commentsAddressed: "none",
+        wholePrImpact: "small",
+        changedGroups: [],
+        chunks: [],
+      };
+      return new Promise<Response>((resolve) => {
+        pending.set(id, () =>
+          resolve(
+            selection === "replaced"
+              ? new Response("{}", { status: 404 })
+              : Response.json(delta),
+          ),
+        );
+      });
+    }
+    return Promise.resolve(
+      new Response("diff --git a/" + id + " b/" + id + "\n"),
+    );
+  });
+  const first = { prNumber: 7, base: "base-2", selection: "one" };
+  const mounted = renderHook(
+    ({ prNumber, base, selection }: typeof first) => {
+      const { comparisonPlan } = usePrBriefPlans({
+        repoId: "424242",
+        prNumber,
+        span: { head: pr.sha, base },
+        timeline: undefined,
+        revisionJump: undefined,
+        meta: meta({
+          prNumber,
+          baseSha: base,
+          comparisons: {
+            lastReview: {
+              kind: "available",
+              baselineSha: "cp",
+              deltaAvailable: true,
+              selection,
+              spanSelection: "span-" + selection,
+            },
+          },
+        }),
+      });
+      return useFixtureComparisonOverlay(comparisonPlan);
+    },
+    { wrapper: wrapperWith(client), initialProps: first },
+  );
+  const { result, rerender } = mounted;
+  await waitFor(() => expect(pending.has("7-one")).toBe(true));
+  rerender({ ...first, base: "other", selection: "two" });
+  await waitFor(() => expect(pending.has("7-two")).toBe(true));
+  rerender(first);
+  await act(async () => {
+    pending.get("7-two")?.();
+  });
+  expect(result.current.delta).toBeNull();
+  await act(async () => {
+    pending.get("7-one")?.();
+  });
+  await waitFor(() => expect(result.current.delta?.summary).toBe("7-one"));
+  expect(result.current.marks?.files[0]?.file).toBe("7-span-one");
+  const rows = result.current.activeRawSpanDiff!;
+  await waitFor(() =>
+    expect(client.getQueryData(rows.queryKey)).toContain("7-span-one"),
+  );
+  rerender({ ...first, selection: "replaced" });
+  await waitFor(() => expect(pending.has("7-replaced")).toBe(true));
+  rerender({ ...first, prNumber: 8 });
+  await act(async () => {
+    pending.get("7-replaced")?.();
+  });
+  await waitFor(() =>
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["pr-meta", "424242", 7],
+      exact: true,
+    }),
+  );
+  expect(result.current.delta).toBeNull();
+  await waitFor(() =>
+    expect(result.current.marks?.files[0]?.file).toBe("8-span-one"),
+  );
+  expect(
+    client.getQueryData(result.current.activeRawSpanDiff!.queryKey),
+  ).toBeUndefined();
+  mounted.unmount();
+  client.clear();
+  await act(async () => {
+    pending.get("8-one")?.();
+  });
+  expect(client.getQueryCache().getAll()).toHaveLength(0);
+  vi.mocked(apiFetch).mockReset();
 });

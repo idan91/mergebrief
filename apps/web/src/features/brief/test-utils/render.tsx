@@ -31,6 +31,11 @@ import type {
   ReviewCapability,
 } from "../ui/components/BriefView/types";
 import { BriefView } from "../ui/components/BriefView";
+import {
+  useComparisonOverlay,
+  type UseComparisonOverlayInput,
+  type UseComparisonOverlayValue,
+} from "../ui/components/BriefView/comparison/useComparisonOverlay";
 import { briefFixture, briefSummaryFixture } from "./fixtures";
 import { useBriefReading } from "../ui/hooks/useBriefReading";
 
@@ -68,6 +73,16 @@ interface MountedBrief {
 interface MountedBriefView extends MountedBrief {
   /** Re-renders in place with these props over the current ones. */
   rerender: (overrides: BriefViewOverrides) => void;
+}
+
+export function useFixtureComparisonOverlay(
+  comparisonPlan: UseComparisonOverlayInput["comparisonPlan"],
+): UseComparisonOverlayValue {
+  return useComparisonOverlay({
+    brief: briefFixture,
+    comparisonPlan,
+    searchParams: { view: "changes", compare: "last-review" },
+  });
 }
 
 function ignoreWrite(): void {}

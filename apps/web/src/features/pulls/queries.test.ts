@@ -864,7 +864,21 @@ it("isolates every comparison query across same-head replacements", async () => 
 
 it("refreshes metadata once when certified marks have been replaced", async () => {
   const client = new QueryClient();
-  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const meta = buildPrMetaQueryOptions("42", 7);
+  let finishPoll!: (value: string) => void;
+  const stale = new Promise<string>((resolve) => {
+    finishPoll = resolve;
+  });
+  const read = vi.fn(async () => "new").mockReturnValueOnce(stale);
+  const observer = new QueryObserver(client, {
+    queryKey: meta.queryKey,
+    queryFn: read,
+    initialData: "old",
+    refetchOnMount: false,
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  const poll = observer.refetch();
+  expect(read).toHaveBeenCalledTimes(1);
   answerText(404, "{}");
   const options = buildDbComparisonMarksQueryOptions(
     "42",
@@ -878,9 +892,10 @@ it("refreshes metadata once when certified marks have been replaced", async () =
   await expect(client.fetchQuery(options)).rejects.toMatchObject({
     status: 404,
   });
-  expect(invalidate).toHaveBeenCalledTimes(1);
-  expect(invalidate.mock.calls[0]?.[0]).toMatchObject({
-    queryKey: ["pr-meta", "42", 7],
-  });
+  finishPoll("old");
+  await poll;
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(meta.queryKey)).toBe("new");
+  unsubscribe();
   client.clear();
 });

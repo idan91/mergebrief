@@ -13,7 +13,10 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
-import { resolveSpanBaseline } from "../../src/task/generate/logic/revision-span";
+import {
+  findCheckpointBrief,
+  resolveSpanBaseline,
+} from "../../src/task/generate/logic/revision-span";
 import {
   arrangeCompare,
   arrangeForcePush,
@@ -826,6 +829,7 @@ describe("resolveSpanBaseline", () => {
       { id: 3n, baseSha: BASE, headSha: HEAD_2, headIndex: 3 },
     ].map((row) => ({ ...row, createdAt: new Date() }) as BriefSpanRow);
 
+    expect(findCheckpointBrief(rows, HEAD_1)?.headIndex).toBe(2);
     expect(resolveSpanBaseline(rows, HEAD_1, BASE)).toEqual({
       headSha: HEAD_1,
       baseSha: OTHER_BASE,

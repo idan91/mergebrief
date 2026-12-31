@@ -216,9 +216,8 @@ export function makeLatestPendingProbe(
 /**
  * Derive `lastReview` at a GIVEN head from the REQUESTING reviewer's checkpoint.
  * Absent when there is nothing to explain: no checkpoint, or the checkpoint IS
- * this head (empty span). Marks existence IS the offer; row existence also
- * encodes DIRECTION, the worker only warms forward spans, so a checkpoint
- * newer than this head simply has no marks and offers nothing.
+ * this head (empty span). A returning live head may have an older Brief index
+ * than its Checkpoint. Certified marks determine the direction.
  *
  * `pendingProbe` is supplied for the latest head only; for a historical head a
  * missing marks span is BASELINE_UNAVAILABLE outright.
@@ -237,10 +236,7 @@ export async function deriveLastReviewComparison(
   const baselineSha = checkpoint.lastSubmittedSha;
   const span = spanKey(baselineSha, headSha);
   if (markSpans.has(span)) {
-    // Deterministic: `briefs` is headIndex-ascending, so `find` resolves the
-    // LOWEST index when duplicate rows share the checkpoint SHA (a retarget
-    // re-brief), either duplicate labels the same commit.
-    const baselineIndex = briefs.find(
+    const baselineIndex = briefs.findLast(
       (row) => row.headSha === baselineSha,
     )?.headIndex;
     const view: Mutable<AvailableLastReviewComparisonView> = {
