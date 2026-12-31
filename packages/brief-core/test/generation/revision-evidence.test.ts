@@ -183,6 +183,26 @@ describe("revision evidence", () => {
     expect(result.effects).toBeUndefined();
     expect(result.effects?.[0]?.rows).toBeUndefined();
   });
+  it.each([
+    ["60_000", "30_000", ";", "const inbox = 10;", true],
+    ["10", "30", "", "  * 1000;", false],
+  ] as const)(
+    "checks a complete replacement of %s with %s",
+    (before, after, end, next, valid) => {
+      const old = { ...OLD, quote: "const delay = " + before + end };
+      const current = { ...NEW, quote: "const delay = " + after + end };
+      const patch = PATCH.replace(OLD.quote, old.quote)
+        .replace(NEW.quote, current.quote)
+        .replace("const inbox = 10;", next);
+      const row = { ...ROW, before, after };
+      const result = fitRevisionEffects({
+        ...INPUT,
+        files: splitDiffByFile(patch),
+        proposals: [{ support: [old, current], rows: [row] }],
+      });
+      expect(result.effects?.[0]?.rows).toEqual(valid ? [row] : undefined);
+    },
+  );
   it("allows only one label backed by the assigned name", () => {
     const rows = [ROW, { ...ROW, condition: "Inbox" }];
     const result = fitRevisionEffects({

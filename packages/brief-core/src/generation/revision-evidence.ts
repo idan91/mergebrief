@@ -97,7 +97,9 @@ function readValueContext(
     );
   if (
     !assignment ||
-    !/^(?:[+-]?\d+(?:\.\d+)?|[a-zA-Z_$][\w$]*|"[^"\\]*"|'[^'\\]*')$/.test(value)
+    !/^(?:[+-]?\d(?:_?\d)*(?:\.\d(?:_?\d)*)?|true|false|null|"[^"\\]*"|'[^'\\]*')$/.test(
+      value,
+    )
   ) {
     return undefined;
   }
@@ -114,7 +116,8 @@ function readValueContext(
   }
   const rest = source.slice(prefix.length);
   const suffix = rest.slice(value.length);
-  if (!rest.startsWith(value) || !/^[ \t]*[,;]?$/.test(suffix)) {
+  const complete = rest.startsWith(value) && /^[ \t]*[,;]$/.test(suffix);
+  if (!complete) {
     return undefined;
   }
   return JSON.stringify([prefix, suffix]);
