@@ -1,6 +1,9 @@
 import { fileURLToPath } from "node:url";
+import { enumPreservingJsonSchema, type Generator } from "generators";
 import { describe, expect, it } from "vitest";
 import {
+  categorizeDelta,
+  categorizeRevisionNarrative,
   countChangedLines,
   isHugeSpan,
   readDeltaLimit,
@@ -72,19 +75,56 @@ describe("default ratio counterfactual", () => {
         incrementalDiff: filteredSpan,
       };
       const baselineSha = base.commitRange.head;
-      const delta = readDeltaLimit({
+      const deltaInput = {
         ...input,
         baselineSha,
         baselineIndex: null,
         headIndex: 2,
-      });
-      const narrative = readNarrativeLimit({
+      };
+      const narrativeInput = {
         ...input,
         prevHeadSha: baselineSha,
         prevIndex: 1,
         headIndex: 2,
         brief: makeBrief(),
-      });
+      };
+      const delta = readDeltaLimit(deltaInput);
+      const narrative = readNarrativeLimit(narrativeInput);
+      const rendered: { input: number; schema: number }[] = [];
+      const stop = new Error("Captured before generation");
+      const capture: Generator = {
+        origin: (effort) => ({ provider: "fake", model: "fixture", effort }),
+        async generate(request) {
+          const input = Buffer.byteLength(request.system + request.user);
+          const schema = Buffer.byteLength(
+            JSON.stringify(enumPreservingJsonSchema(request.schema)),
+          );
+          rendered.push({ input, schema });
+          throw stop;
+        },
+      };
+      await expect(
+        categorizeRevisionNarrative(narrativeInput, capture),
+      ).rejects.toBe(stop);
+      await expect(categorizeDelta(deltaInput, capture)).rejects.toBe(stop);
+      expect(rendered).toHaveLength(2);
+      const scenario = rendered.map(({ input, schema }) => ({
+        input: input + 32768,
+        schema: schema * 2,
+        sends: 2,
+        output: 4096,
+        reasoning: 4096,
+        reads: 0,
+        price: { inputPerMTok: 1, outputPerMTok: 5 },
+      }));
+      const bound = boundComparisonSpend(scenario);
+      expect(bound).toBeGreaterThan(0);
+      expect(bound).toBeLessThan(1);
+      const actual = scenario.map((item) => ({
+        ...item,
+        reasoning: undefined,
+      }));
+      expect(boundComparisonSpend(actual)).toBeUndefined();
       expect(
         readRatioProbe(filteredSpan, changed, true, delta === undefined),
       ).toBe("input-fits");

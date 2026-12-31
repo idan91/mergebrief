@@ -33,6 +33,8 @@ import {
   type PrefetchedSpan,
 } from "../types";
 import {
+  checkComparison,
+  recordComparisonStop,
   measureComparisonRequests,
   type RecordComparison,
 } from "./comparison-measures";
@@ -315,8 +317,8 @@ async function writeSpanDelta(
   );
   const deltaInput: DeltaInput = { ...promptInput, lockfileSummaries };
 
-  await inputs.watch.assertCurrent();
-  await inputs.chargeSpend();
+  await checkComparison(inputs, () => inputs.watch.assertCurrent());
+  await checkComparison(inputs, () => inputs.chargeSpend());
   inputs.measure?.("dispatch");
   try {
     const delta = await runDeltaCall(deltaInput, inputs);
@@ -332,7 +334,11 @@ async function writeSpanDelta(
     return true;
   } catch (error) {
     const stopped = inputs.stops.some((signal) => signal?.aborted);
-    inputs.measure?.(stopped ? "stopped" : "failed");
+    if (stopped) {
+      recordComparisonStop(inputs, error);
+    } else {
+      inputs.measure?.("failed");
+    }
     throw error;
   }
 }

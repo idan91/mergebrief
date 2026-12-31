@@ -24,6 +24,7 @@ import {
   gateGenerator,
   type RateLimitWaits,
 } from "../src/rate-limit-gate";
+import { measureComparisonRequests } from "../src/task/generate/logic/comparison-measures";
 import { classifyFailure } from "../src/task/failure";
 import {
   captureLogger,
@@ -496,8 +497,14 @@ describe("gateGenerator over an API adapter", () => {
     ]);
     const gate = await openAdapter(Providers.OPENAI);
 
-    const output = await gate.generate(makeRequest("brief"));
-
+    const events: string[] = [];
+    const measured = measureComparisonRequests(gate, (stage) =>
+      events.push(stage),
+    );
+    const output = await measured.generate(makeRequest("brief"));
+    expect(events.filter((stage) => stage === "transport-send")).toHaveLength(
+      3,
+    );
     expect(output).toEqual({ label: "brief" });
     expect(turns).toHaveLength(3);
   });

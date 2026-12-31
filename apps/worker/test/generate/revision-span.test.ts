@@ -755,8 +755,11 @@ describe("generate task, the revision marks beside a delta that stops", () => {
     });
     pushHeadAfterEntryWrite(github, () => isBriefDone);
 
-    await makeTask({ github, generator })(second.payload);
-
+    const { logger, readLines } = captureLogger();
+    await makeTask({ github, generator, log: logger })(second.payload);
+    expect(readLines()).toContainEqual(
+      expect.objectContaining({ kind: "narrative", stage: "superseded" }),
+    );
     const bodies = await readSpanBodies(second.pr);
     expect(await readRowStatus(second.pr, HEAD_2)).toBe(
       GenerationStatuses.SUPERSEDED,
@@ -778,7 +781,11 @@ describe("generate task, the revision marks beside a delta that stops", () => {
       github.updatePullRequest(PR_REF, { headSha: NEWER_HEAD });
     });
 
-    await makeTask({ github, generator })(second.payload);
+    const { logger, readLines } = captureLogger();
+    await makeTask({ github, generator, log: logger })(second.payload);
+    expect(readLines()).toContainEqual(
+      expect.objectContaining({ kind: "delta", stage: "superseded" }),
+    );
 
     const bodies = await readSpanBodies(second.pr);
     expect(await readRowStatus(second.pr, HEAD_2)).toBe(

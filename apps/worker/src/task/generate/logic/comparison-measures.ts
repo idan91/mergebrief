@@ -1,8 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type readRatioProbe, type ComparisonLimit } from "brief-core";
 import type { Generator } from "generators";
+import {
+  ClaimLostSignal,
+  SpendCappedSignal,
+  SupersededSignal,
+} from "./run-signals";
 import { resolveSpanBaseline } from "./revision-span";
-import type { BriefRef, RunContext } from "../types";
+import type { BriefRef, RunContext, SupersessionWatch } from "../types";
 
 /** The database starts the hold no later than the write acknowledgement. */
 export function calculateVisibilityBound(
@@ -17,6 +22,13 @@ export function calculateVisibilityBound(
 type ComparisonStage =
   | ComparisonLimit
   | "dispatch"
+  | "transport-send"
+  | "transport-response"
+  | "transport-error"
+  | "claim-lost"
+  | "cancelled"
+  | "superseded"
+  | "capped"
   | "provider-send"
   | "provider-return"
   | "provider-error"
@@ -24,7 +36,6 @@ type ComparisonStage =
   | "marks-current"
   | "written"
   | "failed"
-  | "stopped"
   | "reused"
   | "withheld"
   | "disabled"
@@ -36,7 +47,46 @@ type ComparisonStage =
 export type RecordComparison = (
   stage: ComparisonStage,
   probe?: ReturnType<typeof readRatioProbe>,
+  permittedResultId?: string,
 ) => void;
+
+interface ComparisonWatch {
+  watch: SupersessionWatch;
+  measure?: RecordComparison | undefined;
+}
+
+export function recordComparisonStop(
+  { watch, measure }: ComparisonWatch,
+  error: unknown,
+) {
+  if (
+    error instanceof ClaimLostSignal ||
+    watch.signal.reason instanceof ClaimLostSignal
+  ) {
+    measure?.("claim-lost");
+  } else if (
+    error instanceof SupersededSignal ||
+    (watch.signal.aborted && watch.getObserved())
+  ) {
+    measure?.("superseded");
+  } else if (error instanceof SpendCappedSignal) {
+    measure?.("capped");
+  } else {
+    measure?.("cancelled");
+  }
+}
+
+export async function checkComparison(
+  context: ComparisonWatch,
+  check: () => Promise<void>,
+) {
+  try {
+    await check();
+  } catch (error) {
+    recordComparisonStop(context, error);
+    throw error;
+  }
+}
 
 export function measureComparisonRequests(
   generator: Generator,
@@ -50,6 +100,7 @@ export function measureComparisonRequests(
     generate: (request) =>
       generator.generate({
         ...request,
+        observeTransport: record,
         runRequest: async (send) => {
           record("provider-send");
           try {
@@ -85,7 +136,11 @@ export function createComparisonMeasures(
     baselineSha: string | undefined,
   ): RecordComparison {
     let spanId: string | undefined;
-    return (stage, probe) => {
+    let answer: string | undefined;
+    return (stage, probe, permittedResultId) => {
+      if (stage === "dispatch") {
+        answer = permittedResultId;
+      }
       try {
         if (!spanId && baselineSha) {
           const baseline = resolveSpanBaseline(
@@ -121,6 +176,8 @@ export function createComparisonMeasures(
           visibleByMs: run.briefVisibleByMs,
           generatorInvocations: run.providerCalls,
           automatic: run.explanationPhase ?? "unknown",
+          permittedResultId: answer,
+          availability: answer ? "verified" : "unknown",
         });
       } catch {
         // Telemetry must never affect a claim or a spend decision.

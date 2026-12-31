@@ -56,6 +56,9 @@ export interface GenerateRequest<S extends z.ZodType> {
    * the feedback retry; a throw ends the generation with that error.
    */
   screenAttempt?: (attempt: ScreenedAttempt) => void;
+  observeTransport?: (
+    stage: "transport-send" | "transport-response" | "transport-error",
+  ) => void;
   /** Called by an API adapter around each request, the feedback retry apart from the first; may hold it back or send it again. */
   runRequest?: <Output>(send: () => Promise<Output>) => Promise<Output>;
 }

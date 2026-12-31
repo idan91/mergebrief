@@ -496,8 +496,10 @@ The worker's `comparison.stage` log separates fresh and stored work by run,
 attempt and Brief. Use IDs only for joins. Match dispatch to the next terminal
 event of the same kind and `invocationId`, including for unclaimed retries.
 Deltas run sequentially. Differences in `generatorInvocations` count generator
-entries within one invocation. Count `provider-send` events inside the API
-gate, including retries. Match each to `provider-return` or `provider-error`.
+entries within one invocation. Count `transport-send` for HTTP attempts, including
+SDK retries and parameter fallbacks. A transport response means headers
+arrived, not that a stream completed. Use `provider-send`, `provider-return`
+and `provider-error` for gate attempts and stream outcomes.
 A return can still fail schema validation. For adapters without request hooks,
 keep sends unknown. Use provider records for billed usage, including failures. Measure `visibleByMs` from
 input preparation. This upper bound uses the earlier of explicit opening
@@ -534,7 +536,12 @@ For an offline replay, pass one request budget per narrative and distinct
 Checkpoint to `boundComparisonSpend`. Supply worst-case token counts per
 send, including retry context, an upper bound on sends, uncached prices and
 separate schema, visible output and reasoning allowances. Extra source reads
-or any missing request budget exclude the entire Brief. The three fixtures
-have no verified spend bound. For `comparePermittedResults`, supply scoped,
+or any missing request budget exclude the entire Brief. The fixture replay captures the actual system, user and schema bytes from each
+writer. Its illustrative ceiling budgets one token per byte, twice the
+schema, 32,768 extra input tokens for framing and corrections, 4,096 output
+and 4,096 reasoning tokens per send. Two sends per writer at example rates
+of $1 and $5 per million input and output tokens give under $1 per pair.
+These are scenario assumptions. Without verified provider limits the actual
+cost stays unknown and none qualify for automatic relaxation. For `comparePermittedResults`, supply scoped,
 current answer IDs, null for confirmed absence and undefined for missing
 observations. Never put answer IDs in metric labels.

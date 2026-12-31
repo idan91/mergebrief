@@ -1,4 +1,8 @@
-import { measureComparisonRequests } from "./comparison-measures";
+import {
+  checkComparison,
+  recordComparisonStop,
+  measureComparisonRequests,
+} from "./comparison-measures";
 import { isOutputCut } from "./errors";
 import {
   buildComparisonMarks,
@@ -237,7 +241,7 @@ async function writeSpanNarrative(
   // Supersession gate and spend charge BEFORE the narrative call; deliberately
   // outside the try, a supersession or a cap refusal must propagate, never be
   // swallowed as a narrative failure.
-  await record.watch.assertCurrent();
+  await checkComparison(record, () => record.watch.assertCurrent());
   const { links, primaryTicket } = await record.loadContext();
   const narrativeInput: RevisionNarrativeInput = {
     ...spanInput,
@@ -256,7 +260,7 @@ async function writeSpanNarrative(
     return true;
   }
 
-  await record.chargeSpend();
+  await checkComparison(record, () => record.chargeSpend());
   record.measure?.("dispatch");
   return writeGeneratedNarrative(payload, record, narrativeInput);
 }
@@ -288,7 +292,7 @@ async function writeGeneratedNarrative(
     // a shutdown's retry still owes the narrative.
     const stopped = record.stops.some((signal) => signal?.aborted === true);
     if (stopped) {
-      record.measure?.("stopped");
+      recordComparisonStop(record, error);
       throw error;
     }
     record.measure?.(isOutputCut(error) ? "output-cut" : "failed");
