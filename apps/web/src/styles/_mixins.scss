@@ -652,6 +652,13 @@ $ink-settle-start: 0.35;
   }
 }
 
+// The frame around a list of rows, and around a panel that stands in for one.
+@mixin list-frame {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+}
+
 // A screen whose whole content is one state: the room around its heading
 // and its one line.
 @mixin state-screen {

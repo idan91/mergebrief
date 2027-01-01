@@ -38,11 +38,10 @@
   }
 
   .block[data-variant="panel"] {
+    @include mixins.list-frame;
+
     justify-items: center;
     padding-inline: var(--space-6);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-1);
     text-align: center;
 
     > p {
