@@ -1,4 +1,3 @@
-import codeFont from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url";
 import type { QueryClient } from "@tanstack/react-query";
 import type { LinkHTMLAttributes } from "react";
 import {
@@ -56,7 +55,6 @@ import {
 } from "../features/pulls/queries";
 import type { PrSummary } from "../features/pulls/types";
 import { useUnsavedComposerBlocker } from "@web/hooks/useUnsavedComposerGuard";
-import { buildFontPreload } from "@web/utils/font-preload";
 import {
   buildPageTitle,
   buildPrPageTitle,
@@ -361,19 +359,18 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
     }
 
     const meta = [{ title: buildPrPageTitle(appI18n.t, loaderData) }];
-    const links = [buildFontPreload(codeFont)];
-    if (loaderData.diffPreloadPath !== undefined) {
-      // Fetch mode and credentials match the diff read's own `fetch`, or the
-      // browser downloads the diff twice.
-      const diffPreload: LinkHTMLAttributes<HTMLLinkElement> = {
-        rel: "preload",
-        as: "fetch",
-        href: loaderData.diffPreloadPath,
-        crossOrigin: "use-credentials",
-      };
-      links.unshift(diffPreload);
+    if (loaderData.diffPreloadPath === undefined) {
+      return { meta };
     }
-    return { meta, links };
+    // Fetch mode and credentials match the diff read's own `fetch`, or the
+    // browser downloads the diff twice.
+    const preloadLink: LinkHTMLAttributes<HTMLLinkElement> = {
+      rel: "preload",
+      as: "fetch",
+      href: loaderData.diffPreloadPath,
+      crossOrigin: "use-credentials",
+    };
+    return { meta, links: [preloadLink] };
   },
   component: PrBriefRoute,
   errorComponent: PrBriefErrorRoute,

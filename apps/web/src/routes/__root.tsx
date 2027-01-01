@@ -29,6 +29,7 @@ import {
 import { appI18n, I18nProvider } from "../i18n/I18nProvider";
 import type { RouterContext } from "../router";
 import appStyles from "../styles/app.scss?url";
+import codeFont from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url";
 import sansBodyFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url";
 import sansTitleFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url";
 import sansHeadingFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url";
@@ -82,6 +83,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         buildFontPreload(sansBodyFont),
         buildFontPreload(sansTitleFont),
         buildFontPreload(sansHeadingFont),
+        buildFontPreload(codeFont),
         { rel: "stylesheet", href: appStyles },
       ],
     };

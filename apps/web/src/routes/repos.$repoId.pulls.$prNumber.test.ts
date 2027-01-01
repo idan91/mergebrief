@@ -282,20 +282,17 @@ async function listHeadPreloads(diffPreloadPath?: string) {
 }
 
 describe("pull request route head", () => {
-  it("preloads the code font on a page with no diff to preload", async () => {
+  it("leaves the fonts to the root's head on a page with no diff", async () => {
     const preloads = await listHeadPreloads();
 
-    expect(preloads.map((link) => [link?.as, link?.href])).toEqual([
-      ["font", expect.stringMatching(/ibm-plex-mono-latin-400-normal\.woff2$/)],
-    ]);
+    expect(preloads).toEqual([]);
   });
 
-  it("preloads the diff ahead of the code font when the page has one", async () => {
+  it("preloads the diff and no font a second time when the page has one", async () => {
     const preloads = await listHeadPreloads(DIFF_PATH);
 
     expect(preloads.map((link) => [link?.as, link?.href])).toEqual([
       ["fetch", DIFF_PATH],
-      ["font", expect.stringMatching(/ibm-plex-mono-latin-400-normal\.woff2$/)],
     ]);
   });
 });
