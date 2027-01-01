@@ -118,7 +118,7 @@ describe("InboxRow", () => {
     const main = readDeclarations(rules, ".main");
 
     expect(row.get("grid-template-columns")).toBe(
-      "20px 20px minmax(0, 1fr) auto",
+      "1.25rem 1.25rem minmax(0, 1fr) auto",
     );
     expect(lead.get("grid-column")).toBe("1");
     expect(mark.get("grid-column")).toBe("2");
@@ -274,7 +274,7 @@ describe("InboxRow on a phone", () => {
     const actions = readDeclarations(rules, ".actions", PHONE_MEDIA);
 
     expect(row.get("grid-template-columns")).toBe(
-      "20px 20px minmax(0, 1fr) auto auto",
+      "1.25rem 1.25rem minmax(0, 1fr) auto auto",
     );
     expect(main.get("grid-column")).toBe("3/-1");
     expect(main.get("grid-template")).toBe("subgrid/subgrid");
@@ -387,38 +387,44 @@ describe("InboxRow on a phone", () => {
     },
   );
 
-  it("leaves the review mark 24px of tap area beside the tick box's", () => {
-    const row = readDeclarations(rules, ".row", PHONE_MEDIA);
-    const lead = readDeclarations(rules, ".lead");
-    const mark = readDeclarations(rules, ".mark");
-    const tickArea = readDeclarations(
-      checkboxRules,
-      ":where(.root)::after",
-      TOUCH_MEDIA,
-    );
-    const markArea = readDeclarations(
-      markRules,
-      ".mark:not([aria-hidden])::after",
-      TOUCH_MEDIA,
-    );
-    const [leadTrack, markTrack] = (
-      row.get("grid-template-columns") ?? ""
-    ).split(TRACK_GAP);
-    const [, columnGap] = (row.get("gap") ?? "").split(" ");
-    const apart =
-      readPixels(leadTrack, tokens) / HALVES +
-      readPixels(columnGap, tokens) +
-      readPixels(markTrack, tokens) / HALVES;
-    const tickReach =
-      readPixels(tickArea.get("min-inline-size"), tokens) / HALVES;
-    const markReach =
-      readPixels(markArea.get("min-inline-size"), tokens) / HALVES;
+  it.each(DEFAULT_FONTS_PX)(
+    "keeps the tick box's tap area off the mark's middle at a %ipx font",
+    (rootFont) => {
+      const row = readDeclarations(rules, ".row", PHONE_MEDIA);
+      const lead = readDeclarations(rules, ".lead");
+      const mark = readDeclarations(rules, ".mark");
+      const tickArea = readDeclarations(
+        checkboxRules,
+        ":where(.root)::after",
+        TOUCH_MEDIA,
+      );
+      const markArea = readDeclarations(
+        markRules,
+        ".mark:not([aria-hidden])::after",
+        TOUCH_MEDIA,
+      );
+      const [leadTrack, markTrack] = (
+        row.get("grid-template-columns") ?? ""
+      ).split(TRACK_GAP);
+      const [, columnGap] = (row.get("gap") ?? "").split(" ");
+      const readLength = (value: string | undefined): number =>
+        readPixels(value, tokens, rootFont);
+      const apart =
+        readLength(leadTrack) / HALVES +
+        readLength(columnGap) +
+        readLength(markTrack) / HALVES;
+      const tickReach = readLength(tickArea.get("min-inline-size")) / HALVES;
+      const markReach = readLength(markArea.get("min-inline-size")) / HALVES;
 
-    expect(Number(lead.get("z-index"))).toBeGreaterThan(
-      Number(mark.get("z-index")),
-    );
-    expect(apart + markReach - tickReach).toBeGreaterThanOrEqual(MIN_TARGET_PX);
-  });
+      expect(Number(lead.get("z-index"))).toBeGreaterThan(
+        Number(mark.get("z-index")),
+      );
+      expect(tickReach).toBeLessThan(apart);
+      expect(apart + markReach - tickReach).toBeGreaterThanOrEqual(
+        MIN_TARGET_PX,
+      );
+    },
+  );
 
   it("keeps the desktop row's meta items inline beside the reason", () => {
     const meta = readDeclarations(rules, ".meta");
