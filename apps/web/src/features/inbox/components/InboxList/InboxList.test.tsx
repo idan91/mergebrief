@@ -480,6 +480,23 @@ describe("InboxList", () => {
     expect(lists?.getAttribute("data-first-load")).toBe("false");
   });
 
+  it("shows the rows at once where they take a failed read's place", async () => {
+    await renderInRouter(
+      <InboxList
+        recovered
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+    );
+
+    expect(
+      document
+        .querySelector("[data-first-load]")
+        ?.getAttribute("data-first-load"),
+    ).toBe("false");
+  });
+
   it("shows the rows at once on the way back from a brief", async () => {
     const router = await renderBesideBrief(
       <InboxList

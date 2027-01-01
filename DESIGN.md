@@ -176,7 +176,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - The title is Text 1 when the row needs the reviewer and Text Soft otherwise.
 - Hover is Surface 2 and press is Surface 3. The keyboard cursor is Surface 3 plus a 1px inset ring in `--color-cursor-ring`, and never animates.
 - A ticked Inbox row takes `--color-accent-tint-medium` over the list, under the pointer and the cursor too. Its failed label steps up to `--color-negative-hover`, and the inline code in a title stepped down to Text 3 drops its wash, so every word on the row keeps 5:1.
-- When the page itself loads on the Inbox, or an empty Inbox gets its first rows, every row fades up 6px, 30ms after the row above it. A page of more than eleven rows shortens that step so its last row starts within `--motion-slow`, and the whole entrance ends within two. A move inside the app, such as the way back from a Brief, shows the rows at once, and so does reduced motion.
+- When the page itself loads on the Inbox, or an empty Inbox gets its first rows, every row fades up 6px, 30ms after the row above it. A page of more than eleven rows shortens that step so its last row starts within `--motion-slow`, and the whole entrance ends within two. A move inside the app, such as the way back from a Brief, shows the rows at once, and so do a list that takes a failed load's place and reduced motion.
 
 ### Chips and badges
 

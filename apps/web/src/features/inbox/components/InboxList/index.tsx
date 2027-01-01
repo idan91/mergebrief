@@ -77,6 +77,8 @@ export interface InboxListProps {
   liveRead?: LiveReadState;
   /** Epoch ms the rows were read. */
   readAt?: number;
+  /** The rows took a failed read's place. Read as the list mounts: such rows show at once. */
+  recovered?: boolean;
   /** The filters and the sort, on the heading's line. */
   controls?: ReactNode;
   /** What stands where the rows would, when there are none to show. */
@@ -105,6 +107,7 @@ export function InboxList({
   liveReadDue = false,
   liveRead = LiveReadStates.DONE,
   readAt = 0,
+  recovered = false,
   controls,
   children,
 }: InboxListProps) {
@@ -112,7 +115,7 @@ export function InboxList({
   const navigate = useNavigate();
   const { history } = useRouter();
   const queryClient = useQueryClient();
-  const firstLoad = useFirstLoad();
+  const firstLoad = useFirstLoad(recovered);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cursorRowRef = useRef<HTMLLIElement>(null);
   const listsRef = useRef<HTMLDivElement>(null);
@@ -617,15 +620,16 @@ const NO_ROWS: readonly InboxItem[] = [];
  * when its page first renders, so the router still names the page the
  * reviewer came from; a document load renders on the page it resolved, and
  * so does a list that first appears there later, when an empty Inbox gets
- * its first rows.
+ * its first rows. Rows that take a failed read's place never arm it.
  */
-function useFirstLoad(): boolean {
+function useFirstLoad(recovered: boolean): boolean {
   const router = useRouter();
   const [firstLoad, setFirstLoad] = useState(() => {
     const { location, resolvedLocation } = router.state;
     const rendersWhereItResolved =
       resolvedLocation === undefined || resolvedLocation.href === location.href;
-    return rendersWhereItResolved;
+    const arms = rendersWhereItResolved && !recovered;
+    return arms;
   });
   useEffect(() => {
     if (!firstLoad) {

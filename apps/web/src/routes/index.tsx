@@ -39,6 +39,7 @@ import {
   readServerRunId,
   recordLoadedRun,
   useDueLiveRead,
+  useFailureRecovery,
   useInboxSearchState,
   useHomeShortcuts,
   useRecoveryAnnouncement,
@@ -198,6 +199,7 @@ function Home() {
     }
   }, [serverRunId]);
   const state = inbox.data;
+  const recovered = useFailureRecovery(state);
   const recoveryAnnouncement = useRecoveryAnnouncement(state.kind);
   const failed = state.kind === InboxStates.FAILED;
   const gaveUpEarly = failed && state.gaveUpEarly;
@@ -268,6 +270,7 @@ function Home() {
         liveRead={liveRead}
         page={page}
         readAt={inbox.dataUpdatedAt}
+        recovered={recovered}
         search={search}
         onRetry={retryRead}
       />
@@ -349,6 +352,8 @@ export interface SignedInHomeProps {
   page: InboxPage;
   /** Epoch ms the page was read. */
   readAt: number;
+  /** The page took a failed read's place. */
+  recovered: boolean;
   search: InboxSearch;
   /** False in the hosted demo, which cannot generate, and while Home shows its own paste box. */
   canGenerate: boolean;
@@ -365,6 +370,7 @@ function SignedInHome({
   liveRead,
   page,
   readAt,
+  recovered,
   search,
   onRetry,
 }: SignedInHomeProps) {
@@ -468,6 +474,7 @@ function SignedInHome({
             liveReadDue={page.liveReadDue ?? false}
             liveRead={liveRead}
             readAt={readAt}
+            recovered={recovered}
             params={readInboxParams(search)}
             total={page.total}
             pageSize={page.pageSize}
