@@ -59,18 +59,19 @@ export function useBriefViewFacade(props: BriefViewProps) {
     lineSelection,
     conversationWiring,
   });
-  const { markViewedFromShortcut, ...reviewCommands } = useReviewCommands({
-    t,
-    props,
-    ownDraftActive,
-    staleHead,
-    viewStore,
-    session,
-    flow,
-    riskModalOpen,
-    conversationWiring,
-    phoneControlsRef: phoneChrome.controlsRef,
-  });
+  const { markViewedFromShortcut, markViewedFromFooter, ...reviewCommands } =
+    useReviewCommands({
+      t,
+      props,
+      ownDraftActive,
+      staleHead,
+      viewStore,
+      session,
+      flow,
+      riskModalOpen,
+      conversationWiring,
+      phoneControlsRef: phoneChrome.controlsRef,
+    });
   const cardTrack = useStoryCardTrack();
   const diffPreference = useDiffViewPreference({
     search: props.address.searchParams.diff,
@@ -108,7 +109,7 @@ export function useBriefViewFacade(props: BriefViewProps) {
   });
   const chunkFooter: ChunkFooterWiring = {
     jumpToChunk: session.jumpToChunkFromFooter,
-    toggleViewed: markViewedFromShortcut,
+    toggleViewed: markViewedFromFooter,
   };
 
   return {

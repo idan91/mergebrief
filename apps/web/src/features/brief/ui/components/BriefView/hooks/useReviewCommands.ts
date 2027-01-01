@@ -20,7 +20,10 @@ import {
 import type { IntentBarHandle } from "../IntentBar";
 import { INTENT_BAR_ID } from "../IntentBar/consts";
 import { useMarkReadyFlow } from "../mark-ready/useMarkReadyFlow";
-import { ScrollMotions } from "../scroll-to-target/engine/types";
+import {
+  type ScrollMotion,
+  ScrollMotions,
+} from "../scroll-to-target/engine/types";
 import { ScrollHistories, ScrollTargetKinds } from "../scroll-to-target/types";
 import type { ReviewCommands, UseReviewCommandsInput } from "../types";
 import { deriveComposerDisabledReason } from "../utils";
@@ -43,7 +46,13 @@ export function useReviewCommands(
     input,
     postDraftComment,
   );
-  const markViewedFromShortcut = useViewedShortcut(input);
+  const toggleViewed = useViewedToggle(input);
+  const markViewedFromShortcut = (chunkId: string) => {
+    toggleViewed(chunkId, ScrollMotions.INSTANT);
+  };
+  const markViewedFromFooter = (chunkId: string) => {
+    toggleViewed(chunkId, ScrollMotions.SMOOTH);
+  };
 
   const { setSubmitOpen } = viewStore.getState().actions;
   const submitFromModal: ReviewCommands["submitFromModal"] = (preview) => {
@@ -79,6 +88,7 @@ export function useReviewCommands(
     submitFromModal,
     jumpToSubmitItem,
     markViewedFromShortcut,
+    markViewedFromFooter,
   };
 }
 
@@ -242,18 +252,18 @@ function useMarkReadyWiring(
   return { markReady, intentBarRef, showIntentBar };
 }
 
-function useViewedShortcut({ t, session, flow }: UseReviewCommandsInput) {
+function useViewedToggle({ t, session, flow }: UseReviewCommandsInput) {
   const { writesDisabledReason, announce } = flow;
   const reviewedChunks = useReviewSession((state) => state.reviewedChunks);
   const reviewedChunksRef = useLatestRef(reviewedChunks);
 
-  return (chunkId: string) => {
+  return (chunkId: string, motion: ScrollMotion) => {
     if (writesDisabledReason !== undefined) {
       announce(writesDisabledReason);
       return;
     }
     const wasViewed = reviewedChunksRef.current.has(chunkId);
-    session.markReviewed(chunkId);
+    session.markReviewed(chunkId, motion);
     announce(
       wasViewed
         ? t("brief.chunk.announceUnviewed")

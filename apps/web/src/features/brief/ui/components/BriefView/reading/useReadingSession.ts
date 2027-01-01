@@ -154,7 +154,8 @@ export interface UseReadingSessionValue {
   closeChunkActions: () => void;
   // navigation,
   toggleChunk: (chunkId: string) => void;
-  markReviewed: (chunkId: string) => void;
+  /** `motion` is the read-through's advance to the next chunk: smooth unless a key asks. */
+  markReviewed: (chunkId: string, motion?: ScrollMotion) => void;
   /** `focus` moves focus onto the card once the scroll finds it mounted. */
   jumpToChunk: (
     chunkId: string,
@@ -460,7 +461,7 @@ export function useReadingSession(
   );
 
   const markReviewed = useCallback(
-    (chunkId: string) => {
+    (chunkId: string, motion: ScrollMotion = ScrollMotions.SMOOTH) => {
       const alreadyReviewed = reviewedChunksRef.current.has(chunkId);
       // Focus mode: checking collapses + advances (never wraps); un-checking
       // is a correction, reopen and stay put.
@@ -482,7 +483,7 @@ export function useReadingSession(
           setActivePosition(next);
           scrollToTarget(
             { kind: ScrollTargetKinds.CHUNK, chunkId: next },
-            { ...SMOOTH_UNDER_STACK, open: true },
+            { ...SMOOTH_UNDER_STACK, motion, open: true },
           );
         }
         return;

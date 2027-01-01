@@ -610,7 +610,10 @@ export interface ReviewCommands {
   posture: ReviewPosture;
   submitFromModal: (preview?: PreviewReviewResponse) => void;
   jumpToSubmitItem: (item: Pick<UnresolvedItem, "targetId">) => void;
+  /** The V key: a keyboard move, so the read-through's advance does not animate. */
   markViewedFromShortcut: (chunkId: string) => void;
+  /** The reading footer's Viewed button: a pointer control, so its advance scrolls smoothly. */
+  markViewedFromFooter: (chunkId: string) => void;
 }
 
 export interface UseViewShortcutsInput {
