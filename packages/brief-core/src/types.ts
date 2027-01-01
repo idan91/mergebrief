@@ -1351,9 +1351,9 @@ const DeltaChunkFields = {
 
 export const DeltaChunkSchema = ChunkSchema.extend(DeltaChunkFields);
 
-const MAX_REVISION_EFFECTS = 3;
-const MAX_EFFECT_SUPPORT = 4;
-const MAX_COMPARISON_ROWS = 2;
+export const MAX_REVISION_EFFECTS = 3;
+export const MAX_EFFECT_SUPPORT = 4;
+export const MAX_COMPARISON_ROWS = 2;
 const MAX_EFFECT_TEXT = 250;
 const MAX_COMPARISON_VALUE = 80;
 const ComparisonValueSchema = z

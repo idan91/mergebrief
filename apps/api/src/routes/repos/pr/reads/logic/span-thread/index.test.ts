@@ -748,6 +748,24 @@ describe("readPrSpan on the span thread", () => {
     SIZED_TEST_TIMEOUT_MS,
   );
 
+  it("returns rename evidence across the span thread", async () => {
+    const thread = startThread();
+    const patch = `diff --git a/old.ts b/new.ts
+rename from old.ts
+rename to new.ts
+--- a/old.ts
++++ b/new.ts
+@@ -1 +1 @@
+-const pause = 5;
++const pause = 8;`;
+    const span = await thread.runner.buildFastForwardSpan(
+      { betweenHeadsDiff: patch, newPrDiff: patch },
+      SIGNAL,
+    );
+    expect(span.unpairableFiles).toEqual(["new.ts"]);
+    expect(span.evidenceExclusions).toEqual([]);
+  });
+
   it(
     "reads a Node-sized fast-forward the in-process runner reads",
     async () => {
