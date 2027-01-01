@@ -63,6 +63,20 @@ describe("InboxRow", () => {
 
     expect(quiet.get("color")).toBe("var(--color-text-3)");
   });
+
+  it("drops the code wash under a ticked row's stepped-down title", () => {
+    const code = readDeclarations(rules, ".titleText code");
+    const quiet = readDeclarations(
+      rules,
+      [
+        ".row[data-selected=true][data-unreachable=true]",
+        ".row[data-selected=true]:has(.actions[data-leaving=true])",
+      ].join(", "),
+    );
+
+    expect(code.get("background")).toBe("var(--row-code-wash)");
+    expect(quiet.get("--row-code-wash")).toBe("transparent");
+  });
 });
 
 describe("InboxRow on a phone", () => {

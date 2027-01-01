@@ -75,6 +75,34 @@ const INBOX_SELECTED_ROW_WORDS = [
 ] as const;
 const COLOR_MIX =
   /^color-mix\(\s*in (srgb|oklch),\s*(.+?)\s+([\d.]+)%,\s*(.+?)\s*\)$/;
+
+// A row can be ticked, unreachable, leaving for the archive, owed to the
+// reader, under the cursor and under the pointer, in any mix. Each is one
+// condition on the row's own selector, as the compiled stylesheet writes it.
+const INBOX_ROW_CONDITIONS = [
+  "[data-selected=true]",
+  "[data-unreachable=true]",
+  ":has(.actions[data-leaving=true])",
+  "[data-needs-you=true]",
+  "[data-cursor=true]",
+  ":hover",
+  ":active",
+] as const;
+const HOVER_MEDIA = "(hover: hover)";
+const INBOX_ROW_CONDITION = /\[[^\]]+\]|:has\([^)]*\)|:[\w-]+/g;
+const INBOX_ROW_COMPOUND = new RegExp(
+  String.raw`^\.row((?:${INBOX_ROW_CONDITION.source})*)$`,
+);
+// Classes, attributes and pseudo-classes, a `:has()` counting its argument:
+// enough to order the rules this stylesheet writes for a row.
+const SIMPLE_SELECTOR = /\.[\w-]+|\[[^\]]+\]|:(?!has\()[\w-]+/g;
+const INBOX_ROW_ITSELF = "";
+const INBOX_ROW_FILL = "--row-bg";
+const INBOX_CODE = ".titleText code";
+// Nearest first: a title's code takes the first colour one of these declares.
+const INBOX_CODE_LINEAGE = [INBOX_CODE, ".titleText", ".title"] as const;
+const INBOX_CODE_WASH = "--inbox-code-wash";
+const INBOX_CODE_WORD = "--inbox-code-word";
 const OKLCH_PARTS = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/;
 
 // A selected diff row lifts the well by the selected tint and its number
@@ -201,20 +229,147 @@ function readSelectedRowFill(): string {
   return fill;
 }
 
+/**
+ * A paint as it renders over `under`: a tint over transparent mixes into it,
+ * a solid colour covers it.
+ */
+function layerPaint(paint: string, under: Rgb): Rgb {
+  if (paint === "transparent") {
+    return under;
+  }
+  const [, , tint = "", percent, bottom] = COLOR_MIX.exec(paint) ?? [];
+  if (bottom === "transparent") {
+    return mixSrgb(parseColor(tint), under, Number(percent) / PERCENT);
+  }
+  return parseColor(paint);
+}
+
 /** The Inbox's selected row as it renders: its tint over the list's surface. */
 function resolveSelectedRow(declarations: Declarations): Rgb {
   const tinted = new Map(declarations);
   tinted.set(SELECTED_ROW_SURFACE, readSelectedRowFill());
-  const fill = resolveTokenValue(tinted, SELECTED_ROW_SURFACE);
-  const [, , tint = "", percent, under] = COLOR_MIX.exec(fill) ?? [];
-  if (under !== "transparent") {
-    throw new Error(`the selected row's fill is not a tint: ${fill}`);
-  }
-  return mixSrgb(
-    parseColor(tint),
+  return layerPaint(
+    resolveTokenValue(tinted, SELECTED_ROW_SURFACE),
     resolveSurface(declarations, LIST_SURFACE),
-    Number(percent) / PERCENT,
   );
+}
+
+/**
+ * One selector of an Inbox row rule: the row conditions it asks for and the
+ * descendant it styles, empty for the row itself.
+ */
+interface InboxRowRule {
+  conditions: readonly string[];
+  target: string;
+  specificity: number;
+  declarations: ReadonlyMap<string, string>;
+}
+
+function buildInboxRowRule(
+  selector: string,
+  declarations: ReadonlyMap<string, string>,
+): InboxRowRule {
+  const [first = "", ...descendants] = selector.split(" ");
+  const row = INBOX_ROW_COMPOUND.exec(first);
+  const specificity = selector.match(SIMPLE_SELECTOR)?.length ?? 0;
+  if (row === null) {
+    return { conditions: [], target: selector, specificity, declarations };
+  }
+  return {
+    conditions: row[1]?.match(INBOX_ROW_CONDITION) ?? [],
+    target: descendants.join(" "),
+    specificity,
+    declarations,
+  };
+}
+
+/** The Inbox row rules a wide screen applies, the pointer's included, one entry per selector. */
+function readInboxRowRules(): InboxRowRule[] {
+  const rules = parseCompiledRules(
+    compileStylesheet(fileURLToPath(INBOX_ROW_URL)),
+  );
+  return rules
+    .filter(
+      (rule) =>
+        rule.container === undefined &&
+        (rule.media === undefined || rule.media === HOVER_MEDIA),
+    )
+    .flatMap((rule) =>
+      rule.selectors.map((selector) =>
+        buildInboxRowRule(selector, rule.declarations),
+      ),
+    );
+}
+
+/**
+ * What `target` declares for `property` on a row in `state`: the most
+ * specific rule wins, then the later one.
+ */
+function readInboxRowDeclaration(
+  rules: readonly InboxRowRule[],
+  state: ReadonlySet<string>,
+  target: string,
+  property: string,
+): string | undefined {
+  return rules
+    .filter(
+      (rule) =>
+        rule.target === target &&
+        rule.declarations.has(property) &&
+        rule.conditions.every((condition) => state.has(condition)),
+    )
+    .toSorted((left, right) => left.specificity - right.specificity)
+    .at(-1)
+    ?.declarations.get(property);
+}
+
+/**
+ * The tokens, plus what a row in `state` declares for its own custom
+ * properties and for its title's code: the wash and the colour.
+ */
+function resolveInboxRowScope(
+  declarations: Declarations,
+  rules: readonly InboxRowRule[],
+  state: ReadonlySet<string>,
+): Declarations {
+  const scope = new Map(declarations);
+  const ownProperties = rules
+    .filter((rule) => rule.target === INBOX_ROW_ITSELF)
+    .flatMap((rule) => [...rule.declarations.keys()])
+    .filter((property) => property.startsWith("--"));
+  for (const property of ownProperties) {
+    const value = readInboxRowDeclaration(
+      rules,
+      state,
+      INBOX_ROW_ITSELF,
+      property,
+    );
+    if (value !== undefined) {
+      scope.set(property, value);
+    }
+  }
+
+  const wash = readInboxRowDeclaration(rules, state, INBOX_CODE, "background");
+  const word = INBOX_CODE_LINEAGE.map((target) =>
+    readInboxRowDeclaration(rules, state, target, "color"),
+  ).find((color) => color !== undefined);
+  if (wash === undefined || word === undefined) {
+    throw new Error("an Inbox title's code has no wash or no colour");
+  }
+  scope.set(INBOX_CODE_WASH, wash);
+  scope.set(INBOX_CODE_WORD, word);
+  return scope;
+}
+
+function listCombinations<Item>(items: readonly Item[]): Item[][] {
+  let combinations: Item[][] = [[]];
+  for (const item of items) {
+    combinations = [
+      ...combinations,
+      ...combinations.map((combination) => [...combination, item]),
+    ];
+  }
+  return combinations;
 }
 
 function readBadgeTint(
@@ -460,6 +615,41 @@ describe("palette contrast", () => {
       }
     }
 
+    expect(failures).toEqual([]);
+  });
+
+  it("keeps a title's inline code at 5:1 in every Inbox row state", async () => {
+    const declarations = await readTokenDeclarations();
+    const rules = readInboxRowRules();
+    const list = resolveSurface(declarations, LIST_SURFACE);
+    const unwritten = INBOX_ROW_CONDITIONS.filter(
+      (condition) => !rules.some((rule) => rule.conditions.includes(condition)),
+    );
+    const failures: string[] = [];
+
+    for (const conditions of listCombinations(INBOX_ROW_CONDITIONS)) {
+      const scope = resolveInboxRowScope(
+        declarations,
+        rules,
+        new Set(conditions),
+      );
+      const fill = layerPaint(resolveTokenValue(scope, INBOX_ROW_FILL), list);
+      const washed = layerPaint(
+        resolveTokenValue(scope, INBOX_CODE_WASH),
+        fill,
+      );
+      const ratio = computeContrast(
+        parseColor(resolveTokenValue(scope, INBOX_CODE_WORD)),
+        washed,
+      );
+      if (ratio < WORDS_MIN) {
+        failures.push(
+          `${String(scope.get(INBOX_CODE_WORD))} on code in .row${conditions.join("")}: ${ratio.toFixed(2)}`,
+        );
+      }
+    }
+
+    expect(unwritten).toEqual([]);
     expect(failures).toEqual([]);
   });
 
