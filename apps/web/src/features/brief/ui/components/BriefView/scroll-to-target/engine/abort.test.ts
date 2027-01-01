@@ -104,6 +104,21 @@ describe("armScrollAbort", () => {
     removeAbort();
   });
 
+  it("keeps the scroll through the panel key, unless Shift is held", () => {
+    const cancel = vi.fn();
+    const removeAbort = armScrollAbort(cancel);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "S" }));
+    expect(cancel).not.toHaveBeenCalled();
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "S", shiftKey: true }),
+    );
+    expect(cancel).toHaveBeenCalledOnce();
+    removeAbort();
+  });
+
   it("gives way to a chunk key the page shortcuts never hear", () => {
     const cancel = vi.fn();
     const field = document.body.appendChild(document.createElement("textarea"));

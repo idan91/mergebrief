@@ -77,6 +77,12 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
  */
 export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
 
+/**
+ * The panel key, without Shift. It opens or closes the sidebar or the focus
+ * panel and starts no scroll, so a scroll in flight runs on to its chunk.
+ */
+export const SCROLL_PANEL_KEYS: ReadonlySet<string> = new Set(["s"]);
+
 /** A modifier pressed by itself moves nothing, and the chord it opens may steer. */
 export const SCROLL_MODIFIER_KEYS: ReadonlySet<string> = new Set([
   "Shift",

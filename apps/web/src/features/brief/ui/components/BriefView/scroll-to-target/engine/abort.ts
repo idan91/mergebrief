@@ -3,6 +3,7 @@ import { isTypingTarget } from "@web/utils/typingTarget";
 import {
   SCROLL_ABORT_EVENTS,
   SCROLL_MODIFIER_KEYS,
+  SCROLL_PANEL_KEYS,
   SCROLL_STEERING_KEYS,
   SCROLL_STEERING_PRESSES,
   SCROLL_STEERING_SELECTOR,
@@ -19,7 +20,8 @@ function isSteeringPress(event: Event): boolean {
   return pressed.closest(SCROLL_STEERING_SELECTOR) !== null;
 }
 
-function isSteeringKey(event: Event): boolean {
+/** A page shortcut that leaves the scroll running: a chunk key or the panel key. */
+function isKeptShortcut(event: Event): boolean {
   if (!(event instanceof KeyboardEvent)) {
     return false;
   }
@@ -28,8 +30,10 @@ function isSteeringKey(event: Event): boolean {
   if (!heardAsShortcut) {
     return false;
   }
+  const key = readShortcutKey(event);
+  const togglesPanel = !event.shiftKey && SCROLL_PANEL_KEYS.has(key);
 
-  return SCROLL_STEERING_KEYS.has(readShortcutKey(event));
+  return SCROLL_STEERING_KEYS.has(key) || togglesPanel;
 }
 
 function isModifierKey(event: Event): boolean {
@@ -52,7 +56,7 @@ export function armScrollAbort(
 ): () => void {
   const abortScroll = (event: Event) => {
     const keepsScroll =
-      isSteeringPress(event) || isSteeringKey(event) || isModifierKey(event);
+      isSteeringPress(event) || isKeptShortcut(event) || isModifierKey(event);
     if (!keepsScroll) {
       cancelScroll(event);
     }
