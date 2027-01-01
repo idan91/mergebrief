@@ -20,13 +20,16 @@ export interface PendingPhonePlanInput {
   near: boolean;
 }
 
-/** What a phone shows below the server's window before the viewport is read. */
-export interface PendingPhonePlan {
-  /** List indexes of the cards it shows closed there. */
-  cardIndexes: number[];
-  /** The height standing in for every chunk after those, upright and sideways. */
+/** A phone-only track's height, upright and sideways. */
+export interface PendingPhoneTrack {
   trackPx: number;
   landscapeTrackPx: number;
+}
+
+/** What a phone shows below the server's window before the viewport is read: the track stands in for every chunk after the cards. */
+export interface PendingPhonePlan extends PendingPhoneTrack {
+  /** List indexes of the cards it shows closed there. */
+  cardIndexes: number[];
 }
 
 function estimateClosedHeight(
@@ -73,4 +76,39 @@ export function planPendingPhoneCards({
     top += height;
   }
   return plan;
+}
+
+export interface PendingLargeTrackInput {
+  chunks: readonly Pick<BriefChunk, "loc">[];
+  /** The first list index the server's window left out. */
+  firstUnmounted: number;
+  /** A card's height by list index as the server's tracks hold it. */
+  estimateServerCard: (index: number) => number;
+  /** The same card open, in a phone's metrics. */
+  estimateOpenCard: (index: number, metrics: ChunkCardMetrics) => number;
+}
+
+/**
+ * For a reader who shows all code, the server's tracks hold a large card as
+ * the notice a wide screen shows. A phone opens that card, so it adds the
+ * difference for each one the server's window left out.
+ */
+export function planPendingLargeTrack({
+  chunks,
+  firstUnmounted,
+  estimateServerCard,
+  estimateOpenCard,
+}: PendingLargeTrackInput): PendingPhoneTrack {
+  const track: PendingPhoneTrack = { trackPx: 0, landscapeTrackPx: 0 };
+  for (const [index, chunk] of chunks.entries()) {
+    const opensOnPhone = index >= firstUnmounted && isLargeChunk(chunk);
+    if (opensOnPhone) {
+      const serverPx = estimateServerCard(index);
+      const uprightPx = estimateOpenCard(index, PHONE_CARD_METRICS);
+      const sidewaysPx = estimateOpenCard(index, LANDSCAPE_CARD_METRICS);
+      track.trackPx += Math.max(uprightPx - serverPx, 0);
+      track.landscapeTrackPx += Math.max(sidewaysPx - serverPx, 0);
+    }
+  }
+  return track;
 }

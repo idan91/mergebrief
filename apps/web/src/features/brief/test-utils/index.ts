@@ -1,6 +1,7 @@
 export {
   briefFixture,
   briefSummaryFixture,
+  largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
   longGroupBriefFixture,
   makeChunk,

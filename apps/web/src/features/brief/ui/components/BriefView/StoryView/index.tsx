@@ -44,7 +44,10 @@ import {
   type FileLineOwners,
   type LineTarget,
 } from "../../../../model/utils/line-owner";
-import { resolveChunkCardMetrics } from "../reading/chunk-height-model";
+import {
+  resolveChunkCardMetrics,
+  type ChunkCardMetrics,
+} from "../reading/chunk-height-model";
 import { useChunkWindows } from "../reading/chunk-windows";
 import { WINDOW_LIST_STYLE } from "../reading/window-layout";
 import { WindowedCards } from "../reading/WindowedCards";
@@ -399,7 +402,7 @@ function WindowedChunkList({
       }
       // A large card the server opened is sized as its notice, the shorter
       // of its two first layouts: a wide screen's window is exact, and a
-      // phone's page only runs short below its first screens.
+      // phone adds the rest for the unmounted ones in its own pending track.
       const large = isLargeChunk(chunk);
       const heldLarge = largePending && large;
       return estimateStoryChunkHeight({
@@ -523,6 +526,21 @@ function WindowedChunkList({
   }
   const buildCard = (index: number) => buildCardAt(index, false);
   const buildClosedCard = (index: number) => buildCardAt(index, true);
+  const estimateOpenCard = (index: number, cardMetrics: ChunkCardMetrics) => {
+    const chunk = group.chunks[index];
+    if (!chunk) {
+      return 0;
+    }
+    return estimateStoryChunkHeight({
+      chunk,
+      groupView: diffView,
+      rows: rowCounts[index] ?? NO_STORY_ROWS,
+      open: true,
+      large: isLargeChunk(chunk),
+      metrics: cardMetrics,
+      wrapColumns,
+    });
+  };
   const lastMounted = window.items.at(-1);
   const firstUnmounted = lastMounted === undefined ? 0 : lastMounted.index + 1;
 
@@ -544,6 +562,8 @@ function WindowedChunkList({
           firstUnmounted={firstUnmounted}
           near={initiallyNear}
           buildClosedCard={buildClosedCard}
+          estimateServerCard={estimateChunk}
+          estimateOpenCard={estimateOpenCard}
         />
       )}
     </div>

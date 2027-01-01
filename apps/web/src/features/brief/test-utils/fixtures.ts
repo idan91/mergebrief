@@ -130,6 +130,19 @@ export const longGroupBriefFixture: Brief = {
   ),
 };
 
+/** Two hundred-line chunks that fill the server's window, then one past the large-chunk limit that the window leaves out. */
+export const largeBelowWindowBriefFixture: Brief = {
+  ...briefFixture,
+  chunks: [
+    makeLongChunk(0),
+    makeLongChunk(1),
+    {
+      ...makeLongChunk(2),
+      loc: { added: LARGE_CHUNK_CHANGED_LINES + 1, deleted: 0 },
+    },
+  ],
+};
+
 export const briefSummaryFixture: LocalBriefSummary = {
   id: "fixture-brief-1",
   artifactKind: "brief",

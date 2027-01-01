@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   FixtureBriefView,
+  largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
   longGroupBriefFixture,
   type BriefViewOverrides,
@@ -22,6 +23,11 @@ import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { I18nProvider } from "@web/i18n/I18nProvider";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
+import {
+  DESKTOP_CARD_METRICS,
+  estimateChunkCardHeight,
+  PHONE_CARD_METRICS,
+} from "./reading/chunk-height-model";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
 import { writePhoneCodeShown } from "./reading/phone-code-storage";
 
@@ -32,6 +38,8 @@ const LARGE_FIRST_CHUNK = { brief: largeFirstChunkBriefFixture };
 const PENDING_PHONE_CARDS = "[data-pending-phone-cards]";
 const CHUNK_TOGGLE = '[data-testid="chunk-toggle"]';
 const LONG_GROUP = { brief: longGroupBriefFixture };
+const PENDING_PHONE_TRACK = "[data-pending-phone-track]";
+const LARGE_BELOW_WINDOW = { brief: largeBelowWindowBriefFixture };
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
 /** The open cards that fill the server's window: the first and the one its overscan adds. */
 const SERVER_WINDOW_SIZE = 2;
@@ -164,6 +172,40 @@ describe("a large chunk the server rendered for a reader who shows all code", ()
     expect(readExpanded(container)).toEqual(["true", "true"]);
     expect(container.querySelector(AWAITS_VIEWPORT_MARK)).toBeNull();
     expect(container.querySelector(LARGE_NOTICE)).toBeNull();
+  });
+
+  it("holds an unmounted large chunk at a phone's open height", async () => {
+    const rowCount = largeBelowWindowBriefFixture.chunks.at(-1)?.diff?.length;
+    const large = { diffRowCount: rowCount ?? 0, large: true };
+    const openOnPhonePx = estimateChunkCardHeight({
+      ...large,
+      open: true,
+      metrics: PHONE_CARD_METRICS,
+    });
+    const serverNoticePx = estimateChunkCardHeight({
+      ...large,
+      open: false,
+      metrics: DESKTOP_CARD_METRICS,
+    });
+    const addedPx = openOnPhonePx - serverNoticePx;
+
+    const container = await mountServerPage(LARGE_BELOW_WINDOW);
+
+    const track = container.querySelector(PENDING_PHONE_TRACK);
+    expect(readExpanded(container)).toEqual(["true", "true"]);
+    expect(track?.getAttribute("style")).toContain(
+      `--pending-track:${String(addedPx)}px;`,
+    );
+  });
+
+  it("drops the phone's track once a phone has read the viewport", async () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const container = await mountServerPage(LARGE_BELOW_WINDOW);
+
+    const onRecoverableError = await hydratePage(container, LARGE_BELOW_WINDOW);
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector(PENDING_PHONE_TRACK)).toBeNull();
   });
 
   it("closes to its notice on a wide screen and drops the mark", async () => {
