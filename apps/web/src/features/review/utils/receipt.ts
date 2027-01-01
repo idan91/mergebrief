@@ -525,7 +525,10 @@ function renderReclassifiedBlock(count: number): string {
   if (count === 0) {
     return "";
   }
-  return `\n  ${count} group reclassified by reviewer`;
+
+  const noun = count === 1 ? "group" : "groups";
+
+  return `\n  ${count} ${noun} reclassified by reviewer`;
 }
 
 function renderRepoConfigBlock(

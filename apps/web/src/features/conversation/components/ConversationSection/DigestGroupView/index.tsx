@@ -50,13 +50,13 @@ export function DigestGroupView({
 }: DigestGroupViewProps) {
   const { t } = useTranslation();
   const rows = shownAll ? group.rows : group.rows.slice(0, GROUP_ROW_CAP);
-  const hidden = group.rows.length - rows.length;
   const allPrComments = group.prComments ?? [];
   const prCommentBudget = Math.max(0, GROUP_ROW_CAP - rows.length);
   const prComments = shownAll
     ? allPrComments
     : allPrComments.slice(0, prCommentBudget);
-  const hiddenPrComments = allPrComments.length - prComments.length;
+  const total = group.rows.length + allPrComments.length;
+  const hidden = total - rows.length - prComments.length;
   return (
     <section
       aria-label={
@@ -112,11 +112,6 @@ export function DigestGroupView({
           </ul>
         </>
       ) : null}
-      {hidden > 0 ? (
-        <Button variant="quiet" onClick={() => showAll(group.id)}>
-          {t("conversation.showMore", { count: hidden })}
-        </Button>
-      ) : null}
       {showGeneralHeading && prComments.length > 0 ? (
         <h3 className={styles["groupLabel"]}>
           {t("conversation.generalComments")}
@@ -135,9 +130,9 @@ export function DigestGroupView({
           ))}
         </ul>
       ) : null}
-      {hiddenPrComments > 0 ? (
+      {hidden > 0 ? (
         <Button variant="quiet" onClick={() => showAll(group.id)}>
-          {t("conversation.showMore", { count: hiddenPrComments })}
+          {t("conversation.showMore", { count: hidden })}
         </Button>
       ) : null}
     </section>

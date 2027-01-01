@@ -897,6 +897,35 @@ describe("ConversationSection", () => {
     expect(screen.getByText(/beyond the budget/)).toBeDefined();
   });
 
+  it("reveals hidden threads and comments behind one button", async () => {
+    const base = conversation();
+    const thread = base.threads[0]!;
+    const threads = Array.from({ length: 60 }, (_, index) => ({
+      ...thread,
+      rootCommentId: 20_000 + index,
+      path: "src/not-in-brief.ts",
+      comments: [{ ...thread.comments[0]!, commentId: 20_000 + index }],
+    }));
+    const prComments = Array.from({ length: 5 }, (_, index) => ({
+      commentId: 30_000 + index,
+      author: { login: "carol", isBot: false },
+      body: "beyond the budget",
+      createdAt: "2026-07-02T09:00:00Z",
+      url: "https://example.test/i/30000",
+    }));
+    const payload: PrConversation = { ...base, threads, prComments };
+    renderSection({ plan: plan([{ kind: "ready", conversation: payload }]) });
+    await screen.findAllByRole("button", { name: /This null check/ });
+
+    const [more, ...others] = screen.getAllByRole("button", { name: /^Show/ });
+    expect(more?.textContent).toBe("Show 15 more");
+    expect(others).toEqual([]);
+
+    fireEvent.click(more!);
+    expect(screen.getAllByText(/beyond the budget/)).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
+  });
+
   it("flips drafts the reconciliation proved posted", async () => {
     const localDraft: ReviewComment = {
       id: "ghost-draft",

@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { AddressedReviewComment } from "@web/features/brief/model";
+import {
+  compileStylesheet,
+  parseCompiledRules,
+  readDeclarations,
+} from "@web/test/compiled-css";
 import { AddressedDiffComment } from ".";
 
 afterEach(cleanup);
@@ -21,5 +28,15 @@ describe("AddressedDiffComment", () => {
     render(<AddressedDiffComment comment={COMMENT} label="commented" />);
 
     expect(screen.getByText("src/[U+202E]txt.exe:4")).toBeTruthy();
+  });
+
+  it("marks the closed row as one that opens", () => {
+    const folder = dirname(fileURLToPath(import.meta.url));
+    const path = join(folder, "AddressedDiffComment.module.scss");
+    const rules = parseCompiledRules(compileStylesheet(path));
+    const marker = readDeclarations(rules, ".head::before");
+
+    expect(marker.get("display")).toBe("list-item");
+    expect(marker.get("list-style")).toBe("disclosure-closed inside");
   });
 });
