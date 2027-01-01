@@ -22,6 +22,9 @@ export function getRouter() {
     context: { queryClient },
     defaultPreload: "intent",
     scrollRestoration: true,
+    // A page opens where the reader left it, or at its top: the page's
+    // smooth scrolling would otherwise animate the way there.
+    scrollRestorationBehavior: "instant",
     parseSearch: parseRouteSearch,
     defaultErrorComponent: PageError,
   });
