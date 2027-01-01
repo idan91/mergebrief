@@ -97,11 +97,11 @@ function fitHighlight(
   spans: readonly ShownTextSpan[],
 ): TermHighlight[] {
   const covered = spans.filter((span) => isSpanInHighlight(span, range));
-  const first = covered[0];
-  const last = covered.at(-1);
-  if (first === undefined || last === undefined) {
+  const [first] = covered;
+  if (first === undefined) {
     return [];
   }
+  const last = covered.at(-1) ?? first;
   const start = Math.max(range.start, first.start);
   const end = Math.min(range.end, last.end);
   return [{ ...range, start, end }];

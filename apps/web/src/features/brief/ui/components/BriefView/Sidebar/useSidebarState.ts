@@ -190,7 +190,8 @@ export function useSidebarState(
         return;
       }
 
-      setSliding(motionReady && !instantly && !prefersReducedMotion());
+      const slides = motionReady && !instantly && !prefersReducedMotion();
+      setSliding(slides);
       const next = { ...latest.current, expanded: false };
       latest.current = next;
       setPreference(next);
@@ -256,6 +257,7 @@ export function useSidebarState(
 
   const panelShown = expanded || sliding;
   const slideDirection = expanded ? SidebarSlides.IN : SidebarSlides.OUT;
+  const coversStory = !temporary && visible && expanded && overlaysStory;
   return {
     expanded,
     panelShown,
@@ -266,7 +268,7 @@ export function useSidebarState(
     expand,
     collapse,
     collapseInstantly,
-    coversStory: !temporary && visible && expanded && overlaysStory,
+    coversStory,
     dismiss,
     dismissInstantly,
     selectTab: compact ? setCompactTab : selectTab,

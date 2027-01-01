@@ -98,7 +98,8 @@ export function readImageItem(
   }
   const width = readPixelProperty(node, "width");
   const height = readPixelProperty(node, "height");
-  if (width !== undefined && height !== undefined) {
+  const sizeStated = width !== undefined && height !== undefined;
+  if (sizeStated) {
     item.statedSize = { width, height };
   }
   assignPlace(item, place, [

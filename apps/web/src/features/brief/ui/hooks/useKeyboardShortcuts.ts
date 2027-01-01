@@ -142,9 +142,8 @@ export function resolveShortcut(
     }
     // Last in line, and never from a field: an Escape typed there is the
     // field's own, whether or not it used it.
-    return state.sidebarCovers && !event.isTyping
-      ? { type: "dismissSidebar" }
-      : null;
+    const dismissesSidebar = state.sidebarCovers && !event.isTyping;
+    return dismissesSidebar ? { type: "dismissSidebar" } : null;
   }
   if (state.disabled) {
     return null;
@@ -305,7 +304,9 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
     // it, and the panel lying on the story must not wait a press for that.
     // The key goes on to the tooltip, which closes on the same press.
     function dismissSidebarPastTooltip(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !areOnlyTooltipsOpen()) {
+      const escapesPastTooltip =
+        event.key === "Escape" && areOnlyTooltipsOpen();
+      if (!escapesPastTooltip) {
         return;
       }
       if (readAction(event)?.type === "dismissSidebar") {

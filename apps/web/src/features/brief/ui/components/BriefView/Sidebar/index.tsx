@@ -121,7 +121,8 @@ export function Sidebar({
   useEffect(() => {
     const hidden = wasShown.current && !panelShown;
     wasShown.current = panelShown;
-    if (!hidden || !holdsFocus.current) {
+    const closedWithFocus = hidden && holdsFocus.current;
+    if (!closedWithFocus) {
       return;
     }
 
@@ -140,7 +141,8 @@ export function Sidebar({
       const inside =
         event.target instanceof Node &&
         asideRef.current?.contains(event.target) === true;
-      if (inside || isInsideMenuOrDialog(event.target)) {
+      const keepsPanel = inside || isInsideMenuOrDialog(event.target);
+      if (keepsPanel) {
         return;
       }
       dismiss();

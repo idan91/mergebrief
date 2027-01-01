@@ -40,10 +40,10 @@ export function isInsideCallout(target: EventTarget | null): boolean {
  */
 export function areOnlyTooltipsOpen(): boolean {
   const callouts = [...document.querySelectorAll(CALLOUT_ROOT_SELECTOR)];
-  return (
+  const onlyTooltips =
     callouts.length > 0 &&
-    callouts.every((callout) => callout.getAttribute("role") === "tooltip")
-  );
+    callouts.every((callout) => callout.getAttribute("role") === "tooltip");
+  return onlyTooltips;
 }
 
 /** Whether focus moved into or out of the container, floating-ui's park test. */
