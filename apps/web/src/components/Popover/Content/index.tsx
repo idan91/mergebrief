@@ -43,8 +43,20 @@ export function PopoverContent({
       ? popover.context.refs.floating
       : INITIAL_FOCUS_BY_TARGET[popover.focusOnOpen];
   const order = FOCUS_ORDER_BY_TARGET[popover.focusOnOpen];
+  const {
+    opacity,
+    transitionProperty,
+    transitionDuration,
+    transitionTimingFunction,
+  } = popover.transition.styles;
+  // A sheet fades and never scales: its stylesheet owns its transform.
   const style = sheet
-    ? { opacity: popover.transition.styles.opacity }
+    ? {
+        opacity,
+        transitionProperty,
+        transitionDuration,
+        transitionTimingFunction,
+      }
     : {
         ...popover.floatingStyles,
         ...popover.transition.styles,

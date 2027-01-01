@@ -299,6 +299,38 @@ describe("Popover", () => {
     expect(document.activeElement).toBe(trigger);
     await waitFor(() => expect(screen.queryByLabelText("Details")).toBeNull());
   });
+
+  it("at default motion a closing sheet fades over its exit", async () => {
+    setMediaQueryMatches(REDUCED_MOTION, false);
+    render(
+      <Popover>
+        <Popover.Trigger>
+          <Button>Open</Button>
+        </Popover.Trigger>
+        <Popover.Content label="Details" sheet>
+          <Button>Inside</Button>
+        </Popover.Content>
+      </Popover>,
+    );
+    const trigger = await openPopover();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Details").style.transitionDuration).toBe(
+        `${String(POPOVER_ENTER_MS)}ms`,
+      ),
+    );
+
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "Escape" });
+    });
+
+    const closing = screen.getByLabelText("Details");
+    expect(closing.style.transitionDuration).toBe(
+      `${String(POPOVER_EXIT_MS)}ms`,
+    );
+    expect(closing.style.transitionProperty).toContain("opacity");
+    expect(closing.style.transform).toBe("");
+    await waitFor(() => expect(screen.queryByLabelText("Details")).toBeNull());
+  });
 });
 
 describe("Popover collision padding", () => {
