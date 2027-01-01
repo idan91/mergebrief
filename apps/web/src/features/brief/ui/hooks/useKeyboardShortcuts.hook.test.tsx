@@ -3,9 +3,10 @@
 // (local path) the key is a no-op that must NOT be swallowed: the early
 // return sits before preventDefault, which the pure resolver tests cannot
 // reach.
-import { cleanup, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { Callout } from "@web/components/Callout";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 
 import { SHORTCUTS_LIVE_ATTRIBUTE } from "./consts";
@@ -296,5 +297,91 @@ describe("useKeyboardShortcuts with single-key shortcuts off", () => {
     expect(letter.defaultPrevented).toBe(false);
     expect(jumpToConversation).not.toHaveBeenCalled();
     expect(toggleFocusMode).toHaveBeenCalledOnce();
+  });
+});
+
+interface CoveringSidebar {
+  anchor: HTMLButtonElement;
+  dismissSidebar: () => void;
+  closeCallout: () => void;
+  /** A listener where the page's own shortcuts listen, after a tooltip's. */
+  onPageKey: () => void;
+}
+
+/** The hook beside one open callout on a focused button. */
+function renderBesideCallout(
+  overrides: Partial<KeyboardShortcutsOptions>,
+  interactive = false,
+): CoveringSidebar {
+  const anchor = document.createElement("button");
+  document.body.append(anchor);
+  const dismissSidebar = vi.fn();
+  const closeCallout = vi.fn();
+  const onPageKey = vi.fn();
+  window.addEventListener("keydown", onPageKey);
+  onTestFinished(() => {
+    window.removeEventListener("keydown", onPageKey);
+    anchor.remove();
+  });
+  render(
+    <Callout anchor={anchor} interactive={interactive} onClose={closeCallout}>
+      Label
+    </Callout>,
+  );
+  renderHook(() =>
+    useKeyboardShortcuts(
+      options({ sidebarCovers: true, dismissSidebar, ...overrides }),
+    ),
+  );
+  anchor.focus();
+  return { anchor, dismissSidebar, closeCallout, onPageKey };
+}
+
+describe("useKeyboardShortcuts Escape past a tooltip", () => {
+  it("closes a covering sidebar on the press that closes the tooltip", () => {
+    const sidebar = renderBesideCallout({});
+
+    fireEvent.keyDown(sidebar.anchor, { key: "Escape" });
+
+    expect(sidebar.onPageKey).not.toHaveBeenCalled();
+    expect(sidebar.closeCallout).toHaveBeenCalledOnce();
+    expect(sidebar.dismissSidebar).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a sidebar that covers nothing open", () => {
+    const sidebar = renderBesideCallout({ sidebarCovers: false });
+
+    fireEvent.keyDown(sidebar.anchor, { key: "Escape" });
+
+    expect(sidebar.closeCallout).toHaveBeenCalledOnce();
+    expect(sidebar.dismissSidebar).not.toHaveBeenCalled();
+  });
+
+  it("gives the press to a line selection before the sidebar", () => {
+    const sidebar = renderBesideCallout({ lineSelected: true });
+
+    fireEvent.keyDown(sidebar.anchor, { key: "Escape" });
+
+    expect(sidebar.dismissSidebar).not.toHaveBeenCalled();
+  });
+
+  it("leaves the press to an open callout that holds a control", () => {
+    const sidebar = renderBesideCallout({}, true);
+
+    fireEvent.keyDown(sidebar.anchor, { key: "Escape" });
+
+    expect(sidebar.closeCallout).toHaveBeenCalledOnce();
+    expect(sidebar.dismissSidebar).not.toHaveBeenCalled();
+  });
+
+  it("closes the sidebar once, not twice, with no tooltip open", () => {
+    const dismissSidebar = vi.fn();
+    renderHook(() =>
+      useKeyboardShortcuts(options({ sidebarCovers: true, dismissSidebar })),
+    );
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
+    expect(dismissSidebar).toHaveBeenCalledOnce();
   });
 });

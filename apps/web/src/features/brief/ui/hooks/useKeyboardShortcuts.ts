@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { isTypingTarget } from "../../../../utils/typingTarget";
 import { isInsideMenuOrDialog } from "../../../../utils/overlay-target";
+import { areOnlyTooltipsOpen } from "@web/components/Callout/utils";
 import {
   isSuppressedSingleKey,
   readShortcutKey,
@@ -255,12 +256,12 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
   });
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
+    function readAction(event: KeyboardEvent): ShortcutAction | null {
       if (isInsideMenuOrDialog(event.target) || isSuppressedSingleKey(event)) {
-        return;
+        return null;
       }
       const current = latest.current;
-      const action = resolveShortcut(
+      return resolveShortcut(
         {
           key: event.key,
           metaKey: event.metaKey,
@@ -283,6 +284,11 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
           sidebarCovers: current.sidebarCovers === true,
         },
       );
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      const current = latest.current;
+      const action = readAction(event);
       if (!action) {
         return;
       }
@@ -295,11 +301,29 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
       handler();
     }
 
+    // A tooltip swallows the Escape that closes it before `onKeyDown` hears
+    // it, and the panel lying on the story must not wait a press for that.
+    // The key goes on to the tooltip, which closes on the same press.
+    function dismissSidebarPastTooltip(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !areOnlyTooltipsOpen()) {
+        return;
+      }
+      if (readAction(event)?.type === "dismissSidebar") {
+        latest.current.dismissSidebar?.();
+      }
+    }
+
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", dismissSidebarPastTooltip, {
+      capture: true,
+    });
     document.documentElement.setAttribute(SHORTCUTS_LIVE_ATTRIBUTE, "");
     return () => {
       document.documentElement.removeAttribute(SHORTCUTS_LIVE_ATTRIBUTE);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", dismissSidebarPastTooltip, {
+        capture: true,
+      });
     };
   }, []);
 }
