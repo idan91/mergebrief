@@ -8,6 +8,7 @@ import {
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useLatestRef } from "@web/hooks/useLatestRef";
+import { subscribePageScrollClaim } from "@web/utils/page-scroll-claim";
 import { armScrollAbort, isPageMovingInput } from "./engine/abort";
 import {
   deriveScrollBehavior,
@@ -213,8 +214,11 @@ function launchScroll(
  * watch, never a timed scroll already moving the page: that one stops by
  * itself when the reader moves the page, and runs on through any other key,
  * so a key that moves nothing never leaves the page between two places and
- * a key that starts another scroll takes over a page still moving. A row
- * that never renders concedes to its card. In Changes scope a scroll with a
+ * a key that starts another scroll takes over a page still moving. A command
+ * that scrolls the page itself claims the page first, which drops the scroll,
+ * waiting or parked included, and stops a timed one: neither can see the
+ * command's scroll, so either would take the page back. A row that never
+ * renders concedes to its card. In Changes scope a scroll with a
  * history mode parks, leaves the scope in that mode and runs once the story
  * pane renders; parked counts as the one scroll, so a newer one or a brief
  * switch drops it. After unmount `scrollToTarget` refuses, so a late caller
@@ -260,6 +264,15 @@ export function useScrollToTarget({
     cancel();
     notifyEnded();
   }, [cancel, notifyEnded]);
+  const concede = useCallback(() => {
+    const inFlight = flightRef.current !== undefined;
+    cancel();
+    stopTimedScroll();
+    if (inFlight) {
+      notifyEnded();
+    }
+  }, [cancel, notifyEnded]);
+  useEffect(() => subscribePageScrollClaim(concede), [concede]);
   useEffect(
     () => () => {
       cancel();

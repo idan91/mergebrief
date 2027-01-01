@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { claimPageScroll } from "@web/utils/page-scroll-claim";
 import { REVISION_JUMP_ATTR } from "../../../../model/comparison/runs";
 import type { ScopeExitOptions } from "../types";
 import { deriveGroupHeadingId, deriveGroupSectionId } from "../utils";
@@ -1213,6 +1214,81 @@ describe("useScrollToTarget timed scroll", () => {
     expect(window.scrollY).toBeLessThan(150);
   });
 
+  it("gives a page it is moving up to a command that claims it", () => {
+    mountTrackedCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+    const ended = vi.fn();
+    act(() => {
+      result.current.subscribeScrollEnded(ended);
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+    const moved = countScrolls();
+    expect(moved).toBeGreaterThan(0);
+
+    act(() => {
+      claimPageScroll();
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(window.scrollY).toBeLessThan(150);
+    expect(result.current.isScrollInFlight()).toBe(false);
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("stops for a claim after the command's own key ended the watch", () => {
+    mountTrackedCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+    const ended = vi.fn();
+    act(() => {
+      result.current.subscribeScrollEnded(ended);
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "c" }));
+      vi.advanceTimersByTime(FRAME_MS);
+    });
+    const moved = countScrolls();
+    act(() => {
+      claimPageScroll();
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(window.scrollY).toBeLessThan(150);
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("never starts a scroll whose page a command claimed first", () => {
+    mountTrackedCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(1);
+      claimPageScroll();
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(result.current.isScrollInFlight()).toBe(false);
+  });
+
+  it("tells no listener of a claim made with no scroll in flight", () => {
+    const { result } = renderScrollToTarget();
+    const ended = vi.fn();
+
+    act(() => {
+      result.current.subscribeScrollEnded(ended);
+      claimPageScroll();
+    });
+
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it("is instant under reduced motion", () => {
     setMediaQueryMatches("(prefers-reduced-motion: reduce)", true);
     mountCard("chunk-a", 300);
@@ -1337,6 +1413,22 @@ describe("useScrollToTarget from Changes scope", () => {
 
     expect(first.scrollIntoView).not.toHaveBeenCalled();
     expect(second.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a parked scroll when a command claims the page", () => {
+    const card = mountCard("chunk-a", 300);
+    const { result, rerender } = renderChangesScroll(vi.fn());
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, PUSH);
+      claimPageScroll();
+    });
+    rerender({ briefId: "brief-a", inChangesScope: false });
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    expect(card.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("drops a parked scroll when the brief changes", () => {

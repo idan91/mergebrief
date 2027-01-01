@@ -5,6 +5,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { prefersReducedMotion } from "@web/utils/motion";
+import { claimPageScroll } from "@web/utils/page-scroll-claim";
 import type { ThreadRevisionJump } from "../../../wiring";
 import type { PrConversation } from "../../../types";
 import type { DigestGroup } from "../../../utils/digest";
@@ -39,6 +40,7 @@ function landOnRow(
   row: HTMLElement,
   beginSmoothScroll: ThreadLandingInput["beginSmoothScroll"],
 ): void {
+  claimPageScroll();
   // Reduced motion lands instantly; the flash is CSS-gated where styled.
   const smooth = !prefersReducedMotion();
   if (smooth && beginSmoothScroll !== undefined) {

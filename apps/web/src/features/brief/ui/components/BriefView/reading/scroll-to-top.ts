@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from "@web/utils/motion";
+import { claimPageScroll } from "@web/utils/page-scroll-claim";
 import type { ChunkWindowRegistry } from "./chunk-windows";
 
 /** Input that hands the scroll back to the reader. */
@@ -21,6 +22,7 @@ const SHORT_MISS_PX = 120;
  * a jump.
  */
 export function scrollPageToTop(registry: ChunkWindowRegistry): void {
+  claimPageScroll();
   if (window.scrollY <= 0) {
     return;
   }
