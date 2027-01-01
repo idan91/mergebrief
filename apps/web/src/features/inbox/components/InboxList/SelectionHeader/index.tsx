@@ -134,7 +134,11 @@ export function SelectionHeader({
     } else if (liveRead === LiveReadStates.MISSED) {
       totalText = t("home.inbox.liveRead.missed");
     }
-    middle = <span className={styles["total"]}>{totalText}</span>;
+    middle = (
+      <span className={styles["total"]} data-live-read={liveRead}>
+        {totalText}
+      </span>
+    );
   } else if (!hasSelection) {
     middle = <span>{t("home.inbox.select.none")}</span>;
   } else {

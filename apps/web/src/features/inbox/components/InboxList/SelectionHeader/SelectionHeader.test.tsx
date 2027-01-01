@@ -4,6 +4,7 @@ import { useState } from "react";
 import { InboxArchivedFilters } from "types/inbox";
 import { describe, expect, it, vi } from "vitest";
 
+import { LiveReadStates, type LiveReadState } from "../../../types";
 import { SelectionHeader, type SelectionHeaderProps } from ".";
 
 function renderHeader(overrides: Partial<SelectionHeaderProps> = {}) {
@@ -36,6 +37,12 @@ function renderHeader(overrides: Partial<SelectionHeaderProps> = {}) {
   return handlers;
 }
 
+const TOTAL_WORDS: [LiveReadState, string][] = [
+  [LiveReadStates.DONE, "37 briefs"],
+  [LiveReadStates.CHECKING, "Checking GitHub"],
+  [LiveReadStates.MISSED, "May be out of date"],
+];
+
 describe("SelectionHeader", () => {
   it("states the total and offers Select when nobody is selecting", () => {
     const { onStartSelecting } = renderHeader({
@@ -54,6 +61,17 @@ describe("SelectionHeader", () => {
     renderHeader({ selecting: false });
     expect(screen.getByText("Showing 12 of 37 briefs")).toBeTruthy();
   });
+
+  it.each(TOTAL_WORDS)(
+    "marks what stands for the total as %s",
+    (liveRead, words) => {
+      renderHeader({ selecting: false, pageCount: 37, liveRead });
+
+      expect(screen.getByText(words).getAttribute("data-live-read")).toBe(
+        liveRead,
+      );
+    },
+  );
 
   it("keeps both bulk actions disabled until a row is selected", () => {
     const { onArchive, onDelete } = renderHeader();
