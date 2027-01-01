@@ -1,4 +1,5 @@
 import { useContext, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { TermHighlightContext, type TermHighlight } from "./highlights";
 import { InlineCodeText } from "@web/components/InlineCodeText";
 import { DefinedTerm } from "./DefinedTerm";
@@ -17,16 +18,21 @@ export function TermText<Field extends TermField>({
   field,
   uses,
 }: TermTextProps<Field>) {
+  const { t } = useTranslation();
   const ranges = useContext(TermHighlightContext)
     .get(source)
     ?.filter((range) => range.field === field)
     .toSorted((left, right) => left.start - right.start);
   const terms = uses?.get(source)?.[field] ?? [];
   const segments = splitTerms(source[field] ?? "", terms);
+  const spoken: HighlightLabels = {
+    start: t("brief.changes.highlightStart"),
+    end: t("brief.changes.highlightEnd"),
+  };
   return segments.map(({ offset, text: part, term }) =>
     term ? (
       <DefinedTerm key={offset} meaning={term.meaning}>
-        {markText(part, offset, ranges)}
+        {markText(part, offset, ranges, spoken)}
       </DefinedTerm>
     ) : (
       <InlineCodeText
@@ -34,7 +40,7 @@ export function TermText<Field extends TermField>({
         text={part}
         renderText={
           ranges?.length
-            ? (text, start) => markText(text, start + offset, ranges)
+            ? (text, start) => markText(text, start + offset, ranges, spoken)
             : undefined
         }
       />
@@ -42,10 +48,17 @@ export function TermText<Field extends TermField>({
   );
 }
 
+/** What a screen reader says where a revision highlight starts and ends. */
+interface HighlightLabels {
+  start: string;
+  end: string;
+}
+
 function markText(
   text: string,
   offset: number,
   ranges: readonly TermHighlight[] | undefined,
+  spoken: HighlightLabels,
 ): ReactNode {
   if (!ranges?.length) {
     return text;
@@ -60,7 +73,12 @@ function markText(
     }
     pieces.push(
       text.slice(cursor, start),
-      <mark key={start} data-revision-highlight="">
+      <mark
+        key={start}
+        data-end-label={spoken.end}
+        data-revision-highlight=""
+        data-start-label={spoken.start}
+      >
         {text.slice(start, end)}
       </mark>,
     );

@@ -63,6 +63,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - It marks content, never a control. What the reader can act on keeps the accent: focus, selection, a pressed control, and a chip that says there is something new to read.
 - A state colour is a saturated ink for words and marks. The highlight is a quiet fill under words at a fifth of the brand's chroma, and never tints a badge, an icon or an edge.
 - The fill is 1.64:1 against Card, too faint to carry the meaning alone. Its legend names it, and forced colours swap it for `Highlight` with an underline.
+- A fill is silent to a screen reader, so every marked range in the explanation speaks its own start and end: hidden generated text on the mark, which a copy of the words does not carry.
 - The primitives `--peach-100` and `--peach-700` keep a fixed hue of 44 degrees. They do not follow `--theme-hue`.
 
 ### Concern

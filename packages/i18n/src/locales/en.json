@@ -1135,6 +1135,8 @@
       "before": "Before",
       "after": "After",
       "highlightInside": "Highlights inside",
+      "highlightStart": "Changed:",
+      "highlightEnd": "end of change.",
       "changeDetails": "Change details",
       "revisionChanges": "Revision changes",
       "loadingCode": "Loading supporting code…",
