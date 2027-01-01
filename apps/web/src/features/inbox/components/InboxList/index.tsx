@@ -625,9 +625,9 @@ function useFirstLoad(): boolean {
   const router = useRouter();
   const [firstLoad, setFirstLoad] = useState(() => {
     const { location, resolvedLocation } = router.state;
-    return (
-      resolvedLocation === undefined || resolvedLocation.href === location.href
-    );
+    const rendersWhereItResolved =
+      resolvedLocation === undefined || resolvedLocation.href === location.href;
+    return rendersWhereItResolved;
   });
   useEffect(() => {
     if (!firstLoad) {
