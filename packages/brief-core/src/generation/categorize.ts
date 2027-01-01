@@ -1,4 +1,4 @@
-import { fitRevisionEffects } from "./revision-evidence";
+import { fitRevisionEffects, omitRejectedClaims } from "./revision-evidence";
 import {
   prepareRevisionWriting,
   renderCallerContext,
@@ -989,7 +989,8 @@ export async function categorizeDelta(
         ? splitDiffByFile(input.revisionContext.unfilteredDiff)
         : undefined,
   });
-  const lead = revision.lead || describeRevisionFiles(fileDiffs.length);
+  const fallback = describeRevisionFiles(fileDiffs.length);
+  const lead = revision.lead || fallback;
   const summary = removeUnseenLinks(lead, user);
   const commentsAddressed = removeUnseenLinks(
     generated.commentsAddressed,
@@ -1000,11 +1001,17 @@ export async function categorizeDelta(
     ...listUnseenLinkIssues("commentsAddressed", commentsAddressed),
   ]);
 
+  const usableLead = /[\p{L}\p{N}]/u.test(summary.text);
   const delta: DeltaBrief = {
     ...generated,
-    summary: summary.text,
+    summary: usableLead ? summary.text : fallback,
+    changedGroups: omitRejectedClaims(
+      generated.changedGroups,
+      revision.rejected,
+      fallback,
+    ),
     commentsAddressed: commentsAddressed.text,
-    chunks: flagged.chunks,
+    chunks: omitRejectedClaims(flagged.chunks, revision.rejected, fallback),
     pr: buildPrRef(input.locator, input.meta, input.meta.sha),
     baselineSha: input.baselineSha,
     headSha: input.headSha,
@@ -1012,11 +1019,12 @@ export async function categorizeDelta(
     headIndex: input.headIndex ?? null,
     generation: generator.origin(effort),
   };
-  if (revision.effects) {
+  if (revision.effects && usableLead) {
     delta.effects = revision.effects;
   }
   const rejectedEffect = (revision.effects?.length ?? 0) < proposals.length;
-  const impactUnverified = rejectedEffect || lead !== generated.summary;
+  const impactUnverified =
+    !usableLead || rejectedEffect || lead !== generated.summary;
   if (impactUnverified) {
     delta.wholePrImpact = "";
   }
@@ -1285,7 +1293,8 @@ export async function categorizeRevisionNarrative(
         : undefined,
   });
   // Warn-only length floor: overview + hover-callout summaries.
-  const overview = revision.lead || describeRevisionFiles(fileDiffs.length);
+  const fallback = describeRevisionFiles(fileDiffs.length);
+  const overview = revision.lead || fallback;
   const textLength = validateNarrativeTextLength(overview, chunks);
   collector.reportIssues("text length", textLength.issues);
   const warnings = collector.listWarnings();
@@ -1293,7 +1302,7 @@ export async function categorizeRevisionNarrative(
     artifactKind: "revisionNarrative",
     ...generated,
     overview,
-    chunks,
+    chunks: omitRejectedClaims(chunks, revision.rejected, fallback),
     pr: buildPrRef(input.locator, input.meta, input.headSha),
     prevHeadSha: input.prevHeadSha,
     headSha: input.headSha,

@@ -1,4 +1,7 @@
-import { sanitizeUntrustedDiff } from "./untrusted-text";
+import {
+  sanitizeUntrustedDiff,
+  sanitizeUntrustedDiffLine,
+} from "./untrusted-text";
 import type { RevisionCaller } from "./revision-callers";
 import { z } from "zod/v4";
 import {
@@ -66,11 +69,18 @@ type RevisionPatch = ReturnType<typeof parseRevisionPatch>;
 function indexRevisionPatches(files: readonly FileDiff[]) {
   const unique = new Map<string, FileDiff | undefined>();
   for (const file of files) {
-    unique.set(file.file, unique.has(file.file) ? undefined : file);
+    const shown = sanitizeUntrustedDiffLine(file.file);
+    unique.set(shown, unique.has(shown) ? undefined : file);
+  }
+  const unambiguous = new Map<string, FileDiff>();
+  for (const file of unique.values()) {
+    if (file) {
+      unambiguous.set(file.file, file);
+    }
   }
   const parsed = new Map<string, RevisionPatch>();
   return (path: string) => {
-    const file = unique.get(path);
+    const file = unambiguous.get(path);
     if (!file) {
       return undefined;
     }
@@ -93,6 +103,7 @@ interface IndexedRevisionEvidence extends Omit<
 }
 
 interface FittedRevision {
+  rejected: string[];
   lead: string;
   effects?: RevisionEffect[];
 }
@@ -435,8 +446,9 @@ function fitEffect(
 }
 
 export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
+  const rejected: string[] = [];
   if (input.proposals.length === 0) {
-    return { lead: input.lead };
+    return { lead: input.lead, rejected };
   }
   const indexed = {
     ...input,
@@ -451,6 +463,13 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
     .entries()) {
     const effect = fitEffect(indexed, raw, index === 0, pairedLines);
     if (!effect) {
+      if (index === 0) {
+        rejected.push(input.lead);
+      }
+      const claim = z.object({ text: z.string() }).safeParse(raw);
+      if (claim.success) {
+        rejected.push(claim.data.text);
+      }
       continue;
     }
     if (effects.length === 0 && effect.text !== undefined) {
@@ -460,7 +479,30 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
     effects.push(effect);
   }
   if (!effects.length) {
-    return { lead: "" };
+    return { lead: "", rejected };
   }
-  return { lead, effects };
+  return { lead, effects, rejected };
+}
+
+function normalizeClaim(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[`*_.!?,\s]+/gu, " ")
+    .trim();
+}
+
+export function omitRejectedClaims<T extends { summary: string }>(
+  items: T[],
+  rejected: readonly string[],
+  fallback: string,
+): T[] {
+  if (!rejected.length) {
+    return items;
+  }
+  const claims = rejected.map(normalizeClaim).filter(Boolean);
+  return items.map((item) => {
+    const summary = normalizeClaim(item.summary);
+    const repeats = claims.some((claim) => summary.includes(claim));
+    return repeats ? { ...item, summary: fallback } : item;
+  });
 }
