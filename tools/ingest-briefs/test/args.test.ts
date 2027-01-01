@@ -24,4 +24,10 @@ describe("parseArgs", () => {
       "unexpected argument",
     );
   });
+
+  it("rejects a misspelled flag instead of dropping it", () => {
+    expect(() =>
+      parseArgs(["--target", "user:7", "--stat", "merged"], process.cwd()),
+    ).toThrow(/Unrecognized key.*stat/);
+  });
 });

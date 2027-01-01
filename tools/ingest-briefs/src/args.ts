@@ -23,7 +23,7 @@ export interface CliArgs {
   readonly state: "open" | "merged";
 }
 
-const CliArgsSchema = z.object({
+const CliArgsSchema = z.strictObject({
   dir: z.string().optional(),
   target: z.string().regex(/^(user|installation):\d+$/),
   "repo-id": z.string().regex(/^\d+$/).optional(),
