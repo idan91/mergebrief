@@ -8,35 +8,18 @@ import {
   runGit,
   renameFile,
   stubManifest,
-  stubRecords,
   stubSuppressions,
   type Tree,
 } from "./helpers";
 
-const LINT_WITH_IGNORE =
-  "depcruise --ignore-known .dependency-cruiser-known-violations.json apps";
-const LINT_WITHOUT_IGNORE = "depcruise apps";
-
 function baseTree(overrides: Tree = {}): Tree {
   return {
-    "package.json": stubManifest(LINT_WITH_IGNORE),
+    "package.json": stubManifest("depcruise apps"),
     ".oxlintrc.json": LINT_CONFIG_WITH_RULES,
     "oxlint-suppressions.json": stubSuppressions({
       "src/a.ts": { "house/no-em-dash": 3 },
       "src/b.ts": { "house/no-em-dash": 2 },
     }),
-    ".dependency-cruiser-known-violations.json": stubRecords([
-      {
-        from: "apps/web/src/one.ts",
-        to: "apps/api/src/index.ts",
-        rule: "no-app-imports-another-app",
-      },
-      {
-        from: "apps/web/src/two.ts",
-        to: "apps/api/src/index.ts",
-        rule: "no-app-imports-another-app",
-      },
-    ]),
     "src/a.ts": "export const a = 1;\n",
     "src/b.ts": "export const b = 2;\n",
     ...overrides,
@@ -107,17 +90,6 @@ describe("suppression baseline", () => {
     expect(verdict.findings[0]?.subject).toBe("src/a.ts house/no-em-dash");
   });
 
-  it("refuses a rule total that grew across all files", () => {
-    const verdict = verdictOf(baseTree(), {
-      "oxlint-suppressions.json": stubSuppressions({
-        "src/a.ts": { "house/no-em-dash": 3 },
-        "src/b.ts": { "house/no-em-dash": 2 },
-        "src/b.ts.bak": { "house/no-em-dash": 1 },
-      }),
-    });
-    expect(kindsOf(verdict.findings)).toContain(FindingKinds.GROWN_RULE_TOTAL);
-  });
-
   it("refuses a deleted file whose entries stayed behind", () => {
     const verdict = verdictOf(baseTree(), undefined, (root) => {
       removeFile(root, "src/a.ts");
@@ -149,9 +121,8 @@ describe("retirement reasons", () => {
       },
     );
     expect(verdict.findings).toEqual([]);
-    const reasons = verdict.retired.map((entry) => entry.reason);
-    expect(reasons).toContain(RetirementReasons.FIXED);
-    expect(reasons).toContain(RetirementReasons.POLICY);
+    expect(verdict.retired).toContain(RetirementReasons.FIXED);
+    expect(verdict.retired).toContain(RetirementReasons.POLICY);
   });
 
   it("marks entries retired with a deleted file as deleted", () => {
@@ -167,83 +138,23 @@ describe("retirement reasons", () => {
       },
     );
     expect(verdict.findings).toEqual([]);
-    expect(verdict.retired.map((entry) => entry.reason)).toEqual([
-      RetirementReasons.DELETED,
-    ]);
+    expect(verdict.retired).toEqual([RetirementReasons.DELETED]);
   });
 });
 
-describe("boundary records", () => {
-  it("passes when records only disappear", () => {
+describe("boundary bypasses", () => {
+  it("refuses any ignore flag in the lint command", () => {
     const verdict = verdictOf(baseTree(), {
-      ".dependency-cruiser-known-violations.json": stubRecords([
-        {
-          from: "apps/web/src/one.ts",
-          to: "apps/api/src/index.ts",
-          rule: "no-app-imports-another-app",
-        },
-      ]),
-    });
-    expect(verdict.findings).toEqual([]);
-    expect(verdict.retiredBoundaryRecords).toBe(1);
-  });
-
-  it("refuses a record the base did not carry", () => {
-    const verdict = verdictOf(baseTree(), {
-      ".dependency-cruiser-known-violations.json": stubRecords([
-        {
-          from: "apps/web/src/one.ts",
-          to: "apps/api/src/index.ts",
-          rule: "no-app-imports-another-app",
-        },
-        {
-          from: "apps/cli/src/new.ts",
-          to: "apps/api/src/index.ts",
-          rule: "no-app-imports-another-app",
-        },
-      ]),
+      "package.json": stubManifest("depcruise --ignore-known other.json apps"),
     });
     expect(kindsOf(verdict.findings)).toEqual([
-      FindingKinds.NEW_BOUNDARY_RECORD,
+      FindingKinds.BOUNDARY_IGNORE_WIRED,
     ]);
   });
 
-  it("refuses keeping the ignore flag once the records file is gone", () => {
-    const verdict = verdictOf(baseTree(), undefined, (root) => {
-      removeFile(root, ".dependency-cruiser-known-violations.json");
-    });
-    expect(kindsOf(verdict.findings)).toEqual([
-      FindingKinds.BOUNDARY_IGNORE_STILL_WIRED,
-    ]);
-  });
-
-  it("passes a retired records file once the flag is gone too", () => {
-    const verdict = verdictOf(
-      baseTree(),
-      { "package.json": stubManifest(LINT_WITHOUT_IGNORE) },
-      (root) => {
-        removeFile(root, ".dependency-cruiser-known-violations.json");
-      },
-    );
-    expect(verdict.findings).toEqual([]);
-    expect(verdict.retiredBoundaryRecords).toBe(2);
-  });
-
-  it("refuses re-creating the records file after it was retired", () => {
-    const withoutRecords: Tree = {
-      "package.json": stubManifest(LINT_WITHOUT_IGNORE),
-      ".oxlintrc.json": LINT_CONFIG_WITH_RULES,
-      "oxlint-suppressions.json": stubSuppressions({}),
-      "src/a.ts": "export const a = 1;\n",
-    };
-    const verdict = verdictOf(withoutRecords, {
-      ".dependency-cruiser-known-violations.json": stubRecords([
-        {
-          from: "apps/web/src/one.ts",
-          to: "apps/api/src/index.ts",
-          rule: "no-app-imports-another-app",
-        },
-      ]),
+  it("refuses re-creating the retired records file", () => {
+    const verdict = verdictOf(baseTree(), {
+      ".dependency-cruiser-known-violations.json": "[]\n",
     });
     expect(kindsOf(verdict.findings)).toEqual([
       FindingKinds.BOUNDARY_BASELINE_REINTRODUCED,

@@ -52,19 +52,6 @@ export function stubSuppressions(
   return `${JSON.stringify(shaped, null, 2)}\n`;
 }
 
-export function stubRecords(
-  records: readonly { from: string; to: string; rule: string }[],
-): string {
-  const shaped = records.map((record) => ({
-    type: "dependency",
-    from: record.from,
-    to: record.to,
-    dependencyTypes: ["local"],
-    rule: { severity: "error", name: record.rule },
-  }));
-  return `${JSON.stringify(shaped, null, 2)}\n`;
-}
-
 export const LINT_CONFIG_WITH_RULES = JSON.stringify(
   { rules: { "house/no-em-dash": "error", "house/test-title": "error" } },
   null,
