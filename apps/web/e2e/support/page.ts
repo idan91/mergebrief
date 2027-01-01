@@ -156,6 +156,17 @@ export async function scrollToRest(target: Locator): Promise<void> {
 }
 
 /**
+ * Resolve once a target and the page hold still, moving neither. A scroll
+ * shifts which cards are mounted, and the cards above settle by a fraction of
+ * a pixel a frame later, which the browser can answer with a scroll of its own.
+ */
+export async function waitForRest(target: Locator): Promise<void> {
+  await expect(async () => {
+    expect(await target.evaluate(measureDrift, REST_FRAMES)).toBe(0);
+  }).toPass({ timeout: HYDRATION_BUDGET_MS });
+}
+
+/**
  * Navigate to a brief URL (repo route) and wait for it to answer its keys.
  * The perf suite's gate: it does not wait for the diffs.
  */

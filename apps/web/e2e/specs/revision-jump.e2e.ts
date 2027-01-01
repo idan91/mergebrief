@@ -19,6 +19,7 @@ import {
 import {
   gotoSettledBrief,
   scrollToRest,
+  waitForRest,
   waitForSettledDiffs,
 } from "../support/page";
 
@@ -172,6 +173,9 @@ test("keyboard scrolling reaches the end of a short revision preview", async ({
   await scrollToRest(marker);
   await marker.focus();
   await page.keyboard.press("Shift+Tab");
+  // Stepping back scrolls the row above out from under the pinned bars, and
+  // a scroll that lands after the preview opens would close it.
+  await waitForRest(marker);
   await page.keyboard.press("Tab");
   await expect(marker).toBeFocused();
   const preview = page.getByRole("tooltip").getByTestId("callout-content");
