@@ -393,7 +393,7 @@ describe("readLiveStacks", () => {
     expect(stacks.size).toBe(0);
   });
 
-  it("an unreadable token halts the remaining repositories after one warn", async () => {
+  it("an unreadable token starts no read past the ones in flight", async () => {
     const listOpenPulls = stubListOpenPulls({ tokenDead: true });
     const rows = [
       makeRow(1n, 100n, 8),

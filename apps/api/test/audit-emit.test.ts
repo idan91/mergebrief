@@ -23,7 +23,7 @@ import {
   type AppDeps,
   type AuditEmitConfig,
 } from "../src/index";
-import { testLogger } from "./logging";
+import { testLogging, type TestLogging } from "./logging";
 import { REPO_ID, seedBrief, seedPullRequest } from "./session/fixtures";
 import { seedSignIn, seedApiToken } from "./sign-in";
 import {
@@ -114,10 +114,11 @@ describe("the audit choke point", () => {
   let kp: KeyProvider;
   let cookie: string;
   let fake: FakeGitHub;
+  let logging: TestLogging;
 
   function appWith(audit?: AuditEmitConfig): ApiApp {
     const deps: Mutable<AppDeps> = {
-      logger: testLogger(),
+      logger: logging.logger,
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
@@ -133,6 +134,7 @@ describe("the audit choke point", () => {
 
   beforeEach(async () => {
     kp = createKeyProvider();
+    logging = testLogging();
     fake = makeFakeGitHub();
     arrangeFakeGate(fake, { repoId: REPO_ID });
     ({ cookie } = await seedSignIn(harness.handle, kp));
@@ -166,13 +168,18 @@ describe("the audit choke point", () => {
   });
 
   it("never records a read, not even a denied one", async () => {
-    const app = appWith();
-    const read = await app.request(
-      `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session?base=base&head=head-1`,
-      { headers: { Cookie: `__Host-mergebrief_session=${cookie}` } },
-    );
-    expect(read.status).toBe(200);
+    const readSession = () =>
+      appWith().request(
+        `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session?base=base&head=head-1`,
+        { headers: { Cookie: `__Host-mergebrief_session=${cookie}` } },
+      );
+
+    expect((await readSession()).status).toBe(200);
+    fake.failOn("fetchRepositoryById", FakeFailures.NOT_FOUND);
+    expect((await readSession()).status).toBe(404);
     expect(await auditRows(harness)).toHaveLength(0);
+    const events = logging.lines().map((line) => line["evt"]);
+    expect(events).not.toContain("audit.fail");
   });
 
   it("records a scope denial with its reason token", async () => {

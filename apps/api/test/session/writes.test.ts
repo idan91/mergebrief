@@ -1165,7 +1165,13 @@ describe("the Review Session writes", () => {
     expect(await readOutcome(await read("head-2"))).toBe("comment");
   });
 
-  it("lists decisions with missing evidence and clears them by either route", async () => {
+  it.each([
+    [
+      "address",
+      { flags: [{ ...FLAG, evidence: { kind: "manual-note", ref: "read" } }] },
+    ],
+    ["dismiss", { flags: [FLAG], reason: "covered elsewhere" }],
+  ])("lists a decision missing its evidence until %s", async (route, clear) => {
     const previous = await seedBrief(harness.handle, 1);
     await seedPreviousWork(harness.handle, previous);
     // The decision points at a Chunk the next Brief did not carry.
@@ -1182,29 +1188,35 @@ describe("the Review Session writes", () => {
     await seedBrief(harness.handle, 2);
     await seedHop(harness.handle, 1, 2);
 
-    const body: unknown = await (await read("head-2")).json();
-    const items = z
-      .object({
-        attention: z.array(
-          z.object({
-            kind: z.string(),
-            subject: z.object({ type: z.string() }),
-            clearedBy: z.array(z.string()),
-          }),
-        ),
-      })
-      .parse(body)
-      .attention.filter((item) => item.subject.type === "disposition");
+    async function readDispositionItems() {
+      const body: unknown = await (await read("head-2")).json();
+      return z
+        .object({
+          attention: z.array(
+            z.object({
+              kind: z.string(),
+              subject: z.object({ type: z.string() }),
+              clearedBy: z.array(z.string()),
+            }),
+          ),
+        })
+        .parse(body)
+        .attention.filter((item) => item.subject.type === "disposition");
+    }
 
     // The region was untouched, so the decision itself settled: what needs a
     // re-look is the proof it claimed, and either operation supplies one.
-    expect(items).toEqual([
+    expect(await readDispositionItems()).toEqual([
       {
         kind: "missing-evidence",
         subject: { type: "disposition" },
         clearedBy: ["address-risk", "dismiss-risk"],
       },
     ]);
+
+    const cleared = await write("POST", `/risks/${route}`, "head-2", clear);
+    expect(cleared.ok).toBe(true);
+    expect(await readDispositionItems()).toEqual([]);
   });
 
   it("keeps a linked-comment evidence pointer good across two carries", async () => {

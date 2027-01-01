@@ -940,7 +940,9 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     const listed = (await list.json()) as {
       tokens: Array<Record<string, unknown>>;
     };
-    expect(listed.tokens[0]?.["revokedAt"]).not.toBeNull();
+    expect(listed.tokens).toMatchObject([
+      { id: minted.apiToken.id, revokedAt: expect.any(String) },
+    ]);
 
     // Idempotent repeat; foreign/unknown id is an indistinguishable 404.
     expect(

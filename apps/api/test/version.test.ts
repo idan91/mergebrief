@@ -213,10 +213,15 @@ describe("GET /api/version", () => {
     expect(await after.json()).not.toHaveProperty("dismissedVersion");
   });
 
-  it("rejects a dismiss body that is not a version", async () => {
+  it.each([
+    ["names no version", {}],
+    ["spells no version", { version: "latest" }],
+    ["holds another field", { version: "1.6.0", force: true }],
+  ])("rejects a dismiss body that %s", async (_name, body) => {
     const { cookie } = await seedSignIn(harness.handle, kp);
+    await updateCheck.refresh();
 
-    const res = await dismiss(cookie, { version: "latest" });
+    const res = await dismiss(cookie, body);
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ code: "invalid-request" });

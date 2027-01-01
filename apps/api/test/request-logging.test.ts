@@ -52,8 +52,8 @@ function buildApp(logger: Logger): Hono<RequestLogEnv> {
     return c.json({ ok: true });
   });
   app.get("/api/stamped", (c) => {
-    stampAccess(c, "404", { reviewerId: 42n });
-    return c.json({ error: "not found" }, 404);
+    stampAccess(c, "403-cross-origin", { reviewerId: 42n });
+    return c.json({ error: "forbidden" }, 403);
   });
   app.get("/api/version", (c) => c.json({ version: "1.4.0" }));
   app.get("/api/repos/:repoId/brief", (context) => context.json({ ok: true }));
@@ -128,8 +128,8 @@ describe("requestLogging", () => {
     const { logger, lines } = captureLogger();
     await buildApp(logger).request("/api/stamped");
     const line = lines().find((l) => l["evt"] === "api.access");
-    expect(line?.["status"]).toBe(404);
-    expect(line?.["decision"]).toBe("404");
+    expect(line?.["status"]).toBe(403);
+    expect(line?.["decision"]).toBe("403-cross-origin");
     expect(line?.["reviewerId"]).toBe("42");
   });
 });
