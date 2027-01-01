@@ -71,7 +71,8 @@ function collectFiles(
   const files = new Set<string>();
   const queue = start.filter((file) => file.endsWith(".js"));
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    if (files.has(file) || leftOut.has(file)) {
+    const isSkipped = files.has(file) || leftOut.has(file);
+    if (isSkipped) {
       continue;
     }
     files.add(file);
