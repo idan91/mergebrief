@@ -5,8 +5,10 @@ export const REVALIDATE_CACHE_CONTROL = "no-cache";
 
 /** base64url characters of the content's sha256 an ETag keeps: 160 bits. */
 export const ETAG_HASH_LENGTH = 27;
-/** Compressed once per build, so a slower, smaller setting than the per-request default pays. */
-export const BROTLI_QUALITY = 9;
+/** Compressed once per build, so the slowest, smallest setting pays: seconds of build for bytes off every first visit. */
+export const BUILD_BROTLI_QUALITY = 11;
+/** A start that finds no encodings from the build compresses before it listens, so it takes the quicker setting. */
+export const START_BROTLI_QUALITY = 9;
 /** An encoder takes megabytes when it is created, so this bounds a start that has to compress. */
 export const PREPARE_BATCH_SIZE = 4;
 export const NOT_MODIFIED_STATUS = 304;

@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { FastResponse, type ServerMiddleware } from "srvx";
 import {
-  BROTLI_QUALITY,
+  BUILD_BROTLI_QUALITY,
   COMPRESSIBLE_TYPES,
   CONTENT_TYPES,
   ETAG_HASH_LENGTH,
@@ -26,6 +26,7 @@ import {
   NOT_MODIFIED_STATUS,
   PREPARE_BATCH_SIZE,
   REVALIDATE_CACHE_CONTROL,
+  START_BROTLI_QUALITY,
 } from "./consts";
 import { readAcceptedCodings } from "../accept-encoding";
 import { MIN_COMPRESSED_BYTES } from "../consts";
@@ -93,10 +94,13 @@ async function readEncodedBodies(
   }
 }
 
-async function compressBody(body: FileBytes): Promise<EncodedBodies> {
+async function compressBody(
+  body: FileBytes,
+  brotliQuality: number,
+): Promise<EncodedBodies> {
   const [brotli, gzipped] = await Promise.all([
     compressBrotli(body, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY },
+      params: { [constants.BROTLI_PARAM_QUALITY]: brotliQuality },
     }),
     compressGzip(body),
   ]);
@@ -107,6 +111,7 @@ async function prepareFile(
   pathname: string,
   read: Buffer,
   encodedDir: string,
+  brotliQuality: number,
 ): Promise<StaticFile> {
   const body: FileBytes = new Uint8Array(read);
   const extension = extname(pathname);
@@ -126,11 +131,14 @@ async function prepareFile(
     return file;
   }
   const built = await readEncodedBodies(encodedDir, etag);
-  const encoded = built ?? (await compressBody(body));
+  const encoded = built ?? (await compressBody(body, brotliQuality));
   return { ...file, ...encoded };
 }
 
-export async function indexStaticFiles(dir: string): Promise<StaticFiles> {
+export async function indexStaticFiles(
+  dir: string,
+  brotliQuality: number = START_BROTLI_QUALITY,
+): Promise<StaticFiles> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   const files = entries.filter((entry) => entry.isFile());
   const encodedDir = resolveEncodedDir(dir);
@@ -144,7 +152,12 @@ export async function indexStaticFiles(dir: string): Promise<StaticFiles> {
         const segments = relative(dir, absolute).split(sep);
         const pathname = `/${segments.join("/")}`;
         const read = await readFile(absolute);
-        const file = await prepareFile(pathname, read, encodedDir);
+        const file = await prepareFile(
+          pathname,
+          read,
+          encodedDir,
+          brotliQuality,
+        );
         return [pathname, file] as const;
       }),
     );
@@ -166,7 +179,7 @@ export async function writeEncodedFiles(dir: string): Promise<void> {
   await rm(partialDir, { recursive: true, force: true });
   await mkdir(partialDir);
 
-  const files = await indexStaticFiles(dir);
+  const files = await indexStaticFiles(dir, BUILD_BROTLI_QUALITY);
   for (const { etag, brotli, gzip: gzipped } of files.values()) {
     if (brotli === undefined || gzipped === undefined) {
       continue;

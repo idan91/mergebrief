@@ -14,12 +14,18 @@ import {
   brotliDecompressSync,
   type BrotliOptions,
   type CompressCallback,
+  constants,
   gunzipSync,
   type InputType,
 } from "node:zlib";
 import type { ServerRequest } from "srvx";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ETAG_HASH_LENGTH, PREPARE_BATCH_SIZE } from "./consts";
+import {
+  BUILD_BROTLI_QUALITY,
+  ETAG_HASH_LENGTH,
+  PREPARE_BATCH_SIZE,
+  START_BROTLI_QUALITY,
+} from "./consts";
 import {
   indexStaticFiles,
   serveStaticFiles,
@@ -27,8 +33,13 @@ import {
   writeEncodedFiles,
 } from "./static-files";
 
-/** Every encoder the module creates, and the most that were open together. */
-const encoders = vi.hoisted(() => ({ created: 0, open: 0, mostOpen: 0 }));
+/** Every encoder the module creates, the most that were open together, and each brotli level asked for. */
+const encoders = vi.hoisted(() => ({
+  created: 0,
+  open: 0,
+  mostOpen: 0,
+  brotliQualities: new Set<number | boolean | undefined>(),
+}));
 
 vi.mock("node:zlib", async (importOriginal) => {
   const zlib = await importOriginal<typeof zlibModule>();
@@ -47,7 +58,12 @@ vi.mock("node:zlib", async (importOriginal) => {
       body: InputType,
       options: BrotliOptions,
       done: CompressCallback,
-    ) => zlib.brotliCompress(body, options, countEncoder(done)),
+    ) => {
+      encoders.brotliQualities.add(
+        options.params?.[zlib.constants.BROTLI_PARAM_QUALITY],
+      );
+      zlib.brotliCompress(body, options, countEncoder(done));
+    },
     gzip: (body: InputType, done: CompressCallback) =>
       zlib.gzip(body, countEncoder(done)),
   };
@@ -134,6 +150,7 @@ describe("writeEncodedFiles", () => {
       writeScript(`chunk-${index}.js`, `${SCRIPT}// ${index}`);
     }
     Object.assign(encoders, { created: 0, open: 0, mostOpen: 0 });
+    encoders.brotliQualities.clear();
   });
 
   it("leaves a start nothing to compress and the same files to serve", async () => {
@@ -144,7 +161,28 @@ describe("writeEncodedFiles", () => {
     const loaded = await indexStaticFiles(dir);
 
     expect(encoders.created).toBe(0);
-    expect(loaded).toEqual(compressedAtStart);
+    expect([...loaded.keys()]).toEqual([...compressedAtStart.keys()]);
+    for (const [pathname, file] of loaded) {
+      const atStart = compressedAtStart.get(pathname);
+      expect(file.etag).toBe(atStart?.etag);
+      expect(file.gzip).toEqual(atStart?.gzip);
+      expect(brotliDecompressSync(file.brotli ?? "")).toEqual(
+        Buffer.from(file.body),
+      );
+    }
+  });
+
+  it("compresses slowest in the build and quicker at a start", async () => {
+    await writeEncodedFiles(dir);
+    const atBuild = [...encoders.brotliQualities];
+    rmSync(encodedDir, { recursive: true });
+    encoders.brotliQualities.clear();
+
+    await indexStaticFiles(dir);
+
+    expect(atBuild).toEqual([BUILD_BROTLI_QUALITY]);
+    expect([...encoders.brotliQualities]).toEqual([START_BROTLI_QUALITY]);
+    expect(BUILD_BROTLI_QUALITY).toBe(constants.BROTLI_MAX_QUALITY);
   });
 
   it("compresses a few files at a time when the build wrote no encodings", async () => {
