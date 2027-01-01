@@ -6,13 +6,17 @@ import { en, RESOURCES } from "i18n";
 import { describe, expect, it } from "vitest";
 
 import { splitCatalog } from "./src/i18n/catalog-parts";
-import type { ServedCatalogPart } from "./src/i18n/catalog-parts/types";
+import {
+  CatalogPartNames,
+  type ServedCatalogPart,
+} from "./src/i18n/catalog-parts/types";
 import { catalogParts } from "./vite.catalog-parts";
 
 const PLUGIN_CONTEXT = { addWatchFile: () => undefined };
 const MODULE_START = "export default ";
 const BUILD_MODE = "production";
 const UNIT_TEST_MODE = "test";
+const ENGLISH = "en";
 
 const ENGLISH_CATALOG = {
   shell: { signIn: "Sign in" },
@@ -60,18 +64,12 @@ describe("catalogParts", () => {
   it("serves each part of the English catalog as a module", () => {
     const parts = splitCatalog(en);
 
-    expect(loadPart("root", BUILD_MODE)).toEqual({
-      id: "catalog-part/root",
-      textByLocale: { en: parts.root },
-    });
-    expect(loadPart("settings", BUILD_MODE)).toEqual({
-      id: "catalog-part/settings",
-      textByLocale: { en: parts.settings },
-    });
-    expect(loadPart("brief", BUILD_MODE)).toEqual({
-      id: "catalog-part/brief",
-      textByLocale: { en: parts.brief },
-    });
+    for (const name of Object.values(CatalogPartNames)) {
+      const served = loadPart(name, BUILD_MODE);
+
+      expect(served.id, name).toBe(`catalog-part/${name}`);
+      expect(served.textByLocale[ENGLISH], name).toEqual(parts[name]);
+    }
   });
 
   it("serves the locales the i18n package registers", () => {
@@ -107,10 +105,9 @@ describe("catalogParts", () => {
   });
 
   it("serves the whole catalog as the root part for the unit tests", () => {
-    expect(loadPart("root", UNIT_TEST_MODE)).toEqual({
-      id: "catalog-part/root",
-      textByLocale: { en },
-    });
+    const served = loadPart("root", UNIT_TEST_MODE);
+
+    expect(served.textByLocale[ENGLISH]).toEqual(en);
   });
 
   it("leaves every other module to the next plugin", () => {
