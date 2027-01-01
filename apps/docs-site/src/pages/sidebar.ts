@@ -115,7 +115,6 @@ function toSidebarLink(page: SitePage): DefaultTheme.SidebarItem {
   return { text: page.title, link: page.link };
 }
 
-/** One collapsible sub-group per section that holds a page, then the group's unsectioned pages. */
 function buildSectionItems(
   members: readonly SitePage[],
   sections: readonly SelfHostSection[],

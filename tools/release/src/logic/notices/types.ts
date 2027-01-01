@@ -1,6 +1,5 @@
 import type { Result } from "types/utils";
 
-/** One file of the notices folder, by name. */
 export interface NoticeFile {
   readonly fileName: string;
   readonly text: string;

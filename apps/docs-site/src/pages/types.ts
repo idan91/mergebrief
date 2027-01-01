@@ -8,7 +8,6 @@ export interface SitePage {
   title: string;
 }
 
-/** The Self-hosting group's sub-groups, in the order an operator meets them. */
 export const SelfHostPhases = {
   SET_UP: "set-up",
   CONFIGURE: "configure",

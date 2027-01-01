@@ -1,6 +1,5 @@
 import type { ValueOf } from "./utils";
 
-/** Provider vocabulary. */
 export const Providers = {
   ANTHROPIC: "anthropic",
   CLAUDE_CODE: "claude-code",

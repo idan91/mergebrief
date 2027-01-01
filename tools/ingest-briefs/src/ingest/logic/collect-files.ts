@@ -27,7 +27,6 @@ async function readParsedBody(
   }
 }
 
-/** A modern `<stem>_<index>_<head8>.brief.json`. */
 async function readModernBrief(
   dir: string,
   name: string,

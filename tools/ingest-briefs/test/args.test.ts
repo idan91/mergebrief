@@ -1,5 +1,3 @@
-// The CLI's argument grammar. pnpm forwards `--` into argv, so the two
-// invocation shapes in the header comment must parse identically.
 import { describe, expect, it } from "vitest";
 import { parseArgs } from "../src/args";
 

@@ -11,7 +11,6 @@ export const ProviderConnectionTypes = {
 } as const;
 export type ProviderConnectionType = ValueOf<typeof ProviderConnectionTypes>;
 
-/** The Connections a ticket tracker's credential lives in. */
 export const TrackerConnectionTypes = {
   NOTION: "notion",
   JIRA: "jira",
