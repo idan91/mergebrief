@@ -467,10 +467,14 @@ function withdrawComparison(
   if (!previous && !review) {
     return comparisons;
   }
-  return {
-    ...(!previous && previousBrief ? { previousBrief } : {}),
-    ...(!review && lastReview ? { lastReview } : {}),
-  };
+  const remaining: PrComparisons = {};
+  if (!previous && previousBrief) {
+    remaining.previousBrief = previousBrief;
+  }
+  if (!review && lastReview) {
+    remaining.lastReview = lastReview;
+  }
+  return remaining;
 }
 
 function withdrawSelection(
@@ -494,11 +498,14 @@ function withdrawSelection(
   if (!changed) {
     return undefined;
   }
-  return {
-    ...meta,
-    ...(comparisons ? { comparisons } : {}),
-    ...(revisions ? { revisions } : {}),
-  };
+  const updated = { ...meta };
+  if (comparisons) {
+    updated.comparisons = comparisons;
+  }
+  if (revisions) {
+    updated.revisions = revisions;
+  }
+  return updated;
 }
 
 // Metadata can still advertise the same selection after an upstream diff 404.
