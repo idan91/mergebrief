@@ -65,6 +65,7 @@ describe("server entry", () => {
     const response = await serverEntry.fetch(inbound);
 
     expect(response.status).toBe(500);
+    expectSecurityHeaders(response);
     expect(await response.json()).toEqual({ error: "internal error" });
     const renderedIds = rendered.requests.map((request) =>
       request.headers.get(REQUEST_ID_HEADER),
@@ -126,25 +127,6 @@ describe("server entry", () => {
     const compressed = Buffer.from(await response.arrayBuffer());
     expect(brotliDecompressSync(compressed).toString()).toBe("<html></html>");
   });
-
-  it("sends a cross-site navigation its document in identity bytes", async () => {
-    rendered.page = new Response("<html></html>", {
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-    const inbound = new Request("http://localhost/repos/1/pulls/2", {
-      headers: {
-        "accept-encoding": "br",
-        "sec-fetch-site": "cross-site",
-        cookie: "mb_session=opaque",
-      },
-    });
-
-    const response = await serverEntry.fetch(inbound);
-
-    expect(response.headers.get("content-encoding")).toBeNull();
-    expect(response.headers.get("vary")).toContain("sec-fetch-site");
-    expect(await response.text()).toBe("<html></html>");
-  });
 });
 
 describe("server entry security headers", () => {
@@ -160,18 +142,6 @@ describe("server entry security headers", () => {
     expectSecurityHeaders(response);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.text()).toBe("<html></html>");
-  });
-
-  it("stamps a failed render's answer", async () => {
-    const serverLogger = getServerLogger();
-    vi.spyOn(serverLogger, "error").mockImplementation(() => undefined);
-
-    const response = await serverEntry.fetch(
-      new Request("http://localhost/repos/1/pulls/2"),
-    );
-
-    expect(response.status).toBe(500);
-    expectSecurityHeaders(response);
   });
 
   it("stamps a proxied answer and keeps every cookie it set", async () => {

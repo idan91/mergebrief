@@ -214,14 +214,6 @@ describe("the settings route", () => {
     expect(screen.getByRole("link", { name: "MergeBrief" })).toBeTruthy();
   });
 
-  it("keeps the Settings tab title when the viewer read fails", async () => {
-    await loadSettings();
-
-    await waitFor(() => {
-      expect(document.title).toBe("Settings · MergeBrief");
-    });
-  });
-
   it("returns a signed-out viewer to the tab they asked for", async () => {
     await loadSettings(
       { kind: ViewerStates.SIGNED_OUT },

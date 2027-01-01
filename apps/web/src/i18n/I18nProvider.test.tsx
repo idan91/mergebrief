@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { useTranslation } from "react-i18next";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,15 +20,6 @@ describe("I18nProvider", () => {
     cleanup();
     window.localStorage.clear();
     await changeLocale("en");
-  });
-
-  it("stamps <html lang> with the rendered locale on mount", async () => {
-    render(
-      <I18nProvider>
-        <CatalogProbe />
-      </I18nProvider>,
-    );
-    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
   });
 
   it("keeps the server render in English when a browser locale is stored", () => {

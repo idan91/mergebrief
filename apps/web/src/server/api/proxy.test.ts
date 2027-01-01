@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { buildPath } from "@web/data/request";
 import { ProductActionIds, ProductOperations, ProductQueryIds } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiUnavailable, requestApi, type ApiTransportDeps } from "./proxy";
+import { requestApi, type ApiTransportDeps } from "./proxy";
 
 interface Recorded {
   method: string;
@@ -311,9 +311,8 @@ describe("requestApi", () => {
       deps,
     );
     expect(response.status).toBe(503);
-    const body = await response.text();
-    expect(body).toBe(JSON.stringify({ error: "service unavailable" }));
-    expect(body).not.toContain("127.0.0.1");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "service unavailable" });
     expect(deps.logger.error).toHaveBeenCalledTimes(1);
     upstream = await startUpstream();
   });
@@ -475,13 +474,5 @@ describe("requestApi", () => {
     expect(response.status).toBe(499);
     // At most the one attempt: an aborted mutation is never sent twice.
     expect(upstream.recorded.length).toBeLessThanOrEqual(1);
-  });
-});
-
-describe("apiUnavailable", () => {
-  it("answers a no-store body that names no internal detail", async () => {
-    const response = apiUnavailable(503);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ error: "service unavailable" });
   });
 });

@@ -4,14 +4,13 @@
 // a brief switch replaces the DOM nodes while the ids stay the same, and
 // without a resetKey the observer keeps its OLD answer latched and dedupes
 // the new document's identical id away.
-import { cleanup, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useScrollSpy, type ScrollSpySync } from "./useScrollSpy";
 
 afterEach(() => {
-  cleanup();
   document.body.innerHTML = "";
 });
 
