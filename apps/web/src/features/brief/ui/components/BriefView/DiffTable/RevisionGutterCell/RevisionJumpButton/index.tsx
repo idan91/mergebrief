@@ -1,3 +1,5 @@
+import type { PointerEvent } from "react";
+
 import { scrollDescribedCallout } from "@web/components/Callout/utils";
 import { useTranslation } from "react-i18next";
 import { DiffLineKinds } from "types";
@@ -18,6 +20,9 @@ export interface RevisionJumpButtonProps {
   /** The gutter's own class: its focus ring lights the sibling rail. */
   className: string | undefined;
   onRailEnter: (target: RailTarget, el: HTMLElement) => void;
+  /** A pointer came onto the button; a touch goes through its tap's click. */
+  onRailRest: (event: PointerEvent<HTMLElement>, target: RailTarget) => void;
+  onRailRestEnd: () => void;
   onRailLeave: (el: HTMLElement) => void;
 }
 
@@ -31,6 +36,8 @@ export function RevisionJumpButton({
   isJump,
   className,
   onRailEnter,
+  onRailRest,
+  onRailRestEnd,
   onRailLeave,
 }: RevisionJumpButtonProps) {
   const { t } = useTranslation();
@@ -56,7 +63,8 @@ export function RevisionJumpButton({
       aria-label={accessibleName}
       aria-describedby={descriptionId}
       onKeyDown={scrollDescribedCallout}
-      onMouseEnter={(event) => onRailEnter(target, event.currentTarget)}
+      onPointerEnter={(event) => onRailRest(event, target)}
+      onPointerLeave={onRailRestEnd}
       onFocus={(event) => onRailEnter(target, event.currentTarget)}
       onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true });

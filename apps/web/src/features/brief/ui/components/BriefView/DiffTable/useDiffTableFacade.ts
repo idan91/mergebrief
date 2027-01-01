@@ -358,6 +358,8 @@ export function useDiffTableFacade({
     railHover: rail.railHover,
     railDescriptionId: rail.descriptionId,
     handleRailEnter: rail.handleRailEnter,
+    handleRailRest: rail.handleRailRest,
+    handleRailRestEnd: rail.handleRailRestEnd,
     handleRailLeave: rail.handleRailLeave,
     handleToggleConversationThread,
   };

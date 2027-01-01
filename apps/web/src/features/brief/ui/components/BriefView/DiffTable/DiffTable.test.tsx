@@ -695,7 +695,7 @@ describe("DiffTable revision rail callout", () => {
     }
 
     fireEvent.focus(jump);
-    fireEvent.mouseEnter(second);
+    fireEvent.pointerEnter(second, { pointerType: "mouse" });
     fireEvent.blur(jump);
 
     expect(screen.getByRole("tooltip")).toBeTruthy();
