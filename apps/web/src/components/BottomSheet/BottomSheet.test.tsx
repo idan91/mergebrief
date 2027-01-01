@@ -124,6 +124,31 @@ describe("BottomSheet", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a released sheet under the finger until it may settle", () => {
+    renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+    const pulledPx = SHEET_HEIGHT_PX / 8;
+    dragHandle(handle, pulledPx);
+    const offsetsAtMeasure: string[] = [];
+    vi.spyOn(dialog, "getBoundingClientRect").mockImplementation(() => {
+      offsetsAtMeasure.push(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY));
+      return new DOMRect(0, 0, 0, SHEET_HEIGHT_PX);
+    });
+    const draggingAtClear: boolean[] = [];
+    const clearProperty = dialog.style.removeProperty.bind(dialog.style);
+    vi.spyOn(dialog.style, "removeProperty").mockImplementation((property) => {
+      draggingAtClear.push(dialog.hasAttribute("data-dragging"));
+      return clearProperty(property);
+    });
+
+    releaseHandle(handle, pulledPx);
+
+    expect(offsetsAtMeasure).toEqual([`${String(pulledPx)}px`]);
+    expect(draggingAtClear).toEqual([false]);
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe("");
+  });
+
   it("rises to full height on an upward drag, whose click changes nothing", () => {
     const close = renderSheet();
     const dialog = screen.getByRole("dialog");

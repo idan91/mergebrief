@@ -1,4 +1,5 @@
 import {
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -41,6 +42,14 @@ export function useBottomSheetDrag({
   const drag = useRef<BottomSheetHandleDrag | undefined>(undefined);
   const movedPastSlop = useRef(false);
   const [dragging, setDragging] = useState(false);
+
+  // The offset goes in the commit that turns the transition back on: cleared
+  // any sooner, the sheet is back at rest before it is allowed to travel.
+  useLayoutEffect(() => {
+    if (!dragging) {
+      sheetRef.current?.style.removeProperty(SHEET_DRAG_PROPERTY);
+    }
+  }, [dragging, sheetRef]);
 
   function start(event: PointerEvent<HTMLButtonElement>): void {
     const secondaryButton = event.pointerType === "mouse" && event.button !== 0;
@@ -98,7 +107,6 @@ export function useBottomSheetDrag({
 
     drag.current = undefined;
     setDragging(false);
-    sheetRef.current?.style.removeProperty(SHEET_DRAG_PROPERTY);
     return active;
   }
 
