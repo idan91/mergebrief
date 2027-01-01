@@ -10,19 +10,27 @@ import { useTakeFocus } from "../useTakeFocus";
 
 export interface BriefOverviewProps {
   heldFocus: HeldFocus;
+  /** The length of the summary inside, shown beside the row's title. */
+  words: number;
   /** The brief's own summary, which the explanation above takes the place of. */
   children: ReactNode;
 }
 
-export function BriefOverview({ heldFocus, children }: BriefOverviewProps) {
+export function BriefOverview({
+  heldFocus,
+  words,
+  children,
+}: BriefOverviewProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const toggleId = useTakeFocus(heldFocus);
+  const summary = t("explanation.page.overviewWords", { count: words });
 
   return (
     <CollapsibleBar
       headingLevel={BarHeadingLevels.H2}
       open={open}
+      summary={summary}
       toggleId={toggleId}
       title={
         <>

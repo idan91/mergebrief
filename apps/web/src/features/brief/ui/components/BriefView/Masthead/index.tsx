@@ -24,7 +24,7 @@ import { OverviewSlot } from "./OverviewSlot";
 import { ReviewTitle } from "./ReviewTitle";
 import { StatsCard } from "./StatsCard";
 import { Summary } from "./Summary";
-import { computeConcernShares } from "./utils";
+import { computeConcernShares, countWords } from "./utils";
 import { useOpenPanelReserve } from "./useOpenPanelReserve";
 import styles from "./Masthead.module.scss";
 
@@ -61,6 +61,7 @@ export function Masthead({
   const showsRow = current && mediaCount > 0;
   const showsStrip = !current && !overviewShowsAll && mediaCount > 0;
   const shares = computeConcernShares(brief.concernView, model.unattributed);
+  const overviewWords = countWords(brief.summary);
   const overviewFocus = useRef(false);
   const mediaFocus = useRef(false);
 
@@ -127,7 +128,9 @@ export function Masthead({
           ) : null}
           {children}
           {foldSummary ? (
-            <BriefOverview heldFocus={overviewFocus}>{summary}</BriefOverview>
+            <BriefOverview heldFocus={overviewFocus} words={overviewWords}>
+              {summary}
+            </BriefOverview>
           ) : null}
           <MediaLightboxScope value={gallery.lightbox}>
             <OriginalDescription description={brief.pr.description} />

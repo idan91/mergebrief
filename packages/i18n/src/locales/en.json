@@ -17,6 +17,8 @@
       "chunks_one": "{{count}} chunk",
       "chunks_other": "{{count}} chunks",
       "overview": "Brief overview",
+      "overviewWords_one": "{{count}} word, the brief’s own summary",
+      "overviewWords_other": "{{count}} words, the brief’s own summary",
       "back": "Back to explanation",
       "type": "Type",
       "types": {

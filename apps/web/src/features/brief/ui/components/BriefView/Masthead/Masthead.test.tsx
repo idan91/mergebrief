@@ -608,6 +608,13 @@ describe("Masthead media beside an explanation", () => {
     await waitFor(() => expect(document.activeElement).toBe(tile));
   });
 
+  it("says how long the folded Overview is", () => {
+    renderMasthead(makeBrief(LEDE), ExplanationStates.CURRENT);
+
+    const row = screen.getByRole("button", { name: "Brief overview" });
+    expect(readDescription(row)).toBe("6 words, the brief’s own summary");
+  });
+
   it("opens the viewer from the Overview while the row is closed", () => {
     renderMasthead(
       makeBrief(LEDE, BEFORE_AND_AFTER),
