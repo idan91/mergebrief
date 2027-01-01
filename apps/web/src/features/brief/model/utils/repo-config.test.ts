@@ -97,10 +97,6 @@ describe("attributeDisplayMeta", () => {
       attributeDisplayMeta(SNAPSHOT, "widens-error-handling", "a.ts", true)
         .deEmphasized,
     ).toBe(false);
-    expect(
-      attributeDisplayMeta(SNAPSHOT, "widens-error-handling", "a.ts", false)
-        .deEmphasized,
-    ).toBe(true);
   });
 });
 

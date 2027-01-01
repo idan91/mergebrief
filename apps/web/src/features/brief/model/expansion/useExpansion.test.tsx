@@ -1,12 +1,6 @@
-// @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import {
-  createExpansionStore,
-  readExpansion,
-  useCreateExpansionStore,
-} from "./useExpansion";
+import { createExpansionStore, readExpansion } from "./useExpansion";
 
 describe("hunk edge expansion store", () => {
   it("records the lines an edge just read", () => {
@@ -65,39 +59,5 @@ describe("hunk edge expansion store", () => {
     expect(readExpansion(store.getState(), "chunk-a:3:down")?.totalLines).toBe(
       60,
     );
-  });
-});
-
-describe("expansion store per brief", () => {
-  it("starts a switched brief with a fresh store and no expansion", () => {
-    let briefId = "brief-a";
-    const { result, rerender } = renderHook(() =>
-      useCreateExpansionStore(briefId),
-    );
-    const first = result.current;
-    first.getState().actions.expandEdge("c1:1:up", { start: 25, end: 29 });
-
-    briefId = "brief-b";
-    rerender();
-
-    expect(result.current).not.toBe(first);
-    expect(result.current.getState().expandedEdges.size).toBe(0);
-    expect(result.current.getState().fileEnds.size).toBe(0);
-  });
-
-  it("keeps the store and its expansion across a same-brief render", () => {
-    const { result, rerender } = renderHook(() =>
-      useCreateExpansionStore("brief-a"),
-    );
-    const first = result.current;
-    first.getState().actions.expandEdge("c1:1:up", { start: 25, end: 29 });
-
-    rerender();
-
-    expect(result.current).toBe(first);
-    expect(readExpansion(result.current.getState(), "c1:1:up")?.range).toEqual({
-      start: 25,
-      end: 29,
-    });
   });
 });

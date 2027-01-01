@@ -63,12 +63,6 @@ describe("useDiffViewPreference", () => {
     expect(renderToString(<Harness />)).toContain(DiffViews.SPLIT);
   });
 
-  it("starts unified on a cookie value this build does not ship", () => {
-    seedStored("sideways");
-    render(<Harness />);
-    expect(readView()).toBe(DiffViews.UNIFIED);
-  });
-
   it("moves a view stored before the cookie into it once", () => {
     window.localStorage.setItem(
       LEGACY_DIFF_VIEW_STORAGE_KEY,

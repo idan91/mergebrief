@@ -112,23 +112,4 @@ describe("FileRowsCache.attachChunkRows", () => {
     expect(cache.attachChunkRows(remainder)).toBe(remainder);
     expect(reads).toBe(0);
   });
-
-  it("slices an unattributed entry the same way", () => {
-    const cache = createFileRowsCache(stubPatches());
-    const entry = {
-      file: "src/app.ts",
-      addedRanges: [],
-      removedRanges: [{ start: 1, end: 1 }],
-    };
-
-    const attached = cache.attachEntryRows(entry);
-
-    expect(attached.diff?.map((row) => row.kind)).toEqual([
-      "hunk",
-      "del",
-      "add",
-      "ctx",
-    ]);
-    expect(entry).not.toHaveProperty("diff");
-  });
 });

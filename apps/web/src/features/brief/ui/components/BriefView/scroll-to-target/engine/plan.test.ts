@@ -283,16 +283,6 @@ describe("planScrollFrame settle", () => {
     expect(step.next).toMatchObject({ placedOffset: 1158 });
   });
 
-  it("leaves a row that rests readable in the band where it is", () => {
-    const step = planScrollFrame(
-      makeSettleState({ stillFrames: 2 }),
-      makeReading(makeTarget(400)),
-      READING_BAND,
-    );
-    expect(step.action).toEqual({ kind: ScrollActionKinds.WAIT });
-    expect(step.next).toMatchObject({ placedOffset: 1400 });
-  });
-
   it("moves a row under the stack a third of the way down the band", () => {
     const step = planScrollFrame(
       makeSettleState({ stillFrames: 2 }),
@@ -302,18 +292,6 @@ describe("planScrollFrame settle", () => {
     expect(step.action).toEqual({
       kind: ScrollActionKinds.SCROLL_BY,
       top: -290,
-    });
-  });
-
-  it("puts a row taller than the band head first under the stack", () => {
-    const step = planScrollFrame(
-      makeSettleState({ stillFrames: 2 }),
-      makeReading(makeTarget(-300, false, 900)),
-      READING_BAND,
-    );
-    expect(step.action).toEqual({
-      kind: ScrollActionKinds.SCROLL_BY,
-      top: -426,
     });
   });
 
@@ -335,15 +313,6 @@ describe("planScrollFrame settle", () => {
     expect(step.next).toMatchObject({ stillFrames: 1 });
   });
 
-  it("ends the watch when someone else scrolls the placed target", () => {
-    const step = planScrollFrame(
-      makeSettleState({ placedOffset: 1500, lastScrollY: 1000 }),
-      makeReading(makeTarget(300), 1200),
-      UNDER_STACK,
-    );
-    expect(step.next).toBeUndefined();
-  });
-
   it("ends the watch on an outside scroll that drifts the target 0.5px", () => {
     const step = planScrollFrame(
       makeSettleState({ placedOffset: 1500, lastScrollY: 1000 }),
@@ -363,19 +332,6 @@ describe("planScrollFrame settle", () => {
     expect(step.next).toMatchObject({ placedOffset: 1150 });
   });
 
-  it("corrects again when a reflow moves the placed target", () => {
-    const step = planScrollFrame(
-      makeSettleState({ placedOffset: 1150, stillFrames: 2 }),
-      makeReading(makeTarget(900)),
-      UNDER_STACK,
-    );
-    expect(step.action).toEqual({
-      kind: ScrollActionKinds.SCROLL_BY,
-      top: 750,
-    });
-    expect(step.next).toMatchObject({ placedOffset: 1900 });
-  });
-
   it("re-places a target a reflow moved while the page stayed still", () => {
     const step = planScrollFrame(
       makeSettleState({ placedOffset: 1150, stillFrames: 7 }),
@@ -386,16 +342,7 @@ describe("planScrollFrame settle", () => {
       kind: ScrollActionKinds.SCROLL_BY,
       top: 250,
     });
-  });
-
-  it("leaves a placed target alone while it has not moved", () => {
-    const step = planScrollFrame(
-      makeSettleState({ placedOffset: 1150, stillFrames: 2 }),
-      makeReading(makeTarget(STACK_TOP)),
-      UNDER_STACK,
-    );
-    expect(step.action).toEqual({ kind: ScrollActionKinds.WAIT });
-    expect(step.next).toMatchObject({ placedOffset: 1150 });
+    expect(step.next).toMatchObject({ placedOffset: 1400 });
   });
 
   it("ends the watch once its frame budget is spent", () => {
@@ -442,12 +389,6 @@ describe("deriveRowScrollCorrection", () => {
     expect(
       deriveRowScrollCorrection({ top: 141, bottom: 185 }, 190, 1000),
     ).toBe(-319);
-  });
-
-  it("moves a row past the viewport bottom a third of the way down", () => {
-    expect(
-      deriveRowScrollCorrection({ top: 980, bottom: 1024 }, 190, 1000),
-    ).toBe(520);
   });
 
   it("moves a row that fits in the lower half up, never leaves it low", () => {

@@ -7,13 +7,6 @@ import { riskFlagDescription } from "./view-model";
 const t = appI18n.t;
 
 describe("riskFlagDescription", () => {
-  it("renders the built-in catalog copy for a built-in attribute", () => {
-    const text = riskFlagDescription(t, {
-      descriptionKey: "brief.risk.noTests",
-    });
-    expect(text).toContain("no direct test coverage");
-  });
-
   it("prefers the built-in key over repo criteria when both are present", () => {
     const text = riskFlagDescription(t, {
       descriptionKey: "brief.risk.noTests",

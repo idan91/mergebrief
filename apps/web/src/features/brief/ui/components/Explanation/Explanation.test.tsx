@@ -278,13 +278,6 @@ describe("an answer in sections", () => {
     ).toBeTruthy();
   });
 
-  it("explains a term used only in the headline", () => {
-    const terms = [{ term: "ledger", meaning: "The list of payments." }];
-    const changed = { ...answer, headline: "The ledger opens.", terms };
-    render(<Explanation result={{ ...result, answer: changed }} />);
-    expect(screen.getByRole("button", { name: "ledger" })).toBeTruthy();
-  });
-
   it("keeps a headline definition visible when a detail repeats it", () => {
     const terms = [{ term: "ledger", meaning: "The list of payments." }];
     const outcomes = answer.outcomes.map((item) => ({

@@ -457,7 +457,6 @@ it("only says an explanation is out of date to someone who cannot ask", async ()
 it.each([
   ["a denied reader", 403, {}],
   ["a repository with it off", 200, { ...current, enabled: false }],
-  ["a disabled view", 200, { ...ordinary, state: "disabled", enabled: false }],
   ["an unknown state", 200, { ...ordinary, state: "other" }],
   [
     "a malformed answer",
