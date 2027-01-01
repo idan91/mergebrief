@@ -1,22 +1,6 @@
 import { readTestTitle } from "./test-titles.mjs";
 
-const DEFAULT_MAX_LENGTH = 70;
-
-/**
- * @param {unknown} option
- * @returns {number}
- */
-function readMaxLength(option) {
-  if (
-    typeof option !== "object" ||
-    option === null ||
-    !("maxLength" in option)
-  ) {
-    return DEFAULT_MAX_LENGTH;
-  }
-  const value = option.maxLength;
-  return typeof value === "number" ? value : DEFAULT_MAX_LENGTH;
-}
+const MAX_LENGTH = 70;
 
 /** @type {import("../types").RuleDefinition} */
 export const testTitle = {
@@ -26,13 +10,6 @@ export const testTitle = {
       description:
         "A test title names the behaviour in at most 70 characters, with no parenthetical.",
     },
-    schema: [
-      {
-        type: "object",
-        properties: { maxLength: { type: "integer" } },
-        additionalProperties: false,
-      },
-    ],
     messages: {
       tooLong:
         "Test title is {{length}} characters; the cap is {{max}}. Name the behaviour, not the setup.",
@@ -41,20 +18,19 @@ export const testTitle = {
     },
   },
   create(context) {
-    const maxLength = readMaxLength(context.options[0]);
     return {
       CallExpression(node) {
         const found = readTestTitle(node);
         if (found === undefined) {
           return;
         }
-        if (found.title.length > maxLength) {
+        if (found.title.length > MAX_LENGTH) {
           context.report({
             node: found.node,
             messageId: "tooLong",
             data: {
               length: String(found.title.length),
-              max: String(maxLength),
+              max: String(MAX_LENGTH),
             },
           });
         }

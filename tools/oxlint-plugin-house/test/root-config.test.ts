@@ -24,15 +24,10 @@ const PLUGIN_ENTRY = join(REPO_ROOT, "tools/oxlint-plugin-house/src/index.mjs");
 const CONFIG_PLUGIN_PATH = '"./tools/oxlint-plugin-house/src/index.mjs"';
 const LINT_TIMEOUT_MS = 30_000;
 
-interface JsonLabel {
-  readonly span: { readonly line: number };
-}
-
 interface JsonDiagnostic {
   readonly code: string;
   readonly severity: string;
   readonly filename: string;
-  readonly labels: readonly JsonLabel[];
 }
 
 interface JsonReport {

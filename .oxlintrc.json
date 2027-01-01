@@ -73,9 +73,9 @@
     // Test titles and em-dashes: existing violations sit in
     // oxlint-suppressions.json, which only shrinks. A PR that edits a listed
     // file clears that file's entries for the rules it trips and prunes.
-    "house/test-title": ["error", { "maxLength": 70 }],
+    "house/test-title": "error",
     "house/comment-run": ["error", { "maxContentLines": 8 }],
-    "house/comment-density": ["error", { "maxRatio": 0.4 }],
+    "house/comment-density": "error",
     "house/no-em-dash": "error",
     // Config enters at the composition root; the roots are listed in the
     // overrides.
@@ -679,12 +679,10 @@
       }
     },
     {
-      // The categorize/delta CLI entries and their summary printer: stdout is
-      // their interface.
+      // The categorize/delta CLI entries: stdout is their interface.
       "files": [
         "tools/categorizer/src/cli/categorize.ts",
-        "tools/categorizer/src/cli/delta.ts",
-        "tools/categorizer/src/artifacts/output.ts"
+        "tools/categorizer/src/cli/delta.ts"
       ],
       "rules": {
         "no-console": "off"
