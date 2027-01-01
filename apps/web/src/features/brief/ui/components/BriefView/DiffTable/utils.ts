@@ -298,7 +298,10 @@ function findUnifiedSelectionStep(
 ): number | undefined {
   let position = from + step;
   let row = rows[position];
-  while (row !== undefined && !isFullWidthDiffRow(row)) {
+  while (row !== undefined) {
+    if (isFullWidthDiffRow(row)) {
+      return undefined;
+    }
     const passedOver = headLinesOnly && row.newLine === undefined;
     if (!passedOver) {
       return position;

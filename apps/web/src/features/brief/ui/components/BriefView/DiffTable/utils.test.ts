@@ -323,37 +323,37 @@ describe("findSelectionStep", () => {
 });
 
 describe("resolveStepAnchor", () => {
-  const unifiedRow = (index: number) => ({ index, side: undefined });
+  const makeUnifiedRow = (index: number) => ({ index, side: undefined });
   const CROSSING = { first: "left", last: "right" } as const;
 
   it("starts from the focused row when it is outside the selection", () => {
     expect(
-      resolveStepAnchor([2, 3], unifiedRow(6), false, undefined).index,
+      resolveStepAnchor([2, 3], makeUnifiedRow(6), false, undefined).index,
     ).toBe(6);
-    expect(resolveStepAnchor([], unifiedRow(6), false, undefined).index).toBe(
-      6,
-    );
+    expect(
+      resolveStepAnchor([], makeUnifiedRow(6), false, undefined).index,
+    ).toBe(6);
   });
 
   it("keeps the far end when the focused row is the selection's first", () => {
     expect(
-      resolveStepAnchor([2, 3, 4], unifiedRow(2), true, undefined).index,
+      resolveStepAnchor([2, 3, 4], makeUnifiedRow(2), true, undefined).index,
     ).toBe(4);
   });
 
   it("keeps the first row when focus is on any later selected row", () => {
     expect(
-      resolveStepAnchor([2, 3, 4], unifiedRow(4), true, undefined).index,
+      resolveStepAnchor([2, 3, 4], makeUnifiedRow(4), true, undefined).index,
     ).toBe(2);
     expect(
-      resolveStepAnchor([2, 3, 4], unifiedRow(3), true, undefined).index,
+      resolveStepAnchor([2, 3, 4], makeUnifiedRow(3), true, undefined).index,
     ).toBe(2);
   });
 
   it("keeps a lone selected row as the anchor", () => {
-    expect(resolveStepAnchor([2], unifiedRow(2), true, undefined).index).toBe(
-      2,
-    );
+    expect(
+      resolveStepAnchor([2], makeUnifiedRow(2), true, undefined).index,
+    ).toBe(2);
   });
 
   it("keeps the held end of a crossing selection on its own side", () => {
