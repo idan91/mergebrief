@@ -24,7 +24,7 @@ export interface BriefViewState {
   shownScopes: ReadonlySet<ViewParam>;
   submitOpen: boolean;
   openChunks: ReadonlySet<string>;
-  /** Chunks the page closed to keep a phone's page short, not the reader: a jump to one opens it. */
+  /** Chunks the page closed, not the reader, to keep a phone's page short or to spare it a large diff: a jump to one opens it. */
   pageClosedChunks: ReadonlySet<string>;
   /** The server's open chunks are still rendered and the viewport is not read yet; a phone's stylesheet hides their code. */
   codePending: boolean;
@@ -90,12 +90,13 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
   let batchToken = 0;
   const startsClosed = seed.codeClosed === true;
   const largeChunkIds = seed.largeChunkIds ?? [];
+  const everyChunkId = [...seed.openChunkIds, ...largeChunkIds];
   let viewportSettled = startsClosed;
   return createStore<BriefViewStoreValue>((set, get) => ({
     shownScopes: new Set(),
     submitOpen: false,
     openChunks: new Set(startsClosed ? [] : seed.openChunkIds),
-    pageClosedChunks: new Set(startsClosed ? seed.openChunkIds : []),
+    pageClosedChunks: new Set(startsClosed ? everyChunkId : largeChunkIds),
     codePending: seed.codePending === true,
     focusMode: seed.focusMode,
     shortcutsOpen: false,
@@ -149,11 +150,12 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
           if (seed.codeShown === true) {
             return {
               openChunks: new Set([...state.openChunks, ...largeChunkIds]),
+              pageClosedChunks: new Set(),
             };
           }
           return {
             codePending: false,
-            ...closeChunksForPhone(seed.openChunkIds, undefined),
+            ...closeChunksForPhone(everyChunkId, undefined),
           };
         });
       },
@@ -161,18 +163,14 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
         set((state) => {
           if (shown) {
             return {
-              openChunks: new Set([
-                ...state.openChunks,
-                ...seed.openChunkIds,
-                ...largeChunkIds,
-              ]),
+              openChunks: new Set([...state.openChunks, ...everyChunkId]),
               pageClosedChunks: new Set(),
             };
           }
           const composerShows =
             composerChunkId !== undefined &&
             state.openChunks.has(composerChunkId);
-          const pageClosableIds = seed.openChunkIds.filter(
+          const pageClosableIds = everyChunkId.filter(
             (chunkId) => !isReaderClosedChunk(state, chunkId),
           );
           return closeChunksForPhone(

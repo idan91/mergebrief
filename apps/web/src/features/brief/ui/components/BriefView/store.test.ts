@@ -24,6 +24,31 @@ describe("the Brief view store's chunks on a phone", () => {
     expect(codePending).toBe(false);
   });
 
+  it("remembers that the page closed the large chunks on any screen", () => {
+    const { openChunks, pageClosedChunks } = createStore({
+      largeChunkIds: LARGE_IDS,
+    }).getState();
+
+    expect(openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
+    expect(pageClosedChunks).toEqual(new Set(LARGE_IDS));
+  });
+
+  it("keeps the large chunks among the page's closes when a phone settles", () => {
+    const store = createStore({ largeChunkIds: LARGE_IDS, codePending: true });
+
+    store.getState().actions.settlePhoneCode(true);
+
+    expect(store.getState().pageClosedChunks).toEqual(new Set(EVERY_ID));
+  });
+
+  it("forgets the page closed a large chunk once the reader closes it", () => {
+    const store = createStore({ largeChunkIds: LARGE_IDS });
+
+    store.getState().actions.closeChunks(LARGE_IDS);
+
+    expect(store.getState().pageClosedChunks.size).toBe(0);
+  });
+
   it("starts closed and remembers that the page closed the chunks", () => {
     const { openChunks, pageClosedChunks } = createStore({
       codeClosed: true,
@@ -149,9 +174,7 @@ describe("the Brief view store's chunks on a phone", () => {
     actions.setPhoneCodeShown(false, undefined);
 
     expect(store.getState().openChunks.size).toBe(0);
-    expect(store.getState().pageClosedChunks).toEqual(
-      new Set(DEFAULT_OPEN_IDS),
-    );
+    expect(store.getState().pageClosedChunks).toEqual(new Set(EVERY_ID));
   });
 
   it("closes every chunk but the one showing an open composer", () => {

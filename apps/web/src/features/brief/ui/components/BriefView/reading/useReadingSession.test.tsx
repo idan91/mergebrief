@@ -22,6 +22,7 @@ import {
   deriveGroupHeadingId,
   deriveGroupSectionId,
   listInitiallyOpenChunkIds,
+  listLargeChunkIds,
 } from "../utils";
 import {
   createReadingPositionStore,
@@ -90,13 +91,15 @@ function SessionHost({
   useEffect(() => {
     onRender();
   });
-  const [viewStore] = useState(() =>
-    createBriefViewStore({
+  const [viewStore] = useState(() => {
+    const chunks = viewModel.groups.flatMap((group) => group.chunks);
+    return createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(viewModel.groups),
+      largeChunkIds: [...listLargeChunkIds(chunks)],
       focusMode: initialFocusMode,
       codeClosed,
-    }),
-  );
+    });
+  });
   const session = useReadingSession({
     brief,
     briefId: "fixture-brief",
@@ -503,6 +506,37 @@ describe("useReadingSession large chunk jumps", () => {
     });
 
     expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
+  });
+
+  it("keeps a large chunk shut once the reader opened and closed it", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(false);
+  });
+
+  it("keeps a large chunk shut once the reader marked it Viewed", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(false);
   });
 
   it("keeps a card the reader closed shut on a wayfinding jump", () => {

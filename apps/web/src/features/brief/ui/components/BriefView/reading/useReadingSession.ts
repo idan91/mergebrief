@@ -58,7 +58,6 @@ import {
   dropSetMembers,
   groupStartIndexes,
   listChunkIds,
-  listLargeChunkIds,
   toggleSetMember,
 } from "../utils";
 import { useScrollToTarget } from "../scroll-to-target";
@@ -228,10 +227,6 @@ export function useReadingSession(
   );
 
   const chunkIds = useMemo(() => listChunkIds(model.groups), [model.groups]);
-  const largeChunkIds = useMemo(
-    () => listLargeChunkIds(groupedChunks),
-    [groupedChunks],
-  );
   const groupBoundaries = useMemo(
     () => groupStartIndexes(model.groups),
     [model.groups],
@@ -513,15 +508,14 @@ export function useReadingSession(
       setActivePosition(chunkId);
       // Focus mode must open the target, every other card is display:none,
       // so a collapsed target would show nothing. A large chunk starts
-      // closed only to spare the page, so a jump to one opens it, and so
-      // does a chunk a phone closed for the same reason unless the reader
-      // marked it Viewed. Any other collapsed card is the user's triage:
-      // wayfinding jumps (toc, group stepper, Jump-rail) scroll to it
-      // WITHOUT re-expanding.
+      // closed only to spare the page, and a phone closes the rest for the
+      // same reason, so a jump to one opens it unless the reader marked it
+      // Viewed. Any other collapsed card is the user's triage: wayfinding
+      // jumps (toc, group stepper, Jump-rail) scroll to it WITHOUT
+      // re-expanding.
       const viewed = reviewedChunksRef.current.has(chunkId);
       const closedByPage = viewStore.getState().pageClosedChunks.has(chunkId);
-      const opensForPhone = closedByPage && !viewed;
-      const sparesPage = largeChunkIds.has(chunkId) || opensForPhone;
+      const sparesPage = closedByPage && !viewed;
       const opensTarget = focusModeRef.current || sparesPage;
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
@@ -530,7 +524,6 @@ export function useReadingSession(
     },
     [
       focusModeRef,
-      largeChunkIds,
       reviewedChunksRef,
       scrollToTarget,
       setActivePosition,
