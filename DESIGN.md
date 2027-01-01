@@ -125,7 +125,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, group-title 1.25, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp. It is not a step; a component names a step.
 - With an explanation on the page, the heading that leads it, the explanation's headline or the Overview's while only an older one is there, takes `mixins.lead-heading`: 24 to 29px with its column. It and the root size are the only fluid values.
-- The Brief page's reading column has three heading steps and no others: the lead heading, `--font-size-section-title` for every section, and `--font-size-4` for a title inside a section. A section heading in a column under 340px wide takes `--font-size-4`.
+- The Brief page's reading column has three heading steps and no others: the lead heading, `--font-size-section-title` for every section, and `--font-size-4` for a title inside a section. Only `SectionHeading`, the section heading with a count beside it, steps down: in a column under 340px wide it takes `--font-size-4`, and every other section heading keeps its size.
 - Intent check uses 16px for the claim and 15px for the evidence. Change group cards use `--line-height-group-title` and −0.02em letter spacing. The focus panel keeps its 20px heading.
 - Change group cards leave 13px above the description and use 1.55 line height. The counter uses Text Soft at weight 500 on a 1.4 line.
 - A text field includes `mixins.touch-field-text`, which sets 16px on a coarse pointer so the browser does not zoom into the field.
