@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames } from "@web/components/Icon/types";
+import { useHydrated } from "@web/hooks/useHydrated";
 import { useMobileWidth } from "@web/hooks/useMobileViewport";
 import { useNarrowViewport } from "@web/hooks/useNarrowViewport";
 import type { SearchTextOverride } from "../../types";
@@ -59,6 +60,8 @@ export function Controls({
 }: ControlsProps) {
   const { t } = useTranslation();
   const narrow = useNarrowViewport();
+  const hydrated = useHydrated();
+  const collapsedRendered = narrow || !hydrated;
   const compactSort = useMobileWidth();
   const shownFilters = filters.filter((filter) => filter.underMore !== true);
   const moreFilters = filters.filter((filter) => filter.underMore === true);
@@ -77,6 +80,7 @@ export function Controls({
     <div
       aria-label={t("home.filters.ariaLabelControls")}
       className={styles["controls"]}
+      data-hydrating={!hydrated || undefined}
       role="group"
     >
       <div className={styles["search"]}>
@@ -90,12 +94,14 @@ export function Controls({
         />
       </div>
       <HeldView heldView={heldView} />
-      {narrow ? (
-        <CollapsedFilters
-          changedCount={collapsedCount}
-          filters={filters}
-          onClear={collapsedCount === 0 ? undefined : onClear}
-        />
+      {collapsedRendered ? (
+        <div className={styles["collapsed"]}>
+          <CollapsedFilters
+            changedCount={collapsedCount}
+            filters={filters}
+            onClear={collapsedCount === 0 ? undefined : onClear}
+          />
+        </div>
       ) : null}
       <div className={styles["end"]}>
         <Filter filter={layout} placement="bottom-end" />

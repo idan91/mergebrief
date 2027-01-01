@@ -7,6 +7,8 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
@@ -43,6 +45,37 @@ function makeFilter(id: string, name: string): FilterView {
     changed: false,
     onChoose: vi.fn(),
   };
+}
+
+function makeControls() {
+  return (
+    <Controls
+      changedCount={0}
+      heldView={HELD_VIEW}
+      filters={[makeFilter("review", "Review")]}
+      layout={makeFilter("layout", "View")}
+      direction={makeFilter("direction", "Order")}
+      sort={makeFilter("sort", "Sort")}
+      searchTextOverride={NO_OVERRIDE}
+      searchText=""
+      total={0}
+      onClear={vi.fn()}
+      onDropPendingSearch={vi.fn()}
+      onSearch={vi.fn()}
+    />
+  );
+}
+
+async function hydrateControls(): Promise<HTMLElement> {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(makeControls());
+  document.body.append(container);
+  const recoverable = vi.fn();
+  await act(async () => {
+    hydrateRoot(container, makeControls(), { onRecoverableError: recoverable });
+  });
+  expect(recoverable).not.toHaveBeenCalled();
+  return container;
 }
 
 async function openPanel(name: string): Promise<HTMLElement> {
@@ -271,5 +304,54 @@ describe("Controls", () => {
     expect(
       screen.getByRole("button", { name: "Filters 1 changed" }),
     ).toBeTruthy();
+  });
+
+  it("sends both arrangements from the server, marked as hydrating", () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(makeControls());
+    const controls = within(container).getByRole("group", {
+      name: "Filters, view and sort",
+    });
+
+    expect(controls.hasAttribute("data-hydrating")).toBe(true);
+    expect(
+      within(controls).getByRole("button", { name: "Filters" }),
+    ).toBeTruthy();
+    expect(
+      within(controls).getByRole("button", { name: "Review" }),
+    ).toBeTruthy();
+  });
+
+  it("a phone keeps only the Filters button once it has hydrated", async () => {
+    setMediaQueryMatches("(width < 760px)", true);
+    const container = await hydrateControls();
+    const controls = within(container).getByRole("group", {
+      name: "Filters, view and sort",
+    });
+
+    expect(controls.hasAttribute("data-hydrating")).toBe(false);
+    expect(
+      within(controls).getByRole("button", { name: "Filters" }),
+    ).toBeTruthy();
+    expect(
+      within(controls).queryByRole("button", { name: "Review" }),
+    ).toBeNull();
+    container.remove();
+  });
+
+  it("a wide window keeps only the filter row once it has hydrated", async () => {
+    const container = await hydrateControls();
+    const controls = within(container).getByRole("group", {
+      name: "Filters, view and sort",
+    });
+
+    expect(controls.hasAttribute("data-hydrating")).toBe(false);
+    expect(
+      within(controls).queryByRole("button", { name: "Filters" }),
+    ).toBeNull();
+    expect(
+      within(controls).getByRole("button", { name: "Review" }),
+    ).toBeTruthy();
+    container.remove();
   });
 });

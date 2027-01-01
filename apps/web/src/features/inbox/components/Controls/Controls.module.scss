@@ -80,4 +80,22 @@
       min-inline-size: 0;
     }
   }
+
+  .collapsed {
+    display: contents;
+  }
+
+  .controls[data-hydrating] {
+    @include mixins.for-breakpoint("small-mobile", "<") {
+      .filters {
+        display: none;
+      }
+    }
+
+    @include mixins.for-breakpoint("small-mobile", ">=") {
+      .collapsed {
+        display: none;
+      }
+    }
+  }
 }
