@@ -16,25 +16,16 @@ export const CLOSES_ON_PAGE_SCROLL: CalloutRestPolicy = {
 /** After a callout leaves, the next one opens this soon with no delay and no entrance. */
 export const CALLOUT_WARM_MS = 600;
 
-/**
- * Matches a callout's floating root. A consumer queries it to tell focus or
- * a scroll inside the callout, its own scroller included, from one outside.
- */
+/** Matches a callout's floating root: focus or a scroll inside it, its own scroller included, is not one outside. */
 export const CALLOUT_ROOT_SELECTOR = "[data-callout]";
 
-/**
- * floating-ui's portal parks each tabbable at `tabindex="-1"` while focus is
- * outside it and keeps the element's own value here, restored on re-entry.
- */
+/** Where floating-ui's portal keeps a tabbable's own tabindex while it parks it at -1 with focus outside. */
 export const PARKED_TABINDEX_ATTRIBUTE = "data-tabindex";
 
 /** Matches floating-ui's portal node, the container it parks and restores. */
 export const FLOATING_PORTAL_SELECTOR = "[data-floating-ui-portal]";
 
-/**
- * floating-ui marks the focus guards it places around a callout's panel with
- * this; focus landing on one has not left the callout.
- */
+/** floating-ui's mark on the focus guards around a callout's panel; focus landing on one has not left the callout. */
 export const FOCUS_GUARD_ATTRIBUTE = "data-floating-ui-focus-guard";
 
 /** The scrollable region containing a trigger’s accessible description. */
