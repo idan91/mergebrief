@@ -6,10 +6,11 @@ import {
   type ExplanationUsage,
 } from "generators/explanation";
 import { addUsage } from "../add-usage";
-import type {
-  ExplanationDeps,
-  ExplanationRunFailure,
-  ExplanationSettlement,
+import {
+  ExplanationSteps,
+  type ExplanationDeps,
+  type ExplanationRunFailure,
+  type ExplanationSettlement,
 } from "../types";
 import { answerParts } from "./answer-parts";
 import { SplitShares } from "./consts";
@@ -93,7 +94,9 @@ function openCalls(
   }
 
   function releaseRetry() {
-    void deps.releaseRetry(id, runId).catch(() => undefined);
+    void deps.releaseRetry(id, runId).catch((error: unknown) => {
+      deps.reportError(id, ExplanationSteps.RELEASE, error);
+    });
   }
   const calls: ExplanationSplitCalls = {
     id,
@@ -205,8 +208,9 @@ export async function runSplitAttempt(
   let settlement: ExplanationSettlement = UNAVAILABLE;
   try {
     settlement = await runCalls(run, calls, totalMs, bound);
-  } catch {
+  } catch (error) {
     // The calls made so far still count.
+    deps.reportError(run.id, ExplanationSteps.ANSWER, error);
   } finally {
     stop.abort();
   }

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
 import {
   ID,
@@ -409,4 +409,38 @@ it("stops before source reads if validation no longer owns the run", async () =>
     reason: "unavailable",
     usage,
   });
+});
+
+it.each([
+  ["reprepare", "prepare"],
+  ["openConnection", "answer"],
+  ["validating", "answer"],
+  ["readFile", "answer"],
+] as const)("reports the error %s threw", async (stage, step) => {
+  const deps = makeDeps();
+  const error = new Error("connection terminated");
+  deps[stage].mockRejectedValue(error);
+
+  await runExplanation(ID, deps);
+
+  expect(deps.reportError.mock.calls).toEqual([[ID, step, error]]);
+});
+
+it("reports an access check that threw before a call goes out again", async () => {
+  const deps = makeDeps();
+  const error = new Error("connection terminated");
+  deps.checkAccess
+    .mockResolvedValueOnce({ ok: true, value: { current: true } })
+    .mockRejectedValueOnce(error);
+  const gate: typeof deps.fetch = vi.fn(
+    (send: typeof fetch): typeof fetch =>
+      async (address, init) => {
+        await send(address, init);
+        return send(address, init);
+      },
+  );
+
+  await runExplanation(ID, { ...deps, gate });
+
+  expect(deps.reportError.mock.calls).toEqual([[ID, "access-check", error]]);
 });

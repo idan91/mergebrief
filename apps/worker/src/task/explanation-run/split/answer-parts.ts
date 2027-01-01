@@ -12,6 +12,7 @@ import { rejectReply } from "../reject-reply";
 import { runInLanes } from "../run-in-lanes";
 import {
   ExplanationRetryCauses,
+  ExplanationSteps,
   type ExplanationDeps,
   type ExplanationRunFailure,
 } from "../types";
@@ -67,8 +68,12 @@ async function readReply(
   deps: ExplanationDeps,
 ) {
   const access = { isLost: false };
+  function reportUnread(error: unknown) {
+    deps.reportError(id, ExplanationSteps.ANSWER, error);
+    return UNREAD;
+  }
   const readFile: ExplanationDeps["readFile"] = async (...asked) => {
-    const file = await deps.readFile(...asked).catch(() => UNREAD);
+    const file = await deps.readFile(...asked).catch(reportUnread);
     const isInDoubt = !file.ok || file.value === undefined;
     // Checked before the next file, so no other call goes out meanwhile.
     access.isLost = isInDoubt && !(await readAccess());
@@ -79,7 +84,7 @@ async function readReply(
     const limitMs = Math.max(until - Date.now(), minCallMs);
     const watched = { ...deps, readFile };
     const reading = readEvidence(id, packet, text, watched, limitMs);
-    return reading.catch(() => UNREAD);
+    return reading.catch(reportUnread);
   };
   const first = await lookUp();
   const isRefused =

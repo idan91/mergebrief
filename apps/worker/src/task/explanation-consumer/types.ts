@@ -16,6 +16,8 @@ export const SendRefusals = {
   /** The caller lost access, or a source was erased. */
   DENIED: "denied",
   PULL_REQUEST: "pull-request-unavailable",
+  /** The check of both threw, so neither is known to be gone. */
+  ACCESS_CHECK: "access-check-failed",
   /** This worker cannot use the provider or its routing. */
   ROUTE: "provider-unavailable",
   CONNECTION: "connection-unavailable",

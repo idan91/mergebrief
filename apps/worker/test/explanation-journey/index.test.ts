@@ -565,6 +565,38 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
+  "names a failed access check apart from a missing pull request",
+  async () => {
+    const journey = await openJourney(url);
+    const reader = await journey.openReader();
+    const { id } = await journey.request();
+    journey.authorize
+      .mockResolvedValueOnce(reader)
+      .mockResolvedValueOnce(reader)
+      .mockResolvedValueOnce(reader)
+      .mockRejectedValueOnce(new Error("connection terminated"));
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    const line = { attemptId: String(id) };
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({
+        ...line,
+        level: "warn",
+        evt: "explanation.step.fail",
+        headSha: journey.inputs.headSha,
+        step: "access-check",
+        error: "connection terminated",
+      }),
+      expect.objectContaining({
+        ...line,
+        evt: "explanation.skip",
+        reason: "access-check-failed",
+      }),
+    ]);
+  },
+);
+
+it.skipIf(!url)(
   "rechecks the waiting attempt after counting and before reserving",
   async () => {
     const { request, drain, fetch, countCharges, handle, readAnswers } =

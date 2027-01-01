@@ -1,4 +1,8 @@
-import type { ExplanationDeps, ExplanationRetryCause } from "../types";
+import {
+  ExplanationSteps,
+  type ExplanationDeps,
+  type ExplanationRetryCause,
+} from "../types";
 import {
   ExplanationRetryClaims,
   type ExplanationRetryClaim,
@@ -8,11 +12,15 @@ import {
 /** Gives back a run whose count came in too late for its call. */
 async function releaseLate(
   claim: Promise<boolean>,
-  { releaseRetry }: ExplanationSplitCalls,
+  { id, releaseRetry }: ExplanationSplitCalls,
+  deps: ExplanationDeps,
 ) {
-  const claimed = await claim.catch(() => false);
-  if (claimed) {
-    releaseRetry();
+  try {
+    if (await claim) {
+      releaseRetry();
+    }
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.RETRY, error);
   }
 }
 
@@ -40,12 +48,13 @@ export async function claimAgain(
     const claim = deps.claimRetry(id, runId, { cause, isWanted });
     const claimed = await settleInTime(claim, until);
     if (claimed === undefined) {
-      void releaseLate(claim, calls);
+      void releaseLate(claim, calls, deps);
     }
     return claimed
       ? ExplanationRetryClaims.CLAIMED
       : ExplanationRetryClaims.SKIPPED;
-  } catch {
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.RETRY, error);
     return ExplanationRetryClaims.SKIPPED;
   }
 }

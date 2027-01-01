@@ -74,6 +74,8 @@ export interface ExplanationDeps {
   ): Promise<void>;
   /** Best effort and synchronous. The reply holds no secret the caller was given. */
   keepRejected(id: string, reply: Pick<FailureDump, "raw" | "error">): void;
+  /** Logs an error the attempt goes on or ends without, which nothing it stores names. */
+  reportError(id: string, step: ExplanationStep, error: unknown): void;
   /** Conditionally stop a waiting attempt only. */
   stop(id: string, reason: ExplanationStop): Promise<void>;
 }
@@ -81,6 +83,18 @@ export interface ExplanationDeps {
 interface PreparedExplanation extends ExplanationPackets {
   readonly inputs: ExplanationInputs;
 }
+
+/** What an attempt was doing when an error was thrown. */
+export const ExplanationSteps = {
+  PREPARE: "prepare",
+  ACCESS: "access-check",
+  ANSWER: "answer",
+  /** Deciding on a second call, and counting its run. */
+  RETRY: "second-call",
+  /** Giving back a run counted for a second call that was never sent. */
+  RELEASE: "release-run",
+} as const;
+export type ExplanationStep = ValueOf<typeof ExplanationSteps>;
 
 /** What a second call asks for. */
 export const ExplanationRetryCauses = {
