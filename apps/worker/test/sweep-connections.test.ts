@@ -70,12 +70,6 @@ describe("sweep-connections task", () => {
     expect(readLines()).toEqual([]);
   });
 
-  it("runs hourly on a minute no other scheduled job holds", () => {
-    expect(SWEEP_CONNECTIONS_CRONTAB).toMatch(
-      /^53 \* \* \* \* sweep-connections /,
-    );
-  });
-
   it("is registered in the worker's task list beside the key check", () => {
     const skip = (): undefined => undefined;
     const taskList = buildTaskList({

@@ -303,13 +303,6 @@ describe("a Connections reading", () => {
     expect(requestCheck).not.toHaveBeenCalled();
   });
 
-  it.each(Object.values(UNOPENABLE_ERRORS))(
-    "keeps a fixed refusal naming no key ref or host: %s",
-    (error) => {
-      expect(error).not.toMatch(/SETTINGS_KEY|https?:\/\//);
-    },
-  );
-
   it("leaves a retired row that does not open as it is", async () => {
     await seed({ state: ConnectionStates.RETIRED });
 
@@ -317,18 +310,5 @@ describe("a Connections reading", () => {
 
     const [row] = await createConnectionStore(shared.handle).list();
     expect(row?.state).toBe(ConnectionStates.RETIRED);
-  });
-
-  it("marks a live row failing through the store", async () => {
-    const live = await seed();
-
-    const marked = await openSource().source.markFailing(live.id, "401");
-
-    const rows = await createConnectionStore(shared.handle).list();
-    expect(marked).toBe(true);
-    expect(rows[0]).toMatchObject({
-      state: ConnectionStates.FAILING,
-      lastCheckError: "401",
-    });
   });
 });

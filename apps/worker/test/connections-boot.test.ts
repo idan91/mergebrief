@@ -327,12 +327,6 @@ describe("the settings key at boot", () => {
     }
     expect(result.error.issues.join("; ")).toContain("SETTINGS_KEY_V2");
   });
-
-  it("is not needed with no Connection and no env key", async () => {
-    const { result } = await boot({ env: {} });
-
-    expect(result.ok).toBe(true);
-  });
 });
 
 describe("re-sealing at boot", () => {

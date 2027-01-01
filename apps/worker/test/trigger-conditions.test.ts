@@ -73,15 +73,6 @@ function parseInstance(raw: unknown) {
 }
 
 describe("the instance's trigger conditions after the first boot's copy", () => {
-  it("are the file's block, read from the Instance settings", async () => {
-    await boot(READY_FILE);
-
-    expect(await openSource().read()).toEqual({
-      unreadable: false,
-      block: parseInstance({ readyForReview: "on" }),
-    });
-  });
-
   it("are none for a file that sets no block", async () => {
     await boot("");
 

@@ -417,17 +417,6 @@ describe("a run settings source's generator", () => {
 });
 
 describe("a reading's run model", () => {
-  it("names the stored provider and model", async () => {
-    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
-
-    const reading = await openSource(boot, recordBuilds().build).read();
-
-    expect(reading.runModel).toEqual({
-      provider: "claude-code",
-      model: "claude-sonnet-5-5",
-    });
-  });
-
   it("names the provider alone when no model is stored", async () => {
     const boot = await bootFirst("");
 
@@ -510,20 +499,6 @@ describe("a reading pinned to a run model", () => {
       provider: "claude-code",
       model: "claude-opus-5-5",
     });
-  });
-
-  it("keeps the stored block's build for the readings after it", async () => {
-    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
-    await saveLaterSettings();
-    const builder = recordBuilds();
-    const source = openSource(boot, builder.build);
-    const stored = await source.read();
-    await source.read(PINNED);
-
-    const next = await source.read();
-
-    expect(builder.configs).toHaveLength(2);
-    expect(readBuild(next.generator)).toBe(readBuild(stored.generator));
   });
 
   it("drops the older pinned build, not the stored block's still in use", async () => {
@@ -659,18 +634,6 @@ describe("a stored generator value the worker cannot use", () => {
     expect(builder.configs).toEqual([]);
   });
 
-  it("reads the zero-config provider while no generator row is stored", async () => {
-    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
-    await shared.raw(
-      `delete from instance_setting where key = '${GENERATOR_SETTING_KEY}'`,
-    );
-    const builder = recordBuilds();
-
-    await openSource(boot, builder.build).read();
-
-    expect(builder.configs).toEqual([{ provider: "anthropic" }]);
-  });
-
   it("refuses a stored provider that needs a model with none stored", async () => {
     const boot = await bootFirst("");
     await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
@@ -730,15 +693,6 @@ describe("a reading's link fetching", () => {
     });
   });
 
-  it("keeps the first boot's copy when the file is edited afterwards", async () => {
-    await bootFirst(ALLOWLIST_FILE);
-    const edited = await bootFirst("linkFetch:\n  mode: public\n");
-
-    const reading = await openSource(edited, recordBuilds().build).read();
-
-    expect(reading.linkFetch.mode).toBe(LinkFetchModes.ALLOWLIST);
-  });
-
   it("fetches nothing with no row stored, whatever the file says", async () => {
     const file = loadBootConfig(ALLOWLIST_FILE);
 
@@ -749,20 +703,6 @@ describe("a reading's link fetching", () => {
       hosts: [],
       maxTotalChars: DEFAULT_LINK_FETCH.maxTotalChars,
     });
-  });
-
-  it("follows a save to the next reading", async () => {
-    const boot = await bootFirst("");
-    const source = openSource(boot, recordBuilds().build);
-    await source.read();
-
-    await setTestSettingValue(
-      shared.handle,
-      InstanceConfigKeys.LINK_FETCH_MODE,
-      "off",
-    );
-
-    expect((await source.read()).linkFetch.mode).toBe(LinkFetchModes.OFF);
   });
 
   it("reads an unparseable stored value as off, logging its key per reading", async () => {

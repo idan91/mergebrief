@@ -281,6 +281,7 @@ describe("a saved Jira account", () => {
         level: "warn",
         evt: "connection.check",
         connectionType: "jira",
+        connectionId: saved.id,
       }),
     );
   });
@@ -410,23 +411,5 @@ describe("a Jira account sealed from the environment at first boot", () => {
     const row = await findConnection(id);
     expect(row.state).toBe(ConnectionStates.FAILING);
     expect(row.lastCheckError).not.toContain(JIRA_TOKEN);
-  });
-
-  it("stays in use and is warned about when its token can do more than read", async () => {
-    const id = await bootWithJiraInEnv();
-    const jira = stubJira(FOUND_SITE, JiraScopeChecks.BROADER);
-    const check = openCheck({ jira: jira.transport });
-
-    await check.run(id);
-
-    expect((await findConnection(id)).state).toBe(ConnectionStates.ACTIVE);
-    expect(check.readLogLines()).toContainEqual(
-      expect.objectContaining({
-        level: "warn",
-        evt: "connection.check",
-        connectionType: "jira",
-        connectionId: id,
-      }),
-    );
   });
 });

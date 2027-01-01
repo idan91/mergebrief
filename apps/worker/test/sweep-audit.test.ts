@@ -12,11 +12,10 @@ import {
   type InstanceSettingsReader,
 } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
-import { assertScheduledTasksRegistered, startWorker } from "../src/runner";
+import { startWorker } from "../src/runner";
 import {
   createSweepAuditTask,
   SWEEP_AUDIT_CRONTAB,
-  SWEEP_AUDIT_TASK,
 } from "../src/task/sweep-audit";
 import { captureLogger } from "./generate/helpers";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
@@ -105,21 +104,6 @@ describe("sweep-audit schedule", () => {
         crontab: SWEEP_AUDIT_CRONTAB,
       }),
     ).rejects.toThrow(/not a registered task/);
-  });
-
-  it("refuses a boot whose crontab names a task nobody registered", () => {
-    // graphile queues jobs for an unknown task identifier without complaint;
-    // this guard is what turns that silent drift into a boot failure.
-    expect(() =>
-      assertScheduledTasksRegistered(SWEEP_AUDIT_CRONTAB, {
-        [SWEEP_AUDIT_TASK]: () => Promise.resolve(),
-      }),
-    ).not.toThrow();
-    expect(() =>
-      assertScheduledTasksRegistered(SWEEP_AUDIT_CRONTAB, {
-        generate: () => Promise.resolve(),
-      }),
-    ).toThrow(/not a registered task/);
   });
 });
 

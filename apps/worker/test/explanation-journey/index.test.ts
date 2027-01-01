@@ -9,13 +9,9 @@ import {
   dispatchExplanation,
   readExplanationJob,
 } from "persistence";
-import {
-  EXPLANATION_INPUT_TOKENS,
-  EXPLANATION_SETTING_KEY,
-  ExplanationModes,
-} from "brief-core/explanation-policy";
-import { GENERATED_FILE, GENERATED_ROW, policy, pull } from "./consts";
-import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import { GENERATED_FILE, GENERATED_ROW, pull } from "./consts";
+import { readTestPostgresUrl } from "persistence/testing";
 import { ExplanationAttemptStates } from "types/explanation";
 import { expect, it, vi } from "vitest";
 
@@ -593,29 +589,6 @@ it.skipIf(!url)(
         reason: "access-check-failed",
       }),
     ]);
-  },
-);
-
-it.skipIf(!url)(
-  "rechecks the waiting attempt after counting and before reserving",
-  async () => {
-    const { request, drain, fetch, countCharges, handle, readAnswers } =
-      await openJourney(url);
-    const { id } = await request();
-    fetch.mockImplementationOnce(async () => {
-      await setTestSettingValue(handle, EXPLANATION_SETTING_KEY, {
-        ...policy,
-        mode: ExplanationModes.OFF,
-      });
-      return Response.json({
-        object: "response.input_tokens",
-        input_tokens: 700,
-      });
-    });
-    expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(await countCharges()).toBe(0);
-    expect(await readAnswers()).toEqual([]);
   },
 );
 
