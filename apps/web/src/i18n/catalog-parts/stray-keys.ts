@@ -15,7 +15,7 @@ const IMPORTED_FILE = /(?:from|import)\s*\(?\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
 /** Without the call form: a file named this way has run before the file that names it. */
 const IMPORTED_FIRST_FILE = /(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
 
-/** One entry file's files, and the parts in place before any of them renders. */
+/** The files one starting file brings, and the parts in place before any of them renders. */
 interface RouteFileGroup {
   readonly route: string;
   readonly files: ReadonlySet<string>;
@@ -108,7 +108,7 @@ function listLoadedParts(
 }
 
 /** The files no other of them imports: the router asks for each by itself. */
-function listEntryFiles(
+function listStartingFiles(
   files: ReadonlySet<string>,
   readFile: BuiltFileReader,
 ): string[] {
@@ -123,10 +123,10 @@ function listEntryFiles(
 }
 
 /**
- * A route's files by the entry file that brings them: its page, its error
- * screen. An entry is covered by the parts that ran before it renders, so a
- * part a file only imports on demand, or one another entry loads, does not
- * count. A file no entry reaches stands as its own entry.
+ * A route's files by the starting file that brings them: its page, its error
+ * screen. A starting file is covered by the parts that ran before it renders,
+ * so a part a file only imports on demand, or one another starting file loads,
+ * does not count. A file none of them reaches stands as its own start.
  */
 function listFileGroups(
   route: string,
@@ -137,11 +137,14 @@ function listFileGroups(
   const files = collectFiles(preloads, root.files, readFile, IMPORTED_FILE);
   const groups: RouteFileGroup[] = [];
   const grouped = new Set<string>();
-  for (const entry of [...listEntryFiles(files, readFile), ...files]) {
-    if (grouped.has(entry)) {
+  for (const startingFile of [
+    ...listStartingFiles(files, readFile),
+    ...files,
+  ]) {
+    if (grouped.has(startingFile)) {
       continue;
     }
-    const start = [entry];
+    const start = [startingFile];
     const group = collectFiles(start, root.files, readFile, IMPORTED_FILE);
     const ranFirst = collectFiles(
       start,
