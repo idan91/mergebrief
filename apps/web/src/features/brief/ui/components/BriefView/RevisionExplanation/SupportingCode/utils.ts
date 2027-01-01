@@ -136,6 +136,7 @@ export function readEvidence(
 
 export interface EvidenceReview {
   marks?: ComparisonMarks | null;
+  marksPending?: boolean;
   chunks: readonly BriefChunk[];
   open: (target: LineLinkTarget, title: string) => void;
 }

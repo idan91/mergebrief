@@ -79,7 +79,9 @@ export function SupportingCode({
     effect.related &&
     full === undefined &&
     rows.length === effect.support.length;
-  const pending = enabled && (span.isLoading || awaitingCaller);
+  const awaitingMarks = !query && narrative && review?.marksPending;
+  const pending =
+    awaitingMarks || (enabled && (span.isLoading || awaitingCaller));
   const reported = useRef(false);
   useEffect(() => {
     if (!open) {

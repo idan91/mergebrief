@@ -970,6 +970,37 @@ it("keeps return focus while a replacement explanation loads", () => {
   expect(screen.getByText(narrative.overview)).toBeTruthy();
 });
 
+it("keeps return focus when cached raw rows stay pinned", async () => {
+  const client = new QueryClient();
+  const query = rawDiffQuery("prev1234");
+  client.setQueryData(query.queryKey, RAW_DIFF);
+  function renderStage(pending: boolean) {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={pending ? null : narrative}
+        delta={null}
+        skipReason={null}
+        rawSpanDiff={query}
+        revisionPending={pending}
+      />,
+      client,
+    );
+  }
+  const { rerender } = render(renderStage(true));
+  const line = await screen.findByText("validate(a);");
+  fireEvent.wheel(line);
+  const target = screen.getByRole("group", {
+    name: "Changes since the previous brief",
+  });
+  target.focus();
+  rerender(renderStage(false));
+  expect(line.isConnected).toBe(true);
+  expect(document.activeElement).toBe(target);
+});
+
 it("distinguishes a failed read from an unavailable summary", () => {
   render(
     withClient(
@@ -1347,8 +1378,8 @@ it("reads only marked local narrative additions from the Full brief", async () =
     effects: [{ support: [{ chunkId: "rc1", side: "new", line: 11 }] }],
   };
   const open = vi.fn();
-  render(
-    withClient(
+  function renderLocal(pending: boolean) {
+    return withClient(
       <ChangesOnlyView
         compare="previous-brief"
         brief={fullBrief}
@@ -1358,13 +1389,17 @@ it("reads only marked local narrative additions from the Full brief", async () =
         skipReason={null}
         evidenceReview={{
           chunks: fullBrief.chunks,
-          marks: previousBriefMarks,
+          marks: pending ? null : previousBriefMarks,
+          marksPending: pending,
           open,
         }}
       />,
-    ),
-  );
+    );
+  }
+  const { rerender } = render(renderLocal(true));
   fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(screen.getByText("Loading supporting code…")).toBeTruthy();
+  rerender(renderLocal(false));
   expect(
     await screen.findByRole("button", { name: "Show in Full brief" }),
   ).toBeTruthy();

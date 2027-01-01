@@ -73,6 +73,7 @@ export interface UseComparisonOverlayValue {
   revisionPending: boolean;
   selectionKey: string;
   spanKey: string;
+  marksPending: boolean;
   revisionFailure?: RevisionSource["revisionFailure"];
   /** The overlay state machine the story view paints from. */
   comparison: ComparisonOverlayState;
@@ -322,6 +323,7 @@ export function useComparisonOverlay(
     range,
     selectionKey,
     spanKey: JSON.stringify(planMarksOptions.queryKey),
+    marksPending: planMarks.isLoading,
     revisionFailure,
     revisionPending: !unchanged && revision.isLoading,
     comparison,

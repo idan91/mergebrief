@@ -164,30 +164,21 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     : "brief.changes.eyebrowPreviousBrief";
   const summary = (
     <>
-      <div
-        tabIndex={-1}
-        data-revision-heading=""
-        role="group"
-        aria-label={t(label)}
-      >
-        {showStatus ? (
-          <EmptyState>{t(showStatus)}</EmptyState>
-        ) : (
-          <RevisionExplanation
-            key={props.selectionKey}
-            compare={props.compare}
-            source={props}
-            review={props.evidenceReview}
-            query={props.rawSpanDiff}
-          />
-        )}
-      </div>
+      {showStatus ? (
+        <EmptyState>{t(showStatus)}</EmptyState>
+      ) : (
+        <RevisionExplanation
+          key={props.selectionKey}
+          compare={props.compare}
+          source={props}
+          review={props.evidenceReview}
+          query={props.rawSpanDiff}
+        />
+      )}
+
       {showStatus ? null : groups}
     </>
   );
-  if (props.rawSpanDiff === undefined) {
-    return summary;
-  }
   const missing =
     props.compare === CompareParams.LAST_REVIEW
       ? !props.delta && !props.deltaUnchanged
@@ -195,16 +186,29 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
   // Key on the COMPARISON plus the addressed span so a comparison switch or
   // revision change remounts and resets to the summary, both comparisons can
   // resolve to the SAME span, and a comparison switch is still a view change.
+  const content =
+    props.rawSpanDiff === undefined ? (
+      summary
+    ) : (
+      <RawSpanDiff
+        key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
+        query={props.rawSpanDiff}
+        fallback={missing}
+        pending={pending === true}
+        review={props.review}
+      >
+        {summary}
+      </RawSpanDiff>
+    );
   return (
-    <RawSpanDiff
-      key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
-      query={props.rawSpanDiff}
-      fallback={missing}
-      pending={pending === true}
-      review={props.review}
+    <div
+      role="group"
+      tabIndex={-1}
+      data-revision-heading=""
+      aria-label={t(label)}
     >
-      {summary}
-    </RawSpanDiff>
+      {content}
+    </div>
   );
 }
 
