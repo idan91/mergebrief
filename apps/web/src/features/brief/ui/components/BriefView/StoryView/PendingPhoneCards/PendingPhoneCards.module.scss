@@ -1,0 +1,28 @@
+@use "mixins";
+
+@layer components {
+  .pending {
+    display: none;
+  }
+
+  @include mixins.for-phone {
+    .pending {
+      display: block;
+    }
+
+    // WindowedCards and CardSlot draw these tracks, sized for open cards.
+    [data-story-chunks]:has(> .pending) > [aria-hidden] {
+      display: none;
+    }
+
+    .track {
+      block-size: var(--pending-track);
+    }
+  }
+
+  @include mixins.for-landscape-phone {
+    .track {
+      block-size: var(--pending-track-landscape);
+    }
+  }
+}

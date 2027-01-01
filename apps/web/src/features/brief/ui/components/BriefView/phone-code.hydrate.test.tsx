@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FixtureBriefView,
   largeFirstChunkBriefFixture,
+  longGroupBriefFixture,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
@@ -28,6 +29,12 @@ const PENDING_MARK = "[data-code-pending]";
 const AWAITS_VIEWPORT_MARK = "[data-awaits-viewport]";
 const LARGE_NOTICE = '[data-testid="large-chunk-notice"]';
 const LARGE_FIRST_CHUNK = { brief: largeFirstChunkBriefFixture };
+const PENDING_PHONE_CARDS = "[data-pending-phone-cards]";
+const CHUNK_TOGGLE = '[data-testid="chunk-toggle"]';
+const LONG_GROUP = { brief: longGroupBriefFixture };
+const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
+/** The open cards that fill the server's window: the first and the one its overscan adds. */
+const SERVER_WINDOW_SIZE = 2;
 
 let root: Root | undefined;
 
@@ -75,7 +82,7 @@ async function hydratePage(
 }
 
 function readExpanded(container: HTMLElement): (string | null)[] {
-  const toggles = container.querySelectorAll('[data-testid="chunk-toggle"]');
+  const toggles = container.querySelectorAll(CHUNK_TOGGLE);
   return [...toggles].map((toggle) => toggle.getAttribute("aria-expanded"));
 }
 
@@ -168,5 +175,48 @@ describe("a large chunk the server rendered for a reader who shows all code", ()
     expect(readExpanded(container)).toEqual(["false", "true"]);
     expect(container.querySelector(AWAITS_VIEWPORT_MARK)).toBeNull();
     expect(container.querySelector(LARGE_NOTICE)).not.toBeNull();
+  });
+});
+
+describe("a group longer than the server's window, before any viewport was read", () => {
+  it("arrives with a closed card for each chunk the window left out", async () => {
+    const container = await mountServerPage(LONG_GROUP);
+    const pending = container.querySelector(PENDING_PHONE_CARDS);
+    const closedCount = LONG_GROUP_SIZE - SERVER_WINDOW_SIZE;
+
+    expect(readExpanded(container)).toEqual([
+      ...Array.from({ length: SERVER_WINDOW_SIZE }, () => "true"),
+      ...Array.from({ length: closedCount }, () => "false"),
+    ]);
+    expect(pending?.querySelectorAll(CHUNK_TOGGLE)).toHaveLength(closedCount);
+  });
+
+  it("hands a phone its closed cards without a hydration mismatch", async () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const container = await mountServerPage(LONG_GROUP);
+
+    const onRecoverableError = await hydratePage(container, LONG_GROUP);
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector(PENDING_PHONE_CARDS)).toBeNull();
+    expect(readExpanded(container)).not.toContain("true");
+  });
+
+  it("drops the phone's cards on a wide screen and keeps its own open", async () => {
+    const container = await mountServerPage(LONG_GROUP);
+
+    const onRecoverableError = await hydratePage(container, LONG_GROUP);
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector(PENDING_PHONE_CARDS)).toBeNull();
+    expect(readExpanded(container)).not.toContain("false");
+  });
+
+  it("adds no phone cards for a reader who shows all code", async () => {
+    writePhoneCodeShown(true);
+
+    const container = await mountServerPage(LONG_GROUP);
+
+    expect(container.querySelector(PENDING_PHONE_CARDS)).toBeNull();
   });
 });
