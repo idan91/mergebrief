@@ -1,4 +1,4 @@
-import type { ExplanationDeps } from "../types";
+import { ExplanationSteps, type ExplanationDeps } from "../types";
 import type { ExplanationSplitCalls, ExplanationSplitRun } from "./types";
 
 type AccessChecks = Pick<ExplanationSplitCalls, "readAccess" | "waitForAccess">;
@@ -25,7 +25,8 @@ export function openAccessChecks(
       const access = await settleInTime(deps.checkAccess(id, inputs), until);
       const isReadable = access?.ok && !signal.aborted;
       return isReadable ? access.value : undefined;
-    } catch {
+    } catch (error) {
+      deps.reportError(id, ExplanationSteps.ACCESS, error);
       return undefined;
     }
   }

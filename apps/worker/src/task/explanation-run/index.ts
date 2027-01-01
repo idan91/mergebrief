@@ -34,6 +34,7 @@ import {
   type ExplanationPackets,
 } from "brief-core/explanation-packet";
 import {
+  ExplanationSteps,
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
@@ -140,7 +141,8 @@ async function prepareAttempt(
     return access.value.current
       ? ({ ok: true, value: packets } as const)
       : stale;
-  } catch {
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.PREPARE, error);
     return unavailable;
   }
 }
@@ -247,7 +249,8 @@ async function runAttempt(
     }
     const historical = !before.value.current || !after.value.current;
     return { ...terminal, answer, historical };
-  } catch {
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.ANSWER, error);
     return failure;
   }
 }
@@ -284,8 +287,13 @@ async function sendWhole(
 ): ReturnType<ExplanationSend> {
   let isHeldBack = false;
   async function canResend() {
-    const access = await deps.checkAccess(id, inputs).catch(() => undefined);
-    isHeldBack = !access?.ok;
+    try {
+      const access = await deps.checkAccess(id, inputs);
+      isHeldBack = !access.ok;
+    } catch (error) {
+      deps.reportError(id, ExplanationSteps.ACCESS, error);
+      isHeldBack = true;
+    }
     return !isHeldBack;
   }
 

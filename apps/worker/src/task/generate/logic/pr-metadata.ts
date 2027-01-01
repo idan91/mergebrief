@@ -7,6 +7,7 @@ import {
   type PrMetadata,
 } from "brief-core";
 import type { PullRequestFile } from "github";
+import { readMessageLines } from "logging";
 import type { PrMetadataInputs, RecordStackInputs } from "../types";
 
 type PrFile = PrMetadata["files"][number];
@@ -83,11 +84,17 @@ export async function recordResolvedStack(
     return;
   }
 
-  const recorded = await repo.pullRequests.recordStack(prRow.id, {
-    stack: merged,
-    readAt: now,
-  });
-  if (recorded === undefined) {
-    log.warn("generate: stack record found no row");
+  try {
+    const recorded = await repo.pullRequests.recordStack(prRow.id, {
+      stack: merged,
+      readAt: now,
+    });
+    if (recorded === undefined) {
+      log.warn("generate: stack record found no row");
+    }
+  } catch (error) {
+    log.warn("generate: stack could not be recorded", {
+      error: readMessageLines(error),
+    });
   }
 }

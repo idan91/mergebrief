@@ -21,6 +21,7 @@ import { addUsage } from "./add-usage";
 import { readEvidence } from "./read-evidence";
 import {
   ExplanationRetryCauses,
+  ExplanationSteps,
   type ExplanationDeps,
   type ExplanationSend,
 } from "./types";
@@ -99,7 +100,8 @@ async function checkTitle(
     }
     const answer = read.value;
     return { missed: !keepsTitle(parsed.value, answer, titleChanges), answer };
-  } catch {
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.RETRY, error);
     return { missed: false };
   }
 }
@@ -163,7 +165,8 @@ async function claimRetryMs(
     };
     const claimed = timeoutMs && (await deps.claimRetry(id, runId, asked));
     return claimed ? timeoutMs : undefined;
-  } catch {
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.RETRY, error);
     return undefined;
   }
 }
@@ -178,8 +181,13 @@ async function askAgain(
   const asked = renderSecondPacket(retry);
   const window = buildRetryWindow(retry);
   async function canResend() {
-    const access = await deps.checkAccess(id, inputs);
-    return access.ok && access.value.current;
+    try {
+      const access = await deps.checkAccess(id, inputs);
+      return access.ok && access.value.current;
+    } catch (error) {
+      deps.reportError(id, ExplanationSteps.ACCESS, error);
+      return false;
+    }
   }
 
   const second = await send(
@@ -192,7 +200,9 @@ async function askAgain(
     return coversTitle(text, packet) ? { ...reply, retried: text } : reply;
   }
   if (second.error.dispatch === ExplanationDispatches.NOT_SENT) {
-    void deps.releaseRetry(id, runId).catch(() => undefined);
+    void deps.releaseRetry(id, runId).catch((error: unknown) => {
+      deps.reportError(id, ExplanationSteps.RELEASE, error);
+    });
     return first;
   }
   return keepReply(first.text, addUsage(first.usage, second.error.usage));

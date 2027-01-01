@@ -85,7 +85,7 @@ import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
 import { createSweepPullRequestsTask } from "./task/sweep-pull-requests";
 import { createSweepSessionsTask } from "./task/sweep-sessions";
 import { createSweepWebhookDeliveriesTask } from "./task/sweep-webhook-deliveries";
-import { loadEnvFiles } from "./env-file";
+import { loadEnvFiles, warnUnreadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
 import {
@@ -107,16 +107,13 @@ const QUIET_TASKS: ReadonlySet<string> = new Set([REQUEUE_STRANDED_HEADS_TASK]);
 /** Where failed-generation raw outputs are dumped for debugging (ephemeral). */
 const FAILURE_DUMP_DIR = "out";
 
-function readEnv(): NodeJS.ProcessEnv {
-  loadEnvFiles(process.cwd());
-  return applyDefaultConfigPath(process.env, process.cwd());
-}
+const unreadEnvFiles = loadEnvFiles(process.cwd());
+const env = applyDefaultConfigPath(process.env, process.cwd());
 
 // The one process logger: everything here, composition, task, graphile
 // lifecycle, logs through it. Its own construction can fail on config (bad
 // LOG_LEVEL); that too must stay down, and with the boundary broken, bare
 // console is the only channel left.
-const env = readEnv();
 const logger = (() => {
   try {
     return createLogger({ env });
@@ -126,6 +123,7 @@ const logger = (() => {
     process.exit(0);
   }
 })();
+warnUnreadEnvFiles(unreadEnvFiles, logger);
 
 /**
  * Config errors exit 0: a restart can never fix one, so under compose's
