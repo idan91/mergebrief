@@ -20,3 +20,20 @@ export interface ToastLine {
   readonly message: string;
   readonly actionLabel: string | undefined;
 }
+
+export const ToastLinePhases = {
+  HIDDEN: "hidden",
+  SHOWN: "shown",
+  /** The toast's exit is playing. */
+  LEAVING: "leaving",
+} as const;
+
+type ToastLinePhase = ValueOf<typeof ToastLinePhases>;
+
+/** The last line with words, kept while the toast is on screen or leaving it. */
+export type ToastLineHold =
+  | { readonly phase: typeof ToastLinePhases.HIDDEN }
+  | {
+      readonly phase: Exclude<ToastLinePhase, typeof ToastLinePhases.HIDDEN>;
+      readonly line: ToastLine | undefined;
+    };

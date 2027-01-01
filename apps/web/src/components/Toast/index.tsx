@@ -47,6 +47,7 @@ export function Toast({
   const actionHint = message === "" ? undefined : action?.hint;
   const showsAction = action !== undefined && shown;
   const toastState = shown ? "visible" : "hidden";
+  const emptyLineAttr = message === "" ? "" : undefined;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const heldLine = useHeldToastLine(
     rootRef,
@@ -90,7 +91,7 @@ export function Toast({
         aria-atomic="true"
         aria-live="polite"
         className={styles["line"]}
-        data-empty={message === "" ? "" : undefined}
+        data-empty={emptyLineAttr}
         role="status"
       >
         {message}

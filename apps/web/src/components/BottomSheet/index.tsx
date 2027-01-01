@@ -127,6 +127,7 @@ export function BottomSheet({
     setHeight(full ? BottomSheetHeights.HALF : BottomSheetHeights.FULL);
   };
   const state = leaving ? "closing" : "open";
+  const draggingAttr = drag.dragging ? "" : undefined;
   const handleLabel = full
     ? t("shell.sheet.shrinkToHalf")
     : t("shell.sheet.expandToFull");
@@ -148,7 +149,7 @@ export function BottomSheet({
         aria-label={label}
         aria-modal="true"
         className={styles["sheet"]}
-        data-dragging={drag.dragging ? "" : undefined}
+        data-dragging={draggingAttr}
         data-height={height}
         data-state={state}
         data-testid={testId}

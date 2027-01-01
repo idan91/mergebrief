@@ -1,7 +1,14 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 
 import { readTransitionMs } from "@web/utils/motion";
-import type { ToastLine } from "./types";
+import { NO_TOAST_LINE_HELD } from "./consts";
+import { ToastLinePhases, type ToastLine, type ToastLineHold } from "./types";
+import {
+  endToastLineLeave,
+  leaveToastLine,
+  pickHeldToastLine,
+  showToastLine,
+} from "./utils";
 
 /**
  * The last line, for the toast to paint where its live region has none:
@@ -15,29 +22,22 @@ export function useHeldToastLine(
   message: string,
   actionLabel: string | undefined,
 ): ToastLine | undefined {
-  const [lastLine, setLastLine] = useState<ToastLine | undefined>(undefined);
-  const [wasShown, setWasShown] = useState(shown);
-  const [leaving, setLeaving] = useState(false);
+  const [hold, setHold] = useState<ToastLineHold>(NO_TOAST_LINE_HELD);
 
-  const lineChanged =
-    lastLine?.message !== message || lastLine.actionLabel !== actionLabel;
-  if (message !== "" && lineChanged) {
-    setLastLine({ message, actionLabel });
-  }
-  if (shown !== wasShown) {
-    setWasShown(shown);
-    setLeaving(!shown);
+  const regionEmpty = message === "";
+  const line = regionEmpty ? undefined : { message, actionLabel };
+  const followed = shown ? showToastLine(hold, line) : leaveToastLine(hold);
+  if (followed !== hold) {
+    setHold(followed);
   }
 
+  const leaving = hold.phase === ToastLinePhases.LEAVING;
   useLayoutEffect(() => {
     if (!leaving) {
       return;
     }
 
-    const endLeave = () => {
-      setLeaving(false);
-      setLastLine(undefined);
-    };
+    const endLeave = () => setHold(endToastLineLeave);
     const toast = toastRef.current;
     const exitMs = toast === null ? 0 : readTransitionMs(toast);
     if (exitMs === 0) {
@@ -49,7 +49,5 @@ export function useHeldToastLine(
     return () => window.clearTimeout(exitEnd);
   }, [leaving, toastRef]);
 
-  const regionEmpty = message === "";
-  const onScreen = shown || leaving;
-  return regionEmpty && onScreen ? lastLine : undefined;
+  return pickHeldToastLine(hold, regionEmpty);
 }
