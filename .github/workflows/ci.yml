@@ -407,6 +407,13 @@ jobs:
             exit 1
           fi
 
+      # Reads the build the step above left in apps/web/dist, so it costs
+      # seconds and no second build. A selection without web changed nothing
+      # a page downloads.
+      - name: Hold each page's first load to its budget
+        if: contains(fromJSON(needs.select.outputs.packages), 'web')
+        run: pnpm -C apps/web check:route-budgets
+
       # Failure only: a green run's logs are already in the job output, and
       # a 7-day window is long enough to triage a red PR without paying
       # storage for every merge.
