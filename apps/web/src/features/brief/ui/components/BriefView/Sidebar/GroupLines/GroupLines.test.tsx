@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { GroupViewKinds } from "../../../../../model/utils/remainder";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
@@ -13,6 +14,10 @@ if (!first || first.kind !== GroupViewKinds.ATTRIBUTED) {
   throw new Error("fixture has no attributed group");
 }
 const firstName = first.group.title || first.group.summary;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("GroupLines", () => {
   it("renders one line per change group, named by the group", () => {
@@ -69,7 +74,8 @@ describe("GroupLines", () => {
         jumpToGroup={() => {}}
       />,
     );
-    fireEvent.pointerEnter(
+    startColdCalloutTimers();
+    restMouseOn(
       screen.getByRole("button", { name: `${firstName}, 2 threads` }),
     );
     const tooltip = screen.getByRole("tooltip");
@@ -87,12 +93,38 @@ describe("GroupLines", () => {
       />,
     );
     const line = screen.getByRole("button", { name: firstName });
+    startColdCalloutTimers();
 
-    fireEvent.pointerEnter(line);
+    fireEvent.pointerEnter(line, { pointerType: "mouse" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    restMouseOn(line);
     expect(screen.getByRole("tooltip").textContent).toContain(firstName);
 
     fireEvent.focus(line);
     fireEvent.blur(line);
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("names the next line at once while a callout is still up", () => {
+    const next = { ...first, id: "next-group", index: first.index + 1 };
+    render(
+      <GroupLines
+        activeGroupId={null}
+        groups={[first, next]}
+        jumpToGroup={() => {}}
+      />,
+    );
+    const [line, nextLine] = screen.getAllByRole("button");
+    if (line === undefined || nextLine === undefined) {
+      throw new Error("expected two lines");
+    }
+    startColdCalloutTimers();
+    restMouseOn(line);
+    expect(screen.getByRole("tooltip").textContent).toContain("Group 1 · ");
+
+    fireEvent.pointerLeave(line, { pointerType: "mouse" });
+    fireEvent.pointerEnter(nextLine, { pointerType: "mouse" });
+
+    expect(screen.getByRole("tooltip").textContent).toContain("Group 2 · ");
   });
 });

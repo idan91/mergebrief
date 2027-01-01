@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { isInsideCallout } from "@web/components/Callout/utils";
 import styles from "./RiskChipDisclosure.module.scss";
 
@@ -22,6 +23,7 @@ export function RiskChipDisclosure({
   detail,
 }: RiskChipDisclosureProps) {
   const [anchor, setAnchor] = useState<Element | null>(null);
+  const rest = useCalloutRest();
   const detailId = useId();
   // Close on scroll: the portal'd panel repositions a frame late (stutter).
   useEffect(() => {
@@ -47,9 +49,11 @@ export function RiskChipDisclosure({
         // there would be immediately toggled shut by the click. Hover
         // preview is a MOUSE affordance; touch/pen go through click.
         if (event.pointerType === "mouse") {
-          setAnchor(event.currentTarget);
+          const root = event.currentTarget;
+          rest.arm(event, () => setAnchor(root));
         }
       }}
+      onPointerLeave={rest.disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- reset wrapper making the inner chip interactive: component chrome would double it */}
       <button
@@ -58,9 +62,10 @@ export function RiskChipDisclosure({
         aria-expanded={anchor !== null}
         className={styles["chipButton"]}
         type="button"
-        onClick={(event) =>
-          setAnchor(anchor === null ? event.currentTarget : null)
-        }
+        onClick={(event) => {
+          rest.disarm();
+          setAnchor(anchor === null ? event.currentTarget : null);
+        }}
       >
         {children}
       </button>

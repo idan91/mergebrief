@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, type PointerEvent } from "react";
 
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import type { PrStack } from "../../../../model/types";
 import { StackChipOpeners, type StackChipOpener } from "./types";
 import { isLinearPrStack } from "./utils";
@@ -17,6 +18,7 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
   const openerRef = useRef<StackChipOpener | null>(null);
   const landedRef = useRef(false);
   const panelRef = useRef<HTMLSpanElement | null>(null);
+  const rest = useCalloutRest();
 
   const linear = isLinearPrStack(stack);
   const visibleLabel = linear
@@ -62,6 +64,7 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
   };
 
   const handleTriggerClick = () => {
+    rest.disarm();
     if (open && openerRef.current === StackChipOpeners.CLICK) {
       close();
       return;
@@ -69,9 +72,9 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
     openCanonical();
   };
 
-  const handlePointerEnter = (pointerType: string) => {
-    if (pointerType === "mouse" && !open) {
-      openPreview();
+  const handlePointerEnter = (event: PointerEvent) => {
+    if (event.pointerType === "mouse" && !open) {
+      rest.arm(event, openPreview);
     }
   };
 
@@ -93,6 +96,7 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
     controlsId,
     detailId,
     handlePointerEnter,
+    handlePointerLeave: rest.disarm,
     handleTriggerClick,
     landOnPanel,
     open,

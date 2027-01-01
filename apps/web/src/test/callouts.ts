@@ -1,3 +1,4 @@
+import { act, fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 
 import {
@@ -13,4 +14,12 @@ let coldClock = Date.now();
 export function startColdCalloutTimers(): void {
   coldClock += COLD_CLOCK_STEP_MS;
   vi.useFakeTimers({ now: coldClock });
+}
+
+/** A mouse resting on `element` past the callout's hover delay; call under `startColdCalloutTimers`. */
+export function restMouseOn(element: Element): void {
+  fireEvent.pointerEnter(element, { pointerType: "mouse" });
+  act(() => {
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+  });
 }

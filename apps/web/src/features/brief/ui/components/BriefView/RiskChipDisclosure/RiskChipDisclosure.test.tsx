@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
+
 import { RiskChipDisclosure } from ".";
 
 function renderDisclosure(): HTMLElement {
@@ -33,8 +35,14 @@ describe("RiskChipDisclosure", () => {
     const onPageKey = vi.fn();
     window.addEventListener("keydown", onPageKey);
     onTestFinished(() => window.removeEventListener("keydown", onPageKey));
+    startColdCalloutTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const chip = renderDisclosure();
     fireEvent.pointerEnter(chip, { pointerType: "mouse" });
+    expect(chip.getAttribute("aria-expanded")).toBe("false");
+    restMouseOn(chip);
     expect(chip.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.keyDown(document.body, { key: "Escape" });

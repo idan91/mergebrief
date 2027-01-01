@@ -9,6 +9,7 @@ import {
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 import type { ForkPrStack, LinearPrStack } from "../../../../model/types";
 import { StackChip } from ".";
 
@@ -369,7 +370,13 @@ describe("StackChip", () => {
     if (hoverArea === null) {
       throw new Error("missing hover area");
     }
+    startColdCalloutTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     fireEvent.pointerEnter(hoverArea, { pointerType: "mouse" });
+    expect(chip.getAttribute("aria-expanded")).toBe("false");
+    restMouseOn(hoverArea);
     expect(chip.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(chip);
     expect(chip.getAttribute("aria-expanded")).toBe("true");

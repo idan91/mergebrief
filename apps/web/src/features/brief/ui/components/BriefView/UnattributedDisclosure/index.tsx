@@ -15,6 +15,7 @@ import {
   CALLOUT_ROOT_SELECTOR,
   FOCUS_GUARD_ATTRIBUTE,
 } from "@web/components/Callout/consts";
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { isInsideCallout } from "@web/components/Callout/utils";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
@@ -53,6 +54,7 @@ export function UnattributedDisclosure({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLSpanElement | null>(null);
   const ignoreFocusOpenRef = useRef(false);
+  const rest = useCalloutRest();
   const detailId = useId();
 
   // Close on scroll: the portal'd panel repositions a frame late (stutter).
@@ -118,9 +120,10 @@ export function UnattributedDisclosure({
         // Touch browsers synthesize mouseenter before click: hover preview
         // is a MOUSE affordance; touch/pen go through click.
         if (event.pointerType === "mouse") {
-          setAnchor(triggerRef.current);
+          rest.arm(event, () => setAnchor(triggerRef.current));
         }
       }}
+      onPointerLeave={rest.disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the stat cell carries the visuals */}
       <button
@@ -135,9 +138,10 @@ export function UnattributedDisclosure({
         data-state={anchor !== null ? "open" : "closed"}
         data-testid="unattributed-disclosure"
         type="button"
-        onClick={(event) =>
-          setAnchor(anchor === null ? event.currentTarget : null)
-        }
+        onClick={(event) => {
+          rest.disarm();
+          setAnchor(anchor === null ? event.currentTarget : null);
+        }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open would fight the click toggle.
         onFocus={(event) => {

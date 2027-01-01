@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { appI18n } from "../../../../../../i18n/I18nProvider";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import type { UnattributedRemainderGroupView } from "../../../../model/utils/view-model";
@@ -135,7 +137,13 @@ describe("UnattributedDisclosure", () => {
     if (wrap === null) {
       throw new Error("expected wrap");
     }
+    startColdCalloutTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     fireEvent.pointerEnter(wrap, { pointerType: "mouse" });
+    expect(trigger.dataset["state"]).toBe("closed");
+    restMouseOn(wrap);
     expect(trigger.dataset["state"]).toBe("open");
     const onPageKey = vi.fn();
     window.addEventListener("keydown", onPageKey);

@@ -1,5 +1,11 @@
 import type { PointerEvent } from "react";
 
+export interface CalloutRest {
+  /** Starts the rest; `onRest` runs once it is earned, at once while callouts are warm. */
+  readonly arm: (event: PointerEvent, onRest: () => void) => void;
+  readonly disarm: () => void;
+}
+
 export interface CalloutHover {
   readonly open: boolean;
   readonly arm: (event: PointerEvent) => void;

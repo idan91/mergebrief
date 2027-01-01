@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { isInsideCallout } from "@web/components/Callout/utils";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import styles from "./CoreLinesDisclosure.module.scss";
@@ -42,6 +43,7 @@ export function CoreLinesDisclosure({
   // span is display:contents (no box), so its rect would place the callout
   // at the viewport origin.
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const rest = useCalloutRest();
   const detailId = useId();
   // Close on scroll: the portal'd panel repositions a frame late (stutter).
   useEffect(() => {
@@ -67,9 +69,10 @@ export function CoreLinesDisclosure({
         // there would be immediately toggled shut by the click. Hover
         // preview is a MOUSE affordance; touch/pen go through click.
         if (event.pointerType === "mouse") {
-          setAnchor(triggerRef.current);
+          rest.arm(event, () => setAnchor(triggerRef.current));
         }
       }}
+      onPointerLeave={rest.disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the child carries the visuals */}
       <button
@@ -85,9 +88,10 @@ export function CoreLinesDisclosure({
         data-state={anchor !== null ? "open" : "closed"}
         data-testid="core-lines-disclosure"
         type="button"
-        onClick={(event) =>
-          setAnchor(anchor === null ? event.currentTarget : null)
-        }
+        onClick={(event) => {
+          rest.disarm();
+          setAnchor(anchor === null ? event.currentTarget : null);
+        }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open there would fight the click
         // toggle (open on focus, immediately closed by the click).

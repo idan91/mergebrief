@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import { Callout } from "@web/components/Callout";
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { GroupViewKinds } from "../../../../../model/utils/remainder";
@@ -32,6 +33,7 @@ export function GroupLines({
 }: GroupLinesProps) {
   const { t } = useTranslation();
   const [callout, setCallout] = useState<CalloutState | null>(null);
+  const rest = useCalloutRest();
 
   const calloutGroup = callout
     ? groups.find((group) => group.id === callout.groupId)
@@ -69,9 +71,11 @@ export function GroupLines({
             onFocus={(event) =>
               setCallout({ groupId: group.id, anchor: event.currentTarget })
             }
-            onPointerEnter={(event) =>
-              setCallout({ groupId: group.id, anchor: event.currentTarget })
-            }
+            onPointerEnter={(event) => {
+              const anchor = event.currentTarget;
+              rest.arm(event, () => setCallout({ groupId: group.id, anchor }));
+            }}
+            onPointerLeave={rest.disarm}
           >
             {threadCount > 0 ? (
               <Icon
