@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ROOT_ROUTE_ID } from "../built-routes/consts";
 import type { BuiltRouteFiles } from "../built-routes/types";
-import { findRoutesOverBudget, weighRoutes } from ".";
+import { findRoutesOverBudget, listLinkedStyles, weighRoutes } from ".";
 import { BudgetedFileKinds } from "./types";
 
 const SENT_BYTES: Readonly<Record<string, number>> = {
@@ -11,6 +11,7 @@ const SENT_BYTES: Readonly<Record<string, number>> = {
   "/assets/inbox.js": 30,
   "/assets/root.css": 10,
   "/assets/inbox.css": 5,
+  "/assets/app.css": 20,
 };
 
 const ROUTES: Readonly<Record<string, BuiltRouteFiles>> = {
@@ -35,19 +36,51 @@ function readSentBytes(file: string): number {
 
 describe("weighRoutes", () => {
   it("adds the root's files to a route's own and counts a shared file once", () => {
-    const weights = weighRoutes(ROUTES, readSentBytes);
+    const weights = weighRoutes(ROUTES, readSentBytes, []);
 
     expect(weights.get("/")).toEqual({ scriptBytes: 170, styleBytes: 15 });
   });
 
   it("weighs a route with no files of its own as the root alone", () => {
-    const weights = weighRoutes(ROUTES, readSentBytes);
+    const weights = weighRoutes(ROUTES, readSentBytes, []);
 
     expect(weights.get(ROOT_ROUTE_ID)).toEqual({
       scriptBytes: 140,
       styleBytes: 10,
     });
     expect(weights.get("/plain")).toEqual({ scriptBytes: 140, styleBytes: 10 });
+  });
+
+  it("adds a stylesheet the root links by address to every route's styles", () => {
+    const weights = weighRoutes(ROUTES, readSentBytes, ["/assets/app.css"]);
+
+    expect(weights.get(ROOT_ROUTE_ID)?.styleBytes).toBe(30);
+    expect(weights.get("/")?.styleBytes).toBe(35);
+    expect(weights.get("/plain")?.styleBytes).toBe(30);
+  });
+
+  it("counts a linked stylesheet once when the manifest lists it too", () => {
+    const weights = weighRoutes(ROUTES, readSentBytes, ["/assets/root.css"]);
+
+    expect(weights.get("/")?.styleBytes).toBe(15);
+  });
+});
+
+describe("listLinkedStyles", () => {
+  it("names a stylesheet the scripts link by address, once", () => {
+    const rootScript =
+      'const styles=`/assets/app.css`,lazy=["assets/lazy.css"]';
+    const sharedScript = 'const again="/assets/app.css"';
+
+    expect(listLinkedStyles([rootScript, sharedScript])).toEqual([
+      "/assets/app.css",
+    ]);
+  });
+
+  it("names none for scripts that link no stylesheet by address", () => {
+    const script = 'import"./shared.js";const lazy=["assets/lazy.css"]';
+
+    expect(listLinkedStyles([script])).toEqual([]);
   });
 });
 
