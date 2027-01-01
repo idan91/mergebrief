@@ -43,8 +43,8 @@ export function useViewportCode({
     const composerChunkId = getComposerHost(flowStore.getState().composer);
     const view = viewStore.getState();
     const readThroughChunkId = view.focusMode
-      ? readingPosition.getState().activeChunkId
-      : null;
+      ? (readingPosition.getState().activeChunkId ?? undefined)
+      : undefined;
     const heldChunkIds = [composerChunkId, readThroughChunkId];
     view.actions.followViewport({
       onPhone,
