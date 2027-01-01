@@ -284,6 +284,20 @@ describe("buildReceipt", () => {
     ]);
   });
 
+  it.each([
+    [["g1"], "  1 group reclassified by reviewer"],
+    [["g1", "g2"], "  2 groups reclassified by reviewer"],
+  ])("writes the reclassified count of %j in words", (groupIds, line) => {
+    const receipt = buildReceipt(
+      t,
+      snapshot({ reclassifiedGroupIds: groupIds }),
+      briefFixture,
+      model,
+    );
+
+    expect(listReceiptLines(receipt)).toContain(line);
+  });
+
   it("leaves a comment of an unknown status off the receipt", () => {
     const anchor = { kind: CommentAnchorKinds.FILE, file: "src/leak.ts" };
     const receipt = buildReceipt(

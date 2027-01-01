@@ -10,6 +10,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -253,6 +254,7 @@ function type(text: string) {
   });
 }
 
+const REPLY_BOX = /Reply \(posts to GitHub/;
 const RESOLVE_BUTTON = { name: /^Resolv/ };
 const UNRESOLVE_BUTTON = { name: /^Unresolv/ };
 const COMBO_BUTTON = { name: /^Reply & resolve/ };
@@ -656,6 +658,30 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     },
   );
 
+  it("joins a resolve already running instead of failing", async () => {
+    let release: ((result: ResolveThreadResult) => void) | undefined;
+    const h = renderDetail({
+      canResolve: true,
+      resolve: () =>
+        new Promise<ResolveThreadResult>((resolve) => {
+          release = resolve;
+        }),
+    });
+    type("fixed");
+    fireEvent.click(screen.getByRole("button", RESOLVE_BUTTON));
+    fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
+    await waitFor(() => expect(h.calls).toEqual(["resolve", "reply"]));
+    release?.({ kind: "done", resolved: true, alreadyInTargetState: false });
+
+    await waitFor(() =>
+      expect(h.announce).toHaveBeenCalledWith(
+        "Reply posted and the thread resolved.",
+      ),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(h.setResolved).toHaveBeenCalledTimes(1);
+  });
+
   it("the submit shortcut takes the plain reply path, never the compound one", async () => {
     // Cmd/Ctrl+Enter is the PRIMARY action only: a compound outward write is
     // never implicit, even with the combo affordance on screen.
@@ -873,6 +899,81 @@ describe("ThreadDetail, reply composer", () => {
     renderDetail();
     type("half a thought");
     expect(getReplyDraft(THREAD_ID)).toBe("half a thought");
+  });
+
+  it("clears the thread's other reply box once one posts", async () => {
+    const inline = within(renderDetail().view.container);
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    const inlineBox = inline.getByLabelText<HTMLTextAreaElement>(REPLY_BOX);
+    fireEvent.change(inlineBox, { target: { value: "fixed" } });
+    const section = within(renderDetail().view.container);
+    const sectionBox = section.getByLabelText<HTMLTextAreaElement>(REPLY_BOX);
+    expect(sectionBox.value).toBe("fixed");
+
+    fireEvent.change(inlineBox, { target: { value: "fixed now" } });
+    expect(sectionBox.value).toBe("fixed now");
+
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    await waitFor(() => expect(inlineBox.value).toBe(""));
+    expect(sectionBox.value).toBe("");
+  });
+
+  it("posts once when both of a thread's boxes are pressed", async () => {
+    let release: ((result: ReplyResult) => void) | undefined;
+    const reply = () =>
+      new Promise<ReplyResult>((resolve) => {
+        release = resolve;
+      });
+    const first = renderDetail({ reply });
+    const inline = within(first.view.container);
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.change(inline.getByLabelText(REPLY_BOX), {
+      target: { value: "fixed" },
+    });
+    const second = renderDetail();
+    const section = within(second.view.container);
+    const sectionReply = section.getByRole("button", { name: "Reply" });
+
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.click(sectionReply);
+    await waitFor(() => expect(release).toBeDefined());
+    release?.({ kind: "posted", commentId: 5 });
+    await waitFor(() => expect(first.composer.onPosted).toHaveBeenCalled());
+    expect(second.post).not.toHaveBeenCalled();
+
+    fireEvent.change(section.getByLabelText(REPLY_BOX), {
+      target: { value: "one more thing" },
+    });
+    fireEvent.click(sectionReply);
+    await waitFor(() => expect(second.post).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps words typed in the other box while a reply posts", async () => {
+    let release: ((result: ReplyResult) => void) | undefined;
+    const reply = () =>
+      new Promise<ReplyResult>((resolve) => {
+        release = resolve;
+      });
+    const posting = renderDetail({ reply });
+    const inline = within(posting.view.container);
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.change(inline.getByLabelText(REPLY_BOX), {
+      target: { value: "fixed" },
+    });
+    const section = within(renderDetail().view.container);
+    const sectionBox = section.getByLabelText<HTMLTextAreaElement>(REPLY_BOX);
+
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.change(sectionBox, { target: { value: "one more thing" } });
+    await waitFor(() => expect(release).toBeDefined());
+    release?.({ kind: "posted", commentId: 5 });
+
+    await waitFor(() =>
+      expect(posting.announce).toHaveBeenCalledWith(
+        "Reply posted to GitHub under your account.",
+      ),
+    );
+    expect(sectionBox.value).toBe("one more thing");
   });
 
   it("keeps the draft and announces indeterminate copy on failure", async () => {

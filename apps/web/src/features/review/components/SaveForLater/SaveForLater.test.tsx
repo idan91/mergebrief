@@ -203,6 +203,35 @@ describe("SaveForLater", () => {
     ]);
   });
 
+  it("takes no words and no Done while a removal is out", async () => {
+    const server = stubSavedItemsServer([makeWireItem({ wording: "Ask why" })]);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+      if (init.method === "DELETE") {
+        await held;
+      }
+      return answer(url, init);
+    });
+    await mountSavedBrief();
+    await pressSave(SAVED_GROUP);
+    fireEvent.click(getPanel().getByRole("button", { name: "Remove" }));
+
+    expect(getNote().readOnly).toBe(true);
+    fireEvent.submit(getNote());
+    release();
+
+    await waitFor(() => expect(queryPanel()).toBeNull());
+    await waitFor(() => expect(server.items).toEqual([]));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(listWrites(server).map(({ method }) => method)).toEqual(["DELETE"]);
+  });
+
   it("shows what another tab wrote before a second try removes it", async () => {
     const server = stubSavedItemsServer([makeWireItem()]);
     await mountSavedBrief();

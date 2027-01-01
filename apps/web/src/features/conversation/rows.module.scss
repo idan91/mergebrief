@@ -25,6 +25,15 @@
     gap: var(--space-2);
   }
 
+  .row[data-conversation-flash] > .thread {
+    animation: conversation-thread-flash var(--motion-flash) ease-out 1;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      box-shadow: var(--shadow-ring-accent);
+    }
+  }
+
   /* Shared atoms restated for RowButton's slim faint run (the component owns
      the chrome; these are this module's own children). */
   [data-density="slim"] {
@@ -298,5 +307,15 @@
     min-inline-size: 0;
     align-items: center;
     flex-wrap: wrap;
+  }
+}
+
+@keyframes conversation-thread-flash {
+  0% {
+    box-shadow: var(--shadow-ring-accent);
+  }
+
+  100% {
+    box-shadow: var(--shadow-ring-clear);
   }
 }

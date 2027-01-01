@@ -59,6 +59,11 @@ const FAILURE_KEYS: Record<
  */
 export type ResolveAttempt = "resolved" | "failed" | "indeterminate";
 
+interface RunningThreadFlip {
+  readonly target: boolean;
+  readonly attempt: Promise<ResolveAttempt>;
+}
+
 export interface UseThreadResolutionInput {
   threadId: number;
   /** The thread's CURRENT server state; sets the standalone action's direction. */
@@ -96,17 +101,13 @@ export function useThreadResolution(
   const [error, setError] = useState<string | null>(null);
   // Synchronous double-click guard: state updates are async and aria-disabled
   // does not block the click event.
-  const inFlight = useRef(false);
+  const running = useRef<RunningThreadFlip | undefined>(undefined);
 
-  const run = useCallback(
+  const flip = useCallback(
     async (target: boolean, surfaceCopy: boolean): Promise<ResolveAttempt> => {
-      // A flip already in flight: nothing was attempted here, and the one that
-      // IS running owns the outcome. Reported as a plain failure, never as
-      // indeterminate (this call reached no write at all).
-      if (resolution === undefined || inFlight.current) {
+      if (resolution === undefined) {
         return "failed";
       }
-      inFlight.current = true;
       setPending(true);
       // Cleared on both paths: a stale standalone error next to a fresh
       // combo run would misreport the current state of the thread.
@@ -158,11 +159,29 @@ export function useThreadResolution(
         // did not apply the flip.
         return "failed";
       } finally {
-        inFlight.current = false;
         setPending(false);
       }
     },
     [announce, resolution, threadId, t],
+  );
+
+  const run = useCallback(
+    async (target: boolean, surfaceCopy: boolean): Promise<ResolveAttempt> => {
+      const current = running.current;
+      if (current !== undefined) {
+        // The same flip already in flight owns the outcome; the opposite one
+        // means nothing was attempted here, which is a plain failure.
+        return current.target === target ? current.attempt : "failed";
+      }
+      const attempt = flip(target, surfaceCopy);
+      running.current = { target, attempt };
+      try {
+        return await attempt;
+      } finally {
+        running.current = undefined;
+      }
+    },
+    [flip],
   );
 
   // Direction captured HERE, at initiation: a conversation refetch settling

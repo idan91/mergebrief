@@ -42,6 +42,17 @@ describe("BottomSheet", () => {
     expect(close).toHaveBeenCalledTimes(2);
   });
 
+  it("stays open when Escape cancels a composition", () => {
+    const close = renderSheet();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), {
+      key: "Escape",
+      isComposing: true,
+    });
+
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it("opens at half height and the handle toggles it", () => {
     renderSheet();
     const dialog = screen.getByRole("dialog");

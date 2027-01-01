@@ -23,7 +23,13 @@ import {
   type ReplyResultKind,
 } from "../../../../types";
 import type { ResolveAttempt } from "../useThreadResolution";
-import { readReplyDraft, writeReplyDraft } from "./utils";
+import {
+  claimReplySend,
+  readReplyDraft,
+  releaseReplySend,
+  subscribeReplyDraft,
+  writeReplyDraft,
+} from "./utils";
 import rowStyles from "../../../../rows.module.scss";
 import styles from "./ReplyComposer.module.scss";
 
@@ -117,8 +123,7 @@ export function ReplyComposer({
   >(null);
   const pending = pendingAction !== null;
   const [error, setError] = useState<string | null>(null);
-  // Synchronous double-click guard: state updates are async, a ref is not,
-  // aria-disabled does not block the click event.
+  // Synchronous, for the quote effect: state updates are async, a ref is not.
   const inFlight = useRef(false);
   // The box and its durable copy move together: sessionStorage is the only
   // place unsent reply text lives, so an edit writes straight through.
@@ -126,13 +131,20 @@ export function ReplyComposer({
   const localRef = useRef(local);
   const [writing, setWriting] = useState(local !== "");
   const focusOnOpen = useRef(false);
+  const showDraft = useCallback((body: string) => {
+    setLocal(body);
+    localRef.current = body;
+  }, []);
   const edit = useCallback(
     (body: string) => {
-      setLocal(body);
-      localRef.current = body;
+      showDraft(body);
       writeReplyDraft(threadId, body);
     },
-    [threadId],
+    [showDraft, threadId],
+  );
+  useEffect(
+    () => subscribeReplyDraft(threadId, showDraft),
+    [showDraft, threadId],
   );
   // Instance-scoped id: the same thread can render TWO composers (inline at
   // its chunk AND in the section), a thread-derived id would duplicate and
@@ -199,7 +211,9 @@ export function ReplyComposer({
       announce(copy);
       return;
     }
-    if (blocked || inFlight.current) {
+    // The claim is synchronous and spans the thread's boxes: aria-disabled does
+    // not block a double click, and the other box never goes busy.
+    if (blocked || !claimReplySend(threadId)) {
       return;
     }
     // The combo is only reachable while the leg exists; guard anyway so a
@@ -210,6 +224,10 @@ export function ReplyComposer({
     setError(null);
     // Captured at click time so edits mid-flight never count as sent.
     const body = local;
+    let latestDraft = body;
+    const stopFollowingDraft = subscribeReplyDraft(threadId, (written) => {
+      latestDraft = written;
+    });
     const fail = (copy: string) => {
       setError(copy);
       announce(copy);
@@ -234,8 +252,11 @@ export function ReplyComposer({
           return;
         }
         // The external write is the commit point: clear the draft (the
-        // reply is GitHub's record now) and let the caller refetch.
-        edit("");
+        // reply is GitHub's record now) and let the caller refetch. Words
+        // typed in the thread's other box since the click were not sent.
+        if (latestDraft === body) {
+          edit("");
+        }
         if (resolveLeg === undefined) {
           announce(t(REPLY_KEYS.POSTED));
           onPosted();
@@ -261,7 +282,9 @@ export function ReplyComposer({
         // in flight is deduped by react-query.
         onPosted();
       } finally {
+        stopFollowingDraft();
         inFlight.current = false;
+        releaseReplySend(threadId);
         // Focus handoff, decided BEFORE the state update that unmounts the
         // button: an unmount under the caret drops focus to <body>. Recorded
         // here, performed in the effect above: focusing now would land on a

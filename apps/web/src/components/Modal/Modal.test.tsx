@@ -61,6 +61,20 @@ describe("Modal", () => {
     );
   });
 
+  it("stays open when Escape cancels a composition", () => {
+    render(<Harness namesField />);
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    const field = screen.getByRole("textbox", { name: "Reason" });
+
+    const modal = screen.getByRole("dialog").parentElement;
+
+    fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+    expect(modal?.getAttribute("data-state")).toBe("open");
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(modal?.getAttribute("data-state")).toBe("closed");
+  });
+
   it("lands focus on the box when no control is named", () => {
     render(<Harness />);
 

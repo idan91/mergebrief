@@ -116,7 +116,7 @@ function ModalRoot({
       return;
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         close();
       }
     };

@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildSignInHref, requestSignIn } from "./sign-in";
+import type * as SignInModule from "./sign-in";
 
 const assign = vi.fn();
 
-beforeEach(() => {
+let buildSignInHref: typeof SignInModule.buildSignInHref;
+let requestSignIn: typeof SignInModule.requestSignIn;
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ buildSignInHref, requestSignIn } = await import("./sign-in"));
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.stubGlobal("location", { assign, href: "/", hash: "", search: "" });
 });
@@ -13,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   window.localStorage.clear();
   assign.mockReset();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -49,6 +55,18 @@ describe("requestSignIn", () => {
     requestSignIn();
 
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("sends the browser once for a burst when storage is full", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+
+    requestSignIn();
+    requestSignIn();
+    requestSignIn();
+
+    expect(assign).toHaveBeenCalledTimes(1);
   });
 
   it("ignores a mark dated after now", () => {

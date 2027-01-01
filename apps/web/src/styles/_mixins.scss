@@ -21,6 +21,27 @@
   }
 }
 
+// A flex summary loses the browser's disclosure marker, so a list-item pseudo
+// draws it again. The marker carries its own space: the caller's content
+// takes the flex gap back.
+@mixin flex-summary-marker {
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::before {
+    display: list-item;
+    flex: none;
+    content: "";
+    list-style: disclosure-closed inside;
+    @content;
+  }
+
+  &:is(details[open] > summary)::before {
+    list-style-type: disclosure-open;
+  }
+}
+
 // Element opacity dims the element's own outline, so a dimmed control that
 // stays focusable undims while it shows the ring: its own text dims through
 // the text fill, each child through its own opacity, and the caller's

@@ -4,7 +4,7 @@ export const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = "mergebrief.singleKeyShortcuts";
 
 const preferenceSchema = z.boolean();
 const listeners = new Set<() => void>();
-/** The choice for this page when storage is denied. */
+/** The choice for this page while storage cannot take it. */
 let chosenInMemory: boolean | undefined;
 
 /** The part of a key event that says whether one key was pressed alone. */
@@ -34,7 +34,7 @@ export function readSingleKeyShortcutsOn(): boolean {
   if (typeof window === "undefined") {
     return true;
   }
-  return readStoredChoice() ?? chosenInMemory ?? true;
+  return chosenInMemory ?? readStoredChoice() ?? true;
 }
 
 /** The server cannot read the choice; it renders the default and hydration corrects it. */
@@ -47,14 +47,14 @@ export function writeSingleKeyShortcutsOn(enabled: boolean): void {
     return;
   }
 
-  chosenInMemory = enabled;
   try {
     window.localStorage.setItem(
       SINGLE_KEY_SHORTCUTS_STORAGE_KEY,
       JSON.stringify(enabled),
     );
+    chosenInMemory = undefined;
   } catch {
-    // Storage denied (private mode, quota): the in-memory choice carries this page.
+    chosenInMemory = enabled;
   }
   for (const listener of listeners) {
     listener();

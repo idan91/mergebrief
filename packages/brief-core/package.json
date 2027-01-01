@@ -25,6 +25,7 @@
     "./pr-span": "./src/diff/pr-span/index.ts",
     "./path-matching": "./src/path-matching.ts",
     "./hidden-chars": "./src/hidden-chars.ts",
+    "./code-units": "./src/context/utils.ts",
     "./media": "./src/media/index.ts",
     "./media-address": "./src/media-address/index.ts",
     "./sanitized-markdown": "./src/sanitized-markdown/index.ts",
