@@ -1039,7 +1039,7 @@ export async function categorizeDelta(
   }
   const rejectedEffect = (revision.effects?.length ?? 0) < proposals.length;
   const impactUnverified =
-    !usableLead || rejectedEffect || lead !== generated.summary;
+    !usableLead || rejectedEffect || !revision.lead.trim();
   if (impactUnverified) {
     delta.wholePrImpact = "";
   }

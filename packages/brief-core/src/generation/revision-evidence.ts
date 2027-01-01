@@ -523,7 +523,7 @@ function normalizeClaim(value: string): string {
   return value
     .toLowerCase()
     .replace(/[.,](?!\p{N})/gu, " ")
-    .replace(/[`*_!?:;\s]+/gu, " ")
+    .replace(/[\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`*_!?:;\s]+/gu, " ")
     .trim();
 }
 

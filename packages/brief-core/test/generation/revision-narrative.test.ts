@@ -909,6 +909,9 @@ describe("effort threading, delta + narrative", () => {
   });
   it.each([
     ["The limit is 50.", "The limit is 50."],
+    ["The limit is 5.5.", "The limit is 5.5."],
+    ["(The limit is 5.)", "This comparison covers one file."],
+    ["“The limit is 5.”", "This comparison covers one file."],
     [
       "[The limit](https://unseen.invalid/) is 5.",
       "This comparison covers one file.",
@@ -938,6 +941,23 @@ describe("effort threading, delta + narrative", () => {
       expect(delta.chunks[0]?.summary).toBe("The limit is 50.");
     },
   );
+
+  it("retains independent impact after removing a link from the lead", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        summary: "See [the change](https://unseen.invalid/).",
+        effects: makeRevisionEffects("c1"),
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toBe("See the change.");
+    expect(delta.wholePrImpact).toBe(deltaGen.wholePrImpact);
+    expect(delta.effects).toHaveLength(1);
+  });
 
   it("drops repetitions of rejected claims from both writers", async () => {
     const claim = "The missing caller retries.";
