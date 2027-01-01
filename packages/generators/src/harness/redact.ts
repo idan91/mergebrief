@@ -54,14 +54,22 @@ export function redactSecrets(text: string): string {
       )
       // Bare JWTs: segments are often too short for the length-based base64
       // rule, but the eyJ prefix (base64 of '{"') is unmistakable.
-      .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, "(redacted)")
-      .replace(/(\w+:\/\/)[^\s/@]+:[^\s/@]+@/g, "$1(redacted)@")
+      .replace(/\beyJ[\w-]{1,2048}\.[\w-]+\.[\w-]*/g, "(redacted)")
       .replace(
-        // [\w-]* prefix matches AWS_ACCESS_KEY_ID and kin: underscores are
-        // word chars, so \b alone would miss prefixed names. Quoted values
-        // match BEFORE \S+ so password="hunter 2" is consumed to its closing
-        // quote. ["']? after the name admits JSON keys: "password":"x".
-        /([\w-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key(?:[_-]?id)?|client[_-]?secret|auth))["']?(\s*[=:]\s*)(?!Bearer \(redacted\))("[^"\n]*"|'[^'\n]*'|\S+)/gi,
+        /(?<=\w:\/\/)[^\s/@:]*:[^\s/@]+@(?:[^\s/?#@"'`<>]+@)*/g,
+        "(redacted)@",
+      )
+      // A password holding a slash. `host:5173/@vite` has the same shape, so
+      // digits up to the slash read as a port.
+      .replace(
+        /(?<=\w:\/\/)[\w.%+~$-]*:(?!\/\/|\d{1,5}[/?#])(?:(?!:\/\/)[^\s?#@"'`<>])+@/g,
+        "(redacted)@",
+      )
+      .replace(
+        // No \b before the name: underscores are word chars, so it would miss
+        // AWS_ACCESS_KEY_ID and kin. Quoted values match BEFORE \S+ so
+        // password="hunter 2" is consumed to its closing quote. ["']? after the name admits JSON keys: "password":"x".
+        /((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key(?:[_-]?id)?|client[_-]?secret|auth))["']?(\s*[=:]\s*)(?!Bearer \(redacted\))("[^"\n]*"|'[^'\n]*'|\S+)/gi,
         "$1$2(redacted)",
       )
       .replace(
@@ -71,5 +79,10 @@ export function redactSecrets(text: string): string {
       .replace(/\b(sk|rk|pk)-[\w-]{8,}/g, "$1-(redacted)")
       .replace(/\b[0-9a-f]{24,}\b/gi, "(redacted)")
       .replace(/\b[A-Za-z0-9+/=_-]{40,}\b/g, "(redacted)")
+      // A capital or a digit tells a key from a name such as pk_test_customers.
+      .replace(
+        /\b((?:sk|rk|pk)_(?:live|test)_)(?=[a-z]*[A-Z\d])[A-Za-z\d]{8,}/g,
+        "$1(redacted)",
+      )
   );
 }

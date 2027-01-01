@@ -475,20 +475,23 @@ describe("listing OpenRouter's models", () => {
     expect(capturing.requests).toHaveLength(1);
   });
 
-  it("reads the list from a gateway that has no key endpoint", async () => {
-    const capturing = stubCapturingFetch((url) =>
-      url.endsWith("/key")
-        ? refuse(404, "not found")
-        : json(openRouterPage(["a/one"])),
-    );
+  it.each([404, 405])(
+    "reads the list from a gateway that answers its key endpoint with %i",
+    async (status) => {
+      const capturing = stubCapturingFetch((url) =>
+        url.endsWith("/key")
+          ? refuse(status, "no /key here")
+          : json(openRouterPage(["a/one"])),
+      );
 
-    const listed = await list(ConnectionTypes.OPENROUTER, capturing);
+      const listed = await list(ConnectionTypes.OPENROUTER, capturing);
 
-    expect(listed).toMatchObject({
-      ok: true,
-      value: { models: [{ id: "a/one" }] },
-    });
-  });
+      expect(listed).toMatchObject({
+        ok: true,
+        value: { models: [{ id: "a/one" }] },
+      });
+    },
+  );
 
   it("answers no-model-list for a gateway with no key or models endpoint", async () => {
     const capturing = stubCapturingFetch(() => refuse(404, "not found"));

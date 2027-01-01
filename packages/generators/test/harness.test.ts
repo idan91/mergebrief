@@ -797,6 +797,85 @@ describe("harnessTimeoutError / redactSecrets", () => {
     expect(error.message).toContain("postgres://(redacted)@db.internal");
     expect(error.message).toContain("end");
   });
+
+  it.each([
+    ["no user", "redis://:hunter2@host:6379", "redis://(redacted)@host:6379"],
+    [
+      "a slash in the password",
+      "postgres://u:pa/ss@h/db",
+      "postgres://(redacted)@h/db",
+    ],
+    ["a second @", "postgres://u:pa@ss@h/db", "postgres://(redacted)@h/db"],
+    [
+      "a driver in the scheme",
+      "postgresql+psycopg://u:pa/ss@h/db",
+      "postgresql+psycopg://(redacted)@h/db",
+    ],
+  ])("redacts a connection string with %s", (_shape, text, redacted) => {
+    expect(redactSecrets(`dial ${text} failed`)).toBe(
+      `dial ${redacted} failed`,
+    );
+  });
+
+  it.each([
+    [
+      "postgresql://h1:5432,h2:5432/app?user=svc&password=Tr0ub@dor99",
+      "postgresql://h1:5432,h2:5432/app?user=svc&password=(redacted)",
+    ],
+    [
+      "redis://svc:pw@cache:6379?password=Tr0ub@dor99",
+      "redis://(redacted)@cache:6379?password=(redacted)",
+    ],
+    ["sk_live_Ab3dEf9hIj_k2LmN4pQrS6tUvWxYz0123456789", "(redacted)"],
+  ])("leaves no tail of a secret behind: %s", (text, masked) => {
+    expect(redactSecrets(text)).toBe(masked);
+  });
+
+  it("keeps the JSON field after a connection string", () => {
+    expect(
+      redactSecrets('{"db":"pg://u:hunter2@h","mail":"me@x.example"}'),
+    ).toBe('{"db":"pg://(redacted)@h","mail":"me@x.example"}');
+  });
+
+  it.each(["sk_live_", "rk_live_", "pk_test_"])(
+    "redacts a short %s key and keeps its kind",
+    (prefix) => {
+      expect(redactSecrets(`key ${prefix}abcdefgh12345 refused`)).toBe(
+        `key ${prefix}(redacted) refused`,
+      );
+    },
+  );
+
+  it.each([
+    "http://localhost:5173/@vite/client",
+    "http://[::1]:3000/@vite/client",
+    "https://example.com:8443/pkg/@scope/name",
+    "https://a.example,https://b.example/@name",
+    '{"home":"https://a.example","npm":"https://b.example/@name"}',
+    "git+ssh://git@github.com:acme/api.git@v1",
+    "https://example.com/a:b/@name",
+    "constraint pk_test_customers on sk_test_order_items",
+    "struct sk_buff_head and pk_live_orders",
+  ])("leaves ordinary text alone: %s", (text) => {
+    expect(redactSecrets(text)).toBe(text);
+  });
+
+  it.each([
+    "a",
+    ":",
+    "a:",
+    "://a:b",
+    "x://a:b/",
+    "://",
+    "sk_live_a",
+    "sk_",
+    "eyJ-",
+  ])("reads a long line of %s without slowing down", (unit) => {
+    const line = unit.repeat(100_000 / unit.length);
+    const started = performance.now();
+    redactSecrets(`x://${line}`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("probeHarnessCli", () => {
