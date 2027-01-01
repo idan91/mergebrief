@@ -85,7 +85,6 @@ const SESSION_WRITE_FAILURE_KEYS = {
   [SessionWriteFailureKinds.INDETERMINATE]: "review.writeError.failed",
 } as const satisfies Record<SessionWriteFailureKind, TranslationKey>;
 
-/** Every session operation, one method each. */
 export interface SessionWrites {
   readonly savedItemTarget?: SessionWriteTarget;
   setRead(chunkId: string, read: boolean): Promise<SessionWriteResult>;

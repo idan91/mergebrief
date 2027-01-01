@@ -35,7 +35,6 @@ export interface UseReviewSubmitInput {
   action: SubmitReviewAction | undefined;
   /** The DB route's preview; `undefined` where there is nothing to submit to. */
   previewAction: PreviewReviewAction | undefined;
-  /** Keys the durable submitted-flip in sessionStorage on success. */
   briefId: string;
   outcome: ReviewOutcome | undefined;
   comments: ReviewComment[];
@@ -145,7 +144,7 @@ export function useReviewSubmit(
   // Synchronous double-click guard: state updates are async, a ref is not.
   const inFlight = useRef(false);
   // Ids collide across revisions, so settle-time writes compare the click-time
-  // briefId against this ref. The durable snapshot write stays unconditional.
+  // briefId against this ref.
   const currentBriefIdRef = useCommittedRef(briefId);
   // A return to the same brief builds a new flow store, so settle-time copy
   // goes to the store the screen holds now, not the one from the click.

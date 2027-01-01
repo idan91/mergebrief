@@ -506,7 +506,6 @@ export function deriveCarriedItems(
   });
 }
 
-/** Display label for a review outcome (the SubmitModal picker). */
 export function reviewOutcomeLabel(
   t: TFunction,
   outcome: ReviewOutcome,

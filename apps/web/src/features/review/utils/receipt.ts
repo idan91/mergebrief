@@ -45,18 +45,13 @@ export interface ReceiptAddressedFlag {
 }
 
 export interface ReceiptDismissedFlag {
-  /** The source RiskFlag's id, the stable per-flag key. */
   id: string;
   attr: string;
   file: string;
-  /**
-   * @description The reviewer's reason, verbatim.
-   */
   reason: string;
 }
 
 export interface ReceiptOpenFlag {
-  /** The source RiskFlag's id, the stable per-flag key. */
   id: string;
   attr: string;
   file: string;
@@ -119,7 +114,6 @@ export interface Receipt {
   reclassifiedCount: number;
   /** Present when the span had a repo-config surface. */
   repoConfig?: ReceiptRepoConfig;
-  /** Present on a multi-call Brief. */
   origin?: NonNullable<Brief["generation"]>;
   generation?: ReceiptGeneration;
 }
@@ -597,8 +591,6 @@ function listGenerationLines(
  */
 export function listReceiptLines(receipt: Receipt): ReceiptLine[] {
   const { subject, comments, addressed, dismissed } = receipt;
-  // Drafts ship on the next submit; submitted ones were already posted and
-  // are listed as the record they are.
   const drafts = comments.filter(
     (comment) => comment.status === DraftCommentStatuses.DRAFT,
   );
@@ -606,8 +598,6 @@ export function listReceiptLines(receipt: Receipt): ReceiptLine[] {
     (comment) => comment.status === DraftCommentStatuses.SUBMITTED,
   );
 
-  // An empty section contributes an empty string; the blank runs those
-  // leave behind collapse below.
   const sections = [
     `Reviewed by @you (human) · ${subject.repo} #${subject.number} @ ${subject.sha.slice(0, 7)}`,
     "Tool verification receipt: mechanical claims only",

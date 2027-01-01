@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// Submitted comments are read-only records: GitHub holds the posted text and
-// a re-submit ships drafts only, so Edit/Delete must not be offered once a
-// comment has been posted.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -182,10 +179,6 @@ describe("CommentThread", () => {
   });
 
   it("Cmd+Enter must not save while a Post is in flight", () => {
-    // The Save button disables while posting, but Cmd+Enter reaches
-    // saveEdit directly. The guard lives in the handler, not the button
-    // (capture-at-initiation rule: a mid-flight save would flip the record
-    // to `submitted` with a body the request never shipped).
     const update = vi.fn();
     const props = {
       comment: comment(DraftCommentStatuses.DRAFT),
@@ -326,9 +319,6 @@ describe("CommentThread", () => {
   });
 
   it("disables Post/Edit/Delete with a pending label while posting", () => {
-    // In flight: mutating controls disable so a mid-flight edit cannot
-    // produce a submitted record whose body was never posted; Collapse (a
-    // pure view toggle) stays live.
     const post = vi.fn();
     render(
       <CommentThread
@@ -364,8 +354,6 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post while the inline editor is open, re-enabling on cancel", async () => {
-    // Post ships the last SAVED body. With unsaved text in the editor, a
-    // post would silently discard the amendment when the success flip lands.
     const post = vi.fn();
     render(
       <CommentThread
@@ -396,9 +384,6 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post with recoverable copy when the body exceeds the route cap", () => {
-    // Deterministic-400 mirror: an over-cap body would
-    // 400 at the route and the UI would resubmit the same draft. The
-    // affordance must block client-side with a reason instead.
     const post = vi.fn();
     const overlong = {
       ...comment(DraftCommentStatuses.DRAFT),
@@ -423,8 +408,6 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post when the path exceeds the route cap", () => {
-    // Route path-bound mirror: an over-long path is a deterministic 400
-    // no edit can fix. The only recovery is deleting the draft.
     const post = vi.fn();
     const base = comment(DraftCommentStatuses.DRAFT);
     const overlongPath = {
@@ -450,8 +433,6 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post with the wait reason while a review is submitting", () => {
-    // The reverse race: a Submit review in flight already CAPTURED this draft.
-    // Posting it mid-submit would double-post it when the review lands.
     const post = vi.fn();
     const reason =
       "A review is being submitted. Wait for it to finish before posting this comment.";
@@ -488,9 +469,7 @@ describe("CommentThread", () => {
         update={vi.fn()}
       />,
     );
-    // No Post affordance (action gone with the own-draft plan)…
     expect(screen.queryByRole("button", { name: /Post/ })).toBeNull();
-    // …but the mutating controls stay locked while the request settles.
     expect(
       screen
         .getByRole("button", { name: "Edit" })
@@ -517,8 +496,6 @@ describe("CommentThread", () => {
   });
 
   it("closes an open editor when the draft is submitted mid-edit", async () => {
-    // Edit open → the submit lands (status flips via a rerender) → the
-    // posted record must render read-only, not a live Save/Cancel editor.
     const { rerender } = render(
       <CommentThread
         comment={comment(DraftCommentStatuses.DRAFT)}

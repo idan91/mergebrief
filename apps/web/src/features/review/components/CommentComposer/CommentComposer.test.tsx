@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The submit label's count is selected from the store inside the composer:
-// this pins the store-to-label wiring itself, not just the
-// reviewCommentSubmitLabel helper.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -122,7 +119,6 @@ function sessionWith(
   };
 }
 
-/** The page live region an upload reports to; nothing here uploads. */
 function makeFlowStore() {
   return createReviewFlowStore(
     {
