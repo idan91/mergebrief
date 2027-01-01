@@ -7,7 +7,8 @@ function isSameToastLine(
 ): boolean {
   const sameWords = line?.message === other?.message;
   const sameAction = line?.actionLabel === other?.actionLabel;
-  return sameWords && sameAction;
+  const sameLine = sameWords && sameAction;
+  return sameLine;
 }
 
 /** The toast is on screen: it keeps `line`, or the line before where there is none. */
