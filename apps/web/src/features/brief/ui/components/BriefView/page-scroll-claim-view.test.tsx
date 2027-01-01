@@ -2,8 +2,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ConversationPlan } from "@web/features/conversation";
-import { mountBriefView } from "@web/features/brief/test-utils";
+import {
+  mountBriefView,
+  stubEmptyConversationPlan,
+} from "@web/features/brief/test-utils";
 
 const nativeScrollTo = window.scrollTo;
 
@@ -46,32 +48,9 @@ async function waitPast(waitMs: number): Promise<void> {
   );
 }
 
-function stubPlan(): ConversationPlan {
-  const plan = {
-    queryOptions: {
-      queryKey: ["conversation", "42", 7],
-      queryFn: async () => ({
-        kind: "ready",
-        conversation: {
-          threads: [],
-          reviews: [],
-          prComments: [],
-          hasMoreThreads: false,
-          hasMoreReviews: false,
-          hasMorePrComments: false,
-        },
-      }),
-      retry: false,
-    },
-    postReply: vi.fn(),
-  };
-  // Structural stand-in for the real plan (test-only escape hatch).
-  return plan as unknown as ConversationPlan;
-}
-
 describe("BriefView, a command that scrolls the page during a key scroll", () => {
   it("leaves the page where C put the Conversation heading", async () => {
-    await mountBriefView({ conversation: stubPlan() });
+    await mountBriefView({ conversation: stubEmptyConversationPlan() });
     await waitFor(() =>
       expect(document.getElementById("conversation-heading")).not.toBeNull(),
     );

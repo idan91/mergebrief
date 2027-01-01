@@ -6,6 +6,7 @@ export {
   makeProductDiff,
   makeComparisonState,
   makeRowRefs,
+  stubEmptyConversationPlan,
   stubFileRowsCache,
 } from "./fixtures";
 export {

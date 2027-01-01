@@ -16,6 +16,12 @@ import type { ComparisonOverlayState } from "../model/comparison/comparison-over
 import type { ComparisonSource } from "../model/comparison/runs";
 import { CompareParams, type CompareParam } from "../model/comparison/types";
 import type { FileRowsCache } from "../model/file-rows/cache";
+import type { ConversationPlan } from "@web/features/conversation";
+import {
+  buildConversationQueryOptions,
+  type ConversationResult,
+} from "@web/features/conversation/queries";
+import { ReplyResultKinds } from "@web/features/conversation/types";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 
 /**
@@ -165,6 +171,29 @@ export function stubFileRowsCache(
     getFileRows,
     attachChunkRows: (chunk) => chunk,
     attachEntryRows: (entry) => entry,
+  };
+}
+
+/** A Conversation plan whose read answers ready, with nothing said yet. */
+export function stubEmptyConversationPlan(): ConversationPlan {
+  const emptyConversation: ConversationResult = {
+    kind: "ready",
+    conversation: {
+      threads: [],
+      reviews: [],
+      prComments: [],
+      hasMoreThreads: false,
+      hasMoreReviews: false,
+      hasMorePrComments: false,
+    },
+  };
+  return {
+    queryOptions: {
+      ...buildConversationQueryOptions("repo-1", briefFixture.pr.number),
+      queryFn: async () => emptyConversation,
+      retry: false,
+    },
+    postReply: async () => ({ kind: ReplyResultKinds.UPSTREAM }),
   };
 }
 
