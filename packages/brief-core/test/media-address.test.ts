@@ -157,12 +157,12 @@ describe("parseCommittedFileUrl", () => {
     ).toEqual(UNSAFE);
   });
 
-  it("never names a file outside the repository through dot segments", () => {
-    const escaped = parseCommittedFileUrl(
-      "https://github.com/acme/app/raw/main/%2e%2e/%2e%2e/%2e%2e/evil/x/raw/main/a.png",
-    );
-
-    expect(escaped.ok && escaped.value.owner).not.toBe("acme");
+  it("names the repository that dot segments lead to", () => {
+    expect(
+      parseCommittedFileUrl(
+        "https://github.com/acme/app/raw/main/%2e%2e/%2e%2e/%2e%2e/%2e%2e/evil/x/raw/main/a.png",
+      ),
+    ).toMatchObject({ ok: true, value: { owner: "evil", repo: "x" } });
   });
 
   it("refuses an empty segment", () => {

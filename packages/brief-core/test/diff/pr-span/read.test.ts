@@ -1050,6 +1050,15 @@ describe("readPrSpan text", () => {
     );
   }
 
+  function readFilteredDiff(
+    span: Awaited<ReturnType<typeof readPrSpan>>,
+  ): string {
+    if (!span.ok) {
+      throw new Error(`span read failed: ${span.error.kind}`);
+    }
+    return span.value.filteredDiff;
+  }
+
   it("is byte-identical whatever order the PR diff lists its files in", async () => {
     const forward = await readPrSpan(
       stubSource({
@@ -1071,9 +1080,8 @@ describe("readPrSpan text", () => {
       makeSignal(),
     );
 
-    expect(forward.ok && forward.value.filteredDiff).toBe(
-      backward.ok && backward.value.filteredDiff,
-    );
+    expect(readFilteredDiff(forward)).toContain("diff --git");
+    expect(readFilteredDiff(backward)).toBe(readFilteredDiff(forward));
   });
 
   it("is byte-identical however slowly the blobs arrive", async () => {
@@ -1092,8 +1100,7 @@ describe("readPrSpan text", () => {
     const quick = await readPrSpan(fast, REFS, makeSignal());
     const delayed = await readPrSpan(slow, REFS, makeSignal());
 
-    expect(quick.ok && quick.value.filteredDiff).toBe(
-      delayed.ok && delayed.value.filteredDiff,
-    );
+    expect(readFilteredDiff(quick)).toContain("diff --git");
+    expect(readFilteredDiff(delayed)).toBe(readFilteredDiff(quick));
   });
 });
