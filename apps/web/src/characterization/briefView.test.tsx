@@ -177,6 +177,29 @@ describe("brief screen characterization", () => {
     ).toBeTruthy();
   });
 
+  it("hides the focus panel at once on S and slides it for a pointer", async () => {
+    await renderBriefView();
+    fireEvent.keyDown(window, { key: "z" });
+    const panel = await screen.findByRole("complementary", {
+      name: "Focused change-group context",
+    });
+    const main = document.getElementById("main-content");
+
+    fireEvent.keyDown(window, { key: "s" });
+
+    expect(panel.dataset["state"]).toBe("closed");
+    expect(panel.dataset["motion"]).toBe("instant");
+    expect(main?.dataset["focusPanelMotion"]).toBe("instant");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Group 1: show context (S)" }),
+    );
+
+    expect(panel.dataset["state"]).toBe("open");
+    expect(panel.dataset["motion"]).toBeUndefined();
+    expect(main?.dataset["focusPanelMotion"]).toBeUndefined();
+  });
+
   it("top-aligns the next chunk when using J in focus mode", async () => {
     await renderBriefView();
     const scrollTo = vi

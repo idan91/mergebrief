@@ -387,6 +387,7 @@ function BriefViewContent(props: BriefViewProps) {
   const focusPanelState = focusPanel.open ? "open" : "closed";
   const focusPanelBeside = focusPanelShown && !focusPanel.sheet;
   const focusPanelAttr = focusPanelBeside ? focusPanelState : undefined;
+  const focusPanelInstant = focusPanelBeside && focusPanel.instant;
   const mainStyle: StoryMainStyle =
     cardTrack.track === undefined
       ? {}
@@ -461,6 +462,9 @@ function BriefViewContent(props: BriefViewProps) {
                       tabIndex={-1}
                       data-zen={session.focusMode ? "on" : undefined}
                       data-focus-panel={focusPanelAttr}
+                      data-focus-panel-motion={
+                        focusPanelInstant ? "instant" : undefined
+                      }
                       data-pending={pendingShown ? "" : undefined}
                       data-sidebar={regions.sidebar ? sidebarLayout : undefined}
                       data-sidebar-slide={
@@ -857,6 +861,7 @@ function BriefViewContent(props: BriefViewProps) {
                       <FocusPanel
                         model={model}
                         jumpToChunk={jumpToChunkUnderStack}
+                        instant={focusPanel.instant}
                         open={focusPanel.open}
                         sheet={focusPanel.sheet}
                         setOpen={focusPanel.setOpen}

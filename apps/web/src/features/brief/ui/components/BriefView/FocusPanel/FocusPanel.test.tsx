@@ -95,6 +95,7 @@ function ControlledPanel({ jumpToChunk, sheet }: ControlledPanelProps) {
   const [open, setOpen] = useState(!sheet);
   return (
     <FocusPanel
+      instant={false}
       jumpToChunk={jumpToChunk}
       model={model}
       open={open}
@@ -131,6 +132,7 @@ function ToggledPanel({ captureToggle }: ToggledPanelProps) {
   }, [captureToggle]);
   return (
     <FocusPanel
+      instant={false}
       jumpToChunk={() => undefined}
       model={model}
       open={open}
@@ -149,6 +151,7 @@ function BandPanel({ band, position }: BandPanelProps) {
   const control = useFocusPanel({ position, focusMode: true, band });
   return (
     <FocusPanel
+      instant={control.instant}
       jumpToChunk={() => undefined}
       model={model}
       open={control.open}
@@ -362,6 +365,30 @@ describe("FocusPanel", () => {
     fireEvent.keyDown(sheet, { key: "s" });
     expect(sheet.dataset["state"]).toBe("closed");
     expect(document.activeElement).toBe(screen.getByTestId("focus-panel-tab"));
+  });
+
+  it("hides the sheet at once on S and with its exit on Escape", () => {
+    const position = createReadingPositionStore();
+    position.getState().actions.setActive("chunk-a", "g1");
+    render(
+      <PanelProviders position={position}>
+        <BandPanel band={ViewportBands.NARROW} position={position} />
+      </PanelProviders>,
+    );
+    const sheet = screen.getByTestId("focus-panel");
+    fireEvent.click(screen.getByTestId("focus-panel-tab"));
+    expect(sheet.dataset["motion"]).toBeUndefined();
+
+    fireEvent.keyDown(sheet, { key: "s" });
+    const tab = screen.getByTestId("focus-panel-tab");
+    expect(sheet.dataset["state"]).toBe("closed");
+    expect(sheet.dataset["motion"]).toBe("instant");
+    expect(tab.dataset["motion"]).toBe("instant");
+
+    fireEvent.click(tab);
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    expect(sheet.dataset["state"]).toBe("closed");
+    expect(sheet.dataset["motion"]).toBeUndefined();
   });
 
   it("keeps the sheet open on S while single-key shortcuts are off", () => {

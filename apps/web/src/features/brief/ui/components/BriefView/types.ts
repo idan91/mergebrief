@@ -319,9 +319,14 @@ export interface FocusPanelControl {
   open: boolean;
   /** Below the tablet breakpoint the panel is a modal bottom sheet. */
   sheet: boolean;
-  /** Pointer open and close, from the panel's own controls. */
-  setOpen: (open: boolean) => void;
-  toggle: () => void;
+  /** The S key made the last change, so nothing about it animates. */
+  instant: boolean;
+  /**
+   * Pointer open and close, from the panel's own controls. `instantly` is
+   * the sheet's own S key, which the page shortcuts never see.
+   */
+  setOpen: (open: boolean, instantly?: boolean) => void;
+  toggleInstantly: () => void;
   close: () => void;
 }
 

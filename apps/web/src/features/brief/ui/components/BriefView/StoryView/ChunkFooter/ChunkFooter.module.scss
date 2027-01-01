@@ -62,4 +62,9 @@
 
     translate: calc(-1 * var(--focus-shift)) 0;
   }
+
+  // The S key moves the panel at once, so the footer beside it does too.
+  :global(.main[data-focus-panel-motion="instant"]) .footer {
+    transition: none;
+  }
 }

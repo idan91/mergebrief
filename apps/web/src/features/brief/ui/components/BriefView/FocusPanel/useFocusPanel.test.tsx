@@ -38,7 +38,7 @@ describe("useFocusPanel", () => {
 
   it("stays closed while the reader steps within the group", () => {
     const { result, moveTo } = renderPanel();
-    act(() => result.current.toggle());
+    act(() => result.current.toggleInstantly());
     moveTo("a2", "group-a");
     expect(result.current.open).toBe(false);
   });
@@ -78,7 +78,7 @@ describe("useFocusPanel", () => {
     const { result, rerender } = renderPanel();
     act(() => result.current.close());
     rerender({ focusMode: true, band: ViewportBands.NARROW });
-    act(() => result.current.toggle());
+    act(() => result.current.toggleInstantly());
     expect(result.current).toMatchObject({ open: true, sheet: true });
 
     rerender({ focusMode: true, band: ViewportBands.DESKTOP });
@@ -89,11 +89,44 @@ describe("useFocusPanel", () => {
 
   it("starts the sheet closed on every entry into focus mode", () => {
     const { result, rerender } = renderPanel(ViewportBands.NARROW);
-    act(() => result.current.toggle());
+    act(() => result.current.toggleInstantly());
     expect(result.current.open).toBe(true);
 
     rerender({ focusMode: false, band: ViewportBands.NARROW });
     rerender({ focusMode: true, band: ViewportBands.NARROW });
     expect(result.current.open).toBe(false);
+  });
+
+  it("marks the S key's change instant until something else moves the panel", () => {
+    const { result, moveTo } = renderPanel();
+    expect(result.current.instant).toBe(false);
+
+    act(() => result.current.toggleInstantly());
+    expect(result.current).toMatchObject({ open: false, instant: true });
+
+    moveTo("b1", "group-b");
+    expect(result.current).toMatchObject({ open: true, instant: false });
+  });
+
+  it("animates a pointer change that follows the S key", () => {
+    const { result } = renderPanel();
+    act(() => result.current.toggleInstantly());
+    act(() => result.current.toggleInstantly());
+    expect(result.current).toMatchObject({ open: true, instant: true });
+
+    act(() => result.current.setOpen(false));
+    expect(result.current).toMatchObject({ open: false, instant: false });
+
+    act(() => result.current.setOpen(true));
+    expect(result.current.instant).toBe(false);
+  });
+
+  it("takes the sheet's own S key as an instant change", () => {
+    const { result } = renderPanel(ViewportBands.NARROW);
+    act(() => result.current.setOpen(true));
+    expect(result.current).toMatchObject({ open: true, instant: false });
+
+    act(() => result.current.setOpen(false, true));
+    expect(result.current).toMatchObject({ open: false, instant: true });
   });
 });

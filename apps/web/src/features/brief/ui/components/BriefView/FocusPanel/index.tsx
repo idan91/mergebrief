@@ -13,9 +13,11 @@ export interface FocusPanelProps {
   model: BriefViewModel;
   jumpToChunk: (chunkId: string) => void;
   open: boolean;
+  /** The S key made the last change: the panel and its tab skip their motion. */
+  instant: boolean;
   /** Below the tablet breakpoint: a modal bottom sheet, not a side panel. */
   sheet: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: (open: boolean, instantly?: boolean) => void;
 }
 
 /**
@@ -33,6 +35,7 @@ export function FocusPanel(props: FocusPanelProps) {
 
   const state = open ? "open" : "closed";
   const variant = sheet ? "sheet" : "side";
+  const motion = props.instant ? "instant" : undefined;
   const role = sheet ? "dialog" : "complementary";
   const sheetOpen = sheet && open;
   const content = (
@@ -65,6 +68,7 @@ export function FocusPanel(props: FocusPanelProps) {
         aria-label={t("brief.focusPanel.ariaLabel")}
         aria-modal={sheet || undefined}
         className={styles["panel"]}
+        data-motion={motion}
         data-state={state}
         data-testid="focus-panel"
         data-variant={variant}
@@ -87,6 +91,7 @@ export function FocusPanel(props: FocusPanelProps) {
           autoWidth
           className={styles["tab"]}
           data-layout={variant}
+          data-motion={motion}
           data-testid="focus-panel-tab"
           label={t("brief.focusPanel.show", { label: facade.tabLabel })}
           ref={facade.tabRef}
