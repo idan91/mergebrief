@@ -443,7 +443,8 @@ export function buildRowAttributesFor(
       finishLineSelection(rowIndex, side);
       return;
     }
-    const startSide = resolveSelectionSide(side) ?? side;
+    const firstSide = selectionSides?.first ?? side;
+    const startSide = side === undefined ? undefined : firstSide;
     const selection = buildSelection(first, startSide, rowIndex, side);
     if (selection !== null) {
       selectLines(selection);

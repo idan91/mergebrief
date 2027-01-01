@@ -1802,6 +1802,18 @@ function selectAcrossSidesThenSplit(table: ReturnType<typeof renderTable>) {
   return sideCells(container, "right", "add");
 }
 
+/** The right side's last added line, below the one a crossing selection ends on. */
+function findLastAddedCode(container: HTMLElement): HTMLElement {
+  const added = container.querySelectorAll<HTMLElement>(
+    'td[data-side="right"][class*="code"][data-line-kind="add"]',
+  );
+  const last = added[added.length - 1];
+  if (!last) {
+    throw new Error("expected an added cell");
+  }
+  return last;
+}
+
 describe("DiffTable split selection", () => {
   it("shift-click extends a right-side selection on that side only", () => {
     const {
@@ -1902,6 +1914,33 @@ describe("DiffTable split selection", () => {
 
     expect(table.flowStore.getState().lineSelection).toMatchObject(
       NEW_9_TO_OLD_10,
+    );
+  });
+
+  it("Shift and Space keep a crossing drag's left end", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    dragAcrossSides(container);
+    const lastAdded = findLastAddedCode(container);
+    lastAdded.focus();
+
+    fireEvent.keyDown(lastAdded, { key: " ", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject(OLD_10_TO_NEW_11);
+  });
+
+  it("Shift and Space keep the left end after a switch to split", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    selectAcrossSidesThenSplit(table);
+    const lastAdded = findLastAddedCode(table.view.container);
+    lastAdded.focus();
+
+    fireEvent.keyDown(lastAdded, { key: " ", shiftKey: true });
+
+    expect(table.flowStore.getState().lineSelection).toMatchObject(
+      OLD_10_TO_NEW_11,
     );
   });
 
