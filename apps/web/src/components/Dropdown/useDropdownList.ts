@@ -50,15 +50,11 @@ function wrapListInDialog(role: ElementProps): ElementProps {
 }
 
 /**
- * The one test for the open position and the arrow path: a natively disabled
- * row cannot take focus, and a refused row that describes why stays
- * reachable, so its reason is heard.
+ * The one test for the open position and the arrow path: a refused row that
+ * describes why stays reachable, so its reason is heard.
  */
 function isSkippedRow(row: HTMLElement | null | undefined): boolean {
   if (row === undefined || row === null) {
-    return true;
-  }
-  if (row.hasAttribute("disabled")) {
     return true;
   }
   const refused = row.getAttribute("aria-disabled") === "true";

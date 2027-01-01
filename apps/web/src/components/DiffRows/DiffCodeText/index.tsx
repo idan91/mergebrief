@@ -134,9 +134,5 @@ function TokenSlices({
 }
 
 function spellsContent(tokens: RowTokenLine, content: string): boolean {
-  if (tokens.length === 0) {
-    return false;
-  }
-
   return tokens.map((token) => token.text).join("") === content;
 }

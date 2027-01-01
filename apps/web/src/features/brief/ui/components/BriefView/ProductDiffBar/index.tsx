@@ -5,7 +5,6 @@ import type { ProductDiff } from "brief-core/types";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { ProductChangeItem } from "./ProductChangeItem";
 import styles from "./ProductDiffBar.module.scss";
 import {
@@ -44,7 +43,6 @@ export function ProductDiffBar({
   return (
     <CollapsibleBar
       data-testid="product-diff-bar"
-      headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={summary}
       title={

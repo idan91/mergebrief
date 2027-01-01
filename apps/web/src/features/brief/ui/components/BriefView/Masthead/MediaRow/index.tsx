@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { renderedLocale } from "@web/i18n/locale";
@@ -27,7 +26,6 @@ export function MediaRow({ gallery, heldFocus }: MediaRowProps) {
 
   return (
     <CollapsibleBar
-      headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={counts}
       toggleId={toggleId}

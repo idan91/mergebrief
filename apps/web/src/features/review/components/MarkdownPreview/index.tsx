@@ -5,7 +5,6 @@ import ReactMarkdown from "react-markdown";
 import { MENTION_AWARE_COMPONENTS } from "@web/components/Markdown/consts";
 import { useMarkdownRehypePlugins } from "@web/components/Markdown/useMarkdownRehypePlugins";
 import { SuggestionCard } from "@web/components/Markdown/SuggestionCard";
-import { TokenizeModes } from "@web/utils/diffTokens/types";
 import {
   parseSuggestionBlocks,
   stripSuggestionBlocks,
@@ -52,7 +51,6 @@ export function MarkdownPreview({ anchor, body }: MarkdownPreviewProps) {
         <SuggestionCard
           filePath={anchor.file}
           key={suggestion.index}
-          mode={TokenizeModes.HUNK}
           rows={buildSuggestionDiffRows(anchor, suggestion.body)}
         />
       ))}

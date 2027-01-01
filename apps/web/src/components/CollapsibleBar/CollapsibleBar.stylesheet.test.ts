@@ -25,7 +25,7 @@ describe("CollapsibleBar stylesheet", () => {
   it("rounds a closed last bar's head only when nothing sits under it", () => {
     const head = readDeclarations(
       rules,
-      ".bar:last-child:not(:has(> .note)):has(> .panel[hidden]) > .head",
+      ".bar:last-child:has(> .panel[hidden]) > .head",
     );
 
     expect(head.get("border-end-start-radius")).toBe(GROUP_RADIUS);

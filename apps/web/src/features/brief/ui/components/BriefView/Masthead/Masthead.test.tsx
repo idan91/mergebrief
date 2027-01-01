@@ -33,7 +33,6 @@ import {
   OUTSIDE_IMAGE_URL,
 } from "@web/test/attachments";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import {
   ExplanationStates,
   type ExplanationState,
@@ -58,33 +57,13 @@ function overview(text: string) {
       totals={fixtureTotals}
       ownDraft={false}
     >
-      <CollapsibleBar
-        headingLevel={BarHeadingLevels.H2}
-        title="Outer"
-        open
-        onToggle={() => {}}
-      >
-        <CollapsibleBar
-          headingLevel={BarHeadingLevels.H3}
-          title="Nested"
-          open
-          onToggle={() => {}}
-        >
+      <CollapsibleBar title="Outer" open onToggle={() => {}}>
+        <CollapsibleBar title="Nested" open onToggle={() => {}}>
           Inner
         </CollapsibleBar>
       </CollapsibleBar>
-      <CollapsibleBar
-        headingLevel={BarHeadingLevels.H2}
-        title="Closed"
-        open={false}
-        onToggle={() => {}}
-      >
-        <CollapsibleBar
-          headingLevel={BarHeadingLevels.H3}
-          title="Hidden"
-          open
-          onToggle={() => {}}
-        >
+      <CollapsibleBar title="Closed" open={false} onToggle={() => {}}>
+        <CollapsibleBar title="Hidden" open onToggle={() => {}}>
           Hidden content
         </CollapsibleBar>
       </CollapsibleBar>

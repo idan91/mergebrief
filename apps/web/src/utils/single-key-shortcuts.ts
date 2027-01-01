@@ -31,9 +31,6 @@ function readStoredChoice(): boolean | undefined {
 
 /** Whether a key pressed alone runs a shortcut: on until the reader turns it off on this device. */
 export function readSingleKeyShortcutsOn(): boolean {
-  if (typeof window === "undefined") {
-    return true;
-  }
   return chosenInMemory ?? readStoredChoice() ?? true;
 }
 
@@ -43,10 +40,6 @@ export function readServerSingleKeyShortcutsOn(): boolean {
 }
 
 export function writeSingleKeyShortcutsOn(enabled: boolean): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
   try {
     window.localStorage.setItem(
       SINGLE_KEY_SHORTCUTS_STORAGE_KEY,

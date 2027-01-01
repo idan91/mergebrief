@@ -24,7 +24,6 @@ export interface MenuItemProps {
   description?: string | undefined;
   /** A destructive action, in the negative ink. */
   danger?: boolean;
-  className?: string | undefined;
   lang?: string | undefined;
 }
 
@@ -52,23 +51,16 @@ export function MenuItem({
   unavailableReason,
   description,
   danger = false,
-  className,
   lang,
 }: MenuItemProps) {
   const { ref, index } = useListItem();
   const menu = useDropdownContext();
   const active = menu.activeIndex === index;
   const stating = checked !== undefined;
-  const { markSelected } = menu;
   const reasonId = useId();
   const unavailable = unavailableReason !== undefined;
   const refused = disabled || unavailable;
   const note = unavailableReason ?? description;
-
-  useLayoutEffect(() => {
-    markSelected(index, checked === true);
-    return () => markSelected(index, false);
-  }, [markSelected, index, checked]);
 
   // floating-ui reads a row's label once, on mount; a relabel while open
   // (a language switch) would leave typeahead matching the old text.
@@ -103,7 +95,7 @@ export function MenuItem({
       aria-checked={checked}
       aria-describedby={note === undefined ? undefined : reasonId}
       aria-disabled={refused ? true : undefined}
-      className={clsx(optionStyles["option"], styles["item"], className)}
+      className={clsx(optionStyles["option"], styles["item"])}
       data-state={unavailable ? "unavailable" : undefined}
       data-variant={danger ? "danger" : undefined}
       lang={lang}

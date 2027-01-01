@@ -69,7 +69,6 @@ function buildMultiple(
             Banana
           </Dropdown.Item>
         </Dropdown.Group>
-        <Dropdown.Separator />
         <Dropdown.Item value="cherry">Cherry</Dropdown.Item>
       </Dropdown.Content>
     </Dropdown>

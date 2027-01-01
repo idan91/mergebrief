@@ -13,7 +13,6 @@ import { Chip } from "@web/components/Chip";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import {
   CLAMP_THRESHOLD,
   CLAMP_VISIBLE,
@@ -248,7 +247,6 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     return (
       <CollapsibleBar
         data-intent-bar=""
-        headingLevel={BarHeadingLevels.H2}
         id={INTENT_BAR_ID}
         open={open}
         summary={summary}

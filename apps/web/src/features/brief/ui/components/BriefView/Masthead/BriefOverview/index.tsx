@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import type { HeldFocus } from "../types";
@@ -21,7 +20,6 @@ export function BriefOverview({ heldFocus, children }: BriefOverviewProps) {
 
   return (
     <CollapsibleBar
-      headingLevel={BarHeadingLevels.H2}
       open={open}
       toggleId={toggleId}
       title={

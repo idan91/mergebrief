@@ -13,8 +13,6 @@ import {
 export interface IconProps {
   name: IconName;
   size?: IconSize;
-  /** A colour value for the glyph; unset, it inherits `currentColor`. */
-  color?: string | undefined;
   rotation?: IconRotation;
   className?: string | undefined;
   /** An accessible name. Unset, the icon is decorative and hidden. */
@@ -29,13 +27,11 @@ export interface IconProps {
 export function Icon({
   name,
   size = IconSizes.LG,
-  color,
   rotation = IconRotations.NONE,
   className,
   label,
 }: IconProps) {
   const Glyph = GLYPHS[name];
-  const style = color === undefined ? undefined : { color };
 
   return (
     <Glyph
@@ -47,7 +43,6 @@ export function Icon({
       focusable="false"
       height={size}
       role={label === undefined ? undefined : "img"}
-      style={style}
       width={size}
     />
   );

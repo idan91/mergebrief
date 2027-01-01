@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useListItem } from "@floating-ui/react";
 import {
   act,
   cleanup,
@@ -79,16 +78,6 @@ async function openMenu(): Promise<HTMLElement> {
     fireEvent.click(trigger);
   });
   return trigger;
-}
-
-/** A row no primitive renders yet: registered with the list, natively disabled. */
-function NativeDisabledRow({ label }: { label: string }) {
-  const { ref } = useListItem({ label });
-  return (
-    <button disabled ref={ref} role="menuitem" type="button">
-      {label}
-    </button>
-  );
 }
 
 async function press(key: string): Promise<void> {
@@ -305,33 +294,6 @@ describe("Menu", () => {
     await press("Home");
 
     expect(document.activeElement).toBe(refused);
-  });
-
-  it("arrow keys skip a natively disabled row", async () => {
-    render(
-      <Menu>
-        <Menu.Trigger>
-          <Button variant="secondary">Account menu</Button>
-        </Menu.Trigger>
-        <Menu.Content>
-          <Menu.Item onSelect={vi.fn()}>Copy link</Menu.Item>
-          <NativeDisabledRow label="Archive" />
-          <Menu.Item onSelect={vi.fn()}>Delete</Menu.Item>
-        </Menu.Content>
-      </Menu>,
-    );
-    await openMenu();
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole("menuitem", { name: "Copy link" }),
-      ),
-    );
-
-    await press("ArrowDown");
-
-    expect(document.activeElement).toBe(
-      screen.getByRole("menuitem", { name: "Delete" }),
-    );
   });
 
   it("typing jumps to a row and Escape returns focus to the trigger", async () => {

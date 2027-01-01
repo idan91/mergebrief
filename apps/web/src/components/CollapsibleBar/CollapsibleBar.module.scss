@@ -35,7 +35,7 @@
     border-start-end-radius: var(--bar-group-radius);
   }
 
-  .bar:last-child:not(:has(> .note)):has(> .panel[hidden]) > .head {
+  .bar:last-child:has(> .panel[hidden]) > .head {
     border-end-start-radius: var(--bar-group-radius);
     border-end-end-radius: var(--bar-group-radius);
   }
@@ -89,18 +89,6 @@
     font-size: var(--font-size-2);
   }
 
-  .actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .note {
-    padding-block-end: var(--space-4);
-    padding-inline: var(--bar-title-inset) var(--bar-inset);
-  }
-
   .panel:not([hidden]) {
     padding-block: var(--space-1) var(--space-5);
     padding-inline: var(--bar-title-inset) var(--bar-inset);
@@ -115,17 +103,10 @@
   }
 
   @include mixins.for-phone {
-    // The summary wraps under the title here, and centring would set the
-    // actions against the whole wrapped block.
-    .head {
-      align-items: baseline;
-    }
-
     .toggle {
       padding-block: var(--space-4-5);
     }
 
-    .note,
     .panel:not([hidden]) {
       padding-inline: var(--bar-inset);
     }

@@ -2,7 +2,6 @@ import type { SizeOptions } from "@floating-ui/react";
 import type { TFunction } from "i18next";
 import {
   MentionCandidateKinds,
-  RetryAfterRejections,
   type MentionCandidate,
   type RetryAfterParse,
 } from "./types";
@@ -459,12 +458,12 @@ const MS_PER_SECOND = 1000;
 function parseRetryAfterDate(value: string, nowMs: number): RetryAfterParse {
   const isFixdate = IMF_FIXDATE.test(value);
   if (!isFixdate) {
-    return { ok: false, error: RetryAfterRejections.UNRECOGNIZED };
+    return { ok: false, error: undefined };
   }
   const retryAtMs = Date.parse(value);
   const isCalendarDate = !Number.isNaN(retryAtMs);
   if (!isCalendarDate) {
-    return { ok: false, error: RetryAfterRejections.INVALID_DATE };
+    return { ok: false, error: undefined };
   }
 
   const waitSeconds = Math.ceil((retryAtMs - nowMs) / MS_PER_SECOND);
@@ -485,7 +484,7 @@ export function parseRetryAfterSeconds(
   const seconds = Number(value);
   const isSafeSeconds = Number.isSafeInteger(seconds);
   if (!isSafeSeconds) {
-    return { ok: false, error: RetryAfterRejections.OUT_OF_RANGE };
+    return { ok: false, error: undefined };
   }
   return { ok: true, value: seconds };
 }

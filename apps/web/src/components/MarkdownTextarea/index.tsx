@@ -56,8 +56,6 @@ export interface MarkdownTextareaProps {
   ariaInvalid?: boolean;
   /** id of the error/hint element associated with the textarea. */
   describedBy?: string | undefined;
-  /** Blur hook for consumers that persist drafts on focus loss. */
-  onBlur?: (() => void) | undefined;
   /**
    * Primary action for Cmd/Ctrl+Enter. The consumer's own submit guards
    * (empty body, pending, over-cap) apply, this only routes the shortcut.
@@ -160,7 +158,6 @@ export function MarkdownTextarea({
   ariaBusy = false,
   ariaInvalid = false,
   describedBy,
-  onBlur,
   onSubmit,
   onEscape,
   suggestionSeed,
@@ -450,10 +447,7 @@ export function MarkdownTextarea({
             ref={attachTextarea}
             suppressHydrationWarning
             value={value}
-            onBlur={() => {
-              mentions.onBlur();
-              onBlur?.();
-            }}
+            onBlur={mentions.onBlur}
             onChange={(event) => {
               mentions.onCaretMove(event.target.selectionStart);
               facade.onWriterChange(event.target.value);
