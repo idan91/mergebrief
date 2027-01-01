@@ -245,8 +245,8 @@
   }
 
   @include mixins.for-breakpoint("small-mobile", "<") {
-    // The floor holds "You", the gaps two emptied slots leave and a
-    // five-digit number; the states give way before the meta line does.
+    // The floor holds "You", two gaps and a five-digit number once the
+    // repository has emptied; the states give way before the meta line does.
     .row {
       grid-template-columns:
         row-grid.$lead-columns minmax(functions.to-rem(88px), 1fr)

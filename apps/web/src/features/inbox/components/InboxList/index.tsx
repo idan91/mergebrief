@@ -617,7 +617,9 @@ const NO_ROWS: readonly InboxItem[] = [];
 /**
  * Whether the row entrance is armed. A move inside the app has not resolved
  * when its page first renders, so the router still names the page the
- * reviewer came from; only a document load renders on the page it resolved.
+ * reviewer came from; a document load renders on the page it resolved, and
+ * so does a list that first appears there later, when an empty Inbox gets
+ * its first rows.
  */
 function useFirstLoad(): boolean {
   const router = useRouter();
