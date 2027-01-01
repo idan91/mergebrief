@@ -270,8 +270,10 @@ describe("RowActions", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
     });
 
-    const more = screen.getByRole("button", { name: "More actions" });
-    expect(more.contains(screen.getByTestId("inbox-row-leaving"))).toBe(true);
+    const loaderButton = screen
+      .getByTestId("inbox-row-leaving")
+      .closest("button");
+    expect(loaderButton?.getAttribute("aria-label")).toBe("More actions");
     expect(actions.textContent).toContain("Archiving");
 
     await act(async () => {
