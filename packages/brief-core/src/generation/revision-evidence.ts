@@ -50,7 +50,7 @@ interface RevisionEvidence {
   original: readonly ChunkLayoutSource[];
   surviving: readonly ChunkLayoutSource[];
   lead: string;
-  acceptsLead?: (text: string) => boolean;
+  cleanText?: (text: string) => string;
   proposals: readonly unknown[];
 }
 
@@ -486,15 +486,27 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
       continue;
     }
     const text = effect.text ?? input.lead;
-    if (input.acceptsLead && !input.acceptsLead(text)) {
-      rejected.push(text);
-      continue;
+    if (input.cleanText) {
+      const clean = input.cleanText(text);
+      if (!/[\p{L}\p{N}]/u.test(clean)) {
+        rejected.push(text);
+        continue;
+      }
+      if (effect.text === undefined) {
+        lead = clean;
+      } else {
+        effect.text = clean;
+      }
     }
     effects.push(effect);
   }
+  if (input.cleanText) {
+    const cleaned = rejected.map(input.cleanText);
+    rejected.push(...cleaned);
+  }
   const claims = collectRejectedClaims(rejected);
   const surviving = effects.filter(
-    (effect) => !repeatsClaim(effect.text ?? input.lead, claims),
+    (effect) => !repeatsClaim(effect.text ?? lead, claims),
   );
   const [first] = surviving;
   if (first?.text !== undefined) {
@@ -510,7 +522,8 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
 function normalizeClaim(value: string): string {
   return value
     .toLowerCase()
-    .replace(/[`*_.!?,\s]+/gu, " ")
+    .replace(/[.,](?!\p{N})/gu, " ")
+    .replace(/[`*_!?:;\s]+/gu, " ")
     .trim();
 }
 
@@ -520,8 +533,8 @@ function collectRejectedClaims(rejected: readonly string[]) {
 }
 
 function repeatsClaim(text: string, claims: readonly string[]): boolean {
-  const normalized = normalizeClaim(text);
-  return claims.some((claim) => normalized.includes(claim));
+  const normalized = " " + normalizeClaim(text) + " ";
+  return claims.some((claim) => normalized.includes(" " + claim + " "));
 }
 
 export function omitRejectedClaims<T extends { summary: string }>(

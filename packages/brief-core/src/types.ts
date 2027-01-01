@@ -1609,8 +1609,8 @@ const EffectAnswerSchema = z
       }),
     ),
   })
-  .catch(({ input }) => {
-    const claim = z.object({ text: z.string() }).safeParse(input);
+  .catch((context) => {
+    const claim = z.object({ text: z.string() }).safeParse(context?.input);
     return claim.success
       ? { ...INVALID_EFFECT, text: claim.data.text }
       : INVALID_EFFECT;

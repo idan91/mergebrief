@@ -907,6 +907,38 @@ describe("effort threading, delta + narrative", () => {
     expect(delta.effects?.length ?? 0).toBe(effects.length);
     expect(generator.requests[0]?.system).toContain("180");
   });
+  it.each([
+    ["The limit is 50.", "The limit is 50."],
+    [
+      "[The limit](https://unseen.invalid/) is 5.",
+      "This comparison covers one file.",
+    ],
+  ])(
+    "checks complete sanitized claims before promoting %s",
+    async (text, expected) => {
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          summary: "The limit is 5.",
+          chunks: deltaGen.chunks.map((chunk) => ({
+            ...chunk,
+            summary: "The limit is 50.",
+          })),
+          effects: [
+            ...makeRevisionEffects("missing"),
+            ...makeRevisionEffects("c1").map((effect) => ({ ...effect, text })),
+          ],
+        },
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, revisionContext },
+        generator,
+      );
+      expect(delta.summary).toBe(expected);
+      expect(delta.chunks[0]?.summary).toBe("The limit is 50.");
+    },
+  );
+
   it("drops repetitions of rejected claims from both writers", async () => {
     const claim = "The missing caller retries.";
     const repeatClaim = <T extends { summary: string }>(item: T) => ({

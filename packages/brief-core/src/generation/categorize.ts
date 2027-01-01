@@ -974,16 +974,28 @@ export async function categorizeDelta(
   );
   collector.reportIssues("text length", textLength.issues);
 
+  const cleaned = new Map<string, string>();
+  function cleanText(text: string): string {
+    const cached = cleaned.get(text);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const removal = removeUnseenLinks(text, user);
+    collector.reportIssues(
+      "unseen links",
+      listUnseenLinkIssues("summary", removal),
+    );
+    cleaned.set(text, removal.text);
+    return removal.text;
+  }
+
   const revision = fitRevisionEffects({
     files: fileDiffs,
     original: restored,
     surviving: flagged.chunks,
     proposals,
     lead: generated.summary,
-    acceptsLead(text) {
-      const clean = removeUnseenLinks(text, user);
-      return /[\p{L}\p{N}]/u.test(clean.text);
-    },
+    cleanText,
     callers: writing.callers,
     unpairableFiles: input.revisionContext?.unpairableFiles,
     endpoints:
@@ -995,20 +1007,19 @@ export async function categorizeDelta(
   });
   const fallback = describeRevisionFiles(fileDiffs.length);
   const lead = revision.lead || fallback;
-  const summary = removeUnseenLinks(lead, user);
+  const summary = proposals.length ? lead : cleanText(lead);
   const commentsAddressed = removeUnseenLinks(
     generated.commentsAddressed,
     user,
   );
   collector.reportIssues("unseen links", [
-    ...listUnseenLinkIssues("summary", summary),
     ...listUnseenLinkIssues("commentsAddressed", commentsAddressed),
   ]);
 
-  const usableLead = /[\p{L}\p{N}]/u.test(summary.text);
+  const usableLead = /[\p{L}\p{N}]/u.test(summary);
   const delta: DeltaBrief = {
     ...generated,
-    summary: usableLead ? summary.text : fallback,
+    summary: usableLead ? summary : fallback,
     changedGroups: omitRejectedClaims(
       generated.changedGroups,
       revision.rejected,
