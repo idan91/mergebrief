@@ -14,9 +14,6 @@ $comment-cue-press-shade: 20%;
 $unified-hang: min(var(--code-indent, 0) * 1ch, 16ch);
 $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
 
-// The cue a line shows where a click starts a comment. It fills the blank
-// between the number and the sign, out of flow, so no digit, sign or code
-// moves. The sign owns it, so a press on it is a press on the sign.
 @mixin comment-cue {
   position: relative;
 

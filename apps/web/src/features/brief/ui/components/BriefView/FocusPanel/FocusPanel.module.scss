@@ -59,7 +59,6 @@
       opacity: 0;
     }
 
-    // The S key's tab is there at once: it starts where it ends.
     &[data-motion="instant"] {
       @starting-style {
         opacity: 1;
