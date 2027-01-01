@@ -1,5 +1,10 @@
+import type { PrSpanResult } from "brief-core/pr-span";
 import { MAX_BRIEFED_CHANGED_FILES } from "brief-core/types";
-import { isNotAcceptable, type PullRequestFile } from "github";
+import {
+  isNotAcceptable,
+  type PullRequestFile,
+  type PullRequestInfo,
+} from "github";
 
 import {
   acquireRepoConfig,
@@ -25,34 +30,30 @@ import { createTicketContextLoader } from "./ticket-context";
 /**
  * Start the head polls and read what every artifact is built from. The
  * revision span is read here, before any model call, because the anchoring
- * plan needs it and a transient failure must retry before spend.
+ * plan needs it and a transient failure must retry before spend. The reads
+ * start together and are unwrapped in a fixed order, so when several fail the
+ * same one decides between a retry and a stop.
  */
 export async function prepareRunInputs(
   context: RunContext,
   decision: GeneratingRun,
   reads: PreClaimReads,
 ): Promise<RunInputs> {
-  const { deps, payload, source, prInfo, prRow, repo, prevBrief, log } =
-    context;
+  const { deps, payload, source, prInfo, prRow, log } = context;
   context.watch.startPolling();
-  const files = await readPullRequestFiles(context, reads.files);
-  const diff = await readPullRequestDiff(context);
-  const openPullRequests = await source.listOpenPullRequests();
+  const diffRead = readPullRequestDiff(context);
+  const [pullRequestRead, spanRead, repoConfigRead] = await Promise.allSettled([
+    readPullRequestAndRecordStack(context, reads.files, diffRead),
+    readPreviousSpan(context, diffRead),
+    readRunRepoConfig(context, decision, reads.repoConfig),
+  ]);
+  const { files, diff, meta } = unwrapRead(pullRequestRead);
+  const prevSpanRead = unwrapRead(spanRead);
+  const repoConfig = unwrapRead(repoConfigRead);
+  await recordRunRepoConfig(context, decision, repoConfig);
 
   const locator = getPrLocator(prRow);
-  const meta = buildPrMetadata({ prInfo, files, prRow, openPullRequests, log });
-  await recordResolvedStack({ repo, prRow, meta, log, now: new Date() });
   const coreMessageLog: CoreMessageLog = (message) => log.info(message);
-  const prevSpanRead =
-    prevBrief === undefined
-      ? undefined
-      : await createRevisionSpanReader(context)(prevBrief);
-
-  const repoConfig = await acquireRunRepoConfig(
-    context,
-    decision,
-    reads.repoConfig,
-  );
   const { linkFetch, trackerAccess, trackers } = requireRunSettings(
     context.run,
   );
@@ -89,6 +90,31 @@ export async function prepareRunInputs(
   };
 }
 
+/**
+ * The stack is recorded as soon as these reads answer, never after the span:
+ * `recordStack` compares no read times, so a late write would put an old open
+ * list over a newer stack.
+ */
+async function readPullRequestAndRecordStack(
+  context: RunContext,
+  checkedFiles: readonly PullRequestFile[] | undefined,
+  pendingDiff: Promise<string>,
+) {
+  const { source, prInfo, prRow, repo, log } = context;
+  const [filesRead, diffRead, openListRead] = await Promise.allSettled([
+    readPullRequestFiles(context, checkedFiles),
+    pendingDiff,
+    source.listOpenPullRequests(),
+  ]);
+  const files = unwrapRead(filesRead);
+  const diff = unwrapRead(diffRead);
+  const openPullRequests = unwrapRead(openListRead);
+
+  const meta = buildPrMetadata({ prInfo, files, prRow, openPullRequests, log });
+  await recordResolvedStack({ repo, prRow, meta, log, now: new Date() });
+  return { files, diff, meta };
+}
+
 async function readPullRequestFiles(
   context: RunContext,
   checkedFiles: readonly PullRequestFile[] | undefined,
@@ -110,7 +136,7 @@ async function readPullRequestDiff(context: RunContext): Promise<string> {
   const diff = await source.fetchDiff();
   const isPastPullRequestLimit = !diff.ok && isNotAcceptable(diff.error);
   const canReadCompareDiff =
-    isPastPullRequestLimit && prInfo.changedFiles <= MAX_BRIEFED_CHANGED_FILES;
+    isPastPullRequestLimit && !isPastBriefedFileCap(prInfo);
   if (!canReadCompareDiff) {
     return throwOnGitHubFailure(diff);
   }
@@ -123,14 +149,36 @@ async function readPullRequestDiff(context: RunContext): Promise<string> {
   return throwOnGitHubFailure(compare);
 }
 
+function isPastBriefedFileCap(prInfo: PullRequestInfo): boolean {
+  return prInfo.changedFiles > MAX_BRIEFED_CHANGED_FILES;
+}
+
 /**
- * A fresh run reads the default-branch config, failing open with recorded
- * fetch-failed outcomes, and records them before generation so a failed or
- * superseded run keeps them. A draft run over a stored brief reads it for the
- * Entry gate only and records nothing: that config never shaped the brief.
- * The config the author gate already read is reused, never fetched twice.
+ * Past the file cap a refused diff ends the run, so the span, whole compare
+ * diffs of its own, waits until the diff is served.
  */
-async function acquireRunRepoConfig(
+async function readPreviousSpan(
+  context: RunContext,
+  pendingDiff: Promise<string>,
+): Promise<PrSpanResult | undefined> {
+  const { prevBrief, prInfo } = context;
+  if (prevBrief === undefined) {
+    return undefined;
+  }
+  if (isPastBriefedFileCap(prInfo)) {
+    await pendingDiff;
+  }
+  const readSpan = createRevisionSpanReader(context);
+  return readSpan(prevBrief);
+}
+
+/**
+ * A fresh run reads the default-branch config, failing open with
+ * fetch-failed outcomes. A draft run over a stored brief reads it for the
+ * Entry gate only. The config a pre-claim gate already read is reused, never
+ * fetched twice.
+ */
+async function readRunRepoConfig(
   context: RunContext,
   decision: GeneratingRun,
   gateRepoConfig: AcquiredRepoConfig | undefined,
@@ -139,16 +187,33 @@ async function acquireRunRepoConfig(
   if (!fresh && !context.prInfo.draft) {
     return undefined;
   }
+  return gateRepoConfig ?? acquireRepoConfig(context.source, context.log);
+}
 
-  const repoConfig =
-    gateRepoConfig ?? (await acquireRepoConfig(context.source, context.log));
-  if (decision.kind === RunDecisionKinds.FRESH) {
-    const recorded = await context.projection.recordRepoConfig(
-      context.target,
-      decision.runId,
-      buildRepoConfigOrigin(repoConfig),
-    );
-    throwOnClaimLost(recorded);
+/**
+ * Recorded before generation so a failed or superseded run keeps the
+ * outcomes. A run over a stored brief records nothing: that config never
+ * shaped the brief.
+ */
+async function recordRunRepoConfig(
+  context: RunContext,
+  decision: GeneratingRun,
+  repoConfig: AcquiredRepoConfig | undefined,
+): Promise<void> {
+  if (decision.kind !== RunDecisionKinds.FRESH || repoConfig === undefined) {
+    return;
   }
-  return repoConfig;
+  const recorded = await context.projection.recordRepoConfig(
+    context.target,
+    decision.runId,
+    buildRepoConfigOrigin(repoConfig),
+  );
+  throwOnClaimLost(recorded);
+}
+
+function unwrapRead<Value>(read: PromiseSettledResult<Value>): Value {
+  if (read.status === "rejected") {
+    throw read.reason;
+  }
+  return read.value;
 }
