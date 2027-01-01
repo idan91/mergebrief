@@ -25,9 +25,9 @@ export function createExplanationTask(consume?: ConsumeExplanation): Task {
       } else {
         await consume(parsed.data.attempt_id);
       }
-    } catch {
-      // Graphile persists thrown messages on failed jobs.
-      throw new Error("Explanation consumer failed");
+    } catch (error) {
+      // Graphile persists the thrown message on the failed job, never its cause; the log line names both.
+      throw new Error("Explanation consumer failed", { cause: error });
     }
   };
 }

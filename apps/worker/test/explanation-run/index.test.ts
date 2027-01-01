@@ -232,9 +232,10 @@ it.each(["dispatch", "settle"] as const)(
     });
     deps.settle.mockRejectedValue(crash);
 
-    await expect(runExplanation(ID, deps)).rejects.toThrow(
-      "Explanation storage failed",
-    );
+    await expect(runExplanation(ID, deps)).rejects.toMatchObject({
+      message: "Explanation storage failed",
+      cause: crash,
+    });
     await runExplanation(ID, deps);
 
     expect(deps.dispatch).toHaveBeenCalledOnce();

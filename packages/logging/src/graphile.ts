@@ -94,7 +94,7 @@ function readFirstLine(message: unknown): string {
  * query value: a query error's own message is its statement, and the
  * database's reason rides on its cause.
  */
-function readMessageLines(error: unknown): string {
+export function readMessageLines(error: unknown): string {
   const safe = removeQueryParams(error);
   const lines = [readFirstLine(isRecord(safe) ? safe["message"] : safe)];
 
