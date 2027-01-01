@@ -99,6 +99,22 @@ describe("I18nProvider", () => {
     expect(englishI18n.t("errors.not-found")).toBe("not found");
   });
 
+  it("resolves on the English instance a part added after it was made", async () => {
+    const lateEnglish: ServedCatalogPart = {
+      id: "catalog-part/late-english",
+      textByLocale: { en: { lateProbe: { label: "Late label" } } },
+    };
+
+    addCatalogPart(lateEnglish);
+    await changeLocale("pseudo");
+
+    expect(englishI18n.language).toBe("en");
+    expect(englishI18n.exists("lateProbe.label")).toBe(true);
+    expect(
+      englishI18n.getResource("en", "translation", "lateProbe.label"),
+    ).toBe("Late label");
+  });
+
   it("renders a second locale's part and falls back to English past it", async () => {
     const partlyGerman: ServedCatalogPart = {
       id: "catalog-part/partly-german",
