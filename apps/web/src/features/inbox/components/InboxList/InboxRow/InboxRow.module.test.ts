@@ -81,6 +81,7 @@ const INLINE_SIDES = 2;
 const LENGTH = /^([\d.]+)(px|rem)?$/;
 const TOKEN_REFERENCE = /^var\((--[\w-]+)\)$/;
 const TRACK_GAP = /\s+(?![^(]*\))/;
+const ACTION_TAP_AREA = ".actions > :is(a, button)::after";
 
 function readRules(): CompiledRule[] {
   return parseCompiledRules(compileStylesheet(ROW_STYLESHEET));
@@ -477,6 +478,71 @@ describe("InboxRow on a phone", () => {
       expect(apart + markReach - tickReach).toBeGreaterThanOrEqual(
         MIN_TARGET_PX,
       );
+    },
+  );
+
+  it.each(DEFAULT_FONTS_PX)(
+    "keeps a row's tap areas under the divider above it at a %ipx font",
+    (rootFont) => {
+      const row = readDeclarations(rules, ".row", PHONE_MEDIA);
+      const lead = readDeclarations(rules, ".lead", PHONE_MEDIA);
+      const title = readDeclarations(rules, ".title", PHONE_MEDIA);
+      const tickArea = readDeclarations(
+        checkboxRules,
+        ":where(.root)::after",
+        TOUCH_MEDIA,
+      );
+      const markArea = readDeclarations(
+        markRules,
+        ".mark:not([aria-hidden])::after",
+        TOUCH_MEDIA,
+      );
+      const readLength = (value: string | undefined): number =>
+        readPixels(value, tokens, rootFont);
+      const firstLine = Math.max(
+        readLength(lead.get("min-block-size")),
+        readLength(title.get("line-height")),
+      );
+      const middle = readLength(row.get("padding-block")) + firstLine / HALVES;
+      const tickReach = readLength(tickArea.get("min-block-size")) / HALVES;
+      const markReach = readLength(markArea.get("min-block-size")) / HALVES;
+
+      expect(tickReach).toBeLessThanOrEqual(middle);
+      expect(markReach).toBeLessThanOrEqual(middle);
+    },
+  );
+
+  it.each(DEFAULT_FONTS_PX)(
+    "keeps a row's tap areas over the divider below it at a %ipx font",
+    (rootFont) => {
+      const row = readDeclarations(rules, ".row", PHONE_MEDIA);
+      const lead = readDeclarations(rules, ".lead", PHONE_MEDIA);
+      const meta = readDeclarations(rules, ".meta", PHONE_MEDIA);
+      const link = readDeclarations(actionsRules, ".link");
+      const actionArea = actionsRules.find(
+        (rule) => readSelector(rule) === ACTION_TAP_AREA,
+      );
+      const tickArea = readDeclarations(
+        checkboxRules,
+        ":where(.root)::after",
+        TOUCH_MEDIA,
+      );
+      const [rowGap] = (row.get("gap") ?? "").split(" ");
+      const readLength = (value: string | undefined): number =>
+        readPixels(value, tokens, rootFont);
+      const padding = readLength(row.get("padding-block"));
+      const firstLine = readLength(lead.get("min-block-size"));
+      const tickOverhang =
+        (readLength(tickArea.get("min-block-size")) - firstLine) / HALVES;
+      const shortestRest =
+        readLength(rowGap) + readLength(meta.get("block-size")) + padding;
+      const actionOverhang =
+        (readLength(actionArea?.declarations.get("min-block-size")) -
+          readLength(link.get("block-size"))) /
+        HALVES;
+
+      expect(tickOverhang).toBeLessThanOrEqual(shortestRest);
+      expect(actionOverhang).toBeLessThanOrEqual(padding);
     },
   );
 

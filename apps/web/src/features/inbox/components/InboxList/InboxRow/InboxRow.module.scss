@@ -253,6 +253,13 @@
       padding-inline: var(--space-4);
     }
 
+    // The tick box's 44px tap area is centred on the first line under 8px of
+    // padding: a line under 28px lets it reach over the row above. The actions
+    // hold the line at 32px only while they sit on it.
+    .lead {
+      min-block-size: functions.to-rem(32px);
+    }
+
     .main {
       grid-row: 1 / span 2;
       grid-column: 3 / -1;
