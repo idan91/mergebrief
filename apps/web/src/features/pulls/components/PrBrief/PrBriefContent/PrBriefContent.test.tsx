@@ -144,6 +144,11 @@ describe("PrBriefContent newer-commits announcements", () => {
 describe("PrBriefContent stack reads", () => {
   const TEN_MINUTES_MS = 10 * 60_000;
   const STACK_PATH = "/api/repos/424242/pulls/7/stack";
+  const NONE = { stack: null };
+  const RECORDED = {
+    stack: { index: 1, members: [{ number: 7, title: "First" }] },
+    asOf: "2026-07-06T12:00:00.000Z",
+  };
 
   afterEach(() => {
     vi.useRealTimers();
@@ -151,9 +156,15 @@ describe("PrBriefContent stack reads", () => {
   });
 
   it.each([
-    ["stops after one read of a merged pull request", "merged", 1],
-    ["polls a pull request closed without a merge", "closed", 21],
-  ] as const)("%s", async (_label, state, expectedReads) => {
+    [
+      "stops once a merged pull request's stack is recorded",
+      "merged",
+      RECORDED,
+      1,
+    ],
+    ["slows down on a merged pull request with no stack", "merged", NONE, 3],
+    ["polls a pull request closed without a merge", "closed", RECORDED, 21],
+  ] as const)("%s", async (_label, state, reply, expectedReads) => {
     vi.useFakeTimers();
     let stackReads = 0;
     const answerStack = (input: RequestInfo | URL) => {
@@ -163,7 +174,7 @@ describe("PrBriefContent stack reads", () => {
         return new Promise<Response>(() => undefined);
       }
       stackReads += 1;
-      return Promise.resolve(new Response(JSON.stringify({ stack: null })));
+      return Promise.resolve(new Response(JSON.stringify(reply)));
     };
     vi.stubGlobal("fetch", vi.fn(answerStack));
     const client = makeQueryClient();

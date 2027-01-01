@@ -415,6 +415,7 @@ describe("the SSR warn sink on the brief and session queryFns", () => {
 
 describe("buildPrStackQueryOptions polling", () => {
   const pollMs = 30_000;
+  const mergedPollMs = 300_000;
   const recordedAt = "2026-07-06T12:00:00.000Z";
   const openStack = {
     index: 1,
@@ -551,10 +552,49 @@ describe("buildPrStackQueryOptions polling", () => {
     expect(apiFetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("reads a merged pull request with no stack once, and again on focus", async () => {
+  it("shows the recorded stack after a merge that followed no stack", async () => {
     vi.useFakeTimers();
     apiFetchMock.mockReset();
     resolveBodyText({ stack: null });
+    const observer = observeStack();
+    await vi.advanceTimersByTimeAsync(0);
+
+    resolveBodyText({ stack: recordedStack, asOf: recordedAt });
+    observer.setOptions(buildPrStackQueryOptions("424242", 7, true));
+    await vi.advanceTimersByTimeAsync(pollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().data).toMatchObject({
+      stack: recordedStack,
+      asOf: recordedAt,
+    });
+
+    await vi.advanceTimersByTimeAsync(pollMs * 20);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("re-reads a merged pull request with no stack every five minutes", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: null });
+    observeStack(true);
+    await vi.advanceTimersByTimeAsync(mergedPollMs - 1_000);
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+
+    apiFetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await vi.advanceTimersByTimeAsync(mergedPollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(pollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("re-reads a merged pull request's recorded stack on focus", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: recordedStack, asOf: recordedAt });
     observeStack(true);
     await vi.advanceTimersByTimeAsync(pollMs * 20);
     expect(apiFetchMock).toHaveBeenCalledTimes(1);

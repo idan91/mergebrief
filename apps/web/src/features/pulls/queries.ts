@@ -57,6 +57,7 @@ import type { StoredRevisionNarrative } from "brief-core/artifact";
 import {
   BRIEF_READ_GC_MS,
   LIVE_POLL_MS,
+  MERGED_POLL_MS,
   VIDEO_ASSETS_STALE_MS,
 } from "./consts";
 import {
@@ -69,7 +70,11 @@ import {
 import type { PrSummary, StoredBriefLayout } from "./types";
 import { isFullCommitSha } from "@web/utils/commit-sha";
 import { buildBriefReadHeaders } from "./utils/brief-read-headers";
-import { resolvePollMs } from "./utils/poll-backoff";
+import {
+  resolvePollMs,
+  resolveTwoPacePollMs,
+  type PollRead,
+} from "./utils/poll-backoff";
 
 /** A stored body is checked only for being an object; its reader parses the rest. */
 const storedObjectSchema = z.record(z.string(), z.unknown());
@@ -125,19 +130,34 @@ function readPrStack(repoId: string, prNumber: number): Promise<PullStack> {
   );
 }
 
-/** The recorded stack or none: an undated stack is the one read while the PR was open. */
-function isStackFinal(read: PullStack | undefined): boolean {
-  if (read === undefined) {
-    return false;
-  }
-  const isOpenStack = read.stack !== undefined && read.asOf === undefined;
-  return !isOpenStack;
+/** A stack answer, and whether the page knew of the merge when it asked. */
+interface PrStackRead extends PullStack {
+  readonly askedAfterMerge: boolean;
 }
 
 /**
- * The PR's stack on GitHub now, or the record for a closed PR, polled while
- * the tab is visible. A merged PR's poll stops at its first final answer.
+ * A merged PR's recorded stack is final. "No stack" read before the merge
+ * may hide a recorded one, so only one asked for after it slows the poll.
  */
+function resolveStackPollMs(
+  read: PollRead & { readonly data: PrStackRead | undefined },
+  isMerged: boolean,
+): number | false {
+  const { data } = read;
+  const isRecorded = data?.asOf !== undefined;
+  if (isMerged && isRecorded) {
+    return false;
+  }
+
+  const hasNoStackAfterMerge =
+    data?.askedAfterMerge === true && data.stack === undefined;
+  if (hasNoStackAfterMerge) {
+    return resolveTwoPacePollMs(read, MERGED_POLL_MS, LIVE_POLL_MS);
+  }
+  return resolvePollMs(read, LIVE_POLL_MS);
+}
+
+/** The PR's stack on GitHub now, or the record for a closed PR, polled while the tab is visible. */
 export function buildPrStackQueryOptions(
   repoId: string,
   prNumber: number,
@@ -145,12 +165,12 @@ export function buildPrStackQueryOptions(
 ) {
   return queryOptions({
     queryKey: ["pr-stack", repoId, prNumber],
-    queryFn: () => readPrStack(repoId, prNumber),
-    staleTime: STACK_STALE_MS,
-    refetchInterval: ({ state }) => {
-      const settled = isMerged && isStackFinal(state.data);
-      return resolvePollMs(state, settled ? false : LIVE_POLL_MS);
+    queryFn: async (): Promise<PrStackRead> => {
+      const stack = await readPrStack(repoId, prNumber);
+      return { ...stack, askedAfterMerge: isMerged };
     },
+    staleTime: STACK_STALE_MS,
+    refetchInterval: ({ state }) => resolveStackPollMs(state, isMerged),
   });
 }
 
