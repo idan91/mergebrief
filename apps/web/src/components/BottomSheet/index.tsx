@@ -110,6 +110,10 @@ export function BottomSheet({
   }
 
   function applyDragRelease(release: BottomSheetDragRelease) {
+    if (leaving) {
+      return;
+    }
+
     if (release === BottomSheetDragReleases.DISMISS) {
       leave();
     } else if (release === BottomSheetDragReleases.SHRINK) {
@@ -127,7 +131,10 @@ export function BottomSheet({
     setHeight(full ? BottomSheetHeights.HALF : BottomSheetHeights.FULL);
   };
   const state = leaving ? "closing" : "open";
-  const draggingAttr = drag.dragging ? "" : undefined;
+  // A sheet sent away mid-drag leaves from under the finger: following the
+  // drag would hold it still, with its transition off, until it unmounts.
+  const followsDrag = drag.dragging && !leaving;
+  const draggingAttr = followsDrag ? "" : undefined;
   const handleLabel = full
     ? t("shell.sheet.shrinkToHalf")
     : t("shell.sheet.expandToFull");

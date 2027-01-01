@@ -217,6 +217,25 @@ describe("BottomSheet", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it("stops following a drag once Escape sends it away", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="closing"]');
+    onTestFinished(() => exitStyle.remove());
+    renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+    dragHandle(handle, SHEET_HEIGHT_PX / 8);
+    expect(dialog.hasAttribute("data-dragging")).toBe(true);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    expect(dialog.dataset["state"]).toBe("closing");
+    expect(dialog.hasAttribute("data-dragging")).toBe(false);
+  });
+
   it("keeps a released sheet under the finger until it may settle", () => {
     renderSheet();
     const dialog = screen.getByRole("dialog");
