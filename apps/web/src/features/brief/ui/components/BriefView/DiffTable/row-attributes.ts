@@ -19,7 +19,7 @@ import type { BriefChunk, GuestRowReason } from "../../../../model/types";
 import type { GuestRowsInput } from "../../../utils/guest-rows";
 import type { DiffRowView } from "./diff-row-view";
 import { REANCHOR_HINT_ID } from "../consts";
-import { stepLineStop } from "@web/components/DiffRows/line-stops";
+import { findRowStop, stepLineStop } from "@web/components/DiffRows/line-stops";
 import { COMMENT_ANCHOR_SELECTOR, SELECT_ANCHOR_SELECTOR } from "./consts";
 import { deriveRowIntent } from "./gestures";
 import {
@@ -437,8 +437,16 @@ export function buildRowAttributesFor(
     }
   }
 
-  /** Shift: the range runs from the selection's first row to this one. */
-  function extendLineSelection(rowIndex: number, side?: SplitSide): void {
+  /**
+   * Shift: the range runs from the selection's first row to this one. A
+   * context row taken on the left can join the range on the right, and a
+   * cell that held focus hands it across.
+   */
+  function extendLineSelection(
+    rowIndex: number,
+    side: SplitSide | undefined,
+    pressed: HTMLElement,
+  ): void {
     const first = [...selectionIndexes].toSorted(compareAscending)[0];
     if (first === undefined) {
       finishLineSelection(rowIndex, side);
@@ -447,8 +455,20 @@ export function buildRowAttributesFor(
     const firstSide = selectionSides?.first ?? side;
     const startSide = side === undefined ? undefined : firstSide;
     const selection = buildSelection(first, startSide, rowIndex, side);
-    if (selection !== null) {
-      selectLines(selection);
+    if (selection === null) {
+      return;
+    }
+    selectLines(selection);
+    if (side === undefined) {
+      return;
+    }
+    const ends = resolveSelectionSides(selection);
+    const endSide = rowIndex < first ? ends.first : ends.last;
+    const held = findRowStop(pressed, side);
+    const handsFocusAcross =
+      held !== undefined && endSide !== side && document.activeElement === held;
+    if (handsFocusAcross) {
+      stepLineStop(held, 0, endSide);
     }
   }
 
@@ -588,8 +608,8 @@ export function buildRowAttributesFor(
     [RowEffects.SELECT_RANGE]: ({ index, side }) => {
       finishLineSelection(index, side);
     },
-    [RowEffects.EXTEND_SELECTION]: ({ index, side }) => {
-      extendLineSelection(index, side);
+    [RowEffects.EXTEND_SELECTION]: ({ index, side }, pressed) => {
+      extendLineSelection(index, side, pressed);
     },
     [RowEffects.STEP_SELECTION_UP]: (row, stop) => {
       stepLineSelection(row, stop, LineSelectionSteps.UP);

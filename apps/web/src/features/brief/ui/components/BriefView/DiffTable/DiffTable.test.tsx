@@ -1802,14 +1802,18 @@ function selectAcrossSidesThenSplit(table: ReturnType<typeof renderTable>) {
   return sideCells(container, "right", "add");
 }
 
-/** The right side's last line of `kind`. */
-function findLastRightCode(container: HTMLElement, kind: string): HTMLElement {
+/** One side's last line of `kind`. */
+function findLastSideCode(
+  container: HTMLElement,
+  side: string,
+  kind: string,
+): HTMLElement {
   const cells = container.querySelectorAll<HTMLElement>(
-    `td[data-side="right"][class*="code"][data-line-kind="${kind}"]`,
+    `td[data-side="${side}"][class*="code"][data-line-kind="${kind}"]`,
   );
   const last = cells[cells.length - 1];
   if (!last) {
-    throw new Error(`expected a right ${kind} cell`);
+    throw new Error(`expected a ${side} ${kind} cell`);
   }
   return last;
 }
@@ -1968,7 +1972,9 @@ describe("DiffTable split selection", () => {
       startLine: 9,
       endLine: 12,
     });
-    expect(document.activeElement).toBe(findLastRightCode(container, "ctx"));
+    expect(document.activeElement).toBe(
+      findLastSideCode(container, "right", "ctx"),
+    );
   });
 
   it("Shift and Space keep a crossing drag's left end", () => {
@@ -1977,7 +1983,7 @@ describe("DiffTable split selection", () => {
       flowStore,
     } = renderTable({ chunk: splitChunk(), view: "split" });
     dragAcrossSides(container);
-    const lastAdded = findLastRightCode(container, "add");
+    const lastAdded = findLastSideCode(container, "right", "add");
     lastAdded.focus();
 
     fireEvent.keyDown(lastAdded, { key: " ", shiftKey: true });
@@ -1988,13 +1994,36 @@ describe("DiffTable split selection", () => {
   it("Shift and Space keep the left end after a switch to split", () => {
     const table = renderTable({ chunk: splitChunk() });
     selectAcrossSidesThenSplit(table);
-    const lastAdded = findLastRightCode(table.view.container, "add");
+    const lastAdded = findLastSideCode(table.view.container, "right", "add");
     lastAdded.focus();
 
     fireEvent.keyDown(lastAdded, { key: " ", shiftKey: true });
 
     expect(table.flowStore.getState().lineSelection).toMatchObject(
       OLD_10_TO_NEW_11,
+    );
+  });
+
+  it("Shift and Space on a left context line follow the range right", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunkWithTail(), view: "split" });
+    const added = sideCells(container, "right", "add");
+    fireEvent.mouseDown(added.number);
+    fireEvent.mouseUp(added.number);
+    const tail = findLastSideCode(container, "left", "ctx");
+    tail.focus();
+
+    fireEvent.keyDown(tail, { key: " ", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 10,
+      endLine: 12,
+    });
+    expect(document.activeElement).toBe(
+      findLastSideCode(container, "right", "ctx"),
     );
   });
 
