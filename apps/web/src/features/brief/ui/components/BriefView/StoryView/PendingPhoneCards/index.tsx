@@ -72,7 +72,7 @@ export function PendingPhoneCards({
       <div
         aria-hidden
         className={styles["track"]}
-        data-pending-phone-track=""
+        data-testid="pending-phone-track"
         style={openTrackStyle}
       />
     );
@@ -90,7 +90,7 @@ export function PendingPhoneCards({
     card: buildClosedCard(index),
   }));
   return (
-    <div className={styles["pending"]} data-pending-phone-cards="">
+    <div className={styles["pending"]} data-testid="pending-phone-cards">
       {cards.map(({ key, card }) => (
         <div key={key} style={WINDOW_CARD_STYLE}>
           {card}

@@ -41,10 +41,10 @@ const PENDING_MARK = "[data-code-pending]";
 const AWAITS_VIEWPORT_MARK = "[data-awaits-viewport]";
 const LARGE_NOTICE = '[data-testid="large-chunk-notice"]';
 const LARGE_FIRST_CHUNK = { brief: largeFirstChunkBriefFixture };
-const PENDING_PHONE_CARDS = "[data-pending-phone-cards]";
+const PENDING_PHONE_CARDS = '[data-testid="pending-phone-cards"]';
 const CHUNK_TOGGLE = '[data-testid="chunk-toggle"]';
 const LONG_GROUP = { brief: longGroupBriefFixture };
-const PENDING_PHONE_TRACK = "[data-pending-phone-track]";
+const PENDING_PHONE_TRACK = '[data-testid="pending-phone-track"]';
 const LARGE_BELOW_WINDOW = { brief: largeBelowWindowBriefFixture };
 const WRAPPING_BELOW_WINDOW = {
   brief: largeBelowWindowBriefFixture,
