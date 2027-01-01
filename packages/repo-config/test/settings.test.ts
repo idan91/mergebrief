@@ -156,6 +156,27 @@ describe("settings.yaml validation", () => {
     expect(result.outcomes[1]?.outcome).toBe(RepoConfigOutcomes.INVALID);
   });
 
+  it.each([
+    [
+      { tracker: { kind: "github", issuesRepo: "acme" } },
+      "tracker.issuesRepo: invalid_format",
+    ],
+    [
+      { tracker: { kind: "notion", keyPrefix: "!", databaseId: "x" } },
+      "tracker.keyPrefix: invalid_format; tracker.databaseId: invalid_format",
+    ],
+    [
+      { trackers: [{ kind: "jira", projectKeys: ["!"] }] },
+      "trackers.0.projectKeys.0: invalid_format",
+    ],
+    [{ tracker: { kind: "SECRET" } }, "tracker.kind: invalid_union"],
+  ])("names where a refused tracker block went wrong %#", (block, where) => {
+    const result = validate(yaml({ version: 1, ...block }));
+    expect(result.outcomes[1]?.detail).toBe(
+      `schema validation failed (${where})`,
+    );
+  });
+
   it("applies a jira tracker, project keys stored upper-case", () => {
     const result = validate(
       yaml({ version: 1, tracker: { kind: "jira", projectKeys: ["acme"] } }),
