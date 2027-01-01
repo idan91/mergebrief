@@ -5,18 +5,18 @@ import { describe, expect, it } from "vitest";
 import { InboxStates, type InboxState } from "../types";
 import { useFailureRecovery } from "./useFailureRecovery";
 
-interface FailureRecoveryProps {
+interface InboxFailureRecoveryProps {
   state: Pick<InboxState, "kind">;
 }
 
 /** A fresh object each call: the hook tells one answer from the next by identity. */
-function makeAnswer(kind: InboxState["kind"]): FailureRecoveryProps {
+function makeAnswer(kind: InboxState["kind"]): InboxFailureRecoveryProps {
   return { state: { kind } };
 }
 
-function renderRecovery(first: FailureRecoveryProps) {
+function renderRecovery(first: InboxFailureRecoveryProps) {
   return renderHook(
-    ({ state }: FailureRecoveryProps) => useFailureRecovery(state),
+    ({ state }: InboxFailureRecoveryProps) => useFailureRecovery(state),
     {
       initialProps: first,
     },
