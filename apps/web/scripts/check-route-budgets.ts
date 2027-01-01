@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BUILD_BROTLI_QUALITY } from "../src/server/serve/consts";
 import { indexStaticFiles } from "../src/server/serve/static-files";
 import { readBuiltRouteManifest } from "../src/utils/built-routes";
 import { findRoutesOverBudget, weighRoutes } from "../src/utils/route-budgets";
@@ -20,7 +21,9 @@ function formatKb(bytes: number | undefined): string {
 }
 
 const manifest = await readBuiltRouteManifest(DIST_DIR);
-const files = await indexStaticFiles(CLIENT_DIR);
+// The build's setting, so a run that finds no encodings from the build
+// weighs the same bytes the build would have written.
+const files = await indexStaticFiles(CLIENT_DIR, BUILD_BROTLI_QUALITY);
 const weights = weighRoutes(manifest.routes, (file) => {
   const built = files.get(file);
   if (built === undefined) {
