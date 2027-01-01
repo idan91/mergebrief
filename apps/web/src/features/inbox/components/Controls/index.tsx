@@ -62,6 +62,7 @@ export function Controls({
   const narrow = useNarrowViewport();
   const hydrated = useHydrated();
   const collapsedRendered = narrow || !hydrated;
+  const hydrating = hydrated ? undefined : true;
   const compactSort = useMobileWidth();
   const shownFilters = filters.filter((filter) => filter.underMore !== true);
   const moreFilters = filters.filter((filter) => filter.underMore === true);
@@ -69,6 +70,7 @@ export function Controls({
   const searching = searchText === "" ? 0 : 1;
   const heldOnly = heldView.value === HeldViewOptions.HELD ? 1 : 0;
   const collapsedCount = changedCount - searching - heldOnly;
+  const clearCollapsed = collapsedCount === 0 ? undefined : onClear;
 
   const newBrief = canGenerate ? (
     <div className={styles["newBrief"]}>
@@ -80,7 +82,7 @@ export function Controls({
     <div
       aria-label={t("home.filters.ariaLabelControls")}
       className={styles["controls"]}
-      data-hydrating={!hydrated || undefined}
+      data-hydrating={hydrating}
       role="group"
     >
       <div className={styles["search"]}>
@@ -99,7 +101,7 @@ export function Controls({
           <CollapsedFilters
             changedCount={collapsedCount}
             filters={filters}
-            onClear={collapsedCount === 0 ? undefined : onClear}
+            onClear={clearCollapsed}
           />
         </div>
       ) : null}
