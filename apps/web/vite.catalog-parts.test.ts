@@ -68,16 +68,17 @@ function writePartialLocale(): string {
 }
 
 describe("catalogParts", () => {
-  it("serves each part of the English catalog as a module", () => {
-    const parts = splitCatalog(en);
+  it.each(Object.values(CatalogPartNames))(
+    "serves the %s part of the English catalog as a module",
+    (name) => {
+      const parts = splitCatalog(en);
 
-    for (const name of Object.values(CatalogPartNames)) {
       const served = loadPart(name, BUILD_MODE);
 
-      expect(served.id, name).toBe(`catalog-part/${name}`);
-      expect(served.textByLocale[ENGLISH], name).toEqual(parts[name]);
-    }
-  });
+      expect(served.id).toBe(`catalog-part/${name}`);
+      expect(served.textByLocale[ENGLISH]).toEqual(parts[name]);
+    },
+  );
 
   it("serves the locales the i18n package registers", () => {
     const served = loadPart("root", BUILD_MODE);

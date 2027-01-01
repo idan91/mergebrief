@@ -32,8 +32,8 @@ describe("parseCatalog", () => {
   it("refuses a leaf that is no string", () => {
     const source = JSON.stringify({ shell: { signIn: ["Sign in"] } });
 
-    expect(() => parseCatalog(source)).toThrow();
-    expect(() => parseCatalog('"Sign in"')).toThrow();
+    expect(() => parseCatalog(source)).toThrow(/Invalid input/);
+    expect(() => parseCatalog('"Sign in"')).toThrow(/Invalid input/);
   });
 });
 

@@ -422,23 +422,25 @@ describe("serveStaticFiles", () => {
       prebuilt = await indexStaticFiles(dir);
     });
 
-    it("names each coding a start compressed after the bytes it sends", async () => {
-      for (const { accepted, named } of CODINGS) {
+    it.each(CODINGS)(
+      "names $accepted a start compressed after the bytes it sends",
+      async ({ accepted, named }) => {
         const reply = await requestCoding(compressedAtStart, accepted);
 
-        expect(reply.encoding, accepted).toBe(named);
-        expect(reply.etag, accepted).toBe(buildValidator(reply.sent));
-      }
-    });
+        expect(reply.encoding).toBe(named);
+        expect(reply.etag).toBe(buildValidator(reply.sent));
+      },
+    );
 
-    it("names each coding the build wrote after the bytes it sends", async () => {
-      for (const { accepted, named } of CODINGS) {
+    it.each(CODINGS)(
+      "names $accepted the build wrote after the bytes it sends",
+      async ({ accepted, named }) => {
         const reply = await requestCoding(prebuilt, accepted);
 
-        expect(reply.encoding, accepted).toBe(named);
-        expect(reply.etag, accepted).toBe(buildValidator(reply.sent));
-      }
-    });
+        expect(reply.encoding).toBe(named);
+        expect(reply.etag).toBe(buildValidator(reply.sent));
+      },
+    );
 
     it("names a start's brotli and the build's alike only for the same bytes", async () => {
       const atStart = await requestCoding(compressedAtStart, "br");
@@ -448,19 +450,20 @@ describe("serveStaticFiles", () => {
       expect(built.etag === atStart.etag).toBe(sameBytes);
     });
 
-    it("answers each coding's own validator with 304 on both paths", async () => {
-      for (const served of [compressedAtStart, prebuilt]) {
-        for (const { accepted } of CODINGS) {
+    it.each(CODINGS)(
+      "answers the validator of $accepted with 304 on both paths",
+      async ({ accepted }) => {
+        for (const served of [compressedAtStart, prebuilt]) {
           const first = await requestCoding(served, accepted);
 
           const again = await requestCoding(served, accepted, first.etag);
 
-          expect(again.status, accepted).toBe(NOT_MODIFIED);
-          expect(again.etag, accepted).toBe(first.etag);
-          expect(again.sent, accepted).toHaveLength(0);
+          expect(again.status).toBe(NOT_MODIFIED);
+          expect(again.etag).toBe(first.etag);
+          expect(again.sent).toHaveLength(0);
         }
-      }
-    });
+      },
+    );
 
     it("sends a coding again when the validator names another coding", async () => {
       for (const served of [compressedAtStart, prebuilt]) {

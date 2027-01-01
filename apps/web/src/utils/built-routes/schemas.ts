@@ -6,8 +6,8 @@ const builtFileSchema = z
   .transform((link) => (typeof link === "string" ? link : link.href));
 
 const builtRouteFilesSchema = z.object({
-  preloads: z.array(builtFileSchema).optional(),
-  css: z.array(builtFileSchema).optional(),
+  preloads: z.array(builtFileSchema).exactOptional(),
+  css: z.array(builtFileSchema).exactOptional(),
 });
 
 export const builtRouteManifestSchema = z.object({

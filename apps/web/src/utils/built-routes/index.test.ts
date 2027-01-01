@@ -43,7 +43,11 @@ describe("parseBuiltRouteManifest", () => {
   it("refuses a list the build wrote in another shape", () => {
     const routes = { [ROOT_ROUTE_ID]: { preloads: "/assets/root.js" } };
 
-    expect(() => parseBuiltRouteManifest({ routes })).toThrow();
-    expect(() => parseBuiltRouteManifest({})).toThrow();
+    expect(() => parseBuiltRouteManifest({ routes })).toThrow(
+      /expected array, received string/,
+    );
+    expect(() => parseBuiltRouteManifest({})).toThrow(
+      /expected record, received undefined/,
+    );
   });
 });
