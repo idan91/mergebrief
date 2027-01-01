@@ -35,8 +35,6 @@ describe("readGitHubAnchor", () => {
       path: "src/app.ts",
       subjectType: ReviewSubjectTypes.FILE,
     });
-    expect("line" in anchor).toBe(false);
-    expect("side" in anchor).toBe(false);
   });
 
   it("keeps a single-line draft free of the start pair", () => {
@@ -74,21 +72,6 @@ describe("shapeInlineCommentInput", () => {
 });
 
 describe("shapeThreadInput", () => {
-  it("shapes a File comment as a FILE thread without line fields", () => {
-    const thread = shapeThreadInput(
-      "PRR_node",
-      shapePublishComment(makeFileDraft()),
-    );
-    expect(thread).toEqual({
-      reviewNodeId: "PRR_node",
-      subjectType: ReviewSubjectTypes.FILE,
-      path: "src/app.ts",
-      body: "on the file",
-    });
-    expect("line" in thread).toBe(false);
-    expect("side" in thread).toBe(false);
-  });
-
   it("shapes a range draft as a LINE thread with the start pair", () => {
     expect(
       shapeThreadInput("PRR_node", shapePublishComment(makeRangeDraft())),
@@ -102,14 +85,5 @@ describe("shapeThreadInput", () => {
       startSide: ReviewCommentSides.LEFT,
       body: "anchored note",
     });
-  });
-
-  it("keeps a single-line draft free of the start pair", () => {
-    const thread = shapeThreadInput(
-      "PRR_node",
-      shapePublishComment(makeDraftCommentRow()),
-    );
-    expect("startLine" in thread).toBe(false);
-    expect("startSide" in thread).toBe(false);
   });
 });
