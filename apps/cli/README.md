@@ -458,7 +458,8 @@ present), the CLI's own version, and server (reachable, authenticated,
 **server version** (the API changelog is keyed to it), plus the newest
 release the server knows of, when its update check has an answer). Dead
 token and unreachable server are data (exit 0), so scripts can diagnose
-without special-casing failures.
+without special-casing failures. `reachable: true` with `authenticated: null`
+means the instance answered with an error, so the token was not checked.
 
 ## Profiles
 

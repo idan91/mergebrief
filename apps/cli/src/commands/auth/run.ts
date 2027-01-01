@@ -2,6 +2,7 @@ import { formatDisplayText } from "brief-core/hidden-chars";
 import type { Mutable } from "types";
 import {
   describeOtherProfiles,
+  isInstanceAnswer,
   isSendableHeader,
   type ApiClient,
 } from "../../client";
@@ -89,7 +90,8 @@ async function probeServer(client: ApiClient): Promise<ServerStatus> {
     if (error instanceof CliError && error.code === ExitCodes.AUTH) {
       return { reachable: true, authenticated: false, version: null };
     }
-    return { reachable: false, authenticated: null, version: null };
+    const reachable = error instanceof CliError && isInstanceAnswer(error);
+    return { reachable, authenticated: null, version: null };
   }
 }
 
@@ -106,12 +108,15 @@ async function buildAuthStatusBody(
   };
 }
 
-function describeAuthState(authenticated: boolean | null): string {
-  if (authenticated === true) {
+function describeAuthState(server: ServerStatus): string {
+  if (server.authenticated === true) {
     return "authenticated";
   }
-  if (authenticated === false) {
+  if (server.authenticated === false) {
     return "NOT authenticated (create a new token at <baseUrl>/settings)";
+  }
+  if (server.reachable) {
+    return "token not checked, the server answered with an error";
   }
   return "server unreachable";
 }
@@ -155,7 +160,7 @@ function emitStatus(
     body.server.authenticated === true
       ? ""
       : describeOtherProfiles(otherProfileNames);
-  const auth = `${describeAuthState(body.server.authenticated)}${otherProfiles}`;
+  const auth = `${describeAuthState(body.server)}${otherProfiles}`;
   const versions = [`cli ${describeVersionText(body.cli.version)}`];
   if (body.server.version !== null) {
     versions.unshift(`server ${describeVersionText(body.server.version)}`);

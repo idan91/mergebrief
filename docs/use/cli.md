@@ -74,7 +74,7 @@ profile default → https://mergebrief.your-org.example
 token: configured · authenticated · server 1.4.0 · cli 1.4.0 · latest 1.4.0
 ```
 
-`authenticated` means the token works. `auth status` exits 0 even when the server is unreachable or the token is dead, so read the line, or `server.reachable` and `server.authenticated` in `auth status --json`. It exits 2 only when it cannot pick a profile: none is stored, `--profile` or `MERGEBRIEF_PROFILE` names one that is not, or `MERGEBRIEF_TOKEN` is set in a clone whose owner routes to a profile other than the default ([profiles](#several-instances-profiles)).
+`authenticated` means the token works. `auth status` exits 0 even when the server is unreachable or the token is dead, so read the line, or `server.reachable` and `server.authenticated` in `auth status --json`. `"reachable":true` with `"authenticated":null` means the instance answered with an error before it checked the token: wait and run it again, and check the server if it repeats. It exits 2 only when it cannot read the config file or pick a profile: none is stored, `--profile` or `MERGEBRIEF_PROFILE` names one that is not, or `MERGEBRIEF_TOKEN` is set in a clone whose owner routes to a profile other than the default ([profiles](#several-instances-profiles)).
 
 If an error says the instance "answered like an identity-provider proxy", your company's sign-in proxy is catching the CLI's requests. See [Behind an identity-aware proxy](#behind-an-identity-aware-proxy).
 

@@ -231,6 +231,11 @@ function assertSendableHeaders(
   }
 }
 
+/** A MergeBrief error code proves it even on a status a wrong instance could also send. */
+export function isInstanceAnswer(error: CliError): boolean {
+  return error.wireCode !== undefined || !WRONG_INSTANCE_EXITS.has(error.code);
+}
+
 export function describeOtherProfiles(names: readonly string[]): string {
   if (names.length === 0) {
     return "";

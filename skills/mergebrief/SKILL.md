@@ -117,7 +117,9 @@ Never suggest a bare `auth login`: it writes over the default profile.
    - `server.reachable:false`, which still exits 0. Report the `profile` and
      `baseUrl` it printed, run `mergebrief auth profiles --json`, and let the
      user pick another profile for `--profile <name>`. Never open the config
-     file to look: it holds the tokens.
+     file to look: it holds the tokens. `server.reachable:true` with
+     `authenticated:null` is not this case: the instance answered with an
+     error, so wait and run it once more, then report it and stop.
    - Exit 2. `MERGEBRIEF_TOKEN` may be set in a clone whose owner routes away
      from the default profile, and adding `--profile` yourself would choose
      where that token goes. Report stderr verbatim. Only an instance the
