@@ -107,7 +107,7 @@ export function useBriefViewFacade(props: BriefViewProps) {
     announceQuietly: flow.flowStore.getState().actions.announceQuietly,
   });
   const chunkFooter: ChunkFooterWiring = {
-    jumpToChunk: session.jumpToChunkFromShortcut,
+    jumpToChunk: session.jumpToChunkFromFooter,
     toggleViewed: markViewedFromShortcut,
   };
 

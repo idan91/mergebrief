@@ -258,6 +258,41 @@ describe("brief screen characterization", () => {
     expect(lastArg.top).toBeLessThan(1260);
   });
 
+  it("the reading footer's Next uses the browser's smooth scroll", async () => {
+    await renderBriefView();
+    const scrollTo = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => undefined);
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      value: 900,
+    });
+    fireEvent.keyDown(window, { key: "z" });
+    await screen.findByRole("complementary", {
+      name: "Focused change-group context",
+    });
+    const nextChunk = document.getElementById("chunk-b");
+    expect(nextChunk).toBeTruthy();
+    nextChunk!.getBoundingClientRect = () => new DOMRect(0, 360, 800, 840);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    scrollTo.mockClear();
+
+    fireEvent.click(
+      within(screen.getByTestId("chunk-footer")).getByRole("button", {
+        name: /^Next (chunk|group)$/,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          behavior: "smooth",
+          top: expect.any(Number),
+        }),
+      ),
+    );
+  });
+
   it("entering focus mode scrolls the active chunk clear of the focus banner", async () => {
     await renderBriefView();
     const scrollTo = vi

@@ -171,6 +171,8 @@ export interface UseReadingSessionValue {
   placeChunkUnderStack: (chunkId: string) => void;
   /** Keep the target below the pinned controls in both reading modes. */
   jumpToChunkFromShortcut: (chunkId: string) => void;
+  /** The reading footer's step: a pointer control, so the browser times its scroll. */
+  jumpToChunkFromFooter: (chunkId: string) => void;
   /** Ensure-open for row-target jumps; wayfinding jumps never call it. */
   openChunk: (chunkId: string) => void;
   jumpToGroup: (groupId: string, history?: ScrollHistory) => void;
@@ -556,7 +558,7 @@ export function useReadingSession(
   // Plain handlers from here down: no consumer memoizes on their identity
   // (the memo boundaries live at ChunkCard/GroupCard, whose props stay the
   // stable callbacks above). closeShortcuts is the one exception below.
-  const jumpToChunkFromShortcut = (chunkId: string) => {
+  const stepToChunk = (chunkId: string, motion: ScrollMotion) => {
     // Move the keyboard cursor with a jump out of a diff. Otherwise the next
     // arrow key moves the old row back into view.
     const active = document.activeElement;
@@ -566,11 +568,17 @@ export function useReadingSession(
     const moveFocus = inDiff || onChunk;
     jumpToChunkWith(
       chunkId,
-      ScrollMotions.TIMED,
+      motion,
       ScrollPlacements.UNDER_STACK,
       ScrollHistories.NONE,
       moveFocus,
     );
+  };
+  const jumpToChunkFromShortcut = (chunkId: string) => {
+    stepToChunk(chunkId, ScrollMotions.TIMED);
+  };
+  const jumpToChunkFromFooter = (chunkId: string) => {
+    stepToChunk(chunkId, ScrollMotions.SMOOTH);
   };
 
   const toggleFocusMode = () => {
@@ -724,6 +732,7 @@ export function useReadingSession(
     scrollToTarget,
     setActiveChunk: setActivePosition,
     jumpToChunkFromShortcut,
+    jumpToChunkFromFooter,
     openChunk,
     jumpToGroup,
     jumpToGroupHeading,
