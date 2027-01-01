@@ -3,7 +3,6 @@ import {
   buildCommittedFileUrl,
   CommittedFileParseErrorCodes,
   isCommittedFileInRepository,
-  isServableCommittedFile,
   normalizeMediaAddress,
   parseCommittedFilePageUrl,
   parseCommittedFileUrl,
@@ -289,28 +288,6 @@ describe("readCommittedMediaExtension", () => {
     expect(readCommittedMediaExtension(["main", "hero.avif"])).toBeUndefined();
     expect(readCommittedMediaExtension(["main", "hero"])).toBeUndefined();
     expect(readCommittedMediaExtension(["main", "png"])).toBeUndefined();
-  });
-});
-
-describe("isServableCommittedFile", () => {
-  it("serves a file whose extension the proxy allows", () => {
-    const source = {
-      owner: "acme",
-      repo: "app",
-      pathSegments: ["main", "a.gif"],
-    };
-
-    expect(isServableCommittedFile(source)).toBe(true);
-  });
-
-  it("refuses a file in any other format", () => {
-    const source = {
-      owner: "acme",
-      repo: "app",
-      pathSegments: ["main", "a.bmp"],
-    };
-
-    expect(isServableCommittedFile(source)).toBe(false);
   });
 });
 

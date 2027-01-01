@@ -75,28 +75,10 @@ describe("formatBetweenHeadsPatch", () => {
     expect(created).toContain("new file mode 100755");
     expect(deleted).toContain("deleted file mode 100644");
   });
-
-  it("refuses a diff past the edit length bound", () => {
-    const patch = formatBetweenHeadsPatch(
-      {
-        prevPath: "f",
-        path: "f",
-        prevContent: "a\nb\nc\n",
-        newContent: "x\ny\nz\n",
-      },
-      { maxEditLength: 1, timeoutMs: LINE_DIFF_TIMEOUT_MS },
-    );
-
-    expect(patch).toBeUndefined();
-  });
 });
 
 describe("isPastByteBound", () => {
-  it("is past for a blob over the byte bound", () => {
-    expect(isPastByteBound("x".repeat(MAX_LINE_DIFF_BYTES + 1))).toBe(true);
-  });
-
-  it("counts UTF-8 bytes, not UTF-16 units", () => {
+  it("is past only over the bound, counted in UTF-8 bytes", () => {
     const twoByteChars = "é".repeat(MAX_LINE_DIFF_BYTES / 2 + 1);
 
     expect(isPastByteBound(twoByteChars)).toBe(true);

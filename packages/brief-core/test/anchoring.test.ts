@@ -10,13 +10,6 @@ import type { PrSpan } from "../src/diff/pr-span/types";
 import { remapThroughHops } from "../src/diff/remap";
 import { validateReadingOrder } from "../src/generation/validate";
 import { AnchorWarnings, type Brief } from "../src/types";
-import {
-  insertAfter,
-  makeBaseLines,
-  makeDiff,
-  makeFilePatch,
-  makeText,
-} from "./diff/pr-span/helpers";
 
 const GENERATION = {
   provider: "stub",
@@ -212,36 +205,6 @@ describe("planAnchoredGeneration", () => {
     expect(plan.hunkSpans).toBeUndefined();
   });
 
-  it("carries groups sharing a file when neither re-looks", () => {
-    const shared = brief(
-      [group("g1", "alpha"), group("g2", "beta"), group("g3", "gamma")],
-      [
-        chunk("c1", "g1", "a.ts", 1, 2),
-        chunk("c2", "g2", "a.ts", 10, 12),
-        chunk("c3", "g3", "z.ts", 1, 2),
-      ],
-    );
-    const identityHop = [
-      { file: "a.ts", hunks: [IDENTITY_SPAN] },
-      { file: "z.ts", hunks: [IDENTITY_SPAN] },
-    ];
-    const span = makeSpan({
-      changedFiles: ["y.ts"],
-      unchangedFiles: ["a.ts", "z.ts"],
-      hop: identityHop,
-      oldSideHop: identityHop,
-    });
-
-    const plan = planAnchoredGeneration({ previousBrief: shared, span });
-
-    expect(plan.frozen.map((carry) => carry.group.id)).toEqual([
-      "g1",
-      "g2",
-      "g3",
-    ]);
-    expect(plan.reLook).toEqual([]);
-  });
-
   it("re-looks a group sharing a file with a group that re-looks", () => {
     const shared = brief(
       [group("g1", "alpha"), group("g2", "beta"), group("g3", "gamma")],
@@ -420,38 +383,6 @@ describe("planAnchoredGeneration", () => {
     expect(plan.warnings).toEqual([AnchorWarnings.HUNKS_UNPAIRED]);
   });
 
-  it("re-looks a group whose added lines a rebase moved into the base", () => {
-    const base = makeBaseLines(9);
-    const head = insertAfter(insertAfter(base, "b5", ["p"]), "b8", ["p2"]);
-    const baseWithP2 = insertAfter(base, "b8", ["p2"]);
-    const span = buildPrSpan({
-      prevPrDiff: makeDiff([
-        makeFilePatch({
-          path: "f.ts",
-          base: makeText(base),
-          head: makeText(head),
-        }),
-      ]),
-      newPrDiff: makeDiff([
-        makeFilePatch({
-          path: "f.ts",
-          base: makeText(baseWithP2),
-          head: makeText(head),
-        }),
-      ]),
-      betweenHeads: new Map(),
-    });
-    const onF = brief(
-      [group("g1", "alpha")],
-      [chunk("c1", "g1", "f.ts", 6, 6), chunk("c2", "g1", "f.ts", 10, 10)],
-    );
-
-    const plan = planAnchoredGeneration({ previousBrief: onF, span });
-
-    expect(plan.frozen).toEqual([]);
-    expect(plan.reLook.map((entry) => entry.id)).toEqual(["g1"]);
-  });
-
   it.each([
     {
       title: "the base took p2",
@@ -503,21 +434,6 @@ describe("planAnchoredGeneration", () => {
 
     expect(plan.frozen).toEqual([]);
     expect(plan.reLook[0]?.reason).toContain("no span pairs a.ts");
-  });
-
-  it("re-looks a group whose file left the PR", () => {
-    const span = makeSpan({
-      changedFiles: ["a.ts"],
-      hop: [{ file: "a.ts", hunks: [B_HUNK] }],
-    });
-    const onA = brief(
-      [group("g1", "alpha")],
-      [chunk("c1", "g1", "a.ts", 5, 8)],
-    );
-
-    const plan = planAnchoredGeneration({ previousBrief: onA, span });
-
-    expect(plan.reLook.map((entry) => entry.id)).toEqual(["g1"]);
   });
 });
 

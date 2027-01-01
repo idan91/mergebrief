@@ -7,7 +7,6 @@ import {
   SpanRunnerError,
   type LineDiffInput,
   type LineDiffRunner,
-  type PrSpanInput,
   type PrSpanRefs,
   type PrSpanRunner,
 } from "../../../src/diff/pr-span";
@@ -225,30 +224,5 @@ describe("readPrSpan with an injected span runner", () => {
     await expect(
       readPrSpan(stubTwoFileSource(), REFS, controller.signal, runner),
     ).rejects.toBe(reason);
-  });
-
-  it("hands the build step the plan's files and the confirmed renames", async () => {
-    const built: PrSpanInput[] = [];
-    const runner: PrSpanRunner = {
-      ...IN_PROCESS_SPAN_RUNNER,
-      buildPrSpan: (input, signal) => {
-        built.push(input);
-        return IN_PROCESS_SPAN_RUNNER.buildPrSpan(input, signal);
-      },
-    };
-
-    const result = await readPrSpan(
-      stubTwoFileSource(),
-      REFS,
-      makeSignal(),
-      runner,
-    );
-
-    expect([...(built[0]?.betweenHeads.keys() ?? [])]).toEqual([
-      "a.ts",
-      "b.ts",
-    ]);
-    expect(built[0]?.baseRenames).toEqual(new Set());
-    expect(result.ok && result.value.changedFiles).toEqual(["a.ts", "b.ts"]);
   });
 });

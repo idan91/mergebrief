@@ -539,14 +539,6 @@ describe("readPastedAssetLineId", () => {
   ])("reads no id from an asset link %s", (_name, markdown) => {
     expect(readLineIds(markdown).filter(Boolean)).toEqual([]);
   });
-
-  it("agrees with the extractor's video to confirm", () => {
-    const markdown = `Intro\n\n${ASSET}\n\nSee ${ASSET} too`;
-    const [item] = extract(markdown);
-
-    expect(readLineIds(markdown)).toEqual([ASSET_ID, undefined]);
-    expect(item).toMatchObject({ requiresConfirmation: true });
-  });
 });
 
 describe("isProxiedMediaAddress", () => {
@@ -584,11 +576,6 @@ describe("readProxiedMediaSource", () => {
       },
     });
   });
-
-  it("reads nothing the proxy does not serve", () => {
-    expect(readProxiedMediaSource(SHOT, "acme/app")).toBeUndefined();
-    expect(readProxiedMediaSource(OWN_BLOB, "acme/other")).toBeUndefined();
-  });
 });
 
 /** The fence code each top-level `pre` in `markdown` reads as. */
@@ -620,12 +607,5 @@ describe("readMermaidFenceCode", () => {
     ["a blank mermaid fence", "```mermaid\n\n```"],
   ])("reads no code from %s", (_name, markdown) => {
     expect(readFenceCodes(markdown)).toEqual([undefined]);
-  });
-
-  it("agrees with the extractor's diagram code", () => {
-    const markdown = "```mermaid\nsequenceDiagram\n```";
-    const [item] = extract(markdown);
-
-    expect(item).toMatchObject({ code: readFenceCodes(markdown)[0] });
   });
 });

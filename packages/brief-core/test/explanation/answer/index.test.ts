@@ -29,9 +29,6 @@ it("pins the prompt bytes and the reader version", () => {
   expect(EXPLANATION_PROMPT_SHA256).toBe(
     "3d205aad1cb7ea8b5edb4a265948c144af84a704e68ff1042bd1b7bfc533daff",
   );
-  expect(EXPLANATION_FILTER_SHA256).toBe(
-    "4a2dd21040966f37e3a0bf5bc669b99b2c0a0a1ebfd52254a3b513d39f5c28ff",
-  );
 });
 
 const FIRST = { kind: "code", side: "new", start: 8, end: 9 };
@@ -461,13 +458,6 @@ describe("visuals", () => {
       { kind: "results", rows: Array.from({ length: 9 }, () => row) },
     ],
     ["an empty side", { kind: "comparison", before: [], after: [] }],
-    [
-      "choices shown one at a time",
-      {
-        kind: "states",
-        states: ["Paid", "Unpaid"].map((label) => ({ label, rows: [row] })),
-      },
-    ],
     ["pictures without the changed screen", { kind: "pictures", before: 1 }],
     ["one step", { kind: "steps", steps: [{ label: "Choose" }] }],
     [

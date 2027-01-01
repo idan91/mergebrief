@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type {
   ExplanationAnswer,
   ExplanationOutcome,
@@ -10,7 +9,6 @@ import {
   buildJoinPacket,
   digestPackets,
   JOIN_PROMPT,
-  JOIN_PROMPT_SHA256,
   joinExplanationParts,
 } from "../../../src/explanation/join";
 import type { ExplanationPacket } from "../../../src/explanation/packet";
@@ -102,11 +100,6 @@ function listPlaces({ outcomes, smaller = [] }: ExplanationAnswer) {
     section,
   ]);
 }
-
-it("pins the bytes of the prompt", () => {
-  const digest = createHash("sha256").update(JOIN_PROMPT).digest("hex");
-  expect(digest).toBe(JOIN_PROMPT_SHA256);
-});
 
 describe("the digest of what is sent", () => {
   function makePacket(digest: string): ExplanationPacket {

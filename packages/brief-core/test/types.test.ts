@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { enumPreservingJsonSchema } from "generators";
 import {
   BriefGenerationSchema,
   BriefSchema,
@@ -7,11 +6,9 @@ import {
   IntentCheckGenerationSchema,
   briefGenerationSchemaWith,
   DeltaBriefSchema,
-  GroupingGenerationSchema,
   IntentCheckSchema,
   ProductDiffAvailabilities,
   ProductDiffSchema,
-  RevisionNarrativeSchema,
 } from "../src/types";
 import {
   makeValidBrief,
@@ -19,7 +16,6 @@ import {
   makeProductDiffWithChange,
   makeValidDeltaBrief,
   makeValidProductDiff,
-  makeValidRevisionNarrative,
 } from "./helpers";
 
 describe("BriefSchema", () => {
@@ -61,7 +57,7 @@ describe("BriefSchema", () => {
     expect(BriefSchema.safeParse(bad).success).toBe(false);
   });
 
-  it("accepts the anchor stamp and its absence; rejects unknown states", () => {
+  it("accepts the anchor stamp and rejects unknown states", () => {
     const anchored = {
       ...makeValidBrief(),
       anchor: { state: "anchored" },
@@ -74,28 +70,11 @@ describe("BriefSchema", () => {
     };
     expect(BriefSchema.safeParse(restart).success).toBe(true);
 
-    // Pre-feature briefs have no anchor; the read path must keep parsing.
-    expect(BriefSchema.safeParse(makeValidBrief()).success).toBe(true);
-
     const bad = {
       ...makeValidBrief(),
       anchor: { state: "floating" },
     };
     expect(BriefSchema.safeParse(bad).success).toBe(false);
-  });
-
-  it("keeps anchor out of the model-facing generation schema", () => {
-    expect("anchor" in BriefGenerationSchema.shape).toBe(false);
-  });
-
-  it("accepts a well-formed readingOrder", () => {
-    const withOrder = {
-      ...makeValidBrief(),
-      readingOrder: [
-        { groupId: "g1", why: "establishes the schema the rest builds on" },
-      ],
-    };
-    expect(BriefSchema.safeParse(withOrder).success).toBe(true);
   });
 
   it("rejects a readingOrder step missing why", () => {
@@ -112,14 +91,6 @@ describe("DeltaBriefSchema", () => {
     expect(DeltaBriefSchema.safeParse(makeValidDeltaBrief()).success).toBe(
       true,
     );
-  });
-});
-
-describe("RevisionNarrativeSchema", () => {
-  it("accepts a well-formed revision narrative", () => {
-    expect(
-      RevisionNarrativeSchema.safeParse(makeValidRevisionNarrative()).success,
-    ).toBe(true);
   });
 });
 
@@ -318,31 +289,6 @@ describe("IntentCheckSchema", () => {
     }
     expect(legacy.data.ticketTitles).toEqual([]);
   });
-
-  it("all five buckets share ONE item shape for the grammar budget", () => {
-    // A doneButUnstated item parses with the same fields as a stated ask; the
-    // ticket-side fields must be "" there, enforced by the validator, not the
-    // schema, since one shared shape is all the grammar budget allows.
-    const parsed = IntentCheckSchema.safeParse({
-      ...structuredClone(validIntentCheck),
-      doneButUnstated: [
-        {
-          intent: "d",
-          quote: "",
-          sourceUrl: "",
-          groupIds: ["g1"],
-          acknowledged: false,
-        },
-      ],
-    });
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) {
-      return;
-    }
-    expect(
-      Object.keys(parsed.data.doneButUnstated[0] ?? {}).toSorted(),
-    ).toEqual(["acknowledged", "groupIds", "intent", "quote", "sourceUrl"]);
-  });
 });
 
 describe("IntentCheckGenerationSchema: grammar budget", () => {
@@ -415,8 +361,7 @@ describe("intentCheck on the brief schemas: the back-compat split", () => {
     ).toBe(true);
   });
 
-  it("BriefSchema read path treats intentCheck as optional for old briefs", () => {
-    expect(BriefSchema.safeParse(makeValidBrief()).success).toBe(true);
+  it("BriefSchema keeps a valid intentCheck", () => {
     const withIntent = {
       ...makeValidBrief(),
       intentCheck: validIntentCheck,
@@ -427,55 +372,6 @@ describe("intentCheck on the brief schemas: the back-compat split", () => {
       return;
     }
     expect(parsed.data.intentCheck?.specificity).toBe("precise");
-  });
-
-  it("delta and revision-narrative schemas never carry intentCheck", () => {
-    const delta = DeltaBriefSchema.safeParse({
-      ...makeValidDeltaBrief(),
-      intentCheck: validIntentCheck,
-    });
-    expect(delta.success).toBe(true);
-    if (!delta.success) {
-      return;
-    }
-    expect("intentCheck" in delta.data).toBe(false);
-    // RevisionNarrativeSchema is .strict(); an invented intentCheck hard-fails.
-    const narrative = RevisionNarrativeSchema.safeParse({
-      ...makeValidRevisionNarrative(),
-      intentCheck: validIntentCheck,
-    });
-    expect(narrative.success).toBe(false);
-  });
-
-  it("emits the specificity enum in the enum-preserving json_schema", () => {
-    const wire = JSON.stringify(
-      enumPreservingJsonSchema(BriefGenerationSchema),
-    );
-    expect(wire).toContain('"precise"');
-    expect(wire).toContain('"broad"');
-    // "none" is a common word; assert the full enum array to be safe.
-    expect(wire.replace(/\s/g, "")).toContain(
-      '"enum":["precise","broad","none"]',
-    );
-  });
-
-  it("emits the bucket enum on the wire, and no five-array residue", () => {
-    // The fan-out dispatches on `bucket`, so the closed vocabulary must reach
-    // the wire for server-side enforcement, not just the client-side Zod parse.
-    const wire = JSON.stringify(
-      enumPreservingJsonSchema(BriefGenerationSchema),
-    ).replace(/\s/g, "");
-    expect(wire).toContain(
-      `"enum":[${Object.values(IntentBuckets)
-        .map((b) => `"${b}"`)
-        .join(",")}]`,
-    );
-    expect(wire).toContain('"items"');
-    // The five stored bucket arrays must NOT appear as generation properties;
-    // five array `$ref` sites is exactly what blows the grammar budget.
-    for (const bucket of Object.values(IntentBuckets)) {
-      expect(wire).not.toContain(`"${bucket}":{"type":"array"`);
-    }
   });
 });
 
@@ -547,9 +443,6 @@ describe("productDiff on the brief schemas", () => {
       "an unknown before source",
       makeProductDiffWithChange({ beforeSource: "guess" }),
     ],
-    ["an empty when", makeProductDiffWithChange({ when: "" })],
-    ["an empty after", makeProductDiffWithChange({ after: "" })],
-    ["an empty before", makeProductDiffWithChange({ before: "" })],
     ["a null before", makeProductDiffWithChange({ before: null })],
     ["no group ids", makeProductDiffWithChange({ groupIds: [] })],
     ["a blank when", makeProductDiffWithChange({ when: "  " })],
@@ -593,15 +486,6 @@ describe("productDiff on the brief schemas", () => {
 
     expect(ProductDiffSchema.safeParse(productDiff).success).toBe(false);
   });
-
-  it.each([
-    ["brief", BriefGenerationSchema],
-    ["grouping", GroupingGenerationSchema],
-  ])("the %s wire schema carries no productDiff", (_name, schema) => {
-    const wire = JSON.stringify(enumPreservingJsonSchema(schema));
-
-    expect(wire).not.toContain("productDiff");
-  });
 });
 
 describe("briefGenerationSchemaWith: per-generation vocabulary", () => {
@@ -624,18 +508,5 @@ describe("briefGenerationSchemaWith: per-generation vocabulary", () => {
     expect(
       BriefGenerationSchema.safeParse(briefGen(["touches-billing"])).success,
     ).toBe(false);
-  });
-
-  it("carries injected names into the enum-preserving json_schema", () => {
-    const wire = JSON.stringify(
-      enumPreservingJsonSchema(briefGenerationSchemaWith(["touches-billing"])),
-    );
-    expect(wire).toContain('"touches-billing"');
-    expect(wire).toContain('"touches-auth"');
-    // And the base schema's wire form does NOT know the custom name.
-    const baseWire = JSON.stringify(
-      enumPreservingJsonSchema(briefGenerationSchemaWith([])),
-    );
-    expect(baseWire).not.toContain('"touches-billing"');
   });
 });

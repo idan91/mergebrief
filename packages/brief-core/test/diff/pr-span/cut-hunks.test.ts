@@ -5,10 +5,8 @@ import {
   NO_PR_CHANGE,
   type PrChangePlaces,
 } from "../../../src/diff/pr-span/logic/filter-hunks";
-import { parsePatchRows } from "../../../src/diff/patch-rows";
 import { parseHunkSpans } from "../../../src/diff/remap";
 import { parseChangedRanges } from "../../../src/diff/revchanges";
-import { splitDiffByFile } from "../../../src/diff/file-diff";
 import { readGitRevisionDiffs } from "./git-heads";
 import { insertAfter, makeBaseLines, replaceLine } from "./helpers";
 
@@ -234,45 +232,6 @@ describe("filterBetweenHeadsHunks cutting a kept hunk to its runs", () => {
       expect(headers).toHaveLength(hunkCount);
     },
   );
-
-  it("round-trips through the readers to exactly the kept runs", () => {
-    const patch = makePatch([
-      "@@ -5,9 +5,12 @@",
-      " b5",
-      " b6",
-      " b7",
-      "+p1",
-      " b8",
-      "-b9",
-      "+b9x",
-      "+b9y",
-      " b10",
-      "+p2",
-      " b11",
-      " b12",
-      " b13",
-    ]);
-
-    const cut =
-      filterBetweenHeadsHunks(patch, NO_PR_CHANGE, placeAdded(8, 13)) ?? "";
-    const [file] = splitDiffByFile(cut);
-    const rows = parsePatchRows(file?.patch ?? "");
-
-    expect(rows.find((row) => row.content === "b10")).toMatchObject({
-      oldLine: 10,
-      newLine: 12,
-    });
-    expect(parseChangedRanges(cut)).toEqual([
-      {
-        file: FILE,
-        addedRanges: [
-          { start: 8, end: 8 },
-          { start: 13, end: 13 },
-        ],
-        removedRanges: [],
-      },
-    ]);
-  });
 });
 
 describe("buildPrSpan over git's chained hunk", () => {

@@ -44,16 +44,11 @@ describe("parsePrUrl", () => {
     "https://github.com/owner/repo/pull/abc", // non-numeric
     "https://gitlab.com/owner/repo/pull/1", // wrong host
     "https://github.com/owner/repo/issues/1", // issue, not PR
+    "https://github.com/../repo/pull/1", // dot segment
+    "https://github.com/owner/../pull/1", // dot segment
+    "https://github.com/./repo/pull/1", // dot segment
+    "https://github.com/owner/./pull/1", // dot segment
   ])("rejects %s", (url) => {
-    expect(() => parsePrUrl(url)).toThrow(/PR URL/);
-  });
-
-  it.each([
-    "https://github.com/../repo/pull/1",
-    "https://github.com/owner/../pull/1",
-    "https://github.com/./repo/pull/1",
-    "https://github.com/owner/./pull/1",
-  ])("rejects the dot segment in %s", (url) => {
     expect(() => parsePrUrl(url)).toThrow(/PR URL/);
   });
 });

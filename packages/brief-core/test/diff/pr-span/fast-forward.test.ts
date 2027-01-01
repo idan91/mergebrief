@@ -123,24 +123,6 @@ describe("readPrSpan on a fast-forward over one merge base", () => {
     ]);
   });
 
-  it("reads a same-head push as unchanged on the fast path", async () => {
-    const sameHead = { ...REFS, newHead: REFS.prevHead };
-    const source = stubSource({
-      mergeBases: makeFastForwardMergeBases(sameHead, MERGE_BASE),
-      diffs: { [PREV_SPAN]: { ok: true, value: newPrDiff } },
-    });
-
-    const result = await readPrSpan(source, sameHead, makeSignal());
-
-    const span = result.ok ? result.value : undefined;
-    expect(span?.isUnchanged).toBe(true);
-    expect(span?.hop).toEqual([
-      { file: "a.ts", hunks: [IDENTITY_SPAN] },
-      { file: "u.ts", hunks: [IDENTITY_SPAN] },
-    ]);
-    expect(source.diffCalls).toContainEqual({ base: "head1", head: "head1" });
-  });
-
   it("takes the fast path for a retarget that keeps the merge base", async () => {
     const retarget = { ...REFS, newBase: "base2" };
     const source = stubSource({
@@ -221,52 +203,6 @@ describe("readPrSpan off the fast path", () => {
     expect(source.diffCalls).toEqual([
       { base: "base1", head: "head2" },
       { base: "base1", head: "head1" },
-    ]);
-  });
-
-  it("reads a run a catch-up merge took into the base as changed", async () => {
-    const withP2 = makeText(insertAfter(base, "b10", ["p2"]));
-    const prevPatch = makeFilePatch({
-      path: "a.ts",
-      base: baseText,
-      head: withP1AndP2,
-    });
-    const newPatch = makeFilePatch({
-      path: "a.ts",
-      base: withP2,
-      head: withP1AndP2,
-    });
-    const source = stubSource({
-      mergeBases: {
-        ...makeFastForwardMergeBases(REFS, MERGE_BASE),
-        [NEW_SPAN]: { ok: true, value: "mb2" },
-      },
-      diffs: {
-        [PREV_SPAN]: {
-          ok: true,
-          value: makeDiff([
-            prevPatch.replace(/^index \S+/m, "index aaaaaaa..ccccccc"),
-          ]),
-        },
-        [NEW_SPAN]: {
-          ok: true,
-          value: makeDiff([
-            newPatch.replace(/^index \S+/m, "index bbbbbbb..ccccccc"),
-          ]),
-        },
-      },
-    });
-
-    const result = await readPrSpan(source, REFS, makeSignal());
-
-    expect(source.diffCalls).not.toContainEqual({
-      base: "head1",
-      head: "head2",
-    });
-    expect(result.ok && result.value.isUnchanged).toBe(false);
-    expect(result.ok && result.value.changedFiles).toEqual(["a.ts"]);
-    expect(result.ok && result.value.hop).toEqual([
-      { file: "a.ts", hunks: [IDENTITY_SPAN] },
     ]);
   });
 

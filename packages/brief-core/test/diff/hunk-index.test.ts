@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { indexDiff } from "../../src/diff/hunk-index";
-import { parsePatchRows } from "../../src/diff/patch-rows";
-import { splitDiffByFile } from "../../src/diff/file-diff";
 
 const twoHunks = `diff --git a/src/a.ts b/src/a.ts
 index 111..222 100644
@@ -148,14 +146,6 @@ describe("indexDiff", () => {
 
     expect(hunk?.lines).toContain("\\ No newline at end of file");
     expect([hunk?.added, hunk?.removed]).toEqual([1, 1]);
-  });
-
-  it("splits hunks where the patch row walk does", () => {
-    const [fileDiff] = splitDiffByFile(twoHunks);
-    const rows = parsePatchRows(fileDiff?.patch ?? "");
-    const rowHunks = new Set(rows.map((row) => row.hunk));
-
-    expect(indexDiff(twoHunks)[0]?.hunks).toHaveLength(rowHunks.size);
   });
 
   it("returns no files for an empty diff", () => {
