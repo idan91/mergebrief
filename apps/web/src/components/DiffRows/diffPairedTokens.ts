@@ -121,10 +121,6 @@ function compareTokenRuns(
   const suffix = countCommonSuffix(left, right, prefix);
   const leftMiddle = left.slice(prefix, left.length - suffix);
   const rightMiddle = right.slice(prefix, right.length - suffix);
-  if (leftMiddle.length === 0 && rightMiddle.length === 0) {
-    return NO_COMPARISON;
-  }
-
   const leftStart = measure(left.slice(0, prefix));
   const rightStart = measure(right.slice(0, prefix));
   if (leftMiddle.length <= 1 && rightMiddle.length <= 1) {

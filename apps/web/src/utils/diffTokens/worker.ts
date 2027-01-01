@@ -324,11 +324,7 @@ function loadGrammar(
   }
 
   const started = GRAMMAR_LOADERS[grammar]()
-    .then(async (module) => {
-      await highlighter.loadLanguage(module.default);
-
-      return undefined;
-    })
+    .then((module) => highlighter.loadLanguage(module.default))
     .catch((reason: unknown) => {
       grammarLoads.delete(grammar);
       throw reason;

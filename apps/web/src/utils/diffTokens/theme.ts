@@ -49,17 +49,14 @@ const OVERRIDE_RULES: ThemeRule[] = [
   },
 ];
 
-export function buildMergebriefTheme(): ThemeRegistrationRaw {
-  const base = (githubDark.tokenColors ?? []).map(recolourRule);
-
-  return {
-    ...githubDark,
-    name: MERGEBRIEF_THEME_NAME,
-    tokenColors: [...base, ...OVERRIDE_RULES],
-  };
-}
-
-export const MERGEBRIEF_DARK: ThemeRegistrationRaw = buildMergebriefTheme();
+export const MERGEBRIEF_DARK: ThemeRegistrationRaw = {
+  ...githubDark,
+  name: MERGEBRIEF_THEME_NAME,
+  tokenColors: [
+    ...(githubDark.tokenColors ?? []).map(recolourRule),
+    ...OVERRIDE_RULES,
+  ],
+};
 
 function recolourRule(rule: ThemeRule): ThemeRule {
   const foreground = rule.settings?.foreground;
@@ -73,18 +70,4 @@ function recolourRule(rule: ThemeRule): ThemeRule {
   }
 
   return { ...rule, settings: { ...rule.settings, foreground: replacement } };
-}
-
-/** Every foreground the theme can emit, lowercased, in rule order. */
-export function listThemeForegrounds(theme: ThemeRegistrationRaw): string[] {
-  const seen = new Set<string>();
-
-  for (const rule of theme.tokenColors ?? []) {
-    const foreground = rule.settings?.foreground;
-    if (foreground !== undefined) {
-      seen.add(foreground.toLowerCase());
-    }
-  }
-
-  return [...seen];
 }

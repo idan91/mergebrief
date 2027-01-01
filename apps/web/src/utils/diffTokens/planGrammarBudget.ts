@@ -1,10 +1,5 @@
 import { GRAMMAR_MODULE_GZIP_BYTES, GRAMMAR_SIBLING_MODULES } from "./consts";
-import type {
-  FileGrammarRows,
-  GrammarBudgetPlan,
-  GrammarModuleName,
-  GrammarName,
-} from "./types";
+import type { FileGrammarRows, GrammarModuleName, GrammarName } from "./types";
 
 /**
  * Admits grammars in descending row order, skipping one whose unpaid modules
@@ -15,7 +10,7 @@ import type {
 export function planGrammarBudget(
   files: FileGrammarRows[],
   budgetBytes: number,
-): GrammarBudgetPlan {
+): GrammarName[] {
   const admitted: GrammarName[] = [];
   const paidModules = new Set<GrammarModuleName>();
   let spentBytes = 0;
@@ -34,7 +29,7 @@ export function planGrammarBudget(
     }
   }
 
-  return { admitted, spentBytes };
+  return admitted;
 }
 
 function listUnpaidModules(

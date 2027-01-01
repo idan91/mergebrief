@@ -15,7 +15,6 @@ import {
   type DiffLine,
   type DiffTokenWorkerHandle,
   type FileGrammarRows,
-  type GrammarBudgetPlan,
   type GrammarName,
   type ReplyEnvelope,
   type RowTokenEntry,
@@ -217,7 +216,7 @@ function requestTokens(request: TokenRequest): ChunkTokensHandle {
 /** The grammars a whole brief may load, decided once before any chunk opens. */
 export function planBriefGrammars(
   chunks: readonly BriefChunkSize[],
-): GrammarBudgetPlan {
+): GrammarName[] {
   const files: FileGrammarRows[] = [];
 
   for (const chunk of chunks) {
@@ -266,31 +265,20 @@ function buildCacheKey(request: TokenRequest): string {
   return `${request.briefKey}:${request.mode}:${request.sourceId}`;
 }
 
-// Two phases: collect, then drop. Releasing a record deletes from the map
-// being walked.
 function evictOtherBriefs(briefKey: string): void {
   // Clearing here bounds a long session without emptying the buffer the perf
   // harness reads for the brief it is measuring.
   clearTokenizeMeasures();
 
-  const staleResults: string[] = [];
   for (const [key, entry] of settledResults) {
     if (entry.briefKey !== briefKey) {
-      staleResults.push(key);
+      settledResults.delete(key);
     }
   }
-  for (const key of staleResults) {
-    settledResults.delete(key);
-  }
-
-  const staleRecords: ChunkRequestRecord[] = [];
   for (const record of recordsBySource.values()) {
     if (record.briefKey !== briefKey) {
-      staleRecords.push(record);
+      releaseRecord(record, record.waiters);
     }
-  }
-  for (const record of staleRecords) {
-    releaseRecord(record, record.waiters);
   }
 }
 
@@ -420,15 +408,11 @@ function clearTokenizeMeasures(): void {
 }
 
 // Performance entries are the one channel the perf harness can read a
-// worker-side duration through; a runtime without measure() skips them.
+// worker-side duration through.
 function recordTokenTiming(reply: ReplyEnvelope): void {
   if (reply.kind !== TokenMessageKinds.TOKENS) {
     return;
   }
-  if (typeof performance.measure !== "function") {
-    return;
-  }
-
   performance.measure(TOKENIZE_MEASURE, {
     start: performance.now() - reply.tokenizeMs,
     duration: reply.tokenizeMs,

@@ -40,12 +40,8 @@ $z-layers: (
   "toast"
 );
 
-@function to-rem($px-size, $default-size: $default-font-size) {
-  @return math.div($px-size, $default-size) * 1rem;
-}
-
-@function to-em($px-size, $default-size: $default-font-size) {
-  @return math.div($px-size, $default-size) * 1em;
+@function to-rem($px-size) {
+  @return math.div($px-size, $default-font-size) * 1rem;
 }
 
 // The disabled dim as paint rather than element opacity, which would also
