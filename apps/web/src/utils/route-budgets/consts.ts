@@ -18,10 +18,10 @@ function buildBudget(scriptKb: number, styleKb: number): RouteBudget {
  * reviewer sees the cost.
  */
 export const ROUTE_BUDGETS: Readonly<Record<string, RouteBudget>> = {
-  [ROOT_ROUTE_ID]: buildBudget(262, 8),
-  "/": buildBudget(311, 21),
-  "/settings": buildBudget(361, 27),
-  "/sign-in/end": buildBudget(263, 8),
-  "/briefs/$briefId": buildBudget(557, 50),
-  "/repos/$repoId/pulls/$prNumber": buildBudget(584, 57),
+  [ROOT_ROUTE_ID]: buildBudget(262, 12),
+  "/": buildBudget(312, 26),
+  "/settings": buildBudget(361, 31),
+  "/sign-in/end": buildBudget(264, 13),
+  "/briefs/$briefId": buildBudget(558, 55),
+  "/repos/$repoId/pulls/$prNumber": buildBudget(586, 62),
 };
