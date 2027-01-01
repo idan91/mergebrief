@@ -44,12 +44,13 @@ export function EmptyBlock({
   }
 
   const hasAction = action !== undefined && action !== null;
+  const variant = panel ? "panel" : undefined;
 
   return (
     <div
       className={styles["block"]}
       data-testid="empty-block"
-      data-variant={panel ? "panel" : undefined}
+      data-variant={variant}
     >
       {lead}
       {heading}

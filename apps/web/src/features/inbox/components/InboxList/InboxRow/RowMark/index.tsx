@@ -13,6 +13,8 @@ import { ReviewMarkLabelKeys } from "@web/components/ReviewMark/consts";
 import { UnknownValues, type UnknownValue } from "@web/utils/open-enum/types";
 import styles from "./RowMark.module.scss";
 
+const OWN_ROW_REVIEW = "yours";
+
 export interface RowMarkProps {
   /** Absent for the viewer's own pull request. */
   reviewState: InboxReviewState | UnknownValue | undefined;
@@ -29,11 +31,13 @@ export function RowMark({ reviewState, className }: RowMarkProps) {
   const hover = useCalloutHover();
   const markClass = clsx(className, styles["mark"]);
   if (reviewState === undefined || reviewState === UnknownValues.UNKNOWN) {
+    const emptyReview = reviewState ?? OWN_ROW_REVIEW;
+
     return (
       <span
         aria-hidden="true"
         className={markClass}
-        data-review={reviewState ?? "yours"}
+        data-review={emptyReview}
         data-testid="inbox-row-mark"
       />
     );

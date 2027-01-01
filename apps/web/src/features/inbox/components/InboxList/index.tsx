@@ -194,7 +194,8 @@ export function InboxList({
     [setSelected],
   );
   const now = new Date();
-  const rowAges = ordered.map((item) => formatRowAge(t, item, sort, now));
+  const aboveAges = above.map((item) => formatRowAge(t, item, sort, now));
+  const belowAges = below.map((item) => formatRowAge(t, item, sort, now));
   const listsStyle: InboxListsStyle = { "--rows": ordered.length };
   if (collapsed && !showFold) {
     setCollapsed(false);
@@ -511,7 +512,7 @@ export function InboxList({
                 index={index}
                 item={item}
                 key={readRowKey(item)}
-                age={rowAges[index]}
+                age={aboveAges[index]}
                 rowRef={index === cursor.index ? cursorRowRef : undefined}
                 selected={selection.isSelected(item)}
                 selecting={selecting}
@@ -559,7 +560,7 @@ export function InboxList({
                 index={above.length + index}
                 item={item}
                 key={readRowKey(item)}
-                age={rowAges[above.length + index]}
+                age={belowAges[index]}
                 rowRef={
                   above.length + index === cursor.index
                     ? cursorRowRef
