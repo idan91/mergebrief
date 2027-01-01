@@ -212,7 +212,6 @@
     display: none;
   }
 
-  // A phone's control: the for-phone block below shows it on a closed card.
   .head .showCode {
     display: none;
     flex: none;
@@ -293,8 +292,6 @@
       --menu-edge: var(--space-1);
 
       display: grid;
-
-      // The counts size the first column, so Show code starts where they end.
       grid-template-columns: auto minmax(0, 1fr) functions.to-rem(44px);
       grid-template-rows: 1fr 1fr;
       align-items: stretch;

@@ -77,12 +77,10 @@
     font: inherit;
     text-align: start;
 
-    // The lead draws the ring, so it frames the summary with the title.
     &:focus-visible {
       outline: none;
     }
 
-    // The summary sits outside the heading, and a press on it still toggles.
     &::after {
       content: "";
       position: absolute;
