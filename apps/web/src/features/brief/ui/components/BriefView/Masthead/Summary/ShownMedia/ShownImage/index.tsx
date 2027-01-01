@@ -44,6 +44,8 @@ export function ShownImage({ entry, onOpen }: ShownImageProps) {
 
   const referrerPolicy = readImageReferrerPolicy(entry.source);
   const openerName = entry.alt ?? entry.caption;
+  const sizedMark = entry.statedSize === undefined ? undefined : "";
+  const heldPlace = buildHeldPlace(entry.statedSize);
   return (
     <ImageOpener
       alt={openerName}
@@ -54,14 +56,14 @@ export function ShownImage({ entry, onOpen }: ShownImageProps) {
       <img
         alt={entry.alt ?? ""}
         className={styles["image"]}
-        data-sized={entry.statedSize === undefined ? undefined : ""}
+        data-sized={sizedMark}
         decoding="async"
         height={entry.statedSize?.height}
         loading="lazy"
         ref={mediaRef}
         referrerPolicy={referrerPolicy}
         src={shownSource}
-        style={buildHeldPlace(entry.statedSize)}
+        style={heldPlace}
         width={entry.statedSize?.width}
         onError={markFailed}
       />
