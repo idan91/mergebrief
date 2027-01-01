@@ -246,12 +246,15 @@ describe("validateRiskAttributes", () => {
     expect(result.issues.some((i) => i.includes("new-dependency"))).toBe(true);
   });
 
-  it("drops new-dependency on a non-manifest file", () => {
-    const chunks = [
-      trioChunk({ file: "src/a.ts", riskSurface: ["new-dependency"] }),
-    ];
+  it.each([
+    "src/a.ts",
+    "requirements/readme.md",
+    "requirementslist.txt",
+    "settings.gradle.kts",
+  ])("drops new-dependency on a non-manifest file: %s", (file) => {
+    const chunks = [trioChunk({ file, riskSurface: ["new-dependency"] })];
     const result = validateRiskAttributes(chunks, [
-      { file: "src/a.ts", patch: '+import leftPad from "left-pad";' },
+      { file, patch: '+import leftPad from "left-pad";' },
     ]);
     expect(result.chunks[0]?.riskSurface).toEqual([]);
     expect(
@@ -265,6 +268,24 @@ describe("validateRiskAttributes", () => {
         file: "requirements.txt",
         patch: "@@ -0,0 +1 @@\n+left-pad==1.3.0",
         range: { start: 1, end: 1 },
+      },
+      ...[
+        "requirements-dev.txt",
+        "requirements_test.txt",
+        "requirements.in",
+        "dev-requirements.txt",
+        "requirements/base.txt",
+        "api/requirements/base.in",
+      ].map((file) => ({
+        file,
+        patch: "@@ -0,0 +1 @@\n+pytest==8.0.0",
+        range: { start: 1, end: 1 },
+      })),
+      {
+        file: "app/build.gradle.kts",
+        patch:
+          '@@ -3,0 +4 @@\n+    implementation("com.squareup.okhttp3:okhttp:4.12.0")',
+        range: { start: 4, end: 4 },
       },
       {
         file: "go.mod",
@@ -1270,6 +1291,20 @@ describe("validateIntentCheck", () => {
     sourceUrl: ticketUrl,
     groupIds: ["g1"],
     acknowledged: false,
+  });
+
+  it("keeps a group an item names twice once", () => {
+    const check = preciseCheck();
+    check.accomplished[0]!.groupIds = ["g1", "g1"];
+
+    const { intentCheck } = validateIntentCheck(
+      check,
+      emittedGroups,
+      injected,
+      sources,
+    );
+
+    expect(intentCheck.accomplished[0]?.groupIds).toEqual(["g1"]);
   });
 
   it("passes a clean precise check through untouched with no issues", () => {

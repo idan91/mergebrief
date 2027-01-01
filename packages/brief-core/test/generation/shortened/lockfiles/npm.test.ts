@@ -601,8 +601,12 @@ describe("npm lockfile summary", () => {
     });
   });
 
-  it("reads text that is not JSON as unparseable", () => {
-    expect(summarize(BEFORE, "{ not json")).toEqual({
+  it.each([
+    ["text", "{ not json"],
+    ["a key with an invalid escape", String.raw`{"\x": 1}`],
+    ["a repeated key before the break", '{"a": 1, "a": 2, '],
+  ])("reads %s that is not JSON as unparseable", (_label, after) => {
+    expect(summarize(BEFORE, after)).toEqual({
       format: "npm",
       unread: "unparseable",
     });
