@@ -2,7 +2,6 @@ export {
   briefFixture,
   briefSummaryFixture,
   largeFirstChunkBriefFixture,
-  largeReplacementBriefFixture,
   longGroupBriefFixture,
   makeChunk,
   makeExplanationResult,
@@ -11,13 +10,6 @@ export {
   makeRowRefs,
   stubFileRowsCache,
 } from "./fixtures";
-export {
-  resetHistoryEntry,
-  savedScrollFixture,
-  savedScrollOffsetFixture,
-  stubFreshHistoryEntry,
-  stubReturnedHistoryEntry,
-} from "./history-entry";
 export {
   FixtureBriefView,
   useFixtureComparisonOverlay,

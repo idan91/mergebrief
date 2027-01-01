@@ -130,12 +130,7 @@ export interface StoryCardTrackControl {
 
 export function StoryView(props: StoryViewProps) {
   const requestedView = props.diffView ?? DiffViews.UNIFIED;
-  // Measured as each list attaches, so hydration's own commit knows a list
-  // too narrow for two sides: the reload's saved offset is applied in the
-  // render after it, and must meet the unified page the list falls back to.
-  const splitWidth = useSplitWidth(requestedView === DiffViews.SPLIT, {
-    measuresOnAttach: true,
-  });
+  const splitWidth = useSplitWidth(requestedView === DiffViews.SPLIT);
   const diffView =
     requestedView === DiffViews.SPLIT && splitWidth.wideEnough
       ? DiffViews.SPLIT

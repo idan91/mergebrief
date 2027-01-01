@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import { getComposerHost } from "@web/features/review/session";
-import { useHydrated } from "@web/hooks/useHydrated";
 import { useAddressSync } from "./address/useAddressSync";
 import { useComparison } from "./comparison/useComparison";
 import { useConversation } from "./conversation/useConversation";
@@ -14,7 +13,6 @@ import { useRiskAttrCycle } from "./hooks/useRiskAttrCycle";
 import { useViewLayout } from "./hooks/useViewLayout";
 import { useViewShortcuts } from "./hooks/useViewShortcuts";
 import { useReading } from "./reading/useReading";
-import { useSavedScrollOffset } from "./reading/useSavedScrollOffset";
 import { useStoryCardTrack } from "./reading/useStoryCardTrack";
 import { useViewportCode } from "./reading/useViewportCode";
 import type { ChunkFooterWiring } from "./StoryView/ChunkFooter";
@@ -28,7 +26,6 @@ export function useBriefViewFacade(props: BriefViewProps) {
   const [largeTitle, attachLargeTitle] = useState<HTMLDivElement | null>(null);
   const ownDraftActive = props.review?.ownDraft !== undefined;
   const staleHead = props.review?.staleHead === true;
-  const hydrated = useHydrated();
   const phoneChrome = usePhoneChrome(props.reading.briefId);
 
   const comparison = useComparison(props);
@@ -55,7 +52,6 @@ export function useBriefViewFacade(props: BriefViewProps) {
     flowStore: flow.flowStore,
     readingPosition,
   });
-  useSavedScrollOffset(!hydrated);
   const { conversationPlan, conversationWiring } = useConversation({
     conversation: props.conversation,
     model: props.reading.model,

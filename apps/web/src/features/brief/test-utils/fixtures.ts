@@ -130,42 +130,6 @@ export const longGroupBriefFixture: Brief = {
   ),
 };
 
-const REPLACED_LINE_COUNT = 400;
-
-const replacedLineNumbers = Array.from(
-  { length: REPLACED_LINE_COUNT },
-  (_, line) => line + 1,
-);
-
-const largeReplacementChunk: BriefChunk = {
-  ...makeLongChunk(2),
-  loc: { added: REPLACED_LINE_COUNT, deleted: REPLACED_LINE_COUNT },
-  addedRanges: [{ start: 1, end: REPLACED_LINE_COUNT }],
-  removedRanges: [{ start: 1, end: REPLACED_LINE_COUNT }],
-  diff: [
-    ...replacedLineNumbers.map(
-      (line): DiffLine => ({
-        kind: "del",
-        content: `const old${String(line)} = ${String(line)};`,
-        oldLine: line,
-      }),
-    ),
-    ...replacedLineNumbers.map(
-      (line): DiffLine => ({
-        kind: "add",
-        content: `const new${String(line)} = ${String(line)};`,
-        newLine: line,
-      }),
-    ),
-  ],
-};
-
-/** Two hundred-line chunks that fill the server's window, then a large one that replaces four hundred lines with four hundred: split pairs them in four hundred rows, unified draws eight hundred. */
-export const largeReplacementBriefFixture: Brief = {
-  ...briefFixture,
-  chunks: [makeLongChunk(0), makeLongChunk(1), largeReplacementChunk],
-};
-
 export const briefSummaryFixture: LocalBriefSummary = {
   id: "fixture-brief-1",
   artifactKind: "brief",

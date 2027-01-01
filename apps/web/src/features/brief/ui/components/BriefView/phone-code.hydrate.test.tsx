@@ -19,34 +19,21 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DiffViews } from "@web/components/DiffRows/types";
 import {
   FixtureBriefView,
   largeFirstChunkBriefFixture,
-  largeReplacementBriefFixture,
   longGroupBriefFixture,
-  resetHistoryEntry,
-  savedScrollFixture,
-  savedScrollOffsetFixture,
-  stubFreshHistoryEntry,
-  stubReturnedHistoryEntry,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { I18nProvider } from "@web/i18n/I18nProvider";
-import {
-  resetMediaQueries,
-  resetViewportWidth,
-  setMediaQueryMatches,
-  setViewportWidth,
-} from "@web/test/setup";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
 import {
   readPhoneCodeShown,
   writePhoneCodeShown,
 } from "./reading/phone-code-storage";
-import { CARD_BLEED_QUERY } from "./reading/useWrapColumns";
 
 const PENDING_MARK = "[data-code-pending]";
 const LARGE_NOTICE = '[data-testid="large-chunk-notice"]';
@@ -54,12 +41,6 @@ const LARGE_FIRST_CHUNK = { brief: largeFirstChunkBriefFixture };
 const PENDING_PHONE_CARDS = '[data-testid="pending-phone-cards"]';
 const CHUNK_TOGGLE = '[data-testid="chunk-toggle"]';
 const LONG_GROUP = { brief: longGroupBriefFixture };
-const SPLIT_GROUP = '[data-testid="story-group"][data-diff-view="split"]';
-const SPLIT_REPLACEMENT: BriefViewOverrides = {
-  brief: largeReplacementBriefFixture,
-  searchParams: { diff: DiffViews.SPLIT },
-};
-const PHONE_WIDTH_PX = 390;
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
 /** The open cards that fill the server's window: the first and the one its overscan adds. */
 const SERVER_WINDOW_SIZE = 2;
@@ -109,44 +90,6 @@ async function hydratePage(
   return onRecoverableError;
 }
 
-function isSavedScroll(scrollArgs: unknown[]): boolean {
-  const [options] = scrollArgs;
-  return (
-    typeof options === "object" &&
-    options !== null &&
-    "top" in options &&
-    options.top === savedScrollOffsetFixture.scrollY
-  );
-}
-
-/** What `selector` found in the page at each scroll to the saved offset: null once what it names is gone. */
-function watchSavedScrolls(
-  container: HTMLElement,
-  selector: string,
-): (Element | null)[] {
-  const pendingAtScrolls: (Element | null)[] = [];
-  vi.mocked(window.scrollTo).mockImplementation((...scrollArgs: unknown[]) => {
-    if (isSavedScroll(scrollArgs)) {
-      pendingAtScrolls.push(container.querySelector(selector));
-    }
-  });
-  return pendingAtScrolls;
-}
-
-/** A phone this wide, read only by the browser: the server has rendered by now. */
-function showOnPhone(widthPx: number): void {
-  setMediaQueryMatches(MOBILE_QUERY, true);
-  setMediaQueryMatches(CARD_BLEED_QUERY, true);
-  setViewportWidth(widthPx);
-}
-
-/** Gives every element this width, which a list reads as it attaches: jsdom lays nothing out and reports zero. */
-function stubElementWidth(widthPx: number): void {
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    DOMRect.fromRect({ width: widthPx }),
-  );
-}
-
 function readExpanded(container: HTMLElement): (string | null)[] {
   const toggles = container.querySelectorAll(CHUNK_TOGGLE);
   return [...toggles].map((toggle) => toggle.getAttribute("aria-expanded"));
@@ -166,8 +109,6 @@ afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   resetMediaQueries();
-  resetViewportWidth();
-  resetHistoryEntry();
   clearPreferenceCookie(PHONE_CODE_COOKIE);
   window.sessionStorage.clear();
 });
@@ -320,72 +261,5 @@ describe("a group longer than the server's window, before any viewport was read"
     const container = await mountServerPage(LONG_GROUP);
 
     expect(container.querySelector(PENDING_PHONE_CARDS)).toBeNull();
-  });
-});
-
-describe("a return to a page the reader had scrolled", () => {
-  it.each([320, 390, 600])(
-    "ends a %ipx-wide phone that shows all code at the saved offset",
-    async (widthPx) => {
-      writePhoneCodeShown(true);
-      const container = await mountServerPage(LONG_GROUP);
-      showOnPhone(widthPx);
-      stubReturnedHistoryEntry(savedScrollOffsetFixture);
-
-      const onRecoverableError = await hydratePage(container, LONG_GROUP);
-
-      expect(onRecoverableError).not.toHaveBeenCalled();
-      expect(window.scrollTo).toHaveBeenCalledWith(savedScrollFixture);
-    },
-  );
-
-  it("ends a phone that keeps code closed at the saved offset", async () => {
-    const container = await mountServerPage(LONG_GROUP);
-    const cardsAtScrolls = watchSavedScrolls(container, PENDING_PHONE_CARDS);
-    expect(container.querySelector(PENDING_PHONE_CARDS)).not.toBeNull();
-    showOnPhone(PHONE_WIDTH_PX);
-    stubReturnedHistoryEntry(savedScrollOffsetFixture);
-
-    await hydratePage(container, LONG_GROUP);
-
-    expect(window.scrollTo).toHaveBeenCalledWith(savedScrollFixture);
-    expect(cardsAtScrolls).toEqual([null]);
-  });
-
-  it("falls back from split to unified before the saved offset", async () => {
-    writePhoneCodeShown(true);
-    const container = await mountServerPage(SPLIT_REPLACEMENT);
-    const splitGroupAtScrolls = watchSavedScrolls(container, SPLIT_GROUP);
-    expect(container.querySelector(SPLIT_GROUP)).not.toBeNull();
-    showOnPhone(PHONE_WIDTH_PX);
-    stubElementWidth(PHONE_WIDTH_PX);
-    stubReturnedHistoryEntry(savedScrollOffsetFixture);
-
-    const onRecoverableError = await hydratePage(container, SPLIT_REPLACEMENT);
-
-    expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(splitGroupAtScrolls).toEqual([null]);
-  });
-
-  it("leaves a fresh navigation on a phone where it is", async () => {
-    writePhoneCodeShown(true);
-    const container = await mountServerPage(LONG_GROUP);
-    showOnPhone(PHONE_WIDTH_PX);
-    stubReturnedHistoryEntry(savedScrollOffsetFixture);
-    stubFreshHistoryEntry();
-
-    await hydratePage(container, LONG_GROUP);
-
-    expect(window.scrollTo).not.toHaveBeenCalledWith(savedScrollFixture);
-  });
-
-  it("leaves a wide screen to the router's own restore", async () => {
-    writePhoneCodeShown(true);
-    const container = await mountServerPage(LONG_GROUP);
-    stubReturnedHistoryEntry(savedScrollOffsetFixture);
-
-    await hydratePage(container, LONG_GROUP);
-
-    expect(window.scrollTo).not.toHaveBeenCalledWith(savedScrollFixture);
   });
 });
