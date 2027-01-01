@@ -47,3 +47,22 @@ export function resolvePollMs(
   const backedOffMs = Math.max(healthyMs * OUTAGE_BACKOFF_FACTOR, outageMs);
   return Math.min(backedOffMs, OUTAGE_POLL_MAX_MS);
 }
+
+/**
+ * A poll that reads at `healthyMs` and recovers from a failed read at
+ * `failedMs`. The outage backoff grows from the last success, so that success
+ * shifts by the gap between the two: a first failure at the scheduled read
+ * backs off as on a poll that always ran at `failedMs`.
+ */
+export function resolveTwoPacePollMs(
+  read: PollRead,
+  healthyMs: number,
+  failedMs: number,
+): number | false {
+  if (read.error === null) {
+    return healthyMs;
+  }
+
+  const dataUpdatedAt = read.dataUpdatedAt + healthyMs - failedMs;
+  return resolvePollMs({ ...read, dataUpdatedAt }, failedMs);
+}

@@ -8,6 +8,7 @@ import {
   type GenerationPartsView,
   type WaitReason,
 } from "contract";
+import { PrStates } from "types";
 import {
   GenerationStatuses,
   type GenerationFailureCode,
@@ -19,12 +20,17 @@ import { UnknownValues } from "@web/utils/open-enum/types";
 import {
   IN_FLIGHT_POLL_MS,
   LIVE_POLL_MS,
+  MERGED_POLL_MS,
   RUNNING_BRIEF_POLL_MS,
 } from "../consts";
 import type { DbTimelineSelection } from "./dbTimeline";
 import { readSupersededStop } from "./pr-state";
 import { isOwnDraft } from "./ownDraft";
-import { resolvePollMs, type PollRead } from "./poll-backoff";
+import {
+  resolvePollMs,
+  resolveTwoPacePollMs,
+  type PollRead,
+} from "./poll-backoff";
 import type { HeldCondition } from "@web/utils/unmet-conditions/types";
 import type { GenerationSummary, PrSummary } from "../types";
 
@@ -300,25 +306,23 @@ function isHeadBriefRunning(meta: PrSummary): boolean {
 
 /**
  * In-flight work re-reads fast; a settled page still picks up the row's state,
- * draft and new commits. A failed read drops the one-second cadence, and an
- * outage backs off as it does from the four-second one: the backoff grows from
- * the last success, so that success counts as the difference older.
+ * draft and new commits, a merged one slowly. Only a healthy poll runs at the
+ * one-second or the merged pace; a failed read recovers at the usual one.
  */
 export function resolveMetaPollMs(
   meta: PrSummary,
   read: PollRead,
 ): number | false {
-  const healthyMs = shouldPollMeta(meta) ? IN_FLIGHT_POLL_MS : LIVE_POLL_MS;
-  if (!isHeadBriefRunning(meta)) {
-    return resolvePollMs(read, healthyMs);
+  if (isHeadBriefRunning(meta)) {
+    return resolveTwoPacePollMs(read, RUNNING_BRIEF_POLL_MS, IN_FLIGHT_POLL_MS);
   }
-  if (read.error === null) {
-    return RUNNING_BRIEF_POLL_MS;
+  if (shouldPollMeta(meta)) {
+    return resolvePollMs(read, IN_FLIGHT_POLL_MS);
   }
-
-  const cadenceGapMs = IN_FLIGHT_POLL_MS - RUNNING_BRIEF_POLL_MS;
-  const dataUpdatedAt = read.dataUpdatedAt - cadenceGapMs;
-  return resolvePollMs({ ...read, dataUpdatedAt }, healthyMs);
+  if (meta.state === PrStates.MERGED) {
+    return resolveTwoPacePollMs(read, MERGED_POLL_MS, LIVE_POLL_MS);
+  }
+  return resolvePollMs(read, LIVE_POLL_MS);
 }
 
 /**

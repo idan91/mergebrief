@@ -410,6 +410,22 @@ describe("the SSR warn sink on the brief and session queryFns", () => {
 
 describe("buildPrStackQueryOptions polling", () => {
   const pollMs = 30_000;
+  const mergedPollMs = 300_000;
+  const recordedAt = "2026-07-06T12:00:00.000Z";
+  const openStack = {
+    index: 1,
+    members: [
+      { number: 7, title: "First", state: "open", headRef: "one" },
+      { number: 8, title: "Second", state: "open", headRef: "two" },
+    ],
+  };
+  const recordedStack = {
+    index: 1,
+    members: [
+      { number: 7, title: "First" },
+      { number: 8, title: "Second" },
+    ],
+  };
   let stopObserving: (() => void) | undefined;
 
   afterEach(() => {
@@ -419,14 +435,14 @@ describe("buildPrStackQueryOptions polling", () => {
     vi.useRealTimers();
   });
 
-  function observeStack(): void {
+  function observeStack(isMerged = false) {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     client.mount();
     const observer = new QueryObserver(
       client,
-      buildPrStackQueryOptions("424242", 7),
+      buildPrStackQueryOptions("424242", 7, isMerged),
     );
     const unsubscribe = observer.subscribe(() => undefined);
     stopObserving = () => {
@@ -434,6 +450,7 @@ describe("buildPrStackQueryOptions polling", () => {
       client.unmount();
       client.clear();
     };
+    return observer;
   }
 
   it("refetches the stack every thirty seconds while the tab is visible", async () => {
@@ -487,6 +504,97 @@ describe("buildPrStackQueryOptions polling", () => {
     await vi.advanceTimersByTimeAsync(pollMs * 2);
     expect(apiFetchMock).toHaveBeenCalledTimes(1);
 
+    focusManager.setFocused(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("replaces the open stack after the merge, then stops", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: openStack });
+    const observer = observeStack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(observer.getCurrentResult().data?.asOf).toBeUndefined();
+
+    resolveBodyText({ stack: recordedStack, asOf: recordedAt });
+    observer.setOptions(buildPrStackQueryOptions("424242", 7, true));
+    await vi.advanceTimersByTimeAsync(pollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().data?.asOf).toBe(recordedAt);
+
+    await vi.advanceTimersByTimeAsync(pollMs * 20);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps polling a merged pull request that still gets the open stack", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: openStack });
+    observeStack(true);
+
+    await vi.advanceTimersByTimeAsync(pollMs * 2);
+    expect(apiFetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps polling a merged pull request whose first read failed", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    answerText(500, "{}");
+    observeStack(true);
+
+    await vi.advanceTimersByTimeAsync(pollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the recorded stack after a merge that followed no stack", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: null });
+    const observer = observeStack();
+    await vi.advanceTimersByTimeAsync(0);
+
+    resolveBodyText({ stack: recordedStack, asOf: recordedAt });
+    observer.setOptions(buildPrStackQueryOptions("424242", 7, true));
+    await vi.advanceTimersByTimeAsync(pollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().data).toMatchObject({
+      stack: recordedStack,
+      asOf: recordedAt,
+    });
+
+    await vi.advanceTimersByTimeAsync(pollMs * 20);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("re-reads a merged pull request with no stack every five minutes", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: null });
+    observeStack(true);
+    await vi.advanceTimersByTimeAsync(mergedPollMs - 1_000);
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+
+    apiFetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await vi.advanceTimersByTimeAsync(mergedPollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(pollMs);
+    expect(apiFetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("re-reads a merged pull request's recorded stack on focus", async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockReset();
+    resolveBodyText({ stack: recordedStack, asOf: recordedAt });
+    observeStack(true);
+    await vi.advanceTimersByTimeAsync(pollMs * 20);
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+
+    focusManager.setFocused(false);
     focusManager.setFocused(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(apiFetchMock).toHaveBeenCalledTimes(2);
@@ -752,7 +860,7 @@ describe("the pull reads take their path from the operation row", () => {
 
   it.each([
     ["pr meta", buildPrMetaQueryOptions("424242", 7), pull],
-    ["stack", buildPrStackQueryOptions("424242", 7), `${pull}/stack`],
+    ["stack", buildPrStackQueryOptions("424242", 7, false), `${pull}/stack`],
     [
       "brief",
       buildDbBriefQueryOptions("424242", 7, "base-1", "head-1"),

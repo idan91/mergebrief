@@ -2,6 +2,7 @@
 // status==="succeeded".
 import { describe, expect, it } from "vitest";
 import { WaitReasons } from "contract";
+import { ApiError } from "../../../data/apiFetch";
 import {
   comparisonsWarming,
   deriveBriefRouteState,
@@ -592,6 +593,66 @@ describe("resolveMetaPollMs", () => {
     expect(resolveMetaPollMs(settled, healthy)).toBe(30_000);
     expect(resolveMetaPollMs(settled, dropped)).toBe(30_000);
   });
+
+  it("slows to five minutes once a merged pull request is settled", () => {
+    const merged = meta({
+      state: "merged",
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+
+    expect(resolveMetaPollMs(merged, healthy)).toBe(300_000);
+  });
+
+  it("recovers from a failed merged read at the open pace", () => {
+    const merged = meta({
+      state: "merged",
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+    const firstOutage = {
+      error: new ApiError("github-unavailable", 503, "/api/x"),
+      dataUpdatedAt: 1_000_000,
+      errorUpdatedAt: 1_300_000,
+    };
+    const laterOutage = { ...firstOutage, errorUpdatedAt: 1_360_000 };
+
+    expect(resolveMetaPollMs(merged, dropped)).toBe(30_000);
+    expect(resolveMetaPollMs(merged, firstOutage)).toBe(60_000);
+    expect(resolveMetaPollMs(merged, laterOutage)).toBe(90_000);
+  });
+
+  it("keeps a thirty second poll for a pull request closed without a merge", () => {
+    const closed = meta({
+      state: "closed",
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+
+    expect(resolveMetaPollMs(closed, healthy)).toBe(30_000);
+  });
+
+  it.each([
+    ["one second while the head's brief is written", running, false, 1_000],
+    [
+      "four seconds for a queued head",
+      generation({ status: "pending" }),
+      false,
+      4_000,
+    ],
+    ["four seconds while comparisons still run", running, true, 4_000],
+  ])(
+    "re-reads a merged pull request every %s",
+    (_label, inFlight, headBriefStored, expectedMs) => {
+      const merged = meta({
+        state: "merged",
+        generation: inFlight,
+        headBriefStored,
+      });
+
+      expect(resolveMetaPollMs(merged, healthy)).toBe(expectedMs);
+    },
+  );
 });
 
 describe("selectBriefRouteState", () => {
