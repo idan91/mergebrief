@@ -1,5 +1,7 @@
+import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { EXPECTED_VIEWER_HEADER } from "contract";
 import { makeFakeGitHub } from "github/testing";
+import { createArtifactStore, type HistoryTarget } from "persistence";
 import { expect, it, vi } from "vitest";
 import { createApp } from "../../src";
 import { PR_NUMBER, SECRET, createKeyProvider } from "../fixtures";
@@ -9,7 +11,7 @@ import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "../reviewer-github";
-import { REPO_ID, REVIEWER } from "../session/fixtures";
+import { CTX, REPO_ID, REVIEWER } from "../session/fixtures";
 import { registerSharedPglite } from "../shared-pglite";
 import { seedSignIn } from "../sign-in";
 import {
@@ -22,6 +24,7 @@ import {
 
 const harness = registerSharedPglite();
 const SPAN = `?base=${baseSha}&head=${headSha}`;
+const earlierBaseSha = "e".repeat(40);
 
 async function openWaitingRequest() {
   const { handle } = harness;
@@ -46,8 +49,27 @@ async function openWaitingRequest() {
     cookie: `__Host-mergebrief_session=${cookie}`,
   };
   return {
+    target,
     poll: (span = SPAN) => app.request(path + span, { headers }),
   };
+}
+
+/** Listed before the request's own Brief, so a match on the head alone picks it. */
+async function seedBriefOnEarlierBase(target: HistoryTarget): Promise<void> {
+  const { briefs } = createArtifactStore(harness.handle, CTX);
+  await briefs.write({
+    pullRequestId: target.pullRequestId,
+    baseSha: earlierBaseSha,
+    headSha,
+    body: "{}",
+    headIndex: 0,
+    commitCount: 1,
+    provider: "anthropic",
+    model: "opus",
+    effort: "high",
+    bodyVersion: STORED_BODY_VERSION,
+    usedGroupIds: [],
+  });
 }
 
 it("polls without a row lock or the Brief body", async () => {
@@ -83,6 +105,14 @@ it("hides a request on a span with no Brief", async () => {
   const { poll } = await openWaitingRequest();
   const response = await poll(`?base=${baseSha}&head=${"d".repeat(40)}`);
   expect(response.status).toBe(404);
+});
+
+it("tells apart two Briefs on the same head", async () => {
+  const { poll, target } = await openWaitingRequest();
+  await seedBriefOnEarlierBase(target);
+  const earlierSpan = `?base=${earlierBaseSha}&head=${headSha}`;
+  expect((await poll()).status).toBe(200);
+  expect((await poll(earlierSpan)).status).toBe(404);
 });
 
 it("hides a request once its sources are erased", async () => {
