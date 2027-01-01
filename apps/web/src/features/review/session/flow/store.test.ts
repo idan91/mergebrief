@@ -357,6 +357,13 @@ describe("ReviewFlow store", () => {
       expect(store.getState().toast).toBe("");
     });
 
+    it("says a deleted draft comment is gone", () => {
+      store.getState().actions.deleteComment("id-1");
+      flushAnnounce();
+
+      expect(store.getState().toast).toBe("Draft comment deleted.");
+    });
+
     it("deletes and toggles through the session actions", () => {
       store.getState().actions.deleteComment("id-1");
       store.getState().actions.toggleComment("id-2");
