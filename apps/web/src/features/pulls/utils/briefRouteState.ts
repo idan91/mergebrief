@@ -8,6 +8,7 @@ import {
   type GenerationPartsView,
   type WaitReason,
 } from "contract";
+import { PrStates } from "types";
 import {
   GenerationStatuses,
   type GenerationFailureCode,
@@ -19,6 +20,7 @@ import { UnknownValues } from "@web/utils/open-enum/types";
 import {
   IN_FLIGHT_POLL_MS,
   LIVE_POLL_MS,
+  MERGED_POLL_MS,
   RUNNING_BRIEF_POLL_MS,
 } from "../consts";
 import type { DbTimelineSelection } from "./dbTimeline";
@@ -298,6 +300,13 @@ function isHeadBriefRunning(meta: PrSummary): boolean {
   return running && !hasStoredHeadBrief(meta);
 }
 
+function resolveHealthyMetaPollMs(meta: PrSummary): number {
+  if (shouldPollMeta(meta)) {
+    return IN_FLIGHT_POLL_MS;
+  }
+  return meta.state === PrStates.MERGED ? MERGED_POLL_MS : LIVE_POLL_MS;
+}
+
 /**
  * In-flight work re-reads fast; a settled page still picks up the row's state,
  * draft and new commits. A failed read drops the one-second cadence, and an
@@ -308,7 +317,7 @@ export function resolveMetaPollMs(
   meta: PrSummary,
   read: PollRead,
 ): number | false {
-  const healthyMs = shouldPollMeta(meta) ? IN_FLIGHT_POLL_MS : LIVE_POLL_MS;
+  const healthyMs = resolveHealthyMetaPollMs(meta);
   if (!isHeadBriefRunning(meta)) {
     return resolvePollMs(read, healthyMs);
   }

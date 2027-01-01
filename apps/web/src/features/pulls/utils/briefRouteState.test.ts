@@ -601,6 +601,49 @@ describe("resolveMetaPollMs", () => {
     expect(resolveMetaPollMs(settled, healthy)).toBe(30_000);
     expect(resolveMetaPollMs(settled, dropped)).toBe(30_000);
   });
+
+  it("slows to five minutes once a merged pull request is settled", () => {
+    const merged = meta({
+      state: "merged",
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+
+    expect(resolveMetaPollMs(merged, healthy)).toBe(300_000);
+    expect(resolveMetaPollMs(merged, dropped)).toBe(300_000);
+  });
+
+  it("keeps a thirty second poll for a pull request closed without a merge", () => {
+    const closed = meta({
+      state: "closed",
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+
+    expect(resolveMetaPollMs(closed, healthy)).toBe(30_000);
+  });
+
+  it.each([
+    ["one second while the head's brief is written", running, false, 1_000],
+    [
+      "four seconds for a queued head",
+      generation({ status: "pending" }),
+      false,
+      4_000,
+    ],
+    ["four seconds while comparisons still run", running, true, 4_000],
+  ])(
+    "re-reads a merged pull request every %s",
+    (_label, inFlight, headBriefStored, expectedMs) => {
+      const merged = meta({
+        state: "merged",
+        generation: inFlight,
+        headBriefStored,
+      });
+
+      expect(resolveMetaPollMs(merged, healthy)).toBe(expectedMs);
+    },
+  );
 });
 
 describe("selectBriefRouteState", () => {

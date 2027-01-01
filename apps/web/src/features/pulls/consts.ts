@@ -6,6 +6,8 @@ export const RUNNING_BRIEF_POLL_MS = 1_000;
 export const IN_FLIGHT_POLL_MS = 4_000;
 /** PR meta and the stack chip follow GitHub at this cadence while the tab is visible. */
 export const LIVE_POLL_MS = 30_000;
+/** PR meta re-reads at this cadence once the pull request is merged and nothing runs. */
+export const MERGED_POLL_MS = 5 * 60_000;
 /** A poll held back by an outage waits at least this multiple of its healthy cadence. */
 export const OUTAGE_BACKOFF_FACTOR = 2;
 /** The longest a poll waits between reads during an outage. */
