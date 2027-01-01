@@ -127,6 +127,11 @@ export interface Age {
   readonly count: number;
 }
 
+/** The start of the minute an instant falls in, in epoch ms. */
+export function readMinuteStart(at: number): number {
+  return Math.floor(at / MINUTE_MS) * MINUTE_MS;
+}
+
 /** How long ago a stamp was, in the unit the row prints; past two weeks it is a date. */
 export function formatAge(stamp: string, now: Date): Age {
   const then = Date.parse(stamp);

@@ -33,7 +33,7 @@ import {
   type InboxQueryParams,
   type LiveReadState,
 } from "../../types";
-import { readRowKey, splitAtFold } from "../../utils";
+import { readMinuteStart, readRowKey, splitAtFold } from "../../utils";
 import { DeleteModal } from "./DeleteModal";
 import styles from "./InboxList.module.scss";
 import { InboxRow } from "./InboxRow";
@@ -192,7 +192,7 @@ export function InboxList({
     },
     [setSelected],
   );
-  const now = new Date();
+  const nowMinute = readMinuteStart(Date.now());
   const listsStyle: InboxListsStyle = { "--rows": ordered.length };
   if (collapsed && !showFold) {
     setCollapsed(false);
@@ -229,9 +229,10 @@ export function InboxList({
     steady.releaseFocus(event);
     handleListsBlur(event);
   }
-  function handleRowFocusIn(item: InboxItem): void {
-    handleRowFocus(readRowKey(item));
-  }
+  const handleRowFocusIn = useCallback(
+    (item: InboxItem): void => handleRowFocus(readRowKey(item)),
+    [handleRowFocus],
+  );
   // The ticks come off the rows that went before the re-read lands, so the
   // bar never offers those rows again while the list still shows them.
   const { remove: removeSelected } = selection;
@@ -508,7 +509,7 @@ export function InboxList({
                 index={index}
                 item={item}
                 key={readRowKey(item)}
-                now={now}
+                nowMinute={nowMinute}
                 rowRef={index === cursor.index ? cursorRowRef : undefined}
                 selected={selection.isSelected(item)}
                 selecting={selecting}
@@ -557,7 +558,7 @@ export function InboxList({
                 index={above.length + index}
                 item={item}
                 key={readRowKey(item)}
-                now={now}
+                nowMinute={nowMinute}
                 rowRef={
                   above.length + index === cursor.index
                     ? cursorRowRef

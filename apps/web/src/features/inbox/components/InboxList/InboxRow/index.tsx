@@ -1,5 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import type { CSSProperties, Ref } from "react";
+import { memo, type CSSProperties, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type InboxArchivedFilter,
@@ -44,7 +44,8 @@ export interface InboxRowProps {
   /** Position in the page, for the first-load stagger and the keyboard cursor. */
   index: number;
   sort: InboxSort;
-  now: Date;
+  /** Epoch ms at the start of the minute the list rendered in: ages count from it. */
+  nowMinute: number;
   /** The keyboard cursor rests on this row. */
   cursor: boolean;
   /** The row is ticked for a bulk action. */
@@ -77,12 +78,14 @@ export interface InboxRowProps {
  * beside the actions, the states close the second line and the reason takes
  * up to two lines below. The checkbox, review mark and actions are separate
  * targets outside the link.
+ * Memoized for a measured cost: the list renders on every cursor key, tick
+ * and toast, and a page of rows took that render with it.
  */
-export function InboxRow({
+export const InboxRow = memo(function InboxRow({
   item,
   index,
   sort,
-  now,
+  nowMinute,
   cursor,
   selected,
   selecting = false,
@@ -117,7 +120,10 @@ export function InboxRow({
   const repoLabel = item.repoSlug ?? item.repoId;
   const stackPosition =
     item.stack === undefined ? undefined : { ...item.stack };
-  const age = ageAt === undefined ? undefined : formatAgeLabel(t, ageAt, now);
+  const age =
+    ageAt === undefined
+      ? undefined
+      : formatAgeLabel(t, ageAt, new Date(nowMinute));
   const description = describeRow(t, item, generation);
   const rowStyle: RowStyle = {
     "--index": index,
@@ -276,4 +282,4 @@ export function InboxRow({
       </span>
     </li>
   );
-}
+});

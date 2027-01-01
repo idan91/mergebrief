@@ -13,6 +13,7 @@ import {
   buildInboxSearch,
   dropPageRows,
   formatAge,
+  readMinuteStart,
   restorePageRows,
   runWithConcurrency,
   needsReviewer,
@@ -161,6 +162,16 @@ describe("pickAgeAt under the created sort", () => {
     expect(pickAgeAt(makeItem(), InboxSorts.CREATED)).toBe(
       "2026-09-20T10:00:00Z",
     );
+  });
+});
+
+describe("readMinuteStart", () => {
+  it("drops the seconds, so every instant of a minute reads the same", () => {
+    const minute = Date.parse("2026-09-20T12:00:00Z");
+
+    expect(readMinuteStart(minute)).toBe(minute);
+    expect(readMinuteStart(minute + 59_999)).toBe(minute);
+    expect(readMinuteStart(minute + 60_000)).toBe(minute + 60_000);
   });
 });
 
