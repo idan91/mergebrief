@@ -26,10 +26,12 @@ export interface DetailsSurfaceState {
   pinOpen: () => void;
   isPinned: () => boolean;
   toggle: (surface: DetailsSurface) => void;
-  previewOnHover: (
-    surface: DetailsSurface,
-    pointerType: PointerEvent["pointerType"],
-  ) => void;
+  /**
+   * A mouse entering `surface`'s trigger. With nothing open it previews the
+   * surface once the pointer has rested; with the other surface open and
+   * unpinned it replaces that one at once.
+   */
+  previewOnHover: (surface: DetailsSurface, event: PointerEvent) => void;
   endHover: (surface: DetailsSurface) => void;
 }
 
