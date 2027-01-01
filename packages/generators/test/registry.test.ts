@@ -349,15 +349,6 @@ describe("effort on the generator block", () => {
     },
   );
 
-  it("leaves effort undefined when omitted", () => {
-    const parsed = GeneratorConfigSchema.safeParse(minimalBlocks[0]);
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) {
-      return;
-    }
-    expect(parsed.data.effort).toBeUndefined();
-  });
-
   it("rejects an unknown effort with a per-field issue naming effort", () => {
     const result = validateGeneratorConfig({
       provider: "anthropic",
@@ -410,15 +401,6 @@ describe("detailConcurrency on the generator block", () => {
     },
   );
 
-  it("leaves detailConcurrency undefined when omitted", () => {
-    const parsed = GeneratorConfigSchema.safeParse(minimalBlocks[0]);
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) {
-      return;
-    }
-    expect(parsed.data.detailConcurrency).toBeUndefined();
-  });
-
   it.each([0, -1, 2.5, "8"])("rejects %j naming detailConcurrency", (value) => {
     const result = validateGeneratorConfig({
       provider: "anthropic",
@@ -433,16 +415,12 @@ describe("detailConcurrency on the generator block", () => {
 });
 
 describe("generation behaviour on the generator block", () => {
-  it("leaves revisionNarrative and hugeSpanRatio undefined when omitted", () => {
+  it("adds no key the block leaves out", () => {
     const parsed = GeneratorConfigSchema.safeParse({
       provider: Providers.ANTHROPIC,
     });
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) {
-      return;
-    }
-    expect(parsed.data.revisionNarrative).toBeUndefined();
-    expect(parsed.data.hugeSpanRatio).toBeUndefined();
+
+    expect(parsed.data).toStrictEqual({ provider: Providers.ANTHROPIC });
   });
 
   it("parses revisionNarrative as a boolean", () => {
@@ -506,15 +484,6 @@ describe("fullRegeneration on the generator block", () => {
       }
     },
   );
-
-  it("leaves fullRegeneration undefined when omitted", () => {
-    const parsed = GeneratorConfigSchema.safeParse(minimalBlocks[0]);
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) {
-      return;
-    }
-    expect(parsed.data.fullRegeneration).toBeUndefined();
-  });
 
   it("rejects an unknown value with a per-field issue naming the key", () => {
     const result = validateGeneratorConfig({

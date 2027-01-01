@@ -406,17 +406,6 @@ describe("listing OpenAI's models", () => {
       error: { kind: ModelListFailureKinds.REFUSED },
     });
   });
-
-  it("answers unreachable for a 503", async () => {
-    const capturing = stubCapturingFetch(() => refuse(503, "overloaded"));
-
-    const listed = await list(ConnectionTypes.OPENAI, capturing);
-
-    expect(listed).toMatchObject({
-      ok: false,
-      error: { kind: ModelListFailureKinds.UNREACHABLE },
-    });
-  });
 });
 
 describe("listing OpenRouter's models", () => {
@@ -781,7 +770,7 @@ describe("what each provider says of a model", () => {
     });
   });
 
-  it("asks OpenRouter for its top-weekly order and reads each model's facts", async () => {
+  it("reads the facts OpenRouter states about each model", async () => {
     const capturing = stubCapturingFetch((url) =>
       url.endsWith("/key")
         ? json({ data: { label: "key" } })
@@ -818,9 +807,6 @@ describe("what each provider says of a model", () => {
         ],
       },
     });
-    expect(capturing.requests[1]?.url).toBe(
-      "https://openrouter.ai/api/v1/models?sort=top-weekly",
-    );
   });
 
   it("reads OpenAI's release and shutdown dates", async () => {

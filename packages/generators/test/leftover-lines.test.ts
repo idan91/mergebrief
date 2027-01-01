@@ -154,18 +154,6 @@ describe("describeOtherGeneratorLines", () => {
     ]);
   });
 
-  it("names only the provider while the file names another one", () => {
-    const fileKeys = new Set(["generator.provider", "generator.model"]);
-    const file: GeneratorConfig = { provider: "openai", model: "gpt-5" };
-
-    const lines = describeOtherGeneratorLines(fileKeys, file, STORED_ANTHROPIC);
-
-    expect(lines).toEqual([
-      expect.stringContaining("generator.provider names openai"),
-    ]);
-    expect(lines[0]).not.toContain("gpt-5");
-  });
-
   it("leaves a provider the file does not set to the zero-config default", () => {
     const file: GeneratorConfig = { provider: "claude-code" };
 

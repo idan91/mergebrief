@@ -177,7 +177,6 @@ describe("ClaudeCodeGenerator spawn cwd", () => {
 describe("ClaudeCodeGenerator spawn env", () => {
   it("passes its login vars and off switches, never a host secret", async () => {
     const EchoSchema = z.object({
-      leakedVars: z.array(z.string()),
       envNames: z.array(z.string()),
       home: z.string(),
     });

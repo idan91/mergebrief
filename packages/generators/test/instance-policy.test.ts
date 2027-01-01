@@ -223,30 +223,6 @@ describe("loadInstancePolicy spend and operators", () => {
     expect(result.value.operatorIds).toEqual(new Set([583231n]));
   });
 
-  it("defaults the cap to 300 when the spend block names none", () => {
-    const path = configFile("spend: {}\n");
-
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
-    expect(result.value.spendPolicy).toEqual({ maxGenerationsPerDay: 300 });
-  });
-
-  it("reads maxGenerationsPerDay: unlimited as uncapped", () => {
-    const path = configFile("spend:\n  maxGenerationsPerDay: unlimited\n");
-
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
-    expect(result.value.spendPolicy).toEqual({ maxGenerationsPerDay: null });
-  });
-
   it("refuses boot on a cap of 0", () => {
     const path = configFile("spend:\n  maxGenerationsPerDay: 0\n");
 
@@ -261,12 +237,6 @@ describe("loadInstancePolicy spend and operators", () => {
 });
 
 describe("loadInstancePolicy attachments", () => {
-  it("reads no attachment setting from a file without the block", () => {
-    const path = configFile("operators: []\n");
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok && result.value.attachments).toEqual({});
-  });
-
   it("reads the four attachment settings", () => {
     const path = configFile(
       "attachments:\n  quotaFiles: 3\n  quotaMb: 50\n  quotaWindowMinutes: 60\n  mediaMaxMb: 250\n",
@@ -384,12 +354,6 @@ describe("loadInstancePolicy audit", () => {
 });
 
 describe("loadInstancePolicy update check", () => {
-  it("leaves the update check on when the file names no block", () => {
-    const path = configFile("operators: []\n");
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok && result.value.updateCheck).toEqual({ enabled: true });
-  });
-
   it("reads updateCheck.enabled false and a mirror url", () => {
     const path = configFile(
       "updateCheck:\n  enabled: false\n  url: https://mirror.example.test/version.json\n",

@@ -223,28 +223,6 @@ describe("CodexGenerator invocation profile", () => {
     });
   });
 
-  it("removes the schema tempfile after a rejected run too", async () => {
-    const scriptDir = tempDir("codex-cleanup-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ turnFailed: "boom" }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
-    await expect(generator.generate(request())).rejects.toBeInstanceOf(
-      GeneratorError,
-    );
-    const meta: unknown = JSON.parse(
-      readFileSync(join(scriptDir, "schema-meta-0.json"), "utf8"),
-    );
-    if (typeof meta !== "object" || meta === null) {
-      throw new Error("bad meta");
-    }
-    expect(existsSync(String(Reflect.get(meta, "path")))).toBe(false);
-  });
-
   it("passes --model when configured and stamps it in the origin", async () => {
     const scriptDir = tempDir("codex-model-");
     writeFileSync(

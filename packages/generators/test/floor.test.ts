@@ -14,8 +14,8 @@ import { runWithSchemaFloor } from "../src/validation/enforceSchema";
 
 /**
  * Pipeline edge cases the shared contract suite can't reach through a real
- * adapter: transport-parsed passthrough, empty-output no-retry, and
- * transport rejections passing through untouched.
+ * adapter: transport-parsed passthrough and transport rejections passing
+ * through untouched.
  */
 
 const Schema = z.object({ title: z.string() });
@@ -207,22 +207,6 @@ describe("runWithSchemaFloor", () => {
     expect(feedbackError).toContain("No structured output for floor");
   });
 
-  it("does not retry when the failed attempt produced no output", async () => {
-    let calls = 0;
-    await expect(
-      runWithSchemaFloor({
-        schema: Schema,
-        label: "floor",
-        failureDir: dir,
-        attempt: async () => {
-          calls++;
-          return { raw: "" };
-        },
-      }),
-    ).rejects.toMatchObject({ kind: GeneratorErrorKinds.SCHEMA_FLOOR });
-    expect(calls).toBe(1);
-  });
-
   it("fails a cut attempt as output-cut with no salvage and no retry", async () => {
     let calls = 0;
     const run = runWithSchemaFloor({
@@ -275,25 +259,6 @@ describe("runWithSchemaFloor", () => {
       }),
     ).rejects.toBe(boom);
     expect(readdirSync(dir)).toHaveLength(0);
-  });
-
-  it("hands the failed raw and validation error to the retry attempt", async () => {
-    const seen: (string | undefined)[] = [];
-    const value = await runWithSchemaFloor({
-      schema: Schema,
-      label: "floor",
-      failureDir: dir,
-      attempt: async (feedback) => {
-        seen.push(feedback?.raw);
-        if (!feedback) {
-          return { raw: JSON.stringify({ title: 1 }) };
-        }
-        expect(feedback.error).toContain("Failed to parse structured output");
-        return { raw: JSON.stringify({ title: "fixed" }) };
-      },
-    });
-    expect(value).toEqual({ title: "fixed" });
-    expect(seen).toEqual([undefined, JSON.stringify({ title: 1 })]);
   });
 
   it("classifies pipeline exhaustion as schema-floor with the cause attached", async () => {

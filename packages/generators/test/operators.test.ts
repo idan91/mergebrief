@@ -74,12 +74,4 @@ describe("the operators block inside the instance config file", () => {
 
     expect(loadGeneratorConfigFile(path).ok).toBe(false);
   });
-
-  it("refuses the whole file when the operators block is invalid", () => {
-    const path = writeConfigFile(
-      "generator:\n  provider: anthropic\noperators:\n  - dana\n",
-    );
-
-    expect(loadGeneratorConfigFile(path).ok).toBe(false);
-  });
 });

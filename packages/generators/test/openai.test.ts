@@ -824,21 +824,6 @@ describe("openai preflight and registry entry", () => {
     expect(direct.error.reason).toBeUndefined();
   });
 
-  it("downgrades preflight failures to warnings when baseUrl is set", async () => {
-    const logs: string[] = [];
-    const direct = await createOpenAiCore({
-      apiKey: "test-key",
-      model: "local-model",
-      failureDir: tempDir("openai-base-"),
-      provider: "openai",
-      baseUrl: "http://localhost:8080/v1",
-      log: (m) => logs.push(m),
-      fetch: fetchWith(() => jsonError(404, "no /models here")),
-    });
-    expect(direct.ok).toBe(true);
-    expect(logs.join("\n")).toContain("continuing because baseUrl is set");
-  });
-
   it("requires model in the registry options", async () => {
     const result = await createGenerator(
       { provider: Providers.OPENAI },

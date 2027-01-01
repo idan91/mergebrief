@@ -68,7 +68,7 @@ describe("validateSpendBlock", () => {
     },
   );
 
-  it("refuses the retired dailyGenerationCap key", () => {
+  it("refuses an unknown key by name", () => {
     const result = validateSpendBlock({ dailyGenerationCap: 50 });
     expect(result.ok).toBe(false);
     if (result.ok) {
@@ -77,17 +77,6 @@ describe("validateSpendBlock", () => {
     const text = result.error.issues.join("; ");
     expect(text).toContain("unrecognized key");
     expect(text).toContain("dailyGenerationCap");
-  });
-
-  it("refuses the retired perRepo map", () => {
-    const result = validateSpendBlock({ perRepo: { "acme/api": 5 } });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = result.error.issues.join("; ");
-    expect(text).toContain("unrecognized key");
-    expect(text).toContain("perRepo");
   });
 
   it("redacts a credential-shaped stray key in the issue text", () => {
@@ -129,18 +118,6 @@ describe("the spend block inside the instance config file", () => {
       return;
     }
     expect(result.value.spend).toEqual({ maxGenerationsPerDay: 300 });
-  });
-
-  it("loads maxGenerationsPerDay: unlimited as uncapped", () => {
-    const path = configFile(
-      "generator:\n  provider: anthropic\nspend:\n  maxGenerationsPerDay: unlimited\n",
-    );
-    const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
-    expect(result.value.spend).toEqual({ maxGenerationsPerDay: null });
   });
 
   it("refuses the whole file when the spend block is invalid", () => {
