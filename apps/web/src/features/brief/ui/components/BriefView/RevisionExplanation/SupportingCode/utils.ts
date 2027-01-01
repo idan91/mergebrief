@@ -1,5 +1,4 @@
 import {
-  parseUnifiedDiffPatch,
   splitUnifiedDiffByFile,
   parsePatchPaths,
 } from "brief-core/chunk-layout";
@@ -8,7 +7,10 @@ import type { LineLinkTarget } from "@web/features/review/utils";
 import { DiffSides } from "types/comments";
 import { DiffLineKinds } from "types";
 import type { RevisionEffect } from "brief-core/types";
-import type { FileRowsCache } from "../../../../../model/file-rows/cache";
+import {
+  createFileRowsCache,
+  type FileRowsCache,
+} from "../../../../../model/file-rows/cache";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
 
 export interface EvidenceLine {
@@ -54,6 +56,21 @@ function readLocalAddition(
     .flatMap((chunk) => chunk.diff ?? []);
 }
 
+function indexEvidenceSpan(diff: string) {
+  const patches = splitUnifiedDiffByFile(diff);
+  return { diff, patches, rows: createFileRowsCache(patches) };
+}
+
+export function createEvidenceSpanReader() {
+  let current: ReturnType<typeof indexEvidenceSpan> | undefined;
+  return (diff: string) => {
+    if (current?.diff !== diff) {
+      current = indexEvidenceSpan(diff);
+    }
+    return current;
+  };
+}
+
 export function readEvidence(
   view: Pick<RevisionPresentation, "narrative" | "delta">,
   effect: RevisionEffect,
@@ -61,7 +78,9 @@ export function readEvidence(
   full: FileRowsCache | undefined,
   review?: EvidenceReview,
 ): EvidenceLine[] {
-  const patches = diff === undefined ? undefined : splitUnifiedDiffByFile(diff);
+  const readSpan = review?.readSpan ?? createEvidenceSpanReader();
+  const span = diff === undefined ? undefined : readSpan(diff);
+  const patches = span?.patches;
   const chunks = view.narrative?.chunks ?? view.delta?.chunks ?? [];
   const result: EvidenceLine[] = [];
   for (const ref of effect.support) {
@@ -80,7 +99,7 @@ export function readEvidence(
     const patch = patches?.get(chunk.file);
     let source;
     if (patch) {
-      source = parseUnifiedDiffPatch(patch);
+      source = span?.rows.getFileRows(chunk.file);
     } else if (!patches && view.narrative && !removed) {
       source = readLocalAddition(
         view.narrative,
@@ -135,6 +154,7 @@ export function readEvidence(
 }
 
 export interface EvidenceReview {
+  readSpan?: ReturnType<typeof createEvidenceSpanReader>;
   marks?: ComparisonMarks | null;
   marksPending?: boolean;
   chunks: readonly BriefChunk[];

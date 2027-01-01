@@ -1,3 +1,4 @@
+import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
 import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
 import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
@@ -1370,6 +1371,15 @@ it("keeps selected endpoints when skipped prose has no artifact", () => {
     ),
   );
   expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
+});
+
+it("shares parsed evidence for the same span and replaces stale rows", () => {
+  const readSpan = createEvidenceSpanReader();
+  const first = readSpan(RAW_DIFF).rows.getFileRows("src/a.ts");
+  expect(first).toBeDefined();
+  expect(readSpan(RAW_DIFF).rows.getFileRows("src/a.ts")).toBe(first);
+  const replacement = RAW_DIFF.replace("validate(a);", "validate(b);");
+  expect(readSpan(replacement).rows.getFileRows("src/a.ts")).not.toBe(first);
 });
 
 it("reads only marked local narrative additions from the Full brief", async () => {

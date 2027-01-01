@@ -25,6 +25,7 @@ import {
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
 import { RevisionExplanation } from "./RevisionExplanation";
+import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
 import { useRevisionTiming } from "./comparison/useRevisionTiming";
 import { ChangesOnlyView } from "./ChangesOnlyView";
 import { FocusIndicator } from "./FocusIndicator";
@@ -212,6 +213,23 @@ function BriefViewContent(props: BriefViewProps) {
   );
   const explanation = useExplanation(explanationScope);
   useRevisionTiming(overlay, explanation);
+  const readSpan = useMemo(createEvidenceSpanReader, []);
+  const evidenceReview = useMemo(
+    () => ({
+      chunks: session.readingOrderedChunks,
+      marks: overlay.marks,
+      marksPending: overlay.marksPending,
+      open: openPassage,
+      readSpan,
+    }),
+    [
+      session.readingOrderedChunks,
+      overlay.marks,
+      overlay.marksPending,
+      openPassage,
+      readSpan,
+    ],
+  );
   useHeldCardPosition(overlay.revisionPending, chunkWindowsRef.current);
   const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
@@ -595,12 +613,7 @@ function BriefViewContent(props: BriefViewProps) {
                           ])}
                           compare={overlay.activeCompare}
                           source={overlay}
-                          review={{
-                            chunks: session.readingOrderedChunks,
-                            marks: overlay.marks,
-                            marksPending: overlay.marksPending,
-                            open: openPassage,
-                          }}
+                          review={evidenceReview}
                           query={overlay.activeRawSpanDiff}
                           collapsed
                         />
@@ -663,12 +676,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 deltaSpan={overlay.deltaSpanStatus}
                                 deltaSpanLanding={overlay.deltaSpanLanding}
                                 narrativeSpanRows={overlay.narrativeSpanRows}
-                                evidenceReview={{
-                                  chunks: session.readingOrderedChunks,
-                                  marks: overlay.marks,
-                                  marksPending: overlay.marksPending,
-                                  open: openPassage,
-                                }}
+                                evidenceReview={evidenceReview}
                                 jumpToChunk={queueChunkJumpFromChanges}
                                 review={changesReview}
                               />
