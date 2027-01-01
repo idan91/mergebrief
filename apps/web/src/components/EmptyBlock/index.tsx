@@ -43,6 +43,8 @@ export function EmptyBlock({
     lead = <GhostMark />;
   }
 
+  const hasAction = action !== undefined && action !== null;
+
   return (
     <div
       className={styles["block"]}
@@ -55,7 +57,7 @@ export function EmptyBlock({
         <p className={styles["detail"]}>{detail}</p>
       )}
       {note === undefined ? null : <p className={styles["note"]}>{note}</p>}
-      {action}
+      {hasAction ? <div className={styles["action"]}>{action}</div> : null}
     </div>
   );
 }

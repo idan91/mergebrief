@@ -52,6 +52,15 @@ describe("InboxList", () => {
     }
   });
 
+  it("sets the panel's action off from the words above it", () => {
+    const action = readDeclarations(
+      parseCompiledRules(compileStylesheet(EMPTY_BLOCK)),
+      ".block[data-variant=panel] > .action",
+    );
+
+    expect(action.get("margin-block-start")).toBe("var(--space-4)");
+  });
+
   it("draws no frame while there is nothing to stand for the rows", () => {
     const empty = readDeclarations(rules, ".missing:empty");
 

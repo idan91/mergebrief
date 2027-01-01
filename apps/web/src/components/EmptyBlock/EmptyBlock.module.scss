@@ -31,6 +31,12 @@
     }
   }
 
+  .action {
+    display: grid;
+    gap: inherit;
+    justify-items: inherit;
+  }
+
   .block[data-variant="panel"] {
     justify-items: center;
     padding-inline: var(--space-6);
@@ -46,6 +52,10 @@
 
     > :last-child {
       margin-block-end: 0;
+    }
+
+    > .action {
+      margin-block-start: var(--space-4);
     }
 
     h2 {
