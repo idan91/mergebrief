@@ -462,26 +462,9 @@ describe("deriveNewerCommitsStatus: the latest push is held", () => {
     const status = derive(makeMeta({ ...held, state }));
 
     expect(status?.state).toBe(NewerCommitsStates.NO_BRIEF);
+    expect(status?.explanation).toContain(appI18n.t("pulls.notOpenCopy"));
     expect(status?.unmetConditions).toBeUndefined();
   });
-
-  it.each(CLOSED_STATES)(
-    "reads the held panel's not-open line on a %s PR",
-    (state) => {
-      const translate = vi.spyOn(appI18n, "t");
-
-      const status = derive(makeMeta({ ...held, state }));
-
-      expect(translate).toHaveBeenCalledWith("pulls.held.lead.notOpen");
-      expect(translate).not.toHaveBeenCalledWith(
-        "pulls.awaitingTrigger.notOpenCopy",
-      );
-      expect(status?.explanation).toContain(
-        appI18n.t("pulls.held.lead.notOpen"),
-      );
-      translate.mockRestore();
-    },
-  );
 });
 
 describe("deriveNewerCommitsStatus: the latest push failed", () => {
@@ -532,7 +515,7 @@ describe("deriveNewerCommitsStatus: the latest push failed", () => {
 
     expect(status?.action).toBeUndefined();
     expect(status?.explanation.join(" ")).toContain(
-      "This pull request is no longer open, so no brief will generate.",
+      "This pull request is no longer open, so its brief will not be generated.",
     );
   });
 
@@ -748,7 +731,7 @@ describe("deriveNewerCommitsStatus: no run covers the newer commits", () => {
     const status = derive(makeMeta({ ...covered, state }));
 
     expect(status?.explanation).toContain(
-      "This pull request is no longer open, so no brief will generate.",
+      "This pull request is no longer open, so its brief will not be generated.",
     );
   });
 
@@ -848,7 +831,7 @@ describe("deriveNewerCommitsStatus: a newer push took over", () => {
 
     expect(status?.state).toBe(NewerCommitsStates.NO_BRIEF);
     expect(status?.explanation).toContain(
-      "This pull request is no longer open, so no brief will generate.",
+      "This pull request is no longer open, so its brief will not be generated.",
     );
   });
 });

@@ -99,8 +99,8 @@ const UrlFixFirstNoteKeys: Partial<
 /** What comes next for a failed head nobody can rerun from here. */
 const NoRerunNoteKeys: Record<PrState | UnknownValue, TranslationKey> = {
   [PrStates.OPEN]: "pulls.failed.requeueNote",
-  [PrStates.CLOSED]: "pulls.failed.notOpenNote",
-  [PrStates.MERGED]: "pulls.failed.notOpenNote",
+  [PrStates.CLOSED]: "pulls.notOpenCopy",
+  [PrStates.MERGED]: "pulls.notOpenCopy",
   [UnknownValues.UNKNOWN]: "pulls.failed.requeueNote",
 };
 
@@ -108,8 +108,8 @@ const NoRerunNoteKeys: Record<PrState | UnknownValue, TranslationKey> = {
 const ExhaustedNoRerunNoteKeys: Record<PrState | UnknownValue, TranslationKey> =
   {
     [PrStates.OPEN]: "pulls.failed.exhaustedRequeueNote",
-    [PrStates.CLOSED]: "pulls.failed.notOpenNote",
-    [PrStates.MERGED]: "pulls.failed.notOpenNote",
+    [PrStates.CLOSED]: "pulls.notOpenCopy",
+    [PrStates.MERGED]: "pulls.notOpenCopy",
     [UnknownValues.UNKNOWN]: "pulls.failed.exhaustedRequeueNote",
   };
 

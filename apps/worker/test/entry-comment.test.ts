@@ -497,7 +497,7 @@ describe("held entry body", () => {
     expect(body).toContain(
       [
         "- One of these must change:",
-        "  - Needs the word `ready` in the title and Has the excluded word `wip` in the title (this repository's setting)",
+        "  - Needs the word `ready` in the title. Has the excluded word `wip` in the title (this repository's setting)",
         "  - Needs a review requested from someone (this repository's setting)",
         "",
       ].join("\n"),

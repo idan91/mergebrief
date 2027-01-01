@@ -224,6 +224,10 @@ export interface AnyGroupMember<Item> {
   readonly items: readonly Item[];
 }
 
+function findConfiguredKind(kind: OwnedItem["kind"]): TriggerConditionKind {
+  return isExcludedKind(kind) ? CONDITION_BY_EXCLUDED_KIND[kind] : kind;
+}
+
 /**
  * An `any` group's flat items by the condition that left them. A block sets
  * each kind once, so items of one kind, or of its exclude list, share one.
@@ -233,16 +237,14 @@ export function groupByConfiguredCondition<Item extends OwnedItem>(
 ): AnyGroupMember<Item>[] {
   const members = new Map<TriggerConditionKind, AnyGroupMember<Item>>();
   for (const item of items) {
-    const condition = isExcludedKind(item.kind)
-      ? CONDITION_BY_EXCLUDED_KIND[item.kind]
-      : item.kind;
+    const condition = findConfiguredKind(item.kind);
     const earlier = members.get(condition)?.items ?? [];
     members.set(condition, { setBy: item.setBy, items: [...earlier, item] });
   }
   return [...members.values()];
 }
 
-/** An `any` group's member on one line, its reasons joined, then whose setting it is; none when its items give no reason. */
+/** An `any` group's member on one line, its reasons as sentences, then whose setting it is; none when its items give no reason. */
 export function describeAnyGroupMember(
   { setBy, items }: AnyGroupMember<DescribableCondition>,
   format: UnmetConditionFormat,
@@ -273,17 +275,28 @@ interface WaitDecidingByKind {
   readonly kind: KindDecidedCondition;
 }
 
-interface WaitDecidingAnyGroup {
-  readonly kind: typeof UnmetConditionKinds.ANY;
-  readonly conditions: readonly WaitDecidingCondition[];
-}
-
 /** The fields deciding a wait, so a reader that widens a field it never reads still passes its items. */
-type WaitDecidingCondition =
+type WaitDecidingItem =
   | WaitDecidingByKind
   | Pick<UnmetBot, "kind" | "state">
-  | Pick<UnmetCi, "kind" | "permissionMissing" | "failed">
-  | WaitDecidingAnyGroup;
+  | Pick<UnmetCi, "kind" | "permissionMissing" | "failed">;
+
+interface WaitDecidingAnyGroup {
+  readonly kind: typeof UnmetConditionKinds.ANY;
+  readonly conditions: readonly WaitDecidingItem[];
+}
+
+type WaitDecidingCondition = WaitDecidingItem | WaitDecidingAnyGroup;
+
+/** Whether some configured condition of an `any` group clears by itself, which takes all its items. */
+function holdsWaitingMember(items: readonly WaitDecidingItem[]): boolean {
+  const blockedKinds = new Set(
+    items
+      .filter((item) => !isWaitingCondition(item))
+      .map((item) => findConfiguredKind(item.kind)),
+  );
+  return items.some((item) => !blockedKinds.has(findConfiguredKind(item.kind)));
+}
 
 /**
  * A condition that clears by itself, a bot or CI still working, as against
@@ -299,7 +312,7 @@ export function isWaitingCondition(condition: WaitDecidingCondition): boolean {
     case TriggerConditionKinds.CI:
       return !condition.permissionMissing && condition.failed.length === 0;
     case UnmetConditionKinds.ANY:
-      return condition.conditions.some(isWaitingCondition);
+      return holdsWaitingMember(condition.conditions);
     default:
       return false;
   }
