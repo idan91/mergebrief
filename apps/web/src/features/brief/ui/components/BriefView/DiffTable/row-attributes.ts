@@ -27,7 +27,9 @@ import {
   DragModes,
   type DragSelection,
   type LineRowState,
+  type LineSelectionSides,
   type RangeDrag,
+  type RangeEnd,
   type ReasonRowState,
   type RowDragState,
   type RowEffect,
@@ -100,6 +102,8 @@ export interface RowAttributesDeps {
   /** Rendered indexes the live selection covers in this table, if it is here. */
   selectionIndexes: ReadonlySet<number>;
   selectionPlacement: SplitSide | undefined;
+  /** The side each end of the live selection sits on; absent with no selection. */
+  selectionSides: LineSelectionSides | undefined;
   /** A draft waits for its lines: every row pick places it, none selects. */
   reanchorArmed: boolean;
   /** A draft from another file waits for its lines: these rows stay inert. */
@@ -109,12 +113,6 @@ export interface RowAttributesDeps {
 }
 
 const BUTTON_SELECTOR = "button";
-
-/** One end of a range: a rendered row, and its side in split view. */
-interface RangeEnd {
-  index: number;
-  side: SplitSide | undefined;
-}
 
 /** The row a gesture landed on. */
 interface RowContext extends RangeEnd {
@@ -230,6 +228,7 @@ export function buildRowAttributesFor(
     openComposer,
     selectionIndexes,
     selectionPlacement,
+    selectionSides,
     reanchorArmed,
     reanchorElsewhere,
     selectLines,
@@ -469,8 +468,14 @@ export function buildRowAttributesFor(
     }
     const selected = [...selectionIndexes].toSorted(compareAscending);
     const held = isLineSelected(row.index, row.side);
-    const anchor = resolveStepAnchor(selected, row.index, held);
-    const selection = buildSelection(anchor, row.side, target, row.side);
+    const endSides = row.side === undefined ? undefined : selectionSides;
+    const anchor = resolveStepAnchor(selected, row, held, endSides);
+    const selection = buildSelection(
+      anchor.index,
+      anchor.side,
+      target,
+      row.side,
+    );
     if (selection === null) {
       return;
     }

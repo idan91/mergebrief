@@ -1760,6 +1760,48 @@ function sideCells(container: HTMLElement, side: string, kind: string) {
   return { number, code, sign };
 }
 
+const OLD_10_TO_NEW_10 = {
+  startSide: "old",
+  side: "new",
+  startLine: 10,
+  endLine: 10,
+};
+const OLD_10_TO_NEW_11 = { ...OLD_10_TO_NEW_10, endLine: 11 };
+const NEW_9_TO_OLD_10 = {
+  startSide: "new",
+  side: "old",
+  startLine: 9,
+  endLine: 10,
+};
+
+/** Drags the numbers from the deleted line to the added one beside it. */
+function dragAcrossSides(container: HTMLElement) {
+  const left = sideCells(container, "left", "del");
+  const right = sideCells(container, "right", "add");
+  fireEvent.mouseDown(left.number);
+  fireEvent.mouseEnter(right.number);
+  fireEvent.mouseUp(right.number);
+
+  return right;
+}
+
+/** Selects the deleted line through the added one in unified, then shows split. */
+function selectAcrossSidesThenSplit(table: ReturnType<typeof renderTable>) {
+  const { container } = table.view;
+  const deleted = commentableRows(container)[1];
+  if (!deleted) {
+    throw new Error("expected a deleted row");
+  }
+  deleted.focus();
+  fireEvent.keyDown(deleted, { key: "ArrowDown", shiftKey: true });
+  expect(table.flowStore.getState().lineSelection).toMatchObject(
+    OLD_10_TO_NEW_10,
+  );
+  table.setProps({ view: "split" });
+
+  return sideCells(container, "right", "add");
+}
+
 describe("DiffTable split selection", () => {
   it("shift-click extends a right-side selection on that side only", () => {
     const {
@@ -1807,6 +1849,60 @@ describe("DiffTable split selection", () => {
     expect(
       container.querySelectorAll('td[data-side="left"][data-selected]').length,
     ).toBe(0);
+  });
+
+  it("Shift and ArrowDown keep a crossing drag's left end", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    const right = dragAcrossSides(container);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject(OLD_10_TO_NEW_11);
+    expect(document.activeElement?.textContent).toContain("more");
+  });
+
+  it("Shift and ArrowUp keep a crossing drag's left end", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    const right = dragAcrossSides(container);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowUp", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject(NEW_9_TO_OLD_10);
+    expect(document.activeElement).toBe(
+      sideCells(container, "right", "ctx").code,
+    );
+  });
+
+  it("Shift and ArrowDown keep the left end after a switch to split", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    const right = selectAcrossSidesThenSplit(table);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(table.flowStore.getState().lineSelection).toMatchObject(
+      OLD_10_TO_NEW_11,
+    );
+  });
+
+  it("Shift and ArrowUp keep the left end after a switch to split", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    const right = selectAcrossSidesThenSplit(table);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowUp", shiftKey: true });
+
+    expect(table.flowStore.getState().lineSelection).toMatchObject(
+      NEW_9_TO_OLD_10,
+    );
   });
 
   it("a sign click inside a split selection comments on that side", () => {

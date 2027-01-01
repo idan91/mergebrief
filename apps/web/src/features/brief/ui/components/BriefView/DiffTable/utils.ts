@@ -37,7 +37,9 @@ import {
 } from "@web/components/DiffRows/consts";
 import {
   type DragSelection,
+  type LineSelectionSides,
   type RangeDrag,
+  type RangeEnd,
   RailSides,
   type RailView,
   type SelectionGlyphPlacement,
@@ -172,7 +174,21 @@ export function resolvePlacement(
   if (startSide !== undefined && startSide !== side) {
     return undefined;
   }
+  return resolveSplitSide(side);
+}
+
+function resolveSplitSide(side: DiffSide): SplitSide {
   return side === DiffSides.OLD ? SplitSides.LEFT : SplitSides.RIGHT;
+}
+
+/** Where each end of a range sits in split view: its first row's side, then its last row's. */
+export function resolveSelectionSides(
+  selection: LineRangeShape,
+): LineSelectionSides {
+  return {
+    first: resolveSplitSide(selection.startSide ?? selection.side),
+    last: resolveSplitSide(selection.side),
+  };
 }
 
 export function placementForAnchor(
@@ -330,22 +346,28 @@ export function findSelectionStep(
 
 /**
  * The end a stepped selection keeps: the one away from the focused row, so
- * a step from either end grows or shrinks that end. A row outside the
- * selection starts a new one from itself.
+ * a step from either end grows or shrinks that end. It stays on its own
+ * side, which in a selection that crosses is not the focused one. A row
+ * outside the selection starts a new one from itself. `sides` is absent in
+ * unified view.
  */
 export function resolveStepAnchor(
   selected: readonly number[],
-  focused: number,
+  focused: RangeEnd,
   held: boolean,
-): number {
+  sides: LineSelectionSides | undefined,
+): RangeEnd {
   const first = selected[0];
   const last = selected.at(-1);
   const startsAtFocus = !held || first === undefined || last === undefined;
   if (startsAtFocus) {
-    return focused;
+    return { index: focused.index, side: focused.side };
+  }
+  if (focused.index === first) {
+    return { index: last, side: sides?.last };
   }
 
-  return focused === first ? last : first;
+  return { index: first, side: sides?.first };
 }
 
 /** The unified indexes one side shows between two of its cells, in order. */

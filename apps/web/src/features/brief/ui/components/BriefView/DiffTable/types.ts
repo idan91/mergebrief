@@ -251,6 +251,18 @@ export interface RowIntent {
   stopPropagation: boolean;
 }
 
+/** One end of a range: a rendered row, and its side in split view. */
+export interface RangeEnd {
+  index: number;
+  side: SplitSide | undefined;
+}
+
+/** The split side each end of the line selection sits on; they differ when it crosses. */
+export interface LineSelectionSides {
+  first: SplitSide;
+  last: SplitSide;
+}
+
 /** Where the selection's link glyph renders: a rendered row on one side. */
 export interface SelectionGlyphPlacement {
   index: number;

@@ -36,6 +36,7 @@ import {
   resolveHunkRowEdges,
   resolveSpanLines,
   resolveSpanRangeOwner,
+  resolveSelectionSides,
   resolveStepAnchor,
   mapToBaseIndexes,
   resolveRowRef,
@@ -322,22 +323,84 @@ describe("findSelectionStep", () => {
 });
 
 describe("resolveStepAnchor", () => {
+  const unifiedRow = (index: number) => ({ index, side: undefined });
+  const CROSSING = { first: "left", last: "right" } as const;
+
   it("starts from the focused row when it is outside the selection", () => {
-    expect(resolveStepAnchor([2, 3], 6, false)).toBe(6);
-    expect(resolveStepAnchor([], 6, false)).toBe(6);
+    expect(
+      resolveStepAnchor([2, 3], unifiedRow(6), false, undefined).index,
+    ).toBe(6);
+    expect(resolveStepAnchor([], unifiedRow(6), false, undefined).index).toBe(
+      6,
+    );
   });
 
   it("keeps the far end when the focused row is the selection's first", () => {
-    expect(resolveStepAnchor([2, 3, 4], 2, true)).toBe(4);
+    expect(
+      resolveStepAnchor([2, 3, 4], unifiedRow(2), true, undefined).index,
+    ).toBe(4);
   });
 
   it("keeps the first row when focus is on any later selected row", () => {
-    expect(resolveStepAnchor([2, 3, 4], 4, true)).toBe(2);
-    expect(resolveStepAnchor([2, 3, 4], 3, true)).toBe(2);
+    expect(
+      resolveStepAnchor([2, 3, 4], unifiedRow(4), true, undefined).index,
+    ).toBe(2);
+    expect(
+      resolveStepAnchor([2, 3, 4], unifiedRow(3), true, undefined).index,
+    ).toBe(2);
   });
 
   it("keeps a lone selected row as the anchor", () => {
-    expect(resolveStepAnchor([2], 2, true)).toBe(2);
+    expect(resolveStepAnchor([2], unifiedRow(2), true, undefined).index).toBe(
+      2,
+    );
+  });
+
+  it("keeps the held end of a crossing selection on its own side", () => {
+    const fromLast = { index: 2, side: "right" } as const;
+    const fromFirst = { index: 1, side: "left" } as const;
+
+    expect(resolveStepAnchor([1, 2], fromLast, true, CROSSING)).toEqual({
+      index: 1,
+      side: "left",
+    });
+    expect(resolveStepAnchor([1, 2], fromFirst, true, CROSSING)).toEqual({
+      index: 2,
+      side: "right",
+    });
+  });
+
+  it("starts a new selection on the focused side", () => {
+    const outside = { index: 6, side: "left" } as const;
+
+    expect(resolveStepAnchor([1, 2], outside, false, CROSSING)).toEqual(
+      outside,
+    );
+  });
+});
+
+describe("resolveSelectionSides", () => {
+  it("puts both ends of a one-sided selection on that side", () => {
+    const selection = { side: "old", startLine: 3, endLine: 5 } as const;
+
+    expect(resolveSelectionSides(selection)).toEqual({
+      first: "left",
+      last: "left",
+    });
+  });
+
+  it("puts each end of a crossing selection on its own side", () => {
+    const selection = {
+      side: "new",
+      startSide: "old",
+      startLine: 10,
+      endLine: 10,
+    } as const;
+
+    expect(resolveSelectionSides(selection)).toEqual({
+      first: "left",
+      last: "right",
+    });
   });
 });
 
