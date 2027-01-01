@@ -2,7 +2,6 @@ import { readShortcutKey } from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
 import {
   SCROLL_ABORT_EVENTS,
-  SCROLL_MODIFIER_KEYS,
   SCROLL_STEERING_KEYS,
   SCROLL_STEERING_PRESSES,
   SCROLL_STEERING_SELECTOR,
@@ -33,12 +32,16 @@ function isSteeringKey(event: Event): boolean {
   return SCROLL_STEERING_KEYS.has(readShortcutKey(event));
 }
 
+/** A modifier pressed by itself moves nothing, and the chord it opens may steer. */
 function isModifierKey(event: Event): boolean {
   if (!(event instanceof KeyboardEvent)) {
     return false;
   }
 
-  return SCROLL_MODIFIER_KEYS.has(event.key);
+  const { key } = event;
+  const modifier =
+    key === "Shift" || key === "Control" || key === "Alt" || key === "Meta";
+  return modifier;
 }
 
 interface ScrollAbortOptions {

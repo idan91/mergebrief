@@ -356,15 +356,10 @@ function renderGuestTable({
 }
 
 function findRowByNewLine(container: HTMLElement, line: string): HTMLElement {
-  const rows = Array.from(
-    container.querySelectorAll<HTMLElement>("tbody tr[data-line-kind]"),
+  const cell = container.querySelector(
+    `tbody tr[data-line-kind] > [data-line-new="${line}"]`,
   );
-  const row = rows.find((candidate) => {
-    const numbers = Array.from(
-      candidate.querySelectorAll("[data-line-number]"),
-    ).map((cell) => cell.textContent ?? "");
-    return numbers[1] === line;
-  });
+  const row = cell?.closest("tr") ?? undefined;
   if (row === undefined) {
     throw new Error(`no row shows new line ${line}`);
   }

@@ -62,21 +62,8 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
   "touchstart",
 ]);
 
-/**
- * The chunk keys. One pressed while a scroll is watched leaves the watch
- * running: a press that names another chunk replaces the scroll, and a press
- * at the first or last chunk names none, so the chunk the page went to is
- * still placed once it mounts or a reflow moves it.
- */
+/** The chunk keys: one pressed while the scroll they steer is watched leaves it running. */
 export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
-
-/** A modifier pressed by itself moves nothing, and the chord it opens may steer. */
-export const SCROLL_MODIFIER_KEYS: ReadonlySet<string> = new Set([
-  "Shift",
-  "Control",
-  "Alt",
-  "Meta",
-]);
 
 /** Air between a corrected head and the pinned stack. */
 export const ROW_SCROLL_GAP_PX = 16;
