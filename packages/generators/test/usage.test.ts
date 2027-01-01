@@ -397,35 +397,38 @@ describe("openai-core usage reporting", () => {
     expect(seen).toEqual([]);
   });
 
-  it("reports reasoningTokens from completion_tokens_details when present", async () => {
-    const bodies: unknown[] = [];
-    const seen: TokenUsage[] = [];
-    const generator = await openAiGenerator(bodies, () =>
-      sse('{"ok":true}', {
-        prompt_tokens: 800,
-        completion_tokens: 120,
-        completion_tokens_details: { reasoning_tokens: 64 },
-      }),
-    );
-    await generator.generate({
-      schema: Schema,
-      system: "s",
-      user: "u",
-      effort: "medium",
-      label: "usage-reasoning",
-      onUsage: (usage) => seen.push(usage),
-    });
-    expect(seen).toEqual([
-      {
-        inputTokens: 800,
-        outputTokens: 120,
-        cacheReadTokens: 0,
-        reasoningTokens: 64,
-      },
-    ]);
-  });
+  it.each([64, 0])(
+    "reports %i reasoningTokens when the provider does",
+    async (reasoningTokens) => {
+      const bodies: unknown[] = [];
+      const seen: TokenUsage[] = [];
+      const generator = await openAiGenerator(bodies, () =>
+        sse('{"ok":true}', {
+          prompt_tokens: 800,
+          completion_tokens: 120,
+          completion_tokens_details: { reasoning_tokens: reasoningTokens },
+        }),
+      );
+      await generator.generate({
+        schema: Schema,
+        system: "s",
+        user: "u",
+        effort: "medium",
+        label: "usage-reasoning",
+        onUsage: (usage) => seen.push(usage),
+      });
+      expect(seen).toEqual([
+        {
+          inputTokens: 800,
+          outputTokens: 120,
+          cacheReadTokens: 0,
+          reasoningTokens,
+        },
+      ]);
+    },
+  );
 
-  it("omits reasoningTokens when unreported or malformed, keeping 0 distinct", async () => {
+  it("omits reasoningTokens when unreported or malformed", async () => {
     const bodies: unknown[] = [];
     const seen: TokenUsage[] = [];
     const generator = await openAiGenerator(bodies, (call) =>

@@ -207,11 +207,7 @@ describe("ClaudeCodeGenerator spawn env", () => {
 });
 
 describe("ClaudeCodeGenerator output cap", () => {
-  const EchoSchema = z.object({
-    leakedVars: z.array(z.string()),
-    envNames: z.array(z.string()),
-    home: z.string(),
-  });
+  const EchoSchema = z.object({ outputCap: z.string() });
 
   function echoEnv(maxOutputTokens?: number) {
     const generator = makeGenerator({
@@ -231,12 +227,12 @@ describe("ClaudeCodeGenerator output cap", () => {
     return generator.generate(req);
   }
 
-  it("sets the CLI's output cap only for a request that names one", async () => {
-    const uncapped = await echoEnv();
-    const capped = await echoEnv(128000);
-
-    expect(uncapped.envNames).not.toContain("CLAUDE_CODE_MAX_OUTPUT_TOKENS");
-    expect(capped.envNames).toContain("CLAUDE_CODE_MAX_OUTPUT_TOKENS");
+  it.each([
+    ["no cap for a request that names none", undefined, "ABSENT"],
+    ["the cap a request names", 1000, "1000"],
+    ["the model's ceiling for a cap above it", 500_000, "128000"],
+  ])("sends the CLI %s", async (_label, maxOutputTokens, outputCap) => {
+    expect(await echoEnv(maxOutputTokens)).toEqual({ outputCap });
   });
 
   it("fails a max_tokens stop as output-cut without a retry", async () => {

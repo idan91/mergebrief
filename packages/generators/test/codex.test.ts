@@ -326,6 +326,7 @@ describe("CodexGenerator answer selection and classification", () => {
     if (!(caught instanceof GeneratorError)) {
       throw new Error("wrong rejection");
     }
+    expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("SENTINEL");
   });
 
