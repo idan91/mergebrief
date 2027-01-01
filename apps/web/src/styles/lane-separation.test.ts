@@ -4,9 +4,9 @@ import { Concerns } from "brief-core/types";
 
 import { decodeChannel, resolvePalette, type Rgb } from "./test-utils";
 
-// The Four Lanes Rule (DESIGN.md): the brand owns the vermilion lane. A state
-// or concern colour inside 20° of its OKLCH hue must sit clearly darker or
-// clearly less saturated, or it reads as the brand.
+// The Four Lanes Rule (DESIGN.md): the brand owns the vermilion lane. A state,
+// concern or revision colour inside 20° of its OKLCH hue must sit clearly
+// darker or clearly less saturated, or it reads as the brand.
 
 const LANE_HALF_WIDTH_DEGREES = 20;
 const DARKER_BY_MIN = 0.05;
@@ -21,6 +21,8 @@ const LANE_NEIGHBOURS = [
   "--color-negative",
   "--color-warning",
   "--color-merged",
+  "--color-revision-text",
+  "--color-revision-fill",
   ...Object.values(Concerns).map((concern) => `--color-concern-${concern}`),
 ];
 

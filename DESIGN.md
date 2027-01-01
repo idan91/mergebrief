@@ -10,7 +10,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - One dark Graphite palette. There is no light theme.
 - Flat surfaces. Depth comes from brightness steps and 1px hairlines. A list is one container with dividers, never a card per row.
 - No backdrop blur. Bars and panels that sit over content take an opaque fill.
-- One accent, one brand colour and four state colours. There is no info colour: a note that is neither a state nor the brand is neutral.
+- One accent, one brand colour, four state colours and one highlight pair for what a revision changed. There is no info colour: a note that is none of these is neutral.
 - Every colour, font size, radius, shadow, spacing step, duration and `z-index` reads a token.
 
 ## Colour
@@ -55,6 +55,16 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - A state fill is the state colour over transparent at one of four strengths: `--tint-faint` 5%, `--tint-subtle` 8%, `--tint-medium` 12% and `--tint-strong` 18%.
 - Read a `--color-<state>-tint-<strength>` token, such as `--color-warning-tint-medium`. A fill whose colour varies per element mixes that colour at a `--tint-*` strength, as `Badge` does with `--badge-color`.
 
+### Revision highlight
+
+- `--color-revision-text` on `--color-revision-fill` is a peach pair with one meaning: a revision changed this. It says nothing about whether the change is good, open or wrong, so it is not a state.
+- It appears in two places, both on the Brief page while a comparison is on: the words of the explanation that the revision changed, with the legend line that names the fill, and the newer end of the revision range above the changes.
+- Always the pair. The fill sits only under `--color-revision-text`, and that text sits only on the fill. A part that belongs to the pair, the legend's swatch edge or the range's connector, mixes the two tokens and adds no third value.
+- It marks content, never a control. What the reader can act on keeps the accent: focus, selection, a pressed control, and a chip that says there is something new to read.
+- A state colour is a saturated ink for words and marks. The highlight is a quiet fill under words at a fifth of the brand's chroma, and never tints a badge, an icon or an edge.
+- The fill is 1.64:1 against Card, too faint to carry the meaning alone. Its legend names it, and forced colours swap it for `Highlight` with an underline.
+- The primitives `--peach-100` and `--peach-700` keep a fixed hue of 44 degrees. They do not follow `--theme-hue`.
+
 ### Concern
 
 - One hue per concern: `--color-concern-implementation`, `-test`, `-doc`, `-spec`, `-config` and `-generated`. `--color-concern-unattributed` is the one neutral.
@@ -78,7 +88,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 ### The Four Lanes Rule
 
 - Green, violet, crimson and amber belong to the states. The brand owns the vermilion lane. A hue inside a lane reads as that state or as the brand.
-- A state or concern colour within 20 degrees of the brand's OKLCH hue sits at least 0.05 darker in lightness, or at no more than 75% of the brand's chroma. `lane-separation.test.ts` holds this.
+- A state, concern or revision colour within 20 degrees of the brand's OKLCH hue sits at least 0.05 darker in lightness, or at no more than 75% of the brand's chroma. `lane-separation.test.ts` holds this. The revision pair sits 13 degrees from the brand and passes on chroma: 0.04 and 0.05 against the brand's 0.23.
 - A new colour picks a hue outside the lanes, or passes that test.
 
 ## Contrast
@@ -89,6 +99,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - **Marks 3:1** or better on every surface: the concern colours and the brand mark.
 - A form control's edge at rest is 3:1 or better on every fill a control sits on or holds, the Inbox's selected row included.
 - **Exception at the AA line (4.5:1): the selected diff row.** It lifts the well by 14% of the accent (`--diff-selected-tint`) and its number cells by 24% (`--diff-selected-gutter-tint`). Code and syntax colours read against the row, and the numbers in Text 1 against the number cells, at 4.5:1 or better.
+- The revision highlight's text on its fill is held at 5.5:1. It measures 8.64:1.
 - Also held at 4.5:1: the white label on `--color-brand` and `--color-brand-strong`, and a badge's words on their own tint over every surface, at rest and under the pointer.
 
 ## Typography
