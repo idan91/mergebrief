@@ -980,6 +980,10 @@ export async function categorizeDelta(
     surviving: flagged.chunks,
     proposals,
     lead: generated.summary,
+    acceptsLead(text) {
+      const clean = removeUnseenLinks(text, user);
+      return /[\p{L}\p{N}]/u.test(clean.text);
+    },
     callers: writing.callers,
     unpairableFiles: input.revisionContext?.unpairableFiles,
     endpoints:

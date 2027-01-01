@@ -1,6 +1,7 @@
 import {
   sanitizeUntrustedDiff,
   sanitizeUntrustedDiffLine,
+  sanitizeUntrustedLine,
 } from "./untrusted-text";
 import type { RevisionCaller } from "./revision-callers";
 import { z } from "zod/v4";
@@ -49,6 +50,7 @@ interface RevisionEvidence {
   original: readonly ChunkLayoutSource[];
   surviving: readonly ChunkLayoutSource[];
   lead: string;
+  acceptsLead?: (text: string) => boolean;
   proposals: readonly unknown[];
 }
 
@@ -67,16 +69,27 @@ function parseRevisionPatch({ patch }: FileDiff) {
 type RevisionPatch = ReturnType<typeof parseRevisionPatch>;
 
 function indexRevisionPatches(files: readonly FileDiff[]) {
-  const unique = new Map<string, FileDiff | undefined>();
-  for (const file of files) {
-    const shown = sanitizeUntrustedDiffLine(file.file);
-    unique.set(shown, unique.has(shown) ? undefined : file);
-  }
   const unambiguous = new Map<string, FileDiff>();
-  for (const file of unique.values()) {
-    if (file) {
-      unambiguous.set(file.file, file);
+  const owners = new Map<string, FileDiff>();
+  const collisions = new Set<string>();
+  for (const file of files) {
+    const spellings = new Set([
+      file.file,
+      sanitizeUntrustedDiffLine(file.file),
+      sanitizeUntrustedLine(file.file),
+    ]);
+    for (const shown of spellings) {
+      const owner = owners.get(shown);
+      if (owner) {
+        collisions.add(owner.file);
+        collisions.add(file.file);
+      }
+      owners.set(shown, file);
     }
+    unambiguous.set(file.file, file);
+  }
+  for (const path of collisions) {
+    unambiguous.delete(path);
   }
   const parsed = new Map<string, RevisionPatch>();
   return (path: string) => {
@@ -472,16 +485,26 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
       }
       continue;
     }
-    if (effects.length === 0 && effect.text !== undefined) {
-      lead = effect.text;
-      delete effect.text;
+    const text = effect.text ?? input.lead;
+    if (input.acceptsLead && !input.acceptsLead(text)) {
+      rejected.push(text);
+      continue;
     }
     effects.push(effect);
   }
-  if (!effects.length) {
+  const claims = collectRejectedClaims(rejected);
+  const surviving = effects.filter(
+    (effect) => !repeatsClaim(effect.text ?? input.lead, claims),
+  );
+  const [first] = surviving;
+  if (first?.text !== undefined) {
+    lead = first.text;
+    delete first.text;
+  }
+  if (!surviving.length) {
     return { lead: "", rejected };
   }
-  return { lead, effects, rejected };
+  return { lead, effects: surviving, rejected };
 }
 
 function normalizeClaim(value: string): string {
@@ -489,6 +512,16 @@ function normalizeClaim(value: string): string {
     .toLowerCase()
     .replace(/[`*_.!?,\s]+/gu, " ")
     .trim();
+}
+
+function collectRejectedClaims(rejected: readonly string[]) {
+  const sentences = rejected.flatMap((text) => text.split(/(?<=[.!?])\s+/u));
+  return sentences.map(normalizeClaim).filter(Boolean);
+}
+
+function repeatsClaim(text: string, claims: readonly string[]): boolean {
+  const normalized = normalizeClaim(text);
+  return claims.some((claim) => normalized.includes(claim));
 }
 
 export function omitRejectedClaims<T extends { summary: string }>(
@@ -499,10 +532,9 @@ export function omitRejectedClaims<T extends { summary: string }>(
   if (!rejected.length) {
     return items;
   }
-  const claims = rejected.map(normalizeClaim).filter(Boolean);
+  const claims = collectRejectedClaims(rejected);
   return items.map((item) => {
-    const summary = normalizeClaim(item.summary);
-    const repeats = claims.some((claim) => summary.includes(claim));
+    const repeats = repeatsClaim(item.summary, claims);
     return repeats ? { ...item, summary: fallback } : item;
   });
 }

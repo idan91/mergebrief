@@ -683,17 +683,17 @@ describe("effort threading, delta + narrative", () => {
       }
     },
   );
+  function makeRevisionEffects(chunkId: string) {
+    return [
+      {
+        text: "",
+        caller: 0,
+        rows: [],
+        support: [{ chunkId, side: "new", line: 6, quote: "inc1" }],
+      },
+    ];
+  }
   it("fits evidence in the existing narrative and Delta calls", async () => {
-    function makeRevisionEffects(chunkId: string) {
-      return [
-        {
-          text: "",
-          caller: 0,
-          rows: [],
-          support: [{ chunkId, side: "new", line: 6, quote: "inc1" }],
-        },
-      ];
-    }
     const generator = makeLabelRoutedGenerator({
       delta: {
         ...deltaGen,
@@ -909,24 +909,27 @@ describe("effort threading, delta + narrative", () => {
   });
   it("drops repetitions of rejected claims from both writers", async () => {
     const claim = "The missing caller retries.";
-    const withClaim = <T extends { summary: string }>(item: T) => ({
+    const repeatClaim = <T extends { summary: string }>(item: T) => ({
       ...item,
-      summary: "Also: " + claim,
+      summary: "Also: " + claim + " Invalid support.",
     });
-    const rejectCaller = (id: string) =>
-      makeRevisionEffects(id).map((effect) => ({ ...effect, caller: 1 }));
+    const rejectCaller = (id: string) => [
+      ...makeRevisionEffects(id).map((effect) => ({ ...effect, caller: 1 })),
+      ...makeRevisionEffects(id).map((effect) => ({ ...effect, text: claim })),
+      { text: "Invalid support.", support: null },
+    ];
     const generator = makeLabelRoutedGenerator({
       delta: {
         ...deltaGen,
-        summary: claim,
-        chunks: deltaGen.chunks.map(withClaim),
-        changedGroups: deltaGen.changedGroups.map(withClaim),
+        summary: claim + " A second sentence.",
+        chunks: deltaGen.chunks.map(repeatClaim),
+        changedGroups: deltaGen.changedGroups.map(repeatClaim),
         effects: rejectCaller("c1"),
       },
       "revision narrative": {
         ...narrativeGen,
-        overview: claim,
-        chunks: narrativeGen.chunks.map(withClaim),
+        overview: claim + " A second sentence.",
+        chunks: narrativeGen.chunks.map(repeatClaim),
         effects: rejectCaller("rc1"),
       },
     });
@@ -938,39 +941,85 @@ describe("effort threading, delta + narrative", () => {
       { ...narrativeInput, revisionContext },
       generator,
     );
+    expect(delta.effects).toBeUndefined();
+    expect(narrative.effects).toBeUndefined();
     expect(delta.chunks[0]?.summary).not.toContain(claim);
     expect(delta.changedGroups[0]?.summary).not.toContain(claim);
     expect(narrative.chunks[0]?.summary).not.toContain(claim);
   });
 
-  it("declines citations with colliding visible paths in both writers", async () => {
-    const file = "src/a[U+200B].ts";
-    const patch =
-      incrementalDiff.replaceAll("src/a.ts", file) +
-      incrementalDiff.replaceAll("src/a.ts", "src/a\u200B.ts");
-    const context = { ...revisionContext, unfilteredDiff: patch };
+  it.each(["src/a[U+200B].ts", "src/a.ts"])(
+    "declines ambiguous citations to %s",
+    async (file) => {
+      const patch =
+        incrementalDiff.replaceAll("src/a.ts", file) +
+        incrementalDiff.replaceAll("src/a.ts", "src/a\u200B.ts");
+      const context = { ...revisionContext, unfilteredDiff: patch };
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          chunks: deltaGen.chunks.map((chunk) => ({ ...chunk, file })),
+          effects: makeRevisionEffects("c1"),
+        },
+        "revision narrative": {
+          ...narrativeGen,
+          chunks: narrativeGen.chunks.map((chunk) => ({ ...chunk, file })),
+          effects: makeRevisionEffects("rc1"),
+        },
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, incrementalDiff: patch, revisionContext: context },
+        generator,
+      );
+      const narrative = await categorizeRevisionNarrative(
+        { ...narrativeInput, incrementalDiff: patch, revisionContext: context },
+        generator,
+      );
+      expect(delta.effects).toBeUndefined();
+      expect(narrative.effects).toBeUndefined();
+    },
+  );
+
+  it("promotes independent prose past a stripped link", async () => {
     const generator = makeLabelRoutedGenerator({
       delta: {
         ...deltaGen,
-        chunks: deltaGen.chunks.map((chunk) => ({ ...chunk, file })),
-        effects: makeRevisionEffects("c1"),
-      },
-      "revision narrative": {
-        ...narrativeGen,
-        chunks: narrativeGen.chunks.map((chunk) => ({ ...chunk, file })),
-        effects: makeRevisionEffects("rc1"),
+        effects: [
+          ...makeRevisionEffects("missing"),
+          ...makeRevisionEffects("c1").map((effect) => ({
+            ...effect,
+            text: "https://unseen.invalid/",
+          })),
+          ...makeRevisionEffects("c1").map((effect) => ({
+            ...effect,
+            text: "An independent change.",
+          })),
+        ],
       },
     });
     const delta = await categorizeDelta(
-      { ...deltaInput, incrementalDiff: patch, revisionContext: context },
+      { ...deltaInput, revisionContext },
       generator,
     );
-    const narrative = await categorizeRevisionNarrative(
-      { ...narrativeInput, incrementalDiff: patch, revisionContext: context },
+    expect(delta.summary).toBe("An independent change.");
+    expect(delta.effects).toHaveLength(1);
+  });
+
+  it("drops malformed secondary prose from Chunk summaries", async () => {
+    const claim = "Unverified caller.";
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        chunks: deltaGen.chunks.map((chunk) => ({ ...chunk, summary: claim })),
+        effects: [...makeRevisionEffects("c1"), { text: claim, support: null }],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
       generator,
     );
-    expect(delta.effects).toBeUndefined();
-    expect(narrative.effects).toBeUndefined();
+    expect(delta.chunks[0]?.summary).not.toContain(claim);
+    expect(delta.summary).toBe(deltaGen.summary);
   });
 
   it("falls back without attaching evidence to a stripped Delta lead", async () => {

@@ -1609,7 +1609,12 @@ const EffectAnswerSchema = z
       }),
     ),
   })
-  .catch(INVALID_EFFECT);
+  .catch(({ input }) => {
+    const claim = z.object({ text: z.string() }).safeParse(input);
+    return claim.success
+      ? { ...INVALID_EFFECT, text: claim.data.text }
+      : INVALID_EFFECT;
+  });
 export const EffectAnswersSchema = z
   .array(EffectAnswerSchema)
   .optional()
