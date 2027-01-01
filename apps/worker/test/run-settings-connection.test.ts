@@ -50,6 +50,7 @@ import {
   RunSettingsError,
   type RunSettingsSource,
 } from "../src/run-settings";
+import { markConnectionFailing } from "../src/run-settings/logic/mark-failing";
 import type { GeneratorBuilder } from "../src/run-settings/types";
 import { createCheckConnectionTask } from "../src/task/check-connection";
 import { classifyFailure, PermanentJobError } from "../src/task/failure";
@@ -823,6 +824,31 @@ describe("a reading whose stored key the provider refuses at the build", () => {
         connectionId: live.id,
       }),
     );
+  });
+
+  it("says why the Connection could not be marked failing", async () => {
+    const live = await seed();
+    const log = captureLogger();
+    const reason = new Error(`deadlock detected near ${LIVE_KEY}`);
+    const connections = {
+      read: () => Promise.reject(reason),
+      markFailing: () => Promise.reject(reason),
+    };
+    const secrets = collectOutputSecrets({ ANTHROPIC_API_KEY: LIVE_KEY });
+
+    await markConnectionFailing(
+      { type: ConnectionTypes.ANTHROPIC, connections, log: log.logger },
+      { connectionId: live.id, secrets },
+      "401 authentication_error",
+    );
+
+    expect(log.readLines()).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        connectionId: live.id,
+        error: "deadlock detected near [ANTHROPIC_API_KEY]",
+      }),
+    ]);
   });
 
   it("names the Connection and what an Operator does, never the key", async () => {
