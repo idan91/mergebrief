@@ -21,12 +21,12 @@ const messages = ruleMessages(ruleName, { rawValue: describeRawValue });
 
 const COLOR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
 const HEX_COLOR = /#[0-9a-f]{3,8}(?![\w-])/i;
-const LENGTH = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:px)?`;
+const LENGTH = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:px|r?em)?`;
 const SHADOW_GEOMETRY = new RegExp(
   String.raw`(?:^|[\s,(])${LENGTH}(?:\s+${LENGTH}){1,3}(?=$|[\s,)])`,
   "g",
 );
-const NONZERO_PIXEL_LENGTH = /(?:[1-9]\d*\.?\d*|0?\.\d*[1-9]\d*)px/;
+const NONZERO_LENGTH = /(?:[1-9]\d*\.?\d*|0?\.\d*[1-9]\d*)(?:px|r?em)/;
 const GRADIENT_OR_URL = /(?<![\w-])(?:[\w-]*gradient|url)\(/gi;
 const INTERPOLATION_START = "#{";
 const SHAPE_BUILDER = /^\s*functions\.(?!to-rem\()/;
@@ -94,7 +94,7 @@ function readSassLengths(value) {
 
 function hasShadowGeometry(value) {
   for (const match of stripGradients(value).matchAll(SHADOW_GEOMETRY)) {
-    if (NONZERO_PIXEL_LENGTH.test(match[0])) {
+    if (NONZERO_LENGTH.test(match[0])) {
       return true;
     }
   }
