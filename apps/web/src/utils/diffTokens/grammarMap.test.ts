@@ -60,7 +60,7 @@ describe("resolveGrammar", () => {
 
   it("never resolves a prototype key as a grammar", () => {
     expect(resolveGrammar("constructor")).toBeUndefined();
-    expect(resolveGrammar("x.toString")).toBeUndefined();
+    expect(resolveGrammar("x.constructor")).toBeUndefined();
     expect(resolveGrammar("lib/__proto__")).toBeUndefined();
   });
 });
