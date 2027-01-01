@@ -531,11 +531,11 @@ describe("createTenantRepository idempotent upserts", () => {
     const redelivery = await a.checkpoints.upsertOnSubmit({
       pullRequestId: pr.id,
       reviewerId: REVIEWER,
-      lastSubmittedSha: "a".repeat(40),
+      lastSubmittedSha: "b".repeat(40),
       submittedAt: at,
     });
     expect(redelivery.id).toBe(first.id);
-    expect(redelivery.lastSubmittedSha).toBe("a".repeat(40));
+    expect(redelivery.lastSubmittedSha).toBe("b".repeat(40));
   });
 });
 

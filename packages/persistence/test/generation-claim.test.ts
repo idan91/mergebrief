@@ -913,6 +913,7 @@ describe("endReleasedClaim", () => {
     const world = await makeClaimWorld();
     const runId = readRunId(await claim(world));
     await expireLease(world);
+    await world.harness.raw("update generation set awaits_recovery = true");
 
     expectClaimLost(await world.gen.endReleasedClaim(world.target, FAILED_RUN));
     expect((await world.gen.get(world.target))?.runId).toBe(runId);
@@ -921,7 +922,7 @@ describe("endReleasedClaim", () => {
   it("refuses an awaiting-trigger row", async () => {
     const world = await makeClaimWorld();
     await world.harness.raw(
-      "update generation set status = 'awaiting-trigger'",
+      "update generation set status = 'awaiting-trigger', awaits_recovery = true",
     );
 
     expectClaimLost(await world.gen.endReleasedClaim(world.target, FAILED_RUN));

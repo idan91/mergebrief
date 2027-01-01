@@ -295,8 +295,8 @@ describe("review draft comment anchor CHECK constraints", () => {
     await expectCheckViolation(
       client.query(
         `insert into review_draft_comment (
-           review_session_id, file_path, kind, body
-         ) values ($1, 'src/app.ts', 'line', 'no coords')`,
+           review_session_id, file_path, kind, side, body
+         ) values ($1, 'src/app.ts', 'line', 'new', 'no coords')`,
         [session.id],
       ),
       "review_draft_comment_anchor_shape",
