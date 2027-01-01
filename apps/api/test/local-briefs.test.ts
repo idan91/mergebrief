@@ -133,9 +133,19 @@ describe("/api/local-briefs", () => {
           },
         }),
       ]);
+    });
 
-      const again = await readSignedIn(app, LIST_PATH);
-      expect(again.status).toBe(200);
+    it("lists a Brief written after the first listing", async () => {
+      const app = buildApp(dir);
+      const before = await readSignedIn(app, LIST_PATH);
+      expect(await before.json()).toEqual([]);
+
+      await writeArtifacts(dir, ARTIFACTS);
+
+      const after = await readSignedIn(app, LIST_PATH);
+      expect(await after.json()).toEqual([
+        expect.objectContaining({ id: SECOND_ID }),
+      ]);
     });
 
     it.each([

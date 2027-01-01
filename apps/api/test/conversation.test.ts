@@ -933,6 +933,50 @@ describe("conversation surface", () => {
       await getConversation(app, cookie);
       expect(listConversationReads(fake)).toHaveLength(2);
     });
+
+    it("never caches a read a write overtook", async () => {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedPullRequest(harness.handle);
+      const fetched = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const app = createApp({
+        logger: testLogger(),
+        handle: harness.handle,
+        webhookSecret: SECRET,
+        auth: buildFakeAuthDeps(kp, fake),
+        ...buildFakeInstallationDeps(fake),
+        bindInstallationGitHub: (installationId) => {
+          const github = fake.bindInstallationGitHub(installationId);
+          return {
+            ...github,
+            forRepo(repo) {
+              const client = github.forRepo(repo);
+              return {
+                ...client,
+                async fetchPullRequestConversation(prNumber) {
+                  const read =
+                    await client.fetchPullRequestConversation(prNumber);
+                  fetched.resolve();
+                  await release.promise;
+                  return read;
+                },
+              };
+            },
+          };
+        },
+      });
+
+      const overtaken = getConversation(app, cookie);
+      await fetched.promise;
+      const posted = await postReply(app, cookie, { body: "lands first" });
+      expect(posted.status).toBe(201);
+      release.resolve();
+      expect((await overtaken).status).toBe(200);
+
+      await getConversation(app, cookie);
+      expect(listConversationReads(fake)).toHaveLength(2);
+    });
   });
 
   describe("review submit evicts the conversation cache", () => {
