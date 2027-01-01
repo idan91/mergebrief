@@ -37,7 +37,6 @@ import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
   DESKTOP_CARD_METRICS,
   DESKTOP_WRAP_COLUMNS,
-  derivePhoneWrapColumns,
   estimateChunkCardHeight,
   estimateReservedChunkCardHeight,
   PHONE_CARD_METRICS,
@@ -59,7 +58,6 @@ const WRAPPING_BELOW_WINDOW = {
   brief: largeBelowWindowBriefFixture,
   chunkLayout: wrappingLargeChunkLayoutFixture,
 };
-/** The upright phone the pending track is sized for. */
 const PHONE_WIDTH_PX = 390;
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
 /** The open cards that fill the server's window: the first and the one its overscan adds. */
@@ -258,26 +256,22 @@ describe("a large chunk the server rendered for a reader who shows all code", ()
     );
   });
 
-  it("holds the lines a stored chunk's rows wrap into on a phone", async () => {
+  it("holds a stored large chunk's rows at one line each", async () => {
     const large = {
       counts: wrappingLargeChunkCountsFixture,
       view: DiffViews.UNIFIED,
       large: true,
+      wrapColumns: DESKTOP_WRAP_COLUMNS,
     };
     const serverNoticePx = estimateReservedChunkCardHeight({
       ...large,
       open: false,
       metrics: DESKTOP_CARD_METRICS,
-      wrapColumns: DESKTOP_WRAP_COLUMNS,
     });
     const openOnPhonePx = estimateReservedChunkCardHeight({
       ...large,
       open: true,
       metrics: PHONE_CARD_METRICS,
-      wrapColumns: derivePhoneWrapColumns({
-        widthPx: PHONE_WIDTH_PX,
-        cardBleeds: true,
-      }),
     });
     const addedPx = openOnPhonePx - serverNoticePx;
     setMediaQueryMatches(MOBILE_QUERY, true);

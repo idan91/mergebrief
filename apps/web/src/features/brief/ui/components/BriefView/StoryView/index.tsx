@@ -35,10 +35,7 @@ import { ChunkCard } from "./ChunkCard";
 import { CodeSwitch } from "./CodeSwitch";
 import { ChunkFooter, type ChunkFooterWiring } from "./ChunkFooter";
 import { GroupCard } from "./GroupCard";
-import {
-  PendingPhoneCards,
-  type PendingPhoneCardsProps,
-} from "./PendingPhoneCards";
+import { PendingPhoneCards } from "./PendingPhoneCards";
 import { StorySplitter } from "./StorySplitter";
 import { useChunkLayout } from "../../../../model/chunk-layout/useChunkLayout";
 import { useExpansion } from "../../../../model/expansion/useExpansion";
@@ -47,7 +44,10 @@ import {
   type FileLineOwners,
   type LineTarget,
 } from "../../../../model/utils/line-owner";
-import { resolveChunkCardMetrics } from "../reading/chunk-height-model";
+import {
+  resolveChunkCardMetrics,
+  type ChunkCardMetrics,
+} from "../reading/chunk-height-model";
 import { useChunkWindows } from "../reading/chunk-windows";
 import { WINDOW_LIST_STYLE } from "../reading/window-layout";
 import { WindowedCards } from "../reading/WindowedCards";
@@ -526,23 +526,19 @@ function WindowedChunkList({
   }
   const buildCard = (index: number) => buildCardAt(index, false);
   const buildClosedCard = (index: number) => buildCardAt(index, true);
-  const estimateOpenCard: PendingPhoneCardsProps["estimateOpenCard"] = (
-    index,
-    geometry,
-  ) => {
+  const estimateOpenCard = (index: number, cardMetrics: ChunkCardMetrics) => {
     const chunk = group.chunks[index];
     if (!chunk) {
       return 0;
     }
-    const phoneView = geometry.splitFits ? diffView : DiffViews.UNIFIED;
     return estimateStoryChunkHeight({
       chunk,
-      groupView: phoneView,
+      groupView: diffView,
       rows: rowCounts[index] ?? NO_STORY_ROWS,
       open: true,
       large: isLargeChunk(chunk),
-      metrics: geometry.metrics,
-      wrapColumns: geometry.wrapColumns,
+      metrics: cardMetrics,
+      wrapColumns,
     });
   };
   const lastMounted = window.items.at(-1);

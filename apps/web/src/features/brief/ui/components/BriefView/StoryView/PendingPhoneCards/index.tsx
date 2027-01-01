@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { useStore } from "zustand";
 
 import type { BriefChunk } from "../../../../../model/types";
+import type { ChunkCardMetrics } from "../../reading/chunk-height-model";
 import { WINDOW_CARD_STYLE } from "../../reading/window-layout";
 import type { BriefViewStore } from "../../store";
 import type { PendingPhoneTrackStyle } from "./types";
 import {
-  planPendingOpenTrack,
+  planPendingLargeTrack,
   planPendingPhoneCards,
-  type PendingPhoneGeometry,
   type PendingPhoneTrack,
 } from "./utils";
 import styles from "./PendingPhoneCards.module.scss";
@@ -26,8 +26,8 @@ export interface PendingPhoneCardsProps {
   buildClosedCard: (index: number) => ReactNode;
   /** A card's height by list index as the server's tracks hold it. */
   estimateServerCard: (index: number) => number;
-  /** The same card open, as a phone of that geometry sizes it. */
-  estimateOpenCard: (index: number, geometry: PendingPhoneGeometry) => number;
+  /** The same card open, in a phone's metrics. */
+  estimateOpenCard: (index: number, metrics: ChunkCardMetrics) => number;
 }
 
 function buildTrackStyle(track: PendingPhoneTrack): PendingPhoneTrackStyle {
@@ -41,10 +41,10 @@ function buildTrackStyle(track: PendingPhoneTrack): PendingPhoneTrackStyle {
  * The rest of a group on a phone before the viewport is read: the closed
  * cards and the track that take the place of the server's own tracks, which
  * are sized for open cards. For a reader who shows all code it is one track
- * instead: what a phone's open cards stand above the heights the server's
- * tracks hold. A wide screen never shows either. It reads the pending flags
- * itself, so the viewport's first read re-renders no more than this on a
- * wide screen.
+ * instead: what a phone's open large cards stand above the notices the
+ * server's tracks hold. A wide screen never shows either. It reads the
+ * pending flags itself, so the viewport's first read re-renders no more than
+ * this on a wide screen.
  */
 export function PendingPhoneCards({
   viewStore,
@@ -59,21 +59,21 @@ export function PendingPhoneCards({
   const pending = useStore(viewStore, (state) => state.codePending);
   const largePending = useStore(viewStore, (state) => state.largeCodePending);
   const leavesChunksOut = firstUnmounted < chunks.length;
-  const awaitsOpenTrack = largePending && leavesChunksOut;
-  if (awaitsOpenTrack) {
-    const openTrack = planPendingOpenTrack({
+  const awaitsLargeTrack = largePending && leavesChunksOut;
+  if (awaitsLargeTrack) {
+    const largeTrack = planPendingLargeTrack({
       chunks,
       firstUnmounted,
       estimateServerCard,
       estimateOpenCard,
     });
-    const openTrackStyle = buildTrackStyle(openTrack);
+    const largeTrackStyle = buildTrackStyle(largeTrack);
     return (
       <div
         aria-hidden
         className={styles["track"]}
         data-testid="pending-phone-track"
-        style={openTrackStyle}
+        style={largeTrackStyle}
       />
     );
   }

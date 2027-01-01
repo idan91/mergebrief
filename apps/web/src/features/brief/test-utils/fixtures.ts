@@ -152,7 +152,7 @@ export const largeBelowWindowBriefFixture: Brief = {
 const WRAPPING_WIDTH_BUCKET = 1;
 
 /** Stored counts for one hunk of `codeRows` code rows, every one in that bucket. */
-export function makeWrappingChunkCounts(codeRows: number): ChunkLayoutCounts {
+function makeWrappingChunkCounts(codeRows: number): ChunkLayoutCounts {
   const rows = codeRows + 1;
   const widthCounts = Array.from(
     { length: LINE_WIDTH_BUCKET_EDGES.length + 1 },
