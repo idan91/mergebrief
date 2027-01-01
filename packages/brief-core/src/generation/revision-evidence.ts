@@ -540,7 +540,7 @@ function hasClaimBoundary(
     cursor += direction;
   }
   if (direction === -1 && text.charAt(cursor) === ">") {
-    return true;
+    return /^>+$/u.test(text.slice(0, cursor + 1));
   }
   const outside = cursor < 0 || cursor >= text.length;
   return outside || CLAIM_BOUNDARY.test(text.charAt(cursor));

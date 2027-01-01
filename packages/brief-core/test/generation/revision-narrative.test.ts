@@ -949,6 +949,7 @@ describe("effort threading, delta + narrative", () => {
   it.each([
     ["The default is [].", "The default is null."],
     ["TIMEOUT is 5.", "READ_TIMEOUT is 5."],
+    ["retry() now throws.", "client->retry() now throws."],
   ])(
     "preserves a distinct value after rejecting %s",
     async (rejected, supported) => {
