@@ -148,7 +148,10 @@ function isQuietSuccess(
   }
 
   const job = meta["job"];
-  const task = isRecord(job) ? job["task_identifier"] : undefined;
+  if (!isRecord(job) || job["attempts"] !== 1) {
+    return false;
+  }
+  const task = job["task_identifier"];
   return typeof task === "string" && quietTasks.has(task);
 }
 
@@ -180,7 +183,10 @@ function forward(
   }
 }
 
-/** Only a quiet task's success drops to debug: its failure keeps graphile's level. */
+/**
+ * Only a quiet task's first-attempt success drops to debug. Its failure keeps
+ * graphile's level, and so does the retry that ends one.
+ */
 export function createGraphileLogFactory(
   logger: Logger,
   quietTasks: ReadonlySet<string> = new Set(),

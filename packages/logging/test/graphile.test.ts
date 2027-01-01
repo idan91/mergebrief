@@ -229,6 +229,18 @@ describe("createGraphileLogFactory", () => {
     expect(destination.lines()[0]?.["level"]).toBe("error");
   });
 
+  it("keeps a quiet task's success after a failed attempt at info", () => {
+    const { destination, factory } = setup({}, new Set([QUIET_TASK]));
+
+    factory({})("info", "Completed task 7 with success", {
+      job: { ...JOB_ROW, task_identifier: QUIET_TASK, attempts: 2 },
+      duration: 12,
+      success: true,
+    });
+
+    expect(destination.lines()[0]?.["level"]).toBe("info");
+  });
+
   it("keeps another task's success at info", () => {
     const { destination, factory } = setup({}, new Set([QUIET_TASK]));
 
