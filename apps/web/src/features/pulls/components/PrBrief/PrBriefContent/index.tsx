@@ -170,13 +170,16 @@ export function PrBriefContent({
   // operation against the Brief it was read from.
   const writes = useMemo(
     () =>
-      createSessionWrites({
-        repoId,
-        prNumber,
-        base: span.base,
-        head: span.head,
-      }),
-    [prNumber, repoId, span.base, span.head],
+      createSessionWrites(
+        {
+          repoId,
+          prNumber,
+          base: span.base,
+          head: span.head,
+        },
+        viewerId,
+      ),
+    [prNumber, repoId, span.base, span.head, viewerId],
   );
   // One parse per file for the page: the cards' slices and the hunk-edge
   // expansion read the same rows, so the cache identity has to hold across

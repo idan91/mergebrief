@@ -20,6 +20,7 @@ export const SessionWriteFailureKinds = {
   PUBLISH_PENDING: "publish-pending",
   PUBLISH_IN_DOUBT: "publish-in-doubt",
   HUMAN_ONLY: "human-only",
+  NOT_FOUND: "not-found",
   FAILED: "failed",
   UNAUTHORIZED: WriteFailureKinds.UNAUTHORIZED,
   INDETERMINATE: WriteFailureKinds.INDETERMINATE,

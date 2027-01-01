@@ -2,6 +2,7 @@
 // Snapshot PUTs would clobber concurrent fields and erase per-operation audit/scope checks.
 // Bulk dismiss/address is one operation carrying ids, not a batch of separate writes.
 import {
+  EXPECTED_VIEWER_HEADER,
   ProductActionIds,
   type AddressRiskBody,
   type CreateDraftCommentBody,
@@ -65,6 +66,7 @@ const SessionWriteKinds: WriteKindTable<SessionWriteFailureKind> = {
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]:
     SessionWriteFailureKinds.PUBLISH_IN_DOUBT,
   [ApiErrorCodes.HUMAN_ONLY]: SessionWriteFailureKinds.HUMAN_ONLY,
+  [ApiErrorCodes.NOT_FOUND]: SessionWriteFailureKinds.NOT_FOUND,
   [ApiErrorCodes.MALFORMED]: SessionWriteFailureKinds.INDETERMINATE,
   fallback: SessionWriteFailureKinds.FAILED,
 };
@@ -83,6 +85,7 @@ const SESSION_WRITE_FAILURE_KEYS = {
   [SessionWriteFailureKinds.PUBLISH_IN_DOUBT]:
     "review.writeError.publishInDoubt",
   [SessionWriteFailureKinds.HUMAN_ONLY]: "review.writeError.humanOnly",
+  [SessionWriteFailureKinds.NOT_FOUND]: "review.writeError.notFound",
   [SessionWriteFailureKinds.FAILED]: "review.writeError.failed",
   [SessionWriteFailureKinds.UNAUTHORIZED]: "review.writeError.unauthorized",
   [SessionWriteFailureKinds.INDETERMINATE]: "review.writeError.failed",
@@ -163,9 +166,15 @@ function dropCount(
   return { ok: true, value: undefined };
 }
 
-export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
+/** `viewerId` is whoever the screen was read for; the server refuses the write once another account is signed in. An unknown viewer is not checked. */
+export function createSessionWrites(
+  target: SessionWriteTarget,
+  viewerId: string | undefined,
+): SessionWrites {
   const params = { repoId: target.repoId, prNumber: target.prNumber };
   const query = { base: target.base, head: target.head };
+  const headers =
+    viewerId === undefined ? {} : { [EXPECTED_VIEWER_HEADER]: viewerId };
 
   return {
     savedItemTarget: target,
@@ -174,7 +183,11 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
         ? ProductActionIds.MARK_CHUNK_READ
         : ProductActionIds.MARK_CHUNK_UNREAD;
       return settleSessionWrite(async () => {
-        await request(operation, { query, params: { ...params, chunkId } });
+        await request(operation, {
+          query,
+          headers,
+          params: { ...params, chunkId },
+        });
       });
     },
     reclassify(groupId, category) {
@@ -182,6 +195,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       return settleSessionWrite(async () => {
         await request(ProductActionIds.RECLASSIFY_GROUP, {
           query,
+          headers,
           params: { ...params, groupId },
           body,
         });
@@ -191,7 +205,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       settleSessionWrite(() =>
         request(
           ProductActionIds.CREATE_DRAFT_COMMENT,
-          { query, params, body: draft },
+          { query, headers, params, body: draft },
           createDraftResponseSchema,
         ),
       ).then(readDraftId),
@@ -200,6 +214,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       return settleSessionWrite(async () => {
         await request(ProductActionIds.UPDATE_DRAFT_COMMENT, {
           query,
+          headers,
           params: { ...params, draftId },
           body,
         });
@@ -209,6 +224,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       settleSessionWrite(async () => {
         await request(ProductActionIds.REANCHOR_DRAFT_COMMENT, {
           query,
+          headers,
           params: { ...params, draftId },
           body: anchor,
         });
@@ -217,6 +233,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       settleSessionWrite(async () => {
         await request(ProductActionIds.DELETE_DRAFT_COMMENT, {
           query,
+          headers,
           params: { ...params, draftId },
         });
       }),
@@ -225,7 +242,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       return settleSessionWrite(() =>
         request(
           ProductActionIds.DISMISS_RISK,
-          { query, params, body },
+          { query, headers, params, body },
           riskWriteResponseSchema,
         ),
       ).then(dropCount);
@@ -235,7 +252,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       return settleSessionWrite(() =>
         request(
           ProductActionIds.ADDRESS_RISK,
-          { query, params, body },
+          { query, headers, params, body },
           riskWriteResponseSchema,
         ),
       ).then(dropCount);
@@ -245,7 +262,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       return settleSessionWrite(() =>
         request(
           ProductActionIds.REOPEN_RISK,
-          { query, params, body },
+          { query, headers, params, body },
           riskWriteResponseSchema,
         ),
       ).then(dropCount);
@@ -255,6 +272,7 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       return settleSessionWrite(async () => {
         await request(ProductActionIds.SET_REVIEW_OUTCOME, {
           query,
+          headers,
           params,
           body,
         });

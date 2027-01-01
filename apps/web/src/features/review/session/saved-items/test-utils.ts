@@ -197,7 +197,7 @@ export function createViewerClient(): QueryClient {
 
 export function mountSavedBrief(overrides: BriefViewOverrides = {}) {
   return mountBriefView(
-    { writes: createSessionWrites(savedTarget), ...overrides },
+    { writes: createSessionWrites(savedTarget, "reader"), ...overrides },
     { queryClient: createViewerClient() },
   );
 }
