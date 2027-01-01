@@ -50,6 +50,8 @@ interface Flight {
   removeAbort: (() => void) | undefined;
   /** Ends the windows' mark of a smooth scroll in flight. */
   endSmoothScroll: (() => void) | undefined;
+  /** What launched this flight, when the page times its scroll; else absent. */
+  timed: ParkedScroll | undefined;
 }
 
 /** What every scroll of one hook shares. */
@@ -135,6 +137,7 @@ function launchScroll(
     frame: undefined,
     removeAbort: undefined,
     endSmoothScroll: undefined,
+    timed: request.durationMs === undefined ? undefined : { target, options },
   };
   if (request.behavior === "smooth") {
     flight.endSmoothScroll = deps.chunkWindows?.beginSmoothScroll();
@@ -203,7 +206,9 @@ function launchScroll(
  * brief switch or the reader's own wheel, touch or key drops it, and a brief
  * switch also clears the flash. A timed scroll a key replaces keeps moving
  * the page until its replacement takes over, so a held key never stalls; a
- * wheel, touch or press in between stops both. A row that never renders
+ * wheel, touch or press in between stops both. A key that cuts a timed
+ * scroll short and turns out to move nothing can take it up again within
+ * its own task. A row that never renders
  * concedes to its card. In Changes scope a scroll with a history mode
  * parks, leaves the scope in that mode and runs once the story pane renders;
  * parked counts as the one scroll, so a newer one or a brief switch drops
@@ -221,6 +226,7 @@ export function useScrollToTarget({
   // A step can run before the brief-switch cleanup does; it checks the id itself.
   const liveBriefId = useCommittedRef(briefId);
   const parkedRef = useRef<ParkedScroll | undefined>(undefined);
+  const cutShortRef = useRef<ParkedScroll | undefined>(undefined);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -235,6 +241,7 @@ export function useScrollToTarget({
 
   const cancel = useCallback(() => {
     parkedRef.current = undefined;
+    cutShortRef.current = undefined;
     if (flightRef.current === undefined) {
       return;
     }
@@ -248,6 +255,7 @@ export function useScrollToTarget({
   }, [endListeners]);
   const interrupt = useCallback(
     (input: Event) => {
+      const timed = flightRef.current?.timed;
       cancel();
       notifyEnded();
       if (!SCROLL_RELAUNCH_EVENTS.has(input.type)) {
@@ -257,7 +265,9 @@ export function useScrollToTarget({
       // A key that starts another scroll launches it within this task, and
       // the timed scroll in flight carries the page until that one takes
       // over. A key that launches nothing ends it once the task is over.
+      cutShortRef.current = timed;
       window.setTimeout(() => {
+        cutShortRef.current = undefined;
         if (flightRef.current === undefined) {
           stopTimedScroll();
         }
@@ -297,6 +307,13 @@ export function useScrollToTarget({
       openChunk,
     ],
   );
+
+  const resumeCutShortScroll = useCallback(() => {
+    const cutShort = cutShortRef.current;
+    if (cutShort !== undefined) {
+      launch(cutShort.target, cutShort.options);
+    }
+  }, [launch]);
 
   useEffect(() => {
     const parked = parkedRef.current;
@@ -346,5 +363,10 @@ export function useScrollToTarget({
     [endListeners],
   );
 
-  return { scrollToTarget, isScrollInFlight, subscribeScrollEnded };
+  return {
+    scrollToTarget,
+    isScrollInFlight,
+    subscribeScrollEnded,
+    resumeCutShortScroll,
+  };
 }

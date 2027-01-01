@@ -99,6 +99,12 @@ export interface ScrollToTarget {
   isScrollInFlight: () => boolean;
   /** A scroll ended, settled or cut short by the reader's input, perhaps with no scroll event to come. Returns the remover. */
   subscribeScrollEnded: (listener: () => void) => () => void;
+  /**
+   * Takes up again the timed scroll the key press being handled cut short,
+   * for a key that turns out to move nothing: Escape closing the focus
+   * panel. Outside that press's task, or with no such scroll, it does nothing.
+   */
+  resumeCutShortScroll: () => void;
 }
 
 /** False when the scroll could not be scheduled; see `ScrollToTarget`. */
