@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { getPhoneCodeSwitch } from "@web/test/phone-code";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
@@ -43,10 +44,6 @@ async function closeFirstChunkAsReader(): Promise<void> {
 
 async function waitForFocusOnChunk(chunkId: string): Promise<void> {
   await waitFor(() => expect(document.activeElement?.id).toBe(chunkId));
-}
-
-function getCodeSwitch(): HTMLElement {
-  return screen.getByRole("switch", { name: "Show all code" });
 }
 
 beforeEach(() => {
@@ -98,7 +95,7 @@ describe("chunk code on a phone", () => {
   it("opens and closes every chunk from the switch and stores the choice", async () => {
     await mountBriefView();
     await findChunkToggles();
-    const codeSwitch = getCodeSwitch();
+    const codeSwitch = getPhoneCodeSwitch();
     expect(codeSwitch.getAttribute("aria-checked")).toBe("false");
 
     fireEvent.click(codeSwitch);
@@ -119,14 +116,14 @@ describe("chunk code on a phone", () => {
     await mountBriefView();
 
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
-    expect(getCodeSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(getPhoneCodeSwitch().getAttribute("aria-checked")).toBe("true");
   });
 
   it("opens a large chunk too when the reader shows all code", async () => {
     await mountBriefView({ brief: largeFirstChunkBriefFixture });
     await findChunkToggles();
 
-    fireEvent.click(getCodeSwitch());
+    fireEvent.click(getPhoneCodeSwitch());
 
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
   });
@@ -138,7 +135,7 @@ describe("chunk code on a phone", () => {
 
     expect(readExpanded(await findChunkToggles())).toEqual(["false", "true"]);
     expect(screen.getAllByTestId("large-chunk-notice")).toHaveLength(1);
-    expect(getCodeSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(getPhoneCodeSwitch().getAttribute("aria-checked")).toBe("true");
   });
 
   it("opens the chunk a line link names before it scrolls there", async () => {

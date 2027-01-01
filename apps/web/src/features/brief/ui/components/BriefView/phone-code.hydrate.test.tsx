@@ -27,6 +27,7 @@ import {
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { I18nProvider } from "@web/i18n/I18nProvider";
+import { getPhoneCodeSwitch } from "@web/test/phone-code";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
@@ -93,10 +94,6 @@ async function hydratePage(
 function readExpanded(container: HTMLElement): (string | null)[] {
   const toggles = container.querySelectorAll(CHUNK_TOGGLE);
   return [...toggles].map((toggle) => toggle.getAttribute("aria-expanded"));
-}
-
-function getCodeSwitch(): HTMLElement {
-  return screen.getByRole("switch", { name: "Show all code" });
 }
 
 beforeEach(() => {
@@ -176,7 +173,7 @@ describe("a large chunk on a reload for a reader who shows all code", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(readExpanded(container)).toEqual(["false", "true"]);
     expect(container.querySelector(LARGE_NOTICE)).not.toBeNull();
-    expect(getCodeSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(getPhoneCodeSwitch().getAttribute("aria-checked")).toBe("true");
     expect(readPhoneCodeShown()).toBe(true);
   });
 
@@ -199,11 +196,11 @@ describe("a large chunk on a reload for a reader who shows all code", () => {
     const container = await mountServerPage(LARGE_FIRST_CHUNK);
     await hydratePage(container, LARGE_FIRST_CHUNK);
 
-    fireEvent.click(getCodeSwitch());
+    fireEvent.click(getPhoneCodeSwitch());
     await waitFor(() =>
       expect(readExpanded(container)).toEqual(["false", "false"]),
     );
-    fireEvent.click(getCodeSwitch());
+    fireEvent.click(getPhoneCodeSwitch());
 
     await waitFor(() =>
       expect(readExpanded(container)).toEqual(["true", "true"]),
