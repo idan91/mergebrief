@@ -605,10 +605,10 @@ export interface GenerationProjection {
     pickedUpAt: DatabaseTimestamp,
   ): Promise<GenerationRow | undefined>;
   /**
-   * The NEWEST brief-kind projection per PR (by `updated_at`), batched for the
-   * list and PR-meta endpoints: its `head_sha` IS the current push, its status
-   * drives the wait UX. Span kinds (`delta`, `revision-narrative`) never shadow
-   * it; PRs with no brief-kind row are absent from the map.
+   * The NEWEST brief-kind projection per PR (by `triggered_at`): its
+   * `head_sha` IS the current push, its status drives the wait UX. Span kinds
+   * (`delta`, `revision-narrative`) never shadow it; PRs with no brief-kind
+   * row are absent from the map.
    */
   latestBriefForPullRequests(
     pullRequestIds: readonly PullRequestRowId[],

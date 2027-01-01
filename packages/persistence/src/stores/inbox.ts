@@ -49,6 +49,7 @@ import { inboxArchive } from "../schema/inbox-archive";
 import { pullRequest } from "../schema/pull-request";
 import { reviewSession } from "../schema/review-session";
 import { reviewSubmittedReview } from "../schema/review-submitted-review";
+import type { GenerationRow } from "./generation";
 import type { PullRequestRow } from "./tenant";
 import {
   GenerationKinds,
@@ -112,9 +113,22 @@ export interface InboxBriefRef {
   readonly createdAt: Date;
 }
 
+/** The newest brief-kind run of a row, lean: what its status display reads. */
+export type InboxGenerationRef = Pick<
+  GenerationRow,
+  | "status"
+  | "phase"
+  | "attempts"
+  | "errorCode"
+  | "errorParams"
+  | "unmetConditions"
+  | "updatedAt"
+>;
+
 export interface InboxRow {
   readonly pullRequest: PullRequestRow;
   readonly latestBrief: InboxBriefRef | undefined;
+  readonly latestGeneration: InboxGenerationRef | undefined;
   /** Null for the viewer's own pull requests. */
   readonly reviewState: InboxReviewState | null;
   readonly viewerIsAuthor: boolean;
@@ -357,7 +371,7 @@ function buildRowFacts(db: InboxDb, input: InboxListInput): RowFacts {
 
 /**
  * An open pull request whose newest brief-kind projection row is held,
- * ordered as the page's generation read orders it, in the row's own world. It
+ * ordered as `buildLatestGeneration` orders it, in the row's own world. It
  * stops at the first entry of `generation_pull_request_kind_triggered_at_idx`.
  * A closed or merged pull request keeps its held row but is never held here:
  * nothing on its row is actionable.
@@ -575,6 +589,32 @@ function buildSortOrder(input: InboxListInput, page: Viewable): SQL[] {
   return [sql`${sortColumn} desc nulls last`, desc(page.id)];
 }
 
+/** The page row's newest brief-kind run, in the row's own world. */
+function buildLatestGeneration(db: InboxDb, page: Viewable) {
+  return db
+    .select({
+      // Drizzle drops the whole joined row when its first column is NULL.
+      status: generation.status,
+      phase: generation.phase,
+      attempts: generation.attempts,
+      errorCode: generation.errorCode,
+      errorParams: generation.errorParams,
+      unmetConditions: generation.unmetConditions,
+      updatedAt: generation.updatedAt,
+    })
+    .from(generation)
+    .where(
+      and(
+        eq(generation.pullRequestId, page.id),
+        sql`${generation.installationId} is not distinct from ${page.installationId}`,
+        eq(generation.kind, GenerationKinds.BRIEF),
+      ),
+    )
+    .orderBy(desc(generation.triggeredAt), desc(generation.id))
+    .limit(1)
+    .as("latest_generation");
+}
+
 /** The fold: open, non-draft rows in a fold state lead; the rest follow. */
 function buildListQuery(db: InboxDb, input: InboxListInput, page: Viewable) {
   const foldStates = sql.join(
@@ -586,10 +626,12 @@ function buildListQuery(db: InboxDb, input: InboxListInput, page: Viewable) {
   const offset = (input.page - 1) * input.pageSize;
   const foldFirst =
     input.layout === InboxLayouts.FOLDED ? [desc(needsViewer)] : [];
+  const latestGeneration = buildLatestGeneration(db, page);
 
   return db
     .select()
     .from(page)
+    .leftJoinLateral(latestGeneration, sql`true`)
     .where(
       and(
         buildStateFilter(input, page.reviewState),
@@ -602,7 +644,10 @@ function buildListQuery(db: InboxDb, input: InboxListInput, page: Viewable) {
 }
 type SelectedRow = Awaited<ReturnType<typeof buildListQuery>>[number];
 
-function shapeRow(row: SelectedRow): InboxRow {
+function shapeRow({
+  viewable,
+  latest_generation: latestGeneration,
+}: SelectedRow): InboxRow {
   const {
     latestId,
     latestBaseSha,
@@ -615,7 +660,7 @@ function shapeRow(row: SelectedRow): InboxRow {
     held: _held,
     matchesRows: _matchesRows,
     ...pullRequestRow
-  } = row;
+  } = viewable;
   const hasBrief =
     latestId !== null &&
     latestBaseSha !== null &&
@@ -636,6 +681,7 @@ function shapeRow(row: SelectedRow): InboxRow {
   return {
     pullRequest: pullRequestRow,
     latestBrief,
+    latestGeneration: latestGeneration ?? undefined,
     reviewState: state,
     viewerIsAuthor,
     behind,

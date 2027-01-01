@@ -287,6 +287,7 @@ export type {
   InboxBriefRef,
   InboxCounts,
   InboxFilters,
+  InboxGenerationRef,
   InboxListInput,
   InboxPage,
   InboxRow,
