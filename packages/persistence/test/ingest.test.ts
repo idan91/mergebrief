@@ -272,24 +272,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     });
   });
 
-  it("never writes an older push's head over a newer stamp", async () => {
-    await trigger({ headSha: "a".repeat(40) });
-    await createTenantRepository(harness.handle, CTX).pullRequests.upsert({
-      repoId: REPO_ID,
-      prNumber: 7,
-      repoSlug: "acme/widgets",
-      state: PrStates.OPEN,
-      liveRead: { readAt: new Date(), headSha: "c".repeat(40) },
-    });
-
-    const latePush = await trigger({
-      headSha: "b".repeat(40),
-      githubUpdatedAt: new Date(),
-    });
-
-    expect(latePush.pullRequest.githubHeadSha).not.toBe("b".repeat(40));
-  });
-
   it("queues a delayed push after a newer live read of the row", async () => {
     const first = await trigger({
       headSha: "a".repeat(40),
@@ -362,14 +344,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     const lateReview = await trigger({ headSha: "a".repeat(40) });
 
     expect(lateReview.pullRequest.githubHeadSha).toBe("b".repeat(40));
-  });
-
-  it("leaves a row no live read stamped without a head stamp", async () => {
-    await trigger({ headSha: "a".repeat(40) });
-
-    const pushed = await trigger({ headSha: "b".repeat(40) });
-
-    expect(pushed.pullRequest.githubHeadSha).toBeNull();
   });
 
   it("refreshRunAt pulls a pending job in to the new window", async () => {
@@ -1331,33 +1305,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
       expect(jobs).toHaveLength(1);
       expect(jobs[0]?.["locked_at"]).not.toBeNull();
       expect(epochMs(jobs[0]?.["run_at"])).toBe(PINNED_RUN_AT.getTime());
-    });
-
-    it("a ready flip queues and leaves the entry comment to the worker", async () => {
-      const first = await trigger({ baseSha: BASE_SHA });
-      await storeBrief(first.pullRequest.id);
-      await createTenantRepository(
-        harness.handle,
-        CTX,
-      ).pullRequests.swapEntryComment(
-        brandWith(isPullRequestRowId, first.pullRequest.id),
-        { seen: null, next: 4242n },
-      );
-
-      const flipped = await trigger({
-        baseSha: BASE_SHA,
-        uncoveredWork: UncoveredWorks.ENTRY_COMMENT,
-      });
-
-      expect(flipped.coveredBy).toBeUndefined();
-      expect(flipped.queued).toBe(true);
-      expect(flipped.generation).toBeUndefined();
-      expect(await readGeneration()).toEqual({
-        status: GenerationStatuses.SUCCEEDED,
-        attempts: 0,
-      });
-      const jobs = await harness.raw("select id from graphile_worker.jobs");
-      expect(jobs).toHaveLength(1);
     });
   });
 

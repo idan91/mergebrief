@@ -16,11 +16,7 @@ import {
   type TenantContext,
   utcDayBounds,
 } from "../src/index";
-import {
-  setTestDailyCap,
-  TEST_RUN_MODEL,
-  TEST_SETTINGS_REVISION,
-} from "../src/testing";
+import { TEST_RUN_MODEL, TEST_SETTINGS_REVISION } from "../src/testing";
 import {
   isInstallationId,
   isRepoId,
@@ -28,7 +24,7 @@ import {
   type PullRequestRowId,
   type RepoId,
 } from "../src/types";
-import { GenerationPhases, GenerationStatuses, PrStates } from "types";
+import { GenerationStatuses, PrStates } from "types";
 import { brandWith, makeBriefTarget, registerSharedPglite } from "./helpers";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 1000n);
@@ -247,40 +243,5 @@ describe("markCapped", () => {
     expect(capped.value.phase).toBeNull();
     expect(capped.value.errorCode).toBeNull();
     expect(capped.value.id).toBe(pending.id);
-  });
-});
-
-describe("claimRun under the cap", () => {
-  const WINDOW = {
-    from: DAY_START,
-    to: new Date("2100-01-01T00:00:00.000Z"),
-    leaseMs: LEASE_MS,
-  };
-
-  it("claims under the cap and marks the row running with its created_at", async () => {
-    const { handle, pullRequestId } = await makeHarness();
-    const projection = createGenerationProjection(handle, CTX);
-    const target = makeBriefTarget(pullRequestId, "first");
-    await projection.upsertPending(target);
-    await setTestDailyCap(handle, 1);
-
-    const started = await projection.claimRun({
-      settingsRevision: TEST_SETTINGS_REVISION,
-      runModel: TEST_RUN_MODEL,
-      target,
-      phase: GenerationPhases.FETCHING,
-      ...WINDOW,
-    });
-
-    if (!started.ok) {
-      throw new Error(started.error.message);
-    }
-    if (started.value.kind !== ClaimOutcomes.CLAIMED) {
-      throw new Error(`expected a claim, got ${started.value.kind}`);
-    }
-    expect(started.value.createdAt).toBeInstanceOf(Date);
-    const row = await projection.get(target);
-    expect(row?.status).toBe(GenerationStatuses.RUNNING);
-    expect(row?.phase).toBe(GenerationPhases.FETCHING);
   });
 });

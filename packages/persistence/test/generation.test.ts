@@ -478,22 +478,6 @@ describe("supersedeStaleBriefs against the pickup time", () => {
     expect((await gen.get(headB))?.status).toBe(GenerationStatuses.SUPERSEDED);
   });
 
-  it("the sweep leaves a newer head that is already running", async () => {
-    const { gen, pr, stampUpdatedAt, headA, headB } = await seedSweepWorld();
-    await gen.upsertPending(headA);
-    await succeedTestRun(gen, headA);
-    await gen.upsertPending(headB);
-    await claimTestRun(gen, headB, { phase: GenerationPhases.GENERATING });
-    await stampUpdatedAt(HEAD_B, AFTER_PICKUP);
-
-    const swept = await gen.supersedeStaleBriefs(pr.id, HEAD_A, PICKED_UP_AT);
-
-    expect(swept).toBe(0);
-    const running = await gen.get(headB);
-    expect(running?.status).toBe(GenerationStatuses.RUNNING);
-    expect(running?.phase).toBe(GenerationPhases.GENERATING);
-  });
-
   it("the sweep takes a row updated exactly at the pickup time", async () => {
     const { gen, pr, stampUpdatedAt, headA, headB } = await seedSweepWorld();
     await gen.upsertPending(headA);

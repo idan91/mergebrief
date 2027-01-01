@@ -48,6 +48,7 @@ describe("markAwaitingTrigger", () => {
     expect(held.ok && held.value.status).toBe(
       GenerationStatuses.AWAITING_TRIGGER,
     );
+    expect(held.ok && held.value.attempts).toBe(0);
   });
 
   it("refuses to hold a head once a collaborator approved the PR", async () => {

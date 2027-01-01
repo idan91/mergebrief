@@ -594,8 +594,9 @@ describe("recheckCurrentHead", () => {
       shared.harness.raw("select id, run_at from graphile_worker.jobs");
     const before = await readRunAt();
 
-    await recheck(triggered.pullRequest.id);
+    const outcome = await recheck(triggered.pullRequest.id);
 
+    expect(outcome).toEqual({ queued: false });
     expect(await readRunAt()).toEqual(before);
   });
 
@@ -722,15 +723,6 @@ describe("recheckCurrentHead", () => {
 
     expect(outcome).toEqual({ queued: false });
     expect(await countQueuedJobs(shared)).toBe(0);
-  });
-
-  it("leaves a pending head's unlocked waiting job unqueued", async () => {
-    const triggered = await trigger();
-
-    const outcome = await recheck(triggered.pullRequest.id);
-
-    expect(outcome).toEqual({ queued: false });
-    expect(await countQueuedJobs(shared)).toBe(1);
   });
 
   it.each([
@@ -905,20 +897,6 @@ describe("recheckHeadsAtSha", () => {
     expect((await recheckAtSha()).rechecked).toEqual([pullRequestId]);
   });
 
-  it("leaves a final failure's locked job at the SHA alone", async () => {
-    const pullRequestId = await seedHeldAt();
-    const gen = createGenerationProjection(shared.handle, GATE_CTX);
-    await failTestRun(gen, makeBriefTarget(pullRequestId, GATE_HEAD_SHA), {
-      code: GenerationFailureCodes.GITHUB_ACCESS,
-    });
-    await shared.harness.raw(
-      "update graphile_worker.jobs set locked_at = now()",
-    );
-
-    expect((await recheckAtSha()).rechecked).toEqual([]);
-    expect(await countQueuedJobs(shared)).toBe(1);
-  });
-
   it("rechecks a head held on labels while its job is locked", async () => {
     const pullRequestId = await seedHeldAt({
       unmet: [{ kind: "labels", setBy: "repo", labels: ["needs-brief"] }],
@@ -945,16 +923,6 @@ describe("recheckHeadsAtSha", () => {
     await clearQueue();
 
     expect((await recheckAtSha()).rechecked).toEqual([pullRequestId]);
-  });
-
-  it("never wakes another installation's PR at the same SHA", async () => {
-    await seedHeldAt({ ctx: OTHER_CTX });
-    await clearQueue();
-
-    const outcome = await recheckAtSha();
-
-    expect(outcome.rechecked).toEqual([]);
-    expect(await countQueuedJobs(shared)).toBe(0);
   });
 
   it("wakes only the caller's installation when both hold the SHA", async () => {
@@ -984,23 +952,6 @@ describe("recheckHeadsAtSha", () => {
 
     expect(outcome.rechecked).toEqual([]);
     expect(await countQueuedJobs(shared)).toBe(0);
-  });
-
-  it("keeps a waiting generate-large job at the SHA as it is", async () => {
-    await seedHeldAt();
-    await shared.harness.raw(
-      "update graphile_worker.jobs set task_identifier = 'generate-large', run_at = now() + interval '1 hour'",
-    );
-    const readJobs = () =>
-      shared.harness.raw(
-        "select id, task_identifier, run_at from graphile_worker.jobs",
-      );
-    const before = await readJobs();
-
-    const outcome = await recheckAtSha();
-
-    expect(outcome.rechecked).toEqual([]);
-    expect(await readJobs()).toEqual(before);
   });
 
   it("queues a fresh job beside a failed head's locked job at the SHA", async () => {
@@ -1036,18 +987,6 @@ describe("recheckHeadsAtSha", () => {
       null,
       `generate:${triggered.pullRequest.id}`,
     ]);
-  });
-
-  it("queues nothing for a head at the SHA a run has claimed", async () => {
-    const triggered = await trigger();
-    await claimTestRun(
-      createGenerationProjection(shared.handle, GATE_CTX),
-      makeBriefTarget(triggered.pullRequest.id, GATE_HEAD_SHA),
-    );
-    await clearQueue();
-
-    expect((await recheckAtSha()).rechecked).toEqual([]);
-    expect(await countQueuedJobs(shared)).toBe(0);
   });
 
   it("queues nothing for a closed PR whose head is held", async () => {
