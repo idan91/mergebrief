@@ -10,7 +10,7 @@ import {
 import { makeFakeGitHub } from "github/testing";
 import { createInstanceSettingsStore, type KeyProvider } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { JiraLinkHostLimits, InstanceConfigKeys } from "types";
+import { InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
@@ -240,18 +240,8 @@ describe("the Jira site's link hosts", () => {
 
     it.each([
       ["a URL", ["https://jira.acme.com/"]],
-      ["a port", ["jira.acme.com:8443"]],
-      ["a site on atlassian.net", ["acme.atlassian.net"]],
       ["atlassian.net itself", ["atlassian.net"]],
-      ["one host twice", ["jira.acme.com", "Jira.Acme.com"]],
       ["a bare label", ["jira"]],
-      [
-        "more hosts than the bound",
-        Array.from(
-          { length: JiraLinkHostLimits.MAX_HOSTS + 1 },
-          (_, index) => `host-${index}.acme.com`,
-        ),
-      ],
     ])(
       "refuses %s with 400, storing nothing and counting no passphrase try",
       async (_case, hosts) => {

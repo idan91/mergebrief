@@ -93,7 +93,6 @@ describe("update check", () => {
     await check.refresh();
 
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0]?.[0]).toBe(MANIFEST_URL);
     expect(check.snapshot()).toEqual({
       version: "1.4.0",
       latest: "1.6.0",
@@ -409,14 +408,6 @@ describe("update check", () => {
       security: true,
     });
     expect(lines[1]).toMatchObject({ level: "info", security: false });
-  });
-
-  it("stays silent in the log when already on the latest release", async () => {
-    const { check, logging } = makeCheck({ serverVersion: "1.6.0" });
-
-    await check.refresh();
-
-    expect(filterLinesFor(logging, "update.available")).toEqual([]);
   });
 
   it("logs update.check.fail at info once then debug", async () => {

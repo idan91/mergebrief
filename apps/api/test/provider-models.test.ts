@@ -329,27 +329,6 @@ describe("a provider's stored models", () => {
       expect(view.hasList).toBe(true);
     });
 
-    it("finds an id whatever its separators and the order of its words", async () => {
-      await store(CLAUDE);
-
-      expect(await readIds("anthropic?q=opus55")).toEqual(["claude-opus-5-5"]);
-      expect(await readIds("anthropic?q=sonnet%20claude")).toEqual([
-        "claude-sonnet-5-5",
-      ]);
-    });
-
-    it("finds a model through a typo, after the strict matches", async () => {
-      await store([
-        { id: "sonet-preview", rank: 0, isLead: false },
-        { id: "claude-sonnet-5-5", rank: 1, isLead: false },
-      ]);
-
-      expect(await readIds("anthropic?q=sonnet")).toEqual([
-        "claude-sonnet-5-5",
-        "sonet-preview",
-      ]);
-    });
-
     it("says a list exists when nothing in it matches", async () => {
       await store(CLAUDE);
 

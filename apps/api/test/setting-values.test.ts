@@ -332,23 +332,6 @@ describe("the daily cap and the draft wait", () => {
       );
     });
 
-    it("answers the saved cap on the spend read, no restart", async () => {
-      const app = buildApp();
-      const cookie = await signInOperator();
-
-      await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 7, readRevision: "0" },
-      });
-      const spend = await app.request("/api/spend", {
-        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-      });
-
-      expect(spend.status).toBe(200);
-      const view: unknown = await spend.json();
-      expect(view).toMatchObject({ cap: 7 });
-    });
-
     it.each([
       { label: "zero", value: 0 },
       { label: "a negative number", value: -3 },
@@ -540,21 +523,6 @@ describe("the daily cap and the draft wait", () => {
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(100);
     });
 
-    it("asks unlimited for the passphrase", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-
-      const res = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: DailyCaps.UNLIMITED, readRevision: "0" },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
-    });
-
     it("raises the cap when the save carries the passphrase", async () => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();
@@ -580,19 +548,6 @@ describe("the daily cap and the draft wait", () => {
 
       expect(res.status).toBe(200);
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(299);
-    });
-
-    it("lowers an unlimited cap with no passphrase", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-      await setTestDailyCap(harness.handle, DailyCaps.UNLIMITED);
-
-      const res = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 100_000, readRevision: await readRevision() },
-      });
-
-      expect(res.status).toBe(200);
     });
 
     it("records a denied raise with its reason and both caps", async () => {

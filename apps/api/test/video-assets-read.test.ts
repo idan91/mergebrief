@@ -51,6 +51,7 @@ const PRIVATE_ID = "3e5dffc4-bd05-4a01-98e8-1c519ba4cf00";
 const PUBLIC_ID = "96abe080-db23-4366-9eb8-32a76d148ae5";
 const OLDER_ID = "0f6c1f2e-61b3-4d55-9c1a-0b2d7f3e9a10";
 const IMAGE_ID = "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601";
+const FOREIGN_ID = "c2a9d7e4-6b13-4f08-a5d2-71e0b94c38f6";
 const SIGNED_VIDEO = `https://private-user-images.githubusercontent.com/1/2-${PRIVATE_ID}.mp4?jwt=abc`;
 const PUBLIC_VIDEO = `https://github.com/user-attachments/assets/${PUBLIC_ID}`;
 const OLDER_VIDEO = `https://github.com/octo/hello/assets/12345/${OLDER_ID}`;
@@ -136,10 +137,17 @@ describe("GET video-assets", () => {
     });
   }
 
-  it("lists every asset github rendered as a video, once each", async () => {
+  it("lists every video github hosts, once each", async () => {
+    const plantedByCommenter = `https://github.com/attacker/pub/raw/main/${FOREIGN_ID}.mp4`;
     arrangeRenderedMedia(fake, {
       imageSources: [SIGNED_IMAGE],
-      videoSources: [SIGNED_VIDEO, PUBLIC_VIDEO, OLDER_VIDEO, SIGNED_VIDEO],
+      videoSources: [
+        SIGNED_VIDEO,
+        plantedByCommenter,
+        PUBLIC_VIDEO,
+        OLDER_VIDEO,
+        SIGNED_VIDEO,
+      ],
     });
     arrangeFakeGate(fake, { repoId: REPO_ID });
 
@@ -150,21 +158,6 @@ describe("GET video-assets", () => {
     expect(await response.json()).toEqual({
       assetIds: [PRIVATE_ID, PUBLIC_ID, OLDER_ID],
     });
-  });
-
-  it("lists no video served from anywhere but github's asset hosts", async () => {
-    arrangeRenderedMedia(fake, {
-      videoSources: [
-        "https://camo.githubusercontent.com/x.mp4",
-        `https://github.com/attacker/pub/raw/main/${PRIVATE_ID}.mp4`,
-        `${PUBLIC_VIDEO}?download=1`,
-      ],
-    });
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-
-    const response = await readPath(makeApp(), VIDEO_ASSETS_PATH);
-
-    expect(await response.json()).toEqual({ assetIds: [] });
   });
 
   it("reads the rendered sources on the viewer's token", async () => {

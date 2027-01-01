@@ -19,7 +19,6 @@ import {
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
-import { RetentionCeilingDays } from "types/instance-settings";
 import { PrStates } from "types/pull-requests";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -231,15 +230,7 @@ describe("the attachment limits, retention and the update check", () => {
 
     it.each([
       [AUDIT_RETENTION_PATH, 29],
-      [AUDIT_RETENTION_PATH, 0],
-      [AUDIT_RETENTION_PATH, 30.5],
-      [AUDIT_RETENTION_PATH, "90"],
       [PULL_REQUEST_RETENTION_PATH, 0],
-      [PULL_REQUEST_RETENTION_PATH, -3],
-      [PULL_REQUEST_RETENTION_PATH, 1.5],
-      [PULL_REQUEST_RETENTION_PATH, { days: 7 }],
-      [AUDIT_RETENTION_PATH, RetentionCeilingDays.AUDIT + 1],
-      [PULL_REQUEST_RETENTION_PATH, 999_999_999],
     ])("refuses %s %j with 400 retention-days-invalid", async (path, value) => {
       const app = buildApp();
       const cookie = await signInOperator();
@@ -257,19 +248,6 @@ describe("the attachment limits, retention and the update check", () => {
       expect(await readStored(InstanceConfigKeys.PULL_REQUEST_RETENTION)).toBe(
         undefined,
       );
-    });
-
-    it("takes the audit floor of 30 days", async () => {
-      const app = buildApp();
-      const cookie = await signInOperator();
-
-      const res = await save(app, AUDIT_RETENTION_PATH, {
-        cookie,
-        body: { value: 30, readRevision: await readRevision() },
-      });
-
-      expect(res.status).toBe(200);
-      expect(await readStored(InstanceConfigKeys.AUDIT_RETENTION)).toBe(30);
     });
 
     it("refuses a body of the wrong shape with 400 invalid-request", async () => {

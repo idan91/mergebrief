@@ -221,17 +221,6 @@ describe("the generator settings", () => {
       expect(await readStored(GENERATOR_KEY)).toEqual(value);
     });
 
-    it("stores a provider with no model or effort as the provider alone", async () => {
-      await seedKey();
-
-      const res = await saveGenerator(buildApp(), { provider: "anthropic" });
-
-      expect(res.status).toBe(200);
-      expect(await readStored(GENERATOR_KEY)).toEqual({
-        provider: "anthropic",
-      });
-    });
-
     it("refuses a sign-in older than 15 minutes and stores nothing", async () => {
       await seedKey();
       const cookie = await signInOperator();

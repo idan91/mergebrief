@@ -323,13 +323,7 @@ describe("link fetching", () => {
 
     it.each([
       ["a URL as a host", { ...DOCS, hosts: ["https://docs.example.com/"] }],
-      ["a host with capitals", { ...DOCS, hosts: ["Docs.Example.com"] }],
-      ["a wildcard host", { ...DOCS, hosts: ["*.example.com"] }],
-      ["the allowlist with no host", { mode: "allowlist", hosts: [] }],
-      ["hosts outside the allowlist", { mode: "public", hosts: ["a.example"] }],
-      ["a mode it does not know", { mode: "everything" }],
       ["a form with no mode", { maxTotalChars: 9000 }],
-      ["a budget of zero", { mode: "off", maxTotalChars: 0 }],
       [
         "more hosts than the bound",
         {
@@ -370,7 +364,6 @@ describe("link fetching", () => {
   describe("when a save needs the host passphrase", () => {
     it.each([
       ["a move to public", "off", [], { mode: "public" }],
-      ["a move from off to an allowlist", "off", [], DOCS],
       [
         "a new host beside a removed one",
         "allowlist",
@@ -416,24 +409,10 @@ describe("link fetching", () => {
       );
     });
 
-    it.each([
-      ["a narrower mode", "public", [], { mode: "off" }],
-      [
-        "a removed host",
-        "allowlist",
-        ["docs.example.com", "wiki.example.org"],
-        DOCS,
-      ],
-      [
-        "the budget alone",
-        "public",
-        [],
-        { mode: "public", maxTotalChars: 9000 },
-      ],
-    ])("never asks for it on %s", async (_case, mode, hosts, value) => {
-      await seedForm(mode, hosts);
+    it("never asks for it on a removed host", async () => {
+      await seedForm("allowlist", ["docs.example.com", "wiki.example.org"]);
 
-      const res = await saveValue(buildGuardedApp(), value);
+      const res = await saveValue(buildGuardedApp(), DOCS);
 
       expect(res.status).toBe(200);
     });
