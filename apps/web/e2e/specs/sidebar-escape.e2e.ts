@@ -11,13 +11,28 @@ const COVERING_VIEWPORT = { width: 1440, height: 900 };
 /** The sidebar has a column of its own beside them. */
 const BESIDE_VIEWPORT = { width: 1728, height: 900 };
 
-/** Opens the sidebar by pointer and resolves with its toggle's tooltip showing. */
+const CALLOUT = "[data-callout]";
+
+/**
+ * Opens the sidebar by pointer and resolves with its toggle's tooltip showing.
+ * The click that opens it sends the tooltip away, and the toggle stays under
+ * the pointer, so the pointer leaves and comes back for the next one.
+ */
 async function openSidebar(page: Page): Promise<Locator> {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
-  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  await expand.hover();
+  await expect(
+    page.locator(CALLOUT, { hasText: "Expand sidebar" }),
+  ).toBeVisible();
+  await expand.click();
   const toggle = page.getByRole("button", { name: "Collapse sidebar" });
   await expect(toggle).toBeFocused();
-  const tooltip = page.locator("[data-callout]", {
+  await expect(page.locator(CALLOUT, { hasText: "sidebar" })).toHaveCount(0);
+
+  await page.mouse.move(0, 0);
+  await toggle.hover();
+  const tooltip = page.locator(CALLOUT, {
     hasText: "Collapse sidebar",
   });
   await expect(tooltip).toBeVisible();
