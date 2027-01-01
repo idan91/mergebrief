@@ -9,10 +9,9 @@ import {
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { subscribePageScrollClaim } from "@web/utils/page-scroll-claim";
-import { armScrollAbort, isPageMovingInput } from "./engine/abort";
+import { armScrollAbort } from "./engine/abort";
 import {
   deriveScrollBehavior,
-  deriveScrollDuration,
   planScrollFrame,
   startScrollState,
 } from "./engine/plan";
@@ -23,7 +22,6 @@ import {
   type ScrollState,
 } from "./engine/types";
 import { createFlash, startFlash, stopFlash } from "./flash";
-import { isTimedScrollRunning, stopTimedScroll } from "./timed-scroll";
 import {
   deriveTargetChunkId,
   findFallbackCard,
@@ -101,20 +99,13 @@ function arriveAt(
 
 /**
  * The jump waits a task (and two frames under the stack), then each frame
- * reads, plans and acts until the plan ends or the hook cancels. A scroll
- * that takes over from one the reader could already stop, or from a timed
- * scroll still moving the page, listens from its launch: the wait before its
- * own jump is no gap in that. Until that jump only input that moves the page
- * drops it, as with a timed scroll under way; once it watches where its
- * target landed, any input does.
+ * reads, plans and acts until the plan ends or the hook cancels.
  */
 function launchScroll(
   target: ScrollTarget,
   options: ScrollTargetOptions,
   deps: ScrollDeps,
 ): void {
-  const takesOver =
-    deps.flightRef.current?.removeAbort !== undefined || isTimedScrollRunning();
   deps.cancel();
   const chunkId = deriveTargetChunkId(target);
   const opensChunk = options.open === true && chunkId !== undefined;
@@ -126,7 +117,6 @@ function launchScroll(
   const request: ScrollRequest = {
     placement,
     behavior: deriveScrollBehavior(options.motion),
-    durationMs: deriveScrollDuration(options.motion),
   };
   let state: ScrollState = startScrollState(placement);
   let element: HTMLElement | undefined;
@@ -140,16 +130,6 @@ function launchScroll(
   };
   if (request.behavior === "smooth") {
     flight.endSmoothScroll = deps.chunkWindows?.beginSmoothScroll();
-  }
-  const hearInput = (input: Event) => {
-    const watching = state.phase === ScrollPhases.SETTLE;
-    const dropsScroll = watching || isPageMovingInput(input);
-    if (dropsScroll) {
-      deps.interrupt();
-    }
-  };
-  if (takesOver) {
-    flight.removeAbort = armScrollAbort(hearInput);
   }
   deps.flightRef.current = flight;
   const launchedFor = deps.liveBriefId.current;
@@ -199,7 +179,7 @@ function launchScroll(
     const watching = next.phase === ScrollPhases.SETTLE;
     const armsAbort = watching && flight.removeAbort === undefined;
     if (armsAbort) {
-      flight.removeAbort = armScrollAbort(hearInput);
+      flight.removeAbort = armScrollAbort(deps.interrupt);
     }
     state = next;
     flight.frame = window.requestAnimationFrame(step);
@@ -210,15 +190,10 @@ function launchScroll(
 /**
  * One scroll at a time: a second `scrollToTarget` replaces the first, a
  * brief switch or the reader's own wheel, touch or key drops it, and a brief
- * switch also clears the flash. The reader's input drops the scroll and its
- * watch, never a timed scroll already moving the page: that one stops by
- * itself when the reader moves the page, and runs on through any other key,
- * so a key that moves nothing never leaves the page between two places and
- * a key that starts another scroll takes over a page still moving. A command
- * that scrolls the page itself claims the page first, which drops the scroll,
- * waiting or parked included, and stops a timed one: neither can see the
- * command's scroll, so either would take the page back. A row that never
- * renders concedes to its card. In Changes scope a scroll with a
+ * switch also clears the flash. A command that scrolls the page itself
+ * claims the page first, which drops the scroll, waiting or parked included:
+ * it cannot see the command's scroll, so it would take the page back. A row
+ * that never renders concedes to its card. In Changes scope a scroll with a
  * history mode parks, leaves the scope in that mode and runs once the story
  * pane renders; parked counts as the one scroll, so a newer one or a brief
  * switch drops it. After unmount `scrollToTarget` refuses, so a late caller
@@ -267,7 +242,6 @@ export function useScrollToTarget({
   const concede = useCallback(() => {
     const inFlight = flightRef.current !== undefined;
     cancel();
-    stopTimedScroll();
     if (inFlight) {
       notifyEnded();
     }
@@ -276,7 +250,6 @@ export function useScrollToTarget({
   useEffect(
     () => () => {
       cancel();
-      stopTimedScroll();
       stopFlash(flash);
     },
     [briefId, cancel, flash],

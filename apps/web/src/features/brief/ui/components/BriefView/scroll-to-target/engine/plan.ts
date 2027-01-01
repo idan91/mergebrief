@@ -2,7 +2,6 @@ import { prefersReducedMotion } from "@web/utils/motion";
 import {
   CORRECTION_THRESHOLD_PX,
   FAR_JUMP_VIEWPORTS,
-  KEY_SCROLL_DURATION_MS,
   MOUNT_POLL_FRAMES,
   PLACED_DRIFT_PX,
   PLACEMENT_BLOCKS,
@@ -39,17 +38,7 @@ export function deriveScrollBehavior(motion: ScrollMotion): ScrollBehavior {
   if (motion === ScrollMotions.INSTANT) {
     return "instant";
   }
-  const reduced = prefersReducedMotion();
-  const timedWithoutMotion = motion === ScrollMotions.TIMED && reduced;
-  if (timedWithoutMotion) {
-    return "instant";
-  }
-  return reduced ? "auto" : "smooth";
-}
-
-export function deriveScrollDuration(motion: ScrollMotion): number | undefined {
-  const timed = motion === ScrollMotions.TIMED && !prefersReducedMotion();
-  return timed ? KEY_SCROLL_DURATION_MS : undefined;
+  return prefersReducedMotion() ? "auto" : "smooth";
 }
 
 /** Callers still speaking `ScrollBehavior`: "auto" defers to the page's smooth scrolling. */
@@ -173,16 +162,6 @@ function planJump(reading: ScrollReading, request: ScrollRequest): ScrollStep {
 
   const underStackTop = deriveUnderStackTop(reading);
   const top = Math.max(0, reading.scrollY + target.top - underStackTop);
-  if (request.durationMs !== undefined) {
-    return {
-      action: {
-        kind: ScrollActionKinds.TIMED_SCROLL_TO,
-        top,
-        durationMs: request.durationMs,
-      },
-      next: startSettle(true),
-    };
-  }
   return {
     action: {
       kind: ScrollActionKinds.SCROLL_TO,

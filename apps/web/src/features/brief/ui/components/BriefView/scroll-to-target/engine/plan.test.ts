@@ -1,15 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { KEY_SCROLL_DURATION_MS } from "./consts";
-import {
-  deriveRowScrollCorrection,
-  deriveScrollBehavior,
-  deriveScrollDuration,
-  planScrollFrame,
-} from "./plan";
+import { deriveRowScrollCorrection, planScrollFrame } from "./plan";
 import {
   ScrollActionKinds,
-  ScrollMotions,
   ScrollPhases,
   ScrollPlacements,
   type ScrollReading,
@@ -63,51 +56,15 @@ function makeSettleState(overrides: Partial<SettleState> = {}): SettleState {
 const UNDER_STACK: ScrollRequest = {
   placement: ScrollPlacements.UNDER_STACK,
   behavior: "smooth",
-  durationMs: undefined,
 };
 const VIEWPORT_TOP: ScrollRequest = {
   placement: ScrollPlacements.VIEWPORT_TOP,
   behavior: "smooth",
-  durationMs: undefined,
 };
 const READING_BAND: ScrollRequest = {
   placement: ScrollPlacements.READING_BAND,
   behavior: "smooth",
-  durationMs: undefined,
 };
-const TIMED_UNDER_STACK: ScrollRequest = {
-  ...UNDER_STACK,
-  durationMs: KEY_SCROLL_DURATION_MS,
-};
-
-function stubReducedMotion(reduced: boolean): void {
-  vi.stubGlobal("window", { matchMedia: () => ({ matches: reduced }) });
-}
-
-describe("scroll motion", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("times a chunk key's scroll and leaves a smooth one to the browser", () => {
-    stubReducedMotion(false);
-
-    expect(deriveScrollDuration(ScrollMotions.TIMED)).toBe(
-      KEY_SCROLL_DURATION_MS,
-    );
-    expect(deriveScrollDuration(ScrollMotions.SMOOTH)).toBeUndefined();
-    expect(deriveScrollDuration(ScrollMotions.INSTANT)).toBeUndefined();
-    expect(deriveScrollBehavior(ScrollMotions.TIMED)).toBe("smooth");
-  });
-
-  it("makes a timed scroll instant under reduced motion", () => {
-    stubReducedMotion(true);
-
-    expect(deriveScrollDuration(ScrollMotions.TIMED)).toBeUndefined();
-    expect(deriveScrollBehavior(ScrollMotions.TIMED)).toBe("instant");
-    expect(deriveScrollBehavior(ScrollMotions.SMOOTH)).toBe("auto");
-  });
-});
 
 const JUMP: ScrollState = { phase: ScrollPhases.JUMP };
 
@@ -158,37 +115,6 @@ describe("planScrollFrame jump", () => {
         block: "start",
       },
       next: makeSettleState({ awaitStart: true, lastScrollY: undefined }),
-    });
-  });
-
-  it("times a near scroll under the stack when the request sets how long", () => {
-    const step = planScrollFrame(
-      JUMP,
-      makeReading(makeTarget(900)),
-      TIMED_UNDER_STACK,
-    );
-
-    expect(step).toEqual({
-      action: {
-        kind: ScrollActionKinds.TIMED_SCROLL_TO,
-        top: 1750,
-        durationMs: KEY_SCROLL_DURATION_MS,
-      },
-      next: makeSettleState({ awaitStart: true, lastScrollY: undefined }),
-    });
-  });
-
-  it("jumps a far timed scroll instantly, like any other", () => {
-    const step = planScrollFrame(
-      JUMP,
-      makeReading(makeTarget(VIEWPORT_HEIGHT * 4)),
-      TIMED_UNDER_STACK,
-    );
-
-    expect(step.action).toEqual({
-      kind: ScrollActionKinds.SCROLL_INTO_VIEW,
-      behavior: "instant",
-      block: "start",
     });
   });
 

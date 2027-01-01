@@ -18,14 +18,6 @@ export const PLACED_DRIFT_PX = 1;
 /** Past this many viewports away a jump is instant: measurement adjustments cancel a smooth one. */
 export const FAR_JUMP_VIEWPORTS = 3;
 
-export const KEY_SCROLL_DURATION_MS = 160;
-
-/**
- * The `--ease-out` curve's control points, copied: JavaScript cannot read
- * the token. timed-scroll.stylesheet.test.ts compares.
- */
-export const KEY_SCROLL_EASING = [0.23, 1, 0.32, 1] as const;
-
 /** An under-stack scroll waits for the focus pill to mount before it measures. */
 export const PLACEMENT_DEFER_FRAMES: Record<ScrollPlacement, number> = {
   [ScrollPlacements.VIEWPORT_TOP]: 0,
@@ -71,17 +63,12 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The chunk keys. One pressed mid-scroll leaves the scroll running: a press
- * that names another chunk replaces it, and a press at the first or last
- * chunk names none, so the page still reaches the chunk it was going to.
+ * The chunk keys. One pressed while a scroll is watched leaves the watch
+ * running: a press that names another chunk replaces the scroll, and a press
+ * at the first or last chunk names none, so the chunk the page went to is
+ * still placed once it mounts or a reflow moves it.
  */
 export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
-
-/**
- * The panel key, without Shift. It opens or closes the sidebar or the focus
- * panel and starts no scroll, so a scroll in flight runs on to its chunk.
- */
-export const SCROLL_PANEL_KEYS: ReadonlySet<string> = new Set(["s"]);
 
 /** A modifier pressed by itself moves nothing, and the chord it opens may steer. */
 export const SCROLL_MODIFIER_KEYS: ReadonlySet<string> = new Set([
@@ -89,24 +76,6 @@ export const SCROLL_MODIFIER_KEYS: ReadonlySet<string> = new Set([
   "Control",
   "Alt",
   "Meta",
-]);
-
-/**
- * The keys the browser itself moves the page on: the scrolling keys, and Tab,
- * which brings the next focus into view. Any other key moves nothing, so a
- * timed scroll runs on through it.
- */
-export const PAGE_MOVING_KEYS: ReadonlySet<string> = new Set([
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  "PageUp",
-  "PageDown",
-  "Home",
-  "End",
-  " ",
-  "Tab",
 ]);
 
 /** Air between a corrected head and the pinned stack. */

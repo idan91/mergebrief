@@ -20,7 +20,6 @@ import {
   type ScrollAction,
   type ScrollReading,
 } from "./engine/types";
-import { startTimedScroll, stopTimedScroll } from "./timed-scroll";
 import {
   ScrollTargetKinds,
   type ChunkScrollTarget,
@@ -250,23 +249,11 @@ function askChunkWindows(input: ScrollActionInput): boolean {
   return input.chunkWindows?.scrollToChunk(input.chunkId) === true;
 }
 
-/**
- * False when the scroll action ends the scroll: the windows refused the
- * chunk. Any action that moves the page takes it from a timed scroll still
- * running, so the two never write the scroll position against each other.
- */
+/** False when the scroll action ends the scroll: the windows refused the chunk. */
 export function performScrollAction(
   action: ScrollAction,
   input: ScrollActionInput,
 ): boolean {
-  if (action.kind === ScrollActionKinds.WAIT) {
-    return true;
-  }
-  if (action.kind === ScrollActionKinds.TIMED_SCROLL_TO) {
-    startTimedScroll(action.top, action.durationMs);
-    return true;
-  }
-  stopTimedScroll();
   if (action.kind === ScrollActionKinds.SCROLL_INTO_VIEW) {
     input.element?.scrollIntoView({
       behavior: action.behavior,
@@ -282,5 +269,8 @@ export function performScrollAction(
     window.scrollBy({ behavior: "instant", top: action.top });
     return true;
   }
-  return askChunkWindows(input);
+  if (action.kind === ScrollActionKinds.ASK_WINDOWS) {
+    return askChunkWindows(input);
+  }
+  return true;
 }

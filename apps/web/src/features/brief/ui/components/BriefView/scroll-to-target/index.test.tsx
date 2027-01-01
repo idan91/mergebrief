@@ -10,14 +10,13 @@ import { deriveGroupHeadingId, deriveGroupSectionId } from "../utils";
 import { createChunkWindowRegistry } from "../reading/chunk-windows";
 import { useScrollToTarget } from ".";
 import { FLASH_MS, SCROLL_FLASH_ATTR } from "./consts";
-import { KEY_SCROLL_DURATION_MS, MOUNT_POLL_FRAMES } from "./engine/consts";
+import { MOUNT_POLL_FRAMES } from "./engine/consts";
 import { ScrollMotions, ScrollPlacements } from "./engine/types";
 import {
   ScrollHistories,
   ScrollTargetKinds,
   type ChunkWindowsPort,
   type ScrollTargetOptions,
-  type ScrollToTarget,
 } from "./types";
 
 const nativeScrollBy = window.scrollBy;
@@ -156,7 +155,6 @@ function renderChangesScroll(
 }
 
 const CHUNK_A = { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" } as const;
-const CHUNK_B = { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-b" } as const;
 
 /** Past the longest settle watch, so any flight has ended. */
 const SETTLED_AFTER_MS = 10_000;
@@ -203,6 +201,25 @@ describe("useScrollToTarget", () => {
     });
     expect(window.scrollTo).toHaveBeenCalledWith({
       behavior: "smooth",
+      top: 150,
+    });
+  });
+
+  it("places a chunk under the stack in one write when told not to glide", () => {
+    mountCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, {
+        motion: ScrollMotions.INSTANT,
+        history: ScrollHistories.NONE,
+        placement: ScrollPlacements.UNDER_STACK,
+      });
+      vi.advanceTimersByTime(SETTLED_AFTER_MS);
+    });
+
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({
+      behavior: "instant",
       top: 150,
     });
   });
@@ -482,6 +499,79 @@ describe("useScrollToTarget", () => {
     });
 
     expect(window.scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps re-placing its chunk through a chunk key that names no other", () => {
+    const card = mountCard("chunk-a", 9000);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, SMOOTH);
+      vi.advanceTimersByTime(200);
+    });
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", repeat: true }),
+    );
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Shift", shiftKey: true }),
+    );
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "K", shiftKey: true }),
+    );
+    card.getBoundingClientRect = () => makeRect(9600);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(window.scrollBy).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops re-placing its chunk on a key that is no chunk key", () => {
+    const card = mountCard("chunk-a", 9000);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, SMOOTH);
+      vi.advanceTimersByTime(200);
+    });
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
+    card.getBoundingClientRect = () => makeRect(9600);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("never starts a scroll whose page a command claimed first", () => {
+    const card = mountCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+    const ended = vi.fn();
+
+    act(() => {
+      result.current.subscribeScrollEnded(ended);
+      result.current.scrollToTarget(CHUNK_A, SMOOTH);
+      claimPageScroll();
+      vi.advanceTimersByTime(SETTLED_AFTER_MS);
+    });
+
+    expect(card.scrollIntoView).not.toHaveBeenCalled();
+    expect(result.current.isScrollInFlight()).toBe(false);
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("tells no listener of a claim made with no scroll in flight", () => {
+    const { result } = renderScrollToTarget();
+    const ended = vi.fn();
+
+    act(() => {
+      result.current.subscribeScrollEnded(ended);
+      claimPageScroll();
+    });
+
+    expect(ended).not.toHaveBeenCalled();
   });
 
   it("lets a second scroll replace the first", () => {
@@ -797,513 +887,6 @@ describe("useScrollToTarget", () => {
 
     expect(scheduled).toBe(true);
     expect(card.scrollIntoView).toHaveBeenCalledTimes(1);
-  });
-});
-
-const TIMED_UNDER_STACK: ScrollTargetOptions = {
-  motion: ScrollMotions.TIMED,
-  history: ScrollHistories.NONE,
-  placement: ScrollPlacements.UNDER_STACK,
-};
-
-/**
- * What a timed scroll takes past its duration: the task and two frames a
- * launch under the stack waits, and the frame it lands on, with room.
- */
-const TIMED_SCROLL_MARGIN_MS = 80;
-
-/** Long past a timed scroll's landing, with its watch still running. */
-const LANDED_AFTER_MS = 1000;
-
-/** A page that is where it was last scrolled to, as a browser's is. */
-function trackScrollY(): void {
-  let scrollY = 0;
-  vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY);
-  window.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
-    const top = typeof options === "object" ? options.top : undefined;
-    scrollY = top ?? scrollY;
-  });
-}
-
-function countScrolls(): number {
-  return vi.mocked(window.scrollTo).mock.calls.length;
-}
-
-/** Mounts a card that is on screen where the page's scroll leaves it. */
-function mountTrackedCard(id: string, top: number): void {
-  const card = mountCard(id, top);
-  card.getBoundingClientRect = () => makeRect(top - window.scrollY);
-}
-
-/** A second chunk key, then `key` a frame later, before the new scroll's jump. */
-function retargetThenPress(
-  scroll: ScrollToTarget,
-  key: "Escape" | "PageDown",
-): void {
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
-  scroll.scrollToTarget(CHUNK_B, TIMED_UNDER_STACK);
-  vi.advanceTimersByTime(FRAME_MS);
-  window.dispatchEvent(new KeyboardEvent("keydown", { key }));
-}
-
-describe("useScrollToTarget timed scroll", () => {
-  beforeEach(trackScrollY);
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("runs a chunk key's scroll itself and lands under the stack", () => {
-    mountCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollTo).not.toHaveBeenCalledWith(
-      expect.objectContaining({ behavior: "smooth" }),
-    );
-    expect(window.scrollTo).toHaveBeenLastCalledWith({
-      behavior: "instant",
-      top: 150,
-    });
-  });
-
-  it("marks the timed scroll in flight for the windowed lists", () => {
-    mountCard("chunk-a", 300);
-    const registry = createChunkWindowRegistry();
-    const { result } = renderScrollToTarget(registry);
-
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-    });
-
-    expect(registry.isSmoothScrolling()).toBe(true);
-  });
-
-  it("stops a timed scroll when the reader scrolls", () => {
-    mountCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    const moved = countScrolls();
-    expect(moved).toBeGreaterThan(0);
-
-    act(() => {
-      window.dispatchEvent(new Event("wheel"));
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(window.scrollY).toBeLessThan(150);
-  });
-
-  it("keeps the page moving while a second key press retargets it", () => {
-    mountCard("chunk-a", 300);
-    const next = mountCard("chunk-b", 900);
-    next.getBoundingClientRect = () => makeRect(900 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    const moved = countScrolls();
-
-    act(() => {
-      window.dispatchEvent(new Event("keydown"));
-      result.current.scrollToTarget(
-        { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-b" },
-        TIMED_UNDER_STACK,
-      );
-      vi.advanceTimersByTime(FRAME_MS * 2);
-    });
-    expect(countScrolls()).toBeGreaterThan(moved);
-
-    act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-    expect(window.scrollTo).toHaveBeenLastCalledWith({
-      behavior: "instant",
-      top: 750,
-    });
-  });
-
-  it("gives way to a wheel between a chunk key and the scroll it names", () => {
-    mountCard("chunk-a", 300);
-    mountCard("chunk-b", 900);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
-      result.current.scrollToTarget(CHUNK_B, TIMED_UNDER_STACK);
-      window.dispatchEvent(new Event("wheel"));
-    });
-    const moved = countScrolls();
-    act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(result.current.isScrollInFlight()).toBe(false);
-  });
-
-  it("gives way to a touch after another key replaced the scroll", () => {
-    mountCard("chunk-a", 300);
-    mountCard("chunk-b", 900);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z" }));
-      result.current.scrollToTarget(CHUNK_B, TIMED_UNDER_STACK);
-      window.dispatchEvent(new Event("touchstart"));
-    });
-    const moved = countScrolls();
-    act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(result.current.isScrollInFlight()).toBe(false);
-  });
-
-  it("reaches a retargeted chunk through Escape before its jump", () => {
-    mountTrackedCard("chunk-a", 300);
-    mountTrackedCard("chunk-b", 900);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    expect(window.scrollY).toBeLessThan(150);
-
-    act(() => {
-      retargetThenPress(result.current, "Escape");
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollY).toBeCloseTo(750);
-    expect(result.current.isScrollInFlight()).toBe(true);
-  });
-
-  it("reaches a chunk retargeted from a landed page through Escape", () => {
-    mountTrackedCard("chunk-a", 300);
-    mountTrackedCard("chunk-b", 900);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(LANDED_AFTER_MS);
-    });
-    expect(window.scrollY).toBe(150);
-    expect(result.current.isScrollInFlight()).toBe(true);
-
-    act(() => {
-      retargetThenPress(result.current, "Escape");
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollY).toBeCloseTo(750);
-    expect(result.current.isScrollInFlight()).toBe(true);
-  });
-
-  it("drops a retargeted scroll on Page Down before its jump", () => {
-    mountTrackedCard("chunk-a", 300);
-    mountTrackedCard("chunk-b", 900);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-
-    act(() => {
-      retargetThenPress(result.current, "PageDown");
-    });
-    const moved = countScrolls();
-    act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(window.scrollY).toBeLessThan(150);
-    expect(result.current.isScrollInFlight()).toBe(false);
-  });
-
-  it("finishes the scroll when a held chunk key names no other chunk", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    expect(window.scrollY).toBeLessThan(150);
-
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "j", repeat: true }),
-      );
-      vi.advanceTimersByTime(FRAME_MS * 2);
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
-      );
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollY).toBe(150);
-  });
-
-  it("finishes the scroll when Shift goes down a task before its key", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    expect(window.scrollY).toBeLessThan(150);
-
-    act(() => {
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Shift", shiftKey: true }),
-      );
-      vi.advanceTimersByTime(FRAME_MS);
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
-      );
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollY).toBe(150);
-  });
-
-  it("finishes the scroll when the panel key is pressed in flight", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    expect(window.scrollY).toBeLessThan(150);
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollY).toBe(150);
-  });
-
-  it("reaches its chunk on time when Escape ends the watch in flight", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    expect(window.scrollY).toBeLessThan(150);
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    });
-    expect(result.current.isScrollInFlight()).toBe(false);
-    act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS - FRAME_MS);
-    });
-
-    expect(window.scrollY).toBe(150);
-  });
-
-  it("starts no scroll on Escape after the page landed, and hears a wheel", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(LANDED_AFTER_MS);
-    });
-    expect(result.current.isScrollInFlight()).toBe(true);
-    const landed = countScrolls();
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      window.dispatchEvent(new Event("wheel"));
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(landed);
-    expect(window.scrollY).toBe(150);
-    expect(result.current.isScrollInFlight()).toBe(false);
-  });
-
-  it.each(["PageDown", "ArrowDown", "Tab"])(
-    "stops the page where it is on the %s key",
-    (key) => {
-      const card = mountCard("chunk-a", 300);
-      card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-      const { result } = renderScrollToTarget();
-      act(() => {
-        result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-        vi.advanceTimersByTime(FRAME_MS * 4);
-      });
-      const moved = countScrolls();
-
-      act(() => {
-        window.dispatchEvent(new KeyboardEvent("keydown", { key }));
-        vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-      });
-
-      expect(countScrolls()).toBe(moved);
-      expect(window.scrollY).toBeLessThan(150);
-      expect(result.current.isScrollInFlight()).toBe(false);
-    },
-  );
-
-  it("starts nothing on an Escape in the task Page Down stopped the page", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    const moved = countScrolls();
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown" }));
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(window.scrollY).toBeLessThan(150);
-    expect(result.current.isScrollInFlight()).toBe(false);
-  });
-
-  it("hears a wheel after Escape ended the watch of a page still moving", () => {
-    const card = mountCard("chunk-a", 300);
-    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
-    const { result } = renderScrollToTarget();
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      window.dispatchEvent(new Event("wheel"));
-    });
-    const moved = countScrolls();
-    act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(window.scrollY).toBeLessThan(150);
-  });
-
-  it("gives a page it is moving up to a command that claims it", () => {
-    mountTrackedCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-    const ended = vi.fn();
-    act(() => {
-      result.current.subscribeScrollEnded(ended);
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-    const moved = countScrolls();
-    expect(moved).toBeGreaterThan(0);
-
-    act(() => {
-      claimPageScroll();
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(window.scrollY).toBeLessThan(150);
-    expect(result.current.isScrollInFlight()).toBe(false);
-    expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it("stops for a claim after the command's own key ended the watch", () => {
-    mountTrackedCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-    const ended = vi.fn();
-    act(() => {
-      result.current.subscribeScrollEnded(ended);
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(FRAME_MS * 4);
-    });
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "c" }));
-      vi.advanceTimersByTime(FRAME_MS);
-    });
-    const moved = countScrolls();
-    act(() => {
-      claimPageScroll();
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(countScrolls()).toBe(moved);
-    expect(window.scrollY).toBeLessThan(150);
-    expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it("never starts a scroll whose page a command claimed first", () => {
-    mountTrackedCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(1);
-      claimPageScroll();
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
-    });
-
-    expect(window.scrollTo).not.toHaveBeenCalled();
-    expect(result.current.isScrollInFlight()).toBe(false);
-  });
-
-  it("tells no listener of a claim made with no scroll in flight", () => {
-    const { result } = renderScrollToTarget();
-    const ended = vi.fn();
-
-    act(() => {
-      result.current.subscribeScrollEnded(ended);
-      claimPageScroll();
-    });
-
-    expect(ended).not.toHaveBeenCalled();
-  });
-
-  it("is instant under reduced motion", () => {
-    setMediaQueryMatches("(prefers-reduced-motion: reduce)", true);
-    mountCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(40);
-    });
-    resetMediaQueries();
-
-    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({
-      behavior: "instant",
-      top: 150,
-    });
   });
 });
 

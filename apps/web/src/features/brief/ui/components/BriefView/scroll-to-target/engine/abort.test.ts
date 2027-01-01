@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { armScrollAbort, isPageMovingInput } from "./abort";
+import { armScrollAbort } from "./abort";
 
 describe("armScrollAbort", () => {
   it("stops listening once the remover runs", () => {
@@ -15,17 +15,6 @@ describe("armScrollAbort", () => {
     window.dispatchEvent(new Event("pointerdown"));
 
     expect(cancel).not.toHaveBeenCalled();
-  });
-
-  it("hands over the input that ended the scroll", () => {
-    const cancel = vi.fn();
-    const removeAbort = armScrollAbort(cancel);
-    const wheel = new Event("wheel");
-
-    window.dispatchEvent(wheel);
-
-    expect(cancel).toHaveBeenCalledExactlyOnceWith(wheel);
-    removeAbort();
   });
 
   it("keeps the scroll through a press on steering chrome", () => {
@@ -104,21 +93,6 @@ describe("armScrollAbort", () => {
     removeAbort();
   });
 
-  it("keeps the scroll through the panel key, unless Shift is held", () => {
-    const cancel = vi.fn();
-    const removeAbort = armScrollAbort(cancel);
-
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "S" }));
-    expect(cancel).not.toHaveBeenCalled();
-
-    window.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "S", shiftKey: true }),
-    );
-    expect(cancel).toHaveBeenCalledOnce();
-    removeAbort();
-  });
-
   it("gives way to a chunk key the page shortcuts never hear", () => {
     const cancel = vi.fn();
     const field = document.body.appendChild(document.createElement("textarea"));
@@ -143,8 +117,10 @@ describe("armScrollAbort", () => {
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
     window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 
-    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledTimes(4);
     removeAbort();
   });
 
@@ -157,39 +133,4 @@ describe("armScrollAbort", () => {
     expect(cancel).toHaveBeenCalledOnce();
     removeAbort();
   });
-});
-
-describe("isPageMovingInput", () => {
-  it.each(["wheel", "touchstart", "touchmove", "pointerdown", "popstate"])(
-    "counts a %s as the reader moving the page",
-    (type) => {
-      expect(isPageMovingInput(new Event(type))).toBe(true);
-    },
-  );
-
-  it.each(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Tab"])(
-    "counts the %s key as the reader moving the page",
-    (key) => {
-      const press = new KeyboardEvent("keydown", { key });
-
-      expect(isPageMovingInput(press)).toBe(true);
-    },
-  );
-
-  it("counts Space, with Shift or without, as the reader moving the page", () => {
-    const down = new KeyboardEvent("keydown", { key: " " });
-    const up = new KeyboardEvent("keydown", { key: " ", shiftKey: true });
-
-    expect(isPageMovingInput(down)).toBe(true);
-    expect(isPageMovingInput(up)).toBe(true);
-  });
-
-  it.each(["Escape", "Enter", "z", "?"])(
-    "counts the %s key as moving nothing",
-    (key) => {
-      const press = new KeyboardEvent("keydown", { key });
-
-      expect(isPageMovingInput(press)).toBe(false);
-    },
-  );
 });
