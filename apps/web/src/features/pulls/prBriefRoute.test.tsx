@@ -405,7 +405,7 @@ describe("DB brief route", () => {
     const button = await waitFor(() =>
       screen.getByRole("radio", { name: /^your last review$/i }),
     );
-    expect((button as HTMLInputElement).disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBeNull();
     expect((button as HTMLInputElement).checked).toBe(true);
     // Marks-only tier: the changes pane degrades, no delta core to render.
     await waitFor(() =>

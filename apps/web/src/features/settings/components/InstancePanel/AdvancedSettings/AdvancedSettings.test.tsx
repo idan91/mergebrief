@@ -178,8 +178,10 @@ describe("an advanced number row", () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await openAdvanced(4);
 
-    expect(findField("Detail calls at once").value).toBe("");
-    expect(screen.getAllByText("Built-in default").length).toBeGreaterThan(0);
+    const field = findField("Detail calls at once");
+    const row = field.closest("form");
+    expect(field.value).toBe("");
+    expect(row?.textContent).toContain("Built-in default");
   });
 
   it("saves the default as null from Use the default", async () => {

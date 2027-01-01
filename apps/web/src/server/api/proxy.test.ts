@@ -134,20 +134,27 @@ describe("requestApi", () => {
   });
 
   it("drops hop-by-hop headers and addresses the internal origin", async () => {
+    const send = vi.fn(globalThis.fetch);
     await requestApi(
       new Request("https://public.example/api/pulls", {
         headers: {
           cookie: "__Host-mergebrief_session=abc",
-          connection: "keep-alive",
+          host: "public.example",
+          "proxy-authorization": "Basic c2VjcmV0",
+          te: "trailers",
           "accept-encoding": "gzip",
         },
       }),
-      transportFor(upstream.origin),
+      { ...transportFor(upstream.origin), fetch: send },
     );
     const headers = upstream.recorded[0]?.headers ?? {};
     expect(headers["cookie"]).toBe("__Host-mergebrief_session=abc");
     expect(headers["accept-encoding"]).toBe("identity");
-    expect(headers["host"]).toBe(upstream.origin.replace("http://", ""));
+    expect(headers["proxy-authorization"]).toBeUndefined();
+    expect(headers["te"]).toBeUndefined();
+    // fetch writes its own host, so only the headers handed to it can show one.
+    const sent = new Headers(send.mock.calls[0]?.[1]?.headers);
+    expect(sent.get("host")).toBeNull();
   });
 
   it("drops the caller address headers a client can set", async () => {
