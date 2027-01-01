@@ -1,9 +1,5 @@
 name: Workflow lint
 
-# actionlint + zizmor over .github/workflows. actionlint
-# catches expression/schema/shell mistakes; zizmor catches the CI security
-# classes the fork-safety bundle exists to prevent — unpinned actions,
-# credential persistence, template injection, over-broad permissions.
 on:
   pull_request:
     paths:
@@ -45,9 +41,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
 
       # shellcheck ships on the runner image, so actionlint lints the `run:`
-      # bodies too rather than only the YAML around them. (actionlint's
-      # python linting needs pyflakes, which the image does not carry — no
-      # workflow here embeds python, so we do not install it.)
+      # bodies too.
       - name: Run actionlint
         run: |
           "$RUNNER_TEMP/actionlint" -color

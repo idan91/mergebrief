@@ -503,9 +503,6 @@ jobs:
           mkdir -p ci-logs
           pnpm -r "${filters[@]}" run --if-present test 2>&1 | tee "ci-logs/test-$SHARD.log"
 
-      # Failure only: a green run's logs are already in the job output, and
-      # a 7-day window is long enough to triage a red PR without paying
-      # storage for every merge.
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
