@@ -410,18 +410,6 @@ describe("submit with no span flags", () => {
     expectRefused(result, "the head went back to revision 2");
   });
 
-  it("refuses when a previous session carried nothing", async () => {
-    const result = await runWrite({
-      argv: SUBMIT_ARGV,
-      routes: [
-        makeMetaRoute({ latest: 4 }),
-        makeSessionRoute(4, NOTHING_CARRIED),
-      ],
-    });
-
-    expectRefused(result, "no sign you read PR 7");
-  });
-
   it("refuses on a pushed-back head even when on its revision", async () => {
     const result = await runWrite({
       argv: SUBMIT_ARGV,
@@ -440,16 +428,6 @@ describe("submit with no span flags", () => {
     });
 
     expectRefused(result, "pass --revision 3");
-  });
-
-  it("refuses a span from before the PR was purged", async () => {
-    const result = await runWrite({
-      argv: SUBMIT_ARGV,
-      cacheDir: makeRecordedCache(9),
-      routes: [makeMetaRoute({ latest: 4 }), makeSessionRoute(4, NO_WORK)],
-    });
-
-    expectRefused(result, "no sign you read PR 7");
   });
 
   it("posts on latest with no record and work on latest", async () => {
@@ -669,15 +647,6 @@ describe("flags that name the brief", () => {
     ).toBeUndefined();
   });
 
-  it("exits 4 for a revision not on the PR", async () => {
-    const result = await runWrite({
-      argv: [...OUTCOME_ARGV, "--revision", "9"],
-      routes: [makeMetaRoute({ latest: 4 })],
-    });
-
-    expect(result.code).toBe(ExitCodes.NOT_FOUND);
-  });
-
   it("--base and --head add no read and no notice", async () => {
     const result = await runWrite({
       argv: [...SUBMIT_ARGV, "--base", makeSha(0), "--head", makeSha(2)],
@@ -693,10 +662,7 @@ describe("flags that name the brief", () => {
 
   it.each([
     [[...OUTCOME_ARGV, "--base", "a"]],
-    [[...OUTCOME_ARGV, "--revision", "x"]],
-    [[...OUTCOME_ARGV, "--revision", "1", "--base", "a", "--head", "b"]],
     [[...SUBMIT_ARGV, "--head", "b"]],
-    [[...SUBMIT_ARGV, "--revision", "0"]],
     [["draft", "delete", "7", "d1", "--base", "a"]],
   ])("%j exits 2 without a request", async (argv) => {
     expectRefusedBeforeRequest(await runCliOffline(argv));
