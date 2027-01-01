@@ -376,11 +376,14 @@ describe("diff row stylesheet height", () => {
     const rowRules = readCompiledRules(
       `${SRC_DIRECTORY}components/DiffRows/DiffRows.module.scss`,
     );
-    const fontRule = findRule(rowRules, ".line", "font-size", isOutsideMedia);
     const lineRule = findRule(rowRules, ".line", "line-height", isOutsideMedia);
-    const fontPx = readLengthPx(fontRule, "font-size", desktopTokens);
-    const lineHeight = readLengthPx(lineRule, "line-height", desktopTokens);
 
-    expect(Math.round(fontPx * lineHeight)).toBe(DIFF_ROW_HEIGHT_PX);
+    expect(readValue(lineRule, "line-height")).toBe("var(--diff-line-box)");
+    expect(readLengthPx(lineRule, "line-height", desktopTokens)).toBe(
+      DIFF_ROW_HEIGHT_PX,
+    );
+    expect(readLengthPx(lineRule, "line-height", phoneTokens)).toBe(
+      DIFF_ROW_HEIGHT_PX,
+    );
   });
 });

@@ -63,9 +63,9 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     font-family: var(--font-mono);
     font-size: var(--font-size-2);
 
-    // Row height: 22px at this font size, the number the chunk height model
-    // and the paint-skip estimate are both built on.
-    line-height: var(--line-height-reading);
+    // Row height: the number the chunk height model and the paint-skip
+    // estimate are both built on.
+    line-height: var(--diff-line-box);
 
     > td {
       padding-block: 0;
@@ -142,6 +142,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       background: var(--color-surface-2);
       color: var(--color-text-3);
       font-size: var(--font-size-1);
+      line-height: var(--line-height-reading);
     }
 
     &[data-line-kind="note"] td {
@@ -150,6 +151,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       color: var(--color-text-3);
       font-size: var(--font-size-1);
       font-style: italic;
+      line-height: var(--line-height-reading);
     }
 
     > .lineNumber[data-select-anchor] {
