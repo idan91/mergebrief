@@ -17,6 +17,7 @@ import {
   or,
   type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { traceStore } from "./trace-store";
 import {
   readBriefSessionFacts,
@@ -894,6 +895,49 @@ export function createReviewSessionRepository(
         ),
       )
       .orderBy(desc(brief.headIndex))
+      .limit(1);
+    return rows[0];
+  }
+
+  /**
+   * The named Brief's facts and the session `previousSession` finds from them,
+   * in one statement. `undefined` when either is missing.
+   */
+  async function findCarrySource(key: ReviewSessionKey) {
+    const olderBrief = alias(brief, "older_brief");
+    const rows = await db
+      .select({
+        facts: {
+          pullRequestId: brief.pullRequestId,
+          headSha: brief.headSha,
+          baseSha: brief.baseSha,
+          headIndex: brief.headIndex,
+        },
+        previous: {
+          id: reviewSession.id,
+          baseSha: olderBrief.baseSha,
+          headSha: olderBrief.headSha,
+          headIndex: olderBrief.headIndex,
+        },
+      })
+      .from(brief)
+      .innerJoin(
+        olderBrief,
+        and(
+          eq(olderBrief.pullRequestId, brief.pullRequestId),
+          lt(olderBrief.headIndex, brief.headIndex),
+        ),
+      )
+      .innerJoin(reviewSession, eq(reviewSession.briefId, olderBrief.id))
+      .where(
+        and(
+          scope.matchesChild(brief.installationId, brief.pullRequestId),
+          eq(brief.id, key.briefId),
+          scope.matchesWorld(reviewSession.installationId),
+          eq(reviewSession.reviewerId, key.reviewerId),
+        ),
+      )
+      .orderBy(desc(olderBrief.headIndex))
       .limit(1);
     return rows[0];
   }
@@ -2479,30 +2523,23 @@ export function createReviewSessionRepository(
     },
 
     async preview(key) {
-      // The session and the Brief are independent reads, so they go together;
-      // the previous-session probe then answers BOTH "did work carry in" and
-      // "is there anything to evaluate", so a first-ever session, and every
-      // session that already materialized, never pays for the body parse.
-      const [snapshot, facts] = await Promise.all([
+      // Independent reads, so they go together. A first-ever session finds no
+      // source, so like one that already materialized it never pays for the
+      // body parse.
+      const [snapshot, source] = await Promise.all([
         snapshotFor(key),
-        readBriefCarrySlice(db, key.briefId),
+        findCarrySource(key),
       ]);
-      const nothingCarried = {
-        ok: true,
-        value: {
+      if (source === undefined) {
+        const view = {
           session: snapshot,
           carried: NOTHING_CARRIED,
           carriedFrom: undefined,
-        },
-      } as const;
-      if (facts === undefined) {
-        return nothingCarried;
-      }
-      const previous = await previousSession(db, facts, key.reviewerId);
-      if (previous === undefined) {
-        return nothingCarried;
+        };
+        return { ok: true, value: view };
       }
 
+      const { facts, previous } = source;
       const from = {
         sessionId: previous.id,
         headSha: previous.headSha,

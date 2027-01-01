@@ -28,17 +28,22 @@ const MULTI_SCOPE_MARKS = [
 
 const WORLD_PREDICATE = "matchesWorld";
 
+/** The call that proves a parent in scope, made inside each `checkedIn` function. */
+interface ParentCheck {
+  readonly parentCheck: string;
+  readonly checkedIn: readonly string[];
+}
+
 /**
  * A place that filters by `matchesWorld`, which in the owner world matches
- * every owner's rows, and the check that makes that safe: `parentCheck` is the
- * call that proves the parent in scope, made inside each `checkedIn` function.
+ * every owner's rows, and the check that makes that safe.
  */
-interface WorldSite {
+interface WorldSite extends ParentCheck {
   readonly file: string;
   readonly enclosing: string;
   readonly calls: number;
-  readonly parentCheck: string;
-  readonly checkedIn: readonly string[];
+  /** For a site whose callers prove the parent with different calls. */
+  readonly otherChecks?: readonly ParentCheck[];
   readonly reason: string;
 }
 
@@ -127,6 +132,15 @@ const WORLD_SITES: readonly WorldSite[] = [
   },
   {
     file: REVIEW_SESSION_FILE,
+    enclosing: "findCarrySource",
+    calls: 1,
+    parentCheck: "matchesChild",
+    checkedIn: ["findCarrySource"],
+    reason:
+      "the same query finds the named brief under the child predicate and joins only sessions on that brief's PR",
+  },
+  {
+    file: REVIEW_SESSION_FILE,
     enclosing: "findSession",
     calls: 1,
     parentCheck: "matchesChild",
@@ -176,7 +190,6 @@ const WORLD_SITES: readonly WorldSite[] = [
     parentCheck: "readBriefCarrySlice",
     checkedIn: [
       "readPendingFacts",
-      "preview",
       "listSavedItems",
       "readBriefCarrySliceInScope",
     ],
@@ -187,8 +200,10 @@ const WORLD_SITES: readonly WorldSite[] = [
     enclosing: "previousWork",
     calls: 4,
     parentCheck: "previousSession",
-    checkedIn: ["preview", "lockPreviousSession"],
-    reason: "the session id is the one previousSession found",
+    checkedIn: ["lockPreviousSession"],
+    otherChecks: [{ parentCheck: "findCarrySource", checkedIn: ["preview"] }],
+    reason:
+      "the session id is the one previousSession or findCarrySource found",
   },
   {
     file: REVIEW_SESSION_FILE,
@@ -317,9 +332,11 @@ describe("owner-world reads that trust a parent check", () => {
     (_label, site) => {
       const texts = readFunctionTexts(site.file);
 
-      expect(site.parentCheck).not.toBe(WORLD_PREDICATE);
-      for (const checker of site.checkedIn) {
-        expect(texts.get(checker)).toContain(`${site.parentCheck}(`);
+      for (const check of [site, ...(site.otherChecks ?? [])]) {
+        expect(check.parentCheck).not.toBe(WORLD_PREDICATE);
+        for (const checker of check.checkedIn) {
+          expect(texts.get(checker)).toContain(`${check.parentCheck}(`);
+        }
       }
     },
   );
