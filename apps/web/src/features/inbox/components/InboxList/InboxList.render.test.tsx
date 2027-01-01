@@ -6,19 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderInRouter } from "../../../../test/router";
 import { makeInboxItem } from "../../test-utils";
 import { InboxList } from ".";
-import type * as RowUtilsModule from "./InboxRow/utils";
-
-const renders = vi.hoisted(() => ({ rows: [] as number[] }));
+import { describeRow } from "./InboxRow/utils";
 
 // A row describes itself once a render, so the calls are the rows that rendered.
-vi.mock("./InboxRow/utils", async (importOriginal) => {
-  const real = await importOriginal<typeof RowUtilsModule>();
-  const describeRow: typeof real.describeRow = (t, item, generation) => {
-    renders.rows.push(item.prNumber);
-    return real.describeRow(t, item, generation);
-  };
-  return { ...real, describeRow };
-});
+vi.mock("./InboxRow/utils", { spy: true });
 
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>());
@@ -27,6 +18,14 @@ beforeEach(() => {
     vi.fn(() => ({ matches: true, addEventListener: vi.fn() })),
   );
 });
+
+function readRenderedRows(): number[] {
+  return vi.mocked(describeRow).mock.calls.map(([, item]) => item.prNumber);
+}
+
+function forgetRenderedRows(): void {
+  vi.mocked(describeRow).mockClear();
+}
 
 async function renderFourRows(): Promise<void> {
   await renderInRouter(
@@ -41,7 +40,7 @@ async function renderFourRows(): Promise<void> {
       layout={InboxLayouts.MIXED}
     />,
   );
-  renders.rows = [];
+  forgetRenderedRows();
 }
 
 describe("InboxList row renders", () => {
@@ -50,14 +49,15 @@ describe("InboxList row renders", () => {
     act(() => {
       fireEvent.keyDown(window, { key: "j" });
     });
-    renders.rows = [];
+    forgetRenderedRows();
 
     act(() => {
       fireEvent.keyDown(window, { key: "j" });
     });
 
-    expect(new Set(renders.rows)).toEqual(new Set([1, 2]));
-    expect(renders.rows.length).toBe(2);
+    const rendered = readRenderedRows();
+    expect(new Set(rendered)).toEqual(new Set([1, 2]));
+    expect(rendered.length).toBe(2);
   });
 
   it("a tick in select mode renders the ticked row alone", async () => {
@@ -66,12 +66,12 @@ describe("InboxList row renders", () => {
     act(() => {
       fireEvent.click(firstBox!);
     });
-    renders.rows = [];
+    forgetRenderedRows();
 
     act(() => {
       fireEvent.click(secondBox!);
     });
 
-    expect(renders.rows).toEqual([2]);
+    expect(readRenderedRows()).toEqual([2]);
   });
 });
