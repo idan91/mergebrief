@@ -188,10 +188,11 @@ export async function writeFreshBrief(
   }
 
   const written = await store.briefs.write(briefWrite);
+  const writtenAt = performance.now();
   await multiCall.deleteParts();
   const briefRef = { id: written.id, headIndex: written.headIndex };
 
-  return { briefRef, generatedBrief: stamped };
+  return { writtenAt, briefRef, generatedBrief: stamped };
 }
 
 /**

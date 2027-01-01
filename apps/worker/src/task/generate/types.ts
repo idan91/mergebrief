@@ -1,3 +1,4 @@
+import type { RecordComparison } from "./logic/comparison-measures";
 import type {
   Brief,
   ContextFetch,
@@ -294,6 +295,8 @@ export interface RevisionArtifactInputs {
   readonly revisionNarrative?: RevisionNarrativeConfig | undefined;
   /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;
+  readonly defaultRatio?: boolean | undefined;
+  readonly measure?: RecordComparison;
   readonly locator: PrLocator;
   readonly meta: PrMetadata;
   /** The revision span from the previous briefed head, read once by the caller. */
@@ -323,6 +326,8 @@ export interface CheckpointDeltasInputs {
   readonly store: ArtifactStore;
   /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;
+  readonly defaultRatio?: boolean | undefined;
+  readonly measure?: RecordComparison;
   /** Each distinct checkpoint SHA but the run's head, the revision span's key first. */
   readonly baselineShas: readonly string[];
   readonly locator: PrLocator;
@@ -484,6 +489,15 @@ export interface EntryCommentManager {
  * claims the row.
  */
 export interface RunState {
+  comparisonStart?: number;
+  briefVisibleByMs?: number;
+  explanationPhase?:
+    | "running"
+    | "settled"
+    | "reused"
+    | "joined"
+    | "refused"
+    | "failed";
   leaveRow: boolean;
   /** The claim's run id once the run holds the row; every later row write names it. */
   runId?: string;
@@ -667,6 +681,7 @@ export interface RunInputs {
 
 /** The brief the run stands on; a stored body that does not recover has none. */
 export interface ProducedBrief {
+  readonly writtenAt?: number;
   readonly briefRef: BriefRef;
   readonly generatedBrief: Brief | undefined;
 }
@@ -777,7 +792,10 @@ export interface RecordStackInputs {
 }
 
 /** The ticket context, loaded on first use so a rerun that spends nothing fetches nothing. */
-export type TicketContextLoader = () => Promise<ContextFetch>;
+export interface TicketContextLoader {
+  (): Promise<ContextFetch>;
+  peek?(): ContextFetch | undefined;
+}
 
 export interface TicketContextInputs {
   readonly deps: GenerateTaskDeps;
@@ -872,6 +890,7 @@ export interface MultiCallRunInputs {
 }
 
 export interface GeneratedBrief {
+  readonly writtenAt: number;
   readonly briefRef: BriefRef;
   /** The stamped brief this run generated. */
   readonly generatedBrief: Brief;

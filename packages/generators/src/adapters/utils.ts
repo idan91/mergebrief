@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { constants } from "node:http2";
 import type { GenerateRequest } from "../contract/generator";
 import { redactSecrets } from "../harness/redact";
@@ -17,12 +18,31 @@ export const CHECK_KEY_VARIABLE_ADVICE =
 export const QUOTA_SPENT_ERROR_CODE = "insufficient_quota";
 export const SPEND_CAP_ERROR_CODE = "enforced_spend_limit_reached";
 
+type TransportObserver = NonNullable<
+  GenerateRequest<z.ZodType>["observeTransport"]
+>;
+const transportObservers = new AsyncLocalStorage<TransportObserver>();
+
+function reportTransport(stage: Parameters<TransportObserver>[0]) {
+  try {
+    transportObservers.getStore()?.(stage);
+  } catch {
+    // Delivery and retry policy must survive a failed observer.
+  }
+}
+
 /** Sends one provider request, through the caller's `runRequest` when it gave one. */
 export function sendRequest<Output>(
-  { runRequest }: Pick<GenerateRequest<z.ZodType>, "runRequest">,
+  {
+    runRequest,
+    observeTransport,
+  }: Pick<GenerateRequest<z.ZodType>, "runRequest" | "observeTransport">,
   send: () => Promise<Output>,
 ): Promise<Output> {
-  return runRequest ? runRequest(send) : send();
+  const execute = () => (runRequest ? runRequest(send) : send());
+  return observeTransport
+    ? transportObservers.run(observeTransport, execute)
+    : execute();
 }
 
 export function redactProviderMessage(message: string): string {
@@ -138,7 +158,15 @@ export function refuseLongRetryAfter(
   fetch: typeof globalThis.fetch = globalThis.fetch,
 ): typeof globalThis.fetch {
   return async (input, init) => {
-    const response = await fetch(input, init);
+    reportTransport("transport-send");
+    let response: Response;
+    try {
+      response = await fetch(input, init);
+    } catch (error) {
+      reportTransport("transport-error");
+      throw error;
+    }
+    reportTransport(response.ok ? "transport-response" : "transport-error");
     const { status, statusText, headers } = response;
     const isLongWait =
       status === constants.HTTP_STATUS_TOO_MANY_REQUESTS &&

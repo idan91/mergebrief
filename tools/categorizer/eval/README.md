@@ -489,3 +489,59 @@ Record missing, contradicted and unsupported predictions separately. An
 answer replayed from the latest push must fail submitted coverage even if
 the target SHA and the health prediction are correct. These are synthetic
 controls, with no private review comments or observed human scores.
+
+### Ratio probe
+
+The worker's `comparison.stage` log separates fresh and stored work by run,
+attempt and Brief. Use IDs only for joins. Match dispatch to the next terminal
+event of the same kind and `invocationId`, including for unclaimed retries.
+Deltas run sequentially. Differences in `generatorInvocations` count generator
+entries within one invocation. Count `transport-send` for HTTP attempts, including
+SDK retries and parameter fallbacks. A transport response means headers
+arrived, not that a stream completed. Use `provider-send`, `provider-return`
+and `provider-error` for gate attempts and stream outcomes.
+A return can still fail schema validation. For adapters without request hooks,
+keep sends unknown. Use provider records for billed usage, including failures. Measure `visibleByMs` from
+input preparation. This upper bound uses the earlier of explicit opening
+and write acknowledgement plus the configured hold, excluding subsequent
+cleanup for immediate writes. Stored retries have no visibility sample.
+Use browser measurements for actual reviewer wait. A settled automatic job does not prove a usable answer.
+Join to the matching authorised result at the event time, otherwise keep
+availability unknown. Never infer absence from a missing log.
+
+Join retries and shared marks by `spanId` across both kinds. It identifies
+the PR and both endpoints, independent of reviewer or invocation. A `written`
+event times a body write only. For availability require current marks too,
+using the later event when marks are deferred until the shared Delta write.
+A missing `marks-ready` after a deferred write is not success. A stored
+`marks-current` says nothing about the presence of a narrative.
+
+The default-policy probe only considers ratio refusals up to 20 changed
+lines and two hunks. An explicit override excludes the span, including 0.65.
+The worker never loads missing context to settle a probe. Unknown requests
+stay out of the eligible count. An `input-fits` result covers input only.
+Join scoped result history by Brief and endpoint as of each send and first
+view. Require the same permitted result ID at both events. Without either
+observation, leave that sample unknown.
+
+The offline controls use a synthetic current Brief and one distinct
+Checkpoint each. The three spans change 12 of 16, 10 of 6 and 14 of 4 lines.
+All six rendered requests fit under these assumptions. Relaxation could
+therefore add three narratives and three Deltas in this sample. Recheck
+with actual Brief context, provider schemas, output and reasoning budgets,
+all distinct Checkpoints and spend headroom before extrapolating. No live
+price or latency estimate follows from this sample.
+
+For an offline replay, pass one request budget per narrative and distinct
+Checkpoint to `boundComparisonSpend`. Supply worst-case token counts per
+send, including retry context, an upper bound on sends, uncached prices and
+separate schema, visible output and reasoning allowances. Extra source reads
+or any missing request budget exclude the entire Brief. The fixture replay captures the actual system, user and schema bytes from each
+writer. Its illustrative ceiling budgets one token per byte, twice the
+schema, 32,768 extra input tokens for framing and corrections, 4,096 output
+and 4,096 reasoning tokens per send. Two sends per writer at example rates
+of $1 and $5 per million input and output tokens give under $1 per pair.
+These are scenario assumptions. Without verified provider limits the actual
+cost stays unknown and none qualify for automatic relaxation. For `comparePermittedResults`, supply scoped,
+current answer IDs, null for confirmed absence and undefined for missing
+observations. Never put answer IDs in metric labels.

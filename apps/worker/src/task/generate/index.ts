@@ -1,5 +1,6 @@
 import type { Generator } from "generators";
 import type { Logger } from "logging";
+import { calculateVisibilityBound } from "./logic/comparison-measures";
 import {
   createGenerationProjection,
   type GenerationFailure,
@@ -512,6 +513,7 @@ async function generateArtifacts(
   reads: PreClaimReads,
 ): Promise<BriefRef> {
   const stops = listRunStops(context);
+  context.run.comparisonStart = performance.now();
   const inputs = await traceRunStep("generation.inputs", stops, () =>
     prepareRunInputs(context, decision, reads),
   );
@@ -526,6 +528,16 @@ async function generateArtifacts(
         )
       : undefined;
   try {
+    if (brief.writtenAt !== undefined) {
+      const visibleBy = calculateVisibilityBound(
+        brief.writtenAt,
+        context.run.explanationTimes?.waitMs,
+        performance.now(),
+      );
+      context.run.briefVisibleByMs = Math.ceil(
+        visibleBy - context.run.comparisonStart,
+      );
+    }
     // The ready Entry lands before the slower revision and delta work.
     await traceRunStep("entry.ready", stops, () =>
       postReadyEntry(

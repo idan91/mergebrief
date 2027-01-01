@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_HUGE_SPAN_RATIO,
   exceedsCallLimits,
+  readCallLimit,
+  readRatioProbe,
   isHugeSpan,
 } from "../../src/generation/huge-span";
 
@@ -70,5 +72,37 @@ describe("exceedsCallLimits", () => {
 
     expect(exceeds).toBe(true);
     expect(rendered).toBe(false);
+  });
+});
+
+describe("comparison limit diagnosis", () => {
+  it.each([
+    [64, 100, false],
+    [65, 100, true],
+    [66, 100, true],
+    [101, 100, true],
+    [20, 0, false],
+  ] as const)("checks %i of %i lines", (changed, total, expected) => {
+    expect(isHugeSpan(changed, total)).toBe(expected);
+  });
+  it("reports the first refusal without rendering oversized requests", () => {
+    const refuse = () => {
+      throw new Error("rendered too early");
+    };
+    expect(readCallLimit(makeDiff(121), refuse)).toBe("hunks");
+    expect(readCallLimit("x".repeat(MAX_INPUT_BYTES + 4), refuse)).toBe("diff");
+    expect(
+      readCallLimit(makeDiff(1), () => "x".repeat(MAX_INPUT_BYTES + 4)),
+    ).toBe("request");
+  });
+  it("counts only otherwise eligible small default skips", () => {
+    const span = makeDiff(2);
+    expect(readRatioProbe(span, 20, true, true)).toBe("input-fits");
+    expect(readRatioProbe(span, 20, true, undefined)).toBe("unknown");
+    expect(readRatioProbe(span, 20, undefined, true)).toBe("unknown");
+    expect(readRatioProbe(span, 20, false, true)).toBe("excluded");
+    expect(readRatioProbe(span, 20, true, false)).toBe("excluded");
+    expect(readRatioProbe(makeDiff(3), 20, true, true)).toBe("excluded");
+    expect(readRatioProbe(span, 21, true, true)).toBe("excluded");
   });
 });

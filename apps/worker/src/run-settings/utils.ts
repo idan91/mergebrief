@@ -43,6 +43,7 @@ import { FullRegenerations } from "types/generator-config";
 function resolveRunValues(
   generator: GeneratorConfig,
   stored: GeneratorSettings,
+  ratioReadable: boolean,
   reads: Pick<RunValues, "linkFetch" | "jiraLinkHosts" | "trackers">,
 ): RunValues {
   const values: Mutable<RunValues> = {
@@ -57,6 +58,9 @@ function resolveRunValues(
     forceMultiCall: stored.forceMultiCall ?? false,
   };
 
+  if (ratioReadable) {
+    values.defaultRatio = stored.hugeSpanRatio === undefined;
+  }
   if (stored.effort !== undefined) {
     values.effort = stored.effort;
   }
@@ -95,11 +99,16 @@ export function composeRunValues(
     return { values: block, ...unreadable };
   }
 
-  const value = resolveRunValues(block.value, stored.values, {
-    linkFetch: linkFetch.policy,
-    jiraLinkHosts: linkHosts.hosts,
-    trackers: readTrackerConfigs(trackers.entries),
-  });
+  const value = resolveRunValues(
+    block.value,
+    stored.values,
+    !stored.unreadableKeys.includes(InstanceConfigKeys.HUGE_SPAN_RATIO),
+    {
+      linkFetch: linkFetch.policy,
+      jiraLinkHosts: linkHosts.hosts,
+      trackers: readTrackerConfigs(trackers.entries),
+    },
+  );
   return { values: { ok: true, value }, ...unreadable };
 }
 
@@ -157,6 +166,9 @@ export function shapeRunSettings(
     trackers: values.trackers,
   };
 
+  if (values.defaultRatio !== undefined) {
+    settings.defaultRatio = values.defaultRatio;
+  }
   if (values.effort !== undefined) {
     settings.effort = values.effort;
   }

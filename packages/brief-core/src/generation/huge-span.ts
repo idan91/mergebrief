@@ -35,12 +35,55 @@ export function exceedsCallLimits(
   spanDiff: string,
   renderRequest: () => string,
 ): boolean {
+  return readCallLimit(spanDiff, renderRequest) !== undefined;
+}
+
+export type ComparisonLimit = "hunks" | "diff" | "request";
+
+export function readCallLimit(
+  spanDiff: string,
+  renderRequest: () => string,
+): ComparisonLimit | undefined {
   if (countHunks(spanDiff) > SINGLE_CALL_MAX_HUNKS) {
-    return true;
+    return "hunks";
   }
   if (exceedsInputLimit(spanDiff)) {
-    return true;
+    return "diff";
   }
 
-  return exceedsInputLimit(renderRequest());
+  return exceedsInputLimit(renderRequest()) ? "request" : undefined;
+}
+
+const PROBE_LINES = 20;
+const PROBE_HUNKS = 2;
+
+/** Only for a ratio refusal. Production skips before loading ticket context. */
+export function readRatioProbe(
+  diff: string,
+  lines: number,
+  defaultPolicy: boolean | undefined,
+  fitsRequest: boolean | undefined | (() => boolean | undefined),
+): "input-fits" | "excluded" | "unknown" {
+  const excluded =
+    defaultPolicy === false ||
+    fitsRequest === false ||
+    lines > PROBE_LINES ||
+    countHunks(diff) > PROBE_HUNKS ||
+    exceedsInputLimit(diff);
+  if (excluded) {
+    return "excluded";
+  }
+  if (!defaultPolicy) {
+    return "unknown";
+  }
+  try {
+    const fits =
+      typeof fitsRequest === "function" ? fitsRequest() : fitsRequest;
+    if (fits === undefined) {
+      return "unknown";
+    }
+    return fits ? "input-fits" : "excluded";
+  } catch {
+    return "unknown";
+  }
 }

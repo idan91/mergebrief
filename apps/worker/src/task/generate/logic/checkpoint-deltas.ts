@@ -3,7 +3,8 @@ import {
   categorizeDelta,
   countChangedLines,
   DeltaSkipReasons,
-  exceedsDeltaCallLimits,
+  readDeltaLimit,
+  readRatioProbe,
   isHugeSpan,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
@@ -31,6 +32,12 @@ import {
   type GenerationOrigin,
   type PrefetchedSpan,
 } from "../types";
+import {
+  checkComparison,
+  recordComparisonStop,
+  measureComparisonRequests,
+  type RecordComparison,
+} from "./comparison-measures";
 import { getGenerationOrigin } from "../utils";
 import { warnOnFailedCheck } from "./artifact-check";
 import { isOutputCut, runGenerator } from "./errors";
@@ -71,12 +78,15 @@ export async function listCheckpointBaselines(
  */
 export async function generateCheckpointDeltas(
   payload: ParsedGeneratePayload,
-  inputs: CheckpointDeltasInputs,
+  inputs: Omit<CheckpointDeltasInputs, "measure"> & {
+    measure: (baselineSha: string) => RecordComparison;
+  },
 ): Promise<number> {
   let generated = 0;
   for (const baselineSha of inputs.baselineShas) {
+    const scoped = { ...inputs, measure: inputs.measure(baselineSha) };
     // oxlint-disable-next-line no-await-in-loop -- spans run sequentially by design (one model call at a time)
-    const wroteDelta = await warmCheckpointSpan(payload, inputs, baselineSha);
+    const wroteDelta = await warmCheckpointSpan(payload, scoped, baselineSha);
     if (wroteDelta) {
       generated += 1;
     }
@@ -102,6 +112,7 @@ async function warmCheckpointSpan(
     "marksDuty" in prevSpan &&
     prevSpan.marksDuty === MarksDuties.WITHHELD;
   if (isWithheld || (await isDeltaCurrent(payload, inputs, baselineSha))) {
+    inputs.measure?.(isWithheld ? "withheld" : "reused");
     return false;
   }
 
@@ -118,6 +129,7 @@ async function warmCheckpointSpan(
   };
   const key = { pullRequestId: payload.pullRequestId, baselineSha, headSha };
   if ("unread" in span) {
+    inputs.measure?.("upstream-refusal");
     // A span GitHub will not render has no marks; the record says why.
     if (span.diffTooLarge) {
       const baseline = resolveSpanBaseline(
@@ -140,6 +152,7 @@ async function warmCheckpointSpan(
   await dropStaleMarks(inputs.store, key, span.refs);
   const wroteDelta = await writeSpanDeltaRecord(payload, inputs, spanRef, span);
   await writeCheckpointMarks(payload, inputs, spanRef, span);
+  inputs.measure?.("marks-ready");
   return wroteDelta;
 }
 
@@ -171,6 +184,7 @@ async function writeSpanDeltaRecord(
 ): Promise<boolean> {
   const { filteredDiff, isUnchanged } = fetched.span;
   if (isUnchanged) {
+    inputs.measure?.("unchanged");
     await writeDeltaUnchanged(payload, inputs, spanRef);
     return false;
   }
@@ -249,19 +263,40 @@ async function writeSpanDelta(
   refs: SpanBaseRefs,
 ): Promise<boolean> {
   const { SPAN_TOO_LARGE, OUTPUT_CUT } = DeltaSkipReasons;
+  const changed = countChangedLines(spanInput.incrementalDiff);
   const ratioHuge = isHugeSpan(
-    countChangedLines(spanInput.incrementalDiff),
+    changed,
     inputs.wholePrChangedLines,
     inputs.hugeSpanRatio,
   );
   if (ratioHuge) {
+    inputs.measure?.(
+      "ratio",
+      readRatioProbe(
+        spanInput.incrementalDiff,
+        changed,
+        inputs.defaultRatio,
+        () => {
+          const cached = inputs.loadContext.peek?.();
+          if (!cached) {
+            return undefined;
+          }
+          const { links, primaryTicket } = cached;
+          return (
+            readDeltaLimit({ ...spanInput, links, primaryTicket }) === undefined
+          );
+        },
+      ),
+    );
     await writeDeltaSkip(payload, inputs, spanInput, SPAN_TOO_LARGE);
     return false;
   }
 
   const { links, primaryTicket } = await inputs.loadContext();
   const promptInput: DeltaInput = { ...spanInput, links, primaryTicket };
-  if (exceedsDeltaCallLimits(promptInput)) {
+  const limit = readDeltaLimit(promptInput);
+  if (limit) {
+    inputs.measure?.(limit);
     await writeDeltaSkip(payload, inputs, spanInput, SPAN_TOO_LARGE);
     return false;
   }
@@ -282,17 +317,30 @@ async function writeSpanDelta(
   );
   const deltaInput: DeltaInput = { ...promptInput, lockfileSummaries };
 
-  await inputs.watch.assertCurrent();
-  await inputs.chargeSpend();
-  const delta = await runDeltaCall(deltaInput, inputs);
-  if (delta === undefined) {
-    await writeDeltaSkip(payload, inputs, spanInput, OUTPUT_CUT);
-    return false;
-  }
+  await checkComparison(inputs, () => inputs.watch.assertCurrent());
+  await checkComparison(inputs, () => inputs.chargeSpend());
+  inputs.measure?.("dispatch");
+  try {
+    const delta = await runDeltaCall(deltaInput, inputs);
+    if (delta === undefined) {
+      await writeDeltaSkip(payload, inputs, spanInput, OUTPUT_CUT);
+      inputs.measure?.("output-cut");
+      return false;
+    }
 
-  const origin = getGenerationOrigin(delta.generation);
-  await writeDeltaRecord(payload, inputs, delta, origin);
-  return true;
+    const origin = getGenerationOrigin(delta.generation);
+    await writeDeltaRecord(payload, inputs, delta, origin);
+    inputs.measure?.("written");
+    return true;
+  } catch (error) {
+    const stopped = inputs.stops.some((signal) => signal?.aborted);
+    if (stopped) {
+      recordComparisonStop(inputs, error);
+    } else {
+      inputs.measure?.("failed");
+    }
+    throw error;
+  }
 }
 
 /** The generated Delta Brief, or undefined when its output hit the cap. */
@@ -306,7 +354,7 @@ async function runDeltaCall(
       () =>
         categorizeDelta(
           deltaInput,
-          generator,
+          measureComparisonRequests(generator, inputs.measure),
           (message) => log.info(message),
           effort,
         ),

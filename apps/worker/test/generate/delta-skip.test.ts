@@ -6,6 +6,7 @@ import {
   createTenantRepository,
   type PullRequestRow,
 } from "persistence";
+import { createBriefExplainer } from "../../src/task/explanation-automatic";
 import { GenerationStatuses } from "types/generations";
 import {
   GeneratorError,
@@ -20,6 +21,8 @@ import {
   BASE,
   captureLogger,
   ctx,
+  FIRST_ATTEMPT,
+  openPerTestHarness,
   harness,
   HEAD_1,
   HEAD_2,
@@ -31,6 +34,7 @@ import {
   makeTask,
   PR_REF,
   setUpHarness,
+  stubAdapter,
   stubGenerator,
   trigger,
   type StubGenerator,
@@ -119,13 +123,43 @@ function stubCutDeltaGenerator(generator: StubGenerator): Generator {
 }
 
 describe("generate task, a checkpoint span too large for its delta", () => {
+  it("ties each provider send to its comparison", async () => {
+    const github = makeGitHub(HEAD_1);
+    const { logger, readLines } = captureLogger();
+    const task = makeTask({
+      generator: stubAdapter(stubGenerator()),
+      github,
+      log: logger,
+    });
+    const second = await pushPastCheckpoint(task, github, SMALL_SPAN_DIFF);
+    await task(second.payload);
+
+    const sends = readLines().filter(
+      (line) => line["stage"] === "provider-send",
+    );
+    expect(sends.map((line) => line["kind"])).toEqual(["narrative", "delta"]);
+    expect(sends[0]?.["spanId"]).toEqual(expect.any(String));
+    expect(sends[1]?.["spanId"]).toBe(sends[0]?.["spanId"]);
+  });
+
   it("writes the skip record at the huge-span ratio, marks kept", async () => {
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_1);
-    const task = makeTask({ generator, github });
+    const { logger, readLines } = captureLogger();
+    const task = makeTask({ generator, github, log: logger });
     const second = await pushPastCheckpoint(task, github, RATIO_HUGE_DIFF);
 
     await task(second.payload);
+    const refusals = readLines().filter((line) => line["stage"] === "ratio");
+    expect(refusals.map((line) => line["probe"])).toEqual([
+      "input-fits",
+      "input-fits",
+    ]);
+    expect(refusals[0]).toMatchObject({
+      invocationId: expect.any(String),
+      generatorInvocations: expect.any(Number),
+    });
+    expect(refusals[1]?.["invocationId"]).toBe(refusals[0]?.["invocationId"]);
 
     const row = await readDeltaRow(second.pr);
     expect(JSON.parse(row?.body ?? "{}")).toMatchObject({
@@ -203,6 +237,62 @@ describe("generate task, a checkpoint span too large for its delta", () => {
       skipped: "output-cut",
     });
     expect(countDeltaCalls(generator)).toBe(1);
+  });
+
+  it("closes a failed Delta write and separates the stored retry", async () => {
+    await openPerTestHarness();
+    const github = makeGitHub(HEAD_1);
+    const { logger, readLines } = captureLogger();
+    const explainer = createBriefExplainer({
+      handle: harness.handle,
+      route: { providers: [] },
+      openReader: async () => {
+        throw new Error("unavailable");
+      },
+      consume: async () => {
+        throw new Error("unexpected attempt");
+      },
+    });
+    const task = makeTask({
+      github,
+      log: logger,
+      explainer: { ...explainer, isOwed: async () => true },
+    });
+    const second = await pushPastCheckpoint(task, github, SMALL_SPAN_DIFF);
+    await harness.raw(`create function refuse_delta() returns trigger language plpgsql as
+      $$ begin raise exception 'delta write refused'; end $$`);
+    await harness.raw(`create trigger refuse_delta before insert on delta
+      for each row execute function refuse_delta()`);
+    await expect(task(second.payload, { job: FIRST_ATTEMPT })).rejects.toThrow(
+      'insert into "delta"',
+    );
+    await harness.raw("drop trigger refuse_delta on delta");
+    await harness.raw("drop function refuse_delta()");
+    await task(second.payload);
+    const events = readLines().filter(
+      (line) => line["evt"] === "comparison.stage" && line["kind"] === "delta",
+    );
+    expect(events.map((line) => line["stage"])).toEqual([
+      "dispatch",
+      "failed",
+      "dispatch",
+      "written",
+      "marks-ready",
+    ]);
+    expect(events[0]).toMatchObject({
+      visibleByMs: expect.any(Number),
+      automatic: "failed",
+    });
+    expect(events[2]).not.toHaveProperty("visibleByMs");
+    const spans = events.map((line) => line["spanId"]);
+    expect(spans[0]).toEqual(expect.any(String));
+    expect(new Set(spans).size).toBe(1);
+    const ids = events.map((line) => line["invocationId"]);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).toEqual(expect.any(String));
+    expect(ids[2]).not.toBe(ids[0]);
+    expect(ids[2]).toBe(ids[3]);
   });
 
   it("logs a cut delta call as skipped, not failed", async () => {

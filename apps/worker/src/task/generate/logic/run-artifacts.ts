@@ -1,3 +1,7 @@
+import {
+  createComparisonMeasures,
+  type RecordComparison,
+} from "./comparison-measures";
 import type { Generator } from "generators";
 import {
   AuditActorTypes,
@@ -186,7 +190,12 @@ export async function writeFollowOnArtifacts(
     payload,
     context.prevBrief?.headSha,
   );
-  const spend = { generator, chargeSpend };
+  const measures = createComparisonMeasures(
+    context,
+    brief.briefRef,
+    checkpointShas.length,
+  );
+  const spend = { generator, chargeSpend, measure: measures.narrative };
   const prevSpan = await traceRunStep(
     "generation.revision",
     listRunStops(context),
@@ -197,6 +206,8 @@ export async function writeFollowOnArtifacts(
     listRunStops(context),
     async (span) => {
       const written = await generateCheckpointDeltas(payload, {
+        measure: measures.delta,
+        defaultRatio: settings.defaultRatio,
         hugeSpanRatio: settings.hugeSpanRatio,
         store: context.store,
         baselineShas: checkpointShas,
@@ -276,7 +287,9 @@ async function writeRevisionSpan(
   context: RunContext,
   inputs: RunInputs,
   brief: ProducedBrief,
-  spend: Pick<RevisionArtifactInputs, "generator" | "chargeSpend">,
+  spend: Pick<RevisionArtifactInputs, "generator" | "chargeSpend"> & {
+    measure: RecordComparison;
+  },
   checkpointShas: readonly string[],
 ): Promise<PrefetchedSpan | undefined> {
   const { payload, prevBrief, log } = context;
@@ -288,6 +301,7 @@ async function writeRevisionSpan(
 
   const baselineSha = prevBrief.headSha;
   if (!spanRead.ok) {
+    spend.measure("upstream-refusal");
     const diffTooLarge = spanRead.error.kind === PrSpanFailureKinds.TOO_LARGE;
     if (diffTooLarge) {
       await writeRefusedSpanSkip(context, prevBrief, brief);
@@ -300,6 +314,8 @@ async function writeRevisionSpan(
   const span = spanRead.value;
   const refs = readSpanBaseRefs(prevBrief, context.prInfo.baseSha);
   const marksDuty = await writeRevisionArtifacts(payload, {
+    measure: spend.measure,
+    defaultRatio: settings.defaultRatio,
     revisionNarrative: settings.revisionNarrative,
     hugeSpanRatio: settings.hugeSpanRatio,
     store: context.store,

@@ -42,6 +42,7 @@ export interface BriefExplainer {
     brief: StoredBriefTarget,
     log: Logger,
     limit: BriefExplanationLimit,
+    observe?: (status: "reused" | "joined" | "refused" | "failed") => void,
   ): Promise<void>;
   /** Leaves the explanation to a job of its own, behind every waiting Brief. */
   queue(brief: StoredBriefTarget, log: Logger): Promise<void>;
