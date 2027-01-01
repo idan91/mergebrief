@@ -274,10 +274,12 @@ export function Sidebar({
     if (pending || !takeRevisionRefocus()) {
       return;
     }
-    const currentRow = expanded ? currentRevisionRef.current : null;
-    const target = currentRow ?? triggerRef.current;
+    const currentRow = currentRevisionRef.current;
+    const rowTakesFocus =
+      currentRow !== null && currentRow.closest("[inert]") === null;
+    const target = rowTakesFocus ? currentRow : triggerRef.current;
     target?.focus();
-  }, [expanded, pending, takeRevisionRefocus, triggerRef]);
+  }, [pending, takeRevisionRefocus, triggerRef]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !expanded) {
