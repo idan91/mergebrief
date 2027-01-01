@@ -14,7 +14,6 @@ export interface SearchListProps<Row> {
   label: string;
   /** The rows are on their way, or answer text the reader has typed past. */
   busy: boolean;
-  /** The mounted rows. */
   entries: readonly SearchWindowEntry<Row>[];
   /** The height of every row, mounted or not. */
   totalSize: number;

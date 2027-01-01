@@ -78,11 +78,8 @@ export interface MarkdownTextareaFacadeArgs {
    * meaningless off a diff anchor.
    */
   suggestionSeed?: string | undefined;
-  /** The page live region an upload's failure reports to. */
   announce?: ((message: string) => void) | undefined;
-  /** The live region without its toast, for the in-flight start. */
   announceQuietly?: ((message: string) => void) | undefined;
-  /** The consumer's inline surface for a failed upload. */
   onAttachError?: ((copy: string) => void) | undefined;
 }
 
@@ -109,10 +106,6 @@ function readCommonPrefixLength(left: string, right: string): number {
   return index;
 }
 
-/**
- * Facade hook holding the markdown-editing logic (selection maths, toolbar
- * actions, keyboard shortcuts) so MarkdownTextarea stays a thin view.
- */
 export function useMarkdownTextareaFacade({
   value,
   onChange,

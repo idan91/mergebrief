@@ -23,8 +23,6 @@
     line-height: var(--line-height-compact);
   }
 
-  // One line a state: the state's name, then what it does, in the ink the
-  // bindings' own descriptions take.
   .states {
     display: grid;
     grid-template-columns: max-content 1fr;

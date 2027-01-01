@@ -7,7 +7,6 @@ import { SearchStatuses, type SearchStatus as Status } from "../types";
 import { SearchLoadingRows } from "./LoadingRows";
 import styles from "./Status.module.scss";
 
-/** How many rows wait for the next page. */
 const NEXT_PAGE_LOADING_ROWS = 1;
 
 export interface SearchStatusProps {
@@ -19,11 +18,6 @@ export interface SearchStatusProps {
   onRetry: () => void;
 }
 
-/**
- * What follows the list's rows: the rows a page is loading into, a failure
- * with the way to ask again, or the line that says nothing matches. Nothing
- * once every row is loaded.
- */
 export function SearchStatus({
   status,
   message,

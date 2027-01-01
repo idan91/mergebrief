@@ -9,7 +9,6 @@ export interface DropdownSearchPresence {
   readonly setPresent: (present: boolean) => void;
 }
 
-/** What the rows and the panel read from a Dropdown root. */
 export interface DropdownContextValue {
   readonly selection: DropdownSelection | undefined;
   readonly activeIndex: number | null;

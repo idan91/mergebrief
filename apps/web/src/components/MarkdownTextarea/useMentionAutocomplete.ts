@@ -29,9 +29,7 @@ export interface MentionAutocomplete {
   activeOptionId: string | undefined;
   /** The open list is waiting on the caller's answer. */
   searching: boolean;
-  /** Report the caret position (from change/select events). */
   onCaretMove: (caret: number) => void;
-  /** Close the popup when the textarea loses focus. */
   onBlur: () => void;
   /**
    * Popup keyboard handling; returns true when the event was consumed;
@@ -136,7 +134,6 @@ export function useMentionAutocomplete({
   const open =
     mention !== null && hasContent && !blurred && dismissedAt !== mention.start;
 
-  // Highlight resets when the query narrows the list under it.
   const [highlightedQuery, setHighlightedQuery] = useState(query);
   if (highlightedQuery !== query) {
     setHighlightedQuery(query);

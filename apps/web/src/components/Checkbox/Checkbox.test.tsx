@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// These cases pin the parts a hand-rolled div would lose: the box is drawn,
-// but the control underneath is still a real `<input type="checkbox">`.
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
   createRef,

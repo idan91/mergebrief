@@ -118,7 +118,6 @@ export function findOpenOptionIndex<Row>(
   return chosen === -1 ? findEdgeOptionIndex(rows, 1) : chosen;
 }
 
-/** How many of the rows are options. */
 export function countOptionRows<Row>(
   rows: readonly SearchListRow<Row>[],
 ): number {
@@ -161,7 +160,6 @@ export function splitIntoGroupRuns<Row>(
   return runs;
 }
 
-/** Where the list stands, from what the pages hold and whether the last read failed. */
 export function resolveSearchStatus(
   progress: SearchProgress,
   failed: boolean,

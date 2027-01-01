@@ -57,7 +57,6 @@ describe("SegmentedControl", () => {
   });
 
   it("refuses an unavailable option and leaves the selection alone", () => {
-    // The guard is the ONLY thing stopping selection now.
     const { onChange } = renderControl([
       OPTIONS[0]!,
       {

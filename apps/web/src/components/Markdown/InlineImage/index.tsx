@@ -16,15 +16,6 @@ import { readInlinePreviewSource, readLightboxMediaKey } from "./utils";
 
 export type InlineImageProps = ComponentProps<"img"> & ExtraProps;
 
-/**
- * The renderer's img, keeping every attribute sanitize allowed: loaded
- * lazily, by its preview where the proxy makes one, and swapped for a failed
- * row once the browser reports it cannot load. The failure is tagged with its source, so new content at the same
- * place starts as an image again. An image on an outside host is never
- * loaded: the same row names its host and links it. Inside the description,
- * an image the strip holds opens the lightbox at its place, unless the
- * author linked it.
- */
 export function InlineImage({
   node,
   src,

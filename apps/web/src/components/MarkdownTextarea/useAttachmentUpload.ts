@@ -331,7 +331,6 @@ export function useAttachmentUpload({
     recordOrphanSettle(placeholder, replacement);
   };
 
-  /** The files the route would accept; the rest fail here with their copy. */
   const admit = (files: Iterable<File>): File[] => {
     const admitted: File[] = [];
     for (const file of files) {

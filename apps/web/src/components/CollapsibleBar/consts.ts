@@ -1,4 +1,3 @@
-/** The attribute a bar carries while its panel is open; layout code watches it change. */
 export const OPEN_BAR_ATTRIBUTE = "data-bar-open";
 
 /**

@@ -9,7 +9,6 @@ export interface ModalFooterProps {
   children: ReactNode;
 }
 
-/** A dialog's one footer: any reason, directly above the action row. */
 export function ModalFooter({ reason, children }: ModalFooterProps) {
   return (
     <div className={styles["footer"]}>

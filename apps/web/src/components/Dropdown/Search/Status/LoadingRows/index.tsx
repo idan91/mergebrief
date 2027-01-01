@@ -3,7 +3,6 @@ import { LOADING_BAR_WIDTHS } from "../../consts";
 import styles from "./LoadingRows.module.scss";
 
 export interface SearchLoadingRowsProps {
-  /** How many rows are on their way. */
   count: number;
   /** What a screen reader hears while they wait. */
   label: string;

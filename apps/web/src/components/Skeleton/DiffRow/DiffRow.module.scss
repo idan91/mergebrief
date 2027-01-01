@@ -8,7 +8,6 @@
 $cell-pad: functions.to-rem(14px);
 $split-number: functions.to-rem(42px);
 
-// The unified row: both line numbers, then the code. A phone draws one number.
 @mixin unified-columns {
   grid-template-columns:
     var(--skeleton-number-width) var(--skeleton-number-width)
@@ -184,7 +183,6 @@ $split-number: functions.to-rem(42px);
       background: var(--skeleton-number-ink);
       content: "";
 
-      // Forced colours drop a fill drawn by background alone.
       @include mixins.forced-fill(GrayText);
     }
 

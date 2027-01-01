@@ -6,7 +6,6 @@ export interface DiagramFailedProps {
   code: string;
 }
 
-/** A fence Mermaid could not draw: the code block under a one-line note. */
 export function DiagramFailed({ code }: DiagramFailedProps) {
   const { t } = useTranslation();
   return (

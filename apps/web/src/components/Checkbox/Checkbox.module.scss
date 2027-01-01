@@ -68,8 +68,6 @@
     pointer-events: none;
   }
 
-  /* The app's own control grammar (1px line, surface fill), not the
-     platform's rounded blue tile. */
   .box {
     position: relative;
     flex-shrink: 0;
@@ -105,8 +103,6 @@
       transform var(--motion-fast);
   }
 
-  /* Checked uses the same vocabulary the filter chips use for pressed:
-     accent line, raised ground, accent mark. */
   .input:checked + .box {
     border-color: var(--color-accent);
     background: var(--color-surface-3);
@@ -117,8 +113,6 @@
     transform: translate(-50%, calc(-50% - 1.75px)) rotate(45deg) scale(1);
   }
 
-  /* The ring paints on the SIBLING the eye tracks, since the input itself is
-     a 1px sliver (the mixin exists for exactly this case). */
   .input:focus-visible + .box {
     @include mixins.focus-ring;
   }

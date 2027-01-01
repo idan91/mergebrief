@@ -11,7 +11,6 @@ export const uploadAttachmentResponseSchema = z
   UploadAttachmentResponse
 >;
 
-/** The upload receipt; any other body is refused. */
 export function parseUploadAttachmentResponse(
   body: unknown,
 ): Result<UploadAttachmentResponse, string> {

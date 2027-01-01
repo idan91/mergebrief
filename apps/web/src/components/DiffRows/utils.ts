@@ -75,7 +75,6 @@ export function getTokensMark(
   return isOnTheWay ? status : undefined;
 }
 
-/** The view a switch leads to from `view`. */
 export function flipDiffView(view: DiffView): DiffView {
   return view === DiffViews.SPLIT ? DiffViews.UNIFIED : DiffViews.SPLIT;
 }
@@ -91,7 +90,6 @@ export function readCellLine(cell: Element): LineOnSide | undefined {
   return undefined;
 }
 
-/** The number cell showing a line on a side. */
 export function buildLineCellSelector(side: DiffSide, line: number): string {
   return `td[${LINE_ATTRIBUTES[side]}="${String(line)}"]`;
 }

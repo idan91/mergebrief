@@ -145,7 +145,6 @@ export function continueListOnEnter(
     return null;
   }
   if (item.content === "") {
-    // Empty item: terminate the list, the marker line becomes empty.
     return {
       text: `${text.slice(0, lineStart)}${text.slice(selectionStart)}`,
       selectionStart: lineStart,
@@ -291,7 +290,6 @@ export function activeMentionQuery(
   caret: number,
 ): MentionQuery | null {
   const before = text.slice(0, caret);
-  // An odd number of fence delimiters before the caret = inside a fence.
   const fences = before.match(/^(?:```|~~~)/gm);
   if (fences !== null && fences.length % 2 === 1) {
     return null;
@@ -400,7 +398,6 @@ export function buildUploadPlaceholder(fileName: string): string {
 
 const UPLOAD_PLACEHOLDER_PATTERN = /!\[Uploading [^\]]*…\]\(\)/;
 
-/** True while the text still holds an upload's placeholder line. */
 export function hasUploadPlaceholder(text: string): boolean {
   return UPLOAD_PLACEHOLDER_PATTERN.test(text);
 }
@@ -410,7 +407,6 @@ const UPLOAD_PLACEHOLDERS_PATTERN = new RegExp(
   "g",
 );
 
-/** Every upload placeholder the text holds, in order. */
 export function findUploadPlaceholders(text: string): string[] {
   return text.match(UPLOAD_PLACEHOLDERS_PATTERN) ?? [];
 }
@@ -489,7 +485,6 @@ export function parseRetryAfterSeconds(
   return { ok: true, value: seconds };
 }
 
-/** The markdown that shows an attached image. */
 export function buildImageMarkdown(url: string): string {
   return `![Image](${url})`;
 }

@@ -42,10 +42,6 @@ export interface KbdGroupProps {
   children: ReactNode;
 }
 
-/**
- * @description Lays chord members out as separate caps with a plus between
- * them, matching how a physical shortcut is written.
- */
 export function KbdGroup({ children }: KbdGroupProps) {
   const caps = Children.toArray(children);
 

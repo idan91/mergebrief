@@ -17,7 +17,6 @@ export interface DiffViewSwitchProps {
   disabled?: boolean;
 }
 
-/** The one control that switches a diff between its split and unified views. */
 export function DiffViewSwitch({
   target,
   onToggle,

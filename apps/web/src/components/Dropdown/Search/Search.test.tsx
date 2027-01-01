@@ -78,7 +78,6 @@ function cutPage(
   return { rows: matches.slice(start, end), nextCursor };
 }
 
-/** A source that answers every request at once from `fruits`. */
 function stubSource(fruits: readonly Fruit[]) {
   return vi.fn<FetchFruitPage>(async (request) => cutPage(fruits, request));
 }
@@ -249,7 +248,6 @@ async function settleListAt(offset: number): Promise<void> {
   });
 }
 
-/** The reader wheels the list to `offset`. */
 async function scrollList(offset: number): Promise<void> {
   const viewport = screen.getByRole("listbox").parentElement;
   await act(async () => {
