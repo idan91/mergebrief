@@ -60,6 +60,7 @@ export function CopyButton({
       aria-label={label}
       autoWidth={content !== undefined}
       callout="top"
+      calloutNamesOutcome
       className={`${styles["copyButton"]}${className ? ` ${className}` : ""}`}
       data-state={state}
       label={calloutLabel}
