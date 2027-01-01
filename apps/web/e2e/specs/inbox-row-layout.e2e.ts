@@ -174,7 +174,11 @@ test.describe("touch", () => {
     await gotoInbox(page);
     const row = page.getByTestId("inbox-row").first();
     const checkbox = row.getByRole("checkbox");
-    const tick = await readBox(row.locator("label").filter({ has: checkbox }));
+    const label = row
+      .locator("label")
+      .filter({ has: page.getByRole("checkbox") });
+    await label.scrollIntoViewIfNeeded();
+    const tick = await readBox(label);
     const edge = tick.x + tick.width / 2 + TICK_REACH_PX;
     const middle = getMiddle(tick);
     const tip = page.getByRole("tooltip");
