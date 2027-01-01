@@ -192,7 +192,9 @@ async function recover(
   const { reviewId, claim } = opened;
   if (row.status === ReviewAttemptStatuses.CONFIRMED) {
     await recordSuccess(log, request, claim, { reviewId });
-    return shapeRecovered(reviewId, row.draftIds.length, opened.comments);
+    return row.finishedOnGitHub
+      ? shapeFinishedOnGitHub(reviewId, opened.comments)
+      : shapeRecovered(reviewId, row.draftIds.length, opened.comments);
   }
 
   const settled = await settleDelivery(access, request, opened);
@@ -205,9 +207,17 @@ async function recover(
   if (!finishedOnGitHub || !posted) {
     return shapeRecovered(reviewId, row.draftIds.length, opened.comments);
   }
+  return shapeFinishedOnGitHub(reviewId, posted);
+}
+
+/** It holds the comments found there and nothing folded: the body sent here never landed. */
+function shapeFinishedOnGitHub(
+  reviewId: bigint,
+  posted: readonly unknown[],
+): SubmitReviewResult {
   const commentsTotal = posted.length;
   const value = { reviewId, commentsTotal, commentsFolded: 0 };
-  return { ok: true, value: { ...value, finishedOnGitHub } };
+  return { ok: true, value: { ...value, finishedOnGitHub: true } };
 }
 
 function shapeRecovered(

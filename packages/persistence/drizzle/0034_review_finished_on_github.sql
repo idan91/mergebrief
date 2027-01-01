@@ -1,0 +1,1 @@
+ALTER TABLE "review_attempt" ADD COLUMN "finished_on_github" boolean DEFAULT false NOT NULL;
