@@ -46,4 +46,8 @@
       transition-duration: var(--motion-base);
     }
   }
+
+  .line[data-empty] {
+    position: absolute;
+  }
 }

@@ -14,3 +14,9 @@ export interface ToastAction {
   /** Spoken with the message, for a reader who cannot see where the action sits. */
   hint?: string;
 }
+
+/** What a result line paints: its words and, with an action, that action's label. */
+export interface ToastLine {
+  readonly message: string;
+  readonly actionLabel: string | undefined;
+}

@@ -7,12 +7,29 @@ import {
   renderHook,
   screen,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
+
+import { stubExitTransition } from "@web/test/transitions";
 
 import { TOAST_ACTION_VISIBLE_MS, TOAST_VISIBLE_MS } from "./consts";
 import { Toast, type ToastProps } from "./index";
 import { ToastHoldSources } from "./types";
 import { useToast, type ToastState } from "./useToast";
+
+const EXIT_MS = 120;
+
+function readLiveLine(): string | null {
+  const [line] = screen.getAllByRole("status");
+  return line?.textContent ?? null;
+}
 
 function settleAnnouncement() {
   act(() => {
@@ -63,6 +80,54 @@ describe("Toast", () => {
     render(<Toast action={{ label: "Undo", run: vi.fn() }} message="" />);
 
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("paints the last line through its exit, the live region already empty", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="hidden"]');
+    onTestFinished(() => exitStyle.remove());
+    const undo = { label: "Undo", run: vi.fn() };
+    const { rerender } = render(<Toast action={undo} message="Archived" />);
+
+    rerender(<Toast message="" />);
+
+    expect(readLiveLine()).toBe("");
+    const heldLine = screen.getByTestId("toast-held-line");
+    expect(heldLine.textContent).toBe("Archived");
+    expect(heldLine.getAttribute("aria-hidden")).toBe("true");
+    const heldAction = screen.getByText("Undo");
+    expect(heldAction.closest("[aria-hidden='true']")).not.toBeNull();
+    expect(heldAction.closest("button")?.tabIndex).toBe(-1);
+
+    act(() => {
+      vi.advanceTimersByTime(EXIT_MS);
+    });
+    expect(screen.queryByTestId("toast-held-line")).toBeNull();
+    expect(screen.queryByText("Undo")).toBeNull();
+  });
+
+  it("paints the last line through the frame the region blanks for the next", () => {
+    const { rerender } = render(<Toast message="Archived" shown />);
+
+    rerender(<Toast message="" shown />);
+    expect(readLiveLine()).toBe("");
+    expect(screen.getByTestId("toast-held-line").textContent).toBe("Archived");
+
+    rerender(<Toast message="Restored" shown />);
+    expect(readLiveLine()).toBe("Restored");
+    expect(screen.queryByTestId("toast-held-line")).toBeNull();
+  });
+
+  it("holds nothing over from a line whose exit has played", () => {
+    const { rerender } = render(<Toast message="Archived" shown />);
+
+    rerender(<Toast message="" shown={false} />);
+    rerender(<Toast message="" shown />);
+
+    expect(screen.queryByTestId("toast-held-line")).toBeNull();
   });
 
   it("names pointer and focus apart when they hold the line", () => {
