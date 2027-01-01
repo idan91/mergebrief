@@ -1,7 +1,7 @@
 // The built bundle over a real pipe: the flush before exit lives in bin.ts,
 // which runCli-level tests never reach.
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,6 +87,35 @@ async function startStubServer(): Promise<string> {
   return `http://127.0.0.1:${address.port}`;
 }
 
+/** `auth login` with the token on stdin; the server is down, so the login only saves the profile. */
+async function loginWithConfigHome({
+  home,
+  cwd,
+  configHome: xdgConfigHome,
+}: {
+  readonly home: string;
+  readonly cwd: string;
+  readonly configHome: string;
+}): Promise<number | null> {
+  const child = spawn(
+    process.execPath,
+    [bundlePath, "auth", "login", "--base-url", "http://127.0.0.1:1"],
+    {
+      cwd,
+      env: {
+        PATH: process.env["PATH"],
+        HOME: home,
+        XDG_CONFIG_HOME: xdgConfigHome,
+        XDG_CACHE_HOME: cacheHome,
+        MERGEBRIEF_NO_VERSION_WARNING: "1",
+      },
+      stdio: ["pipe", "ignore", "ignore"],
+    },
+  );
+  child.stdin.end("mergebrief_bin\n");
+  return new Promise((resolve) => child.on("close", resolve));
+}
+
 /** Spawn the bundle with every stream piped; `closeAfterFirstChunk` hangs up like `| head`. */
 function runBin(closeAfterFirstChunk = false): Promise<BinRun> {
   const child = spawn(
@@ -141,6 +170,31 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
+});
+
+describe("where the built CLI keeps its files", () => {
+  it.each([
+    ["empty", ""],
+    ["relative", "config"],
+  ])(
+    "writes the token under the home folder when XDG_CONFIG_HOME is %s",
+    async (_case, value) => {
+      const home = mkdtempSync(`${SCRATCH_PREFIX}home-`);
+      const cwd = mkdtempSync(`${SCRATCH_PREFIX}clone-`);
+
+      const code = await loginWithConfigHome({
+        home,
+        cwd,
+        configHome: value,
+      });
+
+      expect(code).toBe(ExitCodes.OK);
+      expect(
+        existsSync(join(home, ".config", "mergebrief", "config.json")),
+      ).toBe(true);
+      expect(readdirSync(cwd)).toEqual([]);
+    },
+  );
 });
 
 describe("the built CLI writing into a pipe", () => {
