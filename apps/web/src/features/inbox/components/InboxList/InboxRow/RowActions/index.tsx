@@ -48,15 +48,10 @@ export interface RowActionsProps {
  * Open on GitHub when the repository is known, and a menu with Copy link,
  * Open on GitHub, Archive (Unarchive in the archived view), Delete where the
  * viewer may, and the attachment-branch purge on an admin's installation row.
- * Generate brief leads the
- * menu on a held head the viewer may push to; Regenerate leads it when
- * GitHub has commits the brief lacks, unless a repeat paste fails.
- * While the archive write is out, and after it until the list drops a row it
- * moved, `data-leaving` says so for the row to show, and the menu's button
- * shows the loader in place of its dots. A write that left the row in place
- * ends both when it answers; Archive stays held until the list is read again.
- * The words for it describe the menu's button, where focus is once the menu
- * has closed.
+ * Generate brief leads the menu on a held head the viewer may push to;
+ * Regenerate leads it when GitHub has commits the brief lacks, unless a
+ * repeat paste fails. `data-leaving` and the loader in the menu's button show
+ * a row on its way out, in words that describe that button.
  */
 export function RowActions({
   item,
