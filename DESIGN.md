@@ -39,7 +39,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | Decorative   | `--color-decorative`   | Separators only. Never text.                                                    |
 | Line         | `--color-line`         | Dividers and default borders.                                                   |
 | Line Strong  | `--color-line-strong`  | The borders of buttons, filters and menus.                             |
-| Control Edge | `--color-control-edge` | A form control's edge at rest: text fields, selects, checkboxes, the URL box.   |
+| Control Edge | `--color-control-edge` | A control drawn by its edge or as a bare bar, at rest: text fields, selects, checkboxes, the URL box, a sidebar group line and a chunk strip mark. It holds 3:1 against every surface. |
 
 ### Accent and brand
 
