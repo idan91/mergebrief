@@ -28,6 +28,7 @@ const TOKENS_STYLESHEET = fileURLToPath(
 const PHONE_MEDIA = `(width < ${String(SMALL_MOBILE_BREAKPOINT_PX)}px)`;
 const NARROW_PHONE_WIDTHS_PX = [320, 360, 390] as const;
 const ROOT_FONT_PX = 16;
+const INLINE_SIDES = 2;
 const LENGTH = /^([\d.]+)(px|rem)$/;
 const TOKEN_REFERENCE = /^var\((--[\w-]+)\)$/;
 const TRACK_GAP = /\s+(?![^(]*\))/;
@@ -269,7 +270,8 @@ describe("InboxRow on a phone", () => {
       const [, columnGap] = (row.get("gap") ?? "").split(" ");
       const floor = FLOORED_TRACK.exec(metaTrack ?? "")?.[1];
       const gaps = (tracks.length - 1) * readPixels(columnGap, tokens);
-      const padding = 2 * readPixels(row.get("padding-inline"), tokens);
+      const padding =
+        INLINE_SIDES * readPixels(row.get("padding-inline"), tokens);
       const held =
         readPixels(leadTrack, tokens) +
         readPixels(markTrack, tokens) +
