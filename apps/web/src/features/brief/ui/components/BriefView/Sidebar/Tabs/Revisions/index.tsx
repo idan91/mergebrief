@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { Ref } from "react";
+import type { MouseEvent, Ref } from "react";
 
 import { formatDate, renderedLocale } from "@web/i18n/locale";
 import type {
@@ -28,10 +28,11 @@ export function Revisions({
   const { i18n, t } = useTranslation();
   const locale = renderedLocale(i18n.resolvedLanguage);
 
-  const activate = (row: RevisionRow, byKeyboard: boolean) => {
+  const activate = (row: RevisionRow, event: MouseEvent<HTMLButtonElement>) => {
     if (!row.current) {
       plan.selectRevision(row.key);
     }
+    const byKeyboard = event.detail === 0;
     afterActivate(byKeyboard);
   };
 
@@ -53,7 +54,7 @@ export function Revisions({
                 data-current={row.current ? "" : undefined}
                 ref={rowRef}
                 type="button"
-                onClick={(event) => activate(row, event.detail === 0)}
+                onClick={(event) => activate(row, event)}
               >
                 <span aria-hidden="true" className={styles["node"]} />
                 <span className={styles["name"]}>
