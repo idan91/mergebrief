@@ -397,6 +397,16 @@ describe("CommentComposer while the save is in flight", () => {
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 
+  it("stays open when Escape cancels a composition", () => {
+    const cancel = vi.fn();
+    render(<ComposerHarness cancel={cancel} />);
+    fireEvent.keyDown(screen.getByLabelText("Comment"), {
+      key: "Escape",
+      isComposing: true,
+    });
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
   it("ignores Escape while saving", () => {
     const cancel = vi.fn();
     render(<ComposerHarness cancel={cancel} saving />);
