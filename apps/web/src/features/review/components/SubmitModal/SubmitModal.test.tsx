@@ -757,7 +757,7 @@ describe("SubmitModal views", () => {
   it("the override reason wins over the live rule and describes the button", () => {
     const { submit } = renderModal({
       blockedReasonOverride: "Historical revision — read-only.",
-      blockedReasonWith: () => undefined,
+      blockedReasonWith: () => "Add a comment first.",
     });
     const button = submitButton();
     expect(button.getAttribute("aria-disabled")).toBe("true");
@@ -765,6 +765,7 @@ describe("SubmitModal views", () => {
       "submit-modal-blocked",
     );
     expect(screen.getByText(/historical revision — read-only/i)).toBeTruthy();
+    expect(screen.queryByText("Add a comment first.")).toBeNull();
     fireEvent.click(button);
     expect(submit).not.toHaveBeenCalled();
   });

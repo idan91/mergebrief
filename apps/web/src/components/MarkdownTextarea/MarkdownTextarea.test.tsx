@@ -1460,7 +1460,7 @@ describe("MarkdownTextarea image attachments", () => {
     expect(screen.getByText("mergebrief/attachments").tagName).toBe("CODE");
   });
 
-  it("is off with a reason outside a pull request or without the app", () => {
+  it("is off with a reason outside a pull request or without the app", async () => {
     const { unmount } = render(<AttachHarness scoped={false} />);
     const unscoped = screen.getByRole("button", { name: "Attach image" });
     expect(unscoped.getAttribute("aria-disabled")).toBe("true");
@@ -1477,15 +1477,18 @@ describe("MarkdownTextarea image attachments", () => {
     fireEvent.paste(textarea(), {
       clipboardData: { files: [makeImageFile()], getData: () => "" },
     });
+    await flush();
+
     expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
-  it("stays inert while read-only", () => {
+  it("stays inert while read-only", async () => {
     render(<AttachHarness readOnly />);
 
     fireEvent.drop(textarea(), {
       dataTransfer: { files: [makeImageFile()] },
     });
+    await flush();
 
     expect(apiFetchMock).not.toHaveBeenCalled();
   });
