@@ -528,18 +528,19 @@ function collectRejectedClaims(rejected: readonly string[]) {
   return sentences.map(normalizeClaim).filter(Boolean);
 }
 
+const CLAIM_BOUNDARY = /[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`*]/u;
+
 function repeatsClaim(text: string, claims: readonly string[]): boolean {
   const normalized = normalizeClaim(text);
   return claims.some((claim) => {
     let index = normalized.indexOf(claim);
     while (index !== -1) {
       const start =
-        index === 0 ||
-        /[\s\p{Ps}\p{Pi}"'`*]/u.test(normalized.charAt(index - 1));
+        index === 0 || CLAIM_BOUNDARY.test(normalized.charAt(index - 1));
       const end = index + claim.length;
       const complete =
         end === normalized.length ||
-        /^[\s\p{Pe}\p{Pf}"'`*]/u.test(normalized.charAt(end));
+        CLAIM_BOUNDARY.test(normalized.charAt(end));
       if (start && complete) {
         return true;
       }
