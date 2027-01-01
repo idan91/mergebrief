@@ -4,24 +4,35 @@
 // of it lays the page out again.
 //   pnpm perf:fixture --groups 40 --chunks-per-group 10 --line-scale 10
 //   pnpm perf:measure e2e/perf/sidebar-slide.perf.ts
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { SIDEBAR_OVERLAY_QUERY } from "../../src/features/brief/ui/components/BriefView/Sidebar/consts";
 import { gotoBrief } from "../support/page";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { p95, report } from "./report";
 import { FRAME_MS } from "./resize-trace";
 
 const RUNS = 5;
-/** Wide enough that the panel pushes the reading column and never overlays it. */
-const DESKTOP_VIEWPORT = { width: 1440, height: 900 } as const;
+/** Past the width up to which an open panel overlays the story, so it pushes the reading column. */
+const PUSH_VIEWPORT = { width: 1920, height: 1080 } as const;
 /** Past the 260ms opening and the 180ms closing, with room for late frames. */
 const OBSERVE_WINDOW_MS = 600;
 const CPU_THROTTLES = [1, 4];
 const UNTHROTTLED_RATE = 1;
 
 const SLIDES = [
-  { name: "in", toggleLabel: "Expand sidebar", expanded: "true" },
-  { name: "out", toggleLabel: "Collapse sidebar", expanded: "false" },
+  {
+    name: "in",
+    toggleLabel: "Expand sidebar",
+    expanded: "true",
+    pushesColumn: true,
+  },
+  {
+    name: "out",
+    toggleLabel: "Collapse sidebar",
+    expanded: "false",
+    pushesColumn: false,
+  },
 ] as const;
 
 interface SidebarSlideSamples {
@@ -63,6 +74,13 @@ async function sampleFrameGaps(
   );
 }
 
+/** The room the reading column keeps clear for the sidebar, in px. */
+async function readSidebarReservePx(column: Locator): Promise<number> {
+  return column.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
+  );
+}
+
 /** Frames the display showed twice because the next one was not ready. */
 function countDroppedFrames(gaps: readonly number[]): number {
   let dropped = 0;
@@ -73,13 +91,20 @@ function countDroppedFrames(gaps: readonly number[]): number {
 }
 
 test("the sidebar push holds its frames on a long brief", async ({ page }) => {
-  await page.setViewportSize(DESKTOP_VIEWPORT);
+  await page.setViewportSize(PUSH_VIEWPORT);
   await gotoBrief(page, PERF_ROUTE_REV1);
+  const panelOverlays = await page.evaluate(
+    (query) => window.matchMedia(query).matches,
+    SIDEBAR_OVERLAY_QUERY,
+  );
+  expect(panelOverlays).toBe(false);
   const client = await page.context().newCDPSession(page);
   const toggle = page
     .getByTestId("sidebar")
     .getByRole("button", { name: /^(Expand|Collapse) sidebar$/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const column = page.locator("#main-content");
+  const collapsedReservePx = await readSidebarReservePx(column);
 
   for (const rate of CPU_THROTTLES) {
     await client.send("Emulation.setCPUThrottlingRate", { rate });
@@ -89,6 +114,12 @@ test("the sidebar push holds its frames on a long brief", async ({ page }) => {
       for (const slide of SLIDES) {
         const gaps = await sampleFrameGaps(page, slide.toggleLabel);
         await expect(toggle).toHaveAttribute("aria-expanded", slide.expanded);
+        await expect
+          .poll(async () => {
+            const reservePx = await readSidebarReservePx(column);
+            return reservePx > collapsedReservePx;
+          })
+          .toBe(slide.pushesColumn);
         samples[slide.name].worstGapsMs.push(Math.max(...gaps));
         samples[slide.name].p95GapsMs.push(p95(gaps));
         samples[slide.name].droppedFrames.push(countDroppedFrames(gaps));
