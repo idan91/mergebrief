@@ -236,9 +236,12 @@ export function usePopover({
       open,
       setOpen,
       close() {
+        // Asked before the caller's `onClose`, whose own focus would read as
+        // the reader's.
+        const returnsFocus = !hasReaderFocusedElsewhere();
         setOpen(false);
         latestOnClose.current?.();
-        if (!hasReaderFocusedElsewhere()) {
+        if (returnsFocus) {
           focusElement(refs.domReference.current);
         }
       },

@@ -1,6 +1,5 @@
 import { useMemo, useState, type Ref } from "react";
 
-import { hasReaderFocusedElsewhere } from "@web/components/BottomSheet/utils";
 import { useMergedRef } from "@web/hooks/useMergedRef";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { ViewParam } from "../../../../model/comparison/compare-state";
@@ -86,10 +85,9 @@ export function useLandscapeRowFacade({
     useState<HTMLButtonElement | null>(null);
   const attachControls = useMergedRef(controlsRef, setControlsButton);
   // The menu button leaves with the chunk when the reader has moved off it.
-  const closeMenu = () => {
+  const closeMenu = (returnsFocus: boolean) => {
     setMenuChunkId(undefined);
-    const handsFocusToControls =
-      rowChunk === undefined && !hasReaderFocusedElsewhere();
+    const handsFocusToControls = returnsFocus && rowChunk === undefined;
     if (handsFocusToControls) {
       controlsButton?.focus();
     }
