@@ -134,6 +134,9 @@ export function useConnectionFormFacade({
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (confirming) {
+      return;
+    }
     dropPendingRefusal();
     setFormProblem(undefined);
     const checked = checkConnectionForm(

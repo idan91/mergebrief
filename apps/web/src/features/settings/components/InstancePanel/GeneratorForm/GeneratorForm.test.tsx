@@ -645,6 +645,26 @@ describe("Refresh", () => {
     expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
   });
 
+  it("waits past a refresh someone else made since the page read", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await findModelTrigger("gpt-5.2");
+    await screen.findByText(/^List refreshed /);
+    server.models["openai"] = {
+      refreshedAt: REFRESHED_AT,
+      items: [{ id: "gpt-5.2", isLead: true }],
+    };
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, FIRST_POLL_MS));
+    });
+
+    expect(screen.queryByText("The model list is refreshed.")).toBe(null);
+    expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
+  });
+
   it("asks for a new list while the list's time cannot be read", async () => {
     server.modelsFail = true;
     mountInstance(InstanceSectionIds.GENERATION);
@@ -693,6 +713,9 @@ describe("Refresh", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
     );
+    await waitFor(() => {
+      expect(countRefreshAsks("openai")).toBe(1);
+    });
     await chooseProvider("OpenAI", "Anthropic");
     await findModelTrigger("Provider's default");
     const before = countListReads("openai");

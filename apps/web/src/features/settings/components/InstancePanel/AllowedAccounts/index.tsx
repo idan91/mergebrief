@@ -36,7 +36,7 @@ export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
       heading={t("instance.key.allowedAccounts")}
       icon={IconNames.USERS}
       loadingLabel={t("instance.accounts.loading")}
-      removalProblem={accounts.removalProblem}
+      problem={accounts.listProblem}
       retrying={accounts.retrying}
       rows={accounts.rows}
       savedLine={accounts.savedLine}

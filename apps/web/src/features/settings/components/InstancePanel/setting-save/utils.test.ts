@@ -147,6 +147,10 @@ describe("formatSignInAge", () => {
       "3 days ago",
     );
   });
+
+  it("says no time has passed when the clocks disagree", () => {
+    expect(formatSignInAge(NOW + 10_000, NOW, "en")).toBe("0 minutes ago");
+  });
 });
 
 describe("the save flow's steps", () => {

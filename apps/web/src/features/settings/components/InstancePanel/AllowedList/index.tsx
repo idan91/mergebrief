@@ -29,7 +29,8 @@ export interface AllowedListProps {
   busy: boolean;
   /** What the last save did; the line stays mounted so a change to it is heard. */
   savedLine: string;
-  removalProblem: ListNotice | undefined;
+  /** Why the last change was not saved. */
+  problem: ListNotice | undefined;
   onRetry: () => void;
   /** Asks for an entry's removal; the confirmation sends it. */
   onRemove: (entryId: string, opener: HTMLElement) => void;
@@ -56,7 +57,7 @@ export function AllowedList({
   retrying,
   busy,
   savedLine,
-  removalProblem,
+  problem,
   onRetry,
   onRemove,
   removalAsk,
@@ -128,9 +129,9 @@ export function AllowedList({
           {savedLine}
         </p>
       </div>
-      {removalProblem === undefined ? undefined : (
+      {problem === undefined ? undefined : (
         <p className={styles["problem"]} role="alert">
-          {t(removalProblem.key, removalProblem.values)}
+          {t(problem.key, problem.values)}
         </p>
       )}
       {children}

@@ -26,7 +26,8 @@ const LIST_KEY = InstanceConfigKeys.ALLOWED_USERS;
  * panel's one save, which asks for a sign-in when this one is too old.
  *
  * Focus: a lookup that finds nobody returns to the login field; an add
- * lands there too; a removal follows the shared rule, ending on the field.
+ * lands there too, unless a new login was typed while it was out; a removal
+ * follows the shared rule, ending on the field.
  */
 export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   const { t } = useTranslation();
@@ -102,13 +103,14 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
       return;
     }
     const person = found;
+    const lookup = lookups.current;
     const body = {
       login: person.login,
       githubId: person.githubId,
       readRevision: reading.revision,
     };
     const change = { kind: SentChangeKinds.ADD, githubId: person.githubId };
-    list.clearSaved();
+    list.clearOutcome();
     setFlow(showFound(person));
     saver.submit({
       summary: t("instance.people.addSummary", { login: person.login }),
@@ -118,16 +120,23 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
         list.sendMarked(change, () => addAllowedPerson(body, passphrase)),
       onSaved: (answer) => {
         list.writeAdded(answer);
+        list.showSaved(t("instance.people.added", { login: person.login }));
+        if (lookups.current !== lookup) {
+          return;
+        }
         lookups.current += 1;
         field.current?.clear();
         setFlow(TYPING_FLOW);
-        list.showSaved(t("instance.people.added", { login: person.login }));
         field.current?.focus();
       },
       onFailed: (error) => {
         const name = person.login;
         const problem = explainSaveFailure(error, { listKey: LIST_KEY, name });
-        setFlow(showFound(person, problem));
+        if (lookups.current === lookup) {
+          setFlow(showFound(person, problem));
+        } else {
+          list.showProblem(problem);
+        }
         list.rereadLists();
       },
     });
@@ -163,7 +172,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     confirmRemoval: list.confirmRemoval,
     removalAsk: list.removalAsk,
     registerRemove: list.registerRemove,
-    removalProblem: list.removalProblem,
+    listProblem: list.problem,
     busy: saver.busy,
     savedLine: list.savedLine,
     /** Heard only: the card that follows shows the same thing. */

@@ -302,6 +302,32 @@ describe("the trigger conditions form", () => {
     });
   });
 
+  it("marks refused size text typed over a saved bound", async () => {
+    server.triggers = { size: { changedLines: { max: 400 } } };
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Size" }));
+    const measure = await screen.findByRole("group", {
+      name: "Changed lines",
+    });
+    const field = within(measure).getByRole("textbox", { name: "At most" });
+
+    fireEvent.change(field, { target: { value: "400," } });
+
+    const sizeRow = within(form)
+      .getByRole("group", { name: "Size" })
+      .closest("li");
+    expect(sizeRow?.textContent).toContain(
+      "Enter a whole number of lines, or leave the field empty.",
+    );
+    expect(hasUnsavedComposerText()).toBe(true);
+    expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
+
+    fireEvent.change(field, { target: { value: "400" } });
+
+    expect(hasUnsavedComposerText()).toBe(false);
+  });
+
   it("keeps a row set while the save was out, to save next", async () => {
     let answer: (response: Response) => void = () => undefined;
     server.triggersSave = () =>

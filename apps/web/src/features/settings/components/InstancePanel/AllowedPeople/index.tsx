@@ -30,7 +30,7 @@ export function AllowedPeople({ shown, saver }: AllowedPeopleProps) {
       heading={t("instance.key.allowedUsers")}
       icon={IconNames.USER}
       loadingLabel={t("instance.people.loading")}
-      removalProblem={people.removalProblem}
+      problem={people.listProblem}
       retrying={people.retrying}
       rows={people.rows}
       savedLine={people.savedLine}
