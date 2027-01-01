@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { CliError, ExitCodes } from "../exit";
+import { readErrorCode } from "../utils";
 
 const profileSchema = z.object({
   baseUrl: z.url(),
@@ -45,9 +46,15 @@ export function loadConfig(configDir: string): Result<CliConfig, string> {
   let raw: string;
   try {
     raw = readFileSync(path, "utf8");
-  } catch {
-    return { ok: true, value: { profiles: {} } };
+  } catch (error) {
+    const code = readErrorCode(error);
+    if (code === "ENOENT") {
+      return { ok: true, value: { profiles: {} } };
+    }
+    const reason = code ?? "unknown error";
+    return { ok: false, error: `config at ${path} cannot be read (${reason})` };
   }
+
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(raw);
@@ -216,13 +223,13 @@ export function resolveProfile(input: ResolveProfileInput): ResolvedProfile {
 
 /** Parse the owner (org/user) out of a git origin remote URL, if possible. */
 export function ownerFromOriginUrl(url: string): string | undefined {
-  // git@github.com:owner/name.git | https://github.com/owner/name(.git)
-  const match = /[:/]([^/:]+)\/[^/]+?(?:\.git)?$/.exec(url.trim());
+  // git@github.com:owner/name.git | https://github.com/owner/name(.git)(/)
+  const match = /[:/]([^/:]+)\/[^/]+?(?:\.git)?\/?$/.exec(url.trim());
   return match?.[1];
 }
 
 /** Parse `owner/name` from a git origin remote URL, if possible. */
 export function fullNameFromOriginUrl(url: string): string | undefined {
-  const match = /[:/]([^/:]+\/[^/]+?)(?:\.git)?$/.exec(url.trim());
+  const match = /[:/]([^/:]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim());
   return match?.[1];
 }

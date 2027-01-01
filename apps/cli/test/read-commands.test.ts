@@ -651,6 +651,26 @@ describe("pr <n> over a scripted api", () => {
 });
 
 describe("TTY renderings over a scripted api", () => {
+  it("shared-span ends its line outside --json", async () => {
+    const body = JSON.stringify({ baseSha: BASE_SHA, headSha: HEAD_SHA });
+    const routes = [
+      OFFLINE_REPOS_ROUTE,
+      {
+        method: "GET",
+        path: `/api/repos/${OFFLINE_REPO_ID}/pulls/7/shared-span`,
+        body,
+      },
+    ];
+
+    const text = await runCliOffline(["shared-span", "7"], { routes });
+    const json = await runCliOffline(["shared-span", "7", "--json"], {
+      routes,
+    });
+
+    expect(text.out).toBe(`${body}\n`);
+    expect(json.out).toBe(body);
+  });
+
   const SPOOFED_TITLE = "Fix \u202Etxt.exe \u001B[2Jgone";
   const ESCAPED_TITLE = "Fix [U+202E]txt.exe [U+001B][2Jgone";
 

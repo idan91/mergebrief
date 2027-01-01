@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { ApiErrorCodes } from "contract";
 import { describe, expect, it } from "vitest";
 import { ExitCodes } from "../src/exit";
 import { loadConfig, type CliConfig } from "../src/profile/config";
@@ -265,6 +266,45 @@ describe("auth status beside other profiles", () => {
 
     expect(run.code).toBe(ExitCodes.OK);
     expect(run.out).toContain("server unreachable; other profiles: work");
+  });
+
+  it.each([
+    [
+      "the server's own 500",
+      500,
+      JSON.stringify({
+        error: "internal error",
+        code: ApiErrorCodes.INTERNAL_ERROR,
+      }),
+    ],
+    ["a rate limit", 429, "slow down"],
+  ])(
+    "reports %s as an answer, token unchecked",
+    async (_name, status, body) => {
+      const options = {
+        routes: [{ ...OFFLINE_VERSION_ROUTE, status, body }],
+      };
+      const json = await runCliOffline([...STATUS, "--json"], options);
+      const text = await runCliOffline(STATUS, options);
+
+      expect(json.code).toBe(ExitCodes.OK);
+      expect(JSON.parse(json.out)).toMatchObject({
+        server: { reachable: true, authenticated: null, version: null },
+      });
+      expect(text.out).toContain(
+        "token not checked, the server answered with an error",
+      );
+    },
+  );
+
+  it("reports a gateway's own 502 as unreachable", async () => {
+    const run = await runCliOffline([...STATUS, "--json"], {
+      routes: [{ ...OFFLINE_VERSION_ROUTE, status: 502, body: "bad gateway" }],
+    });
+
+    expect(JSON.parse(run.out)).toMatchObject({
+      server: { reachable: false, authenticated: null },
+    });
   });
 
   it("names them when the token does not authenticate", async () => {
