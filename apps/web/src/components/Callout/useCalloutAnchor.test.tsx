@@ -76,6 +76,20 @@ describe("useCalloutAnchor", () => {
     expect(result.current.anchor).toBeNull();
   });
 
+  it("opens nothing once the page scrolls under a resting mouse", () => {
+    startColdCalloutTimers();
+    const trigger = addTrigger();
+    const { result } = renderHook(() => useCalloutAnchor());
+
+    act(() => result.current.arm(makePointer("mouse"), trigger));
+    fireEvent.scroll(window);
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(result.current.anchor).toBeNull();
+  });
+
   it("closes on a page scroll and stays through its own content's", () => {
     const trigger = addTrigger();
     const content = document.createElement("span");

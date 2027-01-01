@@ -35,8 +35,8 @@ export function GroupLines({
   const [callout, setCallout] = useState<CalloutState | null>(null);
   const rest = useCalloutRest();
 
-  // Focus, blur and a dismissal outrank a hover still counting: its rest
-  // must not replace what they decided.
+  // Focus, blur, a click and a dismissal outrank a hover still counting:
+  // its rest must not replace what they decided.
   const placeCallout = (next: CalloutState | null) => {
     rest.disarm();
     setCallout(next);
@@ -78,7 +78,10 @@ export function GroupLines({
             key={group.id}
             type="button"
             onBlur={() => placeCallout(null)}
-            onClick={(event) => jumpToGroup(group.id, event)}
+            onClick={(event) => {
+              rest.disarm();
+              jumpToGroup(group.id, event);
+            }}
             // Keyboard focus only: a tap focuses the line too, and a touch
             // gets no leave that would close what it opened.
             onFocus={(event) => {

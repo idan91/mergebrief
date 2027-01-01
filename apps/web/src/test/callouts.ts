@@ -37,6 +37,13 @@ type CalloutDismissal = readonly [
   dismiss: (trigger: HTMLElement) => void,
 ];
 
+const ESCAPE_DISMISSAL: CalloutDismissal = [
+  "Escape",
+  (trigger) => {
+    fireEvent.keyDown(trigger, { key: "Escape" });
+  },
+];
+
 /** The ways a focused trigger loses its callout without a click, by name. */
 export const CALLOUT_DISMISSALS: readonly CalloutDismissal[] = [
   [
@@ -45,12 +52,7 @@ export const CALLOUT_DISMISSALS: readonly CalloutDismissal[] = [
       fireEvent.blur(trigger);
     },
   ],
-  [
-    "Escape",
-    (trigger) => {
-      fireEvent.keyDown(trigger, { key: "Escape" });
-    },
-  ],
+  ESCAPE_DISMISSAL,
 ];
 
 /** One more for a callout that closes when the page under it scrolls. */
@@ -59,4 +61,10 @@ export const PAGE_SCROLL_DISMISSAL: CalloutDismissal = [
   () => {
     fireEvent.scroll(window);
   },
+];
+
+/** What ends a hover still counting for a callout that closes on a page scroll, with no focus or leave. */
+export const HOVER_INTERRUPTIONS: readonly CalloutDismissal[] = [
+  ESCAPE_DISMISSAL,
+  PAGE_SCROLL_DISMISSAL,
 ];

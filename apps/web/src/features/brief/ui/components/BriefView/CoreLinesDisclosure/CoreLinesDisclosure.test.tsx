@@ -6,6 +6,7 @@ import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import {
   CALLOUT_DISMISSALS,
   focusByKeyboard,
+  HOVER_INTERRUPTIONS,
   PAGE_SCROLL_DISMISSAL,
   restMouseOn,
   startColdCalloutTimers,
@@ -106,6 +107,26 @@ describe("CoreLinesDisclosure", () => {
       focusByKeyboard(trigger);
       expect(trigger.dataset["state"]).toBe("open");
       dismiss(trigger);
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(trigger.dataset["state"]).toBe("closed");
+    },
+  );
+
+  it.each(HOVER_INTERRUPTIONS)(
+    "opens nothing when %s meets a hover still counting",
+    (_name, interrupt) => {
+      startColdCalloutTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      renderDisclosure();
+      const trigger = screen.getByRole("button", { name: "Core lines" });
+
+      fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+      interrupt(trigger);
       act(() => {
         vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
       });

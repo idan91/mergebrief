@@ -6,9 +6,16 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 import type { ForkPrStack, LinearPrStack } from "../../../../model/types";
 import { StackChip } from ".";
@@ -382,6 +389,27 @@ describe("StackChip", () => {
     expect(chip.getAttribute("aria-expanded")).toBe("true");
     const panel = screen.getByRole("list").closest("[tabindex='-1']");
     expect(document.activeElement).toBe(panel);
+  });
+
+  it("opens nothing when Escape meets a hover still counting", async () => {
+    await renderChip(
+      <StackChip currentNumber={13} repoSlug="o/r" stack={LINEAR} />,
+    );
+    const chip = screen.getByRole("button", {
+      name: "Pull request 2 of 3 in the stack",
+    });
+    startColdCalloutTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    fireEvent.pointerEnter(chip, { pointerType: "mouse" });
+    fireEvent.keyDown(chip, { key: "Escape" });
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(chip.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("closes on Escape with focus back on the chip and the key consumed", async () => {

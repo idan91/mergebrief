@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState, type PointerEvent } from "react";
 
+import { CLOSES_ON_PAGE_SCROLL } from "./consts";
 import type { CalloutAnchor } from "./types";
 import { useCalloutRest } from "./useCalloutRest";
 import { isInsideCallout } from "./utils";
@@ -9,11 +10,12 @@ import { isInsideCallout } from "./utils";
  * that rests on the trigger opens it (`useCalloutRest`); the caller places it
  * for a click or a focus by its own rules, which drops a rest still counting
  * so that it cannot undo what they decided. A page scroll closes it, since
- * the portalled panel would follow its anchor a frame late.
+ * the portalled panel would follow its anchor a frame late, and ends a rest
+ * still counting for the same reason.
  */
 export function useCalloutAnchor(): CalloutAnchor {
   const [anchor, setAnchor] = useState<Element | null>(null);
-  const rest = useCalloutRest();
+  const rest = useCalloutRest(CLOSES_ON_PAGE_SCROLL);
 
   function place(next: Element | null): void {
     rest.disarm();

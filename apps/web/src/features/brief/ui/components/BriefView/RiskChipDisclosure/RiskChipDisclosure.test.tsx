@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
+import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import {
+  HOVER_INTERRUPTIONS,
+  restMouseOn,
+  startColdCalloutTimers,
+} from "@web/test/callouts";
 
 import { RiskChipDisclosure } from ".";
 
@@ -50,4 +61,23 @@ describe("RiskChipDisclosure", () => {
     expect(chip.getAttribute("aria-expanded")).toBe("false");
     expect(onPageKey).not.toHaveBeenCalled();
   });
+
+  it.each(HOVER_INTERRUPTIONS)(
+    "opens nothing when %s meets a hover still counting",
+    (_name, interrupt) => {
+      startColdCalloutTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const chip = renderDisclosure();
+
+      fireEvent.pointerEnter(chip, { pointerType: "mouse" });
+      interrupt(chip);
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(chip.getAttribute("aria-expanded")).toBe("false");
+    },
+  );
 });

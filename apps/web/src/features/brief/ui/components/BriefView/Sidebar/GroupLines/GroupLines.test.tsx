@@ -199,6 +199,48 @@ describe("GroupLines", () => {
     },
   );
 
+  it("opens nothing when Escape meets a hover still counting", () => {
+    render(
+      <GroupLines
+        activeGroupId={null}
+        groups={model.groups}
+        jumpToGroup={() => {}}
+      />,
+    );
+    const line = screen.getByRole("button", { name: firstName });
+    startColdCalloutTimers();
+
+    fireEvent.pointerEnter(line, { pointerType: "mouse" });
+    fireEvent.keyDown(line, { key: "Escape" });
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("opens no callout after a click on a line the mouse just reached", () => {
+    const jumpToGroup = vi.fn();
+    render(
+      <GroupLines
+        activeGroupId={null}
+        groups={model.groups}
+        jumpToGroup={jumpToGroup}
+      />,
+    );
+    const line = screen.getByRole("button", { name: firstName });
+    startColdCalloutTimers();
+
+    fireEvent.pointerEnter(line, { pointerType: "mouse" });
+    fireEvent.click(line);
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(jumpToGroup).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("names the next line at once while a callout is still up", () => {
     const next = { ...first, id: "next-group", index: first.index + 1 };
     render(

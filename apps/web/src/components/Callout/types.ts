@@ -1,5 +1,11 @@
 import type { PointerEvent } from "react";
 
+/** What the callout a rest opens does once it is open; the wait for it follows the same rule. */
+export interface CalloutRestPolicy {
+  /** The open callout closes when the page scrolls, so a scroll ends the wait too. */
+  readonly closesOnPageScroll: boolean;
+}
+
 export interface CalloutRest {
   /** Starts the rest; `onRest` runs once it is earned, at once while callouts are warm. */
   readonly arm: (event: PointerEvent, onRest: () => void) => void;
