@@ -47,7 +47,7 @@ test("an empty Inbox says so in the personal line and shows no list", async ({
     page.getByRole("heading", { level: 2, name: "Briefs" }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("group", { name: "Filters and sort" }),
+    page.getByRole("group", { name: "Filters, view and sort" }),
   ).toHaveCount(0);
   await expect(page.getByTestId("no-installation")).toHaveCount(0);
 
