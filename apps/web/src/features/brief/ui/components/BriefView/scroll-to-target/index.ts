@@ -8,7 +8,6 @@ import {
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useLatestRef } from "@web/hooks/useLatestRef";
-import { subscribePageScrollClaim } from "@web/utils/page-scroll-claim";
 import { armScrollAbort } from "./engine/abort";
 import {
   deriveScrollBehavior,
@@ -190,14 +189,11 @@ function launchScroll(
 /**
  * One scroll at a time: a second `scrollToTarget` replaces the first, a
  * brief switch or the reader's own wheel, touch or key drops it, and a brief
- * switch also clears the flash. A command that scrolls the page itself
- * claims the page first, which drops the scroll, waiting or parked included:
- * it cannot see the command's scroll, so it would take the page back. A row
- * that never renders concedes to its card. In Changes scope a scroll with a
- * history mode parks, leaves the scope in that mode and runs once the story
- * pane renders; parked counts as the one scroll, so a newer one or a brief
- * switch drops it. After unmount `scrollToTarget` refuses, so a late caller
- * never navigates from a page that is gone.
+ * switch also clears the flash. A row that never renders concedes to its
+ * card. In Changes scope a scroll with a history mode parks, leaves the scope
+ * in that mode and runs once the story pane renders; parked counts as the
+ * one scroll, so a newer one or a brief switch drops it. After unmount
+ * `scrollToTarget` refuses, so a late caller never navigates from a page that is gone.
  */
 export function useScrollToTarget({
   briefId,
@@ -239,14 +235,6 @@ export function useScrollToTarget({
     cancel();
     notifyEnded();
   }, [cancel, notifyEnded]);
-  const concede = useCallback(() => {
-    const inFlight = flightRef.current !== undefined;
-    cancel();
-    if (inFlight) {
-      notifyEnded();
-    }
-  }, [cancel, notifyEnded]);
-  useEffect(() => subscribePageScrollClaim(concede), [concede]);
   useEffect(
     () => () => {
       cancel();

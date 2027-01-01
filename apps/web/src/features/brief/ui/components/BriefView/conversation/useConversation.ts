@@ -12,7 +12,6 @@ import type {
 import type { ConversationResult } from "@web/features/conversation/queries";
 import type { PrConversation } from "@web/features/conversation/types";
 import { buildMentionSource } from "@web/features/conversation/utils";
-import { claimPageScroll } from "@web/utils/page-scroll-claim";
 import type { Mutable } from "types/utils";
 import {
   buildReplyRecordingPlan,
@@ -100,7 +99,6 @@ function useConversationSection(focusThreadId: number | undefined) {
   }
   const toggleOpen = () => setOpen((current) => !current);
   const jumpToConversation = () => {
-    claimPageScroll();
     setOpen(true);
     focusConversationHeading();
   };

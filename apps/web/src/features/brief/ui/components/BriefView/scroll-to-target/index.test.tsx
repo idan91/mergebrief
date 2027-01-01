@@ -3,7 +3,6 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
-import { claimPageScroll } from "@web/utils/page-scroll-claim";
 import { REVISION_JUMP_ATTR } from "../../../../model/comparison/runs";
 import type { ScopeExitOptions } from "../types";
 import { deriveGroupHeadingId, deriveGroupSectionId } from "../utils";
@@ -545,35 +544,6 @@ describe("useScrollToTarget", () => {
     expect(window.scrollBy).toHaveBeenCalledTimes(1);
   });
 
-  it("never starts a scroll whose page a command claimed first", () => {
-    const card = mountCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-    const ended = vi.fn();
-
-    act(() => {
-      result.current.subscribeScrollEnded(ended);
-      result.current.scrollToTarget(CHUNK_A, SMOOTH);
-      claimPageScroll();
-      vi.advanceTimersByTime(SETTLED_AFTER_MS);
-    });
-
-    expect(card.scrollIntoView).not.toHaveBeenCalled();
-    expect(result.current.isScrollInFlight()).toBe(false);
-    expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it("tells no listener of a claim made with no scroll in flight", () => {
-    const { result } = renderScrollToTarget();
-    const ended = vi.fn();
-
-    act(() => {
-      result.current.subscribeScrollEnded(ended);
-      claimPageScroll();
-    });
-
-    expect(ended).not.toHaveBeenCalled();
-  });
-
   it("lets a second scroll replace the first", () => {
     const first = mountCard("chunk-a", 300);
     const second = mountCard("chunk-b", 600);
@@ -996,22 +966,6 @@ describe("useScrollToTarget from Changes scope", () => {
 
     expect(first.scrollIntoView).not.toHaveBeenCalled();
     expect(second.scrollIntoView).toHaveBeenCalledTimes(1);
-  });
-
-  it("drops a parked scroll when a command claims the page", () => {
-    const card = mountCard("chunk-a", 300);
-    const { result, rerender } = renderChangesScroll(vi.fn());
-
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, PUSH);
-      claimPageScroll();
-    });
-    rerender({ briefId: "brief-a", inChangesScope: false });
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    expect(card.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("drops a parked scroll when the brief changes", () => {
