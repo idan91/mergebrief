@@ -29,6 +29,22 @@ function readExpanded(toggles: readonly HTMLElement[]): (string | null)[] {
   return toggles.map((toggle) => toggle.getAttribute("aria-expanded"));
 }
 
+/** Closes the first chunk as its reader: one the page closed is opened first, so the closing is the reader's own. */
+async function closeFirstChunkAsReader(): Promise<void> {
+  const [toggle] = await findChunkToggles();
+  if (toggle === undefined) {
+    throw new Error("no chunk toggle");
+  }
+  if (toggle.getAttribute("aria-expanded") === "false") {
+    fireEvent.click(toggle);
+  }
+  fireEvent.click(toggle);
+}
+
+async function waitForFocusOnFirstChunk(): Promise<void> {
+  await waitFor(() => expect(document.activeElement?.id).toBe(firstChunk.id));
+}
+
 function getCodeSwitch(): HTMLElement {
   return screen.getByRole("switch", { name: "Show all code" });
 }
@@ -131,6 +147,16 @@ describe("chunk code on a phone", () => {
     );
   });
 
+  it("keeps a chunk the reader closed shut when a link names it", async () => {
+    const { rerender } = await mountBriefView();
+    await closeFirstChunkAsReader();
+
+    rerender({ link: firstChunk.id });
+
+    await waitForFocusOnFirstChunk();
+    expect(readExpanded(await findChunkToggles())).toEqual(["false", "false"]);
+  });
+
   it("leaves the switch out of focus mode, where one chunk shows", async () => {
     await mountBriefView({ searchParams: { focus: true } });
 
@@ -143,6 +169,17 @@ describe("chunk code on a wide screen", () => {
   it("starts every chunk open, whatever a phone stored", async () => {
     await mountBriefView();
 
+    expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
+  });
+
+  it("opens a chunk the reader closed when a link names it", async () => {
+    const { rerender } = await mountBriefView();
+    await closeFirstChunkAsReader();
+    expect(readExpanded(await findChunkToggles())).toEqual(["false", "true"]);
+
+    rerender({ link: firstChunk.id });
+
+    await waitForFocusOnFirstChunk();
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
   });
 

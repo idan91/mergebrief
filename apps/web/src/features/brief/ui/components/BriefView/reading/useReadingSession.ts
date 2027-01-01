@@ -178,8 +178,12 @@ export interface UseReadingSessionValue {
   jumpToChunkFromFooter: (chunkId: string) => void;
   /** Ensure-open for row-target jumps; wayfinding jumps never call it. */
   openChunk: (chunkId: string) => void;
-  /** Whether a jump to a card opens it: always in focus mode, else unless the reader closed it or marked it Viewed. */
-  opensOnJump: (chunkId: string) => boolean;
+  /**
+   * Whether a jump to a card opens it. Always in focus mode. A phone opens
+   * every card but one the reader closed or marked Viewed; a wide screen
+   * answers `opensOnWide`, the caller's own rule for that jump.
+   */
+  opensOnJump: (chunkId: string, opensOnWide: boolean) => boolean;
   jumpToGroup: (groupId: string, history?: ScrollHistory) => void;
   /** A keyboard jump to a group: scrolls and focuses the group heading. */
   jumpToGroupHeading: (groupId: string, history?: ScrollHistory) => void;
@@ -507,13 +511,19 @@ export function useReadingSession(
   );
 
   const opensOnJump = useCallback(
-    (chunkId: string): boolean => {
+    (chunkId: string, opensOnWide: boolean): boolean => {
+      if (focusModeRef.current) {
+        return true;
+      }
+      if (!window.matchMedia(MOBILE_QUERY).matches) {
+        return opensOnWide;
+      }
       const viewed = reviewedChunksRef.current.has(chunkId);
       const view = viewStore.getState();
       const closedByReader =
         view.readerSetChunks.has(chunkId) && !view.openChunks.has(chunkId);
       const leftToReader = viewed || closedByReader;
-      return focusModeRef.current || !leftToReader;
+      return !leftToReader;
     },
     [focusModeRef, reviewedChunksRef, viewStore],
   );
@@ -533,21 +543,13 @@ export function useReadingSession(
       // opens every target but one the reader closed or marked Viewed. Any
       // other collapsed card is the user's triage: wayfinding jumps (toc,
       // group stepper, Jump-rail) scroll to it WITHOUT re-expanding.
-      const onPhone = window.matchMedia(MOBILE_QUERY).matches;
-      const opensOnWide = focusModeRef.current || largeChunkIds.has(chunkId);
-      const opensTarget = onPhone ? opensOnJump(chunkId) : opensOnWide;
+      const opensTarget = opensOnJump(chunkId, largeChunkIds.has(chunkId));
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },
       );
     },
-    [
-      focusModeRef,
-      largeChunkIds,
-      opensOnJump,
-      scrollToTarget,
-      setActivePosition,
-    ],
+    [largeChunkIds, opensOnJump, scrollToTarget, setActivePosition],
   );
   const jumpToChunk = useCallback(
     (

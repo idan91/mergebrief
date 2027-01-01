@@ -421,7 +421,7 @@ describe("useConversation, thread scroll holds the row", () => {
 });
 
 describe("useConversation, card scroll", () => {
-  it("opens the card where a jump to it opens it", () => {
+  it("opens the card where the session's jump rule opens it", () => {
     const { result, openChunk } = renderWiring(plan());
 
     act(() => {
@@ -431,7 +431,17 @@ describe("useConversation, card scroll", () => {
     expect(openChunk).toHaveBeenCalledWith("c1");
   });
 
-  it("leaves shut a card the reader closed or marked Viewed", () => {
+  it("asks the jump rule to open the card on a wide screen", () => {
+    const { result, opensOnJump } = renderWiring(plan());
+
+    act(() => {
+      result.current.jumpToChunkFromConversation("c1");
+    });
+
+    expect(opensOnJump).toHaveBeenCalledWith("c1", true);
+  });
+
+  it("leaves the card shut where the jump rule leaves it shut", () => {
     const { result, openChunk, opensOnJump } = renderWiring(plan());
     opensOnJump.mockReturnValue(false);
 
@@ -439,7 +449,6 @@ describe("useConversation, card scroll", () => {
       result.current.jumpToChunkFromConversation("c1");
     });
 
-    expect(opensOnJump).toHaveBeenCalledWith("c1");
     expect(openChunk).not.toHaveBeenCalled();
   });
 

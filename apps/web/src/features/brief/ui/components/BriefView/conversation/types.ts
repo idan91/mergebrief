@@ -12,8 +12,8 @@ interface ConversationSession {
   actions: Pick<ReviewSessionActions, "recordSubmittedReview">;
   /** The page's one scroll to target; a row's scroll opens the card, since rows exist only on open cards. */
   scrollToTarget: ScrollToTarget["scrollToTarget"];
-  /** Whether a scroll to a card alone opens it: not one the reader closed or marked Viewed. */
-  opensOnJump: (chunkId: string) => boolean;
+  /** Whether a scroll to a card alone opens it: on a phone, not one the reader closed or marked Viewed. */
+  opensOnJump: (chunkId: string, opensOnWide: boolean) => boolean;
   /** A conversation scroll names its chunk the reading position. */
   setActiveChunk: (chunkId: string) => void;
   readingOrderedChunks: BriefChunk[];
