@@ -53,11 +53,7 @@
     }
 
     &[data-selected="true"] {
-      --row-bg: color-mix(
-        in srgb,
-        var(--color-accent) 6%,
-        var(--color-surface-1)
-      );
+      --row-bg: var(--color-accent-tint-medium);
 
       background: var(--row-bg);
     }

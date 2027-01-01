@@ -42,6 +42,13 @@ describe("InboxRow", () => {
     expect(mark.get("grid-column")).toBe("2");
     expect(main.get("grid-column")).toBe("3");
   });
+
+  it("fills a ticked row with the medium accent tint", () => {
+    const selected = readDeclarations(rules, ".row[data-selected=true]");
+
+    expect(selected.get("--row-bg")).toBe("var(--color-accent-tint-medium)");
+    expect(selected.get("background")).toBe("var(--row-bg)");
+  });
 });
 
 describe("InboxRow on a phone", () => {

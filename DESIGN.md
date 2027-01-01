@@ -175,6 +175,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - **Inbox rows under 760px** keep 8px of padding above and below. The 15px title takes up to two 20px lines, a held reason takes up to two lines of its own under the metadata, and the states and actions share a line below. Every slot truncates past its budget, so rows of the same content keep one height.
 - The title is Text 1 when the row needs the reviewer and Text Soft otherwise.
 - Hover is Surface 2 and press is Surface 3. The keyboard cursor is Surface 3 plus a 1px inset ring in `--color-cursor-ring`, and never animates.
+- A ticked Inbox row takes `--color-accent-tint-medium` over the list, under the pointer and the cursor too. Its failed label steps up to `--color-negative-hover`, so every word on the row keeps 5:1.
 - On first load, rows fade up 6px with a 30ms stagger, capped at twelve rows.
 
 ### Chips and badges

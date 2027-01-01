@@ -64,6 +64,15 @@ const CONTROL_SURFACES = [
   "--color-dialog",
 ] as const;
 const SELECTED_ROW_SURFACE = "--inbox-row-selected";
+// The selected row's fill is a tint over transparent, laid on the list.
+const LIST_SURFACE = "--color-surface-1";
+const INBOX_SELECTED_ROW_WORDS = [
+  "--color-text-1",
+  "--color-text-soft",
+  "--color-text-2",
+  "--color-text-3",
+  "--color-negative-hover",
+] as const;
 const COLOR_MIX =
   /^color-mix\(\s*in (srgb|oklch),\s*(.+?)\s+([\d.]+)%,\s*(.+?)\s*\)$/;
 const OKLCH_PARTS = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/;
@@ -190,6 +199,22 @@ function readSelectedRowFill(): string {
     throw new Error("no selected row fill in InboxRow");
   }
   return fill;
+}
+
+/** The Inbox's selected row as it renders: its tint over the list's surface. */
+function resolveSelectedRow(declarations: Declarations): Rgb {
+  const tinted = new Map(declarations);
+  tinted.set(SELECTED_ROW_SURFACE, readSelectedRowFill());
+  const fill = resolveTokenValue(tinted, SELECTED_ROW_SURFACE);
+  const [, , tint = "", percent, under] = COLOR_MIX.exec(fill) ?? [];
+  if (under !== "transparent") {
+    throw new Error(`the selected row's fill is not a tint: ${fill}`);
+  }
+  return mixSrgb(
+    parseColor(tint),
+    resolveSurface(declarations, LIST_SURFACE),
+    Number(percent) / PERCENT,
+  );
 }
 
 function readBadgeTint(
@@ -400,18 +425,38 @@ describe("palette contrast", () => {
   });
 
   it("keeps the control edge at 3:1 on every surface a control sits on", async () => {
-    const declarations = new Map(await readTokenDeclarations());
-    declarations.set(SELECTED_ROW_SURFACE, readSelectedRowFill());
+    const declarations = await readTokenDeclarations();
     const edge = resolveSurface(declarations, CONTROL_EDGE);
+    const fills = new Map<string, Rgb>([
+      [SELECTED_ROW_SURFACE, resolveSelectedRow(declarations)],
+    ]);
+    for (const surface of CONTROL_SURFACES) {
+      fills.set(surface, resolveSurface(declarations, surface));
+    }
     const failures: string[] = [];
 
-    for (const surface of [...CONTROL_SURFACES, SELECTED_ROW_SURFACE]) {
-      const ratio = computeContrast(
-        edge,
-        resolveSurface(declarations, surface),
-      );
+    for (const [surface, fill] of fills) {
+      const ratio = computeContrast(edge, fill);
       if (ratio < MARKS_MIN) {
         failures.push(`${CONTROL_EDGE} on ${surface}: ${ratio.toFixed(2)}`);
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+
+  it("keeps a row's words at 5:1 on the Inbox's selected row", async () => {
+    const declarations = await readTokenDeclarations();
+    const selected = resolveSelectedRow(declarations);
+    const failures: string[] = [];
+
+    for (const word of INBOX_SELECTED_ROW_WORDS) {
+      const ratio = computeContrast(
+        resolveSurface(declarations, word),
+        selected,
+      );
+      if (ratio < WORDS_MIN) {
+        failures.push(`${word} on the selected row: ${ratio.toFixed(2)}`);
       }
     }
 

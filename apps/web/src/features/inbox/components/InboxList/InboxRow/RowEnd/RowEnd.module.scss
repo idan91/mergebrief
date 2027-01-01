@@ -30,6 +30,10 @@
 
   .generation[data-generation="failed"] {
     color: var(--color-negative);
+
+    [data-selected="true"] & {
+      color: var(--color-negative-hover);
+    }
   }
 
   .generation[data-generation="running"],
