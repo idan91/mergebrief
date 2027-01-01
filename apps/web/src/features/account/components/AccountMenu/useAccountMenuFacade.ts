@@ -2,6 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  readHardwareKeyboardUsed,
+  readServerHardwareKeyboardUsed,
+  subscribeHardwareKeyboard,
+} from "@web/utils/hardware-keyboard";
 import { changeLocale } from "../../../../i18n/I18nProvider";
 import {
   findActiveLocaleIndex,
@@ -64,6 +69,11 @@ export function useAccountMenuFacade() {
     readHoverless,
     readServerHoverless,
   );
+  const keyboardUsed = useSyncExternalStore(
+    subscribeHardwareKeyboard,
+    readHardwareKeyboardUsed,
+    readServerHardwareKeyboardUsed,
+  );
   const [signOutFlow, setSignOutFlow] = useState<SignOutFlow>(SIGN_OUT_CLOSED);
   const viewerQuery = useQuery(buildViewerQueryOptions());
   const viewer: ViewerState = viewerQuery.data ?? {
@@ -94,7 +104,7 @@ export function useAccountMenuFacade() {
     signOutFlow,
     localeOptions,
     activeLocaleIndex,
-    shortcutsOffered: !hoverless,
+    shortcutsOffered: !hoverless || keyboardUsed,
     openSignOut,
     cancelSignOut,
     signOut,

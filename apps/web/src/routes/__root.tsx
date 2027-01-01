@@ -5,12 +5,13 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { Button } from "@web/components/Button";
 import { PageError } from "@web/components/PageError";
 import { NavigationProgress } from "@web/components/NavigationProgress";
 import { RouteArrival } from "@web/components/RouteArrival";
+import { watchHardwareKeyboard } from "@web/utils/hardware-keyboard";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import { buildPageTitle } from "@web/utils/pageTitle";
 import {
@@ -103,6 +104,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootComponent() {
   useSyncViewerOnSignOut();
   useReloadOnViewerChange();
+  useEffect(watchHardwareKeyboard, []);
 
   return (
     <I18nProvider>

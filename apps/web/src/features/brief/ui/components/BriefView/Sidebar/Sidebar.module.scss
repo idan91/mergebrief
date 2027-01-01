@@ -76,7 +76,7 @@
 
   @media (hover: none) {
     /* :is(button) outranks IconButton's own display in either bundle order. */
-    .shortcutsTrigger:is(button) {
+    :root:not([data-hardware-keyboard]) .shortcutsTrigger:is(button) {
       display: none;
     }
   }

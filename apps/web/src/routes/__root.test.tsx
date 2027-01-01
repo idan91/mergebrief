@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import type { LinkHTMLAttributes } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { appI18n, I18nProvider } from "../i18n/I18nProvider";
 import { parseColor, resolvePalette } from "../styles/test-utils";
 import { renderInRouter } from "../test/router";
+import { HARDWARE_KEYBOARD_ATTRIBUTE } from "../utils/hardware-keyboard";
 import { Route } from "./__root";
 
 type HeadLink = LinkHTMLAttributes<HTMLLinkElement>;
@@ -142,5 +143,34 @@ describe("root route not found", () => {
     const home = screen.getByRole("link", { name: "Go home" });
     expect(screen.getByRole("main").contains(home)).toBe(true);
     expect(home.getAttribute("href")).toBe("/");
+  });
+});
+
+describe("root route component", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("watches for a real keyboard while the app is mounted", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => undefined)),
+    );
+    const Root = Route.options.component;
+    if (Root === undefined) {
+      throw new Error("the root route declares no component");
+    }
+    await renderInRouter(<Root />);
+
+    fireEvent.keyDown(document.body, { key: "Tab" });
+
+    expect(
+      document.documentElement.hasAttribute(HARDWARE_KEYBOARD_ATTRIBUTE),
+    ).toBe(true);
+    cleanup();
+    expect(
+      document.documentElement.hasAttribute(HARDWARE_KEYBOARD_ATTRIBUTE),
+    ).toBe(false);
   });
 });
