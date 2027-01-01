@@ -9,7 +9,9 @@ import {
   closeChunksForPhone,
   closeMarkReadyFlow,
   dropOpenedChunks,
+  dropSetMembers,
   isCurrentMarkReadyBatch,
+  isReaderClosedChunk,
   listInitiallyOpenChunkIds,
   openMarkReadyFlow,
   startMarkReadyFlowBatch,
@@ -41,6 +43,8 @@ export interface BriefViewActions {
   updateOpenChunks: (
     update: (current: ReadonlySet<string>) => ReadonlySet<string>,
   ) => void;
+  /** The reader closes these chunks or marks them Viewed, so a jump to one leaves it closed. */
+  closeChunks: (chunkIds: readonly string[]) => void;
   /** Ends the first render's wait; on a phone the chunks close here. */
   settlePhoneCode: (onPhone: boolean) => void;
   /** The phone's switch over every chunk the page opens by default; the chunk holding an open composer stays open. */
@@ -120,6 +124,12 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
           };
         });
       },
+      closeChunks(chunkIds) {
+        set((state) => ({
+          openChunks: dropSetMembers(state.openChunks, chunkIds),
+          pageClosedChunks: dropSetMembers(state.pageClosedChunks, chunkIds),
+        }));
+      },
       settlePhoneCode(onPhone) {
         set((state) => {
           if (!state.codePending) {
@@ -145,8 +155,11 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
           const composerShows =
             composerChunkId !== undefined &&
             state.openChunks.has(composerChunkId);
+          const pageClosableIds = seed.openChunkIds.filter(
+            (chunkId) => !isReaderClosedChunk(state, chunkId),
+          );
           return closeChunksForPhone(
-            seed.openChunkIds,
+            pageClosableIds,
             composerShows ? composerChunkId : undefined,
           );
         });

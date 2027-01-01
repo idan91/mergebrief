@@ -73,6 +73,23 @@ describe("the Brief view store's chunks on a phone", () => {
     expect(store.getState().pageClosedChunks).toEqual(new Set(["chunk-b"]));
   });
 
+  it("forgets the page closed a chunk once the reader closes it", () => {
+    const store = createStore({ codeClosed: true });
+
+    store.getState().actions.closeChunks(["chunk-a"]);
+
+    expect(store.getState().pageClosedChunks).toEqual(new Set(["chunk-b"]));
+  });
+
+  it("closes the chunks the reader names and leaves the rest open", () => {
+    const store = createStore();
+
+    store.getState().actions.closeChunks(["chunk-a"]);
+
+    expect(store.getState().openChunks).toEqual(new Set(["chunk-b"]));
+    expect(store.getState().pageClosedChunks.size).toBe(0);
+  });
+
   it("opens every default chunk and keeps one the reader had open", () => {
     const store = createStore({ codeClosed: true });
     const { actions } = store.getState();
@@ -103,5 +120,16 @@ describe("the Brief view store's chunks on a phone", () => {
     actions.setPhoneCodeShown(false, "chunk-b");
 
     expect(store.getState().openChunks.size).toBe(0);
+  });
+
+  it("leaves a chunk the reader closed out of the page's own closes", () => {
+    const store = createStore();
+    const { actions } = store.getState();
+    actions.closeChunks(["chunk-a"]);
+
+    actions.setPhoneCodeShown(false, undefined);
+
+    expect(store.getState().openChunks.size).toBe(0);
+    expect(store.getState().pageClosedChunks).toEqual(new Set(["chunk-b"]));
   });
 });

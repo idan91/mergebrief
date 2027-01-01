@@ -531,6 +531,32 @@ export function dropOpenedChunks(
     : new Set(stillClosed);
 }
 
+/** A closed chunk the page did not close: the reader closed it or marked it Viewed. */
+export function isReaderClosedChunk(
+  chunks: PhoneClosedChunks,
+  chunkId: string,
+): boolean {
+  const open = chunks.openChunks.has(chunkId);
+  const closedByPage = chunks.pageClosedChunks.has(chunkId);
+  const closedByReader = !open && !closedByPage;
+  return closedByReader;
+}
+
+/** `current` without `members`; the same set when it held none of them. */
+export function dropSetMembers(
+  current: ReadonlySet<string>,
+  members: readonly string[],
+): ReadonlySet<string> {
+  if (!members.some((member) => current.has(member))) {
+    return current;
+  }
+  const next = new Set(current);
+  for (const member of members) {
+    next.delete(member);
+  }
+  return next;
+}
+
 /** A copy of `current` with `member` toggled in or out. */
 export function toggleSetMember(
   current: ReadonlySet<string>,

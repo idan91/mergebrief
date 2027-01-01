@@ -55,6 +55,7 @@ import {
 import {
   deriveBriefProgress,
   deriveGroupHeadingId,
+  dropSetMembers,
   groupStartIndexes,
   listChunkIds,
   listLargeChunkIds,
@@ -243,6 +244,7 @@ export function useReadingSession(
   const chunkActionsFor = useStore(viewStore, (state) => state.chunkActionsFor);
   const {
     updateOpenChunks,
+    closeChunks,
     setFocusMode,
     setShortcutsOpen,
     setChunkActionsFor,
@@ -289,21 +291,18 @@ export function useReadingSession(
         : SupportingCollapseStates.SOME;
   }
   const toggleCollapseSupporting = useCallback(() => {
-    updateOpenChunks((current) => {
-      const next = new Set(current);
-      const allCollapsed =
-        supportingChunkIds.length > 0 &&
-        supportingChunkIds.every((id) => !current.has(id));
-      for (const id of supportingChunkIds) {
-        if (allCollapsed) {
-          next.add(id);
-        } else {
-          next.delete(id);
-        }
-      }
-      return next;
-    });
-  }, [supportingChunkIds, updateOpenChunks]);
+    const shownChunks = viewStore.getState().openChunks;
+    const allCollapsed =
+      supportingChunkIds.length > 0 &&
+      supportingChunkIds.every((id) => !shownChunks.has(id));
+    if (allCollapsed) {
+      updateOpenChunks(
+        (current) => new Set([...current, ...supportingChunkIds]),
+      );
+      return;
+    }
+    closeChunks(supportingChunkIds);
+  }, [closeChunks, supportingChunkIds, updateOpenChunks, viewStore]);
   const focusModeRef = useLatestRef(focusMode);
   // The one write path into the reading-position store: chunk and derived
   // group land together, so subscribers never see them disagree.
@@ -472,11 +471,7 @@ export function useReadingSession(
           return;
         }
         actions.reviewChunk(chunkId);
-        updateOpenChunks((current) => {
-          const next = new Set(current);
-          next.delete(chunkId);
-          return next;
-        });
+        closeChunks([chunkId]);
         const index = chunkIds.indexOf(chunkId);
         const next = index >= 0 ? chunkIds[index + 1] : undefined;
         if (next) {
@@ -489,15 +484,16 @@ export function useReadingSession(
         return;
       }
       actions.reviewChunk(chunkId);
-      updateOpenChunks((current) => {
-        const next = new Set(current);
-        next.delete(chunkId);
-        return next;
-      });
+      if (alreadyReviewed) {
+        updateOpenChunks((current) => dropSetMembers(current, [chunkId]));
+        return;
+      }
+      closeChunks([chunkId]);
     },
     [
       actions,
       chunkIds,
+      closeChunks,
       focusModeRef,
       scrollToTarget,
       reviewedChunksRef,
@@ -518,19 +514,28 @@ export function useReadingSession(
       // Focus mode must open the target, every other card is display:none,
       // so a collapsed target would show nothing. A large chunk starts
       // closed only to spare the page, so a jump to one opens it, and so
-      // does a chunk a phone closed for the same reason. Any other
-      // collapsed card is the user's triage: wayfinding jumps (toc, group
-      // stepper, Jump-rail) scroll to it WITHOUT re-expanding.
-      const sparesPage =
-        largeChunkIds.has(chunkId) ||
-        viewStore.getState().pageClosedChunks.has(chunkId);
+      // does a chunk a phone closed for the same reason unless the reader
+      // marked it Viewed. Any other collapsed card is the user's triage:
+      // wayfinding jumps (toc, group stepper, Jump-rail) scroll to it
+      // WITHOUT re-expanding.
+      const viewed = reviewedChunksRef.current.has(chunkId);
+      const closedByPage = viewStore.getState().pageClosedChunks.has(chunkId);
+      const opensForPhone = closedByPage && !viewed;
+      const sparesPage = largeChunkIds.has(chunkId) || opensForPhone;
       const opensTarget = focusModeRef.current || sparesPage;
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },
       );
     },
-    [focusModeRef, largeChunkIds, scrollToTarget, setActivePosition, viewStore],
+    [
+      focusModeRef,
+      largeChunkIds,
+      reviewedChunksRef,
+      scrollToTarget,
+      setActivePosition,
+      viewStore,
+    ],
   );
   const jumpToChunk = useCallback(
     (

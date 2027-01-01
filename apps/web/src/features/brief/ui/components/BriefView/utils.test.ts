@@ -57,6 +57,8 @@ import {
   toggleSetMember,
   closeChunksForPhone,
   dropOpenedChunks,
+  dropSetMembers,
+  isReaderClosedChunk,
   resolveSidebarLayout,
   SidebarLayouts,
   deriveLineLink,
@@ -690,6 +692,37 @@ describe("dropOpenedChunks", () => {
     const pageClosed = new Set(["a", "b"]);
 
     expect(dropOpenedChunks(pageClosed, new Set(["c"]))).toBe(pageClosed);
+  });
+});
+
+describe("isReaderClosedChunk", () => {
+  const chunks = {
+    openChunks: new Set(["open"]),
+    pageClosedChunks: new Set(["page-closed"]),
+  };
+
+  it("names a closed chunk the page did not close", () => {
+    expect(isReaderClosedChunk(chunks, "reader-closed")).toBe(true);
+  });
+
+  it("passes over an open chunk and one the page closed", () => {
+    expect(isReaderClosedChunk(chunks, "open")).toBe(false);
+    expect(isReaderClosedChunk(chunks, "page-closed")).toBe(false);
+  });
+});
+
+describe("dropSetMembers", () => {
+  it("drops the named members without mutating the input", () => {
+    const current = new Set(["a", "b", "c"]);
+
+    expect(dropSetMembers(current, ["a", "c", "d"])).toEqual(new Set(["b"]));
+    expect(current).toEqual(new Set(["a", "b", "c"]));
+  });
+
+  it("answers the same set when it holds none of them", () => {
+    const current = new Set(["a"]);
+
+    expect(dropSetMembers(current, ["b"])).toBe(current);
   });
 });
 
