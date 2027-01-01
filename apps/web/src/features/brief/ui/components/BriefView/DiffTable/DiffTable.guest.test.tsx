@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Concerns, Roles } from "brief-core/types";
 import {
+  ComposerStateKinds,
   createReviewFlowStore,
   emptySessionPayload,
   ReviewFlowProvider,
@@ -260,6 +261,10 @@ interface GuestTableOptions {
   posting?: string[];
   composerDisabledReason?: string;
   guest?: Partial<GuestRowsInput>;
+  /** The chunk the table renders in; its file decides whose draft is armed here. */
+  host?: BriefChunk;
+  /** A draft armed for re-anchoring before the table renders. */
+  reanchorDraftId?: string;
   view?: DiffView;
   fileThreads?: DigestThreadRow[];
   expansion?: ExpandedRows;
@@ -271,6 +276,8 @@ function renderGuestTable({
   posting = [],
   composerDisabledReason,
   guest: guestOverrides = {},
+  host = stubHost(),
+  reanchorDraftId,
   view: diffView = DiffViews.UNIFIED,
   fileThreads,
   expansion,
@@ -293,6 +300,14 @@ function renderGuestTable({
       openComposer: openCommentComposer,
     },
   });
+  if (reanchorDraftId !== undefined) {
+    flowStore.setState({
+      composer: {
+        kind: ComposerStateKinds.REANCHORING,
+        draftId: reanchorDraftId,
+      },
+    });
+  }
   const posture = makeReviewPosture({
     composerDisabledReason,
     postingCommentIds: new Set(posting),
@@ -315,7 +330,7 @@ function renderGuestTable({
           <ReviewPostureProvider posture={posture}>
             <DiffTable
               addressedComments={[]}
-              chunk={stubHost()}
+              chunk={host}
               comparisonSkipReason={null}
               comparisonSource={{ kind: "last-review", delta: null }}
               comparisonView={{
@@ -752,6 +767,35 @@ describe("DiffTable guest rows", () => {
       startLine: 9,
       endLine: 11,
     });
+  });
+
+  it("Shift and ArrowDown on an inert row wait for an armed draft", () => {
+    const { view, flowStore } = renderGuestTable({
+      session: stubOwnerDraft(),
+      reanchorDraftId: "71",
+    });
+    const deleted = findDeletedRow(view.container);
+    deleted.focus();
+
+    pressShiftArrow("ArrowDown");
+
+    expect(document.activeElement).toBe(deleted);
+    expect(flowStore.getState().lineSelection).toBeNull();
+  });
+
+  it("Shift and ArrowDown on an inert row wait for another file's draft", () => {
+    const { view, flowStore } = renderGuestTable({
+      session: stubOwnerDraft(),
+      reanchorDraftId: "71",
+      host: { ...stubHost(), file: "src/b.ts" },
+    });
+    const deleted = findDeletedRow(view.container);
+    deleted.focus();
+
+    pressShiftArrow("ArrowDown");
+
+    expect(document.activeElement).toBe(deleted);
+    expect(flowStore.getState().lineSelection).toBeNull();
   });
 
   it("extends a selection with a Shift click on an inert row's numbers", () => {

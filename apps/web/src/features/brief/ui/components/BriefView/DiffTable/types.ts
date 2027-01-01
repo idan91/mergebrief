@@ -214,6 +214,8 @@ export interface LineRowState extends RowStateBase {
 export interface ReasonRowState extends RowStateBase {
   kind: typeof RowStateKinds.REASON;
   reasonOpen: boolean;
+  /** A draft waits for its lines, in this file or another: no step selects. */
+  reanchorPending: boolean;
 }
 
 export type RowState = LineRowState | ReasonRowState;

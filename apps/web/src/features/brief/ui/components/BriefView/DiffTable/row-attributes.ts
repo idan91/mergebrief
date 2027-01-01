@@ -553,12 +553,14 @@ export function buildRowAttributesFor(
     row: RowContext,
     reasonOpen: boolean,
   ): ReasonRowState {
+    const reanchorPending = reanchorArmed || reanchorElsewhere;
     return {
       kind: RowStateKinds.REASON,
       drag: readDragState(row.index),
       composerOpen,
       hasSelection: selectionIndexes.size > 0,
       reasonOpen,
+      reanchorPending,
     };
   }
 

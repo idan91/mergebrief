@@ -244,7 +244,8 @@ function deriveReasonKeyIntent(
   state: ReasonRowState,
 ): RowIntent {
   const step = deriveSelectionStepIntent(gesture, state);
-  if (step !== undefined) {
+  const stepsSelection = step !== undefined && !state.reanchorPending;
+  if (stepsSelection) {
     return step;
   }
   if (gesture.key === "Enter") {

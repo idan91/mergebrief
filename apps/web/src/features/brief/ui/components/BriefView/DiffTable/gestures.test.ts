@@ -68,6 +68,7 @@ function stubReasonState(
     composerOpen: false,
     hasSelection: false,
     reasonOpen: false,
+    reanchorPending: false,
     ...overrides,
   };
 }
@@ -411,6 +412,12 @@ const REASON_CASES: IntentCase[] = [
     name: "Shift ArrowDown on a reason row waits for an open composer",
     gesture: makeKeyDown(ARROW_DOWN, true),
     state: stubReasonState({ composerOpen: true, hasSelection: true }),
+    intent: NOTHING,
+  },
+  {
+    name: "Shift ArrowDown on a reason row waits for an armed draft",
+    gesture: makeKeyDown(ARROW_DOWN, true),
+    state: stubReasonState({ reanchorPending: true }),
     intent: NOTHING,
   },
   {
