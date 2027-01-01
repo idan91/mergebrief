@@ -122,6 +122,28 @@ describe("useFocusPanel", () => {
     });
   });
 
+  it("forgets the S key's change on leaving focus mode", () => {
+    const { result, rerender } = renderPanel();
+    act(() => result.current.toggleInstantly());
+    act(() => result.current.toggleInstantly());
+    expect(result.current).toMatchObject({ open: true, instant: true });
+
+    rerender({ focusMode: false, band: ViewportBands.DESKTOP });
+    rerender({ focusMode: true, band: ViewportBands.DESKTOP });
+    expect(result.current).toMatchObject({ open: true, instant: false });
+  });
+
+  it("forgets the S key's sheet close on leaving focus mode", () => {
+    const { result, rerender } = renderPanel(ViewportBands.NARROW);
+    act(() => result.current.setOpen(true));
+    act(() => result.current.setOpen(false, true));
+    expect(result.current).toMatchObject({ open: false, instant: true });
+
+    rerender({ focusMode: false, band: ViewportBands.NARROW });
+    rerender({ focusMode: true, band: ViewportBands.NARROW });
+    expect(result.current).toMatchObject({ open: false, instant: false });
+  });
+
   it("animates a pointer change that follows the S key", () => {
     const { result } = renderPanel();
     act(() => result.current.toggleInstantly());
