@@ -13,7 +13,7 @@ export interface CollapsibleBarProps extends Omit<
   /** The level the page outline gives this bar; the bar styles every level alike. */
   headingLevel: BarHeadingLevel;
   title: ReactNode;
-  /** Quiet text after the title, shown open or closed. */
+  /** Quiet text after the title, shown open or closed. It describes the toggle and stays out of the heading. */
   summary?: ReactNode;
   open: boolean;
   onToggle: () => void;
@@ -23,16 +23,14 @@ export interface CollapsibleBarProps extends Omit<
   note?: ReactNode;
   /** The toggle's id, for a caller that moves focus to it. */
   toggleId?: string | undefined;
-  /** For a caller that scrolls to the toggle and owns its scroll margin. */
-  toggleClassName?: string | undefined;
   /** The panel, rendered hidden while closed. */
   children: ReactNode;
 }
 
 /**
  * One fold row of a `BarGroup`: a full-width head whose heading is the
- * disclosure (caret, title, summary), over a panel that opens in place. The
- * group draws the surface and the hairlines between rows.
+ * disclosure (caret, title) with its summary beside it, over a panel that
+ * opens in place. The group draws the surface and the hairlines between rows.
  */
 export function CollapsibleBar({
   headingLevel: Heading,
@@ -43,16 +41,16 @@ export function CollapsibleBar({
   actions,
   note,
   toggleId,
-  toggleClassName,
   children,
   className,
   ...rest
 }: CollapsibleBarProps) {
   const titleId = useId();
   const panelId = useId();
+  const summaryId = useId();
+  const describedBy = summary === undefined ? undefined : summaryId;
   const barClassName = clsx(styles["bar"], className);
   const barOpen = open || undefined;
-  const headToggleClassName = clsx(styles["toggle"], toggleClassName);
   const caretRotation = open
     ? IconRotations.NONE
     : IconRotations.THREE_QUARTERS;
@@ -65,30 +63,35 @@ export function CollapsibleBar({
       data-bar-open={barOpen}
     >
       <div className={styles["head"]}>
-        <Heading className={styles["heading"]}>
-          {/* oxlint-disable-next-line house/no-raw-button -- the bar head is a full-width heading disclosure no shared button draws */}
-          <button
-            aria-controls={panelId}
-            aria-expanded={open}
-            className={headToggleClassName}
-            id={toggleId}
-            type="button"
-            onClick={onToggle}
-          >
-            <Icon
-              className={styles["caret"]}
-              name={IconNames.CARET_DOWN}
-              rotation={caretRotation}
-              size={IconSizes.SM}
-            />
-            <span className={styles["title"]} id={titleId}>
-              {title}
+        <div className={styles["lead"]}>
+          <Heading className={styles["heading"]}>
+            {/* oxlint-disable-next-line house/no-raw-button -- the bar head is a full-width heading disclosure no shared button draws */}
+            <button
+              aria-controls={panelId}
+              aria-describedby={describedBy}
+              aria-expanded={open}
+              className={styles["toggle"]}
+              id={toggleId}
+              type="button"
+              onClick={onToggle}
+            >
+              <Icon
+                className={styles["caret"]}
+                name={IconNames.CARET_DOWN}
+                rotation={caretRotation}
+                size={IconSizes.SM}
+              />
+              <span className={styles["title"]} id={titleId}>
+                {title}
+              </span>
+            </button>
+          </Heading>
+          {summary !== undefined ? (
+            <span className={styles["summary"]} id={summaryId}>
+              {summary}
             </span>
-            {summary !== undefined ? (
-              <span className={styles["summary"]}>{summary}</span>
-            ) : null}
-          </button>
-        </Heading>
+          ) : null}
+        </div>
         {actions !== undefined ? (
           <div className={styles["actions"]}>{actions}</div>
         ) : null}

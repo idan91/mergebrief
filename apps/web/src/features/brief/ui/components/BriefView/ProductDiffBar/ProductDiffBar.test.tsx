@@ -13,6 +13,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { readDescription } from "@web/test/descriptions";
 import { ProductDiffBar } from ".";
 import {
   makeProductChange,
@@ -44,7 +45,7 @@ describe("ProductDiffBar", () => {
 
     const toggle = screen.getByRole("button", { name: /Product diff/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toContain("1 product change");
+    expect(readDescription(toggle)).toContain("1 product change");
   });
 
   it("leaves a flag-gated condition to lead itself", () => {
@@ -121,7 +122,7 @@ describe("ProductDiffBar", () => {
     openBar();
 
     const toggle = screen.getByRole("button", { name: /Product diff/ });
-    expect(toggle.textContent).toContain("1 product change*");
+    expect(readDescription(toggle)).toContain("1 product change*");
     expect(
       screen.getByText(
         "* Only the most significant are listed. This PR has more product changes.",
@@ -161,7 +162,7 @@ describe("ProductDiffBar", () => {
     openBar();
 
     const toggle = screen.getByRole("button", { name: /Product diff/ });
-    expect(toggle.textContent).toContain("No product change found");
+    expect(readDescription(toggle)).toContain("No product change found");
     expect(screen.queryByRole("listitem")).toBeNull();
     expect(
       screen.getByText(/changes what a user, a caller or an operator gets/),
@@ -200,7 +201,7 @@ describe("ProductDiffBar", () => {
     openBar();
 
     const toggle = screen.getByRole("button", { name: /Product diff/ });
-    expect(toggle.textContent).toContain(
+    expect(readDescription(toggle)).toContain(
       "Not available: this PR was read in parts",
     );
     expect(screen.getByText(/did not read this PR's whole diff/)).toBeTruthy();

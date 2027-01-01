@@ -6,6 +6,7 @@ import {
   MENTION_AWARE_COMPONENTS,
   NO_DISALLOWED_ELEMENTS,
   PROSE_DISALLOWED_ELEMENTS,
+  SECTION_PROSE_COMPONENTS,
 } from "./consts";
 import { useMarkdownRehypePlugins } from "./useMarkdownRehypePlugins";
 import { SuggestionCard } from "./SuggestionCard";
@@ -34,6 +35,11 @@ export interface MarkdownProps {
   renderHtml?: boolean;
   /** Mark `@login` and `@org/slug`: for text people wrote, never the brief's own prose. */
   renderMentions?: boolean;
+  /**
+   * The text sits directly under a level 2 heading, so its `##` renders one
+   * level below it. For the brief's own prose, never text people wrote.
+   */
+  underSectionHeading?: boolean;
 }
 
 /** Generic GFM markdown renderer used across briefs, descriptions, and comments. */
@@ -43,11 +49,15 @@ export function Markdown({
   renderSuggestions = false,
   renderHtml = false,
   renderMentions = false,
+  underSectionHeading = false,
 }: MarkdownProps) {
   const rehypePlugins = useMarkdownRehypePlugins(renderHtml, renderMentions);
+  const proseComponents = underSectionHeading
+    ? SECTION_PROSE_COMPONENTS
+    : MARKDOWN_COMPONENTS;
   const components = renderMentions
     ? MENTION_AWARE_COMPONENTS
-    : MARKDOWN_COMPONENTS;
+    : proseComponents;
   const suggestions = renderSuggestions ? parseSuggestionBlocks(content) : [];
   const markdown =
     suggestions.length > 0 ? stripSuggestionBlocks(content) : content;

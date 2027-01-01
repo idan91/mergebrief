@@ -28,10 +28,28 @@ describe("CollapsibleBar", () => {
       toggle.getAttribute("aria-controls") ?? "",
     );
     expect(panel?.hidden).toBe(true);
-    expect(toggle.textContent).toContain("3 items");
+    expect(screen.getByRole("button", { description: "3 items" })).toBe(toggle);
 
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the summary out of the heading", () => {
+    render(
+      <CollapsibleBar
+        headingLevel={BarHeadingLevels.H2}
+        open={false}
+        summary="5 product changes"
+        title="Product diff"
+        onToggle={vi.fn()}
+      >
+        <p>Panel body</p>
+      </CollapsibleBar>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading.textContent).toBe("Product diff");
+    expect(screen.getByText("5 product changes")).toBeTruthy();
   });
 
   it("shows the panel when open and names the region by its title", () => {

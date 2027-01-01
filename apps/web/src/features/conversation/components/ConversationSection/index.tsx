@@ -104,6 +104,7 @@ export function ConversationSection(props: ConversationSectionProps) {
 
   return (
     <CollapsibleBar
+      className={styles["section"]}
       data-conversation-section=""
       headingLevel={BarHeadingLevels.H2}
       open={open}
@@ -114,7 +115,6 @@ export function ConversationSection(props: ConversationSectionProps) {
           {t("conversation.heading")}
         </>
       }
-      toggleClassName={styles["headingToggle"]}
       toggleId="conversation-heading"
       onToggle={onToggle}
     >

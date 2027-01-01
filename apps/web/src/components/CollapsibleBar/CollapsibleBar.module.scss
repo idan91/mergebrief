@@ -14,6 +14,8 @@
   }
 
   .head {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: var(--bar-gap);
@@ -40,8 +42,22 @@
     border-end-end-radius: var(--bar-group-radius);
   }
 
-  .heading {
+  .lead {
+    display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--bar-gap);
+    min-inline-size: 0;
+    min-block-size: functions.to-rem(52px);
+    padding-block: var(--space-3);
+
+    &:has(.toggle:focus-visible) {
+      @include mixins.focus-ring;
+    }
+  }
+
+  .heading {
     min-inline-size: 0;
     margin: 0;
     font-size: inherit;
@@ -50,21 +66,28 @@
   }
 
   .toggle {
-    @include mixins.focus-visible;
-
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1) var(--bar-gap);
-    inline-size: 100%;
-    min-block-size: functions.to-rem(52px);
-    padding: var(--space-3) 0;
+    gap: var(--bar-gap);
+    padding: 0;
     border: 0;
     background: none;
     color: var(--color-text-1);
     cursor: pointer;
     font: inherit;
     text-align: start;
+
+    // The lead draws the ring, so it frames the summary with the title.
+    &:focus-visible {
+      outline: none;
+    }
+
+    // The summary sits outside the heading, and a press on it still toggles.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
   }
 
   .toggle .caret {
@@ -90,6 +113,8 @@
   }
 
   .actions {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex: none;
     align-items: center;
@@ -121,7 +146,7 @@
       align-items: baseline;
     }
 
-    .toggle {
+    .lead {
       padding-block: var(--space-4-5);
     }
 

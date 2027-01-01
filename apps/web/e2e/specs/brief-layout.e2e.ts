@@ -433,7 +433,7 @@ for (const width of WIDTHS) {
     await expect(page.getByTestId("media-strip")).toHaveCount(0);
 
     const row = folds.getByRole("button", { name: /^Media/ });
-    await expect(row).toContainText("30 images, 1 diagram");
+    await expect(row).toHaveAccessibleDescription("30 images, 1 diagram");
     await expect(row).toHaveAttribute("aria-expanded", "false");
     const tiles = folds.getByTestId("media-tile");
     await expect(tiles.first()).toBeHidden();

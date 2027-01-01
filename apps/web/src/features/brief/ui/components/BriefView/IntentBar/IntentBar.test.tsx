@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { IconNames } from "@web/components/Icon/types";
+import { readDescription } from "@web/test/descriptions";
 import { IntentBar, type IntentBarHandle } from ".";
 import { INTENT_BAR_ID } from "./consts";
 
@@ -97,14 +98,14 @@ describe("IntentBar", () => {
       screen.queryByRole("button", { name: "What these mean" }),
     ).toBeNull();
     const toggle = screen.getByRole("button", { name: /intent check/i });
-    const summary = toggle.textContent;
+    const summary = readDescription(toggle);
     fireEvent.click(toggle);
     const legend = screen.getByRole("button", { name: "What these mean" });
     const panel = document.getElementById(
       toggle.getAttribute("aria-controls") ?? "",
     );
     expect(panel?.contains(legend)).toBe(true);
-    expect(toggle.textContent).toBe(summary);
+    expect(readDescription(toggle)).toBe(summary);
     unmount();
 
     render(<IntentBar intentCheck={BROAD} jumpToGroup={() => {}} />);
@@ -142,13 +143,14 @@ describe("IntentBar", () => {
   it("summarizes the two open categories in the collapsed header", () => {
     render(<IntentBar intentCheck={PRECISE} jumpToGroup={() => {}} />);
     const toggle = screen.getByRole("button", { name: /intent check/i });
-    expect(toggle.textContent).toContain("1 checks out");
-    expect(toggle.textContent).toContain("2 need a look");
-    expect(toggle.textContent).not.toContain("accomplished");
+    const counts = readDescription(toggle);
+    expect(counts).toContain("1 checks out");
+    expect(counts).toContain("2 need a look");
+    expect(counts).not.toContain("accomplished");
     // Provenance, not a bucket count: the Ticket alignment card lives in the
     // panel preamble, never the bar.
-    expect(toggle.textContent).not.toContain("Ticket alignment");
-    expect(toggle.textContent).not.toContain("partial");
+    expect(counts).not.toContain("Ticket alignment");
+    expect(counts).not.toContain("partial");
   });
 
   it("starts collapsed, never auto-expands, and turns the twist on open", () => {
@@ -851,8 +853,8 @@ describe("IntentBar alarm buckets", () => {
     };
     render(<IntentBar intentCheck={mixed} jumpToGroup={() => {}} />);
     const header = screen.getByRole("button", { name: /intent check/i });
-    expect(header.textContent).toContain("2 check out");
-    expect(header.textContent).toContain("3 need a look");
+    expect(readDescription(header)).toContain("2 check out");
+    expect(readDescription(header)).toContain("3 need a look");
   });
 
   it("omits zero totals and singularizes a single pending item", () => {
@@ -863,8 +865,8 @@ describe("IntentBar alarm buckets", () => {
     };
     render(<IntentBar intentCheck={single} jumpToGroup={() => {}} />);
     const header = screen.getByRole("button", { name: /intent check/i });
-    expect(header.textContent).toContain("1 needs a look");
-    expect(header.textContent).not.toContain("check out");
+    expect(readDescription(header)).toContain("1 needs a look");
+    expect(readDescription(header)).not.toContain("check out");
   });
 
   it("renders no alarm residue when the alarm buckets are empty", () => {

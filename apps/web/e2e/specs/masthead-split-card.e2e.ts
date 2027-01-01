@@ -696,7 +696,11 @@ test("every open panel spans its header and only adjacent findings get rules", a
     const panelId = await toggle.getAttribute("aria-controls");
     const panel = folds.locator(`[id="${panelId}"]`);
     await expect(panel).toBeVisible();
-    const head = await readBox(toggle);
+    // The button is only the title; the row it opens is the bar's lead.
+    const lead = folds.locator(
+      `section:has(> [id="${panelId}"]) > div:first-child > div:first-child`,
+    );
+    const head = await readBox(lead);
     const body = await readBox(panel);
     expect(Math.abs(body.width - head.width)).toBeLessThanOrEqual(
       EDGE_TOLERANCE_PX,
