@@ -17,7 +17,10 @@ import {
   TokenizeModes,
 } from "@web/utils/diffTokens/types";
 import { CommentAnchorKinds, DiffSides } from "types/comments";
-import { type CommentAnchor } from "../../utils/comments";
+import {
+  createFileCommentAnchor,
+  type CommentAnchor,
+} from "../../utils/comments";
 import { MarkdownPreview } from ".";
 
 const { requestSnippetTokens } = vi.hoisted(() => ({
@@ -91,6 +94,33 @@ describe("MarkdownPreview suggestion colour", () => {
 
     expect(request?.admitted.has(GrammarNames.TYPESCRIPT)).toBe(true);
     expect(screen.getByRole("table")).toBeTruthy();
+  });
+});
+
+describe("MarkdownPreview suggestion on a whole file", () => {
+  it("shows the suggested code, which has no diff lines to sit on", () => {
+    render(
+      <MarkdownPreview
+        anchor={createFileCommentAnchor("src/a.ts")}
+        body={BODY}
+      />,
+    );
+
+    expect(screen.getByRole("table").textContent).toContain("const a = 2;");
+  });
+});
+
+describe("MarkdownPreview with nothing but a suggestion", () => {
+  it("shows the suggestion without claiming the preview is empty", () => {
+    render(
+      <MarkdownPreview
+        anchor={ANCHOR}
+        body={"```suggestion\nconst a = 2;\n```"}
+      />,
+    );
+
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.queryByText("Nothing to preview.")).toBeNull();
   });
 });
 

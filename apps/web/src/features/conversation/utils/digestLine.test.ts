@@ -56,6 +56,46 @@ describe("deriveDigestLine", () => {
     ).toBe("Note: use Number.isSafeInteger — see docs");
   });
 
+  it.each([
+    ["Return `Promise<string>` here", "Return Promise<string> here"],
+    ["call `__init__` first", "call __init__ first"],
+    ["**use `a*b*c` now**", "use a*b*c now"],
+    ["see [`Map<K, V>`](https://x.test)", "see Map<K, V>"],
+  ])("keeps inline code as written: %s", (body, line) => {
+    expect(deriveDigestLine(body)).toBe(line);
+  });
+
+  it.each([
+    ["on its own line", "<!-- bot-id: 12 -->\nThis check is inverted."],
+    ["over several lines", "<!-- bot\nid: 12\n-->\nThis check is inverted."],
+    ["holding a fence marker", "<!--\n```\n-->\nThis check is inverted."],
+    ["beside the text", "This check <!-- id -->is inverted."],
+  ])("skips a hidden HTML comment %s", (_place, body) => {
+    expect(deriveDigestLine(body)).toBe("This check is inverted.");
+  });
+
+  it("does not repeat code for a body that carries the placeholder", () => {
+    const body = `\`code\` ${"\uE0000\uE000".repeat(3)}`;
+
+    expect(deriveDigestLine(body)).toBe("code 000");
+  });
+
+  it("keeps the text after a comment opener that never closes", () => {
+    const body = "Why does it open with <!-- here?";
+
+    expect(deriveDigestLine(body)).toBe(body);
+  });
+
+  it("skips a list item that holds only a hidden comment", () => {
+    expect(deriveDigestLine("- <!-- x -->\n- item")).toBe("item");
+  });
+
+  it("keeps an HTML comment that is quoted as code", () => {
+    expect(deriveDigestLine("Drop the `<!-- id -->` marker")).toBe(
+      "Drop the <!-- id --> marker",
+    );
+  });
+
   it("caps at ~80 chars on the first line only", () => {
     const long = `${"a".repeat(100)}\nsecond line`;
     const line = deriveDigestLine(long) ?? "";

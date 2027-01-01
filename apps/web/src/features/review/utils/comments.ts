@@ -2,7 +2,10 @@ import { type DiffLine } from "@web/utils/diffTokens/types";
 import { RequestBounds } from "contract";
 import type { TFunction } from "i18next";
 
-import type { SuggestionDiffRow } from "@web/components/Markdown/utils";
+import {
+  buildSuggestionAdditionRows,
+  type SuggestionDiffRow,
+} from "@web/components/Markdown/utils";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 import {
   CommentAnchorKinds,
@@ -263,7 +266,7 @@ export function buildSuggestionDiffRows(
   suggestionText: string,
 ): SuggestionDiffRow[] {
   if (!isLineCommentAnchor(anchor)) {
-    return [];
+    return buildSuggestionAdditionRows(suggestionText);
   }
   return [
     ...splitDiffText(anchor.selectedText).map(

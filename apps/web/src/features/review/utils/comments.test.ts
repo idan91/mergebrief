@@ -201,10 +201,13 @@ describe("buildSuggestionDiffRows", () => {
     ]);
   });
 
-  it("builds no suggestion rows for a file comment", () => {
+  it("builds only the added lines for a file comment", () => {
     expect(
-      buildSuggestionDiffRows(createFileCommentAnchor("src/a.ts"), "c"),
-    ).toEqual([]);
+      buildSuggestionDiffRows(createFileCommentAnchor("src/a.ts"), "c\nd"),
+    ).toEqual([
+      { kind: "add", content: "c" },
+      { kind: "add", content: "d" },
+    ]);
   });
 });
 

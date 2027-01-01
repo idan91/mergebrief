@@ -49,14 +49,15 @@ export function applyLinePrefix(
       selectionEnd: caret,
     };
   }
-  const selected = text.slice(selectionStart, selectionEnd);
+  const firstLineStart = lineStartAt(text, selectionStart);
+  const selected = text.slice(firstLineStart, selectionEnd);
   const replacement = selected
     .split("\n")
     .map((line) => `${prefix}${line}`)
     .join("\n");
-  const caret = selectionStart + replacement.length;
+  const caret = firstLineStart + replacement.length;
   return {
-    text: `${text.slice(0, selectionStart)}${replacement}${text.slice(selectionEnd)}`,
+    text: `${text.slice(0, firstLineStart)}${replacement}${text.slice(selectionEnd)}`,
     selectionStart: caret,
     selectionEnd: caret,
   };
@@ -255,14 +256,14 @@ export function applyOrderedListPrefix(
       selectionEnd: caret,
     };
   }
-  const selected = text.slice(selectionStart, selectionEnd);
+  const selected = text.slice(firstLineStart, selectionEnd);
   const replacement = selected
     .split("\n")
     .map((line, index) => `${start + index}. ${line}`)
     .join("\n");
-  const caret = selectionStart + replacement.length;
+  const caret = firstLineStart + replacement.length;
   return {
-    text: `${text.slice(0, selectionStart)}${replacement}${text.slice(selectionEnd)}`,
+    text: `${text.slice(0, firstLineStart)}${replacement}${text.slice(selectionEnd)}`,
     selectionStart: caret,
     selectionEnd: caret,
   };

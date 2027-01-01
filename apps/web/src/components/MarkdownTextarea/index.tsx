@@ -187,7 +187,7 @@ export function MarkdownTextarea({
   const baseId = useId();
   const mentions = useMentionAutocomplete({
     value,
-    onChange,
+    onChange: facade.onWriterChange,
     candidates: mentionCandidates ?? EMPTY_CANDIDATES,
     suggestions: mentionSuggestions,
     onQueryChange: onMentionQueryChange,
@@ -456,7 +456,7 @@ export function MarkdownTextarea({
             }}
             onChange={(event) => {
               mentions.onCaretMove(event.target.selectionStart);
-              onChange(event.target.value);
+              facade.onWriterChange(event.target.value);
             }}
             onKeyDown={(event) => {
               // The open popup owns navigation/accept/dismiss keys; every
