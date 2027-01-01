@@ -32,10 +32,11 @@ export interface PageCatalogPart {
 /** A built file's name, as the manifest writes it, to its text. */
 export type BuiltFileReader = (file: string) => string;
 
-/** A catalog key a built file reads where the files loaded with it do not carry the key's part. */
+/** A catalog key a built file reads where the files loaded with it do not carry the key's text. */
 export interface StrayCatalogKey {
   readonly route: string;
   readonly file: string;
   readonly key: string;
-  readonly part: CatalogPartName;
+  /** Undefined for a key no part ships: only the worker and the docs site render it. */
+  readonly part: CatalogPartName | undefined;
 }

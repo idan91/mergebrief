@@ -1,7 +1,11 @@
 import { ROOT_ROUTE_ID } from "../../utils/built-routes/consts";
 import type { BuiltRouteFiles } from "../../utils/built-routes/types";
 import { findCatalogPart } from ".";
-import { CATALOG_PART_ID_START, PAGE_CATALOG_PARTS } from "./consts";
+import {
+  CATALOG_PART_ID_START,
+  PAGE_CATALOG_PARTS,
+  UNRENDERED_SUBTREES,
+} from "./consts";
 import {
   CatalogPartNames,
   type BuiltFileReader,
@@ -23,9 +27,9 @@ interface RouteFileGroup {
 }
 
 function buildKeyPattern(): RegExp {
-  const sections = PAGE_CATALOG_PARTS.flatMap((part) =>
-    part.subtrees.map((subtree) => subtree.split(".")[0] ?? subtree),
-  );
+  const pageSubtrees = PAGE_CATALOG_PARTS.flatMap((part) => part.subtrees);
+  const subtrees = [...pageSubtrees, ...UNRENDERED_SUBTREES];
+  const sections = subtrees.map((subtree) => subtree.split(".")[0] ?? subtree);
   return new RegExp(`["'\`]((?:${sections.join("|")})\\.[A-Za-z0-9_.-]*)`, "g");
 }
 
@@ -137,10 +141,8 @@ function listFileGroups(
   const files = collectFiles(preloads, root.files, readFile, IMPORTED_FILE);
   const groups: RouteFileGroup[] = [];
   const grouped = new Set<string>();
-  for (const startingFile of [
-    ...listStartingFiles(files, readFile),
-    ...files,
-  ]) {
+  const candidates = [...listStartingFiles(files, readFile), ...files];
+  for (const startingFile of candidates) {
     if (grouped.has(startingFile)) {
       continue;
     }
@@ -165,18 +167,22 @@ function listFileGroups(
   return groups;
 }
 
-/** The page parts the key literals in a built file's text can read from, by literal. */
-function listPagePartReads(
+/**
+ * What the key literals in a built file's text can read from, by literal: a
+ * page's part, or no part at all for a key the web app does not ship. The root
+ * part is everywhere, so it is left out.
+ */
+function listPartReads(
   catalog: CatalogTree,
   source: string,
-): Map<string, Set<CatalogPartName>> {
-  const reads = new Map<string, Set<CatalogPartName>>();
+): Map<string, Set<CatalogPartName | undefined>> {
+  const reads = new Map<string, Set<CatalogPartName | undefined>>();
   for (const match of source.matchAll(buildKeyPattern())) {
     const literal = match[1] ?? "";
-    const parts = new Set<CatalogPartName>();
+    const parts = new Set<CatalogPartName | undefined>();
     for (const key of listCatalogKeysFrom(catalog, literal)) {
       const part = findCatalogPart(key);
-      if (part !== undefined && part !== CatalogPartNames.ROOT) {
+      if (part !== CatalogPartNames.ROOT) {
         parts.add(part);
       }
     }
@@ -187,16 +193,17 @@ function listPagePartReads(
   return reads;
 }
 
-/** One file's reads from a part that is not in place when the file renders. */
+/** One file's reads from a part that is not in place when the file renders, or from no part. */
 function listStrayReads(
-  reads: ReadonlyMap<string, ReadonlySet<CatalogPartName>>,
+  reads: ReadonlyMap<string, ReadonlySet<CatalogPartName | undefined>>,
   place: Pick<StrayCatalogKey, "route" | "file">,
   loadedParts: ReadonlySet<string>,
 ): StrayCatalogKey[] {
   const strays: StrayCatalogKey[] = [];
   for (const [key, parts] of reads) {
     for (const part of parts) {
-      if (!loadedParts.has(part)) {
+      const isLoaded = part !== undefined && loadedParts.has(part);
+      if (!isLoaded) {
         strays.push({ ...place, key, part });
       }
     }
@@ -211,7 +218,7 @@ function listGroupStrays(
 ): StrayCatalogKey[] {
   const strays: StrayCatalogKey[] = [];
   for (const file of group.files) {
-    const reads = listPagePartReads(catalog, readFile(file));
+    const reads = listPartReads(catalog, readFile(file));
     const place = { route: group.route, file };
     strays.push(...listStrayReads(reads, place, group.loadedParts));
   }
@@ -237,9 +244,10 @@ function groupRootFiles(
 }
 
 /**
- * Every key of a page's part that a built file reads where that part is not
- * loaded. What a route may read is what its built files carry: a route that
- * stops adding its part stops carrying it, and its reads are named here.
+ * Every key a built file reads where its text is not loaded: a key of a page's
+ * part where that part is missing, and a key the web app ships in no part.
+ * What a route may read is what its built files carry: a route that stops
+ * adding its part stops carrying it, and its reads are named here.
  */
 export function findStrayCatalogKeys(
   catalog: CatalogTree,

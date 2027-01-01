@@ -26,12 +26,13 @@ const strays = findStrayCatalogKeys(readCatalog(), manifest.routes, (file) =>
 );
 
 if (strays.length > 0) {
-  const lines = strays.map(
-    ({ route, file, key, part }) =>
-      `  ${route}  ${file}  reads "${key}" of the ${part} part`,
-  );
+  const lines = strays.map(({ route, file, key, part }) => {
+    const source =
+      part === undefined ? "which no part ships" : `of the ${part} part`;
+    return `  ${route}  ${file}  reads "${key}" ${source}`;
+  });
   process.stderr.write(
-    `A built file reads catalog keys of a part that is not loaded where it renders. List the subtree in SHARED_SUBTREES (src/i18n/catalog-parts/consts.ts), or have the page or error component that renders first call the part's add function (src/i18n/route-catalogs) before it reads a key:\n${lines.join("\n")}\n`,
+    `A built file reads catalog keys of a part that is not loaded where it renders. List the subtree in SHARED_SUBTREES (src/i18n/catalog-parts/consts.ts), or have the page or error component that renders first call the part's add function (src/i18n/route-catalogs) before it reads a key. A key no part ships sits in UNRENDERED_SUBTREES, the text only the worker and the docs site render:\n${lines.join("\n")}\n`,
   );
   process.exit(1);
 }

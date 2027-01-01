@@ -12,6 +12,8 @@ const CATALOG: CatalogTree = {
     connections: { notice: { open: "Open Connections" } },
   },
   brief: { title: "Brief", count_one: "{{count}} brief" },
+  docsSite: { nav: { guide: "Guide", reference: "Reference" } },
+  entryComment: { heading: "Brief ready" },
 };
 
 const ROOT_FILE = "/assets/root.js";
@@ -123,6 +125,28 @@ describe("findStrayCatalogKeys", () => {
     );
 
     expect(strays).toEqual([{ ...SETTINGS_STRAY, file: LAZY_FILE }]);
+  });
+
+  it("names a read of the text only the worker and the docs site render", () => {
+    const strays = findStrays({
+      [ROOT_FILE]: 't("entryComment.heading")',
+      [SETTINGS_FILE]: `${SETTINGS_PART}t(\`docsSite.nav.\${page}\`)`,
+    });
+
+    expect(strays).toEqual([
+      {
+        route: ROOT_ROUTE_ID,
+        file: ROOT_FILE,
+        key: "entryComment.heading",
+        part: undefined,
+      },
+      {
+        route: "/settings",
+        file: SETTINGS_FILE,
+        key: "docsSite.nav.",
+        part: undefined,
+      },
+    ]);
   });
 
   it("names a root file that reads a page's part", () => {
