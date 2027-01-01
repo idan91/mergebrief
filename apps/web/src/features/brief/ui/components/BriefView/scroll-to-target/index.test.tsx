@@ -204,7 +204,7 @@ describe("useScrollToTarget", () => {
     });
   });
 
-  it("places a chunk under the stack in one write when told not to glide", () => {
+  it("aims an instant under-stack scroll with one instant scrollTo", () => {
     mountCard("chunk-a", 300);
     const { result } = renderScrollToTarget();
 

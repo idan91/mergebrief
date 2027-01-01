@@ -234,7 +234,6 @@ describe("brief screen characterization", () => {
 
     fireEvent.keyDown(window, { key: "j" });
 
-    // A chunk key is a keyboard move: one write, and no glide.
     await waitFor(() =>
       expect(scrollTo).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -309,8 +308,7 @@ describe("brief screen characterization", () => {
     // reserve space for the focus banner that only mounts once focus mode is
     // active, and the banner then rendered on top of the chunk just scrolled
     // to. Entering focus mode must use the offset-aware "top" alignment,
-    // same as J/K navigation while focus mode is already active. Z is a
-    // keyboard move, so the page gets there in one write, with no glide.
+    // same as J/K navigation while focus mode is already active.
     await waitFor(() =>
       expect(scrollTo).toHaveBeenCalledWith(
         expect.objectContaining({
