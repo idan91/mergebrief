@@ -40,20 +40,20 @@ async function resolveDescriptions(): Promise<string[]> {
 }
 
 describe("root route head", () => {
-  it("preloads the two body fonts as same-origin woff2", async () => {
+  it("preloads the two sans weights every first screen draws", async () => {
     const links = await resolveHeadLinks();
     const preloads = links.filter((link) => link.rel === "preload");
 
-    expect(preloads).toHaveLength(2);
     for (const link of preloads) {
       expect(link.as).toBe("font");
       expect(link.type).toBe("font/woff2");
       expect(link.crossOrigin).toBe("anonymous");
-      expect(link.href).toMatch(/latin-400-normal\.woff2$/);
     }
-    const families = preloads.map((link) => link.href ?? "");
-    expect(families.some((href) => href.includes("ibm-plex-sans"))).toBe(true);
-    expect(families.some((href) => href.includes("ibm-plex-mono"))).toBe(true);
+    const files = preloads.map((link) => link.href ?? "");
+    expect(files).toEqual([
+      expect.stringMatching(/ibm-plex-sans-latin-400-normal\.woff2$/),
+      expect.stringMatching(/ibm-plex-sans-latin-500-normal\.woff2$/),
+    ]);
   });
 
   it("reaches no font host", async () => {

@@ -1,0 +1,38 @@
+/**
+ * Arial drawn at IBM Plex Sans's own width and line position, for the moment
+ * before the Plex file arrives. Each weight is measured from the shipped Plex
+ * file against the local face named here: `size-adjust` is the ratio of the
+ * two average letter widths over English prose, and the overrides are Plex's
+ * ascent and descent divided by that ratio.
+ */
+@mixin sans-fallback-metrics($size-adjust, $ascent, $descent) {
+  font-style: normal;
+  size-adjust: $size-adjust;
+  ascent-override: $ascent;
+  descent-override: $descent;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  @include sans-fallback-metrics(101.2%, 101.28%, 27.17%);
+
+  font-family: "IBM Plex Sans Fallback";
+  font-weight: 400;
+  src: local("Arial"), local("ArialMT");
+}
+
+@font-face {
+  @include sans-fallback-metrics(103.35%, 99.18%, 26.61%);
+
+  font-family: "IBM Plex Sans Fallback";
+  font-weight: 500;
+  src: local("Arial"), local("ArialMT");
+}
+
+@font-face {
+  @include sans-fallback-metrics(96.88%, 105.8%, 28.39%);
+
+  font-family: "IBM Plex Sans Fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+}

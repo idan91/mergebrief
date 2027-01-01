@@ -256,3 +256,48 @@ describe("pull request route loader and the failing-key band", () => {
     expect(listConnectionReads()).toHaveLength(0);
   });
 });
+
+/** The preload links the page's head sends for a loaded pull request. */
+async function listHeadPreloads(diffPreloadPath?: string) {
+  const head = Route.options.head;
+  if (head === undefined) {
+    throw new Error("the pull request route declares no head");
+  }
+  const loaderData = {
+    title: SPANLESS_PR.title,
+    prNumber: PR_NUMBER,
+    repoSlug: SPANLESS_PR.repoSlug,
+    diffPreloadPath,
+  };
+  const resolved = await head({
+    loaderData,
+    match: {
+      error: undefined,
+      updatedAt: Date.now(),
+      context: { queryClient: new QueryClient() },
+    },
+  } as never);
+  const links = resolved.links ?? [];
+  return links.filter((link) => link?.rel === "preload");
+}
+
+describe("pull request route head", () => {
+  it("preloads the title and code fonts on a page with no diff to preload", async () => {
+    const preloads = await listHeadPreloads();
+
+    expect(preloads.map((link) => [link?.as, link?.href])).toEqual([
+      ["font", expect.stringMatching(/ibm-plex-sans-latin-600-normal\.woff2$/)],
+      ["font", expect.stringMatching(/ibm-plex-mono-latin-400-normal\.woff2$/)],
+    ]);
+  });
+
+  it("preloads the diff ahead of the fonts when the page has one", async () => {
+    const preloads = await listHeadPreloads(DIFF_PATH);
+
+    expect(preloads.map((link) => [link?.as, link?.href])).toEqual([
+      ["fetch", DIFF_PATH],
+      ["font", expect.stringMatching(/ibm-plex-sans-latin-600-normal\.woff2$/)],
+      ["font", expect.stringMatching(/ibm-plex-mono-latin-400-normal\.woff2$/)],
+    ]);
+  });
+});

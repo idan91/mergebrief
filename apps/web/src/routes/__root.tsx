@@ -11,6 +11,7 @@ import { Button } from "@web/components/Button";
 import { PageError } from "@web/components/PageError";
 import { NavigationProgress } from "@web/components/NavigationProgress";
 import { RouteArrival } from "@web/components/RouteArrival";
+import { buildFontPreload } from "@web/utils/font-preload";
 import { watchHardwareKeyboard } from "@web/utils/hardware-keyboard";
 import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 import { buildPageTitle } from "@web/utils/pageTitle";
@@ -28,8 +29,8 @@ import {
 import { appI18n, I18nProvider } from "../i18n/I18nProvider";
 import type { RouterContext } from "../router";
 import appStyles from "../styles/app.scss?url";
-import monoBodyFont from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url";
 import sansBodyFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url";
+import sansTitleFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url";
 
 const THEME_COLOR = "#090909";
 
@@ -77,20 +78,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         },
         { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
         { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-        {
-          rel: "preload",
-          as: "font",
-          type: "font/woff2",
-          href: sansBodyFont,
-          crossOrigin: "anonymous",
-        },
-        {
-          rel: "preload",
-          as: "font",
-          type: "font/woff2",
-          href: monoBodyFont,
-          crossOrigin: "anonymous",
-        },
+        buildFontPreload(sansBodyFont),
+        buildFontPreload(sansTitleFont),
         { rel: "stylesheet", href: appStyles },
       ],
     };
