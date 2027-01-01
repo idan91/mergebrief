@@ -1,11 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { memo, type CSSProperties, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  type InboxArchivedFilter,
-  type InboxSort,
-  PullRequestSources,
-} from "types";
+import { type InboxArchivedFilter, PullRequestSources } from "types";
 
 import { AuthorChip } from "@web/components/AuthorChip";
 import {
@@ -17,7 +13,7 @@ import {
 import { NAVIGATION_NOTICE_DELAY } from "@web/components/NavigationProgress/consts";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { TitleSegmentKinds, type InboxItem } from "../../../types";
-import { needsReviewer, pickAgeAt, splitTitleCode } from "../../../utils";
+import { needsReviewer, splitTitleCode } from "../../../utils";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { ROW_PRELOAD_DELAY_MS } from "../consts";
@@ -28,12 +24,7 @@ import { RowLead } from "./RowLead";
 import { RowMark } from "./RowMark";
 import { RowReason } from "./RowReason";
 import { useRowGeneration } from "./useRowGeneration";
-import {
-  describeRow,
-  formatAgeLabel,
-  readOtherAuthor,
-  readRowTitle,
-} from "./utils";
+import { describeRow, readOtherAuthor, readRowTitle } from "./utils";
 
 type RowStyle = CSSProperties & {
   "--index": number;
@@ -44,9 +35,8 @@ export interface InboxRowProps {
   item: InboxItem;
   /** Position in the page, for the first-load stagger and the keyboard cursor. */
   index: number;
-  sort: InboxSort;
-  /** Epoch ms at the start of the minute the list rendered in: ages count from it. */
-  nowMinute: number;
+  /** The age as the row prints it. The list formats it, so a passing second renders no row. */
+  age: string | undefined;
   /** The keyboard cursor rests on this row. */
   cursor: boolean;
   /** The row is ticked for a bulk action. */
@@ -85,8 +75,7 @@ export interface InboxRowProps {
 export const InboxRow = memo(function InboxRow({
   item,
   index,
-  sort,
-  nowMinute,
+  age,
   cursor,
   selected,
   selecting = false,
@@ -113,7 +102,6 @@ export const InboxRow = memo(function InboxRow({
   });
   const opening = pendingMatch !== false;
   const generation = useRowGeneration(item);
-  const ageAt = pickAgeAt(item, sort);
   const rowTitle =
     readRowTitle(item.title) ??
     t("home.inbox.number", { number: item.prNumber });
@@ -123,10 +111,6 @@ export const InboxRow = memo(function InboxRow({
     item.stack === undefined ? undefined : { ...item.stack };
   const hasChips =
     stackPosition !== undefined || item.unreachable || item.behind;
-  const age =
-    ageAt === undefined
-      ? undefined
-      : formatAgeLabel(t, ageAt, new Date(nowMinute));
   const description = describeRow(t, item, generation);
   const rowStyle: RowStyle = {
     "--index": index,

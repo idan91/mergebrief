@@ -33,10 +33,11 @@ import {
   type InboxQueryParams,
   type LiveReadState,
 } from "../../types";
-import { readMinuteStart, readRowKey, splitAtFold } from "../../utils";
+import { readRowKey, splitAtFold } from "../../utils";
 import { DeleteModal } from "./DeleteModal";
 import styles from "./InboxList.module.scss";
 import { InboxRow } from "./InboxRow";
+import { formatRowAge } from "./InboxRow/utils";
 import { LiveReadStatus } from "./LiveReadStatus";
 import { PurgeAttachmentsModal } from "./PurgeAttachmentsModal";
 import { SelectionHeader } from "./SelectionHeader";
@@ -192,7 +193,8 @@ export function InboxList({
     },
     [setSelected],
   );
-  const nowMinute = readMinuteStart(Date.now());
+  const now = new Date();
+  const rowAges = ordered.map((item) => formatRowAge(t, item, sort, now));
   const listsStyle: InboxListsStyle = { "--rows": ordered.length };
   if (collapsed && !showFold) {
     setCollapsed(false);
@@ -509,11 +511,10 @@ export function InboxList({
                 index={index}
                 item={item}
                 key={readRowKey(item)}
-                nowMinute={nowMinute}
+                age={rowAges[index]}
                 rowRef={index === cursor.index ? cursorRowRef : undefined}
                 selected={selection.isSelected(item)}
                 selecting={selecting}
-                sort={sort}
                 archived={archived}
                 archiveHeld={archiveHeld}
                 deleteHeld={collecting}
@@ -558,7 +559,7 @@ export function InboxList({
                 index={above.length + index}
                 item={item}
                 key={readRowKey(item)}
-                nowMinute={nowMinute}
+                age={rowAges[above.length + index]}
                 rowRef={
                   above.length + index === cursor.index
                     ? cursorRowRef
@@ -566,7 +567,6 @@ export function InboxList({
                 }
                 selected={selection.isSelected(item)}
                 selecting={selecting}
-                sort={sort}
                 archived={archived}
                 archiveHeld={archiveHeld}
                 deleteHeld={collecting}

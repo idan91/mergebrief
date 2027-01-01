@@ -1,8 +1,17 @@
 import { appI18n } from "../../../../../i18n/I18nProvider";
 import { describe, expect, it } from "vitest";
 
+import { InboxSorts } from "types/inbox";
+
+import { omitFields } from "@web/test/fields";
+import { makeInboxItem } from "../../../test-utils";
 import type { InboxItem } from "../../../types";
-import { describeRow, formatAgeLabel, readRowTitle } from "./utils";
+import {
+  describeRow,
+  formatAgeLabel,
+  formatRowAge,
+  readRowTitle,
+} from "./utils";
 
 const now = new Date("2026-09-20T12:00:00Z");
 const t = appI18n.t;
@@ -23,6 +32,35 @@ describe("formatAgeLabel", () => {
 
   it("past two weeks it is a short date", () => {
     expect(formatAgeLabel(t, "2026-08-01T12:00:00Z", now)).toMatch(/Aug/);
+  });
+});
+
+describe("formatRowAge", () => {
+  const item = makeInboxItem({
+    githubUpdatedAt: "2026-09-20T11:58:50Z",
+    latestBriefAt: "2026-09-20T09:10:00Z",
+  });
+
+  it("counts from the instant it is given, seconds included", () => {
+    const seventySecondsOn = new Date("2026-09-20T12:00:00Z");
+    const fiftyNineSecondsOn = new Date("2026-09-20T11:59:49Z");
+
+    expect(formatRowAge(t, item, InboxSorts.UPDATED, seventySecondsOn)).toBe(
+      "1m ago",
+    );
+    expect(formatRowAge(t, item, InboxSorts.UPDATED, fiftyNineSecondsOn)).toBe(
+      "just now",
+    );
+  });
+
+  it("reads the stamp the sort orders by", () => {
+    expect(formatRowAge(t, item, InboxSorts.GENERATED, now)).toBe("2h ago");
+  });
+
+  it("is absent on a row that carries no stamp", () => {
+    const unstamped = omitFields(item, "githubUpdatedAt", "latestBriefAt");
+
+    expect(formatRowAge(t, unstamped, InboxSorts.UPDATED, now)).toBeUndefined();
   });
 });
 

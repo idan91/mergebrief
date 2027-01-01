@@ -794,6 +794,21 @@ describe("InboxList", () => {
     ).toBeTruthy();
   });
 
+  it("counts a row's age from the second the list renders in", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-20T12:01:55Z"));
+    await renderInRouter(
+      <InboxList
+        items={[makeInboxItem({ githubUpdatedAt: "2026-09-20T12:00:45Z" })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+    );
+
+    const [row] = readRows();
+    expect(within(row!).getByText("1m ago")).toBeTruthy();
+  });
+
   it("the row link's text keeps the age, the reason and its count apart", async () => {
     await renderInRouter(
       <InboxList

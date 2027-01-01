@@ -1,10 +1,10 @@
 import type { TFunction } from "i18next";
 
 import { ReviewMarkLabelKeys } from "@web/components/ReviewMark/consts";
-import { PullRequestSources } from "types";
+import { PullRequestSources, type InboxSort } from "types";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import { AgeUnits, type InboxGeneration, type InboxItem } from "../../../types";
-import { formatAge } from "../../../utils";
+import { formatAge, pickAgeAt } from "../../../utils";
 import { readGenerationSignal, readStatusSignal } from "./RowEnd/utils";
 
 const DATE_FORMAT: Intl.DateTimeFormatOptions = {
@@ -37,6 +37,20 @@ export function formatAgeLabel(t: TFunction, at: string, now: Date): string {
     case AgeUnits.DATE:
       return new Date(at).toLocaleDateString(undefined, DATE_FORMAT);
   }
+}
+
+/** The age of the stamp the sort reads; absent on a row that carries none. */
+export function formatRowAge(
+  t: TFunction,
+  item: InboxItem,
+  sort: InboxSort,
+  now: Date,
+): string | undefined {
+  const ageAt = pickAgeAt(item, sort);
+  if (ageAt === undefined) {
+    return undefined;
+  }
+  return formatAgeLabel(t, ageAt, now);
 }
 
 function readReviewMarkWords(
