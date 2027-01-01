@@ -3,13 +3,19 @@ import { fileURLToPath } from "node:url";
 
 import { compile, compileString } from "sass";
 
-import { LANDSCAPE_HEIGHT_PX } from "@web/hooks/useMobileViewport";
+import {
+  LANDSCAPE_HEIGHT_PX,
+  MOBILE_BREAKPOINT_PX,
+} from "@web/hooks/useMobileViewport";
 
 const TEST_UTILS_DIR = dirname(fileURLToPath(import.meta.url));
 const STYLES_DIR = join(TEST_UTILS_DIR, "..", "styles");
 
 /** The short-screen query as a CompiledRule's `media` reads it. */
 export const SHORT_SCREEN_MEDIA = `(max-height: ${String(LANDSCAPE_HEIGHT_PX)}px)`;
+
+/** Where a diff line shows its comment cue, as a CompiledRule's `media` reads it. */
+export const LINE_COMMENT_CUE_MEDIA = `(width > ${String(MOBILE_BREAKPOINT_PX)}px) and (pointer: fine)`;
 
 /** The forced-colours query as a CompiledRule's `media` reads it. */
 export const FORCED_COLORS_MEDIA = "(forced-colors: active)";

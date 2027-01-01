@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer components {
   // The containing block is the number cell's digits: DiffRows positions them.
   .slot {
@@ -15,5 +17,21 @@
 
   .number {
     font: inherit;
+  }
+
+  @include mixins.for-line-comment-cue {
+    .slot {
+      inset-inline: auto calc(-1 * var(--diff-number-overhang));
+      translate: 0 -50%;
+    }
+
+    // The attribute outweighs IconButton's own inset whichever sheet loads
+    // last. The end edge is the whole overhang, so the number stays on the
+    // digits it covers.
+    .slot > .number[data-width] {
+      padding-inline-end: var(--diff-number-overhang);
+      border-inline-end-width: 0;
+      justify-items: end;
+    }
   }
 }

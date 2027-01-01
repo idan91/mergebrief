@@ -354,6 +354,16 @@ $ink-settle-start: 0.35;
   }
 }
 
+// Where a diff line shows its comment button. The line link gives it room
+// under the same query.
+@mixin for-line-comment-cue {
+  @include for-breakpoint("mobile", ">") {
+    @media (pointer: fine) {
+      @content;
+    }
+  }
+}
+
 // iOS Safari zooms the page into a focused field under 16px.
 @mixin touch-field-text {
   @media (pointer: coarse) {

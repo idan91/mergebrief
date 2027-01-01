@@ -166,6 +166,10 @@
     --diff-number-w: #{functions.to-rem(42px)};
     --diff-unified-number-w: calc(2 * var(--diff-number-w));
 
+    // LineLinkButton ends this far past the digits it covers, and DiffRows
+    // starts the comment button's pointer area there, so the two never overlap.
+    --diff-number-overhang: var(--space-1);
+
     // One diff line is the 24px hit floor: its numbers and its sign are
     // pointer targets, and the rows above and below leave them no spare room.
     // chunk-height-model.ts copies this height; chunk-height-model.stylesheets.test.ts compares.

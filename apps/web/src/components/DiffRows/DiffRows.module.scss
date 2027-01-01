@@ -6,7 +6,6 @@ $sign-inset: functions.to-rem(8px);
 $comment-cue-size: 20px;
 $comment-cue-glyph: 12px;
 $comment-cue-gap: 4px;
-$comment-cue-hit-margin: 2px;
 $comment-cue-hover-shade: 10%;
 $comment-cue-press-shade: 20%;
 
@@ -41,10 +40,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
   &::after {
     position: absolute;
     inset-block: 0;
-    inset-inline: calc(
-        -1 * #{$comment-cue-size + $comment-cue-gap + $comment-cue-hit-margin}
-      )
-      0;
+    inset-inline: calc(var(--diff-number-overhang) - 2 * var(--space-4-5)) 0;
     content: "";
     cursor: pointer;
   }
@@ -368,40 +364,38 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
 }
 
 @layer components {
-  @include mixins.for-breakpoint("mobile", ">") {
-    @media (pointer: fine) {
-      @include mixins.hover {
-        .line[data-commentable]:hover .sign,
-        .line:has(> td[data-side="left"][data-commentable]:hover)
-          > td[data-side="left"]
-          .sign,
-        .line:has(> td[data-side="right"][data-commentable]:hover)
-          > td[data-side="right"]
-          .sign {
-          @include comment-cue;
-        }
-
-        .line .sign:hover::before {
-          background: color-mix(
-            in srgb,
-            var(--color-ground) $comment-cue-hover-shade,
-            var(--line-comment-cue)
-          );
-        }
-      }
-
-      .line[data-commentable]:focus-visible .sign,
-      .line > .code[data-commentable]:focus-visible .sign {
+  @include mixins.for-line-comment-cue {
+    @include mixins.hover {
+      .line[data-commentable]:hover .sign,
+      .line:has(> td[data-side="left"][data-commentable]:hover)
+        > td[data-side="left"]
+        .sign,
+      .line:has(> td[data-side="right"][data-commentable]:hover)
+        > td[data-side="right"]
+        .sign {
         @include comment-cue;
       }
 
-      .line .sign:active::before {
+      .line .sign:hover::before {
         background: color-mix(
           in srgb,
-          var(--color-ground) $comment-cue-press-shade,
+          var(--color-ground) $comment-cue-hover-shade,
           var(--line-comment-cue)
         );
       }
+    }
+
+    .line[data-commentable]:focus-visible .sign,
+    .line > .code[data-commentable]:focus-visible .sign {
+      @include comment-cue;
+    }
+
+    .line .sign:active::before {
+      background: color-mix(
+        in srgb,
+        var(--color-ground) $comment-cue-press-shade,
+        var(--line-comment-cue)
+      );
     }
   }
 }

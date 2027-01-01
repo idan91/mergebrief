@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   compileStylesheet,
+  LINE_COMMENT_CUE_MEDIA,
   parseCompiledRules,
   readDeclarations,
 } from "@web/test/compiled-css";
 
 const SHEET = fileURLToPath(new URL("DiffRows.module.scss", import.meta.url));
 const CUE_FILL = "var(--line-comment-cue)";
-const WIDE_FINE_POINTER = "(width > 880px) and (pointer: fine)";
-const HOVERING = `${WIDE_FINE_POINTER} and (hover: hover)`;
+const HOVERING = `${LINE_COMMENT_CUE_MEDIA} and (hover: hover)`;
 
 describe("DiffRows stylesheet", () => {
   const rules = parseCompiledRules(compileStylesheet(SHEET));
@@ -30,7 +30,7 @@ describe("DiffRows stylesheet", () => {
 
     expect(cues.map((rule) => rule.media)).toEqual([
       HOVERING,
-      WIDE_FINE_POINTER,
+      LINE_COMMENT_CUE_MEDIA,
     ]);
     expect(cues[0]?.selectors).toContain(
       ".line[data-commentable]:hover .sign::before",
@@ -48,6 +48,29 @@ describe("DiffRows stylesheet", () => {
 
     for (const cue of cues) {
       expect(cue.declarations.get("position")).toBe("absolute");
+    }
+  });
+
+  it("starts the cue's pointer area where the line link's overhang ends", () => {
+    const cell = readDeclarations(rules, ".line > td");
+    const pressable = rules.filter(
+      (rule) => rule.declarations.get("cursor") === "pointer",
+    );
+    const pointerAreas = pressable.filter((rule) => rule.media !== undefined);
+
+    expect(cell.get("padding-inline")).toBe("var(--space-4-5)");
+    expect(pointerAreas.map((rule) => rule.media)).toEqual([
+      HOVERING,
+      LINE_COMMENT_CUE_MEDIA,
+    ]);
+    expect(pointerAreas[1]?.selectors).toEqual([
+      ".line[data-commentable]:focus-visible .sign::after",
+      ".line > .code[data-commentable]:focus-visible .sign::after",
+    ]);
+    for (const area of pointerAreas) {
+      expect(area.declarations.get("inset-inline")).toBe(
+        "calc(var(--diff-number-overhang) - 2 * var(--space-4-5)) 0",
+      );
     }
   });
 
