@@ -1,6 +1,7 @@
 import { readShortcutKey } from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
 import {
+  PAGE_MOVING_KEYS,
   SCROLL_ABORT_EVENTS,
   SCROLL_MODIFIER_KEYS,
   SCROLL_PANEL_KEYS,
@@ -43,6 +44,20 @@ function isModifierKey(event: Event): boolean {
   }
 
   return SCROLL_MODIFIER_KEYS.has(event.key);
+}
+
+/**
+ * The reader moving the page themselves: a wheel, a touch, a press, a step
+ * through history, or a key the browser moves the page on.
+ */
+export function isPageMovingInput(input: Event): boolean {
+  if (input.type !== "keydown") {
+    return true;
+  }
+  const movesPage =
+    input instanceof KeyboardEvent && PAGE_MOVING_KEYS.has(input.key);
+
+  return movesPage;
 }
 
 /**

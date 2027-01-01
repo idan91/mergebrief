@@ -1,3 +1,4 @@
+import { armScrollAbort, isPageMovingInput } from "./engine/abort";
 import { KEY_SCROLL_EASING } from "./engine/consts";
 
 /** Halvings that find the curve's parameter: 20 bring it within a millionth. */
@@ -52,6 +53,9 @@ export function stopTimedScroll(): void {
  * Scrolls the page to `top` over `durationMs`, eased. The browser times a
  * smooth scroll by its distance; this one takes as long however far it goes.
  * One runs at a time: the next starts from wherever the last one got to.
+ * Like a smooth scroll of the browser's, it stops where it is once the
+ * reader moves the page themselves, and runs on through a key that moves
+ * nothing, whatever became of the scroll that started it.
  */
 export function startTimedScroll(top: number, durationMs: number): void {
   stopTimedScroll();
@@ -68,10 +72,16 @@ export function startTimedScroll(top: number, durationMs: number): void {
       frame = window.requestAnimationFrame(step);
       return;
     }
-    stopRunning = undefined;
+    stopTimedScroll();
   };
   frame = window.requestAnimationFrame(step);
+  const removeAbort = armScrollAbort((input) => {
+    if (isPageMovingInput(input)) {
+      stopTimedScroll();
+    }
+  });
   stopRunning = () => {
     window.cancelAnimationFrame(frame);
+    removeAbort();
   };
 }

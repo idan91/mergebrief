@@ -810,6 +810,9 @@ const TIMED_UNDER_STACK: ScrollTargetOptions = {
  */
 const TIMED_SCROLL_MARGIN_MS = 80;
 
+/** Long past a timed scroll's landing, with its watch still running. */
+const LANDED_AFTER_MS = 1000;
+
 /** A page that is where it was last scrolled to, as a browser's is. */
 function trackScrollY(): void {
   let scrollY = 0;
@@ -1022,7 +1025,7 @@ describe("useScrollToTarget timed scroll", () => {
     expect(window.scrollY).toBe(150);
   });
 
-  it("finishes a scroll Escape cut short once its handler asks it back", () => {
+  it("reaches its chunk on time when Escape ends the watch in flight", () => {
     const card = mountCard("chunk-a", 300);
     card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
     const { result } = renderScrollToTarget();
@@ -1034,17 +1037,82 @@ describe("useScrollToTarget timed scroll", () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      result.current.resumeCutShortScroll();
     });
-    expect(result.current.isScrollInFlight()).toBe(true);
+    expect(result.current.isScrollInFlight()).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS - FRAME_MS);
     });
 
     expect(window.scrollY).toBe(150);
   });
 
-  it("stops on an Escape nothing asks back before its task ends", () => {
+  it("starts no scroll on Escape after the page landed, and hears a wheel", () => {
+    const card = mountCard("chunk-a", 300);
+    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(LANDED_AFTER_MS);
+    });
+    expect(result.current.isScrollInFlight()).toBe(true);
+    const landed = countScrolls();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      window.dispatchEvent(new Event("wheel"));
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(countScrolls()).toBe(landed);
+    expect(window.scrollY).toBe(150);
+    expect(result.current.isScrollInFlight()).toBe(false);
+  });
+
+  it.each(["PageDown", "ArrowDown", "Tab"])(
+    "stops the page where it is on the %s key",
+    (key) => {
+      const card = mountCard("chunk-a", 300);
+      card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
+      const { result } = renderScrollToTarget();
+      act(() => {
+        result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+        vi.advanceTimersByTime(FRAME_MS * 4);
+      });
+      const moved = countScrolls();
+
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+        vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+      });
+
+      expect(countScrolls()).toBe(moved);
+      expect(window.scrollY).toBeLessThan(150);
+      expect(result.current.isScrollInFlight()).toBe(false);
+    },
+  );
+
+  it("starts nothing on an Escape in the task Page Down stopped the page", () => {
+    const card = mountCard("chunk-a", 300);
+    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+    const moved = countScrolls();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown" }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(window.scrollY).toBeLessThan(150);
+    expect(result.current.isScrollInFlight()).toBe(false);
+  });
+
+  it("hears a wheel after Escape ended the watch of a page still moving", () => {
     const card = mountCard("chunk-a", 300);
     card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
     const { result } = renderScrollToTarget();
@@ -1055,13 +1123,15 @@ describe("useScrollToTarget timed scroll", () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      vi.advanceTimersByTime(FRAME_MS);
-      result.current.resumeCutShortScroll();
+      window.dispatchEvent(new Event("wheel"));
+    });
+    const moved = countScrolls();
+    act(() => {
       vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
+    expect(countScrolls()).toBe(moved);
     expect(window.scrollY).toBeLessThan(150);
-    expect(result.current.isScrollInFlight()).toBe(false);
   });
 
   it("is instant under reduced motion", () => {

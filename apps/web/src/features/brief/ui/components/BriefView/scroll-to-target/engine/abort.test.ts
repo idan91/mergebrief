@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { armScrollAbort } from "./abort";
+import { armScrollAbort, isPageMovingInput } from "./abort";
 
 describe("armScrollAbort", () => {
   it("stops listening once the remover runs", () => {
@@ -157,4 +157,39 @@ describe("armScrollAbort", () => {
     expect(cancel).toHaveBeenCalledOnce();
     removeAbort();
   });
+});
+
+describe("isPageMovingInput", () => {
+  it.each(["wheel", "touchstart", "touchmove", "pointerdown", "popstate"])(
+    "counts a %s as the reader moving the page",
+    (type) => {
+      expect(isPageMovingInput(new Event(type))).toBe(true);
+    },
+  );
+
+  it.each(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Tab"])(
+    "counts the %s key as the reader moving the page",
+    (key) => {
+      const press = new KeyboardEvent("keydown", { key });
+
+      expect(isPageMovingInput(press)).toBe(true);
+    },
+  );
+
+  it("counts Space, with Shift or without, as the reader moving the page", () => {
+    const down = new KeyboardEvent("keydown", { key: " " });
+    const up = new KeyboardEvent("keydown", { key: " ", shiftKey: true });
+
+    expect(isPageMovingInput(down)).toBe(true);
+    expect(isPageMovingInput(up)).toBe(true);
+  });
+
+  it.each(["Escape", "Enter", "z", "?"])(
+    "counts the %s key as moving nothing",
+    (key) => {
+      const press = new KeyboardEvent("keydown", { key });
+
+      expect(isPageMovingInput(press)).toBe(false);
+    },
+  );
 });

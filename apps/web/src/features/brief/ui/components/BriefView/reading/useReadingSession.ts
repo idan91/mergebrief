@@ -166,7 +166,6 @@ export interface UseReadingSessionValue {
   ) => void;
   /** The page's one scroll to target, for callers past a chunk jump. */
   scrollToTarget: ScrollToTarget["scrollToTarget"];
-  resumeCutShortScroll: ScrollToTarget["resumeCutShortScroll"];
   /** The reading position's one write path, for a scroll that names a chunk. */
   setActiveChunk: (chunkId: string) => void;
   /** Seats a chunk's head under the stack at once, leaving it open or closed as the reader set it. */
@@ -260,18 +259,14 @@ export function useReadingSession(
     },
     [updateOpenChunks],
   );
-  const {
-    scrollToTarget,
-    isScrollInFlight,
-    subscribeScrollEnded,
-    resumeCutShortScroll,
-  } = useScrollToTarget({
-    briefId,
-    chunkWindows: chunkWindows ?? undefined,
-    openChunk,
-    inChangesScope: !compareViewFull,
-    exitChangesScope,
-  });
+  const { scrollToTarget, isScrollInFlight, subscribeScrollEnded } =
+    useScrollToTarget({
+      briefId,
+      chunkWindows: chunkWindows ?? undefined,
+      openChunk,
+      inChangesScope: !compareViewFull,
+      exitChangesScope,
+    });
 
   // Derived, never stored: mirrors openChunks, so collapse-on-review and
   // manual toggles keep it honest.
@@ -736,7 +731,6 @@ export function useReadingSession(
     jumpToChunk,
     placeChunkUnderStack,
     scrollToTarget,
-    resumeCutShortScroll,
     setActiveChunk: setActivePosition,
     jumpToChunkFromShortcut,
     jumpToChunkFromFooter,

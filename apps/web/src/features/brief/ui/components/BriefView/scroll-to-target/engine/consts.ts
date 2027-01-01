@@ -92,10 +92,22 @@ export const SCROLL_MODIFIER_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The abort input a shortcut can answer with a scroll of its own, in the
- * same task. Any other input is the reader moving the page themselves.
+ * The keys the browser itself moves the page on: the scrolling keys, and Tab,
+ * which brings the next focus into view. Any other key moves nothing, so a
+ * timed scroll runs on through it.
  */
-export const SCROLL_RELAUNCH_EVENTS: ReadonlySet<string> = new Set(["keydown"]);
+export const PAGE_MOVING_KEYS: ReadonlySet<string> = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+  "Tab",
+]);
 
 /** Air between a corrected head and the pinned stack. */
 export const ROW_SCROLL_GAP_PX = 16;

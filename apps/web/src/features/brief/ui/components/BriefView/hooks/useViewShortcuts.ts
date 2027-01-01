@@ -20,12 +20,6 @@ export function useViewShortcuts(input: UseViewShortcutsInput): void {
     flowActions.clearLineSelection();
     flowActions.announceQuietly(t("review.announce.lineSelectionCleared"));
   };
-  // Escape reaches this only when closing the panel is all it does, and a
-  // chunk key's scroll it cut short on the way still has its chunk to reach.
-  const closeFocusPanelFromShortcut = () => {
-    focusPanel.close();
-    session.resumeCutShortScroll();
-  };
   const shortcutsDisabled =
     flow.submitOpen ||
     input.markReady.gateOpen ||
@@ -54,7 +48,7 @@ export function useViewShortcuts(input: UseViewShortcutsInput): void {
     cancelReanchor: flowActions.cancelReanchor,
     focusPanelOpen: focusPanelShown && focusPanel.open,
     toggleFocusPanel: focusPanelShown ? focusPanel.toggleInstantly : undefined,
-    closeFocusPanel: closeFocusPanelFromShortcut,
+    closeFocusPanel: focusPanel.close,
     jumpToConversation: conversationJumpShown
       ? input.conversationWiring.jumpToConversation
       : undefined,

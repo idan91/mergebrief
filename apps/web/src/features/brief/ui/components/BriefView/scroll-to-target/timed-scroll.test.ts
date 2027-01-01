@@ -121,4 +121,27 @@ describe("startTimedScroll", () => {
 
     expect(scrollTo.mock.calls.length).toBe(moved);
   });
+
+  it("stops where it is once the reader moves the page themselves", () => {
+    stubScrollY(0);
+    startTimedScroll(1000, DURATION_MS);
+    vi.advanceTimersByTime(FRAME_MS);
+    const moved = scrollTo.mock.calls.length;
+
+    window.dispatchEvent(new Event("wheel"));
+    vi.advanceTimersByTime(DURATION_MS);
+
+    expect(scrollTo.mock.calls.length).toBe(moved);
+  });
+
+  it("runs on to its target through a key that moves nothing", () => {
+    stubScrollY(0);
+    startTimedScroll(1000, DURATION_MS);
+    vi.advanceTimersByTime(FRAME_MS);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    vi.advanceTimersByTime(DURATION_MS);
+
+    expect(listScrolledTops().at(-1)).toBe(1000);
+  });
 });
