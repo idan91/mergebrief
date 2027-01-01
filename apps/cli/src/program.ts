@@ -2,7 +2,7 @@
 // run it against the REAL api Hono app and assert the contract surface:
 // exit 0 ⇒ stdout is documented JSON; exit ≠ 0 ⇒ empty stdout, ONE stderr line.
 import { formatDisplayText } from "brief-core/hidden-chars";
-import { Command } from "commander";
+import { Command, CommanderError } from "commander";
 import type { Mutable } from "types";
 import { CliError, ExitCodes } from "./exit";
 import {
@@ -50,7 +50,6 @@ import {
 } from "./commands/write";
 import { resolveCliVersion } from "./commands/target";
 import type { CliDeps, CommandContext, GlobalOptions } from "./types";
-import { isRecord } from "./utils";
 
 /** Build the commander program over injected deps. */
 export function buildProgram(deps: CliDeps): Command {
@@ -138,7 +137,6 @@ function readGlobalOptions(program: Command): GlobalOptions {
   return globalOptions;
 }
 
-const COMMANDER_CODE_PREFIX = "commander.";
 const AGENTS_MOVED = `The packaged agent guide moved: it now ships as the \`mergebrief\`
 agent skill, alongside the CLI in its repository (skills/mergebrief).
 Install it into your agent with skills.sh:
@@ -180,17 +178,6 @@ function emitErrorLine(deps: CliDeps, message: string): void {
   deps.stderr(formatDisplayText(line));
 }
 
-/** Commander's own exits only: a Node system error also carries a string `code`. */
-function readCommanderExitCode(error: unknown): string | undefined {
-  if (!isRecord(error)) {
-    return undefined;
-  }
-  const code = error["code"];
-  const isCommanderExit =
-    typeof code === "string" && code.startsWith(COMMANDER_CODE_PREFIX);
-  return isCommanderExit ? code : undefined;
-}
-
 /**
  * Run the CLI: parse + execute + map every failure to the stream/exit
  * invariant. Returns the process exit code; never throws.
@@ -212,18 +199,9 @@ export async function runCli(
       emitErrorLine(deps, error.message);
       return error.code;
     }
-    // Commander's own exits (bad flags, --help). Help/version are success.
-    const code = readCommanderExitCode(error);
-    if (code !== undefined) {
-      if (
-        code === "commander.helpDisplayed" ||
-        code === "commander.help" ||
-        code === "commander.version"
-      ) {
-        return ExitCodes.OK;
-      }
-      // Usage errors already printed one line via configureOutput.
-      return ExitCodes.USAGE;
+    // Commander printed its own text: help and version exit 0, a usage error does not.
+    if (error instanceof CommanderError) {
+      return error.exitCode === 0 ? ExitCodes.OK : ExitCodes.USAGE;
     }
     const message = error instanceof Error ? error.message : "unexpected error";
     emitErrorLine(deps, message);

@@ -67,6 +67,26 @@ describe("--help", () => {
   });
 });
 
+describe("a command line that names no command", () => {
+  it.each([[[]], [["draft"]]])("%j is a usage error", async (argv) => {
+    const run = await runCliOffline(argv);
+
+    expect(run.code).toBe(ExitCodes.USAGE);
+    expect(run.out).toBe("");
+    expect(run.err.join("")).toContain("Usage: mergebrief");
+  });
+
+  it.each([[["help"]], [["draft", "help"]], [["--version"]]])(
+    "%j still succeeds",
+    async (argv) => {
+      const run = await runCliOffline(argv);
+
+      expect(run.code).toBe(ExitCodes.OK);
+      expect(run.out).not.toBe("");
+    },
+  );
+});
+
 describe("submit's payload flag", () => {
   it.each([["-F"], ["--payload"], ["--file"]])(
     "%s reads the payload",
