@@ -297,11 +297,9 @@ describe("loadConfig", () => {
           GITHUB_APP_PRIVATE_KEY_PATH: join(dir, "missing.pem"),
         }),
       );
-      expect(
-        error.issues.some((issue) =>
-          issue.startsWith("GITHUB_APP_PRIVATE_KEY_PATH"),
-        ),
-      ).toBe(true);
+      expect(error.issues).toEqual([
+        "GITHUB_APP_PRIVATE_KEY_PATH: could not read the private key file",
+      ]);
     });
 
     it("rejects an empty PEM file", async () => {

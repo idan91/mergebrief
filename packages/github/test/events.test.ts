@@ -613,6 +613,7 @@ describe("parseWebhookEvent, pull_request", () => {
       }),
     );
     expect(error.code).toBe(EventParseErrorCodes.INVALID_PAYLOAD);
+    expect(error.issues?.some((i) => i.startsWith("installation"))).toBe(true);
   });
 
   it("errors on an id past the safe-integer range", () => {
@@ -1167,7 +1168,10 @@ describe("parseWebhookEvent, status", () => {
       const event = expectOk(
         parseWebhookEvent({ eventName: "status", payload }),
       );
-      expect(event.kind).toBe(ParsedWebhookEventKinds.STATUS);
+      expect(event).toMatchObject({
+        kind: ParsedWebhookEventKinds.STATUS,
+        status: { state },
+      });
     },
   );
 

@@ -22,6 +22,7 @@ import {
 
 const BASE_SHA = "a".repeat(40);
 const HEAD_SHA = "b".repeat(40);
+const SHORT_SHA = HEAD_SHA.slice(0, 7);
 const UNKNOWN_SHA = "c".repeat(40);
 const DIFF = { status: 200, body: "diff --git a/src/a.ts b/src/a.ts\n" };
 const FORBIDDEN = { status: 403, body: { message: "denied" } };
@@ -165,13 +166,27 @@ describe("bindReviewerGitHub operator reads", () => {
 });
 
 describe("bindReviewerGitHub operator reach", () => {
-  it.each([
-    ["an unknown commit", UNKNOWN_SHA],
-    ["a short sha", HEAD_SHA.slice(0, 7)],
-    ["a branch name", "feature"],
-  ])("refuses a compare whose head is %s", async (_, head) => {
+  it("refuses a compare whose head is an unknown commit", async () => {
     const stub = stubDeniedReviewer(DIFF);
     const { github } = bindWithOperator(stub);
+
+    const result = await github
+      .forRepo(REPO)
+      .fetchCompareDiff({ base: BASE_SHA, head: UNKNOWN_SHA });
+
+    expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
+    expect(listAuthorizations(stub)).toEqual(REVIEWER_ONLY);
+  });
+
+  it.each([
+    ["a short sha", SHORT_SHA],
+    ["a branch name", "feature"],
+  ])("refuses a compare at %s, even a known one", async (_, head) => {
+    const stub = stubDeniedReviewer(DIFF);
+    const { github } = bindWithOperator(
+      stub,
+      async () => new Set([BASE_SHA, head]),
+    );
 
     const result = await github
       .forRepo(REPO)
@@ -197,12 +212,12 @@ describe("bindReviewerGitHub operator reach", () => {
 
   it("refuses a repo file read at a short sha ref", async () => {
     const stub = stubDeniedReviewer(NOT_FOUND, FORBIDDEN);
-    const { github } = bindWithOperator(stub);
+    const { github } = bindWithOperator(stub, async () => new Set([SHORT_SHA]));
 
     const result = await github.forRepo(REPO).fetchRepoFile({
       path: "src/a.ts",
       maxBytes: 1024,
-      ref: HEAD_SHA.slice(0, 7),
+      ref: SHORT_SHA,
     });
 
     expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);

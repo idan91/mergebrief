@@ -3,13 +3,12 @@
 // must not retry it. Exercised through the REAL `createUserOctokit`
 // construction with an injected fetch counting calls.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Octokit } from "octokit";
 import {
   createRateLimitHandler,
   createUserOctokit,
   deriveThrottleKey,
 } from "../src/auth/oauth";
-import { DO_NOT_RETRY_STATUSES, retryOptions } from "../src/auth/retry";
+import { DO_NOT_RETRY_STATUSES } from "../src/auth/retry";
 import { fetchDiff } from "../src/operations/pull-request";
 
 function stubCountingFetch(status: number) {
@@ -25,27 +24,23 @@ function stubCountingFetch(status: number) {
 /** The retry plugin's full backoff for its three retries: 1 s, 4 s, then 9 s. */
 const RETRY_BACKOFF_MS = 15_000;
 
-/** Same construction shape as `createUserOctokit`, with a countable fetch. */
-function makeClientWith(fetchImpl: typeof fetch): Octokit {
-  return new Octokit({
-    auth: "token",
-    retry: { ...retryOptions(), retryAfterBaseValue: 1 },
-    request: { fetch: fetchImpl },
-  });
-}
-
 describe("406 retry tuning", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
   it("does not retry a 406, the permanent diff-too-large status", async () => {
+    vi.useFakeTimers();
     const fetchImpl = stubCountingFetch(406);
-    const result = await fetchDiff(makeClientWith(fetchImpl), {
-      owner: "o",
-      repo: "r",
-      prNumber: 1,
+    const octokit = createUserOctokit("ghu_token", {
+      throttle: false,
+      fetch: fetchImpl,
     });
+
+    const pending = fetchDiff(octokit, { owner: "o", repo: "r", prNumber: 1 });
+    await vi.advanceTimersByTimeAsync(RETRY_BACKOFF_MS);
+    const result = await pending;
+
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("unreachable");
