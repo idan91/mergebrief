@@ -108,6 +108,20 @@ describe("useFocusPanel", () => {
     expect(result.current).toMatchObject({ open: true, instant: false });
   });
 
+  it("forgets the S key's change on crossing the breakpoint", () => {
+    const { result, rerender, moveTo } = renderPanel();
+    act(() => result.current.toggleInstantly());
+    moveTo("b1", "group-b");
+    expect(result.current).toMatchObject({ open: true, instant: false });
+
+    rerender({ focusMode: true, band: ViewportBands.NARROW });
+    expect(result.current).toMatchObject({
+      open: false,
+      sheet: true,
+      instant: false,
+    });
+  });
+
   it("animates a pointer change that follows the S key", () => {
     const { result } = renderPanel();
     act(() => result.current.toggleInstantly());

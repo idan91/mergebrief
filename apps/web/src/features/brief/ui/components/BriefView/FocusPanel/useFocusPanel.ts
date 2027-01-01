@@ -20,7 +20,7 @@ export interface FocusPanelOptions {
  * opens only on request, and crossing the breakpoint closes it while the
  * desktop choice waits unchanged. The S key's change is instant: it holds
  * only while the panel stays as S left it, so a later open by a group change
- * or a pointer animates again.
+ * or a pointer animates again, and crossing the breakpoint forgets it.
  */
 export function useFocusPanel({
   position,
@@ -45,6 +45,7 @@ export function useFocusPanel({
   if (band !== lastBand) {
     setLastBand(band);
     setSheetOpen(false);
+    setInstantOpen(undefined);
   }
 
   useEffect(
