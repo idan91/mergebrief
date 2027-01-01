@@ -1,3 +1,32 @@
+import { InboxReviewStates } from "types/inbox";
+
+import type { InboxItem } from "./types";
+
+/** An open installation row, new to the reviewer, with a finished brief. */
+export function makeInboxItem(overrides: Partial<InboxItem> = {}): InboxItem {
+  return {
+    repoId: "424242",
+    repoSlug: "acme/payments",
+    prNumber: 7,
+    title: "Retry failed webhook deliveries",
+    state: "open",
+    draft: false,
+    source: "installation",
+    installationId: "10",
+    viewerIsAuthor: false,
+    viewerCanDelete: false,
+    viewerCanPush: false,
+    generateEveryPush: false,
+    reviewState: InboxReviewStates.NEW,
+    behind: false,
+    unreachable: false,
+    generation: { status: "succeeded", updatedAt: "2026-09-20T10:00:00Z" },
+    latestBriefAt: "2026-09-20T10:00:00Z",
+    githubUpdatedAt: "2026-09-20T09:00:00Z",
+    ...overrides,
+  };
+}
+
 /** A realistic `GET /api/inbox` body, as the route answers it. */
 export const wireInboxPageFixture = {
   items: [

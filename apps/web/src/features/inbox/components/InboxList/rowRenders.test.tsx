@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
-import { InboxLayouts, InboxReviewStates, InboxSorts } from "types/inbox";
+import { InboxLayouts, InboxSorts } from "types/inbox";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderInRouter } from "../../../../test/router";
-import type { InboxItem } from "../../types";
+import { makeInboxItem } from "../../test-utils";
 import { InboxList } from ".";
 import type * as RowUtilsModule from "./InboxRow/utils";
 
@@ -28,33 +28,15 @@ beforeEach(() => {
   );
 });
 
-function makeItem(prNumber: number): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber,
-    title: "Retry failed webhook deliveries",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    generation: { status: "succeeded", updatedAt: "2026-09-20T10:00:00Z" },
-    latestBriefAt: "2026-09-20T10:00:00Z",
-    githubUpdatedAt: "2026-09-20T09:00:00Z",
-  };
-}
-
 async function renderFourRows(): Promise<void> {
   await renderInRouter(
     <InboxList
-      items={[makeItem(1), makeItem(2), makeItem(3), makeItem(4)]}
+      items={[
+        makeInboxItem({ prNumber: 1 }),
+        makeInboxItem({ prNumber: 2 }),
+        makeInboxItem({ prNumber: 3 }),
+        makeInboxItem({ prNumber: 4 }),
+      ]}
       sort={InboxSorts.UPDATED}
       layout={InboxLayouts.MIXED}
     />,
