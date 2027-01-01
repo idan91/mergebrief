@@ -1,12 +1,13 @@
 // Run after the web build: prints what each route's first load weighs as the
 // server sends it, and fails when one weighs more than its budget.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { BUILD_BROTLI_QUALITY } from "../src/server/serve/consts";
 import { indexStaticFiles } from "../src/server/serve/static-files";
-import { readBuiltRouteManifest } from "../src/utils/built-routes";
+import {
+  CLIENT_DIR,
+  DIST_DIR,
+  readBuiltRouteManifest,
+  readClientFile,
+} from "../src/utils/built-routes";
 import { ROOT_ROUTE_ID } from "../src/utils/built-routes/consts";
 import {
   findRoutesOverBudget,
@@ -15,19 +16,12 @@ import {
 } from "../src/utils/route-budgets";
 import { BYTES_PER_KB, ROUTE_BUDGETS } from "../src/utils/route-budgets/consts";
 
-const DIST_DIR = fileURLToPath(new URL("../dist", import.meta.url));
-const CLIENT_DIR = join(DIST_DIR, "client");
-
 function formatKb(bytes: number | undefined): string {
   if (bytes === undefined) {
     return "none";
   }
   const kilobytes = bytes / BYTES_PER_KB;
   return kilobytes.toFixed(1);
-}
-
-function readClientFile(file: string): string {
-  return readFileSync(join(CLIENT_DIR, file), "utf8");
 }
 
 const manifest = await readBuiltRouteManifest(DIST_DIR);

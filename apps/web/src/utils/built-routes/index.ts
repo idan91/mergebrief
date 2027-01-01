@@ -1,14 +1,25 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
+  CLIENT_DIR_NAME,
   MANIFEST_DIR_SEGMENTS,
   MANIFEST_FILE_START,
   ROOT_ROUTE_ID,
 } from "./consts";
 import { builtRouteManifestSchema } from "./schemas";
 import type { BuiltRouteManifest } from "./types";
+
+export const DIST_DIR = fileURLToPath(
+  new URL("../../../dist", import.meta.url),
+);
+export const CLIENT_DIR = join(DIST_DIR, CLIENT_DIR_NAME);
+
+/** A built client file's text, by its name as the route manifest writes it. */
+export function readClientFile(file: string): string {
+  return readFileSync(join(CLIENT_DIR, file), "utf8");
+}
 
 interface BuiltRouteManifestModule {
   tsrStartManifest: () => unknown;
