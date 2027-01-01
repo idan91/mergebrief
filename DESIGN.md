@@ -95,7 +95,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 - `--font-sans` (IBM Plex Sans) everywhere. `--font-mono` (IBM Plex Mono) only under the Code Only Rule. Hierarchy comes from size, weight and the step from Text 1 to Text 2, never a second typeface.
 - Both are self-hosted through `@fontsource`, loaded in `styles/app.scss` at 400, 500 and 600. Use no other weight.
-- Ten sizes, stated in rem so they follow the reader's browser font size:
+- Nine sizes, stated in rem so they follow the reader's browser font size:
 
 | Token           | Size | For                                                                             |
 | --------------- | ---- | ------------------------------------------------------------------------------- |
@@ -103,16 +103,16 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
 | `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
 | `--font-size-overview-body` | 16px | Brief Overview prose, up to 90ch. The expanded changelog keeps 15px text and a 74ch limit. |
-| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line.                                                 |
+| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line. On the Brief page, a change's title and a heading inside the Overview. |
 | `--font-size-5` | 20px | Focus panel titles and the Header lockup. |
-| `--font-size-overview-title` | 21px | Explanation outcome titles, and the Overview's headings beside the stats card and inside its row, at weight 600. |
-| `--font-size-group-title` | 22px | Change group card titles at weight 600. |
+| `--font-size-section-title` | 22px | Every section heading on the Brief page at weight 600: the explanation's sections, the Overview's heading beside the stats card, Code review and change group card titles. |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
 | `--font-size-7` | 26px | Page titles at weight 600. Use `--font-size-6` for a compact title. |
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, group-title 1.25, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp. It is not a step; a component names a step.
 - With an explanation on the page, the heading that leads it, the explanation's headline or the Overview's while only an older one is there, takes `mixins.lead-heading`: 24 to 29px with its column. It and the root size are the only fluid values.
+- The Brief page's reading column has three heading steps and no others: the lead heading, `--font-size-section-title` for every section, and `--font-size-4` for a title inside a section. A section heading in a column under 340px wide takes `--font-size-4`.
 - Intent check uses 16px for the claim and 15px for the evidence. Change group cards use `--line-height-group-title` and −0.02em letter spacing. The focus panel keeps its 20px heading.
 - Change group cards leave 13px above the description and use 1.55 line height. The counter uses Text Soft at weight 500 on a 1.4 line.
 - A text field includes `mixins.touch-field-text`, which sets 16px on a coarse pointer so the browser does not zoom into the field.

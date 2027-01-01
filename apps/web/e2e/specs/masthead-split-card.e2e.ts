@@ -189,8 +189,8 @@ test("the Overview uses its reading width on desktop and fits a phone", async ({
   const summary = page.getByTestId("brief-summary");
   const title = summary.getByRole("heading", { name: "Overview" });
   const body = summary.getByText(/^A fixture brief for the browser suite/);
-  await expect(title).toHaveCSS("font-size", "21px");
-  await expect(title).toHaveCSS("letter-spacing", "-0.42px");
+  await expect(title).toHaveCSS("font-size", "22px");
+  await expect(title).toHaveCSS("letter-spacing", "-0.44px");
   await expect(body).toHaveCSS("font-size", "16px");
   await page.evaluate(() => document.fonts.ready);
   const measure = await body.evaluate((paragraph) => {
@@ -332,7 +332,7 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   const intent = masthead.getByRole("button", { name: /Intent check/ });
   await expect(masthead.getByRole("heading", { name: "Overview" })).toHaveCSS(
     "font-size",
-    "21px",
+    "22px",
   );
   await expect(masthead.getByText("Rename one property.")).toHaveCSS(
     "font-size",

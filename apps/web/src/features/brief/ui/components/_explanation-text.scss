@@ -7,7 +7,7 @@
   text-wrap: balance;
 
   code {
-    font-size: var(--font-size-group-title);
+    font-size: var(--font-size-section-title);
     vertical-align: baseline;
 
     @include mixins.for-phone {
@@ -35,14 +35,10 @@
 }
 
 @mixin section-title {
-  font-size: var(--font-size-overview-title);
+  font-size: var(--font-size-section-title);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   line-height: var(--line-height-group-title);
-
-  @include mixins.for-phone {
-    font-size: var(--font-size-5);
-  }
 }
 
 @mixin section-count {
