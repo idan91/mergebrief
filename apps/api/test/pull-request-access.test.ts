@@ -15,6 +15,7 @@ import { productOperationRegistry } from "../src/product-operations/registry";
 import type { ProductOperationDescriptor } from "../src/product-operations/types";
 import { testLogger } from "./logging";
 import {
+  INSTALLATION_ID,
   PR_NUMBER,
   REPO_SLUG,
   REVIEWER_ID,
@@ -43,6 +44,7 @@ const CREDENTIAL_TABLES = [
   "api_token",
 ];
 const QUEUE_TABLE = "graphile_worker.jobs";
+const INSTALLATION_LISTING_FETCH = `GET /user/installations/${INSTALLATION_ID}/repositories`;
 const DENIED_GATE_FETCHES = [`GET /repositories/${REPO_ID}`];
 const OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(REVIEWER_ID)),
@@ -80,7 +82,7 @@ function describeCall(
   return `${method} ${new URL(getRequestUrl(input)).pathname}`;
 }
 
-/** The gate's two reads: the repo by id, then which installation holds it. */
+/** The gate's two lookups: the repo by id, and which installation holds it. */
 function stubGitHub(stub: RepoStub): GitHubCalls {
   const calls: GitHubCalls = { sent: [] };
   vi.stubGlobal(
@@ -316,6 +318,14 @@ describe("the descriptor policy over every operation", () => {
     const calls = stubGitHub({ reach: RepoReaches.DENIED, push: false });
     await seedDraftPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
+
+    // The first refusal answers before its installation walk ends.
+    await app.request(`/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`, {
+      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+    });
+    await vi.waitFor(() => {
+      expect(calls.sent).toContain(INSTALLATION_LISTING_FETCH);
+    });
 
     const mismatches = await collectMismatches({
       operations: listOperations(isPerPullRequest),

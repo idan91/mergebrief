@@ -462,7 +462,7 @@ Named spans mark the business steps, so a trace reads as the flow and a monitor 
 | `generation.trigger` | api | The ingest transaction and its enqueue | `mergebrief.applied`, `mergebrief.queued`, `mergebrief.covered_by_brief`, `mergebrief.pr_id` |
 | `authz.session` | api | The cookie or token lookup | `mergebrief.credential` |
 | `authz.repo` | api | The repository access check | `mergebrief.cache_hit` |
-| `authz.installation` | api | Which installation holds the repository | |
+| `authz.installation` | api | The wait for which installation holds the repository, once the viewer's read access is proven; near zero when that lookup finished first | |
 | `pr.load` | api | The pull request row an operation reads | `mergebrief.found` |
 | `github.publish_review`, `github.publish_comment` | api | A review or comment written to GitHub | `mergebrief.drafts` |
 | `generation.open` | worker | The run's guards and first GitHub read | `mergebrief.opened` |

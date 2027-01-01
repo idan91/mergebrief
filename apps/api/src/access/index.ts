@@ -5,8 +5,9 @@
 // verifies the reviewer's read access by NUMERIC id (`GET /repositories/{id}`
 // on their own token, rename-proof). A 403/404 collapses to 404 and names the
 // denial for the audit choke point; a 401 is 401 and an outage or rate limit
-// is 502. On success it resolves the installation holding the repo among
-// those the reviewer reaches (else the owner world) and shapes the context.
+// is 502. The installation holding the repo, among those the reviewer reaches
+// (else the owner world), is looked up at the same time and shapes the
+// context. A refusal answers first: it never waits for that lookup or reads it.
 //
 // CACHING: a POSITIVE cache keyed (credential, repo) with a 60s TTL skips the
 // GitHub round-trip. NEGATIVES ARE NEVER CACHED: a revoked grant re-denies on
@@ -41,6 +42,7 @@ import { stampAccess } from "../request-logging";
 import type { AuthRouteDeps } from "../routes/auth/session/types";
 import type {
   InstallationResolver,
+  RepoWorldResolution,
   ResolvedRepoWorld,
 } from "../routes/installation-resolver";
 import { createTtlCache } from "../routes/ttl-cache";
@@ -185,16 +187,12 @@ async function resolveRefusedRepoAccess(
 
 /** Which installation holds a readable repo; a failure is never cached. */
 async function resolveRepoInstallation(
-  installations: InstallationResolver,
+  worldLookup: Promise<RepoWorldResolution>,
   c: Context<AuthzEnv>,
   bound: RequestGitHub,
   repoId: RepoId,
 ): Promise<ResolvedRepoWorld> {
-  const resolved = await installations.resolveInstallationForRepo(
-    bound,
-    repoId,
-    c.get("logger"),
-  );
+  const resolved = await worldLookup;
   if (resolved.ok) {
     return resolved.value;
   }
@@ -226,7 +224,16 @@ async function proveRepoAccess(
   { deps, installations, context, bound }: RepoGateContext,
   { repoId, requestedPr }: Omit<OperatorRungRequest, "error">,
 ): Promise<ProvenRepoAccess> {
-  const repo = await bound.github.fetchRepositoryById(repoId);
+  const repositoryRead = bound.github.fetchRepositoryById(repoId);
+  const worldLookup = installations.resolveInstallationForRepo(
+    bound,
+    repoId,
+    context.get("logger"),
+  );
+  // A refusal never awaits the lookup, so its rejection is handled here.
+  worldLookup.catch(() => undefined);
+
+  const repo = await repositoryRead;
   if (!repo.ok) {
     const refused = { repoId, requestedPr, error: repo.error };
     const access = await resolveRefusedRepoAccess(
@@ -242,7 +249,7 @@ async function proveRepoAccess(
   const resolved = await traceStep(
     "authz.installation",
     {},
-    () => resolveRepoInstallation(installations, context, bound, repoId),
+    () => resolveRepoInstallation(worldLookup, context, bound, repoId),
     { isFailure: isServerFault },
   );
   const access: CachedReviewerRepoAccess = {

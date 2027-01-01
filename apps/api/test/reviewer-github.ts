@@ -180,15 +180,29 @@ export const REVIEWER_GATE_CALLS: readonly GitHubOperation[] = [
   "listInstallationRepositories",
 ];
 
-/** A cold gate pass on the operator rung: the viewer refused, the PAT read. */
+/**
+ * The token of each call in a cold reviewer pass on an expired token: the repo
+ * read and the walk each meet the refusal, then share one renewal.
+ */
+export const RENEWED_GATE_TOKENS: readonly string[] = [
+  ACCESS_TOKEN,
+  ACCESS_TOKEN,
+  ...REVIEWER_GATE_CALLS.map(() => ROTATED_ACCESS_TOKEN),
+];
+
+/** A cold gate pass on the operator rung: the viewer refused, the walk unread, the PAT read. */
 export const OPERATOR_GATE_CALLS: readonly GitHubOperation[] = [
   "fetchRepositoryById",
+  "listUserInstallations",
+  "listInstallationRepositories",
   "fetchRepositoryById",
 ];
 
-/** A gate that refused the viewer with no rung to take. */
+/** A gate that refused the viewer with no rung to take, the walk unread. */
 export const DENIED_GATE_CALLS: readonly GitHubOperation[] = [
   "fetchRepositoryById",
+  "listUserInstallations",
+  "listInstallationRepositories",
 ];
 
 /**

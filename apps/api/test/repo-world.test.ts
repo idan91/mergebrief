@@ -3,7 +3,7 @@
 // above all, and reads their url-box briefs there with their own token. The
 // gate passes those requests in the OWNER world, so nothing downstream can
 // take the installation's rows for a repo the installation never held.
-import { makeFakeGitHub, type FakeGitHub } from "github/testing";
+import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createArtifactStore,
   createTenantRepository,
@@ -14,7 +14,7 @@ import { PrStates } from "types/pull-requests";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { AUTHZ_CACHE_TTL_MS } from "../src/access/consts";
-import { testLogger } from "./logging";
+import { testLogger, testLogging } from "./logging";
 import {
   INSTALLATION_ID,
   PR_NUMBER,
@@ -28,6 +28,7 @@ import {
   SAME_ORIGIN_HEADERS,
 } from "./fixtures";
 import {
+  RENEWED_GATE_TOKENS,
   ROTATED_ACCESS_TOKEN,
   UNUSED_INSTALLATION_DEPS,
   arrangeFakeGate,
@@ -77,9 +78,9 @@ describe("the per-repo gate's repo world", () => {
     fake = makeFakeGitHub();
   });
 
-  function buildApp(): ApiApp {
+  function buildApp(logger = testLogger()): ApiApp {
     return createApp({
-      logger: testLogger(),
+      logger,
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
@@ -91,6 +92,17 @@ describe("the per-repo gate's repo world", () => {
     return app.request(`/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`, {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
+  }
+
+  async function readAccessDecisions() {
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const logging = testLogging();
+    const res = await read(buildApp(logging.logger), cookie);
+    const accessLines = logging
+      .lines()
+      .filter((line) => line["evt"] === "api.access");
+    const decisions = accessLines.map((line) => line["decision"]);
+    return { status: res.status, decisions };
   }
 
   it("opens a url-box brief on a repo outside the installation", async () => {
@@ -165,16 +177,45 @@ describe("the per-repo gate's repo world", () => {
 
     expect(res.status).toBe(200);
     expect(gate.tokenRefreshes()).toBe(1);
-    expect(fake.calls.map((call) => call.operation)).toEqual([
+    const operations = fake.calls.map((call) => call.operation);
+    expect(operations.toSorted()).toEqual([
       "fetchRepositoryById",
       "fetchRepositoryById",
-      "listUserInstallations",
       "listInstallationRepositories",
+      "listUserInstallations",
+      "listUserInstallations",
       "readPullRequestFacts",
     ]);
-    const [expired, ...renewed] = listFakeCallTokens(fake);
-    expect(expired).toBe(ACCESS_TOKEN);
-    expect(new Set(renewed)).toEqual(new Set([ROTATED_ACCESS_TOKEN]));
+    expect(listFakeCallTokens(fake)).toEqual([
+      ...RENEWED_GATE_TOKENS,
+      ROTATED_ACCESS_TOKEN,
+    ]);
+  });
+
+  it.each([
+    { name: "a refused viewer", walkFails: false },
+    { name: "a refused viewer whose walk fails", walkFails: true },
+  ])("logs one access line saying 404 for $name", async ({ walkFails }) => {
+    arrangeFakeGate(fake, { repoId: REPO_ID, viewerStatus: 404 });
+    if (walkFails) {
+      fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+    }
+
+    const { status, decisions } = await readAccessDecisions();
+
+    expect(status).toBe(404);
+    expect(decisions).toEqual(["404"]);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it("logs one access line saying 502 when only the walk fails", async () => {
+    arrangeGate(fake, true);
+    fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+
+    const { status, decisions } = await readAccessDecisions();
+
+    expect(status).toBe(502);
+    expect(decisions).toEqual(["502"]);
   });
 
   it("audits a write on an outside repo under the owner world", async () => {

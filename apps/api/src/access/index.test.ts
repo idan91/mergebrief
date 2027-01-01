@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { setImmediate } from "node:timers/promises";
 import { QUICK_ANSWER_HEADER } from "contract";
 import { Hono, type Handler } from "hono";
 import type { OperatorTokenSource } from "github";
@@ -23,7 +24,7 @@ import {
   type RepoId,
 } from "persistence";
 import { type Mutable, PrStates, AccessLevels } from "types";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildAuthDeps } from "../../test/fixtures";
 import type {
   AllowedRepo,
@@ -238,6 +239,30 @@ function denyViewer(repoId: bigint, fullName: string): void {
   );
 }
 
+/** The viewer's repository read waits until the returned function is called. */
+function holdRepositoryRead(): () => void {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const bindReviewer = fake.bindReviewerGitHub;
+  vi.spyOn(fake, "bindReviewerGitHub").mockImplementation(
+    (credential, options) => {
+      const github = bindReviewer(credential, options);
+      return {
+        ...github,
+        async fetchRepositoryById(repoId) {
+          await released;
+          return github.fetchRepositoryById(repoId);
+        },
+      };
+    },
+  );
+  return () => {
+    release();
+  };
+}
+
 function countRepositoryReads(): number {
   return fake.listCalls("fetchRepositoryById").length;
 }
@@ -441,7 +466,7 @@ describe("repoAuthzLayer repo world", () => {
     expect(installations.resolveInstallationForRepo).toHaveBeenCalledTimes(2);
   });
 
-  it("passes the operator-token rung in the owner world without asking", async () => {
+  it("keeps the operator rung in the owner world when a walk finds the repo", async () => {
     const installations = stubInstallations();
     const app = await buildGateApp({
       installations,
@@ -450,18 +475,95 @@ describe("repoAuthzLayer repo world", () => {
     await createTenantRepository(harness.handle, {
       ownerUserId: brand(42n, isReviewerId),
     }).pullRequests.upsert({
-      repoId: brand(8888n, isRepoId),
+      repoId: brand(REPO_IN_INSTALLATION, isRepoId),
       prNumber: 5,
-      repoSlug: "other/private",
+      repoSlug: "acme/inside",
       state: PrStates.OPEN,
     });
-    denyViewer(8888n, "other/private");
+    denyViewer(REPO_IN_INSTALLATION, "acme/inside");
 
-    const res = await app.request("/8888/pulls/5/probe");
+    const res = await app.request(`/${REPO_IN_INSTALLATION}/pulls/5/probe`);
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, world: "owner" });
-    expect(installations.resolveInstallationForRepo).not.toHaveBeenCalled();
+    expect(installations.resolveInstallationForRepo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("repoAuthzLayer parallel checks", () => {
+  it("starts the installation walk while the repository read is open", async () => {
+    const installations = stubInstallations();
+    const app = await buildGateApp({ installations });
+    arrangeRepo(REPO_IN_INSTALLATION, "acme/inside");
+    const answerRead = holdRepositoryRead();
+
+    const pending = app.request(`/${REPO_IN_INSTALLATION}/probe`);
+    await vi.waitFor(() => {
+      expect(installations.resolveInstallationForRepo).toHaveBeenCalledTimes(1);
+    });
+    answerRead();
+    const res = await pending;
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, world: "installation" });
+  });
+
+  it("refuses a viewer while the installation walk is still running", async () => {
+    const installations = stubInstallations();
+    vi.mocked(installations.resolveInstallationForRepo).mockReturnValue(
+      new Promise(() => undefined),
+    );
+    const app = await buildGateApp({ installations });
+    denyViewer(REPO_IN_INSTALLATION, "acme/inside");
+
+    const res = await app.request(`/${REPO_IN_INSTALLATION}/probe`);
+
+    expect(res.status).toBe(404);
+    expect(installations.resolveInstallationForRepo).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 502] as const)(
+    "answers a refused viewer 404 when the walk fails with %i",
+    async (status) => {
+      const app = await buildGateApp({
+        installations: stubFailingInstallations(status),
+      });
+      denyViewer(REPO_IN_INSTALLATION, "acme/inside");
+
+      const res = await app.request(`/${REPO_IN_INSTALLATION}/probe`);
+
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({
+        error: "not found",
+        code: "not-found",
+      });
+    },
+  );
+
+  it("leaves no unhandled rejection when a refused viewer's walk throws", async () => {
+    const onUnhandled = vi.fn();
+    process.on("unhandledRejection", onUnhandled);
+    onTestFinished(() => {
+      process.off("unhandledRejection", onUnhandled);
+    });
+    let walks = 0;
+    const installations: InstallationResolver = {
+      ...stubInstallations(),
+      // No `vi.fn`: a spy handles the rejection of the promise it returns.
+      async resolveInstallationForRepo() {
+        walks += 1;
+        throw new Error("the session key could not open the token");
+      },
+    };
+    const app = await buildGateApp({ installations });
+    denyViewer(REPO_IN_INSTALLATION, "acme/inside");
+
+    const res = await app.request(`/${REPO_IN_INSTALLATION}/probe`);
+    await setImmediate();
+
+    expect(res.status).toBe(404);
+    expect(walks).toBe(1);
+    expect(onUnhandled).not.toHaveBeenCalled();
   });
 });
 
