@@ -8,6 +8,7 @@ import type { ExplanationRequestResult } from "../src/stores/explanation-request
 import { createPgliteHarness } from "../src/testing";
 import { seedExplanationRequest } from "./explanation-fixtures";
 import {
+  createQueryLog,
   GATE_CTX,
   GATE_HEAD_SHA,
   GATE_REVIEWER,
@@ -15,6 +16,7 @@ import {
   makeGrant,
   makeFixtureReviewer,
   makeFixture,
+  recordStatements,
   registerSharedPglite,
 } from "./helpers";
 const shared = registerSharedPglite();
@@ -267,6 +269,29 @@ it("resolves a job by id and limits status to permitted readers", async () => {
   });
   await shared.harness.raw("delete from explanation_observation");
   expect(await requests.status(target, id, allow)).toBeUndefined();
+});
+
+it("locks the sources for a new request but not for a status read", async () => {
+  const log = createQueryLog(shared.client);
+  const seeded = await seedExplanationRequest(log.handle);
+  const { request, requests, target } = seeded;
+  const queued = await recordStatements(log, () => requests.request(request));
+  const [attempt] = await shared.harness.raw(
+    "select id from explanation_attempt",
+  );
+  const id = BigInt(String(attempt?.["id"]));
+  const polled = await recordStatements(log, () =>
+    requests.status(target, id, async () => true),
+  );
+  expect(polled.outcome).toMatchObject({ value: { state: "waiting" } });
+
+  const isSourceRead = (sql: string) =>
+    sql.includes('from "explanation_observation"');
+  const checks = queued.statements.filter(isSourceRead);
+  expect(checks).toEqual([expect.stringContaining("for share")]);
+  expect(queued.statements[0]).toBe("begin");
+  expect(polled.statements.filter(isSourceRead)).toHaveLength(1);
+  expect(polled.statements.join("\n")).not.toMatch(/for (share|update)/);
 });
 
 it("reports a request that expired in the queue as failed", async () => {
