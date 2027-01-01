@@ -19,6 +19,10 @@ const DESKTOP = { width: 1280, height: 900 };
 /** Two 20px title lines. */
 const TITLE_BUDGET_PX = 40;
 const MIN_TARGET_PX = 24;
+/** How far the tick box's 44px tap area reaches from the box's middle. */
+const TICK_REACH_PX = 22;
+/** A step to either side of where that area ends. */
+const EDGE_STEP_PX = 2;
 
 async function gotoInbox(page: Page): Promise<void> {
   await page.goto("/");
@@ -162,6 +166,26 @@ test.describe("touch", () => {
     await expect(page).toHaveURL(/\/$/);
     await page.getByRole("heading", { name: "Briefs", exact: true }).tap();
     await expect(tip).toBeHidden();
+  });
+
+  test("a tap at the edge of the tick box's area goes to one control", async ({
+    page,
+  }) => {
+    await gotoInbox(page);
+    const row = page.getByTestId("inbox-row").first();
+    const checkbox = row.getByRole("checkbox");
+    const tick = await readBox(row.locator("label").filter({ has: checkbox }));
+    const edge = tick.x + tick.width / 2 + TICK_REACH_PX;
+    const middle = getMiddle(tick);
+    const tip = page.getByRole("tooltip");
+
+    await page.touchscreen.tap(edge - EDGE_STEP_PX, middle);
+    await expect(checkbox).toBeChecked();
+    await expect(tip).toBeHidden();
+
+    await page.touchscreen.tap(edge + EDGE_STEP_PX, middle);
+    await expect(tip).toHaveText("New");
+    await expect(checkbox).toBeChecked();
   });
 });
 

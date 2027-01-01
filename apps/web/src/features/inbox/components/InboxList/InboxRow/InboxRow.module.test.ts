@@ -21,11 +21,23 @@ const END_STYLESHEET = fileURLToPath(
 const ACTIONS_STYLESHEET = fileURLToPath(
   new URL("./RowActions/RowActions.module.scss", import.meta.url),
 );
+const MARK_STYLESHEET = fileURLToPath(
+  new URL("./RowMark/RowMark.module.scss", import.meta.url),
+);
+const CHECKBOX_STYLESHEET = fileURLToPath(
+  new URL(
+    "../../../../../components/Checkbox/Checkbox.module.scss",
+    import.meta.url,
+  ),
+);
 const TOKENS_STYLESHEET = fileURLToPath(
   new URL("../../../../../styles/tokens.scss", import.meta.url),
 );
 
 const PHONE_MEDIA = `(width < ${String(SMALL_MOBILE_BREAKPOINT_PX)}px)`;
+const TOUCH_MEDIA = "(pointer: coarse)";
+const MIN_TARGET_PX = 24;
+const HALVES = 2;
 const NARROW_PHONE_WIDTHS_PX = [320, 360, 390] as const;
 const ROOT_FONT_PX = 16;
 const INLINE_SIDES = 2;
@@ -137,6 +149,10 @@ describe("InboxRow on a phone", () => {
   const endRules = parseCompiledRules(compileStylesheet(END_STYLESHEET));
   const actionsRules = parseCompiledRules(
     compileStylesheet(ACTIONS_STYLESHEET),
+  );
+  const markRules = parseCompiledRules(compileStylesheet(MARK_STYLESHEET));
+  const checkboxRules = parseCompiledRules(
+    compileStylesheet(CHECKBOX_STYLESHEET),
   );
   const tokens = readDeclarations(
     parseCompiledRules(compileStylesheet(TOKENS_STYLESHEET)),
@@ -282,6 +298,39 @@ describe("InboxRow on a phone", () => {
       expect(held + gaps + padding).toBeLessThanOrEqual(width);
     },
   );
+
+  it("leaves the review mark 24px of tap area beside the tick box's", () => {
+    const row = readDeclarations(rules, ".row", PHONE_MEDIA);
+    const lead = readDeclarations(rules, ".lead");
+    const mark = readDeclarations(rules, ".mark");
+    const tickArea = readDeclarations(
+      checkboxRules,
+      ":where(.root)::after",
+      TOUCH_MEDIA,
+    );
+    const markArea = readDeclarations(
+      markRules,
+      ".mark:not([aria-hidden])::after",
+      TOUCH_MEDIA,
+    );
+    const [leadTrack, markTrack] = (
+      row.get("grid-template-columns") ?? ""
+    ).split(TRACK_GAP);
+    const [, columnGap] = (row.get("gap") ?? "").split(" ");
+    const apart =
+      readPixels(leadTrack, tokens) / HALVES +
+      readPixels(columnGap, tokens) +
+      readPixels(markTrack, tokens) / HALVES;
+    const tickReach =
+      readPixels(tickArea.get("min-inline-size"), tokens) / HALVES;
+    const markReach =
+      readPixels(markArea.get("min-inline-size"), tokens) / HALVES;
+
+    expect(Number(lead.get("z-index"))).toBeGreaterThan(
+      Number(mark.get("z-index")),
+    );
+    expect(apart + markReach - tickReach).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+  });
 
   it("keeps the desktop row's meta items inline beside the reason", () => {
     const meta = readDeclarations(rules, ".meta");

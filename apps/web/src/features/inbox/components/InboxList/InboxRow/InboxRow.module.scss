@@ -86,9 +86,10 @@
     }
   }
 
+  // Over the review mark: on touch the tick box's tap area reaches across it.
   .lead {
     position: relative;
-    z-index: 1;
+    z-index: functions.get-z-index("raised");
     grid-row: 1;
     grid-column: 1;
   }

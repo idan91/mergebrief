@@ -18,9 +18,11 @@
     }
   }
 
+  // The tick box's 44px tap area lies over the near side of this one, its
+  // middle 28px away on a phone; 36px leaves 24px of this one clear of it.
   @media (pointer: coarse) {
     .mark:not([aria-hidden]) {
-      @include mixins.hit-area(32px);
+      @include mixins.hit-area(36px);
     }
   }
 }
