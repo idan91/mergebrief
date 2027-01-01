@@ -253,7 +253,8 @@ jobs:
       # skipped. (`npm view` of a missing version exits 0 with no output once
       # the package exists, so presence is read from the output, not the
       # exit code.) A rehearsal skips the check: its dry run publishes
-      # nothing, whatever npm holds.
+      # nothing, whatever npm holds. `--force` is what lets that dry run pass
+      # for a version npm already has.
       - name: Skip a version these bytes already published
         id: existing
         if: needs.verify.outputs.publish == 'true'
@@ -303,7 +304,7 @@ jobs:
           fi
           ARGS=(--tag "$DIST_TAG")
           if [ "$PUBLISH" != "true" ]; then
-            ARGS+=(--dry-run)
+            ARGS+=(--dry-run --force)
           fi
           npm publish "$RUNNER_TEMP"/cli/*.tgz "${ARGS[@]}"
 
