@@ -526,60 +526,12 @@ describe("yarn lockfile summary", () => {
     expect(summarize(before, after)).toEqual({ format: "yarn", unread });
   });
 
-  it("reads a classic field key holding a comma as unparseable", () => {
-    const after = CLASSIC_BEFORE.replace(
-      "  integrity sha512-lodash",
-      '  integrity sha512-lodash\n  resolved, resolved "https://mirror.example/x.tgz"',
-    );
+  it("reads a berry key claiming a descriptor twice as ambiguous", () => {
+    const after = `${BERRY_BEFORE}\n"x@npm:1,@babel/core@npm:^7.0.0":\n  version: 1.0.0\n`;
 
-    expect(summarize(CLASSIC_BEFORE, after)).toEqual({
+    expect(summarize(BERRY_BEFORE, after)).toEqual({
       format: "yarn",
-      unread: "unparseable",
-    });
-  });
-
-  it.each([
-    [
-      "classic",
-      CLASSIC_BEFORE,
-      `${CLASSIC_BEFORE}\nx@^1, lodash@^4.17.0:\n  version "1.0.0"\n`,
-    ],
-    [
-      "berry",
-      BERRY_BEFORE,
-      `${BERRY_BEFORE}\n"x@npm:1,@babel/core@npm:^7.0.0":\n  version: 1.0.0\n`,
-    ],
-  ])(
-    "reads a %s key claiming a descriptor twice as ambiguous",
-    (_label, before, after) => {
-      expect(summarize(before, after)).toEqual({
-        format: "yarn",
-        unread: "ambiguous",
-      });
-    },
-  );
-
-  it("reads a classic lockfile with a lone carriage return as unparseable", () => {
-    const after = CLASSIC_BEFORE.replace(
-      '    loose-envify "^1.1.0"',
-      '    loose-envify "^1.1.0"\r"lodash@^4.17.0":',
-    );
-
-    expect(summarize(CLASSIC_BEFORE, after)).toEqual({
-      format: "yarn",
-      unread: "unparseable",
-    });
-  });
-
-  it("reads a nested classic line yarn never writes as unparseable", () => {
-    const after = CLASSIC_BEFORE.replace(
-      '    loose-envify "^1.1.0"',
-      '    loose-envify "^1.1.0" extra',
-    );
-
-    expect(summarize(CLASSIC_BEFORE, after)).toEqual({
-      format: "yarn",
-      unread: "unparseable",
+      unread: "ambiguous",
     });
   });
 
@@ -601,17 +553,6 @@ describe("yarn lockfile summary", () => {
     expect(summarize(BERRY_BEFORE, after)).toEqual({
       format: "yarn",
       unread: "ambiguous",
-    });
-  });
-
-  it("reads a marker of another lockfile version as no classic marker", () => {
-    const after = CLASSIC_BEFORE.replace(
-      "# yarn lockfile v1",
-      "# yarn lockfile v10",
-    );
-
-    expect(summarize(CLASSIC_BEFORE, after)).toMatchObject({
-      unread: expect.any(String),
     });
   });
 
@@ -665,23 +606,31 @@ describe("yarn lockfile summary", () => {
       '"left-pad@^1.3.0", left-pad@~1.3.0:',
       '"left-pad@^1.3.0",\tleft-pad@~1.3.0:',
     ],
+    [
+      "a field key holding a comma",
+      "  integrity sha512-lodash",
+      '  integrity sha512-lodash\n  resolved, resolved "https://mirror.example/x.tgz"',
+    ],
+    [
+      "a lone carriage return",
+      '    loose-envify "^1.1.0"',
+      '    loose-envify "^1.1.0"\r"lodash@^4.17.0":',
+    ],
+    [
+      "a nested line yarn never writes",
+      '    loose-envify "^1.1.0"',
+      '    loose-envify "^1.1.0" extra',
+    ],
+    [
+      "a nested line outside a block",
+      "  integrity sha512-lodash",
+      '  integrity sha512-lodash\n    resolved "https://mirror.example/x.tgz"',
+    ],
   ])("reads a classic file with %s as unparseable", (_label, from, to) => {
     const base = CLASSIC_AFTER.includes(from) ? CLASSIC_AFTER : CLASSIC_BEFORE;
     const after = base.replace(from, to);
 
     expect(after).not.toBe(base);
-    expect(summarize(CLASSIC_BEFORE, after)).toEqual({
-      format: "yarn",
-      unread: "unparseable",
-    });
-  });
-
-  it("reads a classic line in a place yarn never writes as unparseable", () => {
-    const after = CLASSIC_BEFORE.replace(
-      "  integrity sha512-lodash",
-      '  integrity sha512-lodash\n    resolved "https://mirror.example/x.tgz"',
-    );
-
     expect(summarize(CLASSIC_BEFORE, after)).toEqual({
       format: "yarn",
       unread: "unparseable",

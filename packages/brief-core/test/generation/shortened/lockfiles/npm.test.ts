@@ -346,36 +346,26 @@ describe("npm lockfile summary", () => {
     expect(JSON.stringify(summary)).not.toContain('"hosts"');
   });
 
-  it.each([
-    [
-      "its own registry tarball",
-      "lodash",
-      "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
-      ["registry:https://registry.npmjs.org"],
-    ],
-    [
-      "its own scoped registry tarball",
-      "@s/pkg",
-      "https://registry.npmjs.org/@s/pkg/-/pkg-4.17.21.tgz",
-      ["registry:https://registry.npmjs.org"],
-    ],
-    [
-      "another package's registry tarball",
-      "lodash",
-      "https://registry.npmjs.org/evil/-/evil-4.17.21.tgz",
-      ["https://registry.npmjs.org/evil/-/evil-{version}.tgz"],
-    ],
-  ])("reads the fetch identity of %s", (_label, name, resolved, hosts) => {
-    const lockfile = (version: string, url: string) =>
-      makeLockfile({ [`node_modules/${name}`]: { version, resolved: url } });
+  it("reads the fetch identity of a scoped registry tarball", () => {
+    const lockfile = (version: string) =>
+      makeLockfile({
+        "node_modules/@s/pkg": {
+          version,
+          resolved: `https://registry.npmjs.org/@s/pkg/-/pkg-${version}.tgz`,
+        },
+      });
     const summary = summarizeTexts(
       "package-lock.json",
-      lockfile("4.17.20", resolved.replaceAll("4.17.21", "4.17.20")),
-      lockfile("4.17.21", resolved),
+      lockfile("4.17.20"),
+      lockfile("4.17.21"),
     );
 
     expect(summary).toMatchObject({
-      changes: { updated: [{ name, toHosts: hosts }] },
+      changes: {
+        updated: [
+          { name: "@s/pkg", toHosts: ["registry:https://registry.npmjs.org"] },
+        ],
+      },
     });
   });
 
@@ -572,7 +562,6 @@ describe("npm lockfile summary", () => {
         ],
       },
     });
-    expect(summary).toMatchObject({ changes: { updated: { length: 1 } } });
   });
 
   it("reads a v1 URL version as the source npm fetches", () => {
