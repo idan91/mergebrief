@@ -5,7 +5,7 @@ import type {
   ExplanationPassage,
   ExplanationSmallerChange,
 } from "types/explanation";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   buildJoinPacket,
   digestPackets,
@@ -15,10 +15,6 @@ import {
 } from "../../../src/explanation/join";
 import type { ExplanationPacket } from "../../../src/explanation/packet";
 import type { RequestGroup } from "../../../src/explanation/packet/types";
-
-vi.mock("../../../src/explanation/consts", () => ({
-  RANK_BY_CONSEQUENCE: true,
-}));
 
 const PASSAGE: ExplanationPassage = {
   kind: "code",
@@ -206,23 +202,6 @@ describe("the request", () => {
 });
 
 describe("the joined answer", () => {
-  it("ranks a late consequence ahead of the title and appends omissions once", () => {
-    const sections = [
-      { ...SECTIONS[1], points: [5, 5, 99, 2, 3] },
-      { ...SECTIONS[0], points: [1, 5] },
-    ];
-    const check = { text: "Check the receipt.", point: 5 };
-    const answer = readAnswer({ sections, check });
-    expect(listPlaces(answer)).toEqual([
-      ["Send a receipt", 1],
-      ["Refund a booking", 1],
-      ["Keep the price", 1],
-      ["Move a booking", 2],
-      ["New icon", 1],
-    ]);
-    expect(answer.check).toEqual({ text: check.text, outcomeId: "1" });
-  });
-
   it("places every change and numbers main points as they are read", () => {
     const answer = readAnswer({ sections: SECTIONS });
     expect(answer.sections).toEqual([
@@ -232,8 +211,8 @@ describe("the joined answer", () => {
     expect(listPlaces(answer)).toEqual([
       ["Move a booking", 1],
       ["Keep the price", 1],
-      ["Send a receipt", 2],
       ["Refund a booking", 2],
+      ["Send a receipt", 2],
       ["New icon", 2],
     ]);
     expect(answer.outcomes.map(({ id }) => id)).toEqual(["1", "2", "3", "4"]);

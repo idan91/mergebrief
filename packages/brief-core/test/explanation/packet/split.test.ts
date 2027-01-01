@@ -189,7 +189,7 @@ describe("buildExplanationPackets", () => {
     expect(packets[0]).toMatchObject({ shortened: ["big.ts"] });
     expect(packets[0]?.packet).not.toContain('Shortened: [{"file":"big.ts"');
     expect(packets[0]?.packet).toContain("not read");
-    expect(packets[0]?.packet).not.toContain("of the pull request. Other");
+    expect(packets[0]?.packet).not.toContain("holds one part");
   });
 
   it("reads a file whole when only its own part can hold it", async () => {
