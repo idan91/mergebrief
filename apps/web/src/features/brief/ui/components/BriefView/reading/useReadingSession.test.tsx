@@ -7,7 +7,10 @@ import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Roles } from "brief-core/types";
 
-import { ReviewSessionProvider } from "@web/features/review/session";
+import {
+  ReviewSessionProvider,
+  type SessionWrites,
+} from "@web/features/review/session";
 import { briefFixture } from "@web/features/brief/test-utils";
 import type { Brief } from "../../../../model/types";
 import {
@@ -413,6 +416,7 @@ interface SessionReaderSetup {
   viewModel: BriefViewModel;
   initialFocusMode?: boolean;
   codeClosed?: boolean;
+  writes?: SessionWrites | undefined;
 }
 
 function renderSessionReader({
@@ -420,10 +424,15 @@ function renderSessionReader({
   viewModel,
   initialFocusMode = false,
   codeClosed = false,
+  writes,
 }: SessionReaderSetup) {
   let latest: UseReadingSessionValue | null = null;
   render(
-    <ReviewSessionProvider briefId="fixture-brief" model={viewModel}>
+    <ReviewSessionProvider
+      briefId="fixture-brief"
+      model={viewModel}
+      writes={writes}
+    >
       <SessionHost
         brief={brief}
         codeClosed={codeClosed}
@@ -577,12 +586,35 @@ describe("useReadingSession jumps on a phone", () => {
   };
   const supportingModel = buildBriefViewModel(supportingBrief);
 
-  function renderPhoneSession() {
+  function renderPhoneSession(writes?: SessionWrites) {
     return renderSessionReader({
       brief: supportingBrief,
       viewModel: supportingModel,
       codeClosed: true,
+      writes,
     });
+  }
+
+  /** Session writes whose Viewed mark the server refuses. */
+  function makeRefusedReadWrites(): SessionWrites {
+    const land = (): ReturnType<SessionWrites["setRead"]> =>
+      Promise.resolve({ ok: true, value: undefined });
+    return {
+      setRead: () =>
+        Promise.resolve({
+          ok: false,
+          failure: { frozen: false, copy: "review.writeError.failed" },
+        }),
+      reclassify: land,
+      createDraft: () => Promise.resolve({ ok: true, value: "1" }),
+      updateDraft: land,
+      reanchorDraft: land,
+      deleteDraft: land,
+      dismissRisks: land,
+      addressRisks: land,
+      reopenRisks: land,
+      setOutcome: land,
+    };
   }
 
   it("keeps a closed chunk shut once the reader marked it Viewed", () => {
@@ -611,6 +643,38 @@ describe("useReadingSession jumps on a phone", () => {
     });
 
     expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens a phone-closed chunk once its Viewed write was refused", async () => {
+    const readSession = renderPhoneSession(makeRefusedReadWrites());
+
+    await act(async () => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+      await Promise.resolve();
+    });
+    vi.useFakeTimers();
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a phone-closed chunk once its Viewed mark is taken off", () => {
+    vi.useFakeTimers();
+    const readSession = renderPhoneSession();
+
+    act(() => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
   });
 
   it("keeps a supporting chunk shut once the reader collapsed a mixed set", () => {

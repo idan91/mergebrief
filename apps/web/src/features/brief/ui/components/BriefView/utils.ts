@@ -531,7 +531,7 @@ export function dropOpenedChunks(
     : new Set(stillClosed);
 }
 
-/** A closed chunk the page did not close: the reader closed it or marked it Viewed. */
+/** A closed chunk the page did not close: the reader closed it. */
 export function isReaderClosedChunk(
   chunks: PhoneClosedChunks,
   chunkId: string,

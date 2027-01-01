@@ -456,6 +456,9 @@ export function useReadingSession(
 
   const markReviewed = useCallback(
     (chunkId: string, motion: ScrollMotion = ScrollMotions.SMOOTH) => {
+      // A mark closes the card and leaves it among the page's closes when it
+      // was one: the mark itself holds a jump off, so a refused write hands
+      // the chunk back as the page closed it.
       const alreadyReviewed = reviewedChunksRef.current.has(chunkId);
       // Focus mode: checking collapses + advances (never wraps); un-checking
       // is a correction, reopen and stay put.
@@ -466,7 +469,7 @@ export function useReadingSession(
           return;
         }
         actions.reviewChunk(chunkId);
-        closeChunks([chunkId]);
+        updateOpenChunks((current) => dropSetMembers(current, [chunkId]));
         const index = chunkIds.indexOf(chunkId);
         const next = index >= 0 ? chunkIds[index + 1] : undefined;
         if (next) {
@@ -479,16 +482,11 @@ export function useReadingSession(
         return;
       }
       actions.reviewChunk(chunkId);
-      if (alreadyReviewed) {
-        updateOpenChunks((current) => dropSetMembers(current, [chunkId]));
-        return;
-      }
-      closeChunks([chunkId]);
+      updateOpenChunks((current) => dropSetMembers(current, [chunkId]));
     },
     [
       actions,
       chunkIds,
-      closeChunks,
       focusModeRef,
       scrollToTarget,
       reviewedChunksRef,

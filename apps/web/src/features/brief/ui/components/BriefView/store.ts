@@ -24,7 +24,7 @@ export interface BriefViewState {
   shownScopes: ReadonlySet<ViewParam>;
   submitOpen: boolean;
   openChunks: ReadonlySet<string>;
-  /** Chunks the page closed, not the reader, to keep a phone's page short or to spare it a large diff: a jump to one opens it. */
+  /** Chunks the page closed, not the reader, to keep a phone's page short or to spare it a large diff: a jump to one opens it unless it is marked Viewed. */
   pageClosedChunks: ReadonlySet<string>;
   /** The server's open chunks are still rendered and the viewport is not read yet; a phone's stylesheet hides their code. */
   codePending: boolean;
@@ -44,7 +44,7 @@ export interface BriefViewActions {
   updateOpenChunks: (
     update: (current: ReadonlySet<string>) => ReadonlySet<string>,
   ) => void;
-  /** The reader closes these chunks or marks them Viewed, so a jump to one leaves it closed. */
+  /** The reader closes these chunks, so a jump to one leaves it closed. */
   closeChunks: (chunkIds: readonly string[]) => void;
   /** The viewport's first read, applied once: a phone closes its chunks, or opens the large ones when the reader shows all code. */
   settlePhoneCode: (onPhone: boolean) => void;
