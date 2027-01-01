@@ -29,6 +29,7 @@ import {
   readHttpsProperty,
   readLastSentence,
   readNonBlank,
+  readPixelProperty,
   readStringProperty,
   readText,
 } from "./text";
@@ -94,6 +95,11 @@ export function readImageItem(
   };
   if (alt !== undefined) {
     item.alt = alt;
+  }
+  const width = readPixelProperty(node, "width");
+  const height = readPixelProperty(node, "height");
+  if (width !== undefined && height !== undefined) {
+    item.statedSize = { width, height };
   }
   assignPlace(item, place, [
     alt,

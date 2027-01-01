@@ -1,8 +1,24 @@
+$edge: 1px;
+
 @layer components {
   .image {
     max-inline-size: 100%;
     max-block-size: var(--shown-media-max-height);
-    border: 1px solid var(--color-line);
+    border: $edge solid var(--color-line);
     border-radius: var(--radius-md);
+  }
+
+  // The author's tag stated a size, so the box is known before the file
+  // arrives: as wide as the image and its edge, or as the height cap allows. Once
+  // loaded the file's own ratio wins, and a tag that stated another is
+  // letterboxed instead of stretched.
+  .image[data-sized] {
+    inline-size: min(
+      var(--shown-image-width) + #{2 * $edge},
+      var(--shown-media-max-height) * var(--shown-image-ratio)
+    );
+    block-size: auto;
+    aspect-ratio: auto var(--shown-image-ratio);
+    object-fit: contain;
   }
 }

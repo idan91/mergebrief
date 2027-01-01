@@ -1,4 +1,9 @@
-import type { DiagramType, MediaKey, MediaKinds } from "brief-core/media";
+import type {
+  DiagramType,
+  ImageMediaSize,
+  MediaKey,
+  MediaKinds,
+} from "brief-core/media";
 
 import type { MediaLightboxHandle } from "@web/components/Markdown/context";
 
@@ -22,6 +27,8 @@ export interface ImageStripEntry extends AddressedStripEntry {
   readonly thumbnailSource?: string;
   /** The read's copy at the Summary's size; absent, the Summary loads `source`. */
   readonly previewSource?: string;
+  /** The size the author's tag states, so the page can hold the image's place before it loads. */
+  readonly statedSize?: ImageMediaSize;
 }
 
 export interface VideoStripEntry extends AddressedStripEntry {

@@ -32,6 +32,7 @@ export {
   type DiagramType,
   type ExtractMediaOptions,
   type ImageMediaItem,
+  type ImageMediaSize,
   type MediaItem,
   type MediaKey,
   type MediaKind,

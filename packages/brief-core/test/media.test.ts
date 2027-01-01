@@ -35,6 +35,26 @@ function hashCode(code: string): string {
   return createHash("sha256").update(code).digest("hex");
 }
 
+describe("extractMedia stated sizes", () => {
+  it("keeps the size a tag states in whole pixels", () => {
+    const [item] = extract(`<img width="1512" height="982" src="${SHOT}">`);
+
+    expect(item).toMatchObject({ statedSize: { width: 1512, height: 982 } });
+  });
+
+  it.each([
+    ["only a width", `<img width="300" src="${SHOT}">`],
+    ["a percentage", `<img width="50%" height="200" src="${SHOT}">`],
+    ["a zero", `<img width="0" height="200" src="${SHOT}">`],
+    ["Markdown's own syntax", `![Login screen](${SHOT})`],
+  ])("states no size for %s", (_case, markdown) => {
+    const [item] = extract(markdown);
+
+    expect(item).toBeDefined();
+    expect(item).not.toHaveProperty("statedSize");
+  });
+});
+
 describe("extractMedia shapes", () => {
   it("reads a Markdown image with its alt as caption", () => {
     expect(extract(`![Login screen](${SHOT})`)).toEqual([
