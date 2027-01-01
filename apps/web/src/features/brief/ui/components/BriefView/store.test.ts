@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createBriefViewStore, type BriefViewSeed } from "./store";
 
 const DEFAULT_OPEN_IDS = ["chunk-a", "chunk-b"];
+const LARGE_IDS = ["chunk-large"];
+const EVERY_ID = [...DEFAULT_OPEN_IDS, ...LARGE_IDS];
 
 function createStore(seed: Partial<BriefViewSeed> = {}) {
   return createBriefViewStore({
@@ -53,6 +55,34 @@ describe("the Brief view store's chunks on a phone", () => {
     expect(store.getState().openChunks).toBe(before);
   });
 
+  it("opens the large chunks when a phone that shows all code settles", () => {
+    const store = createStore({ largeChunkIds: LARGE_IDS, codeShown: true });
+
+    store.getState().actions.settlePhoneCode(true);
+
+    expect(store.getState().openChunks).toEqual(new Set(EVERY_ID));
+    expect(store.getState().pageClosedChunks.size).toBe(0);
+  });
+
+  it("keeps the large chunks closed when a wide screen settles", () => {
+    const store = createStore({ largeChunkIds: LARGE_IDS, codeShown: true });
+
+    store.getState().actions.settlePhoneCode(false);
+
+    expect(store.getState().openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
+  });
+
+  it("settles once: a later call leaves a large chunk the reader closed", () => {
+    const store = createStore({ largeChunkIds: LARGE_IDS, codeShown: true });
+    const { actions } = store.getState();
+    actions.settlePhoneCode(true);
+    actions.closeChunks(LARGE_IDS);
+
+    actions.settlePhoneCode(true);
+
+    expect(store.getState().openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
+  });
+
   it("settles once: a later call leaves a chunk the reader opened", () => {
     const store = createStore({ codeClosed: true });
     const { actions } = store.getState();
@@ -101,6 +131,27 @@ describe("the Brief view store's chunks on a phone", () => {
       new Set(["chunk-large", ...DEFAULT_OPEN_IDS]),
     );
     expect(store.getState().pageClosedChunks.size).toBe(0);
+  });
+
+  it("opens the large chunks with the rest when the reader shows all code", () => {
+    const store = createStore({ codeClosed: true, largeChunkIds: LARGE_IDS });
+
+    store.getState().actions.setPhoneCodeShown(true, undefined);
+
+    expect(store.getState().openChunks).toEqual(new Set(EVERY_ID));
+  });
+
+  it("closes the large chunks with the rest when the reader hides all code", () => {
+    const store = createStore({ codeClosed: true, largeChunkIds: LARGE_IDS });
+    const { actions } = store.getState();
+    actions.setPhoneCodeShown(true, undefined);
+
+    actions.setPhoneCodeShown(false, undefined);
+
+    expect(store.getState().openChunks.size).toBe(0);
+    expect(store.getState().pageClosedChunks).toEqual(
+      new Set(DEFAULT_OPEN_IDS),
+    );
   });
 
   it("closes every chunk but the one showing an open composer", () => {

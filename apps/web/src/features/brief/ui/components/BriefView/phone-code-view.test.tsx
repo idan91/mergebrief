@@ -6,6 +6,7 @@ import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import { briefFixture, mountBriefView } from "@web/features/brief/test-utils";
+import type { Brief } from "../../../model/types";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
 import {
   readPhoneCodeShown,
@@ -16,6 +17,16 @@ const [firstChunk] = briefFixture.chunks;
 if (firstChunk === undefined) {
   throw new Error("the brief fixture has no chunk");
 }
+
+const LARGE_CHANGED_LINES = 900;
+const largeFirstChunkBrief: Brief = {
+  ...briefFixture,
+  chunks: briefFixture.chunks.map((chunk) =>
+    chunk.id === firstChunk.id
+      ? { ...chunk, loc: { added: LARGE_CHANGED_LINES, deleted: 0 } }
+      : chunk,
+  ),
+};
 
 async function findChunkToggles(): Promise<HTMLElement[]> {
   return await screen.findAllByTestId("chunk-toggle");
@@ -102,6 +113,23 @@ describe("chunk code on a phone", () => {
     expect(getCodeSwitch().getAttribute("aria-checked")).toBe("true");
   });
 
+  it("opens a large chunk too when the reader shows all code", async () => {
+    await mountBriefView({ brief: largeFirstChunkBrief });
+    await findChunkToggles();
+
+    fireEvent.click(getCodeSwitch());
+
+    expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
+  });
+
+  it("starts a large chunk open once the reader chose to show code", async () => {
+    writePhoneCodeShown(true);
+
+    await mountBriefView({ brief: largeFirstChunkBrief });
+
+    expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
+  });
+
   it("opens the chunk a line link names before it scrolls there", async () => {
     await mountBriefView({ link: `${firstChunk.id}.R10` });
 
@@ -123,5 +151,13 @@ describe("chunk code on a wide screen", () => {
     await mountBriefView();
 
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
+  });
+
+  it("keeps a large chunk closed though a phone stored show all code", async () => {
+    writePhoneCodeShown(true);
+
+    await mountBriefView({ brief: largeFirstChunkBrief });
+
+    expect(readExpanded(await findChunkToggles())).toEqual(["false", "true"]);
   });
 });

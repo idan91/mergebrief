@@ -13,6 +13,7 @@ import {
   isCurrentMarkReadyBatch,
   isReaderClosedChunk,
   listInitiallyOpenChunkIds,
+  listLargeChunkIds,
   openMarkReadyFlow,
   startMarkReadyFlowBatch,
 } from "./utils";
@@ -45,9 +46,9 @@ export interface BriefViewActions {
   ) => void;
   /** The reader closes these chunks or marks them Viewed, so a jump to one leaves it closed. */
   closeChunks: (chunkIds: readonly string[]) => void;
-  /** Ends the first render's wait; on a phone the chunks close here. */
+  /** The viewport's first read, applied once: a phone closes its chunks, or opens the large ones when the reader shows all code. */
   settlePhoneCode: (onPhone: boolean) => void;
-  /** The phone's switch over every chunk the page opens by default; the chunk holding an open composer stays open. */
+  /** The phone's switch over every chunk, the large ones too; the chunk holding an open composer stays open. */
   setPhoneCodeShown: (
     shown: boolean,
     composerChunkId: string | undefined,
@@ -72,11 +73,15 @@ export interface BriefViewStoreValue extends BriefViewState {
 export type BriefViewStore = StoreApi<BriefViewStoreValue>;
 
 export interface BriefViewSeed {
-  /** The chunks the page opens by default, on any viewport. */
+  /** The chunks a wide screen opens by default: every chunk but the large ones. */
   openChunkIds: readonly string[];
+  /** The chunks too large to open by default; a phone that shows all code opens them with the rest. */
+  largeChunkIds?: readonly string[];
   focusMode: boolean;
   /** A phone whose reader keeps code closed: those chunks start as their header rows. */
   codeClosed?: boolean;
+  /** The reader's stored choice to show all code; a phone opens the large chunks for it at `settlePhoneCode`. */
+  codeShown?: boolean;
   /** Server and hydration render: the chunks start open and wait for `settlePhoneCode`. */
   codePending?: boolean;
 }
@@ -84,6 +89,8 @@ export interface BriefViewSeed {
 export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
   let batchToken = 0;
   const startsClosed = seed.codeClosed === true;
+  const largeChunkIds = seed.largeChunkIds ?? [];
+  let viewportSettled = startsClosed;
   return createStore<BriefViewStoreValue>((set, get) => ({
     shownScopes: new Set(),
     submitOpen: false,
@@ -131,12 +138,18 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
         }));
       },
       settlePhoneCode(onPhone) {
+        if (viewportSettled) {
+          return;
+        }
+        viewportSettled = true;
         set((state) => {
-          if (!state.codePending) {
-            return state;
-          }
           if (!onPhone) {
             return { codePending: false };
+          }
+          if (seed.codeShown === true) {
+            return {
+              openChunks: new Set([...state.openChunks, ...largeChunkIds]),
+            };
           }
           return {
             codePending: false,
@@ -148,7 +161,11 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
         set((state) => {
           if (shown) {
             return {
-              openChunks: new Set([...state.openChunks, ...seed.openChunkIds]),
+              openChunks: new Set([
+                ...state.openChunks,
+                ...seed.openChunkIds,
+                ...largeChunkIds,
+              ]),
               pageClosedChunks: new Set(),
             };
           }
@@ -228,6 +245,8 @@ export interface BriefViewStoreInput {
   initialFocusMode: boolean;
   /** The viewport is a phone and its reader keeps code closed. */
   codeClosed: boolean;
+  /** The reader's stored choice is to show all code. */
+  codeShown: boolean;
   /** The render is the server's or hydration's, which cannot read the viewport. */
   codePending: boolean;
 }
@@ -241,12 +260,15 @@ export function useCreateBriefViewStore(
   briefId: string,
   input: BriefViewStoreInput,
 ): BriefViewStore {
-  return useKeyedStore(briefId, (mounting) =>
-    createBriefViewStore({
+  return useKeyedStore(briefId, (mounting) => {
+    const chunks = input.model.groups.flatMap((group) => group.chunks);
+    return createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(input.model.groups),
+      largeChunkIds: [...listLargeChunkIds(chunks)],
       focusMode: mounting && input.initialFocusMode,
       codeClosed: input.codeClosed,
+      codeShown: input.codeShown,
       codePending: input.codePending,
-    }),
-  );
+    });
+  });
 }

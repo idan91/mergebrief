@@ -23,7 +23,8 @@ export interface PhoneCode {
  * otherwise. The server cannot read the viewport, so it and hydration render
  * the chunks open and marked pending, a phone's stylesheet hides their code,
  * and the first layout effect closes them before the page paints. A view
- * built after hydration reads the viewport and starts closed outright.
+ * built after hydration reads the viewport and starts closed outright. For a
+ * reader who shows all code, the same effect opens a phone's large chunks.
  */
 export function usePhoneCode({
   briefId,
@@ -37,6 +38,7 @@ export function usePhoneCode({
     model,
     initialFocusMode,
     codeClosed: onPhone && !shown,
+    codeShown: shown,
     codePending: !hydrated && !shown,
   });
 
