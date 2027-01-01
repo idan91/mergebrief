@@ -7,6 +7,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { createEnvKeyProvider, type KeyProvider } from "persistence";
 import type { PgliteHarness } from "persistence/testing";
 import type { Mutable } from "types/utils";
+import type { FetchLike } from "../../src/client";
 import {
   findFreePort,
   startApiProcess,
@@ -19,11 +20,6 @@ import { startGitHubStub, type GitHubStub } from "./github-stub";
 
 /** The env var name the reviewer session tokens seal under. */
 export const KEY_REF = "SESSION_KEY_V1";
-
-export type FetchLike = (
-  input: string | URL | Request,
-  init?: RequestInit,
-) => Promise<Response>;
 
 export interface CliApiHarnessOptions {
   readonly serverVersion?: string;
@@ -38,20 +34,7 @@ export interface CliApiHarness {
   readonly github: GitHubStub;
   /** What `CliDeps.fetch` is wired to; rewrites `BASE_URL` to the API. */
   readonly fetch: FetchLike;
-  /** The API's own output, for a failure message worth reading. */
-  apiOutput(): string;
   close(): Promise<void>;
-}
-
-/** The request URL, whatever shape `fetch` was handed. */
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
 }
 
 /** Built once for the whole file: a 2048-bit keygen blocks the worker thread. */
@@ -129,7 +112,6 @@ export async function startCliApiHarness(
     }
     api = await startApiOnFreePort(processOptions);
   } catch (error) {
-    await api?.close();
     await served?.close();
     await github.close();
     throw error;
@@ -142,14 +124,12 @@ export async function startCliApiHarness(
     harness: database.harness,
     keyProvider: createEnvKeyProvider({ [KEY_REF]: sessionKey }),
     github,
-    fetch: async (input, init) => {
-      const url = readRequestUrl(input);
+    fetch: async (url, init) => {
       const target = url.startsWith(BASE_URL)
         ? `${origin}${url.slice(BASE_URL.length)}`
         : url;
       return fetch(target, init);
     },
-    apiOutput: () => started.output(),
     // Ordered, but every step runs: one rejecting close must not strand the
     // two listeners after it for the rest of the file.
     close: async () => {

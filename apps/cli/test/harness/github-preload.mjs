@@ -28,9 +28,6 @@ function readRequestUrl(input) {
 }
 
 globalThis.fetch = async (input, init) => {
-  if (STUB_ORIGIN === undefined || STUB_ORIGIN === "") {
-    return realFetch(input, init);
-  }
   const url = readRequestUrl(input);
   if (!url.startsWith(GITHUB_ORIGIN)) {
     return realFetch(input, init);

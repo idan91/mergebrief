@@ -17,7 +17,7 @@ import { CliError, ExitCodes } from "../src/exit";
 import { runCli } from "../src/program";
 import type { CliDeps, CommandIo } from "../src/types";
 import { startCliApiHarness } from "./harness/api";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AccessLevels } from "types/access-levels";
@@ -161,7 +161,6 @@ function cliDeps(body: unknown): {
   err: string[];
 } {
   const configDir = mkdtempSync(join(tmpdir(), "mb-caps-"));
-  mkdirSync(configDir, { recursive: true });
   writeFileSync(
     join(configDir, "config.json"),
     JSON.stringify({

@@ -48,8 +48,6 @@ export interface ApiProcessOptions {
 
 export interface ApiProcess {
   readonly origin: string;
-  /** Everything the process wrote, for a failure message worth reading. */
-  output(): string;
   close(): Promise<void>;
 }
 
@@ -210,32 +208,18 @@ export async function startApiProcess(
   }
   return {
     origin,
-    output: () => log.join(""),
-    close: () =>
-      new Promise<void>((resolve) => {
-        if (child.exitCode !== null || child.signalCode !== null) {
-          resolve();
-          return;
-        }
-        // One settle: a process that ignores SIGTERM is killed, and its exit
-        // then arrives after the timeout already answered.
-        let settled = false;
-        const settle = (): void => {
-          if (settled) {
-            return;
-          }
-          settled = true;
-          resolve();
-        };
-        const timer = setTimeout(() => {
-          child.kill("SIGKILL");
-          settle();
-        }, STOP_TIMEOUT_MS);
-        child.on("exit", () => {
-          clearTimeout(timer);
-          settle();
-        });
-        child.kill("SIGTERM");
-      }),
+    close: async () => {
+      if (!isAlive(child)) {
+        return;
+      }
+
+      const exited = new Promise<void>((resolve) => {
+        child.once("exit", () => resolve());
+      });
+      const timer = setTimeout(() => child.kill("SIGKILL"), STOP_TIMEOUT_MS);
+      child.kill("SIGTERM");
+      await exited;
+      clearTimeout(timer);
+    },
   };
 }
