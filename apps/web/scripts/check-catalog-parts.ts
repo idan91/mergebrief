@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { parseCatalog } from "../src/i18n/catalog-parts";
 import { findStrayCatalogKeys } from "../src/i18n/catalog-parts/stray-keys";
 import type { CatalogTree } from "../src/i18n/catalog-parts/types";
 import { readBuiltRouteManifest } from "../src/utils/built-routes";
@@ -16,8 +17,7 @@ function readCatalog(): CatalogTree {
   const catalogPath = createRequire(import.meta.url).resolve(
     "i18n/locales/en.json",
   );
-  const catalog: CatalogTree = JSON.parse(readFileSync(catalogPath, "utf8"));
-  return catalog;
+  return parseCatalog(readFileSync(catalogPath, "utf8"));
 }
 
 function readClientFile(file: string): string {

@@ -2,11 +2,40 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { MANIFEST_DIR_SEGMENTS, MANIFEST_FILE_START } from "./consts";
+import {
+  MANIFEST_DIR_SEGMENTS,
+  MANIFEST_FILE_START,
+  ROOT_ROUTE_ID,
+} from "./consts";
+import { builtRouteManifestSchema } from "./schemas";
 import type { BuiltRouteManifest } from "./types";
 
 interface BuiltRouteManifestModule {
-  tsrStartManifest: () => BuiltRouteManifest;
+  tsrStartManifest: () => unknown;
+}
+
+function isManifestModule(value: unknown): value is BuiltRouteManifestModule {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (!("tsrStartManifest" in value)) {
+    return false;
+  }
+  return typeof value.tsrStartManifest === "function";
+}
+
+/**
+ * What the build wrote as a route manifest, with every file as its address.
+ * Throws on another shape, and on a root route with no file: each route loads
+ * the root's files, so without them a check over the manifest checks nothing.
+ */
+export function parseBuiltRouteManifest(built: unknown): BuiltRouteManifest {
+  const manifest = builtRouteManifestSchema.parse(built);
+  const rootPreloads = manifest.routes[ROOT_ROUTE_ID]?.preloads ?? [];
+  if (rootPreloads.length === 0) {
+    throw new Error("The route manifest lists no file for the root route.");
+  }
+  return manifest;
 }
 
 /** The route manifest of the web build in the given `dist` folder. */
@@ -22,6 +51,9 @@ export async function readBuiltRouteManifest(
   }
 
   const fileUrl = pathToFileURL(join(manifestDir, file));
-  const manifestModule: BuiltRouteManifestModule = await import(fileUrl.href);
-  return manifestModule.tsrStartManifest();
+  const manifestModule: unknown = await import(fileUrl.href);
+  if (!isManifestModule(manifestModule)) {
+    throw new Error(`${file} exports no function that builds the manifest.`);
+  }
+  return parseBuiltRouteManifest(manifestModule.tsrStartManifest());
 }

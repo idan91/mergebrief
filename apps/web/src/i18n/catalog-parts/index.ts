@@ -4,6 +4,7 @@ import {
   SHARED_SUBTREES,
   UNRENDERED_SUBTREES,
 } from "./consts";
+import { catalogTreeSchema } from "./schemas";
 import {
   CatalogPartNames,
   type CatalogPartId,
@@ -24,6 +25,11 @@ function isWithin(key: string, subtree: string): boolean {
 
 function isWithinAny(key: string, subtrees: readonly string[]): boolean {
   return subtrees.some((subtree) => isWithin(key, subtree));
+}
+
+/** A locale file's text as a catalog; throws on anything but nested objects with string leaves. */
+export function parseCatalog(source: string): CatalogTree {
+  return catalogTreeSchema.parse(JSON.parse(source));
 }
 
 export function buildCatalogPartId(name: CatalogPartName): CatalogPartId {

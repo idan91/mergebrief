@@ -1,7 +1,7 @@
 import { en } from "i18n";
 import { describe, expect, it } from "vitest";
 
-import { findCatalogPart, splitCatalog } from ".";
+import { findCatalogPart, parseCatalog, splitCatalog } from ".";
 import {
   PAGE_CATALOG_PARTS,
   SHARED_SUBTREES,
@@ -23,6 +23,19 @@ const CATALOG: CatalogTree = {
 function countLeaves(tree: CatalogTree): number {
   return listCatalogKeysFrom(tree, "").length;
 }
+
+describe("parseCatalog", () => {
+  it("reads nested objects with string leaves", () => {
+    expect(parseCatalog(JSON.stringify(CATALOG))).toEqual(CATALOG);
+  });
+
+  it("refuses a leaf that is no string", () => {
+    const source = JSON.stringify({ shell: { signIn: ["Sign in"] } });
+
+    expect(() => parseCatalog(source)).toThrow();
+    expect(() => parseCatalog('"Sign in"')).toThrow();
+  });
+});
 
 describe("findCatalogPart", () => {
   it("keeps a key no page part takes in the root part", () => {

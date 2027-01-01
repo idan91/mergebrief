@@ -4,7 +4,11 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
-import { buildCatalogPartId, splitCatalog } from "./src/i18n/catalog-parts";
+import {
+  buildCatalogPartId,
+  parseCatalog,
+  splitCatalog,
+} from "./src/i18n/catalog-parts";
 import {
   CatalogPartNames,
   type CatalogPartName,
@@ -26,11 +30,6 @@ const UNIT_TEST_MODE = "test";
 
 function isCatalogPartName(name: string): name is CatalogPartName {
   return PART_NAMES.includes(name);
-}
-
-function readCatalog(catalogPath: string): CatalogTree {
-  const catalog: CatalogTree = JSON.parse(readFileSync(catalogPath, "utf8"));
-  return catalog;
 }
 
 /** The folder of the i18n package that holds one `<locale id>.json` per locale. */
@@ -104,7 +103,7 @@ export function catalogParts(localesDir: string = resolveLocalesDir()): Plugin {
       const textByLocale: Record<string, CatalogTree> = {};
       for (const catalogPath of listCatalogPaths(localesDir)) {
         this.addWatchFile(catalogPath);
-        const catalog = readCatalog(catalogPath);
+        const catalog = parseCatalog(readFileSync(catalogPath, "utf8"));
         const locale = basename(catalogPath, CATALOG_FILE_ENDING);
         textByLocale[locale] = wholeCatalog
           ? catalog
