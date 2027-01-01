@@ -539,6 +539,9 @@ function hasClaimBoundary(
   while (/[`*_~]/u.test(text.charAt(cursor))) {
     cursor += direction;
   }
+  if (direction === -1 && text.charAt(cursor) === ">") {
+    return true;
+  }
   const outside = cursor < 0 || cursor >= text.length;
   return outside || CLAIM_BOUNDARY.test(text.charAt(cursor));
 }
