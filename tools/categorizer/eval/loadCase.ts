@@ -13,7 +13,7 @@ import {
 } from "brief-core";
 import type { CommitRange } from "brief-core/types";
 import type { CustomRiskAttributeInput, RepoContext } from "brief-core";
-import type { EvalProperty } from "./properties";
+import { findDuplicateId, type EvalProperty } from "./properties";
 
 /**
  * Each `cases/<id>/` dir carries a fully cached `fixture.json`, or a large
@@ -183,6 +183,14 @@ async function loadOne(
     return {
       ok: false,
       error: `case "${id}": expected.ts exports no properties`,
+    };
+  }
+  // Scoring refuses it too, but only after the runs are paid for.
+  const duplicate = findDuplicateId(properties);
+  if (duplicate !== undefined) {
+    return {
+      ok: false,
+      error: `case "${id}": duplicate property id "${duplicate}"`,
     };
   }
   const repoContext = toRepoContext(parsed.data.repoContext);

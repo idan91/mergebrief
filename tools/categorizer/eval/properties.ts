@@ -23,6 +23,19 @@ export interface ScoredRuns {
   notes: string[];
 }
 
+export function findDuplicateId(
+  properties: readonly { id: string }[],
+): string | undefined {
+  const seen = new Set<string>();
+  for (const property of properties) {
+    if (seen.has(property.id)) {
+      return property.id;
+    }
+    seen.add(property.id);
+  }
+  return undefined;
+}
+
 /**
  * Score every property against every run's Brief. A throwing predicate is
  * a FAIL with a note, visible, never a crash (one bad property must not
@@ -33,12 +46,9 @@ export function scoreRuns(
   runs: readonly Brief[],
   changedFiles?: readonly RevisionChangeFile[],
 ): ScoredRuns {
-  const ids = new Set<string>();
-  for (const property of properties) {
-    if (ids.has(property.id)) {
-      throw new Error(`duplicate property id "${property.id}"`);
-    }
-    ids.add(property.id);
+  const duplicate = findDuplicateId(properties);
+  if (duplicate !== undefined) {
+    throw new Error(`duplicate property id "${duplicate}"`);
   }
 
   const scores = new Map<string, PropertyScore>();
