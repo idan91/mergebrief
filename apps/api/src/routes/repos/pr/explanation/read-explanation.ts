@@ -10,6 +10,7 @@ import {
   type ExplanationStatus,
   createExplanationHistory,
   GenerationKinds,
+  type HistoryTarget,
   ObservationKinds,
   type ObservationIdentity,
 } from "persistence";
@@ -77,17 +78,26 @@ export async function readAttempt(
   ctx: ExplanationContext,
   access: PullRequestAccess,
   reading: ExplanationBrief,
-  id?: bigint,
 ): Promise<ExplanationStatus | undefined> {
   if (!reading.policy) {
     return undefined;
   }
   const requests = createExplanationRequests(ctx.handle, access.rowScope);
-  const selection = id ?? {
+  const selection = {
     briefDigest: sha256Hex(reading.brief.body),
     merged: access.row.state === PrStates.MERGED,
   };
   return requests.status(reading.target, selection, checkSource);
+}
+
+export function readRequestStatus(
+  ctx: ExplanationContext,
+  access: PullRequestAccess,
+  target: HistoryTarget,
+  id: bigint,
+): Promise<ExplanationStatus | undefined> {
+  const requests = createExplanationRequests(ctx.handle, access.rowScope);
+  return requests.status(target, id, checkSource);
 }
 
 /** Whether the worker may still queue the automatic explanation of this Brief. */

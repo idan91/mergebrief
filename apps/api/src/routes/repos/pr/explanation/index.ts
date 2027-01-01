@@ -37,6 +37,7 @@ import { estimateExplanation } from "./estimate-explanation";
 import {
   isAutomaticDue,
   readAttempt,
+  readRequestStatus,
   readResults,
   shapeExplanation,
 } from "./read-explanation";
@@ -44,7 +45,7 @@ import { requestExplanation, shapeAttempt } from "./request-explanation";
 import { createExplanationServices } from "./services";
 import {
   resolveExplanation,
-  resolveExplanationBrief,
+  resolveExplanationTarget,
 } from "./resolve-explanation";
 import { explanationQuerySchema, requestExplanationSchema } from "./schemas";
 import type {
@@ -270,11 +271,11 @@ export function explanationRoutes(
     async (c) => {
       const id = parseId(c.req.param("id"));
       const { access, span } = parseExplanationQuery(c);
-      const brief = await resolveExplanationBrief(ctx, access, span);
-      if (!brief) {
+      const target = await resolveExplanationTarget(ctx, access, span);
+      if (!target) {
         throw new NotFound();
       }
-      const attempt = await readAttempt(ctx, access, brief, id);
+      const attempt = await readRequestStatus(ctx, access, target, id);
       if (!attempt) {
         throw new NotFound();
       }
