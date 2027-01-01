@@ -9,6 +9,11 @@ import {
   type ProductChange,
   type ProductDiff,
 } from "brief-core/types";
+import {
+  LINE_WIDTH_BUCKET_EDGES,
+  type ChunkLayoutCounts,
+} from "brief-core/chunk-layout";
+import type { ChunkLayoutState } from "../model/chunk-layout/useChunkLayout";
 import { type RowRef, RowRefKinds } from "../model/expansion/types";
 import { type Brief, type BriefChunk } from "../model/types";
 import type { RepoConfigContext } from "../model/utils/repo-config";
@@ -130,17 +135,51 @@ export const longGroupBriefFixture: Brief = {
   ),
 };
 
+const LARGE_BELOW_WINDOW_CHANGED_LINES = LARGE_CHUNK_CHANGED_LINES + 1;
+
+const largeBelowWindowChunk: BriefChunk = {
+  ...makeLongChunk(2),
+  loc: { added: LARGE_BELOW_WINDOW_CHANGED_LINES, deleted: 0 },
+};
+
 /** Two hundred-line chunks that fill the server's window, then one past the large-chunk limit that the window leaves out. */
 export const largeBelowWindowBriefFixture: Brief = {
   ...briefFixture,
-  chunks: [
-    makeLongChunk(0),
-    makeLongChunk(1),
-    {
-      ...makeLongChunk(2),
-      loc: { added: LARGE_CHUNK_CHANGED_LINES + 1, deleted: 0 },
-    },
-  ],
+  chunks: [makeLongChunk(0), makeLongChunk(1), largeBelowWindowChunk],
+};
+
+/** The histogram bucket of rows 40 to 79 columns wide: one line on a wide screen, two on a phone held upright. */
+const WRAPPING_WIDTH_BUCKET = 1;
+
+/** Stored counts for one hunk of `codeRows` code rows, every one in that bucket. */
+export function makeWrappingChunkCounts(codeRows: number): ChunkLayoutCounts {
+  const rows = codeRows + 1;
+  const widthCounts = Array.from(
+    { length: LINE_WIDTH_BUCKET_EDGES.length + 1 },
+    (_, bucket) => (bucket === WRAPPING_WIDTH_BUCKET ? codeRows : 0),
+  );
+  return {
+    rows,
+    hunkRows: 1,
+    expandRows: 0,
+    splitRows: rows,
+    lineWidths: { counts: widthCounts, overflowColumns: 0 },
+  };
+}
+
+/** Stored counts for `largeBelowWindowBriefFixture`'s large chunk, every changed line wrapping on a phone. */
+export const wrappingLargeChunkCountsFixture: ChunkLayoutCounts =
+  makeWrappingChunkCounts(LARGE_BELOW_WINDOW_CHANGED_LINES);
+
+/** The layout a route hands the screen for that Brief once its code has landed: stored counts for the large chunk alone. */
+export const wrappingLargeChunkLayoutFixture: ChunkLayoutState = {
+  counts: {
+    chunks: new Map([
+      [largeBelowWindowChunk.id, wrappingLargeChunkCountsFixture],
+    ]),
+    files: new Map(),
+  },
+  codePending: false,
 };
 
 export const briefSummaryFixture: LocalBriefSummary = {

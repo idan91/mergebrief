@@ -10,6 +10,8 @@ export {
   makeComparisonState,
   makeRowRefs,
   stubFileRowsCache,
+  wrappingLargeChunkCountsFixture,
+  wrappingLargeChunkLayoutFixture,
 } from "./fixtures";
 export {
   FixtureBriefView,

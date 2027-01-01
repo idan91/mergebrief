@@ -1,16 +1,28 @@
 import { describe, expect, it } from "vitest";
 
+import { DiffViews } from "@web/components/DiffRows/types";
+import { makeWrappingChunkCounts } from "../../../../../test-utils/fixtures";
 import { LARGE_CHUNK_CHANGED_LINES } from "../../consts";
 import {
   DESKTOP_CARD_METRICS,
+  DESKTOP_WRAP_COLUMNS,
+  derivePhoneWrapColumns,
+  DIFF_ROW_HEIGHT_PX,
   estimateChunkCardHeight,
+  estimateReservedChunkCardHeight,
   LANDSCAPE_CARD_METRICS,
   LARGE_CHUNK_NOTICE_PX,
   PHONE_CARD_METRICS,
-  type ChunkCardMetrics,
+  PHONE_HEAD_EXTRA_PX,
 } from "../../reading/chunk-height-model";
 import { SSR_VIEWPORT_RECT } from "../../reading/useGroupWindow";
-import { planPendingLargeTrack, planPendingPhoneCards } from "./utils";
+import {
+  planPendingOpenTrack,
+  planPendingPhoneCards,
+  SIDEWAYS_PHONE_GEOMETRY,
+  UPRIGHT_PHONE_GEOMETRY,
+  type PendingPhoneGeometry,
+} from "./utils";
 
 const SMALL_CHUNK = { loc: { added: 10, deleted: 0 } };
 const LARGE_CHUNK = {
@@ -86,49 +98,134 @@ describe("planPendingPhoneCards", () => {
   });
 });
 
-describe("planPendingLargeTrack", () => {
+describe("the phone the pending track is sized for", () => {
+  it("wraps upright where a 390px phone wraps, and draws unified", () => {
+    expect(UPRIGHT_PHONE_GEOMETRY).toEqual({
+      metrics: PHONE_CARD_METRICS,
+      wrapColumns: derivePhoneWrapColumns({ widthPx: 390, cardBleeds: true }),
+      splitFits: false,
+    });
+  });
+
+  it("wraps sideways where that phone wraps at 844px, with room to split", () => {
+    expect(SIDEWAYS_PHONE_GEOMETRY).toEqual({
+      metrics: LANDSCAPE_CARD_METRICS,
+      wrapColumns: derivePhoneWrapColumns({ widthPx: 844, cardBleeds: false }),
+      splitFits: true,
+    });
+  });
+});
+
+describe("planPendingOpenTrack", () => {
+  const SMALL_ROW_COUNT = 10;
   const LARGE_ROW_COUNT = LARGE_CHUNK_CHANGED_LINES + 1;
-  /** A large card as the server's tracks hold it: the notice a wide screen shows. */
-  const SERVER_NOTICE_PX = estimateChunkCardHeight({
-    diffRowCount: LARGE_ROW_COUNT,
-    open: false,
-    large: true,
-    metrics: DESKTOP_CARD_METRICS,
-  });
+  const CHUNKS = [SMALL_CHUNK, SMALL_CHUNK, LARGE_CHUNK, SMALL_CHUNK];
+  const LARGE_INDEX = 2;
 
-  function estimateOpenLarge(metrics: ChunkCardMetrics): number {
+  function countRows(index: number): number {
+    return index === LARGE_INDEX ? LARGE_ROW_COUNT : SMALL_ROW_COUNT;
+  }
+
+  /** A card as the server's tracks hold it: open in the desktop's metrics, a large one as its notice. */
+  function estimateServerCard(index: number): number {
+    const large = index === LARGE_INDEX;
     return estimateChunkCardHeight({
-      diffRowCount: LARGE_ROW_COUNT,
+      diffRowCount: countRows(index),
+      open: !large,
+      large,
+      metrics: DESKTOP_CARD_METRICS,
+    });
+  }
+
+  function estimateOpenCard(
+    index: number,
+    geometry: PendingPhoneGeometry,
+  ): number {
+    return estimateChunkCardHeight({
+      diffRowCount: countRows(index),
       open: true,
-      large: true,
-      metrics,
+      large: index === LARGE_INDEX,
+      metrics: geometry.metrics,
     });
   }
 
-  function planLargeTrack(firstUnmounted: number) {
-    return planPendingLargeTrack({
-      chunks: [SMALL_CHUNK, SMALL_CHUNK, LARGE_CHUNK, SMALL_CHUNK],
+  function sumCards(
+    indexes: readonly number[],
+    estimateCard: (index: number) => number,
+  ): number {
+    return indexes.reduce((total, index) => total + estimateCard(index), 0);
+  }
+
+  function planTrack(firstUnmounted: number) {
+    return planPendingOpenTrack({
+      chunks: CHUNKS,
       firstUnmounted,
-      estimateServerCard: () => SERVER_NOTICE_PX,
-      estimateOpenCard: (_index, metrics) => estimateOpenLarge(metrics),
+      estimateServerCard,
+      estimateOpenCard,
     });
   }
 
-  it("keeps what follows an unmounted large card where hydration puts it", () => {
-    const track = planLargeTrack(SERVER_WINDOW_SIZE);
-    const uprightBefore = SERVER_NOTICE_PX + track.trackPx;
-    const sidewaysBefore = SERVER_NOTICE_PX + track.landscapeTrackPx;
+  it("keeps what follows the unmounted cards where hydration puts it", () => {
+    const unmounted = listIndexes(SERVER_WINDOW_SIZE, CHUNKS.length);
+    const serverPx = sumCards(unmounted, estimateServerCard);
 
-    expect(uprightBefore).toBe(estimateOpenLarge(PHONE_CARD_METRICS));
-    expect(sidewaysBefore).toBe(estimateOpenLarge(LANDSCAPE_CARD_METRICS));
+    const track = planTrack(SERVER_WINDOW_SIZE);
+
+    expect(serverPx + track.trackPx).toBe(
+      sumCards(unmounted, (index) =>
+        estimateOpenCard(index, UPRIGHT_PHONE_GEOMETRY),
+      ),
+    );
+    expect(serverPx + track.landscapeTrackPx).toBe(
+      sumCards(unmounted, (index) =>
+        estimateOpenCard(index, SIDEWAYS_PHONE_GEOMETRY),
+      ),
+    );
   });
 
-  it("adds nothing for a large card the server mounted", () => {
-    const pastLargeCard = 3;
+  it("adds an ordinary card's taller phone head, and nothing sideways", () => {
+    const pastLargeCard = LARGE_INDEX + 1;
 
-    expect(planLargeTrack(pastLargeCard)).toEqual({
+    expect(planTrack(pastLargeCard)).toEqual({
+      trackPx: PHONE_HEAD_EXTRA_PX,
+      landscapeTrackPx: 0,
+    });
+  });
+
+  it("adds nothing for the cards the server mounted", () => {
+    expect(planTrack(CHUNKS.length)).toEqual({
       trackPx: 0,
       landscapeTrackPx: 0,
     });
+  });
+
+  it("adds the lines a stored chunk's rows wrap into on a phone", () => {
+    const wrappingRowCount = 50;
+    const card = {
+      counts: makeWrappingChunkCounts(wrappingRowCount),
+      view: DiffViews.UNIFIED,
+      open: true,
+    };
+    const serverPx = estimateReservedChunkCardHeight({
+      ...card,
+      metrics: DESKTOP_CARD_METRICS,
+      wrapColumns: DESKTOP_WRAP_COLUMNS,
+    });
+
+    const track = planPendingOpenTrack({
+      chunks: [SMALL_CHUNK],
+      firstUnmounted: 0,
+      estimateServerCard: () => serverPx,
+      estimateOpenCard: (_index, geometry) =>
+        estimateReservedChunkCardHeight({
+          ...card,
+          metrics: geometry.metrics,
+          wrapColumns: geometry.wrapColumns,
+        }),
+    });
+
+    expect(track.trackPx).toBe(
+      wrappingRowCount * DIFF_ROW_HEIGHT_PX + PHONE_HEAD_EXTRA_PX,
+    );
   });
 });

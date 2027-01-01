@@ -1,16 +1,60 @@
+import { SMALL_MOBILE_BREAKPOINT_PX } from "@web/hooks/useMobileViewport";
 import type { BriefChunk } from "../../../../../model/types";
 import {
+  derivePhoneCardBox,
+  derivePhoneWrapColumns,
   estimateChunkCardHeight,
   LANDSCAPE_CARD_METRICS,
   PHONE_CARD_METRICS,
   type ChunkCardMetrics,
+  type PhoneLayout,
+  type WrapColumns,
 } from "../../reading/chunk-height-model";
 import { SSR_VIEWPORT_RECT } from "../../reading/useGroupWindow";
 import { isLargeChunk } from "../../utils";
+import { SPLIT_MIN_WIDTH_PX } from "../useSplitWidth";
 
 /** The server's screen and the two past it that the windowed list also mounts. */
 const PENDING_PHONE_SCREENS = 3;
 const PENDING_PHONE_SPAN_PX = SSR_VIEWPORT_RECT.height * PENDING_PHONE_SCREENS;
+
+/** The phone the pending track is sized for while no viewport is read: a 390 by 844 screen. */
+const REPRESENTATIVE_PHONE_WIDTH_PX = 390;
+const REPRESENTATIVE_PHONE_LENGTH_PX = 844;
+
+/** What sizes an open card on a phone held one way. */
+export interface PendingPhoneGeometry {
+  metrics: ChunkCardMetrics;
+  wrapColumns: WrapColumns;
+  /** The chunk list is wide enough for the split view; narrower, every card draws unified. */
+  splitFits: boolean;
+}
+
+/** A page `widthPx` wide, its bands read off the width the way the client reads them off the viewport. */
+function derivePendingPhoneGeometry(
+  widthPx: number,
+  metrics: ChunkCardMetrics,
+): PendingPhoneGeometry {
+  const layout: PhoneLayout = {
+    widthPx,
+    cardBleeds: widthPx < SMALL_MOBILE_BREAKPOINT_PX,
+  };
+  const { listPx } = derivePhoneCardBox(layout);
+  return {
+    metrics,
+    wrapColumns: derivePhoneWrapColumns(layout),
+    splitFits: listPx >= SPLIT_MIN_WIDTH_PX,
+  };
+}
+
+export const UPRIGHT_PHONE_GEOMETRY: PendingPhoneGeometry =
+  derivePendingPhoneGeometry(REPRESENTATIVE_PHONE_WIDTH_PX, PHONE_CARD_METRICS);
+
+export const SIDEWAYS_PHONE_GEOMETRY: PendingPhoneGeometry =
+  derivePendingPhoneGeometry(
+    REPRESENTATIVE_PHONE_LENGTH_PX,
+    LANDSCAPE_CARD_METRICS,
+  );
 
 export interface PendingPhonePlanInput {
   chunks: readonly Pick<BriefChunk, "loc">[];
@@ -78,37 +122,39 @@ export function planPendingPhoneCards({
   return plan;
 }
 
-export interface PendingLargeTrackInput {
+export interface PendingOpenTrackInput {
   chunks: readonly Pick<BriefChunk, "loc">[];
   /** The first list index the server's window left out. */
   firstUnmounted: number;
   /** A card's height by list index as the server's tracks hold it. */
   estimateServerCard: (index: number) => number;
-  /** The same card open, in a phone's metrics. */
-  estimateOpenCard: (index: number, metrics: ChunkCardMetrics) => number;
+  /** The same card open, as a phone of that geometry sizes it. */
+  estimateOpenCard: (index: number, geometry: PendingPhoneGeometry) => number;
 }
 
 /**
- * For a reader who shows all code, the server's tracks hold a large card as
- * the notice a wide screen shows. A phone opens that card, so it adds the
- * difference for each one the server's window left out.
+ * For a reader who shows all code, the server's tracks hold every card as a
+ * wide screen sizes it: the desktop's head and wrap columns, and a large card
+ * as its notice. A phone opens the large ones and wraps a line sooner, so it
+ * adds what the cards the server's window left out stand above those tracks.
  */
-export function planPendingLargeTrack({
+export function planPendingOpenTrack({
   chunks,
   firstUnmounted,
   estimateServerCard,
   estimateOpenCard,
-}: PendingLargeTrackInput): PendingPhoneTrack {
-  const track: PendingPhoneTrack = { trackPx: 0, landscapeTrackPx: 0 };
-  for (const [index, chunk] of chunks.entries()) {
-    const opensOnPhone = index >= firstUnmounted && isLargeChunk(chunk);
-    if (opensOnPhone) {
+}: PendingOpenTrackInput): PendingPhoneTrack {
+  let uprightPx = 0;
+  let sidewaysPx = 0;
+  for (const index of chunks.keys()) {
+    if (index >= firstUnmounted) {
       const serverPx = estimateServerCard(index);
-      const uprightPx = estimateOpenCard(index, PHONE_CARD_METRICS);
-      const sidewaysPx = estimateOpenCard(index, LANDSCAPE_CARD_METRICS);
-      track.trackPx += Math.max(uprightPx - serverPx, 0);
-      track.landscapeTrackPx += Math.max(sidewaysPx - serverPx, 0);
+      uprightPx += estimateOpenCard(index, UPRIGHT_PHONE_GEOMETRY) - serverPx;
+      sidewaysPx += estimateOpenCard(index, SIDEWAYS_PHONE_GEOMETRY) - serverPx;
     }
   }
-  return track;
+  return {
+    trackPx: Math.max(uprightPx, 0),
+    landscapeTrackPx: Math.max(sidewaysPx, 0),
+  };
 }

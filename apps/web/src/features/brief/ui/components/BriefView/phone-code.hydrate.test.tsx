@@ -12,11 +12,14 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DiffViews } from "@web/components/DiffRows/types";
 import {
   FixtureBriefView,
   largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
   longGroupBriefFixture,
+  wrappingLargeChunkCountsFixture,
+  wrappingLargeChunkLayoutFixture,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
@@ -25,7 +28,10 @@ import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
   DESKTOP_CARD_METRICS,
+  DESKTOP_WRAP_COLUMNS,
+  derivePhoneWrapColumns,
   estimateChunkCardHeight,
+  estimateReservedChunkCardHeight,
   PHONE_CARD_METRICS,
 } from "./reading/chunk-height-model";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
@@ -40,6 +46,12 @@ const CHUNK_TOGGLE = '[data-testid="chunk-toggle"]';
 const LONG_GROUP = { brief: longGroupBriefFixture };
 const PENDING_PHONE_TRACK = "[data-pending-phone-track]";
 const LARGE_BELOW_WINDOW = { brief: largeBelowWindowBriefFixture };
+const WRAPPING_BELOW_WINDOW = {
+  brief: largeBelowWindowBriefFixture,
+  chunkLayout: wrappingLargeChunkLayoutFixture,
+};
+/** The upright phone the pending track is sized for. */
+const PHONE_WIDTH_PX = 390;
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
 /** The open cards that fill the server's window: the first and the one its overscan adds. */
 const SERVER_WINDOW_SIZE = 2;
@@ -196,6 +208,43 @@ describe("a large chunk the server rendered for a reader who shows all code", ()
     expect(track?.getAttribute("style")).toContain(
       `--pending-track:${String(addedPx)}px;`,
     );
+  });
+
+  it("holds the lines a stored chunk's rows wrap into on a phone", async () => {
+    const large = {
+      counts: wrappingLargeChunkCountsFixture,
+      view: DiffViews.UNIFIED,
+      large: true,
+    };
+    const serverNoticePx = estimateReservedChunkCardHeight({
+      ...large,
+      open: false,
+      metrics: DESKTOP_CARD_METRICS,
+      wrapColumns: DESKTOP_WRAP_COLUMNS,
+    });
+    const openOnPhonePx = estimateReservedChunkCardHeight({
+      ...large,
+      open: true,
+      metrics: PHONE_CARD_METRICS,
+      wrapColumns: derivePhoneWrapColumns({
+        widthPx: PHONE_WIDTH_PX,
+        cardBleeds: true,
+      }),
+    });
+    const addedPx = openOnPhonePx - serverNoticePx;
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
+    const track = container.querySelector(PENDING_PHONE_TRACK);
+    const serverTrackStyle = track?.getAttribute("style");
+
+    const onRecoverableError = await hydratePage(
+      container,
+      WRAPPING_BELOW_WINDOW,
+    );
+
+    expect(serverTrackStyle).toContain(`--pending-track:${String(addedPx)}px;`);
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector(PENDING_PHONE_TRACK)).toBeNull();
   });
 
   it("drops the phone's track once a phone has read the viewport", async () => {
