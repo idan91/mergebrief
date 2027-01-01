@@ -3,7 +3,7 @@ export const HASHED_ASSET_PREFIX = "/assets/";
 export const HASHED_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable";
 export const REVALIDATE_CACHE_CONTROL = "no-cache";
 
-/** base64url characters of the content's sha256 an ETag keeps: 160 bits. */
+/** base64url characters of the sent bytes' sha256 an ETag keeps: 160 bits. */
 export const ETAG_HASH_LENGTH = 27;
 /** Compressed once per build, so the slowest, smallest setting pays: seconds of build for bytes off every first visit. */
 export const BUILD_BROTLI_QUALITY = 11;

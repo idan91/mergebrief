@@ -24,7 +24,7 @@ const weights = weighRoutes(manifest.routes, (file) => {
       `The route manifest lists ${file}, which the build did not write.`,
     );
   }
-  return (built.brotli ?? built.body).length;
+  return (built.brotli ?? built).body.length;
 });
 
 for (const [route, weight] of weights) {

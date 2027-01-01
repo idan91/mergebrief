@@ -44,11 +44,21 @@ interface EncodedBodies {
   readonly gzip: FileBytes;
 }
 
-export interface StaticFile extends Partial<EncodedBodies> {
+/**
+ * One representation of a file. Its validator is strong and comes from these
+ * bytes, so two encodings of one file never share it unless they are the same
+ * bytes, whichever brotli setting wrote them.
+ */
+interface StaticFileBody {
   readonly body: FileBytes;
   readonly etag: string;
+}
+
+export interface StaticFile extends StaticFileBody {
   readonly contentType: string;
   readonly cacheControl: string;
+  readonly brotli?: StaticFileBody;
+  readonly gzip?: StaticFileBody;
 }
 
 /** Served pathname, `/assets/app-abc123.js`, to its prepared bytes. */
@@ -107,18 +117,21 @@ async function compressBody(
   return { brotli: new Uint8Array(brotli), gzip: new Uint8Array(gzipped) };
 }
 
+function prepareBody(body: FileBytes): StaticFileBody {
+  const hash = createHash("sha256").update(body);
+  const digest = hash.digest("base64url");
+  return { body, etag: `"${digest.slice(0, ETAG_HASH_LENGTH)}"` };
+}
+
 async function prepareFile(
   pathname: string,
   read: Buffer,
   encodedDir: string,
   brotliQuality: number,
 ): Promise<StaticFile> {
-  const body: FileBytes = new Uint8Array(read);
+  const { body, etag } = prepareBody(new Uint8Array(read));
   const extension = extname(pathname);
   const contentType = CONTENT_TYPES.get(extension) ?? FALLBACK_CONTENT_TYPE;
-  const hash = createHash("sha256").update(body);
-  const digest = hash.digest("base64url");
-  const etag = `"${digest.slice(0, ETAG_HASH_LENGTH)}"`;
   const isHashedAsset = pathname.startsWith(HASHED_ASSET_PREFIX);
   const cacheControl = isHashedAsset
     ? HASHED_ASSET_CACHE_CONTROL
@@ -132,7 +145,11 @@ async function prepareFile(
   }
   const built = await readEncodedBodies(encodedDir, etag);
   const encoded = built ?? (await compressBody(body, brotliQuality));
-  return { ...file, ...encoded };
+  return {
+    ...file,
+    brotli: prepareBody(encoded.brotli),
+    gzip: prepareBody(encoded.gzip),
+  };
 }
 
 export async function indexStaticFiles(
@@ -190,36 +207,32 @@ export async function writeEncodedFiles(dir: string): Promise<void> {
       ReplyCodings.BROTLI,
     );
     const gzipPath = resolveEncodedPath(partialDir, etag, ReplyCodings.GZIP);
-    await writeFile(brotliPath, brotli);
-    await writeFile(gzipPath, gzipped);
+    await writeFile(brotliPath, brotli.body);
+    await writeFile(gzipPath, gzipped.body);
   }
   await rename(partialDir, encodedDir);
 }
 
-interface ChosenBody {
-  readonly body: FileBytes;
-  readonly etag: string;
+interface ChosenBody extends StaticFileBody {
   readonly encoding?: ReplyCoding;
 }
 
-/** Each coding is its own representation, so each carries its own validator. */
 function pickEncoding(file: StaticFile, acceptEncoding: string): ChosenBody {
-  const quoted = file.etag.slice(0, -1);
   const accepted = readAcceptedCodings(acceptEncoding);
   const { brotli, gzip: gzipped } = file;
   const sendsBrotli = brotli !== undefined && accepted.has(ReplyCodings.BROTLI);
   if (sendsBrotli) {
     return {
-      body: brotli,
-      etag: `${quoted}-${ReplyCodings.BROTLI}"`,
+      body: brotli.body,
+      etag: brotli.etag,
       encoding: ReplyCodings.BROTLI,
     };
   }
   const sendsGzip = gzipped !== undefined && accepted.has(ReplyCodings.GZIP);
   if (sendsGzip) {
     return {
-      body: gzipped,
-      etag: `${quoted}-${ReplyCodings.GZIP}"`,
+      body: gzipped.body,
+      etag: gzipped.etag,
       encoding: ReplyCodings.GZIP,
     };
   }
