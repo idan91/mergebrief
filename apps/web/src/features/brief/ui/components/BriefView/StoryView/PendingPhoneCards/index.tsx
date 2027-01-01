@@ -30,7 +30,7 @@ export interface PendingPhoneCardsProps {
   estimateOpenCard: (index: number, geometry: PendingPhoneGeometry) => number;
 }
 
-function toTrackStyle(track: PendingPhoneTrack): PendingPhoneTrackStyle {
+function buildTrackStyle(track: PendingPhoneTrack): PendingPhoneTrackStyle {
   return {
     "--pending-track": `${track.trackPx}px`,
     "--pending-track-landscape": `${track.landscapeTrackPx}px`,
@@ -67,12 +67,13 @@ export function PendingPhoneCards({
       estimateServerCard,
       estimateOpenCard,
     });
+    const openTrackStyle = buildTrackStyle(openTrack);
     return (
       <div
         aria-hidden
         className={styles["track"]}
         data-pending-phone-track=""
-        style={toTrackStyle(openTrack)}
+        style={openTrackStyle}
       />
     );
   }
@@ -83,6 +84,7 @@ export function PendingPhoneCards({
   }
 
   const plan = planPendingPhoneCards({ chunks, firstUnmounted, near });
+  const trackStyle = buildTrackStyle(plan);
   const cards = plan.cardIndexes.map((index) => ({
     key: chunkKeys[index] ?? String(index),
     card: buildClosedCard(index),
@@ -94,7 +96,7 @@ export function PendingPhoneCards({
           {card}
         </div>
       ))}
-      <div aria-hidden className={styles["track"]} style={toTrackStyle(plan)} />
+      <div aria-hidden className={styles["track"]} style={trackStyle} />
     </div>
   );
 }
