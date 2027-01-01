@@ -911,6 +911,8 @@ describe("effort threading, delta + narrative", () => {
     ["The limit is 50.", "The limit is 50."],
     ["The limit is 5.5.", "The limit is 5.5."],
     ["(The limit is 5.)", "This comparison covers one file."],
+    ["_The limit is 5._", "This comparison covers one file."],
+    ["~~The limit is 5.~~", "This comparison covers one file."],
     ["„The limit is 5.“", "This comparison covers one file."],
     ["“The limit is 5.”", "This comparison covers one file."],
     [

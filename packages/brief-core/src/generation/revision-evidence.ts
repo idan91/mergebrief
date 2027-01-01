@@ -528,7 +528,7 @@ function collectRejectedClaims(rejected: readonly string[]) {
   return sentences.map(normalizeClaim).filter(Boolean);
 }
 
-const CLAIM_BOUNDARY = /[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`*]/u;
+const CLAIM_BOUNDARY = /[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`*_~]/u;
 
 function repeatsClaim(text: string, claims: readonly string[]): boolean {
   const normalized = normalizeClaim(text);
