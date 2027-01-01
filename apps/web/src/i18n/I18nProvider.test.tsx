@@ -133,4 +133,24 @@ describe("I18nProvider", () => {
     );
     expect(englishI18n.t("errors.not-found")).toBe("not found");
   });
+
+  it("settles on a chosen locale once a late part brings its first text", async () => {
+    const lateDutch: ServedCatalogPart = {
+      id: "catalog-part/late-dutch",
+      textByLocale: {
+        en: {},
+        nl: { errors: { "not-found": "niet gevonden" } },
+      },
+    };
+
+    await changeLocale("nl");
+    expect(appI18n.resolvedLanguage).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+
+    addCatalogPart(lateDutch);
+
+    expect(appI18n.resolvedLanguage).toBe("nl");
+    await waitFor(() => expect(document.documentElement.lang).toBe("nl"));
+    expect(appI18n.t("errors.not-found")).toBe("niet gevonden");
+  });
 });

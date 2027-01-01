@@ -41,14 +41,29 @@ setI18n(appI18n);
 
 const addedPartIds = new Set<CatalogPartId>();
 
-/** Adds one page's part of the catalog to THE instance, in every locale the part carries; a part already there is left alone. */
+/**
+ * Adds one page's part of the catalog to THE instance, in every locale the
+ * part carries; a part already there is left alone. i18next settles the
+ * resolved language when the language is set, never when text arrives, so a
+ * part that brings the first text of a locale the reader's choice tries ahead
+ * of the settled one sets the language again.
+ */
 export function addCatalogPart(part: ServedCatalogPart): void {
   if (addedPartIds.has(part.id)) {
     return;
   }
   addedPartIds.add(part.id);
+  const settledLocale = appI18n.resolvedLanguage ?? ENGLISH_LOCALE;
+  const settledAt = appI18n.languages.indexOf(settledLocale);
+  const triedFirst = appI18n.languages.slice(0, Math.max(settledAt, 0));
+  const bringsFirstText = triedFirst.some(
+    (locale) => Object.keys(part.textByLocale[locale] ?? {}).length > 0,
+  );
   for (const [locale, text] of Object.entries(part.textByLocale)) {
     appI18n.addResourceBundle(locale, CATALOG_NAMESPACE, text, true);
+  }
+  if (bringsFirstText) {
+    void applyLocale(appI18n.language);
   }
 }
 
