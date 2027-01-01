@@ -70,11 +70,9 @@ describe("InboxRow on a phone", () => {
   const reasonRules = parseCompiledRules(compileStylesheet(REASON_STYLESHEET));
 
   it("lets the title take two lines and no more", () => {
-    const title = readDeclarations(rules, ".title", PHONE_MEDIA);
     const titleText = readDeclarations(rules, ".titleText", PHONE_MEDIA);
 
-    expect(title.get("block-size")).toBe("auto");
-    expect(title.get("max-block-size")).toBe("2lh");
+    expect(titleText.get("max-block-size")).toBe("2lh");
     expect(titleText.get("-webkit-line-clamp")).toBe("2");
     expect(titleText.get("white-space")).toBe("normal");
   });
@@ -98,6 +96,33 @@ describe("InboxRow on a phone", () => {
     expect(held.get("grid-row")).toBe("1/span 3");
   });
 
+  it("gives the chips a line of their own, so the title keeps its width", () => {
+    const title = readDeclarations(rules, ".title", PHONE_MEDIA);
+    const chips = readDeclarations(rules, ".chips", PHONE_MEDIA);
+    const chipped = readDeclarations(
+      rules,
+      ".row:has(.chips) .main",
+      PHONE_MEDIA,
+    );
+    const reason = readDeclarations(
+      rules,
+      ".row:has(.chips) .sub > .reason",
+      PHONE_MEDIA,
+    );
+    const both = readDeclarations(
+      rules,
+      ".row:has(.chips):has(.reason) .main",
+      PHONE_MEDIA,
+    );
+
+    expect(title.get("display")).toBe("contents");
+    expect(chips.get("grid-row")).toBe("3");
+    expect(chips.get("grid-column")).toBe("1/-1");
+    expect(chipped.get("grid-row")).toBe("1/span 3");
+    expect(reason.get("grid-row")).toBe("4");
+    expect(both.get("grid-row")).toBe("1/span 4");
+  });
+
   it("holds the meta line to one line under the title and the actions", () => {
     const meta = readDeclarations(rules, ".meta", PHONE_MEDIA);
 
@@ -117,7 +142,7 @@ describe("InboxRow on a phone", () => {
   it("puts the actions beside the title", () => {
     const row = readDeclarations(rules, ".row", PHONE_MEDIA);
     const main = readDeclarations(rules, ".main", PHONE_MEDIA);
-    const title = readDeclarations(rules, ".title", PHONE_MEDIA);
+    const titleText = readDeclarations(rules, ".titleText", PHONE_MEDIA);
     const actions = readDeclarations(rules, ".actions", PHONE_MEDIA);
 
     expect(row.get("grid-template-columns")).toBe(
@@ -125,7 +150,7 @@ describe("InboxRow on a phone", () => {
     );
     expect(main.get("grid-column")).toBe("3/-1");
     expect(main.get("grid-template")).toBe("subgrid/subgrid");
-    expect(title.get("grid-column")).toBe("1/span 2");
+    expect(titleText.get("grid-column")).toBe("1/span 2");
     expect(actions.get("grid-row")).toBe("1");
     expect(actions.get("grid-column")).toBe("5");
   });

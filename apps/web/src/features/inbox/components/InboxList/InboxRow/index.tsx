@@ -76,8 +76,8 @@ export interface InboxRowProps {
  * The checkbox and the review mark lead, each in its own column. Then two
  * lines: the title with its chips, then the source, repository, number, age
  * and a held head's first reason; on a phone the title takes up to two lines
- * beside the actions, the states close the second line and the reason takes
- * up to two lines below. The checkbox, review mark and actions are separate
+ * beside the actions, the states close the second line, and the chips and
+ * the reason each take a line below. The checkbox, review mark and actions are separate
  * targets outside the link.
  * Memoized for a measured cost: the list renders on every cursor key, tick
  * and toast, and a page of rows took that render with it.
@@ -121,6 +121,8 @@ export const InboxRow = memo(function InboxRow({
   const repoLabel = item.repoSlug ?? item.repoId;
   const stackPosition =
     item.stack === undefined ? undefined : { ...item.stack };
+  const hasChips =
+    stackPosition !== undefined || item.unreachable || item.behind;
   const age =
     ageAt === undefined
       ? undefined
@@ -183,48 +185,54 @@ export const InboxRow = memo(function InboxRow({
               ),
             )}
           </span>{" "}
-          {stackPosition === undefined ? null : (
-            <Chip
-              as={ChipElements.SPAN}
-              className={styles["chip"]}
-              variant={ChipVariants.FACT}
-            >
-              <Icon name={IconNames.STACK} size={IconSizes.SM} />
-              <ScreenReaderOnly>
-                {t("home.inbox.stackChipLabel", stackPosition)}
-              </ScreenReaderOnly>
-              <span aria-hidden="true">
-                {t("home.inbox.stackChip", stackPosition)}
-              </span>
-            </Chip>
-          )}
-          {item.unreachable ? (
-            <Chip
-              as={ChipElements.SPAN}
-              className={styles["chip"]}
-              tone={ChipTones.MUTED}
-              variant={ChipVariants.FACT}
-            >
-              <Icon name={IconNames.EYE_SLASH} size={IconSizes.SM} />
-              <ScreenReaderOnly>
-                {t("home.inbox.unreachableChipLabel")}
-              </ScreenReaderOnly>
-              <span aria-hidden="true">{t("home.inbox.unreachableChip")}</span>
-            </Chip>
-          ) : null}
-          {item.behind ? (
-            <Chip
-              as={ChipElements.SPAN}
-              className={styles["chip"]}
-              tone={ChipTones.CHANGED}
-              variant={ChipVariants.FACT}
-            >
-              <Icon name={IconNames.ARROW_UP} size={IconSizes.SM} />
-              <ScreenReaderOnly>
-                {t("home.inbox.behindChipLabel")}
-              </ScreenReaderOnly>
-              <span aria-hidden="true">{t("home.inbox.behindChip")}</span>
-            </Chip>
+          {hasChips ? (
+            <span className={styles["chips"]}>
+              {stackPosition === undefined ? null : (
+                <Chip
+                  as={ChipElements.SPAN}
+                  className={styles["chip"]}
+                  variant={ChipVariants.FACT}
+                >
+                  <Icon name={IconNames.STACK} size={IconSizes.SM} />
+                  <ScreenReaderOnly>
+                    {t("home.inbox.stackChipLabel", stackPosition)}
+                  </ScreenReaderOnly>
+                  <span aria-hidden="true">
+                    {t("home.inbox.stackChip", stackPosition)}
+                  </span>
+                </Chip>
+              )}
+              {item.unreachable ? (
+                <Chip
+                  as={ChipElements.SPAN}
+                  className={styles["chip"]}
+                  tone={ChipTones.MUTED}
+                  variant={ChipVariants.FACT}
+                >
+                  <Icon name={IconNames.EYE_SLASH} size={IconSizes.SM} />
+                  <ScreenReaderOnly>
+                    {t("home.inbox.unreachableChipLabel")}
+                  </ScreenReaderOnly>
+                  <span aria-hidden="true">
+                    {t("home.inbox.unreachableChip")}
+                  </span>
+                </Chip>
+              ) : null}
+              {item.behind ? (
+                <Chip
+                  as={ChipElements.SPAN}
+                  className={styles["chip"]}
+                  tone={ChipTones.CHANGED}
+                  variant={ChipVariants.FACT}
+                >
+                  <Icon name={IconNames.ARROW_UP} size={IconSizes.SM} />
+                  <ScreenReaderOnly>
+                    {t("home.inbox.behindChipLabel")}
+                  </ScreenReaderOnly>
+                  <span aria-hidden="true">{t("home.inbox.behindChip")}</span>
+                </Chip>
+              ) : null}
+            </span>
           ) : null}
         </span>
         <span className={styles["sub"]}>
