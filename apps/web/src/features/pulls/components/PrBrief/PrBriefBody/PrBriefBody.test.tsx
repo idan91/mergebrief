@@ -24,7 +24,7 @@ vi.mock("../../../../../data/apiFetch", async (importOriginal) => {
 
 import { apiFetch } from "../../../../../data/apiFetch";
 import { renderInRouter, renderStageInRouter } from "@web/test/router";
-import { answerApiFetch, stubQueryClient } from "../../../test-utils";
+import { answerApiFetch, holdRead, stubQueryClient } from "../../../test-utils";
 import type { BriefAddressPort } from "@web/features/brief";
 import { appI18n, I18nProvider } from "../../../../../i18n/I18nProvider";
 import { buildPrDiffQueryOptions } from "../../../queries";
@@ -33,6 +33,7 @@ import type { DbTimelineSelection } from "../../../utils/dbTimeline";
 import type { Mutable } from "types/utils";
 import type { GenerationSummary, PrSummary } from "../../../types";
 import { makeDiff } from "../WaitCard/changed-files/test-utils";
+import { settlePoll } from "../PrBriefContent/DbBriefControls/NewerCommitsChip/test-utils";
 import { PrBriefBody, stateAnnouncement } from ".";
 
 const SLOT_LINE =
@@ -137,6 +138,10 @@ function getPageRegion(): HTMLElement {
     throw new Error("expected the page's live region");
   }
   return region;
+}
+
+function readRegions(): (string | null)[] {
+  return screen.getAllByRole("status").map((region) => region.textContent);
 }
 
 function watchLiveRegion() {
@@ -419,6 +424,89 @@ describe("PrBriefBody between two waiting pull requests", () => {
     view.rerender(makeBodyFor(FIRST, undefined, client));
 
     expect(getRailFilter().value).toBe("");
+  });
+});
+
+describe("PrBriefBody between two pull requests a reader can generate", () => {
+  const GENERATE = "Generate brief";
+  const REFUSED = new Response(JSON.stringify({ code: "forbidden" }), {
+    status: 403,
+  });
+
+  afterEach(() => {
+    vi.mocked(apiFetch).mockReset();
+  });
+
+  function makeOfferedMeta(
+    prNumber: number,
+    status: GenerationSummary["status"],
+  ): PrSummary {
+    return { ...makeMeta({ status }), prNumber, viewerCanPush: true };
+  }
+
+  it.each([
+    ["held", GENERATE],
+    ["awaiting-trigger", GENERATE],
+    ["failed", "Regenerate brief"],
+  ] as const)("keeps a %s card's run on its own page", async (status, name) => {
+    const held = holdRead();
+    vi.mocked(apiFetch).mockReturnValue(held.reply);
+    const client = stubQueryClient();
+    const view = await renderStageInRouter(
+      makeBodyFor(makeOfferedMeta(7, status), undefined, client),
+    );
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("button", { busy: true })).toBeTruthy();
+
+    view.update(makeBodyFor(makeOfferedMeta(8, status), undefined, client));
+    expect(screen.queryByRole("button", { busy: true })).toBeNull();
+    const before = readRegions();
+    held.answer(REFUSED.clone());
+    await settlePoll();
+
+    expect(readRegions()).toEqual(before);
+  });
+
+  it("drops a failed card's refusal on another pull request", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(REFUSED.clone());
+    const client = stubQueryClient();
+    const view = await renderStageInRouter(
+      makeBodyFor(makeOfferedMeta(7, "failed"), undefined, client),
+    );
+    const before = screen.getByRole("main").textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate brief" }));
+    await waitFor(() => {
+      expect(screen.getByRole("main").textContent).not.toBe(before);
+      expect(screen.queryByRole("button", { busy: true })).toBeNull();
+    });
+
+    view.update(makeBodyFor(makeOfferedMeta(8, "failed"), undefined, client));
+
+    expect(screen.getByRole("main").textContent).toBe(before);
+  });
+
+  it("keeps the every-push outcome off another pull request", async () => {
+    const held = holdRead();
+    vi.mocked(apiFetch).mockReturnValue(held.reply);
+    const client = stubQueryClient();
+    const view = await renderStageInRouter(
+      makeBodyFor(makeOfferedMeta(7, "held"), undefined, client),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: appI18n.t("pulls.held.generate.more"),
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Generate on every push" }),
+    );
+
+    view.update(makeBodyFor(makeOfferedMeta(8, "held"), undefined, client));
+    const before = readRegions();
+    held.answer(REFUSED.clone());
+    await settlePoll();
+
+    expect(readRegions()).toEqual(before);
   });
 });
 
