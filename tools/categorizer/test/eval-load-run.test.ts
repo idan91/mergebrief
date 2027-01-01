@@ -152,6 +152,25 @@ describe("loadCases", () => {
     }
   });
 
+  it("refuses a case that gives two properties one id", async () => {
+    const casesDir = stubGzippedCase({});
+    try {
+      writeFileSync(
+        join(casesDir, GZIP_CASE_ID, "expected.ts"),
+        `const property = { id: "twice", description: "d", check: () => true };
+export const properties = [property, { ...property }];
+`,
+      );
+      const loaded = await loadCases(casesDir);
+      expect(loaded).toEqual({
+        ok: false,
+        error: `case "${GZIP_CASE_ID}": duplicate property id "twice"`,
+      });
+    } finally {
+      rmSync(casesDir, { recursive: true, force: true });
+    }
+  });
+
   it("reports a gzipped fixture that does not decompress", async () => {
     const casesDir = stubGzippedCase({});
     try {

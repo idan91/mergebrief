@@ -41,6 +41,7 @@ import {
   toFetchedPr,
   type EvalFixture,
 } from "./loadCase";
+import { findDuplicateId } from "./properties";
 import type { CaseOutcome } from "./report";
 import {
   BASE_BRIEF_INDEX,
@@ -460,19 +461,6 @@ function readPropertyExport<Run>(
     return "invalid";
   }
   return exported;
-}
-
-function findDuplicateId(
-  properties: readonly { id: string }[],
-): string | undefined {
-  const seen = new Set<string>();
-  for (const property of properties) {
-    if (seen.has(property.id)) {
-      return property.id;
-    }
-    seen.add(property.id);
-  }
-  return undefined;
 }
 
 function checkFixtureFits(

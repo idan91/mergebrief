@@ -245,6 +245,19 @@ jobs:
             echo "docs_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+          # Root files that one package's own suite reads. pnpm maps them to
+          # the excluded root project, so each names its reader here.
+          readers=""
+          add_reader() {
+            if grep -qE "$1" <<<"$changed"; then readers="$readers $2"; fi
+          }
+          add_reader '^mergebrief\.config\.example\.yaml$' generators
+          add_reader '^(\.env\.example|docker-compose[^/]*\.yml|docs/self-host/upgrade\.md)$' release
+          add_reader '^(skills/|docs/vocabulary/|docs/repo-config/instructions\.md$)' brief-core
+          add_reader '^skills/' mergebrief
+          add_reader '^docs/(media/|self-host/observability\.md$)' oxlint-plugin-house
+          echo "readers=$readers" >> "$GITHUB_OUTPUT"
+
           # What the image runs, tested by the api's and the worker's suites.
           # pnpm maps both scripts to the excluded root project.
           if grep -qE '^(docker/bundle-services\.mjs|docker-entrypoint\.sh)$' <<<"$changed"; then
@@ -282,6 +295,7 @@ jobs:
           BASE: ${{ steps.affected.outputs.base }}
           RUN_ALL: ${{ steps.affected.outputs.run_all }}
           DOCS_CHANGED: ${{ steps.affected.outputs.docs_changed }}
+          READERS: ${{ steps.affected.outputs.readers }}
           IMAGE_SCRIPTS_CHANGED: ${{ steps.affected.outputs.image_scripts_changed }}
         run: |
           set -euo pipefail
@@ -314,6 +328,10 @@ jobs:
               echo "Image scripts changed; adding the suites that run them."
               filters+=(--filter "api" --filter "worker")
             fi
+            for reader in $READERS; do
+              echo "A root file changed that its suite reads; adding $reader."
+              filters+=(--filter "$reader")
+            done
             if [ "$DOCS_CHANGED" = "true" ]; then
               echo "Docs changed; adding the docs site to the selection."
               filters+=(--filter "docs-site")
