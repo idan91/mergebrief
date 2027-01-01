@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -34,6 +35,7 @@ import {
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
 import { CHUNK_ROW_SELECTOR } from "./Tabs/ThisPr/ChunkRows/consts";
+import { waitForFrame } from "./test-utils";
 import { SIDEBAR_OVERLAY_QUERY } from "./consts";
 import type { RevisionTimelinePlan } from "../../../../model/types";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
@@ -512,6 +514,32 @@ describe("Sidebar lying on the story", () => {
       tab: "revisions",
     });
     expect(document.activeElement).toBe(chevron());
+  });
+
+  it("closes at once when a key picks a revision", async () => {
+    openPanel({ revisions: makeRevisionPlan() });
+    await act(waitForFrame);
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }), {
+      detail: 0,
+    });
+
+    expect(screen.queryByTestId("revision-list")).toBeNull();
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("slides closed when a pointer picks a revision", async () => {
+    openPanel({ revisions: makeRevisionPlan() });
+    await act(waitForFrame);
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }), {
+      detail: 1,
+    });
+
+    expect(screen.queryByTestId("revision-list")).not.toBeNull();
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("stays open after a pick and a page click where it covers nothing", () => {

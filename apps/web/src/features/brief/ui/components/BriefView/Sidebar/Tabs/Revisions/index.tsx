@@ -10,8 +10,8 @@ import styles from "./Revisions.module.scss";
 
 export interface RevisionsProps {
   plan: RevisionTimelinePlan;
-  /** Runs after any row activates; the sheet collapses on the narrow band. */
-  afterActivate: () => void;
+  /** Runs after any row activates, told whether a key did it; the sheet collapses on the narrow band. */
+  afterActivate: (byKeyboard: boolean) => void;
   /** Attached to the current row, so the sidebar can hand focus back to it. */
   currentRowRef?: Ref<HTMLButtonElement> | undefined;
 }
@@ -28,11 +28,11 @@ export function Revisions({
   const { i18n, t } = useTranslation();
   const locale = renderedLocale(i18n.resolvedLanguage);
 
-  const activate = (row: RevisionRow) => {
+  const activate = (row: RevisionRow, byKeyboard: boolean) => {
     if (!row.current) {
       plan.selectRevision(row.key);
     }
-    afterActivate();
+    afterActivate(byKeyboard);
   };
 
   return (
@@ -53,7 +53,7 @@ export function Revisions({
                 data-current={row.current ? "" : undefined}
                 ref={rowRef}
                 type="button"
-                onClick={() => activate(row)}
+                onClick={(event) => activate(row, event.detail === 0)}
               >
                 <span aria-hidden="true" className={styles["node"]} />
                 <span className={styles["name"]}>

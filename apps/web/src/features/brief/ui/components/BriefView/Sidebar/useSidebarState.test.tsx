@@ -14,6 +14,7 @@ import {
   SIDEBAR_OVERLAY_COOKIE,
   writeSidebarPreference,
 } from "./storage";
+import { waitForFrame } from "./test-utils";
 import { useSidebarState } from "./useSidebarState";
 
 afterEach(() => {
@@ -366,12 +367,6 @@ describe("useSidebarState dismissal", () => {
 });
 
 describe("useSidebarState slide", () => {
-  function waitForFrame(): Promise<void> {
-    return new Promise((resolve) => {
-      window.requestAnimationFrame(() => resolve());
-    });
-  }
-
   // A slide is only named a frame after the stored preference is applied.
   async function renderReady() {
     const rendered = renderHook(() =>

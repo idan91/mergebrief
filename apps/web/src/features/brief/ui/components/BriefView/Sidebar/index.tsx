@@ -231,18 +231,14 @@ export function Sidebar({
     triggerRef.current?.focus();
   };
 
-  // Same scroll to target as a group jump on the narrow band: the sheet
-  // closes and focus returns to the bar. A panel lying on the story closes
-  // too and keeps the stored choice; a panel beside the story stays.
-  const afterRevision = () => {
-    if (narrow) {
-      collapseToChevron();
+  // A panel lying on the story closes after a revision pick like after any
+  // other pick and keeps the stored choice; a panel beside the story stays.
+  const afterPanelRevision = (byKeyboard: boolean) => {
+    if (!coversStory) {
       return;
     }
-    if (coversStory) {
-      dismiss();
-      triggerRef.current?.focus();
-    }
+    dismissAfterPick(byKeyboard);
+    triggerRef.current?.focus();
   };
   const shownTab = resolveShownTab(state.tab, revisions !== undefined);
   const { requestRevisionRefocus, takeRevisionRefocus } = state;
@@ -313,7 +309,7 @@ export function Sidebar({
             groups={groups}
             jumpToGroup={jumpFromSidebar}
             jumpToChunk={sheetChunkJump}
-            afterRevision={afterRevision}
+            afterRevision={collapseToChevron}
             revisions={revisionPlan}
             selectTab={state.selectTab}
             tab={shownTab}
@@ -452,7 +448,7 @@ export function Sidebar({
                   resetKey={shownTab}
                 >
                   <Revisions
-                    afterActivate={afterRevision}
+                    afterActivate={afterPanelRevision}
                     currentRowRef={currentRevisionRef}
                     plan={revisionPlan}
                   />
