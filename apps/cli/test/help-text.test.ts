@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { listRunnableCommandPaths } from "../scripts/command-paths";
 import { ExitCodes } from "../src/exit";
 import { BASE_SHA, HEAD_SHA, SPAN_FLAGS } from "./harness/consts";
 import {
@@ -85,6 +87,21 @@ describe("a command line that names no command", () => {
       expect(run.out).not.toBe("");
     },
   );
+});
+
+describe("the README flag appendix", () => {
+  it("has a section for every command that runs", () => {
+    const readme = readFileSync(
+      new URL("../README.md", import.meta.url),
+      "utf8",
+    );
+
+    const missing = listRunnableCommandPaths().filter(
+      (path) => !readme.includes(`### \`mergebrief ${path}\`\n`),
+    );
+
+    expect(missing).toEqual([]);
+  });
 });
 
 describe("submit's payload flag", () => {

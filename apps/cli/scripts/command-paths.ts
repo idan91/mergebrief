@@ -38,3 +38,11 @@ export function collectCommandPaths(command: Command): ReadonlySet<string> {
 export function cliCommandPaths(): ReadonlySet<string> {
   return collectCommandPaths(buildProgram(INERT_DEPS));
 }
+
+/** The paths that run something: `pr` and `auth login`, never the bare `auth`. */
+export function listRunnableCommandPaths(): readonly string[] {
+  const paths = [...cliCommandPaths()];
+  return paths.filter(
+    (path) => !paths.some((other) => other.startsWith(`${path} `)),
+  );
+}

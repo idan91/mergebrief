@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { runCli } from "../src/program";
 import type { CliDeps } from "../src/types";
+import { listRunnableCommandPaths } from "./command-paths";
 
 const README = join(fileURLToPath(new URL("..", import.meta.url)), "README.md");
 const BEGIN = "<!-- BEGIN GENERATED FLAG APPENDIX (pnpm docs:appendix) -->";
@@ -17,51 +18,9 @@ type HelpArgv = [...path: string[], help: "--help"];
 
 const COMMANDS: readonly HelpArgv[] = [
   ["--help"],
-  ["auth", "login", "--help"],
-  ["auth", "status", "--help"],
-  ["auth", "profiles", "--help"],
-  ["auth", "use", "--help"],
-  ["auth", "owners", "--help"],
-  ["repos", "--help"],
-  ["pr", "--help"],
-  ["groups", "--help"],
-  ["product-diff", "--help"],
-  ["explanation", "show", "--help"],
-  ["explanation", "history", "--help"],
-  ["explanation", "evidence", "--help"],
-  ["explanation", "estimate", "--help"],
-  ["explanation", "status", "--help"],
-  ["explanation", "request", "--help"],
-  ["conversation", "--help"],
-  ["diff", "--help"],
-  ["delta", "--help"],
-  ["session", "--help"],
-  ["marks", "--help"],
-  ["narrative", "--help"],
-  ["context", "--help"],
-  ["saved", "list", "--help"],
-  ["saved", "set", "--help"],
-  ["saved", "clear", "--help"],
-  ["draft", "create", "--help"],
-  ["draft", "update", "--help"],
-  ["draft", "reanchor", "--help"],
-  ["draft", "delete", "--help"],
-  ["draft", "attach", "--help"],
-  ["chunk-read", "--help"],
-  ["risk", "dismiss", "--help"],
-  ["risk", "address", "--help"],
-  ["risk", "reopen", "--help"],
-  ["reclassify", "--help"],
-  ["outcome", "--help"],
-  ["thread", "resolve", "--help"],
-  ["thread", "unresolve", "--help"],
-  ["ready", "--help"],
-  ["generate", "--help"],
-  ["collaborators", "--help"],
-  ["capabilities", "--help"],
-  ["reply", "--help"],
-  ["reviews", "--help"],
-  ["submit", "--help"],
+  ...listRunnableCommandPaths().map(
+    (path): HelpArgv => [...path.split(" "), "--help"],
+  ),
 ];
 
 async function helpText(argv: string[]): Promise<string> {
