@@ -1465,6 +1465,37 @@ describe("createInboxStore.list, the newest run", () => {
     ]);
   });
 
+  it("is a brief run, never a later comparison run", async () => {
+    const handle = shared.handle;
+    const briefed = await seedRow(handle, {
+      ctx: CTX_ACME,
+      repoId: REPO_A,
+      prNumber: 1,
+    });
+    await seedGeneration(
+      handle,
+      CTX_ACME,
+      briefed,
+      "h1",
+      GenerationStatuses.SUCCEEDED,
+    );
+    await internal(handle).insert(generation).values({
+      installationId: ACME,
+      pullRequestId: briefed,
+      kind: GenerationKinds.DELTA,
+      headSha: "h1",
+      baselineSha: "h0",
+      status: GenerationStatuses.PENDING,
+      triggeredAt: LATER,
+    });
+
+    const page = await createInboxStore(handle).list(makeListInput());
+
+    expect(page.items.map((item) => item.latestGeneration?.status)).toEqual([
+      GenerationStatuses.SUCCEEDED,
+    ]);
+  });
+
   it("is the last triggered one, the later row winning a tie", async () => {
     const handle = shared.handle;
     const moved = await seedRow(handle, {
