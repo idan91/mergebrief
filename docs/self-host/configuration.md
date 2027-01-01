@@ -222,7 +222,7 @@ A service's `environment:` value wins over the same variable in `.env`.
 | `postgres` | nothing directly | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, interpolated from `.env` |
 | `api` | every variable (`env_file`) | `DATABASE_URL` (derived), `PUBLIC_BASE_URL`, `MERGEBRIEF_API_HOST=0.0.0.0`, `MERGEBRIEF_API_PORT=3001`, `MERGEBRIEF_CONFIG=/app/mergebrief.config.yaml` |
 | `worker` | every variable (`env_file`) | `DATABASE_URL` (derived), `PUBLIC_BASE_URL`, `MERGEBRIEF_CONFIG=/app/mergebrief.config.yaml` |
-| `web` | nothing (no `env_file`) | `PUBLIC_BASE_URL`, `MERGEBRIEF_API_ORIGIN=http://api:3001`, and the six `OTEL_*` variables named [above](#logging-and-tracing), interpolated from `.env` |
+| `web` | nothing (no `env_file`) | `MERGEBRIEF_API_ORIGIN=http://api:3001`, and `PUBLIC_BASE_URL`, `MERGEBRIEF_RUN_SOURCE` and the six `OTEL_*` variables named [above](#logging-and-tracing), interpolated from `.env` |
 
 `docker-compose.external-db.yml`, layered on the default file, removes the `postgres` service and derives nothing: `api` and `worker` take `DATABASE_URL`, `DATABASE_URL_FILE` and `MERGEBRIEF_AUTO_MIGRATE` from the shell running compose when set there, else from `.env`. With or without the overlay `DATABASE_URL_FILE` wins over `DATABASE_URL`, so setting it under the default file moves the services off the bundled database.
 
