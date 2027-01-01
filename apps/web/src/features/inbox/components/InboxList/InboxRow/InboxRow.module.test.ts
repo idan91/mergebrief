@@ -48,7 +48,7 @@ const PHONE_MEDIA = `(width < ${String(SMALL_MOBILE_BREAKPOINT_PX)}px)`;
 const TOUCH_MEDIA = "(pointer: coarse)";
 const MIN_TARGET_PX = 24;
 const HALVES = 2;
-const NARROW_LIST_REM = 22;
+const NARROW_LIST_REM = 23;
 const NARROW_LIST = `(width < ${String(NARROW_LIST_REM)}rem)`;
 const NARROWEST_PHONE_PX = 320;
 const ROOT_FONT_PX = 16;
@@ -59,6 +59,7 @@ const NARROW_PHONES = [
   [NARROWEST_PHONE_PX, 20],
   [360, ROOT_FONT_PX],
   [375, ROOT_FONT_PX],
+  [390, ROOT_FONT_PX],
 ] as const;
 const INLINE_SIDES = 2;
 const LENGTH = /^([\d.]+)(px|rem)?$/;

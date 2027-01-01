@@ -345,7 +345,7 @@
 
     // A narrow list has no room for the number beside two states: they take
     // the line after the row's last, and the meta line keeps its whole width.
-    @container (width < 22rem) {
+    @container (width < 23rem) {
       .states:has(> *) {
         grid-row: auto;
         grid-column: 3 / -1;
