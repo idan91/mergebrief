@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { ReviewSessionProvider } from "@web/features/review/session";
+import { appI18n } from "@web/i18n/I18nProvider";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
@@ -21,6 +22,8 @@ import {
 } from "../reading/reading-position";
 import { Button } from "@web/components/Button";
 import type { ViewportBand } from "@web/hooks/useViewportBoundary";
+import { deriveInventory } from "../../ChangeInventory/utils";
+import type { Inventory } from "../../ChangeInventory/types";
 import { Sidebar } from ".";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
@@ -31,6 +34,7 @@ import {
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
 import { CHUNK_ROW_SELECTOR } from "./Tabs/ThisPr/ChunkRows/consts";
+import { SIDEBAR_OVERLAY_QUERY } from "./consts";
 import type { RevisionTimelinePlan } from "../../../../model/types";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 
@@ -92,6 +96,7 @@ interface HarnessProps {
   /** False renders the foot without the split view control. */
   diffToggleWired?: boolean;
   revisions?: RevisionTimelinePlan;
+  inventory?: Inventory;
   /** The screen keys the Sidebar per brief; a new key remounts it. */
   sidebarKey?: string;
   sheetTriggerRef?: ShownButtonRef;
@@ -112,6 +117,7 @@ function Harness({
   toggleDiffView = noop,
   diffToggleWired = true,
   revisions,
+  inventory,
   sidebarKey,
   sheetTriggerRef,
 }: HarnessProps) {
@@ -126,6 +132,7 @@ function Harness({
         band={band}
         groupThreadCounts={groupThreadCounts}
         groups={model.groups}
+        inventory={inventory}
         jumpToGroup={jumpToGroup}
         jumpToGroupHeading={jumpToGroupHeading}
         jumpToChunk={jumpToChunk}
@@ -380,6 +387,126 @@ describe("Sidebar", () => {
 
     expect(scrollToTop).toHaveBeenCalledTimes(1);
     expect(toggleShortcuts).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Sidebar lying on the story", () => {
+  const STORED_OPEN = { expanded: true, tab: "this-pr" };
+
+  beforeEach(() => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+  });
+
+  function openPanel(props: HarnessProps = {}) {
+    renderSidebar(props);
+    fireEvent.click(chevron());
+    expect(readSidebarPreference()).toEqual(STORED_OPEN);
+  }
+
+  const listRowName = firstGroup.group.title || firstGroup.group.summary;
+
+  function getListRow(): HTMLElement {
+    const row = screen
+      .getAllByRole("button", { name: new RegExp(listRowName) })
+      .find((candidate) => candidate.closest("li") !== null);
+    if (row === undefined) {
+      throw new Error("no list row");
+    }
+    return row;
+  }
+
+  function expectDismissed() {
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(readSidebarPreference()).toEqual(STORED_OPEN);
+  }
+
+  it("a picked group closes the panel and keeps the stored choice", () => {
+    const jumpToGroup = vi.fn();
+    openPanel({ jumpToGroup });
+    const row = getListRow();
+    row.focus();
+
+    fireEvent.click(row, { detail: 1 });
+
+    expect(jumpToGroup).toHaveBeenCalledWith(firstGroup.id);
+    expectDismissed();
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("a keyboard pick closes the panel and still takes the heading jump", () => {
+    const jumpToGroupHeading = vi.fn();
+    openPanel({ jumpToGroupHeading });
+
+    fireEvent.click(getListRow(), { detail: 0 });
+
+    expect(jumpToGroupHeading).toHaveBeenCalledWith(firstGroup.id);
+    expectDismissed();
+  });
+
+  it("a chunk picked from the search closes the panel", () => {
+    const jumpToChunk = vi.fn();
+    openPanel({
+      jumpToChunk,
+      inventory: deriveInventory(appI18n.t, model, undefined),
+    });
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "leak.ts" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "leak.ts" }), {
+      detail: 1,
+    });
+
+    expect(jumpToChunk).toHaveBeenCalledTimes(1);
+    expectDismissed();
+  });
+
+  it("a click on the page closes the panel and leaves focus where it is", () => {
+    openPanel();
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+
+    fireEvent.click(outside);
+
+    expectDismissed();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it("a click inside the sidebar or a dialog leaves the panel open", () => {
+    openPanel();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+
+    fireEvent.click(screen.getByRole("tab", { name: "This PR" }));
+    fireEvent.click(dialog);
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("true");
+    dialog.remove();
+  });
+
+  it("Escape inside closes the panel and keeps the stored choice", () => {
+    openPanel();
+    const tab = screen.getByRole("tab", { name: "This PR" });
+    tab.focus();
+
+    fireEvent.keyDown(tab, { key: "Escape" });
+
+    expectDismissed();
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("stays open after a pick and a page click where it covers nothing", () => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, false);
+    renderSidebar();
+    fireEvent.click(chevron());
+
+    fireEvent.click(getListRow(), { detail: 1 });
+    fireEvent.click(document.body);
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("true");
   });
 });
 

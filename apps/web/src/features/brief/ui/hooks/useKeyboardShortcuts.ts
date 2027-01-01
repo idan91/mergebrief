@@ -36,6 +36,9 @@ export interface KeyboardShortcutsOptions {
   focusPanelOpen?: boolean | undefined;
   toggleFocusPanel?: (() => void) | undefined;
   closeFocusPanel?: (() => void) | undefined;
+  /** The expanded sidebar lies on the story; Escape closes it once nothing else wants the key. */
+  sidebarCovers?: boolean | undefined;
+  dismissSidebar?: (() => void) | undefined;
 }
 
 export interface ShortcutEvent {
@@ -58,6 +61,7 @@ export interface ShortcutState {
   lineSelected: boolean;
   reanchorArmed: boolean;
   focusPanelOpen: boolean;
+  sidebarCovers: boolean;
 }
 
 export type StepKey = "j" | "k";
@@ -73,6 +77,7 @@ export type ShortcutAction =
   | { type: "cancelReanchor" }
   | { type: "toggleFocusPanel" }
   | { type: "closeFocusPanel" }
+  | { type: "dismissSidebar" }
   | { type: "markViewed"; chunkId: string };
 
 function resolveGroupJump(
@@ -129,12 +134,16 @@ export function resolveShortcut(
     if (state.lineSelected) {
       return { type: "clearLineSelection" };
     }
-    if (!state.focusModeActive) {
-      return null;
+    if (state.focusModeActive) {
+      return state.focusPanelOpen
+        ? { type: "closeFocusPanel" }
+        : { type: "toggleFocus" };
     }
-    return state.focusPanelOpen
-      ? { type: "closeFocusPanel" }
-      : { type: "toggleFocus" };
+    // Last in line, and never from a field: an Escape typed there is the
+    // field's own, whether or not it used it.
+    return state.sidebarCovers && !event.isTyping
+      ? { type: "dismissSidebar" }
+      : null;
   }
   if (state.disabled) {
     return null;
@@ -222,6 +231,7 @@ const SHORTCUT_HANDLERS: ShortcutHandlers = {
   cancelReanchor: (options) => options.cancelReanchor,
   toggleFocusPanel: (options) => options.toggleFocusPanel,
   closeFocusPanel: (options) => options.closeFocusPanel,
+  dismissSidebar: (options) => options.dismissSidebar,
   markViewed: (options, action) => () => options.markViewed(action.chunkId),
 };
 
@@ -270,6 +280,7 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
           lineSelected: current.lineSelected === true,
           reanchorArmed: current.reanchorArmed === true,
           focusPanelOpen: current.focusPanelOpen === true,
+          sidebarCovers: current.sidebarCovers === true,
         },
       );
       if (!action) {

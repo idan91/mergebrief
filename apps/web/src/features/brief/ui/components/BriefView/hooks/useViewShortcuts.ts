@@ -53,6 +53,8 @@ export function useViewShortcuts(input: UseViewShortcutsInput): void {
       ? input.conversationWiring.jumpToConversation
       : undefined,
     toggleSidebar: regions.sidebar ? sidebar.toggleInstantly : undefined,
+    sidebarCovers: regions.sidebar && sidebar.coversStory,
+    dismissSidebar: sidebar.dismissInstantly,
     toggleDiffView: input.toggleDiffView,
   });
 }

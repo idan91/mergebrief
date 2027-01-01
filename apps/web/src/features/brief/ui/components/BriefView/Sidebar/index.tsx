@@ -16,6 +16,7 @@ import { Tabs } from "@web/components/Tabs";
 import { TabsVariants } from "@web/components/Tabs/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import { isFocusLost } from "@web/utils/main-content";
+import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
 import {
   ViewportBands,
   type ViewportBand,
@@ -107,25 +108,64 @@ export function Sidebar({
   const triggerRef =
     mobile && sheetTriggerRef !== undefined ? sheetTriggerRef : chevronRef;
   const currentRevisionRef = useRef<HTMLButtonElement | null>(null);
-  const { expanded } = state;
+  const asideRef = useRef<HTMLElement | null>(null);
+  const { expanded, panelShown, coversStory, dismiss } = state;
   const narrow = band === ViewportBands.NARROW;
-  const wasExpanded = useRef(expanded);
+  const wasShown = useRef(panelShown);
   const holdsFocus = useRef(false);
 
-  // A collapse the Sidebar did not start (S) unmounts the focused control;
-  // focus comes back to the chevron rather than dropping to the body. Only
-  // when the aside held focus: a body-focused S must not summon the callout.
+  // A close the Sidebar did not start (S, a pick, a click on the page)
+  // unmounts the focused control, at once or when the slide ends; focus
+  // comes back to the chevron rather than dropping to the body. Only when
+  // the aside held focus: a body-focused S must not summon the callout.
   useEffect(() => {
-    const collapsed = wasExpanded.current && !expanded;
-    wasExpanded.current = expanded;
-    if (!collapsed || !holdsFocus.current) {
+    const hidden = wasShown.current && !panelShown;
+    wasShown.current = panelShown;
+    if (!hidden || !holdsFocus.current) {
       return;
     }
 
     if (isFocusLost(document.activeElement)) {
       triggerRef.current?.focus();
     }
-  }, [expanded, triggerRef]);
+  }, [panelShown, triggerRef]);
+
+  // While the panel lies on the story, a click on the page behind it closes
+  // it. Capture: a control that stops its own click still counts.
+  useEffect(() => {
+    if (!coversStory) {
+      return;
+    }
+    const closeFromPage = (event: MouseEvent) => {
+      const inside =
+        event.target instanceof Node &&
+        asideRef.current?.contains(event.target) === true;
+      if (inside || isInsideMenuOrDialog(event.target)) {
+        return;
+      }
+      dismiss();
+    };
+    document.addEventListener("click", closeFromPage, { capture: true });
+    return () =>
+      document.removeEventListener("click", closeFromPage, { capture: true });
+  }, [coversStory, dismiss]);
+
+  // A pick takes the reader to the story, so a panel lying on it gets out
+  // of the way; a keyboard pick never slides.
+  const { dismissInstantly } = state;
+  const dismissAfterPick = useCallback(
+    (byKeyboard: boolean) => {
+      if (!coversStory) {
+        return;
+      }
+      if (byKeyboard) {
+        dismissInstantly();
+        return;
+      }
+      dismiss();
+    },
+    [coversStory, dismiss, dismissInstantly],
+  );
 
   const trackFocus = {
     onFocus: () => {
@@ -149,6 +189,7 @@ export function Sidebar({
     if (narrow) {
       state.collapse();
     }
+    dismissAfterPick(event.detail === 0);
     if (event.detail !== 0) {
       jumpToGroup(groupId);
       if (narrow) {
@@ -160,8 +201,12 @@ export function Sidebar({
   };
 
   const jumpInventoryChunk = useCallback<JumpChunkFromSidebar>(
-    (id, event) => jumpToChunk?.(id, event.detail === 0),
-    [jumpToChunk],
+    (id, event) => {
+      const byKeyboard = event.detail === 0;
+      dismissAfterPick(byKeyboard);
+      jumpToChunk?.(id, byKeyboard);
+    },
+    [dismissAfterPick, jumpToChunk],
   );
   const jumpChunkFromSheet: JumpChunkFromSidebar = (chunkId, event) => {
     state.collapse();
@@ -223,6 +268,11 @@ export function Sidebar({
 
     event.preventDefault();
     event.stopPropagation();
+    if (coversStory) {
+      dismissInstantly();
+      triggerRef.current?.focus();
+      return;
+    }
     collapseToChevronInstantly();
   };
 
@@ -285,6 +335,7 @@ export function Sidebar({
       data-testid="sidebar"
       data-variant="desktop"
       inert={pending || undefined}
+      ref={asideRef}
       onBlur={trackFocus.onBlur}
       onFocus={trackFocus.onFocus}
       onKeyDown={handleKeyDown}
