@@ -58,6 +58,9 @@ function stripJsonComments(text: string): string {
   return out;
 }
 
+/** The two names oxlint takes for a rule that is turned off. */
+const OFF_SEVERITIES: ReadonlySet<string> = new Set(["off", "allow"]);
+
 /** oxlint severities: a string, a number, or `[severity, options]`. */
 function isSeverityOn(value: unknown): boolean {
   if (Array.isArray(value)) {
@@ -67,7 +70,7 @@ function isSeverityOn(value: unknown): boolean {
     return value !== 0;
   }
   if (typeof value === "string") {
-    return value !== "off";
+    return !OFF_SEVERITIES.has(value);
   }
   return false;
 }

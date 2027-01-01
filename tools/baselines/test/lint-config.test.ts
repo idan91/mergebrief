@@ -11,8 +11,8 @@ describe("listConfiguredRules", () => {
     expect([...listConfiguredRules(text, RULES)]).toEqual(["house/no-em-dash"]);
   });
 
-  it("does not count a rule set to off", () => {
-    const text = `{ "rules": { "house/no-em-dash": "off" } }`;
+  it.each(["off", "allow"])("does not count a rule set to %s", (severity) => {
+    const text = `{ "rules": { "house/no-em-dash": "${severity}" } }`;
     expect([...listConfiguredRules(text, RULES)]).toEqual([]);
   });
 
