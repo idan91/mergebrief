@@ -1,4 +1,7 @@
-import { buildSelection } from "../src/routes/repos/pr/reads/logic/comparison-selection";
+import {
+  buildSelection,
+  certifiesBody,
+} from "../src/routes/repos/pr/reads/logic/comparison-selection";
 // The stored artifact reads (brief, brief-context, brief-layout, marks, delta,
 // narrative)
 // over PGlite: each serves its stored body verbatim from the row the access
@@ -312,6 +315,20 @@ describe("stored artifact reads", () => {
     if (!row) {
       throw new Error("Missing span certificate");
     }
+    const legacy = { ...row, deltaDigest: "81" };
+    const oldBody = { id: 81n, bodyDigest: "", body: DELTA_BODY };
+    const legacySelection = buildSelection(legacy, "delta");
+    expect(certifiesBody(legacy, legacySelection, "delta", oldBody)).toBe(true);
+    expect(
+      certifiesBody(legacy, legacySelection, "delta", { ...oldBody, id: 82n }),
+    ).toBe(false);
+    expect(
+      certifiesBody(legacy, legacySelection, "delta", {
+        ...oldBody,
+        bodyDigest: "stamped",
+      }),
+    ).toBe(false);
+    expect(certifiesBody(row, legacySelection, "delta", oldBody)).toBe(false);
     const query = "?baseline=cp-1&head=head-2&selection=";
     const selected = query + buildSelection(row, "delta");
     expect((await get("/marks" + selected)).status).toBe(200);

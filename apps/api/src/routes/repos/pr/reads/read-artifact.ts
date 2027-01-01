@@ -78,7 +78,7 @@ export async function readMarks(
       query.baseline,
       query.head,
     );
-    if (!certifiesBody(row, query.selection, "marks", stored.body)) {
+    if (!certifiesBody(row, query.selection, "marks", stored)) {
       return NOT_FOUND;
     }
   }
@@ -107,7 +107,7 @@ export async function readDelta(
       query.baseline,
       query.head,
     );
-    if (!certifiesBody(row, query.selection, "delta", stored.body)) {
+    if (!certifiesBody(row, query.selection, "delta", stored)) {
       return NOT_FOUND;
     }
   }
@@ -133,7 +133,7 @@ export async function readNarrative(
       query.prevHead,
       query.head,
     );
-    if (!certifiesBody(row, query.selection, "narrative", stored.body)) {
+    if (!certifiesBody(row, query.selection, "narrative", stored)) {
       return NOT_FOUND;
     }
   }

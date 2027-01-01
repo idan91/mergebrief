@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import type { ComparisonCertificate, BriefSpanRow } from "persistence";
+import type {
+  ComparisonCertificate,
+  BriefSpanRow,
+  ComparisonMarksRow,
+} from "persistence";
 
 type ComparisonSource = "narrative" | "delta";
 
@@ -40,19 +44,21 @@ export function certifiesBody(
   row: ComparisonCertificate | undefined,
   selection: string,
   kind: ComparisonSource | "marks",
-  body: string,
+  artifact: Pick<ComparisonMarksRow, "id" | "body" | "bodyDigest">,
 ): boolean {
   if (!row || !matchesSelection(row, selection)) {
     return false;
   }
+  const version =
+    artifact.bodyDigest === "" ? String(artifact.id) : digest(artifact.body);
   if (kind === "marks") {
-    return row.marksDigest === digest(body);
+    return row.marksDigest === version;
   }
   if (!selection.startsWith(kind + "-")) {
     return false;
   }
   const stored = kind === "delta" ? row.deltaDigest : row.narrativeDigest;
-  return stored === digest(body);
+  return stored === version;
 }
 
 export function matchesRevision(

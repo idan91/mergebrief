@@ -395,6 +395,8 @@ export function createArtifactStore(
   };
 
   // One snapshot pairs the marks with the bodies they certify, including an absent writer.
+  // A legacy row's decimal id identifies its only unstamped version. Every
+  // subsequent write stamps a 64-character digest, including old writers.
   function selectCertificates() {
     return db
       .select({
@@ -403,11 +405,15 @@ export function createArtifactStore(
         headSha: comparisonMarks.headSha,
         prevBaseSha: comparisonMarks.prevBaseSha,
         newBaseSha: comparisonMarks.newBaseSha,
-        marksDigest: comparisonMarks.bodyDigest,
-        narrativeDigest: revisionNarrative.bodyDigest,
+        marksDigest: sql<string>`coalesce(nullif(${comparisonMarks.bodyDigest}, ''), ${comparisonMarks.id}::text)`,
+        narrativeDigest: sql<
+          string | null
+        >`coalesce(nullif(${revisionNarrative.bodyDigest}, ''), ${revisionNarrative.id}::text)`,
         narrativeBriefId: revisionNarrative.briefId,
         narrativeUnchanged: revisionNarrative.unchanged,
-        deltaDigest: delta.bodyDigest,
+        deltaDigest: sql<
+          string | null
+        >`coalesce(nullif(${delta.bodyDigest}, ''), ${delta.id}::text)`,
         deltaSkipped: delta.skipped,
         deltaUnchanged: delta.unchanged,
       })
