@@ -81,8 +81,11 @@ function deriveLineIntent(gesture: PressOrKey, state: LineRowState): RowIntent {
   return deriveLineReleaseIntent(gesture, state);
 }
 
-function deriveSelectionStepIntent(gesture: RowKeyDown): RowIntent | undefined {
-  const steps = gesture.shift && !gesture.modified;
+function deriveSelectionStepIntent(
+  gesture: RowKeyDown,
+  state: RowState,
+): RowIntent | undefined {
+  const steps = gesture.shift && !gesture.modified && !state.composerOpen;
   const effect = steps ? SELECTION_STEP_EFFECTS[gesture.key] : undefined;
 
   return effect === undefined
@@ -97,7 +100,7 @@ function deriveLineKeyIntent(
   if (gesture.target === RowTargets.BUTTON) {
     return shapeNoIntent();
   }
-  const step = deriveSelectionStepIntent(gesture);
+  const step = deriveSelectionStepIntent(gesture, state);
   const extendsSelection = step !== undefined && !state.reanchorArmed;
   if (extendsSelection) {
     return step;
@@ -240,7 +243,7 @@ function deriveReasonKeyIntent(
   gesture: RowKeyDown,
   state: ReasonRowState,
 ): RowIntent {
-  const step = deriveSelectionStepIntent(gesture);
+  const step = deriveSelectionStepIntent(gesture, state);
   if (step !== undefined) {
     return step;
   }

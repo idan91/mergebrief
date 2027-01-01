@@ -193,6 +193,12 @@ const LINE_CASES: IntentCase[] = [
     intent: NOTHING,
   },
   {
+    name: "Shift and an arrow selects nothing while a composer is open",
+    gesture: makeKeyDown(ARROW_DOWN, true),
+    state: stubLineState({ composerOpen: true, hasSelection: true }),
+    intent: NOTHING,
+  },
+  {
     name: "Shift and an arrow on a button inside the row is the button's",
     gesture: makeKeyDown(ARROW_UP, true, BUTTON),
     state: stubLineState(),
@@ -400,6 +406,12 @@ const REASON_CASES: IntentCase[] = [
     gesture: makeKeyDown(ARROW_DOWN, true),
     state: stubReasonState({ hasSelection: true }),
     intent: makeIntent([STEP_SELECTION_DOWN], { preventDefault: true }),
+  },
+  {
+    name: "Shift ArrowDown on a reason row waits for an open composer",
+    gesture: makeKeyDown(ARROW_DOWN, true),
+    state: stubReasonState({ composerOpen: true, hasSelection: true }),
+    intent: NOTHING,
   },
   {
     name: "Escape closes an open reason and keeps the key",
