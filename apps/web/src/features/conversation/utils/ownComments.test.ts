@@ -98,15 +98,24 @@ describe("reconcileOwnComments", () => {
       [MY_REVIEW],
     );
     expect([...result.ownThreadIds]).toEqual([9001]);
-    expect(result.pointers.get("local-1")).toBe(9001);
     expect(result.resurrectedDraftIds).toEqual([]);
   });
 
   it("joins on path, line and side with old-side mapped to LEFT", () => {
     const result = reconcileOwnComments(
       [
-        localComment({ id: "left-1", side: DiffSides.OLD, endLine: 20 }),
-        localComment({ id: "right-1", side: DiffSides.NEW, endLine: 11 }),
+        localComment({
+          id: "left-1",
+          side: DiffSides.OLD,
+          endLine: 20,
+          status: DraftCommentStatuses.DRAFT,
+        }),
+        localComment({
+          id: "right-1",
+          side: DiffSides.NEW,
+          endLine: 11,
+          status: DraftCommentStatuses.DRAFT,
+        }),
       ],
       [
         serverThread({
@@ -124,32 +133,7 @@ describe("reconcileOwnComments", () => {
       ],
       [MY_REVIEW],
     );
-    expect(result.pointers.get("left-1")).toBe(9001);
-    expect(result.pointers.get("right-1")).toBe(9002);
-  });
-
-  it("breaks a same-anchor collision by body", () => {
-    const result = reconcileOwnComments(
-      [
-        localComment({ id: "a", body: "first note" }),
-        localComment({ id: "b", body: "second note" }),
-      ],
-      [
-        serverThread({
-          rootCommentId: 9001,
-          reviewId: MY_REVIEW,
-          body: "second note",
-        }),
-        serverThread({
-          rootCommentId: 9002,
-          reviewId: MY_REVIEW,
-          body: "first note",
-        }),
-      ],
-      [MY_REVIEW],
-    );
-    expect(result.pointers.get("a")).toBe(9002);
-    expect(result.pointers.get("b")).toBe(9001);
+    expect(result.resurrectedDraftIds).toEqual(["left-1", "right-1"]);
   });
 
   it("marks matching local drafts submitted after a missed flip", () => {
@@ -167,7 +151,6 @@ describe("reconcileOwnComments", () => {
       [MY_REVIEW],
     );
     expect(result.resurrectedDraftIds).toEqual(["ghost-draft"]);
-    expect(result.pointers.get("ghost-draft")).toBe(9001);
   });
 
   it("prioritizes exact body matches over earlier fallback candidates", () => {
@@ -197,8 +180,6 @@ describe("reconcileOwnComments", () => {
       ],
       [MY_REVIEW],
     );
-    expect(result.pointers.get("posted")).toBe(9001);
-    expect(result.pointers.has("unposted")).toBe(false);
     expect(result.resurrectedDraftIds).toEqual(["posted"]);
   });
 
@@ -215,18 +196,16 @@ describe("reconcileOwnComments", () => {
     );
     // The thread is still OWN (review-id join) but no local record joins it.
     expect(result.ownThreadIds.has(9001)).toBe(true);
-    expect(result.pointers.size).toBe(0);
     expect(result.resurrectedDraftIds).toEqual([]);
   });
 
-  it("never claims foreign threads and never pointers unmatched locals", () => {
+  it("never claims a foreign thread", () => {
     const result = reconcileOwnComments(
       [localComment({ id: "local-1", endLine: 99 })],
       [serverThread({ rootCommentId: 9001, reviewId: 222 })],
       [MY_REVIEW],
     );
     expect(result.ownThreadIds.size).toBe(0);
-    expect(result.pointers.size).toBe(0);
     expect(result.resurrectedDraftIds).toEqual([]);
   });
 
@@ -243,7 +222,6 @@ describe("reconcileOwnComments", () => {
       [MY_REVIEW],
     );
     expect(result.resurrectedDraftIds).toEqual([]);
-    expect(result.pointers.has("still-draft")).toBe(false);
   });
 });
 

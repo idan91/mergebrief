@@ -26,8 +26,6 @@ import {
   createReviewFlowStore,
   ReviewSessionProvider,
   ReviewFlowProvider,
-  useReviewSessionActions,
-  type ReviewSessionActions,
 } from "@web/features/review/session";
 import type { ConversationResult } from "../../queries";
 import {
@@ -224,16 +222,6 @@ const providerBrief: Brief = {
 };
 const providerModel = buildBriefViewModel(providerBrief);
 
-/** Live handle into the session store's actions. */
-interface SessionTap {
-  actions: ReviewSessionActions | undefined;
-}
-
-function SessionTapProbe({ tap }: { tap: SessionTap }) {
-  tap.actions = useReviewSessionActions();
-  return null;
-}
-
 function renderSection(
   overrides: Partial<ConversationSectionProps> & {
     plan: ConversationPlan;
@@ -261,7 +249,6 @@ function renderSection(
   flowStore.setState({
     actions: { ...flowStore.getState().actions, announce },
   });
-  const tap: SessionTap = { actions: undefined };
   const props: ConversationSectionProps = {
     chunks: [chunk("c1", "src/a.ts")],
     localComments: [],
@@ -278,7 +265,6 @@ function renderSection(
     <QueryClientProvider client={client}>
       <ReviewSessionProvider briefId={BRIEF_ID} model={providerModel}>
         <ReviewFlowProvider store={flowStore}>
-          <SessionTapProbe tap={tap} />
           {current === null ? null : <ConversationSection {...current} />}
         </ReviewFlowProvider>
       </ReviewSessionProvider>
@@ -290,9 +276,7 @@ function renderSection(
     }
   }
   const view = render(ui(props));
-  // Unmounts ONLY the section: the probe stays mounted, so the composer's
-  // unmount write to the store is observable, which it would not be if the
-  // whole tree (the store with it) went away.
+  // Unmounts ONLY the section, so the stores around it stay mounted.
   const unmountSection = () => {
     act(() => {
       view.rerender(ui(null));
@@ -303,9 +287,7 @@ function renderSection(
   return {
     client,
     props,
-    view,
     announce,
-    tap,
     unmountSection,
     openSection,
     closeSection,
@@ -1007,7 +989,6 @@ describe("thread resolution wiring", () => {
     const setResolved = vi.fn(async () => ({
       kind: "done" as const,
       resolved: true,
-      alreadyInTargetState: false,
     }));
     const refreshed = conversation();
     const resolved = { ...refreshed.threads[0]!, isResolved: true };
@@ -1033,9 +1014,7 @@ describe("thread resolution wiring", () => {
     await screen.findByRole("button", { name: /Unresolve/ });
     expect(row.getAttribute("aria-expanded")).toBe("true");
     await waitFor(() =>
-      expect((planQueryCalls.count as () => number)()).toBeGreaterThanOrEqual(
-        2,
-      ),
+      expect(planQueryCalls.count()).toBeGreaterThanOrEqual(2),
     );
   });
 });
@@ -1062,9 +1041,7 @@ describe("ReplyComposer", () => {
     // The post-success refetch is the evict-on-write round trip: the query
     // must run again (two fetches total).
     await waitFor(() =>
-      expect((planQueryCalls.count as () => number)()).toBeGreaterThanOrEqual(
-        2,
-      ),
+      expect(planQueryCalls.count()).toBeGreaterThanOrEqual(2),
     );
   });
 });

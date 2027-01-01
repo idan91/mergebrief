@@ -158,20 +158,8 @@ export function deriveDigestLine(body: string): string | undefined {
       }
       continue;
     }
-    // A leading pipe is only a table row when a separator establishes the
-    // table (GFM requires one); otherwise it is text.
-    if (
-      line.startsWith("|") &&
-      next !== undefined &&
-      TABLE_SEPARATOR.test(next)
-    ) {
-      continue;
-    }
-    if (line.startsWith("|") && inTable) {
-      continue;
-    }
-    // A pipe-less table header reveals itself by its separator on the NEXT
-    // line ("File | Summary" then "--- | ---").
+    // A table header reveals itself by its separator on the NEXT line
+    // ("File | Summary" then "--- | ---"); without one a pipe is text.
     if (
       line.includes("|") &&
       next !== undefined &&

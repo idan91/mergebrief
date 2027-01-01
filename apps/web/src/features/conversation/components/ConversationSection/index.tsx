@@ -103,7 +103,6 @@ export function ConversationSection(props: ConversationSectionProps) {
 
   return (
     <CollapsibleBar
-      data-conversation-section=""
       open={open}
       summary={summary}
       title={

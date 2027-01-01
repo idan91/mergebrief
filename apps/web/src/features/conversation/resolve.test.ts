@@ -15,8 +15,8 @@ import { setThreadResolution } from "./resolve";
 
 const apiFetchMock = vi.mocked(apiFetch);
 
-function body(resolved: boolean, alreadyInTargetState = false): Response {
-  return new Response(JSON.stringify({ resolved, alreadyInTargetState }), {
+function body(resolved: boolean): Response {
+  return new Response(JSON.stringify({ resolved }), {
     status: 200,
   });
 }
@@ -29,7 +29,6 @@ describe("setThreadResolution", () => {
     ).resolves.toEqual({
       kind: "done",
       resolved: true,
-      alreadyInTargetState: false,
     });
     expect(apiFetchMock).toHaveBeenCalledWith(
       "/api/repos/42/pulls/7/comments/3538588388/resolve",
@@ -42,21 +41,11 @@ describe("setThreadResolution", () => {
     await expect(setThreadResolution("42", 7, 9001, false)).resolves.toEqual({
       kind: "done",
       resolved: false,
-      alreadyInTargetState: false,
     });
     expect(apiFetchMock).toHaveBeenCalledWith(
       "/api/repos/42/pulls/7/comments/9001/unresolve",
       { method: "POST" },
     );
-  });
-
-  it("treats convergence as success, carrying the already-in-state flag", async () => {
-    apiFetchMock.mockResolvedValue(body(true, true));
-    await expect(setThreadResolution("42", 7, 9001, true)).resolves.toEqual({
-      kind: "done",
-      resolved: true,
-      alreadyInTargetState: true,
-    });
   });
 
   it("maps expected failures to result kinds, 403 to its own", async () => {
@@ -91,12 +80,7 @@ describe("setThreadResolution", () => {
   });
 
   it("reads a malformed 200 as indeterminate", async () => {
-    for (const shape of [
-      { nope: true },
-      { resolved: true },
-      { resolved: "true", alreadyInTargetState: false },
-      { resolved: true, alreadyInTargetState: "no" },
-    ]) {
+    for (const shape of [{ nope: true }, { resolved: "true" }]) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify(shape), { status: 200 }),
       );
