@@ -212,12 +212,13 @@
     --ring-room: #{functions.to-rem(5px)};
 
     // ── Type scale ───────────────────────────────────────────────────────
-    // Nine steps, 11/13/15/16/18/20/22/24/26. Step 2 is what a person reads as a
+    // Ten steps, 11/12/13/15/16/18/20/22/24/26. Step 2 is what a person reads as a
     // sentence; roles never earn a token at an equal value. Expressed as rem via
     // to-rem() so the scale follows the reader's browser font-size preference
     // (WCAG 1.4.4); the px arguments are the design values, exact at the 16px
     // root default.
-    --font-size-1: #{functions.to-rem(11px)}; // badges, chunk meta rows, key caps
+    --font-size-glyph: #{functions.to-rem(11px)}; // key caps, a character or count inside a fixed box
+    --font-size-1: #{functions.to-rem(12px)}; // badges, chunk meta rows: the smallest words
     --font-size-2: #{functions.to-rem(13px)}; // sentences, control labels, code
     --font-size-3: #{functions.to-rem(15px)}; // subheads, section titles
     --font-size-overview-body: #{functions.to-rem(16px)};

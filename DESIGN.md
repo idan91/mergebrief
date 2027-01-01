@@ -95,11 +95,12 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 - `--font-sans` (IBM Plex Sans) everywhere. `--font-mono` (IBM Plex Mono) only under the Code Only Rule. Hierarchy comes from size, weight and the step from Text 1 to Text 2, never a second typeface.
 - Both are self-hosted through `@fontsource`, loaded in `styles/app.scss` at 400, 500 and 600. Use no other weight.
-- Nine sizes, stated in rem so they follow the reader's browser font size:
+- Ten sizes, stated in rem so they follow the reader's browser font size:
 
 | Token           | Size | For                                                                             |
 | --------------- | ---- | ------------------------------------------------------------------------------- |
-| `--font-size-1` | 11px | Badges, meta rows and key caps. The smallest step.                              |
+| `--font-size-glyph` | 11px | Key caps, and a single character or a count drawn inside a fixed box: an avatar's initial, a count bubble, a phone's diff line numbers. Never a word. |
+| `--font-size-1` | 12px | Badges and meta rows. The smallest step for words.                              |
 | `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
 | `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
 | `--font-size-overview-body` | 16px | Brief Overview prose, up to 90ch. The expanded changelog keeps 15px text and a 74ch limit. |
