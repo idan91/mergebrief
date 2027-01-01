@@ -10,7 +10,7 @@ import {
 } from "@web/test/compiled-css";
 
 const SHEET = fileURLToPath(new URL("DiffRows.module.scss", import.meta.url));
-const CUE_FILL = "var(--line-comment-cue)";
+const CUE_FILL = "var(--color-accent)";
 const HOVERING = `${LINE_COMMENT_CUE_MEDIA} and (hover: hover)`;
 
 describe("DiffRows stylesheet", () => {
@@ -72,11 +72,5 @@ describe("DiffRows stylesheet", () => {
         "calc(var(--diff-number-overhang) - 2 * var(--space-4-5)) 0",
       );
     }
-  });
-
-  it("colours the cue from one property a line declares", () => {
-    const line = readDeclarations(rules, ".line");
-
-    expect(line.get("--line-comment-cue")).toBe("var(--color-accent)");
   });
 });

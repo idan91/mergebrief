@@ -27,7 +27,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     inline-size: $comment-cue-size;
     block-size: $comment-cue-size;
     border-radius: var(--radius-sm);
-    background: var(--line-comment-cue);
+    background: var(--color-accent);
     content: "";
     mask:
       url("../icons/plus.svg") center / #{$comment-cue-glyph} no-repeat,
@@ -87,9 +87,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     // hue where a fill would stack on the selection wash.
     --emphasis-mark-bar: #{functions.edge-bar(var(--row-hue), 2px, "bottom")};
     --row-hover-tint: 6%;
-
-    // Earned: the cue's one colour; its pointer and press shades mix from it.
-    --line-comment-cue: var(--color-accent);
 
     &[data-line-kind="add"] {
       --row-hue: var(--color-positive);
@@ -380,7 +377,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
         background: color-mix(
           in srgb,
           var(--color-ground) $comment-cue-hover-shade,
-          var(--line-comment-cue)
+          var(--color-accent)
         );
       }
     }
@@ -394,7 +391,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       background: color-mix(
         in srgb,
         var(--color-ground) $comment-cue-press-shade,
-        var(--line-comment-cue)
+        var(--color-accent)
       );
     }
   }
