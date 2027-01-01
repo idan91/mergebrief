@@ -1,5 +1,8 @@
+import { readShortcutKey } from "@web/utils/single-key-shortcuts";
+import { isTypingTarget } from "@web/utils/typingTarget";
 import {
   SCROLL_ABORT_EVENTS,
+  SCROLL_STEERING_KEYS,
   SCROLL_STEERING_PRESSES,
   SCROLL_STEERING_SELECTOR,
 } from "./consts";
@@ -15,6 +18,19 @@ function isSteeringPress(event: Event): boolean {
   return pressed.closest(SCROLL_STEERING_SELECTOR) !== null;
 }
 
+function isSteeringKey(event: Event): boolean {
+  if (!(event instanceof KeyboardEvent)) {
+    return false;
+  }
+  const modified = event.metaKey || event.ctrlKey || event.altKey;
+  const heardAsShortcut = !modified && !isTypingTarget(event.target);
+  if (!heardAsShortcut) {
+    return false;
+  }
+
+  return SCROLL_STEERING_KEYS.has(readShortcutKey(event));
+}
+
 /**
  * The user's own input aborts the scroll: a late correction would yank them
  * away from wherever they moved. Capture phase, so a control that stops
@@ -23,7 +39,8 @@ function isSteeringPress(event: Event): boolean {
  */
 export function armScrollAbort(cancelScroll: () => void): () => void {
   const abortScroll = (event: Event) => {
-    if (!isSteeringPress(event)) {
+    const steers = isSteeringPress(event) || isSteeringKey(event);
+    if (!steers) {
       cancelScroll();
     }
   };

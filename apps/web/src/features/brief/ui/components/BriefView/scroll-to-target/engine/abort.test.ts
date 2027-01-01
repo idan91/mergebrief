@@ -64,6 +64,52 @@ describe("armScrollAbort", () => {
     bar.remove();
   });
 
+  it("keeps the scroll through a chunk key, held or pressed again", () => {
+    const cancel = vi.fn();
+    const removeAbort = armScrollAbort(cancel);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", repeat: true }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "k" }));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
+    );
+
+    expect(cancel).not.toHaveBeenCalled();
+    removeAbort();
+  });
+
+  it("gives way to a chunk key the page shortcuts never hear", () => {
+    const cancel = vi.fn();
+    const field = document.body.appendChild(document.createElement("textarea"));
+    const removeAbort = armScrollAbort(cancel);
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", ctrlKey: true }),
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", bubbles: true }),
+    );
+    expect(cancel).toHaveBeenCalledTimes(2);
+    removeAbort();
+    field.remove();
+  });
+
+  it("gives way to any other key", () => {
+    const cancel = vi.fn();
+    const removeAbort = armScrollAbort(cancel);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+
+    expect(cancel).toHaveBeenCalledTimes(2);
+    removeAbort();
+  });
+
   it("gives way to a press anywhere else", () => {
     const cancel = vi.fn();
     const removeAbort = armScrollAbort(cancel);

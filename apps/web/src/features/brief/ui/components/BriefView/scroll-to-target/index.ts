@@ -238,9 +238,9 @@ export function useScrollToTarget({
   const interrupt = useCallback(() => {
     cancel();
     notifyEnded();
-    // A chunk key pressed mid-scroll launches the next scroll within this
-    // task, and the timed scroll in flight carries the page until that one
-    // takes over. Any other input launches nothing, and ends it here.
+    // A key that starts another scroll launches it within this task, and the
+    // timed scroll in flight carries the page until that one takes over. Any
+    // other input launches nothing, and ends it here.
     window.setTimeout(() => {
       if (flightRef.current === undefined) {
         stopTimedScroll();

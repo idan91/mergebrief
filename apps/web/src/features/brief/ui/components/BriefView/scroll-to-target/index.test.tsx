@@ -903,6 +903,30 @@ describe("useScrollToTarget timed scroll", () => {
     });
   });
 
+  it("finishes the scroll when a held chunk key names no other chunk", () => {
+    const card = mountCard("chunk-a", 300);
+    card.getBoundingClientRect = () => makeRect(300 - window.scrollY);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+    expect(window.scrollY).toBeLessThan(150);
+
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "j", repeat: true }),
+      );
+      vi.advanceTimersByTime(FRAME_MS * 2);
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
+      );
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+    });
+
+    expect(window.scrollY).toBe(150);
+  });
+
   it("is instant under reduced motion", () => {
     setMediaQueryMatches("(prefers-reduced-motion: reduce)", true);
     mountCard("chunk-a", 300);

@@ -70,6 +70,13 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
   "touchstart",
 ]);
 
+/**
+ * The chunk keys. One pressed mid-scroll leaves the scroll running: a press
+ * that names another chunk replaces it, and a press at the first or last
+ * chunk names none, so the page still reaches the chunk it was going to.
+ */
+export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
+
 /** Air between a corrected head and the pinned stack. */
 export const ROW_SCROLL_GAP_PX = 16;
 /** Where a corrected row's top rests, as a share of the band below the stack. */
