@@ -1,10 +1,5 @@
 import type { Brief } from "brief-core/types";
 
-/**
- * Minimal schema-valid Brief factory for eval-harness tests. Runs entirely
- * offline: the harness's run executor takes an injected generate boundary, so
- * suites never touch a live adapter.
- */
 export function makeBrief(overrides: Partial<Brief> = {}): Brief {
   return {
     pr: {
@@ -36,7 +31,6 @@ export function makeBrief(overrides: Partial<Brief> = {}): Brief {
   };
 }
 
-/** N distinct groups g1..gN, for group-count properties. */
 export function briefWithGroups(groupCount: number): Brief {
   return makeBrief({
     changeGroups: Array.from({ length: groupCount }, (_, i) => ({

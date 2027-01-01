@@ -104,7 +104,6 @@ function stubFailingGenerator(): Generator {
   };
 }
 
-/** The canned generator, refusing its first request only. */
 function stubFirstRunFailing(): Generator {
   const canned = makeCannedGenerator();
   let refused = false;
@@ -160,7 +159,6 @@ function makeMeteredUsage(calls: number) {
   };
 }
 
-/** The canned generator, keeping the label and effort of every request. */
 function stubRecordingGenerator() {
   const canned = makeCannedGenerator();
   const seen: { label: string; effort: string; system: string }[] = [];

@@ -236,7 +236,6 @@ export async function generateAndWriteDelta(
   await writeFile(file, `${JSON.stringify(delta, null, 2)}\n`);
   const diffsFile = join(outDir, deltaDiffsName(delta));
   await writeFile(diffsFile, `${JSON.stringify(fileDiffs, null, 2)}\n`);
-  // Review comments sidecar (display data, +outdated), matches the brief.
   const commentsFile = join(outDir, deltaCommentsName(delta));
   await writeFile(commentsFile, `${JSON.stringify(comments, null, 2)}\n`);
   log(`wrote ${file}`);

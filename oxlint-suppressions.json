@@ -89,11 +89,6 @@
       "count": 1
     }
   },
-  "tools/categorizer/eval/run.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "tools/categorizer/eval/specimens.ts": {
     "house/no-em-dash": {
       "count": 2

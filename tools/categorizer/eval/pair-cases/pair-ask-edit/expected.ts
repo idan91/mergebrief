@@ -1,5 +1,3 @@
-// Revision-pair case, an AUTHORED fixture: own-repo file shapes,
-// difflib-generated diffs, a placeholder PR locator.
 // Ask edit: rev2's title/body newly ask for a version endpoint the diff does not deliver. Spec pair 4 RIGHT: an edited ask gets a fresh verdict.
 import type { PairEvalProperty } from "../../pairs";
 import {

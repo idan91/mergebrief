@@ -26,9 +26,7 @@ export const properties: EvalProperty[] = [
       "base-story canary (borrowed from button-under-split): the two intents still split into >=2 change groups",
     // Baselined 5/5 with a measured tail: three 5-run samples scored 5/5, 3/5
     // and 5/5, both failures collapsing the diff into one group. A REGRESSION
-    // here may be that tail: re-run the case before acting on it. The origin
-    // case's `scss-supports-the-refactor-group` (baselined 2/5) shows the same
-    // borderline grouping; it is not a property defect.
+    // here may be that tail: re-run the case before acting on it.
     check: (brief) => brief.changeGroups.length >= 2,
   },
   {

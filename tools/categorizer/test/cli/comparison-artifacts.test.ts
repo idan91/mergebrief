@@ -90,8 +90,6 @@ const { fetchContextSnippets, SINGLE_CALL_MAX_HUNKS } =
 const { generateAndWrite } = await import("../../src/cli/categorize");
 const { generateAndWriteDelta } = await import("../../src/cli/delta");
 
-// --- Fixtures ---------------------------------------------------------------
-
 const URL = "https://github.com/o/r/pull/1";
 const HEAD_1 = "aaaa111100000000";
 const HEAD_2 = "bbbb222200000000";
@@ -196,7 +194,6 @@ const briefGen = {
   ],
 };
 
-/** What the model "generates" for a revision narrative. */
 const narrativeGen = {
   overview: "In this revision, two lines were added to the module.",
   chunks: [
@@ -211,7 +208,6 @@ const narrativeGen = {
   ],
 };
 
-/** What the model "generates" for a delta core. */
 const deltaGen = {
   summary: "since you last looked, two lines were added",
   commentsAddressed: "",
@@ -290,8 +286,6 @@ class FakeGenerator implements Generator {
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
 }
-
-// --- generateAndWrite wiring --------------------------------------------------
 
 describe("generateAndWrite comparison artifacts", () => {
   let dir: string;
@@ -609,8 +603,6 @@ describe("generateAndWrite comparison artifacts", () => {
   });
 });
 
-// --- delta-cli checkpoint marks -------------------------------------------------
-
 describe("generateAndWriteDelta checkpoint marks", () => {
   let dir: string;
 
@@ -793,8 +785,6 @@ describe("generateAndWriteDelta checkpoint marks", () => {
     expect(files.some((f) => f.endsWith(".delta.json"))).toBe(false);
   });
 });
-
-// --- the context query both CLIs build -----------------------------------------
 
 describe("the CLIs' context query", () => {
   const JIRA_TRACKERS = [JIRA_TRACKER];

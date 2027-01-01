@@ -67,7 +67,6 @@ import { withUsageSink } from "./usageSink";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = join(here, "cases");
-/** Revision-pair source, one pair = TWO generations per run. */
 const PAIRS_DIR = join(here, "pair-cases");
 const OUT_DIR = "out";
 /** The generator the committed baselines are keyed to. */
@@ -646,8 +645,7 @@ function announceRun(
   pairMode: PairRunMode,
   key: string,
 ): void {
-  // Invocation size IS the spend control. A pair case costs up to four
-  // generations per run (base, anchored revision, narrative, delta).
+  // Invocation size IS the spend control.
   const pairGenerations = pairCases.reduce(
     (sum, pairCase) => sum + countPairGenerations(pairCase, pairMode),
     0,

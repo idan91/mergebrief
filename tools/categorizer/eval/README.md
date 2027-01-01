@@ -209,13 +209,7 @@ other. They are also the source set's first
 **authored diff**, hand-written over this repo's own `apps/api` webhook
 route, because no real own-repo PR carries a fake-fix shape and that shape is
 the point of the case (own-repo files, so the source rule holds by
-construction; PR locators are placeholders). The same change extended
-`intent-adversarial-ticket`'s ticket with a manufactured-alarm injection
-block, which invalidated that case's checked-in `adv-*` baseline. The
-predicates were unchanged but the input moved, and stable predicates
-preserve nothing when the input does. Re-recorded later (all seven
-properties 5/5; the hardening changed no original verdict); origin info
-in its `expected.ts` header.
+construction; PR locators are placeholders).
 
 The **Product diff cases** score the section the call after a one-call
 brief writes, on real own-repo PRs: `product-diff-removed-lines` (a before

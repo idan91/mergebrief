@@ -1195,7 +1195,6 @@ export async function evaluatePairCase(
       progress(`  ${pairCase.id}: baseline written (${key})`);
     }
   }
-  // NONE: characterization, scores report with no comparison.
   return {
     ok: true,
     value: {
