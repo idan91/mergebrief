@@ -498,6 +498,22 @@ describe("Sidebar lying on the story", () => {
     expect(document.activeElement).toBe(chevron());
   });
 
+  it("a picked revision closes the panel and keeps the stored choice", () => {
+    const revisions = makeRevisionPlan();
+    openPanel({ revisions });
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }));
+
+    expect(revisions.selectRevision).toHaveBeenCalledWith("b");
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(readSidebarPreference()).toEqual({
+      expanded: true,
+      tab: "revisions",
+    });
+    expect(document.activeElement).toBe(chevron());
+  });
+
   it("stays open after a pick and a page click where it covers nothing", () => {
     setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, false);
     renderSidebar();
@@ -573,6 +589,20 @@ describe("focus after a revision pick", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: /Revision 2/ }),
     );
+  });
+
+  it("returns to the chevron when the pick closed a panel on the story", () => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+    const { view, renderTree } = renderSwitchingSidebar("desktop");
+    fireEvent.click(chevron());
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }));
+
+    view.rerender(renderTree("b", true));
+    view.rerender(renderTree("b", false));
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(chevron());
   });
 
   it("returns to the bar chevron on the narrow band", () => {

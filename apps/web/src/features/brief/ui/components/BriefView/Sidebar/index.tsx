@@ -232,10 +232,16 @@ export function Sidebar({
   };
 
   // Same scroll to target as a group jump on the narrow band: the sheet
-  // closes and focus returns to the bar. The column stays as it is.
+  // closes and focus returns to the bar. A panel lying on the story closes
+  // too and keeps the stored choice; a panel beside the story stays.
   const afterRevision = () => {
     if (narrow) {
       collapseToChevron();
+      return;
+    }
+    if (coversStory) {
+      dismiss();
+      triggerRef.current?.focus();
     }
   };
   const shownTab = resolveShownTab(state.tab, revisions !== undefined);
@@ -254,14 +260,15 @@ export function Sidebar({
   // A pick remounts this aside with the next brief, and the aside is inert
   // while it loads, so the picked control is gone either way. Once the aside
   // is live again, focus goes back where the reviewer was: the new current
-  // row in the column, the chevron on the narrow band.
+  // row while the panel shows it, the chevron where the pick closed the
+  // sheet or the panel.
   useEffect(() => {
     if (pending || !takeRevisionRefocus()) {
       return;
     }
-    const target = narrow ? triggerRef.current : currentRevisionRef.current;
+    const target = currentRevisionRef.current ?? triggerRef.current;
     target?.focus();
-  }, [pending, narrow, takeRevisionRefocus, triggerRef]);
+  }, [pending, takeRevisionRefocus, triggerRef]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !expanded) {
