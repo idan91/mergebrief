@@ -51,6 +51,17 @@ describe("the single-key shortcut preference", () => {
     expect(isSuppressedSingleKey({ key: "j", ...NO_MODIFIERS })).toBe(true);
   });
 
+  it("keeps the choice for the page when storage is full", () => {
+    writeSingleKeyShortcutsOn(true);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+
+    writeSingleKeyShortcutsOn(false);
+
+    expect(readSingleKeyShortcutsOn()).toBe(false);
+  });
+
   it("tells a subscriber about a change, until it leaves", () => {
     const onChange = vi.fn();
     const unsubscribe = subscribeSingleKeyShortcuts(onChange);
