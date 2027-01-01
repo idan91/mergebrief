@@ -50,9 +50,14 @@ const MIN_TARGET_PX = 24;
 const HALVES = 2;
 const NARROW_LIST_REM = 23;
 const NARROW_LIST = `(width < ${String(NARROW_LIST_REM)}rem)`;
+const TIGHT_LIST_REM = 17;
+const TIGHT_LIST = `(width < ${String(TIGHT_LIST_REM)}rem)`;
 const NARROWEST_PHONE_PX = 320;
 const ROOT_FONT_PX = 16;
-const DEFAULT_FONTS_PX = [ROOT_FONT_PX, 20, 24] as const;
+const LARGEST_FONT_PX = 32;
+const DEFAULT_FONTS_PX = [ROOT_FONT_PX, 20, 24, LARGEST_FONT_PX] as const;
+/** The least share of its list's width a phone row's title keeps. */
+const MIN_TITLE_SHARE = 1 / 3;
 /** A phone's width beside the reader's default font size, both in px. */
 const NARROW_PHONES = [
   [NARROWEST_PHONE_PX, ROOT_FONT_PX],
@@ -61,11 +66,21 @@ const NARROW_PHONES = [
   [375, ROOT_FONT_PX],
   [390, ROOT_FONT_PX],
 ] as const;
+/** Two phones' widths beside each default font size, both in px. */
+const PHONE_TEXT_SIZES = [
+  [NARROWEST_PHONE_PX, ROOT_FONT_PX],
+  [NARROWEST_PHONE_PX, 20],
+  [NARROWEST_PHONE_PX, 24],
+  [NARROWEST_PHONE_PX, LARGEST_FONT_PX],
+  [375, ROOT_FONT_PX],
+  [375, 20],
+  [375, 24],
+  [375, LARGEST_FONT_PX],
+] as const;
 const INLINE_SIDES = 2;
 const LENGTH = /^([\d.]+)(px|rem)?$/;
 const TOKEN_REFERENCE = /^var\((--[\w-]+)\)$/;
 const TRACK_GAP = /\s+(?![^(]*\))/;
-const FLOORED_TRACK = /^minmax\((.+), 1fr\)$/;
 
 function readRules(): CompiledRule[] {
   return parseCompiledRules(compileStylesheet(ROW_STYLESHEET));
@@ -82,15 +97,16 @@ function givesWay(rule: CompiledRule): boolean {
   return shrinks;
 }
 
-/** What the phone rules inside the narrow-list container query declare for `selector`. */
+/** What the phone rules inside a list-width container query, the narrow list's unless named, declare for `selector`. */
 function readNarrowListDeclarations(
   rules: readonly CompiledRule[],
   selector: string,
+  container = NARROW_LIST,
 ): Map<string, string> {
   const onPhone = rules
     .filter((rule) => rule.media === PHONE_MEDIA)
     .map((rule) => ({ ...rule, media: undefined }));
-  return readContainerDeclarations(onPhone, selector, NARROW_LIST);
+  return readContainerDeclarations(onPhone, selector, container);
 }
 
 /** A px or rem length, a bare zero, or a token holding one, in px at `rootFont`. */
@@ -341,9 +357,23 @@ describe("InboxRow on a phone", () => {
     },
   );
 
-  it.each(DEFAULT_FONTS_PX)(
-    "fits a 320px phone's row inside its list at a %ipx default font",
-    (rootFont) => {
+  it("gives the actions a line of their own in a list under 17rem", () => {
+    const titleText = readNarrowListDeclarations(
+      rules,
+      ".titleText",
+      TIGHT_LIST,
+    );
+    const actions = readNarrowListDeclarations(rules, ".actions", TIGHT_LIST);
+
+    expect(titleText.get("grid-column")).toBe("1/-1");
+    expect(actions.get("grid-row")).toBe("auto");
+    expect(actions.get("grid-column")).toBe("1/-1");
+    expect(actions.get("justify-self")).toBe("end");
+  });
+
+  it.each(PHONE_TEXT_SIZES)(
+    "leaves a %ipx phone's title a third of its list at a %ipx font",
+    (width, rootFont) => {
       const row = readDeclarations(rules, ".row", PHONE_MEDIA);
       const actions = readDeclarations(actionsRules, ".actions");
       const phoneActions = readDeclarations(
@@ -357,18 +387,30 @@ describe("InboxRow on a phone", () => {
         ".iconButton[data-size=md]",
       );
       const frame = readDeclarations(listRules, ".lists");
+      const tightTitle = readNarrowListDeclarations(
+        rules,
+        ".titleText",
+        TIGHT_LIST,
+      );
+      const tightActions = readNarrowListDeclarations(
+        rules,
+        ".actions",
+        TIGHT_LIST,
+      );
       const [frameEdge] = (frame.get("border") ?? "").split(" ");
-      const tracks = (row.get("grid-template-columns") ?? "").split(TRACK_GAP);
-      const [leadTrack, markTrack, metaTrack] = tracks;
+      const [leadTrack, markTrack] = (
+        row.get("grid-template-columns") ?? ""
+      ).split(TRACK_GAP);
       const [, columnGap] = (row.get("gap") ?? "").split(" ");
       const readLength = (value: string | undefined): number =>
         readPixels(value, tokens, rootFont);
-      const around =
+      const list =
+        width - INLINE_SIDES * readLength(phoneTokens.get("--page-gutter"));
+      const inside =
+        list -
         INLINE_SIDES *
-        (readLength(phoneTokens.get("--page-gutter")) +
-          readLength(frameEdge) +
-          readLength(row.get("padding-inline")));
-      const gaps = (tracks.length - 1) * readLength(columnGap);
+          (readLength(frameEdge) + readLength(row.get("padding-inline")));
+      const gap = readLength(columnGap);
       const controls =
         readLength(link.get("inline-size")) +
         readLength(phoneActions.get("gap")) +
@@ -377,13 +419,21 @@ describe("InboxRow on a phone", () => {
         controls,
         readLength(actions.get("min-inline-size")),
       );
-      const held =
-        readLength(leadTrack) +
-        readLength(markTrack) +
-        readLength(FLOORED_TRACK.exec(metaTrack ?? "")?.[1]) +
-        actionsRoom;
+      const ownLine =
+        list < TIGHT_LIST_REM * rootFont &&
+        tightTitle.get("grid-column") === "1/-1" &&
+        tightActions.get("grid-row") === "auto";
+      const beside = ownLine ? 0 : gap + actionsRoom;
+      const title =
+        inside -
+        readLength(leadTrack) -
+        gap -
+        readLength(markTrack) -
+        gap -
+        beside;
 
-      expect(around + gaps + held).toBeLessThanOrEqual(NARROWEST_PHONE_PX);
+      expect(actionsRoom).toBeLessThanOrEqual(inside);
+      expect(title).toBeGreaterThanOrEqual(list * MIN_TITLE_SHARE);
     },
   );
 
@@ -407,6 +457,9 @@ describe("InboxRow on a phone", () => {
         row.get("grid-template-columns") ?? ""
       ).split(TRACK_GAP);
       const [, columnGap] = (row.get("gap") ?? "").split(" ");
+      const tightLead = [".row", ".lead", ".mark"].flatMap((selector) => [
+        ...readNarrowListDeclarations(rules, selector, TIGHT_LIST).keys(),
+      ]);
       const readLength = (value: string | undefined): number =>
         readPixels(value, tokens, rootFont);
       const apart =
@@ -419,6 +472,7 @@ describe("InboxRow on a phone", () => {
       expect(Number(lead.get("z-index"))).toBeGreaterThan(
         Number(mark.get("z-index")),
       );
+      expect(tightLead).toEqual([]);
       expect(tickReach).toBeLessThan(apart);
       expect(apart + markReach - tickReach).toBeGreaterThanOrEqual(
         MIN_TARGET_PX,

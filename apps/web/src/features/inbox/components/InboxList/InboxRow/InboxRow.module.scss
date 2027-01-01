@@ -356,5 +356,20 @@
         grid-column: 1 / -1;
       }
     }
+
+    // The actions take 5rem of the title's line, which is 5rem shorter than the
+    // list: on a 10rem list (a 375px phone at twice the default text size) the
+    // title would get nothing.
+    @container (width < 17rem) {
+      .titleText {
+        grid-column: 1 / -1;
+      }
+
+      .actions {
+        grid-row: auto;
+        grid-column: 1 / -1;
+        justify-self: end;
+      }
+    }
   }
 }
