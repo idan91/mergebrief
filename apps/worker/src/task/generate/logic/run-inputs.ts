@@ -1,6 +1,10 @@
 import type { PrSpanResult } from "brief-core/pr-span";
 import { MAX_BRIEFED_CHANGED_FILES } from "brief-core/types";
-import { isNotAcceptable, type PullRequestFile } from "github";
+import {
+  isNotAcceptable,
+  type PullRequestFile,
+  type PullRequestInfo,
+} from "github";
 
 import {
   acquireRepoConfig,
@@ -35,28 +39,21 @@ export async function prepareRunInputs(
   decision: GeneratingRun,
   reads: PreClaimReads,
 ): Promise<RunInputs> {
-  const { deps, payload, source, prInfo, prRow, repo, log } = context;
+  const { deps, payload, source, prInfo, prRow, log } = context;
   context.watch.startPolling();
-  const [filesRead, diffRead, openListRead, spanRead, repoConfigRead] =
-    await Promise.allSettled([
-      readPullRequestFiles(context, reads.files),
-      readPullRequestDiff(context),
-      source.listOpenPullRequests(),
-      readPreviousSpan(context),
-      readRunRepoConfig(context, decision, reads.repoConfig),
-    ]);
-  const files = unwrapRead(filesRead);
-  const diff = unwrapRead(diffRead);
-  const openPullRequests = unwrapRead(openListRead);
-
-  const locator = getPrLocator(prRow);
-  const meta = buildPrMetadata({ prInfo, files, prRow, openPullRequests, log });
-  await recordResolvedStack({ repo, prRow, meta, log, now: new Date() });
-  const coreMessageLog: CoreMessageLog = (message) => log.info(message);
+  const diffRead = readPullRequestDiff(context);
+  const [pullRequestRead, spanRead, repoConfigRead] = await Promise.allSettled([
+    readPullRequestAndRecordStack(context, reads.files, diffRead),
+    readPreviousSpan(context, diffRead),
+    readRunRepoConfig(context, decision, reads.repoConfig),
+  ]);
+  const { files, diff, meta } = unwrapRead(pullRequestRead);
   const prevSpanRead = unwrapRead(spanRead);
   const repoConfig = unwrapRead(repoConfigRead);
   await recordRunRepoConfig(context, decision, repoConfig);
 
+  const locator = getPrLocator(prRow);
+  const coreMessageLog: CoreMessageLog = (message) => log.info(message);
   const { linkFetch, trackerAccess, trackers } = requireRunSettings(
     context.run,
   );
@@ -93,6 +90,31 @@ export async function prepareRunInputs(
   };
 }
 
+/**
+ * The stack is recorded as soon as these reads answer, never after the span:
+ * `recordStack` compares no read times, so a late write would put an old open
+ * list over a newer stack.
+ */
+async function readPullRequestAndRecordStack(
+  context: RunContext,
+  checkedFiles: readonly PullRequestFile[] | undefined,
+  pendingDiff: Promise<string>,
+) {
+  const { source, prInfo, prRow, repo, log } = context;
+  const [filesRead, diffRead, openListRead] = await Promise.allSettled([
+    readPullRequestFiles(context, checkedFiles),
+    pendingDiff,
+    source.listOpenPullRequests(),
+  ]);
+  const files = unwrapRead(filesRead);
+  const diff = unwrapRead(diffRead);
+  const openPullRequests = unwrapRead(openListRead);
+
+  const meta = buildPrMetadata({ prInfo, files, prRow, openPullRequests, log });
+  await recordResolvedStack({ repo, prRow, meta, log, now: new Date() });
+  return { files, diff, meta };
+}
+
 async function readPullRequestFiles(
   context: RunContext,
   checkedFiles: readonly PullRequestFile[] | undefined,
@@ -114,7 +136,7 @@ async function readPullRequestDiff(context: RunContext): Promise<string> {
   const diff = await source.fetchDiff();
   const isPastPullRequestLimit = !diff.ok && isNotAcceptable(diff.error);
   const canReadCompareDiff =
-    isPastPullRequestLimit && prInfo.changedFiles <= MAX_BRIEFED_CHANGED_FILES;
+    isPastPullRequestLimit && !isPastBriefedFileCap(prInfo);
   if (!canReadCompareDiff) {
     return throwOnGitHubFailure(diff);
   }
@@ -127,12 +149,24 @@ async function readPullRequestDiff(context: RunContext): Promise<string> {
   return throwOnGitHubFailure(compare);
 }
 
+function isPastBriefedFileCap(prInfo: PullRequestInfo): boolean {
+  return prInfo.changedFiles > MAX_BRIEFED_CHANGED_FILES;
+}
+
+/**
+ * Past the file cap a refused diff ends the run, so the span, whole compare
+ * diffs of its own, waits until the diff is served.
+ */
 async function readPreviousSpan(
   context: RunContext,
+  pendingDiff: Promise<string>,
 ): Promise<PrSpanResult | undefined> {
-  const { prevBrief } = context;
+  const { prevBrief, prInfo } = context;
   if (prevBrief === undefined) {
     return undefined;
+  }
+  if (isPastBriefedFileCap(prInfo)) {
+    await pendingDiff;
   }
   const readSpan = createRevisionSpanReader(context);
   return readSpan(prevBrief);

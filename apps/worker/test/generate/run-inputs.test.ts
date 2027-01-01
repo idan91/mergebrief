@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { MAX_BRIEFED_CHANGED_FILES } from "brief-core/types";
 import {
   createGenerationProjection,
   createTenantRepository,
@@ -15,6 +17,7 @@ import {
   HEAD_2,
   interceptInstallationRepo,
   makeGitHub,
+  makeLargePoolTask,
   makePullRequestInfo,
   makeRecoveryTask,
   makeTarget,
@@ -30,6 +33,17 @@ import {
 setUpHarness();
 
 const CHILD_PR_NUMBER = 8;
+const PAST_BRIEFED_FILE_CAP = MAX_BRIEFED_CHANGED_FILES + 1;
+const SLOW_READ_MS = 200;
+
+/** PR #7 under the open child `arrangeChildPullRequest` adds. */
+const RECORDED_STACK = {
+  members: [
+    { number: PR_REF.prNumber, title: "stub PR" },
+    { number: CHILD_PR_NUMBER, title: "Child" },
+  ],
+  index: 1,
+};
 
 /** The five inputs, each named by the GitHub call it starts with. */
 const FIRST_CALLS = [
@@ -46,6 +60,20 @@ async function pushSecondHead(github: FakeGitHub): Promise<TriggeredJob> {
   await makeTask({ github })(first.payload);
   github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
   return trigger(HEAD_2);
+}
+
+function arrangeChildPullRequest(github: FakeGitHub): void {
+  github.addPullRequest(
+    { ...REPO, prNumber: CHILD_PR_NUMBER },
+    {
+      info: {
+        ...makePullRequestInfo(HEAD_2),
+        title: "Child",
+        headRef: "feature/child",
+        baseRef: "feature/stub",
+      },
+    },
+  );
 }
 
 async function readSecondHeadRow(pr: TriggeredJob["pr"]) {
@@ -116,37 +144,115 @@ describe("generate task, the reads before the model call", () => {
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
-  it("ends as the files failure when the span read fails too", async () => {
+  it.each(["fetchPullRequestFiles", "fetchDiff"] as const)(
+    "ends as the %s failure when the span read fails too",
+    async (operation) => {
+      const github = makeGitHub(HEAD_1);
+      const second = await pushSecondHead(github);
+      github.failOn(operation, FakeFailures.NOT_FOUND);
+      github.failOn("fetchCheckedCompareDiff", FakeFailures.SERVER_ERROR);
+      const generator = stubGenerator();
+
+      await makeTask({ github, generator })(second.payload, {
+        job: FIRST_ATTEMPT,
+      });
+
+      const row = await readSecondHeadRow(second.pr);
+      expect(row?.status).toBe(GenerationStatuses.FAILED);
+      expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_ACCESS);
+      expect(generator.calls).toEqual([]);
+    },
+  );
+
+  it("ends only once the span read has answered when the files fail", async () => {
     const github = makeGitHub(HEAD_1);
     const second = await pushSecondHead(github);
     github.failOn("fetchPullRequestFiles", FakeFailures.NOT_FOUND);
-    github.failOn("fetchCheckedCompareDiff", FakeFailures.SERVER_ERROR);
-    const generator = stubGenerator();
+    let running = 0;
+    interceptInstallationRepo(github, (client) => ({
+      ...client,
+      async fetchMergeBase(span) {
+        running += 1;
+        await sleep(SLOW_READ_MS);
+        const answer = await client.fetchMergeBase(span);
+        running -= 1;
+        return answer;
+      },
+    }));
 
-    await makeTask({ github, generator })(second.payload, {
-      job: FIRST_ATTEMPT,
-    });
+    await makeTask({ github })(second.payload, { job: FIRST_ATTEMPT });
+
+    expect(github.listCalls("fetchMergeBase")).not.toEqual([]);
+    expect(running).toBe(0);
+  });
+
+  it("reads no compare diff for a later push past the file cap", async () => {
+    const github = makeGitHub(HEAD_1);
+    const second = await pushSecondHead(github);
+    github.updatePullRequest(PR_REF, { changedFiles: PAST_BRIEFED_FILE_CAP });
+    github.failOn("fetchDiff", FakeFailures.NOT_ACCEPTABLE);
+    const readBefore = github.listCalls("fetchCheckedCompareDiff").length;
+
+    await makeLargePoolTask({ github })(second.payload);
 
     const row = await readSecondHeadRow(second.pr);
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
-    expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_ACCESS);
-    expect(generator.calls).toEqual([]);
+    expect(row?.errorCode).toBe(GenerationFailureCodes.DIFF_TOO_LARGE);
+    const compares = github.listCalls("fetchCheckedCompareDiff");
+    expect(compares.slice(readBefore)).toEqual([]);
+  });
+
+  it("still reads the span past the file cap when GitHub serves the diff", async () => {
+    const github = makeGitHub(HEAD_1);
+    const second = await pushSecondHead(github);
+    github.updatePullRequest(PR_REF, { changedFiles: PAST_BRIEFED_FILE_CAP });
+    github.failOn("fetchCheckedCompareDiff", FakeFailures.SERVER_ERROR);
+
+    await expect(
+      makeLargePoolTask({ github })(second.payload, { job: FIRST_ATTEMPT }),
+    ).rejects.toThrow("generate: revision span read failed");
+  });
+
+  it("keeps a newer stack stored while the span read runs", async () => {
+    const github = makeGitHub(HEAD_1);
+    const second = await pushSecondHead(github);
+    arrangeChildPullRequest(github);
+    const release = Promise.withResolvers<void>();
+    interceptInstallationRepo(github, (client) => ({
+      ...client,
+      async fetchMergeBase(span) {
+        await release.promise;
+        return client.fetchMergeBase(span);
+      },
+    }));
+    const { pullRequests } = createTenantRepository(harness.handle, ctx);
+    const newer = {
+      members: [...RECORDED_STACK.members, { number: 9, title: "Grandchild" }],
+      index: 1,
+    };
+
+    const run = makeTask({ github })(second.payload);
+    try {
+      await vi.waitFor(async () => {
+        const row = await pullRequests.getById(second.pr.id);
+        expect(row?.stack).toEqual(RECORDED_STACK);
+      });
+      await pullRequests.recordStack(second.pr.id, {
+        stack: newer,
+        readAt: new Date(),
+      });
+    } finally {
+      release.resolve();
+      await run;
+    }
+
+    const row = await pullRequests.getById(second.pr.id);
+    expect(row?.stack).toEqual(newer);
   });
 
   it("records the stack but no config when the span read fails", async () => {
     const github = makeGitHub(HEAD_1);
     const second = await pushSecondHead(github);
-    github.addPullRequest(
-      { ...REPO, prNumber: CHILD_PR_NUMBER },
-      {
-        info: {
-          ...makePullRequestInfo(HEAD_2),
-          title: "Child",
-          headRef: "feature/child",
-          baseRef: "feature/stub",
-        },
-      },
-    );
+    arrangeChildPullRequest(github);
     github.failOn("fetchCheckedCompareDiff", FakeFailures.SERVER_ERROR);
 
     await expect(
@@ -155,13 +261,7 @@ describe("generate task, the reads before the model call", () => {
 
     const { pullRequests } = createTenantRepository(harness.handle, ctx);
     const stored = await pullRequests.getById(second.pr.id);
-    expect(stored?.stack).toEqual({
-      members: [
-        { number: PR_REF.prNumber, title: "stub PR" },
-        { number: CHILD_PR_NUMBER, title: "Child" },
-      ],
-      index: 1,
-    });
+    expect(stored?.stack).toEqual(RECORDED_STACK);
     const row = await readSecondHeadRow(second.pr);
     expect(row?.repoConfig).toBeNull();
   });
