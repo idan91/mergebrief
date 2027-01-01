@@ -354,13 +354,17 @@ $ink-settle-start: 0.35;
   }
 }
 
-// Where a diff line shows its comment button. The line link gives it room
-// under the same query.
+// Every screen for-phone leaves out: past the mobile width and, branch by
+// branch, not the landscape shape. There a diff line has room for its comment
+// button, and the line link gives it that room under the same query.
 @mixin for-line-comment-cue {
-  @include for-breakpoint("mobile", ">") {
-    @media (pointer: fine) {
-      @content;
-    }
+  $mobile: functions.get-breakpoint("mobile");
+
+  @media (width > #{$mobile}) and (height > #{functions.get-breakpoint("landscape-height")}),
+    (width > #{functions.get-breakpoint("tablet")}),
+    (width > #{$mobile}) and (pointer: fine),
+    (width > #{$mobile}) and (pointer: none) {
+    @content;
   }
 }
 

@@ -7,6 +7,7 @@ $comment-cue-size: functions.to-rem(20px);
 $comment-cue-glyph: functions.to-rem(12px);
 $comment-cue-hover-shade: 10%;
 $comment-cue-press-shade: 20%;
+$comment-mark-h: 2px;
 
 // A wrapped phone line hangs under its own indent, capped so a deep line
 // keeps room to wrap into: about 40% of the code columns either view fits.
@@ -357,27 +358,31 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
 }
 
 @layer components {
-  @include mixins.for-line-comment-cue {
-    @include mixins.hover {
-      .line[data-commentable]:hover .sign,
-      .line:has(> td[data-side="left"][data-commentable]:hover)
-        > td[data-side="left"]
-        .sign,
-      .line:has(> td[data-side="right"][data-commentable]:hover)
-        > td[data-side="right"]
-        .sign {
-        @include comment-cue;
-      }
+  @include mixins.for-breakpoint("mobile", ">") {
+    @media (pointer: fine) {
+      @include mixins.hover {
+        .line[data-commentable]:hover .sign,
+        .line:has(> td[data-side="left"][data-commentable]:hover)
+          > td[data-side="left"]
+          .sign,
+        .line:has(> td[data-side="right"][data-commentable]:hover)
+          > td[data-side="right"]
+          .sign {
+          @include comment-cue;
+        }
 
-      .line .sign:hover::before {
-        background: color-mix(
-          in srgb,
-          var(--color-ground) $comment-cue-hover-shade,
-          var(--color-accent)
-        );
+        .line .sign:hover::before {
+          background: color-mix(
+            in srgb,
+            var(--color-ground) $comment-cue-hover-shade,
+            var(--color-accent)
+          );
+        }
       }
     }
+  }
 
+  @include mixins.for-line-comment-cue {
     .line[data-commentable]:focus-visible .sign,
     .line > .code[data-commentable]:focus-visible .sign {
       @include comment-cue;
@@ -389,6 +394,20 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
         var(--color-ground) $comment-cue-press-shade,
         var(--color-accent)
       );
+    }
+  }
+
+  @include mixins.for-phone {
+    .line[data-commentable]:focus-visible .sign::before,
+    .line > .code[data-commentable]:focus-visible .sign::before {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      block-size: $comment-mark-h;
+      background: var(--color-accent);
+      content: "";
+
+      @include mixins.forced-fill;
     }
   }
 }

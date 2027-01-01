@@ -2,9 +2,12 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import {
   compileStylesheet,
   LINE_COMMENT_CUE_MEDIA,
+  LINE_COMMENT_HOVER_MEDIA,
+  normalizeMediaQuery,
   parseCompiledRules,
   readDeclarations,
 } from "@web/test/compiled-css";
@@ -17,7 +20,6 @@ const CUE_FILL = "var(--color-accent)";
 const FOCUSED_CUE =
   ".line[data-commentable]:focus-visible .sign::before, .line > .code[data-commentable]:focus-visible .sign::before";
 const REM_LENGTH = /^(\d*\.?\d+)rem$/;
-const HOVERING = `${LINE_COMMENT_CUE_MEDIA} and (hover: hover)`;
 
 /** A compiled length in rem: two of them compare alike at every root font size. */
 function readRem(value: string | undefined): number {
@@ -38,22 +40,41 @@ describe("DiffRows stylesheet", () => {
     expect(sign.has("opacity")).toBe(false);
   });
 
-  it("shows the comment cue on fine-pointer hover and keyboard focus only", () => {
-    const cues = rules.filter(
+  it("shows the comment cue on fine-pointer hover", () => {
+    const [hovered] = rules.filter(
       (rule) => rule.declarations.get("background") === CUE_FILL,
     );
 
-    expect(cues.map((rule) => rule.media)).toEqual([
-      HOVERING,
-      LINE_COMMENT_CUE_MEDIA,
-    ]);
-    expect(cues[0]?.selectors).toContain(
+    expect(hovered?.media).toBe(LINE_COMMENT_HOVER_MEDIA);
+    expect(hovered?.selectors).toContain(
       ".line[data-commentable]:hover .sign::before",
     );
-    expect(cues[1]?.selectors).toEqual([
-      ".line[data-commentable]:focus-visible .sign::before",
-      ".line > .code[data-commentable]:focus-visible .sign::before",
-    ]);
+  });
+
+  it("shows the comment cue on keyboard focus whatever the pointer", () => {
+    const cue = readDeclarations(rules, FOCUSED_CUE, LINE_COMMENT_CUE_MEDIA);
+
+    expect(cue.get("background")).toBe(CUE_FILL);
+    expect(cue.get("mask-composite")).toBe("exclude");
+  });
+
+  it("underlines a focused line's sign where the gutter has no room", () => {
+    const phoneMarks = rules.filter(
+      (rule) =>
+        rule.selectors.join(", ") === FOCUSED_CUE &&
+        rule.declarations.get("background") === CUE_FILL &&
+        rule.media !== LINE_COMMENT_CUE_MEDIA,
+    );
+    const [mark] = phoneMarks;
+
+    expect(phoneMarks).toHaveLength(1);
+    expect(normalizeMediaQuery(mark?.media ?? "")).toEqual(
+      normalizeMediaQuery(MOBILE_QUERY),
+    );
+    expect(mark?.declarations.get("inset-block-end")).toBe("0");
+    expect(mark?.declarations.get("inset-inline")).toBe("0");
+    expect(mark?.declarations.get("block-size")).toBe("2px");
+    expect(mark?.declarations.has("mask")).toBe(false);
   });
 
   it("keeps the cue out of flow, so it moves no number, sign or code", () => {
@@ -93,7 +114,7 @@ describe("DiffRows stylesheet", () => {
 
     expect(cell.get("padding-inline")).toBe("var(--space-4-5)");
     expect(pointerAreas.map((rule) => rule.media)).toEqual([
-      HOVERING,
+      LINE_COMMENT_HOVER_MEDIA,
       LINE_COMMENT_CUE_MEDIA,
     ]);
     expect(pointerAreas[1]?.selectors).toEqual([
