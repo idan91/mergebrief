@@ -1,5 +1,4 @@
 import codeFont from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url";
-import titleFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url";
 import type { QueryClient } from "@tanstack/react-query";
 import type { LinkHTMLAttributes } from "react";
 import {
@@ -362,7 +361,7 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
     }
 
     const meta = [{ title: buildPrPageTitle(appI18n.t, loaderData) }];
-    const links = [buildFontPreload(titleFont), buildFontPreload(codeFont)];
+    const links = [buildFontPreload(codeFont)];
     if (loaderData.diffPreloadPath !== undefined) {
       // Fetch mode and credentials match the diff read's own `fetch`, or the
       // browser downloads the diff twice.

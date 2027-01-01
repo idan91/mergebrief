@@ -40,7 +40,7 @@ async function resolveDescriptions(): Promise<string[]> {
 }
 
 describe("root route head", () => {
-  it("preloads the two sans weights every first screen draws", async () => {
+  it("preloads the three sans weights every first screen draws", async () => {
     const links = await resolveHeadLinks();
     const preloads = links.filter((link) => link.rel === "preload");
 
@@ -53,6 +53,7 @@ describe("root route head", () => {
     expect(files).toEqual([
       expect.stringMatching(/ibm-plex-sans-latin-400-normal\.woff2$/),
       expect.stringMatching(/ibm-plex-sans-latin-500-normal\.woff2$/),
+      expect.stringMatching(/ibm-plex-sans-latin-600-normal\.woff2$/),
     ]);
   });
 
