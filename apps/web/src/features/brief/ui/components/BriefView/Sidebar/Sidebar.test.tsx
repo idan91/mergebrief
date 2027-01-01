@@ -36,7 +36,7 @@ import {
 import { useSidebarState } from "./useSidebarState";
 import { CHUNK_ROW_SELECTOR } from "./Tabs/ThisPr/ChunkRows/consts";
 import { waitForFrame } from "./test-utils";
-import { SIDEBAR_OVERLAY_QUERY } from "./consts";
+import { SIDEBAR_OVERLAY_QUERY, SIDEBAR_PANEL_ID } from "./consts";
 import type { RevisionTimelinePlan } from "../../../../model/types";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 
@@ -435,6 +435,21 @@ describe("Sidebar lying on the story", () => {
     expect(document.activeElement).toBe(chevron());
   });
 
+  it("turns the sliding panel inert and hands the chevron its focus", async () => {
+    openPanel();
+    await act(waitForFrame);
+    const panel = document.getElementById(SIDEBAR_PANEL_ID);
+    const row = getListRow();
+    row.focus();
+    expect(panel?.hasAttribute("inert")).toBe(false);
+
+    fireEvent.click(row, { detail: 1 });
+
+    expect(row.isConnected).toBe(true);
+    expect(panel?.hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(chevron());
+  });
+
   it("a keyboard pick closes the panel and still takes the heading jump", () => {
     const jumpToGroupHeading = vi.fn();
     openPanel({ jumpToGroupHeading });
@@ -630,6 +645,23 @@ describe("focus after a revision pick", () => {
     view.rerender(renderTree("b", false));
 
     expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("returns to the chevron while the picked panel still slides out", async () => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+    const { view, renderTree } = renderSwitchingSidebar("desktop");
+    await act(waitForFrame);
+    fireEvent.click(chevron());
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }), {
+      detail: 1,
+    });
+
+    view.rerender(renderTree("b", true));
+    view.rerender(renderTree("b", false));
+
+    expect(screen.queryByTestId("revision-list")).not.toBeNull();
     expect(document.activeElement).toBe(chevron());
   });
 

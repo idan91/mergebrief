@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   type FocusEvent,
   type KeyboardEvent,
@@ -109,10 +110,21 @@ export function Sidebar({
     mobile && sheetTriggerRef !== undefined ? sheetTriggerRef : chevronRef;
   const currentRevisionRef = useRef<HTMLButtonElement | null>(null);
   const asideRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const { expanded, panelShown, coversStory, dismiss } = state;
   const narrow = band === ViewportBands.NARROW;
   const wasShown = useRef(panelShown);
   const holdsFocus = useRef(false);
+
+  // A panel that slides out is inert from the moment it starts to close.
+  // Focus inside it would drop to the body, so it goes to the chevron first.
+  useLayoutEffect(() => {
+    const leavesFocus =
+      !expanded && panelRef.current?.contains(document.activeElement) === true;
+    if (leavesFocus) {
+      triggerRef.current?.focus();
+    }
+  }, [expanded, triggerRef]);
 
   // A close the Sidebar did not start (S, a pick, a click on the page)
   // unmounts the focused control, at once or when the slide ends; focus
@@ -256,15 +268,16 @@ export function Sidebar({
   // A pick remounts this aside with the next brief, and the aside is inert
   // while it loads, so the picked control is gone either way. Once the aside
   // is live again, focus goes back where the reviewer was: the new current
-  // row while the panel shows it, the chevron where the pick closed the
-  // sheet or the panel.
+  // row while the panel is open on it, the chevron where the pick closed the
+  // sheet or the panel, a panel still sliding out included.
   useEffect(() => {
     if (pending || !takeRevisionRefocus()) {
       return;
     }
-    const target = currentRevisionRef.current ?? triggerRef.current;
+    const currentRow = expanded ? currentRevisionRef.current : null;
+    const target = currentRow ?? triggerRef.current;
     target?.focus();
-  }, [pending, takeRevisionRefocus, triggerRef]);
+  }, [expanded, pending, takeRevisionRefocus, triggerRef]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !expanded) {
@@ -402,6 +415,8 @@ export function Sidebar({
         className={styles["panel"]}
         hidden={!state.panelShown}
         id={SIDEBAR_PANEL_ID}
+        inert={!expanded || undefined}
+        ref={panelRef}
       >
         {state.panelShown ? (
           <Tabs
