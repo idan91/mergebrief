@@ -630,6 +630,221 @@ describe("validateRiskAttributes", () => {
   });
 
   it.each([
+    [
+      "confirms a new requirement in the project's dependencies array",
+      {
+        patch: [
+          "@@ -4,3 +4,4 @@",
+          " [project]",
+          " dependencies = [",
+          '   "requests>=2.31",',
+          '+  "httpx",',
+        ],
+        line: 7,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a version bump in a dependencies array",
+      {
+        patch: [
+          "@@ -4,3 +4,3 @@",
+          " [project]",
+          " dependencies = [",
+          '-  "Typing_Extensions>=4.1",',
+          '+  "typing-extensions>=4.2",',
+        ],
+        line: 6,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a name added to a one-line dependencies array",
+      {
+        patch: [
+          "@@ -4,2 +4,2 @@",
+          " [project]",
+          '-dependencies = ["requests>=2.31"]',
+          '+dependencies = ["requests>=2.31", "httpx[http2]>=0.27"]',
+        ],
+        line: 5,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "confirms a new member of an optional-dependencies group",
+      {
+        patch: [
+          "@@ -9,2 +9,2 @@",
+          " [project.optional-dependencies]",
+          "-dev = ['pytest']",
+          "+dev = ['pytest', 'ruff']",
+        ],
+        line: 10,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a new optional group holding only a known package",
+      {
+        patch: [
+          "@@ -9,2 +9,2 @@",
+          " [project.optional-dependencies]",
+          '-dev = ["pytest"]',
+          '+test = ["pytest"]',
+        ],
+        line: 10,
+        expected: [],
+      },
+    ],
+    [
+      "drops a dependency group that only includes another",
+      {
+        patch: [
+          "@@ -9,1 +9,2 @@",
+          " [dependency-groups]",
+          '+ci = [{include-group = "test"}]',
+        ],
+        line: 10,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a development dependency listed for uv",
+      {
+        patch: [
+          "@@ -9,2 +9,3 @@",
+          " [tool.uv]",
+          " dev-dependencies = [",
+          '+  "mypy>=1.11",',
+        ],
+        line: 11,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "confirms a versioned item when the hunk starts inside the array",
+      {
+        patch: [
+          "@@ -14,1 +14,2 @@",
+          '   "requests>=2.31",',
+          '+  "httpx>=0.27",',
+        ],
+        line: 15,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a first pin when the hunk starts inside the array",
+      {
+        patch: ["@@ -14,1 +14,1 @@", '-  "httpx",', '+  "httpx>=0.27",'],
+        line: 14,
+        expected: [],
+      },
+    ],
+    [
+      "drops a bare word when the hunk starts inside the array",
+      {
+        patch: ["@@ -14,1 +14,2 @@", '   "http",', '+  "client",'],
+        line: 15,
+        expected: [],
+      },
+    ],
+    [
+      "drops keywords and classifiers listed beside dependencies",
+      {
+        patch: [
+          "@@ -4,4 +4,6 @@",
+          " [project]",
+          ' dependencies = ["requests"]',
+          ' keywords = ["http"]',
+          "+classifiers = [",
+          '+  "Programming Language :: Python :: 3",',
+          " ]",
+        ],
+        line: 8,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a requirement in a file with CRLF line ends",
+      {
+        patch: [
+          "@@ -4,2 +4,3 @@\r",
+          " [project]\r",
+          " dependencies = [\r",
+          '+  "httpx",\r',
+        ],
+        line: 6,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a commented-out requirement",
+      {
+        patch: [
+          "@@ -4,2 +4,3 @@",
+          " [project]",
+          " dependencies = [",
+          '+  # "httpx>=0.27",',
+        ],
+        line: 6,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a new Poetry dependency in its table",
+      {
+        patch: [
+          "@@ -4,2 +4,3 @@",
+          " [tool.poetry.dependencies]",
+          ' requests = "^2.31"',
+          '+httpx = { version = "^0.27", extras = ["http2"] }',
+        ],
+        line: 6,
+        expected: ["new-dependency"],
+      },
+    ],
+  ])("%s", (_title, { patch, line, expected }) => {
+    const chunks = [
+      trioChunk({
+        file: "pyproject.toml",
+        riskSurface: ["new-dependency"],
+        addedRanges: [{ start: line, end: line }],
+      }),
+    ];
+
+    const result = validateRiskAttributes(chunks, [
+      { file: "pyproject.toml", patch: patch.join("\n") },
+    ]);
+
+    expect(result.chunks[0]?.riskSurface).toEqual(expected);
+  });
+
+  const LONG = 400_000;
+  it.each([
+    ["unclosed inline tables", "pyproject.toml", "{".repeat(LONG)],
+    ["spaces after an extra", "pyproject.toml", `"a[x]${" ".repeat(LONG)}z"`],
+    ["a broken-up value", "pyproject.toml", `a =${" ".repeat(LONG)}x\ry`],
+    ["open brackets", "Cargo.toml", "[".repeat(LONG)],
+    ["a broken-up crate value", "Cargo.toml", `a=${" ".repeat(LONG)}x\ry`],
+  ])("reads a very long line of %s in one pass", (_what, file, line) => {
+    const chunks = [
+      trioChunk({
+        file,
+        riskSurface: ["new-dependency"],
+        addedRanges: [{ start: 1, end: 1 }],
+      }),
+    ];
+
+    const result = validateRiskAttributes(chunks, [
+      { file, patch: `@@ -0,0 +1 @@\n+${line}` },
+    ]);
+
+    expect(result.chunks[0]?.riskSurface).toEqual([]);
+  });
+
+  it.each([
     ["catalog", "catalog:"],
     ["github", "github:sindresorhus/left-pad"],
     ["gitlab", "gitlab:acme/left-pad"],

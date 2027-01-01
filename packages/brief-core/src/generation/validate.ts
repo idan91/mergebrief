@@ -2,6 +2,13 @@ import type { FileDiff } from "../diff/file-diff";
 import { HUNK_HEADER } from "../diff/chunk-layout/consts";
 import { REMOVED_TAG_MARK } from "./fences";
 import {
+  isRequirementGroupTable,
+  normalizePythonPackageName,
+  PyprojectArrays,
+  readPyprojectLine,
+  type PyprojectArray,
+} from "./pyproject-requirements";
+import {
   inAttributeScope,
   type CustomRiskAttributeInput,
 } from "./repo-context";
@@ -598,6 +605,7 @@ export function validateIntentCheck(
 type ManifestFormat =
   | "json"
   | "toml"
+  | "pyproject"
   | "requirements"
   | "gomod"
   | "gemfile"
@@ -608,7 +616,7 @@ type ManifestFormat =
 const MANIFEST_FORMATS = new Map<string, ManifestFormat>([
   ["package.json", "json"],
   ["composer.json", "json"],
-  ["pyproject.toml", "toml"],
+  ["pyproject.toml", "pyproject"],
   ["Cargo.toml", "toml"],
   ["requirements.txt", "requirements"],
   ["go.mod", "gomod"],
@@ -736,8 +744,14 @@ function depKeyFromLine(
         ? key
         : undefined;
     }
+    case "pyproject": {
+      const name = isRequirementGroupTable(ctx.tomlTable)
+        ? undefined
+        : depKeyFromLine(content, "toml", ctx);
+      return name === undefined ? undefined : normalizePythonPackageName(name);
+    }
     case "toml": {
-      const m = /^([A-Za-z_][\w.-]*)\s*=\s*(.+)$/.exec(content.trim());
+      const m = /^([A-Za-z_][\w.-]*)\s*=\s*(.+)$/s.exec(content.trim());
       if (!m) {
         return undefined;
       }
@@ -848,6 +862,7 @@ function collectDepEntries(
   let lineNo = 0;
   let jsonSection: JsonSection | undefined;
   let tomlTable: string | undefined;
+  let pyprojectArray: PyprojectArray = PyprojectArrays.UNSEEN;
   let inPomDependencies = false;
 
   for (const raw of patch.split("\n")) {
@@ -856,6 +871,7 @@ function collectDepEntries(
       lineNo = Number(side === "added" ? hunk["newStart"] : hunk["oldStart"]);
       jsonSection = undefined;
       tomlTable = undefined;
+      pyprojectArray = PyprojectArrays.UNSEEN;
       inPomDependencies = false;
       continue;
     }
@@ -876,13 +892,24 @@ function collectDepEntries(
       continue;
     }
     const content = raw.slice(1);
+    let listedNames: readonly string[] = [];
 
     if (format === "json") {
       jsonSection = advanceJsonSection(content, jsonSection);
-    } else if (format === "toml") {
-      const table = /^\s*\[+([^\]]+)\]/.exec(content);
+    } else if (format === "toml" || format === "pyproject") {
+      const table = /^\s*\[\[?([^\]]+)\]/.exec(content);
       if (table) {
         tomlTable = table[1];
+      }
+      if (format === "pyproject") {
+        const line = readPyprojectLine(
+          content,
+          tomlTable,
+          pyprojectArray,
+          side,
+        );
+        listedNames = line.names;
+        pyprojectArray = line.array;
       }
     } else if (format === "pom") {
       if (/<dependenc(?:y|ies)>/.test(content)) {
@@ -901,6 +928,9 @@ function collectDepEntries(
       });
       if (key !== undefined) {
         entries.push({ key, line: lineNo });
+      }
+      for (const name of listedNames) {
+        entries.push({ key: name, line: lineNo });
       }
     }
     lineNo++;
