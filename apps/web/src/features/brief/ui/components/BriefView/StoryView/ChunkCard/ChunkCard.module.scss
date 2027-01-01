@@ -462,6 +462,11 @@
         border-end-end-radius: var(--radius-lg);
         box-shadow: none;
       }
+
+      // Icon.module.scss turns a closed card's caret by this same quarter.
+      .twist svg {
+        transform: rotate(-90deg);
+      }
     }
   }
 
@@ -469,8 +474,15 @@
   // the viewport is read: a wide screen shows the notice it is about to
   // close to, a phone the code it keeps. The phone rules must come second:
   // both have the same specificity.
-  .chunk[data-awaits-viewport] .body {
-    display: none;
+  .chunk[data-awaits-viewport] {
+    .body {
+      display: none;
+    }
+
+    // Icon.module.scss turns a closed card's caret by this same quarter.
+    .twist svg {
+      transform: rotate(-90deg);
+    }
   }
 
   @include mixins.for-phone {
@@ -481,6 +493,10 @@
 
       .notice {
         display: none;
+      }
+
+      .twist svg {
+        transform: none;
       }
     }
   }
