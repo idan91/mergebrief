@@ -274,17 +274,40 @@ export function spansFullWidthRow(pairs: SplitRow[], span: number[]): boolean {
   return span.some((index) => full.has(index));
 }
 
+function findUnifiedSelectionStep(
+  rows: readonly DiffLine[],
+  from: number,
+  step: LineSelectionStep,
+  headLinesOnly: boolean,
+): number | undefined {
+  let position = from + step;
+  let row = rows[position];
+  while (row !== undefined && !isFullWidthDiffRow(row)) {
+    const passedOver = headLinesOnly && row.newLine === undefined;
+    if (!passedOver) {
+      return position;
+    }
+    position += step;
+    row = rows[position];
+  }
+
+  return undefined;
+}
+
+/**
+ * `headLinesOnly` is a guest table's rule: its selection holds head lines
+ * alone, so a step landing on a baseline row would lose the end it holds.
+ */
 export function findSelectionStep(
   rows: readonly DiffLine[],
   pairs: SplitRow[],
   from: number,
   side: SplitSide | undefined,
   step: LineSelectionStep,
+  headLinesOnly = false,
 ): number | undefined {
   if (side === undefined) {
-    const next = rows[from + step];
-    const steppable = next !== undefined && !isFullWidthDiffRow(next);
-    return steppable ? from + step : undefined;
+    return findUnifiedSelectionStep(rows, from, step, headLinesOnly);
   }
   const fromAt = pairs.findIndex((pair) => pair[side]?.index === from);
   if (fromAt < 0) {

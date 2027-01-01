@@ -258,6 +258,42 @@ describe("findSelectionStep", () => {
     ).toBeUndefined();
   });
 
+  it("passes over deleted rows when only head lines can be held", () => {
+    const { UP, DOWN } = LineSelectionSteps;
+
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 1, undefined, DOWN, true),
+    ).toBe(4);
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 4, undefined, UP, true),
+    ).toBe(1);
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 2, undefined, DOWN, true),
+    ).toBe(4);
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 3, undefined, UP, true),
+    ).toBe(1);
+  });
+
+  it("finds no head line past deleted rows that end at a hunk row", () => {
+    const { UP, DOWN } = LineSelectionSteps;
+    const deletedToHunk: DiffLine[] = [
+      { kind: "hunk", content: "@@ -8,2 +8,1 @@" },
+      { kind: "del", content: "x0", oldLine: 8 },
+      { kind: "ctx", content: "k", oldLine: 9, newLine: 8 },
+      { kind: "del", content: "x1", oldLine: 10 },
+      { kind: "del", content: "x2", oldLine: 11 },
+    ];
+    const pairs = pairSplitRows(deletedToHunk);
+
+    expect(
+      findSelectionStep(deletedToHunk, pairs, 2, undefined, DOWN, true),
+    ).toBeUndefined();
+    expect(
+      findSelectionStep(deletedToHunk, pairs, 2, undefined, UP, true),
+    ).toBeUndefined();
+  });
+
   it("steps a split cell to the next line its own side shows", () => {
     const { UP, DOWN } = LineSelectionSteps;
 

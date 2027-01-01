@@ -456,7 +456,14 @@ export function buildRowAttributesFor(
     stop: HTMLElement,
     step: LineSelectionStep,
   ): void {
-    const target = findSelectionStep(rows, pairs, row.index, row.side, step);
+    const target = findSelectionStep(
+      rows,
+      pairs,
+      row.index,
+      row.side,
+      step,
+      guest !== undefined,
+    );
     if (target === undefined) {
       return;
     }
@@ -468,8 +475,11 @@ export function buildRowAttributesFor(
       return;
     }
 
+    // A unified row is one stop, so focus crosses as many as the step did; a
+    // side's next cell is its next stop.
+    const stopOffset = row.side === undefined ? target - row.index : step;
     selectLines(selection);
-    stepLineStop(stop, step);
+    stepLineStop(stop, stopOffset);
   }
 
   function isLineSelected(index: number, side: SplitSide | undefined): boolean {

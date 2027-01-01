@@ -378,6 +378,14 @@ function findDeletedRow(container: HTMLElement): HTMLElement {
   return row;
 }
 
+function pressShiftArrow(key: "ArrowDown" | "ArrowUp"): void {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement)) {
+    throw new Error("expected a focused row");
+  }
+  fireEvent.keyDown(focused, { key, shiftKey: true });
+}
+
 describe("DiffTable guest rows", () => {
   it("anchors a comment on a guest row to the chunk that owns its line", () => {
     const { view, openCommentComposer } = renderGuestTable();
@@ -710,6 +718,38 @@ describe("DiffTable guest rows", () => {
     expect(findReasonRow(view.container)).toBeNull();
     expect(flowStore.getState().lineSelection).toMatchObject({
       startLine: 10,
+      endLine: 11,
+    });
+  });
+
+  it("Shift and ArrowDown keep the held end across a deleted row", () => {
+    const { view, flowStore } = renderGuestTable();
+    findRowByNewLine(view.container, "9").focus();
+
+    pressShiftArrow("ArrowDown");
+    pressShiftArrow("ArrowDown");
+
+    expect(document.activeElement).toBe(findRowByNewLine(view.container, "11"));
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      chunkId: "c1",
+      side: "new",
+      startLine: 9,
+      endLine: 11,
+    });
+  });
+
+  it("Shift and ArrowUp keep the held end across a deleted row", () => {
+    const { view, flowStore } = renderGuestTable();
+    findRowByNewLine(view.container, "11").focus();
+
+    pressShiftArrow("ArrowUp");
+    pressShiftArrow("ArrowUp");
+
+    expect(document.activeElement).toBe(findRowByNewLine(view.container, "9"));
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      chunkId: "c1",
+      side: "new",
+      startLine: 9,
       endLine: 11,
     });
   });
