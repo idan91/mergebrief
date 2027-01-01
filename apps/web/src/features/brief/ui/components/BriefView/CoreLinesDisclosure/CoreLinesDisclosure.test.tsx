@@ -3,7 +3,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
-import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
+import {
+  CALLOUT_DISMISSALS,
+  focusByKeyboard,
+  PAGE_SCROLL_DISMISSAL,
+  restMouseOn,
+  startColdCalloutTimers,
+} from "@web/test/callouts";
 
 import { CoreLinesDisclosure } from ".";
 
@@ -85,6 +91,28 @@ describe("CoreLinesDisclosure", () => {
 
     expect(trigger.dataset["state"]).toBe("closed");
   });
+
+  it.each([...CALLOUT_DISMISSALS, PAGE_SCROLL_DISMISSAL])(
+    "stays closed after %s when an earlier hover runs out",
+    (_name, dismiss) => {
+      startColdCalloutTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      renderDisclosure();
+      const trigger = screen.getByRole("button", { name: "Core lines" });
+
+      fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+      focusByKeyboard(trigger);
+      expect(trigger.dataset["state"]).toBe("open");
+      dismiss(trigger);
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(trigger.dataset["state"]).toBe("closed");
+    },
+  );
 
   it("a second activation collapses again", () => {
     renderDisclosure();

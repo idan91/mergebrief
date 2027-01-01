@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
+import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import {
+  CALLOUT_DISMISSALS,
+  focusByKeyboard,
+  restMouseOn,
+  startColdCalloutTimers,
+} from "@web/test/callouts";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { GroupViewKinds } from "../../../../../model/utils/remainder";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
@@ -104,6 +110,55 @@ describe("GroupLines", () => {
     fireEvent.blur(line);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
+
+  it("keeps the focused line's callout when an earlier hover runs out", () => {
+    const next = { ...first, id: "next-group", index: first.index + 1 };
+    render(
+      <GroupLines
+        activeGroupId={null}
+        groups={[first, next]}
+        jumpToGroup={() => {}}
+      />,
+    );
+    const [line, nextLine] = screen.getAllByRole("button");
+    if (line === undefined || nextLine === undefined) {
+      throw new Error("expected two lines");
+    }
+    startColdCalloutTimers();
+
+    fireEvent.pointerEnter(line, { pointerType: "mouse" });
+    focusByKeyboard(nextLine);
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(screen.getByRole("tooltip").textContent).toContain("Group 2 · ");
+  });
+
+  it.each(CALLOUT_DISMISSALS)(
+    "stays closed after %s when an earlier hover runs out",
+    (_name, dismiss) => {
+      render(
+        <GroupLines
+          activeGroupId={null}
+          groups={model.groups}
+          jumpToGroup={() => {}}
+        />,
+      );
+      const line = screen.getByRole("button", { name: firstName });
+      startColdCalloutTimers();
+
+      fireEvent.pointerEnter(line, { pointerType: "mouse" });
+      focusByKeyboard(line);
+      expect(screen.getByRole("tooltip").textContent).toContain(firstName);
+      dismiss(line);
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    },
+  );
 
   it("names the next line at once while a callout is still up", () => {
     const next = { ...first, id: "next-group", index: first.index + 1 };

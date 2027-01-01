@@ -23,3 +23,40 @@ export function restMouseOn(element: Element): void {
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
   });
 }
+
+/** Focus that arrives from the keyboard, which jsdom cannot tell from a pointer's. */
+export function focusByKeyboard(element: HTMLElement): void {
+  vi.spyOn(element, "matches").mockImplementation(
+    (selector) => selector === ":focus-visible",
+  );
+  fireEvent.focus(element);
+}
+
+type CalloutDismissal = readonly [
+  name: string,
+  dismiss: (trigger: HTMLElement) => void,
+];
+
+/** The ways a focused trigger loses its callout without a click, by name. */
+export const CALLOUT_DISMISSALS: readonly CalloutDismissal[] = [
+  [
+    "blur",
+    (trigger) => {
+      fireEvent.blur(trigger);
+    },
+  ],
+  [
+    "Escape",
+    (trigger) => {
+      fireEvent.keyDown(trigger, { key: "Escape" });
+    },
+  ],
+];
+
+/** One more for a callout that closes when the page under it scrolls. */
+export const PAGE_SCROLL_DISMISSAL: CalloutDismissal = [
+  "a page scroll",
+  () => {
+    fireEvent.scroll(window);
+  },
+];

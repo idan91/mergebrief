@@ -1,4 +1,10 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Callout } from "@web/components/Callout";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
@@ -25,16 +31,23 @@ export function RiskChipDisclosure({
   const [anchor, setAnchor] = useState<Element | null>(null);
   const rest = useCalloutRest();
   const detailId = useId();
+  // A click or a dismissal outranks a hover still counting: its rest must
+  // not undo what they decided.
+  const placeCallout = (next: Element | null) => {
+    rest.disarm();
+    setAnchor(next);
+  };
+  const closeOnPageScroll = useEffectEvent((event: Event) => {
+    if (!isInsideCallout(event.target)) {
+      placeCallout(null);
+    }
+  });
   // Close on scroll: the portal'd panel repositions a frame late (stutter).
   useEffect(() => {
     if (anchor === null) {
       return;
     }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
+    const close = (event: Event) => closeOnPageScroll(event);
     window.addEventListener("scroll", close, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", close, { capture: true });
   }, [anchor]);
@@ -63,8 +76,7 @@ export function RiskChipDisclosure({
         className={styles["chipButton"]}
         type="button"
         onClick={(event) => {
-          rest.disarm();
-          setAnchor(anchor === null ? event.currentTarget : null);
+          placeCallout(anchor === null ? event.currentTarget : null);
         }}
       >
         {children}
@@ -75,7 +87,7 @@ export function RiskChipDisclosure({
           anchor={anchor}
           fit
           placement="bottom"
-          onClose={() => setAnchor(null)}
+          onClose={() => placeCallout(null)}
         >
           <span className={styles["detail"]} id={detailId}>
             {detail}

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { startColdCalloutTimers } from "@web/test/callouts";
+import { focusByKeyboard, startColdCalloutTimers } from "@web/test/callouts";
 
 import { Callout } from "../Callout";
 import { CALLOUT_HOVER_DELAY_MS } from "../Callout/consts";
@@ -25,13 +25,6 @@ function restPointer(button: HTMLElement): void {
   act(() => {
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
   });
-}
-
-function focusByKeyboard(button: HTMLElement): void {
-  vi.spyOn(button, "matches").mockImplementation(
-    (selector) => selector === ":focus-visible",
-  );
-  fireEvent.focus(button);
 }
 
 describe("IconButton", () => {

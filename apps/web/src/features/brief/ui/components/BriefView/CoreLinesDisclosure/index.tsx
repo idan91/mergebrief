@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Callout } from "@web/components/Callout";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
@@ -45,16 +52,23 @@ export function CoreLinesDisclosure({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const rest = useCalloutRest();
   const detailId = useId();
+  // A click, focus, blur or dismissal outranks a hover still counting: its
+  // rest must not undo what they decided.
+  const placeCallout = (next: Element | null) => {
+    rest.disarm();
+    setAnchor(next);
+  };
+  const closeOnPageScroll = useEffectEvent((event: Event) => {
+    if (!isInsideCallout(event.target)) {
+      placeCallout(null);
+    }
+  });
   // Close on scroll: the portal'd panel repositions a frame late (stutter).
   useEffect(() => {
     if (anchor === null) {
       return;
     }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
+    const close = (event: Event) => closeOnPageScroll(event);
     window.addEventListener("scroll", close, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", close, { capture: true });
   }, [anchor]);
@@ -89,18 +103,17 @@ export function CoreLinesDisclosure({
         data-testid="core-lines-disclosure"
         type="button"
         onClick={(event) => {
-          rest.disarm();
-          setAnchor(anchor === null ? event.currentTarget : null);
+          placeCallout(anchor === null ? event.currentTarget : null);
         }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open there would fight the click
         // toggle (open on focus, immediately closed by the click).
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) {
-            setAnchor(event.currentTarget);
+            placeCallout(event.currentTarget);
           }
         }}
-        onBlur={() => setAnchor(null)}
+        onBlur={() => placeCallout(null)}
       >
         {children}
       </button>
@@ -110,7 +123,7 @@ export function CoreLinesDisclosure({
           anchor={anchor}
           fit
           placement="bottom"
-          onClose={() => setAnchor(null)}
+          onClose={() => placeCallout(null)}
         >
           <span className={styles["panel"]} id={detailId}>
             <dl className={styles["rows"]}>

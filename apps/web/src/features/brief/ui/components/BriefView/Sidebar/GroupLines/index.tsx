@@ -35,6 +35,17 @@ export function GroupLines({
   const [callout, setCallout] = useState<CalloutState | null>(null);
   const rest = useCalloutRest();
 
+  // Focus, blur and a dismissal outrank a hover still counting: its rest
+  // must not replace what they decided.
+  const placeCallout = (next: CalloutState | null) => {
+    rest.disarm();
+    setCallout(next);
+  };
+  const dismissCalloutOf = (groupId: string) => {
+    rest.disarm();
+    setCallout((current) => (current?.groupId === groupId ? null : current));
+  };
+
   const calloutGroup = callout
     ? groups.find((group) => group.id === callout.groupId)
     : undefined;
@@ -66,10 +77,10 @@ export function GroupLines({
             data-current={current ? "" : undefined}
             key={group.id}
             type="button"
-            onBlur={() => setCallout(null)}
+            onBlur={() => placeCallout(null)}
             onClick={(event) => jumpToGroup(group.id, event)}
             onFocus={(event) =>
-              setCallout({ groupId: group.id, anchor: event.currentTarget })
+              placeCallout({ groupId: group.id, anchor: event.currentTarget })
             }
             onPointerEnter={(event) => {
               const anchor = event.currentTarget;
@@ -95,11 +106,7 @@ export function GroupLines({
           fit
           key={callout.groupId}
           placement="left"
-          onClose={() =>
-            setCallout((current) =>
-              current?.groupId === calloutGroup.id ? null : current,
-            )
-          }
+          onClose={() => dismissCalloutOf(calloutGroup.id)}
         >
           <Callout.Eyebrow>
             {groupLabel} ·{" "}
