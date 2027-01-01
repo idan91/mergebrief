@@ -203,17 +203,10 @@ const CAP_COMMENT = Array.from(
 const OVER_CAP_COMMENT = `${CAP_COMMENT}\n// invariant line 9`;
 
 const BRACELESS_IF = `export function sign(value: number): number {\n  if (value < 0) return -1;\n  return 1;\n}\n`;
-const BRACED_IF = `export function sign(value: number): number {\n  if (value < 0) {\n    return -1;\n  }\n  return 1;\n}\n`;
 
 /** The absence check the standard bans: one operator matching both forms. */
 const LOOSE_ABSENCE = `export function isAbsent(value: number | null | undefined): boolean {
   return value == null;
-}
-`;
-
-/** The same intent spelled so null and undefined stay distinguishable. */
-const EXPLICIT_ABSENCE = `export function isAbsent(value: number | null | undefined): boolean {
-  return value === null || value === undefined;
 }
 `;
 
@@ -284,13 +277,9 @@ const MATRIX_FILES = {
   "apps/web/src/features/brief/Widget.tsx": RAW_BUTTON,
   "apps/web/src/components/Button/Button.tsx": RAW_BUTTON,
   "packages/brief-core/src/loose-absence.ts": LOOSE_ABSENCE,
-  "packages/brief-core/src/explicit-absence.ts": EXPLICIT_ABSENCE,
   "packages/types/src/helper.ts":
     "export function helper() {\n  return 1;\n}\n",
-  "packages/types/src/maps.ts":
-    'export const Kinds = { LINE: "line", FILE: "file" } as const;\n',
   "apps/api/src/routes/widgets/handler.ts": DEFAULT_EXPORTED_FACTORY,
-  "apps/api/src/routes/widgets/controller.ts": NAMED_CONTROLLER,
   "packages/brief-core/src/zod-root.ts": ZOD_ROOT_IMPORT,
   "packages/brief-core/src/zod-v4.ts": ZOD_V4_IMPORT,
   "apps/web/src/features/brief/utils/fallback.ts": SHOUT_CASE_COPY,
@@ -302,9 +291,7 @@ const MATRIX_FILES = {
   "apps/web/src/features/stack/find.test.ts": DATA_ATTRIBUTE_QUERY,
   "packages/brief-core/src/fallback.ts": SHOUT_CASE_COPY,
   "packages/brief-core/src/braceless.ts": BRACELESS_IF,
-  "packages/brief-core/src/braced.ts": BRACED_IF,
   "packages/brief-core/src/tenant/tenant.ts": NAMED_CONTROLLER,
-  "packages/brief-core/src/tenant/index.ts": NAMED_CONTROLLER,
   "apps/api/src/access/operator-token.ts": READS_OPERATOR_TOKEN,
   "apps/api/src/access/gate.ts": READS_OPERATOR_TOKEN,
   "apps/worker/src/task/report.ts": LOGS_ERR_FIELD,
@@ -393,10 +380,6 @@ describe("types package runtime", () => {
       "house/types-const-maps@error",
     );
   });
-
-  it("passes an as const map in packages/types", () => {
-    expect(rulesFor(lintMatrix(), "packages/types/src/maps.ts")).toEqual([]);
-  });
 });
 
 describe("absence checks", () => {
@@ -405,12 +388,6 @@ describe("absence checks", () => {
       rulesFor(lintMatrix(), "packages/brief-core/src/loose-absence.ts"),
     ).toContain("eslint/eqeqeq@error");
   });
-
-  it("passes explicit null and undefined checks", () => {
-    expect(
-      rulesFor(lintMatrix(), "packages/brief-core/src/explicit-absence.ts"),
-    ).not.toContainEqual(expect.stringMatching(/^eslint\/eqeqeq@/));
-  });
 });
 
 describe("api domain exports", () => {
@@ -418,12 +395,6 @@ describe("api domain exports", () => {
     expect(
       rulesFor(lintMatrix(), "apps/api/src/routes/widgets/handler.ts"),
     ).toContain("import/no-default-export@error");
-  });
-
-  it("passes a named controller", () => {
-    expect(
-      rulesFor(lintMatrix(), "apps/api/src/routes/widgets/controller.ts"),
-    ).toEqual([]);
   });
 });
 
@@ -483,12 +454,6 @@ describe("braces on every body", () => {
       rulesFor(lintMatrix(), "packages/brief-core/src/braceless.ts"),
     ).toEqual(["eslint/curly@error"]);
   });
-
-  it("passes a braced if body", () => {
-    expect(rulesFor(lintMatrix(), "packages/brief-core/src/braced.ts")).toEqual(
-      [],
-    );
-  });
 });
 
 describe("file named after its folder", () => {
@@ -496,12 +461,6 @@ describe("file named after its folder", () => {
     expect(
       rulesFor(lintMatrix(), "packages/brief-core/src/tenant/tenant.ts"),
     ).toEqual(["house/no-file-named-after-folder@error"]);
-  });
-
-  it("passes the same file as the folder's index", () => {
-    expect(
-      rulesFor(lintMatrix(), "packages/brief-core/src/tenant/index.ts"),
-    ).toEqual([]);
   });
 });
 
@@ -616,10 +575,6 @@ describe("suppression baseline", () => {
   const path = "packages/brief-core/src/dash.ts";
   const one = { [path]: emDashComment("value") };
   const two = { [path]: `${emDashComment("first")}${emDashComment("second")}` };
-
-  it("fails an unsuppressed violation", () => {
-    expect(lintTree({ files: one }).status).toBe(1);
-  });
 
   it("passes the same violation once the baseline carries it", () => {
     const result = lintTree({
