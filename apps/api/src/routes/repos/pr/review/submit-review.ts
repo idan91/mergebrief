@@ -62,9 +62,10 @@ async function recordSuccess(
 ) {
   try {
     await request.attempts.confirm(request.key, claim, reviewId, delivered);
-  } catch {
+  } catch (error) {
     log.error("session unrecorded after a submitted review", {
       reviewId: String(reviewId),
+      err: error,
     });
   }
 }

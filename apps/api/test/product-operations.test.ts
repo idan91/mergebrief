@@ -97,6 +97,24 @@ describe("product operation registry", () => {
     ).toThrowError(/list-inbox/);
   });
 
+  it.each(Object.keys(OPEN_POLICY))(
+    "throws when a re-registration differs only in %s",
+    (field) => {
+      const registry = createProductOperationRegistry();
+      const descriptor = {
+        id: "list-inbox",
+        kind: OperationKinds.QUERY,
+        classification: AccessLevels.READ,
+        ...OPEN_POLICY,
+        endpoint: "GET /api/inbox",
+      } as const;
+      registry.register(descriptor);
+      expect(() =>
+        registry.register({ ...descriptor, [field]: true }),
+      ).toThrowError(/conflicting registration/);
+    },
+  );
+
   it.each(["ListPulls", "list_pulls", "list pulls", "", "-lead", "trail-"])(
     "throws on a non-kebab-case id: %j",
     (id) => {
