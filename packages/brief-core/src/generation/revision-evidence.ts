@@ -520,11 +520,7 @@ export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
 }
 
 function normalizeClaim(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[.,](?!\p{N})/gu, " ")
-    .replace(/[\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`*_!?:;\s]+/gu, " ")
-    .trim();
+  return value.replace(/\s+/gu, " ").trim();
 }
 
 function collectRejectedClaims(rejected: readonly string[]) {
@@ -533,8 +529,24 @@ function collectRejectedClaims(rejected: readonly string[]) {
 }
 
 function repeatsClaim(text: string, claims: readonly string[]): boolean {
-  const normalized = " " + normalizeClaim(text) + " ";
-  return claims.some((claim) => normalized.includes(" " + claim + " "));
+  const normalized = normalizeClaim(text);
+  return claims.some((claim) => {
+    let index = normalized.indexOf(claim);
+    while (index !== -1) {
+      const start =
+        index === 0 ||
+        /[\s\p{Ps}\p{Pi}"'`*]/u.test(normalized.charAt(index - 1));
+      const end = index + claim.length;
+      const complete =
+        end === normalized.length ||
+        /^[\s\p{Pe}\p{Pf}"'`*]/u.test(normalized.charAt(end));
+      if (start && complete) {
+        return true;
+      }
+      index = normalized.indexOf(claim, index + 1);
+    }
+    return false;
+  });
 }
 
 export function omitRejectedClaims<T extends { summary: string }>(
