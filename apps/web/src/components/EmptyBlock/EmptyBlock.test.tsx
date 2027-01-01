@@ -23,6 +23,7 @@ const RULES = scopeCompiledRules(
   styles,
 );
 const PANEL_ACTION_ROOM = ["0", "var(--space-3)", "var(--space-4)"];
+const UNBROKEN_LENGTH = 100;
 
 /** What adds up to the room over the action: the margin above it, the block's gap, its own margin. */
 function readRoomOverAction(): string[] {
@@ -109,6 +110,26 @@ describe("EmptyBlock", () => {
 
     expect(underDetail).toEqual(PANEL_ACTION_ROOM);
     expect(underHeading).toEqual(PANEL_ACTION_ROOM);
+  });
+
+  it("breaks a 100-character unbroken heading inside the panel's column", () => {
+    const unbroken = "a".repeat(UNBROKEN_LENGTH);
+    render(
+      <EmptyBlock
+        panel
+        action={<Button type="button">Clear search</Button>}
+        heading={<h3>{unbroken}</h3>}
+      />,
+    );
+    const block = screen.getByTestId("empty-block");
+    const heading = screen.getByRole("heading", { level: 3, name: unbroken });
+
+    expect(
+      resolveInheritedDeclaration(block, RULES, "grid-template-columns"),
+    ).toBe("minmax(0, 1fr)");
+    expect(resolveInheritedDeclaration(heading, RULES, "overflow-wrap")).toBe(
+      "anywhere",
+    );
   });
 
   it("leads the block with the ghost mark, never while busy", () => {
