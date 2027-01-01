@@ -113,17 +113,12 @@ describe("addPullRequestReviewThread", () => {
     );
 
     expect(result.ok).toBe(true);
-    const sent = readSentInput(graphql);
-    expect(sent).toEqual({
+    expect(readSentInput(graphql)).toStrictEqual({
       pullRequestReviewId: REVIEW_NODE_ID,
       path: "src/app.ts",
       body: "on the file",
       subjectType: "FILE",
     });
-    expect("line" in sent).toBe(false);
-    expect("side" in sent).toBe(false);
-    expect("startLine" in sent).toBe(false);
-    expect("startSide" in sent).toBe(false);
   });
 
   it("reports a null thread on a 200 as a rejected anchor", async () => {

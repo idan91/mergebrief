@@ -152,26 +152,6 @@ describe("createPullRequestReview", () => {
     expect(JSON.stringify(result.error)).not.toContain("deadbeef");
   });
 
-  it("classifies a stale pending review 422 as pending-review-exists", async () => {
-    const createReview = vi.fn().mockRejectedValue(
-      makeValidation422({
-        message: "Validation Failed",
-        errors: ["User can only have one pending review per pull request"],
-      }),
-    );
-    const result = await createPullRequestReview(
-      mockOctokit(createReview),
-      INPUT,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.PENDING_REVIEW_EXISTS);
-    expect(JSON.stringify(result.error)).not.toContain("pending review");
-  });
-
   it("prefers pending-review-exists when the body also mentions a commit", async () => {
     const createReview = vi.fn().mockRejectedValue(
       makeValidation422({
@@ -191,6 +171,7 @@ describe("createPullRequestReview", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.PENDING_REVIEW_EXISTS);
+    expect(JSON.stringify(result.error)).not.toContain("pending review");
   });
 
   it("keeps an unrecognizable 422 body a plain request failure", async () => {
