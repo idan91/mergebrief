@@ -1759,8 +1759,6 @@ it("waits for the full diff before recording related evidence", async () => {
       },
     ],
   };
-  expect(screen.queryByText("Revision changes")).toBeNull();
-  expect(screen.queryByRole("switch", { name: "Show snippets" })).toBeNull();
   const mark = vi.spyOn(performance, "mark");
   const cache = createFileRowsCache(
     new Map([
@@ -1786,6 +1784,8 @@ it("waits for the full diff before recording related evidence", async () => {
     );
   }
   const { rerender } = render(renderEvidence(false));
+  expect(screen.queryByText("Revision changes")).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Show snippets" })).toBeNull();
   const opener = screen.getByRole("button", { name: "Snippet" });
   fireEvent.click(opener);
   expect(await screen.findByText("validate(a);")).toBeTruthy();

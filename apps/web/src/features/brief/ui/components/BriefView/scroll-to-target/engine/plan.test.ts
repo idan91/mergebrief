@@ -467,8 +467,8 @@ describe("deriveRowScrollCorrection", () => {
 
   it("moves a medium row that runs past the viewport bottom", () => {
     expect(
-      deriveRowScrollCorrection({ top: 600, bottom: 1100 }, 190, 1000),
-    ).toBe(140);
+      deriveRowScrollCorrection({ top: 500, bottom: 1100 }, 190, 1000),
+    ).toBe(40);
   });
 
   it("leaves a tall row whose head is already in the upper band", () => {

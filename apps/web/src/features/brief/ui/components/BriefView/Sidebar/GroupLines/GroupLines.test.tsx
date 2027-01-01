@@ -48,16 +48,16 @@ describe("GroupLines", () => {
       <GroupLines
         activeGroupId={null}
         groupThreadCounts={new Map([[first.id, 1]])}
-        groups={model.groups}
+        groups={[first, { ...first, id: "threadless", index: 1 }]}
         jumpToGroup={() => {}}
       />,
     );
-    expect(
-      screen.getByRole("button", { name: `${firstName}, 1 thread` }),
-    ).toBeTruthy();
-    expect(document.querySelectorAll('[data-icon="chat-fill"]')).toHaveLength(
-      1,
-    );
+    const threaded = screen.getByRole("button", {
+      name: `${firstName}, 1 thread`,
+    });
+    const threadless = screen.getByRole("button", { name: firstName });
+    expect(threaded.querySelector('[data-icon="chat-fill"]')).toBeTruthy();
+    expect(threadless.querySelector('[data-icon="chat-fill"]')).toBeNull();
   });
 
   it("states the thread count in the hover callout", () => {

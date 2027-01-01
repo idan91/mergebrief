@@ -927,8 +927,8 @@ describe("DiffTable read-only comment affordances", () => {
       throw new Error("expected a diff row");
     }
     fireEvent.keyDown(row, { key: "Enter" });
-    fireEvent.mouseDown(row);
-    fireEvent.mouseUp(row);
+    fireEvent.mouseDown(findSignSpan(row));
+    fireEvent.mouseUp(findSignSpan(row));
     expect(openCommentComposer).not.toHaveBeenCalled();
   });
 
@@ -956,8 +956,8 @@ describe("DiffTable read-only comment affordances", () => {
     expect(row.getAttribute("data-commentable")).toBeNull();
     expect(row.getAttribute("aria-describedby")).toBeNull();
     fireEvent.keyDown(row, { key: "Enter" });
-    fireEvent.mouseDown(row);
-    fireEvent.mouseUp(row);
+    fireEvent.mouseDown(findSignSpan(row));
+    fireEvent.mouseUp(findSignSpan(row));
 
     expect(openCommentComposer).not.toHaveBeenCalled();
   });

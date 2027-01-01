@@ -194,10 +194,8 @@ describe("focus panel scope", () => {
     expect(screen.queryByTestId("focus-indicator")).toBeNull();
     expect(screen.queryByTestId("focus-panel")).toBeNull();
 
-    fireEvent.keyDown(window, { key: "Escape" });
-    await waitFor(() =>
-      expect(screen.queryByTestId("focus-indicator")).toBeNull(),
-    );
+    const leftUnclaimed = fireEvent.keyDown(window, { key: "Escape" });
+    expect(leftUnclaimed).toBe(true);
   });
 });
 
