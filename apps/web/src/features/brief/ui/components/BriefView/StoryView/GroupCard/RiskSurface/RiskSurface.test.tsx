@@ -210,7 +210,11 @@ describe("RiskSurface chooser", () => {
     });
     expect(screen.getByRole("button", { name: "src/leak.ts" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "1 resolved" })).toBeNull();
-    expect(document.querySelector("[data-resolved]")).not.toBeNull();
+    const quiet = document.querySelector("[data-resolved]");
+    expect(quiet?.getAttribute("data-color")).toBe("neutral");
+    expect(document.querySelectorAll('[data-color="amber"]').length).toBe(
+      flags.length - 1,
+    );
   });
 
   it("offers Reopen on a dismissed chip in a mixed file", () => {

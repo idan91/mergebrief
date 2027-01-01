@@ -8,4 +8,10 @@
     border-style: dotted;
     border-color: color-mix(in srgb, currentcolor 38%, transparent);
   }
+
+  // The second attribute outranks the badge's own colour rule whichever
+  // stylesheet loads last.
+  .risk[data-color][data-resolved] {
+    --badge-color: var(--color-text-3);
+  }
 }

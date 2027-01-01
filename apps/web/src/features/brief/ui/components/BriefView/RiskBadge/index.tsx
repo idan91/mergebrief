@@ -20,6 +20,8 @@ export interface RiskBadgeProps {
    * built-in chip.
    */
   meta?: AttributeDisplayMeta | undefined;
+  /** A flag the reviewer dismissed or the author addressed: the chip goes quiet. */
+  resolved?: boolean;
 }
 
 function deriveRepoPolicyTitle(
@@ -36,22 +38,29 @@ function deriveRepoPolicyTitle(
  * Children let the +N overflow share the same chip anatomy.
  * Repo-defined attributes vary data-source, not the chip structure.
  */
-export function RiskBadge({ attribute, children, meta }: RiskBadgeProps) {
+export function RiskBadge({
+  attribute,
+  children,
+  meta,
+  resolved = false,
+}: RiskBadgeProps) {
   const { t } = useTranslation();
   const label =
     attribute === undefined ? undefined : getRiskAttributeLabel(t, attribute);
   const repoDefined = meta?.source === "repo-policy";
   const implication = meta?.implication;
   const title = repoDefined ? deriveRepoPolicyTitle(t, implication) : undefined;
+  const quiet = resolved || meta?.deEmphasized === true;
   return (
     <Badge
       className={styles["risk"]}
-      // De-emphasis is a hue shift, never opacity: small text under reduced
-      // opacity falls below 4.5:1.
-      color={meta?.deEmphasized ? BadgeColors.NEUTRAL : BadgeColors.AMBER}
+      // De-emphasis and resolution are hue shifts, never opacity: small text
+      // under reduced opacity falls below 4.5:1.
+      color={quiet ? BadgeColors.NEUTRAL : BadgeColors.AMBER}
       dataset={{
         source: meta?.source,
         deemphasized: meta?.deEmphasized ? "" : undefined,
+        resolved: resolved ? "" : undefined,
       }}
       title={title}
     >
