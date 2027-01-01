@@ -37,8 +37,9 @@ import {
 import type { Brief, BriefChunk } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { DiffTable } from ".";
-import { DiffViews } from "@web/components/DiffRows/types";
+import { DiffViews, type SplitSide } from "@web/components/DiffRows/types";
 import type { ChunkLayoutCounts } from "brief-core/chunk-layout";
+import type { DiffLineKind } from "types/diff-lines";
 import type { StoredChunkCounts } from "../../../../model/chunk-layout/useChunkLayout";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import {
@@ -1746,7 +1747,11 @@ function twoHunkChunk(): BriefChunk {
   } as BriefChunk;
 }
 
-function sideCells(container: HTMLElement, side: string, kind: string) {
+function sideCells(
+  container: HTMLElement,
+  side: SplitSide,
+  kind: DiffLineKind,
+) {
   const number = container.querySelector<HTMLElement>(
     `td[data-side="${side}"][data-line-number][data-line-kind="${kind}"]`,
   );
@@ -1805,8 +1810,8 @@ function selectAcrossSidesThenSplit(table: ReturnType<typeof renderTable>) {
 /** One side's last line of `kind`. */
 function findLastSideCode(
   container: HTMLElement,
-  side: string,
-  kind: string,
+  side: SplitSide,
+  kind: DiffLineKind,
 ): HTMLElement {
   const cells = container.querySelectorAll<HTMLElement>(
     `td[data-side="${side}"][class*="code"][data-line-kind="${kind}"]`,
