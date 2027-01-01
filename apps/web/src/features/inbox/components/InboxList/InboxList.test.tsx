@@ -37,7 +37,7 @@ import {
   type LiveReadState,
 } from "../../types";
 import { FIRST_LOAD_SETTLE_MS } from "../../consts";
-import { ROW_LINK_ATTRIBUTE } from "./consts";
+import { ROW_LINK_ATTRIBUTE, ROW_PRELOAD_DELAY_MS } from "./consts";
 import { InboxList } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -231,6 +231,37 @@ async function renderBesideSlowBrief(
   await router.load();
   render(<RouterProvider router={router} />);
   return router;
+}
+
+/** The list at "/", with hover preloading on and `loadBrief` as the brief route's loader. */
+async function renderBesidePreloadedBrief(
+  tree: ReactNode,
+  loadBrief: () => void,
+): Promise<void> {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const rootRoute = createRootRoute();
+  const home = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => (
+      <QueryClientProvider client={queryClient}>{tree}</QueryClientProvider>
+    ),
+  });
+  const brief = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/repos/$repoId/pulls/$prNumber",
+    loader: loadBrief,
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([home, brief]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+    defaultPreload: "intent",
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
 }
 
 function readOpeningRows(): (string | null)[] {
@@ -505,6 +536,32 @@ describe("InboxList", () => {
         .querySelector("[data-first-load]")
         ?.getAttribute("data-first-load"),
     ).toBe("false");
+  });
+
+  it("starts a row's brief only once the pointer has rested on it", async () => {
+    vi.useFakeTimers();
+    const loadBrief = vi.fn<() => void>();
+    await renderBesidePreloadedBrief(
+      <InboxList
+        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+      loadBrief,
+    );
+    const [crossed, rested] = screen.getAllByRole("link", { name: /Open\./ });
+
+    fireEvent.mouseEnter(crossed!);
+    await act(() => vi.advanceTimersByTimeAsync(ROW_PRELOAD_DELAY_MS - 1));
+    fireEvent.mouseLeave(crossed!);
+    fireEvent.mouseEnter(rested!);
+    await act(() => vi.advanceTimersByTimeAsync(ROW_PRELOAD_DELAY_MS - 1));
+
+    expect(loadBrief).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+
+    expect(loadBrief).toHaveBeenCalledTimes(1);
   });
 
   it("frames what stands where the rows would be", async () => {

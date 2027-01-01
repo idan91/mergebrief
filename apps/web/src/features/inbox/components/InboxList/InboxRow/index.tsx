@@ -20,6 +20,7 @@ import { TitleSegmentKinds, type InboxItem } from "../../../types";
 import { needsReviewer, pickAgeAt, splitTitleCode } from "../../../utils";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
+import { ROW_PRELOAD_DELAY_MS } from "../consts";
 import styles from "./InboxRow.module.scss";
 import { RowActions } from "./RowActions";
 import { RowEnd } from "./RowEnd";
@@ -168,6 +169,7 @@ export const InboxRow = memo(function InboxRow({
         className={styles["main"]}
         data-row-link=""
         params={rowParams}
+        preloadDelay={ROW_PRELOAD_DELAY_MS}
         to="/repos/$repoId/pulls/$prNumber"
       >
         <ScreenReaderOnly>{description}</ScreenReaderOnly>{" "}
