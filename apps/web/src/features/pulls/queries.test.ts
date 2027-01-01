@@ -832,3 +832,75 @@ describe("buildDbBriefContextQueryOptions queryFn", () => {
     });
   });
 });
+
+it("isolates every comparison query across same-head replacements", async () => {
+  function keys(selection: string) {
+    return [
+      buildDbComparisonMarksQueryOptions(
+        "42",
+        7,
+        "old",
+        "new",
+        "previous-brief",
+        1,
+        selection,
+      ),
+      buildDbDeltaQueryOptions("42", 7, "old", "new", selection),
+      buildDbRevisionNarrativeQueryOptions("42", 7, "old", "new", selection),
+      buildPrSpanDiffQueryOptions("42", 7, "old", "new", selection),
+    ].map((options) => options.queryKey);
+  }
+  const first = keys("first");
+  const second = keys("second");
+  for (const [index, key] of first.entries()) {
+    expect(key).not.toEqual(second[index]);
+  }
+  expect(keys("first")).toEqual(first);
+  const options = buildPrSpanDiffQueryOptions("42", 7, "old", "new", "second");
+  answerText(200, "diff");
+  await (options.queryFn as () => Promise<string>)();
+  expect(apiFetchMock.mock.calls.at(-1)?.[0]).toContain("selection=second");
+});
+
+it("refreshes metadata once when certified marks have been replaced", async () => {
+  const client = new QueryClient();
+  const meta = buildPrMetaQueryOptions("42", 7);
+  let finishPoll!: (value: string) => void;
+  const stale = new Promise<string>((resolve) => {
+    finishPoll = resolve;
+  });
+  const read = vi.fn(async () => "new").mockReturnValueOnce(stale);
+  const observer = new QueryObserver(client, {
+    queryKey: meta.queryKey,
+    queryFn: read,
+    initialData: "old",
+    refetchOnMount: false,
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  const poll = observer.refetch();
+  expect(read).toHaveBeenCalledTimes(1);
+  answerText(404, "{}");
+  const options = buildDbComparisonMarksQueryOptions(
+    "42",
+    7,
+    "old",
+    "new",
+    "previous-brief",
+    1,
+    "stale",
+  );
+  await expect(client.fetchQuery(options)).rejects.toMatchObject({
+    status: 404,
+  });
+  finishPoll("old");
+  await poll;
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(meta.queryKey)).toBe("new");
+  answerText(404, "{}");
+  await expect(client.fetchQuery(options)).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+  unsubscribe();
+  client.clear();
+});

@@ -10,6 +10,7 @@ export {
 } from "./fixtures";
 export {
   FixtureBriefView,
+  useFixtureComparisonOverlay,
   mountBriefHost,
   mountBriefView,
   buildBriefViewHtml,

@@ -203,6 +203,7 @@ export const SpanReadKinds = {
 } as const;
 
 export interface SpanPair {
+  readonly selection?: string;
   readonly base: string;
   readonly head: string;
 }

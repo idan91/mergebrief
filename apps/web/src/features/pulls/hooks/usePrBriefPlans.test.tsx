@@ -5,20 +5,30 @@
 import {
   QueryClient,
   QueryClientProvider,
+  QueryObserver,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
+import { apiFetch } from "@web/data/apiFetch";
+import { useFixtureComparisonOverlay } from "@web/features/brief/test-utils";
 import type * as PostCommentModule from "../transport/postComment";
 
-import { buildPrMetaQueryOptions } from "../queries";
+import {
+  buildDbComparisonMarksQueryOptions,
+  buildPrMetaQueryOptions,
+} from "../queries";
 import type { Span } from "../utils/briefRouteState";
 import { resolveDbTimeline } from "../utils/dbTimeline";
 import type { PrComparisons, PrSummary } from "../types";
 import { usePrBriefPlans } from "./usePrBriefPlans";
 
+vi.mock(import("@web/data/apiFetch"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  apiFetch: vi.fn(),
+}));
 vi.mock("../transport/submitReview", () => ({
   submitReview: vi.fn(),
   previewReview: vi.fn(),
@@ -168,6 +178,77 @@ describe("usePrBriefPlans", () => {
       },
     };
 
+    it("withdraws only the rejected span while metadata is unavailable", async () => {
+      const client = new QueryClient();
+      const options = buildPrMetaQueryOptions("424242", 7);
+      const selected: PrComparisons = {
+        previousBrief: {
+          kind: "available",
+          baselineSha: "head-1",
+          baselineIndex: 1,
+          narrativeAvailable: true,
+          spanSelection: "retired",
+          selection: "prose",
+        },
+        lastReview: {
+          kind: "available",
+          baselineSha: "cp-1",
+          deltaAvailable: true,
+          spanSelection: "other",
+        },
+      };
+      client.setQueryData(
+        options.queryKey,
+        meta({
+          comparisons: selected,
+          revisions: [
+            {
+              headSha: "head-2",
+              baseSha: "base-2",
+              headIndex: 2,
+              createdAt: "2026-07-06T12:00:00.000Z",
+              comparisons: selected,
+            },
+          ],
+        }),
+      );
+      const refresh = vi.fn(async (): Promise<PrSummary> => {
+        throw new Error("metadata unavailable");
+      });
+      const observer = new QueryObserver(client, {
+        ...options,
+        queryFn: refresh,
+        retry: false,
+        refetchOnMount: false,
+      });
+      const unsubscribe = observer.subscribe(() => {});
+      vi.mocked(apiFetch).mockResolvedValueOnce(
+        new Response("{}", { status: 404 }),
+      );
+      const marks = buildDbComparisonMarksQueryOptions(
+        "424242",
+        7,
+        "head-1",
+        "head-2",
+        "previous-brief",
+        1,
+        "retired",
+      );
+      await expect(client.fetchQuery(marks)).rejects.toMatchObject({
+        status: 404,
+      });
+      await waitFor(() =>
+        expect(observer.getCurrentResult().isError).toBe(true),
+      );
+      const updated = client.getQueryData(options.queryKey);
+      expect(updated?.comparisons).toEqual({ lastReview: selected.lastReview });
+      expect(updated?.revisions?.[0]?.comparisons).toEqual(
+        updated?.comparisons,
+      );
+      unsubscribe();
+      client.clear();
+    });
+
     it("offers the meta comparisons at the current head on the legacy path", () => {
       const { result } = renderPlans({ meta: meta({ comparisons }) });
       expect(result.current.availability).toEqual({
@@ -179,6 +260,50 @@ describe("usePrBriefPlans", () => {
       ).toBeDefined();
       // Marks-only tier: no delta descriptor.
       expect(result.current.comparisonPlan.lastReview?.delta).toBeUndefined();
+    });
+
+    it("keeps both raw tables mounted when comparison prose arrives", () => {
+      function readPlan(selection: string) {
+        const selected: PrSummary["comparisons"] = {
+          previousBrief: {
+            kind: "available",
+            baselineSha: "head-1",
+            baselineIndex: 1,
+            selection,
+            spanSelection: "span-a",
+            narrativeAvailable: true,
+          },
+          lastReview: {
+            kind: "available",
+            baselineSha: "cp-1",
+            selection,
+            spanSelection: "span-b",
+            deltaAvailable: true,
+          },
+        };
+        return renderPlans({ meta: meta({ comparisons: selected }) }).result
+          .current.comparisonPlan;
+      }
+      const before = readPlan("pending");
+      const after = readPlan("available");
+      expect(after.previousBrief?.marks.queryKey).toEqual(
+        before.previousBrief?.marks.queryKey,
+      );
+      expect(after.lastReview?.marks.queryKey).toEqual(
+        before.lastReview?.marks.queryKey,
+      );
+      expect(after.previousBrief?.rawDiff?.queryKey).toEqual(
+        before.previousBrief?.rawDiff?.queryKey,
+      );
+      expect(after.lastReview?.rawDiff?.queryKey).toEqual(
+        before.lastReview?.rawDiff?.queryKey,
+      );
+      expect(after.previousBrief?.narrative?.queryKey).not.toEqual(
+        before.previousBrief?.narrative?.queryKey,
+      );
+      expect(after.lastReview?.delta?.queryKey).not.toEqual(
+        before.lastReview?.delta?.queryKey,
+      );
     });
 
     it("reads both raw span diffs as revision spans", () => {
@@ -417,4 +542,134 @@ describe("usePrBriefPlans", () => {
       expect(result.current.conversationPlan.resolution?.canResolve).toBe(true);
     });
   });
+});
+
+it("isolates late reads across retargets, PR switches and logout", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const pr = {
+    repo: "octo/hello",
+    number: 7,
+    title: "t",
+    url: "https://github.com/octo/hello/pull/7",
+    sha: "head-2",
+    description: "",
+  };
+  const pending = new Map<string, () => void>();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  vi.mocked(apiFetch).mockImplementation((path) => {
+    const url = new URL(path, "https://example.org");
+    const selection = url.searchParams.get("selection");
+    const number = url.pathname.includes("/pulls/8/") ? 8 : 7;
+    const id = number + "-" + selection;
+    if (url.pathname.endsWith("/marks")) {
+      const marks = {
+        baselineSha: "cp",
+        headSha: pr.sha,
+        files: [
+          { file: id, addedRanges: [{ start: 1, end: 1 }], removedRanges: [] },
+        ],
+      };
+      return Promise.resolve(Response.json(marks));
+    }
+    if (url.pathname.endsWith("/delta")) {
+      const delta = {
+        pr: { ...pr, number },
+        baselineSha: "cp",
+        headSha: pr.sha,
+        baselineIndex: 1,
+        headIndex: 2,
+        generation: { provider: "anthropic", model: "m", effort: null },
+        summary: id,
+        commentsAddressed: "none",
+        wholePrImpact: "small",
+        changedGroups: [],
+        chunks: [],
+      };
+      return new Promise<Response>((resolve) => {
+        pending.set(id, () =>
+          resolve(
+            selection === "replaced"
+              ? new Response("{}", { status: 404 })
+              : Response.json(delta),
+          ),
+        );
+      });
+    }
+    return Promise.resolve(
+      new Response("diff --git a/" + id + " b/" + id + "\n"),
+    );
+  });
+  const first = { prNumber: 7, base: "base-2", selection: "one" };
+  const mounted = renderHook(
+    ({ prNumber, base, selection }: typeof first) => {
+      const { comparisonPlan } = usePrBriefPlans({
+        repoId: "424242",
+        prNumber,
+        span: { head: pr.sha, base },
+        timeline: undefined,
+        revisionJump: undefined,
+        meta: meta({
+          prNumber,
+          baseSha: base,
+          comparisons: {
+            lastReview: {
+              kind: "available",
+              baselineSha: "cp",
+              deltaAvailable: true,
+              selection,
+              spanSelection: "span-" + selection,
+            },
+          },
+        }),
+      });
+      return useFixtureComparisonOverlay(comparisonPlan);
+    },
+    { wrapper: wrapperWith(client), initialProps: first },
+  );
+  const { result, rerender } = mounted;
+  await waitFor(() => expect(pending.has("7-one")).toBe(true));
+  rerender({ ...first, base: "other", selection: "two" });
+  await waitFor(() => expect(pending.has("7-two")).toBe(true));
+  rerender(first);
+  await act(async () => {
+    pending.get("7-two")?.();
+  });
+  expect(result.current.delta).toBeNull();
+  await act(async () => {
+    pending.get("7-one")?.();
+  });
+  await waitFor(() => expect(result.current.delta?.summary).toBe("7-one"));
+  expect(result.current.marks?.files[0]?.file).toBe("7-span-one");
+  const rows = result.current.activeRawSpanDiff!;
+  await waitFor(() =>
+    expect(client.getQueryData(rows.queryKey)).toContain("7-span-one"),
+  );
+  rerender({ ...first, selection: "replaced" });
+  await waitFor(() => expect(pending.has("7-replaced")).toBe(true));
+  rerender({ ...first, prNumber: 8 });
+  await act(async () => {
+    pending.get("7-replaced")?.();
+  });
+  await waitFor(() =>
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["pr-meta", "424242", 7],
+      exact: true,
+    }),
+  );
+  expect(result.current.delta).toBeNull();
+  await waitFor(() =>
+    expect(result.current.marks?.files[0]?.file).toBe("8-span-one"),
+  );
+  expect(
+    client.getQueryData(result.current.activeRawSpanDiff!.queryKey),
+  ).toBeUndefined();
+  mounted.unmount();
+  client.clear();
+  await act(async () => {
+    pending.get("8-one")?.();
+  });
+  expect(client.getQueryCache().getAll()).toHaveLength(0);
+  vi.mocked(apiFetch).mockReset();
 });

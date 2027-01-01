@@ -42,6 +42,7 @@ export const revisionNarrative = pgTable(
     effort: text("effort").notNull(),
     bodyVersion: bodyVersionColumn(),
     ...artifactColumns(),
+    bodyDigest: text("body_digest").notNull().default(""),
   },
   (table) => [
     unique("revision_narrative_natural_key")

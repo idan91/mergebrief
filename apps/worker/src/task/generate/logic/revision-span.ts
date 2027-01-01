@@ -64,6 +64,13 @@ export function createRevisionSpanReader(
   };
 }
 
+export function findCheckpointBrief(
+  briefs: readonly BriefSpanRow[],
+  headSha: string,
+): BriefSpanRow | undefined {
+  return briefs.findLast((row) => row.headSha === headSha);
+}
+
 /**
  * The base a checkpoint's span starts from: the newest Brief written at that
  * head, the same row order the previous Brief is picked by, else the PR's
@@ -74,7 +81,7 @@ export function resolveSpanBaseline(
   headSha: string,
   currentBase: string,
 ): SpanBaseline {
-  const brief = priorBriefs.findLast((row) => row.headSha === headSha);
+  const brief = findCheckpointBrief(priorBriefs, headSha);
   return { headSha, baseSha: brief?.baseSha ?? currentBase };
 }
 

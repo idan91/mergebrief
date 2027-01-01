@@ -34,6 +34,7 @@ export const comparisonMarks = pgTable(
     prevBaseSha: text("prev_base_sha").notNull(),
     newBaseSha: text("new_base_sha").notNull(),
     ...artifactColumns(),
+    bodyDigest: text("body_digest").notNull().default(""),
   },
   (table) => [
     unique("comparison_marks_natural_key")

@@ -62,6 +62,9 @@ export async function readDiff(
     return { mode: DiffModes.REVISION_SPAN, read: SPAN_TOO_LARGE };
   }
   const isSpan = spanRead.kind === SpanReadKinds.SPAN;
+  if (query.selection && !isSpan) {
+    return { mode: DiffModes.REVISION_SPAN, read: NOT_FOUND };
+  }
   const mode = isSpan ? DiffModes.REVISION_SPAN : DiffModes.COMPARE;
   const keyInput: Mutable<Parameters<typeof buildDiffCacheKey>[0]> = {
     sessionTokenHash: access.session.sessionTokenHash,

@@ -11,7 +11,10 @@ export function parseQuery<QuerySchema extends z.ZodType, RouteEnv extends Env>(
 ): z.infer<QuerySchema> {
   const raw: Record<string, string | undefined> = {};
   for (const key of keys) {
-    raw[key] = c.req.query(key);
+    const value = c.req.query(key);
+    if (value !== undefined) {
+      raw[key] = value;
+    }
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {

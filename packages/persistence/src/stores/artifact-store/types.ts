@@ -217,6 +217,11 @@ export interface BriefStore {
 }
 
 export interface DeltaStore {
+  delete(
+    pullRequestId: PullRequestRowId,
+    baselineSha: string,
+    headSha: string,
+  ): Promise<void>;
   write(input: DeltaWriteInput): Promise<DeltaRow>;
   get(
     pullRequestId: PullRequestRowId,
@@ -247,7 +252,28 @@ export interface RevisionNarrativeStore {
   ): Promise<NarrativeSpanRow[]>;
 }
 
+export interface ComparisonCertificate extends ComparisonSpanRow {
+  readonly pullRequestId: PullRequestRowId;
+  readonly prevBaseSha: string;
+  readonly newBaseSha: string;
+  readonly marksDigest: string;
+  readonly narrativeDigest: string | null;
+  readonly narrativeBriefId: BriefRowId | null;
+  readonly narrativeUnchanged: boolean | null;
+  readonly deltaDigest: string | null;
+  readonly deltaSkipped: boolean | null;
+  readonly deltaUnchanged: boolean | null;
+}
+
 export interface ComparisonMarksStore {
+  listCertificates(
+    pullRequestId: PullRequestRowId,
+  ): Promise<ComparisonCertificate[]>;
+  certificate(
+    pullRequestId: PullRequestRowId,
+    baselineSha: string,
+    headSha: string,
+  ): Promise<ComparisonCertificate | undefined>;
   /** Throws `InvalidArtifactBodyError` when the body is not coordinates-only. */
   write(input: ComparisonMarksWriteInput): Promise<ComparisonMarksRow>;
   get(

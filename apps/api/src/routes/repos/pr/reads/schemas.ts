@@ -9,12 +9,21 @@ export const briefQuerySchema = z.object({ base: shaSchema, head: shaSchema });
 export type BriefQuery = z.infer<typeof briefQuerySchema>;
 export const plannedGroupsQuerySchema = z.object({ head: shaSchema });
 export type PlannedGroupsQuery = z.infer<typeof plannedGroupsQuerySchema>;
+const selection = z
+  .string()
+  .regex(/^(?:delta|narrative)-[a-f0-9]{64}$/)
+  .exactOptional();
+const spanSelection = selection
+  .or(z.string().regex(/^span-[a-f0-9]{64}$/))
+  .exactOptional();
 export const marksQuerySchema = z.object({
+  selection: spanSelection,
   baseline: shaSchema,
   head: shaSchema,
 });
 export type MarksQuery = z.infer<typeof marksQuerySchema>;
 export const narrativeQuerySchema = z.object({
+  selection,
   prevHead: shaSchema,
   head: shaSchema,
 });
@@ -28,12 +37,14 @@ export const diffRefSchema = shaSchema.refine((value) => !value.includes(":"), {
   message: "diff ref must not select a cross-repo owner:ref span",
 });
 export const diffQuerySchema = z.object({
+  selection: spanSelection,
   base: diffRefSchema,
   head: diffRefSchema,
 });
 export type DiffQuery = z.infer<typeof diffQuerySchema>;
 /** Same no-`:` rule as the diff route, though this read never reaches GitHub. */
 export const deltaQuerySchema = z.object({
+  selection,
   baseline: diffRefSchema,
   head: diffRefSchema,
 });

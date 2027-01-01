@@ -66,7 +66,7 @@ import {
   pullStackSchema,
   videoAssetsSchema,
 } from "./schemas";
-import type { PrSummary, StoredBriefLayout } from "./types";
+import type { PrComparisons, PrSummary, StoredBriefLayout } from "./types";
 import { isFullCommitSha } from "@web/utils/commit-sha";
 import { buildBriefReadHeaders } from "./utils/brief-read-headers";
 import { resolvePollMs } from "./utils/poll-backoff";
@@ -447,6 +447,106 @@ export function createSessionReads(
   };
 }
 
+function comparisonKey(key: QueryKey, selection: string | undefined): QueryKey {
+  return selection ? [...key, selection] : key;
+}
+
+function withdrawComparison(
+  comparisons: PrComparisons,
+  selection: string,
+): PrComparisons {
+  const { previousBrief, lastReview } = comparisons;
+  const previous =
+    previousBrief?.kind === "available" &&
+    (previousBrief.spanSelection === selection ||
+      previousBrief.selection === selection);
+  const review =
+    lastReview?.kind === "available" &&
+    (lastReview.spanSelection === selection ||
+      lastReview.selection === selection);
+  if (!previous && !review) {
+    return comparisons;
+  }
+  const remaining = { ...comparisons };
+  if (previous) {
+    delete remaining.previousBrief;
+  }
+  if (review) {
+    delete remaining.lastReview;
+  }
+  return remaining;
+}
+
+function withdrawSelection(
+  meta: PrSummary | undefined,
+  selection: string,
+): PrSummary | undefined {
+  if (!meta) {
+    return undefined;
+  }
+  const comparisons =
+    meta.comparisons && withdrawComparison(meta.comparisons, selection);
+  let changed = comparisons !== meta.comparisons;
+  const revisions = meta.revisions?.map((revision) => {
+    const remaining = withdrawComparison(revision.comparisons, selection);
+    if (remaining === revision.comparisons) {
+      return revision;
+    }
+    changed = true;
+    return { ...revision, comparisons: remaining };
+  });
+  if (!changed) {
+    return undefined;
+  }
+  const updated = { ...meta };
+  if (comparisons) {
+    updated.comparisons = comparisons;
+  }
+  if (revisions) {
+    updated.revisions = revisions;
+  }
+  return updated;
+}
+
+// Metadata can still advertise the same selection after an upstream diff 404.
+// Let normal polling handle further failures instead of remounting in a loop.
+const RECOVERY_INTERVAL_MS = 30_000;
+
+async function readComparison<Value>(
+  client: QueryClient | undefined,
+  repoId: string,
+  prNumber: number,
+  selection: string | undefined,
+  read: Promise<Value>,
+): Promise<Value> {
+  try {
+    return await read;
+  } catch (error) {
+    if (
+      selection &&
+      error instanceof ApiError &&
+      error.status === HttpStatuses.NOT_FOUND
+    ) {
+      const meta = buildPrMetaQueryOptions(repoId, prNumber);
+      client?.setQueryData(meta.queryKey, (current) =>
+        withdrawSelection(current, selection),
+      );
+      const recovery = [...meta.queryKey, "comparison-recovery", selection];
+      const last = client?.getQueryData<number>(recovery);
+      const now = Date.now();
+      const refresh = last === undefined || now - last >= RECOVERY_INTERVAL_MS;
+      if (refresh) {
+        client?.setQueryData(recovery, now);
+        void client?.invalidateQueries({
+          queryKey: meta.queryKey,
+          exact: true,
+        });
+      }
+    }
+    throw error;
+  }
+}
+
 async function readDbComparisonMarks(
   repoId: string,
   prNumber: number,
@@ -454,11 +554,12 @@ async function readDbComparisonMarks(
   headSha: string,
   baselineLabel: ComparisonBaselineLabel,
   baselineIndex: number | null,
+  selection?: string,
 ): Promise<ComparisonMarks> {
   const params = { repoId, prNumber };
   const body = await request(
     ProductQueryIds.READ_MARKS,
-    { params, query: { baseline: baselineSha, head: headSha } },
+    { params, query: { baseline: baselineSha, head: headSha, selection } },
     storedObjectSchema,
   );
   const parsed = parseComparisonMarks({
@@ -490,6 +591,7 @@ export function buildDbComparisonMarksQueryOptions(
   headSha: string,
   baselineLabel: ComparisonBaselineLabel,
   baselineIndex: number | null,
+  selection?: string,
 ) {
   const queryKey: QueryKey = [
     "comparisonMarks",
@@ -501,15 +603,23 @@ export function buildDbComparisonMarksQueryOptions(
     headSha,
   ];
   return queryOptions({
-    queryKey,
-    queryFn: () =>
-      readDbComparisonMarks(
+    queryKey: comparisonKey(queryKey, selection),
+    retry: false,
+    queryFn: (context) =>
+      readComparison(
+        context?.client,
         repoId,
         prNumber,
-        baselineSha,
-        headSha,
-        baselineLabel,
-        baselineIndex,
+        selection,
+        readDbComparisonMarks(
+          repoId,
+          prNumber,
+          baselineSha,
+          headSha,
+          baselineLabel,
+          baselineIndex,
+          selection,
+        ),
       ),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 10 * 60 * 1000,
@@ -521,11 +631,12 @@ async function readDbDelta(
   prNumber: number,
   baselineSha: string,
   headSha: string,
+  selection?: string,
 ): Promise<Brief> {
   const params = { repoId, prNumber };
   const body = await requestText(ProductQueryIds.READ_DELTA, {
     params,
-    query: { baseline: baselineSha, head: headSha },
+    query: { baseline: baselineSha, head: headSha, selection },
   });
   const parsed = parseDeltaBrief(body);
   if (!parsed.ok) {
@@ -546,6 +657,7 @@ export function buildDbDeltaQueryOptions(
   prNumber: number,
   baselineSha: string,
   headSha: string,
+  selection?: string,
 ) {
   const queryKey: QueryKey = [
     "delta",
@@ -556,8 +668,16 @@ export function buildDbDeltaQueryOptions(
     headSha,
   ];
   return queryOptions({
-    queryKey,
-    queryFn: () => readDbDelta(repoId, prNumber, baselineSha, headSha),
+    queryKey: comparisonKey(queryKey, selection),
+    retry: false,
+    queryFn: (context) =>
+      readComparison(
+        context?.client,
+        repoId,
+        prNumber,
+        selection,
+        readDbDelta(repoId, prNumber, baselineSha, headSha, selection),
+      ),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 10 * 60 * 1000,
   });
@@ -568,11 +688,12 @@ async function readDbRevisionNarrative(
   prNumber: number,
   prevHeadSha: string,
   headSha: string,
+  selection?: string,
 ): Promise<StoredRevisionNarrative> {
   const params = { repoId, prNumber };
   const body = await requestText(ProductQueryIds.READ_NARRATIVE, {
     params,
-    query: { prevHead: prevHeadSha, head: headSha },
+    query: { prevHead: prevHeadSha, head: headSha, selection },
   });
   const parsed = parseRevisionNarrativeArtifact(body, await getSsrWarnSink());
   if (!parsed.ok) {
@@ -587,6 +708,7 @@ export function buildDbRevisionNarrativeQueryOptions(
   prNumber: number,
   prevHeadSha: string,
   headSha: string,
+  selection?: string,
 ) {
   const queryKey: QueryKey = [
     "revisionNarrative",
@@ -597,9 +719,22 @@ export function buildDbRevisionNarrativeQueryOptions(
     headSha,
   ];
   return queryOptions({
-    queryKey,
-    queryFn: () =>
-      readDbRevisionNarrative(repoId, prNumber, prevHeadSha, headSha),
+    queryKey: comparisonKey(queryKey, selection),
+    retry: false,
+    queryFn: (context) =>
+      readComparison(
+        context?.client,
+        repoId,
+        prNumber,
+        selection,
+        readDbRevisionNarrative(
+          repoId,
+          prNumber,
+          prevHeadSha,
+          headSha,
+          selection,
+        ),
+      ),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 10 * 60 * 1000,
   });
@@ -615,10 +750,11 @@ function buildPrDiffRequest(
   prNumber: number,
   base: string,
   head: string,
+  selection?: string,
 ): ApiRequest<typeof ProductQueryIds.READ_DIFF> {
   return {
     params: { repoId, prNumber },
-    query: { base, head },
+    query: { base, head, selection },
     credentials: "include",
   };
 }
@@ -630,8 +766,9 @@ export function readPrDiff(
   base: string,
   head: string,
   signal?: AbortSignal,
+  selection?: string,
 ): Promise<string> {
-  const args = buildPrDiffRequest(repoId, prNumber, base, head);
+  const args = buildPrDiffRequest(repoId, prNumber, base, head, selection);
   const abortableArgs = signal === undefined ? args : { ...args, signal };
   return requestText(ProductQueryIds.READ_DIFF, abortableArgs);
 }
@@ -669,6 +806,7 @@ function buildDiffQueryOptions(
     readonly base: string;
     readonly head: string;
     readonly mode: DiffMode;
+    readonly selection?: string | undefined;
   },
   fileCount: number | undefined,
 ) {
@@ -677,8 +815,15 @@ function buildDiffQueryOptions(
   const pinned = isFullCommitSha(base) && isFullCommitSha(head);
   const sized = fileCount !== undefined && fileCount <= LARGE_DIFF_FILE_COUNT;
   return queryOptions({
-    queryKey,
-    queryFn: () => readPrDiff(repoId, prNumber, base, head),
+    queryKey: comparisonKey(queryKey, span.selection),
+    queryFn: (context) =>
+      readComparison(
+        context?.client,
+        repoId,
+        prNumber,
+        span.selection,
+        readPrDiff(repoId, prNumber, base, head, undefined, span.selection),
+      ),
     staleTime: pinned ? Number.POSITIVE_INFINITY : LIVE_DIFF_STALE_MS,
     refetchOnWindowFocus: !pinned,
     refetchOnReconnect: !pinned,
@@ -704,7 +849,8 @@ export function buildPrSpanDiffQueryOptions(
   prNumber: number,
   base: string,
   head: string,
+  selection?: string,
 ) {
-  const span = { base, head, mode: DiffModes.REVISION_SPAN };
+  const span = { base, head, mode: DiffModes.REVISION_SPAN, selection };
   return buildDiffQueryOptions(repoId, prNumber, span, undefined);
 }

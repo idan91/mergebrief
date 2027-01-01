@@ -208,7 +208,7 @@ function createReadGenerationClaimsHandler(
 
 function createReadDiffHandler(deps: ReadDiffDeps): Handler<PullRequestEnv> {
   return async (c) => {
-    const query = parseQuery(c, diffQuerySchema, ["base", "head"]);
+    const query = parseQuery(c, diffQuerySchema, ["base", "head", "selection"]);
     const access = c.get("pullRequestAccess");
     const { mode, read } = await readDiff(deps, access, query);
     // Set before any throw: the error answer names which read refused.
@@ -407,7 +407,7 @@ export function readsRoutes(
     createArtifactHandler(
       deps,
       marksQuerySchema,
-      ["baseline", "head"],
+      ["baseline", "head", "selection"],
       readMarks,
     ),
   );
@@ -424,7 +424,7 @@ export function readsRoutes(
     createArtifactHandler(
       deps,
       deltaQuerySchema,
-      ["baseline", "head"],
+      ["baseline", "head", "selection"],
       readDelta,
     ),
   );
@@ -441,7 +441,7 @@ export function readsRoutes(
     createArtifactHandler(
       deps,
       narrativeQuerySchema,
-      ["prevHead", "head"],
+      ["prevHead", "head", "selection"],
       readNarrative,
     ),
   );

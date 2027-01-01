@@ -1,3 +1,4 @@
+import { buildSelection } from "../src/routes/repos/pr/reads/logic/comparison-selection";
 // The diff read over a pair a marks row certifies, through app.request over
 // PGlite: the span is read on the github/testing fake, its line diffs on the
 // app's own thread, and compared with the in-process read of the same world.
@@ -367,10 +368,11 @@ describe("diff read of a marked span", () => {
   });
 
   async function readDiff(
-    pair: { base: string; head: string },
+    pair: { base: string; head: string; selection?: string },
     signal?: AbortSignal,
   ): Promise<Response> {
-    const query = `base=${pair.base}&head=${pair.head}`;
+    const selection = pair.selection ? "&selection=" + pair.selection : "";
+    const query = `base=${pair.base}&head=${pair.head}${selection}`;
     const path = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/diff?${query}`;
     const init: RequestInit = {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
@@ -382,6 +384,28 @@ describe("diff read of a marked span", () => {
   }
 
   const SPAN_PAIR = { base: HEAD_1, head: HEAD_2 };
+
+  it("rejects a moved selection before a compare or cached span read", async () => {
+    const pr = await seedRetarget(harness.handle);
+    await seedMarks(harness.handle, pr, RETARGET_REFS);
+    const store = createArtifactStore(harness.handle, CTX);
+    const row = await store.comparisonMarks.certificate(pr.id, HEAD_1, HEAD_2);
+    if (!row) {
+      throw new Error("Missing span certificate");
+    }
+    arrangeSpanWorld(fake, makeRewriteWorld(RETARGET_REFS, "aaaaaaa..1111111"));
+    const selected = {
+      ...SPAN_PAIR,
+      selection: buildSelection(row, "span"),
+    };
+    expect((await readDiff(selected)).status).toBe(200);
+    await seedMarks(harness.handle, pr, {
+      ...RETARGET_REFS,
+      newBase: OTHER_BASE,
+    });
+    expect((await readDiff(selected)).status).toBe(404);
+    expect(readComparedPairs(fake)).toEqual(["a...1", "b...2"]);
+  });
 
   it("serves a retarget's span on the bases its marks row stores", async () => {
     const pr = await seedRetarget(harness.handle);
@@ -564,6 +588,23 @@ describe("diff read of a marked span", () => {
     expect(res.headers.get(DIFF_MODE_HEADER)).toBe(DiffModes.COMPARE);
     expect(await res.text()).toBe(wholePr);
     expect(fake.listCalls("fetchMergeBase")).toEqual([]);
+    const refs = { ...RETARGET_REFS, newBase: HEAD_1 };
+    const store = createArtifactStore(harness.handle, CTX);
+    const row = await store.comparisonMarks.certificate(pr.id, HEAD_1, HEAD_2);
+    if (!row) {
+      throw new Error("Missing span certificate");
+    }
+    const world = makeRewriteWorld(refs, "aaaaaaa..1111111");
+    arrangeSpanWorld(fake, world);
+    fake.addCompare(REPO, SPAN_PAIR, { diff: wholePr, mergeBase: FORK_POINT });
+    const selected = { ...SPAN_PAIR, selection: buildSelection(row, "span") };
+    const span = await readDiff(selected);
+    expect(span.headers.get(DIFF_MODE_HEADER)).toBe(DiffModes.REVISION_SPAN);
+    const patch = await span.text();
+    expect(patch).not.toBe(wholePr);
+    expect(patch).toContain(FIRST_EDIT);
+    expect(await (await readDiff(SPAN_PAIR)).text()).toBe(wholePr);
+    expect(await (await readDiff(selected)).text()).toBe(patch);
   });
 
   it("answers a span past the file bound 413 before any blob read", async () => {

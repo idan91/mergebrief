@@ -13,7 +13,10 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
-import { resolveSpanBaseline } from "../../src/task/generate/logic/revision-span";
+import {
+  findCheckpointBrief,
+  resolveSpanBaseline,
+} from "../../src/task/generate/logic/revision-span";
 import {
   arrangeCompare,
   arrangeForcePush,
@@ -633,6 +636,23 @@ describe("generate task, the refs a span's marks row certifies", () => {
     });
   });
 
+  it("retires a stale Delta when the Checkpoint moved before a return", async () => {
+    const github = makeGitHub(HEAD_1);
+    arrangePrDiffs(github, A_PR_DIFF, `${A_PR_DIFF}${C_PR_DIFF}`);
+    const second = await pushSecondHead(github);
+    await makeTask({ github })(second.payload);
+    const away = await retargetSecondHead(github, OTHER_BASE);
+    await makeTask({ github })(away.payload);
+    expect((await readSpanBodies(second.pr)).delta).toBeDefined();
+    await checkpointReviewerAt(second.pr, HEAD_2);
+    const back = await retargetSecondHead(github, BASE);
+    await makeTask({ github })(back.payload);
+    const restored = await readSpanBodies(second.pr);
+    expect(restored.marks).toBeDefined();
+    expect(restored.narrative).toBeDefined();
+    expect(restored.delta).toBeUndefined();
+  });
+
   it("skips every span artifact when the stored refs still hold", async () => {
     const github = makeGitHub(HEAD_1);
     arrangePrDiffs(github, A_PR_DIFF, `${A_PR_DIFF}${C_PR_DIFF}`);
@@ -826,6 +846,7 @@ describe("resolveSpanBaseline", () => {
       { id: 3n, baseSha: BASE, headSha: HEAD_2, headIndex: 3 },
     ].map((row) => ({ ...row, createdAt: new Date() }) as BriefSpanRow);
 
+    expect(findCheckpointBrief(rows, HEAD_1)?.headIndex).toBe(2);
     expect(resolveSpanBaseline(rows, HEAD_1, BASE)).toEqual({
       headSha: HEAD_1,
       baseSha: OTHER_BASE,

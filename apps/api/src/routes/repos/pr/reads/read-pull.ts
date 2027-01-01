@@ -18,12 +18,13 @@ import { readPullRequestRowLive } from "../../../live-read";
 import { buildPrView } from "../../../pr-view";
 import {
   comparisonSpanSet,
+  spanKey,
   buildDeltaSpanSets,
   isBriefGenerationPending,
   makeLatestPendingProbe,
   buildNarrativeSpanSets,
 } from "./logic/revision-comparisons";
-import { buildRevisionView } from "./logic/revision-views";
+import { buildRevisionViews } from "./logic/revision-views";
 import { readRunProgress } from "./logic/run-progress";
 import { deriveWaitReason } from "./logic/wait-reason";
 import type { PullMetaWithoutSettings, ReadPullDeps } from "./types";
@@ -92,7 +93,7 @@ async function readRevisions(
   const [briefs, markRows, deltaRows, narrativeRows, checkpoint, generated] =
     await Promise.all([
       stores.artifacts.briefs.listOpenForPullRequest(pr.id),
-      stores.artifacts.comparisonMarks.listForPullRequest(pr.id),
+      stores.artifacts.comparisonMarks.listCertificates(pr.id),
       stores.artifacts.deltas.listForPullRequest(pr.id),
       stores.artifacts.revisionNarratives.listForPullRequest(pr.id),
       stores.tenant.checkpoints.get(pr.id, reviewerId),
@@ -104,14 +105,22 @@ async function readRevisions(
   const generatedAtByHead = new Map(
     generated.map((row) => [row.headSha, row.createdAt]),
   );
+  const certified = comparisonSpanSet(markRows);
+  const unmarkedDeltas = deltaRows.filter(
+    (row) => !certified.has(spanKey(row.baselineSha, row.headSha)),
+  );
+  const unmarkedNarratives = narrativeRows.filter(
+    (row) => !certified.has(spanKey(row.prevHeadSha, row.headSha)),
+  );
   const context = {
     briefs,
-    markSpans: comparisonSpanSet(markRows),
-    deltaSpans: buildDeltaSpanSets(deltaRows),
-    narrativeSpans: buildNarrativeSpanSets(narrativeRows),
+    certificates: Map.groupBy(markRows, (row) => row.headSha),
+    deltaSpans: buildDeltaSpanSets(unmarkedDeltas),
+    narrativeSpans: buildNarrativeSpanSets(unmarkedNarratives),
     checkpoint,
     generatedAtByHead,
     currentHeadSha: headSha,
+    currentBaseSha: pr.baseSha,
     latestBriefPending: isBriefGenerationPending(latestGeneration, headSha),
     latestPendingProbe: makeLatestPendingProbe(
       stores.generations,
@@ -120,7 +129,7 @@ async function readRevisions(
       latestGeneration,
     ),
   };
-  return Promise.all(briefs.map((entry) => buildRevisionView(entry, context)));
+  return buildRevisionViews(context);
 }
 
 /**
