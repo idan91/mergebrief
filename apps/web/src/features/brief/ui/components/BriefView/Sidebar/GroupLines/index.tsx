@@ -79,9 +79,16 @@ export function GroupLines({
             type="button"
             onBlur={() => placeCallout(null)}
             onClick={(event) => jumpToGroup(group.id, event)}
-            onFocus={(event) =>
-              placeCallout({ groupId: group.id, anchor: event.currentTarget })
-            }
+            // Keyboard focus only: a tap focuses the line too, and a touch
+            // gets no leave that would close what it opened.
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible")) {
+                placeCallout({
+                  groupId: group.id,
+                  anchor: event.currentTarget,
+                });
+              }
+            }}
             onPointerEnter={(event) => {
               const anchor = event.currentTarget;
               rest.arm(event, () => setCallout({ groupId: group.id, anchor }));

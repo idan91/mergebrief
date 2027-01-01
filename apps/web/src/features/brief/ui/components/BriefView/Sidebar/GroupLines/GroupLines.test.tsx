@@ -111,6 +111,45 @@ describe("GroupLines", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("opens no callout for a tap that focuses the line", () => {
+    const jumpToGroup = vi.fn();
+    render(
+      <GroupLines
+        activeGroupId={null}
+        groups={model.groups}
+        jumpToGroup={jumpToGroup}
+      />,
+    );
+    const line = screen.getByRole("button", { name: firstName });
+    startColdCalloutTimers();
+
+    fireEvent.pointerEnter(line, { pointerType: "touch" });
+    fireEvent.pointerDown(line, { pointerType: "touch" });
+    fireEvent.focus(line);
+    fireEvent.pointerUp(line, { pointerType: "touch" });
+    fireEvent.click(line);
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(jumpToGroup).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("names the line a keyboard reader focuses", () => {
+    render(
+      <GroupLines
+        activeGroupId={null}
+        groups={model.groups}
+        jumpToGroup={() => {}}
+      />,
+    );
+
+    focusByKeyboard(screen.getByRole("button", { name: firstName }));
+
+    expect(screen.getByRole("tooltip").textContent).toContain(firstName);
+  });
+
   it("keeps the focused line's callout when an earlier hover runs out", () => {
     const next = { ...first, id: "next-group", index: first.index + 1 };
     render(
