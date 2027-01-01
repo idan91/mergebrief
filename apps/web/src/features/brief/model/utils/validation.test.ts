@@ -244,6 +244,18 @@ describe("parseDeltaBrief", () => {
     wholePrImpact: "The follow-up tightens the original component API.",
   };
 
+  it("retains comparison evidence and drops a broken extension", () => {
+    const effects = [
+      { support: [{ chunkId: chunk.id, side: "new", line: 2 }] },
+    ];
+    const valid = parseDeltaBrief(JSON.stringify({ ...deltaBody, effects }));
+    const broken = parseDeltaBrief(
+      JSON.stringify({ ...deltaBody, effects: [{}] }),
+    );
+    expect(valid.ok && valid.value.effects).toEqual(effects);
+    expect(broken.ok && broken.value.effects).toBeUndefined();
+  });
+
   it("reshapes a delta into the view with a derived concern view", () => {
     const parsed = parseDeltaBrief(JSON.stringify(deltaBody));
 

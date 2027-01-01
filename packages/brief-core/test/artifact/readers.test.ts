@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ArtifactIssueCodes,
   checkBriefForWrite,
+  checkDeltaForWrite,
   checkRevisionNarrativeForWrite,
   isCompleteBrief,
   readStoredBrief,
@@ -836,4 +837,81 @@ describe("Product diff in a stored Brief", () => {
 
     expect(checkBriefForWrite(body, []).ok).toBe(false);
   });
+});
+
+describe("comparison effects", () => {
+  const support = [
+    { chunkId: "c1", side: "old", line: 2 },
+    { chunkId: "c1", side: "new", line: 2 },
+  ];
+  const rows = [
+    { condition: "Brief pages", before: "10 seconds", after: "30 seconds" },
+  ];
+  const effects = [
+    { support, rows },
+    { support, text: "The Inbox keeps its timer." },
+  ];
+  it("retains the same optional details on both comparison paths", () => {
+    const delta = { ...makeValidDeltaBrief(), effects };
+    const narrative = { ...makeValidRevisionNarrative(), effects };
+    expect(checkDeltaForWrite(delta)).toEqual({ ok: true, value: delta });
+    expect(checkRevisionNarrativeForWrite(narrative)).toEqual({
+      ok: true,
+      value: narrative,
+    });
+    expect(readStoredDelta(JSON.stringify(delta))).toEqual({
+      ok: true,
+      value: delta,
+    });
+    expect(readStoredDeltaBrief(JSON.stringify(delta))).toEqual({
+      ok: true,
+      value: delta,
+    });
+    expect(readStoredRevisionNarrative(JSON.stringify(narrative))).toEqual({
+      ok: true,
+      value: { narrative, issues: [] },
+    });
+  });
+  it.each([
+    { bad: [{ support, rows: [{ condition: "Timer", before: "10" }] }] },
+    { bad: [{ support: [support[0]], rows }] },
+    { bad: [{ support, text: "Repeated lead" }] },
+    { bad: [{ support }, { support }] },
+    { bad: [{ support: [] }] },
+    { bad: [...effects, ...effects] },
+    { bad: [{ support, warning: "Unsupported" }] },
+  ])(
+    "rejects malformed writes and isolates the extension on reads %#",
+    ({ bad }) => {
+      const delta = makeValidDeltaBrief();
+      const narrative = makeValidRevisionNarrative();
+      const brokenDelta = { ...delta, effects: bad };
+      const brokenNarrative = { ...narrative, effects: bad };
+      expect(checkDeltaForWrite(brokenDelta).ok).toBe(false);
+      expect(checkRevisionNarrativeForWrite(brokenNarrative).ok).toBe(false);
+      expect(readStoredDeltaBrief(JSON.stringify(brokenDelta))).toEqual({
+        ok: true,
+        value: delta,
+      });
+      expect(readStoredDelta(JSON.stringify(brokenDelta))).toEqual({
+        ok: true,
+        value: delta,
+      });
+      expect(
+        readStoredRevisionNarrative(JSON.stringify(brokenNarrative)),
+      ).toMatchObject({
+        ok: true,
+        value: { narrative, issues: [{ path: "effects" }] },
+      });
+      expect(
+        readStoredDeltaBrief(JSON.stringify({ ...brokenDelta, summary: null }))
+          .ok,
+      ).toBe(false);
+      expect(
+        readStoredRevisionNarrative(
+          JSON.stringify({ ...brokenNarrative, overview: 3 }),
+        ).ok,
+      ).toBe(false);
+    },
+  );
 });

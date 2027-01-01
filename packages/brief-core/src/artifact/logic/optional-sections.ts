@@ -34,6 +34,7 @@ const BRIEF_SECTIONS: BriefSectionSchemas = {
 };
 
 const NARRATIVE_SECTIONS: NarrativeSectionSchemas = {
+  effects: RevisionNarrativeSchema.shape.effects,
   generationWarnings: RevisionNarrativeSchema.shape.generationWarnings,
   lengthViolations: RevisionNarrativeSchema.shape.lengthViolations,
 };

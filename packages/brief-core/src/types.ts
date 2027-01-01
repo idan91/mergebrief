@@ -1351,11 +1351,63 @@ const DeltaChunkFields = {
 
 export const DeltaChunkSchema = ChunkSchema.extend(DeltaChunkFields);
 
+const MAX_REVISION_EFFECTS = 3;
+const MAX_EFFECT_SUPPORT = 4;
+const MAX_COMPARISON_ROWS = 2;
+const MAX_EFFECT_TEXT = 250;
+const MAX_COMPARISON_VALUE = 80;
+const ComparisonValueSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_COMPARISON_VALUE);
+const RevisionSupportSchema = z.strictObject({
+  chunkId: z.string().min(1),
+  side: z.enum(["old", "new"]),
+  line: z.number().int().positive(),
+});
+
+const ComparisonRowSchema = z.strictObject({
+  condition: ComparisonValueSchema,
+  before: ComparisonValueSchema,
+  after: ComparisonValueSchema,
+});
+
+const RevisionEffectSchema = z
+  .strictObject({
+    text: z.string().trim().min(1).max(MAX_EFFECT_TEXT).optional(),
+    support: z.array(RevisionSupportSchema).min(1).max(MAX_EFFECT_SUPPORT),
+    rows: z
+      .array(ComparisonRowSchema)
+      .min(1)
+      .max(MAX_COMPARISON_ROWS)
+      .optional(),
+  })
+  .refine(
+    ({ support, rows }) =>
+      !rows ||
+      (support.some((ref) => ref.side === "old") &&
+        support.some((ref) => ref.side === "new")),
+  );
+
+/** Item zero supplies evidence for the existing overview or summary. */
+export const RevisionEffectsSchema = z
+  .array(RevisionEffectSchema)
+  .min(1)
+  .max(MAX_REVISION_EFFECTS)
+  .refine((effects) =>
+    effects.every((effect, index) =>
+      index === 0 ? effect.text === undefined : effect.text !== undefined,
+    ),
+  );
+export type RevisionEffect = z.infer<typeof RevisionEffectSchema>;
+
 /** The model-facing delta chunk: same omission - no counts on the wire. */
 export const DeltaChunkGenerationSchema =
   ChunkGenerationSchema.extend(DeltaChunkFields);
 
 export const DeltaBriefSchema = z.object({
+  effects: RevisionEffectsSchema.optional(),
   pr: PrRefSchema,
   baselineSha: z.string().describe("the SHA the reviewer last looked at"),
   headSha: z.string().describe("the current head SHA"),
@@ -1420,6 +1472,7 @@ export const DeltaBriefSchema = z.object({
  * fields, which the CLI fills after generation - same discipline as the brief.
  */
 export const DeltaBriefGenerationSchema = DeltaBriefSchema.omit({
+  effects: true,
   pr: true,
   baselineSha: true,
   headSha: true,
@@ -1475,6 +1528,7 @@ export const RevisionNarrativeChunkSchema = z.object({
 export const RevisionNarrativeSchema = z
   .object({
     artifactKind: z.literal("revisionNarrative"),
+    effects: RevisionEffectsSchema.optional(),
     pr: PrRefSchema,
     prevHeadSha: z.string().describe("the previous briefed head SHA"),
     headSha: z.string().describe("the current head SHA"),
@@ -1510,6 +1564,7 @@ export const RevisionNarrativeSchema = z
  * the brief and delta.
  */
 export const RevisionNarrativeGenerationSchema = RevisionNarrativeSchema.omit({
+  effects: true,
   artifactKind: true,
   pr: true,
   prevHeadSha: true,
