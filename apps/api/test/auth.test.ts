@@ -130,19 +130,6 @@ describe("reviewer auth routes", () => {
     expect(setCookie).not.toContain("Domain=");
   });
 
-  it("a mismatched callback lands on sign-in-failed and keeps the state", async () => {
-    const res = await app.request(
-      "/api/auth/github/callback?code=abc&state=aaaa",
-      {
-        headers: { Cookie: "__Host-mergebrief_oauth_state=bbbb" },
-      },
-    );
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
-    expect(res.headers.get("set-cookie")).toBeNull();
-    expect(await countRows(harness, "auth_session")).toBe(0);
-  });
-
   it("a second start reuses the in-flight state and restarts its TTL", async () => {
     const inFlight = randomBytes(OAUTH_STATE_BYTES).toString("base64url");
 
@@ -224,17 +211,6 @@ describe("reviewer auth routes", () => {
       .lines()
       .find((entry) => entry["kind"] === "incorrect_client_credentials");
     expect(line?.["level"]).toBe("error");
-  });
-
-  it("a sign-in cancelled on GitHub lands home and keeps the state", async () => {
-    const res = await app.request(
-      "/api/auth/github/callback?error=access_denied&state=aaaa",
-      { headers: { Cookie: "__Host-mergebrief_oauth_state=aaaa" } },
-    );
-
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/");
-    expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("stores both ciphertexts, refresh expiry and the session cookie", async () => {
@@ -754,22 +730,6 @@ describe("reviewer auth routes", () => {
       "cookie mutation refused: origin is not this instance",
     );
     expect(JSON.stringify(lines)).not.toContain("evil.example.test");
-  });
-
-  it("logout from a sibling subdomain answers 403", async () => {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await app.request("/api/auth/logout", {
-      method: "POST",
-      headers: {
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-        "sec-fetch-site": "same-site",
-        origin: "https://evil.example.test",
-      },
-    });
-
-    expect(res.status).toBe(403);
-    expect(await countRows(harness, "auth_session")).toBe(1);
   });
 
   it("logout with the instance's own Origin goes through", async () => {

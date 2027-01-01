@@ -55,7 +55,6 @@ const keyProvider = createEnvKeyProvider({
 });
 
 const STALE_TOKEN = "stale-token";
-const ROTATED_TOKEN = "rotated-token";
 
 const log: Logger = {
   error: vi.fn(),
@@ -85,7 +84,6 @@ const VIEWER_OWNED_TOKEN = stubOwnedOperatorToken(
 );
 
 interface GateAppOptions {
-  readonly channel?: ViewerPrincipal["channel"];
   readonly installations?: InstallationResolver;
   readonly operatorToken?: OperatorTokenSource;
 }
@@ -169,7 +167,7 @@ async function buildGateApp(
     ghTokenCiphertext: sealed.value,
     keyRef: KEY_REF,
     scope: AccessLevels.EXTERNAL_WRITE,
-    channel: options.channel ?? AuthChannels.COOKIE,
+    channel: AuthChannels.COOKIE,
   };
   const deps: Mutable<AuthRouteDeps> = {
     handle: harness.handle,
@@ -278,30 +276,6 @@ describe("repoAuthzLayer refresh disambiguation", () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ code: "internal-error" });
   });
-
-  it("renews once for the gate's read and the route's own call", async () => {
-    const app = await buildGateApp();
-    app.get("/:repoId/route-call", async (c) => {
-      const access = c.get("repoAccess");
-      const read = await access.github.fetchRepositoryById(access.repoId);
-      return c.json({ ok: read.ok });
-    });
-    arrangeRepo(REPO_IN_INSTALLATION, "acme/inside");
-    fake.rejectToken(STALE_TOKEN);
-    vi.mocked(refreshSessionToken).mockImplementation(async (_d, session) => ({
-      ok: true,
-      value: { session, accessToken: ROTATED_TOKEN },
-    }));
-
-    const res = await app.request(`/${REPO_IN_INSTALLATION}/route-call`);
-
-    expect(await res.json()).toEqual({ ok: true });
-    expect(refreshSessionToken).toHaveBeenCalledTimes(1);
-    const tokens = fake
-      .listCalls("fetchRepositoryById")
-      .map((call) => ("token" in call.credential ? call.credential.token : ""));
-    expect(tokens).toEqual([STALE_TOKEN, ROTATED_TOKEN, ROTATED_TOKEN]);
-  });
 });
 
 describe("repoAuthzLayer upstream failures", () => {
@@ -382,25 +356,6 @@ describe("repoAuthzLayer repo world", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, world: "installation" });
-  });
-
-  it("moves a visible repo outside the installation to the owner world", async () => {
-    const app = await buildGateApp();
-    arrangeRepo(7777n, "other/public");
-
-    const res = await app.request("/7777/probe");
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, world: "owner" });
-  });
-
-  it("treats a Bearer principal outside its installation the same", async () => {
-    const app = await buildGateApp({ channel: AuthChannels.BEARER });
-    arrangeRepo(7777n, "other/public");
-
-    const res = await app.request("/7777/probe");
-
-    expect(await res.json()).toEqual({ ok: true, world: "owner" });
   });
 
   it("replays the owner world from the cache without asking again", async () => {

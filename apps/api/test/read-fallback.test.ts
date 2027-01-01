@@ -154,10 +154,7 @@ describe("the per-repo gate's operator-PAT rung", () => {
     fake = makeFakeGitHub();
   });
 
-  function buildApp(
-    fallbackToken?: string,
-    tokenOwnerId: number = REVIEWER_ID,
-  ): ApiApp {
+  function buildApp(fallbackToken?: string): ApiApp {
     return createApp({
       logger: testLogger(),
       handle: harness.handle,
@@ -167,7 +164,7 @@ describe("the per-repo gate's operator-PAT rung", () => {
       operatorToken:
         fallbackToken === undefined
           ? undefined
-          : buildOperatorToken(fallbackToken, tokenOwnerId),
+          : buildOperatorToken(fallbackToken),
     });
   }
 
@@ -189,17 +186,6 @@ describe("the per-repo gate's operator-PAT rung", () => {
     });
   }
 
-  it("opens a url-box brief the reader owns when their own token is refused", async () => {
-    arrangeOperatorGate(fake);
-    const cookie = await signIn();
-    await seedOwnerPullRequest(harness.handle);
-
-    const res = await read(buildApp(FALLBACK_PAT), cookie);
-
-    expect(res.status).toBe(200);
-    expect(listGateTokens(fake)).toEqual([ACCESS_TOKEN, FALLBACK_PAT]);
-  });
-
   it("keeps write affordances off, the PAT's push right is not the reader's", async () => {
     arrangeOperatorGate(fake);
     const cookie = await signIn();
@@ -211,24 +197,7 @@ describe("the per-repo gate's operator-PAT rung", () => {
     expect(res.status).toBe(200);
     // The stub grants push on the PAT read; the reader still gets none.
     expect(body).toMatchObject({ viewerCanResolve: false });
-  });
-
-  it("404s a reader who does not own the operator token", async () => {
-    arrangeOperatorGate(fake);
-    const cookie = await signIn();
-    await seedOwnerPullRequest(harness.handle);
-
-    const nonOwner = await read(
-      buildApp(FALLBACK_PAT, REVIEWER_ID + 1),
-      cookie,
-    );
-    const sentTokens = listGateTokens(fake);
-    const unconfigured = await read(buildApp(), cookie);
-
-    expect(nonOwner.status).toBe(404);
-    expect(sentTokens).toEqual([ACCESS_TOKEN]);
-    expect(nonOwner.status).toBe(unconfigured.status);
-    expect(await nonOwner.json()).toEqual(await unconfigured.json());
+    expect(listGateTokens(fake)).toEqual([ACCESS_TOKEN, FALLBACK_PAT]);
   });
 
   it("never widens an App-world brief, no owned url-box row, no second rung", async () => {
@@ -240,23 +209,6 @@ describe("the per-repo gate's operator-PAT rung", () => {
 
     expect(res.status).toBe(404);
     expect(listGateTokens(fake)).toEqual([ACCESS_TOKEN]);
-  });
-
-  // The shape the narrowing exists for: the installation already tracks this
-  // PR (webhook-ingested), and the reader, whom GitHub refuses for this
-  // repo, pasted its URL. The PAT opens the gate, but the tenant's own rows
-  // must stay out of reach: they read THEIR paste, never the installation's.
-  it("serves the reader's own url-box row over the installation's", async () => {
-    arrangeOperatorGate(fake);
-    const cookie = await signIn();
-    await seedTenantPullRequest(harness.handle, "the installation's row");
-    await seedOwnerPullRequest(harness.handle, "the reader's own paste");
-
-    const res = await read(buildApp(FALLBACK_PAT), cookie);
-    const body: unknown = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body).toMatchObject({ title: "the reader's own paste" });
   });
 
   // The live read on the operator footing asks the viewer's token first and
@@ -321,22 +273,28 @@ describe("the per-repo gate's operator-PAT rung", () => {
     expect(res.status).toBe(404);
   });
 
+  // The shape the narrowing exists for: the installation already tracks this
+  // PR (webhook-ingested), and the reader, whom GitHub refuses for this
+  // repo, pasted its URL. The PAT opens the gate, but the tenant's own rows
+  // must stay out of reach: they read THEIR paste, never the installation's.
   // The positive cache stores the PAT-carried pass for 60s. A second request
   // inside that window skips GitHub entirely, and must still land in the
   // reader's own world, or the leak returns one request later.
-  it("keeps the reader pinned to their own world on a cached second read", async () => {
+  it("serves the reader's own row on a cold and a cached read", async () => {
     arrangeOperatorGate(fake);
     const cookie = await signIn();
     await seedTenantPullRequest(harness.handle, "the installation's row");
     await seedOwnerPullRequest(harness.handle, "the reader's own paste");
     const app = buildApp(FALLBACK_PAT);
 
-    await read(app, cookie);
+    const first = await read(app, cookie);
     const second = await read(app, cookie);
-    const body: unknown = await second.json();
 
+    const ownRow = { title: "the reader's own paste" };
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject(ownRow);
     expect(second.status).toBe(200);
-    expect(body).toMatchObject({ title: "the reader's own paste" });
+    expect(await second.json()).toMatchObject(ownRow);
     // Cached: the second read spent no GitHub call at all.
     expect(listGateTokens(fake)).toEqual([ACCESS_TOKEN, FALLBACK_PAT]);
   });

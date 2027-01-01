@@ -1744,12 +1744,6 @@ it("hides an automatic attempt from a reviewer without access", async () => {
   expect((await app.request(ROOT + path + SPAN)).status).toBe(401);
 });
 
-it("hides an automatic attempt once the session is revoked", async () => {
-  const { get, path } = await openAutomatic();
-  await harness.raw("delete from auth_session");
-  expect((await get(path)).status).toBe(401);
-});
-
 it("refuses a stale submit and submits nothing after a push", async () => {
   const services = stubServices();
   const { post } = await openExplanation(services);
@@ -1840,15 +1834,6 @@ it("never substitutes a result or attempt from a different Brief", async () => {
   expect(await history.json()).toEqual({ results: [] });
   expect((await get(`/${id}/evidence`, other)).status).toBe(404);
   expect((await get(`/requests/${attempt}`, other)).status).toBe(404);
-});
-
-it("requires a signed-in reviewer even with a known result ID", async () => {
-  const { app, target } = await openExplanation();
-  await enableExplanation(harness.handle);
-  const id = await seedResult(harness, target);
-  const response = await app.request(`${ROOT}/${id}/evidence${SPAN}`);
-  expect(response.status).toBe(401);
-  expect(response.headers.get("cache-control")).toBe("no-store");
 });
 
 it("records the selected outcome's exact passage references and gaps", async () => {

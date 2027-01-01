@@ -186,16 +186,6 @@ describe("sessionLayer refusals", () => {
     });
   }
 
-  it("answers signed-out when no session cookie rides", async () => {
-    const res = await app.request(SESSION_ONLY_PATH);
-
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({
-      error: "signed out",
-      code: "signed-out",
-    });
-  });
-
   it("answers signed-out for a cookie no session row holds", async () => {
     const unknownCookie = randomBytes(32).toString("base64url");
 

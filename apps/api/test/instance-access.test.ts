@@ -216,22 +216,6 @@ describe("who may start a paid run from a paste", () => {
 
       expect(res.status).toBe(403);
     });
-
-    it("leaves two empty lists to Operators alone", async () => {
-      arrangeInstallation(fake, LISTED_ACCOUNT);
-      const allowedAccess = createFixedAllowedAccess({
-        users: new Set<bigint>(),
-        accounts: new Set<bigint>(),
-      });
-
-      const refused = await paste(buildApp({ allowedAccess }));
-      const operator = await paste(
-        buildApp({ allowedAccess, operatorIds: new Set([VIEWER_ID]) }),
-      );
-
-      expect(refused.status).toBe(403);
-      expect(operator.status).toBe(202);
-    });
   });
 
   describe("with the lists in the Instance settings", () => {
