@@ -7,6 +7,7 @@ import {
   buildContextQuery,
   categorizeRevisionNarrative,
   countChangedLines,
+  createBuiltInContextProviders,
   DEFAULT_HUGE_SPAN_RATIO,
   DEFAULT_REVISION_NARRATIVE_ENABLED,
   exceedsNarrativeCallLimits,
@@ -63,7 +64,6 @@ import {
 import type { Mutable, Result } from "types/utils";
 import { describeUnreadPrimary, readContextFile } from "./context-file";
 import {
-  createCliContextProviders,
   createCliRootDeps,
   describeTrackerRefusal,
   resolveCliTrackerReads,
@@ -81,9 +81,9 @@ import {
   diffsName,
   outName,
   prStem,
-  printSummary,
   revChangesName,
   revisionNarrativeName,
+  summaryLines,
 } from "../artifacts/output";
 
 /** Where artifacts land when `--out` is absent: `out` under the invoking cwd. */
@@ -162,7 +162,8 @@ async function buildInputs(
         }),
   ]);
   const contextProviders =
-    options.contextProviders ?? createCliContextProviders(DEFAULT_LINK_FETCH);
+    options.contextProviders ??
+    createBuiltInContextProviders(DEFAULT_LINK_FETCH);
   const query = buildContextQuery({
     title: meta.title,
     body: meta.body,
@@ -781,7 +782,7 @@ async function main(): Promise<void> {
   const options: GenerateOptions = {
     trackers,
     suppliedPrimary,
-    contextProviders: createCliContextProviders(loaded.value.linkFetch),
+    contextProviders: createBuiltInContextProviders(loaded.value.linkFetch),
     reads: reads.value,
     contextSources: loaded.value.contextSources,
     revisionNarrative: {
@@ -834,7 +835,7 @@ async function main(): Promise<void> {
       continue;
     }
     console.log("");
-    printSummary(result.brief);
+    console.log(summaryLines(result.brief).join("\n"));
   }
 
   if (failures > 0) {

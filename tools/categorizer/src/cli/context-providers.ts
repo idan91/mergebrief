@@ -1,13 +1,10 @@
-import type { LinkFetchPolicy } from "types/link-fetch";
 import type { Result } from "types/utils";
 import type { ConfigError, ContextSourcesConfig } from "generators";
 import {
-  createBuiltInContextProviders,
   GitHubTransports,
   JiraTransports,
   NotionTransports,
   resolveTrackerReads,
-  type ContextProvider,
   type PrimarySnippet,
   type TrackerReads,
   type TrackerRootDeps,
@@ -33,13 +30,6 @@ export function createCliRootDeps(
       jira: JiraTransports.HTTP.create(),
     },
   };
-}
-
-/** The generic sources the CLIs run beside the tracker read: the URL chaser. */
-export function createCliContextProviders(
-  linkFetch: LinkFetchPolicy,
-): ContextProvider[] {
-  return createBuiltInContextProviders(linkFetch);
 }
 
 /**

@@ -192,7 +192,6 @@ describe("runCase", () => {
 
 describe("withUsageSink", () => {
   it("injects onUsage into every request and preserves origin", async () => {
-    const seen: unknown[] = [];
     const inner: Generator = {
       generate: async (req) => {
         req.onUsage?.({ inputTokens: 10, outputTokens: 2, cacheReadTokens: 1 });
@@ -211,7 +210,6 @@ describe("withUsageSink", () => {
       totals.inputTokens += usage.inputTokens;
       totals.outputTokens += usage.outputTokens;
       totals.cacheReadTokens += usage.cacheReadTokens;
-      seen.push(usage);
     });
     const { z } = await import("zod/v4");
     await wrapped.generate({

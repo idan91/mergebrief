@@ -194,17 +194,16 @@ describe("generateAndWrite with an injected PrSource", () => {
     expect(source.fetchCompareDiff).not.toHaveBeenCalled();
     expect(source.resolveFullSha).not.toHaveBeenCalled();
 
-    const files = { brief: "", comments: "" };
-    files.comments = await readFile(
+    const comments = await readFile(
       join(outDir, "o-r-7_1_aaaa1111.comments.json"),
       "utf8",
     );
-    files.brief = await readFile(
+    const storedBrief = await readFile(
       join(outDir, "o-r-7_1_aaaa1111.brief.json"),
       "utf8",
     );
-    expect(JSON.parse(files.comments)).toEqual([comment]);
-    expect(JSON.parse(files.brief)).toMatchObject({
+    expect(JSON.parse(comments)).toEqual([comment]);
+    expect(JSON.parse(storedBrief)).toMatchObject({
       commitRange: { head: HEAD, commitCount: 2 },
     });
   });

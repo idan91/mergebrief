@@ -189,13 +189,11 @@ const briefGen = {
       file: "src/a.ts",
       concern: "implementation",
       role: "core",
-      loc: { added: 10, deleted: 0 },
       addedRanges: [{ start: 2, end: 11 }],
       removedRanges: [],
       riskSurface: [],
     },
   ],
-  concernView: [{ concern: "implementation", added: 10, deleted: 0 }],
 };
 
 /** What the model "generates" for a revision narrative. */
@@ -235,7 +233,6 @@ const deltaGen = {
       file: "src/a.ts",
       concern: "implementation",
       role: "core",
-      loc: { added: 2, deleted: 0 },
       addedRanges: [{ start: 6, end: 7 }],
       removedRanges: [],
       riskSurface: [],
@@ -254,8 +251,6 @@ const deltaGen = {
  */
 class FakeGenerator implements Generator {
   readonly labels: string[] = [];
-  /** Effort of each request, in call order. */
-  readonly efforts: (Effort | undefined)[] = [];
   private readonly failLabels: Set<string>;
   private readonly onCall: ((label: string) => void) | undefined;
 
@@ -275,7 +270,6 @@ class FakeGenerator implements Generator {
       return req.schema.parse(NO_PRODUCT_CHANGE_ANSWER);
     }
     this.labels.push(req.label);
-    this.efforts.push(req.effort);
     this.onCall?.(req.label);
     if (this.failLabels.has(req.label)) {
       throw new Error(`simulated ${req.label} failure`);

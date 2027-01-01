@@ -5,6 +5,7 @@ import {
   buildComparisonMarks,
   buildContextQuery,
   categorizeDelta,
+  createBuiltInContextProviders,
   DeltaSkipReasons,
   exceedsDeltaCallLimits,
   fetchContextSnippets,
@@ -45,7 +46,6 @@ import {
 import { extractConfigFlag, extractContextFlag } from "./config";
 import { describeUnreadPrimary, readContextFile } from "./context-file";
 import {
-  createCliContextProviders,
   createCliRootDeps,
   describeTrackerRefusal,
   resolveCliTrackerReads,
@@ -61,8 +61,8 @@ import {
   deltaCommentsName,
   deltaDiffsName,
   deltaOutName,
+  deltaSummaryLines,
   prStem,
-  printDeltaSummary,
 } from "../artifacts/output";
 
 const OUT_DIR = "out";
@@ -111,7 +111,7 @@ export async function generateAndWriteDelta(
     effort,
     trackers = [],
     fetchOptions = {},
-    contextProviders = createCliContextProviders(DEFAULT_LINK_FETCH),
+    contextProviders = createBuiltInContextProviders(DEFAULT_LINK_FETCH),
     contextSources = DEFAULT_CONTEXT_SOURCES,
   } = options;
   const locator = parsePrUrl(url);
@@ -367,7 +367,7 @@ async function main(): Promise<void> {
       effort: loaded.value.generator.effort,
       trackers,
       fetchOptions: { ...fetchOptions, reads: reads.value },
-      contextProviders: createCliContextProviders(loaded.value.linkFetch),
+      contextProviders: createBuiltInContextProviders(loaded.value.linkFetch),
       contextSources: loaded.value.contextSources,
     },
   );
@@ -376,7 +376,7 @@ async function main(): Promise<void> {
     return;
   }
   console.log("");
-  printDeltaSummary(delta);
+  console.log(deltaSummaryLines(delta).join("\n"));
 }
 
 // Only run the CLI when this file is the process entry point: `generateAndWriteDelta`

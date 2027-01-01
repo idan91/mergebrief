@@ -413,10 +413,6 @@ export interface CaseSets {
   pairs: PairCase[];
 }
 
-function compareCaseIds(left: { id: string }, right: { id: string }): number {
-  return left.id.localeCompare(right.id);
-}
-
 export async function loadCaseSets(
   dirs: CaseSetDirs,
 ): Promise<Result<CaseSets, string>> {
@@ -431,10 +427,7 @@ export async function loadCaseSets(
 
   return {
     ok: true,
-    value: {
-      singles: cases.value.toSorted(compareCaseIds),
-      pairs: pairs.value.toSorted(compareCaseIds),
-    },
+    value: { singles: cases.value, pairs: pairs.value },
   };
 }
 
