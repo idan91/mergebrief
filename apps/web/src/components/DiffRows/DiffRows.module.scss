@@ -3,9 +3,8 @@
 
 $sign-w: functions.to-rem(16px);
 $sign-inset: functions.to-rem(8px);
-$comment-cue-size: 20px;
-$comment-cue-glyph: 12px;
-$comment-cue-gap: 4px;
+$comment-cue-size: functions.to-rem(20px);
+$comment-cue-glyph: functions.to-rem(12px);
 $comment-cue-hover-shade: 10%;
 $comment-cue-press-shade: 20%;
 
@@ -20,7 +19,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
   &::before {
     position: absolute;
     inset-block-start: calc((var(--diff-line-box) - #{$comment-cue-size}) / 2);
-    inset-inline-end: calc(100% + #{$comment-cue-gap});
+    inset-inline-end: calc(100% + var(--space-2));
     inline-size: $comment-cue-size;
     block-size: $comment-cue-size;
     border-radius: var(--radius-sm);
