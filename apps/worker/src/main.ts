@@ -75,7 +75,10 @@ import { createExplanationConsumer } from "./task/explanation-consumer";
 import { createCheckConnectionTask } from "./task/check-connection";
 import { RunPools } from "./task/generate/types";
 import { createReconcileWebhookDeliveriesTask } from "./task/reconcile-webhook-deliveries";
-import { createRequeueStrandedHeadsTask } from "./task/requeue-stranded-heads";
+import {
+  createRequeueStrandedHeadsTask,
+  REQUEUE_STRANDED_HEADS_TASK,
+} from "./task/requeue-stranded-heads";
 import { createSweepAuditTask } from "./task/sweep-audit";
 import { createSweepConnectionsTask } from "./task/sweep-connections";
 import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
@@ -97,6 +100,9 @@ import {
   collectOutputSecrets,
   listCredentialVars,
 } from "./task/generate/logic/output-secret";
+
+/** The rescue job runs every minute and logs its own warning when it requeues a head. */
+const QUIET_TASKS: ReadonlySet<string> = new Set([REQUEUE_STRANDED_HEADS_TASK]);
 
 /** Where failed-generation raw outputs are dumped for debugging (ephemeral). */
 const FAILURE_DUMP_DIR = "out";
@@ -425,7 +431,7 @@ async function main(): Promise<void> {
     // No stored window → a retention job still runs and deletes nothing.
     crontab: WORKER_CRONTAB,
     // graphile's lifecycle logs flow through the logging boundary.
-    logger: new GraphileLogger(createGraphileLogFactory(logger)),
+    logger: new GraphileLogger(createGraphileLogFactory(logger, QUIET_TASKS)),
   });
   const slots = `${config.value.concurrency} + ${config.value.largeConcurrency} large`;
   logger.info(`worker: listening for generate jobs; slots ${slots}`);

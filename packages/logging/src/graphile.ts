@@ -139,6 +139,22 @@ function shapeFailedJobLine(
   };
 }
 
+function isQuietSuccess(
+  meta: Record<string, unknown> | undefined,
+  quietTasks: ReadonlySet<string>,
+): boolean {
+  if (meta?.["success"] !== true) {
+    return false;
+  }
+
+  const job = meta["job"];
+  if (!isRecord(job) || job["attempts"] !== 1) {
+    return false;
+  }
+  const task = job["task_identifier"];
+  return typeof task === "string" && quietTasks.has(task);
+}
+
 // graphile levels: "error" | "warning" | "info" | "debug". Anything
 // unrecognized logs as info: never drop a line over a vocabulary mismatch.
 function forward(
@@ -167,9 +183,19 @@ function forward(
   }
 }
 
-export function createGraphileLogFactory(logger: Logger): GraphileLogFactory {
+/**
+ * Only a quiet task's first-attempt success drops to debug. Its failure keeps
+ * graphile's level, and so does the retry that ends one.
+ */
+export function createGraphileLogFactory(
+  logger: Logger,
+  quietTasks: ReadonlySet<string> = new Set(),
+): GraphileLogFactory {
   return (scope) => {
     const scoped = logger.child(scope);
-    return (level, message, meta) => forward(scoped, level, message, meta);
+    return (level, message, meta) => {
+      const quiet = isQuietSuccess(meta, quietTasks);
+      forward(scoped, quiet ? "debug" : level, message, meta);
+    };
   };
 }
