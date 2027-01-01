@@ -58,7 +58,9 @@ function findInitialFocus(
  * handle to the full height: a tap toggles it, a drag pulls the sheet down.
  * Mounted = open; the caller owns the open state, and a close the sheet
  * itself hears (scrim, Escape, a drag down) reaches `close` after its exit.
- * A surface pinned above it sets --bottom-sheet-offset.
+ * Through that exit the sheet is inert and holds no focus; the caller's
+ * `close` says where focus lands. A surface pinned above it sets
+ * --bottom-sheet-offset.
  */
 export function BottomSheet({
   label,
@@ -95,6 +97,10 @@ export function BottomSheet({
   }, []);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (leaving) {
+      return;
+    }
+
     if (event.key === "Escape") {
       event.stopPropagation();
       leave();
@@ -132,6 +138,7 @@ export function BottomSheet({
         aria-label={closeLabel}
         className={styles["scrim"]}
         data-state={state}
+        inert={leaving}
         type="button"
         onClick={leave}
       />
@@ -146,6 +153,7 @@ export function BottomSheet({
         data-state={state}
         data-testid={testId}
         id={id}
+        inert={leaving}
         ref={dialogRef}
         role="dialog"
         tabIndex={-1}

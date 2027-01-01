@@ -20,7 +20,7 @@ const SHEET_HEIGHT_PX = 400;
 const PRESS_Y = 300;
 const POINTER_ID = 1;
 
-function renderSheet(close = vi.fn()) {
+function renderSheet(close = vi.fn(), runFirst = vi.fn()) {
   render(
     <BottomSheet
       close={close}
@@ -28,10 +28,20 @@ function renderSheet(close = vi.fn()) {
       initialFocusSelector="[data-first]"
       label="Filters"
     >
-      <Button data-first>First</Button>
+      <Button data-first onClick={runFirst}>
+        First
+      </Button>
     </BottomSheet>,
   );
   return close;
+}
+
+/** What Enter does in a browser: it activates whatever holds focus. */
+function pressEnterOnFocus(): void {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement) {
+    fireEvent.click(focused);
+  }
 }
 
 /** Presses the handle and moves the pointer `offsetPx` down; up is negative. */
@@ -104,6 +114,59 @@ describe("BottomSheet", () => {
       vi.advanceTimersByTime(EXIT_MS);
     });
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts its actions out of reach while the exit plays", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="closing"]');
+    onTestFinished(() => exitStyle.remove());
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    onTestFinished(() => opener.remove());
+    const runFirst = vi.fn();
+    const close = vi.fn();
+    close.mockImplementation(() => {
+      opener.focus();
+    });
+    renderSheet(close, runFirst);
+    const dialog = screen.getByRole("dialog");
+    const scrim = screen.getByRole("button", { name: "Close" });
+    const first = screen.getByRole("button", { name: "First" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    pressEnterOnFocus();
+
+    expect(runFirst).not.toHaveBeenCalled();
+    expect(dialog.hasAttribute("inert")).toBe(true);
+    expect(scrim.hasAttribute("inert")).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(EXIT_MS);
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("stops trapping Tab once it is leaving", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="closing"]');
+    onTestFinished(() => exitStyle.remove());
+    renderSheet();
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    const tabPassed = fireEvent.keyDown(dialog, { key: "Tab" });
+
+    expect(tabPassed).toBe(true);
   });
 
   it("follows a drag on the handle and closes when pulled far down", () => {

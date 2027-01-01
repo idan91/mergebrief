@@ -35,3 +35,15 @@ export function resolveDragRelease({
 
   return BottomSheetDragReleases.SETTLE;
 }
+
+/** Takes focus off whatever holds it inside `container`; the page has it after. */
+export function releaseFocusWithin(container: HTMLElement | null): void {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement)) {
+    return;
+  }
+
+  if (container?.contains(focused)) {
+    focused.blur();
+  }
+}
