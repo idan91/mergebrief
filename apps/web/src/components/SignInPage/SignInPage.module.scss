@@ -82,7 +82,8 @@
     border: 2px solid color-mix(in srgb, currentcolor 25%, transparent);
     border-block-start-color: currentcolor;
     border-radius: var(--radius-pill);
-    animation: spin var(--motion-spin) linear infinite;
+
+    @include mixins.spinner-turn;
   }
 
   .footer {
@@ -105,18 +106,6 @@
 
     .footer {
       padding-inline: var(--space-5);
-    }
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation: none;
     }
   }
 }

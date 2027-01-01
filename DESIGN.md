@@ -222,7 +222,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - On-screen movement takes `--ease-in-out`, `cubic-bezier(0.77, 0, 0.175, 1)`. `--ease-drawer` belongs to the focus panel's slide alone.
 - What enters takes 180ms and leaves over 120ms: dialogs and the toast do both. A popover enters with opacity and scale from 0.97, a dialog from 0.98.
 - Keyboard movement never animates.
-- Reduced motion: `base.scss` limits every transition to opacity, colour and shadow. Anything that moves by transform or keyframes states its own reduced form: a press does not scale and a rise fades in place.
+- Reduced motion: `base.scss` limits every transition to opacity, colour and shadow. Anything that moves by transform or keyframes states its own reduced form: a press does not scale, a rise fades in place and a turning ring pulses in place (`mixins.spinner-turn`).
 
 ## Accessibility
 
