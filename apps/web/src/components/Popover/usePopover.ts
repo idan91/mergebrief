@@ -33,7 +33,7 @@ import {
 import { prefersReducedMotion } from "../../utils/motion";
 import {
   POPOVER_ENTER_EASING,
-  POPOVER_ENTER_MS,
+  POPOVER_TRANSITION_MS,
   POPOVER_OFFSET_PX,
 } from "./consts";
 import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
@@ -217,7 +217,7 @@ export function usePopover({
   });
   const reduceMotion = prefersReducedMotion();
   const transition = useTransitionStyles(context, {
-    duration: reduceMotion ? 0 : POPOVER_ENTER_MS,
+    duration: reduceMotion ? 0 : POPOVER_TRANSITION_MS,
     initial: { opacity: 0, transform: "scale(0.97)" },
     close: { opacity: 0, transform: "scale(0.97)" },
     common: { transitionTimingFunction: POPOVER_ENTER_EASING },

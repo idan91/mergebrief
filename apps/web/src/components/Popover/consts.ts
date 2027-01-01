@@ -4,6 +4,13 @@ import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
 
 /** The entrance: opacity and scale from 0.97; on-screen movement never animates. */
 export const POPOVER_ENTER_MS = 180;
+/** The exit, faster than the entrance: the panel is leaving the way of what it opened over. */
+export const POPOVER_EXIT_MS = 120;
+/** floating-ui's duration pair for a panel that both enters and leaves. */
+export const POPOVER_TRANSITION_MS = {
+  open: POPOVER_ENTER_MS,
+  close: POPOVER_EXIT_MS,
+} as const;
 export const POPOVER_OFFSET_PX = 6;
 export const POPOVER_VIEWPORT_PADDING_PX = 8;
 

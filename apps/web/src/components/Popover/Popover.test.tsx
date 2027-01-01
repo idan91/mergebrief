@@ -14,7 +14,11 @@ import { STICKY_STACK_HEIGHT_VAR } from "@web/utils/css-vars";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { Button } from "../Button";
 import { Popover } from ".";
-import { POPOVER_VIEWPORT_PADDING_PX } from "./consts";
+import {
+  POPOVER_ENTER_MS,
+  POPOVER_EXIT_MS,
+  POPOVER_VIEWPORT_PADDING_PX,
+} from "./consts";
 import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
 
 const flipPaddings = vi.hoisted((): unknown[] => []);
@@ -279,7 +283,7 @@ describe("Popover", () => {
     const trigger = await openPopover();
     await waitFor(() =>
       expect(screen.getByLabelText("Details").style.transitionDuration).toBe(
-        "180ms",
+        `${String(POPOVER_ENTER_MS)}ms`,
       ),
     );
 
@@ -288,6 +292,9 @@ describe("Popover", () => {
     });
 
     const closing = screen.getByLabelText("Details");
+    expect(closing.style.transitionDuration).toBe(
+      `${String(POPOVER_EXIT_MS)}ms`,
+    );
     expect(closing.hasAttribute("inert")).toBe(true);
     expect(document.activeElement).toBe(trigger);
     await waitFor(() => expect(screen.queryByLabelText("Details")).toBeNull());
