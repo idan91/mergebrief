@@ -597,7 +597,9 @@ jobs:
         with:
           name: report-${{ matrix.shard.name }}-${{ matrix.shard.part }}
           path: ${{ runner.temp }}/report/
-          retention-days: 1
+          # Long enough for a failed part to be re-run days later and still
+          # find the reports of the parts that passed.
+          retention-days: 7
           if-no-files-found: error
 
   coverage:
@@ -639,6 +641,19 @@ jobs:
           pattern: report-${{ matrix.suite.name }}-*
           path: ${{ runner.temp }}/report
           merge-multiple: true
+
+      # A re-run of one failed part finds the other reports only until they
+      # expire, and a merge of fewer parts measures a different suite.
+      - name: Check that every part reported
+        env:
+          PARTS: ${{ matrix.suite.parts }}
+        run: |
+          for part in $(seq 1 "$PARTS"); do
+            if [ ! -s "$RUNNER_TEMP/report/$part.json" ]; then
+              echo "::error::the report of part $part of $PARTS is missing. Re-run all jobs, not only the failed ones."
+              exit 1
+            fi
+          done
 
       - name: Hold the coverage floor over the whole suite
         env:
