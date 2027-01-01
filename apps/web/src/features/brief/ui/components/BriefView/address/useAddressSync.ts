@@ -112,7 +112,8 @@ function useDeepLinks(
   const flowActions = flow.flowStore.getState().actions;
 
   // A link naming a chunk scrolls to target through the conversation scroll:
-  // open the card, scroll, focus, flash. Instant, not smooth: the windowed
+  // scroll, focus, flash, and open the card unless the reader closed it or
+  // marked it Viewed. Instant, not smooth: the windowed
   // lists mount and measure cards as the viewport passes, and each
   // measurement scroll-adjustment cancels a smooth scroll in flight. An
   // arrival in Changes scope leaves it by replace, since that scope was never

@@ -178,6 +178,8 @@ export interface UseReadingSessionValue {
   jumpToChunkFromFooter: (chunkId: string) => void;
   /** Ensure-open for row-target jumps; wayfinding jumps never call it. */
   openChunk: (chunkId: string) => void;
+  /** Whether a jump to a card opens it: always in focus mode, else unless the reader closed it or marked it Viewed. */
+  opensOnJump: (chunkId: string) => boolean;
   jumpToGroup: (groupId: string, history?: ScrollHistory) => void;
   /** A keyboard jump to a group: scrolls and focuses the group heading. */
   jumpToGroupHeading: (groupId: string, history?: ScrollHistory) => void;
@@ -504,6 +506,17 @@ export function useReadingSession(
     ],
   );
 
+  const opensOnJump = useCallback(
+    (chunkId: string): boolean => {
+      const viewed = reviewedChunksRef.current.has(chunkId);
+      const view = viewStore.getState();
+      const closedByReader =
+        view.readerSetChunks.has(chunkId) && !view.openChunks.has(chunkId);
+      const leftToReader = viewed || closedByReader;
+      return focusModeRef.current || !leftToReader;
+    },
+    [focusModeRef, reviewedChunksRef, viewStore],
+  );
   const jumpToChunkWith = useCallback(
     (
       chunkId: string,
@@ -520,14 +533,9 @@ export function useReadingSession(
       // opens every target but one the reader closed or marked Viewed. Any
       // other collapsed card is the user's triage: wayfinding jumps (toc,
       // group stepper, Jump-rail) scroll to it WITHOUT re-expanding.
-      const viewed = reviewedChunksRef.current.has(chunkId);
-      const view = viewStore.getState();
-      const closedByReader =
-        view.readerSetChunks.has(chunkId) && !view.openChunks.has(chunkId);
-      const opensOnPhone = !viewed && !closedByReader;
       const onPhone = window.matchMedia(MOBILE_QUERY).matches;
-      const opensOnScreen = onPhone ? opensOnPhone : largeChunkIds.has(chunkId);
-      const opensTarget = focusModeRef.current || opensOnScreen;
+      const opensOnWide = focusModeRef.current || largeChunkIds.has(chunkId);
+      const opensTarget = onPhone ? opensOnJump(chunkId) : opensOnWide;
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },
@@ -536,10 +544,9 @@ export function useReadingSession(
     [
       focusModeRef,
       largeChunkIds,
-      reviewedChunksRef,
+      opensOnJump,
       scrollToTarget,
       setActivePosition,
-      viewStore,
     ],
   );
   const jumpToChunk = useCallback(
@@ -750,6 +757,7 @@ export function useReadingSession(
     jumpToChunkFromShortcut,
     jumpToChunkFromFooter,
     openChunk,
+    opensOnJump,
     jumpToGroup,
     jumpToGroupHeading,
     toggleFocusMode,

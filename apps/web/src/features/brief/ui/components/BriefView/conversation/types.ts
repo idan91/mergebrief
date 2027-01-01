@@ -10,8 +10,10 @@ import type { ConversationCapability, ConversationWiring } from "../types";
 /** The reading session's members the conversation wiring reads. */
 interface ConversationSession {
   actions: Pick<ReviewSessionActions, "recordSubmittedReview">;
-  /** The page's one scroll to target; it opens the card, since rows exist only on open cards. */
+  /** The page's one scroll to target; a row's scroll opens the card, since rows exist only on open cards. */
   scrollToTarget: ScrollToTarget["scrollToTarget"];
+  /** Whether a scroll to a card alone opens it: not one the reader closed or marked Viewed. */
+  opensOnJump: (chunkId: string) => boolean;
   /** A conversation scroll names its chunk the reading position. */
   setActiveChunk: (chunkId: string) => void;
   readingOrderedChunks: BriefChunk[];
@@ -37,7 +39,7 @@ export interface UseConversationRowsInput {
 
 export type UseConversationScrollInput = Pick<
   ConversationSession,
-  "scrollToTarget" | "setActiveChunk"
+  "scrollToTarget" | "setActiveChunk" | "opensOnJump"
 >;
 
 export interface ConversationState {

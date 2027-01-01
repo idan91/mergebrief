@@ -23,15 +23,17 @@ const ROW_SCROLL: ScrollTargetOptions = {
   placement: ScrollPlacements.READING_BAND,
 };
 
-/** A card's head rests under the pinned stack, where a chunk jump puts it. */
-const CARD_SCROLL: ScrollTargetOptions = {
-  ...ROW_SCROLL,
+/** A card's head rests under the pinned stack, where a chunk jump puts it; the scroll focuses and flashes the card. */
+const CARD_SCROLL = {
+  focus: true,
+  flash: true,
   placement: ScrollPlacements.UNDER_STACK,
-};
+} satisfies Partial<ScrollTargetOptions>;
 
 export function useConversationScroll({
   scrollToTarget,
   setActiveChunk,
+  opensOnJump,
 }: UseConversationScrollInput): JumpToChunkFromConversation {
   return useCallback<JumpToChunkFromConversation>(
     (chunkId, target, behavior = "smooth", history = ScrollHistories.NONE) => {
@@ -46,9 +48,9 @@ export function useConversationScroll({
       const motion = deriveScrollMotion(behavior);
       return scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
-        { ...CARD_SCROLL, motion, history },
+        { ...CARD_SCROLL, open: opensOnJump(chunkId), motion, history },
       );
     },
-    [scrollToTarget, setActiveChunk],
+    [opensOnJump, scrollToTarget, setActiveChunk],
   );
 }

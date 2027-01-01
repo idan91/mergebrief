@@ -631,6 +631,44 @@ describe("useReadingSession large chunk jumps", () => {
     expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
   });
 
+  it("lets a scroll to a card open one the reader left alone", () => {
+    const readSession = renderLargeSession(false);
+
+    expect(readSession().opensOnJump(LARGE_CHUNK_ID)).toBe(true);
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID)).toBe(true);
+  });
+
+  it("holds a card the reader closed shut for a scroll to it", () => {
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID)).toBe(false);
+  });
+
+  it("holds a card marked Viewed shut for a scroll to it", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(LARGE_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens a card the reader closed for a scroll in focus mode", () => {
+    const readSession = renderLargeSession(true);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID)).toBe(true);
+  });
+
   it("opens a large next chunk when focus mode marks one reviewed", () => {
     vi.useFakeTimers();
     const readSession = renderLargeSession(true);
