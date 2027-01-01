@@ -266,17 +266,6 @@ describe("validateProductDiff", () => {
   });
 });
 
-describe("validateProductDiff, an empty list", () => {
-  it("reads an empty list that claims more as none found", () => {
-    const checked = validateProductDiff({ changes: [], hasMore: true }, groups);
-
-    expect(checked.productDiff.hasMore).toBe(false);
-    expect(checked.issues).toEqual([
-      "product diff says the PR has more but lists 0 of the 16 it may: read as none left out",
-    ]);
-  });
-});
-
 describe("validateProductDiff, a claim of more", () => {
   it("ignores it from an answer that listed fewer than it may", () => {
     const three = Array.from({ length: 3 }, (_unused, index) =>

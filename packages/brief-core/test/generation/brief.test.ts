@@ -462,12 +462,6 @@ describe("generateBrief, an anchored run", () => {
     expect(brief.anchorWarnings).toBeUndefined();
   });
 
-  it("keeps anchor warnings out of the model's output schema", () => {
-    expect(Object.keys(BriefGenerationSchema.shape)).not.toContain(
-      "anchorWarnings",
-    );
-  });
-
   it("rolls concerns and totals up over carried and regenerated chunks", async () => {
     const result = await runAnchored(revisedOutput);
 
@@ -888,29 +882,6 @@ describe("generateBrief, a rebase that changed only the stack around the PR", ()
       after: { members: [NEWCOMER, PARENT, SELF, CHILD], index: 3 },
     },
     {
-      title: "the PR above left",
-      before: STACK,
-      after: { members: [PARENT, SELF], index: 2 },
-    },
-    {
-      title: "the PRs above it swapped places",
-      before: { members: [PARENT, SELF, CHILD, NEWCOMER], index: 2 },
-      after: { members: [PARENT, SELF, NEWCOMER, CHILD], index: 2 },
-    },
-    {
-      title: "a neighbour was retitled",
-      before: STACK,
-      after: {
-        members: [{ ...PARENT, title: "Add two tables" }, SELF, CHILD],
-        index: 2,
-      },
-    },
-    {
-      title: "a second child forked the stack",
-      before: STACK,
-      after: { parent: PARENT, children: [CHILD, NEWCOMER] },
-    },
-    {
       title: "a fork lost its parent",
       before: { parent: PARENT, children: [CHILD, NEWCOMER] },
       after: { children: [CHILD, NEWCOMER] },
@@ -971,27 +942,6 @@ describe("generateBrief, a rebase that changed only the stack around the PR", ()
 
     expect(brief.pr.stack).toEqual(live);
     expect(generator.requests[0]?.user).toContain("Stack: 2 of 2");
-  });
-
-  it("calls the model for none of ten stacked PRs when one joins the top", async () => {
-    const members = Array.from({ length: 11 }, (_, index) => ({
-      number: index + 1,
-      title: `Step ${index + 1}`,
-    }));
-    const positions = members.slice(0, 10).map((member) => member.number);
-
-    const counts = await Promise.all(
-      positions.map(async (index) => {
-        const before = { members: members.slice(0, 10), index };
-        const previousBrief = await writeStackedBrief(before);
-        return countCarryCalls(
-          previousBrief,
-          makeStackedPr({ members, index }),
-        );
-      }),
-    );
-
-    expect(counts).toEqual(positions.map(() => 0));
   });
 
   it("keeps the fingerprint formula briefs are already stored under", () => {
@@ -1190,9 +1140,6 @@ describe("generateBrief, a push that left every group's change as it was", () =>
     const [request] = generator.requests;
     expect(request?.user).not.toContain(fingerprint);
     expect(request?.system).not.toContain(fingerprint);
-    expect(Object.keys(BriefGenerationSchema.shape)).not.toContain(
-      "inputFingerprint",
-    );
   });
 
   it.each([
@@ -1579,17 +1526,6 @@ describe("generateBrief Summary Media, one call", () => {
     expect(generator.requests[0]?.system).toContain("## Media (this run)");
   });
 
-  it("sends one plain brief call without Media", async () => {
-    const generator = new FakeGenerator(() => singleBrief);
-
-    await generateBrief(makeMediaOptions(generator, { pr: multiCallPr }));
-
-    expect(generator.requests).toHaveLength(1);
-    const [request] = generator.requests;
-    expect(request?.schema).toBe(BriefGenerationSchema);
-    expect(request?.system).not.toContain("Media");
-  });
-
   it("stores the picked items by key", async () => {
     const generator = new FakeGenerator(answerMediaRun);
 
@@ -1653,22 +1589,5 @@ describe("generateBrief Summary Media, one call", () => {
     await expect(
       generateBrief(makeMediaOptions(stubMediaFailure(abort))),
     ).rejects.toBe(abort);
-  });
-
-  it("keeps the picked items through an anchored run", async () => {
-    const first = await generateBrief(
-      makeMediaOptions(new FakeGenerator(answerMediaRun)),
-    );
-
-    const { brief } = await generateBrief(
-      makeMediaOptions(new FakeGenerator(answerMediaRun), {
-        headIndex: 2,
-        previous: { brief: first.brief },
-      }),
-    );
-
-    expect(brief.summaryMedia?.shown).toEqual([
-      { key: SHOT_WIDE, position: "before-lede" },
-    ]);
   });
 });

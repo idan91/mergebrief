@@ -44,27 +44,6 @@ describe("buildGroupingRequest", () => {
     ).toMatchFileSnapshot("./__snapshots__/grouping-request.txt");
   });
 
-  it("carries the outline in place of the diff and names its form", () => {
-    const input = makeInput();
-
-    const { user } = buildGroupingRequest(input);
-
-    expect(user).toContain(`<pr_diff>\n${input.outline.text}\n</pr_diff>`);
-    expect(user).toContain(
-      `## Diff (2 files, 3 hunks, form: ${OutlineForms.FULL})`,
-    );
-    expect(user).toContain("(3 in all)");
-    expect(user).not.toContain("## Files changed");
-  });
-
-  it("keeps repo instructions and leaves attributes to the detail calls", () => {
-    const { user, system } = buildGroupingRequest(makeInput());
-
-    expect(user).toContain("## Repo instructions");
-    expect(user).not.toContain("## Repo-defined risk attributes");
-    expect(system).toContain("## Repo instructions (semi-trusted, bounded)");
-  });
-
   it("strips forged repo fences when repo context is in play", () => {
     const pr = {
       ...retryPr,

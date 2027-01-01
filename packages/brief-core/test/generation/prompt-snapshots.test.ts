@@ -68,13 +68,11 @@ describe("system prompts are byte-pinned", () => {
   });
 
   it("grouping, with instructions and without the attributes section", () => {
-    const prompt = buildGroupingSystemPrompt(OutlineForms.LINES_40, {
-      repoContext: bothRepoSections,
-    });
-
-    expect(prompt).toContain("## Repo instructions (semi-trusted, bounded)");
-    expect(prompt).not.toContain("## Repo-defined risk attributes");
-    expect(prompt).toMatchSnapshot();
+    expect(
+      buildGroupingSystemPrompt(OutlineForms.LINES_40, {
+        repoContext: bothRepoSections,
+      }),
+    ).toMatchSnapshot();
   });
 
   it("grouping, with the Media note", () => {
@@ -106,11 +104,7 @@ describe("system prompts are byte-pinned", () => {
   });
 
   it("detail, with the attributes section and without instructions", () => {
-    const prompt = buildDetailSystemPrompt(bothRepoSections);
-
-    expect(prompt).toContain("## Repo-defined risk attributes");
-    expect(prompt).not.toContain("## Repo instructions (semi-trusted");
-    expect(prompt).toMatchSnapshot();
+    expect(buildDetailSystemPrompt(bothRepoSections)).toMatchSnapshot();
   });
 
   it("revision narrative", () => {

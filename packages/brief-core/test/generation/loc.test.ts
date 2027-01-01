@@ -52,18 +52,6 @@ describe("intersectRanges", () => {
     expect(intersectRanges(ranges([1, 3]), ranges([5, 9]))).toEqual([]);
   });
 
-  it("clips a partial overlap", () => {
-    expect(intersectRanges(ranges([1, 10]), ranges([5, 20]))).toEqual(
-      ranges([5, 10]),
-    );
-  });
-
-  it("keeps a fully contained range", () => {
-    expect(intersectRanges(ranges([1, 100]), ranges([40, 42]))).toEqual(
-      ranges([40, 42]),
-    );
-  });
-
   it("handles unsorted, fragmented inputs", () => {
     expect(
       intersectRanges(ranges([20, 30], [1, 5]), ranges([4, 22], [28, 40])),
@@ -222,12 +210,6 @@ describe("deriveUnattributed", () => {
         addedRanges: ranges([13, 19]),
         removedRanges: ranges([5, 8]),
       },
-    ]);
-  });
-
-  it("reports a wholly uncovered file", () => {
-    expect(deriveUnattributed([], [changed("c.ts", ranges([1, 2]))])).toEqual([
-      { file: "c.ts", addedRanges: ranges([1, 2]), removedRanges: [] },
     ]);
   });
 

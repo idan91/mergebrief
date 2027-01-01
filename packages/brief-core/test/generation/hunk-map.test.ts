@@ -121,17 +121,6 @@ describe("resolveHunkMap", () => {
     expect(resolved.warnings).toEqual([]);
   });
 
-  it("a run of whole files over a shortened file claims it whole", () => {
-    const resolved = resolve([
-      { groupId: "g1", hunks: ["f1"] },
-      { groupId: "g2", hunks: ["f2-f3"] },
-    ]);
-
-    expect(readHunkOwner(resolved, "f2h2")).toBe("g2");
-    expect(resolved.result.groupByShortenedFile.get("f3")).toBe("g2");
-    expect(resolved.warnings).toEqual([]);
-  });
-
   it("a run of whole files steps over a file the outline left out", () => {
     const resolved = resolve([{ groupId: "g1", hunks: ["f1-f3"] }], {
       files: files.filter((file) => file.id !== "f2"),

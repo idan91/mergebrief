@@ -311,6 +311,7 @@ describe("revision evidence", () => {
       ],
     });
     expect(result.lead).toBe("New delay is 30.");
+    expect(result.effects?.[0]?.text).toBeUndefined();
   });
   it("allows evidence on the removed side alone", () => {
     const result = fitRevisionEffects({
@@ -350,17 +351,6 @@ describe("revision evidence", () => {
     });
     expect(result.effects).toBeUndefined();
   });
-  it("promotes independent evidence after rejecting the lead", () => {
-    const result = fitRevisionEffects({
-      ...INPUT,
-      proposals: [
-        { support: [{ ...OLD, line: 9 }] },
-        { text: "Another change.", support: [NEW] },
-      ],
-    });
-    expect(result.lead).toBe("Another change.");
-    expect(result.effects?.[0]?.text).toBeUndefined();
-  });
   it.each([
     ['const delay = "10,000";', 'const delay = "30,000";'],
     ['const delay = "10:00";', 'const delay = "30:00";'],
@@ -373,6 +363,7 @@ describe("revision evidence", () => {
     ],
     ["const min = 10;", "const max = 30;"],
     ["const delay = 10e2;", "const delay = 30e2;"],
+    ["delay : 10;", "delay : 30;"],
   ])("rejects a misleading value pair in %s", (before, after) => {
     const patch = PATCH.replace(OLD.quote, before).replace(NEW.quote, after);
     const support = [
@@ -385,7 +376,6 @@ describe("revision evidence", () => {
       proposals: [{ support, rows: [ROW] }],
     });
     expect(result.effects).toBeUndefined();
-    expect(result.effects?.[0]?.rows).toBeUndefined();
   });
   it.each([
     ["60_000", "30_000", ";", "const inbox = 10;", true],
@@ -435,26 +425,6 @@ describe("revision evidence", () => {
     });
     expect(result.lead).toBe(INPUT.lead);
     expect(result.effects?.[0]?.support).toHaveLength(2);
-    expect(result.effects?.[0]?.rows).toBeUndefined();
-  });
-  it("rejects the fallback arm of a conditional expression", () => {
-    const before = "delay : 10;";
-    const after = "delay : 30;";
-    const patch = PATCH.replace(
-      "const ready = true;",
-      "const active = custom ?",
-    )
-      .replace(OLD.quote, before)
-      .replace(NEW.quote, after);
-    const support = [
-      { ...OLD, quote: before },
-      { ...NEW, quote: after },
-    ];
-    const result = fitRevisionEffects({
-      ...INPUT,
-      files: splitDiffByFile(patch),
-      proposals: [{ support, rows: [ROW] }],
-    });
     expect(result.effects?.[0]?.rows).toBeUndefined();
   });
   it("allows only one label backed by the assigned name", () => {
@@ -537,7 +507,6 @@ describe("revision evidence", () => {
       proposals: [{ support, rows: [ROW] }],
     });
     expect(result.effects).toBeUndefined();
-    expect(result.effects?.[0]?.rows).toBeUndefined();
   });
   it("drops reversed or substring values", () => {
     for (const before of ["30", "1"]) {
