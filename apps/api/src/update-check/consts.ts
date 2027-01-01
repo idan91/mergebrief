@@ -10,6 +10,3 @@ export const FETCH_TIMEOUT_MS = 10 * 1000;
 
 /** A body past this many bytes is cancelled unread. */
 export const MAX_MANIFEST_BYTES = 64 * 1024;
-
-/** Versions the check never compares or warns about. */
-export const DEV_VERSIONS: ReadonlySet<string> = new Set(["dev", "0.0.0"]);

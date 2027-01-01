@@ -1,4 +1,5 @@
 import { formatDisplayText } from "brief-core/hidden-chars";
+import { formatSemver, parseSemver } from "brief-core/semver";
 import type { Mutable } from "types";
 import {
   describeOtherProfiles,
@@ -24,7 +25,6 @@ import {
 import { clearReadRevisions } from "../../profile/read-revisions";
 import type { CliDeps, GlobalOptions } from "../../types";
 import { isRecord } from "../../utils";
-import { formatSemver, parseSemver } from "../../version";
 import {
   createClient,
   readGitRemoteOwner,

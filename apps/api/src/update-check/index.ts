@@ -1,13 +1,13 @@
 import {
   compareSemver,
   formatSemver,
+  isDevVersion,
   parseSemver,
   type Semver,
-} from "persistence";
+} from "brief-core/semver";
 import type { Mutable, Result } from "types/utils";
 import {
   BOOT_DELAY_MS,
-  DEV_VERSIONS,
   FETCH_TIMEOUT_MS,
   MAX_MANIFEST_BYTES,
   MAX_SNAPSHOT_AGE_MS,
@@ -96,7 +96,7 @@ function parseJson(text: string): Result<unknown, string> {
 export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
   const runningParse = parseSemver(deps.serverVersion);
   const running = runningParse.ok ? runningParse.value : undefined;
-  const active = running !== undefined && !DEV_VERSIONS.has(deps.serverVersion);
+  const active = running !== undefined && !isDevVersion(deps.serverVersion);
   const bootDelayMs = deps.bootDelayMs ?? BOOT_DELAY_MS;
 
   let cached: CachedAnswer | undefined;

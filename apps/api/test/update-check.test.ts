@@ -252,7 +252,7 @@ describe("update check", () => {
   });
 
   it("never fetches when the running version is a dev sentinel", async () => {
-    for (const serverVersion of ["dev", "0.0.0"]) {
+    for (const serverVersion of ["dev", "0.0.0", "v0.0.0"]) {
       const { check, fetch } = makeCheck({ serverVersion });
 
       check.start();
