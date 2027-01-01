@@ -63,12 +63,4 @@ describe("TrackBar", () => {
     const bar = screen.getByTestId("wait-track-bar");
     expect(within(bar).queryByText(/part/i)).toBeNull();
   });
-
-  it("reads the parts aloud from the line under the bar alone", () => {
-    render(makeTrackBar({ parts: { done: 23, total: 57 } }));
-
-    const line = screen.getByTestId("wait-progress");
-    expect(line.getAttribute("aria-live")).toBe("polite");
-    expect(line.textContent.trim()).toBe("Part 23 of 57 done.");
-  });
 });

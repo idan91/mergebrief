@@ -145,6 +145,9 @@ describe("describePartsProgress", () => {
     expect(describePartsProgress(t, { done: 0, total: 5 })).toBe(
       "Generating in 5 parts.",
     );
+    expect(describePartsProgress(t, { done: 0, total: 1 })).toBe(
+      "Generating in 1 part.",
+    );
   });
 
   it("counts the parts done once one lands", () => {

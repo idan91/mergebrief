@@ -276,18 +276,6 @@ describe("PlannedGroups", () => {
     expect(listGroupReads()).toHaveLength(2);
   });
 
-  it("drops the groups at once when a new push replaces the head", async () => {
-    answerGroups({ groups: makeGroups(2) });
-    const view = render(makePage(client));
-    await openGroups();
-
-    const nextPush = { span: NEXT_SPAN, startedAt: SECOND_ATTEMPT };
-    view.rerender(makePage(client, { ...nextPush, parts: undefined }));
-
-    expect(screen.queryByText(HEADING)).toBeNull();
-    expect(screen.queryByRole("button", { name: /groups/ })).toBeNull();
-  });
-
   it.each<[string, Partial<WaitCardProps>]>([
     [
       "a new push replaces the head",

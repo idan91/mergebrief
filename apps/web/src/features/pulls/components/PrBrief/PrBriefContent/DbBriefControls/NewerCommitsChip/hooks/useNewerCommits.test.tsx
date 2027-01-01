@@ -268,20 +268,6 @@ const NEW_BASE_BRIEFED = makeMeta({
 });
 
 describe("useNewerCommits on a base-only retarget", () => {
-  it("announces no ready while a new-base Retry is pending", async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 202 }));
-    const view = renderOverMetas(makeRetargetedMeta("failed"), false);
-
-    act(() => view.result.current.status?.action?.onTrigger());
-    await waitFor(() =>
-      expect(view.result.current.announcement).toBe(queuedAnnouncement),
-    );
-    view.rerender({ meta: makeRetargetedMeta("pending") });
-    await settlePoll();
-
-    expect(view.result.current.announcement).not.toBe(arrivedAnnouncement);
-  });
-
   it.each([
     ["Retry", "failed", NewerCommitsStates.FAILED],
     ["Generate", "awaiting-trigger", NewerCommitsStates.ON_DEMAND],

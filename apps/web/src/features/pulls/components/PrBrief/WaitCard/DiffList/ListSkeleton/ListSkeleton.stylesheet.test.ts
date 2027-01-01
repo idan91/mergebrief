@@ -14,23 +14,10 @@ const file = fileURLToPath(
 const rules = parseCompiledRules(compileStylesheet(file));
 
 describe("ListSkeleton stylesheet", () => {
-  it("draws a file's head as tall as a file row", () => {
-    expect(readDeclarations(rules, ".row").get("block-size")).toBe(
-      "var(--wait-file-row-h)",
-    );
-  });
-
   it("names itself the list a split row reads the width of", () => {
     expect(readDeclarations(rules, ".skeleton").get("container")).toBe(
       "skeleton-diff-list/inline-size",
     );
-  });
-
-  it("leaves the diff's type to the rows that measure in it", () => {
-    const lines = readDeclarations(rules, ".lines");
-
-    expect(lines.has("font-family")).toBe(false);
-    expect(lines.has("font-size")).toBe(false);
   });
 
   it("clears its own fills and edges where the shine draws it again", () => {

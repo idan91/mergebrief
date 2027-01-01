@@ -1179,24 +1179,6 @@ describe("generationSummarySchema unmetConditions", () => {
     expect(generation).not.toHaveProperty("unmetConditionsPartial");
   });
 
-  it("marks the list partial when it drops an item", () => {
-    const generation = parseHeldGeneration([
-      { kind: "deploy-window", setBy: "repo" },
-      CI_ITEM,
-    ]);
-
-    expect(generation?.unmetConditions).toStrictEqual([CI_ITEM]);
-    expect(generation?.unmetConditionsPartial).toBe(true);
-  });
-
-  it("marks the list partial when an any group drops a member", () => {
-    const generation = parseHeldGeneration([
-      { kind: "any", conditions: [{ kind: "mystery" }, CI_ITEM] },
-    ]);
-
-    expect(generation?.unmetConditionsPartial).toBe(true);
-  });
-
   it("keeps the partial mark a server sends after dropping an item", () => {
     const parsed = parseWithSchema(prSummarySchema, {
       ...ROW,
@@ -1248,6 +1230,7 @@ describe("generationSummarySchema unmetConditions", () => {
   });
 
   it.each([
+    ["kind", { kind: "deploy-window", setBy: "repo" }],
     ["bot", { ...BOT_ITEM, bot: "reviewatron" }],
     ["bot state", { ...BOT_ITEM, state: "sleeping" }],
     ["setBy", { ...READY_ITEM, setBy: "org" }],
@@ -1270,11 +1253,14 @@ describe("generationSummarySchema unmetConditions", () => {
   });
 
   it("keeps an any group's known members and drops the unknown one", () => {
-    const unmet = parseHeldConditions([
+    const generation = parseHeldGeneration([
       { kind: "any", conditions: [{ kind: "mystery" }, READY_ITEM] },
     ]);
 
-    expect(unmet).toStrictEqual([{ kind: "any", conditions: [READY_ITEM] }]);
+    expect(generation?.unmetConditions).toStrictEqual([
+      { kind: "any", conditions: [READY_ITEM] },
+    ]);
+    expect(generation?.unmetConditionsPartial).toBe(true);
   });
 
   it("drops an any group with no member this bundle reads", () => {

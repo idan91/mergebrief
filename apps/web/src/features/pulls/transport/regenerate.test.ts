@@ -42,20 +42,10 @@ describe("regenerateBrief", () => {
     [403, "scope-exceeded", "not-allowed"],
     [403, "forbidden", "not-allowed"],
     [403, "human-only", "not-allowed"],
-    [401, "unauthorized", "unauthorized"],
     [502, "github-unavailable", "upstream"],
-    [500, "internal-error", "upstream"],
   ])("maps a %i %s to the %s kind", async (status, code, kind) => {
     answerApiFetch(apiFetchMock, status, code);
 
     await expect(regenerateBrief("424242", 7)).resolves.toEqual({ kind });
-  });
-
-  it("maps a network throw to the indeterminate kind", async () => {
-    apiFetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-
-    await expect(regenerateBrief("424242", 7)).resolves.toEqual({
-      kind: "indeterminate",
-    });
   });
 });

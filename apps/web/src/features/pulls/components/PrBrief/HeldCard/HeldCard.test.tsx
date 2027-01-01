@@ -253,6 +253,9 @@ describe("HeldCard", () => {
     expect(partial.textContent).toBe("Some conditions could not be shown");
     const rows = screen.getByTestId("held-conditions").children;
     expect(rows[rows.length - 1]).toBe(partial);
+    expect(
+      screen.getByText("Its trigger conditions are not met yet."),
+    ).toBeTruthy();
   });
 
   it("says why it waits when no condition could be shown", async () => {
@@ -269,34 +272,8 @@ describe("HeldCard", () => {
     expect(screen.queryByTestId("held-partial")).toBeNull();
   });
 
-  it("says the head generates by itself when everything waits", async () => {
-    await renderCard({ unmetConditions: [UnmetFixtures.CI_RUNNING] });
-
-    expect(
-      screen.getByText("It generates by itself once these finish."),
-    ).toBeTruthy();
-    expect(screen.queryByText("Needs a change first")).toBeNull();
-  });
-
-  it("promises nothing when the list was read in part", async () => {
-    await renderCard({
-      unmetConditions: [UnmetFixtures.CI_RUNNING],
-      unmetConditionsPartial: true,
-    });
-
-    expect(
-      screen.getByText("Its trigger conditions are not met yet."),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText("It generates by itself once these finish."),
-    ).toBeNull();
-  });
-
-  it.each([
-    ["a viewer without push access", { viewerCanPush: false }],
-    ["a PR outside an installation", { appInstalled: false }],
-  ] as const)("offers no Generate brief to %s", async (_who, overrides) => {
-    await renderCard(overrides);
+  it("offers no Generate brief to a viewer without push access", async () => {
+    await renderCard({ viewerCanPush: false });
 
     expect(screen.queryByRole("button", { name: GENERATE })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
@@ -383,7 +360,6 @@ describe("HeldCard", () => {
 
   it.each([
     ["a viewer without push access", { viewerCanPush: false }],
-    ["a PR outside an installation", { appInstalled: false }],
     ["a closed PR", { prState: "closed" }],
     ["a PR that already generates every push", { generateEveryPush: true }],
   ] as const)("offers no every-push menu to %s", async (_who, overrides) => {
