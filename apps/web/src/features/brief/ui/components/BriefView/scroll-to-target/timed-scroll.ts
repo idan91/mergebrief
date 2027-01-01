@@ -7,10 +7,14 @@ const [TIME_1, SHARE_1, TIME_2, SHARE_2] = KEY_SCROLL_EASING;
 
 let stopRunning: (() => void) | undefined;
 
-/** One coordinate of a cubic Bézier from 0 to 1, at `t` along the curve. */
-function sampleCurve(first: number, second: number, t: number): number {
-  const rest = 1 - t;
-  return 3 * rest * rest * t * first + 3 * rest * t * t * second + t * t * t;
+/** One coordinate of a cubic Bézier from 0 to 1, at `parameter` along the curve. */
+function sampleCurve(first: number, second: number, parameter: number): number {
+  const rest = 1 - parameter;
+  const firstPull = 3 * rest * rest * parameter * first;
+  const secondPull = 3 * rest * parameter * parameter * second;
+  const coordinate = firstPull + secondPull + parameter * parameter * parameter;
+
+  return coordinate;
 }
 
 export function easeTimedScroll(progress: number): number {
