@@ -77,6 +77,54 @@ $line-active: 5px;
     }
   }
 
+  // The step buttons' lane: the handle's own strip, laid over it and let
+  // through to it everywhere but the buttons.
+  .steps {
+    position: absolute;
+    inset-block: 0 functions.to-rem(layout.$chunk-card-gap);
+    inset-inline-start: calc(($hit-area + $gap) / -2);
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    inline-size: $hit-area;
+    overflow-anchor: none;
+    pointer-events: none;
+  }
+
+  // Pinned where the line starts, on the page ground so the line stops at
+  // the buttons instead of running through them.
+  .stepButtons {
+    position: sticky;
+    inset-block-start: var(--sticky-stack-h);
+    display: grid;
+    border-radius: var(--radius-sm);
+    background: var(--color-ground);
+    pointer-events: auto;
+    transition: opacity var(--motion-fast) ease;
+
+    // Each caret points the way its press moves the line.
+    &:dir(rtl) {
+      scale: -1 1;
+    }
+  }
+
+  // Where a pointer hovers, the buttons wait for it to reach the handle; a
+  // touch screen has no hover to wait for, so there they stay in view.
+  @include mixins.hover {
+    .stepButtons {
+      opacity: 0;
+    }
+
+    .splitter:hover + .steps .stepButtons,
+    .steps:hover .stepButtons {
+      opacity: 1;
+    }
+  }
+
+  .splitter[data-state="dragging"] + .steps {
+    visibility: hidden;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .splitter::before {
       transition: none;
