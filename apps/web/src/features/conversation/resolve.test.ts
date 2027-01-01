@@ -1,6 +1,3 @@
-// Thread-resolution transport: every failure is a result kind the affordances
-// render. The 403 is its OWN kind
-// (GitHub refused a viewer who looked capable), not a 404-style miss.
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../data/apiFetch";

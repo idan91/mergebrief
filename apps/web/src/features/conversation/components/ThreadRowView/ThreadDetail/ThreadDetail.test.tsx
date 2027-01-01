@@ -433,7 +433,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     expect(screen.queryByRole("button", COMBO_BUTTON)).toBeNull();
     type("looks fixed");
     expect(screen.getByRole("button", COMBO_BUTTON)).toBeDefined();
-    // The primary action stays a plain reply.
     expect(screen.getByRole("button", { name: "Reply" })).toBeDefined();
     type("   ");
     expect(screen.queryByRole("button", COMBO_BUTTON)).toBeNull();
@@ -456,7 +455,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     type("fixed in the last push");
     fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
     await waitFor(() => expect(h.setResolved).toHaveBeenCalled());
-    // The reply is the commit point, it must precede the resolve, always.
     expect(h.calls).toEqual(["reply", "resolve"]);
     expect(h.post).toHaveBeenCalledWith(9001, expect.any(String));
     expect(h.setResolved).toHaveBeenCalledWith(9001, true);
@@ -486,7 +484,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     expect(
       screen.getByTestId("reply-and-resolve").getAttribute("aria-busy"),
     ).toBe("true");
-    // The plain Reply button did not claim the pending label.
     expect(screen.getByRole("button", { name: "Reply" }).textContent).toBe(
       "Reply",
     );
@@ -527,10 +524,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
   });
 
   it("focuses Resolve when the combo retires after partial success", async () => {
-    // The keyboard path: the reply lands (draft cleared), the resolve fails,
-    // and the focused combo button retires. Without a handoff activeElement
-    // becomes <body> and Tab restarts from the top of the page, here focus
-    // must land on the control that finishes the job.
     renderDetail({ canResolve: true, resolve: { kind: "upstream" } });
     type("fixed");
     const combo = screen.getByRole("button", COMBO_BUTTON);
@@ -587,7 +580,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
         "GitHub rejected the reply or is unreachable. Try again shortly. The thread was left unresolved.",
       ),
     );
-    // Nothing was resolved: the resolve leg never ran.
     expect(h.setResolved).not.toHaveBeenCalled();
     expect(h.calls).toEqual(["reply"]);
   });
@@ -622,9 +614,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
   ])(
     "uses indeterminate partial copy for %s resolve leg",
     async (_label, resolve) => {
-      // A dropped connection after the server received the mutation leaves the
-      // thread possibly resolved, asserting "resolving failed" would be a lie
-      // that invites a blind re-resolve.
       const h = renderDetail({ canResolve: true, resolve });
       type("fixed");
       fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
@@ -636,11 +625,9 @@ describe("ThreadDetail, Reply & resolve combo", () => {
         ).toContain(indeterminate),
       );
       expect(h.announce).toHaveBeenCalledWith(indeterminate);
-      // The determinate copy must NOT appear for a throw.
       expect(h.announce).not.toHaveBeenCalledWith(
         expect.stringContaining("resolving the thread failed"),
       );
-      // Indeterminate still refetches, that is how the reviewer sees the truth.
       expect(h.refetchConversation).toHaveBeenCalled();
       expect(h.post).toHaveBeenCalledTimes(1);
     },
@@ -671,8 +658,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
   });
 
   it("the submit shortcut takes the plain reply path, never the compound one", async () => {
-    // Cmd/Ctrl+Enter is the PRIMARY action only: a compound outward write is
-    // never implicit, even with the combo affordance on screen.
     const h = renderDetail({ canResolve: true });
     type("fixed");
     expect(screen.getByRole("button", COMBO_BUTTON)).toBeDefined();

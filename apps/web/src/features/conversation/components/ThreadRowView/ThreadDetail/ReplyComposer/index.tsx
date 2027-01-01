@@ -104,10 +104,6 @@ export function ReplyComposer({
   const { t } = useTranslation();
   const { announce, announceQuietly } = useReviewActions();
   const mentions = useMentionSuggestions(mentionSource);
-  // WHICH action is running, not just whether one is: both buttons go busy
-  // together (one draft, one request), but only the clicked one wears the
-  // pending label, a "Posting…" on the plain Reply button would misreport a
-  // running combo.
   const [pendingAction, setPendingAction] = useState<
     "reply" | "reply-and-resolve" | null
   >(null);
@@ -222,8 +218,6 @@ export function ReplyComposer({
       setError(copy);
       announce(copy);
     };
-    // The reply never landed, so the resolve leg was never reached: say both
-    // halves, or the reviewer guesses whether the thread closed anyway.
     const replyFailureCopy = (copy: string) =>
       resolveLeg === undefined
         ? copy
@@ -259,8 +253,6 @@ export function ReplyComposer({
         if (outcome === "resolved") {
           announce(t(COMBO_KEYS.BOTH));
         } else {
-          // Partial: the copy stays next to the Resolve button that finishes
-          // the job, and distinguishes a known failure from an unproven one.
           fail(
             outcome === "indeterminate"
               ? t(COMBO_KEYS.PARTIAL_INDETERMINATE)
@@ -275,10 +267,8 @@ export function ReplyComposer({
         stopFollowingDraft();
         inFlight.current = false;
         releaseReplySend(threadId);
-        // Focus handoff, decided BEFORE the state update that unmounts the
-        // button: an unmount under the caret drops focus to <body>. Recorded
-        // here, performed in the effect above: focusing now would land on a
-        // node React is about to remove.
+        // Decided before the state update that unmounts the button: an unmount
+        // under the caret drops focus to <body>.
         handoffFocusRef.current =
           comboButtonRef.current !== null &&
           document.activeElement === comboButtonRef.current &&

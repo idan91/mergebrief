@@ -3,7 +3,6 @@
 // this reviewer posted from the brief is never news to them, so it never marks.
 import type { PrConversation } from "../types";
 
-/** The fields of a thread or PR-level comment the cutoff check reads. */
 export interface DatedComment {
   readonly createdAt: string;
   readonly reviewId?: number;
@@ -12,7 +11,6 @@ export interface DatedComment {
 /** For a caller with no recorded submits, or comments that carry no review. */
 export const NO_OWN_REVIEWS: ReadonlySet<number> = new Set();
 
-/** True when a comment outside the own reviews is strictly newer than the cutoff. */
 export function postdatesBrief(
   comment: DatedComment,
   briefGeneratedAt: string | undefined,
@@ -33,7 +31,6 @@ export function postdatesBrief(
   return created > cutoff;
 }
 
-/** Every fetched conversation comment past the cutoff: thread + PR-level. */
 export function countCommentsAfterBrief(
   conversation: PrConversation,
   briefGeneratedAt: string | undefined,

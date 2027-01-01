@@ -92,8 +92,6 @@ export function buildConversationQueryOptions(
   return queryOptions({
     queryKey,
     queryFn: () => readConversation(repoId, prNumber),
-    // Always-refetch on navigation and window focus: the server's 60s per-PR
-    // cache absorbs the cost, so a return never shows a stale section.
     staleTime: 30_000,
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",

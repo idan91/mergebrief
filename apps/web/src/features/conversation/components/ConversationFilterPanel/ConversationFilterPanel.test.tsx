@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The filter UI as anchored-panel content: chips are aria-pressed toggle
-// buttons carrying text, counts split human/bot, and All/None act on the
-// reviewer family only. The trigger, the hidden-thread receipt and the live
-// region belong to the disclosure wrapper, not here.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

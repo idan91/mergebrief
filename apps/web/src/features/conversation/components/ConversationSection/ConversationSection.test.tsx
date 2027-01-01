@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The in-flow conversation section: verdict strip + digest over canned query
-// data. Pins the a11y contract (disclosure buttons carry aria-expanded),
-// expansion surviving refetch, the specific error states, the empty state,
-// and the reconciliation flip.
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -948,7 +944,6 @@ describe("ConversationSection", () => {
     await waitFor(() =>
       expect(props.markCommentsSubmitted).toHaveBeenCalledWith(["ghost-draft"]),
     );
-    // The own thread carries the "Yours" tag.
     expect(screen.getByText("Yours")).toBeDefined();
   });
 });
@@ -1033,7 +1028,6 @@ describe("ReplyComposer", () => {
     await waitFor(() =>
       expect(props.plan.postReply).toHaveBeenCalledWith(9001, "a follow-up"),
     );
-    // The durable draft clears on the commit point.
     await waitFor(() => expect(getReplyDraft(9001)).toBeNull());
     expect(announce).toHaveBeenCalledWith(
       "Reply posted to GitHub under your account.",
@@ -1058,7 +1052,6 @@ describe("disclosure and focus behaviour", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     const twist = toggle.querySelector('[data-icon="caret-down"]');
     expect(twist?.getAttribute("data-rotation")).toBe("270");
-    // Collapsed: the digest is hidden, the summary is not.
     expect(screen.queryByText("Changes requested")).toBeNull();
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -1077,10 +1070,6 @@ describe("disclosure and focus behaviour", () => {
     expect(getReplyDraft(9001)).toBe("typed at the chunk twin");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Outdated-thread revision jump.
-// ---------------------------------------------------------------------------
 
 function outdatedHumanConversation(anchorSha: string): PrConversation {
   return {

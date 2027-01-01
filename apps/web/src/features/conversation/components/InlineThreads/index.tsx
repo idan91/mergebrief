@@ -1,8 +1,3 @@
-// Inline thread disclosures at a chunk: fresh threads render AT the code they
-// discuss: humans per thread, bots as ONE aggregated disclosure per bot
-// (unresolved only; resolved/outdated bot threads are digest-only). Same
-// aria-expanded pattern as the section; expansion state is local to the chunk
-// instance.
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 

@@ -1,12 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { TranslationKey } from "i18n";
-// Thread-resolution facade: ThreadDetail wires the transport in, this hook
-// owns pending/error/copy for both entry points: the standalone
-// Resolve/Unresolve action and the Reply & resolve combo's second leg.
-// Result copy also goes through the page live region, so it outlives the
-// request even if this detail collapsed while it was in flight. No optimistic
-// update: every settled outcome refetches and the row re-renders from server
-// truth.
+// No optimistic update: every settled outcome refetches, and the row re-renders
+// from server truth.
 import { useCallback, useRef, useState } from "react";
 
 import { useReviewActions } from "@web/features/review/session";
@@ -38,12 +33,7 @@ const FAILURE_KEYS: Record<
   [ResolveThreadResultKinds.UPSTREAM]: "conversation.resolve.upstream",
 };
 
-/**
- * One flip attempt's outcome. `indeterminate` is NOT a flavour of failure: the
- * request threw AROUND the write, so GitHub may well have applied it. The
- * standalone path already says so in its copy, and the combo needs the same
- * distinction to avoid asserting a failure that did not happen.
- */
+/** `indeterminate` means the write may have landed: the request threw around it. */
 export type ResolveAttempt = "resolved" | "failed" | "indeterminate";
 
 interface RunningThreadFlip {

@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// Inline threads at a chunk: same disclosure pattern as the section
-// (aria-expanded buttons), bots aggregated into one disclosure per author,
-// and the detail hides its jump button (the rows already sit at their
-// chunk).
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -166,11 +162,9 @@ describe("InlineThreads", () => {
     expect(row.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
-    // The detail sits at its chunk already: no jump control.
     expect(
       screen.queryByRole("button", { name: "Jump to comment" }),
     ).toBeNull();
-    // The composer is present (replies from the chunk).
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(screen.getByLabelText(/Reply \(posts to GitHub/)).toBeDefined();
   });
