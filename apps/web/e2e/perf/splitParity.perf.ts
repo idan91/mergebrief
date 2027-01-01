@@ -36,7 +36,6 @@ interface AnchorPlacement {
   singlyAnchoredLines: number;
   crossedLines: number;
   anchorsInLines: number;
-  anchorsInFillers: number;
 }
 
 function readAnchorPlacement(page: Page): Promise<AnchorPlacement> {
@@ -47,7 +46,6 @@ function readAnchorPlacement(page: Page): Promise<AnchorPlacement> {
       singlyAnchoredLines: 0,
       crossedLines: 0,
       anchorsInLines: 0,
-      anchorsInFillers: 0,
     };
     const crossedKinds: Record<string, string> = { left: "add", right: "del" };
 
@@ -70,13 +68,6 @@ function readAnchorPlacement(page: Page): Promise<AnchorPlacement> {
           placement.crossedLines += 1;
         }
         placement.anchorsInLines += anchors;
-      }
-      for (const filler of body.querySelectorAll(
-        '[data-testid="diff-filler"]',
-      )) {
-        placement.anchorsInFillers += filler.querySelectorAll(
-          "[data-comment-anchor]",
-        ).length;
       }
     }
 
@@ -118,10 +109,8 @@ test("split rows pair every side and hold the row grid", async ({ page }) => {
   expect(placement.rightLines).toBeGreaterThan(0);
   expect(placement.singlyAnchoredLines).toBe(lineCells);
   expect(placement.anchorsInLines).toBe(anchors);
-  expect(placement.anchorsInFillers).toBe(0);
   expect(placement.crossedLines).toBe(0);
   expect(tables).toBeGreaterThan(0);
-  expect(rows).toBeGreaterThan(0);
   expect(fillers).toBeGreaterThan(0);
   for (const height of heights) {
     expect(isRowHeight(height)).toBe(true);

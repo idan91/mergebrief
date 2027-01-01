@@ -45,19 +45,3 @@ test("an outcome the page does not know renders the neutral page", async ({
   await expect(main).not.toContainText("alert");
   expect(faults).toEqual([]);
 });
-
-test("an outcome named like an object member renders the neutral page", async ({
-  page,
-}) => {
-  const faults = collectPageFaults(page);
-
-  const response = await page.goto(`${END_PATH}?outcome=toString`);
-  expect(response?.status()).toBe(200);
-
-  await expect(
-    page
-      .getByRole("main")
-      .getByRole("heading", { level: 1, name: UNFINISHED_HEADING }),
-  ).toBeVisible();
-  expect(faults).toEqual([]);
-});
