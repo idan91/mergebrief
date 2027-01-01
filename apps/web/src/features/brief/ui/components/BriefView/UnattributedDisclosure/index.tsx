@@ -53,7 +53,7 @@ export function UnattributedDisclosure({
     if (next instanceof Node && isInsideDisclosure(next)) {
       return;
     }
-    place(null);
+    place(undefined);
   };
 
   const isInsideDisclosure = (node: Node) => {
@@ -71,7 +71,7 @@ export function UnattributedDisclosure({
     const callout = panelRef.current?.closest(CALLOUT_ROOT_SELECTOR);
     const heldInPanel =
       active instanceof Node && (callout?.contains(active) ?? false);
-    place(null);
+    place(undefined);
     if (reason !== "escape-key" || !heldInPanel) {
       return;
     }
@@ -80,7 +80,7 @@ export function UnattributedDisclosure({
   };
 
   const jumpFromCallout = (event: MouseEvent<HTMLButtonElement>) => {
-    place(null);
+    place(undefined);
     if (event.detail !== 0) {
       jumpToGroup(GroupViewKinds.UNATTRIBUTED_REMAINDER);
       return;
@@ -93,24 +93,24 @@ export function UnattributedDisclosure({
     // this span's mouseleave would kill the portal'd callout before the
     // pointer can travel into it.
     <span
-      onPointerEnter={(event) => arm(event, triggerRef.current)}
+      onPointerEnter={(event) => arm(event, triggerRef.current ?? undefined)}
       onPointerLeave={disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the stat cell carries the visuals */}
       <button
         ref={triggerRef}
         aria-controls={anchor ? detailId : undefined}
-        aria-expanded={anchor !== null}
+        aria-expanded={anchor !== undefined}
         className={
           triggerClassName
             ? `${styles["trigger"]} ${triggerClassName}`
             : styles["trigger"]
         }
-        data-state={anchor !== null ? "open" : "closed"}
+        data-state={anchor !== undefined ? "open" : "closed"}
         data-testid="unattributed-disclosure"
         type="button"
         onClick={(event) => {
-          place(anchor === null ? event.currentTarget : null);
+          place(anchor === undefined ? event.currentTarget : undefined);
         }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open would fight the click toggle.

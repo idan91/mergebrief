@@ -36,11 +36,11 @@ export function RiskChipDisclosure({
       <button
         aria-controls={anchor ? detailId : undefined}
         aria-describedby={anchor ? detailId : undefined}
-        aria-expanded={anchor !== null}
+        aria-expanded={anchor !== undefined}
         className={styles["chipButton"]}
         type="button"
         onClick={(event) => {
-          place(anchor === null ? event.currentTarget : null);
+          place(anchor === undefined ? event.currentTarget : undefined);
         }}
       >
         {children}
@@ -51,7 +51,7 @@ export function RiskChipDisclosure({
           anchor={anchor}
           fit
           placement="bottom"
-          onClose={() => place(null)}
+          onClose={() => place(undefined)}
         >
           <span className={styles["detail"]} id={detailId}>
             {detail}

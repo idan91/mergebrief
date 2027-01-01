@@ -30,7 +30,7 @@ describe("useCalloutAnchor", () => {
     const { result } = renderHook(() => useCalloutAnchor());
 
     act(() => result.current.arm(makePointer("mouse"), trigger));
-    expect(result.current.anchor).toBeNull();
+    expect(result.current.anchor).toBeUndefined();
     act(() => {
       vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
     });
@@ -48,7 +48,7 @@ describe("useCalloutAnchor", () => {
       vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
     });
 
-    expect(result.current.anchor).toBeNull();
+    expect(result.current.anchor).toBeUndefined();
   });
 
   it("opens and closes where its caller places it", () => {
@@ -57,9 +57,9 @@ describe("useCalloutAnchor", () => {
 
     act(() => result.current.place(trigger));
     expect(result.current.anchor).toBe(trigger);
-    act(() => result.current.place(null));
+    act(() => result.current.place(undefined));
 
-    expect(result.current.anchor).toBeNull();
+    expect(result.current.anchor).toBeUndefined();
   });
 
   it("drops a rest still counting when its caller closes it", () => {
@@ -68,12 +68,12 @@ describe("useCalloutAnchor", () => {
     const { result } = renderHook(() => useCalloutAnchor());
 
     act(() => result.current.arm(makePointer("mouse"), trigger));
-    act(() => result.current.place(null));
+    act(() => result.current.place(undefined));
     act(() => {
       vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
     });
 
-    expect(result.current.anchor).toBeNull();
+    expect(result.current.anchor).toBeUndefined();
   });
 
   it("opens nothing once the page scrolls under a resting mouse", () => {
@@ -87,7 +87,7 @@ describe("useCalloutAnchor", () => {
       vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
     });
 
-    expect(result.current.anchor).toBeNull();
+    expect(result.current.anchor).toBeUndefined();
   });
 
   it("closes on a page scroll and stays through its own content's", () => {
@@ -102,6 +102,6 @@ describe("useCalloutAnchor", () => {
     expect(result.current.anchor).toBe(trigger);
     fireEvent.scroll(window);
 
-    expect(result.current.anchor).toBeNull();
+    expect(result.current.anchor).toBeUndefined();
   });
 });

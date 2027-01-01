@@ -14,12 +14,12 @@ export interface CalloutRest {
 
 /** A callout that hangs from an anchor: a mouse's rest opens it, the caller's own rules place it. */
 export interface CalloutAnchor {
-  /** What the open callout hangs from; null while it is closed. */
-  readonly anchor: Element | null;
-  /** Opens on `next`, or closes on null; either drops a rest still counting. */
-  readonly place: (next: Element | null) => void;
+  /** What the open callout hangs from; none while it is closed. */
+  readonly anchor: Element | undefined;
+  /** Opens on `next`, or closes with none; either drops a rest still counting. */
+  readonly place: (next: Element | undefined) => void;
   /** Starts a mouse's rest, which opens the callout on `anchor`; a touch or a pen goes through the click. */
-  readonly arm: (event: PointerEvent, anchor: Element | null) => void;
+  readonly arm: (event: PointerEvent, anchor: Element | undefined) => void;
   readonly disarm: () => void;
 }
 

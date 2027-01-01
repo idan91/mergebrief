@@ -14,17 +14,17 @@ import { isInsideCallout } from "./utils";
  * still counting for the same reason.
  */
 export function useCalloutAnchor(): CalloutAnchor {
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [anchor, setAnchor] = useState<Element | undefined>(undefined);
   const rest = useCalloutRest(CLOSES_ON_PAGE_SCROLL);
 
-  function place(next: Element | null): void {
+  function place(next: Element | undefined): void {
     rest.disarm();
     setAnchor(next);
   }
 
   // Touch browsers send a mouseenter before the click, and the click would
   // toggle shut what the hover had just opened.
-  function arm(event: PointerEvent, restAnchor: Element | null): void {
+  function arm(event: PointerEvent, restAnchor: Element | undefined): void {
     if (event.pointerType === "mouse") {
       rest.arm(event, () => setAnchor(restAnchor));
     }
@@ -32,11 +32,11 @@ export function useCalloutAnchor(): CalloutAnchor {
 
   const closeOnPageScroll = useEffectEvent((event: Event) => {
     if (!isInsideCallout(event.target)) {
-      place(null);
+      place(undefined);
     }
   });
   useEffect(() => {
-    if (anchor === null) {
+    if (anchor === undefined) {
       return;
     }
     const close = (event: Event) => closeOnPageScroll(event);

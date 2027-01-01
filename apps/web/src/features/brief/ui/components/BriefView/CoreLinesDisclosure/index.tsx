@@ -49,7 +49,7 @@ export function CoreLinesDisclosure({
     // pointer can travel into it.
     <span
       className={className}
-      onPointerEnter={(event) => arm(event, triggerRef.current)}
+      onPointerEnter={(event) => arm(event, triggerRef.current ?? undefined)}
       onPointerLeave={disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the child carries the visuals */}
@@ -57,17 +57,17 @@ export function CoreLinesDisclosure({
         ref={triggerRef}
         aria-controls={anchor ? detailId : undefined}
         aria-describedby={anchor ? detailId : undefined}
-        aria-expanded={anchor !== null}
+        aria-expanded={anchor !== undefined}
         className={
           triggerClassName
             ? `${styles["trigger"]} ${triggerClassName}`
             : styles["trigger"]
         }
-        data-state={anchor !== null ? "open" : "closed"}
+        data-state={anchor !== undefined ? "open" : "closed"}
         data-testid="core-lines-disclosure"
         type="button"
         onClick={(event) => {
-          place(anchor === null ? event.currentTarget : null);
+          place(anchor === undefined ? event.currentTarget : undefined);
         }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open there would fight the click
@@ -77,7 +77,7 @@ export function CoreLinesDisclosure({
             place(event.currentTarget);
           }
         }}
-        onBlur={() => place(null)}
+        onBlur={() => place(undefined)}
       >
         {children}
       </button>
@@ -87,7 +87,7 @@ export function CoreLinesDisclosure({
           anchor={anchor}
           fit
           placement="bottom"
-          onClose={() => place(null)}
+          onClose={() => place(undefined)}
         >
           <span className={styles["panel"]} id={detailId}>
             <dl className={styles["rows"]}>
