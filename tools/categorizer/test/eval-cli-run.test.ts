@@ -560,6 +560,7 @@ describe("runEval spend reporting", () => {
     ]);
 
     expect(whole).toBeDefined();
+    expect(trimmed).toBeDefined();
     expect(trimmed).not.toEqual(whole);
   });
 

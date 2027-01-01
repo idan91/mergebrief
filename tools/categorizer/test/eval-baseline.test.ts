@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,7 +16,7 @@ import {
 
 /**
  * Baselines are checked-in snapshots keyed by provider:model; comparing across
- * keys is refused, not fudged — a Sonnet baseline says nothing about a GPT run.
+ * keys is refused, not fudged: a Sonnet baseline says nothing about a GPT run.
  */
 
 const tempDirs: string[] = [];
@@ -47,7 +53,7 @@ describe("baseline round-trip", () => {
     });
   });
 
-  it("writes deterministic, diff-reviewable JSON (sorted property keys)", () => {
+  it("writes diff-reviewable JSON with sorted property keys", () => {
     const dir = tempDir();
     const path = join(dir, "baseline.json");
     saveBaseline(path, {
@@ -110,7 +116,7 @@ describe("preflightBaselineKeys", () => {
     expect(result).toEqual({ ok: true, value: undefined });
   });
 
-  it("allows a case with no baseline yet (new case)", () => {
+  it("allows a new case with no baseline yet", () => {
     const result = preflightBaselineKeys(
       [{ id: "new-case", dir: tempDir() }],
       "k:m",
@@ -119,8 +125,11 @@ describe("preflightBaselineKeys", () => {
   });
 
   it("refuses a key mismatch before any spend, naming the case", () => {
-    const a = tempDir();
-    const b = tempDir();
+    const root = tempDir();
+    const a = join(root, "case-a");
+    const b = join(root, "case-b");
+    mkdirSync(a);
+    mkdirSync(b);
     saveBaseline(join(a, "baseline.json"), {
       key: "openai:gpt",
       runs: 5,
@@ -140,6 +149,8 @@ describe("preflightBaselineKeys", () => {
     );
     const error = result.ok ? "" : result.error;
     expect(result.ok).toBe(false);
+    expect(error).toContain("case-b");
+    expect(error).not.toContain("case-a");
     expect(error).toContain("anthropic:opus");
     expect(error).toContain("openai:gpt");
   });
