@@ -292,20 +292,17 @@ export async function runAuthLogin(
     clearRepoCache(deps.cacheDir, profileName);
     clearReadRevisions(deps.cacheDir, profileName);
   }
+  const savedProfile = shapeLoginProfile(existing, baseUrl, token);
   const next = {
     defaultProfile: config.defaultProfile ?? profileName,
     profiles: {
       ...config.profiles,
-      [profileName]: shapeLoginProfile(existing, baseUrl, token),
+      [profileName]: savedProfile,
     },
   };
   saveConfig(deps.configDir, next);
 
   // The login output IS an auth status, no third synthesized shape.
-  const savedProfile = next.profiles[profileName];
-  if (savedProfile === undefined) {
-    throw new Error("profile vanished after save"); // unreachable
-  }
   // Verify the credential BEING INSTALLED: the env override must not mask a
   // bad paste, so it never applies to login's own verification.
   const resolved: ResolvedProfile = {
