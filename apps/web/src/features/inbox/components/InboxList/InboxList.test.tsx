@@ -625,6 +625,9 @@ describe("InboxList", () => {
     });
     const mark = within(row).getByRole("button", { name: "In progress" });
     expect(link.contains(mark)).toBe(false);
+    expect(
+      mark.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(mark);
     expect(screen.getByRole("tooltip").textContent).toBe("In progress");
     expect(readSelectionStatus()).toBe("Nothing selected");

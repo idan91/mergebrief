@@ -170,6 +170,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - Container: Surface 1, a 1px `--color-line` edge, `--radius-lg`, and `--color-line` dividers between rows.
 - A row is 56px tall at least, with two lines: the title at `--font-size-3`, weight 500, on a 20px line; the second line at `--font-size-2` in Text 2 on an 18px line.
 - A row that holds one line is 40px tall: a file's header in a diff list, where the path, the counts and the fold control share that line.
+- **An Inbox row leads with two 20px columns**: the checkbox, then the review mark. The header over the list sits on the same columns, so its count starts where the titles do.
 - **Inbox rows at 760px and above** use a 16px title at weight 500 on a 22px line, a 4px gap to the metadata and 12px of padding above and below. The row measures 68px plus the divider between rows.
 - **Inbox rows under 760px** keep 8px of padding above and below. The 15px title takes up to two 20px lines, a held reason takes up to two lines of its own under the metadata, and the states and actions share a line below. Every slot truncates past its budget, so rows of the same content keep one height.
 - The title is Text 1 when the row needs the reviewer and Text Soft otherwise.

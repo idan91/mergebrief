@@ -1,10 +1,9 @@
-@use "functions";
+@use "mixins";
 
 @layer components {
   .mark {
-    flex: none;
-    inline-size: functions.to-rem(32px);
-    pointer-events: auto;
+    justify-self: center;
+    margin: calc(var(--space-1) * -1);
 
     &[data-review] {
       color: var(--color-accent);
@@ -17,6 +16,12 @@
 
     &[aria-hidden] {
       pointer-events: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .mark:not([aria-hidden]) {
+      @include mixins.hit-area(32px);
     }
   }
 }

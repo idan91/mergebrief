@@ -1,4 +1,5 @@
 import type { OpenChangeReason } from "@floating-ui/react";
+import clsx from "clsx";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { InboxReviewState } from "types/inbox";
@@ -16,18 +17,20 @@ import styles from "./RowMark.module.scss";
 export interface RowMarkProps {
   /** Absent for the viewer's own pull request. */
   reviewState: InboxReviewState | UnknownValue | undefined;
+  className?: string | undefined;
 }
 
-export function RowMark({ reviewState }: RowMarkProps) {
+export function RowMark({ reviewState, className }: RowMarkProps) {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const hover = useCalloutHover();
   const tip = readReviewStateTip(t, reviewState);
+  const markClass = clsx(className, styles["mark"]);
   if (reviewState === UnknownValues.UNKNOWN || tip === undefined) {
     return (
       <span
         aria-hidden="true"
-        className={styles["mark"]}
+        className={markClass}
         data-review={UnknownValues.UNKNOWN}
         data-testid="inbox-row-mark"
       />
@@ -46,12 +49,12 @@ export function RowMark({ reviewState }: RowMarkProps) {
   return (
     <>
       <IconButton
-        className={styles["mark"]}
+        className={markClass}
         data-review={reviewState ?? "yours"}
         data-testid="inbox-row-mark"
         label={tip}
         ref={setAnchor}
-        size={IconButtonSizes.MD}
+        size={IconButtonSizes.SM}
         onBlur={hover.close}
         onClick={(event) => {
           event.currentTarget.focus({ preventScroll: true });

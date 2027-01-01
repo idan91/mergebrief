@@ -26,6 +26,24 @@ function readSelector(rule: CompiledRule): string {
   return rule.selectors.join(", ");
 }
 
+describe("InboxRow", () => {
+  const rules = readRules();
+
+  it("leads with the checkbox and the review mark, a column each", () => {
+    const row = readDeclarations(rules, ".row");
+    const lead = readDeclarations(rules, ".lead");
+    const mark = readDeclarations(rules, ".mark");
+    const main = readDeclarations(rules, ".main");
+
+    expect(row.get("grid-template-columns")).toBe(
+      "20px 20px minmax(0, 1fr) auto",
+    );
+    expect(lead.get("grid-column")).toBe("1");
+    expect(mark.get("grid-column")).toBe("2");
+    expect(main.get("grid-column")).toBe("3");
+  });
+});
+
 describe("InboxRow on a phone", () => {
   const rules = readRules();
   const reasonRules = parseCompiledRules(compileStylesheet(REASON_STYLESHEET));
@@ -74,9 +92,9 @@ describe("InboxRow on a phone", () => {
     const main = readDeclarations(rules, ".main", PHONE_MEDIA);
     const end = readDeclarations(rules, ".end", PHONE_MEDIA);
 
-    expect(main.get("grid-column")).toBe("2/-1");
+    expect(main.get("grid-column")).toBe("3/-1");
     expect(end.get("grid-row")).toBe("2");
-    expect(end.get("grid-column")).toBe("2/-1");
+    expect(end.get("grid-column")).toBe("3/-1");
   });
 
   it("keeps the desktop row's meta items inline beside the reason", () => {

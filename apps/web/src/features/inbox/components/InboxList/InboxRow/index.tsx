@@ -71,10 +71,11 @@ export interface InboxRowProps {
 }
 
 /**
- * Two lines: the title with its chips, then the source, repository,
- * number, age and a held head's first reason; on a phone the title and the
- * reason take up to two lines each and the states and actions a line below.
- * The checkbox, review mark and actions are separate targets outside the link.
+ * The checkbox and the review mark lead, each in its own column. Then two
+ * lines: the title with its chips, then the source, repository, number, age
+ * and a held head's first reason; on a phone the title and the reason take
+ * up to two lines each and the states and actions a line below. The checkbox,
+ * review mark and actions are separate targets outside the link.
  */
 export function InboxRow({
   item,
@@ -155,6 +156,7 @@ export function InboxRow({
         title={rowTitle}
         onSelect={handleSelect}
       />
+      <RowMark className={styles["mark"]} reviewState={item.reviewState} />
       <Link
         className={styles["main"]}
         data-row-link=""
@@ -244,7 +246,6 @@ export function InboxRow({
       </Link>
       <span className={styles["end"]}>
         <RowEnd draft={item.draft} generation={generation} state={item.state} />
-        <RowMark reviewState={item.reviewState} />
         <RowActions
           archived={archived}
           archiveHeld={archiveHeld}
