@@ -15,6 +15,11 @@ describe("formatSpendLine", () => {
       line: "3 runs started today · no daily cap\n",
     },
     {
+      name: "an uncapped Instance's only run",
+      slice: { startedRuns: 1 },
+      line: "1 run started today · no daily cap\n",
+    },
+    {
       name: "an uncapped Instance's one large run",
       slice: { startedRuns: 4, largeRuns: { runs: 1, units: 3 } },
       line: "4 runs started today · 1 run briefed in parts took 3 of them · no daily cap\n",
