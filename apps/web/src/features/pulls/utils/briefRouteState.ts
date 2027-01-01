@@ -25,7 +25,6 @@ import {
 } from "../consts";
 import type { DbTimelineSelection } from "./dbTimeline";
 import { readSupersededStop } from "./pr-state";
-import { isOwnDraft } from "./ownDraft";
 import {
   resolvePollMs,
   resolveTwoPacePollMs,
@@ -260,18 +259,11 @@ export function selectBriefRouteState(
 
 /**
  * Poll the PR-meta while something is (or may be) in flight: a non-terminal
- * generation, a superseded row whose replacement is queued, a
- * rendered brief whose generation is still finishing (the "comparisons
- * warming" chip clears on the terminal refetch), or the viewer's OWN DRAFT:
- * the draft flag can flip externally (marked ready on GitHub) and the
- * own-draft affordances key on it, so a settled draft would otherwise only
- * propagate on a window-focus refetch. Scoped to the author: other viewers
- * carry no draft-keyed affordances, so no poll cost across every open draft.
+ * generation, a superseded row whose replacement is queued, or a rendered
+ * brief whose generation is still finishing (the "comparisons warming" chip
+ * clears on the terminal refetch).
  */
 export function shouldPollMeta(meta: PrSummary): boolean {
-  if (isOwnDraft(meta)) {
-    return true;
-  }
   const status = meta.generation?.status;
   // A stalled head has no job left to run: it polls at the settled pace.
   const inFlight =
