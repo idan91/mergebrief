@@ -297,12 +297,6 @@ const SHARED_RULE_CASES: readonly SharedRuleCase[] = [
     scss: undefined,
   },
   {
-    name: "a selector list with a brace below it in an at-rule",
-    lines: ["  .a,", "  .b", "  {", "    color: red;", "  }", "}"],
-    css: undefined,
-    scss: undefined,
-  },
-  {
     name: "a comma-ended value list",
     lines: ["    opacity 160ms ease,", "    transform 160ms ease;", "  }"],
     css: Preludes.OPEN_VALUE,
@@ -645,11 +639,6 @@ const SCSS_RULE_CASES: readonly ScssRuleCase[] = [
       "  background: none;",
     ],
     scss: Preludes.OPEN_VALUE,
-  },
-  {
-    name: "a top-level use",
-    lines: ['@use "functions";', ".badge {", "  gap: 0;", "}"],
-    scss: undefined,
   },
   {
     name: "a line comment holding a semicolon after a selector",

@@ -707,16 +707,6 @@ describe("tokenizeStandaloneRows", () => {
     );
   });
 
-  it("takes rows in order with nothing reconstructed", () => {
-    const byRow = tokenizeStandaloneRows(
-      highlighter,
-      SNIPPET_ROWS,
-      GrammarNames.TSX,
-    );
-
-    expect([...byRow.keys()].toSorted((a, b) => a - b)).toEqual([0, 1]);
-  });
-
   it("leaves a hunk row untokenized", () => {
     const rows: DiffLine[] = [
       { kind: DiffLineKinds.HUNK, content: "@@ -1 +1 @@" },

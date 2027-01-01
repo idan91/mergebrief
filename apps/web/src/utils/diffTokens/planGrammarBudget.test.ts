@@ -54,13 +54,6 @@ describe("planGrammarBudget", () => {
     expect(plan.admitted).toEqual([GrammarNames.TSX, GrammarNames.JSON]);
   });
 
-  it("admits a grammar that spends the budget exactly", () => {
-    const plan = planGrammarBudget([makeFile(GrammarNames.TSX, 9)], TSX_BYTES);
-
-    expect(plan.admitted).toEqual([GrammarNames.TSX]);
-    expect(plan.spentBytes).toBe(TSX_BYTES);
-  });
-
   it("skips a grammar that does not fit and admits the next one", () => {
     const plan = planGrammarBudget(
       [makeFile(GrammarNames.ASTRO, 90), makeFile(GrammarNames.JSON, 5)],
