@@ -6,8 +6,9 @@
 // on their own token, rename-proof). A 403/404 collapses to 404 and names the
 // denial for the audit choke point; a 401 is 401 and an outage or rate limit
 // is 502. The installation holding the repo, among those the reviewer reaches
-// (else the owner world), is looked up at the same time and shapes the
-// context. A refusal answers first: it never waits for that lookup or reads it.
+// (else the owner world), shapes the context. With no list held, that lookup
+// starts beside the read. A refusal never waits for it, reads it or keeps its
+// list, and for two minutes the session's lookups start after the read.
 //
 // CACHING: a POSITIVE cache keyed (credential, repo) with a 60s TTL skips the
 // GitHub round-trip. NEGATIVES ARE NEVER CACHED: a revoked grant re-denies on
@@ -224,17 +225,25 @@ async function proveRepoAccess(
   { deps, installations, context, bound }: RepoGateContext,
   { repoId, requestedPr }: Omit<OperatorRungRequest, "error">,
 ): Promise<ProvenRepoAccess> {
+  const lookUpWorld = () =>
+    installations.resolveInstallationForRepo(
+      bound,
+      repoId,
+      context.get("logger"),
+    );
+  const session = bound.credential.session();
   const repositoryRead = bound.github.fetchRepositoryById(repoId);
-  const worldLookup = installations.resolveInstallationForRepo(
-    bound,
-    repoId,
-    context.get("logger"),
-  );
+  const earlyLookup = installations.shouldLookUpEarly(session)
+    ? lookUpWorld()
+    : undefined;
   // A refusal never awaits the lookup, so its rejection is handled here.
-  worldLookup.catch(() => undefined);
+  earlyLookup?.catch(() => undefined);
 
   const repo = await repositoryRead;
   if (!repo.ok) {
+    if (earlyLookup !== undefined) {
+      installations.leaveListsBehind(session);
+    }
     const refused = { repoId, requestedPr, error: repo.error };
     const access = await resolveRefusedRepoAccess(
       deps,
@@ -246,6 +255,7 @@ async function proveRepoAccess(
     return { access, decision: "200-url-box", expiresAt };
   }
 
+  const worldLookup = earlyLookup ?? lookUpWorld();
   const resolved = await traceStep(
     "authz.installation",
     {},

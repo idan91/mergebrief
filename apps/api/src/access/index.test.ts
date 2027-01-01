@@ -107,6 +107,8 @@ function stubInstallations(): InstallationResolver {
     ],
   ]);
   return {
+    shouldLookUpEarly: () => true,
+    leaveListsBehind: () => undefined,
     listAllowedRepos: vi.fn<InstallationResolver["listAllowedRepos"]>(
       async (request) => ({
         ok: true,
@@ -140,6 +142,8 @@ function stubInstallations(): InstallationResolver {
 function stubFailingInstallations(status: 401 | 502): InstallationResolver {
   const failure = { ok: false, error: { status } } as const;
   return {
+    shouldLookUpEarly: () => true,
+    leaveListsBehind: () => undefined,
     listAllowedRepos: vi.fn(async () => failure),
     resolveInstallationForRepo: vi.fn(async () => failure),
   };
@@ -439,6 +443,36 @@ describe("repoAuthzLayer repo world", () => {
     expect(await res.json()).toEqual({ ok: true, world: "owner" });
     expect(countRepositoryReads()).toBe(1);
     expect(installations.resolveInstallationForRepo).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads access again once the installation list behind it expires", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const installations = stubInstallations();
+    const LIST_LEFT_MS = 5_000;
+    vi.mocked(installations.resolveInstallationForRepo).mockImplementation(
+      async (request) => ({
+        ok: true,
+        value: {
+          world: { kind: "owner" },
+          session: request.credential.session(),
+          expiresAt: Date.now() + LIST_LEFT_MS,
+        },
+      }),
+    );
+    const app = await buildGateApp({ installations });
+    arrangeRepo(7777n, "other/public");
+
+    await app.request("/7777/probe");
+    vi.advanceTimersByTime(LIST_LEFT_MS - 1);
+    await app.request("/7777/probe");
+    expect(countRepositoryReads()).toBe(1);
+    vi.advanceTimersByTime(1);
+    await app.request("/7777/probe");
+
+    expect(countRepositoryReads()).toBe(2);
   });
 
   it("answers 401 when the membership lookup finds the auth dead", async () => {
