@@ -17,7 +17,8 @@ export function useFocusOnKey(key: string, focus: () => void): void {
   useEffect(() => {
     function focusOnKey(event: KeyboardEvent): void {
       const pressed = readShortcutKey(event) === key;
-      if (!pressed || event.metaKey || event.ctrlKey) {
+      const modified = event.metaKey || event.ctrlKey || event.altKey;
+      if (!pressed || modified) {
         return;
       }
       if (isTypingTarget(event.target) || isInsideOverlay(event.target)) {

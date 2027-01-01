@@ -113,6 +113,16 @@ describe("UrlBox", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("leaves Alt+U to the browser", async () => {
+    await renderInRouter(<UrlBox />);
+    const field = screen.getByRole("textbox", { name: "Pull request URL" });
+
+    const unhandled = fireEvent.keyDown(window, { key: "u", altKey: true });
+
+    expect(unhandled).toBe(true);
+    expect(document.activeElement).not.toBe(field);
+  });
+
   it("leaves the U key alone with single-key shortcuts off", async () => {
     writeSingleKeyShortcutsOn(false);
     await renderInRouter(<UrlBox />);

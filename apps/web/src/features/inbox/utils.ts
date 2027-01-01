@@ -139,13 +139,22 @@ export function formatAge(stamp: string, now: Date): Age {
     return { unit: AgeUnits.HOURS, count: Math.floor(elapsed / HOUR_MS) };
   }
   if (elapsed < YESTERDAY_MS) {
-    return { unit: AgeUnits.YESTERDAY, count: 1 };
+    return isSinceYesterday(then, now)
+      ? { unit: AgeUnits.YESTERDAY, count: 1 }
+      : { unit: AgeUnits.DAYS, count: 2 };
   }
   const days = Math.floor(elapsed / DAY_MS);
   if (elapsed < DATE_AFTER_MS) {
     return { unit: AgeUnits.DAYS, count: days };
   }
   return { unit: AgeUnits.DATE, count: days };
+}
+
+function isSinceYesterday(then: number, now: Date): boolean {
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  yesterday.setHours(0, 0, 0, 0);
+  return then >= yesterday.getTime();
 }
 
 export interface TitleSegment {
