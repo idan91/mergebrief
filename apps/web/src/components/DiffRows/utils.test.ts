@@ -31,15 +31,19 @@ describe("buildLineStopLabel", () => {
   it("names a line by its kind, its number and its code", () => {
     expect(buildLineStopLabel(appI18n.t, add)).toBe("Added line 2: b");
     expect(buildLineStopLabel(appI18n.t, del)).toBe("Removed line 2: c");
-    expect(buildLineStopLabel(appI18n.t, ctx)).toBe("Line 1: a");
+    expect(buildLineStopLabel(appI18n.t, ctx)).toBe("Unchanged line 1: a");
   });
 
   it("names a split cell by its own side's number", () => {
     const moved: DiffLine = { ...ctx, oldLine: 4, newLine: 9 };
 
-    expect(buildLineStopLabel(appI18n.t, moved)).toBe("Line 9: a");
-    expect(buildLineStopLabel(appI18n.t, moved, "old")).toBe("Line 4: a");
-    expect(buildLineStopLabel(appI18n.t, moved, "new")).toBe("Line 9: a");
+    expect(buildLineStopLabel(appI18n.t, moved)).toBe("Unchanged line 9: a");
+    expect(buildLineStopLabel(appI18n.t, moved, "old")).toBe(
+      "Unchanged line 4: a",
+    );
+    expect(buildLineStopLabel(appI18n.t, moved, "new")).toBe(
+      "Unchanged line 9: a",
+    );
   });
 
   it("leaves a row that is no line stop unnamed", () => {

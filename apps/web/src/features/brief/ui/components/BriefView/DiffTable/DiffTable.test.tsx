@@ -910,7 +910,7 @@ describe("DiffTable line semantics", () => {
     expect(table?.getAttribute("role")).toBe("grid");
     expect(table?.getAttribute("aria-multiselectable")).toBe("true");
     expect(document.getElementById(hintId)?.textContent).toBe(
-      "Enter comments on this line. Space selects it. Shift with Space or an arrow key extends the selection.",
+      "Enter comments on this line. Space selects it. Shift with Space, Up Arrow or Down Arrow extends the selection.",
     );
     for (const row of rows) {
       expect(row.getAttribute("aria-describedby")).toBe(hintId);

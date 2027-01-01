@@ -274,7 +274,7 @@ export type Catalog = typeof en & {
       caption: "Diff for {{file}}";
       lineAdded: "Added line {{line}}: {{code}}";
       lineRemoved: "Removed line {{line}}: {{code}}";
-      lineUnchanged: "Line {{line}}: {{code}}";
+      lineUnchanged: "Unchanged line {{line}}: {{code}}";
       calloutIn: "In: {{group}}";
       copyLineLink: "Copy link to line {{line}}";
       copyLinesLink: "Copy link to lines {{start}} to {{end}}";
