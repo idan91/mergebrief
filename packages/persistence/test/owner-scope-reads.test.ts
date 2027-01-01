@@ -258,6 +258,27 @@ describe("another owner calling with the owner's session key", () => {
     });
   });
 
+  it("reads no carry-over source on the owner's later brief", async () => {
+    const { sessions } = await seedOwnerWork(SHARED_REVIEWER);
+    const { briefId } = await writeBrief(CTX_A, {
+      headSha: LATER_HEAD,
+      headIndex: 2,
+    });
+    const key = { briefId, reviewerId: SHARED_REVIEWER };
+
+    const own = await sessions.preview(key);
+    const foreign = await openSessions(CTX_B).preview(key);
+
+    expect(own).toMatchObject({
+      ok: true,
+      value: { carriedFrom: { headSha: HEAD } },
+    });
+    expect(foreign).toMatchObject({
+      ok: true,
+      value: { session: undefined, carriedFrom: undefined },
+    });
+  });
+
   it.each(Object.entries(REFUSED_CALLS))(
     "%s refuses and leaves the session untouched",
     async (_method, call) => {

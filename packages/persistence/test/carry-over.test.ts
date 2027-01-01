@@ -11,7 +11,7 @@ import {
   DiffSides,
   type DiffSide,
 } from "types";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   createReviewAttempts,
   createArtifactStore,
@@ -41,13 +41,23 @@ import {
   type ReviewerId,
   type ReviewSessionId,
 } from "../src/types";
-import { brandWith, registerSharedPglite } from "./helpers";
+import {
+  brandWith,
+  createQueryLog,
+  recordStatements,
+  registerSharedPglite,
+} from "./helpers";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 1000n);
 const REPO: RepoId = brandWith(isRepoId, 777n);
 const REVIEWER: ReviewerId = brandWith(isReviewerId, 31337n);
 const OTHER_REVIEWER: ReviewerId = brandWith(isReviewerId, 42n);
 const CTX: TenantContext = { installationId: TENANT };
+const FOREIGN_CTX: TenantContext = {
+  installationId: brandWith(isInstallationId, 2000n),
+};
+/** Drafts, read marks, reclassifications, submitted reviews, dispositions. */
+const OWNED_TABLE_COUNT = 5;
 const EMPTY_BRIEF_BODY = '{"changeGroups":[],"chunks":[]}';
 const UNREADABLE_BODY = '{"not":"a brief"}';
 
@@ -400,6 +410,107 @@ describe("preview, the read-side evaluation creates nothing", () => {
     );
 
     expect(view.carried.draftComments).toEqual([]);
+  });
+
+  it("takes the newest earlier session, never one on a newer Brief", async () => {
+    const world = await makeWorld();
+    await openSession(world, await seedBrief(world, 1));
+    const newestEarlier = await openSession(world, await seedBrief(world, 2));
+    const current = await seedBrief(world, 3);
+    await openSession(world, await seedBrief(world, 4));
+
+    const view = await unwrapPreview(
+      createTenantRepository(world.handle, CTX).reviewSessions.preview({
+        briefId: current,
+        reviewerId: REVIEWER,
+      }),
+    );
+
+    expect(view.carriedFrom).toMatchObject({
+      sessionId: newestEarlier,
+      headSha: "head-2",
+      headIndex: 2,
+    });
+  });
+
+  it.each([
+    ["another installation", FOREIGN_CTX, REVIEWER],
+    ["another reviewer", CTX, OTHER_REVIEWER],
+  ] as const)(
+    "%s reads neither the session nor its source",
+    async (_reader, ctx, reviewerId) => {
+      const world = await makeWorld();
+      const previous = await seedBrief(world, 1);
+      const current = await seedBrief(world, 2);
+      await openSession(world, previous);
+      await openSession(world, current);
+
+      const own = await unwrapPreview(
+        createTenantRepository(world.handle, CTX).reviewSessions.preview({
+          briefId: current,
+          reviewerId: REVIEWER,
+        }),
+      );
+      const foreign = await unwrapPreview(
+        createTenantRepository(world.handle, ctx).reviewSessions.preview({
+          briefId: current,
+          reviewerId,
+        }),
+      );
+
+      expect(own.session).toBeDefined();
+      expect(own.carriedFrom).toBeDefined();
+      expect(foreign.session).toBeUndefined();
+      expect(foreign.carriedFrom).toBeUndefined();
+    },
+  );
+});
+
+describe("preview, the statements it costs", () => {
+  it("finds the session and its source in one statement each", async () => {
+    const world = await makeWorld();
+    const previous = await seedBrief(world, 1);
+    const current = await seedBrief(world, 2);
+    const log = createQueryLog(world.client);
+    const { preview } = createTenantRepository(log.handle, CTX).reviewSessions;
+
+    const firstEver = await recordStatements(log, () =>
+      preview({ briefId: previous, reviewerId: REVIEWER }),
+    );
+    await openSession(world, previous);
+    await openSession(world, current);
+    const materialized = await recordStatements(log, () =>
+      preview({ briefId: current, reviewerId: REVIEWER }),
+    );
+
+    expect(firstEver.statements).toHaveLength(2);
+    expect(materialized.statements).toHaveLength(2 + OWNED_TABLE_COUNT);
+  });
+
+  it("asks for the session and its source at once", async () => {
+    const world = await makeWorld();
+    const briefId = await seedBrief(world, 1);
+    const release = Promise.withResolvers<void>();
+    const query = world.client.query.bind(world.client);
+    const spy = vi.spyOn(world.client, "query");
+    spy.mockImplementation(async (sql, ...rest) => {
+      await release.promise;
+      return query(sql, ...rest);
+    });
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+
+    const reading = createTenantRepository(
+      world.handle,
+      CTX,
+    ).reviewSessions.preview({ briefId, reviewerId: REVIEWER });
+    try {
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    } finally {
+      release.resolve();
+      await reading;
+    }
   });
 });
 
@@ -1751,6 +1862,23 @@ describe("the first write, one transaction", () => {
     expect(snapshot?.dispositions.map((row) => row.carryStatus)).toEqual([
       "settled",
     ]);
+  });
+
+  it("never copies another reviewer's earlier work", async () => {
+    const world = await makeWorld();
+    const previous = await seedBrief(world, 1);
+    const current = await seedBrief(world, 2);
+    await seedHop(world, 1, 2);
+    await seedPreviousComment(world, previous, OTHER_REVIEWER);
+    const { reviewSessions } = createTenantRepository(world.handle, CTX);
+
+    await openSession(world, current);
+
+    const snapshot = await reviewSessions.get({
+      briefId: current,
+      reviewerId: REVIEWER,
+    });
+    expect(snapshot?.draftComments).toEqual([]);
   });
 
   it("addresses a carried draft by the row it was copied from", async () => {
