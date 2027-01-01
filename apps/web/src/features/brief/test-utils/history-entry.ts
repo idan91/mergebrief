@@ -7,6 +7,19 @@ import {
 const RETURNED_HISTORY_ENTRY = "returned-entry";
 const FRESH_HISTORY_ENTRY = "fresh-entry";
 
+/** Where a reader left a long Brief, for a test that returns to it. */
+export const savedScrollOffsetFixture: HistoryEntryScrollOffset = {
+  scrollX: 0,
+  scrollY: 18_400,
+};
+
+/** The scroll that puts the page back at `savedScrollOffsetFixture`. */
+export const savedScrollFixture: ScrollToOptions = {
+  top: savedScrollOffsetFixture.scrollY,
+  left: savedScrollOffsetFixture.scrollX,
+  behavior: "instant",
+};
+
 /** Puts the page on a history entry the router's storage holds `saved` for. */
 export function stubSavedHistoryEntry(saved: unknown): void {
   const savedEntries = { [RETURNED_HISTORY_ENTRY]: saved };

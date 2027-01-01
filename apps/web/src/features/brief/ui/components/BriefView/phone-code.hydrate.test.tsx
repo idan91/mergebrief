@@ -20,6 +20,8 @@ import {
   largeReplacementBriefFixture,
   longGroupBriefFixture,
   resetHistoryEntry,
+  savedScrollFixture,
+  savedScrollOffsetFixture,
   stubFreshHistoryEntry,
   stubReturnedHistoryEntry,
   wrappingLargeChunkCountsFixture,
@@ -68,12 +70,6 @@ const PHONE_WIDTH_PX = 390;
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
 /** The open cards that fill the server's window: the first and the one its overscan adds. */
 const SERVER_WINDOW_SIZE = 2;
-const SAVED_OFFSET = { scrollX: 0, scrollY: 18_400 };
-const SAVED_SCROLL = {
-  top: SAVED_OFFSET.scrollY,
-  left: SAVED_OFFSET.scrollX,
-  behavior: "instant",
-};
 
 let root: Root | undefined;
 
@@ -126,7 +122,7 @@ function isSavedScroll(scrollArgs: unknown[]): boolean {
     typeof options === "object" &&
     options !== null &&
     "top" in options &&
-    options.top === SAVED_OFFSET.scrollY
+    options.top === savedScrollOffsetFixture.scrollY
   );
 }
 
@@ -376,7 +372,7 @@ describe("a return to a page the reader had scrolled", () => {
       const trackAtScrolls = watchSavedScrolls(container, PENDING_PHONE_TRACK);
       expect(container.querySelector(PENDING_PHONE_TRACK)).not.toBeNull();
       showOnPhone(widthPx);
-      stubReturnedHistoryEntry(SAVED_OFFSET);
+      stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
       const onRecoverableError = await hydratePage(
         container,
@@ -384,7 +380,7 @@ describe("a return to a page the reader had scrolled", () => {
       );
 
       expect(onRecoverableError).not.toHaveBeenCalled();
-      expect(window.scrollTo).toHaveBeenCalledWith(SAVED_SCROLL);
+      expect(window.scrollTo).toHaveBeenCalledWith(savedScrollFixture);
       expect(trackAtScrolls).toEqual([null]);
     },
   );
@@ -394,11 +390,11 @@ describe("a return to a page the reader had scrolled", () => {
     const cardsAtScrolls = watchSavedScrolls(container, PENDING_PHONE_CARDS);
     expect(container.querySelector(PENDING_PHONE_CARDS)).not.toBeNull();
     showOnPhone(PHONE_WIDTH_PX);
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
     await hydratePage(container, LONG_GROUP);
 
-    expect(window.scrollTo).toHaveBeenCalledWith(SAVED_SCROLL);
+    expect(window.scrollTo).toHaveBeenCalledWith(savedScrollFixture);
     expect(cardsAtScrolls).toEqual([null]);
   });
 
@@ -409,7 +405,7 @@ describe("a return to a page the reader had scrolled", () => {
     expect(container.querySelector(SPLIT_GROUP)).not.toBeNull();
     showOnPhone(PHONE_WIDTH_PX);
     stubElementWidth(PHONE_WIDTH_PX);
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
     const onRecoverableError = await hydratePage(container, SPLIT_REPLACEMENT);
 
@@ -421,21 +417,21 @@ describe("a return to a page the reader had scrolled", () => {
     writePhoneCodeShown(true);
     const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
     showOnPhone(PHONE_WIDTH_PX);
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
     stubFreshHistoryEntry();
 
     await hydratePage(container, WRAPPING_BELOW_WINDOW);
 
-    expect(window.scrollTo).not.toHaveBeenCalledWith(SAVED_SCROLL);
+    expect(window.scrollTo).not.toHaveBeenCalledWith(savedScrollFixture);
   });
 
   it("leaves a wide screen to the router's own restore", async () => {
     writePhoneCodeShown(true);
     const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
     await hydratePage(container, WRAPPING_BELOW_WINDOW);
 
-    expect(window.scrollTo).not.toHaveBeenCalledWith(SAVED_SCROLL);
+    expect(window.scrollTo).not.toHaveBeenCalledWith(savedScrollFixture);
   });
 });

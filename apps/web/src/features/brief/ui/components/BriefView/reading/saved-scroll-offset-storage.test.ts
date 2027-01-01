@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   resetHistoryEntry,
+  savedScrollOffsetFixture,
   stubFreshHistoryEntry,
   stubReturnedHistoryEntry,
   stubSavedHistoryEntry,
@@ -12,40 +13,38 @@ import {
   ROUTER_SCROLL_STORAGE_KEY,
 } from "./saved-scroll-offset-storage";
 
-const SAVED_OFFSET = { scrollX: 0, scrollY: 18_400 };
-
 afterEach(resetHistoryEntry);
 
 describe("readSavedScrollOffset", () => {
   it("reads the offset the router saved for the page's history entry", () => {
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
-    expect(readSavedScrollOffset()).toEqual(SAVED_OFFSET);
+    expect(readSavedScrollOffset()).toEqual(savedScrollOffsetFixture);
   });
 
   it("finds none on a fresh navigation's own history entry", () => {
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
     stubFreshHistoryEntry();
 
     expect(readSavedScrollOffset()).toBeUndefined();
   });
 
   it("finds none where the page has no history entry yet", () => {
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
     window.history.replaceState(null, "");
 
     expect(readSavedScrollOffset()).toBeUndefined();
   });
 
   it("finds none where the router stored nothing", () => {
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
     window.sessionStorage.removeItem(ROUTER_SCROLL_STORAGE_KEY);
 
     expect(readSavedScrollOffset()).toBeUndefined();
   });
 
   it("finds none in storage that does not parse", () => {
-    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubReturnedHistoryEntry(savedScrollOffsetFixture);
     window.sessionStorage.setItem(ROUTER_SCROLL_STORAGE_KEY, "{");
 
     expect(readSavedScrollOffset()).toBeUndefined();
@@ -55,7 +54,7 @@ describe("readSavedScrollOffset", () => {
     { saved: {} },
     { saved: { window: { scrollX: 0 } } },
     { saved: { window: { scrollX: "0", scrollY: "18400" } } },
-    { saved: [SAVED_OFFSET] },
+    { saved: [savedScrollOffsetFixture] },
   ])("finds none in an entry that holds $saved", ({ saved }) => {
     stubSavedHistoryEntry(saved);
 

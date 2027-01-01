@@ -16,6 +16,8 @@ export {
 } from "./fixtures";
 export {
   resetHistoryEntry,
+  savedScrollFixture,
+  savedScrollOffsetFixture,
   stubFreshHistoryEntry,
   stubReturnedHistoryEntry,
 } from "./history-entry";
