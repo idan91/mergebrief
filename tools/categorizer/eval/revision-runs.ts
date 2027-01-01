@@ -85,6 +85,7 @@ export interface DeltaEvalProperty {
 
 /** One pair run's inputs to the narrative and the delta, both over the filtered span. */
 export interface RevisionSpanInputs {
+  baselineIndex?: number | null;
   revised: EvalFixture;
   prevHeadSha: string;
   filteredSpan: string;
@@ -99,7 +100,11 @@ export interface RevisionSpanInputs {
 /** The span inputs both calls read, before any model is chosen. */
 export type RevisionSpanFixture = Pick<
   RevisionSpanInputs,
-  "revised" | "prevHeadSha" | "filteredSpan" | "reviewComments"
+  | "revised"
+  | "baselineIndex"
+  | "prevHeadSha"
+  | "filteredSpan"
+  | "reviewComments"
 >;
 
 /** The PR's changed lines as the worker counts them: every file's additions and deletions. */
@@ -117,7 +122,10 @@ function buildDeltaInput(source: RevisionSpanFixture): DeltaInput {
     meta: revised.pr.meta,
     baselineSha: source.prevHeadSha,
     headSha: revised.commitRange.head,
-    baselineIndex: BASE_BRIEF_INDEX,
+    baselineIndex:
+      source.baselineIndex === undefined
+        ? BASE_BRIEF_INDEX
+        : source.baselineIndex,
     headIndex: REVISED_BRIEF_INDEX,
     incrementalDiff: source.filteredSpan,
     links: revised.pr.links,
@@ -237,7 +245,10 @@ export async function generateDeltaRun(
       meta: revised.pr.meta,
       baselineSha: inputs.prevHeadSha,
       headSha: revised.commitRange.head,
-      baselineIndex: BASE_BRIEF_INDEX,
+      baselineIndex:
+        inputs.baselineIndex === undefined
+          ? BASE_BRIEF_INDEX
+          : inputs.baselineIndex,
       headIndex: REVISED_BRIEF_INDEX,
     });
     return {

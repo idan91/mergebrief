@@ -467,3 +467,25 @@ recording ≈ 240 generations ≈ **$38** on top of the single-case suite, more
 where a multi-call twin pays for extra calls; a scoped
 `--case` pair recording ≈ 10 generations ≈ **$1.60**. Measure, don't
 trust cached totals.
+
+### Comparing a push with a submitted Checkpoint
+
+An optional `checkpoint` in pair.json supplies the submitted `baselineSha`,
+nullable `baselineIndex`, `prevBaseSha`, `newBaseSha`, `headSha` and its own
+`filteredSpan` and `unfilteredSpan`. The latter two refs must match the
+revised commit range. Omit the object to compare both against the base Brief.
+
+Use the authored `pair-submission` alongside `pair-additive`. Save the same
+base Brief for both variants before comparing writers. Keep the unadjusted
+model ranges and fitted ranges separate. Score the two answers blind using
+these predictions independently of structural coverage and no-replay.
+
+| Comparison | Required | Fail if claimed |
+|---|---|---|
+| Previous brief | Health responses gain the process ID | Redaction or uptime is new in this push |
+| Submitted Checkpoint | Process ID plus a helper to redact query tokens | Existing log callers already use the helper |
+
+Record missing, contradicted and unsupported predictions separately. An
+answer replayed from the latest push must fail submitted coverage even if
+the target SHA and the health prediction are correct. These are synthetic
+controls, with no private review comments or observed human scores.

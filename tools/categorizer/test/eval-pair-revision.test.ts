@@ -11,7 +11,11 @@ import {
 } from "../eval/pairs";
 import { BaselineModes, saveBaseline } from "../eval/baseline";
 import { buildReport } from "../eval/report";
-import { deltaNoReplay, narrativeNoReplay } from "../eval/revision-props";
+import {
+  deltaCoversSpan,
+  deltaNoReplay,
+  narrativeNoReplay,
+} from "../eval/revision-props";
 import { makeBrief } from "./eval-fixtures";
 import {
   DIFF_B,
@@ -906,4 +910,101 @@ describe("a multi-call twin case", () => {
 
     expect(generator.requests[0]?.label).toBe("grouping");
   });
+});
+
+const CHECKPOINT = {
+  baselineSha: "c".repeat(40),
+  prevBaseSha: "base".padEnd(40, "0"),
+  newBaseSha: "base".padEnd(40, "0"),
+  headSha: NEW_HEAD,
+  baselineIndex: null,
+  filteredSpan: "",
+  unfilteredSpan: UNFILTERED_ONLY,
+};
+
+describe("submitted Checkpoint", () => {
+  it("counts and writes an unchanged Delta independently of a changed push", async () => {
+    const pair = makeSpanPairJson({ checkpoint: CHECKPOINT });
+    const pairCase = await loadOnlyCase(
+      writePairCase("submitted", OPTED_IN_TS, pair),
+    );
+    expect(countPairGenerations(pairCase)).toBe(3);
+    const generator = new SequenceGenerator([
+      BASE_OUTPUT,
+      REVISED_OUTPUT,
+      makeNarrativeOutput("g1"),
+    ]);
+    const result = await runPairCase(pairCase, generator, "medium", 1);
+    expect(result.failureMessages).toEqual([]);
+    expect(result.narratives[0]?.filteredSpan).toBe(DIFF_B);
+    expect(result.deltas[0]).toMatchObject({
+      filteredSpan: "",
+      unfilteredSpan: UNFILTERED_ONLY,
+      modelCalls: 0,
+      delta: { baselineSha: CHECKPOINT.baselineSha, baselineIndex: null },
+    });
+  });
+  it.each(["headSha", "newBaseSha", "prevBaseSha"])(
+    "rejects a different target %s",
+    async (field) => {
+      const pair = makeSpanPairJson({
+        checkpoint: { ...CHECKPOINT, [field]: PREV_HEAD },
+      });
+      expect(
+        await readLoadError(writePairCase("wrong-target", OPTED_IN_TS, pair)),
+      ).toContain("checkpoint");
+    },
+  );
+  it.each([
+    { baselineSha: NEW_HEAD },
+    { baselineSha: PREV_HEAD, baselineIndex: 1 },
+  ])("rejects a contradictory Checkpoint %#", async (overrides) => {
+    const pair = makeSpanPairJson({
+      checkpoint: { ...CHECKPOINT, ...overrides },
+    });
+    expect(
+      await readLoadError(writePairCase("contradiction", OPTED_IN_TS, pair)),
+    ).toContain("checkpoint");
+  });
+  it("checks the submitted span against the ratio", async () => {
+    const pair = makeSpanPairJson({
+      checkpoint: { ...CHECKPOINT, filteredSpan: makeManyHunkSpan(5) },
+    });
+    expect(
+      await readLoadError(writePairCase("large-checkpoint", OPTED_IN_TS, pair)),
+    ).toContain("huge-span ratio");
+  });
+});
+
+it("rejects a push answer replayed on a different submitted span", async () => {
+  const submitted = DIFF_B.replaceAll("b.ts", "a.ts").replace(
+    "+added",
+    "+submitted",
+  );
+  const pair = makeSpanPairJson({
+    checkpoint: {
+      ...CHECKPOINT,
+      filteredSpan: submitted,
+      unfilteredSpan: submitted + DIFF_B,
+    },
+  });
+  const pairCase = await loadOnlyCase(
+    writePairCase("replay", OPTED_IN_TS, pair),
+  );
+  const generator = new SequenceGenerator([
+    BASE_OUTPUT,
+    REVISED_OUTPUT,
+    makeNarrativeOutput("g1"),
+    makeDeltaOutput("d1"),
+  ]);
+  const result = await runPairCase(pairCase, generator, "medium", 1);
+  const [delta] = result.deltas;
+  if (!delta) {
+    throw new Error(result.failureMessages.join());
+  }
+  expect(generator.requests[3]?.user).toContain("+submitted");
+  expect(generator.requests[3]?.user).not.toContain("+added");
+  expect(delta.delta.baselineSha).toBe(CHECKPOINT.baselineSha);
+  expect(deltaNoReplay.check(delta)).toBe(false);
+  expect(deltaCoversSpan.check(delta)).toBe(false);
 });

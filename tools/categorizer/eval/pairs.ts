@@ -99,15 +99,55 @@ const PairIncrementSchema = z.object({
   span: RecordedSpanSchema.optional(),
 });
 
-const PairFixtureSchema = z.object({
-  base: FixtureSchema,
-  revised: FixtureSchema,
-  increment: PairIncrementSchema,
-  /** The base head's Brief, read instead of generating one; it carries the input fingerprint of the base inputs it was written from. */
-  baseBrief: BriefSchema.required({ inputFingerprint: true }).optional(),
-  /** Review comments that existed at the revised head; the delta reads them only on the case's opt-in. */
-  reviewComments: z.array(ReviewCommentSchema).optional(),
+const CheckpointSchema = z.object({
+  baselineSha: z.string().min(1),
+  prevBaseSha: z.string().min(1),
+  newBaseSha: z.string().min(1),
+  headSha: z.string().min(1),
+  baselineIndex: z.number().int().positive().nullable(),
+  filteredSpan: z.string(),
+  unfilteredSpan: z.string(),
 });
+
+const PairFixtureSchema = z
+  .object({
+    checkpoint: CheckpointSchema.optional(),
+    base: FixtureSchema,
+    revised: FixtureSchema,
+    increment: PairIncrementSchema,
+    /** The base head's Brief, read instead of generating one; it carries the input fingerprint of the base inputs it was written from. */
+    baseBrief: BriefSchema.required({ inputFingerprint: true }).optional(),
+    /** Review comments that existed at the revised head; the delta reads them only on the case's opt-in. */
+    reviewComments: z.array(ReviewCommentSchema).optional(),
+  })
+  .refine(
+    ({ checkpoint, revised, base, increment }) => {
+      if (!checkpoint) {
+        return true;
+      }
+      const target = revised.commitRange;
+      const invalidTarget =
+        checkpoint.headSha !== target.head ||
+        checkpoint.newBaseSha !== target.base ||
+        checkpoint.baselineSha === target.head;
+      if (invalidTarget) {
+        return false;
+      }
+      if (checkpoint.baselineSha === base.commitRange.head) {
+        const shared =
+          checkpoint.prevBaseSha === base.commitRange.base &&
+          checkpoint.baselineIndex === BASE_BRIEF_INDEX &&
+          checkpoint.filteredSpan === increment.filteredSpan &&
+          checkpoint.unfilteredSpan === increment.unfilteredSpan;
+        return shared;
+      }
+      const distinct =
+        checkpoint.baselineIndex === null &&
+        checkpoint.prevBaseSha === target.base;
+      return distinct;
+    },
+    { message: "checkpoint refs must match the revised head and base" },
+  );
 
 /** A pair.json as written to disk, before parsing. */
 export type PairFixtureFile = z.input<typeof PairFixtureSchema>;
@@ -119,6 +159,7 @@ export interface PairFixture {
   revised: EvalFixture;
   filteredSpan: string;
   unfilteredSpan: string;
+  checkpoint?: z.infer<typeof CheckpointSchema>;
   recordedSpan?: RecordedSpan;
   baseBrief?: Brief;
   reviewComments?: ReviewComment[];
@@ -493,15 +534,38 @@ function readOptInSpanSkip(
   if (!readsRevisionSpan(properties)) {
     return undefined;
   }
-  return readSpanSkip(
-    {
-      revised: fixture.revised,
-      prevHeadSha: fixture.base.commitRange.head,
-      filteredSpan: fixture.filteredSpan,
-      reviewComments: readsReviewComments ? (fixture.reviewComments ?? []) : [],
-    },
-    properties.deltaProperties.length > 0,
-  );
+  const source = {
+    revised: fixture.revised,
+    prevHeadSha: fixture.base.commitRange.head,
+    filteredSpan: fixture.filteredSpan,
+    reviewComments: readsReviewComments ? (fixture.reviewComments ?? []) : [],
+  };
+  if (properties.narrativeProperties.length > 0) {
+    const skip = readSpanSkip(source, false);
+    if (skip !== undefined) {
+      return skip;
+    }
+  }
+  if (properties.deltaProperties.length === 0) {
+    return undefined;
+  }
+  return readSpanSkip(selectCheckpoint(source, fixture), true);
+}
+
+function selectCheckpoint<
+  Source extends { prevHeadSha: string; filteredSpan: string },
+>(source: Source, fixture: PairFixture): Source {
+  const { checkpoint } = fixture;
+  if (!checkpoint) {
+    return source;
+  }
+  return {
+    ...source,
+    prevHeadSha: checkpoint.baselineSha,
+    baselineIndex: checkpoint.baselineIndex,
+    filteredSpan: checkpoint.filteredSpan,
+    unfilteredSpan: checkpoint.unfilteredSpan,
+  };
 }
 
 function readsRevisionSpan(
@@ -524,6 +588,9 @@ function shapePairFixture(
     unfilteredSpan: increment.unfilteredSpan,
   };
 
+  if (data.checkpoint !== undefined) {
+    fixture.checkpoint = data.checkpoint;
+  }
   if (increment.span !== undefined) {
     fixture.recordedSpan = increment.span;
   }
@@ -744,7 +811,7 @@ async function runPairWithSpan(
     run.narrative = await generateNarrativeRun(inputs, pair.revised);
   }
   if (pairCase.deltaProperties.length > 0) {
-    run.delta = await generateDeltaRun(inputs);
+    run.delta = await generateDeltaRun(selectCheckpoint(inputs, fixture));
   }
   return run;
 }
@@ -853,7 +920,10 @@ export function countPairGenerations(
   // An unchanged span writes the no-change records with no model call.
   const spanCalls = isSpanUnchanged(scoped.fixture.filteredSpan) ? 0 : 1;
   const narrativeCalls = scoped.narrativeProperties.length > 0 ? spanCalls : 0;
-  const deltaCalls = scoped.deltaProperties.length > 0 ? spanCalls : 0;
+  const deltaSpan = fixture.checkpoint?.filteredSpan ?? fixture.filteredSpan;
+  const needsDelta =
+    scoped.deltaProperties.length > 0 && !isSpanUnchanged(deltaSpan);
+  const deltaCalls = needsDelta ? 1 : 0;
   return baseCalls + revisedCalls + narrativeCalls + deltaCalls;
 }
 
