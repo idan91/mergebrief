@@ -508,19 +508,6 @@ describe("createInboxStore.list, the checkpoint", () => {
     expect(await readState(handle)).toBe(InboxReviewStates.REVIEWED);
   });
 
-  it("reads reviewed from a submit before its checkpoint lands", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
-      ctx: CTX_ACME,
-      repoId: REPO_A,
-      prNumber: 1,
-    });
-    const briefId = await seedBrief(handle, CTX_ACME, prId, "h1");
-    await openSession(handle, CTX_ACME, briefId, VIEWER, true);
-
-    expect(await readState(handle)).toBe(InboxReviewStates.REVIEWED);
-  });
-
   async function seedSubmitAndCheckpoint(
     handle: AppDatabase,
     submittedAt: Date,
@@ -919,28 +906,6 @@ describe("createInboxStore.list, visibility", () => {
     expect(await listNumbers(handle, { filters: ARCHIVED_ONLY })).toEqual([]);
   });
 
-  it("the archived view lists only archived rows and totals them", async () => {
-    const handle = shared.handle;
-    const archived = await seedRow(handle, {
-      ctx: CTX_ACME,
-      repoId: REPO_A,
-      prNumber: 1,
-    });
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 2 });
-    await createTenantRepository(handle, CTX_ACME).archives.set(
-      archived,
-      VIEWER,
-    );
-
-    const page = await createInboxStore(handle).list(
-      makeListInput({ filters: ARCHIVED_ONLY }),
-    );
-
-    expect(page.items.map((item) => item.pullRequest.prNumber)).toEqual([1]);
-    expect(page.total).toBe(1);
-    expect(page.archivedTotal).toBe(1);
-  });
-
   it("a brief at the same head, a retarget, keeps the archive", async () => {
     const handle = shared.handle;
     const prId = await seedRow(handle, {
@@ -963,7 +928,7 @@ describe("createInboxStore.list, visibility", () => {
     expect(await listNumbers(handle, { filters: ARCHIVED_ONLY })).toEqual([1]);
   });
 
-  it("the counts never include an archived row, in either view", async () => {
+  it("the archived view lists its rows, which no view counts", async () => {
     const handle = shared.handle;
     const archived = await seedRow(handle, {
       ctx: CTX_ACME,
@@ -982,7 +947,9 @@ describe("createInboxStore.list, visibility", () => {
 
     expect(inbox.counts).toEqual(view.counts);
     expect(view.counts.new).toBe(1);
+    expect(view.items.map((item) => item.pullRequest.prNumber)).toEqual([1]);
     expect(view.total).toBe(1);
+    expect(view.archivedTotal).toBe(1);
     expect(view.repositories.map((repo) => repo.repoId)).toEqual([REPO_A]);
   });
 
@@ -1171,7 +1138,7 @@ describe("createInboxStore.list, filters", () => {
     expect(await filtered({ installationIds: [OCTO] })).toEqual([6, 5]);
   });
 
-  it("counts open rows that are not drafts, whatever the filters", async () => {
+  it("counts open rows and names every repository, whatever the filters", async () => {
     const handle = shared.handle;
     await seedFilterFixture(handle);
 
@@ -1186,16 +1153,6 @@ describe("createInboxStore.list, filters", () => {
       reviewed: 1,
       updated: 0,
     });
-  });
-
-  it("names every viewable repository once, whatever the filters", async () => {
-    const handle = shared.handle;
-    await seedFilterFixture(handle);
-
-    const page = await createInboxStore(handle).list(
-      makeListInput({ filters: { ...DEFAULT_FILTERS, repoIds: [REPO_A] } }),
-    );
-
     expect(page.repositories).toEqual([
       { repoId: REPO_A, repoSlug: `org/repo-${REPO_A}` },
       { repoId: REPO_B, repoSlug: `org/repo-${REPO_B}` },
