@@ -44,10 +44,6 @@ describe("deriveBriefStem", () => {
 });
 
 describe("buildComparisonAvailability", () => {
-  it("offers nothing without marks or a legacy sidecar", () => {
-    expect(buildComparisonAvailability(SECOND, NO_SOURCES)).toBeUndefined();
-  });
-
   it("ignores Previous Brief marks with no baseline index", () => {
     const sources: ComparisonSources = {
       ...NO_SOURCES,

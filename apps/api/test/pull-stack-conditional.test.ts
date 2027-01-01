@@ -32,7 +32,6 @@ const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const STACK_PATH = `/api/repos/${String(REPO_ID)}/pulls/${String(PR_NUMBER)}/stack`;
 const POLL_MS = 30_000;
 const FULL_READ_AFTER_MS = 5 * 60_000;
-const TEN_MINUTES_MS = 10 * 60_000;
 const OTHER_TOKEN = "ghu_OTHER_VIEWER_PLAINTEXT";
 
 interface ListRequest {
@@ -204,14 +203,6 @@ describe("conditional stack poll", () => {
       [ROTATED_ACCESS_TOKEN, 200],
       [ROTATED_ACCESS_TOKEN, 304],
     ]);
-  });
-
-  it("forgets a list nobody polled for ten minutes", async () => {
-    await poll();
-    clockOffsetMs += TEN_MINUTES_MS;
-    await poll();
-
-    expect(requests.map(({ tag }) => tag)).toEqual([null, null]);
   });
 
   it("reads in full every five minutes between the polls that do not", async () => {

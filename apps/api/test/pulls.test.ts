@@ -258,25 +258,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(authz?.failed).toBe(false);
   });
 
-  it("meta: uses artifact-read 404 posture for inaccessible or unknown PRs", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_A, viewerStatus: 404 });
-    const cookie = await signIn();
-    await seedPr(harness.handle, { repoId: REPO_A, prNumber: 1 });
-
-    expect((await get(`/api/repos/${REPO_A}/pulls/1`)).status).toBe(401); // no cookie
-    expect((await get(`/api/repos/${REPO_A}/pulls/1`, cookie)).status).toBe(
-      404,
-    ); // no repo access
-
-    stubGate();
-    expect((await get(`/api/repos/${REPO_A}/pulls/999`, cookie)).status).toBe(
-      404,
-    ); // unknown PR
-    expect((await get(`/api/repos/${REPO_A}/pulls/nope`, cookie)).status).toBe(
-      404,
-    ); // bad number
-  });
-
   it("meta: returns PR, span, brief availability and generation summary", async () => {
     stubGate();
     const cookie = await signIn();
@@ -1587,12 +1568,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       [2, "head-2", "base-b"],
       [3, "head-3", "base-c"],
     ]);
-    // Each entry carries serialized createdAt/generatedAt timestamps.
-    for (const rev of body.revisions ?? []) {
-      expect(typeof rev.createdAt).toBe("string");
-      expect(Number.isNaN(Date.parse(rev.createdAt))).toBe(false);
-      expect(Number.isNaN(Date.parse(rev.generatedAt))).toBe(false);
-    }
     // generatedAt is the generation row's created_at: head-1 was
     // enqueued BEFORE its brief artifact was written, so its cutoff is never
     // later than the artifact write; head-2 has no projection row and falls

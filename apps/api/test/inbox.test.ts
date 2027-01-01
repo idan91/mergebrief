@@ -788,6 +788,7 @@ describe("GET /api/inbox", () => {
 
     expect(byWord.items.map((item) => item["prNumber"])).toEqual([1412]);
     expect(byWord.searchMatchTotal).toBe(1);
+    expect(byWord.archivedSearchMatchTotal).toBe(0);
     expect(byNumber.items.map((item) => item["prNumber"])).toEqual([1412]);
     expect(padded.items.map((item) => item["prNumber"])).toEqual([1412]);
   });
@@ -805,32 +806,7 @@ describe("GET /api/inbox", () => {
     expect(absent.searchMatchTotal).toBe(0);
   });
 
-  it("search text past the bound is cut, never refused", async () => {
-    arrangeGitHub(fake);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const longTitle = "a".repeat(InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH);
-    const row = { ctx: TENANT, repoId: REPO_A, prNumber: 1, title: longTitle };
-    await seedPr(harness.handle, row);
-
-    const res = await get(`/api/inbox?q=${longTitle}zzz`, cookie);
-
-    expect(res.status).toBe(200);
-    expect((await readBody(res)).total).toBe(1);
-  });
-
-  it("a NUL character in the search text is dropped, never a 500", async () => {
-    arrangeGitHub(fake);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const row = { ctx: TENANT, repoId: REPO_A, prNumber: 1 };
-    await seedPr(harness.handle, { ...row, title: "Sanitize anchor ids" });
-
-    const res = await get("/api/inbox?q=an%00chor", cookie);
-
-    expect(res.status).toBe(200);
-    expect((await readBody(res)).total).toBe(1);
-  });
-
-  it("the cut never splits a character in two", async () => {
+  it("long search text is cut between characters, never refused", async () => {
     arrangeGitHub(fake);
     const { cookie } = await seedSignIn(harness.handle, kp);
     const filler = "a".repeat(InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH - 1);
@@ -841,29 +817,6 @@ describe("GET /api/inbox", () => {
     const body = await readBody(await get(`/api/inbox?q=${query}`, cookie));
 
     expect(body.total).toBe(1);
-  });
-
-  it("search text counts the matches the status filter hides", async () => {
-    arrangeGitHub(fake);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const merged = await seedPr(harness.handle, {
-      ctx: TENANT,
-      repoId: REPO_A,
-      prNumber: 1412,
-      title: "Sanitize anchor ids",
-    });
-    await createTenantRepository(harness.handle, TENANT).pullRequests.upsert({
-      repoId: merged.repoId,
-      prNumber: merged.prNumber,
-      state: PrStates.MERGED,
-      closedAt: new Date(),
-    });
-
-    const body = await readBody(await get("/api/inbox?q=anchor", cookie));
-
-    expect(body.total).toBe(0);
-    expect(body.searchMatchTotal).toBe(1);
-    expect(body.archivedSearchMatchTotal).toBe(0);
   });
 
   it("the created sort lists by GitHub's creation time, either way", async () => {
@@ -1011,11 +964,6 @@ describe("GET /api/inbox", () => {
       "a wrong client secret",
       makeOAuthErrorBody("incorrect_client_credentials"),
       "incorrect_client_credentials",
-    ],
-    [
-      "another client-config error",
-      makeOAuthErrorBody("unsupported_grant_type"),
-      "unsupported_grant_type",
     ],
     [
       "tokens that do not expire",

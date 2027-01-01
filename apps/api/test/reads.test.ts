@@ -714,57 +714,27 @@ describe("reviewer read API + authz gate", () => {
       expect(listCallsPastGate(fake)).toEqual([]);
     });
 
-    const collapsed = [
-      ["403", FakeFailures.FORBIDDEN],
-      ["404", FakeFailures.NOT_FOUND],
+    const refused = [
+      ["403", FakeFailures.FORBIDDEN, 404, "not-found"],
+      ["404", FakeFailures.NOT_FOUND, 404, "not-found"],
+      ["oversized 406", FakeFailures.NOT_ACCEPTABLE, 413, "diff-too-large"],
+      ["timeout", FakeFailures.DIFF_TIMED_OUT, 504, "diff-fetch-timeout"],
+      ["server error", FakeFailures.SERVER_ERROR, 502, "github-unavailable"],
     ] as const;
 
-    it.each(collapsed)(
-      "collapses a %s span diff to 404",
-      async (_label, failure) => {
+    it.each(refused)(
+      "maps a %s on the span diff to its own answer",
+      async (_label, failure, status, code) => {
         stubGate(fake);
         fake.failOn("fetchCheckedCompareDiff", failure);
         const cookie = await signInWithRow();
 
         const res = await readDiff(cookie, "base1", "head1");
 
-        expect(res.status).toBe(404);
-        expect(await res.json()).toMatchObject({ code: "not-found" });
+        expect(res.status).toBe(status);
+        expect(await res.json()).toMatchObject({ code });
       },
     );
-
-    it("maps GitHub's oversized-diff 406 to 413", async () => {
-      stubGate(fake);
-      fake.failOn("fetchCheckedCompareDiff", FakeFailures.NOT_ACCEPTABLE);
-      const cookie = await signInWithRow();
-
-      const res = await readDiff(cookie, "b", "h");
-
-      expect(res.status).toBe(413);
-      expect(await res.json()).toMatchObject({ code: "diff-too-large" });
-    });
-
-    it("answers a diff GitHub did not render in time 504", async () => {
-      stubGate(fake);
-      fake.failOn("fetchCheckedCompareDiff", FakeFailures.DIFF_TIMED_OUT);
-      const cookie = await signInWithRow();
-
-      const res = await readDiff(cookie, "b", "h");
-
-      expect(res.status).toBe(504);
-      expect(await res.json()).toMatchObject({ code: "diff-fetch-timeout" });
-    });
-
-    it("answers a diff GitHub cannot serve 502", async () => {
-      stubGate(fake);
-      fake.failOn("fetchCheckedCompareDiff", FakeFailures.SERVER_ERROR);
-      const cookie = await signInWithRow();
-
-      const res = await readDiff(cookie, "b", "h");
-
-      expect(res.status).toBe(502);
-      expect(await res.json()).toMatchObject({ code: "github-unavailable" });
-    });
 
     it("refreshes expired tokens on cached-authz diff reads and retries", async () => {
       const counts = stubGate(fake);

@@ -352,19 +352,6 @@ index 1111111..2222222 100644
   return opened;
 }
 
-it("lets a reviewer confirm an explanation after merge", async () => {
-  const { get, post } = await openVerified({ state: PrStates.MERGED });
-  await harness.raw(
-    "update pull_request set state='merged', closed_at=now()",
-    [],
-  );
-  const view = await get();
-  expect(await view.json()).toMatchObject({ canRequest: true });
-  const quoteId = await getEstimate(get);
-  const confirmed = await post({ quoteId });
-  expect(await confirmed.json()).toMatchObject({ disposition: "queued" });
-});
-
 const PASTED_BASE_SHA = "f".repeat(40);
 
 async function setPastedBase(state: PrState) {

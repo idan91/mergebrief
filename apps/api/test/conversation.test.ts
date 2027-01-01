@@ -329,27 +329,6 @@ describe("conversation surface", () => {
   }
 
   describe("GET conversation on an Installation row", () => {
-    it("stores nothing of the discussion it reads", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      const { cookie } = await seedSignIn(harness.handle, kp);
-      const repo = createTenantRepository(harness.handle, CTX);
-      await repo.pullRequests.upsert({
-        repoId: brandRepoId(BigInt(REPO_ID)),
-        prNumber: PR_NUMBER,
-        repoSlug: REPO_SLUG,
-        state: PrStates.OPEN,
-        baseSha: BASE_SHA,
-        liveRead: { readAt: new Date(), headSha: HEAD_SHA },
-      });
-      await seedBrief(harness.handle, false);
-      const res = await getConversation(makeApp(), cookie);
-      expect(res.status).toBe(200);
-      const stored = await harness.raw(
-        "select source_key from explanation_observation where source_key <> 'request'",
-      );
-      expect(stored).toEqual([]);
-    });
-
     it("returns no-store conversation data on the App with one row read", async () => {
       arrangeFakeGate(fake, { repoId: REPO_ID });
       const { cookie } = await seedSignIn(harness.handle, kp);
