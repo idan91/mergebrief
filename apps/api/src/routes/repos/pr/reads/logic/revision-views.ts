@@ -98,9 +98,7 @@ async function buildRevisionView(
   previousRow: ComparisonCertificate | undefined,
   reviewRow: ComparisonCertificate | undefined,
 ): Promise<RevisionView> {
-  const isCurrentHead =
-    entry.headSha === ctx.currentHeadSha &&
-    entry.baseSha === ctx.currentBaseSha;
+  const isCurrentHead = entry.headSha === ctx.currentHeadSha;
 
   const previousBrief = derivePreviousBriefComparison(
     entry,
