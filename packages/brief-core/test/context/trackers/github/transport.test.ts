@@ -256,30 +256,20 @@ describe("GitHubTransports.INSTALLATION", () => {
     expect(calls).toEqual([]);
   });
 
-  it("reads a bound repo named in different letter case", async () => {
+  it("reads any bound repo, named in a different letter case", async () => {
     const calls: unknown[] = [];
     const transport = createInstallationTransport(stubApi(calls), {
       pullRequestRepo,
-      onlyRepos: [{ owner: "Acme", repo: "Widget" }],
+      onlyRepos: [
+        { owner: "acme", repo: "tracker" },
+        { owner: "Acme", repo: "Widget" },
+      ],
     });
     await expect(transport.readIssue(LOCATOR, signal)).resolves.toEqual({
       ok: true,
       value: ISSUE,
     });
     expect(calls).toEqual([LOCATOR]);
-  });
-
-  it("reads any one of several bound repos", async () => {
-    const calls: unknown[] = [];
-    const transport = createInstallationTransport(stubApi(calls), {
-      pullRequestRepo,
-      onlyRepos: [
-        { owner: "acme", repo: "tracker" },
-        { owner: "acme", repo: "widget" },
-      ],
-    });
-    const result = await transport.readIssue(LOCATOR, signal);
-    expect(result.ok).toBe(true);
   });
 });
 

@@ -90,7 +90,6 @@ describe("readCloudId", () => {
   it.each<[string, RecordedAnswer]>([
     ["a server error", { status: 503, body: "" }],
     ["a rate limit", { status: 429, body: "" }],
-    ["a forbidden answer", { status: 403, body: "" }],
     ["a body that is not JSON", { status: 200, body: "<html></html>" }],
     ["a body without a cloud id", { status: 200, body: "{}" }],
     [

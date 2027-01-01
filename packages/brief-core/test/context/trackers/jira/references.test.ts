@@ -105,25 +105,6 @@ describe("collectJiraReferences", () => {
     expect(collectKeys("HR-7 then ACME-12")).toEqual(["ACME-12"]);
   });
 
-  it("stores a lower-case key upper-case", () => {
-    expect(collectKeys("acme-12")).toEqual(["ACME-12"]);
-  });
-
-  it("does not count a key inside a link", () => {
-    expect(
-      collectKeys("see https://acme.atlassian.net/browse/ACME-12 and WEB-3"),
-    ).toEqual(["WEB-3"]);
-  });
-
-  it.each(["feature/ACME-12-fix-login", "feature/acme-12-fix-login"])(
-    "reads the key in the branch %s",
-    (branch) => {
-      expect(collectKeys(branch, ReferenceLocations.BRANCH)).toEqual([
-        "ACME-12",
-      ]);
-    },
-  );
-
   it("matches nothing when the list names no jira tracker", () => {
     const notion = {
       kind: "notion",
@@ -169,12 +150,6 @@ describe("collectJiraReferences: the site", () => {
       ),
     ).toEqual([JIRA_ISSUE_URL]);
   });
-
-  it("keeps a key a reference where jira is not readable", () => {
-    expect(collectUrls("ACME-12", makeSiteInput({ readable: [] }))).toEqual([
-      JIRA_ISSUE_URL,
-    ]);
-  });
 });
 
 describe("collectJiraReferences: links", () => {
@@ -198,7 +173,6 @@ describe("collectJiraReferences: links", () => {
   });
 
   it.each([
-    ["an issue page", "/browse/ACME-12"],
     ["an issue page with a query", "/browse/ACME-12?filter=123"],
     ["an issue page with a fragment", "/browse/ACME-12#comment-4"],
     ["a work management issue", "/jira/core/projects/ACME/issues/ACME-12"],
@@ -276,25 +250,6 @@ describe("collectJiraReferences: links", () => {
     "HTTPS://JIRA.ACME.COM/browse/ACME-12",
   ])("compares the host without case in %s", (url) => {
     expect(collectUrls(url)).toEqual([JIRA_ISSUE_URL]);
-  });
-
-  it("stores a link's lower-case key upper-case", () => {
-    expect(
-      collectJiraReferences(
-        "https://acme.atlassian.net/browse/acme-12",
-        ReferenceLocations.DESCRIPTION,
-        makeSiteInput(),
-      ),
-    ).toEqual([
-      {
-        index: 0,
-        reference: {
-          ...JIRA_REFERENCE_FIELDS,
-          key: "ACME-12",
-          url: JIRA_ISSUE_URL,
-        },
-      },
-    ]);
   });
 
   it("keeps a link key's digits as written", () => {

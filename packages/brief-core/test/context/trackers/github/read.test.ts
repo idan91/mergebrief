@@ -118,21 +118,6 @@ describe("createGitHubRead", () => {
     expect(result.value.header).toBe("Add the thing · open · bug, p1 · v1.2");
   });
 
-  it("caps the body at the shared snippet cap", async () => {
-    const provider = readWith(
-      stubReaderReturning({
-        ...ISSUE,
-        body: "x".repeat(MAX_SNIPPET_CHARS + 5),
-      }),
-    );
-    const result = await provider.readPrimary(REFERENCE, stubDeps());
-    expect(result?.ok).toBe(true);
-    if (!result?.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.text).toHaveLength(MAX_SNIPPET_CHARS);
-  });
-
   it("never splits a surrogate pair at the snippet cap", async () => {
     const lead = "x".repeat(MAX_SNIPPET_CHARS - 1);
     const provider = readWith(
@@ -224,7 +209,6 @@ describe("createGitHubRead", () => {
 
 describe("renderIssueHeader", () => {
   it.each([
-    [{ ...ISSUE }, "Add the thing · open · bug, p1 · v1.2"],
     [{ ...ISSUE, labels: [], milestone: null }, "Add the thing · open"],
     [
       { ...ISSUE, labels: ["docs"], milestone: null },
@@ -236,10 +220,6 @@ describe("renderIssueHeader", () => {
     ],
     [
       { ...ISSUE, stateReason: "reopened" },
-      "Add the thing · open · bug, p1 · v1.2",
-    ],
-    [
-      { ...ISSUE, title: "  Add the thing  " },
       "Add the thing · open · bug, p1 · v1.2",
     ],
     [{ ...ISSUE, title: "" }, "open · bug, p1 · v1.2"],

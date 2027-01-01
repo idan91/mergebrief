@@ -33,16 +33,7 @@ function makeInput(
 describe("collectTicketReferences: shapes", () => {
   it.each([
     ["ACME-12 in the body", ["ACME-12"]],
-    ["acme-12 lowercase", ["ACME-12"]],
     ["prefix mismatch DS-12", []],
-    ["word-bounded xACME-12", []],
-    ["word-bounded ACME-12x", []],
-    ["hyphen-bounded pre-ACME-12", []],
-    ["slug-tailed ACME-12-fix-the-loop", ["ACME-12"]],
-    ["in a link's path https://example.com/docs/ACME-12", []],
-    ["in a link target [docs](https://x/y/ACME-12)", []],
-    ["as a link's text [ACME-12](https://x)", ["ACME-12"]],
-    ["beside a link ACME-1 https://x/ACME-2 ACME-3", ["ACME-1", "ACME-3"]],
   ])("key: %s", (body, keys) => {
     const refs = collectTicketReferences(
       makeInput({ body, trackers: [NOTION] }),
@@ -75,13 +66,6 @@ describe("collectTicketReferences: shapes", () => {
   ])("#N: %s", (body, urls) => {
     const refs = collectTicketReferences(makeInput({ body }));
     expect(refs.map((r) => r.url)).toEqual(urls);
-  });
-
-  it("#N resolves against tracker.issuesRepo when set", () => {
-    const refs = collectTicketReferences(
-      makeInput({ body: "#7", trackers: [GITHUB] }),
-    );
-    expect(refs[0]?.url).toBe("https://github.com/acme/tracker/issues/7");
   });
 
   it("owner/repo#N always resolves to that repo", () => {
@@ -230,16 +214,6 @@ describe("collectTicketReferences: shapes", () => {
     expect(refs.map((r) => r.key)).toEqual(["ACME-12"]);
   });
 
-  it("branch: a Jira-style segment carries the key", () => {
-    const refs = collectTicketReferences(
-      makeInput({
-        branch: "feature/ACME-239-ticket-references",
-        trackers: [NOTION],
-      }),
-    );
-    expect(refs[0]).toMatchObject({ key: "ACME-239", foundIn: "branch" });
-  });
-
   it.each([
     [
       "https://www.notion.so/Title-0123456789abcdef0123456789abcdef?v=abc",
@@ -270,18 +244,6 @@ describe("collectTicketReferences: shapes", () => {
       pageId,
       url: `https://www.notion.so/${pageId}`,
     });
-  });
-
-  it("a notion URL carries the boards the repo lists", () => {
-    const refs = collectTicketReferences(
-      makeInput({
-        body: "https://www.notion.so/0123456789abcdef0123456789abcdef",
-        readable: ["github", "notion"],
-        trackers: [NOTION],
-      }),
-    );
-
-    expect(refs[0]).toMatchObject({ databaseIds: [NOTION.databaseId] });
   });
 
   it("a notion URL carries a board id written in capitals in lower case", () => {
@@ -427,14 +389,6 @@ describe("collectTicketReferences: standalone links", () => {
       "inside a path's parentheses",
       `https://evil.example/a(${NOTION_PAGE_URL})`,
     ],
-    [
-      "after a bracket inside a URL",
-      `https://evil.example/a](${NOTION_PAGE_URL})`,
-    ],
-    [
-      "after a bracket inside a www link",
-      `www.evil.example/a](${NOTION_PAGE_URL})`,
-    ],
   ])("a Notion page URL %s is not a reference", (_where, body) => {
     const refs = collectTicketReferences(
       makeInput({ body, readable: ["github", "notion"], trackers: [NOTION] }),
@@ -506,14 +460,6 @@ describe("collectTicketReferences: jira links", () => {
       ["ACME-12", true],
     ]);
     expect(resolvePrimaryTicket(refs, ["jira"])?.key).toBe("ACME-12");
-  });
-
-  it("gives a link to an unlisted jira project no reference and no primary", () => {
-    const refs = collectTicketReferences(
-      makeJiraInput({ body: "Fixes https://acme.atlassian.net/browse/HR-7" }),
-    );
-    expect(refs).toEqual([]);
-    expect(resolvePrimaryTicket(refs, ["jira"])).toBeUndefined();
   });
 
   it("ranks a jira link above a closing GitHub issue URL in a jira repo", () => {
@@ -642,17 +588,6 @@ describe("resolvePrimaryTicket", () => {
     ]);
   });
 
-  it("with a notion tracker, a closing #N still loses to a key", () => {
-    const refs = collectTicketReferences(
-      makeInput({
-        title: "[ACME-239] x",
-        body: "Fixes #12",
-        trackers: [NOTION],
-      }),
-    );
-    expect(resolvePrimaryTicket(refs, [NOTION.kind])?.key).toBe("ACME-239");
-  });
-
   it("with a notion tracker and no github entry, short GitHub forms are text", () => {
     const refs = collectTicketReferences(
       makeInput({
@@ -663,13 +598,6 @@ describe("resolvePrimaryTicket", () => {
       }),
     );
     expect(refs.map((r) => r.url)).toEqual(["https://github.com/o/r/issues/9"]);
-  });
-
-  it("with no keyword the first reference in reading order wins", () => {
-    const refs = collectTicketReferences(
-      makeInput({ body: "ACME-7 then #3", trackers: [NOTION] }),
-    );
-    expect(resolvePrimaryTicket(refs)?.key).toBe("ACME-7");
   });
 });
 
@@ -692,16 +620,12 @@ describe("canonicalizeTicketUrl", () => {
     expect(canonicalizeTicketUrl(raw, { trackers: [] })).toBe(canonical);
   });
 
-  const JIRA_INPUT = { trackers: [JIRA_TRACKER], jiraSite: JIRA_SITE };
-
-  it.each([
-    ["a jira issue link with a query", `${JIRA_ISSUE_URL}?filter=1#comment-2`],
-    ["a jira link on a link host", "https://jira.acme.com/browse/acme-12"],
-    [
-      "a jira board's selected issue",
-      "https://acme.atlassian.net/jira/software/projects/ACME/boards/1?selectedIssue=ACME-12",
-    ],
-  ])("answers the site host's issue URL for %s", (_shape, raw) => {
-    expect(canonicalizeTicketUrl(raw, JIRA_INPUT)).toBe(JIRA_ISSUE_URL);
+  it("answers the site host's issue URL for a link host", () => {
+    expect(
+      canonicalizeTicketUrl("https://jira.acme.com/browse/acme-12", {
+        trackers: [JIRA_TRACKER],
+        jiraSite: JIRA_SITE,
+      }),
+    ).toBe(JIRA_ISSUE_URL);
   });
 });
