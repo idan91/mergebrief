@@ -56,6 +56,17 @@ describe("applyLinePrefix", () => {
     });
   });
 
+  it("puts the marker at the line start when the selection begins mid-line", () => {
+    expect(applyLinePrefix("see docs", 4, 8, "- ")).toEqual({
+      text: "- see docs",
+      selectionStart: 10,
+      selectionEnd: 10,
+    });
+    expect(applyLinePrefix("one two\nthree four", 4, 13, "> ").text).toBe(
+      "> one two\n> three four",
+    );
+  });
+
   it("inserts only the marker at a collapsed selection, no placeholder", () => {
     expect(applyLinePrefix("", 0, 0, "- [ ] ")).toEqual({
       text: "- [ ] ",
@@ -208,6 +219,14 @@ describe("applyOrderedListPrefix", () => {
       text: "1. one\n2. ",
       selectionStart: 10,
       selectionEnd: 10,
+    });
+  });
+
+  it("numbers the whole line when the selection begins mid-line", () => {
+    expect(applyOrderedListPrefix("see docs", 4, 8)).toEqual({
+      text: "1. see docs",
+      selectionStart: 11,
+      selectionEnd: 11,
     });
   });
 

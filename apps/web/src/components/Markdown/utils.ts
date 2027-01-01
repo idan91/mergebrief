@@ -10,10 +10,16 @@ export interface SuggestionDiffRow {
   content: string;
 }
 
+/** GitHub returns text typed in its web form with CRLF line endings. */
+function normalizeLineEndings(markdown: string): string {
+  return markdown.replaceAll("\r\n", "\n");
+}
+
 export function parseSuggestionBlocks(markdown: string): SuggestionBlock[] {
   const suggestions: SuggestionBlock[] = [];
   const pattern = /```suggestion\n([\s\S]*?)\n```/g;
-  for (const match of markdown.matchAll(pattern)) {
+  const normalized = normalizeLineEndings(markdown);
+  for (const match of normalized.matchAll(pattern)) {
     suggestions.push({
       body: match[1] ?? "",
       index: suggestions.length,
@@ -23,7 +29,7 @@ export function parseSuggestionBlocks(markdown: string): SuggestionBlock[] {
 }
 
 export function stripSuggestionBlocks(markdown: string): string {
-  return markdown
+  return normalizeLineEndings(markdown)
     .replace(/\n?```suggestion\n[\s\S]*?\n```/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

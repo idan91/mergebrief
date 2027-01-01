@@ -738,6 +738,26 @@ function AttachHarness({
   );
 }
 
+/** An owner that clears its inline error on every change, as the composers do. */
+function InlineErrorHarness() {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <AttachmentScopeProvider installed prNumber={7} repoId="555">
+      <MarkdownTextarea
+        label="Comment"
+        value={value}
+        onAttachError={setError}
+        onChange={(next) => {
+          setValue(next);
+          setError("");
+        }}
+      />
+      <p data-testid="inline-error">{error}</p>
+    </AttachmentScopeProvider>
+  );
+}
+
 const holdCommits = { current: false };
 let releaseHeldCommit: () => void = () => undefined;
 
@@ -929,6 +949,76 @@ describe("MarkdownTextarea image attachments", () => {
     expect(attach.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("keeps the inline error while the rest of a refused batch settles", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      refusedResponse("attachments-disabled", 403),
+    );
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: { files: [makeImageFile("a.png"), makeImageFile("b.png")] },
+    });
+    await flush();
+    await flush();
+
+    expect(textarea().value).toBe("");
+    expect(screen.getByTestId("inline-error").textContent).toContain(
+      "blocks attachment pushes",
+    );
+  });
+
+  it("keeps the inline error for one bad file while the good one uploads", async () => {
+    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: {
+        files: [makeImageFile("a.bmp", "image/bmp"), makeImageFile("b.png")],
+      },
+    });
+    const inlineError = screen.getByTestId("inline-error");
+    expect(inlineError.textContent).not.toBe("");
+
+    await flush();
+
+    expect(textarea().value).toBe(`![Image](${BRANCH_URL})`);
+    expect(inlineError.textContent).not.toBe("");
+  });
+
+  it("keeps a second drop's inline error while the first one uploads", async () => {
+    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: { files: [makeImageFile("a.png")] },
+    });
+    fireEvent.drop(textarea(), {
+      dataTransfer: { files: [makeImageFile("b.bmp", "image/bmp")] },
+    });
+    await flush();
+
+    expect(textarea().value).toBe(`![Image](${BRANCH_URL})`);
+    expect(screen.getByTestId("inline-error").textContent).not.toBe("");
+  });
+
+  it("does not bring back an inline error the writer typed past", async () => {
+    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: {
+        files: [makeImageFile("a.bmp", "image/bmp"), makeImageFile("b.png")],
+      },
+    });
+    fireEvent.change(textarea(), {
+      target: { value: `${textarea().value} more` },
+    });
+    await flush();
+
+    expect(textarea().value).toBe(`![Image](${BRANCH_URL}) more`);
+    expect(screen.getByTestId("inline-error").textContent).toBe("");
+  });
+
   describe("inside the retry-after window", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["Date"] });
@@ -940,9 +1030,16 @@ describe("MarkdownTextarea image attachments", () => {
     });
 
     it("a batch behind a 429 makes one request and leaves no placeholder", async () => {
+      const announce = vi.fn();
       const onAttachError = vi.fn();
       apiFetchMock.mockResolvedValueOnce(makeLimitedResponse());
-      render(<AttachHarness onAttachError={onAttachError} />);
+      render(
+        <AttachHarness
+          announce={announce}
+          announceQuietly={vi.fn()}
+          onAttachError={onAttachError}
+        />,
+      );
 
       fireEvent.drop(textarea(), {
         dataTransfer: {
@@ -958,7 +1055,7 @@ describe("MarkdownTextarea image attachments", () => {
       await flush();
 
       expect(apiFetchMock).toHaveBeenCalledTimes(1);
-      expect(onAttachError).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledTimes(1);
       expect(onAttachError).toHaveBeenLastCalledWith(LIMIT_COPY);
       expect(textarea().value).toBe("");
     });
@@ -1273,11 +1370,11 @@ describe("MarkdownTextarea image attachments", () => {
   });
 
   it("a batch behind a refused push asks nothing more of the server", async () => {
-    const onAttachError = vi.fn();
+    const announce = vi.fn();
     apiFetchMock.mockResolvedValueOnce(
       refusedResponse("attachments-disabled", 403),
     );
-    render(<AttachHarness onAttachError={onAttachError} />);
+    render(<AttachHarness announce={announce} announceQuietly={vi.fn()} />);
 
     fireEvent.drop(textarea(), {
       dataTransfer: {
@@ -1288,7 +1385,7 @@ describe("MarkdownTextarea image attachments", () => {
     await flush();
 
     expect(apiFetchMock).toHaveBeenCalledTimes(1);
-    expect(onAttachError).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledTimes(1);
     expect(textarea().value).toBe("");
   });
 

@@ -55,6 +55,8 @@ export interface MarkdownTextareaFacade {
   canAttach: boolean;
   uploadsInFlight: number;
   attachFiles: (files: Iterable<File>) => void;
+  /** The value setter for the writer's own edits. */
+  onWriterChange: (text: string) => void;
   onTextareaKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onTextareaPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   onTextareaDrop: (event: DragEvent<HTMLTextAreaElement>) => void;
@@ -153,6 +155,20 @@ export function useMarkdownTextareaFacade({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The owner clears its inline error on every change, so a change an upload
+  // makes shows the failure again until the writer edits.
+  const attachFailure = useRef<string | undefined>(undefined);
+  function onWriterChange(text: string): void {
+    attachFailure.current = undefined;
+    onChange(text);
+  }
+  function onUploadChange(text: string): void {
+    onChange(text);
+    if (attachFailure.current !== undefined) {
+      onAttachError?.(attachFailure.current);
+    }
+  }
+
   const settledSelection = useRef<SettledSelection | undefined>(undefined);
   useLayoutEffect(() => {
     const settled = settledSelection.current;
@@ -181,7 +197,7 @@ export function useMarkdownTextareaFacade({
     const start = held?.start ?? textarea?.selectionStart ?? 0;
     const end = held?.end ?? textarea?.selectionEnd ?? 0;
     valueRef.current = next.text;
-    onChange(next.text);
+    onUploadChange(next.text);
     if (!focused) {
       return;
     }
@@ -197,6 +213,7 @@ export function useMarkdownTextareaFacade({
   /** Applies the edit unless read-only or the edit declines (null). */
   function applyMaybeTextEdit(
     edit: (text: string, start: number, end: number) => TextEdit | null,
+    change: (text: string) => void = onWriterChange,
   ): boolean {
     if (readOnly) {
       return false;
@@ -212,7 +229,7 @@ export function useMarkdownTextareaFacade({
       return false;
     }
     valueRef.current = next.text;
-    onChange(next.text);
+    change(next.text);
     window.setTimeout(() => {
       textareaRef.current?.focus();
       textareaRef.current?.setSelectionRange(
@@ -230,7 +247,7 @@ export function useMarkdownTextareaFacade({
   }
 
   const upload = useAttachmentUpload({
-    applyEdit: applyMaybeTextEdit,
+    applyEdit: (edit) => applyMaybeTextEdit(edit, onUploadChange),
     applyValueEdit: (edit) => {
       if (!mounted.current) {
         return false;
@@ -247,8 +264,15 @@ export function useMarkdownTextareaFacade({
     readOnly,
     announce,
     announceQuietly,
-    onAttachError,
+    onAttachError: (copy) => {
+      attachFailure.current = copy;
+      onAttachError?.(copy);
+    },
   });
+  const attachFiles = (files: Iterable<File>) => {
+    attachFailure.current = undefined;
+    upload.attach(files);
+  };
   const canAttach = upload.disabledReason === undefined && !readOnly;
 
   const wrap = (marker: string) =>
@@ -356,7 +380,8 @@ export function useMarkdownTextareaFacade({
     toolbarActions,
     canAttach,
     uploadsInFlight: upload.inFlight,
-    attachFiles: upload.attach,
+    attachFiles,
+    onWriterChange,
     // An image on the clipboard is attached; anything else (text, a mixed
     // paste) stays the browser's, including a paste that carries both.
     onTextareaPaste: (event) => {
@@ -368,7 +393,7 @@ export function useMarkdownTextareaFacade({
         return;
       }
       event.preventDefault();
-      upload.attach(images);
+      attachFiles(images);
     },
     onTextareaDrop: (event) => {
       if (!canAttach) {
@@ -387,7 +412,7 @@ export function useMarkdownTextareaFacade({
           textarea.selectionEnd,
         );
       }
-      upload.attach(images);
+      attachFiles(images);
     },
     // Without this the browser navigates to the dropped file.
     onTextareaDragOver: (event) => {
