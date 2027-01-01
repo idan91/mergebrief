@@ -57,6 +57,19 @@ describe("Button stylesheet ghost variants", () => {
     expect(hover.get("border-color")).toBe("transparent");
   });
 
+  it("lifts the danger label to the hover red over its tint", () => {
+    const rest = readDeclarations(rules, ".button[data-variant=danger]");
+    const hover = readDeclarations(
+      rules,
+      `.button[data-variant=danger]${ENABLED_HOVER}`,
+      HOVER,
+    );
+
+    expect(rest.get("color")).toBe("var(--color-negative)");
+    expect(hover.get("color")).toBe("var(--color-negative-hover)");
+    expect(hover.get("background")).toBe("var(--color-negative-tint-medium)");
+  });
+
   it("draws the danger ghost in negative ink with a negative tint", () => {
     const rest = readDeclarations(rules, ".button[data-variant=ghost-danger]");
     const hover = readDeclarations(

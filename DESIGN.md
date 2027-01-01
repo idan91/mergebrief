@@ -169,7 +169,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - `Button` variants: `primary`, `secondary` (the default), `quiet`, `danger`, `ghost` and `ghost-danger`. Sizes: `md` and `sm`.
 - Corner `--radius-md`. Secondary is transparent with a `--color-line-strong` border.
 - Ghost danger uses negative text. Hover uses `--color-negative-hover` on `--color-negative-tint-faint` so it stays legible on selected rows.
-- Danger is outline only: `--color-negative` text and edge, `--color-negative-tint-medium` under the pointer. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
+- Danger is outline only: `--color-negative` text and edge. Under the pointer the text steps to `--color-negative-hover` on `--color-negative-tint-medium`, which holds it on the words line. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
 - Ghost and `IconButton` have no edge or fill, in Text 2. Hover lifts the ghost to Surface 3 and the icon to Surface 2 with Text 1.
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
 - Disabled buttons keep a subdued fill and muted text. Keep the focus ring at full strength on `aria-disabled` controls and preserve any explanation on attempted activation.
