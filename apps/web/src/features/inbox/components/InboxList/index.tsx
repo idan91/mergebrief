@@ -515,7 +515,6 @@ export function InboxList({
                 age={aboveAges[index]}
                 rowRef={index === cursor.index ? cursorRowRef : undefined}
                 selected={selection.isSelected(item)}
-                selecting={selecting}
                 archived={archived}
                 archiveHeld={archiveHeld}
                 deleteHeld={collecting}
@@ -567,7 +566,6 @@ export function InboxList({
                     : undefined
                 }
                 selected={selection.isSelected(item)}
-                selecting={selecting}
                 archived={archived}
                 archiveHeld={archiveHeld}
                 deleteHeld={collecting}

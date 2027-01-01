@@ -70,6 +70,32 @@ describe("InboxList row renders", () => {
     expect(rendered.length).toBe(2);
   });
 
+  it("the first tick renders the ticked row alone", async () => {
+    await renderFourRows();
+    const [, firstBox] = screen.getAllByRole("checkbox");
+
+    act(() => {
+      fireEvent.click(firstBox!);
+    });
+
+    expect(readRenderedRows()).toEqual([1]);
+  });
+
+  it("unticking the only ticked row renders that row alone", async () => {
+    await renderFourRows();
+    const [, firstBox] = screen.getAllByRole("checkbox");
+    act(() => {
+      fireEvent.click(firstBox!);
+    });
+    forgetRenderedRows();
+
+    act(() => {
+      fireEvent.click(firstBox!);
+    });
+
+    expect(readRenderedRows()).toEqual([1]);
+  });
+
   it("a tick in select mode renders the ticked row alone", async () => {
     await renderFourRows();
     const [, firstBox, secondBox] = screen.getAllByRole("checkbox");

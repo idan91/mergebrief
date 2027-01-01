@@ -2514,9 +2514,7 @@ describe("InboxList", () => {
         layout={InboxLayouts.FOLDED}
       />,
     );
-    const rows = readRows();
     const header = screen.getByTestId("selection-header");
-    expect(rows[1]?.getAttribute("data-selecting")).toBe("false");
     expect(header.getAttribute("data-selecting")).toBe("false");
     expect(screen.queryByRole("button", { name: "Archive 1" })).toBeNull();
 
@@ -2526,7 +2524,6 @@ describe("InboxList", () => {
 
     expect(header.getAttribute("data-selecting")).toBe("true");
     expect(screen.getByRole("button", { name: "Archive 1" })).toBeTruthy();
-    expect(readRows()[1]?.getAttribute("data-selecting")).toBe("true");
   });
 
   it("the Select button enters selecting and Clear leaves it", async () => {
@@ -2546,7 +2543,9 @@ describe("InboxList", () => {
         "Nothing selected",
       ),
     ).toBeTruthy();
-    expect(readRows()[0]?.getAttribute("data-selecting")).toBe("true");
+    expect(
+      screen.getByTestId("selection-header").getAttribute("data-selecting"),
+    ).toBe("true");
     expect(document.activeElement).toBe(
       screen.getByRole("checkbox", { name: "Select all on this page" }),
     );
@@ -2557,7 +2556,6 @@ describe("InboxList", () => {
     expect(
       screen.getByTestId("selection-header").getAttribute("data-selecting"),
     ).toBe("false");
-    expect(readRows()[0]?.getAttribute("data-selecting")).toBe("false");
   });
 
   it.each([
