@@ -11,7 +11,7 @@ import {
   DiffSides,
   type DiffSide,
 } from "types";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   createReviewAttempts,
   createArtifactStore,
@@ -485,6 +485,32 @@ describe("preview, the statements it costs", () => {
 
     expect(firstEver.statements).toHaveLength(2);
     expect(materialized.statements).toHaveLength(2 + OWNED_TABLE_COUNT);
+  });
+
+  it("asks for the session and its source at once", async () => {
+    const world = await makeWorld();
+    const briefId = await seedBrief(world, 1);
+    const release = Promise.withResolvers<void>();
+    const query = world.client.query.bind(world.client);
+    const spy = vi.spyOn(world.client, "query");
+    spy.mockImplementation(async (sql, ...rest) => {
+      await release.promise;
+      return query(sql, ...rest);
+    });
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+
+    const reading = createTenantRepository(
+      world.handle,
+      CTX,
+    ).reviewSessions.preview({ briefId, reviewerId: REVIEWER });
+    try {
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    } finally {
+      release.resolve();
+      await reading;
+    }
   });
 });
 
@@ -1836,6 +1862,23 @@ describe("the first write, one transaction", () => {
     expect(snapshot?.dispositions.map((row) => row.carryStatus)).toEqual([
       "settled",
     ]);
+  });
+
+  it("never copies another reviewer's earlier work", async () => {
+    const world = await makeWorld();
+    const previous = await seedBrief(world, 1);
+    const current = await seedBrief(world, 2);
+    await seedHop(world, 1, 2);
+    await seedPreviousComment(world, previous, OTHER_REVIEWER);
+    const { reviewSessions } = createTenantRepository(world.handle, CTX);
+
+    await openSession(world, current);
+
+    const snapshot = await reviewSessions.get({
+      briefId: current,
+      reviewerId: REVIEWER,
+    });
+    expect(snapshot?.draftComments).toEqual([]);
   });
 
   it("addresses a carried draft by the row it was copied from", async () => {
