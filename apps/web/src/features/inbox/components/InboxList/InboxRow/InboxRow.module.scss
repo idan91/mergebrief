@@ -246,12 +246,8 @@
   }
 
   @include mixins.for-breakpoint("small-mobile", "<") {
-    // The floor holds "You", two gaps and a five-digit number once the
-    // repository has emptied; the states give way before the meta line does.
     .row {
-      grid-template-columns:
-        row-grid.$lead-columns minmax(functions.to-rem(88px), 1fr)
-        auto auto;
+      grid-template-columns: row-grid.$lead-columns minmax(0, 1fr) auto auto;
       gap: var(--space-2) var(--space-3);
       padding-block: var(--space-3);
       padding-inline: var(--space-4);
@@ -345,6 +341,20 @@
 
     .row:has(.chips) .sub > .reason {
       grid-row: 4;
+    }
+
+    // A narrow list has no room for the number beside two states: they take
+    // the line after the row's last, and the meta line keeps its whole width.
+    @container (width < 22rem) {
+      .states:has(> *) {
+        grid-row: auto;
+        grid-column: 3 / -1;
+        justify-self: start;
+      }
+
+      .row:has(.states > *) .meta {
+        grid-column: 1 / -1;
+      }
     }
   }
 }

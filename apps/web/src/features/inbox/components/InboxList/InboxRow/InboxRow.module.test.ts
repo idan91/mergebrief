@@ -5,6 +5,7 @@ import { SMALL_MOBILE_BREAKPOINT_PX } from "@web/hooks/useMobileViewport";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readContainerDeclarations,
   readDeclarations,
   type CompiledRule,
 } from "@web/test/compiled-css";
@@ -30,6 +31,15 @@ const CHECKBOX_STYLESHEET = fileURLToPath(
     import.meta.url,
   ),
 );
+const ICON_BUTTON_STYLESHEET = fileURLToPath(
+  new URL(
+    "../../../../../components/IconButton/IconButton.module.scss",
+    import.meta.url,
+  ),
+);
+const LIST_STYLESHEET = fileURLToPath(
+  new URL("../InboxList.module.scss", import.meta.url),
+);
 const TOKENS_STYLESHEET = fileURLToPath(
   new URL("../../../../../styles/tokens.scss", import.meta.url),
 );
@@ -38,10 +48,20 @@ const PHONE_MEDIA = `(width < ${String(SMALL_MOBILE_BREAKPOINT_PX)}px)`;
 const TOUCH_MEDIA = "(pointer: coarse)";
 const MIN_TARGET_PX = 24;
 const HALVES = 2;
-const NARROW_PHONE_WIDTHS_PX = [320, 360, 390] as const;
+const NARROW_LIST_REM = 22;
+const NARROW_LIST = `(width < ${String(NARROW_LIST_REM)}rem)`;
+const NARROWEST_PHONE_PX = 320;
 const ROOT_FONT_PX = 16;
+const DEFAULT_FONTS_PX = [ROOT_FONT_PX, 20, 24] as const;
+/** A phone's width beside the reader's default font size, both in px. */
+const NARROW_PHONES = [
+  [NARROWEST_PHONE_PX, ROOT_FONT_PX],
+  [NARROWEST_PHONE_PX, 20],
+  [360, ROOT_FONT_PX],
+  [375, ROOT_FONT_PX],
+] as const;
 const INLINE_SIDES = 2;
-const LENGTH = /^([\d.]+)(px|rem)$/;
+const LENGTH = /^([\d.]+)(px|rem)?$/;
 const TOKEN_REFERENCE = /^var\((--[\w-]+)\)$/;
 const TRACK_GAP = /\s+(?![^(]*\))/;
 const FLOORED_TRACK = /^minmax\((.+), 1fr\)$/;
@@ -56,13 +76,27 @@ function readSelector(rule: CompiledRule): string {
 
 function givesWay(rule: CompiledRule): boolean {
   const flex = rule.declarations.get("flex");
-  return rule.media === undefined && flex !== undefined && flex !== "none";
+  const shrinks =
+    rule.media === undefined && flex !== undefined && flex !== "none";
+  return shrinks;
 }
 
-/** A px or rem length, or a token holding one, in px at the default font size. */
+/** What the phone rules inside the narrow-list container query declare for `selector`. */
+function readNarrowListDeclarations(
+  rules: readonly CompiledRule[],
+  selector: string,
+): Map<string, string> {
+  const onPhone = rules
+    .filter((rule) => rule.media === PHONE_MEDIA)
+    .map((rule) => ({ ...rule, media: undefined }));
+  return readContainerDeclarations(onPhone, selector, NARROW_LIST);
+}
+
+/** A px or rem length, a bare zero, or a token holding one, in px at `rootFont`. */
 function readPixels(
   value: string | undefined,
   tokens: ReadonlyMap<string, string>,
+  rootFont = ROOT_FONT_PX,
 ): number {
   const token = TOKEN_REFERENCE.exec(value ?? "")?.[1];
   const length = token === undefined ? value : tokens.get(token);
@@ -70,7 +104,7 @@ function readPixels(
   if (amount === undefined) {
     throw new Error(`not a px or rem length: ${String(value)}`);
   }
-  return unit === "rem" ? Number(amount) * ROOT_FONT_PX : Number(amount);
+  return unit === "rem" ? Number(amount) * rootFont : Number(amount);
 }
 
 describe("InboxRow", () => {
@@ -154,10 +188,13 @@ describe("InboxRow on a phone", () => {
   const checkboxRules = parseCompiledRules(
     compileStylesheet(CHECKBOX_STYLESHEET),
   );
-  const tokens = readDeclarations(
-    parseCompiledRules(compileStylesheet(TOKENS_STYLESHEET)),
-    ":root",
+  const iconButtonRules = parseCompiledRules(
+    compileStylesheet(ICON_BUTTON_STYLESHEET),
   );
+  const listRules = parseCompiledRules(compileStylesheet(LIST_STYLESHEET));
+  const tokenRules = parseCompiledRules(compileStylesheet(TOKENS_STYLESHEET));
+  const tokens = readDeclarations(tokenRules, ":root");
+  const phoneTokens = readDeclarations(tokenRules, ":root", PHONE_MEDIA);
 
   it("lets the title take two lines and no more", () => {
     const titleText = readDeclarations(rules, ".titleText", PHONE_MEDIA);
@@ -236,7 +273,7 @@ describe("InboxRow on a phone", () => {
     const actions = readDeclarations(rules, ".actions", PHONE_MEDIA);
 
     expect(row.get("grid-template-columns")).toBe(
-      "20px 20px minmax(5.5rem, 1fr) auto auto",
+      "20px 20px minmax(0, 1fr) auto auto",
     );
     expect(main.get("grid-column")).toBe("3/-1");
     expect(main.get("grid-template")).toBe("subgrid/subgrid");
@@ -259,7 +296,7 @@ describe("InboxRow on a phone", () => {
     expect(beside.get("grid-column")).toBe("1");
   });
 
-  it("shortens the generation label before the meta line's floor", () => {
+  it("shortens the generation label when the states outgrow their room", () => {
     const states = readDeclarations(rules, ".states", PHONE_MEDIA);
     const status = readDeclarations(endRules, ".generation, .status");
     const generation = readDeclarations(endRules, ".generation", PHONE_MEDIA);
@@ -276,26 +313,76 @@ describe("InboxRow on a phone", () => {
     expect(label.get("text-overflow")).toBe("ellipsis");
   });
 
-  it.each(NARROW_PHONE_WIDTHS_PX)(
-    "fits the meta line's floor beside the actions at %ipx",
-    (width) => {
+  it("gives the states a line of their own in a narrow list", () => {
+    const states = readNarrowListDeclarations(rules, ".states:has(> *)");
+    const meta = readNarrowListDeclarations(
+      rules,
+      ".row:has(.states > *) .meta",
+    );
+
+    expect(states.get("grid-row")).toBe("auto");
+    expect(states.get("grid-column")).toBe("3/-1");
+    expect(states.get("justify-self")).toBe("start");
+    expect(meta.get("grid-column")).toBe("1/-1");
+  });
+
+  it.each(NARROW_PHONES)(
+    "takes a %ipx phone's list at a %ipx default font for a narrow one",
+    (width, rootFont) => {
+      const gutter = readPixels(
+        phoneTokens.get("--page-gutter"),
+        tokens,
+        rootFont,
+      );
+      const listRem = (width - INLINE_SIDES * gutter) / rootFont;
+
+      expect(listRem).toBeLessThan(NARROW_LIST_REM);
+    },
+  );
+
+  it.each(DEFAULT_FONTS_PX)(
+    "fits a 320px phone's row inside its list at a %ipx default font",
+    (rootFont) => {
       const row = readDeclarations(rules, ".row", PHONE_MEDIA);
       const actions = readDeclarations(actionsRules, ".actions");
+      const phoneActions = readDeclarations(
+        actionsRules,
+        ".actions",
+        PHONE_MEDIA,
+      );
+      const link = readDeclarations(actionsRules, ".link");
+      const menuButton = readDeclarations(
+        iconButtonRules,
+        ".iconButton[data-size=md]",
+      );
+      const frame = readDeclarations(listRules, ".lists");
+      const [frameEdge] = (frame.get("border") ?? "").split(" ");
       const tracks = (row.get("grid-template-columns") ?? "").split(TRACK_GAP);
       const [leadTrack, markTrack, metaTrack] = tracks;
       const [, columnGap] = (row.get("gap") ?? "").split(" ");
-      const floor = FLOORED_TRACK.exec(metaTrack ?? "")?.[1];
-      const gaps = (tracks.length - 1) * readPixels(columnGap, tokens);
-      const padding =
-        INLINE_SIDES * readPixels(row.get("padding-inline"), tokens);
+      const readLength = (value: string | undefined): number =>
+        readPixels(value, tokens, rootFont);
+      const around =
+        INLINE_SIDES *
+        (readLength(phoneTokens.get("--page-gutter")) +
+          readLength(frameEdge) +
+          readLength(row.get("padding-inline")));
+      const gaps = (tracks.length - 1) * readLength(columnGap);
+      const controls =
+        readLength(link.get("inline-size")) +
+        readLength(phoneActions.get("gap")) +
+        readLength(menuButton.get("inline-size"));
+      const actionsRoom = Math.max(
+        controls,
+        readLength(actions.get("min-inline-size")),
+      );
       const held =
-        readPixels(leadTrack, tokens) +
-        readPixels(markTrack, tokens) +
-        readPixels(floor, tokens) +
-        readPixels(actions.get("min-inline-size"), tokens);
+        readLength(leadTrack) +
+        readLength(markTrack) +
+        readLength(FLOORED_TRACK.exec(metaTrack ?? "")?.[1]) +
+        actionsRoom;
 
-      expect(width).toBeLessThan(SMALL_MOBILE_BREAKPOINT_PX);
-      expect(held + gaps + padding).toBeLessThanOrEqual(width);
+      expect(around + gaps + held).toBeLessThanOrEqual(NARROWEST_PHONE_PX);
     },
   );
 

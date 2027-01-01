@@ -32,11 +32,11 @@ const ICONS: Readonly<Record<RowSignalKind, ReactNode>> = {
 };
 
 /**
- * The right edge, or on a phone the end of the second line: the generation
- * state while a brief is on its way or failed, and the status only when it
- * is not Open. A column that repeats one word on every row carries nothing.
- * Hidden from assistive technology and from the pointer: the row link names
- * these states and takes the click.
+ * The right edge, on a phone the end of the second line, and in a narrow
+ * list a line of its own: the generation state while a brief is on its way
+ * or failed, and the status only when it is not Open. A column that repeats
+ * one word on every row carries nothing. Hidden from assistive technology
+ * and from the pointer: the row link names these states and takes the click.
  */
 export function RowEnd({ generation, state, draft, className }: RowEndProps) {
   const { t } = useTranslation();
