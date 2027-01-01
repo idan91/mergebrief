@@ -32,18 +32,20 @@ export function GroupLines({
   jumpToGroup,
 }: GroupLinesProps) {
   const { t } = useTranslation();
-  const [callout, setCallout] = useState<CalloutState | null>(null);
+  const [callout, setCallout] = useState<CalloutState | undefined>(undefined);
   const rest = useCalloutRest();
 
   // Focus, blur, a click and a dismissal outrank a hover still counting:
   // its rest must not replace what they decided.
-  const placeCallout = (next: CalloutState | null) => {
+  const placeCallout = (next: CalloutState | undefined) => {
     rest.disarm();
     setCallout(next);
   };
   const dismissCalloutOf = (groupId: string) => {
     rest.disarm();
-    setCallout((current) => (current?.groupId === groupId ? null : current));
+    setCallout((current) =>
+      current?.groupId === groupId ? undefined : current,
+    );
   };
 
   const calloutGroup = callout
@@ -77,7 +79,7 @@ export function GroupLines({
             data-current={current ? "" : undefined}
             key={group.id}
             type="button"
-            onBlur={() => placeCallout(null)}
+            onBlur={() => placeCallout(undefined)}
             onClick={(event) => {
               rest.disarm();
               jumpToGroup(group.id, event);

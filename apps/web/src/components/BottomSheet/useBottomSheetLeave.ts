@@ -44,7 +44,7 @@ export function useBottomSheetLeave(
     // A leaving sheet is inert, and a browser moves focus off an inert
     // element only at its next frame: a key pressed before then would still
     // reach the focused action.
-    releaseFocusWithin(sheetRef.current);
+    releaseFocusWithin(sheetRef.current ?? undefined);
     setLeaving(true);
   }
 

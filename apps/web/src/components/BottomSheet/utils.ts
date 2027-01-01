@@ -40,7 +40,7 @@ export function resolveDragRelease({
 }
 
 /** Takes focus off whatever holds it inside `container`; the page has it after. */
-export function releaseFocusWithin(container: HTMLElement | null): void {
+export function releaseFocusWithin(container: HTMLElement | undefined): void {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement)) {
     return;
