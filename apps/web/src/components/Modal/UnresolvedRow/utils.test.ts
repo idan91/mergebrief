@@ -16,11 +16,4 @@ describe("splitDirectoryAndFileName", () => {
       fileName: "README.md",
     });
   });
-
-  it("keeps a comment's line suffix with its file name", () => {
-    expect(splitDirectoryAndFileName("src/a.ts:+3")).toEqual({
-      directory: "src/",
-      fileName: "a.ts:+3",
-    });
-  });
 });

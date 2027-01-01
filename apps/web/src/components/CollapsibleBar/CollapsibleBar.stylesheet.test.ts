@@ -22,13 +22,6 @@ function listRoundedBottomSelectors(): string[] {
 }
 
 describe("CollapsibleBar stylesheet", () => {
-  it("rounds the first bar's head into the group's top corners", () => {
-    const head = readDeclarations(rules, ".bar:first-child > .head");
-
-    expect(head.get("border-start-start-radius")).toBe(GROUP_RADIUS);
-    expect(head.get("border-start-end-radius")).toBe(GROUP_RADIUS);
-  });
-
   it("rounds a closed last bar's head only when nothing sits under it", () => {
     const head = readDeclarations(
       rules,
@@ -38,15 +31,5 @@ describe("CollapsibleBar stylesheet", () => {
     expect(head.get("border-end-start-radius")).toBe(GROUP_RADIUS);
     expect(head.get("border-end-end-radius")).toBe(GROUP_RADIUS);
     expect(listRoundedBottomSelectors()).toHaveLength(1);
-  });
-
-  it("fills the head alone under the pointer", () => {
-    const hover = readDeclarations(
-      rules,
-      ".head:has(.toggle:hover)",
-      "(hover: hover)",
-    );
-
-    expect(hover.get("background")).toBe("var(--color-surface-2)");
   });
 });

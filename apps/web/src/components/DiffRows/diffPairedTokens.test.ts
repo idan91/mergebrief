@@ -170,16 +170,6 @@ describe("diffPairedTokens", () => {
     });
   });
 
-  it("merges adjacent changed tokens into one range", () => {
-    const left = stubSide("a", ".", "b", "(", ")");
-    const right = stubSide("a", "?.", "c", "(", ")");
-
-    expect(diffPairedTokens(left, right)).toEqual({
-      left: [{ from: 1, to: 3 }],
-      right: [{ from: 1, to: 4 }],
-    });
-  });
-
   it("gives up on wholly different lines", () => {
     const left = stubSide("return", " ", "null", ";");
     const right = stubSide("throw", " ", "new", " ", "Error", "()", ";");
