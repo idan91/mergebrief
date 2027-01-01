@@ -15,7 +15,10 @@ import { apiFetch } from "@web/data/apiFetch";
 import { useFixtureComparisonOverlay } from "@web/features/brief/test-utils";
 import type * as PostCommentModule from "../transport/postComment";
 
-import { buildPrMetaQueryOptions } from "../queries";
+import {
+  buildDbComparisonMarksQueryOptions,
+  buildPrMetaQueryOptions,
+} from "../queries";
 import type { Span } from "../utils/briefRouteState";
 import { resolveDbTimeline } from "../utils/dbTimeline";
 import type { PrComparisons, PrSummary } from "../types";
@@ -173,6 +176,63 @@ describe("usePrBriefPlans", () => {
         deltaAvailable: false,
       },
     };
+
+    it("withdraws only the rejected span while metadata is unavailable", async () => {
+      const client = new QueryClient();
+      const options = buildPrMetaQueryOptions("424242", 7);
+      const selected: PrComparisons = {
+        previousBrief: {
+          kind: "available",
+          baselineSha: "head-1",
+          baselineIndex: 1,
+          narrativeAvailable: true,
+          spanSelection: "retired",
+          selection: "prose",
+        },
+        lastReview: {
+          kind: "available",
+          baselineSha: "cp-1",
+          deltaAvailable: true,
+          spanSelection: "other",
+        },
+      };
+      client.setQueryData(
+        options.queryKey,
+        meta({
+          comparisons: selected,
+          revisions: [
+            {
+              headSha: "head-2",
+              baseSha: "base-2",
+              headIndex: 2,
+              createdAt: "2026-07-06T12:00:00.000Z",
+              comparisons: selected,
+            },
+          ],
+        }),
+      );
+      vi.mocked(apiFetch).mockResolvedValueOnce(
+        new Response("{}", { status: 404 }),
+      );
+      const marks = buildDbComparisonMarksQueryOptions(
+        "424242",
+        7,
+        "head-1",
+        "head-2",
+        "previous-brief",
+        1,
+        "retired",
+      );
+      await expect(client.fetchQuery(marks)).rejects.toMatchObject({
+        status: 404,
+      });
+      const updated = client.getQueryData(options.queryKey);
+      expect(updated?.comparisons).toEqual({ lastReview: selected.lastReview });
+      expect(updated?.revisions?.[0]?.comparisons).toEqual(
+        updated?.comparisons,
+      );
+      client.clear();
+    });
 
     it("offers the meta comparisons at the current head on the legacy path", () => {
       const { result } = renderPlans({ meta: meta({ comparisons }) });

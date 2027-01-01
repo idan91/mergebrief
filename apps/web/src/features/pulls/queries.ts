@@ -66,7 +66,7 @@ import {
   pullStackSchema,
   videoAssetsSchema,
 } from "./schemas";
-import type { PrSummary, StoredBriefLayout } from "./types";
+import type { PrComparisons, PrSummary, StoredBriefLayout } from "./types";
 import { isFullCommitSha } from "@web/utils/commit-sha";
 import { buildBriefReadHeaders } from "./utils/brief-read-headers";
 import { resolvePollMs } from "./utils/poll-backoff";
@@ -451,6 +451,56 @@ function comparisonKey(key: QueryKey, selection: string | undefined): QueryKey {
   return selection ? [...key, selection] : key;
 }
 
+function withdrawComparison(
+  comparisons: PrComparisons,
+  selection: string,
+): PrComparisons {
+  const { previousBrief, lastReview } = comparisons;
+  const previous =
+    previousBrief?.kind === "available" &&
+    (previousBrief.spanSelection === selection ||
+      previousBrief.selection === selection);
+  const review =
+    lastReview?.kind === "available" &&
+    (lastReview.spanSelection === selection ||
+      lastReview.selection === selection);
+  if (!previous && !review) {
+    return comparisons;
+  }
+  return {
+    ...(!previous && previousBrief ? { previousBrief } : {}),
+    ...(!review && lastReview ? { lastReview } : {}),
+  };
+}
+
+function withdrawSelection(
+  meta: PrSummary | undefined,
+  selection: string,
+): PrSummary | undefined {
+  if (!meta) {
+    return undefined;
+  }
+  const comparisons =
+    meta.comparisons && withdrawComparison(meta.comparisons, selection);
+  let changed = comparisons !== meta.comparisons;
+  const revisions = meta.revisions?.map((revision) => {
+    const remaining = withdrawComparison(revision.comparisons, selection);
+    if (remaining === revision.comparisons) {
+      return revision;
+    }
+    changed = true;
+    return { ...revision, comparisons: remaining };
+  });
+  if (!changed) {
+    return undefined;
+  }
+  return {
+    ...meta,
+    ...(comparisons ? { comparisons } : {}),
+    ...(revisions ? { revisions } : {}),
+  };
+}
+
 async function readComparison<Value>(
   client: QueryClient | undefined,
   repoId: string,
@@ -467,6 +517,9 @@ async function readComparison<Value>(
       error.status === HttpStatuses.NOT_FOUND
     ) {
       const meta = buildPrMetaQueryOptions(repoId, prNumber);
+      client?.setQueryData(meta.queryKey, (current) =>
+        withdrawSelection(current, selection),
+      );
       void client?.invalidateQueries({ queryKey: meta.queryKey, exact: true });
     }
     throw error;

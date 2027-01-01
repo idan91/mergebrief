@@ -217,6 +217,11 @@ export interface BriefStore {
 }
 
 export interface DeltaStore {
+  delete(
+    pullRequestId: PullRequestRowId,
+    baselineSha: string,
+    headSha: string,
+  ): Promise<void>;
   write(input: DeltaWriteInput): Promise<DeltaRow>;
   get(
     pullRequestId: PullRequestRowId,

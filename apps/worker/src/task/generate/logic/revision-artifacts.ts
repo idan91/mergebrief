@@ -96,7 +96,7 @@ export async function writeRevisionArtifacts(
     return MarksDuties.WITHHELD;
   }
 
-  if (await isSharedDeltaStale(inputs, key, marksState)) {
+  if (await deferOrDropStaleDelta(inputs, key, marksState)) {
     return MarksDuties.AFTER_SHARED_DELTA;
   }
   await writeSpanMarks(store, payload.pullRequestId, marks, refs);
@@ -122,12 +122,12 @@ async function isSpanKeyEmpty(
 }
 
 /** A checkpoint delta stored under the key the marks would certify, not yet rewritten from these refs. */
-async function isSharedDeltaStale(
+async function deferOrDropStaleDelta(
   inputs: RevisionArtifactInputs,
   key: SpanKey,
   marksState: MarksState,
 ): Promise<boolean> {
-  if (!inputs.checkpointSharesSpan || marksState === MarksStates.CURRENT) {
+  if (marksState === MarksStates.CURRENT) {
     return false;
   }
   const { pullRequestId, baselineSha, headSha } = key;
@@ -136,7 +136,14 @@ async function isSharedDeltaStale(
     baselineSha,
     headSha,
   );
-  return stored !== undefined;
+  if (!stored) {
+    return false;
+  }
+  if (inputs.checkpointSharesSpan) {
+    return true;
+  }
+  await inputs.store.deltas.delete(pullRequestId, baselineSha, headSha);
+  return false;
 }
 
 /** The span's marks as the previous-brief comparison reads them. */

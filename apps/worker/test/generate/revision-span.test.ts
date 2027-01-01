@@ -636,6 +636,23 @@ describe("generate task, the refs a span's marks row certifies", () => {
     });
   });
 
+  it("retires a stale Delta when the Checkpoint moved before a return", async () => {
+    const github = makeGitHub(HEAD_1);
+    arrangePrDiffs(github, A_PR_DIFF, `${A_PR_DIFF}${C_PR_DIFF}`);
+    const second = await pushSecondHead(github);
+    await makeTask({ github })(second.payload);
+    const away = await retargetSecondHead(github, OTHER_BASE);
+    await makeTask({ github })(away.payload);
+    expect((await readSpanBodies(second.pr)).delta).toBeDefined();
+    await checkpointReviewerAt(second.pr, HEAD_2);
+    const back = await retargetSecondHead(github, BASE);
+    await makeTask({ github })(back.payload);
+    const restored = await readSpanBodies(second.pr);
+    expect(restored.marks).toBeDefined();
+    expect(restored.narrative).toBeDefined();
+    expect(restored.delta).toBeUndefined();
+  });
+
   it("skips every span artifact when the stored refs still hold", async () => {
     const github = makeGitHub(HEAD_1);
     arrangePrDiffs(github, A_PR_DIFF, `${A_PR_DIFF}${C_PR_DIFF}`);

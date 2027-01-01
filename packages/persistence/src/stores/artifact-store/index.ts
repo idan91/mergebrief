@@ -300,6 +300,13 @@ export function createArtifactStore(
   };
 
   const deltas: DeltaStore = {
+    delete(pullRequestId, baselineSha, headSha) {
+      return deltaSpans.remove({
+        pullRequestId,
+        lowerSha: baselineSha,
+        headSha,
+      });
+    },
     async write(input) {
       const columns = {
         ...shapeBodyColumns(input),
