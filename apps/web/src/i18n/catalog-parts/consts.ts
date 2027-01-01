@@ -1,9 +1,11 @@
-import type { FileRoutesById } from "../../routeTree.gen";
-import {
-  CatalogPartNames,
-  type CatalogPartName,
-  type PageCatalogPart,
-} from "./types";
+import { CatalogPartNames, type PageCatalogPart } from "./types";
+
+/**
+ * How every part's id starts. The id rides in the part's module, so a built
+ * file that carries a part's text carries its id, and the build's catalog
+ * check reads the ids to see which files load which part.
+ */
+export const CATALOG_PART_ID_START = "catalog-part/";
 
 /**
  * What each page's part takes out of the root part. A key no entry covers
@@ -46,12 +48,3 @@ export const UNRENDERED_SUBTREES: readonly string[] = [
   "entryComment",
   "docsSite",
 ];
-
-/** The parts a route's own files may read besides the root part. */
-export const ROUTE_CATALOG_PARTS: Partial<
-  Record<keyof FileRoutesById, readonly CatalogPartName[]>
-> = {
-  "/settings": [CatalogPartNames.SETTINGS],
-  "/repos/$repoId/pulls/$prNumber": [CatalogPartNames.BRIEF],
-  "/briefs/$briefId": [CatalogPartNames.BRIEF],
-};

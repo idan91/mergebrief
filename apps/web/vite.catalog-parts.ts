@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { Plugin } from "vite";
 
-import { splitCatalog } from "./src/i18n/catalog-parts";
+import { buildCatalogPartId, splitCatalog } from "./src/i18n/catalog-parts";
 import {
   CatalogPartNames,
   type CatalogPartName,
   type CatalogTree,
+  type ServedCatalogPart,
 } from "./src/i18n/catalog-parts/types";
 
 const PART_MODULE_PREFIX = "virtual:catalog-part/";
@@ -58,7 +59,8 @@ export function catalogParts(): Plugin {
       this.addWatchFile(catalogPath);
       const catalog = readCatalog(catalogPath);
       const wholeCatalog = wholeInRoot && name === CatalogPartNames.ROOT;
-      const part = wholeCatalog ? catalog : splitCatalog(catalog)[name];
+      const text = wholeCatalog ? catalog : splitCatalog(catalog)[name];
+      const part: ServedCatalogPart = { id: buildCatalogPartId(name), text };
       return `export default ${JSON.stringify(part)};`;
     },
   };

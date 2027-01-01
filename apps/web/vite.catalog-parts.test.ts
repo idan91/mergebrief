@@ -33,13 +33,25 @@ describe("catalogParts", () => {
   it("serves each part of the English catalog as a module", () => {
     const parts = splitCatalog(en);
 
-    expect(loadPart("root", BUILD_MODE)).toEqual(parts.root);
-    expect(loadPart("settings", BUILD_MODE)).toEqual(parts.settings);
-    expect(loadPart("brief", BUILD_MODE)).toEqual(parts.brief);
+    expect(loadPart("root", BUILD_MODE)).toEqual({
+      id: "catalog-part/root",
+      text: parts.root,
+    });
+    expect(loadPart("settings", BUILD_MODE)).toEqual({
+      id: "catalog-part/settings",
+      text: parts.settings,
+    });
+    expect(loadPart("brief", BUILD_MODE)).toEqual({
+      id: "catalog-part/brief",
+      text: parts.brief,
+    });
   });
 
   it("serves the whole catalog as the root part for the unit tests", () => {
-    expect(loadPart("root", UNIT_TEST_MODE)).toEqual(en);
+    expect(loadPart("root", UNIT_TEST_MODE)).toEqual({
+      id: "catalog-part/root",
+      text: en,
+    });
   });
 
   it("leaves every other module to the next plugin", () => {

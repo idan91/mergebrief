@@ -15,6 +15,14 @@ export interface CatalogTree {
 
 export type CatalogParts = Record<CatalogPartName, CatalogTree>;
 
+export type CatalogPartId = `catalog-part/${string}`;
+
+/** One part of the catalog as its module hands it to the app. */
+export interface ServedCatalogPart {
+  readonly id: CatalogPartId;
+  readonly text: CatalogTree;
+}
+
 /** The subtrees one page's part takes out of the root part, as dotted key paths. */
 export interface PageCatalogPart {
   readonly name: CatalogPartName;
@@ -24,7 +32,7 @@ export interface PageCatalogPart {
 /** A built file's name, as the manifest writes it, to its text. */
 export type BuiltFileReader = (file: string) => string;
 
-/** A catalog key a built file reads on a route that does not load the key's part. */
+/** A catalog key a built file reads where the files loaded with it do not carry the key's part. */
 export interface StrayCatalogKey {
   readonly route: string;
   readonly file: string;

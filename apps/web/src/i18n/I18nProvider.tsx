@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { I18nextProvider, setI18n } from "react-i18next";
 import rootPart from "virtual:catalog-part/root";
 
-import type { CatalogTree } from "./catalog-parts/types";
+import type { CatalogPartId, ServedCatalogPart } from "./catalog-parts/types";
 import { persistLocale, renderedLocale, resolveInitialLocale } from "./locale";
 
 const CATALOG_LOCALE = "en";
@@ -22,20 +22,20 @@ const CATALOG_NAMESPACE = "translation";
  * through `addCatalogPart` before it renders.
  */
 export const appI18n = createI18nFrom(
-  { [CATALOG_LOCALE]: { [CATALOG_NAMESPACE]: rootPart } },
+  { [CATALOG_LOCALE]: { [CATALOG_NAMESPACE]: rootPart.text } },
   { locale: CATALOG_LOCALE },
 );
 setI18n(appI18n);
 
-const addedParts = new Set<CatalogTree>();
+const addedPartIds = new Set<CatalogPartId>();
 
 /** Adds one page's part of the English catalog to THE instance; a part already there is left alone. */
-export function addCatalogPart(part: CatalogTree): void {
-  if (addedParts.has(part)) {
+export function addCatalogPart(part: ServedCatalogPart): void {
+  if (addedPartIds.has(part.id)) {
     return;
   }
-  addedParts.add(part);
-  appI18n.addResourceBundle(CATALOG_LOCALE, CATALOG_NAMESPACE, part, true);
+  addedPartIds.add(part.id);
+  appI18n.addResourceBundle(CATALOG_LOCALE, CATALOG_NAMESPACE, part.text, true);
 }
 
 /**

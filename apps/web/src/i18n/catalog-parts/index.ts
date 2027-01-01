@@ -1,10 +1,12 @@
 import {
+  CATALOG_PART_ID_START,
   PAGE_CATALOG_PARTS,
   SHARED_SUBTREES,
   UNRENDERED_SUBTREES,
 } from "./consts";
 import {
   CatalogPartNames,
+  type CatalogPartId,
   type CatalogPartName,
   type CatalogParts,
   type CatalogTree,
@@ -21,6 +23,10 @@ function isWithin(key: string, subtree: string): boolean {
 
 function isWithinAny(key: string, subtrees: readonly string[]): boolean {
   return subtrees.some((subtree) => isWithin(key, subtree));
+}
+
+export function buildCatalogPartId(name: CatalogPartName): CatalogPartId {
+  return `${CATALOG_PART_ID_START}${name}`;
 }
 
 /** The part a dotted key ships in; absent for a key the web app never renders. */

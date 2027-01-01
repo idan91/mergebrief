@@ -1,7 +1,7 @@
 import { ROOT_ROUTE_ID } from "../../utils/built-routes/consts";
 import type { BuiltRouteFiles } from "../../utils/built-routes/types";
 import { findCatalogPart } from ".";
-import { PAGE_CATALOG_PARTS, ROUTE_CATALOG_PARTS } from "./consts";
+import { CATALOG_PART_ID_START, PAGE_CATALOG_PARTS } from "./consts";
 import {
   CatalogPartNames,
   type BuiltFileReader,
@@ -11,13 +11,27 @@ import {
 } from "./types";
 
 const ASSETS_DIR = "/assets/";
-const IMPORTED_FILE = /(?:from|import)\s*\(?\s*["']\.\/([^"']+\.js)["']/g;
+const IMPORTED_FILE = /(?:from|import)\s*\(?\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
+/** Without the call form: a file named this way has run before the file that names it. */
+const IMPORTED_FIRST_FILE = /(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
+
+/** One entry file's files, and the parts in place before any of them renders. */
+interface RouteFileGroup {
+  readonly route: string;
+  readonly files: ReadonlySet<string>;
+  readonly loadedParts: ReadonlySet<string>;
+}
 
 function buildKeyPattern(): RegExp {
   const sections = PAGE_CATALOG_PARTS.flatMap((part) =>
     part.subtrees.map((subtree) => subtree.split(".")[0] ?? subtree),
   );
   return new RegExp(`["'\`]((?:${sections.join("|")})\\.[A-Za-z0-9_.-]*)`, "g");
+}
+
+function buildPartIdPattern(): RegExp {
+  const names = Object.values(CatalogPartNames);
+  return new RegExp(`${CATALOG_PART_ID_START}(${names.join("|")})\\b`, "g");
 }
 
 function listLeafKeys(tree: string | CatalogTree, path: string): string[] {
@@ -54,16 +68,17 @@ export function listCatalogKeysFrom(
     .flatMap(([name, child]) => listLeafKeys(child, `${parentPath}.${name}`));
 }
 
-function listImportedFiles(source: string): string[] {
-  const matches = [...source.matchAll(IMPORTED_FILE)];
+function listImportedFiles(source: string, importPattern: RegExp): string[] {
+  const matches = [...source.matchAll(importPattern)];
   return matches.map((match) => `${ASSETS_DIR}${match[1] ?? ""}`);
 }
 
-/** The starting files and every file they import, stopping at the files left out. */
+/** The starting files and every file the pattern finds them importing, stopping at the files left out. */
 function collectFiles(
   start: readonly string[],
   leftOut: ReadonlySet<string>,
   readFile: BuiltFileReader,
+  importPattern: RegExp,
 ): Set<string> {
   const files = new Set<string>();
   const queue = start.filter((file) => file.endsWith(".js"));
@@ -73,9 +88,78 @@ function collectFiles(
       continue;
     }
     files.add(file);
-    queue.push(...listImportedFiles(readFile(file)));
+    queue.push(...listImportedFiles(readFile(file), importPattern));
   }
   return files;
+}
+
+function listLoadedParts(
+  files: ReadonlySet<string>,
+  readFile: BuiltFileReader,
+): Set<string> {
+  const loadedParts = new Set<string>();
+  for (const file of files) {
+    const matches = readFile(file).matchAll(buildPartIdPattern());
+    for (const match of matches) {
+      loadedParts.add(match[1] ?? "");
+    }
+  }
+  return loadedParts;
+}
+
+/** The files no other of them imports: the router asks for each by itself. */
+function listEntryFiles(
+  files: ReadonlySet<string>,
+  readFile: BuiltFileReader,
+): string[] {
+  const imported = new Set<string>();
+  for (const file of files) {
+    const targets = listImportedFiles(readFile(file), IMPORTED_FILE);
+    for (const target of targets) {
+      imported.add(target);
+    }
+  }
+  return [...files].filter((file) => !imported.has(file));
+}
+
+/**
+ * A route's files by the entry file that brings them: its page, its error
+ * screen. An entry is covered by the parts that ran before it renders, so a
+ * part a file only imports on demand, or one another entry loads, does not
+ * count. A file no entry reaches stands as its own entry.
+ */
+function listFileGroups(
+  route: string,
+  preloads: readonly string[],
+  root: RouteFileGroup,
+  readFile: BuiltFileReader,
+): RouteFileGroup[] {
+  const files = collectFiles(preloads, root.files, readFile, IMPORTED_FILE);
+  const groups: RouteFileGroup[] = [];
+  const grouped = new Set<string>();
+  for (const entry of [...listEntryFiles(files, readFile), ...files]) {
+    if (grouped.has(entry)) {
+      continue;
+    }
+    const start = [entry];
+    const group = collectFiles(start, root.files, readFile, IMPORTED_FILE);
+    const ranFirst = collectFiles(
+      start,
+      root.files,
+      readFile,
+      IMPORTED_FIRST_FILE,
+    );
+    const ownParts = listLoadedParts(ranFirst, readFile);
+    for (const file of group) {
+      grouped.add(file);
+    }
+    groups.push({
+      route,
+      files: group,
+      loadedParts: new Set([...root.loadedParts, ...ownParts]),
+    });
+  }
+  return groups;
 }
 
 /** The page parts the key literals in a built file's text can read from, by literal. */
@@ -100,16 +184,16 @@ function listPagePartReads(
   return reads;
 }
 
-/** One file's reads from a part its route does not load. */
+/** One file's reads from a part that is not in place when the file renders. */
 function listStrayReads(
   reads: ReadonlyMap<string, ReadonlySet<CatalogPartName>>,
   place: Pick<StrayCatalogKey, "route" | "file">,
-  allowed: readonly CatalogPartName[],
+  loadedParts: ReadonlySet<string>,
 ): StrayCatalogKey[] {
   const strays: StrayCatalogKey[] = [];
   for (const [key, parts] of reads) {
     for (const part of parts) {
-      if (!allowed.includes(part)) {
+      if (!loadedParts.has(part)) {
         strays.push({ ...place, key, part });
       }
     }
@@ -117,10 +201,42 @@ function listStrayReads(
   return strays;
 }
 
+function listGroupStrays(
+  catalog: CatalogTree,
+  group: RouteFileGroup,
+  readFile: BuiltFileReader,
+): StrayCatalogKey[] {
+  const strays: StrayCatalogKey[] = [];
+  for (const file of group.files) {
+    const reads = listPagePartReads(catalog, readFile(file));
+    const place = { route: group.route, file };
+    strays.push(...listStrayReads(reads, place, group.loadedParts));
+  }
+  return strays;
+}
+
+/** The root's own files: every route loads them first, so they count once, for the root. */
+function groupRootFiles(
+  routes: Readonly<Record<string, BuiltRouteFiles>>,
+  pageFiles: ReadonlySet<string>,
+  readFile: BuiltFileReader,
+): RouteFileGroup {
+  const preloads = routes[ROOT_ROUTE_ID]?.preloads ?? [];
+  const files = collectFiles(preloads, pageFiles, readFile, IMPORTED_FILE);
+  const ranFirst = collectFiles(
+    preloads,
+    pageFiles,
+    readFile,
+    IMPORTED_FIRST_FILE,
+  );
+  const loadedParts = listLoadedParts(ranFirst, readFile);
+  return { route: ROOT_ROUTE_ID, files, loadedParts };
+}
+
 /**
- * Every key of a page's part that a built file reads on a route that does not
- * load that part. The root's files count for every route, so they may read the
- * root part alone.
+ * Every key of a page's part that a built file reads where that part is not
+ * loaded. What a route may read is what its built files carry: a route that
+ * stops adding its part stops carrying it, and its reads are named here.
  */
 export function findStrayCatalogKeys(
   catalog: CatalogTree,
@@ -133,28 +249,17 @@ export function findStrayCatalogKeys(
   const pageFiles = new Set(
     pageRoutes.flatMap(([, files]) => files.preloads ?? []),
   );
-  const rootFiles = collectFiles(
-    routes[ROOT_ROUTE_ID]?.preloads ?? [],
-    pageFiles,
-    readFile,
+  const root = groupRootFiles(routes, pageFiles, readFile);
+  const pageGroups = pageRoutes.flatMap(([route, files]) =>
+    listFileGroups(route, files.preloads ?? [], root, readFile),
   );
-  const allowedParts: Readonly<Record<string, readonly CatalogPartName[]>> =
-    ROUTE_CATALOG_PARTS;
-  const scans = [
-    { route: ROOT_ROUTE_ID, files: rootFiles },
-    ...pageRoutes.map(([route, files]) => ({
-      route,
-      files: collectFiles(files.preloads ?? [], rootFiles, readFile),
-    })),
-  ];
 
-  const strays: StrayCatalogKey[] = [];
-  for (const { route, files } of scans) {
-    const allowed = allowedParts[route] ?? [];
-    for (const file of files) {
-      const reads = listPagePartReads(catalog, readFile(file));
-      strays.push(...listStrayReads(reads, { route, file }, allowed));
+  const strays = new Map<string, StrayCatalogKey>();
+  for (const group of [root, ...pageGroups]) {
+    for (const stray of listGroupStrays(catalog, group, readFile)) {
+      const { route, file, key, part } = stray;
+      strays.set([route, file, key, part].join(" "), stray);
     }
   }
-  return strays;
+  return [...strays.values()];
 }

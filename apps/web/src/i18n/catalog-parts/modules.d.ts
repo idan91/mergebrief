@@ -1,6 +1,6 @@
 declare module "virtual:catalog-part/*" {
-  import type { CatalogTree } from "@web/i18n/catalog-parts/types";
+  import type { ServedCatalogPart } from "@web/i18n/catalog-parts/types";
 
-  const part: CatalogTree;
+  const part: ServedCatalogPart;
   export default part;
 }

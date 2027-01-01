@@ -31,7 +31,7 @@ if (strays.length > 0) {
       `  ${route}  ${file}  reads "${key}" of the ${part} part`,
   );
   process.stderr.write(
-    `A page reads catalog keys it does not load. List the subtree in SHARED_SUBTREES, or give the route the part in ROUTE_CATALOG_PARTS (src/i18n/catalog-parts/consts.ts):\n${lines.join("\n")}\n`,
+    `A built file reads catalog keys of a part that is not loaded where it renders. List the subtree in SHARED_SUBTREES (src/i18n/catalog-parts/consts.ts), or have the page or error component that renders first call the part's add function (src/i18n/route-catalogs) before it reads a key:\n${lines.join("\n")}\n`,
   );
   process.exit(1);
 }

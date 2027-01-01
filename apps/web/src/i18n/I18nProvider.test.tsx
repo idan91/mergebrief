@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useTranslation } from "react-i18next";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ServedCatalogPart } from "./catalog-parts/types";
 import { LOCALE_STORAGE_KEY } from "./locale";
 import {
   activeLocale,
@@ -75,7 +76,10 @@ describe("I18nProvider", () => {
   });
 
   it("adds a page's part of the catalog once, and keeps what is there", () => {
-    const part = { errors: { "not-found": "gone" }, probe: { added: "Added" } };
+    const part: ServedCatalogPart = {
+      id: "catalog-part/probe",
+      text: { errors: { "not-found": "gone" }, probe: { added: "Added" } },
+    };
 
     addCatalogPart(part);
     addCatalogPart(part);
