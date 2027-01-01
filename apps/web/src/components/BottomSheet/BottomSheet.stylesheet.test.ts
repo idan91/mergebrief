@@ -1,0 +1,58 @@
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  compileStylesheet,
+  parseCompiledRules,
+  readDeclarations,
+} from "@web/test/compiled-css";
+
+import { SHEET_DRAG_PROPERTY } from "./consts";
+
+const SHEET = fileURLToPath(
+  new URL("./BottomSheet.module.scss", import.meta.url),
+);
+const REDUCED_MOTION_MEDIA = "(prefers-reduced-motion: reduce)";
+
+describe("BottomSheet stylesheet", () => {
+  const rules = parseCompiledRules(compileStylesheet(SHEET));
+
+  it("moves the sheet by the property the handle's drag writes", () => {
+    const resting = rules.find(
+      (rule) =>
+        rule.selectors.join() === ".sheet" && rule.declarations.has("position"),
+    );
+
+    expect(resting?.declarations.get(SHEET_DRAG_PROPERTY)).toBe("0px");
+    expect(resting?.declarations.get("transform")).toBe(
+      `translateY(var(${SHEET_DRAG_PROPERTY}))`,
+    );
+  });
+
+  it("leaves faster than it rises, and follows a drag with no transition", () => {
+    const transitions = rules
+      .filter((rule) => rule.selectors.join() === ".sheet")
+      .map((rule) => rule.declarations.get("transition"));
+    const closing = readDeclarations(rules, ".sheet[data-state=closing]");
+    const dragging = readDeclarations(rules, ".sheet[data-dragging]");
+
+    expect(transitions[0]).toContain(
+      "transform var(--motion-slow) var(--ease-out)",
+    );
+    expect(closing.get("transition-duration")).toBe("var(--motion-fast)");
+    expect(closing.get("transform")).toBe("translateY(100%)");
+    expect(dragging.get("transition")).toBe("none");
+  });
+
+  it("fades in place of the slide under reduced motion", () => {
+    const closing = readDeclarations(
+      rules,
+      ".sheet[data-state=closing]",
+      REDUCED_MOTION_MEDIA,
+    );
+
+    expect(closing.get("opacity")).toBe("0");
+    expect(closing.get("transform")).toBe("none");
+  });
+});

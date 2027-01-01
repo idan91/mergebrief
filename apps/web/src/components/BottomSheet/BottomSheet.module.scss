@@ -11,10 +11,22 @@
     background: var(--color-scrim);
     cursor: default;
     touch-action: pinch-zoom;
-    animation: scrim-in var(--motion-base) ease both;
+    transition: opacity var(--motion-base) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+
+    &[data-state="closing"] {
+      opacity: 0;
+      pointer-events: none;
+      transition-duration: var(--motion-fast);
+    }
   }
 
   .sheet {
+    --bottom-sheet-drag: 0px;
+
     position: fixed;
     inset-block-end: var(--bottom-sheet-offset);
     inset-inline: 0;
@@ -24,15 +36,31 @@
     block-size: calc(50dvh - var(--bottom-sheet-offset));
     outline: none;
     touch-action: pinch-zoom;
-    transition: block-size var(--motion-base) var(--ease-in-out);
-    animation: sheet-in var(--motion-slow) var(--ease-out) both;
+    transform: translateY(var(--bottom-sheet-drag));
+    transition:
+      block-size var(--motion-base) var(--ease-in-out),
+      transform var(--motion-slow) var(--ease-out);
 
     @include mixins.bottom-sheet-chrome;
+
+    @starting-style {
+      transform: translateY(100%);
+    }
 
     &[data-height="full"] {
       block-size: calc(
         100dvh - var(--sticky-stack-h) - var(--bottom-sheet-offset)
       );
+    }
+
+    &[data-dragging] {
+      transition: none;
+    }
+
+    &[data-state="closing"] {
+      pointer-events: none;
+      transform: translateY(100%);
+      transition-duration: var(--motion-fast);
     }
   }
 
@@ -45,7 +73,12 @@
     padding: 0;
     border: 0;
     background: transparent;
-    cursor: pointer;
+    cursor: grab;
+    touch-action: none;
+
+    .sheet[data-dragging] > & {
+      cursor: grabbing;
+    }
 
     &::before {
       position: absolute;
@@ -61,18 +94,6 @@
 
     @include mixins.focus-visible {
       outline-offset: -2px;
-    }
-  }
-
-  @keyframes scrim-in {
-    from {
-      opacity: 0;
-    }
-  }
-
-  @keyframes sheet-in {
-    from {
-      transform: translateY(100%);
     }
   }
 
@@ -92,12 +113,16 @@
 
   @media (prefers-reduced-motion: reduce) {
     .sheet {
-      transition: none;
-    }
+      transition: opacity var(--motion-base) var(--ease-out);
 
-    @keyframes sheet-in {
-      from {
+      @starting-style {
         opacity: 0;
+        transform: none;
+      }
+
+      &[data-state="closing"] {
+        opacity: 0;
+        transform: none;
       }
     }
   }

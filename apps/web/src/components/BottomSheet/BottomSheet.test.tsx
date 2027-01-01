@@ -1,10 +1,24 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { stubExitTransition } from "@web/test/transitions";
 
 import { Button } from "../Button";
+import { SHEET_DRAG_PROPERTY } from "./consts";
 import { BottomSheet } from "./index";
 import { BottomSheetHeights } from "./types";
+
+const EXIT_MS = 120;
+const SHEET_HEIGHT_PX = 400;
+const PRESS_Y = 300;
+const POINTER_ID = 1;
 
 function renderSheet(close = vi.fn()) {
   render(
@@ -18,6 +32,25 @@ function renderSheet(close = vi.fn()) {
     </BottomSheet>,
   );
   return close;
+}
+
+/** Presses the handle and moves the pointer `offsetPx` down; up is negative. */
+function dragHandle(handle: HTMLElement, offsetPx: number): void {
+  vi.spyOn(screen.getByRole("dialog"), "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 0, SHEET_HEIGHT_PX),
+  );
+  fireEvent.pointerDown(handle, { pointerId: POINTER_ID, clientY: PRESS_Y });
+  fireEvent.pointerMove(handle, {
+    pointerId: POINTER_ID,
+    clientY: PRESS_Y + offsetPx,
+  });
+}
+
+function releaseHandle(handle: HTMLElement, offsetPx: number): void {
+  fireEvent.pointerUp(handle, {
+    pointerId: POINTER_ID,
+    clientY: PRESS_Y + offsetPx,
+  });
 }
 
 describe("BottomSheet", () => {
@@ -50,5 +83,72 @@ describe("BottomSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /full height/i }));
 
     expect(dialog.dataset["height"]).toBe(BottomSheetHeights.FULL);
+  });
+
+  it("holds the close until its exit has played, and closes once", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="closing"]');
+    onTestFinished(() => exitStyle.remove());
+    const close = renderSheet();
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    expect(dialog.dataset["state"]).toBe("closing");
+    expect(close).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(EXIT_MS);
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a drag on the handle and closes when pulled far down", () => {
+    const close = renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+    const pulledPx = SHEET_HEIGHT_PX / 2;
+
+    dragHandle(handle, pulledPx);
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe(
+      `${String(pulledPx)}px`,
+    );
+    expect(dialog.hasAttribute("data-dragging")).toBe(true);
+
+    releaseHandle(handle, pulledPx);
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe("");
+    expect(dialog.hasAttribute("data-dragging")).toBe(false);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("rises to full height on an upward drag, whose click changes nothing", () => {
+    const close = renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+    const pushedPx = -SHEET_HEIGHT_PX / 4;
+
+    dragHandle(handle, pushedPx);
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe("0px");
+    releaseHandle(handle, pushedPx);
+    fireEvent.click(handle, { detail: 1 });
+
+    expect(dialog.dataset["height"]).toBe(BottomSheetHeights.FULL);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("drops a cancelled drag where the sheet was", () => {
+    const close = renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+
+    dragHandle(handle, SHEET_HEIGHT_PX / 2);
+    fireEvent.pointerCancel(handle, { pointerId: POINTER_ID });
+
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe("");
+    expect(dialog.dataset["height"]).toBe(BottomSheetHeights.HALF);
+    expect(close).not.toHaveBeenCalled();
   });
 });

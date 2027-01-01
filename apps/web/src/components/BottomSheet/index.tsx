@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,14 @@ import { useTranslation } from "react-i18next";
 import { useBodyScrollLock } from "@web/hooks/useBodyScrollLock";
 import { FOCUSABLE_SELECTOR, useFocusTrap } from "@web/hooks/useFocusTrap";
 import { SHEET_FOCUS_SELECTOR } from "./consts";
-import { BottomSheetHeights, type BottomSheetHeight } from "./types";
+import {
+  BottomSheetDragReleases,
+  BottomSheetHeights,
+  type BottomSheetDragRelease,
+  type BottomSheetHeight,
+} from "./types";
+import { useBottomSheetDrag } from "./useBottomSheetDrag";
+import { useBottomSheetLeave } from "./useBottomSheetLeave";
 import styles from "./BottomSheet.module.scss";
 
 export interface BottomSheetProps {
@@ -47,7 +55,9 @@ function findInitialFocus(
 
 /**
  * A modal sheet rising from the bottom edge, opening at half height with a
- * handle to the full height. Mounted = open; the caller owns the open state.
+ * handle to the full height: a tap toggles it, a drag pulls the sheet down.
+ * Mounted = open; the caller owns the open state, and a close the sheet
+ * itself hears (scrim, Escape, a drag down) reaches `close` after its exit.
  * A surface pinned above it sets --bottom-sheet-offset.
  */
 export function BottomSheet({
@@ -65,6 +75,12 @@ export function BottomSheet({
   );
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onTrapKeyDown = useFocusTrap(dialogRef);
+  const { leaving, leave } = useBottomSheetLeave(dialogRef, close);
+  const drag = useBottomSheetDrag({
+    sheetRef: dialogRef,
+    height,
+    onRelease: applyDragRelease,
+  });
   useBodyScrollLock(true);
 
   useEffect(() => {
@@ -81,15 +97,30 @@ export function BottomSheet({
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
       event.stopPropagation();
-      close();
+      leave();
       return;
     }
     onTrapKeyDown(event);
   }
 
+  function applyDragRelease(release: BottomSheetDragRelease) {
+    if (release === BottomSheetDragReleases.DISMISS) {
+      leave();
+    } else if (release === BottomSheetDragReleases.SHRINK) {
+      setHeight(BottomSheetHeights.HALF);
+    } else if (release === BottomSheetDragReleases.EXPAND) {
+      setHeight(BottomSheetHeights.FULL);
+    }
+  }
+
   const full = height === BottomSheetHeights.FULL;
-  const toggleHeight = () =>
+  const toggleHeight = (event: MouseEvent<HTMLButtonElement>) => {
+    if (drag.takeDragClick(event)) {
+      return;
+    }
     setHeight(full ? BottomSheetHeights.HALF : BottomSheetHeights.FULL);
+  };
+  const state = leaving ? "closing" : "open";
   const handleLabel = full
     ? t("shell.sheet.shrinkToHalf")
     : t("shell.sheet.expandToFull");
@@ -100,8 +131,9 @@ export function BottomSheet({
       <button
         aria-label={closeLabel}
         className={styles["scrim"]}
+        data-state={state}
         type="button"
-        onClick={close}
+        onClick={leave}
       />
       {/* The keydown is the dialog's Tab trap and Escape, not an interaction of its own. */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
@@ -109,7 +141,9 @@ export function BottomSheet({
         aria-label={label}
         aria-modal="true"
         className={styles["sheet"]}
+        data-dragging={drag.dragging ? "" : undefined}
         data-height={height}
+        data-state={state}
         data-testid={testId}
         id={id}
         ref={dialogRef}
@@ -124,6 +158,10 @@ export function BottomSheet({
           className={styles["handle"]}
           type="button"
           onClick={toggleHeight}
+          onPointerCancel={drag.cancel}
+          onPointerDown={drag.start}
+          onPointerMove={drag.move}
+          onPointerUp={drag.end}
         />
         {children}
       </div>
