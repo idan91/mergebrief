@@ -3324,6 +3324,7 @@
       },
       "fold": "Not waiting on you",
       "number": "#{{number}}",
+      "ageNow": "just now",
       "ageMinutes": "{{count}}m ago",
       "ageHours": "{{count}}h ago",
       "ageYesterday": "yesterday",

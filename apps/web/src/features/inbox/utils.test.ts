@@ -176,10 +176,21 @@ describe("formatAge", () => {
 
   it("a future or unparsable stamp reads as now", () => {
     expect(formatAge("2027-01-01T00:00:00Z", now)).toEqual({
-      unit: "minutes",
+      unit: "now",
       count: 0,
     });
-    expect(formatAge("nope", now)).toEqual({ unit: "minutes", count: 0 });
+    expect(formatAge("nope", now)).toEqual({ unit: "now", count: 0 });
+  });
+
+  it("counts minutes from the first whole one", () => {
+    expect(formatAge("2026-09-20T11:59:01Z", now)).toEqual({
+      unit: "now",
+      count: 0,
+    });
+    expect(formatAge("2026-09-20T11:59:00Z", now)).toEqual({
+      unit: "minutes",
+      count: 1,
+    });
   });
 });
 

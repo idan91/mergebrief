@@ -132,6 +132,9 @@ export function formatAge(stamp: string, now: Date): Age {
   const then = Date.parse(stamp);
   const elapsed = Number.isNaN(then) ? 0 : Math.max(0, now.getTime() - then);
 
+  if (elapsed < MINUTE_MS) {
+    return { unit: AgeUnits.NOW, count: 0 };
+  }
   if (elapsed < HOUR_MS) {
     return { unit: AgeUnits.MINUTES, count: Math.floor(elapsed / MINUTE_MS) };
   }

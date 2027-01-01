@@ -136,6 +136,7 @@ export const LiveReadStates = {
 export type LiveReadState = ValueOf<typeof LiveReadStates>;
 
 export const AgeUnits = {
+  NOW: "now",
   MINUTES: "minutes",
   HOURS: "hours",
   YESTERDAY: "yesterday",

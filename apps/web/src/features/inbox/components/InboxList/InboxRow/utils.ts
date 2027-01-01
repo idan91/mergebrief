@@ -24,6 +24,8 @@ export function readRowTitle(title: string | undefined): string | undefined {
 export function formatAgeLabel(t: TFunction, at: string, now: Date): string {
   const age = formatAge(at, now);
   switch (age.unit) {
+    case AgeUnits.NOW:
+      return t("home.inbox.ageNow");
     case AgeUnits.MINUTES:
       return t("home.inbox.ageMinutes", { count: age.count });
     case AgeUnits.HOURS:
