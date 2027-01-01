@@ -178,11 +178,18 @@ async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
   return undoBeta;
 }
 
-/** The list at "/", beside a brief route whose loader waits on `gate`. */
-async function renderBesideSlowBrief(
+interface BriefRouteOptions {
+  /** What the brief route's loader runs. */
+  loader: () => Promise<void> | void;
+  initialEntry?: string;
+  /** The router's preload mode; off unless a test turns hover preloading on. */
+  preload?: false | "intent";
+}
+
+/** The list at "/", beside a brief route that runs `loader`. */
+async function renderBesideBrief(
   tree: ReactNode,
-  gate: Promise<void>,
-  initialEntry = "/",
+  { loader, initialEntry = "/", preload = false }: BriefRouteOptions,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -198,47 +205,17 @@ async function renderBesideSlowBrief(
   const brief = createRoute({
     getParentRoute: () => rootRoute,
     path: "/repos/$repoId/pulls/$prNumber",
-    loader: () => gate,
+    loader,
     component: () => null,
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([home, brief]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    defaultPreload: preload,
   });
   await router.load();
   render(<RouterProvider router={router} />);
   return router;
-}
-
-/** The list at "/", with hover preloading on and `loadBrief` as the brief route's loader. */
-async function renderBesidePreloadedBrief(
-  tree: ReactNode,
-  loadBrief: () => void,
-): Promise<void> {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const rootRoute = createRootRoute();
-  const home = createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/",
-    component: () => (
-      <QueryClientProvider client={queryClient}>{tree}</QueryClientProvider>
-    ),
-  });
-  const brief = createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/repos/$repoId/pulls/$prNumber",
-    loader: loadBrief,
-    component: () => null,
-  });
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([home, brief]),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
-    defaultPreload: "intent",
-  });
-  await router.load();
-  render(<RouterProvider router={router} />);
 }
 
 function readOpeningRows(): (string | null)[] {
@@ -504,14 +481,16 @@ describe("InboxList", () => {
   });
 
   it("shows the rows at once on the way back from a brief", async () => {
-    const router = await renderBesideSlowBrief(
+    const router = await renderBesideBrief(
       <InboxList
         items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.MIXED}
       />,
-      Promise.resolve(),
-      "/repos/424242/pulls/1",
+      {
+        loader: () => Promise.resolve(),
+        initialEntry: "/repos/424242/pulls/1",
+      },
     );
     expect(document.querySelector("[data-first-load]")).toBeNull();
 
@@ -527,13 +506,13 @@ describe("InboxList", () => {
   it("starts a row's brief only once the pointer has rested on it", async () => {
     vi.useFakeTimers();
     const loadBrief = vi.fn<() => void>();
-    await renderBesidePreloadedBrief(
+    await renderBesideBrief(
       <InboxList
         items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.MIXED}
       />,
-      loadBrief,
+      { loader: loadBrief, preload: "intent" },
     );
     const [crossed, rested] = screen.getAllByRole("link", { name: /Open\./ });
 
@@ -1944,7 +1923,7 @@ describe("InboxList", () => {
     const gate = new Promise<void>((resolve) => {
       openBrief = resolve;
     });
-    await renderBesideSlowBrief(
+    await renderBesideBrief(
       <InboxList
         items={[
           makeInboxItem({ prNumber: 1, title: "Alpha" }),
@@ -1953,7 +1932,7 @@ describe("InboxList", () => {
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
-      gate,
+      { loader: () => gate },
     );
     expect(readOpeningRows()).toEqual([null, null]);
 
@@ -1977,13 +1956,13 @@ describe("InboxList", () => {
     const gate = new Promise<void>((resolve) => {
       openBrief = resolve;
     });
-    const router = await renderBesideSlowBrief(
+    const router = await renderBesideBrief(
       <InboxList
         items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
-      gate,
+      { loader: () => gate },
     );
 
     act(() => {
