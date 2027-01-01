@@ -13,6 +13,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   symlinkSync,
 } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
@@ -191,6 +192,7 @@ function linkExternals(outDir, externals) {
     const link = join(outDir, "node_modules", packageName);
     mkdirSync(dirname(link), { recursive: true });
     const target = relative(dirname(link), installed);
+    rmSync(link, { force: true });
     symlinkSync(target, link);
   }
 }
