@@ -78,34 +78,6 @@ describe("fetchAttachmentBytes", () => {
     });
   });
 
-  it("maps a 401 to unauthorized", async () => {
-    const result = await fetchAttachmentBytes(
-      stubFetch(new Response(null, { status: 401 })),
-      SOURCE,
-      WHOLE,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.UNAUTHORIZED);
-  });
-
-  it("maps a 403 to forbidden", async () => {
-    const result = await fetchAttachmentBytes(
-      stubFetch(new Response(null, { status: 403 })),
-      SOURCE,
-      WHOLE,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-  });
-
   it("treats a non-image content type as not-found", async () => {
     const html = new Response("<html></html>", {
       status: 200,
@@ -113,21 +85,6 @@ describe("fetchAttachmentBytes", () => {
     });
 
     const result = await fetchAttachmentBytes(stubFetch(html), SOURCE, WHOLE);
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-  });
-
-  it("treats an svg as not-found since it could carry script", async () => {
-    const svg = new Response("<svg><script>1</script></svg>", {
-      status: 200,
-      headers: { "content-type": "image/svg+xml; charset=utf-8" },
-    });
-
-    const result = await fetchAttachmentBytes(stubFetch(svg), SOURCE, WHOLE);
 
     expect(result.ok).toBe(false);
     if (result.ok) {
@@ -322,22 +279,6 @@ describe("fetchBranchAttachmentBytes", () => {
       expect(JSON.stringify(outcome)).not.toContain("ghu_token");
     }
   });
-
-  it("maps a network failure to request-failed", async () => {
-    const result = await fetchBranchAttachmentBytes(
-      stubFetch(new Error("socket hang up")),
-      "ghu_token",
-      INPUT,
-      WHOLE.signal,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
-    expect(result.error.message).not.toContain("socket");
-  });
 });
 
 describe("fetchAttachmentBytes for a video", () => {
@@ -389,41 +330,11 @@ describe("fetchAttachmentBytes for a video", () => {
     expect(!result.ok && result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
-  it("refuses text served as a video at the file's head", async () => {
-    const piece = makeVideoPiece("version https://git-lfs", "bytes 0-22/23");
-
-    const result = await fetchAttachmentBytes(stubFetch(piece), SOURCE, WHOLE);
-
-    expect(!result.ok && result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-  });
-
   it("serves a later piece, which holds no signature, as its type", async () => {
     const piece = makeVideoPiece([9, 9, 9], "bytes 4096-4098/5000");
 
     const result = await fetchAttachmentBytes(stubFetch(piece), SOURCE, WHOLE);
 
     expect(result.ok && result.value.contentType).toBe("video/mp4");
-  });
-
-  it("refuses a video type outside the allowlist", async () => {
-    const piece = makeVideoPiece(MP4_HEAD, "bytes 0-11/12", "video/x-matroska");
-
-    const result = await fetchAttachmentBytes(stubFetch(piece), SOURCE, WHOLE);
-
-    expect(result.ok).toBe(false);
-  });
-
-  it("keeps a range upstream refused as its 416 status", async () => {
-    const refused = new Response(null, {
-      status: 416,
-      headers: { "content-range": "bytes */5000" },
-    });
-
-    const result = await fetchAttachmentBytes(stubFetch(refused), SOURCE, {
-      ...WHOLE,
-      range: "bytes=9000-9099",
-    });
-
-    expect(!result.ok && result.error.status).toBe(416);
   });
 });

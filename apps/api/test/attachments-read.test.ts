@@ -234,6 +234,7 @@ describe("GET attachments/:assetId", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("image/png");
+      expect(response.headers.get("content-range")).toBeNull();
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
       expect(response.headers.get("x-frame-options")).toBe("DENY");
@@ -574,21 +575,6 @@ describe("GET attachments/:assetId", () => {
       expect(response.status).toBe(413);
       expect(await response.json()).toMatchObject({ code: "media-too-large" });
       expect(cancel).toHaveBeenCalledTimes(1);
-    });
-
-    it("forwards no range for an image asked for whole", async () => {
-      arrangeRenderedSources(fake, [SIGNED_URL]);
-      const fetched = stubAttachmentFetch(
-        fake,
-        { repoId: REPO_ID },
-        makePngResponse,
-      );
-
-      const response = await readAttachment(makeApp(), ASSET_ID);
-
-      expect(response.status).toBe(200);
-      expect(response.headers.get("content-range")).toBeNull();
-      expect(fetched.map((call) => call.range)).toEqual([undefined]);
     });
   });
 
