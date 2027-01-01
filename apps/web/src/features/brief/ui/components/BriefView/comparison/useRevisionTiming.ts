@@ -28,7 +28,7 @@ export function useRevisionTiming(
   const {
     activeCompare: comparison,
     compareState: { view },
-    selectionKey,
+    spanKey,
     revisionPending,
   } = overlay;
   const review = comparison === CompareParams.LAST_REVIEW;
@@ -42,7 +42,7 @@ export function useRevisionTiming(
       last.current = undefined;
       return;
     }
-    const selection = JSON.stringify([comparison, view, selectionKey]);
+    const selection = JSON.stringify([comparison, view, spanKey]);
     if (last.current?.selection !== selection) {
       last.current = { selection, ready: false, prose: false };
       markComparison("view", { comparison, view, explanation });
@@ -55,5 +55,5 @@ export function useRevisionTiming(
       last.current.prose = true;
       markComparison("prose", { comparison, view, explanation });
     }
-  }, [comparison, view, selectionKey, revisionPending, explanation, prose]);
+  }, [comparison, view, spanKey, revisionPending, explanation, prose]);
 }

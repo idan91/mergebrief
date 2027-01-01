@@ -150,25 +150,41 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
     );
   const hasBody =
     props.compare === CompareParams.LAST_REVIEW ? props.delta : props.narrative;
-  const pending = props.revisionPending && !hasBody;
+  const checkpoint = props.compare === CompareParams.LAST_REVIEW;
+  const unchanged = checkpoint
+    ? props.deltaUnchanged
+    : props.narrativeUnchanged;
+  const pending = !unchanged && props.revisionPending && !hasBody;
   const status = pending
     ? "brief.changes.loadingRevision"
     : props.revisionFailure;
-  const summary =
-    status && !hasBody ? (
-      <EmptyState>{t(status)}</EmptyState>
-    ) : (
-      <>
-        <RevisionExplanation
-          key={props.selectionKey}
-          compare={props.compare}
-          source={props}
-          review={props.evidenceReview}
-          query={props.rawSpanDiff}
-        />
-        {groups}
-      </>
-    );
+  const showStatus = !unchanged && !hasBody && status;
+  const label = checkpoint
+    ? "brief.changes.eyebrowLastReview"
+    : "brief.changes.eyebrowPreviousBrief";
+  const summary = (
+    <>
+      <div
+        tabIndex={-1}
+        data-revision-heading=""
+        role="group"
+        aria-label={t(label)}
+      >
+        {showStatus ? (
+          <EmptyState>{t(showStatus)}</EmptyState>
+        ) : (
+          <RevisionExplanation
+            key={props.selectionKey}
+            compare={props.compare}
+            source={props}
+            review={props.evidenceReview}
+            query={props.rawSpanDiff}
+          />
+        )}
+      </div>
+      {showStatus ? null : groups}
+    </>
+  );
   if (props.rawSpanDiff === undefined) {
     return summary;
   }

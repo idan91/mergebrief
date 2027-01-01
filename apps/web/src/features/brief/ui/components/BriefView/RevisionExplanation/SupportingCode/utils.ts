@@ -3,7 +3,7 @@ import {
   splitUnifiedDiffByFile,
   parsePatchPaths,
 } from "brief-core/chunk-layout";
-import type { BriefChunk } from "../../../../../model/types";
+import type { BriefChunk, ComparisonMarks } from "../../../../../model/types";
 import type { LineLinkTarget } from "@web/features/review/utils";
 import { DiffSides } from "types/comments";
 import { DiffLineKinds } from "types";
@@ -18,11 +18,48 @@ export interface EvidenceLine {
   content: string;
 }
 
+function readLocalAddition(
+  narrative: RevisionPresentation["narrative"],
+  file: string,
+  line: number,
+  full: FileRowsCache | undefined,
+  review: EvidenceReview | undefined,
+) {
+  const marks = review?.marks;
+  const matches =
+    narrative &&
+    marks &&
+    marks.baselineLabel === "previous-brief" &&
+    marks.headSha === narrative.headSha &&
+    marks.baselineSha === narrative.prevHeadSha;
+  if (!matches) {
+    return undefined;
+  }
+  const marked = marks.files.some(
+    (entry) =>
+      entry.file === file &&
+      entry.addedRanges.some(
+        (range) => range.start <= line && line <= range.end,
+      ),
+  );
+  if (!marked) {
+    return undefined;
+  }
+  const cached = full?.getFileRows(file);
+  if (cached) {
+    return cached;
+  }
+  return review.chunks
+    .filter((chunk) => chunk.file === file)
+    .flatMap((chunk) => chunk.diff ?? []);
+}
+
 export function readEvidence(
   view: Pick<RevisionPresentation, "narrative" | "delta">,
   effect: RevisionEffect,
   diff: string | undefined,
   full: FileRowsCache | undefined,
+  review?: EvidenceReview,
 ): EvidenceLine[] {
   const patches = diff === undefined ? undefined : splitUnifiedDiffByFile(diff);
   const chunks = view.narrative?.chunks ?? view.delta?.chunks ?? [];
@@ -44,6 +81,14 @@ export function readEvidence(
     let source;
     if (patch) {
       source = parseUnifiedDiffPatch(patch);
+    } else if (!patches && view.narrative && !removed) {
+      source = readLocalAddition(
+        view.narrative,
+        chunk.file,
+        ref.line,
+        full,
+        review,
+      );
     } else if (!patches) {
       source = view.delta?.chunks.find(
         (entry) => entry.id === ref.chunkId,
@@ -90,6 +135,7 @@ export function readEvidence(
 }
 
 export interface EvidenceReview {
+  marks?: ComparisonMarks | null;
   chunks: readonly BriefChunk[];
   open: (target: LineLinkTarget, title: string) => void;
 }

@@ -81,20 +81,23 @@ export function projectRevision(
   if (view.lead.trim()) {
     return view;
   }
-  if (source.revisionPending) {
+  const unchanged = checkpoint
+    ? source.deltaUnchanged
+    : source.narrativeUnchanged;
+  if (unchanged) {
+    view.message = checkpoint
+      ? "brief.changes.unchangedSinceReviewLead"
+      : "brief.changes.unchangedSincePreviousLead";
+  } else if (source.revisionPending) {
     view.message = "brief.changes.loadingRevision";
   } else if (source.revisionFailure) {
     view.message = source.revisionFailure;
   } else if (checkpoint) {
-    if (source.deltaUnchanged) {
-      view.message = "brief.changes.unchangedSinceReviewLead";
-    } else if (source.deltaSkipped) {
+    if (source.deltaSkipped) {
       view.message = "brief.changes.changesSummaryTooLargeLead";
     } else {
       view.message = "brief.changes.changesSummaryUnavailableLead";
     }
-  } else if (source.narrativeUnchanged) {
-    view.message = "brief.changes.unchangedSincePreviousLead";
   } else if (source.skipReason) {
     view.message =
       source.skipReason === "span too large"

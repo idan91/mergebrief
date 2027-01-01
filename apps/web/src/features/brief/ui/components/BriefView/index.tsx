@@ -597,6 +597,7 @@ function BriefViewContent(props: BriefViewProps) {
                           source={overlay}
                           review={{
                             chunks: session.readingOrderedChunks,
+                            marks: overlay.marks,
                             open: openPassage,
                           }}
                           query={overlay.activeRawSpanDiff}
@@ -663,6 +664,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 narrativeSpanRows={overlay.narrativeSpanRows}
                                 evidenceReview={{
                                   chunks: session.readingOrderedChunks,
+                                  marks: overlay.marks,
                                   open: openPassage,
                                 }}
                                 jumpToChunk={queueChunkJumpFromChanges}

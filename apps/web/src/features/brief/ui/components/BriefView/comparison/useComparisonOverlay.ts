@@ -72,6 +72,7 @@ export interface UseComparisonOverlayValue {
   range: RevisionEndpoints | undefined;
   revisionPending: boolean;
   selectionKey: string;
+  spanKey: string;
   revisionFailure?: RevisionSource["revisionFailure"];
   /** The overlay state machine the story view paints from. */
   comparison: ComparisonOverlayState;
@@ -161,17 +162,19 @@ export function useComparisonOverlay(
     ...planNarrativeOptions,
     enabled:
       activeCompare === CompareParams.PREVIOUS_BRIEF &&
-      planPrevious?.narrative !== undefined,
+      planPrevious?.narrative !== undefined &&
+      !planPrevious.unchanged,
   });
   const narrativeArtifact: StoredRevisionNarrative | null =
-    planNarrative.data ?? null;
+    planPrevious?.unchanged ? null : (planNarrative.data ?? null);
   const planDeltaOptions =
     planLastReview?.delta ?? disabledComparisonQuery<Brief>("delta");
   const planDelta = useQuery({
     ...planDeltaOptions,
     enabled:
       activeCompare === CompareParams.LAST_REVIEW &&
-      planLastReview?.delta !== undefined,
+      planLastReview?.delta !== undefined &&
+      !planLastReview.deltaUnchanged,
   });
   // The stored delta core carries no rows: they slice from the span diff,
   // the same query the raw toggle runs, so the two never fetch twice. Only
@@ -184,9 +187,12 @@ export function useComparisonOverlay(
     activeCompare === CompareParams.LAST_REVIEW &&
     planLastReview?.rawDiff !== undefined &&
     planSpanOptions.enabled !== false &&
+    !planLastReview.deltaUnchanged &&
     planDelta.data !== undefined;
   const planSpan = useQuery({ ...planSpanOptions, enabled: spanWanted });
-  const planDeltaCore = planDelta.data;
+  const planDeltaCore = planLastReview?.deltaUnchanged
+    ? undefined
+    : planDelta.data;
   const planSpanDiff = planSpan.data;
   const planDeltaWithRows = useMemo(() => {
     if (planDeltaCore === undefined || planSpanDiff === undefined) {
@@ -301,7 +307,10 @@ export function useComparisonOverlay(
     planMarksOptions.queryKey,
     bodyKey,
   ]);
-  const failed = revision.isError && revision.data === undefined;
+  const unchanged = checkpoint
+    ? planLastReview?.deltaUnchanged
+    : narrativeUnchanged;
+  const failed = !unchanged && revision.isError && revision.data === undefined;
   const revisionFailure = failed
     ? describeRevisionFailure(revision.error)
     : undefined;
@@ -312,8 +321,9 @@ export function useComparisonOverlay(
     activeCompare,
     range,
     selectionKey,
+    spanKey: JSON.stringify(planMarksOptions.queryKey),
     revisionFailure,
-    revisionPending: revision.isLoading,
+    revisionPending: !unchanged && revision.isLoading,
     comparison,
     marks,
     narrative,

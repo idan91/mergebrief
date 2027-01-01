@@ -49,8 +49,10 @@ export function SupportingCode({
   const ready = open && (!query || Boolean(patch));
   const rows = useMemo(
     () =>
-      ready ? readEvidence({ narrative, delta }, effect, patch, full) : [],
-    [ready, narrative, delta, effect, patch, full],
+      ready
+        ? readEvidence({ narrative, delta }, effect, patch, full, review)
+        : [],
+    [ready, narrative, delta, effect, patch, full, review],
   );
   const evidence = JSON.stringify([
     view.selectionKey,

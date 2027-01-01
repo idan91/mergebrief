@@ -612,6 +612,7 @@ describe("Changes Only rendering", () => {
           skipReason={null}
           delta={null}
           deltaUnchanged
+          revisionFailure="brief.changes.revisionReadFailed"
         />,
       ),
     );
@@ -631,6 +632,7 @@ describe("Changes Only rendering", () => {
           narrative={null}
           skipReason={null}
           narrativeUnchanged
+          revisionPending
           delta={null}
         />,
       ),
@@ -942,6 +944,30 @@ it("resets snippet navigation when only the explanation changes", () => {
   rerender(renderRevision("Second explanation"));
   expect(opener().getAttribute("aria-expanded")).toBe("false");
   expect(readKey()).not.toBe(prior);
+});
+
+it("keeps return focus while a replacement explanation loads", () => {
+  function renderStage(pending: boolean) {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={pending ? null : narrative}
+        delta={null}
+        skipReason={null}
+        revisionPending={pending}
+      />,
+    );
+  }
+  const { rerender } = render(renderStage(true));
+  const target = screen.getByRole("group", {
+    name: "Changes since the previous brief",
+  });
+  target.focus();
+  rerender(renderStage(false));
+  expect(document.activeElement).toBe(target);
+  expect(screen.getByText(narrative.overview)).toBeTruthy();
 });
 
 it("distinguishes a failed read from an unavailable summary", () => {
@@ -1313,6 +1339,35 @@ it("keeps selected endpoints when skipped prose has no artifact", () => {
     ),
   );
   expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
+});
+
+it("reads only marked local narrative additions from the Full brief", async () => {
+  const rich: RevisionNarrative = {
+    ...narrative,
+    effects: [{ support: [{ chunkId: "rc1", side: "new", line: 11 }] }],
+  };
+  const open = vi.fn();
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        delta={null}
+        skipReason={null}
+        evidenceReview={{
+          chunks: fullBrief.chunks,
+          marks: previousBriefMarks,
+          open,
+        }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(
+    await screen.findByRole("button", { name: "Show in Full brief" }),
+  ).toBeTruthy();
 });
 
 it("waits for the full diff before recording related evidence", async () => {

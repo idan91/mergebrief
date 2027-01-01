@@ -444,26 +444,27 @@ it.each([false, true])(
 );
 
 it("times late prose without restarting the selected span", async () => {
-  const { result } = renderOverlay(
-    stubNarrativePlan(async () => "", NARRATIVE),
-    "previous-brief",
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  await waitFor(() => expect(result.current.narrative).not.toBeNull());
   const mark = vi.spyOn(performance, "mark");
   try {
-    const { rerender } = renderHook(
-      (arrived: boolean) =>
-        useRevisionTiming(
-          {
-            ...result.current,
-            narrative: arrived ? result.current.narrative : null,
-          },
-          "off",
-        ),
-      { initialProps: false },
+    const { rerender, result } = renderHook(
+      (plan: BriefComparisonPlan) => {
+        const overlay = useComparisonOverlay({
+          brief: BRIEF,
+          comparisonPlan: plan,
+          searchParams: { view: "changes", compare: "previous-brief" },
+        });
+        useRevisionTiming(overlay, "off");
+        return overlay;
+      },
+      { wrapper, initialProps: stubPlan(async () => "") },
     );
-    rerender(true);
-    rerender(true);
+    await waitFor(() => expect(result.current.marks).not.toBeNull());
+    rerender(stubNarrativePlan(async () => "", NARRATIVE));
+    await waitFor(() => expect(result.current.narrative).not.toBeNull());
     expect(mark.mock.calls.map(([name]) => name)).toEqual([
       "comparison.view",
       "comparison.ready",

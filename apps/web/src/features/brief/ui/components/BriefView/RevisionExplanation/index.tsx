@@ -121,9 +121,7 @@ export function RevisionExplanation({
   }
   return (
     <section className={styles["account"]}>
-      <h2 tabIndex={-1} data-revision-heading="">
-        {title}
-      </h2>
+      <h2>{title}</h2>
       {body}
     </section>
   );
