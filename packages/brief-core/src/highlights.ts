@@ -93,7 +93,8 @@ function splitsToken(text: string, offset: number): boolean {
     (/[\p{L}\p{M}\p{N}_]$/u.test(left) &&
       /^[\p{Dash}\p{Cf}’'][\p{L}\p{M}\p{N}_]/u.test(right));
   const number =
-    (/(?:[+\p{Dash}]|[.,]|\d[:/])$/u.test(left) && /^\d/u.test(right)) ||
+    (/[+\p{Dash}]$/u.test(left) && /^[.,]?\d/u.test(right)) ||
+    (/(?:[.,]|\d[:/])$/u.test(left) && /^\d/u.test(right)) ||
     (/\d$/u.test(left) && /^[.,:/]\d/u.test(right));
   return word || compound || number;
 }

@@ -313,8 +313,9 @@ export function useComparisonOverlay(
   const unchanged = review
     ? planLastReview?.deltaUnchanged
     : narrativeUnchanged;
-  const failed = !unchanged && revisionRead.isError && revisionRead.data === undefined;
-  const revisionFailure = failed
+  const failedRead =
+    !unchanged && revisionRead.isError && revisionRead.data === undefined;
+  const revisionFailure = failedRead
     ? describeRevisionFailure(revisionRead.error)
     : undefined;
 
