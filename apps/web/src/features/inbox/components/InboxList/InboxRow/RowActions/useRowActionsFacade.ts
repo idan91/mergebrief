@@ -78,7 +78,8 @@ export function useRowActionsFacade(
   }
 
   return {
-    archiving: archiving.pending,
+    archiving: archiving.leaving,
+    archivePending: archiving.pending,
     regenerating,
     generating: generateBrief.pending,
     generate: generateBrief.regenerate,

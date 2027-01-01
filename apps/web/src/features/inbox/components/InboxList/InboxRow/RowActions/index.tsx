@@ -50,8 +50,10 @@ export interface RowActionsProps {
  * Generate brief leads the
  * menu on a held head the viewer may push to; Regenerate leads it when
  * GitHub has commits the brief lacks, unless a repeat paste fails.
- * While the archive write is out, `data-leaving` says so for the row to show,
- * and the menu's button shows the loader in place of its dots.
+ * While the archive write is out, and after it until the list drops a row it
+ * moved, `data-leaving` says so for the row to show, and the menu's button
+ * shows the loader in place of its dots. A write that left the row in place
+ * ends both when it answers; Archive stays held until the list is read again.
  */
 export function RowActions({
   item,
@@ -80,7 +82,7 @@ export function RowActions({
     onArchived,
   );
   const inArchive = archived === InboxArchivedFilters.ONLY;
-  const archiveDisabled = facade.archiving || archiveHeld;
+  const archiveDisabled = facade.archivePending || archiveHeld;
   const leavingWords = inArchive
     ? t("home.inbox.actions.unarchiving")
     : t("home.inbox.actions.archiving");
