@@ -92,6 +92,18 @@ describe("armScrollAbort", () => {
     removeAbort();
   });
 
+  it("keeps the scroll through a modifier key pressed by itself", () => {
+    const cancel = vi.fn();
+    const removeAbort = armScrollAbort(cancel);
+
+    for (const key of ["Shift", "Control", "Alt", "Meta"]) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+    }
+
+    expect(cancel).not.toHaveBeenCalled();
+    removeAbort();
+  });
+
   it("gives way to a chunk key the page shortcuts never hear", () => {
     const cancel = vi.fn();
     const field = document.body.appendChild(document.createElement("textarea"));

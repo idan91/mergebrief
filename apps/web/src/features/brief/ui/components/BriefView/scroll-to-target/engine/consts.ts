@@ -77,6 +77,14 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
  */
 export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
 
+/** A modifier pressed by itself moves nothing, and the chord it opens may steer. */
+export const SCROLL_MODIFIER_KEYS: ReadonlySet<string> = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "Meta",
+]);
+
 /**
  * The abort input a shortcut can answer with a scroll of its own, in the
  * same task. Any other input is the reader moving the page themselves.
