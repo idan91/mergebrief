@@ -222,6 +222,15 @@ export function InboxRow({
         <span className={styles["sub"]}>
           {" "}
           <span className={styles["meta"]}>
+            {item.viewerIsAuthor ? (
+              <span
+                aria-hidden="true"
+                className={styles["you"]}
+                data-testid="inbox-row-you"
+              >
+                {t("home.inbox.authorYou")}
+              </span>
+            ) : null}
             {otherAuthor === undefined ? null : (
               <span aria-hidden="true" className={styles["author"]}>
                 <AuthorChip linked={false} login={otherAuthor} />

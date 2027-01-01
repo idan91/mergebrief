@@ -540,7 +540,7 @@ describe("InboxList", () => {
     expect(within(link).getByText("balance_minor").tagName).toBe("CODE");
   });
 
-  it("shows the author on rows the viewer did not open", async () => {
+  it("names the author on others' rows and says You on the viewer's own", async () => {
     await renderInRouter(
       <InboxList
         items={[
@@ -562,7 +562,10 @@ describe("InboxList", () => {
       "mira-k",
     );
     expect(within(own!).queryByTestId("author-chip")).toBeNull();
+    expect(within(own!).getByTestId("inbox-row-you").textContent).toBe("You");
+    expect(within(others!).queryByTestId("inbox-row-you")).toBeNull();
     expect(within(unknown!).queryByTestId("author-chip")).toBeNull();
+    expect(within(unknown!).queryByTestId("inbox-row-you")).toBeNull();
   });
 
   it("names the author in the row link after its state", async () => {

@@ -9,8 +9,7 @@
       color: var(--color-accent);
     }
 
-    &[data-review="reviewed"],
-    &[data-review="yours"] {
+    &[data-review="reviewed"] {
       color: var(--color-text-2);
     }
 

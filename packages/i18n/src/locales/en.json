@@ -3215,8 +3215,7 @@
       "reviewed": "Reviewed",
       "updated": "Updated since your review",
       "updatedShort": "Updated",
-      "yours": "Yours",
-      "yoursTip": "Yours: you opened this pull request"
+      "yours": "Yours"
     },
     "editorModeWrite": "Write",
     "editorModePreview": "Preview",
@@ -3360,6 +3359,7 @@
       "behindChipLabel": "GitHub has commits this brief does not cover.",
       "sourceUrl": "Added from a URL",
       "byAuthor": "By {{login}}",
+      "authorYou": "You",
       "actions": {
         "openOnGithub": "Open on GitHub",
         "more": "More actions",
