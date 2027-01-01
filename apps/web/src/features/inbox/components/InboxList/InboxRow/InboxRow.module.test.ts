@@ -15,8 +15,23 @@ const ROW_STYLESHEET = fileURLToPath(
 const REASON_STYLESHEET = fileURLToPath(
   new URL("./RowReason/RowReason.module.scss", import.meta.url),
 );
+const END_STYLESHEET = fileURLToPath(
+  new URL("./RowEnd/RowEnd.module.scss", import.meta.url),
+);
+const ACTIONS_STYLESHEET = fileURLToPath(
+  new URL("./RowActions/RowActions.module.scss", import.meta.url),
+);
+const TOKENS_STYLESHEET = fileURLToPath(
+  new URL("../../../../../styles/tokens.scss", import.meta.url),
+);
 
 const PHONE_MEDIA = `(width < ${String(SMALL_MOBILE_BREAKPOINT_PX)}px)`;
+const NARROW_PHONE_WIDTHS_PX = [320, 360, 390] as const;
+const ROOT_FONT_PX = 16;
+const LENGTH = /^([\d.]+)(px|rem)$/;
+const TOKEN_REFERENCE = /^var\((--[\w-]+)\)$/;
+const TRACK_GAP = /\s+(?![^(]*\))/;
+const FLOORED_TRACK = /^minmax\((.+), 1fr\)$/;
 
 function readRules(): CompiledRule[] {
   return parseCompiledRules(compileStylesheet(ROW_STYLESHEET));
@@ -24,6 +39,25 @@ function readRules(): CompiledRule[] {
 
 function readSelector(rule: CompiledRule): string {
   return rule.selectors.join(", ");
+}
+
+function givesWay(rule: CompiledRule): boolean {
+  const flex = rule.declarations.get("flex");
+  return rule.media === undefined && flex !== undefined && flex !== "none";
+}
+
+/** A px or rem length, or a token holding one, in px at the default font size. */
+function readPixels(
+  value: string | undefined,
+  tokens: ReadonlyMap<string, string>,
+): number {
+  const token = TOKEN_REFERENCE.exec(value ?? "")?.[1];
+  const length = token === undefined ? value : tokens.get(token);
+  const [, amount, unit] = LENGTH.exec(length ?? "") ?? [];
+  if (amount === undefined) {
+    throw new Error(`not a px or rem length: ${String(value)}`);
+  }
+  return unit === "rem" ? Number(amount) * ROOT_FONT_PX : Number(amount);
 }
 
 describe("InboxRow", () => {
@@ -77,11 +111,36 @@ describe("InboxRow", () => {
     expect(code.get("background")).toBe("var(--row-code-wash)");
     expect(quiet.get("--row-code-wash")).toBe("transparent");
   });
+
+  it("shortens the author and the repository before the number", () => {
+    const rigid = readDeclarations(rules, ".sub > *, .sub :where(.meta) > *");
+    const author = readDeclarations(rules, ".author");
+
+    expect(rigid.get("flex")).toBe("none");
+    expect(rules.filter(givesWay).map(readSelector)).toEqual([
+      ".author",
+      ".repo",
+      ".sub > .reason",
+    ]);
+    expect(author.get("flex")).toBe("0 1 auto");
+    expect(author.get("display")).toBe("grid");
+    expect(author.get("grid-template-columns")).toBe("minmax(0, 1fr)");
+    expect(author.get("min-inline-size")).toBe("0");
+    expect(author.get("overflow")).toBe("hidden");
+  });
 });
 
 describe("InboxRow on a phone", () => {
   const rules = readRules();
   const reasonRules = parseCompiledRules(compileStylesheet(REASON_STYLESHEET));
+  const endRules = parseCompiledRules(compileStylesheet(END_STYLESHEET));
+  const actionsRules = parseCompiledRules(
+    compileStylesheet(ACTIONS_STYLESHEET),
+  );
+  const tokens = readDeclarations(
+    parseCompiledRules(compileStylesheet(TOKENS_STYLESHEET)),
+    ":root",
+  );
 
   it("lets the title take two lines and no more", () => {
     const titleText = readDeclarations(rules, ".titleText", PHONE_MEDIA);
@@ -160,7 +219,7 @@ describe("InboxRow on a phone", () => {
     const actions = readDeclarations(rules, ".actions", PHONE_MEDIA);
 
     expect(row.get("grid-template-columns")).toBe(
-      "20px 20px minmax(0, 1fr) auto auto",
+      "20px 20px minmax(5.5rem, 1fr) auto auto",
     );
     expect(main.get("grid-column")).toBe("3/-1");
     expect(main.get("grid-template")).toBe("subgrid/subgrid");
@@ -182,6 +241,45 @@ describe("InboxRow on a phone", () => {
     expect(states.get("justify-self")).toBe("end");
     expect(beside.get("grid-column")).toBe("1");
   });
+
+  it("shortens the generation label before the meta line's floor", () => {
+    const states = readDeclarations(rules, ".states", PHONE_MEDIA);
+    const status = readDeclarations(endRules, ".generation, .status");
+    const generation = readDeclarations(endRules, ".generation", PHONE_MEDIA);
+    const label = readDeclarations(endRules, ".label", PHONE_MEDIA);
+
+    expect(states.get("min-inline-size")).toBe("0");
+    expect(states.get("max-inline-size")).toBe("100%");
+    expect(status.get("flex")).toBe("none");
+    expect(status.get("white-space")).toBe("nowrap");
+    expect(generation.get("flex")).toBe("0 1 auto");
+    expect(generation.get("min-inline-size")).toBe("0");
+    expect(label.get("min-inline-size")).toBe("0");
+    expect(label.get("overflow")).toBe("hidden");
+    expect(label.get("text-overflow")).toBe("ellipsis");
+  });
+
+  it.each(NARROW_PHONE_WIDTHS_PX)(
+    "fits the meta line's floor beside the actions at %ipx",
+    (width) => {
+      const row = readDeclarations(rules, ".row", PHONE_MEDIA);
+      const actions = readDeclarations(actionsRules, ".actions");
+      const tracks = (row.get("grid-template-columns") ?? "").split(TRACK_GAP);
+      const [leadTrack, markTrack, metaTrack] = tracks;
+      const [, columnGap] = (row.get("gap") ?? "").split(" ");
+      const floor = FLOORED_TRACK.exec(metaTrack ?? "")?.[1];
+      const gaps = (tracks.length - 1) * readPixels(columnGap, tokens);
+      const padding = 2 * readPixels(row.get("padding-inline"), tokens);
+      const held =
+        readPixels(leadTrack, tokens) +
+        readPixels(markTrack, tokens) +
+        readPixels(floor, tokens) +
+        readPixels(actions.get("min-inline-size"), tokens);
+
+      expect(width).toBeLessThan(SMALL_MOBILE_BREAKPOINT_PX);
+      expect(held + gaps + padding).toBeLessThanOrEqual(width);
+    },
+  );
 
   it("keeps the desktop row's meta items inline beside the reason", () => {
     const meta = readDeclarations(rules, ".meta");

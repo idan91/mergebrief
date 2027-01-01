@@ -70,4 +70,14 @@ describe("AuthorChip", () => {
     expect(screen.getByTestId("author-chip").textContent).toBe("mira-k");
     expect(container.querySelector("img")?.getAttribute("alt")).toBe("");
   });
+
+  it("keeps the login in a box of its own, so a narrow slot can shorten it", () => {
+    render(<AuthorChip linked={false} login="mira-k" />);
+
+    const chip = screen.getByTestId("author-chip");
+    const login = screen.getByText("mira-k");
+
+    expect(login).not.toBe(chip);
+    expect(login.parentElement).toBe(chip);
+  });
 });

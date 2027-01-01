@@ -47,5 +47,16 @@
       gap: var(--space-3);
       line-height: functions.to-rem(18px);
     }
+
+    .generation {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+    }
+
+    .label {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }

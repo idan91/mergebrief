@@ -27,7 +27,7 @@ export function AuthorChip({
   if (links === undefined) {
     return (
       <span className={styles["chip"]} data-size={size}>
-        {login}
+        <span className={styles["login"]}>{login}</span>
       </span>
     );
   }
@@ -58,7 +58,7 @@ export function AuthorChip({
         data-testid="author-chip"
       >
         {avatar}
-        {login}
+        <span className={styles["login"]}>{login}</span>
       </span>
     );
   }
@@ -72,7 +72,7 @@ export function AuthorChip({
       target="_blank"
     >
       {avatar}
-      {login}
+      <span className={styles["login"]}>{login}</span>
     </AccessibleLink>
   );
 }
