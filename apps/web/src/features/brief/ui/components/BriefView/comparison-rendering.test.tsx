@@ -1696,7 +1696,7 @@ it("keeps open rows when only the navigation callback changes", () => {
     );
   }
   const { rerender } = render(renderWithCallback());
-  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   expect(readSpan).toHaveBeenCalled();
   readSpan.mockClear();
   rerender(renderWithCallback());
