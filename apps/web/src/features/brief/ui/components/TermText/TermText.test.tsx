@@ -21,8 +21,7 @@ const uses: TermUses = new Map([
   ],
 ]);
 
-/** The marks of one highlight over `quote`, as the page renders them. */
-function renderHighlight(quote: string): HTMLElement[] {
+function buildHighlights(quote: string): TermHighlights {
   const start = TEXT.indexOf(quote);
   const range: TermHighlight = {
     point: "p0",
@@ -32,7 +31,12 @@ function renderHighlight(quote: string): HTMLElement[] {
     start,
     end: start + quote.length,
   };
-  const highlights: TermHighlights = new Map([[source, [range]]]);
+  return new Map([[source, [range]]]);
+}
+
+/** The marks of one highlight over `quote`, as the page renders them. */
+function renderHighlight(quote: string): HTMLElement[] {
+  const highlights = buildHighlights(quote);
   const { container } = render(
     <TermHighlightContext.Provider value={highlights}>
       <p>

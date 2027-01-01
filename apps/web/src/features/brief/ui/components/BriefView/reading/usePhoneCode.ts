@@ -26,9 +26,8 @@ export interface PhoneCode {
  * after hydration reads the viewport and starts closed outright.
  *
  * A reader who shows all code starts with every chunk open but the large
- * ones, which stay behind their notice as on a wide screen, so what the
- * server renders is what a phone keeps. The switch opens those too, but only
- * when the reader presses it.
+ * ones, which stay behind their notice until the reader presses the switch,
+ * so what the server renders is what a phone keeps.
  */
 export function usePhoneCode({
   briefId,
