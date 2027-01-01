@@ -6,7 +6,6 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -40,21 +39,6 @@ const SIGNED_IN_VIEWER: ViewerState = {
 };
 
 const BRIEF_ID = briefSummaryFixture.id;
-
-/** Longer than a chunk key's scroll takes to land. */
-const PAST_A_KEY_SCROLL_MS = 300;
-
-/** Longer than a scroll started again would wait before it moves the page. */
-const PAST_A_RESTARTED_SCROLL_MS = 120;
-
-async function waitPast(waitMs: number): Promise<void> {
-  await act(
-    () =>
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, waitMs);
-      }),
-  );
-}
 
 /**
  * The same screen with a live session, rendered without the file route: the
@@ -250,8 +234,7 @@ describe("brief screen characterization", () => {
 
     fireEvent.keyDown(window, { key: "j" });
 
-    // A chunk key's scroll is timed by the page, which writes each frame's
-    // position itself.
+    // A chunk key is a keyboard move: one write, and no glide.
     await waitFor(() =>
       expect(scrollTo).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -272,49 +255,6 @@ describe("brief screen characterization", () => {
       throw new Error("expected scrollTo to be called with options");
     }
     expect(lastArg.top).toBeLessThan(1260);
-  });
-
-  it("starts no scroll when Escape closes the panel after Page Down", async () => {
-    await renderBriefView();
-    const scrollTo = vi
-      .spyOn(window, "scrollTo")
-      .mockImplementation(() => undefined);
-    scrollTo.mockClear();
-    fireEvent.keyDown(window, { key: "z" });
-    const panel = await screen.findByRole("complementary", {
-      name: "Focused change-group context",
-    });
-    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
-
-    fireEvent.keyDown(window, { key: "PageDown" });
-    fireEvent.keyDown(window, { key: "Escape" });
-    scrollTo.mockClear();
-    await waitPast(PAST_A_RESTARTED_SCROLL_MS);
-
-    expect(panel.dataset["state"]).toBe("closed");
-    expect(scrollTo).not.toHaveBeenCalled();
-  });
-
-  it("starts no scroll when Escape closes the panel of a landed page", async () => {
-    await renderBriefView();
-    const scrollTo = vi
-      .spyOn(window, "scrollTo")
-      .mockImplementation(() => undefined);
-    scrollTo.mockClear();
-    fireEvent.keyDown(window, { key: "z" });
-    const panel = await screen.findByRole("complementary", {
-      name: "Focused change-group context",
-    });
-    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
-    await waitPast(PAST_A_KEY_SCROLL_MS);
-    scrollTo.mockClear();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    fireEvent.wheel(window);
-    await waitPast(PAST_A_RESTARTED_SCROLL_MS);
-
-    expect(panel.dataset["state"]).toBe("closed");
-    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("the reading footer's Next uses the browser's smooth scroll", async () => {
@@ -370,7 +310,7 @@ describe("brief screen characterization", () => {
     // active, and the banner then rendered on top of the chunk just scrolled
     // to. Entering focus mode must use the offset-aware "top" alignment,
     // same as J/K navigation while focus mode is already active. Z is a
-    // keyboard move, so the page times the scroll itself, frame by frame.
+    // keyboard move, so the page gets there in one write, with no glide.
     await waitFor(() =>
       expect(scrollTo).toHaveBeenCalledWith(
         expect.objectContaining({

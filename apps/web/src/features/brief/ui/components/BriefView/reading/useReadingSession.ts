@@ -576,7 +576,7 @@ export function useReadingSession(
     );
   };
   const jumpToChunkFromShortcut = (chunkId: string) => {
-    stepToChunk(chunkId, ScrollMotions.TIMED);
+    stepToChunk(chunkId, ScrollMotions.INSTANT);
   };
   const jumpToChunkFromFooter = (chunkId: string) => {
     stepToChunk(chunkId, ScrollMotions.SMOOTH);
@@ -600,7 +600,7 @@ export function useReadingSession(
       { kind: ScrollTargetKinds.CHUNK, chunkId: target },
       {
         ...SMOOTH_UNDER_STACK,
-        motion: entering ? ScrollMotions.TIMED : ScrollMotions.INSTANT,
+        motion: ScrollMotions.INSTANT,
         open: true,
         focus: !entering,
       },
