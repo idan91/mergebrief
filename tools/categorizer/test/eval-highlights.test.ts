@@ -151,6 +151,10 @@ it.each([
   ["Use the `+`500 setting.", "500"],
   ["Use the -`500` setting.", "500"],
   ["Use the 1.`25` setting.", "25"],
+  ["Wait .5 seconds.", "5"],
+  ["Wait .`5` seconds.", "5"],
+  ["A cafe\u0301-only rule.", "only"],
+  ["A cafe\u0301-`only` rule.", "only"],
   ["Use the un`available` setting.", "available"],
 ])("rejects a partial visible token in %s for %s", (text, quote) => {
   const view = { ...snapshot, fields: [{ ...submissionFields[0], text }] };
@@ -597,6 +601,47 @@ it("skips a shorter alternative that leaves unmatched text", () => {
     });
   }
 });
+it("credits independent alternatives beside combined claims in any order", () => {
+  const first = { ...proposal, quote: "Uploads retry" };
+  const second = { ...proposal, quote: "downloads resume" };
+  const combined = {
+    ...proposal,
+    quote: "Uploads retry and downloads resume.",
+  };
+  const folded = {
+    ...proposal,
+    point: "p1",
+    field: "how" as const,
+    quote: submissionFields[2].text,
+  };
+  const view = {
+    ...snapshot,
+    fields: [
+      { ...submissionFields[0], text: combined.quote },
+      submissionFields[2],
+    ],
+  };
+  const proposals = [combined, folded];
+  const highlights = fitHighlights(view, verified, proposals);
+  const labels = [[first, folded], [second], [folded]];
+  for (const claims of [labels, labels.toReversed()]) {
+    const score = scoreHighlights({
+      ...run,
+      sent: view,
+      viewed: view,
+      claims,
+      proposals,
+      artifact: { effects: verified, highlights },
+    });
+    expect(score).toMatchObject({
+      located: 2,
+      wrong: 0,
+      delivered: 3,
+      visible: 2,
+    });
+  }
+});
+
 it("matches overlapping claims in either order", () => {
   const other = { ...redaction, effect: 1 };
   const both = [proposal, other];

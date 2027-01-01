@@ -238,7 +238,7 @@ export function scoreHighlights({
       }
       seen.add(claim);
       const prior = matched.get(claim);
-      if (!prior || assign(prior, seen)) {
+      if (!prior || (!prior.combined.length && assign(prior, seen))) {
         matched.set(claim, candidate);
         return true;
       }
@@ -256,7 +256,19 @@ export function scoreHighlights({
   for (const candidate of ranked) {
     if (candidate.correct && !used.has(candidate.identity)) {
       used.add(candidate.identity);
-      assign(candidate, new Set());
+      if (!candidate.combined.length) {
+        assign(candidate, new Set());
+        continue;
+      }
+      for (const claim of candidate.combined) {
+        const prior = matched.get(claim);
+        if (
+          !prior ||
+          (!prior.combined.length && assign(prior, new Set([claim])))
+        ) {
+          matched.set(claim, candidate);
+        }
+      }
     }
   }
   const delivered = new Set<number>();
@@ -265,11 +277,9 @@ export function scoreHighlights({
     if (!candidate.delivered) {
       continue;
     }
-    for (const index of [claim, ...candidate.combined]) {
-      delivered.add(index);
-      if (candidate.visible) {
-        visible.add(index);
-      }
+    delivered.add(claim);
+    if (candidate.visible) {
+      visible.add(claim);
     }
   }
   const credited = new Set(matched.values());
@@ -282,7 +292,7 @@ export function scoreHighlights({
       visible: correct && candidate.visible,
     };
   });
-  const wrong = scores.length - matched.size;
+  const wrong = scores.length - credited.size;
   return {
     comparison: sent?.comparison ?? viewed.comparison,
     opportunity,
@@ -292,7 +302,7 @@ export function scoreHighlights({
     rendered: retained.length,
     renderedFalse: retainedErrors.length,
     visibleFalse: retainedErrors.filter((item) => item.visible).length,
-    located: matched.size,
+    located: credited.size,
     delivered: delivered.size,
     visible: visible.size,
     wrong,

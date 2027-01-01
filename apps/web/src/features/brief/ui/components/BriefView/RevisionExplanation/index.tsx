@@ -99,8 +99,6 @@ export function RevisionExplanation({
     <section
       className={styles["account"]}
       aria-labelledby={multiple ? headingId : undefined}
-      tabIndex={-1}
-      data-revision-heading=""
     >
       {!hasRange ? <p className={styles["label"]}>{t(view.title)}</p> : null}
       {multiple ? (

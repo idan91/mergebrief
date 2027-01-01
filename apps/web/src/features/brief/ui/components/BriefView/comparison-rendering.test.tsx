@@ -1737,7 +1737,7 @@ it("reads only marked local narrative additions from the Full brief", async () =
     );
   }
   const { rerender } = render(renderLocal(true));
-  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   expect(screen.getByText("Loading supporting code…")).toBeTruthy();
   rerender(renderLocal(false));
   expect(

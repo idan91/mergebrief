@@ -88,12 +88,12 @@ function splitsToken(text: string, offset: number): boolean {
   const word =
     /[\p{L}\p{M}\p{N}_]$/u.test(left) && /^[\p{L}\p{M}\p{N}_]/u.test(right);
   const compound =
-    (/[\p{L}\p{N}][\p{Dash}\p{Cf}’']$/u.test(left) &&
-      /^[\p{L}\p{N}]/u.test(right)) ||
-    (/[\p{L}\p{N}]$/u.test(left) &&
-      /^[\p{Dash}\p{Cf}’'][\p{L}\p{N}]/u.test(right));
+    (/[\p{L}\p{M}\p{N}_][\p{Dash}\p{Cf}’']$/u.test(left) &&
+      /^[\p{L}\p{M}\p{N}_]/u.test(right)) ||
+    (/[\p{L}\p{M}\p{N}_]$/u.test(left) &&
+      /^[\p{Dash}\p{Cf}’'][\p{L}\p{M}\p{N}_]/u.test(right));
   const number =
-    (/(?:[+\p{Dash}]|\d[.,:/])$/u.test(left) && /^\d/u.test(right)) ||
+    (/(?:[+\p{Dash}]|[.,]|\d[:/])$/u.test(left) && /^\d/u.test(right)) ||
     (/\d$/u.test(left) && /^[.,:/]\d/u.test(right));
   return word || compound || number;
 }
