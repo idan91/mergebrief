@@ -39,4 +39,30 @@ describe("readHeadings", () => {
   it("ignores a hash with no space and an indented code line", () => {
     expect(readHeadings("#hashtag\n    # indented code\n")).toEqual([]);
   });
+
+  it("reads a file with Windows line endings", () => {
+    const markdown =
+      "---\r\ndate: 2026-10-31\r\n---\r\n# Title\r\n```\r\n# code\r\n```\r\n## Setup ##\r\n";
+
+    expect(readHeadings(markdown)).toEqual([
+      { depth: 1, text: "Title" },
+      { depth: 2, text: "Setup" },
+    ]);
+  });
+
+  it("reads on after a line that opens with inline code in three ticks", () => {
+    expect(readHeadings("```x``` inline\n\n## Setup\n")).toEqual([
+      { depth: 2, text: "Setup" },
+    ]);
+  });
+
+  it.each([
+    ["_Note_", "Note"],
+    ["A __bold__ and _plain_ word", "A bold and plain word"],
+    ["_See `_private_` first_", "See _private_ first"],
+    ["The `__Host-` and `_id_` names", "The __Host- and _id_ names"],
+    ["snake_case_name and _open", "snake_case_name and _open"],
+  ])("reads the underscores of %s as GitHub does", (heading, text) => {
+    expect(readHeadings(`## ${heading}\n`)).toEqual([{ depth: 2, text }]);
+  });
 });

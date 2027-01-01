@@ -221,8 +221,8 @@ interface PriorBriefLookup {
   index: number;
   locator: PrLocator;
   head: string;
-  /** The PR's base now; the previous head's base comes from its brief. */
-  currentBase: string;
+  /** The base the new brief covers from; the previous head's comes from its brief. */
+  base: string;
   source: PrSource;
   log: (msg: string) => void;
 }
@@ -270,8 +270,7 @@ async function readBriefFile(
 async function readPriorBrief(
   lookup: PriorBriefLookup,
 ): Promise<PriorBrief | undefined> {
-  const { outDir, stem, index, locator, head, currentBase, source, log } =
-    lookup;
+  const { outDir, stem, index, locator, head, base, source, log } = lookup;
   const prevIndex = index - 1;
   if (prevIndex < 1) {
     return undefined;
@@ -284,9 +283,9 @@ async function readPriorBrief(
   const path = join(outDir, `${briefId(stem, prevIndex, headSha)}.brief.json`);
   const brief = await readBriefFile(path, log);
   const refs = {
-    prevBase: brief?.commitRange.base ?? currentBase,
+    prevBase: brief?.commitRange.base ?? base,
     prevHead: headSha,
-    newBase: currentBase,
+    newBase: base,
     newHead: head,
   };
   const revisionSpan = await readPrSpan(
@@ -356,7 +355,7 @@ export async function generateAndWrite(
     index,
     locator: pr.locator,
     head: commitRange.head,
-    currentBase: pr.meta.baseSha,
+    base: commitRange.base,
     source,
     log,
   });

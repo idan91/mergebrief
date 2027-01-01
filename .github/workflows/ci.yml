@@ -230,7 +230,7 @@ jobs:
           # --no-renames lists a moved file's old path; quotePath=false keeps
           # non-ASCII paths unquoted so the anchored patterns match them.
           changed="$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)"
-          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(\.github/workflows/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
+          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(\.github/workflows/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|\.nvmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
             echo "run_all=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_all=false" >> "$GITHUB_OUTPUT"

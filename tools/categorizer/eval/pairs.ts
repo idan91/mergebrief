@@ -606,6 +606,9 @@ function toEvalFixture(value: z.infer<typeof FixtureSchema>): EvalFixture {
   if (repoContext !== undefined) {
     fixture.repoContext = repoContext;
   }
+  if (value.gitAttributes !== undefined) {
+    fixture.gitAttributes = value.gitAttributes;
+  }
 
   return fixture;
 }
@@ -957,7 +960,7 @@ export async function runPairCase(
   };
   for (let run = 1; run <= runs; run++) {
     progress(
-      `  ${pairCase.id}: run ${run}/${runs} (${countPairGenerations(pairCase)} generations)…`,
+      `  ${pairCase.id}: run ${run}/${runs} (${countPairGenerations(pairCase, mode)} generations)…`,
     );
     try {
       // oxlint-disable-next-line no-await-in-loop -- serial by design (see runCase)
@@ -997,6 +1000,7 @@ export interface PairScoredRuns {
 export function scorePairRuns<Run>(
   properties: readonly ScoredProperty<Run>[],
   runs: readonly Run[],
+  runNumbers: readonly number[],
 ): PairScoredRuns {
   const duplicate = findDuplicateId(properties);
   if (duplicate !== undefined) {
@@ -1005,7 +1009,7 @@ export function scorePairRuns<Run>(
   const scores = new Map<string, { passes: number; runs: number }>();
   const notes: string[] = [];
   for (const property of properties) {
-    const scored = scorePairProperty(property, runs);
+    const scored = scorePairProperty(property, runs, runNumbers);
     notes.push(...scored.notes);
     scores.set(property.id, { passes: scored.passes, runs: runs.length });
   }
@@ -1016,6 +1020,7 @@ export function scorePairRuns<Run>(
 function scorePairProperty<Run>(
   property: ScoredProperty<Run>,
   runs: readonly Run[],
+  runNumbers: readonly number[],
 ): { passes: number; notes: string[] } {
   let passes = 0;
   const notes: string[] = [];
@@ -1027,7 +1032,7 @@ function scorePairProperty<Run>(
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       notes.push(
-        `property "${property.id}" threw on run ${index + 1}: ${reason} (counted as fail)`,
+        `property "${property.id}" threw on run ${runNumbers[index]}: ${reason} (counted as fail)`,
       );
     }
   }
@@ -1040,10 +1045,11 @@ function scorePairCase(
   pairCase: PairCase,
   result: PairRunResult,
 ): PairScoredRuns {
+  const { runNumbers } = result;
   const parts = [
-    scorePairRuns(pairCase.properties, result.pairs),
-    scorePairRuns(pairCase.narrativeProperties, result.narratives),
-    scorePairRuns(pairCase.deltaProperties, result.deltas),
+    scorePairRuns(pairCase.properties, result.pairs, runNumbers),
+    scorePairRuns(pairCase.narrativeProperties, result.narratives, runNumbers),
+    scorePairRuns(pairCase.deltaProperties, result.deltas, runNumbers),
   ];
   return {
     scores: new Map(parts.flatMap((part) => [...part.scores])),

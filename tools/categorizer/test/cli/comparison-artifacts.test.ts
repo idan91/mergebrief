@@ -379,6 +379,19 @@ describe("generateAndWrite comparison artifacts", () => {
     ]);
   });
 
+  it("reads an explicit span from its own base, not the PR's", async () => {
+    const generator = new FakeGenerator();
+    const base = "dddd444400000000";
+    fetched.meta = makeMeta(HEAD_2);
+    for (const head of [HEAD_1, HEAD_2]) {
+      await generateAndWrite(dir, URL, { base, head }, generator, () => {});
+    }
+
+    expect(span.refs).toEqual([
+      { prevBase: base, prevHead: HEAD_1, newBase: base, newHead: HEAD_2 },
+    ]);
+  });
+
   it("writes zero-file marks and the no-change record for an unchanged span", async () => {
     const generator = new FakeGenerator();
     await firstBrief(generator);

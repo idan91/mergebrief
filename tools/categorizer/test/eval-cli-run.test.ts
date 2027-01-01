@@ -48,6 +48,13 @@ const EXIT_PASSED = 0;
 const EXIT_REGRESSED = 1;
 const EXIT_REFUSED = 2;
 
+const THROWS = `export const properties = [
+  { id: "${PROPERTY_ID}", description: "throws", check: () => { throw new Error("boom"); } },
+];
+export const pairProperties = properties;
+`;
+const THREW_ON_SECOND_RUN = `property "${PROPERTY_ID}" threw on run 2: boom (counted as fail)`;
+
 const NEVER_PASSES = `export const properties = [
   { id: "${PROPERTY_ID}", description: "never holds", check: () => false },
 ];
@@ -94,6 +101,22 @@ function stubFailingGenerator(): Generator {
   return {
     origin: (effort) => canned.origin(effort),
     generate: () => Promise.reject(new Error("no model in this test")),
+  };
+}
+
+/** The canned generator, refusing its first request only. */
+function stubFirstRunFailing(): Generator {
+  const canned = makeCannedGenerator();
+  let refused = false;
+  return {
+    origin: (effort) => canned.origin(effort),
+    generate: (request) => {
+      if (refused) {
+        return canned.generate(request);
+      }
+      refused = true;
+      return Promise.reject(new Error("no model in this test"));
+    },
   };
 }
 
@@ -318,6 +341,39 @@ describe("runEval baseline modes", () => {
     expect(existsSync(join(caseDir, "baseline.json"))).toBe(false);
     expect(readErrorLog()).toContain("rebaseline INCOMPLETE");
     expect(readErrorLog()).toContain(CASE_ID);
+  });
+
+  it("--rebaseline says why a run failed when others succeeded", async () => {
+    const paths = makePaths();
+    writeSampleCase(paths);
+
+    const code = await runEval(
+      parseArgs(["--rebaseline", "--runs", "2"]),
+      stubBuilt(stubFirstRunFailing()),
+      paths,
+    );
+
+    expect(code).toBe(EXIT_REFUSED);
+    expect(readErrorLog()).toContain("run 1: no model in this test");
+  });
+
+  it("names the run a property threw on after an earlier run failed", async () => {
+    const paths = makePaths();
+    const caseDir = writeSampleCase(paths);
+    writeFileSync(join(caseDir, "expected.ts"), THROWS);
+
+    await runEval(
+      parseArgs(["--no-baseline", "--runs", "2"]),
+      stubBuilt(stubFirstRunFailing()),
+      paths,
+    );
+
+    const report = readJson(join(paths.outDir, "eval-report.json"));
+    expect(report["cases"]).toEqual([
+      expect.objectContaining({
+        notes: expect.arrayContaining([THREW_ON_SECOND_RUN]),
+      }),
+    ]);
   });
 
   it("exits 1 when a property drops below its baseline", async () => {
@@ -642,6 +698,26 @@ describe("runEval pair cases", () => {
     const report = readJson(join(paths.outDir, "eval-report.json"));
     expect(report["cases"]).toEqual([
       expect.objectContaining({ runsScored: 2 }),
+    ]);
+  });
+
+  it("names the run a pair property threw on after an earlier run failed", async () => {
+    const paths = {
+      ...makePaths(),
+      pairsDir: writePairCase(PAIR_CASE_ID, THROWS),
+    };
+
+    await runEval(
+      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "2"]),
+      stubBuilt(stubFirstRunFailing()),
+      paths,
+    );
+
+    const report = readJson(join(paths.outDir, "eval-report.json"));
+    expect(report["cases"]).toEqual([
+      expect.objectContaining({
+        notes: expect.arrayContaining([THREW_ON_SECOND_RUN]),
+      }),
     ]);
   });
 

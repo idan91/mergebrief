@@ -121,7 +121,7 @@ export const PUBLIC_URL = "https://brief.example";
 export const FIRST_ATTEMPT = {
   attempts: 1,
   max_attempts: MAX_GENERATION_ATTEMPTS,
-  run_at: new Date(),
+  run_at: new Date("2026-07-01T00:00:00Z"),
 } as const;
 export const SECOND_ATTEMPT = { ...FIRST_ATTEMPT, attempts: 2 } as const;
 /** graphile's final attempt: no retry follows a failure here. */

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { renderVerdict } from "../src/logic/report";
-import { FindingKinds, RetirementReasons } from "../src/types";
+import { renderGateError, renderVerdict } from "../src/logic/report";
+import {
+  BaseErrorCodes,
+  FindingKinds,
+  ParseErrorCodes,
+  RetirementReasons,
+} from "../src/types";
 
 const BASE = "0123456789abcdef";
 
@@ -55,5 +60,29 @@ describe("the verdict report", () => {
     expect(rendered).toContain("1 refusal(s):");
     expect(rendered).toContain("uncleaned-edit: src/a.ts house/no-em-dash");
     expect(rendered).toContain("this branch edits src/a.ts");
+  });
+});
+
+describe("renderGateError", () => {
+  it("names the file a parse failure came from", () => {
+    const rendered = renderGateError({
+      code: ParseErrorCodes.UNREADABLE,
+      source: "abc123:oxlint-suppressions.json",
+      message: "Unexpected token",
+    });
+
+    expect(rendered).toBe(
+      "baselines: abc123:oxlint-suppressions.json: Unexpected token",
+    );
+  });
+
+  it("gives the message of a base it cannot resolve", () => {
+    const rendered = renderGateError({
+      code: BaseErrorCodes.UNKNOWN_REF,
+      ref: "nope",
+      message: "nope names no commit",
+    });
+
+    expect(rendered).toBe("baselines: nope names no commit");
   });
 });

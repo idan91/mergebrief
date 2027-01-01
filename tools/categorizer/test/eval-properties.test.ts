@@ -27,6 +27,7 @@ describe("scoreRuns", () => {
     const result = scoreRuns(
       [atLeastTwoGroups],
       [briefWithGroups(1), briefWithGroups(2), briefWithGroups(3)],
+      [1, 2, 3],
     );
     expect(result.scores.get("at-least-two-groups")).toEqual({
       passes: 2,
@@ -36,7 +37,7 @@ describe("scoreRuns", () => {
   });
 
   it("treats a throwing predicate as a fail with a recorded note", () => {
-    const result = scoreRuns([throwing], [briefWithGroups(2)]);
+    const result = scoreRuns([throwing], [briefWithGroups(2)], [1]);
     expect(result.scores.get("throws")).toEqual({ passes: 0, runs: 1 });
     expect(result.notes).toHaveLength(1);
     expect(result.notes[0]).toContain("throws");
@@ -60,6 +61,7 @@ describe("scoreRuns", () => {
     const result = scoreRuns(
       [seesChangedFiles],
       [briefWithGroups(1)],
+      [1],
       changedFiles,
     );
 
@@ -71,7 +73,11 @@ describe("scoreRuns", () => {
 
   it("rejects duplicate property ids loudly", () => {
     expect(() =>
-      scoreRuns([atLeastTwoGroups, atLeastTwoGroups], [briefWithGroups(2)]),
+      scoreRuns(
+        [atLeastTwoGroups, atLeastTwoGroups],
+        [briefWithGroups(2)],
+        [1],
+      ),
     ).toThrow(/duplicate/i);
   });
 });

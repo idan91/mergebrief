@@ -184,6 +184,7 @@ The worker runs every sweep itself, on a fixed schedule in UTC. With several wor
 | --- | --- | --- | --- |
 | `sweep-sessions` | Hourly at :41 | Expired sessions, unused GitHub tokens, API tokens 30 days past revoke or expiry | `sweep-sessions: N expired sessions and N tokens deleted, N grants orphaned` |
 | `sweep-webhook-deliveries` | Hourly at :23 | Delivery signatures older than 72 hours | `sweep-webhook-deliveries: deleted N webhook deliveries past the dedup window` |
+| `sweep-connections` | Hourly at :53 | Keys and tokens of Connections replaced or removed over 24 hours ago | `sweep-connections: deleted N retired Connections past their 24 hours` |
 | `sweep-audit` | Daily at 03:17 | Audit rows past the `audit-retention` setting; nothing when it keeps forever | `sweep-audit: erased N audit rows past retention` |
 | `sweep-pull-requests` | Daily at 03:47 | Pull requests closed past the `pull-request-retention` setting; nothing when it keeps forever | `sweep-pull-requests: deleted N pull requests past retention` |
 | `sweep-generation-parts` | Daily at 04:29 | Saved parts of large briefs whose newest part is over a week old | `sweep-generation-parts: deleted N stored parts of idle spans` |

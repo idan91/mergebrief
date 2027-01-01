@@ -43,11 +43,15 @@ const WEB_BOOT_ERROR = "throw new Error(`web boot: ";
 
 let imageDir = "";
 
+async function bundleServices(): Promise<void> {
+  const script = join(REPO_DIR, "docker/bundle-services.mjs");
+  await promisify(execFile)(process.execPath, [script, imageDir]);
+}
+
 /** The image's `/app`: each app's bundles beside its source and packages. */
 async function buildImageDir(): Promise<void> {
   imageDir = mkdtempSync(join(tmpdir(), "mergebrief-image-services-"));
-  const script = join(REPO_DIR, "docker/bundle-services.mjs");
-  await promisify(execFile)(process.execPath, [script, imageDir]);
+  await bundleServices();
   for (const app of APPS) {
     for (const name of ["src", "node_modules"]) {
       const shared = join("apps", app, name);
@@ -112,6 +116,14 @@ describe("image services", () => {
       const output = startService(word, TRACED_ENV);
 
       expect(output).toContain(`traced: ${traced}\n`);
+    },
+    START_TIMEOUT_MS,
+  );
+
+  it(
+    "bundles again into a folder that already holds the bundles",
+    async () => {
+      await expect(bundleServices()).resolves.toBeUndefined();
     },
     START_TIMEOUT_MS,
   );

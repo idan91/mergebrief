@@ -1,3 +1,4 @@
+import type { GateError } from "../gate";
 import { RetirementReasons, type BaselineVerdict } from "../types";
 
 function countByReason(verdict: BaselineVerdict, reason: string): number {
@@ -32,4 +33,11 @@ export function renderVerdict(
     lines.push(`      ${finding.detail}`);
   }
   return lines.join("\n");
+}
+
+/** A parse failure names its file, which the JSON parser's message does not. */
+export function renderGateError(error: GateError): string {
+  const message =
+    "source" in error ? `${error.source}: ${error.message}` : error.message;
+  return `baselines: ${message}`;
 }

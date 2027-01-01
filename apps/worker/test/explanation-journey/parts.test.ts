@@ -135,7 +135,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "leaves one request the previous release has no room for to a worker that can",
+  "leaves a request the previous release cannot fit to a worker that can",
   async () => {
     const journey = await openLargeJourney(added.slice(0, 1));
     expect(journey.inputs.parts).toBeUndefined();
@@ -281,7 +281,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "charges nothing when counting uses up the time for the whole explanation",
+  "charges nothing when counting uses up the whole explanation's time",
   async () => {
     const { fetch, request, drain, countCharges } = await openLargeJourney();
     const now = Date.now;

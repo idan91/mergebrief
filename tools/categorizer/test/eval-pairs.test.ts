@@ -19,6 +19,7 @@ import {
   EXPECTED_TS,
   SequenceGenerator,
   makeBriefOutput,
+  makePairJson,
   writePairCase,
 } from "./pair-fixtures";
 
@@ -30,6 +31,23 @@ describe("loadPairCases", () => {
     );
     const cases = await loadPairCases(root);
     expect(cases.ok).toBe(false);
+  });
+
+  it("keeps the gitattributes text of both sides", async () => {
+    const { base, revised, ...rest } = makePairJson() as Record<string, object>;
+    const pairJson = {
+      ...rest,
+      base: { ...base, gitAttributes: "dist/** -diff\n" },
+      revised: { ...revised, gitAttributes: "gen/** -diff\n" },
+    };
+
+    const cases = await loadPairCases(
+      writePairCase("attributes", EXPECTED_TS, pairJson),
+    );
+
+    const fixture = cases.ok ? cases.value[0]?.fixture : undefined;
+    expect(fixture?.base.gitAttributes).toBe("dist/** -diff\n");
+    expect(fixture?.revised.gitAttributes).toBe("gen/** -diff\n");
   });
 
   it("returns an empty list when the pairs dir does not exist", async () => {
@@ -408,7 +426,11 @@ describe("scorePairRuns", () => {
   };
 
   it("scores pass counts per property over the pairs", () => {
-    const scored = scorePairRuns([property], [passingPair, failingPair]);
+    const scored = scorePairRuns(
+      [property],
+      [passingPair, failingPair],
+      [1, 2],
+    );
     expect(scored.scores.get("id-carried")).toEqual({ passes: 1, runs: 2 });
   });
 
@@ -420,7 +442,7 @@ describe("scorePairRuns", () => {
         throw new Error("boom");
       },
     };
-    const scored = scorePairRuns([bomb], [passingPair]);
+    const scored = scorePairRuns([bomb], [passingPair], [1]);
     expect(scored.scores.get("bomb")).toEqual({ passes: 0, runs: 1 });
     expect(scored.notes[0]).toContain("boom");
   });

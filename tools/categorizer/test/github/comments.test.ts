@@ -7,8 +7,12 @@ vi.mock("brief-core/gh-exec", () => ({
   MAX_BUFFER: 1024,
 }));
 
-const { fetchReviewCommentsCreatedBy, MAX_COMMENTS } =
-  await import("../../src/github/comments");
+const {
+  fetchReviewCommentsCreatedBy,
+  MAX_COMMENT_CHARS,
+  MAX_COMMENTS,
+  normalizeReviewComment,
+} = await import("../../src/github/comments");
 
 const LOC = { owner: "o", repo: "r", number: 7 };
 const CUTOFF = "2026-10-01T12:00:00Z";
@@ -75,5 +79,16 @@ describe("fetchReviewCommentsCreatedBy", () => {
     await expect(
       fetchReviewCommentsCreatedBy(LOC, "yesterday"),
     ).rejects.toThrow("yesterday");
+  });
+});
+
+describe("normalizeReviewComment", () => {
+  it("drops an emoji the length cap would cut in half", () => {
+    const kept = "a".repeat(MAX_COMMENT_CHARS - 1);
+    const comment = Object.assign(Object(makeGhComment(1)), {
+      body: `${kept}\u{1F600} and more`,
+    });
+
+    expect(normalizeReviewComment(comment).body).toBe(kept);
   });
 });

@@ -3,7 +3,7 @@
 // parameters.
 import { BASE_REF_ENV_VAR, DEFAULT_BASE_REF } from "./consts";
 import { checkBaselines } from "./gate";
-import { renderVerdict } from "./logic/report";
+import { renderGateError, renderVerdict } from "./logic/report";
 
 /** `--base <ref>`, else the environment, else the documented default. */
 function readBaseRef(argv: readonly string[], env: NodeJS.ProcessEnv): string {
@@ -25,7 +25,7 @@ const result = checkBaselines(
 );
 
 if (!result.ok) {
-  process.stderr.write(`baselines: ${result.error.message}\n`);
+  process.stderr.write(`${renderGateError(result.error)}\n`);
   process.exitCode = 1;
 } else {
   const { baseCommit, verdict } = result.value;

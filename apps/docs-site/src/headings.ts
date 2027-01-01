@@ -10,13 +10,17 @@ interface Fence {
 
 const FRONTMATTER_DELIMITER = "---";
 const ATX_HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+const LINE_BREAK = /\r?\n/;
+const FENCE_OPEN = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 const INLINE_LINK = /!?\[([^\]]*)\]\([^)]*\)/g;
+/** A code span, matched first so its underscores stay, or underscore emphasis. */
+const CODE_SPAN_OR_EMPHASIS =
+  /`[^`]*`|(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])((?:`[^`]*`|[^`])*?[^\s_])\1(?![\p{L}\p{N}_])/gu;
 const CODE_SPAN_TICKS = /`+/g;
 
 /** ATX headings outside code fences and frontmatter, as the plain text a renderer slugs. */
 export function readHeadings(markdown: string): MarkdownHeading[] {
-  const lines = markdown.split("\n");
+  const lines = markdown.split(LINE_BREAK);
   const headings: MarkdownHeading[] = [];
   let fence: Fence | undefined;
 
@@ -72,5 +76,12 @@ function closesFence(line: string, fence: Fence): boolean {
 }
 
 function toPlainText(inline: string): string {
-  return inline.replace(INLINE_LINK, "$1").replace(CODE_SPAN_TICKS, "").trim();
+  return inline
+    .replace(INLINE_LINK, "$1")
+    .replace(
+      CODE_SPAN_OR_EMPHASIS,
+      (match, _delimiter: string, emphasized?: string) => emphasized ?? match,
+    )
+    .replace(CODE_SPAN_TICKS, "")
+    .trim();
 }

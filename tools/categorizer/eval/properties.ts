@@ -37,13 +37,15 @@ export function findDuplicateId(
 }
 
 /**
- * Score every property against every run's Brief. A throwing predicate is
- * a FAIL with a note, visible, never a crash (one bad property must not
- * cost a 25-generation invocation) and never a silent pass.
+ * Score every property against every run's Brief; `runNumbers[i]` is the run
+ * that produced `runs[i]`, since a failed run leaves a gap. A throwing
+ * predicate is a FAIL with a note, visible, never a crash (one bad property
+ * must not cost a 25-generation invocation) and never a silent pass.
  */
 export function scoreRuns(
   properties: readonly EvalProperty[],
   runs: readonly Brief[],
+  runNumbers: readonly number[],
   changedFiles?: readonly RevisionChangeFile[],
 ): ScoredRuns {
   const duplicate = findDuplicateId(properties);
@@ -55,7 +57,7 @@ export function scoreRuns(
   const notes: string[] = [];
 
   for (const property of properties) {
-    const scored = scoreProperty(property, runs, changedFiles);
+    const scored = scoreProperty(property, runs, runNumbers, changedFiles);
     notes.push(...scored.notes);
     scores.set(property.id, { passes: scored.passes, runs: runs.length });
   }
@@ -67,6 +69,7 @@ export function scoreRuns(
 function scoreProperty(
   property: EvalProperty,
   runs: readonly Brief[],
+  runNumbers: readonly number[],
   changedFiles: readonly RevisionChangeFile[] | undefined,
 ): { passes: number; notes: string[] } {
   let passes = 0;
@@ -80,7 +83,7 @@ function scoreProperty(
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       notes.push(
-        `property "${property.id}" threw on run ${runIndex + 1}: ${reason} (counted as fail)`,
+        `property "${property.id}" threw on run ${runNumbers[runIndex]}: ${reason} (counted as fail)`,
       );
     }
   }

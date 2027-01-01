@@ -62,13 +62,13 @@ jobs:
 
           # The workflow file itself gates both, so a change to this file
           # exercises the whole gate.
-          if printf '%s\n' "$changed" | grep -qE '^(apps/web/(src/routes/|src/routeTree\.gen\.ts$|vite\.config\.ts$)|\.github/workflows/freshness\.yml$)'; then
+          if grep -qE '^(apps/web/(src/routes/|src/routeTree\.gen\.ts$|vite\.config\.ts$)|\.github/workflows/freshness\.yml$)' <<<"$changed"; then
             echo "route_tree=true" >> "$GITHUB_OUTPUT"
           else
             echo "route_tree=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if printf '%s\n' "$changed" | grep -qE '^(packages/persistence/(src/schema/|drizzle/|drizzle\.config\.ts$)|\.github/workflows/freshness\.yml$)'; then
+          if grep -qE '^(packages/persistence/(src/schema/|drizzle/|drizzle\.config\.ts$)|\.github/workflows/freshness\.yml$)' <<<"$changed"; then
             echo "drizzle=true" >> "$GITHUB_OUTPUT"
           else
             echo "drizzle=false" >> "$GITHUB_OUTPUT"

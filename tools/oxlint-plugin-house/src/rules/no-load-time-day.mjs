@@ -16,18 +16,6 @@ function namesDescribe(callee) {
   return callee.type === "CallExpression" && namesDescribe(callee.callee);
 }
 
-/**
- * @param {import("../types").RuleNode} node
- * @returns {boolean}
- */
-function readsClock(node) {
-  return (
-    node.type === "NewExpression" &&
-    node.callee?.name === "Date" &&
-    node.arguments?.length === 0
-  );
-}
-
 /** @type {import("../types").RuleDefinition} */
 export const noLoadTimeDay = {
   meta: {
@@ -48,12 +36,15 @@ export const noLoadTimeDay = {
 
     return {
       CallExpression(node) {
-        const args = node.arguments ?? [];
-        if (testDepth === 0 && args.some((arg) => readsClock(arg))) {
-          context.report({ node, messageId: "violation" });
-        }
         if (namesDescribe(node.callee)) {
-          args.forEach((arg) => suites.add(arg));
+          node.arguments?.forEach((arg) => suites.add(arg));
+        }
+      },
+      NewExpression(node) {
+        const readsClock =
+          node.callee?.name === "Date" && node.arguments?.length === 0;
+        if (testDepth === 0 && readsClock) {
+          context.report({ node, messageId: "violation" });
         }
       },
       ":function"(node) {
