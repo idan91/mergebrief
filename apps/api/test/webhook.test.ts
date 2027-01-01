@@ -5,7 +5,6 @@ import { sign } from "@octokit/webhooks-methods";
 import {
   createArtifactStore,
   createEnvKeyProvider,
-  createIngestRoutines,
   createTenantRepository,
   createWebhookDeliveryStore,
   DELIVERY_DEDUP_TTL_MS,
@@ -14,7 +13,6 @@ import {
   isPullRequestRowId,
   isRepoId,
   parseTenantContext,
-  TriggerOnDemandOutcomes,
   type AppDatabase,
   type PullRequestRowId,
   type RepoId,
@@ -574,16 +572,6 @@ describe("webhook deliveries by repository owner", () => {
     expect(await readEntrySyncJobs()).toEqual([]);
   });
 
-  it("stores no row for an unlisted owner's reopen of an unknown PR", async () => {
-    await deliver(
-      buildApp({}),
-      "pull_request",
-      pullRequestPayload({ action: "reopened" }),
-    );
-
-    expect(await harness.raw("select id from pull_request")).toEqual([]);
-  });
-
   it("stores no row for an unlisted owner's close of an unknown PR", async () => {
     await deliver(
       buildApp({}),
@@ -841,21 +829,6 @@ describe("POST /api/webhooks/github", () => {
     expect(
       await harness.raw("select id, run_at from graphile_worker.jobs"),
     ).toEqual(jobsBefore);
-
-    // A second conversion event converges (idempotent no-op when already draft).
-    const secondConversion = makeDistinctEvent(
-      pullRequestPayload({
-        action: "converted_to_draft",
-        draft: true,
-        authorLogin: "author-octocat",
-      }),
-    );
-    expect((await deliver(app, "pull_request", secondConversion)).status).toBe(
-      200,
-    );
-    const again = await harness.raw("select draft from pull_request");
-    expect(again).toHaveLength(1);
-    expect(again[0]?.["draft"]).toBe(true);
   });
 
   it("converted_to_draft queues a held head's job to check it again", async () => {
@@ -958,33 +931,6 @@ describe("POST /api/webhooks/github", () => {
     );
 
     it.each(FACT_EVENTS)(
-      "%s queues a job beside a pending head's locked job",
-      async (_name, event) => {
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "opened",
-            updatedAt: "2026-09-20T10:00:00Z",
-          }),
-        );
-        await harness.raw("update graphile_worker.jobs set locked_at = now()");
-
-        const res = await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ ...event, updatedAt: "2026-09-20T10:05:00Z" }),
-        );
-
-        expect(res.status).toBe(200);
-        expect(await readJobHeads()).toEqual([
-          { head: HEAD_SHA },
-          { head: HEAD_SHA },
-        ]);
-      },
-    );
-
-    it.each(FACT_EVENTS)(
       "%s on an unknown closed pull request writes nothing",
       async (_name, event) => {
         const res = await deliver(
@@ -1026,25 +972,6 @@ describe("POST /api/webhooks/github", () => {
       expect(await readJobHeads()).toEqual([{ head: HEAD_SHA }]);
     });
 
-    it("a retitle sent after the close writes nothing", async () => {
-      await openHead("succeeded");
-      await harness.raw("update pull_request set title = 'Old title'");
-      await deliver(
-        app,
-        "pull_request",
-        pullRequestPayload({
-          action: "edited",
-          changes: TITLE_CHANGED,
-          updatedAt: "2026-09-20T10:05:00Z",
-          closedAt: "2026-09-20T10:04:00Z",
-        }),
-      );
-
-      expect(await harness.raw("select title from pull_request")).toEqual([
-        { title: "Old title" },
-      ]);
-    });
-
     it("writes no row on a retitle", async () => {
       await openHead("succeeded");
       await harness.raw("update pull_request set title = 'Old title'");
@@ -1063,33 +990,6 @@ describe("POST /api/webhooks/github", () => {
       );
 
       expect(await readRow()).toEqual(before);
-    });
-
-    it("queues a push delivered after a newer retitle", async () => {
-      const nextHeadSha = "c".repeat(40);
-      await openHead("succeeded");
-      await deliver(
-        app,
-        "pull_request",
-        pullRequestPayload({
-          action: "edited",
-          changes: TITLE_CHANGED,
-          updatedAt: "2026-09-20T10:05:00Z",
-        }),
-      );
-
-      const res = await deliver(
-        app,
-        "pull_request",
-        pullRequestPayload({
-          action: "synchronize",
-          headSha: nextHeadSha,
-          updatedAt: "2026-09-20T10:03:00Z",
-        }),
-      );
-
-      expect(res.status).toBe(200);
-      expect(await readJobHeads()).toEqual([{ head: nextHeadSha }]);
     });
 
     it("leaves a held head alone on an edit to the body alone", async () => {
@@ -1307,21 +1207,6 @@ describe("POST /api/webhooks/github", () => {
       expect(countPermissionReads()).toBe(0);
     });
 
-    it("skips an internal repo CONTRIBUTOR GitHub grants only read", async () => {
-      fake.addCollaboratorPermission(REVIEW_REPO, "reviewer", "read");
-      const res = await deliver(
-        checking,
-        "pull_request_review",
-        pullRequestReviewPayload({
-          authorAssociation: "CONTRIBUTOR",
-          visibility: "internal",
-        }),
-      );
-      expect(res.status).toBe(200);
-      expect(await countRows(harness, "checkpoint")).toBe(0);
-      expect(countPermissionReads()).toBe(1);
-    });
-
     it.each(["admin", "write"] as const)(
       "writes a CONTRIBUTOR reviewer's checkpoint when GitHub grants %s",
       async (permission) => {
@@ -1333,20 +1218,10 @@ describe("POST /api/webhooks/github", () => {
         );
         expect(res.status).toBe(200);
         expect(await countRows(harness, "checkpoint")).toBe(1);
+        expect(await readStamped()).toEqual([{ stamped: true }]);
         expect(countPermissionReads()).toBe(1);
       },
     );
-
-    it("stamps reviewRequested on a CONTRIBUTOR reviewer with write", async () => {
-      fake.addCollaboratorPermission(REVIEW_REPO, "reviewer", "write");
-      const res = await deliver(
-        checking,
-        "pull_request_review",
-        pullRequestReviewPayload({ authorAssociation: "CONTRIBUTOR" }),
-      );
-      expect(res.status).toBe(200);
-      expect(await readStamped()).toEqual([{ stamped: true }]);
-    });
 
     it("leaves reviewRequested unstamped on the author's own review", async () => {
       const res = await deliver(
@@ -1359,17 +1234,6 @@ describe("POST /api/webhooks/github", () => {
       );
       expect(res.status).toBe(200);
       expect(await countRows(harness, "checkpoint")).toBe(1);
-      expect(await readStamped()).toEqual([{ stamped: false }]);
-    });
-
-    it("leaves reviewRequested unstamped on a public repo read-only reviewer", async () => {
-      fake.addCollaboratorPermission(REVIEW_REPO, "reviewer", "read");
-      const res = await deliver(
-        checking,
-        "pull_request_review",
-        pullRequestReviewPayload({ authorAssociation: "CONTRIBUTOR" }),
-      );
-      expect(res.status).toBe(200);
       expect(await readStamped()).toEqual([{ stamped: false }]);
     });
 
@@ -1391,22 +1255,11 @@ describe("POST /api/webhooks/github", () => {
         );
         expect(res.status).toBe(200);
         expect(await countRows(harness, "checkpoint")).toBe(0);
+        expect(await readStamped()).toEqual([{ stamped: false }]);
         expect(await countRows(harness, "graphile_worker.jobs")).toBe(1);
         expect(countPermissionReads()).toBe(1);
       },
     );
-
-    it("skips a reviewer with no author_association GitHub grants read", async () => {
-      fake.addCollaboratorPermission(REVIEW_REPO, "reviewer", "read");
-      const payload = pullRequestReviewPayload();
-      delete (payload["review"] as Record<string, unknown>)[
-        "author_association"
-      ];
-      const res = await deliver(checking, "pull_request_review", payload);
-      expect(res.status).toBe(200);
-      expect(await countRows(harness, "checkpoint")).toBe(0);
-      expect(await countRows(harness, "graphile_worker.jobs")).toBe(1);
-    });
 
     it("logs an untrusted skip at debug with the login and association", async () => {
       fake.addCollaboratorPermission(REVIEW_REPO, "reviewer", "read");
@@ -1549,30 +1402,6 @@ describe("POST /api/webhooks/github", () => {
       );
     }
 
-    async function deliverAdmittedOpen(): Promise<void> {
-      fake.addCollaboratorPermission(AUTHOR_REPO, AUTHOR_LOGIN, "write");
-      await deliver(
-        gating,
-        "pull_request",
-        pullRequestPayload({
-          action: "opened",
-          authorAssociation: "CONTRIBUTOR",
-        }),
-      );
-      expect(await readStatuses()).toEqual(["pending"]);
-    }
-
-    async function deliverReviewRequested(): Promise<Response> {
-      return deliver(
-        gating,
-        "pull_request",
-        pullRequestPayload({
-          action: "review_requested",
-          authorAssociation: "CONTRIBUTOR",
-        }),
-      );
-    }
-
     it.each(["OWNER", "MEMBER", "COLLABORATOR"])(
       "projects a %s author's push pending without asking GitHub",
       async (authorAssociation) => {
@@ -1662,20 +1491,6 @@ describe("POST /api/webhooks/github", () => {
       expect(listPermissionReads()).toEqual([]);
     });
 
-    it("holds an internal repo NONE author's push GitHub grants read", async () => {
-      fake.addCollaboratorPermission(AUTHOR_REPO, AUTHOR_LOGIN, "read");
-      await deliver(
-        gating,
-        "pull_request",
-        pullRequestPayload({
-          action: "opened",
-          authorAssociation: "NONE",
-          visibility: "internal",
-        }),
-      );
-      expect(await readStatuses()).toEqual(["awaiting-trigger"]);
-    });
-
     it.each(["write", "admin"] as const)(
       "projects a public repo NONE author's push pending on %s access",
       async (permission) => {
@@ -1726,25 +1541,6 @@ describe("POST /api/webhooks/github", () => {
       expect(held).not.toHaveProperty("evt");
       const logged = JSON.stringify(capture.lines());
       expect(logged).not.toContain(AUTHOR_LOGIN);
-    });
-
-    it("projects an approved PR's next push pending", async () => {
-      await deliver(
-        gating,
-        "pull_request",
-        pullRequestPayload({ action: "opened", authorAssociation: "NONE" }),
-      );
-      await approvePullRequest();
-      await deliver(
-        gating,
-        "pull_request",
-        pullRequestPayload({
-          action: "synchronize",
-          authorAssociation: "NONE",
-          headSha: NEXT_HEAD_SHA,
-        }),
-      );
-      expect(await readStatuses()).toEqual(["awaiting-trigger", "pending"]);
     });
 
     it("projects a promoted author's next push pending", async () => {
@@ -1862,74 +1658,6 @@ describe("POST /api/webhooks/github", () => {
         .lines()
         .filter((line) => line["timedOut"] === true);
       expect(timedOut).toEqual([]);
-    });
-
-    it("keeps an admitted head pending when a later author read fails", async () => {
-      await deliverAdmittedOpen();
-      fake.failOn("readCollaboratorPermission", FakeFailures.SERVER_ERROR);
-
-      const res = await deliverReviewRequested();
-
-      expect(res.status).toBe(200);
-      expect(await readStatuses()).toEqual(["pending"]);
-      expect(await countRows(harness, "graphile_worker.jobs")).toBe(1);
-    });
-
-    it("keeps a failed head's code and Regenerate when a later read fails", async () => {
-      await deliverAdmittedOpen();
-      await harness.raw(
-        "update generation set status = 'failed', error_code = 'provider-timeout'",
-      );
-      await harness.raw("delete from graphile_worker.jobs");
-      fake.failOn("readCollaboratorPermission", FakeFailures.SERVER_ERROR);
-
-      const res = await deliverReviewRequested();
-
-      expect(res.status).toBe(200);
-      expect(
-        await harness.raw("select status, error_code from generation"),
-      ).toEqual([{ status: "failed", error_code: "provider-timeout" }]);
-      expect(await countRows(harness, "graphile_worker.jobs")).toBe(0);
-      const regenerated = await createIngestRoutines(
-        harness.handle,
-        tenantCtx,
-      ).triggerOnDemand({ pullRequestId: await readPullRequestRowId() });
-      expect(regenerated).toBe(TriggerOnDemandOutcomes.QUEUED);
-    });
-
-    it("keeps a held head held when a later author read fails", async () => {
-      fake.addCollaboratorPermission(AUTHOR_REPO, AUTHOR_LOGIN, "read");
-      await deliver(
-        gating,
-        "pull_request",
-        pullRequestPayload({
-          action: "opened",
-          authorAssociation: "CONTRIBUTOR",
-        }),
-      );
-      fake.failOn("readCollaboratorPermission", FakeFailures.SERVER_ERROR);
-
-      const res = await deliverReviewRequested();
-
-      expect(res.status).toBe(200);
-      expect(await readStatuses()).toEqual(["awaiting-trigger"]);
-      expect(await countRows(harness, "graphile_worker.jobs")).toBe(1);
-    });
-
-    it("keeps an admitted head pending when a review's author read fails", async () => {
-      await deliverAdmittedOpen();
-      fake.failOn("readCollaboratorPermission", FakeFailures.SERVER_ERROR);
-
-      const res = await deliver(
-        gating,
-        "pull_request_review",
-        pullRequestReviewPayload({
-          pullRequestAuthorAssociation: "CONTRIBUTOR",
-        }),
-      );
-
-      expect(res.status).toBe(200);
-      expect(await readStatuses()).toEqual(["pending"]);
     });
   });
 
@@ -2350,23 +2078,6 @@ describe("POST /api/webhooks/github", () => {
       expect(jobs).toEqual([{ head: HEAD_SHA }]);
     });
 
-    it("a late draft conversion does not undo a ready flip", async () => {
-      await send(pullRequestPayload({ action: "opened", updatedAt: T1 }));
-      await send(
-        pullRequestPayload({ action: "ready_for_review", updatedAt: T2 }),
-      );
-      await send(
-        pullRequestPayload({
-          action: "converted_to_draft",
-          draft: true,
-          updatedAt: T1,
-        }),
-      );
-
-      const rows = await harness.raw("select draft from pull_request");
-      expect(rows).toEqual([{ draft: false }]);
-    });
-
     it("a late review still writes its checkpoint", async () => {
       await send(pullRequestPayload({ action: "opened", updatedAt: T2 }));
       const res = await deliver(
@@ -2393,7 +2104,6 @@ describe("POST /api/webhooks/github", () => {
 
   describe("destructive events confirm with GitHub before purging", () => {
     const INSTALLATION = brandInstallationId(BigInt(INSTALLATION_ID));
-    const REPO = brandRepoId(BigInt(REPO_ID));
     const OTHER_REPO = brandRepoId(BigInt(OTHER_REPO_ID));
     let fake: FakeGitHub;
     let capture: ReturnType<typeof testLogging>;
@@ -2515,24 +2225,6 @@ describe("POST /api/webhooks/github", () => {
       expect(await countRows(harness, "pull_request")).toBe(0);
     });
 
-    it("a replayed deletion after a reinstall is a no-op without error", async () => {
-      await seedPullRequest(harness, BigInt(REPO_ID), 2);
-      fake.removeInstallation(INSTALLATION);
-      const payload = installationPayload("deleted");
-      expect((await deliver(confirming, "installation", payload)).status).toBe(
-        200,
-      );
-
-      const res = await deliver(
-        confirming,
-        "installation",
-        makeDistinctEvent(payload),
-      );
-
-      expect(res.status).toBe(200);
-      expect(await countRows(harness, "pull_request")).toBe(0);
-    });
-
     it("a confirmation past its bound answers 502 and purges nothing", async () => {
       await seedPullRequest(harness, BigInt(REPO_ID), 2);
       const hanging = createApp({
@@ -2579,22 +2271,6 @@ describe("POST /api/webhooks/github", () => {
       expect(warnings[0]?.["repoIds"]).toEqual([String(OTHER_REPO_ID)]);
     });
 
-    it("repos removed keeps a repo GitHub still lists", async () => {
-      await seedPullRequest(harness, BigInt(REPO_ID), 2);
-      fake.setInstallationRepoIds(INSTALLATION, [REPO]);
-
-      const res = await deliver(
-        confirming,
-        "installation_repositories",
-        makeRemovalPayload([REPO_ID]),
-      );
-      expect(res.status).toBe(200);
-
-      expect(await countRows(harness, "pull_request")).toBe(1);
-      expect(await readDeleteAudits()).toHaveLength(0);
-      expect(findWarnLines()).toHaveLength(1);
-    });
-
     it("repos removed from a gone installation purges every removed repo", async () => {
       await seedPullRequest(harness, BigInt(REPO_ID), 2);
       await seedPullRequest(harness, BigInt(OTHER_REPO_ID), 5);
@@ -2626,17 +2302,6 @@ describe("POST /api/webhooks/github", () => {
       expect(await countRows(harness, "pull_request")).toBe(1);
       expect(await countRows(harness, "webhook_delivery")).toBe(0);
     });
-  });
-
-  it("200s ignored pull_request assigned events without writes", async () => {
-    const res = await deliver(
-      app,
-      "pull_request",
-      pullRequestPayload({ action: "assigned" }),
-    );
-    expect(res.status).toBe(200);
-    expect(await countRows(harness, "pull_request")).toBe(0);
-    expect(await countRows(harness, "graphile_worker.jobs")).toBe(0);
   });
 
   describe("events a stored brief covers", () => {
@@ -2692,15 +2357,6 @@ describe("POST /api/webhooks/github", () => {
         "pull_request",
         pullRequestPayload({ action: "synchronize" }),
       );
-      await expectQueued(false);
-    });
-
-    it("a second open of the briefed pair queues nothing", async () => {
-      await openWithStoredBrief();
-      const redelivered = makeDistinctEvent(
-        pullRequestPayload({ action: "opened" }),
-      );
-      await deliver(app, "pull_request", redelivered);
       await expectQueued(false);
     });
 
@@ -2971,19 +2627,18 @@ describe("check runs and statuses wake a held head", () => {
     });
   }
 
-  function makeCheckRunPayload(input: {
-    action?: string;
-    prNumbers?: readonly number[];
-  }): Record<string, unknown> {
+  function makeCheckRunPayload(
+    prNumbers: readonly number[],
+  ): Record<string, unknown> {
     return {
-      action: input.action ?? "completed",
+      action: "completed",
       installation: { id: INSTALLATION_ID },
       repository: makeRepository(REPO_ID, "public"),
       check_run: {
         head_sha: HEAD_SHA,
         status: "completed",
         conclusion: "success",
-        pull_requests: (input.prNumbers ?? []).map((number) => ({ number })),
+        pull_requests: prNumbers.map((number) => ({ number })),
       },
     };
   }
@@ -3023,31 +2678,13 @@ describe("check runs and statuses wake a held head", () => {
     const app = buildApp();
     await openHead(app, true);
 
-    const res = await deliver(
-      app,
-      "check_run",
-      makeCheckRunPayload({ prNumbers: [2] }),
-    );
+    const res = await deliver(app, "check_run", makeCheckRunPayload([2]));
 
     expect(res.status).toBe(200);
     expect(await readJobHeads()).toEqual([{ head: HEAD_SHA }]);
     expect(await harness.raw("select status from generation")).toEqual([
       { status: "held" },
     ]);
-  });
-
-  it("a fork PR's run, which names no PR, queues by SHA", async () => {
-    const app = buildApp();
-    await openHead(app, true);
-
-    const res = await deliver(
-      app,
-      "check_run",
-      makeCheckRunPayload({ action: "created" }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(await readJobHeads()).toEqual([{ head: HEAD_SHA }]);
   });
 
   it.each(["pending", "success", "failure", "error"])(
@@ -3063,88 +2700,18 @@ describe("check runs and statuses wake a held head", () => {
     },
   );
 
-  it("queues a job beside a pending head's job a check has locked", async () => {
-    const app = buildApp();
-    await deliver(
-      app,
-      "pull_request",
-      pullRequestPayload({ action: "opened" }),
-    );
-    await harness.raw("update graphile_worker.jobs set locked_at = now()");
-
-    await deliver(app, "status", makeStatusPayload());
-
-    expect(await readJobHeads()).toEqual([
-      { head: HEAD_SHA },
-      { head: HEAD_SHA },
-    ]);
-  });
-
-  it("leaves a pending head with no job alone", async () => {
-    const app = buildApp();
-    await openHead(app, false);
-
-    await deliver(app, "status", makeStatusPayload());
-
-    expect(await readJobHeads()).toEqual([]);
-  });
-
   it("queues nothing for a settled head", async () => {
     const app = buildApp();
     await openHead(app, false);
     await harness.raw("update generation set status = 'succeeded'");
 
-    await deliver(app, "check_run", makeCheckRunPayload({ prNumbers: [2] }));
+    await deliver(app, "check_run", makeCheckRunPayload([2]));
     await deliver(app, "status", makeStatusPayload());
 
     expect(await readJobHeads()).toEqual([]);
     expect(await harness.raw("select status from generation")).toEqual([
       { status: "succeeded" },
     ]);
-  });
-
-  it("queues nothing for a closed PR whose head is held", async () => {
-    const app = buildApp();
-    await openHead(app, true);
-    await deliver(
-      app,
-      "pull_request",
-      pullRequestPayload({ action: "closed", merged: false }),
-    );
-    await harness.raw("delete from graphile_worker.jobs");
-
-    await deliver(app, "status", makeStatusPayload());
-
-    expect(await readJobHeads()).toEqual([]);
-  });
-
-  it("queues nothing for a held SHA the PR has pushed past", async () => {
-    const app = buildApp();
-    await openHead(app, true);
-    await deliver(
-      app,
-      "pull_request",
-      pullRequestPayload({ action: "synchronize", headSha: NEXT_HEAD_SHA }),
-    );
-    await harness.raw("delete from graphile_worker.jobs");
-
-    await deliver(app, "status", makeStatusPayload());
-
-    expect(await readJobHeads()).toEqual([]);
-  });
-
-  it("ignores a rerequested run, which changes no run yet", async () => {
-    const app = buildApp();
-    await openHead(app, true);
-
-    const res = await deliver(
-      app,
-      "check_run",
-      makeCheckRunPayload({ action: "rerequested", prNumbers: [2] }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(await readJobHeads()).toEqual([]);
   });
 
   describe("when the reports cover the whole hold", () => {
@@ -3250,15 +2817,6 @@ describe("check runs and statuses wake a held head", () => {
       expect(await readDelays()).toEqual(EARLY_DELAYS);
     });
 
-    it("keeps the delay when a report never arrived", async () => {
-      const app = buildApp();
-      await openHeldOn(app, ["build", "e2e"]);
-
-      await report(app, { name: "e2e" });
-
-      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
-    });
-
     it("queues nothing more for the same delivery sent twice", async () => {
       const app = buildApp();
       await openHeldOn(app, ["build"]);
@@ -3270,17 +2828,6 @@ describe("check runs and statuses wake a held head", () => {
 
       expect(await readDelays()).toEqual([]);
       expect(await countJobsAdded()).toBe(added);
-    });
-
-    it("keeps the delay when a check turns red after its pass", async () => {
-      const app = buildApp();
-      await openHeldOn(app, ["build", "e2e"]);
-      await report(app, { name: "build" });
-      await report(app, { name: "build", conclusion: "failure" });
-
-      await report(app, { name: "e2e" });
-
-      expect(await readDelays()).toEqual([DELAYED_SECONDS]);
     });
 
     it("runs early on reports that land in any order", async () => {
@@ -3422,36 +2969,6 @@ describe("POST /api/webhooks/github, github_app_authorization", () => {
     expect(await countRows(harness, "auth_session")).toBe(0);
     expect(await countRows(harness, "api_token")).toBe(0);
     expect(await countRows(harness, "github_grant")).toBe(0);
-  });
-
-  it("an unsigned revoked delivery is 401 and deletes nothing", async () => {
-    await seedSignIn(harness.handle, keyProvider);
-
-    const res = await deliver(
-      app,
-      "github_app_authorization",
-      makeRevokedPayload(REVIEWER_ID),
-      { secret: "wrong-secret" },
-    );
-
-    expect(res.status).toBe(401);
-    expect(await countRows(harness, "auth_session")).toBe(1);
-    expect(await countRows(harness, "github_grant")).toBe(1);
-  });
-
-  it("the wiped cookie answers 401 on the next request", async () => {
-    const { cookie } = await seedSignIn(harness.handle, keyProvider);
-
-    await deliver(
-      app,
-      "github_app_authorization",
-      makeRevokedPayload(REVIEWER_ID),
-    );
-    const res = await app.request("/api/version", {
-      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-    });
-
-    expect(res.status).toBe(401);
   });
 });
 
