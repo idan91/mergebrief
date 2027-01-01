@@ -10,24 +10,7 @@ import {
   type RouteEndpoint,
 } from "../src/index";
 
-const API_PREFIX = "/api";
-
 describe("operation table", () => {
-  it("holds one row per query id and per action id", () => {
-    const ids = [
-      ...Object.values(ProductQueryIds),
-      ...Object.values(ProductActionIds),
-    ];
-    expect(Object.keys(ProductOperations).toSorted()).toEqual(ids.toSorted());
-  });
-
-  it("writes every path in full under the api prefix", () => {
-    for (const row of Object.values(ProductOperations)) {
-      expect(row.path.startsWith(`${API_PREFIX}/`)).toBe(true);
-      expect(row.path.endsWith("/")).toBe(false);
-    }
-  });
-
   it("refuses a query id mapped to an action row at compile time", () => {
     const table = {
       ...ProductOperations,

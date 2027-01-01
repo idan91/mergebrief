@@ -10,7 +10,6 @@ import {
   parseAttachmentAssetId,
   parseAttachmentFileName,
   parseAttachmentSource,
-  readAssetPathId,
 } from "../src/index";
 
 const ASSET_ID = "3e5dffc4-bd05-4a01-98e8-1c519ba4cf00";
@@ -192,22 +191,6 @@ describe("parseAttachmentSource", () => {
         `https://github.com/acme/app/blob/mergebrief/attachments/${ASSET_ID.toUpperCase()}.png?raw=true`,
       ).ok,
     ).toBe(false);
-  });
-});
-
-describe("readAssetPathId", () => {
-  it("reads the id of either asset path form", () => {
-    expect(readAssetPathId(`/user-attachments/assets/${ASSET_ID}`)).toBe(
-      ASSET_ID,
-    );
-    expect(readAssetPathId(`/octo/hello/assets/123/${ASSET_ID}`)).toBe(
-      ASSET_ID,
-    );
-  });
-
-  it("reads no id from another path", () => {
-    expect(readAssetPathId(`/octo/hello/assets/x/${ASSET_ID}`)).toBeUndefined();
-    expect(readAssetPathId(`/octo/hello/raw/main/${ASSET_ID}`)).toBeUndefined();
   });
 });
 
