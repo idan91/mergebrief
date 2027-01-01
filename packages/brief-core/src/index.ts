@@ -30,6 +30,7 @@ export {
   type PrimaryTicketOutcome,
   toPrimaryTicket,
 } from "./context";
+export { truncateToCodeUnits } from "./context/utils";
 export {
   categorizeDelta,
   categorizeRevisionNarrative,

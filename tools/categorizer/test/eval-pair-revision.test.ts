@@ -870,6 +870,31 @@ describe("countPairGenerations", () => {
     expect(generator.requests).toEqual([]);
   });
 
+  it("announces a fresh run with the calls that mode makes", async () => {
+    const unchanged = await loadOnlyCase(
+      writePairCase(
+        "announce-fresh",
+        EXPECTED_TS,
+        makePairJson({
+          baseBrief: makeCarryingBrief(),
+          increment: { filteredSpan: "", unfilteredSpan: "" },
+        }),
+      ),
+    );
+    const announced: string[] = [];
+
+    await runPairCase(
+      unchanged,
+      new SequenceGenerator([REVISED_OUTPUT]),
+      "medium",
+      1,
+      (message) => announced.push(message),
+      "fresh",
+    );
+
+    expect(announced).toEqual(["  announce-fresh: run 1/1 (1 generations)…"]);
+  });
+
   it("counts the revision call when the revised ticket was relinked", async () => {
     const pairJson = makePairJson({
       baseBrief: makeCarryingBrief(),

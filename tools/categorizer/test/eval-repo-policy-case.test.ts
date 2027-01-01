@@ -47,7 +47,7 @@ async function properties() {
 function passesOf(brief: Brief, ids: readonly string[]) {
   return async () => {
     const { properties: list } = await properties();
-    const scored = scoreRuns(list, [brief]);
+    const scored = scoreRuns(list, [brief], [1]);
     return ids.map((id) => scored.scores.get(id)?.passes ?? -1);
   };
 }

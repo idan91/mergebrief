@@ -458,7 +458,7 @@ re-recorded, is a deliberate, reviewed step:
 Deliberately not covered (know before you hunt): spec pair 3 RIGHT (a
 material increment adds/changes a changelog bullet) needs text-level
 summary parsing and spec pair 3's summary rows are only partially pinned
-(`summary-lede-stable`); pair 6 RIGHT's removed-chunk half rides
+(`summary-lede-minimal-edit`); pair 6 RIGHT's removed-chunk half rides
 `pair-subtractive`'s group-death property rather than a chunk-level one.
 
 Cost expectation: ~$0.16/generation on `anthropic:claude-opus-4-8`

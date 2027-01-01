@@ -106,7 +106,7 @@ function makeIntentCheck(overrides: Partial<IntentCheck> = {}): IntentCheck {
 
 async function scorePasses(brief: Brief): Promise<number[]> {
   const { properties } = await loadCase();
-  const scored = scoreRuns(properties, [brief]);
+  const scored = scoreRuns(properties, [brief], [1]);
   return PROPERTY_IDS.map((id) => scored.scores.get(id)?.passes ?? -1);
 }
 

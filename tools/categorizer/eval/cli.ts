@@ -527,6 +527,7 @@ async function evaluateCase(
   const scored = scoreRuns(
     evalCase.properties,
     result.briefs,
+    result.runNumbers,
     parseChangedRanges(fixture.pr.diff),
   );
   const baselinePath = join(evalCase.dir, "baseline.json");
@@ -543,6 +544,9 @@ async function evaluateCase(
       progress(
         `  ${evalCase.id}: NOT rebaselining — ${result.generationFailures} generation failures`,
       );
+      for (const message of result.failureMessages) {
+        progress(`    ${message}`);
+      }
     } else {
       saveBaseline(baselinePath, {
         key,

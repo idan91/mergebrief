@@ -73,7 +73,7 @@ async function scoreCase(
   brief: Brief,
 ): Promise<Record<string, number>> {
   const { properties } = await loadProductDiffCase(id);
-  const { scores } = scoreRuns(properties, [brief]);
+  const { scores } = scoreRuns(properties, [brief], [1]);
   const entries = [...scores].map(([propertyId, score]) => [
     propertyId,
     score.passes,
