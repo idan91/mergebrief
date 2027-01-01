@@ -1,5 +1,8 @@
-export const JOIN_PROMPT_SHA256 =
-  "db5048b639942aa942c374b8901743d9231ff93b5e606d3b69df1bb90c3e6ff3";
+import { RANK_BY_CONSEQUENCE } from "../consts";
+
+export const JOIN_PROMPT_SHA256 = RANK_BY_CONSEQUENCE
+  ? "8e78047ff035cdb924af3912166cf64813d7a776eff1a925049d0092de84fe56"
+  : "db5048b639942aa942c374b8901743d9231ff93b5e606d3b69df1bb90c3e6ff3";
 
 /** The fewest of its points a reply must place. Below this it was cut off or did not follow. */
 export const MIN_PLACED_SHARE = 0.5;
@@ -35,7 +38,7 @@ SECTIONS
 - Put together the points that change the same area of the product, as a user or an operator would name it. Points of different parts belong together when they are about the same thing. Never group by folder, by file or by part.
 - Give two to eight sections, and up to twelve only when the areas have nothing to do with each other. One section is right when every point is about one thing.
 - points: the numbers of the points in the section. Every point goes in exactly one section, small ones too.
-- The section with the change the title names comes first. The others follow by how much they change for people. Tests, documentation, updated dependencies and clean-up that no user or operator notices share the last section.
+- ${RANK_BY_CONSEQUENCE ? "Rank sections and the points within each section by consequence for people and callers across this pull request. Keep the change the title names even when another comes first. Main points display before small ones." : "The section with the change the title names comes first. The others follow by how much they change for people."} Tests, documentation, updated dependencies and clean-up that no user or operator notices share the last section.
 - title: at most 6 words naming the area, such as "Moving a booking".
 - text: one or two sentences, at most 40 words in all, on what is different in this area once every point in it is in. Say what the points add up to, not each of them in turn, and claim no more than they do.
 

@@ -10,6 +10,14 @@ import {
   missesTitle,
   parseExplanationAnswer,
 } from "../../../src/explanation/answer";
+import { JOIN_PROMPT, JOIN_PROMPT_SHA256 } from "../../../src/explanation/join";
+
+it("keeps the deployed split prompt reusable", () => {
+  expect(digest(JOIN_PROMPT)).toBe(JOIN_PROMPT_SHA256);
+  expect(JOIN_PROMPT_SHA256).toBe(
+    "db5048b639942aa942c374b8901743d9231ff93b5e606d3b69df1bb90c3e6ff3",
+  );
+});
 
 function digest(text: string): string {
   return createHash("sha256").update(text).digest("hex");

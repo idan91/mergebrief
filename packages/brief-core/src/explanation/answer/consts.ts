@@ -1,9 +1,12 @@
+import { RANK_BY_CONSEQUENCE } from "../consts";
+
 /** Names the rules that turn a reply into an answer. Any change to what they accept, drop or shorten takes a new number. */
 export const EXPLANATION_FILTER = "explanation-json-11";
 export const EXPLANATION_FILTER_SHA256 =
   "4a2dd21040966f37e3a0bf5bc669b99b2c0a0a1ebfd52254a3b513d39f5c28ff";
-export const EXPLANATION_PROMPT_SHA256 =
-  "3d205aad1cb7ea8b5edb4a265948c144af84a704e68ff1042bd1b7bfc533daff";
+export const EXPLANATION_PROMPT_SHA256 = RANK_BY_CONSEQUENCE
+  ? "107d1fde71c5559e3deebc2d08c74d03f08265e4d34d10aa56416bf68c062a6f"
+  : "3d205aad1cb7ea8b5edb4a265948c144af84a704e68ff1042bd1b7bfc533daff";
 
 /** The most an answer keeps. Plural names count entries, the others count characters. */
 export const EXPLANATION_LIMITS = {
@@ -74,7 +77,7 @@ Give one to three main points and keep independent changes apart.
 - The change the title names is always a main point, and the title of that point says the same thing: "Faster refunds" gets a point about refunds being faster, not one about a new queue. When it names several, the largest is, and the others appear at least in smaller.
 - So is a change to who may do something, what is charged, what is kept private or what can be lost, however small, and work that goes against the ticket. When there is no room for all of them, keep the title's largest change and the ones that would hurt most if they were wrong, and put the rest in smaller.
 - Any other change that needs only one sentence belongs in smaller.
-- Order the main points as Changes does. Without Changes, put the most consequential first.
+- ${RANK_BY_CONSEQUENCE ? "Order main points by consequence for people and callers across this pull request. A later Changes entry can come first. Keep each original entry number." : "Order the main points as Changes does. Without Changes, put the most consequential first."}
 Each main point has:
 - entry: the number of the one Changes entry it explains. Choose it first and write about it alone. Leave it out without Changes.
 - title: the conclusion in at most 9 words, such as "Paid bookings keep their price". Never a topic such as "Pricing".
