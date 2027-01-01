@@ -108,10 +108,5 @@
     "house/no-em-dash": {
       "count": 1
     }
-  },
-  "tools/ingest-briefs/src/index.ts": {
-    "house/no-em-dash": {
-      "count": 1
-    }
   }
 }
