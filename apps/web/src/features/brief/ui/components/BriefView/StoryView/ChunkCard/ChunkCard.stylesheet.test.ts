@@ -20,6 +20,7 @@ const PHONE_MEDIA = "(max-width: 880px)";
 const LANDSCAPE_QUERY = "(orientation: landscape)";
 const ANY_PHONE_WIDTH = "(width <= 880px)";
 const CODE_PENDING = "[data-code-pending]";
+const AWAITS_VIEWPORT = ".chunk[data-awaits-viewport]";
 
 function readTopRadii(selector: string): (string | undefined)[] {
   const declarations = readDeclarations(rules, selector);
@@ -104,6 +105,29 @@ describe("ChunkCard stylesheet", () => {
     expect(bodies.map((rule) => rule.declarations.get("display"))).toEqual([
       "none",
     ]);
+  });
+
+  it("shows a waiting large chunk's notice wide and its code on a phone", () => {
+    const bodies = rules.filter((rule) =>
+      rule.selectors.includes(`${AWAITS_VIEWPORT} .body`),
+    );
+    const notices = rules.filter((rule) =>
+      rule.selectors.includes(`${AWAITS_VIEWPORT} .notice`),
+    );
+
+    expect(bodies.map((rule) => rule.declarations.get("display"))).toEqual([
+      "none",
+      "block",
+    ]);
+    expect(
+      bodies.map((rule) => rule.media?.includes(ANY_PHONE_WIDTH) === true),
+    ).toEqual([false, true]);
+    expect(notices.map((rule) => rule.declarations.get("display"))).toEqual([
+      "none",
+    ]);
+    expect(
+      notices.every((rule) => rule.media?.includes(ANY_PHONE_WIDTH) === true),
+    ).toBe(true);
   });
 
   it("clips the Viewed box's touch area to its own phone row", () => {

@@ -82,6 +82,8 @@ export interface StoryViewProps {
   comparison: ComparisonOverlayState;
   focusMode: boolean;
   openChunks: ReadonlySet<string>;
+  /** The open large chunks are the server's and the viewport is not read yet; each shows its notice beside its code. */
+  largeCodePending?: boolean | undefined;
   addressedReviewComments: AddressedReviewComment[] | undefined;
   jumpToChunk: (chunkId: string) => void;
   markReviewed: (chunkId: string) => void;
@@ -210,6 +212,8 @@ export function StoryView(props: StoryViewProps) {
                 {(isActiveFocusGroup ? group.chunks : []).map((chunk) => {
                   const cardKey = `${chunk.file}#${chunk.id}`;
                   const cardResetKey = `${briefKey}:${cardKey}`;
+                  const awaitsViewport =
+                    props.largeCodePending === true && isLargeChunk(chunk);
                   const failureHeading = (
                     <h3>
                       {t("brief.chunk.cardFailed", {
@@ -230,6 +234,7 @@ export function StoryView(props: StoryViewProps) {
                         comparison={props.comparison}
                         diffView={groupView}
                         open={props.openChunks.has(chunk.id)}
+                        awaitsViewport={awaitsViewport}
                         addressedReviewComments={addressedReviewComments}
                         conversationComposer={props.conversationComposer}
                         conversationRows={props.conversationByChunk?.get(
@@ -459,6 +464,8 @@ function WindowedChunkList({
     // thread-id-scoped or gesture-transient.
     const cardKey = `${chunk.file}#${chunk.id}`;
     const cardResetKey = `${briefKey}:${cardKey}`;
+    const awaitsViewport =
+      view.largeCodePending === true && isLargeChunk(chunk);
     const failureHeading = (
       <h3>
         {t("brief.chunk.cardFailed", { file: formatDisplayPath(chunk.file) })}
@@ -476,6 +483,7 @@ function WindowedChunkList({
           comparison={view.comparison}
           diffView={diffView}
           open={view.openChunks.has(chunk.id)}
+          awaitsViewport={awaitsViewport}
           addressedReviewComments={addressedReviewComments}
           conversationComposer={view.conversationComposer}
           conversationRows={view.conversationByChunk?.get(chunk.id)}

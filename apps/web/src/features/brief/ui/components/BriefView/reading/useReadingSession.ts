@@ -143,6 +143,8 @@ export interface UseReadingSessionValue {
   /** The focus pill's measurement target (publishes --focus-indicator-h). */
   focusIndicatorRef: RefObject<HTMLDivElement | null>;
   openChunks: ReadonlySet<string>;
+  /** The large chunks are the server's open ones and the viewport is not read yet. */
+  largeCodePending: boolean;
   /** Bulk action over `openChunks`, never an override, derived state. */
   supportingCollapse: SupportingCollapseState;
   toggleCollapseSupporting: () => void;
@@ -238,6 +240,10 @@ export function useReadingSession(
   );
 
   const openChunks = useStore(viewStore, (state) => state.openChunks);
+  const largeCodePending = useStore(
+    viewStore,
+    (state) => state.largeCodePending,
+  );
   const focusRequested = useStore(viewStore, (state) => state.focusMode);
   const focusMode = compareViewFull && focusRequested;
   const shortcutsOpen = useStore(viewStore, (state) => state.shortcutsOpen);
@@ -728,6 +734,7 @@ export function useReadingSession(
     focusMode,
     focusIndicatorRef,
     openChunks,
+    largeCodePending,
     supportingCollapse,
     toggleCollapseSupporting,
     shortcutsOpen,

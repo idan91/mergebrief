@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
-import { briefFixture, mountBriefView } from "@web/features/brief/test-utils";
-import type { Brief } from "../../../model/types";
+import {
+  briefFixture,
+  largeFirstChunkBriefFixture,
+  mountBriefView,
+} from "@web/features/brief/test-utils";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
 import {
   readPhoneCodeShown,
@@ -17,16 +20,6 @@ const [firstChunk] = briefFixture.chunks;
 if (firstChunk === undefined) {
   throw new Error("the brief fixture has no chunk");
 }
-
-const LARGE_CHANGED_LINES = 900;
-const largeFirstChunkBrief: Brief = {
-  ...briefFixture,
-  chunks: briefFixture.chunks.map((chunk) =>
-    chunk.id === firstChunk.id
-      ? { ...chunk, loc: { added: LARGE_CHANGED_LINES, deleted: 0 } }
-      : chunk,
-  ),
-};
 
 async function findChunkToggles(): Promise<HTMLElement[]> {
   return await screen.findAllByTestId("chunk-toggle");
@@ -114,7 +107,7 @@ describe("chunk code on a phone", () => {
   });
 
   it("opens a large chunk too when the reader shows all code", async () => {
-    await mountBriefView({ brief: largeFirstChunkBrief });
+    await mountBriefView({ brief: largeFirstChunkBriefFixture });
     await findChunkToggles();
 
     fireEvent.click(getCodeSwitch());
@@ -125,7 +118,7 @@ describe("chunk code on a phone", () => {
   it("starts a large chunk open once the reader chose to show code", async () => {
     writePhoneCodeShown(true);
 
-    await mountBriefView({ brief: largeFirstChunkBrief });
+    await mountBriefView({ brief: largeFirstChunkBriefFixture });
 
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
   });
@@ -156,7 +149,7 @@ describe("chunk code on a wide screen", () => {
   it("keeps a large chunk closed though a phone stored show all code", async () => {
     writePhoneCodeShown(true);
 
-    await mountBriefView({ brief: largeFirstChunkBrief });
+    await mountBriefView({ brief: largeFirstChunkBriefFixture });
 
     expect(readExpanded(await findChunkToggles())).toEqual(["false", "true"]);
   });

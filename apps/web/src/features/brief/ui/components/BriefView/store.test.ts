@@ -97,6 +97,46 @@ describe("the Brief view store's chunks on a phone", () => {
     expect(store.getState().openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
   });
 
+  it("starts the server's large chunks open for a reader who shows code", () => {
+    const { openChunks, pageClosedChunks, largeCodePending } = createStore({
+      largeChunkIds: LARGE_IDS,
+      codeShown: true,
+      largeCodePending: true,
+    }).getState();
+
+    expect(openChunks).toEqual(new Set(EVERY_ID));
+    expect(pageClosedChunks.size).toBe(0);
+    expect(largeCodePending).toBe(true);
+  });
+
+  it("closes the server's open large chunks when a wide screen settles", () => {
+    const store = createStore({
+      largeChunkIds: LARGE_IDS,
+      codeShown: true,
+      largeCodePending: true,
+    });
+
+    store.getState().actions.settlePhoneCode(false);
+
+    expect(store.getState().largeCodePending).toBe(false);
+    expect(store.getState().openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
+    expect(store.getState().pageClosedChunks).toEqual(new Set(LARGE_IDS));
+  });
+
+  it("keeps the server's open large chunks when a phone settles", () => {
+    const store = createStore({
+      largeChunkIds: LARGE_IDS,
+      codeShown: true,
+      largeCodePending: true,
+    });
+
+    store.getState().actions.settlePhoneCode(true);
+
+    expect(store.getState().largeCodePending).toBe(false);
+    expect(store.getState().openChunks).toEqual(new Set(EVERY_ID));
+    expect(store.getState().pageClosedChunks.size).toBe(0);
+  });
+
   it("settles once: a later call leaves a large chunk the reader closed", () => {
     const store = createStore({ largeChunkIds: LARGE_IDS, codeShown: true });
     const { actions } = store.getState();

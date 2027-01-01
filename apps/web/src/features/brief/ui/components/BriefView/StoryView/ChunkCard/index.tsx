@@ -73,6 +73,8 @@ export interface ChunkCardProps {
   diffView?: DiffView;
   comparison: ComparisonOverlayState;
   open: boolean;
+  /** A large chunk the server rendered open before the viewport was read: its notice renders beside its code and the stylesheet shows one of the two. */
+  awaitsViewport?: boolean | undefined;
   /** Held by the Brief, not the card: chunk ids repeat across Briefs and a switch reuses the card. */
   actionsOpen: boolean;
   openActions: (chunkId: string) => void;
@@ -145,6 +147,7 @@ export const ChunkCard = memo(function ChunkCard({
   diffView = DiffViews.UNIFIED,
   comparison,
   open,
+  awaitsViewport,
   actionsOpen,
   openActions,
   closeActions,
@@ -184,6 +187,9 @@ export const ChunkCard = memo(function ChunkCard({
   useStuckAttributes(headRef);
   const large = isLargeChunk(chunk);
   const changedLines = countChangedLines(chunk);
+  const heldForViewport = awaitsViewport === true && open;
+  const closedLarge = large && !open;
+  const showsNotice = closedLarge || heldForViewport;
   // Selected per chunk so this card re-renders only when ITS slice changes,
   // instead of trusting a parent-built map whose array identities churn on
   // every comment interaction anywhere.
@@ -292,6 +298,7 @@ export const ChunkCard = memo(function ChunkCard({
     <article
       aria-labelledby={headingId}
       className={styles["chunk"]}
+      data-awaits-viewport={heldForViewport ? "" : undefined}
       data-large={large ? "" : undefined}
       data-reviewed={reviewed ? "" : undefined}
       data-state={open ? "open" : "collapsed"}
@@ -440,7 +447,7 @@ export const ChunkCard = memo(function ChunkCard({
       {!open ? (
         <ScreenReaderOnly>{t("brief.chunk.collapsed")}</ScreenReaderOnly>
       ) : null}
-      {!open && large ? (
+      {showsNotice ? (
         <LargeChunkNotice
           className={styles["notice"]}
           file={displayFile}

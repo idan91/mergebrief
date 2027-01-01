@@ -1,6 +1,7 @@
 export {
   briefFixture,
   briefSummaryFixture,
+  largeFirstChunkBriefFixture,
   makeChunk,
   makeExplanationResult,
   makeProductDiff,

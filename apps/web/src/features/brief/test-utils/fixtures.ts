@@ -17,6 +17,7 @@ import type { ComparisonSource } from "../model/comparison/runs";
 import { CompareParams, type CompareParam } from "../model/comparison/types";
 import type { FileRowsCache } from "../model/file-rows/cache";
 import type { DiffLine } from "@web/utils/diffTokens/types";
+import { LARGE_CHUNK_CHANGED_LINES } from "../ui/components/BriefView/consts";
 
 /**
  * Hand-built brief used by the screen characterization suite (and reusable by
@@ -89,6 +90,16 @@ export const briefFixture: Brief = {
     { concern: Concerns.IMPLEMENTATION, added: 4, deleted: 1 },
     { concern: Concerns.TEST, added: 6, deleted: 0 },
   ],
+};
+
+/** `briefFixture` with its first chunk one changed line past the large-chunk limit, so a wide screen starts it closed behind its notice. */
+export const largeFirstChunkBriefFixture: Brief = {
+  ...briefFixture,
+  chunks: briefFixture.chunks.map((chunk, index) =>
+    index === 0
+      ? { ...chunk, loc: { added: LARGE_CHUNK_CHANGED_LINES + 1, deleted: 0 } }
+      : chunk,
+  ),
 };
 
 export const briefSummaryFixture: LocalBriefSummary = {
