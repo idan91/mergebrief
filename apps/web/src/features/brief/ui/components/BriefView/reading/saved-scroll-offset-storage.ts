@@ -1,5 +1,7 @@
 import { z } from "zod/v4";
+import type { Result } from "types/utils";
 
+import { parseWithSchema } from "@web/utils/parse-with-schema";
 import { HISTORY_KEY } from "@web/utils/review-return";
 
 /**
@@ -23,19 +25,24 @@ export interface HistoryEntryScrollOffset {
   scrollY: number;
 }
 
-function parseSavedEntries(raw: string): Record<string, unknown> | undefined {
+function parseSavedEntries(
+  raw: string,
+): Result<Record<string, unknown>, string> {
   try {
-    const entries = savedEntriesSchema.safeParse(JSON.parse(raw));
-    return entries.success ? entries.data : undefined;
+    return parseWithSchema(savedEntriesSchema, JSON.parse(raw));
   } catch {
-    return undefined;
+    return { ok: false, error: "the stored scroll offsets are not JSON" };
   }
 }
 
 function readSavedEntries(): Record<string, unknown> | undefined {
   try {
     const raw = window.sessionStorage.getItem(ROUTER_SCROLL_STORAGE_KEY);
-    return raw === null ? undefined : parseSavedEntries(raw);
+    if (raw === null) {
+      return undefined;
+    }
+    const entries = parseSavedEntries(raw);
+    return entries.ok ? entries.value : undefined;
   } catch {
     return undefined;
   }
@@ -46,13 +53,17 @@ function readSavedEntries(): Record<string, unknown> | undefined {
  * a fresh navigation, whose entry is new, and where nothing usable is stored.
  */
 export function readSavedScrollOffset(): HistoryEntryScrollOffset | undefined {
-  const historyEntry = historyEntrySchema.safeParse(window.history.state);
-  if (!historyEntry.success) {
+  const historyEntry = parseWithSchema(
+    historyEntrySchema,
+    window.history.state,
+  );
+  if (!historyEntry.ok) {
     return undefined;
   }
   const entries = readSavedEntries();
-  const saved = savedEntrySchema.safeParse(
-    entries?.[historyEntry.data[HISTORY_KEY]],
+  const saved = parseWithSchema(
+    savedEntrySchema,
+    entries?.[historyEntry.value[HISTORY_KEY]],
   );
-  return saved.success ? saved.data.window : undefined;
+  return saved.ok ? saved.value.window : undefined;
 }
