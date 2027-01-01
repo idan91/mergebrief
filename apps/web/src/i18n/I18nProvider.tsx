@@ -31,8 +31,8 @@ function buildRootResources(): Record<string, Record<string, CatalogTree>> {
  * the app renders (never a second `createI18n`). Also registered as
  * react-i18next's default so hooks resolve it in bare-rendered subtrees. It
  * starts with the part of the catalog every page reads, in every locale the
- * i18n package holds; a page adds its own through `addCatalogPart` before it
- * renders. A key a locale lacks falls back to English.
+ * i18n package holds; a page's part adds itself through `addCatalogPart` as
+ * its module loads. A key a locale lacks falls back to English.
  */
 export const appI18n = createI18nFrom(buildRootResources(), {
   locale: ENGLISH_LOCALE,

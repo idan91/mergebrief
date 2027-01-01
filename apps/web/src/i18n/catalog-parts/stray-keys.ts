@@ -105,6 +105,7 @@ function collectFiles(
   return files;
 }
 
+/** The parts whose modules the files carry: a part's module registers it as it loads. */
 function listLoadedParts(
   files: ReadonlySet<string>,
   readFile: BuiltFileReader,

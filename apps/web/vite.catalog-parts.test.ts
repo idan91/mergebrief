@@ -3,17 +3,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { en, RESOURCES } from "i18n";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import rootPart from "virtual:catalog-part/root";
+import settingsPart from "virtual:catalog-part/settings";
 
 import { splitCatalog } from "./src/i18n/catalog-parts";
 import {
   CatalogPartNames,
   type ServedCatalogPart,
 } from "./src/i18n/catalog-parts/types";
+import { addCatalogPart } from "./src/i18n/I18nProvider";
 import { catalogParts } from "./vite.catalog-parts";
 
+vi.mock("./src/i18n/I18nProvider", () => ({ addCatalogPart: vi.fn() }));
+
 const PLUGIN_CONTEXT = { addWatchFile: () => undefined };
-const MODULE_START = "export default ";
+const PART_LINE_START = "const part = ";
 const BUILD_MODE = "production";
 const UNIT_TEST_MODE = "test";
 const ENGLISH = "en";
@@ -46,8 +51,10 @@ function loadPart(
   const plugin = makePlugin(mode, localesDir);
   const resolved = readHook(plugin.resolveId)(`virtual:catalog-part/${name}`);
   const source = readHook(plugin.load)(String(resolved));
+  const lines = String(source).split("\n");
+  const partLine = lines.find((line) => line.startsWith(PART_LINE_START));
   const part: ServedCatalogPart = JSON.parse(
-    String(source).slice(MODULE_START.length, -1),
+    String(partLine).slice(PART_LINE_START.length, -1),
   );
   return part;
 }
@@ -121,5 +128,15 @@ describe("catalogParts", () => {
     expect(() => loadPart("inbox", BUILD_MODE)).toThrow(
       'Unknown catalog part "inbox".',
     );
+  });
+
+  it("registers a page's part as its module loads, with no add call", () => {
+    expect(settingsPart.id).toBe("catalog-part/settings");
+    expect(addCatalogPart).toHaveBeenCalledWith(settingsPart);
+  });
+
+  it("loads the root part as text alone, since the instance starts from it", () => {
+    expect(rootPart.id).toBe("catalog-part/root");
+    expect(addCatalogPart).not.toHaveBeenCalledWith(rootPart);
   });
 });
