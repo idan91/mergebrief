@@ -1,6 +1,6 @@
 import { RequestBounds } from "contract";
 import { useTranslation } from "react-i18next";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { dropOrphanedPlaceholders } from "@web/components/MarkdownTextarea/useAttachmentUpload";
 import { hasUploadPlaceholder } from "@web/components/MarkdownTextarea/utils";
@@ -84,22 +84,17 @@ export function useComposerFormFacade(
     }
   };
 
-  // Stable: the composer's window Escape listener keys on `discard`.
-  const writeBody = useCallback(
-    (value: string) => {
-      setBody(value);
-      if (unsavedTextKey === undefined) {
-        return;
-      }
-      const held = writeUnsavedCommentText(unsavedTextKey, value);
-      if (held) {
-        storedText.current = value;
-      }
-      setPersisted(held);
-    },
-    [unsavedTextKey],
-  );
-  const discard = useCallback(() => writeBody(""), [writeBody]);
+  const writeBody = (value: string) => {
+    setBody(value);
+    if (unsavedTextKey === undefined) {
+      return;
+    }
+    const held = writeUnsavedCommentText(unsavedTextKey, value);
+    if (held) {
+      storedText.current = value;
+    }
+    setPersisted(held);
+  };
 
   return {
     body,
@@ -110,7 +105,7 @@ export function useComposerFormFacade(
       setError("");
     },
     failAttach: setError,
-    discard,
+    discard: () => writeBody(""),
     submit: () => {
       const trimmed = body.trim();
       if (!trimmed) {

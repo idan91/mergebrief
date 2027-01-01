@@ -104,7 +104,7 @@ const HELD_LINE_DRAFT = {
   status: DraftCommentStatuses.DRAFT,
 };
 
-const CARRIED_FROM = { sessionId: "s1", headSha: "h1", revisions: 1, items: 0 };
+const CARRIED_FROM = { headSha: "h1", revisions: 1, items: 0 };
 
 describe("parseReviewSessionPayload", () => {
   it("accepts a payload draft carrying startSide", () => {
@@ -138,7 +138,6 @@ describe("parseReviewSessionPayload", () => {
   it("reads a full payload with carried work, attention and dispositions", () => {
     const body = {
       ...emptySessionPayload(),
-      materialized: true,
       carriedFrom: CARRIED_FROM,
       attention: [ATTENTION_ITEM],
       reviewOutcome: ReviewOutcomes.APPROVE,

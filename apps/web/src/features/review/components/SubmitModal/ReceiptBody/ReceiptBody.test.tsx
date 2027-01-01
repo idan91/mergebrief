@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 // The receipt view: the outcome chip and the counts as tiles, then one section
 // at a time in tabs, the raw artifact in the last.
-// Importing I18nProvider registers appI18n as the react-i18next default.
-// The bare-rendered subtree below resolves it without a provider.
-// oxlint-disable-next-line import/no-unassigned-import -- registration is the point.
-import "../../../../../i18n/I18nProvider";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -37,7 +33,6 @@ function receipt(): Receipt {
     subject: { repo: "octo/hello", number: 7, sha: "a".repeat(40) },
     readMarks: [],
     progress: { reviewedChunks: 3, chunkTotal: 4, flagTotal: 3 },
-    counts: { addressed: 1, dismissed: 1, open: 1 },
     addressed: [
       {
         id: "flag:a",

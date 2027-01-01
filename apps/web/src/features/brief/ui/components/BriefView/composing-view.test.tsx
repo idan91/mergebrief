@@ -144,7 +144,6 @@ function buildSessionPayload(
   reviewOutcome: ReviewSessionPayload["reviewOutcome"],
 ): ReviewSessionPayload {
   return {
-    materialized: true,
     attention: [],
     reviewOutcome,
     draftComments: [],

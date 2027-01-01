@@ -112,7 +112,6 @@ function sessionWith(
   draftComments: ReviewSessionPayload["draftComments"],
 ): ReviewSessionPayload {
   return {
-    materialized: false,
     attention: [],
     reviewOutcome: "comment",
     draftComments,

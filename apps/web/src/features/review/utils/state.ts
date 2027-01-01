@@ -5,7 +5,6 @@ import { AttentionItemKinds, type AttentionItemKind } from "contract";
 import {
   type BriefChunk,
   getRiskAttributeLabel,
-  isUnattributedRemainderChunk,
   type RiskFlag,
 } from "@web/features/brief/model";
 import {
@@ -83,12 +82,6 @@ export interface UnresolvedItem {
   /** The risk attribute a flag raises at that place. */
   riskAttribute?: string;
   targetId: string;
-}
-
-export interface RiskDispositionCounts {
-  addressed: number;
-  dismissed: number;
-  open: number;
 }
 
 /** A chunk's whole diff span, the region a flag's disposition anchors on. */
@@ -173,8 +166,6 @@ export function deriveUnresolvedItems(
   input: UnresolvedInput,
 ): UnresolvedItem[] {
   const items: UnresolvedItem[] = [];
-  const remainderChunks = input.remainderChunks;
-  const remainderIds = new Set(remainderChunks.map((chunk) => chunk.id));
 
   for (const flag of input.flags) {
     const disposition = input.dispositions[flag.id] ?? {
@@ -225,9 +216,6 @@ export function deriveUnresolvedItems(
   }
   const positions = new Map(input.chunkIds.map((id, index) => [id, index + 1]));
   for (const chunk of input.chunks) {
-    if (remainderIds.has(chunk.id) || isUnattributedRemainderChunk(chunk)) {
-      continue;
-    }
     if (chunk.role === Roles.CORE && !input.reviewedChunkIds.has(chunk.id)) {
       const path = formatDisplayPath(chunk.file);
       const repeated = (fileCounts.get(chunk.file) ?? 0) > 1;
@@ -245,7 +233,7 @@ export function deriveUnresolvedItems(
     }
   }
 
-  for (const chunk of remainderChunks) {
+  for (const chunk of input.remainderChunks) {
     if (input.reviewedChunkIds.has(chunk.id)) {
       continue;
     }
@@ -530,24 +518,6 @@ export function reviewOutcomeLabel(
     return t("review.outcome.approve");
   }
   return t("review.outcome.comment");
-}
-
-export function riskDispositionCounts(
-  dispositions: Record<string, Disposition>,
-  flagIds: string[],
-): RiskDispositionCounts {
-  const counts: RiskDispositionCounts = { addressed: 0, dismissed: 0, open: 0 };
-  for (const flagId of flagIds) {
-    const kind = dispositions[flagId]?.kind ?? DispositionKinds.OPEN;
-    if (kind === DispositionKinds.ADDRESSED) {
-      counts.addressed += 1;
-    } else if (kind === DispositionKinds.DISMISSED) {
-      counts.dismissed += 1;
-    } else {
-      counts.open += 1;
-    }
-  }
-  return counts;
 }
 
 export function isThinReason(reason: string): boolean {

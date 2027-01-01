@@ -15,7 +15,7 @@ export function summarizeProgress(
 ): ProgressTotals {
   // Key by the brief's current flags (not every disposition in the map) so a
   // persisted snapshot carrying flags no longer in this brief can't inflate the
-  // count past flagTotal. Mirrors riskDispositionCounts.
+  // count past flagTotal.
   const flagsResolved = model.flags.filter((flag) => {
     const disposition = dispositions[flag.id];
     return disposition !== undefined && disposition.kind !== "open";

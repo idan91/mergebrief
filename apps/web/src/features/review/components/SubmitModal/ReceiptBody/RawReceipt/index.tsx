@@ -3,7 +3,6 @@ import type { ClipboardEvent } from "react";
 import type { ReceiptLine } from "../../../../utils/receipt";
 import styles from "./RawReceipt.module.scss";
 import { RawReceiptLine } from "./RawReceiptLine";
-import { keyReceiptLines } from "./utils";
 
 export interface RawReceiptProps {
   lines: readonly ReceiptLine[];
@@ -34,12 +33,11 @@ function copySelectedText(event: ClipboardEvent<HTMLPreElement>) {
  */
 export function RawReceipt({ lines }: RawReceiptProps) {
   const last = lines.length - 1;
-  const keyedLines = keyReceiptLines(lines);
 
   return (
     <pre className={styles["rawBody"]} onCopy={copySelectedText}>
-      {keyedLines.map(({ key, line }, index) => (
-        <RawReceiptLine isLast={index === last} key={key} line={line} />
+      {lines.map((line, index) => (
+        <RawReceiptLine isLast={index === last} key={index} line={line} />
       ))}
     </pre>
   );

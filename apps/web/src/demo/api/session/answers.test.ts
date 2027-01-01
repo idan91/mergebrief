@@ -71,16 +71,23 @@ function send(store: DemoSessionStore, input: SendInput): Response {
   return response;
 }
 
-async function readSession(
+function readSessionBody(
   store: DemoSessionStore,
   span = REV2,
-): Promise<ReviewSessionPayload> {
+): Promise<unknown> {
   const response = send(store, {
     method: HttpMethods.GET,
     id: ProductQueryIds.READ_REVIEW_SESSION,
     span,
   });
-  const parsed = parseReviewSessionPayload(await response.json());
+  return response.json();
+}
+
+async function readSession(
+  store: DemoSessionStore,
+  span = REV2,
+): Promise<ReviewSessionPayload> {
+  const parsed = parseReviewSessionPayload(await readSessionBody(store, span));
   if (!parsed.ok) {
     throw new Error(parsed.error);
   }
@@ -111,7 +118,7 @@ describe("answerSessionRequest drafts", () => {
     });
     const saved = await readSession(store);
 
-    expect(saved.materialized).toBe(true);
+    expect(await readSessionBody(store)).toMatchObject({ materialized: true });
     expect(saved.draftComments).toMatchObject([
       { id: draftId, body: "Check the token", startLine: 3, endLine: 5 },
     ]);

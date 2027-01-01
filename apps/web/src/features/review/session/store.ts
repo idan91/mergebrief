@@ -248,38 +248,26 @@ export function createReviewSessionStore(
   const ledger = createSessionLedger();
   const api = createStore<ReviewSessionStoreValue>((set, get) => {
     /**
-     * Fire one operation. A failure reverts and records its copy; a frozen
-     * session additionally closes the screen. `null` = no gateway (the local
-     * path), where the optimistic state IS the state.
+     * Fire one operation; true when it landed. A failure reverts and records
+     * its copy, and a frozen session additionally closes the screen. With no
+     * gateway (the local path) the optimistic state IS the state.
      */
-    async function attempt<T>(
-      operation: (
-        gateway: SessionWriteGateway,
-      ) => Promise<SessionWriteResult<T>>,
-      revert: () => void,
-    ): Promise<SessionWriteResult<T> | null> {
-      const gateway = getGateway();
-      if (gateway === null) {
-        return null;
-      }
-      return ledger.trackWrite(async () => {
-        const result = await operation(gateway);
-        if (result.ok) {
-          return result;
-        }
-        revert();
-        get().actions.reportWriteFailure(result.failure);
-        return result;
-      });
-    }
-
-    /** True when the write landed, or there was none to make. */
     async function landed(
       operation: (gateway: SessionWriteGateway) => Promise<SessionWriteResult>,
       revert: () => void,
     ): Promise<boolean> {
-      const result = await attempt(operation, revert);
-      return result === null || result.ok;
+      const gateway = getGateway();
+      if (gateway === null) {
+        return true;
+      }
+      return ledger.trackWrite(async () => {
+        const result = await operation(gateway);
+        if (!result.ok) {
+          revert();
+          get().actions.reportWriteFailure(result.failure);
+        }
+        return result.ok;
+      });
     }
 
     return {
@@ -319,13 +307,7 @@ export function createReviewSessionStore(
           const before = capture(get().dispositions, flagIds);
           const applied: Record<string, Disposition> = {};
           for (const id of flagIds) {
-            applied[id] =
-              disposition.kind === DispositionKinds.OPEN
-                ? { kind: DispositionKinds.OPEN }
-                : {
-                    kind: DispositionKinds.DISMISSED,
-                    reason: disposition.reason,
-                  };
+            applied[id] = { ...disposition };
           }
           set((state) => ({
             dispositions: { ...state.dispositions, ...applied },
@@ -521,9 +503,7 @@ export function createReviewSessionStore(
           }
           set((state) => ({
             reviewComments: state.reviewComments.filter(
-              (comment) =>
-                comment.id !== id ||
-                comment.status === DraftCommentStatuses.SUBMITTED,
+              (comment) => comment !== removed,
             ),
           }));
           void landed(

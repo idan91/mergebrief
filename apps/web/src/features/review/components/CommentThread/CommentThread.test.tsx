@@ -342,7 +342,7 @@ describe("CommentThread", () => {
     );
     const postButton = screen.getByRole("button", {
       name: "Posting…",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     postButton.click();
     expect(post).not.toHaveBeenCalled();
@@ -381,7 +381,7 @@ describe("CommentThread", () => {
 
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(postButton);
     expect(post).not.toHaveBeenCalled();
@@ -415,7 +415,7 @@ describe("CommentThread", () => {
     );
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     postButton.click();
     expect(post).not.toHaveBeenCalled();
@@ -442,7 +442,7 @@ describe("CommentThread", () => {
     );
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(postButton);
     expect(post).not.toHaveBeenCalled();
@@ -467,7 +467,7 @@ describe("CommentThread", () => {
     );
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(postButton);
     expect(post).not.toHaveBeenCalled();
