@@ -399,8 +399,8 @@ export function useMarkdownTextareaFacade({
       if (!canAttach) {
         return;
       }
-      const images = readImageFiles(event.dataTransfer);
-      if (images.length === 0) {
+      const files = [...event.dataTransfer.files];
+      if (files.length === 0) {
         return;
       }
       event.preventDefault();
@@ -412,7 +412,7 @@ export function useMarkdownTextareaFacade({
           textarea.selectionEnd,
         );
       }
-      attachFiles(images);
+      attachFiles(files);
     },
     // Without this the browser navigates to the dropped file.
     onTextareaDragOver: (event) => {

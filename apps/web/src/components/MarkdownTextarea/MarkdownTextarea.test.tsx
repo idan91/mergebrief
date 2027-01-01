@@ -1406,6 +1406,32 @@ describe("MarkdownTextarea image attachments", () => {
     expect(textarea().value).toBe("");
   });
 
+  it("refuses a dropped file that is not an image", () => {
+    const onAttachError = vi.fn();
+    render(<AttachHarness onAttachError={onAttachError} />);
+    const pdf = new File(["%PDF"], "spec.pdf", { type: "application/pdf" });
+
+    const leftToBrowser = fireEvent.drop(textarea(), {
+      dataTransfer: { files: [pdf] },
+    });
+
+    expect(leftToBrowser).toBe(false);
+    expect(onAttachError).toHaveBeenCalledWith(
+      "Only PNG, JPEG, GIF and WebP images can be attached.",
+    );
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves dropped text to the browser", () => {
+    render(<AttachHarness />);
+
+    const leftToBrowser = fireEvent.drop(textarea(), {
+      dataTransfer: { files: [] },
+    });
+
+    expect(leftToBrowser).toBe(true);
+  });
+
   it("leaves a text paste to the browser", () => {
     render(<AttachHarness />);
 

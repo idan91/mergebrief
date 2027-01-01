@@ -3,6 +3,8 @@
 // not merely unmarked; otherwise bot digests render their own section headings
 // as the summary.
 
+import { truncateToCodeUnits } from "brief-core/code-units";
+
 const MAX_DIGEST_LINE = 80;
 
 /** A GFM table separator row: `---|---`, `:--- | :---:`, with/without pipes. */
@@ -196,7 +198,7 @@ export function deriveDigestLine(body: string): string | undefined {
     if (unwrapped.length <= MAX_DIGEST_LINE) {
       return unwrapped;
     }
-    return `${unwrapped.slice(0, MAX_DIGEST_LINE)}…`;
+    return `${truncateToCodeUnits(unwrapped, MAX_DIGEST_LINE)}…`;
   }
   return undefined;
 }

@@ -83,7 +83,7 @@ const LEAF_SUBPATH_FILES = [
   EXPLANATION_REQUESTS,
   "^packages/brief-core/src/(types|path-matching|hidden-chars|highlights|inline-code)\\.ts$",
   "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
-  "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
+  "^packages/brief-core/src/(github/pr-url|diff/remap|context/utils)\\.ts$",
   "^packages/generators/src/explanation/body\\.ts$",
   "^packages/generators/src/validation/json-object\\.ts$",
   "^packages/generators/src/contract/generation\\.ts$",

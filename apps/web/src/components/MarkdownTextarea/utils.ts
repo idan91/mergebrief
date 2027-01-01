@@ -222,9 +222,10 @@ export function indentListSelection(
 }
 
 /**
- * Numbered-list insert with contextual numbering: continues from a numbered
- * item on the line above the selection (same indent) instead of restarting
- * at 1, and numbers a multi-line selection sequentially.
+ * Numbered-list insert with contextual numbering: continues from an unindented
+ * numbered item on the line above the selection instead of restarting at 1,
+ * since the marker lands at the line's start, and numbers a multi-line
+ * selection sequentially.
  */
 export function applyOrderedListPrefix(
   text: string,

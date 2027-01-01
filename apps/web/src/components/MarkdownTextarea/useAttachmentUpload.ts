@@ -49,7 +49,7 @@ export interface AttachmentUploadArgs {
 export interface AttachmentUpload {
   readonly disabledReason: AttachDisabledReason | undefined;
   readonly inFlight: number;
-  /** Uploads every image among the files; other files are ignored. */
+  /** Uploads every image among the files; the rest are refused with their reason. */
   readonly attach: (files: Iterable<File>) => void;
 }
 

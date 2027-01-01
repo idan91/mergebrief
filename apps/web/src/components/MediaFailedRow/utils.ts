@@ -1,3 +1,4 @@
+import { truncateToCodeUnits } from "brief-core/code-units";
 import { GITHUB_HOST, RAW_CONTENT_HOST } from "brief-core/media-address";
 import type { TFunction } from "i18next";
 import type { Result } from "types/utils";
@@ -65,7 +66,7 @@ function cutOutsideAlt(alt: string): string {
   if (alt.length <= OUTSIDE_ALT_MAX_CHARS) {
     return alt;
   }
-  const cut = alt.slice(0, OUTSIDE_ALT_MAX_CHARS);
+  const cut = truncateToCodeUnits(alt, OUTSIDE_ALT_MAX_CHARS);
   const lastSpace = cut.lastIndexOf(" ");
   const endsOnWord =
     lastSpace >= OUTSIDE_ALT_MAX_CHARS - OUTSIDE_ALT_WORD_SLACK;

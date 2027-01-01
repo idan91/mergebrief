@@ -215,4 +215,12 @@ describe("deriveDigestLine", () => {
       deriveDigestLine("```ts\nconst a = 1;\n```\nActual point here."),
     ).toBe("Actual point here.");
   });
+
+  it("drops an emoji the length cap would split", () => {
+    const letters = "x".repeat(79);
+
+    expect(deriveDigestLine(`${letters}\u{1F600} and more`)).toBe(
+      `${letters}\u2026`,
+    );
+  });
 });
