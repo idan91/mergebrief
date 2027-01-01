@@ -15,6 +15,8 @@ export const EMPTY_GAP = "\u200B";
 
 export const NO_DIFF: DiffLine[] = [];
 
+export const PRIMARY_MOUSE_BUTTON = 0;
+
 /** Marks the sign a comment range may start from, read by the row handlers. */
 export const COMMENT_ANCHOR_ATTRIBUTES = { "data-comment-anchor": "" };
 export const COMMENT_ANCHOR_SELECTOR = "[data-comment-anchor]";

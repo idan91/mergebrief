@@ -331,6 +331,23 @@ describe("FocusPanel", () => {
     );
   });
 
+  it("leaves the page scrolling when no group fills the open sheet", () => {
+    render(
+      <PanelProviders position={createReadingPositionStore()}>
+        <FocusPanel
+          jumpToChunk={() => undefined}
+          model={model}
+          open
+          setOpen={() => undefined}
+          sheet
+        />
+      </PanelProviders>,
+    );
+
+    expect(screen.queryByTestId("focus-panel")).toBeNull();
+    expect(document.body.style.overflow).toBe("");
+  });
+
   it("wraps Tab from the strip's tab stop to the sheet's first control", () => {
     const { sheet } = renderSheet();
     const strip = within(sheet).getByRole("toolbar", {
