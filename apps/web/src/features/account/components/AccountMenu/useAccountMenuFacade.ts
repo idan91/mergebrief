@@ -74,6 +74,7 @@ export function useAccountMenuFacade() {
     readHardwareKeyboardUsed,
     readServerHardwareKeyboardUsed,
   );
+  const shortcutsOffered = !hoverless || keyboardUsed;
   const [signOutFlow, setSignOutFlow] = useState<SignOutFlow>(SIGN_OUT_CLOSED);
   const viewerQuery = useQuery(buildViewerQueryOptions());
   const viewer: ViewerState = viewerQuery.data ?? {
@@ -104,7 +105,7 @@ export function useAccountMenuFacade() {
     signOutFlow,
     localeOptions,
     activeLocaleIndex,
-    shortcutsOffered: !hoverless || keyboardUsed,
+    shortcutsOffered,
     openSignOut,
     cancelSignOut,
     signOut,

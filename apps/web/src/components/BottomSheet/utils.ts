@@ -21,7 +21,8 @@ export function resolveDragRelease({
   const pulledFarDown = offsetPx > sheetHeightPx * DISMISS_DISTANCE_RATIO;
   const flickedDown =
     offsetPx > 0 && velocityPxPerMs > FLICK_VELOCITY_PX_PER_MS;
-  if (pulledFarDown || flickedDown) {
+  const sentDown = pulledFarDown || flickedDown;
+  if (sentDown) {
     return full
       ? BottomSheetDragReleases.SHRINK
       : BottomSheetDragReleases.DISMISS;
@@ -29,7 +30,8 @@ export function resolveDragRelease({
 
   const pushedFarUp = offsetPx < -EXPAND_DISTANCE_PX;
   const flickedUp = offsetPx < 0 && velocityPxPerMs < -FLICK_VELOCITY_PX_PER_MS;
-  if (!full && (pushedFarUp || flickedUp)) {
+  const sentUp = !full && (pushedFarUp || flickedUp);
+  if (sentUp) {
     return BottomSheetDragReleases.EXPAND;
   }
 

@@ -78,7 +78,8 @@ export function IconButton(props: IconButtonProps) {
       event.preventDefault();
       return;
     }
-    if (callout !== undefined && !calloutNamesOutcome) {
+    const clickClosesCallout = callout !== undefined && !calloutNamesOutcome;
+    if (clickClosesCallout) {
       hover.close();
     }
     onClick?.(event);

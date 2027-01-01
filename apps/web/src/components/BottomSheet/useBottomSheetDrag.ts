@@ -53,7 +53,8 @@ export function useBottomSheetDrag({
 
   function start(event: PointerEvent<HTMLButtonElement>): void {
     const secondaryButton = event.pointerType === "mouse" && event.button !== 0;
-    if (drag.current !== undefined || secondaryButton) {
+    const pressIgnored = drag.current !== undefined || secondaryButton;
+    if (pressIgnored) {
       return;
     }
 
@@ -85,7 +86,8 @@ export function useBottomSheetDrag({
     active.lastAt = event.timeStamp;
 
     const withinSlop = Math.abs(offsetPx) < DRAG_SLOP_PX;
-    if (withinSlop && !movedPastSlop.current) {
+    const stillTap = withinSlop && !movedPastSlop.current;
+    if (stillTap) {
       return;
     }
     movedPastSlop.current = true;
@@ -112,8 +114,16 @@ export function useBottomSheetDrag({
 
   function end(event: PointerEvent<HTMLButtonElement>): void {
     const ended = finish(event);
+    if (ended === undefined) {
+      return;
+    }
+
     const sheet = sheetRef.current;
-    if (ended === undefined || sheet === null || !movedPastSlop.current) {
+    if (sheet === null) {
+      return;
+    }
+
+    if (!movedPastSlop.current) {
       return;
     }
 

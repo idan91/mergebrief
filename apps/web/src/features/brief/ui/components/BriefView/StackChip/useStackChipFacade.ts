@@ -73,7 +73,8 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
   };
 
   const handlePointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === "mouse" && !open) {
+    const mouseOverClosedChip = event.pointerType === "mouse" && !open;
+    if (mouseOverClosedChip) {
       rest.arm(event, openPreview);
     }
   };
