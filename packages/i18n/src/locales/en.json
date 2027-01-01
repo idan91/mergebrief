@@ -3385,6 +3385,8 @@
         "generateQueued": "Generate queued",
         "archive": "Archive",
         "unarchive": "Unarchive",
+        "archiving": "Archiving",
+        "unarchiving": "Unarchiving",
         "archived": "Archived; it comes back when a new brief lands",
         "unarchived": "Back in your Inbox",
         "archiveFailed": "Archive failed; the row is still here",

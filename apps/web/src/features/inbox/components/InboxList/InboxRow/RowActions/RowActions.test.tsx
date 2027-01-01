@@ -255,6 +255,52 @@ describe("RowActions", () => {
     expect(actions.getAttribute("data-leaving")).toBe("false");
   });
 
+  it("shows a loader and says Archiving while the archive write is out", async () => {
+    let answerWrite: (response: Response) => void = () => undefined;
+    const written = new Promise<Response>((resolve) => {
+      answerWrite = resolve;
+    });
+    fetchMock.mockReturnValue(written);
+    await renderActions(makeItem());
+    const actions = screen.getByTestId("inbox-row-actions");
+    expect(screen.queryByTestId("inbox-row-leaving")).toBeNull();
+
+    await openMenu();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
+    });
+
+    const more = screen.getByRole("button", { name: "More actions" });
+    expect(more.contains(screen.getByTestId("inbox-row-leaving"))).toBe(true);
+    expect(actions.textContent).toContain("Archiving");
+
+    await act(async () => {
+      answerWrite(
+        new Response(JSON.stringify({ error: "x", code: "not-found" }), {
+          status: 404,
+        }),
+      );
+      await written;
+    });
+
+    expect(screen.queryByTestId("inbox-row-leaving")).toBeNull();
+    expect(actions.textContent).not.toContain("Archiving");
+  });
+
+  it("says Unarchiving while a row is on its way back to the Inbox", async () => {
+    fetchMock.mockReturnValue(new Promise<Response>(() => undefined));
+    await renderActions(makeItem(), InboxArchivedFilters.ONLY);
+
+    await openMenu();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Unarchive" }));
+    });
+
+    expect(screen.getByTestId("inbox-row-actions").textContent).toContain(
+      "Unarchiving",
+    );
+  });
+
   it("in the archived view the row offers Unarchive instead", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     const { onAnnounce, onRemoved } = await renderActions(

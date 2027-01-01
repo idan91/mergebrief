@@ -9,6 +9,8 @@ import {
 
 import { AccessibleLink } from "@web/components/AccessibleLink";
 import { IconButton } from "@web/components/IconButton";
+import { MarkLoader } from "@web/components/MarkLoader";
+import { MarkLoaderTones } from "@web/components/MarkLoader/types";
 import { Menu } from "@web/components/Menu";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { isRerunHopeless } from "@web/utils/failure-class";
@@ -48,7 +50,8 @@ export interface RowActionsProps {
  * Generate brief leads the
  * menu on a held head the viewer may push to; Regenerate leads it when
  * GitHub has commits the brief lacks, unless a repeat paste fails.
- * While the archive write is out, `data-leaving` says so for the row to show.
+ * While the archive write is out, `data-leaving` says so for the row to show,
+ * and the menu's button shows the loader in place of its dots.
  */
 export function RowActions({
   item,
@@ -78,6 +81,9 @@ export function RowActions({
   );
   const inArchive = archived === InboxArchivedFilters.ONLY;
   const archiveDisabled = facade.archiving || archiveHeld;
+  const leavingWords = inArchive
+    ? t("home.inbox.actions.unarchiving")
+    : t("home.inbox.actions.archiving");
   const githubUrl = buildGithubPullUrl(item.repoSlug, item.prNumber);
   // Regenerate takes the paste path, so only a url row can use it.
   const canRegenerate =
@@ -111,6 +117,9 @@ export function RowActions({
           </ScreenReaderOnly>
         </AccessibleLink>
       )}
+      {facade.archiving ? (
+        <ScreenReaderOnly>{leavingWords}</ScreenReaderOnly>
+      ) : null}
       <Menu placement="bottom-end">
         <Menu.Trigger>
           <IconButton
@@ -118,7 +127,14 @@ export function RowActions({
             size="md"
             variant="ghost"
           >
-            <Icon name={IconNames.DOTS_THREE} size={IconSizes.MD} />
+            {facade.archiving ? (
+              <MarkLoader
+                testId="inbox-row-leaving"
+                tone={MarkLoaderTones.MUTED}
+              />
+            ) : (
+              <Icon name={IconNames.DOTS_THREE} size={IconSizes.MD} />
+            )}
           </IconButton>
         </Menu.Trigger>
         <Menu.Content>
