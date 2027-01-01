@@ -15,7 +15,7 @@ export interface SplitWidthOptions {
   /**
    * Also measure the wrapper as it attaches, so the answer is right before
    * the first paint and nothing is drawn for a width the wrapper lacks. Costs
-   * a layout read per attach, so a page of many wrappers leaves it off.
+   * a layout read per attach.
    */
   measuresOnAttach?: boolean;
 }

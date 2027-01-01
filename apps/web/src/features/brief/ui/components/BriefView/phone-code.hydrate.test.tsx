@@ -17,6 +17,7 @@ import {
   FixtureBriefView,
   largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
+  largeReplacementBriefFixture,
   longGroupBriefFixture,
   resetHistoryEntry,
   stubFreshHistoryEntry,
@@ -57,6 +58,11 @@ const LARGE_BELOW_WINDOW = { brief: largeBelowWindowBriefFixture };
 const WRAPPING_BELOW_WINDOW = {
   brief: largeBelowWindowBriefFixture,
   chunkLayout: wrappingLargeChunkLayoutFixture,
+};
+const SPLIT_GROUP = '[data-testid="story-group"][data-diff-view="split"]';
+const SPLIT_REPLACEMENT: BriefViewOverrides = {
+  brief: largeReplacementBriefFixture,
+  searchParams: { diff: DiffViews.SPLIT },
 };
 const PHONE_WIDTH_PX = 390;
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
@@ -124,7 +130,7 @@ function isSavedScroll(scrollArgs: unknown[]): boolean {
   );
 }
 
-/** What `selector` found in the page at each scroll to the saved offset: null once the pending block is gone. */
+/** What `selector` found in the page at each scroll to the saved offset: null once what it names is gone. */
 function watchSavedScrolls(
   container: HTMLElement,
   selector: string,
@@ -143,6 +149,13 @@ function showOnPhone(widthPx: number): void {
   setMediaQueryMatches(MOBILE_QUERY, true);
   setMediaQueryMatches(CARD_BLEED_QUERY, true);
   setViewportWidth(widthPx);
+}
+
+/** Gives every element this width, which a list reads as it attaches: jsdom lays nothing out and reports zero. */
+function stubElementWidth(widthPx: number): void {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ width: widthPx }),
+  );
 }
 
 function readExpanded(container: HTMLElement): (string | null)[] {
@@ -387,6 +400,21 @@ describe("a return to a page the reader had scrolled", () => {
 
     expect(window.scrollTo).toHaveBeenCalledWith(SAVED_SCROLL);
     expect(cardsAtScrolls).toEqual([null]);
+  });
+
+  it("falls back from split to unified before the saved offset", async () => {
+    writePhoneCodeShown(true);
+    const container = await mountServerPage(SPLIT_REPLACEMENT);
+    const splitGroupAtScrolls = watchSavedScrolls(container, SPLIT_GROUP);
+    expect(container.querySelector(SPLIT_GROUP)).not.toBeNull();
+    showOnPhone(PHONE_WIDTH_PX);
+    stubElementWidth(PHONE_WIDTH_PX);
+    stubReturnedHistoryEntry(SAVED_OFFSET);
+
+    const onRecoverableError = await hydratePage(container, SPLIT_REPLACEMENT);
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(splitGroupAtScrolls).toEqual([null]);
   });
 
   it("leaves a fresh navigation on a phone where it is", async () => {

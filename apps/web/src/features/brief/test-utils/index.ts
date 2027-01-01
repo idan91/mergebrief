@@ -3,6 +3,7 @@ export {
   briefSummaryFixture,
   largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
+  largeReplacementBriefFixture,
   longGroupBriefFixture,
   makeChunk,
   makeExplanationResult,
