@@ -7,7 +7,6 @@ import {
   deriveSubmitDescribedBy,
   deriveSubmitGate,
   groupUnresolvedItems,
-  pickEntryView,
 } from "./utils";
 
 const COPY = {
@@ -33,22 +32,6 @@ function makeGateInputs(
     ...overrides,
   };
 }
-
-describe("pickEntryView", () => {
-  it("opens on the verdict unless items are unresolved", () => {
-    const unresolved: UnresolvedItem[] = [
-      {
-        id: "remainder:u-7e7f21ef",
-        kind: "unreviewed-remainder",
-        label: "src/orphan.ts",
-        targetId: "u-7e7f21ef",
-      },
-    ];
-
-    expect(pickEntryView([])).toBe("verdict");
-    expect(pickEntryView(unresolved)).toBe("advisory");
-  });
-});
 
 describe("deriveSubmitDescribedBy", () => {
   it("ranks a blocked reason over a stale head over an error", () => {

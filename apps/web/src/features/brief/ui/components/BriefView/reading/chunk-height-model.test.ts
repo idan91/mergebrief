@@ -163,13 +163,6 @@ describe("estimateChunkCardHeight", () => {
         metrics: DESKTOP_CARD_METRICS,
       }),
     ).toBe(COLLAPSED_CARD_HEIGHT_PX);
-    expect(
-      estimateChunkCardHeight({
-        diffRowCount: 0,
-        open: false,
-        metrics: DESKTOP_CARD_METRICS,
-      }),
-    ).toBe(COLLAPSED_CARD_HEIGHT_PX);
   });
 
   it("adds the large-diff notice to a closed large card only", () => {

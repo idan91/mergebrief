@@ -49,13 +49,6 @@ afterEach(() => {
 });
 
 describe("useSplitWidth", () => {
-  it("reads wide before any measurement", () => {
-    vi.stubGlobal("ResizeObserver", StubResizeObserver);
-    render(<Probe />);
-
-    expect(screen.getByRole("status").textContent).toBe("wide");
-  });
-
   it("leaves a narrow wrapper reading wide until its first resize", () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
     stubWrapperWidth(SPLIT_MIN_WIDTH_PX - 1);

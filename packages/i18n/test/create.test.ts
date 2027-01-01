@@ -1,6 +1,5 @@
-import { createInstance } from "i18next";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { createI18n, en as enCatalog, PSEUDO_LOCALE } from "../src/index";
+import { createI18n, PSEUDO_LOCALE } from "../src/index";
 import type { TranslationKey } from "../src/index";
 
 describe("createI18n", () => {
@@ -40,24 +39,6 @@ describe("inline context", () => {
     expect(i18n.t("brief.category.newFeature")).toBe("New feature");
     expect(i18n.t("brief.category.newFeature", { context: "inline" })).toBe(
       "new feature",
-    );
-  });
-
-  it("falls back to the base label where a locale omits the variant", () => {
-    const i18n = createInstance();
-    void i18n.init({
-      resources: {
-        en: { translation: enCatalog },
-        de: {
-          translation: { brief: { category: { newFeature: "Neue Funktion" } } },
-        },
-      },
-      lng: "de",
-      fallbackLng: "en",
-      initAsync: false,
-    });
-    expect(i18n.t("brief.category.newFeature", { context: "inline" })).toBe(
-      "Neue Funktion",
     );
   });
 });

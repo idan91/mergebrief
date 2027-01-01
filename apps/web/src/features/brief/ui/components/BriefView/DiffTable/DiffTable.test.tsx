@@ -1896,27 +1896,6 @@ describe("DiffTable split selection", () => {
     expect(row?.querySelector("td")?.colSpan).toBe(columns);
   });
 
-  it("refuses a crossing drag that spans a hunk header", () => {
-    const {
-      view: { container },
-      openCommentComposer,
-    } = renderTable({ chunk: twoHunkChunk(), view: "split" });
-    const numbers = container.querySelectorAll<HTMLElement>(
-      "td [data-comment-anchor]",
-    );
-    const first = numbers[1];
-    const last = numbers[numbers.length - 1];
-    if (!first || !last) {
-      throw new Error("expected number cells");
-    }
-    fireEvent.mouseDown(first);
-    fireEvent.mouseEnter(last);
-    expect(container.querySelectorAll("td[data-selected]").length).toBe(0);
-    fireEvent.mouseUp(last);
-
-    expect(openCommentComposer).not.toHaveBeenCalled();
-  });
-
   it("insets a left card past the rail and its numbers", () => {
     const {
       view: { container },

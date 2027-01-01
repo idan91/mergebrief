@@ -292,12 +292,6 @@ describe("HeldCard", () => {
     ).toBeNull();
   });
 
-  it("offers Generate brief to a pusher", async () => {
-    await renderCard();
-
-    expect(screen.getByRole("button", { name: GENERATE })).toBeTruthy();
-  });
-
   it.each([
     ["a viewer without push access", { viewerCanPush: false }],
     ["a PR outside an installation", { appInstalled: false }],

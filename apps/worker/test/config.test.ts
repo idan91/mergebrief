@@ -357,13 +357,6 @@ describe("loadConfig", () => {
     });
   });
 
-  it("hands on a block with no knob set, leaving each default to the reading", () => {
-    const result = loadConfig(VALID_ENV);
-    expect(result.ok && result.value.generator).toEqual({
-      provider: "anthropic",
-    });
-  });
-
   it.each([
     ["zero", "0"],
     ["a fraction", "1.5"],

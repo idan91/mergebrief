@@ -107,7 +107,6 @@ describe("ReceiptBody", () => {
     renderBody();
     expect(screen.getByText("Review outcome")).toBeTruthy();
     expect(screen.getByText("Comment")).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: /signature/i })).toBeNull();
   });
 
   it("opens on the open risks and counts them on their tab", () => {

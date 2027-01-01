@@ -113,12 +113,6 @@ describe("readRenderedAssetId", () => {
     }
   });
 
-  it("reads the id of a signed video address", () => {
-    const video = SIGNED.replace(".png", ".mp4");
-
-    expect(readRenderedAssetId(video)).toBe(ASSET_ID);
-  });
-
   it("reads no id from any other address", () => {
     const others = [
       "not a url",

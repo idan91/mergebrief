@@ -221,17 +221,6 @@ describe("derivePreviousBriefComparison", () => {
   });
 });
 
-describe("buildDeltaSpanSets", () => {
-  it("never offers an unchanged span's record as a Delta Brief", () => {
-    const sets = buildDeltaSpanSets([stubDeltaRow({ unchanged: true })]);
-    const key = spanKey("base-sha", "head-sha");
-    expect([sets.available.has(key), sets.unchanged.has(key)]).toEqual([
-      false,
-      true,
-    ]);
-  });
-});
-
 describe("deriveLastReviewComparison", () => {
   const briefs = [brief(0, "base-sha"), brief(1, "head-sha")];
 

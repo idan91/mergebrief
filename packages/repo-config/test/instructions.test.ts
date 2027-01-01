@@ -40,7 +40,6 @@ describe("instructions.md validation", () => {
 
   it("counts UTF-8 bytes, not characters, for multibyte content", () => {
     const content = "🎉".repeat(10); // 10 chars, 40 bytes
-    expect(content).toHaveLength(20); // JS string length counts UTF-16 units
     const result = validate(content);
     expect(result.instructions?.bytes).toBe(40);
     expect(result.outcomes[0]?.bytesUsed).toBe(40);

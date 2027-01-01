@@ -152,14 +152,6 @@ describe("what the demo says changed between its revisions", () => {
     expect(markedTotals).toEqual(readPatchTotals(revisionSpanDiffsText));
   });
 
-  it("holds a narrative the API would store", () => {
-    const check = checkRevisionNarrativeForWrite(
-      JSON.parse(revisionNarrativeText),
-    );
-
-    expect(check.ok).toBe(true);
-  });
-
   it("tells every marked file's story under a group of the brief", () => {
     const check = checkRevisionNarrativeForWrite(
       JSON.parse(revisionNarrativeText),

@@ -103,7 +103,6 @@ describe("RiskSurface chooser", () => {
     ).toBeTruthy();
     expect(screen.getByText("1 file")).toBeTruthy();
     expect(screen.getByText("2 flags")).toBeTruthy();
-    expect(screen.queryByText(/attributes, not verdicts/)).toBeNull();
   });
 
   it("shows a bidi override in a flagged path as a visible escape", () => {

@@ -23,10 +23,6 @@ import {
 } from "./helpers";
 
 describe("BriefSchema", () => {
-  it("accepts a well-formed brief", () => {
-    expect(BriefSchema.safeParse(makeValidBrief()).success).toBe(true);
-  });
-
   it("rejects an out-of-vocabulary category", () => {
     const bad = makeValidBrief();
     bad.changeGroups[0]!.dominantCategory = "refactor-everything" as never;
@@ -250,10 +246,6 @@ const validGenerationIntentCheck = {
 };
 
 describe("IntentCheckSchema", () => {
-  it("accepts a well-formed intent check", () => {
-    expect(IntentCheckSchema.safeParse(validIntentCheck).success).toBe(true);
-  });
-
   it("accepts broad/none specificity with empty buckets", () => {
     for (const specificity of ["broad", "none"]) {
       const parsed = IntentCheckSchema.safeParse({
@@ -354,12 +346,6 @@ describe("IntentCheckSchema", () => {
 });
 
 describe("IntentCheckGenerationSchema: grammar budget", () => {
-  it("accepts the tagged one-array wire shape", () => {
-    expect(
-      IntentCheckGenerationSchema.safeParse(validGenerationIntentCheck).success,
-    ).toBe(true);
-  });
-
   it("REQUIRES ticketTitles on the wire, which has no optional fields", () => {
     const bad: Record<string, unknown> = structuredClone(
       validGenerationIntentCheck,

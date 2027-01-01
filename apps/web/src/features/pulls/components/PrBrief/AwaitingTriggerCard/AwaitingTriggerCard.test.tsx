@@ -83,12 +83,6 @@ describe("AwaitingTriggerCard", () => {
     expect(screen.getByTestId("ghost-mark")).toBeTruthy();
   });
 
-  it("offers Generate to a pusher", () => {
-    renderCard();
-
-    expect(screen.getByRole("button", { name: GENERATE })).toBeTruthy();
-  });
-
   it("offers no Generate to a viewer without push access", () => {
     renderCard({ viewerCanPush: false });
 

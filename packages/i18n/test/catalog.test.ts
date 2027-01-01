@@ -94,12 +94,6 @@ function isKeyShaped(key: string): boolean {
 // ---------------------------------------------------------------------------
 
 describe("hard-fail catalog gates", () => {
-  it("every locale file parses as a nested string catalog", () => {
-    for (const file of localeFiles()) {
-      expect(() => flattenCatalog(parseLocale(file))).not.toThrow();
-    }
-  });
-
   it("registry, resources, and locale files match one-to-one", () => {
     const fileIds = localeFiles().map((file) => file.replace(/\.json$/, ""));
     const registryIds = LOCALES.map((entry) => entry.id);

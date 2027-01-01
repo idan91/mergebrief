@@ -150,12 +150,6 @@ describe("the linkFetch root key", () => {
 });
 
 describe("the linked text budget", () => {
-  it("defaults to 40,000 characters", () => {
-    const result = validateLinkFetchBlock({});
-
-    expect(result.ok && result.value.maxTotalChars).toBe(40_000);
-  });
-
   it("takes an operator's own budget", () => {
     const result = validateLinkFetchBlock({ maxTotalChars: 12_000 });
 

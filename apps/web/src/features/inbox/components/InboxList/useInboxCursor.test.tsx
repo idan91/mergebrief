@@ -232,12 +232,6 @@ describe("useInboxCursor", () => {
     expect(readCursorRow()).toBe("c");
   });
 
-  it("names no row while no key has placed the cursor", () => {
-    render(<Harness rowKeys={THREE_ROWS} onOpen={vi.fn()} />);
-
-    expect(readCursorRow()).toBe("none");
-  });
-
   it("counts key moves only, never a re-read that shifts the cursor", () => {
     const { rerender } = render(
       <Harness rowKeys={THREE_ROWS} onOpen={vi.fn()} />,

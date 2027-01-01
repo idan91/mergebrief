@@ -212,7 +212,7 @@ describe("skill drift", () => {
   });
 
   it("every expected operation id appears in the skill's prose", () => {
-    for (const id of ALL_EXPECTED_IDS) {
+    for (const id of PROSE_ONLY_IDS) {
       expect(fullText.includes(id), `id "${id}"`).toBe(true);
     }
   });

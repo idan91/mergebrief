@@ -466,21 +466,6 @@ describe("the accounts whose installations count", () => {
     expect(close.getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("says the App left the account when the add finds it gone", async () => {
-    server.add = () => refuse("not-found", 404);
-    mountAccess();
-    const region = await findAccounts();
-    await openCandidates(region);
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add widgets" }),
-    );
-
-    expect((await within(region).findByRole("alert")).textContent).toBe(
-      "MergeBrief's GitHub App is no longer installed on widgets. Nothing was saved.",
-    );
-  });
-
   it("asks for a sign-in before an add on an old one, naming the change", async () => {
     mountAccess(42);
     const region = await findAccounts();

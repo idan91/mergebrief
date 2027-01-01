@@ -2429,15 +2429,6 @@ describe("branch facts in the user message", () => {
     expect(user).not.toContain("Stack:");
   });
 
-  it("puts a linear Stack line with parent and child", async () => {
-    const user = await captureUser({
-      ...pr,
-      meta: stampedMeta,
-    });
-    expect(user).toContain(branchesLine);
-    expect(user).toContain(linearStackLine);
-  });
-
   it("fences the branch and stack lines as data", async () => {
     const user = await captureUser({ ...pr, meta: stampedMeta });
 

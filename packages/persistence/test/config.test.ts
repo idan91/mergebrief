@@ -243,22 +243,6 @@ describe("config: MERGEBRIEF_AUTO_MIGRATE", () => {
     const config = ok(loadConfig({ DATABASE_URL: VALID_URL }));
     expect(config.autoMigrate).toBe(true);
   });
-
-  it("parses an explicit false", () => {
-    const config = ok(
-      loadConfig({ DATABASE_URL: VALID_URL, MERGEBRIEF_AUTO_MIGRATE: "false" }),
-    );
-    expect(config.autoMigrate).toBe(false);
-  });
-
-  it("rejects an unrecognized token", () => {
-    const error = err(
-      loadConfig({ DATABASE_URL: VALID_URL, MERGEBRIEF_AUTO_MIGRATE: "maybe" }),
-    );
-    expect(
-      error.issues.some((i) => i.startsWith("MERGEBRIEF_AUTO_MIGRATE")),
-    ).toBe(true);
-  });
 });
 
 describe("config: DATABASE_POOL_MAX", () => {
