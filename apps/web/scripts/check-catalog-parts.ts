@@ -20,9 +20,15 @@ function readCatalog(): CatalogTree {
   return catalog;
 }
 
+function readClientFile(file: string): string {
+  return readFileSync(join(CLIENT_DIR, file), "utf8");
+}
+
 const manifest = await readBuiltRouteManifest(DIST_DIR);
-const strays = findStrayCatalogKeys(readCatalog(), manifest.routes, (file) =>
-  readFileSync(join(CLIENT_DIR, file), "utf8"),
+const strays = findStrayCatalogKeys(
+  readCatalog(),
+  manifest.routes,
+  readClientFile,
 );
 
 if (strays.length > 0) {

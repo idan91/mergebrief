@@ -92,7 +92,8 @@ function collectFiles(
       continue;
     }
     files.add(file);
-    queue.push(...listImportedFiles(readFile(file), importPattern));
+    const imported = listImportedFiles(readFile(file), importPattern);
+    queue.push(...imported);
   }
   return files;
 }
