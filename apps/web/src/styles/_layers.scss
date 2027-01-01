@@ -1,5 +1,8 @@
 @layer tokens, base, layout, components;
 
+/* stylelint-disable length-zero-no-unit -- a registered length needs its unit:
+   some engines reject a unitless 0 as the initial value. */
+
 /**
  * Everything pinned to the top of the brief screen, as ONE value: the header,
  * the focus and re-anchor banner strips (0px while unmounted) and the comparison
@@ -14,9 +17,6 @@
 @property --sticky-stack-h {
   syntax: "<length>";
   inherits: true;
-  /* stylelint-disable-next-line length-zero-no-unit --
-     @property's initial-value must match the declared <length> syntax; a
-     unitless 0 is rejected by the registration in some engines. */
   initial-value: 0px;
 }
 
@@ -24,14 +24,12 @@
 @property --pinned-group-size {
   syntax: "<length>";
   inherits: true;
-  /* stylelint-disable-next-line length-zero-no-unit -- registered lengths require a unit */
   initial-value: 0px;
 }
 
 @property --pinned-group-h {
   syntax: "<length>";
   inherits: true;
-  /* stylelint-disable-next-line length-zero-no-unit -- registered lengths require a unit */
   initial-value: 0px;
 }
 
@@ -55,26 +53,22 @@
 @property --safe-area-inset-left {
   syntax: "<length>";
   inherits: true;
-  /* stylelint-disable-next-line length-zero-no-unit --
-     @property's initial-value must match the declared <length> syntax. */
   initial-value: 0px;
 }
 
 @property --safe-area-inset-right {
   syntax: "<length>";
   inherits: true;
-  /* stylelint-disable-next-line length-zero-no-unit --
-     @property's initial-value must match the declared <length> syntax. */
   initial-value: 0px;
 }
 
 @property --main-gutter {
   inherits: true;
-  /* stylelint-disable-next-line length-zero-no-unit --
-     @property's initial-value must match the declared <length> syntax. */
   initial-value: 0px;
   syntax: "<length>";
 }
+
+/* stylelint-enable length-zero-no-unit */
 
 @property --progress-scale {
   inherits: false;

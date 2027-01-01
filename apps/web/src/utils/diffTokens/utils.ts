@@ -17,7 +17,6 @@ export function isChunkTokenizable(rowCount: number): boolean {
 const FNV_OFFSET = 2_166_136_261;
 const FNV_PRIME = 16_777_619;
 
-/** A cache key for rows with no id, anchored on the file they belong to. */
 export function buildSnippetKey(
   filePath: string,
   rows: readonly TokenizableRow[],
