@@ -47,7 +47,11 @@ export function useBriefViewFacade(props: BriefViewProps) {
   const riskAttrCycle = useRiskAttrCycle(viewStore, layout.regions.toolbar);
   const { lineSelection, reanchorArmed, riskModalOpen, ...flow } =
     useReviewFlowState({ t, props, viewStore, session, inChangesScope });
-  useViewportCode({ viewStore, flowStore: flow.flowStore });
+  useViewportCode({
+    viewStore,
+    flowStore: flow.flowStore,
+    readingPosition,
+  });
   const { conversationPlan, conversationWiring } = useConversation({
     conversation: props.conversation,
     model: props.reading.model,

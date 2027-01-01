@@ -8,10 +8,12 @@ import {
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { MOBILE_QUERY, useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { BriefViewStore } from "../store";
+import type { ReadingPositionStore } from "./reading-position";
 
 export interface UseViewportCodeInput {
   viewStore: BriefViewStore;
   flowStore: ReviewFlowStore;
+  readingPosition: ReadingPositionStore;
 }
 
 function holdsFocus(chunkId: string): boolean {
@@ -23,11 +25,13 @@ function holdsFocus(chunkId: string): boolean {
  * Keeps the chunks at the screen's defaults: at the viewport's first read,
  * before the page paints, and each time the screen crosses between a phone
  * and a wide one. What the reader set stays, and so does a Viewed chunk's
- * close, the chunk holding focus and the one holding an open composer.
+ * close, the chunk holding focus, the one holding an open composer and the
+ * one the read-through is on.
  */
 export function useViewportCode({
   viewStore,
   flowStore,
+  readingPosition,
 }: UseViewportCodeInput): void {
   const phoneRendered = useMobileViewport();
   const reviewedChunks = useReviewSession((state) => state.reviewedChunks);
@@ -37,11 +41,16 @@ export function useViewportCode({
     // Hydration's render still says wide, so the first read is the query's own.
     const onPhone = phoneRendered || window.matchMedia(MOBILE_QUERY).matches;
     const composerChunkId = getComposerHost(flowStore.getState().composer);
-    viewStore.getState().actions.followViewport({
+    const view = viewStore.getState();
+    const readThroughChunkId = view.focusMode
+      ? readingPosition.getState().activeChunkId
+      : null;
+    const heldChunkIds = [composerChunkId, readThroughChunkId];
+    view.actions.followViewport({
       onPhone,
       viewedChunkIds: viewedChunkIds.current,
       holdsChunk: (chunkId) =>
-        chunkId === composerChunkId || holdsFocus(chunkId),
+        heldChunkIds.includes(chunkId) || holdsFocus(chunkId),
     });
-  }, [flowStore, phoneRendered, viewedChunkIds, viewStore]);
+  }, [flowStore, phoneRendered, readingPosition, viewedChunkIds, viewStore]);
 }

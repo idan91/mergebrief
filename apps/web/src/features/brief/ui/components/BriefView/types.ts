@@ -31,7 +31,7 @@ export interface ChunkViewportDefaults {
   onPhone: boolean;
   /** Chunks marked Viewed, which the page never opens. */
   viewedChunkIds: ReadonlySet<string>;
-  /** An open chunk the page must leave open: it holds focus or an open composer. */
+  /** An open chunk the page must leave open: it holds focus or an open composer, or the read-through is on it. */
   holdsChunk: (chunkId: string) => boolean;
 }
 
