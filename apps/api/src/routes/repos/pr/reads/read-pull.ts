@@ -1,9 +1,4 @@
-import type {
-  PullMetaView,
-  RevisionComparisons,
-  RevisionView,
-  WaitReason,
-} from "contract";
+import type { RevisionComparisons, RevisionView, WaitReason } from "contract";
 import {
   createArtifactStore,
   createGenerationProjection,
@@ -31,7 +26,7 @@ import {
 import { buildRevisionView } from "./logic/revision-views";
 import { readRunProgress } from "./logic/run-progress";
 import { deriveWaitReason } from "./logic/wait-reason";
-import type { ReadPullDeps } from "./types";
+import type { PullMetaWithoutSettings, ReadPullDeps } from "./types";
 
 interface MetaStores {
   readonly tenant: TenantRepository;
@@ -155,7 +150,7 @@ function isCurrentSpanBriefed(
 export async function readPull(
   deps: ReadPullDeps,
   access: PullRequestAccess,
-): Promise<PullMetaView> {
+): Promise<PullMetaWithoutSettings> {
   const pr = await readLiveRow(deps, access);
   const stores: MetaStores = {
     tenant: createTenantRepository(deps.handle, access.rowScope),
@@ -205,17 +200,12 @@ export async function readPull(
 
   const briefAvailable = isCurrentSpanBriefed(pr, view.headSha, revisions);
   const appInstalled = !isOwnerContext(access.rowScope);
-  const draftPolicy = deps.draftPolicy;
-  const meta: Mutable<PullMetaView> = {
+  const meta: Mutable<PullMetaWithoutSettings> = {
     ...view,
     briefAvailable,
     comparisons,
     appInstalled,
-    draftPolicy,
   };
-  if (appInstalled && deps.explainsEveryBrief(view.repoId)) {
-    meta.explainsEveryBrief = true;
-  }
   if (revisions !== undefined) {
     meta.revisions = revisions;
   }
