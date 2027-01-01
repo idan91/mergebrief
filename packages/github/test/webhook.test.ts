@@ -12,7 +12,6 @@ import {
 
 const SECRET = "it's a secret to everybody";
 const PAYLOAD = JSON.stringify({ action: "opened", number: 7 });
-const OTHER_PAYLOAD = JSON.stringify({ action: "opened", number: 8 });
 
 describe("verifyWebhookSignature", () => {
   it("accepts a signature that matches the payload", async () => {
@@ -37,6 +36,8 @@ describe("verifyWebhookSignature", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.INVALID_SIGNATURE);
+    expect(result.error.message).not.toContain(SECRET);
+    expect(result.error.message).not.toContain(PAYLOAD);
   });
 
   it("rejects a tampered signature with INVALID_SIGNATURE", async () => {
@@ -93,19 +94,5 @@ describe("verifyWebhookSignature", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.MISSING_SIGNATURE);
-  });
-
-  it("never echoes the secret or payload in an error message", async () => {
-    const signature = await sign(SECRET, PAYLOAD);
-    const result = await verifyWebhookSignature({
-      secret: SECRET,
-      payload: OTHER_PAYLOAD,
-      signature,
-    });
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.message).not.toContain(SECRET);
-    expect(result.error.message).not.toContain(OTHER_PAYLOAD);
   });
 });

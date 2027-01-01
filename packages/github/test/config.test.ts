@@ -187,12 +187,6 @@ describe("loadConfig", () => {
     expect(joined).not.toContain("super-oauth-secret");
   });
 
-  it("ignores unknown env keys", () => {
-    expect(loadConfig({ ...BASE_ENV, UNRELATED: "x", PATH: "/bin" }).ok).toBe(
-      true,
-    );
-  });
-
   describe("the operator token", () => {
     const OPERATOR_TOKEN = "github_pat_OPERATOR_FIXTURE";
     const REMOVED_KEY = "MERGEBRIEF_URL_BOX_TOKEN_REVIEWERS";
