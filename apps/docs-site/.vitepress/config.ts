@@ -1,11 +1,11 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { slug } from "github-slugger";
 import { createI18n } from "i18n";
 import { defineConfig, type DefaultTheme, type UserConfig } from "vitepress";
 
 import { ALERT_TITLE_RULE_NAME, createAlertTitleRule } from "../src/alerts";
 import { findDeadAnchors, formatDeadAnchors } from "../src/anchors/check";
-import { slugifyHeading } from "../src/anchors/slug";
 import { buildFontPreloads, buildIconLinks } from "../src/head";
 import { readSiteLabels } from "../src/labels";
 import { createLinkRule, readGitHubRef } from "../src/links";
@@ -55,7 +55,7 @@ const config: UserConfig<DefaultTheme.Config> = {
   head: buildIconLinks(base),
   ignoreDeadLinks: "localhostLinks",
   markdown: {
-    anchor: { slugify: slugifyHeading },
+    anchor: { slugify: slug },
     theme: CODE_THEMES,
     codeTransformers: [createSyntaxContrastTransformer()],
     codeCopyButtonTitle: labels.copyCode,

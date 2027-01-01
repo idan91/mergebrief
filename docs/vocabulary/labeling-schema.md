@@ -185,13 +185,4 @@ Speed alone is not a Product change, so there is no performance area.
 - **`uncertain`**: valid output when confidence is below threshold on Category or a flag. Don't force a token; mark uncertain and move on.
 - **Expansion:** to add a Category / Concern / Risk-Surface attribute, register it *here first* (with status), then draft its detail (`risk-surface.md`); playbook drafting is parked with the playbook layer. Never invent a token inline in a brief.
 - **Deprecation:** drop a token here if it never fires across 10+ PRs or always co-fires with another (redundant), and update the deep files.
-
----
-
-## Status
-
-- Stable axes: Concern, Role, Risk Surface (starter set), LoC rules, boundary rule.
-- Intent-check buckets: five registered (three neutral, two alarm).
-- Product diff: seven areas and four before sources registered.
-- Category: eight registered; the playbook layer is parked to v2.
-- Contribution rules for tokens and risk attributes: repo-root [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+- **Contributing:** the rules for proposing a token or a risk attribute are in the repo-root [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
