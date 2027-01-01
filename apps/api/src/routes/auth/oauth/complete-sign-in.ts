@@ -9,6 +9,7 @@ import {
   fetchAuthenticatedUser,
   OAuthErrorCodes,
   type GitHubOAuthApp,
+  type OAuthTokens,
 } from "github";
 import {
   createSessionAuth,
@@ -63,30 +64,55 @@ async function revokeUnusedToken(
   }
 }
 
-/**
- * The access rule on a token nothing holds yet. The lists come from the
- * database, so the read can throw; the fresh token is revoked before the
- * error travels on, because no session will ever own it.
- */
-async function checkFreshTokenAccess(
+/** Every step between the exchanged tokens and the stored session. */
+async function createSignedInSession(
   deps: AuthRouteDeps,
-  oauthApp: GitHubOAuthApp,
-  accessToken: string,
-  reviewerId: ReviewerId,
+  tokens: OAuthTokens,
+  olderSessionToken: string | undefined,
   log: Logger,
-): ReturnType<typeof checkTokenAccess> {
-  try {
-    return await checkTokenAccess(deps, accessToken, reviewerId);
-  } catch (error) {
-    await revokeUnusedToken(oauthApp, accessToken, log);
-    throw error;
+): Promise<Result<CompletedSignIn, SignInFailure>> {
+  const { accessToken } = tokens;
+  const user = await fetchAuthenticatedUser(accessToken);
+  if (!user.ok) {
+    log.warn("sign-in failed: GitHub did not answer the user read");
+    return { ok: false, error: SignInFailures.GITHUB_UNAVAILABLE };
   }
+
+  const { reviewerId, reviewerLogin } = user.value;
+  const allowed = await checkTokenAccess(deps, accessToken, reviewerId);
+  if (!allowed.ok) {
+    if (allowed.error === TokenAccessFailures.UNAVAILABLE) {
+      return { ok: false, error: SignInFailures.GITHUB_UNAVAILABLE };
+    }
+    log.info("sign-in refused: the account is not allowed on this instance", {
+      reviewerId: String(reviewerId),
+    });
+    return { ok: false, error: SignInFailures.NOT_ALLOWED };
+  }
+
+  const sessionToken = randomBytes(SESSION_TOKEN_BYTES).toString("base64url");
+  const stored = await storeSession(deps, {
+    sessionToken,
+    reviewerId,
+    reviewerLogin,
+    accessToken,
+    refreshToken: tokens.refreshToken,
+    refreshExpiresAt: tokens.refreshTokenExpiresAt,
+    olderSessionToken,
+  });
+  if (!stored.ok) {
+    log.error("sign-in failed: the GitHub tokens could not be sealed");
+    return { ok: false, error: SignInFailures.SIGN_IN_FAILED };
+  }
+
+  return { ok: true, value: { sessionToken, endedGrants: stored.value } };
 }
 
 /**
  * Answers the session token the cookie carries; `olderSessionToken` is the
- * cookie the browser already held. Revokes nothing at GitHub: the caller
- * answers first, then hands `endedGrants` to `revokeEndedGrants`.
+ * cookie the browser already held. Leaves the older session's grants live at
+ * GitHub: the caller answers first, then hands `endedGrants` to
+ * `revokeEndedGrants`.
  */
 export async function completeSignIn(
   deps: AuthRouteDeps,
@@ -107,54 +133,23 @@ export async function completeSignIn(
     return { ok: false, error: SignInFailures.SIGN_IN_FAILED };
   }
 
-  const user = await fetchAuthenticatedUser(tokens.value.accessToken);
-  if (!user.ok) {
-    log.warn("sign-in failed: GitHub did not answer the user read");
-    return { ok: false, error: SignInFailures.GITHUB_UNAVAILABLE };
-  }
-
   const { accessToken } = tokens.value;
-  const { reviewerId } = user.value;
-  const allowed = await checkFreshTokenAccess(
-    deps,
-    oauthApp,
-    accessToken,
-    reviewerId,
-    log,
-  );
-  if (!allowed.ok) {
+  let signedIn: Result<CompletedSignIn, SignInFailure>;
+  try {
+    signedIn = await createSignedInSession(
+      deps,
+      tokens.value,
+      olderSessionToken,
+      log,
+    );
+  } catch (error) {
     await revokeUnusedToken(oauthApp, accessToken, log);
-    if (allowed.error === TokenAccessFailures.UNAVAILABLE) {
-      return {
-        ok: false,
-        error: SignInFailures.GITHUB_UNAVAILABLE,
-      };
-    }
-    log.info("sign-in refused: the account is not allowed on this instance", {
-      reviewerId: String(reviewerId),
-    });
-    return {
-      ok: false,
-      error: SignInFailures.NOT_ALLOWED,
-    };
+    throw error;
   }
-
-  const sessionToken = randomBytes(SESSION_TOKEN_BYTES).toString("base64url");
-  const stored = await storeSession(deps, {
-    sessionToken,
-    reviewerId: user.value.reviewerId,
-    reviewerLogin: user.value.reviewerLogin,
-    accessToken: tokens.value.accessToken,
-    refreshToken: tokens.value.refreshToken,
-    refreshExpiresAt: tokens.value.refreshTokenExpiresAt,
-    olderSessionToken,
-  });
-  if (!stored.ok) {
-    log.error("sign-in failed: the GitHub tokens could not be sealed");
-    return { ok: false, error: SignInFailures.SIGN_IN_FAILED };
+  if (!signedIn.ok) {
+    await revokeUnusedToken(oauthApp, accessToken, log);
   }
-
-  return { ok: true, value: { sessionToken, endedGrants: stored.value } };
+  return signedIn;
 }
 
 /**
