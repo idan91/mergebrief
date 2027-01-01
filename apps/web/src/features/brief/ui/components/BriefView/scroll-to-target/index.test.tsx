@@ -804,6 +804,12 @@ const TIMED_UNDER_STACK: ScrollTargetOptions = {
   placement: ScrollPlacements.UNDER_STACK,
 };
 
+/**
+ * What a timed scroll takes past its duration: the task and two frames a
+ * launch under the stack waits, and the frame it lands on, with room.
+ */
+const TIMED_SCROLL_MARGIN_MS = 80;
+
 /** A page that is where it was last scrolled to, as a browser's is. */
 function trackScrollY(): void {
   let scrollY = 0;
@@ -831,7 +837,7 @@ describe("useScrollToTarget timed scroll", () => {
 
     act(() => {
       result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
     expect(window.scrollTo).not.toHaveBeenCalledWith(
@@ -896,7 +902,7 @@ describe("useScrollToTarget timed scroll", () => {
     expect(countScrolls()).toBeGreaterThan(moved);
 
     act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
     expect(window.scrollTo).toHaveBeenLastCalledWith({
       behavior: "instant",
@@ -920,7 +926,7 @@ describe("useScrollToTarget timed scroll", () => {
     });
     const moved = countScrolls();
     act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
     expect(countScrolls()).toBe(moved);
@@ -943,7 +949,7 @@ describe("useScrollToTarget timed scroll", () => {
     });
     const moved = countScrolls();
     act(() => {
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
     expect(countScrolls()).toBe(moved);
@@ -968,7 +974,7 @@ describe("useScrollToTarget timed scroll", () => {
       window.dispatchEvent(
         new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
       );
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
     expect(window.scrollY).toBe(150);
@@ -992,7 +998,7 @@ describe("useScrollToTarget timed scroll", () => {
       window.dispatchEvent(
         new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
       );
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
     expect(window.scrollY).toBe(150);
@@ -1010,7 +1016,7 @@ describe("useScrollToTarget timed scroll", () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
-      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
     });
 
     expect(window.scrollY).toBe(150);

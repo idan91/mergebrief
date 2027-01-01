@@ -32,8 +32,9 @@ function isKeptShortcut(event: Event): boolean {
   }
   const key = readShortcutKey(event);
   const togglesPanel = !event.shiftKey && SCROLL_PANEL_KEYS.has(key);
+  const keepsScroll = SCROLL_STEERING_KEYS.has(key) || togglesPanel;
 
-  return SCROLL_STEERING_KEYS.has(key) || togglesPanel;
+  return keepsScroll;
 }
 
 function isModifierKey(event: Event): boolean {
