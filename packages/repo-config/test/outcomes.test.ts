@@ -74,20 +74,13 @@ describe("validateRepoConfig prototype pollution resistance", () => {
   });
 
   it("never turns a __proto__ attribute into a live attribute", () => {
-    // The record parser drops `__proto__` before it can become a definition:
-    // attributes end up empty (applied), never a live attribute, no pollution.
     const content =
       "version: 1\nattributes:\n  __proto__:\n    criteria: pwned\n";
     const result = validateRepoConfig({ policy: policyFile(content) });
     expect(freshProbe["criteria"]).toBeUndefined();
-    const attrs = result.policy?.attributes;
-    // Direct integrity checks, not vacuous: the prototype is untampered and
-    // `criteria` does not resolve via inheritance.
-    expect(
-      attrs === undefined || Object.getPrototypeOf(attrs) === Object.prototype,
-    ).toBe(true);
-    expect(attrs?.["criteria"]).toBeUndefined();
-    expect(Object.hasOwn(attrs ?? {}, "__proto__")).toBe(false);
+    const attributes = result.policy?.attributes;
+    expect(attributes).toEqual({});
+    expect(Object.getPrototypeOf(attributes)).toBe(Object.prototype);
     expect(result.collisions).toEqual([]);
   });
 

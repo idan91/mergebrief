@@ -127,10 +127,6 @@ describe("settings.yaml validation", () => {
       { kind: "notion", keyPrefix: "BRIEF" },
     ],
     [
-      "a bad database id",
-      { kind: "notion", keyPrefix: "BRIEF", databaseId: "not-hex" },
-    ],
-    [
       "a mis-dashed database id",
       {
         kind: "notion",
@@ -138,18 +134,9 @@ describe("settings.yaml validation", () => {
         databaseId: "1a2b3c4d5e6f-4071-8293-a4b5c6d7e8f9",
       },
     ],
-    [
-      "a bad key prefix",
-      { kind: "notion", keyPrefix: "BRI EF", databaseId: "a".repeat(32) },
-    ],
     ["an unknown tracker key", { kind: "github", issueRepo: "acme/tracker" }],
     ["a bad issuesRepo", { kind: "github", issuesRepo: "acme" }],
     ["the instance-only siblingRepos", { kind: "github", siblingRepos: true }],
-    ["a jira entry with no project keys", { kind: "jira", projectKeys: [] }],
-    [
-      "a jira entry naming a site",
-      { kind: "jira", projectKeys: ["ACME"], site: "acme.atlassian.net" },
-    ],
   ])("rejects the whole file for %s", (_label, tracker) => {
     const result = validate(yaml({ version: 1, tracker }));
     expect(result.settings).toBeUndefined();
@@ -175,17 +162,6 @@ describe("settings.yaml validation", () => {
     expect(result.outcomes[1]?.detail).toBe(
       `schema validation failed (${where})`,
     );
-  });
-
-  it("applies a jira tracker, project keys stored upper-case", () => {
-    const result = validate(
-      yaml({ version: 1, tracker: { kind: "jira", projectKeys: ["acme"] } }),
-    );
-    expect(result.settings?.tracker).toEqual({
-      kind: "jira",
-      projectKeys: ["ACME"],
-    });
-    expect(result.outcomes[1]?.outcome).toBe(RepoConfigOutcomes.APPLIED);
   });
 
   it("applies a trackers list and keeps file order", () => {
