@@ -6,12 +6,24 @@ import {
   compileStylesheet,
   parseCompiledRules,
   readDeclarations,
+  type CompiledRule,
 } from "@web/test/compiled-css";
 
 const SHEET = fileURLToPath(
   new URL("StorySplitter.module.scss", import.meta.url),
 );
 const HOVERING = "(hover: hover)";
+
+/** Every selector that brings the hidden step buttons back. */
+function listShownSelectors(rules: readonly CompiledRule[]): string[] {
+  const shown = rules.filter(
+    (rule) =>
+      rule.media === HOVERING && rule.declarations.get("opacity") === "1",
+  );
+  return shown
+    .flatMap((rule) => rule.selectors)
+    .filter((selector) => selector.endsWith(".stepButtons"));
+}
 
 describe("StorySplitter stylesheet", () => {
   const rules = parseCompiledRules(compileStylesheet(SHEET));
@@ -27,16 +39,16 @@ describe("StorySplitter stylesheet", () => {
   });
 
   it("shows them while the pointer is on the handle or on the buttons", () => {
-    const shown = rules.filter(
-      (rule) =>
-        rule.media === HOVERING &&
-        rule.declarations.get("opacity") === "1" &&
-        rule.selectors.some((selector) => selector.endsWith(".stepButtons")),
-    );
+    const shown = listShownSelectors(rules);
 
-    expect(shown.map((rule) => rule.selectors)).toEqual([
-      [".splitter:hover + .steps .stepButtons", ".steps:hover .stepButtons"],
-    ]);
+    expect(shown).toContain(".splitter:hover + .steps .stepButtons");
+    expect(shown).toContain(".steps:hover .stepButtons");
+  });
+
+  it("keeps them shown while one of them holds focus", () => {
+    expect(listShownSelectors(rules)).toContain(
+      ".steps:focus-within .stepButtons",
+    );
   });
 
   it("lets a press through the buttons' lane to the handle under it", () => {

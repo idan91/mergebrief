@@ -109,7 +109,8 @@ $line-active: 5px;
     }
 
     .splitter:hover + .steps .stepButtons,
-    .steps:hover .stepButtons {
+    .steps:hover .stepButtons,
+    .steps:focus-within .stepButtons {
       opacity: 1;
     }
   }
