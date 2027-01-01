@@ -18,7 +18,8 @@ interface MutableCatalogTree {
 
 function isWithin(key: string, subtree: string): boolean {
   const isBelow = key.startsWith(`${subtree}.`);
-  return key === subtree || isBelow;
+  const isInSubtree = key === subtree || isBelow;
+  return isInSubtree;
 }
 
 function isWithinAny(key: string, subtrees: readonly string[]): boolean {
