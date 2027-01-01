@@ -47,13 +47,16 @@ export function SupportingCode({
   const { narrative, delta } = view;
   const patch = query && enabled ? span.data : undefined;
   const ready = open && (!query || Boolean(patch));
-  const rows = useMemo(
-    () =>
-      ready
-        ? readEvidence({ narrative, delta }, effect, patch, full, review)
-        : [],
-    [ready, narrative, delta, effect, patch, full, review],
-  );
+  const chunks = review?.chunks;
+  const marks = review?.marks;
+  const readSpan = review?.readSpan;
+  const rows = useMemo(() => {
+    if (!ready) {
+      return [];
+    }
+    const source = chunks ? { chunks, marks, readSpan } : undefined;
+    return readEvidence({ narrative, delta }, effect, patch, full, source);
+  }, [ready, narrative, delta, effect, patch, full, chunks, marks, readSpan]);
   const evidence = JSON.stringify([
     view.selectionKey,
     query?.queryKey,
@@ -64,7 +67,6 @@ export function SupportingCode({
     effect.related,
     effect.support,
   ]);
-  const chunks = review?.chunks;
   const links = useMemo(
     () =>
       rows.map((row) => ({

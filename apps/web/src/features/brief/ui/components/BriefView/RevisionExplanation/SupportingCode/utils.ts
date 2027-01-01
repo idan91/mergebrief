@@ -25,7 +25,7 @@ function readLocalAddition(
   file: string,
   line: number,
   full: FileRowsCache | undefined,
-  review: EvidenceReview | undefined,
+  review: EvidenceSource | undefined,
 ) {
   const marks = review?.marks;
   const matches =
@@ -76,7 +76,7 @@ export function readEvidence(
   effect: RevisionEffect,
   diff: string | undefined,
   full: FileRowsCache | undefined,
-  review?: EvidenceReview,
+  review?: EvidenceSource,
 ): EvidenceLine[] {
   const readSpan = review?.readSpan ?? createEvidenceSpanReader();
   const span = diff === undefined ? undefined : readSpan(diff);
@@ -153,11 +153,14 @@ export function readEvidence(
   return result;
 }
 
-export interface EvidenceReview {
-  readSpan?: ReturnType<typeof createEvidenceSpanReader>;
-  marks?: ComparisonMarks | null;
-  marksPending?: boolean;
+interface EvidenceSource {
+  readSpan?: ReturnType<typeof createEvidenceSpanReader> | undefined;
+  marks?: ComparisonMarks | null | undefined;
   chunks: readonly BriefChunk[];
+}
+
+export interface EvidenceReview extends EvidenceSource {
+  marksPending?: boolean;
   open: (target: LineLinkTarget, title: string) => void;
 }
 

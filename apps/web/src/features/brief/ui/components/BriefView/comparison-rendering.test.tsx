@@ -1373,6 +1373,42 @@ it("keeps selected endpoints when skipped prose has no artifact", () => {
   expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
 });
 
+it("keeps open rows when only the navigation callback changes", () => {
+  const client = new QueryClient();
+  const readSpan = vi.fn(createEvidenceSpanReader());
+  const query = rawDiffQuery("prev1234");
+  client.setQueryData(query.queryKey, RAW_DIFF);
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: narrative.chunks.map((chunk) => ({
+      ...chunk,
+      addedRanges: [{ start: 2, end: 2 }],
+    })),
+    effects: [{ support: [{ chunkId: "rc1", side: "new", line: 2 }] }],
+  };
+  function renderWithCallback() {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        delta={null}
+        skipReason={null}
+        rawSpanDiff={query}
+        evidenceReview={{ chunks: fullBrief.chunks, open: vi.fn(), readSpan }}
+      />,
+      client,
+    );
+  }
+  const { rerender } = render(renderWithCallback());
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(readSpan).toHaveBeenCalled();
+  readSpan.mockClear();
+  rerender(renderWithCallback());
+  expect(readSpan).not.toHaveBeenCalled();
+});
+
 it("shares parsed evidence for the same span and replaces stale rows", () => {
   const readSpan = createEvidenceSpanReader();
   const first = readSpan(RAW_DIFF).rows.getFileRows("src/a.ts");
