@@ -639,8 +639,6 @@ $ink-settle-start: 0.35;
   margin-inline: calc(-1 * var(#{$bleed}));
 }
 
-// The line under a state's heading, empty or failed: one size beside a page
-// heading, one inside a region.
 @mixin state-detail($scale: "page") {
   color: var(--color-text-2);
   line-height: var(--line-height-body);
@@ -652,7 +650,6 @@ $ink-settle-start: 0.35;
   }
 }
 
-// The frame around a list of rows, and around a panel that stands in for one.
 @mixin list-frame {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
