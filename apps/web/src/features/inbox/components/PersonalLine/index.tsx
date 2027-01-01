@@ -12,7 +12,8 @@ export interface PersonalLineProps {
 
 interface PersonalCopy {
   readonly heading: string;
-  readonly detail: string;
+  /** Absent with no row at all: the panel in the list's place says why. */
+  readonly detail?: string;
 }
 
 /** The detail for one waiting row names its state outright. */
@@ -50,10 +51,7 @@ function shapePersonalCopy(
   empty: boolean,
 ): PersonalCopy {
   if (empty) {
-    return {
-      heading: t("home.empty.heading"),
-      detail: t("home.empty.detail"),
-    };
+    return { heading: t("home.empty.heading") };
   }
   const waiting = counts.updated + counts.new + counts.inProgress;
   if (waiting === 0) {
@@ -73,12 +71,12 @@ export function PersonalLine({ counts, empty = false }: PersonalLineProps) {
   const { t } = useTranslation();
   const copy = shapePersonalCopy(t, counts, empty);
 
-  const detailClass = empty ? styles["detail"] : "sr-only";
-
   return (
     <div className={styles["personal"]}>
       <h1 className={styles["heading"]}>{copy.heading}</h1>
-      <p className={detailClass}>{copy.detail}</p>
+      {copy.detail === undefined ? null : (
+        <p className="sr-only">{copy.detail}</p>
+      )}
     </div>
   );
 }

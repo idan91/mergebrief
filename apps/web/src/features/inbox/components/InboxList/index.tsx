@@ -458,7 +458,9 @@ export function InboxList({
         />
         {controls}
       </div>
-      {children}
+      <div className={styles["missing"]} data-testid="inbox-missing">
+        {children}
+      </div>
       <div
         className={styles["lists"]}
         data-first-load={firstLoad}

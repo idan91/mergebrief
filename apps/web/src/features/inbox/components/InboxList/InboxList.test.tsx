@@ -460,6 +460,34 @@ describe("InboxList", () => {
     expect(wrapper?.querySelectorAll("ol").length).toBe(2);
   });
 
+  it("frames what stands where the rows would be", async () => {
+    await renderInRouter(
+      <InboxList
+        items={[]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.FOLDED}
+      >
+        <p>No pull request matches</p>
+      </InboxList>,
+    );
+
+    const frame = screen.getByTestId("inbox-missing");
+    expect(within(frame).getByText("No pull request matches")).toBeTruthy();
+    expect(screen.queryAllByTestId("inbox-row")).toEqual([]);
+  });
+
+  it("leaves that frame empty beside rows, so it takes no room", async () => {
+    await renderInRouter(
+      <InboxList
+        items={[makeItem({ prNumber: 1 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.FOLDED}
+      />,
+    );
+
+    expect(screen.getByTestId("inbox-missing").childNodes.length).toBe(0);
+  });
+
   it("the mixed layout is one list in the server order with no fold", async () => {
     await renderInRouter(
       <InboxList

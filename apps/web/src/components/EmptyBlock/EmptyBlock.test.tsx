@@ -46,6 +46,17 @@ describe("EmptyBlock", () => {
     expect(screen.queryByTestId("empty-block-loader")).toBeNull();
   });
 
+  it("marks the block as a panel only when it stands in a list's place", () => {
+    render(<EmptyBlock panel heading={<h3>No match</h3>} />);
+    expect(screen.getByTestId("empty-block").dataset["variant"]).toBe("panel");
+
+    cleanup();
+    render(<EmptyBlock heading={<h3>No match</h3>} />);
+    expect(
+      screen.getByTestId("empty-block").dataset["variant"],
+    ).toBeUndefined();
+  });
+
   it("leads the block with the ghost mark, never while busy", () => {
     render(<EmptyBlock ghostMark heading={<h1>No brief yet</h1>} />);
     expect(screen.getByTestId("ghost-mark").getAttribute("aria-hidden")).toBe(

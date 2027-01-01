@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { GhostMark } from "@web/components/GhostMark";
+import { EmptyBlock } from "@web/components/EmptyBlock";
 import { Header } from "@web/components/Header";
 import { SignInPage } from "@web/components/SignInPage";
 import {
@@ -368,6 +368,7 @@ function SignedInHome({
   search,
   onRetry,
 }: SignedInHomeProps) {
+  const { t } = useTranslation();
   const searchFieldRef = useRef<HTMLInputElement>(null);
   const state = useInboxSearchState(search, page.total, page.pageSize);
   const controls = useControlsFacade(page, search, state.choices, state.write);
@@ -432,7 +433,12 @@ function SignedInHome({
         <FailedReadLine code={failedRead} onRetry={onRetry} />
       </div>
       {empty ? (
-        <GhostMark className={styles["emptyInbox"]} />
+        <EmptyBlock
+          ghostMark
+          panel
+          detail={t("home.empty.detail")}
+          heading={<h2>{t("home.empty.listHeading")}</h2>}
+        />
       ) : (
         <div className={styles["inbox"]}>
           <InboxList

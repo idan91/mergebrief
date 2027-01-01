@@ -3518,7 +3518,8 @@
     },
     "empty": {
       "heading": "Nothing to review yet",
-      "detail": "Pull requests from repositories where MergeBrief is installed show up here on their own.",
+      "listHeading": "Pull requests will show up here",
+      "detail": "They arrive on their own from repositories where MergeBrief is installed.",
       "filteredHeading": "No pull requests match these filters",
       "hiddenHeading": "No open pull requests",
       "filteredDefaultStatus": "Merged and closed pull requests are hidden by default.",

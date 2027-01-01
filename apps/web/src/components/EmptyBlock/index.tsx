@@ -16,6 +16,8 @@ export interface EmptyBlockProps {
   busy?: boolean;
   /** The ghost mark leads the block. Ignored while busy. */
   ghostMark?: boolean;
+  /** The block stands where a list would be: framed like the list, its content centred. */
+  panel?: boolean;
 }
 
 /** A quiet block where content would be: what is missing, why, and one way on. */
@@ -26,6 +28,7 @@ export function EmptyBlock({
   action,
   busy = false,
   ghostMark = false,
+  panel = false,
 }: EmptyBlockProps) {
   let lead: ReactNode = null;
   if (busy) {
@@ -41,7 +44,11 @@ export function EmptyBlock({
   }
 
   return (
-    <div className={styles["block"]} data-testid="empty-block">
+    <div
+      className={styles["block"]}
+      data-testid="empty-block"
+      data-variant={panel ? "panel" : undefined}
+    >
       {lead}
       {heading}
       {detail === undefined ? null : (
