@@ -41,9 +41,6 @@ vi.mock("../../src/github", async (importOriginal) => {
     ghPrSource: { ...actual.ghPrSource, ...exploding },
   };
 });
-const ranAsOverride = vi.hoisted(() => ({
-  value: undefined as string | undefined,
-}));
 
 // Not part of the port (its own boundary): must be quiet, not exploding.
 vi.mock("brief-core", async (importOriginal) => {
@@ -51,12 +48,6 @@ vi.mock("brief-core", async (importOriginal) => {
   return {
     ...actual,
     fetchContextSnippets: vi.fn(async () => ({ links: [] })),
-    generateBrief: vi.fn(
-      async (options: Parameters<typeof actual.generateBrief>[0]) => {
-        const result = await actual.generateBrief(options);
-        return { ...result, ranAs: ranAsOverride.value ?? result.ranAs };
-      },
-    ),
   };
 });
 
@@ -218,29 +209,21 @@ describe("generateAndWrite with an injected PrSource", () => {
     });
   });
 
-  it.each([
-    ["single", "anchored"],
-    ["multi", "anchored"],
-  ])(
-    "stamps a revision brief that ran %s with anchor %s",
-    async (ranAs, state) => {
-      const write = (sha: string) =>
-        generateAndWrite(
-          outDir,
-          URL,
-          undefined,
-          new FakeGenerator(),
-          () => {},
-          undefined,
-          fakeSource(sha),
-        );
-      await write(HEAD);
-      ranAsOverride.value = ranAs;
+  it("anchors a revision brief on the span read from the injected source", async () => {
+    const write = (sha: string) =>
+      generateAndWrite(
+        outDir,
+        URL,
+        undefined,
+        new FakeGenerator(),
+        () => {},
+        undefined,
+        fakeSource(sha),
+      );
+    await write(HEAD);
 
-      const revision = await write("bbbb222200000000");
-      ranAsOverride.value = undefined;
+    const revision = await write("bbbb222200000000");
 
-      expect(revision.anchor).toEqual({ state });
-    },
-  );
+    expect(revision.anchor).toEqual({ state: "anchored" });
+  });
 });

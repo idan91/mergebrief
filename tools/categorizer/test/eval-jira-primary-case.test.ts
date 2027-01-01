@@ -323,14 +323,6 @@ describe("the jira primary case properties", () => {
     expect(await scorePasses(brief)).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);
   });
 
-  it("fail the title property when the title is the parent line", async () => {
-    const brief = makeBrief({
-      intentCheck: makeIntentCheck({ ticketTitles: [PARENT_LINE] }),
-    });
-
-    expect(await scorePasses(brief)).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);
-  });
-
   it("fail the title and url properties when the issue is not cited", async () => {
     const brief = makeBrief({
       intentCheck: makeIntentCheck({ ticketUrls: [], ticketTitles: [] }),

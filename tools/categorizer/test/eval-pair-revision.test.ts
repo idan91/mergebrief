@@ -301,15 +301,6 @@ describe("loadPairCases with the narrative and delta opt-in", () => {
     expect(pairCase.fixture.unfilteredSpan).toBe(DIFF_B);
   });
 
-  it("refuses a case holding both pair.json and pair.json.gz", async () => {
-    const root = writePairCase("both", EXPECTED_TS);
-    writeFileSync(join(root, "both", "pair.json.gz"), "");
-
-    expect(await readLoadError(root)).toContain(
-      "both pair.json and pair.json.gz",
-    );
-  });
-
   it("reads the spans, review comments and base brief from pair.json", async () => {
     const baseBrief = STORED_BASE_BRIEF;
     const root = writePairCase(

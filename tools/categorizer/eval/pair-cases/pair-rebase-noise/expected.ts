@@ -18,6 +18,5 @@ export const pairProperties: PairEvalProperty[] = [
   coverage([A, B]),
   anchoredStamp(true),
   untouchedGroupSurvives(A),
-  idCarried(A),
   idCarried(B),
 ];

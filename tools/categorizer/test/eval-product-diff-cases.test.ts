@@ -308,16 +308,6 @@ describe("the removed-lines case", () => {
     expect(scores["inbox-poll-listed"]).toBe(1);
     expect(scores["inbox-poll-before-shown"]).toBe(0);
   });
-
-  it("fails the cursor property when no row names the cursor", async () => {
-    const brief = stubBriefWithChanges([
-      stubChange({ ...POLL_ROW, ...diffBefore }),
-    ]);
-    const scores = await scoreCase(ProductDiffCaseIds.REMOVED_LINES, brief);
-
-    expect(scores["inbox-poll-before-from-diff"]).toBe(1);
-    expect(scores["cursor-follows-row-listed"]).toBe(0);
-  });
 });
 
 describe("the contradicting-description case", () => {

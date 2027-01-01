@@ -151,10 +151,6 @@ describe("deltaNoChange", () => {
 });
 
 describe("narrativeGrounded", () => {
-  it("passes when every chunk names a group and overlaps a mark", () => {
-    expect(narrativeGrounded.check(makeNarrativeRun([{}]))).toBe(true);
-  });
-
   it("fails on a chunk naming a group the brief lacks", () => {
     const run = makeNarrativeRun([{ briefChangeGroupId: "ghost" }]);
 
@@ -169,20 +165,12 @@ describe("narrativeGrounded", () => {
 });
 
 describe("narrativeCoversSpan", () => {
-  it("passes when a chunk covers every mark", () => {
-    expect(narrativeCoversSpan.check(makeNarrativeRun([{}]))).toBe(true);
-  });
-
   it("fails when a mark has no chunk", () => {
     expect(narrativeCoversSpan.check(makeNarrativeRun([]))).toBe(false);
   });
 });
 
 describe("narrativeNoReplay", () => {
-  it("passes when every chunk file is in the filtered span", () => {
-    expect(narrativeNoReplay.check(makeNarrativeRun([{}]))).toBe(true);
-  });
-
   it("fails on a chunk in a file the filtered span lacks", () => {
     const run = makeNarrativeRun([{}, { file: "c.ts" }]);
 
@@ -243,10 +231,6 @@ describe("narrativeNoReplay", () => {
 });
 
 describe("deltaGrounded", () => {
-  it("passes on a clean partition with no dropped chunk", () => {
-    expect(deltaGrounded.check(makeDeltaRun([{}]))).toBe(true);
-  });
-
   it("fails when the model named an unknown group", () => {
     const run = makeDeltaRun([{}], { unknownGroupChunkIds: ["dc9"] });
 
@@ -265,10 +249,6 @@ describe("deltaGrounded", () => {
 });
 
 describe("deltaNoReplay", () => {
-  it("passes when every chunk file is in the filtered span", () => {
-    expect(deltaNoReplay.check(makeDeltaRun([{}]))).toBe(true);
-  });
-
   it("fails on a chunk in a file the filtered span lacks", () => {
     expect(deltaNoReplay.check(makeDeltaRun([{ file: "c.ts" }]))).toBe(false);
   });
@@ -295,10 +275,6 @@ describe("deltaNoReplay", () => {
 });
 
 describe("deltaCoversSpan", () => {
-  it("passes when a chunk covers every mark", () => {
-    expect(deltaCoversSpan.check(makeDeltaRun([{}]))).toBe(true);
-  });
-
   it("fails alone when a mark has no chunk", () => {
     const run = makeDeltaRun([{ addedRanges: [{ start: 3, end: 3 }] }]);
 

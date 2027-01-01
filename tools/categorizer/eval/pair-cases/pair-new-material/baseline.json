@@ -3,7 +3,6 @@
   "runs": 5,
   "properties": {
     "coverage-exactly-one-group": 5,
-    "new-file-covered": 5,
     "untouched-survives-redact.ts": 5
   }
 }

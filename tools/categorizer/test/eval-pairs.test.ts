@@ -209,7 +209,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(evaluated.ok).toBe(true);
     if (!evaluated.ok) {
       throw new Error(evaluated.error);
     }
@@ -259,7 +258,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(evaluated.ok).toBe(true);
     if (!evaluated.ok) {
       throw new Error(evaluated.error);
     }
@@ -301,7 +299,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(evaluated.ok).toBe(true);
     if (!evaluated.ok) {
       throw new Error(evaluated.error);
     }
@@ -341,7 +338,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(wrote.ok).toBe(true);
     if (!wrote.ok) {
       throw new Error(wrote.error);
     }
@@ -358,7 +354,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(reread.ok).toBe(true);
     if (!reread.ok) {
       throw new Error(reread.error);
     }
