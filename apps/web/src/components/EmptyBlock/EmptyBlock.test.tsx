@@ -1,9 +1,43 @@
 // @vitest-environment jsdom
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import {
+  compileStylesheet,
+  parseCompiledRules,
+  resolveInheritedDeclaration,
+  scopeCompiledRules,
+} from "@web/test/compiled-css";
 import { Button } from "../Button";
 import { EmptyBlock } from ".";
+import styles from "./EmptyBlock.module.scss";
+
+const STYLESHEET = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "EmptyBlock.module.scss",
+);
+const RULES = scopeCompiledRules(
+  parseCompiledRules(compileStylesheet(STYLESHEET)),
+  styles,
+);
+const PANEL_ACTION_ROOM = ["0", "var(--space-3)", "var(--space-4)"];
+
+/** What adds up to the room over the action: the margin above it, the block's gap, its own margin. */
+function readRoomOverAction(): string[] {
+  const block = screen.getByTestId("empty-block");
+  const action = block.lastElementChild;
+  const above = action?.previousElementSibling;
+  if (action === null || above === null || above === undefined) {
+    throw new Error("the block holds no action under its words");
+  }
+  return [
+    resolveInheritedDeclaration(above, RULES, "margin-block-end") ?? "0",
+    resolveInheritedDeclaration(block, RULES, "gap") ?? "",
+    resolveInheritedDeclaration(action, RULES, "margin-block-start") ?? "",
+  ];
+}
 
 describe("EmptyBlock", () => {
   it("renders the heading it is handed, the detail and the action", () => {
@@ -55,6 +89,26 @@ describe("EmptyBlock", () => {
     expect(
       screen.getByTestId("empty-block").dataset["variant"],
     ).toBeUndefined();
+  });
+
+  it("keeps a panel's action as far under a detail as under the heading", () => {
+    const action = <Button type="button">Clear</Button>;
+    render(
+      <EmptyBlock
+        panel
+        action={action}
+        detail="Merged rows are hidden."
+        heading={<h3>No match</h3>}
+      />,
+    );
+    const underDetail = readRoomOverAction();
+
+    cleanup();
+    render(<EmptyBlock panel action={action} heading={<h3>No match</h3>} />);
+    const underHeading = readRoomOverAction();
+
+    expect(underDetail).toEqual(PANEL_ACTION_ROOM);
+    expect(underHeading).toEqual(PANEL_ACTION_ROOM);
   });
 
   it("leads the block with the ghost mark, never while busy", () => {

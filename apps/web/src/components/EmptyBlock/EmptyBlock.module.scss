@@ -77,6 +77,10 @@
     @include mixins.state-detail("region");
 
     margin-block-end: var(--space-2);
+
+    [data-variant="panel"] > & {
+      margin-block-end: 0;
+    }
   }
 
   .note {
