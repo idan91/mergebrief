@@ -1,11 +1,10 @@
 import { act } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
 
-import { LEAVING_SHEET_SELECTOR } from "@web/components/BottomSheet/consts";
-
 import { stubExitTransition } from "./transitions";
 
 const SHEET_EXIT_MS = 120;
+const CLOSING_SHEET = '[data-state="closing"]';
 
 /**
  * Plays a sheet's whole exit with focus put on another control while it
@@ -17,7 +16,7 @@ export function moveFocusOnDuringSheetExit(
   onBlur: () => void,
 ): HTMLButtonElement {
   vi.useFakeTimers();
-  const exitStyle = stubExitTransition(SHEET_EXIT_MS, LEAVING_SHEET_SELECTOR);
+  const exitStyle = stubExitTransition(SHEET_EXIT_MS, CLOSING_SHEET);
   const control = document.createElement("button");
   control.addEventListener("blur", onBlur);
   document.body.append(control);

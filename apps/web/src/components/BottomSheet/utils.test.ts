@@ -107,8 +107,7 @@ describe("resolveDragRelease", () => {
 
 function appendLeavingSheet(): HTMLElement {
   const sheet = document.createElement("div");
-  sheet.setAttribute("role", "dialog");
-  sheet.dataset["state"] = "closing";
+  sheet.setAttribute("data-sheet-leaving", "");
   sheet.setAttribute("inert", "");
   document.body.append(sheet);
   return sheet;

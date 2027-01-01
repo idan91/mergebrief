@@ -131,6 +131,7 @@ export function BottomSheet({
     setHeight(full ? BottomSheetHeights.HALF : BottomSheetHeights.FULL);
   };
   const state = leaving ? "closing" : "open";
+  const leavingAttr = leaving ? "" : undefined;
   // A sheet sent away mid-drag leaves from under the finger: following the
   // drag would hold it still, with its transition off, until it unmounts.
   const followsDrag = drag.dragging && !leaving;
@@ -158,6 +159,7 @@ export function BottomSheet({
         className={styles["sheet"]}
         data-dragging={draggingAttr}
         data-height={height}
+        data-sheet-leaving={leavingAttr}
         data-state={state}
         data-testid={testId}
         id={id}
