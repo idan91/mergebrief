@@ -78,7 +78,9 @@ describe("I18nProvider", () => {
   it("adds a page's part of the catalog once, and keeps what is there", () => {
     const part: ServedCatalogPart = {
       id: "catalog-part/probe",
-      text: { errors: { "not-found": "gone" }, probe: { added: "Added" } },
+      textByLocale: {
+        en: { errors: { "not-found": "gone" }, probe: { added: "Added" } },
+      },
     };
 
     addCatalogPart(part);
@@ -94,6 +96,25 @@ describe("I18nProvider", () => {
     await changeLocale("pseudo");
 
     expect(appI18n.t("errors.not-found")).not.toBe("not found");
+    expect(englishI18n.t("errors.not-found")).toBe("not found");
+  });
+
+  it("renders a second locale's part and falls back to English past it", async () => {
+    const partlyGerman: ServedCatalogPart = {
+      id: "catalog-part/partly-german",
+      textByLocale: {
+        en: {},
+        de: { errors: { "not-found": "nicht gefunden" } },
+      },
+    };
+
+    addCatalogPart(partlyGerman);
+    await changeLocale("de");
+
+    expect(appI18n.t("errors.not-found")).toBe("nicht gefunden");
+    expect(appI18n.t("shell.settingsHeading")).toBe(
+      englishI18n.t("shell.settingsHeading"),
+    );
     expect(englishI18n.t("errors.not-found")).toBe("not found");
   });
 });

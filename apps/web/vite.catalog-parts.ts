@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { basename, dirname, join } from "node:path";
 import type { Plugin } from "vite";
 
 import { buildCatalogPartId, splitCatalog } from "./src/i18n/catalog-parts";
@@ -13,6 +14,7 @@ import {
 const PART_MODULE_PREFIX = "virtual:catalog-part/";
 const RESOLVED_PREFIX = `\0${PART_MODULE_PREFIX}`;
 const PART_NAMES: readonly string[] = Object.values(CatalogPartNames);
+const CATALOG_FILE_ENDING = ".json";
 
 /** The mode vitest gives the config it loads. */
 const UNIT_TEST_MODE = "test";
@@ -26,17 +28,29 @@ function readCatalog(catalogPath: string): CatalogTree {
   return catalog;
 }
 
+/** The folder of the i18n package that holds one `<locale id>.json` per locale. */
+function resolveLocalesDir(): string {
+  const englishPath = createRequire(import.meta.url).resolve(
+    "i18n/locales/en.json",
+  );
+  return dirname(englishPath);
+}
+
+function listCatalogPaths(localesDir: string): string[] {
+  const names = readdirSync(localesDir).filter((name) =>
+    name.endsWith(CATALOG_FILE_ENDING),
+  );
+  return names.toSorted().map((name) => join(localesDir, name));
+}
+
 /**
- * Serves `virtual:catalog-part/<name>`: the English catalog cut into the part
- * every page loads and the parts one page loads, so the one authored file
- * stays the source and a page downloads only the text it can render. A unit
+ * Serves `virtual:catalog-part/<name>`: every locale's catalog cut into the
+ * part every page loads and the parts one page loads, so the authored files
+ * stay the source and a page downloads only the text it can render. A unit
  * test renders a component without its route, so there the root part holds
  * every key.
  */
-export function catalogParts(): Plugin {
-  const catalogPath = createRequire(import.meta.url).resolve(
-    "i18n/locales/en.json",
-  );
+export function catalogParts(localesDir: string = resolveLocalesDir()): Plugin {
   let wholeInRoot = false;
 
   return {
@@ -56,11 +70,20 @@ export function catalogParts(): Plugin {
         throw new Error(`Unknown catalog part "${name}".`);
       }
 
-      this.addWatchFile(catalogPath);
-      const catalog = readCatalog(catalogPath);
       const wholeCatalog = wholeInRoot && name === CatalogPartNames.ROOT;
-      const text = wholeCatalog ? catalog : splitCatalog(catalog)[name];
-      const part: ServedCatalogPart = { id: buildCatalogPartId(name), text };
+      const textByLocale: Record<string, CatalogTree> = {};
+      for (const catalogPath of listCatalogPaths(localesDir)) {
+        this.addWatchFile(catalogPath);
+        const catalog = readCatalog(catalogPath);
+        const locale = basename(catalogPath, CATALOG_FILE_ENDING);
+        textByLocale[locale] = wholeCatalog
+          ? catalog
+          : splitCatalog(catalog)[name];
+      }
+      const part: ServedCatalogPart = {
+        id: buildCatalogPartId(name),
+        textByLocale,
+      };
       return `export default ${JSON.stringify(part)};`;
     },
   };

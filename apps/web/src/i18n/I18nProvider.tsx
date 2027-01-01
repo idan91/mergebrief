@@ -8,41 +8,55 @@ import { useEffect } from "react";
 import { I18nextProvider, setI18n } from "react-i18next";
 import rootPart from "virtual:catalog-part/root";
 
-import type { CatalogPartId, ServedCatalogPart } from "./catalog-parts/types";
+import type {
+  CatalogPartId,
+  CatalogTree,
+  ServedCatalogPart,
+} from "./catalog-parts/types";
 import { persistLocale, renderedLocale, resolveInitialLocale } from "./locale";
 
-const CATALOG_LOCALE = "en";
+const ENGLISH_LOCALE = "en";
 const CATALOG_NAMESPACE = "translation";
+
+function buildRootResources(): Record<string, Record<string, CatalogTree>> {
+  const resources: Record<string, Record<string, CatalogTree>> = {};
+  for (const [locale, text] of Object.entries(rootPart.textByLocale)) {
+    resources[locale] = { [CATALOG_NAMESPACE]: text };
+  }
+  return resources;
+}
 
 /**
  * THE instance, exported so tests build expectations from the same catalog
  * the app renders (never a second `createI18n`). Also registered as
  * react-i18next's default so hooks resolve it in bare-rendered subtrees. It
- * starts with the part of the catalog every page reads; a page adds its own
- * through `addCatalogPart` before it renders.
+ * starts with the part of the catalog every page reads, in every locale the
+ * i18n package holds; a page adds its own through `addCatalogPart` before it
+ * renders. A key a locale lacks falls back to English.
  */
-export const appI18n = createI18nFrom(
-  { [CATALOG_LOCALE]: { [CATALOG_NAMESPACE]: rootPart.text } },
-  { locale: CATALOG_LOCALE },
-);
+export const appI18n = createI18nFrom(buildRootResources(), {
+  locale: ENGLISH_LOCALE,
+});
 setI18n(appI18n);
 
 const addedPartIds = new Set<CatalogPartId>();
 
-/** Adds one page's part of the English catalog to THE instance; a part already there is left alone. */
+/** Adds one page's part of the catalog to THE instance, in every locale the part carries; a part already there is left alone. */
 export function addCatalogPart(part: ServedCatalogPart): void {
   if (addedPartIds.has(part.id)) {
     return;
   }
   addedPartIds.add(part.id);
-  appI18n.addResourceBundle(CATALOG_LOCALE, CATALOG_NAMESPACE, part.text, true);
+  for (const [locale, text] of Object.entries(part.textByLocale)) {
+    appI18n.addResourceBundle(locale, CATALOG_NAMESPACE, text, true);
+  }
 }
 
 /**
  * English whatever locale the reader picked, over the same catalog: for text
  * that leaves the app, such as a comment posted to GitHub.
  */
-export const englishI18n = appI18n.cloneInstance({ lng: CATALOG_LOCALE });
+export const englishI18n = appI18n.cloneInstance({ lng: ENGLISH_LOCALE });
 
 export interface I18nProviderProps {
   readonly children: ReactNode;

@@ -17,10 +17,13 @@ export type CatalogParts = Record<CatalogPartName, CatalogTree>;
 
 export type CatalogPartId = `catalog-part/${string}`;
 
-/** One part of the catalog as its module hands it to the app. */
+/**
+ * One part of the catalog as its module hands it to the app: the part's text
+ * in every locale the i18n package holds, as far as each locale is translated.
+ */
 export interface ServedCatalogPart {
   readonly id: CatalogPartId;
-  readonly text: CatalogTree;
+  readonly textByLocale: Readonly<Record<string, CatalogTree>>;
 }
 
 /** The subtrees one page's part takes out of the root part, as dotted key paths. */
