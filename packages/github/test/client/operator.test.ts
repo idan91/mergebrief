@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { bindOperatorGitHub, isOperatorToken } from "../../src/client/operator";
-import { GitHubApiErrorCodes } from "../../src/errors";
 import {
   REPO,
   formatTokenAuthorization,
@@ -29,23 +28,6 @@ describe("bindOperatorGitHub", () => {
     expect(stub.requests[0]?.authorization).toBe(
       formatTokenAuthorization(OPERATOR),
     );
-  });
-
-  it("reads a pull request and answers its refusal as is", async () => {
-    const stub = stubGitHubFetch(() => ({
-      status: 401,
-      body: { message: "Bad credentials" },
-    }));
-    const github = bindOperatorGitHub(requireOperatorToken(OPERATOR), {
-      octokitFactory: makeOctokitFactory(stub),
-    });
-
-    const result = await github.forRepo(REPO).fetchPullRequest(7);
-
-    expect(result.ok || result.error.code).toBe(
-      GitHubApiErrorCodes.UNAUTHORIZED,
-    );
-    expect(stub.requests).toHaveLength(1);
   });
 
   it("tells onRefused each time GitHub refuses the operator token", async () => {

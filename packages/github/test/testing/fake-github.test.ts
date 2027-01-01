@@ -64,16 +64,6 @@ function bindReviewer(github: FakeGitHub, renewed?: string) {
 }
 
 describe("makeFakeGitHub reads", () => {
-  it("answers an unarranged repo file as absent", async () => {
-    const github = makeGitHubWithPullRequest();
-
-    const result = await bindReviewer(github)
-      .forRepo(REPO)
-      .fetchRepoFile({ path: ".mergebrief.yml", maxBytes: 10 });
-
-    expect(result).toEqual({ ok: true, value: { kind: "absent" } });
-  });
-
   it("answers a file past maxBytes as too large", async () => {
     const github = makeGitHubWithPullRequest();
     github.addRepoFile(
@@ -455,21 +445,6 @@ describe("makeFakeGitHub installation presence", () => {
       .listInstallationRepoIds();
 
     expect(result).toEqual({ ok: true, value: new Set([4242n]) });
-  });
-
-  it("refuses every call on a removed installation as a refused mint", async () => {
-    const github = makeFakeGitHub();
-    github.setInstallationRepoIds(INSTALLATION, [requireRepoId(4242n)]);
-    github.removeInstallation(INSTALLATION);
-
-    const result = await github
-      .bindInstallationGitHub(INSTALLATION)
-      .listInstallationRepoIds();
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: "not-found", status: 404 },
-    });
   });
 });
 

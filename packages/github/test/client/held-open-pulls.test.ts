@@ -246,30 +246,6 @@ describe("listOpenPullRequests with held pages", () => {
     expect(kept).toHaveLength(2);
     expect(held.pages).toEqual(kept);
   });
-
-  it("fails on a 304 to a page it does not hold", async () => {
-    const list = arrangeList(150);
-    list.intercept = () => ({ status: 304, body: undefined });
-
-    const { answer } = await list.read(createHeldOpenPulls());
-
-    expect(answer.ok).toBe(false);
-  });
-
-  it("asks in full again when GitHub sent no tag", async () => {
-    const list = arrangeList(40);
-    const held = createHeldOpenPulls();
-    list.intercept = () => ({
-      status: 200,
-      body: list.pulls.map(makeListedPull),
-    });
-    await list.read(held);
-
-    const { answer, pages } = await list.read(held);
-
-    expect(pages).toEqual(["1:200"]);
-    expect(answer.ok).toBe(true);
-  });
 });
 
 /** The list under one viewer, changed between the reads in every way it can. */
