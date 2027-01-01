@@ -1,5 +1,6 @@
 // GET /api/repos/:repoId/pulls/:prNumber over PGlite: the gate on the
 // viewer's token, the revision timeline, the generation summary and behind.
+import { setTimeout } from "node:timers/promises";
 import {
   CredentialKinds,
   FakeFactsHidings,
@@ -10,6 +11,8 @@ import {
 import {
   type BriefWriteInput,
   createArtifactStore,
+  createInstanceSettingsReader,
+  createInstanceSettingsStore,
   createTenantRepository,
   createGenerationProjection,
   createIngestRoutines,
@@ -33,11 +36,15 @@ import {
   succeedTestRun,
 } from "persistence/testing";
 import { ExplanationModes } from "brief-core/explanation-policy";
-import { WaitReasons } from "contract";
+import { ApiErrorCodes, WaitReasons } from "contract";
 import type { Mutable } from "types/utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { startTestTracing, type TestTracing } from "logging/testing";
 import { createApp, type ApiApp } from "../src/index";
+import {
+  createSettingsSettingValues,
+  type SettingValuesSource,
+} from "../src/instance-settings/setting-values";
 import { resetLiveReadMemory } from "../src/routes/live-read";
 import { testLogger } from "./logging";
 import {
@@ -67,6 +74,8 @@ import { STORED_BODY_VERSION } from "brief-core/artifact";
 const OTHER_INSTALLATION_ID = 111222;
 const REPO_A = 424242;
 const WAIT_DEBOUNCE_SECONDS = 60;
+/** Long enough for a rejection nobody handled to be reported. */
+const SETTLE_MS = 20;
 
 /** The name the gate verifies, apart from the stored `octo/hello` slug. */
 const VERIFIED_SLUG = "octo/verified-a";
@@ -807,6 +816,111 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const policyBody = (await policyRes.json()) as Record<string, unknown>;
     expect(policyBody["draftPolicy"]).toEqual({ debounceSeconds: 900 });
   });
+
+  function buildAppWithSettings(settingValues: SettingValuesSource): ApiApp {
+    return createApp({
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildFakeAuthDeps(kp, fake),
+      ...UNUSED_INSTALLATION_DEPS,
+      ...LISTED_REVIEWER_DEPS,
+      settingValues,
+    });
+  }
+
+  it("meta: starts the settings and the pull request read together", async () => {
+    stubGate();
+    resetLiveReadMemory();
+    const cookie = await signIn();
+    await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
+    await setTestDraftDebounce(harness.handle, 900);
+    const stored = createSettingsSettingValues(
+      createInstanceSettingsReader(createInstanceSettingsStore(harness.handle)),
+      testLogger(),
+    );
+    const held = Promise.withResolvers<undefined>();
+    let liveReadsBeforeSettings: number | undefined;
+    const heldApp = buildAppWithSettings({
+      async read() {
+        liveReadsBeforeSettings = fake.listCalls("readPullRequestFacts").length;
+        await held.promise;
+        return stored.read();
+      },
+    });
+
+    const answer = heldApp.request(`/api/repos/${REPO_A}/pulls/7`, {
+      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+    });
+    try {
+      await vi.waitFor(() => {
+        expect(fake.listCalls("readPullRequestFacts")).toHaveLength(1);
+      });
+    } finally {
+      held.resolve(undefined);
+    }
+
+    const res = await answer;
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      draftPolicy: { debounceSeconds: 900 },
+    });
+    expect(liveReadsBeforeSettings).toBe(0);
+  });
+
+  /** Every read of the stored briefs fails, as on a lost connection. */
+  function failBriefReads(): void {
+    const { database } = harness;
+    const query = database.query.bind(database);
+    const spy = vi.spyOn(database, "query");
+    spy.mockImplementation((sql, ...rest) =>
+      sql.includes('from "brief"')
+        ? Promise.reject(new Error("the brief read failed"))
+        : query(sql, ...rest),
+    );
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+  }
+
+  it.each([
+    { order: "before", settingsWaitForPull: false },
+    { order: "after", settingsWaitForPull: true },
+  ])(
+    "meta: answers 500 when the settings fail $order the pull request read",
+    async ({ settingsWaitForPull }) => {
+      stubGate();
+      const cookie = await signIn();
+      await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
+      failBriefReads();
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      onTestFinished(() => {
+        process.off("unhandledRejection", unhandled);
+      });
+      const held = Promise.withResolvers<undefined>();
+      const failingApp = buildAppWithSettings({
+        async read() {
+          if (settingsWaitForPull) {
+            await held.promise;
+          }
+          throw new Error("the settings read failed");
+        },
+      });
+
+      const res = await failingApp.request(`/api/repos/${REPO_A}/pulls/7`, {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+      held.resolve(undefined);
+      await setTimeout(SETTLE_MS);
+
+      expect(res.status).toBe(500);
+      expect(await res.json()).toMatchObject({
+        code: ApiErrorCodes.INTERNAL_ERROR,
+      });
+      expect(unhandled).not.toHaveBeenCalled();
+    },
+  );
 
   it("meta: denies viewer authorship for other or absent authors", async () => {
     stubGate();
