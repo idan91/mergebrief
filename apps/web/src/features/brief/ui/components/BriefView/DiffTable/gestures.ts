@@ -98,7 +98,8 @@ function deriveLineKeyIntent(
     return shapeNoIntent();
   }
   const step = deriveSelectionStepIntent(gesture);
-  if (step !== undefined && !state.reanchorArmed) {
+  const extendsSelection = step !== undefined && !state.reanchorArmed;
+  if (extendsSelection) {
     return step;
   }
   if (gesture.key === "Enter") {

@@ -77,7 +77,8 @@ export function buildLineStopLabel(
   const labelKey = LINE_STOP_LABEL_KEYS[row.kind];
   const sideLine = side === DiffSides.OLD ? row.oldLine : row.newLine;
   const line = side === undefined ? (row.newLine ?? row.oldLine) : sideLine;
-  if (labelKey === undefined || line === undefined) {
+  const unlabelled = labelKey === undefined || line === undefined;
+  if (unlabelled) {
     return undefined;
   }
 

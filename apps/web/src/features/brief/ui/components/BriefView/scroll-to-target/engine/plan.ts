@@ -40,7 +40,8 @@ export function deriveScrollBehavior(motion: ScrollMotion): ScrollBehavior {
     return "instant";
   }
   const reduced = prefersReducedMotion();
-  if (motion === ScrollMotions.TIMED && reduced) {
+  const timedWithoutMotion = motion === ScrollMotions.TIMED && reduced;
+  if (timedWithoutMotion) {
     return "instant";
   }
   return reduced ? "auto" : "smooth";

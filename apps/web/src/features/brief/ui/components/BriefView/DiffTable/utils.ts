@@ -340,7 +340,8 @@ export function resolveStepAnchor(
 ): number {
   const first = selected[0];
   const last = selected.at(-1);
-  if (!held || first === undefined || last === undefined) {
+  const startsAtFocus = !held || first === undefined || last === undefined;
+  if (startsAtFocus) {
     return focused;
   }
 
