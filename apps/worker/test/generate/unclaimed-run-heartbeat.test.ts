@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { FakeFailures } from "github/testing";
 import { requeueStrandedHeads } from "persistence";
 import {
   harness,
@@ -48,9 +49,20 @@ describe("generate task, before its claim", () => {
     expect(requeued).toEqual([0]);
   });
 
-  it("stops reporting once the run ends", async () => {
+  it("stops reporting once a run ends without a claim", async () => {
     const { payload } = await trigger(HEAD_1);
-    await makeTask({ headPollIntervalMs: POLL_MS })(payload);
+    const github = makeGitHub(HEAD_1);
+    github.failOn("fetchPullRequest", FakeFailures.NOT_FOUND);
+    interceptInstallationRepo(github, (client) => ({
+      ...client,
+      async fetchPullRequest(prNumber) {
+        await vi.waitFor(async () => {
+          expect(await readLastSeen()).not.toBeNull();
+        }, SEEN_WAIT);
+        return client.fetchPullRequest(prNumber);
+      },
+    }));
+    await makeTask({ github, headPollIntervalMs: POLL_MS })(payload);
     const lastSeen = await readLastSeen();
 
     await new Promise((resolve) => setTimeout(resolve, POLL_MS * 10));

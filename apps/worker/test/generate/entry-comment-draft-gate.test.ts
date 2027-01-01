@@ -133,7 +133,7 @@ describe("generate task, entry-comment draft gate", () => {
 
     expect(github.readComments(REPO).size).toBe(1);
     const [body] = [...github.readComments(REPO).values()];
-    expect(body).toBeTruthy();
+    expect(body).toContain("Read the brief for this push");
   });
 
   it("posts the ready Entry when the draft flips during the run", async () => {

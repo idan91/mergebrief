@@ -81,8 +81,8 @@ describe("selectRedeliveries", () => {
   it("skips a guid with any success among its attempts", () => {
     expect(
       selectIds([
-        makeAttempt(2, "a", 200, 20 * MINUTE_MS),
-        makeDelivery(1, "a", 502, 2 * HOUR_MS),
+        makeAttempt(2, "a", 200, 90 * MINUTE_MS),
+        makeDelivery(1, "a", 502, 3 * HOUR_MS),
       ]),
     ).toEqual([]);
   });

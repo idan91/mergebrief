@@ -1,5 +1,5 @@
 import { createConnectionStore } from "persistence";
-import { setTestSettingValue } from "persistence/testing";
+import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys, QueueTasks } from "types";
 import { setTimeout } from "node:timers/promises";
 import { JOIN_PROMPT } from "brief-core/explanation-join";
@@ -14,7 +14,7 @@ import { z } from "zod/v4";
 import { makeResponse } from "../explanation-run/helpers";
 import { openJourney, type AddedFile } from "./helpers";
 
-const url = process.env["MERGEBRIEF_TEST_POSTGRES_URL"];
+const url = readTestPostgresUrl(process.env);
 const COUNT_URL = "https://api.openai.com/v1/responses/input_tokens";
 const ROW_COUNT = 600;
 const ROW_LENGTH = 1_000;

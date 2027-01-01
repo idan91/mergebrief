@@ -213,10 +213,13 @@ async function readLockfileRisksAt(
     BASE,
     HEAD_1,
   );
-  const body = JSON.parse(stored?.body ?? "{}") as {
+  expect.assert(stored !== undefined, "no Brief is stored");
+  const body = JSON.parse(stored.body) as {
     unattributed?: { file: string; riskSurface?: string[] }[];
   };
-  return body.unattributed?.find((file) => file.file === path)?.riskSurface;
+  const entry = body.unattributed?.find((file) => file.file === path);
+  expect.assert(entry !== undefined, `the Brief lists no ${path ?? "file"}`);
+  return entry.riskSurface;
 }
 
 describe("generate task, changes-package-source from lockfile contents", () => {
