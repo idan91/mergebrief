@@ -90,7 +90,12 @@ export interface ResolvedRepoWorld {
 
 export type RepoWorldResolution = Result<ResolvedRepoWorld, ResolverFailure>;
 
-export interface InstallationResolver {
+export interface InstallationResolver extends Pick<
+  AccessibleInstallationsResolver,
+  "leaveListsBehind"
+> {
+  /** Nothing is held for the session, and no refusal left lists behind lately. */
+  shouldLookUpEarly(session: ViewerPrincipal): boolean;
   /** The installation holding `repoId`, or the owner world when none does. */
   resolveInstallationForRepo(
     request: RequestGitHub,
@@ -241,7 +246,7 @@ export function createInstallationResolver(
     log: Logger,
   ): Promise<AllowedRepoResolution> {
     const session = request.credential.session();
-    const cacheKey = session.sessionTokenHash;
+    const cacheKey = installations.getListKey(session);
     const cached = cache.get(cacheKey);
     if (cached !== undefined) {
       return {
@@ -262,6 +267,15 @@ export function createInstallationResolver(
 
   return {
     listAllowedRepos,
+
+    leaveListsBehind(session) {
+      installations.leaveListsBehind(session);
+    },
+
+    shouldLookUpEarly(session) {
+      const key = installations.getListKey(session);
+      return key === session.sessionTokenHash && cache.get(key) === undefined;
+    },
 
     async resolveInstallationForRepo(request, repoId, log) {
       const resolved = await listAllowedRepos(request, log);

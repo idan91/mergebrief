@@ -38,6 +38,7 @@ import { testLogger } from "./logging";
 import { spyPullRequestLookups } from "./pull-request-lookups";
 import {
   OPERATOR_GATE_CALLS,
+  RENEWED_GATE_TOKENS,
   ROTATED_ACCESS_TOKEN,
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
@@ -340,12 +341,8 @@ describe("GET attachments/:assetId", () => {
       const response = await readAttachment(makeApp(), ASSET_ID);
 
       expect(response.status).toBe(200);
-      // The gate's read spends the one renewal; the walk and the read ride it.
       expect(listFakeCallTokens(fake)).toEqual([
-        ACCESS_TOKEN,
-        ROTATED_ACCESS_TOKEN,
-        ROTATED_ACCESS_TOKEN,
-        ROTATED_ACCESS_TOKEN,
+        ...RENEWED_GATE_TOKENS,
         ROTATED_ACCESS_TOKEN,
       ]);
     });

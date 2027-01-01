@@ -40,7 +40,7 @@ import {
   listFakeCallTokens,
   makeFakePullRequestInfo,
   arrangeFakeGate,
-  REVIEWER_GATE_CALLS,
+  RENEWED_GATE_TOKENS,
   listCallsPastGate,
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
@@ -320,8 +320,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/ready", () => {
     expect(res.status).toBe(204);
     expect(gate.tokenRefreshes()).toBe(1);
     expect(listFakeCallTokens(fake)).toEqual([
-      ACCESS_TOKEN,
-      ...REVIEWER_GATE_CALLS.map(() => ROTATED_ACCESS_TOKEN),
+      ...RENEWED_GATE_TOKENS,
       ROTATED_ACCESS_TOKEN,
       ROTATED_ACCESS_TOKEN,
     ]);

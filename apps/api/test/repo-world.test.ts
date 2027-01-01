@@ -3,7 +3,8 @@
 // above all, and reads their url-box briefs there with their own token. The
 // gate passes those requests in the OWNER world, so nothing downstream can
 // take the installation's rows for a repo the installation never held.
-import { makeFakeGitHub, type FakeGitHub } from "github/testing";
+import { setImmediate } from "node:timers/promises";
+import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createArtifactStore,
   createTenantRepository,
@@ -14,7 +15,7 @@ import { PrStates } from "types/pull-requests";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { AUTHZ_CACHE_TTL_MS } from "../src/access/consts";
-import { testLogger } from "./logging";
+import { testLogger, testLogging } from "./logging";
 import {
   INSTALLATION_ID,
   PR_NUMBER,
@@ -28,9 +29,11 @@ import {
   SAME_ORIGIN_HEADERS,
 } from "./fixtures";
 import {
+  RENEWED_GATE_TOKENS,
   ROTATED_ACCESS_TOKEN,
   UNUSED_INSTALLATION_DEPS,
   arrangeFakeGate,
+  arrangeFakeRepository,
   buildFakeAuthDeps,
   listFakeCallTokens,
   stubTokenRefresh,
@@ -77,9 +80,9 @@ describe("the per-repo gate's repo world", () => {
     fake = makeFakeGitHub();
   });
 
-  function buildApp(): ApiApp {
+  function buildApp(logger = testLogger()): ApiApp {
     return createApp({
-      logger: testLogger(),
+      logger,
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
@@ -91,6 +94,44 @@ describe("the per-repo gate's repo world", () => {
     return app.request(`/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`, {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
+  }
+
+  /** The first installation listing waits until the returned function is called. */
+  function holdFirstWalk(): () => void {
+    let release: () => void = () => undefined;
+    let waiting: Promise<void> | undefined = new Promise((resolve) => {
+      release = resolve;
+    });
+    const bindReviewer = fake.bindReviewerGitHub;
+    vi.spyOn(fake, "bindReviewerGitHub").mockImplementation(
+      (credential, options) => {
+        const github = bindReviewer(credential, options);
+        return {
+          ...github,
+          async listInstallationRepositories(installationId) {
+            const listing = github.listInstallationRepositories(installationId);
+            const held = waiting;
+            waiting = undefined;
+            await held;
+            return listing;
+          },
+        };
+      },
+    );
+    return () => {
+      release();
+    };
+  }
+
+  async function readAccessDecisions() {
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const logging = testLogging();
+    const res = await read(buildApp(logging.logger), cookie);
+    const accessLines = logging
+      .lines()
+      .filter((line) => line["evt"] === "api.access");
+    const decisions = accessLines.map((line) => line["decision"]);
+    return { status: res.status, decisions };
   }
 
   it("opens a url-box brief on a repo outside the installation", async () => {
@@ -165,16 +206,172 @@ describe("the per-repo gate's repo world", () => {
 
     expect(res.status).toBe(200);
     expect(gate.tokenRefreshes()).toBe(1);
-    expect(fake.calls.map((call) => call.operation)).toEqual([
+    const operations = fake.calls.map((call) => call.operation);
+    expect(operations.toSorted()).toEqual([
       "fetchRepositoryById",
       "fetchRepositoryById",
-      "listUserInstallations",
       "listInstallationRepositories",
+      "listUserInstallations",
+      "listUserInstallations",
       "readPullRequestFacts",
     ]);
-    const [expired, ...renewed] = listFakeCallTokens(fake);
-    expect(expired).toBe(ACCESS_TOKEN);
-    expect(new Set(renewed)).toEqual(new Set([ROTATED_ACCESS_TOKEN]));
+    expect(listFakeCallTokens(fake)).toEqual([
+      ...RENEWED_GATE_TOKENS,
+      ROTATED_ACCESS_TOKEN,
+    ]);
+  });
+
+  it.each([
+    { name: "a refused viewer", walkFails: false },
+    { name: "a refused viewer whose walk fails", walkFails: true },
+  ])("logs one access line saying 404 for $name", async ({ walkFails }) => {
+    arrangeFakeGate(fake, { repoId: REPO_ID, viewerStatus: 404 });
+    if (walkFails) {
+      fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+    }
+
+    const { status, decisions } = await readAccessDecisions();
+
+    expect(status).toBe(404);
+    expect(decisions).toEqual(["404"]);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it("logs one access line saying 502 when only the walk fails", async () => {
+    arrangeGate(fake, true);
+    fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+
+    const { status, decisions } = await readAccessDecisions();
+
+    expect(status).toBe(502);
+    expect(decisions).toEqual(["502"]);
+  });
+
+  /** The viewer reaches the installation, which holds no repository yet. */
+  function arrangeEmptyInstallation(): void {
+    const installationId = TENANT_CTX.installationId;
+    fake.addInstallation({ installationId, accountLogin: "org" }, new Map());
+    stubTokenRefresh();
+  }
+
+  async function waitForWalks(count: number): Promise<void> {
+    await vi.waitFor(() => {
+      const walks = fake.listCalls("listInstallationRepositories");
+      expect(walks).toHaveLength(count);
+    });
+    await setImmediate();
+  }
+
+  it("opens a brief on the reload right after access is granted", async () => {
+    arrangeEmptyInstallation();
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPullRequest(harness.handle, TENANT_CTX, "the installation's row");
+    const app = buildApp();
+
+    const refused = await read(app, cookie);
+    await waitForWalks(1);
+    arrangeGate(fake, true);
+    const granted = await read(app, cookie);
+
+    expect([refused.status, granted.status]).toEqual([404, 200]);
+  });
+
+  it("opens a granted brief while the refused request's walk still runs", async () => {
+    arrangeEmptyInstallation();
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPullRequest(harness.handle, TENANT_CTX, "the installation's row");
+    const answerWalk = holdFirstWalk();
+    const app = buildApp();
+
+    const refused = await read(app, cookie);
+    arrangeGate(fake, true);
+    const granted = await read(app, cookie);
+    answerWalk();
+
+    expect([refused.status, granted.status]).toEqual([404, 200]);
+  });
+
+  it("lists a repository granted after a refusal at once", async () => {
+    arrangeEmptyInstallation();
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const app = buildApp();
+
+    await read(app, cookie);
+    await waitForWalks(1);
+    arrangeGate(fake, true);
+    const res = await app.request("/api/repos", {
+      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+    });
+
+    expect(await res.json()).toMatchObject({
+      repos: [{ repoId: String(REPO_ID) }],
+    });
+  });
+
+  it("walks once for a viewer refused again and again", async () => {
+    arrangeEmptyInstallation();
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const app = buildApp();
+
+    await read(app, cookie);
+    await waitForWalks(1);
+    await read(app, cookie);
+    await read(app, cookie);
+    await setImmediate();
+
+    expect(fake.listCalls("fetchRepositoryById")).toHaveLength(3);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it("asks GitHub once more at most while it rate limits a refused viewer", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID, viewerStatus: 429 });
+    fake.failOn("listUserInstallations", FakeFailures.RATE_LIMITED);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const app = buildApp();
+
+    await read(app, cookie);
+    await read(app, cookie);
+    await read(app, cookie);
+
+    expect(fake.listCalls("fetchRepositoryById")).toHaveLength(3);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+  });
+
+  it("keeps a list the viewer already had through an outage on a brief", async () => {
+    arrangeGate(fake, true);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const app = buildApp();
+    const listRepos = () =>
+      app.request("/api/repos", {
+        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+      });
+
+    await listRepos();
+    fake.failOn("fetchRepositoryById", FakeFailures.SERVER_ERROR);
+    fake.failOn("listUserInstallations", FakeFailures.SERVER_ERROR);
+    const brief = await read(app, cookie);
+    const listed = await listRepos();
+
+    expect([brief.status, listed.status]).toEqual([502, 200]);
+  });
+
+  it("walks once for two repositories in no installation", async () => {
+    arrangeGate(fake, false);
+    arrangeFakeRepository(fake, OTHER_REPO_ID, "other/repo");
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPullRequest(harness.handle, OWNER_CTX, "the reader's paste");
+    const app = buildApp();
+
+    const first = await read(app, cookie);
+    const again = await read(app, cookie);
+    await app.request(`/api/repos/${OTHER_REPO_ID}/pulls/${PR_NUMBER}`, {
+      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+    });
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(fake.listCalls("fetchRepositoryById")).toHaveLength(2);
+    expect(fake.listCalls("listUserInstallations")).toHaveLength(1);
+    expect(fake.listCalls("listInstallationRepositories")).toHaveLength(1);
   });
 
   it("audits a write on an outside repo under the owner world", async () => {

@@ -49,7 +49,7 @@ import {
   listFakeCallTokens,
   arrangeFakeGate,
   OPERATOR_GATE_CALLS,
-  REVIEWER_GATE_CALLS,
+  RENEWED_GATE_TOKENS,
   listCallTokens,
   listCallsPastGate,
 } from "./reviewer-github";
@@ -794,8 +794,7 @@ describe("conversation surface", () => {
       expect(res.status).toBe(201);
       expect(gate.tokenRefreshes()).toBe(1);
       expect(listFakeCallTokens(fake)).toEqual([
-        ACCESS_TOKEN,
-        ...REVIEWER_GATE_CALLS.map(() => ROTATED_ACCESS_TOKEN),
+        ...RENEWED_GATE_TOKENS,
         ROTATED_ACCESS_TOKEN,
         ROTATED_ACCESS_TOKEN,
       ]);

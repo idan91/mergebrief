@@ -134,11 +134,18 @@ function failWalkOf(
   };
 }
 
+/** No session left its lists behind, so each keeps them under its own hash. */
+const UNMOVED_LISTS = {
+  getListKey: (session) => session.sessionTokenHash,
+  leaveListsBehind: () => undefined,
+} satisfies Partial<AccessibleInstallationsResolver>;
+
 function stubReachable(
   ids: readonly InstallationId[],
   expiresIn = AUTHZ_CACHE_TTL_MS,
 ): AccessibleInstallationsResolver {
   return {
+    ...UNMOVED_LISTS,
     resolve: vi.fn<AccessibleInstallationsResolver["resolve"]>(
       async (request) => ({
         ok: true,
@@ -364,6 +371,7 @@ describe("the installation resolver", () => {
 
   it("answers 401 when the reachable set finds the auth dead", async () => {
     const dead: AccessibleInstallationsResolver = {
+      ...UNMOVED_LISTS,
       resolve: async () => ({ ok: false, error: { kind: "auth-dead" } }),
     };
     const resolver = createInstallationResolver(dead);
