@@ -467,12 +467,12 @@ function withdrawComparison(
   if (!previous && !review) {
     return comparisons;
   }
-  const remaining: PrComparisons = {};
-  if (!previous && previousBrief) {
-    remaining.previousBrief = previousBrief;
+  const remaining = { ...comparisons };
+  if (previous) {
+    delete remaining.previousBrief;
   }
-  if (!review && lastReview) {
-    remaining.lastReview = lastReview;
+  if (review) {
+    delete remaining.lastReview;
   }
   return remaining;
 }
