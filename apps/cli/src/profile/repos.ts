@@ -68,6 +68,24 @@ export interface ListedRepos {
   readonly bodyText: string;
 }
 
+function writeCache(deps: RepoCacheDeps, bodyText: string): void {
+  try {
+    mkdirSync(join(deps.cacheDir, deps.profileName), { recursive: true });
+    writeFileSync(cachePath(deps), bodyText);
+  } catch {
+    // The list is already in hand; without a cache the next command asks again.
+  }
+}
+
+/** GitHub names ignore case, so `Octo/Hello` and `octo/hello` are one repository. */
+function findRepo(
+  body: ListReposResponse,
+  fullName: string,
+): ListReposResponse["repos"][number] | undefined {
+  const wantedName = fullName.toLowerCase();
+  return body.repos.find((repo) => repo.fullName.toLowerCase() === wantedName);
+}
+
 /**
  * Fetch `GET /api/repos` and persist the VERBATIM body to the profile cache.
  * Returns both the parsed shape (for resolution) and the raw text (for
@@ -84,8 +102,7 @@ export async function refreshRepos(deps: RepoCacheDeps): Promise<ListedRepos> {
       "the server's /api/repos response did not match the documented shape (version skew? check `mergebrief auth status`)",
     );
   }
-  mkdirSync(join(deps.cacheDir, deps.profileName), { recursive: true });
-  writeFileSync(cachePath(deps), response.bodyText);
+  writeCache(deps, response.bodyText);
   return { body: parsed.data, bodyText: response.bodyText };
 }
 
@@ -111,13 +128,13 @@ export async function resolveRepoId(
   fullName: string,
 ): Promise<string> {
   const cached = readCache(deps);
-  const hit = cached?.body.repos.find((repo) => repo.fullName === fullName);
+  const hit = cached && findRepo(cached.body, fullName);
   if (hit !== undefined) {
     return hit.repoId;
   }
   // Miss OR slug mismatch → refresh ONCE and retry.
   const { body } = await refreshRepos(deps);
-  const fresh = body.repos.find((repo) => repo.fullName === fullName);
+  const fresh = findRepo(body, fullName);
   if (fresh === undefined) {
     const otherProfiles = describeOtherProfiles(deps.otherProfileNames ?? []);
     throw new CliError(
