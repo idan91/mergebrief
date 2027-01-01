@@ -1,5 +1,10 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { createI18n, PSEUDO_LOCALE } from "../src/index";
+import {
+  createI18n,
+  createI18nFrom,
+  en as enCatalog,
+  PSEUDO_LOCALE,
+} from "../src/index";
 import type { TranslationKey } from "../src/index";
 
 describe("createI18n", () => {
@@ -30,6 +35,27 @@ describe("createI18n", () => {
     const pseudo = createI18n({ locale: PSEUDO_LOCALE });
     expect(pseudo.language).toBe(PSEUDO_LOCALE);
     expect(en.language).toBe("en");
+  });
+});
+
+describe("createI18nFrom", () => {
+  it("holds the given catalog alone until a part is added", () => {
+    const i18n = createI18nFrom({
+      en: { translation: { errors: enCatalog.errors } },
+    });
+
+    expect(i18n.t("errors.not-found")).toBe("not found");
+    expect(i18n.exists("shell.pageTitle.settings")).toBe(false);
+
+    i18n.addResourceBundle(
+      "en",
+      "translation",
+      { shell: enCatalog.shell },
+      true,
+      false,
+    );
+
+    expect(i18n.exists("shell.pageTitle.settings")).toBe(true);
   });
 });
 

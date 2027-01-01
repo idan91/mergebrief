@@ -22,6 +22,7 @@ import { ApiError, ApiErrorCodes } from "../data/apiFetch";
 import { buildViewerQueryOptions } from "../features/account/queries";
 import { ViewerStates } from "../features/account/types";
 import { appI18n } from "../i18n/I18nProvider";
+import { addBriefCatalog } from "../i18n/route-catalogs/brief";
 import { buildPageTitle } from "@web/utils/pageTitle";
 import { useUnsavedComposerBlocker } from "@web/hooks/useUnsavedComposerGuard";
 
@@ -97,6 +98,7 @@ export const Route = createFileRoute("/briefs/$briefId")({
 });
 
 function BriefRoute() {
+  addBriefCatalog();
   useUnsavedComposerBlocker();
   const { briefId } = Route.useParams();
   const search = Route.useSearch();

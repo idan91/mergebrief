@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import type { UserConfig } from "vite";
 import svgr from "vite-plugin-svgr";
 
+import { catalogParts } from "./vite.catalog-parts";
+
 type StartOptions = Parameters<typeof tanstackStart>[0];
 
 // A group also takes the dependencies of the libraries it matches, and the
@@ -68,6 +70,6 @@ export function buildSharedViteConfig(start?: StartOptions): UserConfig {
     // the browser. Boolean toggles ONLY: everything matching this prefix is
     // inlined into the client bundle, so a secret must never be named ENABLE_*.
     envPrefix: ["VITE_", "ENABLE_"],
-    plugins: [svgr(), tanstackStart(start), viteReact()],
+    plugins: [svgr(), catalogParts(), tanstackStart(start), viteReact()],
   };
 }

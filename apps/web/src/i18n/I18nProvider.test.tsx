@@ -4,7 +4,14 @@ import { useTranslation } from "react-i18next";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LOCALE_STORAGE_KEY } from "./locale";
-import { activeLocale, changeLocale, I18nProvider } from "./I18nProvider";
+import {
+  activeLocale,
+  addCatalogPart,
+  appI18n,
+  changeLocale,
+  englishI18n,
+  I18nProvider,
+} from "./I18nProvider";
 
 function CatalogProbe() {
   const { t } = useTranslation();
@@ -65,5 +72,24 @@ describe("I18nProvider", () => {
     );
     expect(await screen.findByText(/ñóŧ fóúñð/)).toBeDefined();
     expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("adds a page's part of the catalog once, and keeps what is there", () => {
+    const part = { errors: { "not-found": "gone" }, probe: { added: "Added" } };
+
+    addCatalogPart(part);
+    addCatalogPart(part);
+
+    expect(appI18n.getResource("en", "translation", "probe.added")).toBe(
+      "Added",
+    );
+    expect(appI18n.t("errors.not-found")).toBe("not found");
+  });
+
+  it("keeps the text that leaves the app in English under another locale", async () => {
+    await changeLocale("pseudo");
+
+    expect(appI18n.t("errors.not-found")).not.toBe("not found");
+    expect(englishI18n.t("errors.not-found")).toBe("not found");
   });
 });

@@ -20,6 +20,7 @@ import {
 } from "../data/apiFetch";
 import { applySsrResponseStatus } from "../data/ssr-response-status";
 import { appI18n } from "../i18n/I18nProvider";
+import { addBriefCatalog } from "../i18n/route-catalogs/brief";
 import { buildSignInHref } from "@web/data/sign-in";
 import { useBriefAddress } from "@web/features/brief";
 import {
@@ -394,6 +395,7 @@ function PrBriefErrorRoute({ error }: ErrorComponentProps) {
 }
 
 function PrBriefRoute() {
+  addBriefCatalog();
   // Route-level so BriefView itself stays renderable without a router.
   useUnsavedComposerBlocker();
   const params = Route.useParams();
