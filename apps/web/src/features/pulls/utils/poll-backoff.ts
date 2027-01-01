@@ -50,9 +50,9 @@ export function resolvePollMs(
 
 /**
  * A poll that reads at `healthyMs` and recovers from a failed read at
- * `failedMs`. An outage backs off as it does for a poll that always ran at
- * `failedMs`: the backoff grows from the last success, so that success
- * shifts by the gap between the two.
+ * `failedMs`. The outage backoff grows from the last success, so that success
+ * shifts by the gap between the two: a first failure at the scheduled read
+ * backs off as on a poll that always ran at `failedMs`.
  */
 export function resolveTwoPacePollMs(
   read: PollRead,
