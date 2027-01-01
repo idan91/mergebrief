@@ -11,7 +11,7 @@ import {
   BottomSheetHeights,
   type BottomSheetDragEnd,
 } from "./types";
-import { findReaderFocus, resolveDragRelease } from "./utils";
+import { hasReaderFocusedElsewhere, resolveDragRelease } from "./utils";
 
 const SHEET_HEIGHT_PX = 400;
 const DISMISS_DISTANCE_PX = SHEET_HEIGHT_PX * DISMISS_DISTANCE_RATIO;
@@ -105,31 +105,48 @@ describe("resolveDragRelease", () => {
   });
 });
 
-describe("findReaderFocus", () => {
+function appendLeavingSheet(): HTMLElement {
+  const sheet = document.createElement("div");
+  sheet.setAttribute("role", "dialog");
+  sheet.dataset["state"] = "closing";
+  sheet.setAttribute("inert", "");
+  document.body.append(sheet);
+  return sheet;
+}
+
+function focusNewControlIn(parent: HTMLElement): void {
+  const control = document.createElement("button");
+  parent.append(control);
+  control.focus();
+}
+
+describe("hasReaderFocusedElsewhere", () => {
   afterEach(() => {
     document.body.replaceChildren();
   });
 
-  it("finds the control that holds focus", () => {
-    const control = document.createElement("button");
-    document.body.append(control);
-    control.focus();
+  it("holds once a control beside a leaving sheet has focus", () => {
+    appendLeavingSheet();
+    focusNewControlIn(document.body);
 
-    expect(findReaderFocus()).toBe(control);
+    expect(hasReaderFocusedElsewhere()).toBe(true);
   });
 
-  it("finds none while the page itself holds focus", () => {
-    expect(findReaderFocus()).toBeUndefined();
+  it("does not hold while no sheet is leaving", () => {
+    focusNewControlIn(document.body);
+
+    expect(hasReaderFocusedElsewhere()).toBe(false);
   });
 
-  it("finds none in a control that is on its way out", () => {
-    const leaving = document.createElement("div");
-    const control = document.createElement("button");
-    leaving.append(control);
-    document.body.append(leaving);
-    control.focus();
-    leaving.setAttribute("inert", "");
+  it("does not hold while the page itself has focus", () => {
+    appendLeavingSheet();
 
-    expect(findReaderFocus()).toBeUndefined();
+    expect(hasReaderFocusedElsewhere()).toBe(false);
+  });
+
+  it("does not hold for a focus the leaving sheet still has", () => {
+    focusNewControlIn(appendLeavingSheet());
+
+    expect(hasReaderFocusedElsewhere()).toBe(false);
   });
 });

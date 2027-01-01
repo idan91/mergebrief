@@ -15,6 +15,7 @@ import { appI18n } from "@web/i18n/I18nProvider";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { moveFocusOnDuringSheetExit } from "@web/test/sheets";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import {
@@ -743,6 +744,22 @@ describe("Sidebar below the tablet breakpoint", () => {
     expect(document.body.style.overflow).toBe("");
     expect(windowListener).not.toHaveBeenCalled();
     window.removeEventListener("keydown", windowListener);
+  });
+
+  it("leaves focus with a reader who moved on while the sheet left", () => {
+    renderSidebar({ band: "narrow" });
+    fireEvent.click(chevronNarrow());
+    const dialog = screen.getByRole("dialog", { name: "Sidebar" });
+    const blurred = vi.fn();
+
+    const control = moveFocusOnDuringSheetExit(
+      () => fireEvent.keyDown(dialog, { key: "Escape" }),
+      blurred,
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(blurred).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(control);
   });
 
   it("the scrim and the chevron close the sheet back to the chevron", () => {

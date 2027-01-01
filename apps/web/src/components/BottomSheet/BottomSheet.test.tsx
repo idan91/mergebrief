@@ -8,12 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { moveFocusOnDuringSheetExit } from "@web/test/sheets";
 import { stubExitTransition } from "@web/test/transitions";
 
 import { Button } from "../Button";
 import { SHEET_DRAG_PROPERTY } from "./consts";
 import { BottomSheet } from "./index";
 import { BottomSheetHeights } from "./types";
+import { hasReaderFocusedElsewhere } from "./utils";
 
 const EXIT_MS = 120;
 const SHEET_HEIGHT_PX = 400;
@@ -153,34 +155,27 @@ describe("BottomSheet", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("leaves focus where a reader put it while the exit played", () => {
-    vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="closing"]');
-    onTestFinished(() => exitStyle.remove());
+  it("tells its close that a reader moved focus on while it left", () => {
     const opener = document.createElement("button");
-    const other = document.createElement("button");
-    document.body.append(opener, other);
-    onTestFinished(() => {
-      opener.remove();
-      other.remove();
-    });
-    const close = vi.fn();
-    close.mockImplementation(() => {
-      opener.focus();
+    document.body.append(opener);
+    onTestFinished(() => opener.remove());
+    const close = vi.fn(() => {
+      if (!hasReaderFocusedElsewhere()) {
+        opener.focus();
+      }
     });
     renderSheet(close);
+    const dialog = screen.getByRole("dialog");
+    const blurred = vi.fn();
 
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    other.focus();
-    act(() => {
-      vi.advanceTimersByTime(EXIT_MS);
-    });
+    const control = moveFocusOnDuringSheetExit(
+      () => fireEvent.keyDown(dialog, { key: "Escape" }),
+      blurred,
+    );
 
     expect(close).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(other);
+    expect(blurred).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(control);
   });
 
   it("stops trapping Tab once it is leaving", () => {

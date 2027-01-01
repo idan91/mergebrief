@@ -4,6 +4,9 @@
  */
 export const SHEET_FOCUS_SELECTOR = "[data-sheet-focus]";
 
+/** A sheet playing its exit: still in the page, inert, its `close` not yet run. */
+export const LEAVING_SHEET_SELECTOR = '[role="dialog"][data-state="closing"]';
+
 /** How far the handle's drag has pulled the sheet down; the stylesheet translates by it. */
 export const SHEET_DRAG_PROPERTY = "--bottom-sheet-drag";
 

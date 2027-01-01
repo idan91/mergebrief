@@ -14,6 +14,7 @@ import {
   MOBILE_QUERY,
 } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { moveFocusOnDuringSheetExit } from "@web/test/sheets";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { FileRowsProvider } from "../../../../model/file-rows/useFileRows";
@@ -357,6 +358,37 @@ describe("LandscapeRow", () => {
       within(row()).getByRole("button", { name: "Brief controls" }),
     );
   });
+
+  it.each([
+    { place: "is still on the row", chunkOnRow: true },
+    { place: "has left the row", chunkOnRow: false },
+  ])(
+    "keeps a reader's new focus when the menu's chunk $place",
+    async ({ chunkOnRow }) => {
+      const { row, scrollPast, setActive } = await renderRow();
+      setActive("c1");
+      scrollPast(true);
+      fireEvent.click(
+        within(row()).getByRole("button", { name: "Chunk actions" }),
+      );
+      scrollPast(chunkOnRow);
+      const scrim = screen.getByRole("button", {
+        name: "Close chunk actions",
+      });
+      const blurred = vi.fn();
+
+      const control = moveFocusOnDuringSheetExit(
+        () => fireEvent.click(scrim),
+        blurred,
+      );
+
+      expect(
+        screen.queryByRole("dialog", { name: "Chunk actions" }),
+      ).toBeNull();
+      expect(blurred).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(control);
+    },
+  );
 
   it("holds the chunk's controls inert while a revision loads", async () => {
     const { row, scrollPast, setActive } = await renderRow({ pending: true });

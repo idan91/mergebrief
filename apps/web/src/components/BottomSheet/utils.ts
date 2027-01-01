@@ -2,6 +2,7 @@ import {
   DISMISS_DISTANCE_RATIO,
   EXPAND_DISTANCE_PX,
   FLICK_VELOCITY_PX_PER_MS,
+  LEAVING_SHEET_SELECTOR,
 } from "./consts";
 import {
   BottomSheetDragReleases,
@@ -51,14 +52,19 @@ export function releaseFocusWithin(container: HTMLElement | null): void {
 }
 
 /**
- * The control a reader has put focus on, if there is one: not the page
- * itself, which holds a focus nothing claimed, and nothing inert, which is
- * on its way out.
+ * Whether a reader put focus on another control while a sheet's exit played.
+ * The sheet's `close` runs after that exit, so a caller that sends focus back
+ * to its opener there asks first: the opener taking it would blur the
+ * reader's control and could scroll the page to itself.
  */
-export function findReaderFocus(): HTMLElement | undefined {
-  const focused = document.activeElement;
-  if (!(focused instanceof HTMLElement) || focused === document.body) {
-    return undefined;
+export function hasReaderFocusedElsewhere(): boolean {
+  if (document.querySelector(LEAVING_SHEET_SELECTOR) === null) {
+    return false;
   }
-  return focused.closest("[inert]") === null ? focused : undefined;
+
+  const focused = document.activeElement;
+  if (focused === null || focused === document.body) {
+    return false;
+  }
+  return focused.closest("[inert]") === null;
 }

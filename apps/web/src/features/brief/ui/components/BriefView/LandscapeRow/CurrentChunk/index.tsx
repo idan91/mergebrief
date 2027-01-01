@@ -3,6 +3,7 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { hasReaderFocusedElsewhere } from "@web/components/BottomSheet/utils";
 import { Checkbox } from "@web/components/Checkbox";
 import { Icon } from "@web/components/Icon";
 import {
@@ -92,7 +93,9 @@ export function CurrentChunk({
   };
   const openChunkMenu = () => openMenu(chunk.id);
   const closeChunkMenu = () => {
-    menuButton?.focus();
+    if (!hasReaderFocusedElsewhere()) {
+      menuButton?.focus();
+    }
     closeMenu();
   };
   // A collapse from inside the chunk pulls the next chunk up with no scroll

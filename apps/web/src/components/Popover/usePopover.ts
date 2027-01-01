@@ -31,6 +31,7 @@ import {
   STICKY_STACK_HEIGHT_VAR,
 } from "../../utils/css-vars";
 import { prefersReducedMotion } from "../../utils/motion";
+import { hasReaderFocusedElsewhere } from "../BottomSheet/utils";
 import {
   POPOVER_ENTER_EASING,
   POPOVER_TRANSITION_MS,
@@ -237,7 +238,9 @@ export function usePopover({
       close() {
         setOpen(false);
         latestOnClose.current?.();
-        focusElement(refs.domReference.current);
+        if (!hasReaderFocusedElsewhere()) {
+          focusElement(refs.domReference.current);
+        }
       },
       context,
       panelId,
