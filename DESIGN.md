@@ -143,6 +143,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - One family, Phosphor at the Bold weight, one file per icon: `apps/web/src/components/icons/<phosphor-name>.svg`. The brand marks are the exception: the provider marks (`anthropic`, `claude-code`, `cursor`, `openai`, `openrouter`) are each provider's official logo, for the provenance badge and the Connections list, and `notion`, `jira` and `github-mark` are the simple-icons drawings of those brands, for the Connections list. A new icon also joins `IconNames` and the glyph map in `components/Icon`.
 - Render through `Icon`. Three sizes: 12 in a chip, 14 in a control, 16 in a row or a state. Colour is `currentColor`, set by the site's token.
 - Direction by rotation: one drawing per shape, turned in quarter steps with `rotation`. No mirrored files.
+- An arrow says where a control takes the reader. `arrow-up-right` leaves for another site or a new tab. `arrow-elbow-down-right` moves within the page. `caret-down` belongs to what opens in place and never marks a jump.
 - Without `label` an icon is decorative and `aria-hidden`; the control or row around it carries the name. With `label` it takes `role="img"`.
 - The mark and the wordmark are committed files outside the set: `mergebrief-mark.svg` and `mergebrief-wordmark.svg`.
 
