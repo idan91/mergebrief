@@ -1028,20 +1028,20 @@ new file mode 100644
     expect(delta.effects).toHaveLength(1);
     expect(narrative.effects).toHaveLength(1);
   });
-  it.each([180, 181])("handles a changed line of length %i", async (length) => {
+  it.each([
+    [180, 1, deltaGen.summary],
+    [181, 0, "This comparison covers one file."],
+  ])("handles a changed line of length %i", async (length, kept, summary) => {
     const quote = "x".repeat(length);
     const patch = incrementalDiff.replace("inc1", quote);
-    const effects =
-      length === 180
-        ? [
-            {
-              text: "",
-              caller: 0,
-              rows: [],
-              support: [{ chunkId: "c1", side: "new", line: 6, quote }],
-            },
-          ]
-        : [];
+    const effects = [
+      {
+        text: "",
+        caller: 0,
+        rows: [],
+        support: [{ chunkId: "c1", side: "new", line: 6, quote }],
+      },
+    ];
     const generator = makeLabelRoutedGenerator({
       delta: { ...deltaGen, effects },
     });
@@ -1053,8 +1053,8 @@ new file mode 100644
       },
       generator,
     );
-    expect(delta.summary).toBe(deltaGen.summary);
-    expect(delta.effects?.length ?? 0).toBe(effects.length);
+    expect(delta.summary).toBe(summary);
+    expect(delta.effects?.length ?? 0).toBe(kept);
     expect(generator.requests[0]?.system).toContain("180");
   });
   it.each([

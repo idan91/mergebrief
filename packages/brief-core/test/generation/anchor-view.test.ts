@@ -305,7 +305,8 @@ describe("renderAnchorView", () => {
       },
       frozenGroupIds: ["gA"],
     });
-    expect(bare).not.toContain("please do alpha");
+    expect(bare).not.toContain("### Previous intent verdicts");
+    expect(bare).not.toContain("### Previous reading order");
     expect(bare).toContain("gA");
   });
 });
