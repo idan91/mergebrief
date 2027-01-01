@@ -37,8 +37,10 @@
     outline: none;
     touch-action: pinch-zoom;
     transform: translateY(var(--bottom-sheet-drag));
+    // One duration and curve for both: a release that changes the height and
+    // clears the drag would otherwise move the handle up and back again.
     transition:
-      block-size var(--motion-base) var(--ease-in-out),
+      block-size var(--motion-slow) var(--ease-out),
       transform var(--motion-slow) var(--ease-out);
 
     @include mixins.bottom-sheet-chrome;

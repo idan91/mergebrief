@@ -44,6 +44,26 @@ describe("BottomSheet stylesheet", () => {
     expect(dragging.get("transition")).toBe("none");
   });
 
+  it("changes height on the slide's own duration and curve", () => {
+    const resting = rules.find(
+      (rule) =>
+        rule.selectors.join() === ".sheet" && rule.declarations.has("position"),
+    );
+    const parts =
+      resting?.declarations
+        .get("transition")
+        ?.split(",")
+        .map((part) => part.trim().split(/\s+/)) ?? [];
+    const readTiming = (property: string) =>
+      parts
+        .find(([moving]) => moving === property)
+        ?.slice(1)
+        .join(" ");
+
+    expect(readTiming("block-size")).toBeDefined();
+    expect(readTiming("block-size")).toBe(readTiming("transform"));
+  });
+
   it("leaves by its own height and the room it keeps under itself", () => {
     const resting = rules.find(
       (rule) =>
