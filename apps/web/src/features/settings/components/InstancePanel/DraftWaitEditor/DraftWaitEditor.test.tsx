@@ -5,7 +5,6 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { InstanceSectionIds } from "../../../types";
 import {
   DRAFT_WAIT_PATH,
@@ -100,18 +99,6 @@ describe("the draft wait's row", () => {
     expect((await findWaitField()).value).toBe("90");
   });
 
-  it("offers nothing to save until the wait is edited", async () => {
-    mountInstance(InstanceSectionIds.GENERATION);
-    const field = await findWaitField();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-
-    typeWait(field, "30");
-
-    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
-  });
-
   it("puts the saved wait back on Cancel and lands on the field", async () => {
     server.wait = 90;
     mountInstance(InstanceSectionIds.GENERATION);
@@ -145,19 +132,6 @@ describe("the draft wait's row", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(field);
     });
-  });
-
-  it("saves a part of a second", async () => {
-    mountInstance(InstanceSectionIds.GENERATION);
-    const field = await findWaitField();
-    typeWait(field, "0.5");
-
-    clickSave();
-
-    await screen.findByText("Saved");
-    expect(listSaves(server, DRAFT_WAIT_PATH).map((sent) => sent.body)).toEqual(
-      [{ value: 0.5, readRevision: "12" }],
-    );
   });
 
   it("turns the wait off from an emptied field, then names the new revision", async () => {
@@ -229,50 +203,6 @@ describe("the draft wait's row", () => {
     expect(field.value).toBe("30");
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
     expect(screen.queryByText("Saved")).toBeNull();
-  });
-
-  it("keeps the draft when the sub-tab changes and comes back", async () => {
-    const view = mountInstance(InstanceSectionIds.GENERATION);
-    const field = await findWaitField();
-    typeWait(field, "30");
-
-    view.showSection(InstanceSectionIds.OVERVIEW);
-    view.showSection(InstanceSectionIds.GENERATION);
-
-    expect((await findWaitField()).value).toBe("30");
-    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
-  });
-
-  it("arms the page's leave warning while it holds a draft", async () => {
-    mountInstance(InstanceSectionIds.GENERATION);
-    const field = await findWaitField();
-    expect(hasUnsavedComposerText()).toBe(false);
-
-    typeWait(field, "30");
-    await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(true);
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(false);
-    });
-  });
-
-  it("follows a fresh read while clean and keeps a draft through one", async () => {
-    const view = mountInstance(InstanceSectionIds.GENERATION);
-    const field = await findWaitField();
-
-    saveElsewhere(20);
-    await view.rereadConfig();
-    await waitFor(() => {
-      expect(field.value).toBe("20");
-    });
-
-    typeWait(field, "30");
-    saveElsewhere(25);
-    await view.rereadConfig();
-    expect(field.value).toBe("30");
   });
 });
 

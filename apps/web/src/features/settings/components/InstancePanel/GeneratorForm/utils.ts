@@ -292,10 +292,7 @@ export function decideRefreshPollMs(elapsedMs: number): number {
 }
 
 /** Whether a Refresh landed: the list's time moved off the one read before it. */
-export function hasRefreshLanded(
-  before: string | null,
-  now: string | null,
-): boolean {
+function hasRefreshLanded(before: string | null, now: string | null): boolean {
   return now !== null && now !== before;
 }
 
