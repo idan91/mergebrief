@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { armScrollAbort } from "./abort";
 
+const STEERED_BY_CHUNK_KEYS = { steeredByChunkKeys: true };
+
 describe("armScrollAbort", () => {
   it("stops listening once the remover runs", () => {
     const cancel = vi.fn();
@@ -64,9 +66,24 @@ describe("armScrollAbort", () => {
     bar.remove();
   });
 
-  it("keeps the scroll through a chunk key, held or pressed again", () => {
+  it("gives way to a chunk key and a bare modifier unless told otherwise", () => {
     const cancel = vi.fn();
     const removeAbort = armScrollAbort(cancel);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "k" }));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "J", shiftKey: true }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
+
+    expect(cancel).toHaveBeenCalledTimes(4);
+    removeAbort();
+  });
+
+  it("keeps a scroll the chunk keys steer through a chunk key", () => {
+    const cancel = vi.fn();
+    const removeAbort = armScrollAbort(cancel, STEERED_BY_CHUNK_KEYS);
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
     window.dispatchEvent(
@@ -81,9 +98,9 @@ describe("armScrollAbort", () => {
     removeAbort();
   });
 
-  it("keeps the scroll through a modifier key pressed by itself", () => {
+  it("keeps a scroll the chunk keys steer through a bare modifier", () => {
     const cancel = vi.fn();
-    const removeAbort = armScrollAbort(cancel);
+    const removeAbort = armScrollAbort(cancel, STEERED_BY_CHUNK_KEYS);
 
     for (const key of ["Shift", "Control", "Alt", "Meta"]) {
       window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -96,7 +113,7 @@ describe("armScrollAbort", () => {
   it("gives way to a chunk key the page shortcuts never hear", () => {
     const cancel = vi.fn();
     const field = document.body.appendChild(document.createElement("textarea"));
-    const removeAbort = armScrollAbort(cancel);
+    const removeAbort = armScrollAbort(cancel, STEERED_BY_CHUNK_KEYS);
 
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "j", ctrlKey: true }),
@@ -111,9 +128,9 @@ describe("armScrollAbort", () => {
     field.remove();
   });
 
-  it("gives way to any other key", () => {
+  it("gives way to any other key when the chunk keys steer the scroll", () => {
     const cancel = vi.fn();
-    const removeAbort = armScrollAbort(cancel);
+    const removeAbort = armScrollAbort(cancel, STEERED_BY_CHUNK_KEYS);
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
     window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));

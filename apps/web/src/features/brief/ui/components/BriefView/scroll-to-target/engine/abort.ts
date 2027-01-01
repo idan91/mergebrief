@@ -41,16 +41,30 @@ function isModifierKey(event: Event): boolean {
   return SCROLL_MODIFIER_KEYS.has(event.key);
 }
 
+interface ScrollAbortOptions {
+  /**
+   * The scroll is the one the chunk keys steer: a press replaces it with the
+   * next chunk's, or names no chunk and leaves it to finish. Only such a
+   * scroll runs on through a chunk key and a modifier pressed by itself.
+   */
+  steeredByChunkKeys: boolean;
+}
+
 /**
  * The user's own input aborts the scroll: a late correction would yank them
  * away from wherever they moved. Capture phase, so a control that stops
  * propagation still ends it. Returns the remover, so a stale scroll's
  * listeners never survive into the next one and cancel it.
  */
-export function armScrollAbort(cancelScroll: () => void): () => void {
+export function armScrollAbort(
+  cancelScroll: () => void,
+  options?: ScrollAbortOptions,
+): () => void {
+  const steeredByChunkKeys = options?.steeredByChunkKeys === true;
   const abortScroll = (event: Event) => {
-    const keepsScroll =
-      isSteeringPress(event) || isSteeringKey(event) || isModifierKey(event);
+    const steeringKey =
+      steeredByChunkKeys && (isSteeringKey(event) || isModifierKey(event));
+    const keepsScroll = isSteeringPress(event) || steeringKey;
     if (!keepsScroll) {
       cancelScroll();
     }
