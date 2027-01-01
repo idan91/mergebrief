@@ -58,6 +58,17 @@ describe("resolveChunkForLine", () => {
     expect(resolveChunkForLine(CHUNKS, "src/a.ts", "new", 2)?.id).toBe("c1");
   });
 
+  it("measures nearness in the file, not in the order the Brief reads", () => {
+    const readingOrder = [...CHUNKS].toReversed();
+
+    expect(resolveChunkForLine(readingOrder, "src/a.ts", "new", 99)?.id).toBe(
+      "c2",
+    );
+    expect(resolveChunkForLine(readingOrder, "src/a.ts", "new", 2)?.id).toBe(
+      "c1",
+    );
+  });
+
   it("never answers a chunk of another file", () => {
     expect(resolveChunkForLine(CHUNKS, "src/c.ts", "new", 10)).toBeUndefined();
     expect(resolveChunkForLine(CHUNKS, "src/b.ts", "new", 5)?.id).toBe("other");

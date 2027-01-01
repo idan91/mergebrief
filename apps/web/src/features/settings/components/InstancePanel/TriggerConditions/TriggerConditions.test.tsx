@@ -248,6 +248,24 @@ describe("the trigger conditions form", () => {
     expect(readReadsAs(form)).toContain("It has the label “needs, brief”");
   });
 
+  it.each([
+    ["while it composes", { isComposing: true }],
+    ["when Safari has just ended the composition", { keyCode: 229 }],
+  ])("leaves Enter to the input method %s", async (_when, key) => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
+    const field = await screen.findByRole("textbox", {
+      name: "Include labels",
+    });
+
+    fireEvent.change(field, { target: { value: "にほん" } });
+    fireEvent.keyDown(field, { key: "Enter", ...key });
+
+    expect(field).toHaveProperty("value", "にほん");
+  });
+
   it("refuses to save a size bound while its text is not a whole number", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const form = await findForm();

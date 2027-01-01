@@ -458,8 +458,11 @@ export function createReviewSessionStore(
             () =>
               set((state) => ({
                 reviewComments: state.reviewComments.map((comment) =>
-                  // A newer edit that already landed owns the body now.
-                  comment.id === id && comment.body === body ? before : comment,
+                  // A newer edit that already landed owns the body now, and a
+                  // re-placed draft keeps its new anchor.
+                  comment.id === id && comment.body === body
+                    ? { ...comment, body: before.body }
+                    : comment,
                 ),
               })),
           );
@@ -485,7 +488,11 @@ export function createReviewSessionStore(
             () =>
               set((state) => ({
                 reviewComments: state.reviewComments.map((comment) =>
-                  comment.id === id ? before : comment,
+                  // Only the anchor this write put there: the body may have been
+                  // edited and saved meanwhile.
+                  comment.id === id && comment.anchor === anchor
+                    ? { ...comment, anchor: before.anchor }
+                    : comment,
                 ),
               })),
           );

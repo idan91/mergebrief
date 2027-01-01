@@ -8,11 +8,9 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isInputMethodKey } from "../../../../../../../utils/input-method";
 import { describeRepositoryMatches, findRepositoryMatches } from "./utils";
 import type { RepositoryPickerProps } from "./index";
-
-// Safari can end composition before dispatching its confirmation key.
-const IME_KEY_CODE = 229;
 
 export function useRepositoryPickerFacade(props: RepositoryPickerProps) {
   const { repos, text, onType, onSelect, inputRef, loading, full, failed } =
@@ -68,10 +66,7 @@ export function useRepositoryPickerFacade(props: RepositoryPickerProps) {
   }
 
   function pressKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (
-      event.nativeEvent.isComposing ||
-      event.nativeEvent.keyCode === IME_KEY_CODE
-    ) {
+    if (isInputMethodKey(event)) {
       return;
     }
     if (event.key === "Escape" || event.key === "Tab") {

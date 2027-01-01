@@ -22,7 +22,7 @@ const DeleteFailureCopy = {
   [RowWriteResultKinds.NOT_FOUND]: "home.inbox.actions.deleteFailed",
   [RowWriteResultKinds.FAILED]: "home.inbox.actions.deleteFailed",
   [RowWriteResultKinds.UNAUTHORIZED]: "home.inbox.actions.deleteFailed",
-  [RowWriteResultKinds.INDETERMINATE]: "home.inbox.actions.deleteFailed",
+  [RowWriteResultKinds.INDETERMINATE]: "home.inbox.actions.deleteIndeterminate",
 } as const satisfies Record<RowWriteFailureKind, string>;
 
 export interface InboxDeleteInput {
@@ -45,7 +45,7 @@ async function deleteRow(item: InboxItem): Promise<RowOutcome> {
     const outcome = await remove(item.repoId, item.prNumber);
     return { item, kind: outcome.kind };
   } catch {
-    return { item, kind: RowWriteResultKinds.FAILED };
+    return { item, kind: RowWriteResultKinds.INDETERMINATE };
   }
 }
 
@@ -54,6 +54,7 @@ function describeOutcome(
   t: TFunction,
   outcomes: readonly RowOutcome[],
   failedCount: number,
+  indeterminate: boolean,
 ): string {
   const single = outcomes[0];
   if (outcomes.length === 1 && single !== undefined) {
@@ -64,6 +65,12 @@ function describeOutcome(
   const deleted = outcomes.length - failedCount;
   if (failedCount === 0) {
     return t("home.inbox.actions.deletedMany", { count: deleted });
+  }
+  if (indeterminate) {
+    return t("home.inbox.actions.deletedIndeterminate", {
+      done: deleted,
+      total: outcomes.length,
+    });
   }
   return t("home.inbox.actions.deletedSome", {
     done: deleted,
@@ -87,7 +94,7 @@ export interface InboxDelete {
  * The delete flow above the rows: a row (or a selection) asks, the modal
  * confirms, the transport runs four at a time, and the outcome is announced
  * once. The modal closes as soon as every answer is in; the inbox query is
- * re-read after that, and only when a row actually went.
+ * re-read after that, when a row went or may have gone.
  */
 export function useInboxDelete({
   announce,
@@ -135,9 +142,16 @@ export function useInboxDelete({
     const gone = outcomes
       .filter((outcome) => outcome.kind === RowWriteResultKinds.DELETED)
       .map((outcome) => outcome.item);
-    announce(describeOutcome(t, outcomes, outcomes.length - gone.length));
+    const failedCount = outcomes.length - gone.length;
+    const indeterminate = outcomes.some(
+      (outcome) => outcome.kind === RowWriteResultKinds.INDETERMINATE,
+    );
+    announce(describeOutcome(t, outcomes, failedCount, indeterminate));
     if (gone.length > 0) {
       onDeleted(gone, pending.scope);
+    }
+    const listMayHaveMoved = gone.length > 0 || indeterminate;
+    if (listMayHaveMoved) {
       await queryClient.invalidateQueries({ queryKey: [INBOX_QUERY_ROOT] });
     }
     return gone;

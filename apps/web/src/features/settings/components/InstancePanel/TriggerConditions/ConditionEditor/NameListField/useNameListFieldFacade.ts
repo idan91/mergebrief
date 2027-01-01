@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 
+import { isInputMethodKey } from "../../../../../../../utils/input-method";
 import type { ListNotice } from "../../../allowed-lists/types";
 import { addName, removeName } from "./utils";
 
@@ -37,6 +38,9 @@ export function useNameListFieldFacade(
   }
 
   function press(event: KeyboardEvent<HTMLInputElement>): void {
+    if (isInputMethodKey(event)) {
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       add();

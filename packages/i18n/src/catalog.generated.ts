@@ -973,6 +973,7 @@ export type Catalog = typeof en & {
         unarchivedIndeterminate: "Unarchived {{done}} of {{total}}; we could not confirm the rest";
         deletedMany_one: "Deleted {{count}}";
         deletedMany_other: "Deleted {{count}}";
+        deletedIndeterminate: "Deleted {{done}} of {{total}}; we could not confirm the rest";
         deletedSome: "Deleted {{done}} of {{total}}; {{failed}} failed";
         archivedMany_one: "Archived {{count}}";
         archivedMany_other: "Archived {{count}}";

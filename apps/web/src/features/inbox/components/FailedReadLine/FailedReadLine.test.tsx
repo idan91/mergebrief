@@ -18,6 +18,15 @@ function readSpoken(): string {
   return screen.getByRole("status").textContent ?? "";
 }
 
+function passFrame(): Promise<void> {
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      }),
+  );
+}
+
 describe("FailedReadLine", () => {
   it("shows nothing and says nothing while the list is current", () => {
     render(<FailedReadLine code={undefined} onRetry={vi.fn()} />);
@@ -92,6 +101,35 @@ describe("FailedReadLine", () => {
       finish(true);
     });
     expect(button.getAttribute("aria-busy")).not.toBe("true");
+  });
+
+  it("leaves focus in a field the reader moved to while the read ran", async () => {
+    let finish: (arrived: boolean) => void = () => {};
+    const read = new Promise<boolean>((resolve) => {
+      finish = resolve;
+    });
+    render(
+      <>
+        <main id="main-content" tabIndex={-1} />
+        <input aria-label="Search" />
+        <FailedReadLine
+          code={ApiErrorCodes.INTERNAL_ERROR}
+          onRetry={() => read}
+        />
+      </>,
+    );
+    const field = screen.getByRole("textbox", { name: "Search" });
+    // The test before this one leaves a focus move waiting for its frame.
+    await passFrame();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    field.focus();
+
+    await act(async () => {
+      finish(true);
+    });
+    await passFrame();
+
+    expect(document.activeElement).toBe(field);
   });
 
   it("hands focus to main once a retry brings the list back", async () => {

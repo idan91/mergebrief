@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkButton } from "@web/components/LinkButton";
@@ -20,12 +20,14 @@ export interface FailedReadLineProps {
  * stay, the line says they may be behind, and Try again asks once more.
  * The live region stays mounted so the line is spoken when it appears; a
  * retry that fails again re-keys the words so they are spoken anew, and
- * one that succeeds hands focus to main, since the button is gone.
+ * one that succeeds hands focus to main, since the button is gone, unless
+ * the reader has moved on to another control meanwhile.
  */
 export function FailedReadLine({ code, onRetry }: FailedReadLineProps) {
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [failedRetries, setFailedRetries] = useState(0);
+  const lineRef = useRef<HTMLParagraphElement>(null);
 
   let detail = "";
   if (code !== undefined) {
@@ -46,7 +48,12 @@ export function FailedReadLine({ code, onRetry }: FailedReadLineProps) {
       setPending(false);
     }
     if (arrived) {
-      focusMainContent();
+      const focused = document.activeElement;
+      const focusWasLost = focused === null || focused === document.body;
+      const focusIsOnLine = lineRef.current?.contains(focused) ?? false;
+      if (focusWasLost || focusIsOnLine) {
+        focusMainContent();
+      }
       return;
     }
     setFailedRetries((count) => count + 1);
@@ -55,7 +62,7 @@ export function FailedReadLine({ code, onRetry }: FailedReadLineProps) {
   return (
     <>
       {code === undefined ? null : (
-        <p className={styles["line"]} data-testid="failed-read">
+        <p className={styles["line"]} data-testid="failed-read" ref={lineRef}>
           <span aria-hidden="true">{detail}</span>{" "}
           <LinkButton
             aria-busy={pending}
