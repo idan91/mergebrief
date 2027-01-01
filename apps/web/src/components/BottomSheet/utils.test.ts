@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   DISMISS_DISTANCE_RATIO,
@@ -10,7 +11,7 @@ import {
   BottomSheetHeights,
   type BottomSheetDragEnd,
 } from "./types";
-import { resolveDragRelease } from "./utils";
+import { findReaderFocus, resolveDragRelease } from "./utils";
 
 const SHEET_HEIGHT_PX = 400;
 const DISMISS_DISTANCE_PX = SHEET_HEIGHT_PX * DISMISS_DISTANCE_RATIO;
@@ -101,5 +102,34 @@ describe("resolveDragRelease", () => {
     );
 
     expect(release).toBe(BottomSheetDragReleases.SETTLE);
+  });
+});
+
+describe("findReaderFocus", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("finds the control that holds focus", () => {
+    const control = document.createElement("button");
+    document.body.append(control);
+    control.focus();
+
+    expect(findReaderFocus()).toBe(control);
+  });
+
+  it("finds none while the page itself holds focus", () => {
+    expect(findReaderFocus()).toBeUndefined();
+  });
+
+  it("finds none in a control that is on its way out", () => {
+    const leaving = document.createElement("div");
+    const control = document.createElement("button");
+    leaving.append(control);
+    document.body.append(leaving);
+    control.focus();
+    leaving.setAttribute("inert", "");
+
+    expect(findReaderFocus()).toBeUndefined();
   });
 });

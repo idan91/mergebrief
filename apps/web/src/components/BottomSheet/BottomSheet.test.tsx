@@ -153,6 +153,36 @@ describe("BottomSheet", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("leaves focus where a reader put it while the exit played", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const exitStyle = stubExitTransition(EXIT_MS, '[data-state="closing"]');
+    onTestFinished(() => exitStyle.remove());
+    const opener = document.createElement("button");
+    const other = document.createElement("button");
+    document.body.append(opener, other);
+    onTestFinished(() => {
+      opener.remove();
+      other.remove();
+    });
+    const close = vi.fn();
+    close.mockImplementation(() => {
+      opener.focus();
+    });
+    renderSheet(close);
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    other.focus();
+    act(() => {
+      vi.advanceTimersByTime(EXIT_MS);
+    });
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(other);
+  });
+
   it("stops trapping Tab once it is leaving", () => {
     vi.useFakeTimers();
     onTestFinished(() => {

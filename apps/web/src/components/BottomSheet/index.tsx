@@ -59,8 +59,8 @@ function findInitialFocus(
  * Mounted = open; the caller owns the open state, and a close the sheet
  * itself hears (scrim, Escape, a drag down) reaches `close` after its exit.
  * Through that exit the sheet is inert and holds no focus; the caller's
- * `close` says where focus lands. A surface pinned above it sets
- * --bottom-sheet-offset.
+ * `close` says where focus lands, unless the reader has put it somewhere
+ * by then. A surface pinned above it sets --bottom-sheet-offset.
  */
 export function BottomSheet({
   label,

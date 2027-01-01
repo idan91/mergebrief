@@ -49,3 +49,16 @@ export function releaseFocusWithin(container: HTMLElement | null): void {
     focused.blur();
   }
 }
+
+/**
+ * The control a reader has put focus on, if there is one: not the page
+ * itself, which holds a focus nothing claimed, and nothing inert, which is
+ * on its way out.
+ */
+export function findReaderFocus(): HTMLElement | undefined {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || focused === document.body) {
+    return undefined;
+  }
+  return focused.closest("[inert]") === null ? focused : undefined;
+}
