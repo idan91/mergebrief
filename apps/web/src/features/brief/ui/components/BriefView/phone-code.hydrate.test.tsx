@@ -18,13 +18,21 @@ import {
   largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
   longGroupBriefFixture,
+  resetHistoryEntry,
+  stubFreshHistoryEntry,
+  stubReturnedHistoryEntry,
   wrappingLargeChunkCountsFixture,
   wrappingLargeChunkLayoutFixture,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { I18nProvider } from "@web/i18n/I18nProvider";
-import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import {
+  resetMediaQueries,
+  resetViewportWidth,
+  setMediaQueryMatches,
+  setViewportWidth,
+} from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
   DESKTOP_CARD_METRICS,
@@ -36,6 +44,7 @@ import {
 } from "./reading/chunk-height-model";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
 import { writePhoneCodeShown } from "./reading/phone-code-storage";
+import { CARD_BLEED_QUERY } from "./reading/useWrapColumns";
 
 const PENDING_MARK = "[data-code-pending]";
 const AWAITS_VIEWPORT_MARK = "[data-awaits-viewport]";
@@ -55,6 +64,12 @@ const PHONE_WIDTH_PX = 390;
 const LONG_GROUP_SIZE = longGroupBriefFixture.chunks.length;
 /** The open cards that fill the server's window: the first and the one its overscan adds. */
 const SERVER_WINDOW_SIZE = 2;
+const SAVED_OFFSET = { scrollX: 0, scrollY: 18_400 };
+const SAVED_SCROLL = {
+  top: SAVED_OFFSET.scrollY,
+  left: SAVED_OFFSET.scrollX,
+  behavior: "instant",
+};
 
 let root: Root | undefined;
 
@@ -101,6 +116,37 @@ async function hydratePage(
   return onRecoverableError;
 }
 
+function isSavedScroll(scrollArgs: unknown[]): boolean {
+  const [options] = scrollArgs;
+  return (
+    typeof options === "object" &&
+    options !== null &&
+    "top" in options &&
+    options.top === SAVED_OFFSET.scrollY
+  );
+}
+
+/** What `selector` found in the page at each scroll to the saved offset: null once the pending block is gone. */
+function watchSavedScrolls(
+  container: HTMLElement,
+  selector: string,
+): (Element | null)[] {
+  const pendingAtScrolls: (Element | null)[] = [];
+  vi.mocked(window.scrollTo).mockImplementation((...scrollArgs: unknown[]) => {
+    if (isSavedScroll(scrollArgs)) {
+      pendingAtScrolls.push(container.querySelector(selector));
+    }
+  });
+  return pendingAtScrolls;
+}
+
+/** A phone this wide, read only by the browser: the server has rendered by now. */
+function showOnPhone(widthPx: number): void {
+  setMediaQueryMatches(MOBILE_QUERY, true);
+  setMediaQueryMatches(CARD_BLEED_QUERY, true);
+  setViewportWidth(widthPx);
+}
+
 function readExpanded(container: HTMLElement): (string | null)[] {
   const toggles = container.querySelectorAll(CHUNK_TOGGLE);
   return [...toggles].map((toggle) => toggle.getAttribute("aria-expanded"));
@@ -116,6 +162,8 @@ afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   resetMediaQueries();
+  resetViewportWidth();
+  resetHistoryEntry();
   clearPreferenceCookie(PHONE_CODE_COOKIE);
   window.sessionStorage.clear();
 });
@@ -309,5 +357,63 @@ describe("a group longer than the server's window, before any viewport was read"
     const container = await mountServerPage(LONG_GROUP);
 
     expect(container.querySelector(PENDING_PHONE_CARDS)).toBeNull();
+  });
+});
+
+describe("a return to a page the reader had scrolled", () => {
+  it.each([320, 390, 600])(
+    "ends a %ipx-wide phone that shows all code at the saved offset",
+    async (widthPx) => {
+      writePhoneCodeShown(true);
+      const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
+      const trackAtScrolls = watchSavedScrolls(container, PENDING_PHONE_TRACK);
+      expect(container.querySelector(PENDING_PHONE_TRACK)).not.toBeNull();
+      showOnPhone(widthPx);
+      stubReturnedHistoryEntry(SAVED_OFFSET);
+
+      const onRecoverableError = await hydratePage(
+        container,
+        WRAPPING_BELOW_WINDOW,
+      );
+
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(window.scrollTo).toHaveBeenCalledWith(SAVED_SCROLL);
+      expect(trackAtScrolls).toEqual([null]);
+    },
+  );
+
+  it("ends a phone that keeps code closed at the saved offset", async () => {
+    const container = await mountServerPage(LONG_GROUP);
+    const cardsAtScrolls = watchSavedScrolls(container, PENDING_PHONE_CARDS);
+    expect(container.querySelector(PENDING_PHONE_CARDS)).not.toBeNull();
+    showOnPhone(PHONE_WIDTH_PX);
+    stubReturnedHistoryEntry(SAVED_OFFSET);
+
+    await hydratePage(container, LONG_GROUP);
+
+    expect(window.scrollTo).toHaveBeenCalledWith(SAVED_SCROLL);
+    expect(cardsAtScrolls).toEqual([null]);
+  });
+
+  it("leaves a fresh navigation on a phone where it is", async () => {
+    writePhoneCodeShown(true);
+    const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
+    showOnPhone(PHONE_WIDTH_PX);
+    stubReturnedHistoryEntry(SAVED_OFFSET);
+    stubFreshHistoryEntry();
+
+    await hydratePage(container, WRAPPING_BELOW_WINDOW);
+
+    expect(window.scrollTo).not.toHaveBeenCalledWith(SAVED_SCROLL);
+  });
+
+  it("leaves a wide screen to the router's own restore", async () => {
+    writePhoneCodeShown(true);
+    const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
+    stubReturnedHistoryEntry(SAVED_OFFSET);
+
+    await hydratePage(container, WRAPPING_BELOW_WINDOW);
+
+    expect(window.scrollTo).not.toHaveBeenCalledWith(SAVED_SCROLL);
   });
 });

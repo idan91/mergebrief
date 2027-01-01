@@ -14,6 +14,11 @@ export {
   wrappingLargeChunkLayoutFixture,
 } from "./fixtures";
 export {
+  resetHistoryEntry,
+  stubFreshHistoryEntry,
+  stubReturnedHistoryEntry,
+} from "./history-entry";
+export {
   FixtureBriefView,
   useFixtureComparisonOverlay,
   mountBriefHost,
