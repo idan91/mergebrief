@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
 import { InboxLayouts, InboxSorts } from "types/inbox";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderInRouter } from "../../../../test/router";
 import { makeInboxItem } from "../../test-utils";
@@ -11,12 +11,22 @@ import { describeRow } from "./InboxRow/utils";
 // A row describes itself once a render, so the calls are the rows that rendered.
 vi.mock("./InboxRow/utils", { spy: true });
 
+const RENDERED_AT = "2026-09-20T12:00:00Z";
+const A_MINUTE_ON = "2026-09-20T12:01:00Z";
+const NINE_MINUTES_BEFORE = "2026-09-20T11:50:30Z";
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(RENDERED_AT));
   vi.stubGlobal("fetch", vi.fn<typeof fetch>());
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: true, addEventListener: vi.fn() })),
   );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 function readRenderedRows(): number[] {
@@ -34,7 +44,7 @@ async function renderFourRows(): Promise<void> {
         makeInboxItem({ prNumber: 1 }),
         makeInboxItem({ prNumber: 2 }),
         makeInboxItem({ prNumber: 3 }),
-        makeInboxItem({ prNumber: 4 }),
+        makeInboxItem({ prNumber: 4, githubUpdatedAt: NINE_MINUTES_BEFORE }),
       ]}
       sort={InboxSorts.UPDATED}
       layout={InboxLayouts.MIXED}
@@ -73,5 +83,23 @@ describe("InboxList row renders", () => {
     });
 
     expect(readRenderedRows()).toEqual([2]);
+  });
+
+  it("a minute on, a render takes only the row whose age moved with it", async () => {
+    await renderFourRows();
+    act(() => {
+      fireEvent.keyDown(window, { key: "j" });
+    });
+    forgetRenderedRows();
+    vi.setSystemTime(new Date(A_MINUTE_ON));
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "j" });
+    });
+
+    const rendered = readRenderedRows();
+    expect(new Set(rendered)).toEqual(new Set([1, 2, 4]));
+    expect(rendered.length).toBe(3);
+    expect(screen.getByText("10m ago")).toBeTruthy();
   });
 });
