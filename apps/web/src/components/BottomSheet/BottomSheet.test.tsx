@@ -271,6 +271,36 @@ describe("BottomSheet", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  it("clears the offset of a drag cancelled before it was drawn", () => {
+    const close = renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+
+    act(() => {
+      dragHandle(handle, SHEET_HEIGHT_PX / 8);
+      fireEvent.pointerCancel(handle, { pointerId: POINTER_ID });
+    });
+
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe("");
+    expect(dialog.hasAttribute("data-dragging")).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("clears the offset of a drag released before it was drawn", () => {
+    renderSheet();
+    const dialog = screen.getByRole("dialog");
+    const handle = screen.getByRole("button", { name: /full height/i });
+    const pulledPx = SHEET_HEIGHT_PX / 8;
+
+    act(() => {
+      dragHandle(handle, pulledPx);
+      releaseHandle(handle, pulledPx);
+    });
+
+    expect(dialog.style.getPropertyValue(SHEET_DRAG_PROPERTY)).toBe("");
+    expect(dialog.hasAttribute("data-dragging")).toBe(false);
+  });
+
   it("drops a cancelled drag where the sheet was", () => {
     const close = renderSheet();
     const dialog = screen.getByRole("dialog");

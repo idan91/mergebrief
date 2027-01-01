@@ -108,6 +108,11 @@ export function useBottomSheetDrag({
     }
 
     drag.current = undefined;
+    // A drag that ends before its first move was drawn changes no state, so
+    // no commit follows to clear what that move wrote.
+    if (!dragging) {
+      sheetRef.current?.style.removeProperty(SHEET_DRAG_PROPERTY);
+    }
     setDragging(false);
     return active;
   }
