@@ -1,23 +1,20 @@
 import type { PrSpanRefs, PrSpanRunner } from "brief-core/pr-span";
-import type { DiffMode } from "contract";
+import type { DiffMode, PullMetaView } from "contract";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { GitHubCallFailure, HeldOpenPulls } from "github";
 import type { Logger } from "logging";
 import type { AppDatabase, SpanBaseRefs } from "persistence";
-import type { DraftPolicy, Result, ValueOf } from "types";
+import type { Result, ValueOf } from "types";
 import type { PullRequestAccess } from "../../../../access/types";
 import type { FailureKinds } from "../../../../shared-errors/failures";
 import type { LiveFactsReader } from "../../../live-read/types";
 import type { AuthRouteDeps } from "../../../auth/session/types";
-import type {
-  InstanceSettingValues,
-  SettingValuesSource,
-} from "../../../../instance-settings/setting-values";
+import type { SettingValuesSource } from "../../../../instance-settings/setting-values";
 
 /** The reads leaf's deps: the process logger serves state no request owns, the span thread. */
 export interface ReadsRouteDeps extends AuthRouteDeps {
   readonly logger: Logger;
-  /** The draft wait and explanation policy the PR meta reports, read before each request. */
+  /** The draft wait and explanation policy the PR meta reports, read on each request. */
   readonly settingValues: SettingValuesSource;
 }
 import type { TtlCache } from "../../../ttl-cache";
@@ -30,10 +27,13 @@ export interface ArtifactNotFoundFailure {
 /** A stored body, verbatim: it is already JSON. */
 export type ReadArtifactResult = Result<string, ArtifactNotFoundFailure>;
 
+export type PullMetaWithoutSettings = Omit<
+  PullMetaView,
+  "draftPolicy" | "explainsEveryBrief"
+>;
+
 export interface ReadPullDeps {
   readonly handle: AppDatabase;
-  readonly draftPolicy: DraftPolicy;
-  readonly explainsEveryBrief: InstanceSettingValues["explainsEveryBrief"];
   /** Present only behind an operator pass, for what the viewer could not see. */
   readonly operator?: LiveFactsReader | undefined;
   readonly log: Logger;

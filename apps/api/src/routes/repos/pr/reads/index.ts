@@ -14,6 +14,7 @@ import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { Logger } from "logging";
 import { createArtifactStore, type AppDatabase } from "persistence";
 import { HttpStatuses } from "types/http";
+import type { Mutable } from "types/utils";
 import type { z } from "zod/v4";
 import { bindOperatorReader } from "../../../../access/operator-token";
 import {
@@ -21,6 +22,7 @@ import {
   type PullRequestAccess,
   type PullRequestEnv,
 } from "../../../../access/types";
+import type { InstanceSettingValues } from "../../../../instance-settings/setting-values";
 import {
   productRouter,
   type ProductRouter,
@@ -72,6 +74,7 @@ import {
   plannedGroupsQuerySchema,
 } from "./schemas";
 import type {
+  PullMetaWithoutSettings,
   ReadArtifactResult,
   ReadDiffDeps,
   ReadFileRangeDeps,
@@ -158,19 +161,33 @@ async function selectLiveReadOperator(
   return bindOperatorReader(deps, access.session.reviewerId);
 }
 
+function addSettingsToPullMeta(
+  pull: PullMetaWithoutSettings,
+  settings: InstanceSettingValues,
+): PullMetaView {
+  const meta: Mutable<PullMetaView> = {
+    ...pull,
+    draftPolicy: { debounceSeconds: settings.draftDebounceSeconds },
+  };
+  if (pull.appInstalled && settings.explainsEveryBrief(pull.repoId)) {
+    meta.explainsEveryBrief = true;
+  }
+  return meta;
+}
+
 function createReadPullHandler(deps: ReadsRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {
     const access = c.get("pullRequestAccess");
-    const { draftDebounceSeconds, explainsEveryBrief } =
-      await deps.settingValues.read();
     const readDeps = {
       handle: deps.handle,
-      draftPolicy: { debounceSeconds: draftDebounceSeconds },
-      explainsEveryBrief,
       operator: await selectLiveReadOperator(deps, access),
       log: c.get("logger"),
     };
-    const meta: PullMetaView = await readPull(readDeps, access);
+    const [settings, pull] = await Promise.all([
+      deps.settingValues.read(),
+      readPull(readDeps, access),
+    ]);
+    const meta = addSettingsToPullMeta(pull, settings);
 
     return c.json(meta, HttpStatuses.OK, NO_STORE);
   };
