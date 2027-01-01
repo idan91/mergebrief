@@ -38,7 +38,6 @@ export function parseBuiltRouteManifest(built: unknown): BuiltRouteManifest {
   return manifest;
 }
 
-/** The route manifest of the web build in the given `dist` folder. */
 export async function readBuiltRouteManifest(
   distDir: string,
 ): Promise<BuiltRouteManifest> {

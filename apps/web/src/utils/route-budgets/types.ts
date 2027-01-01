@@ -9,7 +9,6 @@ export interface RouteWeight {
   readonly styleBytes: number;
 }
 
-/** The most a route's first load may weigh, in the same two sums. */
 export type RouteBudget = RouteWeight;
 
 export const BudgetedFileKinds = {
