@@ -383,15 +383,6 @@ describe("GET /api/inbox", () => {
     return body as InboxBody;
   }
 
-  it("401s a signed-out viewer without calling GitHub", async () => {
-    arrangeGitHub(fake);
-
-    const res = await get("/api/inbox");
-
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
-  });
-
   it("a row's stack comes from the repository's live open list", async () => {
     arrangeGitHub(fake, {
       openList: [

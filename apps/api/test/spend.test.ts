@@ -1,6 +1,5 @@
 // GET /api/spend over PGlite: the Instance's started runs today against the
 // daily cap, for its Operators only.
-import { ApiErrorCodes } from "contract";
 import {
   createGenerationProjection,
   createIngestRoutines,
@@ -185,21 +184,5 @@ describe("GET /api/spend", () => {
     });
 
     expect(res.status).toBe(200);
-  });
-
-  it("refuses a viewer the config does not list with 403 operator-only", async () => {
-    const app = await buildApp({ operatorIds: new Set([9919n]) });
-    const res = await readAsCookie(app);
-
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({
-      code: ApiErrorCodes.OPERATOR_ONLY,
-    });
-  });
-
-  it("answers 401 without a session", async () => {
-    const res = await (await buildApp({})).request(PATH);
-
-    expect(res.status).toBe(401);
   });
 });

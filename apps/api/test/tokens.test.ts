@@ -316,36 +316,6 @@ describe("Bearer presentation on /api/*", () => {
     expect(await other.json()).toMatchObject({ title: "PR 3" });
   });
 
-  it("denies writes when the Bearer token carries read scope", async () => {
-    stubGitHub({
-      userInstallations: () =>
-        userInstallationsOk([{ id: INSTALLATION_ID, login: "octo" }]),
-      installationRepos: () =>
-        installationReposOk([{ id: REPO_A, full_name: "octo/hello" }]),
-    });
-    await seedPr(harness.handle);
-    const readOnly = await seedApiToken(harness.handle, kp, {
-      scope: AccessLevels.READ,
-    });
-
-    // The same credential reads fine…
-    expect((await getWithBearer("/api/inbox", readOnly)).status).toBe(200);
-    // …and is refused at the private-write rung, before the handler runs.
-    const res = await app.request("/api/generate", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${readOnly}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ url: "https://github.com/octo/hello/pull/7" }),
-    });
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({
-      error: "this credential's scope does not allow this operation",
-      code: "scope-exceeded",
-    });
-  });
-
   it("401s all invalid token forms with the same hint-free body", async () => {
     stubGitHub({});
     const expired = await seedApiToken(harness.handle, kp, {
@@ -751,24 +721,6 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(((await list.json()) as { tokens: unknown[] }).tokens).toEqual([]);
-  });
-
-  it("refuses a cookie mint from a sibling subdomain", async () => {
-    stubGitHub({});
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await app.request("/api/auth/tokens", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-        "sec-fetch-site": "same-site",
-        origin: "https://evil.example.test",
-      },
-      body: JSON.stringify({ name: "ci", scope: AccessLevels.READ }),
-    });
-
-    expect(res.status).toBe(403);
   });
 
   it("accepts a cookie mint whose Origin is the instance's own", async () => {

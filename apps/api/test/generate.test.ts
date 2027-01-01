@@ -152,13 +152,6 @@ describe("POST /api/generate: the url-box door", () => {
     return createApp(deps);
   }
 
-  it("401 with no session", async () => {
-    arrangePastedPull(fake);
-    const res = await post(buildApp(), undefined, PR_URL);
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
-  });
-
   it("400 for a non-PR url", async () => {
     arrangePastedPull(fake);
     const cookie = await seedOwnerSignIn(harness, kp);

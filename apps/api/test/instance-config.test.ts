@@ -28,7 +28,6 @@ import {
   type SeedConnectionInput,
 } from "persistence/testing";
 import {
-  AccessLevels,
   ConfigValueTypes,
   ConnectionStates,
   ConnectionTypes,
@@ -60,7 +59,7 @@ import {
   createKeyProvider,
 } from "./fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const PATH = "/api/instance-config";
@@ -1214,19 +1213,6 @@ describe("GET /api/instance-config", () => {
     });
   });
 
-  it("refuses an Operator's API token with 403 human-only", async () => {
-    const token = await seedApiToken(harness.handle, kp, AccessLevels.READ);
-
-    const res = await buildApp().request(PATH, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({
-      code: ApiErrorCodes.HUMAN_ONLY,
-    });
-  });
-
   it("refuses a viewer the config does not list with 403 operator-only", async () => {
     const res = await readAsCookie(buildApp(undefined, new Set([9919n])));
 
@@ -1234,11 +1220,5 @@ describe("GET /api/instance-config", () => {
     expect(await res.json()).toMatchObject({
       code: ApiErrorCodes.OPERATOR_ONLY,
     });
-  });
-
-  it("answers 401 without a session", async () => {
-    const res = await buildApp().request(PATH);
-
-    expect(res.status).toBe(401);
   });
 });

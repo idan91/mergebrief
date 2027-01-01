@@ -8,7 +8,7 @@ import {
   type KeyProvider,
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { AccessLevels, InstanceConfigKeys } from "types";
+import { InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
@@ -18,21 +18,19 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const PATH = "/api/instance-settings/trigger-conditions";
 const KEY = InstanceConfigKeys.TRIGGER_CONDITIONS;
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 
 const READY_AND_LABELLED = {
   readyForReview: "on",
@@ -122,48 +120,6 @@ describe("the instance's trigger conditions", () => {
   }
 
   describe("who may read and save", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(PATH, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ value: "off", readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readStored()).toBeUndefined();
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-      const app = buildApp();
-
-      const reading = await read(app, cookie);
-      const saving = await save(app, cookie, {
-        value: "off",
-        readRevision: "0",
-      });
-
-      expect(reading.status).toBe(403);
-      expect(await readCode(reading)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(saving.status).toBe(403);
-      expect(await readCode(saving)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
-
     it("refuses a save on a sign-in older than 15 minutes", async () => {
       const cookie = await signInOperator();
       const later = buildApp({

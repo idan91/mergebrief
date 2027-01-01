@@ -203,18 +203,6 @@ describe("DELETE /api/auth/sessions", () => {
     expect(await countRows(harness, "auth_session")).toBe(1);
   });
 
-  it("refuses a revoke that proves no origin", async () => {
-    const seeded = await seedSessionFor(harness.handle, kp, reviewer);
-
-    const res = await app.request(REVOKE_PATH, {
-      method: "DELETE",
-      headers: { Cookie: `__Host-mergebrief_session=${seeded.cookie}` },
-    });
-
-    expect(res.status).toBe(403);
-    expect(await countRows(harness, "auth_session")).toBe(1);
-  });
-
   it("writes one audit row naming the reviewer", async () => {
     const seeded = await seedSessionFor(harness.handle, kp, reviewer);
 

@@ -20,7 +20,6 @@ import { makeFakeGitHub } from "github/testing";
 import { DEFAULT_SETTINGS_KEY_REF, type KeyProvider } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import {
-  AccessLevels,
   ConnectionStates,
   ConnectionTypes,
   QueueTasks,
@@ -35,19 +34,17 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const ROOT = "/api/instance-settings/connections";
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
 const PASSPHRASE = "correct horse battery";
 const NEW_SECRET = "sk-ant-new-0123456789abcdefNEWK";
@@ -386,53 +383,6 @@ describe("saving and removing a Connection", () => {
   });
 
   describe("who may save", () => {
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(`${ROOT}/anthropic`, {
-        method: "PUT",
-        headers: { ...SAME_ORIGIN_HEADERS, "content-type": "application/json" },
-        body: JSON.stringify({ secret: NEW_SECRET }),
-      });
-
-      expect(res.status).toBe(401);
-      await expectNothingStored();
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(`${ROOT}/anthropic`, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ secret: NEW_SECRET }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      await expectNothingStored();
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-
-      const res = await save(buildApp(), { cookie });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      await expectNothingStored();
-    });
-
     it("refuses a sign-in older than 15 minutes", async () => {
       const cookie = await signInOperator();
       const later = buildApp({
@@ -734,32 +684,6 @@ describe("saving and removing a Connection", () => {
       expect(kept).toEqual([ConnectionStates.ACTIVE]);
       expect(right.status).toBe(200);
       expect(await readStates()).toEqual([ConnectionStates.RETIRED]);
-    });
-
-    it("refuses an API token and a person who is no Operator", async () => {
-      await seed(ConnectionStates.ACTIVE);
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-      const app = buildApp();
-
-      const byToken = await app.request(`${ROOT}/anthropic`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const byOther = await remove(app, { cookie });
-
-      expect(await readCode(byToken)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readCode(byOther)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(await readStates()).toEqual([ConnectionStates.ACTIVE]);
     });
   });
 

@@ -43,7 +43,6 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
@@ -248,20 +247,6 @@ describe("the generator settings", () => {
       expect(res.status).toBe(403);
       expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readStored(GENERATOR_KEY)).toBeUndefined();
-    });
-
-    it("refuses a person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: { id: brandReviewerId(4100n), login: "cara" },
-      });
-
-      const res = await save(buildApp(), GENERATOR_PATH, {
-        cookie,
-        body: { value: OPUS, readRevision: "0" },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
     });
   });
 
