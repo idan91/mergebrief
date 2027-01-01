@@ -72,7 +72,9 @@
     }
 
     &[data-unreachable="true"] .titleText,
-    &[data-unreachable="true"] .sub {
+    &[data-unreachable="true"] .sub,
+    &:has(.actions[data-leaving="true"]) .titleText,
+    &:has(.actions[data-leaving="true"]) .sub {
       color: var(--color-text-3);
     }
   }

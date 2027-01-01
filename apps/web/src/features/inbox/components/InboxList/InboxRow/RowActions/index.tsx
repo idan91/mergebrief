@@ -48,6 +48,7 @@ export interface RowActionsProps {
  * Generate brief leads the
  * menu on a held head the viewer may push to; Regenerate leads it when
  * GitHub has commits the brief lacks, unless a repeat paste fails.
+ * While the archive write is out, `data-leaving` says so for the row to show.
  */
 export function RowActions({
   item,
@@ -93,7 +94,11 @@ export function RowActions({
     item.viewerCanDelete && item.source === PullRequestSources.INSTALLATION;
 
   return (
-    <div className={clsx(className, styles["actions"])}>
+    <div
+      className={clsx(className, styles["actions"])}
+      data-leaving={facade.archiving}
+      data-testid="inbox-row-actions"
+    >
       {githubUrl === undefined ? null : (
         <AccessibleLink
           className={styles["link"]}

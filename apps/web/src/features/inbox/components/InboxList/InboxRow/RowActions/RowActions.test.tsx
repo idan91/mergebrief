@@ -226,6 +226,35 @@ describe("RowActions", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [INBOX_QUERY_ROOT] });
   });
 
+  it("marks the row as leaving for as long as the archive write is out", async () => {
+    let answerWrite: (response: Response) => void = () => undefined;
+    const written = new Promise<Response>((resolve) => {
+      answerWrite = resolve;
+    });
+    fetchMock.mockReturnValue(written);
+    await renderActions(makeItem());
+    const actions = screen.getByTestId("inbox-row-actions");
+    expect(actions.getAttribute("data-leaving")).toBe("false");
+
+    await openMenu();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
+    });
+
+    expect(actions.getAttribute("data-leaving")).toBe("true");
+
+    await act(async () => {
+      answerWrite(
+        new Response(JSON.stringify({ error: "x", code: "not-found" }), {
+          status: 404,
+        }),
+      );
+      await written;
+    });
+
+    expect(actions.getAttribute("data-leaving")).toBe("false");
+  });
+
   it("in the archived view the row offers Unarchive instead", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     const { onAnnounce, onRemoved } = await renderActions(

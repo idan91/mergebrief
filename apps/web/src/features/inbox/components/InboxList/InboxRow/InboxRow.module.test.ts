@@ -49,6 +49,20 @@ describe("InboxRow", () => {
     expect(selected.get("--row-bg")).toBe("var(--color-accent-tint-medium)");
     expect(selected.get("background")).toBe("var(--row-bg)");
   });
+
+  it("steps a leaving row's words down like an unreachable row's", () => {
+    const quiet = readDeclarations(
+      rules,
+      [
+        ".row[data-unreachable=true] .titleText",
+        ".row[data-unreachable=true] .sub",
+        ".row:has(.actions[data-leaving=true]) .titleText",
+        ".row:has(.actions[data-leaving=true]) .sub",
+      ].join(", "),
+    );
+
+    expect(quiet.get("color")).toBe("var(--color-text-3)");
+  });
 });
 
 describe("InboxRow on a phone", () => {
