@@ -1,0 +1,46 @@
+import { useEffect, useEffectEvent, useState, type PointerEvent } from "react";
+
+import type { CalloutAnchor } from "./types";
+import { useCalloutRest } from "./useCalloutRest";
+import { isInsideCallout } from "./utils";
+
+/**
+ * The open state of a callout a disclosure anchors to its trigger. A mouse
+ * that rests on the trigger opens it (`useCalloutRest`); the caller places it
+ * for a click or a focus by its own rules, which drops a rest still counting
+ * so that it cannot undo what they decided. A page scroll closes it, since
+ * the portalled panel would follow its anchor a frame late.
+ */
+export function useCalloutAnchor(): CalloutAnchor {
+  const [anchor, setAnchor] = useState<Element | null>(null);
+  const rest = useCalloutRest();
+
+  function place(next: Element | null): void {
+    rest.disarm();
+    setAnchor(next);
+  }
+
+  // Touch browsers send a mouseenter before the click, and the click would
+  // toggle shut what the hover had just opened.
+  function arm(event: PointerEvent, restAnchor: Element | null): void {
+    if (event.pointerType === "mouse") {
+      rest.arm(event, () => setAnchor(restAnchor));
+    }
+  }
+
+  const closeOnPageScroll = useEffectEvent((event: Event) => {
+    if (!isInsideCallout(event.target)) {
+      place(null);
+    }
+  });
+  useEffect(() => {
+    if (anchor === null) {
+      return;
+    }
+    const close = (event: Event) => closeOnPageScroll(event);
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", close, { capture: true });
+  }, [anchor]);
+
+  return { anchor, place, arm, disarm: rest.disarm };
+}

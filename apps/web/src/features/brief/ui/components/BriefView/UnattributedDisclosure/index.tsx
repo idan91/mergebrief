@@ -1,14 +1,6 @@
 import type { OpenChangeReason } from "@floating-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type MouseEvent,
-} from "react";
+import { useId, useRef, type FocusEvent, type MouseEvent } from "react";
 
 import { Button } from "@web/components/Button";
 import { Callout } from "@web/components/Callout";
@@ -16,8 +8,7 @@ import {
   CALLOUT_ROOT_SELECTOR,
   FOCUS_GUARD_ATTRIBUTE,
 } from "@web/components/Callout/consts";
-import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
-import { isInsideCallout } from "@web/components/Callout/utils";
+import { useCalloutAnchor } from "@web/components/Callout/useCalloutAnchor";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import { resolveGroupName } from "../../../../model/utils/resolve-group-name";
@@ -47,7 +38,7 @@ export function UnattributedDisclosure({
 }: UnattributedDisclosureProps) {
   const { t } = useTranslation();
 
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const { anchor, place, arm, disarm } = useCalloutAnchor();
 
   // Hover-open must anchor the BUTTON: in the header stats grid the wrapper
   // span is display:contents (no box), so its rect would place the callout
@@ -55,36 +46,14 @@ export function UnattributedDisclosure({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLSpanElement | null>(null);
   const ignoreFocusOpenRef = useRef(false);
-  const rest = useCalloutRest();
   const detailId = useId();
-  // A click, focus, blur or dismissal outranks a hover still counting: its
-  // rest must not undo what they decided.
-  const placeCallout = (next: Element | null) => {
-    rest.disarm();
-    setAnchor(next);
-  };
-
-  const closeOnPageScroll = useEffectEvent((event: Event) => {
-    if (!isInsideCallout(event.target)) {
-      placeCallout(null);
-    }
-  });
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => closeOnPageScroll(event);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
 
   const closeUnlessInside = (event: FocusEvent<HTMLElement>) => {
     const next = event.relatedTarget;
     if (next instanceof Node && isInsideDisclosure(next)) {
       return;
     }
-    placeCallout(null);
+    place(null);
   };
 
   const isInsideDisclosure = (node: Node) => {
@@ -102,7 +71,7 @@ export function UnattributedDisclosure({
     const callout = panelRef.current?.closest(CALLOUT_ROOT_SELECTOR);
     const heldInPanel =
       active instanceof Node && (callout?.contains(active) ?? false);
-    placeCallout(null);
+    place(null);
     if (reason !== "escape-key" || !heldInPanel) {
       return;
     }
@@ -111,7 +80,7 @@ export function UnattributedDisclosure({
   };
 
   const jumpFromCallout = (event: MouseEvent<HTMLButtonElement>) => {
-    placeCallout(null);
+    place(null);
     if (event.detail !== 0) {
       jumpToGroup(GroupViewKinds.UNATTRIBUTED_REMAINDER);
       return;
@@ -124,14 +93,8 @@ export function UnattributedDisclosure({
     // this span's mouseleave would kill the portal'd callout before the
     // pointer can travel into it.
     <span
-      onPointerEnter={(event) => {
-        // Touch browsers synthesize mouseenter before click: hover preview
-        // is a MOUSE affordance; touch/pen go through click.
-        if (event.pointerType === "mouse") {
-          rest.arm(event, () => setAnchor(triggerRef.current));
-        }
-      }}
-      onPointerLeave={rest.disarm}
+      onPointerEnter={(event) => arm(event, triggerRef.current)}
+      onPointerLeave={disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the stat cell carries the visuals */}
       <button
@@ -147,7 +110,7 @@ export function UnattributedDisclosure({
         data-testid="unattributed-disclosure"
         type="button"
         onClick={(event) => {
-          placeCallout(anchor === null ? event.currentTarget : null);
+          place(anchor === null ? event.currentTarget : null);
         }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open would fight the click toggle.
@@ -157,7 +120,7 @@ export function UnattributedDisclosure({
             return;
           }
           if (event.currentTarget.matches(":focus-visible")) {
-            placeCallout(event.currentTarget);
+            place(event.currentTarget);
           }
         }}
         onBlur={closeUnlessInside}

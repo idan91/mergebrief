@@ -1,16 +1,8 @@
 import { useTranslation } from "react-i18next";
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useId, useRef, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
-import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
-import { isInsideCallout } from "@web/components/Callout/utils";
+import { useCalloutAnchor } from "@web/components/Callout/useCalloutAnchor";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import styles from "./CoreLinesDisclosure.module.scss";
 
@@ -45,48 +37,20 @@ export function CoreLinesDisclosure({
   triggerClassName,
 }: CoreLinesDisclosureProps) {
   const { t } = useTranslation();
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const { anchor, place, arm, disarm } = useCalloutAnchor();
   // Hover-open must anchor the BUTTON: in the header stats grid the wrapper
   // span is display:contents (no box), so its rect would place the callout
   // at the viewport origin.
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const rest = useCalloutRest();
   const detailId = useId();
-  // A click, focus, blur or dismissal outranks a hover still counting: its
-  // rest must not undo what they decided.
-  const placeCallout = (next: Element | null) => {
-    rest.disarm();
-    setAnchor(next);
-  };
-  const closeOnPageScroll = useEffectEvent((event: Event) => {
-    if (!isInsideCallout(event.target)) {
-      placeCallout(null);
-    }
-  });
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => closeOnPageScroll(event);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
   return (
     // Hover EXIT is owned by Callout's safePolygon (its onClose): closing on
     // this span's mouseleave would kill the portal'd callout before the
     // pointer can travel into it.
     <span
       className={className}
-      onPointerEnter={(event) => {
-        // Touch browsers synthesize mouseenter before click: a hover-open
-        // there would be immediately toggled shut by the click. Hover
-        // preview is a MOUSE affordance; touch/pen go through click.
-        if (event.pointerType === "mouse") {
-          rest.arm(event, () => setAnchor(triggerRef.current));
-        }
-      }}
-      onPointerLeave={rest.disarm}
+      onPointerEnter={(event) => arm(event, triggerRef.current)}
+      onPointerLeave={disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the child carries the visuals */}
       <button
@@ -103,17 +67,17 @@ export function CoreLinesDisclosure({
         data-testid="core-lines-disclosure"
         type="button"
         onClick={(event) => {
-          placeCallout(anchor === null ? event.currentTarget : null);
+          place(anchor === null ? event.currentTarget : null);
         }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open there would fight the click
         // toggle (open on focus, immediately closed by the click).
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) {
-            placeCallout(event.currentTarget);
+            place(event.currentTarget);
           }
         }}
-        onBlur={() => placeCallout(null)}
+        onBlur={() => place(null)}
       >
         {children}
       </button>
@@ -123,7 +87,7 @@ export function CoreLinesDisclosure({
           anchor={anchor}
           fit
           placement="bottom"
-          onClose={() => placeCallout(null)}
+          onClose={() => place(null)}
         >
           <span className={styles["panel"]} id={detailId}>
             <dl className={styles["rows"]}>
