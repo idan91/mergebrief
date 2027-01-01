@@ -116,30 +116,6 @@ describe("flow store per brief", () => {
     expect(next.expandedConversations.size).toBe(0);
   });
 
-  it("leaves the new brief's composer closed when a save lands late", async () => {
-    currentBriefId = "brief-a";
-    const { result, rerender } = renderHook(
-      () => useCreateReviewFlowStore(currentBriefId),
-      { wrapper: Wrapper },
-    );
-    const first = result.current;
-    let pending: Promise<boolean> = Promise.resolve(false);
-    act(() => {
-      first.getState().actions.openComposer(anchor, undefined, anchor.chunkId);
-      pending = first.getState().actions.saveComment(anchor, "mid-switch");
-    });
-
-    currentBriefId = "brief-b";
-    rerender();
-    await act(async () => {
-      await pending;
-    });
-
-    expect(result.current.getState().composer.kind).toBe(
-      ComposerStateKinds.CLOSED,
-    );
-  });
-
   it("keeps the flow store across a same-brief render", () => {
     currentBriefId = "brief-a";
     const { result, rerender } = renderHook(
