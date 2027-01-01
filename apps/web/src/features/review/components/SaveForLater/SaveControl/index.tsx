@@ -99,6 +99,7 @@ export function SaveControl({
           pending={facade.pending}
           readOnly={readOnly}
           remove={facade.remove}
+          removing={facade.removing}
           saved={saved}
           setNote={facade.setNote}
           submit={facade.submit}

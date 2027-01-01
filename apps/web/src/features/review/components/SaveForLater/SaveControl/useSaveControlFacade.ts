@@ -31,6 +31,7 @@ export function useSaveControlFacade({
   // Undefined while the field holds what is stored.
   const [draft, setDraft] = useState<string>();
   const latestDraft = useCommittedRef(draft);
+  const [removing, setRemoving] = useState(false);
   const note = draft ?? item?.wording ?? "";
   const readable = loading || items !== undefined || draft !== undefined;
   const writable = !readOnly || item !== undefined || draft !== undefined;
@@ -74,7 +75,11 @@ export function useSaveControlFacade({
   }
 
   /** Resolves true once the item and its note are stored, so the panel can close. */
-  function submit(): Promise<boolean> {
+  async function submit(): Promise<boolean> {
+    // A save behind a removal would bring the item back.
+    if (removing) {
+      return false;
+    }
     // Told that it changed elsewhere, the reviewer chose these words.
     if (failed === "review.writeError.savedItemChanged") {
       startNote(target);
@@ -88,7 +93,9 @@ export function useSaveControlFacade({
     }
     const text = draft;
     setDraft(undefined);
+    setRemoving(true);
     const done = await removeItem(item.id);
+    setRemoving(false);
     if (!done) {
       setDraft(text);
     }
@@ -104,6 +111,7 @@ export function useSaveControlFacade({
     loading,
     saved: item !== undefined,
     pending,
+    removing,
     failed,
     note,
     setNote,
