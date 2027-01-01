@@ -2,7 +2,7 @@
 // behind the injected fetch, and the self-healing trigger table over
 // CONTROLLED bodies.
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -245,6 +245,27 @@ describe("resolveRepoId self-healing triggers", () => {
     renamed = true;
     expect(await resolveRepoId(d, "octo/renamed")).toBe(String(REPO_A));
     expect(hits()).toBe(2);
+  });
+
+  it("resolves a name typed in another case from the cache", async () => {
+    const { d, hits } = makeControlledCache(() => ({
+      repos: [{ repoId: String(REPO_A), fullName: "octo/hello" }],
+    }));
+    expect(await resolveRepoId(d, "Octo/Hello")).toBe(String(REPO_A));
+    expect(await resolveRepoId(d, "OCTO/hello")).toBe(String(REPO_A));
+    expect(hits()).toBe(1);
+  });
+
+  it("resolves the repository when the cache folder cannot be written", async () => {
+    const { d } = makeControlledCache(() => ({
+      repos: [{ repoId: String(REPO_A), fullName: "octo/hello" }],
+    }));
+    // A file where the folder should be: no write succeeds, whoever runs the test.
+    const occupiedPath = join(d.cacheDir, "occupied");
+    writeFileSync(occupiedPath, "");
+    expect(
+      await resolveRepoId({ ...d, cacheDir: occupiedPath }, "octo/hello"),
+    ).toBe(String(REPO_A));
   });
 
   it("not-found AFTER refresh is the distinct exit naming the profile", async () => {
