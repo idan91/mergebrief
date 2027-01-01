@@ -193,6 +193,38 @@ describe("findStrayCatalogKeys", () => {
     ]);
   });
 
+  it("names a root import that reads a part, also when that page preloads it", () => {
+    const preloads = [SETTINGS_FILE, LAZY_FILE];
+    const strays = findStrays(
+      {
+        [ROOT_FILE]: 'import"./lazy.js";',
+        [SETTINGS_FILE]: `import"./lazy.js";${SETTINGS_PART}`,
+        [LAZY_FILE]: SETTINGS_READ,
+      },
+      preloads,
+    );
+
+    expect(strays).toEqual([
+      { ...SETTINGS_STRAY, route: ROOT_ROUTE_ID, file: LAZY_FILE },
+    ]);
+  });
+
+  it("names a file the root loads on demand that a page preloads too", () => {
+    const preloads = [SETTINGS_FILE, LAZY_FILE];
+    const strays = findStrays(
+      {
+        [ROOT_FILE]: "const open=()=>import(`./lazy.js`)",
+        [SETTINGS_FILE]: `import"./lazy.js";${SETTINGS_PART}`,
+        [LAZY_FILE]: SETTINGS_READ,
+      },
+      preloads,
+    );
+
+    expect(strays).toEqual([
+      { ...SETTINGS_STRAY, route: ROOT_ROUTE_ID, file: LAZY_FILE },
+    ]);
+  });
+
   it("counts a file for the root when the root imports it", () => {
     const strays = findStrays({
       [ROOT_FILE]: 'import"./lazy.js";const page=()=>import("./settings.js")',

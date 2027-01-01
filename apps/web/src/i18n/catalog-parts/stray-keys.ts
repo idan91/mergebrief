@@ -18,6 +18,7 @@ const ASSETS_DIR = "/assets/";
 const IMPORTED_FILE = /(?:from|import)\s*\(?\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
 /** Without the call form: a file named this way has run before the file that names it. */
 const IMPORTED_FIRST_FILE = /(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
+const NO_FILES: ReadonlySet<string> = new Set();
 
 /** The files one starting file brings, and the parts in place before any of them renders. */
 interface RouteFileGroup {
@@ -75,6 +76,12 @@ export function listCatalogKeysFrom(
 function listImportedFiles(source: string, importPattern: RegExp): string[] {
   const matches = [...source.matchAll(importPattern)];
   return matches.map((match) => `${ASSETS_DIR}${match[1] ?? ""}`);
+}
+
+function listOnDemandFiles(source: string): string[] {
+  const ranFirst = new Set(listImportedFiles(source, IMPORTED_FIRST_FILE));
+  const imported = listImportedFiles(source, IMPORTED_FILE);
+  return imported.filter((file) => !ranFirst.has(file));
 }
 
 /** The starting files and every file the pattern finds them importing, stopping at the files left out. */
@@ -226,20 +233,43 @@ function listGroupStrays(
   return strays;
 }
 
-/** The root's own files: every route loads them first, so they count once, for the root. */
+/** Every page's starting files: the ones the root asks for on demand with a page, and so not its own. */
+function listRouteStartingFiles(
+  pagePreloads: readonly (readonly string[])[],
+  rootRanFirst: ReadonlySet<string>,
+  readFile: BuiltFileReader,
+): Set<string> {
+  const startingFiles = new Set<string>();
+  for (const preloads of pagePreloads) {
+    const files = collectFiles(preloads, rootRanFirst, readFile, IMPORTED_FILE);
+    for (const file of listStartingFiles(files, readFile)) {
+      startingFiles.add(file);
+    }
+  }
+  return startingFiles;
+}
+
+/**
+ * The root's own files, which count once, for the root: every file it imports
+ * at load, also one a page preloads too, and every file it imports on demand
+ * other than a page's starting files.
+ */
 function groupRootFiles(
-  routes: Readonly<Record<string, BuiltRouteFiles>>,
-  pageFiles: ReadonlySet<string>,
+  ranFirst: ReadonlySet<string>,
+  routeStartingFiles: ReadonlySet<string>,
   readFile: BuiltFileReader,
 ): RouteFileGroup {
-  const preloads = routes[ROOT_ROUTE_ID]?.preloads ?? [];
-  const files = collectFiles(preloads, pageFiles, readFile, IMPORTED_FILE);
-  const ranFirst = collectFiles(
-    preloads,
-    pageFiles,
-    readFile,
-    IMPORTED_FIRST_FILE,
-  );
+  const files = new Set(ranFirst);
+  const queue = [...ranFirst];
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    const onDemand = listOnDemandFiles(readFile(file));
+    const own = onDemand.filter((target) => !routeStartingFiles.has(target));
+    const reached = collectFiles(own, files, readFile, IMPORTED_FIRST_FILE);
+    for (const added of reached) {
+      files.add(added);
+      queue.push(added);
+    }
+  }
   const loadedParts = listLoadedParts(ranFirst, readFile);
   return { route: ROOT_ROUTE_ID, files, loadedParts };
 }
@@ -258,10 +288,20 @@ export function findStrayCatalogKeys(
   const pageRoutes = Object.entries(routes).filter(
     ([route]) => route !== ROOT_ROUTE_ID,
   );
-  const pageFiles = new Set(
-    pageRoutes.flatMap(([, files]) => files.preloads ?? []),
+  const pagePreloads = pageRoutes.map(([, files]) => files.preloads ?? []);
+  const rootPreloads = routes[ROOT_ROUTE_ID]?.preloads ?? [];
+  const rootRanFirst = collectFiles(
+    rootPreloads,
+    NO_FILES,
+    readFile,
+    IMPORTED_FIRST_FILE,
   );
-  const root = groupRootFiles(routes, pageFiles, readFile);
+  const routeStartingFiles = listRouteStartingFiles(
+    pagePreloads,
+    rootRanFirst,
+    readFile,
+  );
+  const root = groupRootFiles(rootRanFirst, routeStartingFiles, readFile);
   const pageGroups = pageRoutes.flatMap(([route, files]) =>
     listFileGroups(route, files.preloads ?? [], root, readFile),
   );
