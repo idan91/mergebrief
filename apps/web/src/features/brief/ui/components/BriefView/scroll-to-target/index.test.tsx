@@ -9,7 +9,7 @@ import { deriveGroupHeadingId, deriveGroupSectionId } from "../utils";
 import { createChunkWindowRegistry } from "../reading/chunk-windows";
 import { useScrollToTarget } from ".";
 import { FLASH_MS, SCROLL_FLASH_ATTR } from "./consts";
-import { MOUNT_POLL_FRAMES } from "./engine/consts";
+import { KEY_SCROLL_DURATION_MS, MOUNT_POLL_FRAMES } from "./engine/consts";
 import { ScrollMotions, ScrollPlacements } from "./engine/types";
 import {
   ScrollHistories,
@@ -794,6 +794,130 @@ describe("useScrollToTarget", () => {
 
     expect(scheduled).toBe(true);
     expect(card.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+});
+
+const TIMED_UNDER_STACK: ScrollTargetOptions = {
+  motion: ScrollMotions.TIMED,
+  history: ScrollHistories.NONE,
+  placement: ScrollPlacements.UNDER_STACK,
+};
+
+/** A page that is where it was last scrolled to, as a browser's is. */
+function trackScrollY(): void {
+  let scrollY = 0;
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY);
+  window.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+    const top = typeof options === "object" ? options.top : undefined;
+    scrollY = top ?? scrollY;
+  });
+}
+
+function countScrolls(): number {
+  return vi.mocked(window.scrollTo).mock.calls.length;
+}
+
+describe("useScrollToTarget timed scroll", () => {
+  beforeEach(trackScrollY);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("runs a chunk key's scroll itself and lands under the stack", () => {
+    mountCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+    });
+
+    expect(window.scrollTo).not.toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "smooth" }),
+    );
+    expect(window.scrollTo).toHaveBeenLastCalledWith({
+      behavior: "instant",
+      top: 150,
+    });
+  });
+
+  it("marks the timed scroll in flight for the windowed lists", () => {
+    mountCard("chunk-a", 300);
+    const registry = createChunkWindowRegistry();
+    const { result } = renderScrollToTarget(registry);
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+    });
+
+    expect(registry.isSmoothScrolling()).toBe(true);
+  });
+
+  it("stops a timed scroll when the reader scrolls", () => {
+    mountCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+    const moved = countScrolls();
+    expect(moved).toBeGreaterThan(0);
+
+    act(() => {
+      window.dispatchEvent(new Event("wheel"));
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(window.scrollY).toBeLessThan(150);
+  });
+
+  it("keeps the page moving while a second key press retargets it", () => {
+    mountCard("chunk-a", 300);
+    const next = mountCard("chunk-b", 900);
+    next.getBoundingClientRect = () => makeRect(900 - window.scrollY);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+    const moved = countScrolls();
+
+    act(() => {
+      window.dispatchEvent(new Event("keydown"));
+      result.current.scrollToTarget(
+        { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-b" },
+        TIMED_UNDER_STACK,
+      );
+      vi.advanceTimersByTime(FRAME_MS * 2);
+    });
+    expect(countScrolls()).toBeGreaterThan(moved);
+
+    act(() => {
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+    });
+    expect(window.scrollTo).toHaveBeenLastCalledWith({
+      behavior: "instant",
+      top: 750,
+    });
+  });
+
+  it("is instant under reduced motion", () => {
+    setMediaQueryMatches("(prefers-reduced-motion: reduce)", true);
+    mountCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(40);
+    });
+    resetMediaQueries();
+
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({
+      behavior: "instant",
+      top: 150,
+    });
   });
 });
 

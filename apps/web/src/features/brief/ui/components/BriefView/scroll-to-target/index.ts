@@ -11,6 +11,7 @@ import { useLatestRef } from "@web/hooks/useLatestRef";
 import { armScrollAbort } from "./engine/abort";
 import {
   deriveScrollBehavior,
+  deriveScrollDuration,
   planScrollFrame,
   startScrollState,
 } from "./engine/plan";
@@ -21,6 +22,7 @@ import {
   type ScrollState,
 } from "./engine/types";
 import { createFlash, startFlash, stopFlash } from "./flash";
+import { stopTimedScroll } from "./timed-scroll";
 import {
   deriveTargetChunkId,
   findFallbackCard,
@@ -116,6 +118,7 @@ function launchScroll(
   const request: ScrollRequest = {
     placement,
     behavior: deriveScrollBehavior(options.motion),
+    durationMs: deriveScrollDuration(options.motion),
   };
   let state: ScrollState = startScrollState(placement);
   let element: HTMLElement | undefined;
@@ -189,7 +192,8 @@ function launchScroll(
 /**
  * One scroll at a time: a second `scrollToTarget` replaces the first, a
  * brief switch or the reader's own wheel, touch or key drops it, and a brief
- * switch also clears the flash. A row that never renders concedes to its
+ * switch also clears the flash. A timed scroll a key replaces keeps moving
+ * the page until its replacement takes over, so a held key never stalls. A row that never renders concedes to its
  * card. In Changes scope a scroll with a history mode parks, leaves the scope
  * in that mode and runs once the story pane renders; parked counts as the
  * one scroll, so a newer one or a brief switch drops it. After unmount
@@ -234,10 +238,19 @@ export function useScrollToTarget({
   const interrupt = useCallback(() => {
     cancel();
     notifyEnded();
+    // A chunk key pressed mid-scroll launches the next scroll within this
+    // task, and the timed scroll in flight carries the page until that one
+    // takes over. Any other input launches nothing, and ends it here.
+    window.setTimeout(() => {
+      if (flightRef.current === undefined) {
+        stopTimedScroll();
+      }
+    }, 0);
   }, [cancel, notifyEnded]);
   useEffect(
     () => () => {
       cancel();
+      stopTimedScroll();
       stopFlash(flash);
     },
     [briefId, cancel, flash],

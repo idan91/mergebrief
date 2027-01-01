@@ -63,6 +63,7 @@ import {
 import { useScrollToTarget } from "../scroll-to-target";
 import { deriveScrollMotion } from "../scroll-to-target/engine/plan";
 import {
+  type ScrollMotion,
   ScrollMotions,
   ScrollPlacements,
   type ScrollPlacement,
@@ -502,13 +503,13 @@ export function useReadingSession(
     ],
   );
 
-  const jumpToChunk = useCallback(
+  const jumpToChunkWith = useCallback(
     (
       chunkId: string,
-      behavior: ScrollBehavior = "smooth",
-      placement: ScrollPlacement = ScrollPlacements.VIEWPORT_TOP,
-      history: ScrollHistory = ScrollHistories.NONE,
-      focus = false,
+      motion: ScrollMotion,
+      placement: ScrollPlacement,
+      history: ScrollHistory,
+      focus: boolean,
     ) => {
       setActivePosition(chunkId);
       // Focus mode must open the target, every other card is display:none,
@@ -519,16 +520,23 @@ export function useReadingSession(
       const opensTarget = focusModeRef.current || largeChunkIds.has(chunkId);
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
-        {
-          motion: deriveScrollMotion(behavior),
-          history,
-          open: opensTarget,
-          focus,
-          placement,
-        },
+        { motion, history, open: opensTarget, focus, placement },
       );
     },
     [focusModeRef, largeChunkIds, scrollToTarget, setActivePosition],
+  );
+  const jumpToChunk = useCallback(
+    (
+      chunkId: string,
+      behavior: ScrollBehavior = "smooth",
+      placement: ScrollPlacement = ScrollPlacements.VIEWPORT_TOP,
+      history: ScrollHistory = ScrollHistories.NONE,
+      focus = false,
+    ) => {
+      const motion = deriveScrollMotion(behavior);
+      jumpToChunkWith(chunkId, motion, placement, history, focus);
+    },
+    [jumpToChunkWith],
   );
   const placeChunkUnderStack = useCallback(
     (chunkId: string) => {
@@ -556,9 +564,9 @@ export function useReadingSession(
     const onChunk =
       active?.tagName === "ARTICLE" && chunkIds.includes(active.id);
     const moveFocus = inDiff || onChunk;
-    jumpToChunk(
+    jumpToChunkWith(
       chunkId,
-      "auto",
+      ScrollMotions.TIMED,
       ScrollPlacements.UNDER_STACK,
       ScrollHistories.NONE,
       moveFocus,

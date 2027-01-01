@@ -211,13 +211,18 @@ describe("brief screen characterization", () => {
 
     fireEvent.keyDown(window, { key: "j" });
 
+    // A chunk key's scroll is timed by the page, which writes each frame's
+    // position itself.
     await waitFor(() =>
       expect(scrollTo).toHaveBeenCalledWith(
         expect.objectContaining({
-          behavior: "smooth",
+          behavior: "instant",
           top: expect.any(Number),
         }),
       ),
+    );
+    expect(scrollTo).not.toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "smooth" }),
     );
     const lastArg: unknown = scrollTo.mock.lastCall?.[0];
     if (

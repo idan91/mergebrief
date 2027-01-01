@@ -3,6 +3,8 @@ import type { ValueOf } from "types/utils";
 export const ScrollMotions = {
   INSTANT: "instant",
   SMOOTH: "smooth",
+  /** The chunk keys' scroll: the page times it, so every press takes as long. */
+  TIMED: "timed",
 } as const;
 export type ScrollMotion = ValueOf<typeof ScrollMotions>;
 
@@ -75,12 +77,18 @@ export interface ScrollRequest {
   placement: ScrollPlacement;
   /** The behaviour a near scroll uses, reduced motion already applied. */
   behavior: ScrollBehavior;
+  /**
+   * How long a near scroll under the stack runs when the page times it;
+   * undefined leaves the timing to `behavior`.
+   */
+  durationMs: number | undefined;
 }
 
 export const ScrollActionKinds = {
   WAIT: "wait",
   SCROLL_INTO_VIEW: "scroll-into-view",
   SCROLL_TO: "scroll-to",
+  TIMED_SCROLL_TO: "timed-scroll-to",
   ASK_WINDOWS: "ask-windows",
   SCROLL_BY: "scroll-by",
 } as const;
@@ -103,6 +111,12 @@ export interface ScrollToAction {
   behavior: ScrollBehavior;
 }
 
+export interface TimedScrollToAction {
+  kind: typeof ScrollActionKinds.TIMED_SCROLL_TO;
+  top: number;
+  durationMs: number;
+}
+
 /** Ask the windowed lists to scroll toward an unmounted chunk. */
 export interface AskWindowsAction {
   kind: typeof ScrollActionKinds.ASK_WINDOWS;
@@ -118,6 +132,7 @@ export type ScrollAction =
   | WaitAction
   | ScrollIntoViewAction
   | ScrollToAction
+  | TimedScrollToAction
   | AskWindowsAction
   | ScrollByAction;
 

@@ -18,6 +18,14 @@ export const PLACED_DRIFT_PX = 1;
 /** Past this many viewports away a jump is instant: measurement adjustments cancel a smooth one. */
 export const FAR_JUMP_VIEWPORTS = 3;
 
+export const KEY_SCROLL_DURATION_MS = 160;
+
+/**
+ * The `--ease-out` curve's control points, copied: JavaScript cannot read
+ * the token. timed-scroll.stylesheet.test.ts compares.
+ */
+export const KEY_SCROLL_EASING = [0.23, 1, 0.32, 1] as const;
+
 /** An under-stack scroll waits for the focus pill to mount before it measures. */
 export const PLACEMENT_DEFER_FRAMES: Record<ScrollPlacement, number> = {
   [ScrollPlacements.VIEWPORT_TOP]: 0,
