@@ -426,44 +426,15 @@ describe("shouldPollMeta", () => {
     ).toBe(false);
   });
 
-  it("polls the viewer's OWN draft: external ready flips must propagate", () => {
-    // A fully settled generation on the author's own draft still polls, as
-    // this is exactly the state an author sits in while self-reviewing, and
-    // a ready-elsewhere flip (marked ready on GitHub) must reach a focused
-    // tab without a window-focus refetch.
-    expect(
-      shouldPollMeta(
-        meta({
-          draft: true,
-          viewerIsAuthor: true,
-          briefAvailable: true,
-          generation: generation({ status: "succeeded" }),
-        }),
-      ),
-    ).toBe(true);
-    // Someone ELSE's draft does not poll: no draft-keyed affordances there;
-    // a flip INTO own-draft arrives via the focus refetch, as before.
-    expect(
-      shouldPollMeta(
-        meta({
-          draft: true,
-          viewerIsAuthor: false,
-          briefAvailable: true,
-          generation: generation({ status: "succeeded" }),
-        }),
-      ),
-    ).toBe(false);
-    // The same settled meta without the draft flag does not poll either.
-    expect(
-      shouldPollMeta(
-        meta({
-          draft: false,
-          viewerIsAuthor: true,
-          briefAvailable: true,
-          generation: generation({ status: "succeeded" }),
-        }),
-      ),
-    ).toBe(false);
+  it("a settled draft of the viewer's own is not in flight", () => {
+    const settledOwnDraft = meta({
+      draft: true,
+      viewerIsAuthor: true,
+      briefAvailable: true,
+      generation: generation({ status: "succeeded" }),
+    });
+
+    expect(shouldPollMeta(settledOwnDraft)).toBe(false);
   });
 
   it("polls while lastReview is pending after the generation is terminal", () => {
@@ -570,17 +541,28 @@ describe("resolveMetaPollMs", () => {
       "comparisons that run after the brief is stored",
       { generation: running, briefAvailable: false, headBriefStored: true },
     ],
-    [
-      "the reader's own settled draft",
-      {
-        generation: generation({ status: "succeeded" }),
-        draft: true,
-        viewerIsAuthor: true,
-      },
-    ],
   ])("re-reads every four seconds for %s", (_label, overrides) => {
     expect(resolveMetaPollMs(meta(overrides), healthy)).toBe(4_000);
   });
+
+  it.each([
+    ["thirty seconds once it is settled", "succeeded", true, 30_000],
+    ["one second while its brief is written", "running", false, 1_000],
+    ["four seconds while it is queued", "pending", false, 4_000],
+    ["four seconds while its comparisons run", "running", true, 4_000],
+  ] as const)(
+    "re-reads the viewer's own draft every %s",
+    (_label, status, headBriefStored, expectedMs) => {
+      const ownDraft = meta({
+        draft: true,
+        viewerIsAuthor: true,
+        generation: generation({ status }),
+        headBriefStored,
+      });
+
+      expect(resolveMetaPollMs(ownDraft, healthy)).toBe(expectedMs);
+    },
+  );
 
   it("keeps a thirty second poll for a run with nothing left to run it", () => {
     const stalled = generation({

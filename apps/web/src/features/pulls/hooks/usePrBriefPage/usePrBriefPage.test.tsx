@@ -13,9 +13,16 @@ const PAGE = { repoId: "424242", prNumber: 7 };
 const META_PATH = `/api/repos/${PAGE.repoId}/pulls/${String(PAGE.prNumber)}`;
 const UPDATED_AT = "2026-09-20T10:05:00Z";
 const EIGHT_SECONDS_MS = 8_000;
+const ONE_MINUTE_MS = 60_000;
 const POLL_STEP_MS = 1_000;
 
 const RUNNING = { status: "running", phase: "generating" };
+const SETTLED_OWN_DRAFT = {
+  generation: { status: "succeeded" },
+  briefAvailable: true,
+  draft: true,
+  viewerIsAuthor: true,
+};
 
 type MetaReply = () => Promise<Response>;
 
@@ -128,19 +135,26 @@ describe("usePrBriefPage meta reads", () => {
       "a stored brief whose comparisons still run",
       { generation: RUNNING, briefAvailable: true },
     ],
-    [
-      "the reader's own settled draft",
-      {
-        generation: { status: "succeeded" },
-        briefAvailable: true,
-        draft: true,
-        viewerIsAuthor: true,
-      },
-    ],
   ])("reads every four seconds for %s", async (_label, overrides) => {
     await openPage(makeMetaReply(overrides));
 
     expect(await countReadsOver(EIGHT_SECONDS_MS)).toBe(2);
+  });
+
+  it("reads the viewer's own settled draft every thirty seconds", async () => {
+    await openPage(makeMetaReply(SETTLED_OWN_DRAFT));
+
+    expect(await countReadsOver(ONE_MINUTE_MS)).toBe(2);
+  });
+
+  it("reads the viewer's own settled draft at once when the tab shows again", async () => {
+    await openPage(makeMetaReply(SETTLED_OWN_DRAFT));
+    focusManager.setFocused(false);
+    await countReadsOver(EIGHT_SECONDS_MS);
+
+    focusManager.setFocused(true);
+
+    expect(await countReadsOver(0)).toBe(1);
   });
 
   it("reads nothing while the tab is hidden", async () => {
