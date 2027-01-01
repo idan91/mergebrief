@@ -24,6 +24,11 @@ interface IntentFlags {
 const PREVENT_DEFAULT: IntentFlags = { preventDefault: true };
 const CONSUME_KEY: IntentFlags = { stopPropagation: true };
 
+const SELECTION_STEP_EFFECTS: Record<string, RowEffect> = {
+  ArrowUp: RowEffects.STEP_SELECTION_UP,
+  ArrowDown: RowEffects.STEP_SELECTION_DOWN,
+};
+
 const FINISH_EFFECTS: Record<DragMode, RowEffect> = {
   [DragModes.COMMENT]: RowEffects.COMMENT_RANGE,
   [DragModes.SELECT]: RowEffects.SELECT_RANGE,
@@ -76,12 +81,25 @@ function deriveLineIntent(gesture: PressOrKey, state: LineRowState): RowIntent {
   return deriveLineReleaseIntent(gesture, state);
 }
 
+function deriveSelectionStepIntent(gesture: RowKeyDown): RowIntent | undefined {
+  const steps = gesture.shift && !gesture.modified;
+  const effect = steps ? SELECTION_STEP_EFFECTS[gesture.key] : undefined;
+
+  return effect === undefined
+    ? undefined
+    : shapeIntent([effect], PREVENT_DEFAULT);
+}
+
 function deriveLineKeyIntent(
   gesture: RowKeyDown,
   state: LineRowState,
 ): RowIntent {
   if (gesture.target === RowTargets.BUTTON) {
     return shapeNoIntent();
+  }
+  const step = deriveSelectionStepIntent(gesture);
+  if (step !== undefined && !state.reanchorArmed) {
+    return step;
   }
   if (gesture.key === "Enter") {
     const onSelection = state.lineSelected && !state.reanchorArmed;
@@ -221,6 +239,10 @@ function deriveReasonKeyIntent(
   gesture: RowKeyDown,
   state: ReasonRowState,
 ): RowIntent {
+  const step = deriveSelectionStepIntent(gesture);
+  if (step !== undefined) {
+    return step;
+  }
   if (gesture.key === "Enter") {
     return shapeIntent([RowEffects.TOGGLE_REASON], PREVENT_DEFAULT);
   }

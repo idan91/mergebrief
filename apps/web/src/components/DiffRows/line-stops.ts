@@ -182,6 +182,27 @@ export function revealLineStop(stop: HTMLElement): void {
   cancelPendingReveal = endReveal;
 }
 
+export function stepLineStop(
+  from: HTMLElement,
+  offset: number,
+): HTMLElement | undefined {
+  const body = from.closest("tbody");
+  if (body === null) {
+    return undefined;
+  }
+  const fromColumn = readLineStopColumn(from);
+  const column = listLineStops(body).filter(
+    (stop) => readLineStopColumn(stop) === fromColumn,
+  );
+  const next = column[column.indexOf(from) + offset];
+  if (next !== undefined) {
+    next.focus({ preventScroll: true });
+    revealLineStop(next);
+  }
+
+  return next;
+}
+
 /** A unified row holds both number cells; a split code cell follows its one. */
 function listNumberCells(stop: HTMLElement): Element[] {
   if (stop instanceof HTMLTableRowElement) {

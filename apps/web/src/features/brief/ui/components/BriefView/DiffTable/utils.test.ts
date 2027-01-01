@@ -16,7 +16,7 @@ import {
 import type { DiffRowView } from "./diff-row-view";
 import { pairSplitRows } from "@web/components/DiffRows/pairSplitRows";
 import type { SiblingSpan } from "../../../../model/utils/sibling-spans";
-import { RailSides } from "./types";
+import { RailSides, LineSelectionSteps } from "./types";
 import type { ComparisonRun } from "../../../../model/comparison/runs";
 import { makeRowRefs } from "@web/features/brief/test-utils";
 import { placeExpandableEdges } from "../../../../model/expansion/edges";
@@ -27,6 +27,7 @@ import {
   deriveSideRail,
   collectOldSideRuns,
   collectDragBaseIndexes,
+  findSelectionStep,
   frameSpans,
   frameSpansOnPairs,
   groupEdgesByRow,
@@ -35,6 +36,7 @@ import {
   resolveHunkRowEdges,
   resolveSpanLines,
   resolveSpanRangeOwner,
+  resolveStepAnchor,
   mapToBaseIndexes,
   resolveRowRef,
   unzipPairsByOwner,
@@ -220,6 +222,86 @@ describe("collectDragBaseIndexes", () => {
     expect([...collectDragBaseIndexes(new Set([0, 1, 3]), refs)]).toEqual([
       4, 6,
     ]);
+  });
+});
+
+describe("findSelectionStep", () => {
+  const HUNKED: DiffLine[] = [
+    { kind: "hunk", content: "@@ -9,3 +9,3 @@" },
+    { kind: "ctx", content: "k", oldLine: 9, newLine: 9 },
+    { kind: "del", content: "x1", oldLine: 10 },
+    { kind: "del", content: "x2", oldLine: 11 },
+    { kind: "add", content: "y1", newLine: 10 },
+    { kind: "hunk", content: "@@ -40,1 +40,1 @@" },
+    { kind: "ctx", content: "tail", oldLine: 40, newLine: 40 },
+  ];
+  const HUNKED_PAIRS = pairSplitRows(HUNKED);
+
+  it("steps a unified row to its neighbour", () => {
+    const { UP, DOWN } = LineSelectionSteps;
+
+    expect(findSelectionStep(HUNKED, HUNKED_PAIRS, 2, undefined, DOWN)).toBe(3);
+    expect(findSelectionStep(HUNKED, HUNKED_PAIRS, 2, undefined, UP)).toBe(1);
+  });
+
+  it("stops a unified step at a hunk row and at the table's ends", () => {
+    const { UP, DOWN } = LineSelectionSteps;
+
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 4, undefined, DOWN),
+    ).toBeUndefined();
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 1, undefined, UP),
+    ).toBeUndefined();
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 6, undefined, DOWN),
+    ).toBeUndefined();
+  });
+
+  it("steps a split cell to the next line its own side shows", () => {
+    const { UP, DOWN } = LineSelectionSteps;
+
+    expect(findSelectionStep(HUNKED, HUNKED_PAIRS, 2, "left", DOWN)).toBe(3);
+    expect(findSelectionStep(HUNKED, HUNKED_PAIRS, 4, "right", UP)).toBe(1);
+  });
+
+  it("passes over a pair whose side is empty, up to the hunk row", () => {
+    const { DOWN } = LineSelectionSteps;
+
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 4, "right", DOWN),
+    ).toBeUndefined();
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 3, "left", DOWN),
+    ).toBeUndefined();
+  });
+
+  it("steps nowhere from a row its side does not show", () => {
+    const { DOWN } = LineSelectionSteps;
+
+    expect(
+      findSelectionStep(HUNKED, HUNKED_PAIRS, 4, "left", DOWN),
+    ).toBeUndefined();
+  });
+});
+
+describe("resolveStepAnchor", () => {
+  it("starts from the focused row when it is outside the selection", () => {
+    expect(resolveStepAnchor([2, 3], 6, false)).toBe(6);
+    expect(resolveStepAnchor([], 6, false)).toBe(6);
+  });
+
+  it("keeps the far end when the focused row is the selection's first", () => {
+    expect(resolveStepAnchor([2, 3, 4], 2, true)).toBe(4);
+  });
+
+  it("keeps the first row when focus is on any later selected row", () => {
+    expect(resolveStepAnchor([2, 3, 4], 4, true)).toBe(2);
+    expect(resolveStepAnchor([2, 3, 4], 3, true)).toBe(2);
+  });
+
+  it("keeps a lone selected row as the anchor", () => {
+    expect(resolveStepAnchor([2], 2, true)).toBe(2);
   });
 });
 

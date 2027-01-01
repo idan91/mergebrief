@@ -19,6 +19,8 @@ import {
 const ENTER = "Enter";
 const SPACE = " ";
 const ESCAPE = "Escape";
+const ARROW_DOWN = "ArrowDown";
+const ARROW_UP = "ArrowUp";
 
 const {
   DROP_TEXT_SELECTION,
@@ -29,6 +31,8 @@ const {
   MARK_SELECTING_SIDE,
   SELECT_RANGE,
   EXTEND_SELECTION,
+  STEP_SELECTION_UP,
+  STEP_SELECTION_DOWN,
   CLEAR_SELECTION,
   COMMENT_RANGE,
   COMMENT_SELECTION,
@@ -72,8 +76,9 @@ function makeKeyDown(
   key: string,
   shift = false,
   target: RowTarget = CODE,
+  modified = false,
 ): RowGesture {
-  return { kind: RowGestureKinds.KEY_DOWN, key, shift, target };
+  return { kind: RowGestureKinds.KEY_DOWN, key, shift, modified, target };
 }
 
 function makeMouseDown(target: RowTarget, shift = false): RowGesture {
@@ -156,6 +161,42 @@ const LINE_CASES: IntentCase[] = [
     gesture: makeKeyDown(SPACE, true),
     state: stubLineState({ hasSelection: true }),
     intent: makeIntent([EXTEND_SELECTION], { preventDefault: true }),
+  },
+  {
+    name: "Shift ArrowDown steps the selection down a line",
+    gesture: makeKeyDown(ARROW_DOWN, true),
+    state: stubLineState(),
+    intent: makeIntent([STEP_SELECTION_DOWN], { preventDefault: true }),
+  },
+  {
+    name: "Shift ArrowUp steps the selection up a line",
+    gesture: makeKeyDown(ARROW_UP, true),
+    state: stubLineState({ hasSelection: true, lineSelected: true }),
+    intent: makeIntent([STEP_SELECTION_UP], { preventDefault: true }),
+  },
+  {
+    name: "an arrow without Shift is left to the focus step",
+    gesture: makeKeyDown(ARROW_DOWN),
+    state: stubLineState({ hasSelection: true, lineSelected: true }),
+    intent: NOTHING,
+  },
+  {
+    name: "Shift and an arrow with another modifier is left to the browser",
+    gesture: makeKeyDown(ARROW_DOWN, true, CODE, true),
+    state: stubLineState(),
+    intent: NOTHING,
+  },
+  {
+    name: "Shift and an arrow selects nothing while a draft is armed",
+    gesture: makeKeyDown(ARROW_DOWN, true),
+    state: stubLineState({ reanchorArmed: true }),
+    intent: NOTHING,
+  },
+  {
+    name: "Shift and an arrow on a button inside the row is the button's",
+    gesture: makeKeyDown(ARROW_UP, true, BUTTON),
+    state: stubLineState(),
+    intent: NOTHING,
   },
   {
     name: "Space places an armed draft on this row",
@@ -353,6 +394,12 @@ const REASON_CASES: IntentCase[] = [
     gesture: makeKeyDown(SPACE, true),
     state: stubReasonState({ hasSelection: true }),
     intent: makeIntent([EXTEND_SELECTION], { preventDefault: true }),
+  },
+  {
+    name: "Shift ArrowDown on a reason row steps the selection down",
+    gesture: makeKeyDown(ARROW_DOWN, true),
+    state: stubReasonState({ hasSelection: true }),
+    intent: makeIntent([STEP_SELECTION_DOWN], { preventDefault: true }),
   },
   {
     name: "Escape closes an open reason and keeps the key",

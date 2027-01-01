@@ -19,6 +19,7 @@ import type { BriefChunk, GuestRowReason } from "../../../../model/types";
 import type { GuestRowsInput } from "../../../utils/guest-rows";
 import type { DiffRowView } from "./diff-row-view";
 import { REANCHOR_HINT_ID } from "../consts";
+import { stepLineStop } from "@web/components/DiffRows/line-stops";
 import { COMMENT_ANCHOR_SELECTOR, SELECT_ANCHOR_SELECTOR } from "./consts";
 import { deriveRowIntent } from "./gestures";
 import {
@@ -38,6 +39,8 @@ import {
   RowStateKinds,
   type RowTarget,
   RowTargets,
+  type LineSelectionStep,
+  LineSelectionSteps,
 } from "./types";
 import {
   buildGuestLineSelection,
@@ -48,8 +51,10 @@ import {
   collectOwnerRowIds,
   compareAscending,
   collectSideIndexes,
+  findSelectionStep,
   isSideFocusable,
   resolveSpanRangeOwner,
+  resolveStepAnchor,
   mapToBaseIndexes,
 } from "./utils";
 
@@ -164,6 +169,7 @@ function readKeyGesture(event: KeyboardEvent<HTMLElement>): RowGesture {
     kind: RowGestureKinds.KEY_DOWN,
     key: event.key,
     shift: event.shiftKey,
+    modified: event.altKey || event.ctrlKey || event.metaKey,
     target: readRowTarget(event.target),
   };
 }
@@ -445,6 +451,27 @@ export function buildRowAttributesFor(
     }
   }
 
+  function stepLineSelection(
+    row: RowContext,
+    stop: HTMLElement,
+    step: LineSelectionStep,
+  ): void {
+    const target = findSelectionStep(rows, pairs, row.index, row.side, step);
+    if (target === undefined) {
+      return;
+    }
+    const selected = [...selectionIndexes].toSorted(compareAscending);
+    const held = isLineSelected(row.index, row.side);
+    const anchor = resolveStepAnchor(selected, row.index, held);
+    const selection = buildSelection(anchor, row.side, target, row.side);
+    if (selection === null) {
+      return;
+    }
+
+    selectLines(selection);
+    stepLineStop(stop, step);
+  }
+
   function isLineSelected(index: number, side: SplitSide | undefined): boolean {
     if (composerOpen || !selectionIndexes.has(index)) {
       return false;
@@ -540,6 +567,12 @@ export function buildRowAttributesFor(
     },
     [RowEffects.EXTEND_SELECTION]: ({ index, side }) => {
       extendLineSelection(index, side);
+    },
+    [RowEffects.STEP_SELECTION_UP]: (row, stop) => {
+      stepLineSelection(row, stop, LineSelectionSteps.UP);
+    },
+    [RowEffects.STEP_SELECTION_DOWN]: (row, stop) => {
+      stepLineSelection(row, stop, LineSelectionSteps.DOWN);
     },
     [RowEffects.CLEAR_SELECTION]: () => {
       clearLineSelection();

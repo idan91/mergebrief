@@ -152,6 +152,8 @@ export interface RowKeyDown {
   kind: typeof RowGestureKinds.KEY_DOWN;
   key: string;
   shift: boolean;
+  /** Alt, Ctrl or Meta is held: the press is the browser's or assistive tech's. */
+  modified: boolean;
   target: RowTarget;
 }
 
@@ -226,6 +228,8 @@ export const RowEffects = {
   MARK_SELECTING_SIDE: "mark-selecting-side",
   SELECT_RANGE: "select-range",
   EXTEND_SELECTION: "extend-selection",
+  STEP_SELECTION_UP: "step-selection-up",
+  STEP_SELECTION_DOWN: "step-selection-down",
   CLEAR_SELECTION: "clear-selection",
   COMMENT_RANGE: "comment-range",
   COMMENT_SELECTION: "comment-selection",
@@ -233,6 +237,12 @@ export const RowEffects = {
   CLOSE_REASON: "close-reason",
 } as const;
 export type RowEffect = ValueOf<typeof RowEffects>;
+
+export const LineSelectionSteps = {
+  UP: -1,
+  DOWN: 1,
+} as const;
+export type LineSelectionStep = ValueOf<typeof LineSelectionSteps>;
 
 export interface RowIntent {
   effects: RowEffect[];

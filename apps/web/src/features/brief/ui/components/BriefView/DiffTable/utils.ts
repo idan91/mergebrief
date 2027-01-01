@@ -41,10 +41,12 @@ import {
   RailSides,
   type RailView,
   type SelectionGlyphPlacement,
+  type LineSelectionStep,
   type SideRailInput,
   type UnderRowLayout,
 } from "./types";
 import { FIRST_PAINT_ATTRIBUTE, NO_SELECTION } from "./consts";
+import { isFullWidthDiffRow } from "@web/components/DiffRows/utils";
 import { isContextKind } from "@web/utils/diffTokens/utils";
 import {
   type ExpandableEdge,
@@ -270,6 +272,56 @@ export function spansFullWidthRow(pairs: SplitRow[], span: number[]): boolean {
   );
 
   return span.some((index) => full.has(index));
+}
+
+export function findSelectionStep(
+  rows: readonly DiffLine[],
+  pairs: SplitRow[],
+  from: number,
+  side: SplitSide | undefined,
+  step: LineSelectionStep,
+): number | undefined {
+  if (side === undefined) {
+    const next = rows[from + step];
+    const steppable = next !== undefined && !isFullWidthDiffRow(next);
+    return steppable ? from + step : undefined;
+  }
+  const fromAt = pairs.findIndex((pair) => pair[side]?.index === from);
+  if (fromAt < 0) {
+    return undefined;
+  }
+
+  let position = fromAt + step;
+  let pair = pairs[position];
+  while (pair !== undefined && pair.full === undefined) {
+    const cell = pair[side];
+    if (cell !== undefined) {
+      return cell.index;
+    }
+    position += step;
+    pair = pairs[position];
+  }
+
+  return undefined;
+}
+
+/**
+ * The end a stepped selection keeps: the one away from the focused row, so
+ * a step from either end grows or shrinks that end. A row outside the
+ * selection starts a new one from itself.
+ */
+export function resolveStepAnchor(
+  selected: readonly number[],
+  focused: number,
+  held: boolean,
+): number {
+  const first = selected[0];
+  const last = selected.at(-1);
+  if (!held || first === undefined || last === undefined) {
+    return focused;
+  }
+
+  return focused === first ? last : first;
 }
 
 /** The unified indexes one side shows between two of its cells, in order. */

@@ -910,7 +910,7 @@ describe("DiffTable line semantics", () => {
     expect(table?.getAttribute("role")).toBe("grid");
     expect(table?.getAttribute("aria-multiselectable")).toBe("true");
     expect(document.getElementById(hintId)?.textContent).toBe(
-      "Enter comments on this line. Space selects it. Shift and Space extends the selection to it.",
+      "Enter comments on this line. Space selects it. Shift with Space or an arrow key extends the selection.",
     );
     for (const row of rows) {
       expect(row.getAttribute("aria-describedby")).toBe(hintId);
@@ -1361,6 +1361,53 @@ describe("DiffTable line selection", () => {
     });
   });
 
+  it("Shift and an arrow key grow, then shrink, the selection with focus", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk() });
+    const [ctx, del, add] = commentableRows(container);
+    if (!ctx || !del || !add) {
+      throw new Error("expected three diff rows");
+    }
+    ctx.focus();
+
+    fireEvent.keyDown(ctx, { key: "ArrowDown", shiftKey: true });
+    fireEvent.keyDown(del, { key: "ArrowDown", shiftKey: true });
+
+    expect(document.activeElement).toBe(add);
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 9,
+      endLine: 10,
+    });
+    expect(del.getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(add, { key: "ArrowUp", shiftKey: true });
+
+    expect(document.activeElement).toBe(del);
+    expect(add.getAttribute("aria-selected")).toBe("false");
+    expect(ctx.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("Shift and an arrow key leave the selection alone at a hunk row", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: twoHunkChunk() });
+    const rows = commentableRows(container);
+    const last = rows[3];
+    if (!last) {
+      throw new Error("expected four diff rows before the second hunk");
+    }
+    last.focus();
+
+    fireEvent.keyDown(last, { key: "ArrowDown", shiftKey: true });
+
+    expect(document.activeElement).toBe(last);
+    expect(flowStore.getState().lineSelection).toBeNull();
+  });
+
   it("the composer range wins over the selection while a composer is open", () => {
     const {
       view: { container },
@@ -1736,6 +1783,27 @@ describe("DiffTable split selection", () => {
       startLine: 10,
       endLine: 11,
     });
+    expect(
+      container.querySelectorAll('td[data-side="left"][data-selected]').length,
+    ).toBe(0);
+  });
+
+  it("Shift and ArrowDown extend a split selection down its own side", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    const first = sideCells(container, "right", "add");
+    first.code.focus();
+
+    fireEvent.keyDown(first.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 10,
+      endLine: 11,
+    });
+    expect(document.activeElement?.textContent).toContain("more");
     expect(
       container.querySelectorAll('td[data-side="left"][data-selected]').length,
     ).toBe(0);
