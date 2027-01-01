@@ -447,6 +447,7 @@ export function createReviewAttempts(
           .set({
             ...content,
             ...comments,
+            finishedOnGitHub,
             status: ReviewAttemptStatuses.CONFIRMED,
           })
           .where(

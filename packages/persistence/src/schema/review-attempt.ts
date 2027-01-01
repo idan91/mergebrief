@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -43,6 +44,8 @@ export const reviewAttempt = pgTable(
     reviewId: bigint("review_id", { mode: "bigint" }),
     reviewNodeId: text("review_node_id"),
     comments: jsonDocument("comments"),
+    /** Submitted there without the body sent here, so `comments` is all it holds. */
+    finishedOnGitHub: boolean("finished_on_github").notNull().default(false),
     ...stampColumns(),
   },
   (table) => [

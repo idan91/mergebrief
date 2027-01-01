@@ -2335,6 +2335,19 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(shared).not.toContain("anchored note");
     const statuses = await readDraftStatuses(harness);
     expect(statuses).toEqual(["draft", "submitted"]);
+
+    // The first answer got lost, so the client asks about the same preview.
+    const askedAgain = await postReview(
+      trimmed,
+      cookie,
+      { previewId },
+      CONFIRM_PATH,
+    );
+    expect(await askedAgain.json()).toMatchObject({
+      commentsFolded: 0,
+      commentsTotal: 1,
+      finishedOnGitHub: true,
+    });
   });
 
   it("never sends a review when only asked where it stands", async () => {
