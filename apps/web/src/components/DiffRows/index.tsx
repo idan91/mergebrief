@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { Fragment } from "react";
+import { useTranslation } from "react-i18next";
 import { DIFF_LINE_SIGNS } from "@web/utils/diffTokens/consts";
 import { OFF_TAB_ORDER } from "./consts";
 import { DiffCodeText } from "./DiffCodeText";
@@ -15,6 +16,7 @@ import {
   buildCodeIndentStyle,
   buildDiffRowKey,
   buildDiffRowKeys,
+  buildLineStopLabel,
   getTokensMark,
   isFullWidthDiffRow,
 } from "./utils";
@@ -50,6 +52,7 @@ export function DiffRows({
   const numberColumns = lineNumbers ? LINE_NUMBER_COLUMNS : 0;
   const columnCount = CODE_COLUMNS + gutterColumns + numberColumns;
   const lineStopsRef = useLineStops();
+  const { t } = useTranslation();
 
   if (view === DiffViews.SPLIT) {
     return (
@@ -98,6 +101,9 @@ export function DiffRows({
         const oldContent = lineNumberContent?.(row, index, DiffSides.OLD);
         const newContent = lineNumberContent?.(row, index, DiffSides.NEW);
         const codeStyle = buildCodeIndentStyle(row.content);
+        const label = attributes.focusable
+          ? buildLineStopLabel(t, row)
+          : undefined;
 
         return (
           <Fragment key={key}>
@@ -105,6 +111,8 @@ export function DiffRows({
             <tr
               aria-describedby={attributes.describedById}
               aria-disabled={attributes.disabled ? true : undefined}
+              aria-label={label}
+              aria-selected={attributes.selected}
               className={styles["line"]}
               data-commentable={attributes.commentable ? "" : undefined}
               data-line-kind={row.kind}

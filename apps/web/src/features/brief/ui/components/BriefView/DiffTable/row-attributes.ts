@@ -73,6 +73,7 @@ export interface RowAttributesDeps {
   composerDisabledReason: string | undefined;
   composerDisabledReasonId: string;
   expandedReasonId: string;
+  lineKeysHintId: string;
   drag: {
     inFlight: RangeDrag | undefined;
     beginDrag: (
@@ -212,6 +213,7 @@ export function buildRowAttributesFor(
     composerDisabledReason,
     composerDisabledReasonId,
     expandedReasonId,
+    lineKeysHintId,
     drag,
     dragSelection,
     dragIndexes,
@@ -676,6 +678,10 @@ export function buildRowAttributesFor(
         attributes.describedById = expandedReasonId;
       }
       attributes.disabled = true;
+    } else {
+      attributes.describedById = reanchorArmed
+        ? REANCHOR_HINT_ID
+        : lineKeysHintId;
     }
     if (reanchorArmed && commentable) {
       attributes.pick = DiffRowPicks.AVAILABLE;

@@ -272,6 +272,9 @@ export type Catalog = typeof en & {
     };
     diff: (typeof en)["brief"]["diff"] & {
       caption: "Diff for {{file}}";
+      lineAdded: "Added line {{line}}: {{code}}";
+      lineRemoved: "Removed line {{line}}: {{code}}";
+      lineUnchanged: "Line {{line}}: {{code}}";
       calloutIn: "In: {{group}}";
       copyLineLink: "Copy link to line {{line}}";
       copyLinesLink: "Copy link to lines {{start}} to {{end}}";

@@ -110,6 +110,10 @@ export interface DiffRowAttributes {
   pick?: DiffRowPick | undefined;
   /** `data-rev`: this row's standing in a revision comparison. */
   revision?: string | undefined;
+  /**
+   * Also `aria-selected` on the line stop, which a screen reader announces
+   * only inside a grid: a caller sets it on a table it gives `role="grid"`.
+   */
   selected?: boolean;
   focusable?: boolean;
   onKeyDown?: KeyboardEventHandler<HTMLElement>;

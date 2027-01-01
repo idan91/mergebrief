@@ -324,6 +324,11 @@ export function DiffTable(props: DiffTableProps) {
           {t("brief.diff.expandOutsideDiff")}
         </ScreenReaderOnly>
       ) : null}
+      {review.composerDisabledReason === undefined ? (
+        <p hidden id={table.lineKeysHintId}>
+          {t("brief.diff.lineKeysHint")}
+        </p>
+      ) : null}
       {table.guestReasons.map((reason) => (
         <ScreenReaderOnly as="p" id={table.reasonIdFor(reason)} key={reason}>
           {t(GUEST_REASON_KEYS[reason])}
@@ -337,9 +342,12 @@ export function DiffTable(props: DiffTableProps) {
         onAnimationEnd={handleViewportAnimationEnd}
       >
         <table
+          aria-multiselectable
           className={styles["diff"]}
           ref={table.tableRef}
           data-view={model.resolvedView}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role -- a table is the element the grid role is specified on; its rows and cells map to the grid's own
+          role="grid"
         >
           <DiffHead
             file={chunk.file}

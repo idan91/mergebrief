@@ -393,7 +393,7 @@ describe("DiffTable before the code lands", () => {
       { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
     );
     setProps({ chunk: chunk() });
-    const viewport = screen.getByRole("table").parentElement as HTMLElement;
+    const viewport = screen.getByRole("grid").parentElement as HTMLElement;
     expect(viewport.getAttribute("data-state")).toBe("arrived");
 
     act(() => fireAnimationEnd(viewport));
@@ -414,7 +414,7 @@ describe("DiffTable before the code lands", () => {
       { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
     );
     setProps({ chunk: chunk() });
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("grid");
 
     act(() => fireAnimationEnd(table));
 
@@ -857,6 +857,7 @@ describe("DiffTable re-anchor pick affordance", () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(row.getAttribute("data-pick")).toBe("available");
+      expect(row.getAttribute("aria-describedby")).toBe("reanchor-hint");
     }
   });
 
@@ -899,8 +900,36 @@ describe("DiffTable re-anchor pick affordance", () => {
   });
 });
 
+describe("DiffTable line semantics", () => {
+  it("is a grid whose commentable rows point at the keys they answer", () => {
+    const { view } = renderTable();
+    const table = view.container.querySelector("table");
+    const rows = commentableRows(view.container);
+    const hintId = rows[0]?.getAttribute("aria-describedby") ?? "";
+
+    expect(table?.getAttribute("role")).toBe("grid");
+    expect(table?.getAttribute("aria-multiselectable")).toBe("true");
+    expect(document.getElementById(hintId)?.textContent).toBe(
+      "Enter comments on this line. Space selects it. Shift and Space extends the selection to it.",
+    );
+    for (const row of rows) {
+      expect(row.getAttribute("aria-describedby")).toBe(hintId);
+      expect(row.getAttribute("aria-selected")).toBe("false");
+    }
+  });
+});
+
 describe("DiffTable read-only comment affordances", () => {
   const REASON = "You're viewing an earlier revision.";
+
+  it("renders no key hint while no row takes a comment", () => {
+    const { view } = renderTable(
+      {},
+      { posture: { composerDisabledReason: REASON } },
+    );
+
+    expect(view.container.textContent).not.toContain("Space selects it");
+  });
 
   it("rows stay focusable but are aria-disabled with a reachable reason", () => {
     const { view } = renderTable(

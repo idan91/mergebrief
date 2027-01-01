@@ -52,6 +52,20 @@ describe("SplitRows", () => {
     expect(fillers[0]?.textContent?.replace(/\u200B/g, "")).toBe("");
   });
 
+  it("names each code cell by its own side's line", () => {
+    const view = renderSplit({
+      rowAttributes: (_row, index) => ({ selected: index === 2 }),
+    });
+    const pair = view.container.querySelectorAll("tbody > tr")[2];
+    const left = pair?.querySelector('td[data-side="left"][data-line-stop]');
+    const right = pair?.querySelector('td[data-side="right"][data-line-stop]');
+
+    expect(left?.getAttribute("aria-label")).toBe("Removed line 2: gone");
+    expect(left?.getAttribute("aria-selected")).toBe("true");
+    expect(right?.getAttribute("aria-label")).toBe("Added line 2: fresh");
+    expect(right?.getAttribute("aria-selected")).toBe("false");
+  });
+
   it("marks each side's code cell with its own revision", () => {
     const view = renderSplit({
       rowAttributes: (_row, index) => ({

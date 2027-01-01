@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { DiffLineKinds, DiffSides, type DiffSide } from "types";
 import {
   type ChunkTokenStatus,
@@ -5,7 +6,11 @@ import {
   type DiffLine,
 } from "@web/utils/diffTokens/types";
 
-import { LINE_ATTRIBUTES, LINE_STOP_ATTRIBUTE } from "./consts";
+import {
+  LINE_ATTRIBUTES,
+  LINE_STOP_ATTRIBUTE,
+  LINE_STOP_LABEL_KEYS,
+} from "./consts";
 import {
   DiffViews,
   type CodeIndentStyle,
@@ -62,6 +67,21 @@ export function buildDiffRowKeys(rows: readonly DiffLine[]): string[] {
 
     return count === 0 ? key : `${key}#${String(count)}`;
   });
+}
+
+export function buildLineStopLabel(
+  t: TFunction,
+  row: DiffLine,
+  side?: DiffSide,
+): string | undefined {
+  const labelKey = LINE_STOP_LABEL_KEYS[row.kind];
+  const sideLine = side === DiffSides.OLD ? row.oldLine : row.newLine;
+  const line = side === undefined ? (row.newLine ?? row.oldLine) : sideLine;
+  if (labelKey === undefined || line === undefined) {
+    return undefined;
+  }
+
+  return t(labelKey, { line, code: row.content });
 }
 
 /** The table body's `data-tokens` while its colours are on the way; absent once they settle. */
