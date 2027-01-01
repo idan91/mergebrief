@@ -8,7 +8,7 @@ import {
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useLatestRef } from "@web/hooks/useLatestRef";
-import { armScrollAbort } from "./engine/abort";
+import { armScrollAbort, isPageMovingInput } from "./engine/abort";
 import {
   deriveScrollBehavior,
   deriveScrollDuration,
@@ -102,8 +102,10 @@ function arriveAt(
  * The jump waits a task (and two frames under the stack), then each frame
  * reads, plans and acts until the plan ends or the hook cancels. A scroll
  * that takes over from one the reader could already stop, or from a timed
- * scroll still moving the page, can be stopped from its launch: the wait
- * before its own jump is no gap in that.
+ * scroll still moving the page, listens from its launch: the wait before its
+ * own jump is no gap in that. Until that jump only input that moves the page
+ * drops it, as with a timed scroll under way; once it watches where its
+ * target landed, any input does.
  */
 function launchScroll(
   target: ScrollTarget,
@@ -138,8 +140,15 @@ function launchScroll(
   if (request.behavior === "smooth") {
     flight.endSmoothScroll = deps.chunkWindows?.beginSmoothScroll();
   }
+  const hearInput = (input: Event) => {
+    const watching = state.phase === ScrollPhases.SETTLE;
+    const dropsScroll = watching || isPageMovingInput(input);
+    if (dropsScroll) {
+      deps.interrupt();
+    }
+  };
   if (takesOver) {
-    flight.removeAbort = armScrollAbort(deps.interrupt);
+    flight.removeAbort = armScrollAbort(hearInput);
   }
   deps.flightRef.current = flight;
   const launchedFor = deps.liveBriefId.current;
@@ -189,7 +198,7 @@ function launchScroll(
     const watching = next.phase === ScrollPhases.SETTLE;
     const armsAbort = watching && flight.removeAbort === undefined;
     if (armsAbort) {
-      flight.removeAbort = armScrollAbort(deps.interrupt);
+      flight.removeAbort = armScrollAbort(hearInput);
     }
     state = next;
     flight.frame = window.requestAnimationFrame(step);

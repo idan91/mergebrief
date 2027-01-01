@@ -16,6 +16,7 @@ import {
   ScrollTargetKinds,
   type ChunkWindowsPort,
   type ScrollTargetOptions,
+  type ScrollToTarget,
 } from "./types";
 
 const nativeScrollBy = window.scrollBy;
@@ -827,6 +828,23 @@ function countScrolls(): number {
   return vi.mocked(window.scrollTo).mock.calls.length;
 }
 
+/** Mounts a card that is on screen where the page's scroll leaves it. */
+function mountTrackedCard(id: string, top: number): void {
+  const card = mountCard(id, top);
+  card.getBoundingClientRect = () => makeRect(top - window.scrollY);
+}
+
+/** A second chunk key, then `key` a frame later, before the new scroll's jump. */
+function retargetThenPress(
+  scroll: ScrollToTarget,
+  key: "Escape" | "PageDown",
+): void {
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
+  scroll.scrollToTarget(CHUNK_B, TIMED_UNDER_STACK);
+  vi.advanceTimersByTime(FRAME_MS);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+}
+
 describe("useScrollToTarget timed scroll", () => {
   beforeEach(trackScrollY);
 
@@ -956,6 +974,67 @@ describe("useScrollToTarget timed scroll", () => {
     });
 
     expect(countScrolls()).toBe(moved);
+    expect(result.current.isScrollInFlight()).toBe(false);
+  });
+
+  it("reaches a retargeted chunk through Escape before its jump", () => {
+    mountTrackedCard("chunk-a", 300);
+    mountTrackedCard("chunk-b", 900);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+    expect(window.scrollY).toBeLessThan(150);
+
+    act(() => {
+      retargetThenPress(result.current, "Escape");
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(window.scrollY).toBeCloseTo(750);
+    expect(result.current.isScrollInFlight()).toBe(true);
+  });
+
+  it("reaches a chunk retargeted from a landed page through Escape", () => {
+    mountTrackedCard("chunk-a", 300);
+    mountTrackedCard("chunk-b", 900);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(LANDED_AFTER_MS);
+    });
+    expect(window.scrollY).toBe(150);
+    expect(result.current.isScrollInFlight()).toBe(true);
+
+    act(() => {
+      retargetThenPress(result.current, "Escape");
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(window.scrollY).toBeCloseTo(750);
+    expect(result.current.isScrollInFlight()).toBe(true);
+  });
+
+  it("drops a retargeted scroll on Page Down before its jump", () => {
+    mountTrackedCard("chunk-a", 300);
+    mountTrackedCard("chunk-b", 900);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+
+    act(() => {
+      retargetThenPress(result.current, "PageDown");
+    });
+    const moved = countScrolls();
+    act(() => {
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + TIMED_SCROLL_MARGIN_MS);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(window.scrollY).toBeLessThan(150);
     expect(result.current.isScrollInFlight()).toBe(false);
   });
 
