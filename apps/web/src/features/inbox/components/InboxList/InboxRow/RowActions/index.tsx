@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import clsx from "clsx";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type InboxArchivedFilter,
@@ -54,6 +55,8 @@ export interface RowActionsProps {
  * moved, `data-leaving` says so for the row to show, and the menu's button
  * shows the loader in place of its dots. A write that left the row in place
  * ends both when it answers; Archive stays held until the list is read again.
+ * The words for it describe the menu's button, where focus is once the menu
+ * has closed.
  */
 export function RowActions({
   item,
@@ -86,6 +89,8 @@ export function RowActions({
   const leavingWords = inArchive
     ? t("home.inbox.actions.unarchiving")
     : t("home.inbox.actions.archiving");
+  const leavingId = useId();
+  const menuDescribedBy = facade.archiving ? leavingId : undefined;
   const githubUrl = buildGithubPullUrl(item.repoSlug, item.prNumber);
   // Regenerate takes the paste path, so only a url row can use it.
   const canRegenerate =
@@ -120,11 +125,12 @@ export function RowActions({
         </AccessibleLink>
       )}
       {facade.archiving ? (
-        <ScreenReaderOnly>{leavingWords}</ScreenReaderOnly>
+        <ScreenReaderOnly id={leavingId}>{leavingWords}</ScreenReaderOnly>
       ) : null}
       <Menu placement="bottom-end">
         <Menu.Trigger>
           <IconButton
+            aria-describedby={menuDescribedBy}
             label={t("home.inbox.actions.more")}
             size="md"
             variant="ghost"

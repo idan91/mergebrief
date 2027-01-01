@@ -121,6 +121,13 @@ async function renderActions(
   };
 }
 
+/** The words the menu's button is described by, or none. */
+function readMenuDescription(): string | undefined {
+  const menuButton = screen.getByRole("button", { name: "More actions" });
+  const describedBy = menuButton.getAttribute("aria-describedby") ?? "";
+  return document.getElementById(describedBy)?.textContent ?? undefined;
+}
+
 async function openMenu() {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -275,6 +282,7 @@ describe("RowActions", () => {
       .closest("button");
     expect(loaderButton?.getAttribute("aria-label")).toBe("More actions");
     expect(actions.textContent).toContain("Archiving");
+    expect(readMenuDescription()).toBe("Archiving");
 
     await act(async () => {
       answerWrite(
@@ -287,6 +295,7 @@ describe("RowActions", () => {
 
     expect(screen.queryByTestId("inbox-row-leaving")).toBeNull();
     expect(actions.textContent).not.toContain("Archiving");
+    expect(readMenuDescription()).toBeUndefined();
   });
 
   it("says Unarchiving while a row is on its way back to the Inbox", async () => {
@@ -301,6 +310,7 @@ describe("RowActions", () => {
     expect(screen.getByTestId("inbox-row-actions").textContent).toContain(
       "Unarchiving",
     );
+    expect(readMenuDescription()).toBe("Unarchiving");
   });
 
   it.each([
