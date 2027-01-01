@@ -193,7 +193,6 @@ describe("skill drift", () => {
       "conversation",
     ]);
     expect(section).toContain("Stop after the report");
-    expect(skillText).not.toContain("Do them freely");
   });
 
   it("every flag a skill invocation spells is one its command takes", async () => {

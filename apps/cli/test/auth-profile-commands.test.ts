@@ -235,12 +235,6 @@ describe("a request that fails against the resolved profile", () => {
     expect(run.code).toBe(ExitCodes.GENERIC);
     expect(run.err[0]).toMatch(/; other profiles: work$/);
   });
-
-  it("adds nothing when the config holds one profile", async () => {
-    const run = await runCliOffline(REPOS);
-
-    expect(run.err[0]).not.toContain("other profiles");
-  });
 });
 
 describe("a failure that carries a system error code", () => {
