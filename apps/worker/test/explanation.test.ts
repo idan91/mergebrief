@@ -66,10 +66,13 @@ it("drops unknown versions, malformed ids and foreign payloads", async () => {
 });
 
 it("keeps consumer failure details out of the Graphile job", async () => {
+  const cause = new Error("private input");
   const run = getTask(async () => {
-    throw new Error("private input");
+    throw cause;
   });
-  await expect(run({ version: 1, attempt_id: "7" })).rejects.toThrow(
-    /^Explanation consumer failed$/,
-  );
+  // The queue stores the message alone; the cause is for the failed-job line.
+  await expect(run({ version: 1, attempt_id: "7" })).rejects.toMatchObject({
+    message: "Explanation consumer failed",
+    cause,
+  });
 });

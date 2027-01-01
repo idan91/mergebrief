@@ -71,9 +71,9 @@ export async function runExplanation(
 ): Promise<void> {
   try {
     await processAttempt(id, deps);
-  } catch {
-    // Graphile persists thrown messages. A lost commit acknowledgement must never trigger another write.
-    throw new Error("Explanation storage failed");
+  } catch (error) {
+    // Graphile persists thrown messages, never a cause. A lost commit acknowledgement must never trigger another write.
+    throw new Error("Explanation storage failed", { cause: error });
   }
 }
 
