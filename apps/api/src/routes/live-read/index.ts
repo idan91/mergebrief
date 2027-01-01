@@ -579,11 +579,15 @@ async function retryUnderFallback(
   const unseen = [...recorded.missing, ...recorded.unanswered];
   const targets = unseen.filter(isUrlTarget);
   const standing = { ...recorded, read: 0 };
-  if (targets.length === 0 || deps.operator === undefined) {
+  if (targets.length === 0) {
+    return standing;
+  }
+  const operator = await deps.findOperatorReader();
+  if (operator === undefined) {
     return standing;
   }
 
-  const page = await deps.operator.readPullRequestFacts(
+  const page = await operator.readPullRequestFacts(
     targets.map((target) => target.ref),
   );
   if (!page.ok) {

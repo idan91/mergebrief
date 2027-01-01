@@ -52,7 +52,7 @@ async function readLiveRow(
       handle: deps.handle,
       github: access.github,
       readerId: access.session.reviewerId,
-      operator,
+      findOperatorReader: () => Promise.resolve(operator),
       log: deps.log,
     },
     { scope, row: access.row, repoFullName: access.repoFullName },

@@ -9,7 +9,7 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import { LIVE_READ_PAGE_SIZE } from "github";
+import { LIVE_READ_PAGE_SIZE, type OperatorTokenSource } from "github";
 import {
   createArtifactStore,
   createGenerationProjection,
@@ -79,6 +79,7 @@ function brand<T extends bigint>(
 }
 
 const REVIEWER: ReviewerId = brand(isReviewerId, 555);
+const OTHER_REVIEWER: ReviewerId = brand(isReviewerId, 556);
 const TENANT: ScopeContext = {
   installationId: brand(isInstallationId, INSTALLATION_ID),
 };
@@ -195,6 +196,13 @@ function countLiveReads(fake: FakeGitHub): number {
   return fake.listCalls("readPullRequestFacts").length;
 }
 
+function countOperatorReads(fake: FakeGitHub): number {
+  const reads = fake.listCalls("readPullRequestFacts");
+  return reads.filter(
+    (call) => call.credential.kind === CredentialKinds.OPERATOR,
+  ).length;
+}
+
 interface SeedInput {
   readonly ctx: ScopeContext;
   readonly repoId: number;
@@ -308,9 +316,10 @@ async function recordStack(
 async function seedUnreadRows(
   harness: SharedPglite,
   count: number,
+  ctx: ScopeContext = TENANT,
 ): Promise<void> {
   const source = await seedPr(harness.handle, {
-    ctx: TENANT,
+    ctx,
     repoId: REPO_A,
     prNumber: 1,
     title: "stored title",
@@ -1131,15 +1140,19 @@ describe("GET /api/inbox", () => {
     expect(await res.json()).toMatchObject({ code: "github-unavailable" });
   });
 
-  function buildAppWithOperatorToken(ownerId: number): ApiApp {
+  function buildAppWithTokenSource(operatorToken: OperatorTokenSource): ApiApp {
     return createApp({
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
       ...UNUSED_INSTALLATION_DEPS,
-      operatorToken: buildOperatorToken(OPERATOR_PAT, ownerId),
+      operatorToken,
     });
+  }
+
+  function buildAppWithOperatorToken(ownerId: number): ApiApp {
+    return buildAppWithTokenSource(buildOperatorToken(OPERATOR_PAT, ownerId));
   }
 
   it("retries the owner's live read on the operator token", async () => {
@@ -1195,6 +1208,98 @@ describe("GET /api/inbox", () => {
     expect(res.status).toBe(200);
     expect(listFakeCallTokens(fake)).not.toContain(OPERATOR_PAT);
     expect((await readBody(res)).items[0]).toMatchObject({ title: "PR 7" });
+  });
+
+  it("keeps the owner's operator reader from the next viewer", async () => {
+    arrangeGitHub(fake);
+    arrangeLiveUrlPull(fake);
+    hideLiveReadFromViewer(fake);
+    const owner = await seedSignIn(harness.handle, kp);
+    const other = await seedSignIn(harness.handle, kp, {
+      reviewer: { id: OTHER_REVIEWER, login: "hubot" },
+    });
+    for (const ownerUserId of [REVIEWER, OTHER_REVIEWER]) {
+      await seedPr(harness.handle, {
+        ctx: { ownerUserId },
+        repoId: REPO_URL,
+        prNumber: URL_PR_NUMBER,
+        title: "stored title",
+      });
+    }
+    app = buildAppWithOperatorToken(Number(REVIEWER));
+
+    const ownerRes = await get("/api/inbox", owner.cookie);
+    const otherRes = await get("/api/inbox", other.cookie);
+
+    expect((await readBody(ownerRes)).items).toMatchObject([
+      { title: "Live title" },
+    ]);
+    expect((await readBody(otherRes)).items).toMatchObject([
+      { title: "stored title" },
+    ]);
+    expect(countOperatorReads(fake)).toBe(1);
+  });
+
+  it("serves the stored rows when the operator token cannot be read", async () => {
+    arrangeGitHub(fake);
+    arrangeLiveUrlPull(fake);
+    hideLiveReadFromViewer(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPr(harness.handle, {
+      ctx: OWNER,
+      repoId: REPO_URL,
+      prNumber: URL_PR_NUMBER,
+      title: "stored title",
+    });
+    const operatorToken = buildOperatorToken(OPERATOR_PAT);
+    vi.spyOn(operatorToken, "openFor").mockRejectedValue(
+      new Error("the database went away"),
+    );
+    app = buildAppWithTokenSource(operatorToken);
+
+    const res = await get("/api/inbox", cookie);
+
+    expect(res.status).toBe(200);
+    const body = await readBody(res);
+    expect(body.liveReadMissed).toBe(true);
+    expect(body.items).toMatchObject([{ title: "stored title" }]);
+    const row = await createTenantRepository(
+      harness.handle,
+      OWNER,
+    ).pullRequests.getByNumber(brand(isRepoId, REPO_URL), URL_PR_NUMBER);
+    expect(row?.githubUnreachableAt).toBeNull();
+  });
+
+  it("never reads the operator token while the viewer sees their url rows", async () => {
+    arrangeGitHub(fake);
+    arrangeLiveUrlPull(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedPr(harness.handle, { ctx: OWNER, repoId: REPO_URL, prNumber: 7 });
+    await seedPr(harness.handle, { ctx: TENANT, repoId: REPO_A, prNumber: 1 });
+    const operatorToken = buildOperatorToken(OPERATOR_PAT);
+    const openFor = vi.spyOn(operatorToken, "openFor");
+    app = buildAppWithTokenSource(operatorToken);
+
+    const res = await get("/api/inbox", cookie);
+
+    expect(res.status).toBe(200);
+    expect(countLiveReads(fake)).toBe(1);
+    expect(openFor).not.toHaveBeenCalled();
+  });
+
+  it("reads the operator token once for every chunk of a load that needs it", async () => {
+    arrangeGitHub(fake);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    await seedUnreadRows(harness, LIVE_READ_PAGE_SIZE + 1, OWNER);
+    const operatorToken = buildOperatorToken(OPERATOR_PAT);
+    const openFor = vi.spyOn(operatorToken, "openFor");
+    app = buildAppWithTokenSource(operatorToken);
+
+    const res = await get("/api/inbox", cookie);
+
+    expect(res.status).toBe(200);
+    expect(countOperatorReads(fake)).toBe(2);
+    expect(openFor).toHaveBeenCalledTimes(1);
   });
 
   it("reads an installation row live, past a webhook that never came", async () => {

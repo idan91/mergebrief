@@ -109,7 +109,7 @@ export async function listInbox(
   }
   const session = allowed.value.session;
 
-  const { handle, log } = deps;
+  const { handle, findOperatorReader, log } = deps;
   const { github } = request;
   const readerId = session.reviewerId;
   const repoNames = allowed.value.allowed;
@@ -135,7 +135,7 @@ export async function listInbox(
     readListed: InboxListedRowsReader,
   ): Promise<LiveReadOutcome> {
     return readInboxRowsLive(
-      { handle, github, readerId, operator: deps.operator, log },
+      { handle, github, readerId, findOperatorReader, log },
       sources,
       readListed,
     );

@@ -234,11 +234,13 @@ function buildLiveDeps(options: DepsOptions = {}): LiveReadDeps {
     handle: harness.handle,
     github,
     readerId: options.reader ?? OWNER,
+    findOperatorReader: async () => undefined,
     log,
     now: () => options.now ?? NOW,
   };
   if (options.operator === true && isOperatorToken(OPERATOR_TOKEN)) {
-    built.operator = fake.bindOperatorGitHub(OPERATOR_TOKEN);
+    const operator = fake.bindOperatorGitHub(OPERATOR_TOKEN);
+    built.findOperatorReader = async () => operator;
   }
   if (options.waitMs !== undefined) {
     built.waitMs = options.waitMs;
