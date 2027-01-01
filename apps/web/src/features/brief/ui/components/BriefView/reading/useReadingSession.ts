@@ -591,7 +591,7 @@ export function useReadingSession(
       { kind: ScrollTargetKinds.CHUNK, chunkId: target },
       {
         ...SMOOTH_UNDER_STACK,
-        motion: entering ? ScrollMotions.SMOOTH : ScrollMotions.INSTANT,
+        motion: entering ? ScrollMotions.TIMED : ScrollMotions.INSTANT,
         open: true,
         focus: !entering,
       },

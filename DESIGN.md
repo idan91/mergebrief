@@ -205,7 +205,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - **The entrance curve** is `--ease-out`, `cubic-bezier(0.23, 1, 0.32, 1)`: for anything entering and for a press. JavaScript that cannot read the token copies this value.
 - On-screen movement takes `--ease-in-out`, `cubic-bezier(0.77, 0, 0.175, 1)`. `--ease-drawer` belongs to the focus panel's slide alone.
 - What enters takes 180ms and leaves over 120ms: dialogs and the toast do both. A popover enters with opacity and scale from 0.97, a dialog from 0.98.
-- Keyboard movement never animates, with one exception. A chunk key (J, K and their Shift forms) scrolls the page to its chunk over a fixed 160ms on `--ease-out`, however far the chunk is: the page times the scroll itself, since the browser sets the length of a native smooth scroll. A second press retargets the scroll in flight, the reader's own scroll input ends it, a chunk more than three viewports away is reached at once, and under reduced motion every chunk key is instant.
+- Keyboard movement never animates, with one exception. A chunk key (J, K and their Shift forms, and Z when it starts a read-through) scrolls the page to its chunk over a fixed 160ms on `--ease-out`, however far the chunk is: the page times the scroll itself, since the browser sets the length of a native smooth scroll. A second press retargets the scroll in flight, the reader's own scroll input ends it, a chunk more than three viewports away is reached at once, and under reduced motion every chunk key is instant.
 - Reduced motion: `base.scss` limits every transition to opacity, colour and shadow. Anything that moves by transform or keyframes states its own reduced form: a press does not scale and a rise fades in place.
 
 ## Accessibility
