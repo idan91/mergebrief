@@ -6,7 +6,14 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, cleanup } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactElement } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -15,7 +22,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiffViews } from "@web/components/DiffRows/types";
 import {
   FixtureBriefView,
-  largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
   largeReplacementBriefFixture,
   longGroupBriefFixture,
@@ -24,8 +30,6 @@ import {
   savedScrollOffsetFixture,
   stubFreshHistoryEntry,
   stubReturnedHistoryEntry,
-  wrappingLargeChunkCountsFixture,
-  wrappingLargeChunkLayoutFixture,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
@@ -37,30 +41,19 @@ import {
   setViewportWidth,
 } from "@web/test/setup";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
-import {
-  DESKTOP_CARD_METRICS,
-  DESKTOP_WRAP_COLUMNS,
-  estimateChunkCardHeight,
-  estimateReservedChunkCardHeight,
-  PHONE_CARD_METRICS,
-} from "./reading/chunk-height-model";
 import { PHONE_CODE_COOKIE } from "./reading/consts";
-import { writePhoneCodeShown } from "./reading/phone-code-storage";
+import {
+  readPhoneCodeShown,
+  writePhoneCodeShown,
+} from "./reading/phone-code-storage";
 import { CARD_BLEED_QUERY } from "./reading/useWrapColumns";
 
 const PENDING_MARK = "[data-code-pending]";
-const AWAITS_VIEWPORT_MARK = "[data-awaits-viewport]";
 const LARGE_NOTICE = '[data-testid="large-chunk-notice"]';
 const LARGE_FIRST_CHUNK = { brief: largeFirstChunkBriefFixture };
 const PENDING_PHONE_CARDS = '[data-testid="pending-phone-cards"]';
 const CHUNK_TOGGLE = '[data-testid="chunk-toggle"]';
 const LONG_GROUP = { brief: longGroupBriefFixture };
-const PENDING_PHONE_TRACK = '[data-testid="pending-phone-track"]';
-const LARGE_BELOW_WINDOW = { brief: largeBelowWindowBriefFixture };
-const WRAPPING_BELOW_WINDOW = {
-  brief: largeBelowWindowBriefFixture,
-  chunkLayout: wrappingLargeChunkLayoutFixture,
-};
 const SPLIT_GROUP = '[data-testid="story-group"][data-diff-view="split"]';
 const SPLIT_REPLACEMENT: BriefViewOverrides = {
   brief: largeReplacementBriefFixture,
@@ -159,6 +152,10 @@ function readExpanded(container: HTMLElement): (string | null)[] {
   return [...toggles].map((toggle) => toggle.getAttribute("aria-expanded"));
 }
 
+function getCodeSwitch(): HTMLElement {
+  return screen.getByRole("switch", { name: "Show all code" });
+}
+
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
@@ -216,106 +213,69 @@ describe("chunk code the server rendered before any viewport was read", () => {
   });
 });
 
-describe("a large chunk the server rendered for a reader who shows all code", () => {
+describe("a large chunk on a reload for a reader who shows all code", () => {
   beforeEach(() => {
     writePhoneCodeShown(true);
   });
 
-  it("arrives open beside its notice, marked for the stylesheet", async () => {
+  it("arrives behind its notice beside the open chunk, unmarked", async () => {
     const container = await mountServerPage(LARGE_FIRST_CHUNK);
 
-    expect(readExpanded(container)).toEqual(["true", "true"]);
-    expect(container.querySelectorAll(AWAITS_VIEWPORT_MARK)).toHaveLength(1);
+    expect(readExpanded(container)).toEqual(["false", "true"]);
     expect(container.querySelector(LARGE_NOTICE)).not.toBeNull();
+    expect(container.querySelector(PENDING_MARK)).toBeNull();
   });
 
-  it("stays open on a phone without a hydration mismatch", async () => {
+  it("stays behind its notice on a phone, the switch still on", async () => {
     setMediaQueryMatches(MOBILE_QUERY, true);
-    const container = await mountServerPage(LARGE_FIRST_CHUNK);
-
-    const onRecoverableError = await hydratePage(container, LARGE_FIRST_CHUNK);
-
-    expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(readExpanded(container)).toEqual(["true", "true"]);
-    expect(container.querySelector(AWAITS_VIEWPORT_MARK)).toBeNull();
-    expect(container.querySelector(LARGE_NOTICE)).toBeNull();
-  });
-
-  it("holds an unmounted large chunk at a phone's open height", async () => {
-    const rowCount = largeBelowWindowBriefFixture.chunks.at(-1)?.diff?.length;
-    const large = { diffRowCount: rowCount ?? 0, large: true };
-    const openOnPhonePx = estimateChunkCardHeight({
-      ...large,
-      open: true,
-      metrics: PHONE_CARD_METRICS,
-    });
-    const serverNoticePx = estimateChunkCardHeight({
-      ...large,
-      open: false,
-      metrics: DESKTOP_CARD_METRICS,
-    });
-    const addedPx = openOnPhonePx - serverNoticePx;
-
-    const container = await mountServerPage(LARGE_BELOW_WINDOW);
-
-    const track = container.querySelector(PENDING_PHONE_TRACK);
-    expect(readExpanded(container)).toEqual(["true", "true"]);
-    expect(track?.getAttribute("style")).toContain(
-      `--pending-track:${String(addedPx)}px;`,
-    );
-  });
-
-  it("holds a stored large chunk's rows at one line each", async () => {
-    const large = {
-      counts: wrappingLargeChunkCountsFixture,
-      view: DiffViews.UNIFIED,
-      large: true,
-      wrapColumns: DESKTOP_WRAP_COLUMNS,
-    };
-    const serverNoticePx = estimateReservedChunkCardHeight({
-      ...large,
-      open: false,
-      metrics: DESKTOP_CARD_METRICS,
-    });
-    const openOnPhonePx = estimateReservedChunkCardHeight({
-      ...large,
-      open: true,
-      metrics: PHONE_CARD_METRICS,
-    });
-    const addedPx = openOnPhonePx - serverNoticePx;
-    setMediaQueryMatches(MOBILE_QUERY, true);
-    const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
-    const track = container.querySelector(PENDING_PHONE_TRACK);
-    const serverTrackStyle = track?.getAttribute("style");
-
-    const onRecoverableError = await hydratePage(
-      container,
-      WRAPPING_BELOW_WINDOW,
-    );
-
-    expect(serverTrackStyle).toContain(`--pending-track:${String(addedPx)}px;`);
-    expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(container.querySelector(PENDING_PHONE_TRACK)).toBeNull();
-  });
-
-  it("drops the phone's track once a phone has read the viewport", async () => {
-    setMediaQueryMatches(MOBILE_QUERY, true);
-    const container = await mountServerPage(LARGE_BELOW_WINDOW);
-
-    const onRecoverableError = await hydratePage(container, LARGE_BELOW_WINDOW);
-
-    expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(container.querySelector(PENDING_PHONE_TRACK)).toBeNull();
-  });
-
-  it("closes to its notice on a wide screen and drops the mark", async () => {
     const container = await mountServerPage(LARGE_FIRST_CHUNK);
 
     const onRecoverableError = await hydratePage(container, LARGE_FIRST_CHUNK);
 
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(readExpanded(container)).toEqual(["false", "true"]);
-    expect(container.querySelector(AWAITS_VIEWPORT_MARK)).toBeNull();
+    expect(container.querySelector(LARGE_NOTICE)).not.toBeNull();
+    expect(getCodeSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(readPhoneCodeShown()).toBe(true);
+  });
+
+  it("opens on a phone from its notice's own control", async () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const container = await mountServerPage(LARGE_FIRST_CHUNK);
+    await hydratePage(container, LARGE_FIRST_CHUNK);
+    const notice = screen.getByTestId("large-chunk-notice");
+
+    fireEvent.click(within(notice).getByRole("button"));
+
+    await waitFor(() =>
+      expect(readExpanded(container)).toEqual(["true", "true"]),
+    );
+    expect(container.querySelector(LARGE_NOTICE)).toBeNull();
+  });
+
+  it("opens on a phone once the reader presses Show all code on again", async () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const container = await mountServerPage(LARGE_FIRST_CHUNK);
+    await hydratePage(container, LARGE_FIRST_CHUNK);
+
+    fireEvent.click(getCodeSwitch());
+    await waitFor(() =>
+      expect(readExpanded(container)).toEqual(["false", "false"]),
+    );
+    fireEvent.click(getCodeSwitch());
+
+    await waitFor(() =>
+      expect(readExpanded(container)).toEqual(["true", "true"]),
+    );
+  });
+
+  it("stays behind its notice on a wide screen", async () => {
+    const container = await mountServerPage(LARGE_FIRST_CHUNK);
+
+    const onRecoverableError = await hydratePage(container, LARGE_FIRST_CHUNK);
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(readExpanded(container)).toEqual(["false", "true"]);
     expect(container.querySelector(LARGE_NOTICE)).not.toBeNull();
   });
 });
@@ -368,20 +328,14 @@ describe("a return to a page the reader had scrolled", () => {
     "ends a %ipx-wide phone that shows all code at the saved offset",
     async (widthPx) => {
       writePhoneCodeShown(true);
-      const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
-      const trackAtScrolls = watchSavedScrolls(container, PENDING_PHONE_TRACK);
-      expect(container.querySelector(PENDING_PHONE_TRACK)).not.toBeNull();
+      const container = await mountServerPage(LONG_GROUP);
       showOnPhone(widthPx);
       stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
-      const onRecoverableError = await hydratePage(
-        container,
-        WRAPPING_BELOW_WINDOW,
-      );
+      const onRecoverableError = await hydratePage(container, LONG_GROUP);
 
       expect(onRecoverableError).not.toHaveBeenCalled();
       expect(window.scrollTo).toHaveBeenCalledWith(savedScrollFixture);
-      expect(trackAtScrolls).toEqual([null]);
     },
   );
 
@@ -415,22 +369,22 @@ describe("a return to a page the reader had scrolled", () => {
 
   it("leaves a fresh navigation on a phone where it is", async () => {
     writePhoneCodeShown(true);
-    const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
+    const container = await mountServerPage(LONG_GROUP);
     showOnPhone(PHONE_WIDTH_PX);
     stubReturnedHistoryEntry(savedScrollOffsetFixture);
     stubFreshHistoryEntry();
 
-    await hydratePage(container, WRAPPING_BELOW_WINDOW);
+    await hydratePage(container, LONG_GROUP);
 
     expect(window.scrollTo).not.toHaveBeenCalledWith(savedScrollFixture);
   });
 
   it("leaves a wide screen to the router's own restore", async () => {
     writePhoneCodeShown(true);
-    const container = await mountServerPage(WRAPPING_BELOW_WINDOW);
+    const container = await mountServerPage(LONG_GROUP);
     stubReturnedHistoryEntry(savedScrollOffsetFixture);
 
-    await hydratePage(container, WRAPPING_BELOW_WINDOW);
+    await hydratePage(container, LONG_GROUP);
 
     expect(window.scrollTo).not.toHaveBeenCalledWith(savedScrollFixture);
   });

@@ -16,8 +16,8 @@ export function parsePhoneCodeShown(raw: string | undefined): boolean {
 }
 
 /**
- * Whether a phone starts a Brief with every chunk's code showing, on whichever
- * side renders: the request's cookie on the server, the document's in the
+ * Whether the reader chose to show all code on a phone, on whichever side
+ * renders: the request's cookie on the server, the document's in the
  * browser, so both first renders agree.
  */
 export const readPhoneCodeShown = createIsomorphicFn()

@@ -27,7 +27,6 @@ const PHONE_MEDIA = "(max-width: 880px)";
 const LANDSCAPE_QUERY = "(orientation: landscape)";
 const ANY_PHONE_WIDTH = "(width <= 880px)";
 const CODE_PENDING = "[data-code-pending]";
-const AWAITS_VIEWPORT = ".chunk[data-awaits-viewport]";
 const CLOSED_CARET_TURN = "270";
 
 function readTopRadii(selector: string): (string | undefined)[] {
@@ -115,29 +114,6 @@ describe("ChunkCard stylesheet", () => {
     ]);
   });
 
-  it("shows a waiting large chunk's notice wide and its code on a phone", () => {
-    const bodies = rules.filter((rule) =>
-      rule.selectors.includes(`${AWAITS_VIEWPORT} .body`),
-    );
-    const notices = rules.filter((rule) =>
-      rule.selectors.includes(`${AWAITS_VIEWPORT} .notice`),
-    );
-
-    expect(bodies.map((rule) => rule.declarations.get("display"))).toEqual([
-      "none",
-      "block",
-    ]);
-    expect(
-      bodies.map((rule) => rule.media?.includes(ANY_PHONE_WIDTH) === true),
-    ).toEqual([false, true]);
-    expect(notices.map((rule) => rule.declarations.get("display"))).toEqual([
-      "none",
-    ]);
-    expect(
-      notices.every((rule) => rule.media?.includes(ANY_PHONE_WIDTH) === true),
-    ).toBe(true);
-  });
-
   it("draws a waiting card's caret as the icon draws a closed card's", () => {
     const closedCaret = iconRules
       .find((rule) =>
@@ -147,20 +123,11 @@ describe("ChunkCard stylesheet", () => {
     const pendingCarets = rules.filter((rule) =>
       rule.selectors.includes(`:root:has(${CODE_PENDING}) .chunk .twist svg`),
     );
-    const largeCarets = rules.filter((rule) =>
-      rule.selectors.includes(`${AWAITS_VIEWPORT} .twist svg`),
-    );
 
     expect(closedCaret).toBeDefined();
     expect(
       pendingCarets.map((rule) => rule.declarations.get("transform")),
     ).toEqual([closedCaret]);
-    expect(
-      largeCarets.map((rule) => rule.declarations.get("transform")),
-    ).toEqual([closedCaret, "none"]);
-    expect(
-      largeCarets.map((rule) => rule.media?.includes(ANY_PHONE_WIDTH) === true),
-    ).toEqual([false, true]);
   });
 
   it("clips the Viewed box's touch area to its own phone row", () => {

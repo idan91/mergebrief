@@ -44,10 +44,7 @@ import {
   type FileLineOwners,
   type LineTarget,
 } from "../../../../model/utils/line-owner";
-import {
-  resolveChunkCardMetrics,
-  type ChunkCardMetrics,
-} from "../reading/chunk-height-model";
+import { resolveChunkCardMetrics } from "../reading/chunk-height-model";
 import { useChunkWindows } from "../reading/chunk-windows";
 import { WINDOW_LIST_STYLE } from "../reading/window-layout";
 import { WindowedCards } from "../reading/WindowedCards";
@@ -89,8 +86,6 @@ export interface StoryViewProps {
   openChunks: ReadonlySet<string>;
   /** Its pending flag adds a phone's closed cards below the server's window; absent, the list adds none. */
   viewStore?: BriefViewStore | undefined;
-  /** The open large chunks are the server's and the viewport is not read yet; each shows its notice beside its code. */
-  largeCodePending?: boolean | undefined;
   addressedReviewComments: AddressedReviewComment[] | undefined;
   jumpToChunk: (chunkId: string) => void;
   markReviewed: (chunkId: string) => void;
@@ -123,7 +118,7 @@ export interface StoryViewProps {
   cardTrack?: StoryCardTrackControl | undefined;
   /** Focus mode's step and Viewed controls under the chunk. */
   chunkFooter?: ChunkFooterWiring | undefined;
-  /** The phone's stored choice to start with every chunk's code showing. */
+  /** The phone's stored choice to show all code. */
   codeShown: boolean;
   toggleCode: () => void;
 }
@@ -224,8 +219,6 @@ export function StoryView(props: StoryViewProps) {
                 {(isActiveFocusGroup ? group.chunks : []).map((chunk) => {
                   const cardKey = `${chunk.file}#${chunk.id}`;
                   const cardResetKey = `${briefKey}:${cardKey}`;
-                  const awaitsViewport =
-                    props.largeCodePending === true && isLargeChunk(chunk);
                   const failureHeading = (
                     <h3>
                       {t("brief.chunk.cardFailed", {
@@ -246,7 +239,6 @@ export function StoryView(props: StoryViewProps) {
                         comparison={props.comparison}
                         diffView={groupView}
                         open={props.openChunks.has(chunk.id)}
-                        awaitsViewport={awaitsViewport}
                         addressedReviewComments={addressedReviewComments}
                         conversationComposer={props.conversationComposer}
                         conversationRows={props.conversationByChunk?.get(
@@ -376,7 +368,6 @@ function WindowedChunkList({
   );
 
   const { openChunks } = view;
-  const largePending = view.largeCodePending === true;
   const expandedEdges = useExpansion((state) => state.expandedEdges);
   const fileRowsCache = useFileRows();
   // Counted once per group: the virtualizer asks for every unmeasured card
@@ -405,30 +396,17 @@ function WindowedChunkList({
       if (!chunk) {
         return 0;
       }
-      // A large card the server opened is sized as its notice, the shorter
-      // of its two first layouts: a wide screen's window is exact, and a
-      // phone adds the rest for the unmounted ones in its own pending track.
-      const large = isLargeChunk(chunk);
-      const heldLarge = largePending && large;
       return estimateStoryChunkHeight({
         chunk,
         groupView: diffView,
         rows: rowCounts[index] ?? NO_STORY_ROWS,
-        open: openChunks.has(chunk.id) && !heldLarge,
-        large,
+        open: openChunks.has(chunk.id),
+        large: isLargeChunk(chunk),
         metrics,
         wrapColumns,
       });
     },
-    [
-      group.chunks,
-      openChunks,
-      largePending,
-      rowCounts,
-      diffView,
-      metrics,
-      wrapColumns,
-    ],
+    [group.chunks, openChunks, rowCounts, diffView, metrics, wrapColumns],
   );
 
   const window = useGroupWindow({
@@ -490,7 +468,6 @@ function WindowedChunkList({
     // thread-id-scoped or gesture-transient.
     const cardKey = `${chunk.file}#${chunk.id}`;
     const cardResetKey = `${briefKey}:${cardKey}`;
-    const awaitsViewport = largePending && isLargeChunk(chunk);
     const open = !closed && view.openChunks.has(chunk.id);
     const failureHeading = (
       <h3>
@@ -509,7 +486,6 @@ function WindowedChunkList({
           comparison={view.comparison}
           diffView={diffView}
           open={open}
-          awaitsViewport={awaitsViewport}
           addressedReviewComments={addressedReviewComments}
           conversationComposer={view.conversationComposer}
           conversationRows={view.conversationByChunk?.get(chunk.id)}
@@ -531,21 +507,6 @@ function WindowedChunkList({
   }
   const buildCard = (index: number) => buildCardAt(index, false);
   const buildClosedCard = (index: number) => buildCardAt(index, true);
-  const estimateOpenCard = (index: number, cardMetrics: ChunkCardMetrics) => {
-    const chunk = group.chunks[index];
-    if (!chunk) {
-      return 0;
-    }
-    return estimateStoryChunkHeight({
-      chunk,
-      groupView: diffView,
-      rows: rowCounts[index] ?? NO_STORY_ROWS,
-      open: true,
-      large: isLargeChunk(chunk),
-      metrics: cardMetrics,
-      wrapColumns,
-    });
-  };
   const lastMounted = window.items.at(-1);
   const firstUnmounted = lastMounted === undefined ? 0 : lastMounted.index + 1;
 
@@ -567,8 +528,6 @@ function WindowedChunkList({
           firstUnmounted={firstUnmounted}
           near={initiallyNear}
           buildClosedCard={buildClosedCard}
-          estimateServerCard={estimateChunk}
-          estimateOpenCard={estimateOpenCard}
         />
       )}
     </div>

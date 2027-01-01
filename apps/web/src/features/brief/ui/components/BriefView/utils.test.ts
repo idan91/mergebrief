@@ -694,6 +694,18 @@ describe("followViewportDefaults", () => {
     );
   });
 
+  it("opens a phone's chunks but the large one when it shows all code", () => {
+    const shown: ViewportChunks = {
+      ...chunks,
+      openChunks: new Set(),
+      readerSetChunks: new Set(),
+      codeShown: true,
+    };
+    const phone = { ...screen, onPhone: true };
+
+    expect(followViewportDefaults(shown, phone)).toEqual(new Set(["a", "b"]));
+  });
+
   it("leaves a closed chunk marked Viewed closed", () => {
     const viewed = { ...screen, viewedChunkIds: new Set(["b"]) };
 

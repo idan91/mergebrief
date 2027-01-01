@@ -25,9 +25,10 @@ export interface PhoneCode {
  * and `useViewportCode` closes them before the page paints. A view built
  * after hydration reads the viewport and starts closed outright.
  *
- * A reader who shows all code gets a phone's large chunks open as well. The
- * server and hydration render those open and marked too, a wide screen's
- * stylesheet shows each as its notice, and the same effect closes them there.
+ * A reader who shows all code starts with every chunk open but the large
+ * ones, which stay behind their notice as on a wide screen, so what the
+ * server renders is what a phone keeps. The switch opens those too, but only
+ * when the reader presses it.
  */
 export function usePhoneCode({
   briefId,

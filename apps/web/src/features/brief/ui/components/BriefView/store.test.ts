@@ -46,20 +46,19 @@ describe("the Brief view store's starting chunks", () => {
     expect(state.openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
     expect(state.readerSetChunks.size).toBe(0);
     expect(state.codePending).toBe(false);
-    expect(state.largeCodePending).toBe(false);
   });
 
   it("starts a phone closed", () => {
     expect(createStore(PHONE_SEED).getState().openChunks.size).toBe(0);
   });
 
-  it("starts a phone open, the large chunks too, when it shows all code", () => {
+  it("starts a phone that shows all code open but for the large chunks", () => {
     const { openChunks } = createStore({
       ...PHONE_SEED,
       codeShown: true,
     }).getState();
 
-    expect(openChunks).toEqual(new Set(EVERY_ID));
+    expect(openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
   });
 
   it("renders the server's chunks as a wide screen has them, marked", () => {
@@ -67,15 +66,13 @@ describe("the Brief view store's starting chunks", () => {
 
     expect(state.openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
     expect(state.codePending).toBe(true);
-    expect(state.largeCodePending).toBe(false);
   });
 
-  it("starts the server's large chunks open for a reader who shows code", () => {
+  it("leaves the server's large chunks closed for a reader who shows code", () => {
     const state = createStore({ ...SERVER_SEED, codeShown: true }).getState();
 
-    expect(state.openChunks).toEqual(new Set(EVERY_ID));
+    expect(state.openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
     expect(state.codePending).toBe(false);
-    expect(state.largeCodePending).toBe(true);
   });
 });
 
@@ -99,22 +96,14 @@ describe("the Brief view store at the viewport's first read", () => {
     expect(store.getState().openChunks).toBe(before);
   });
 
-  it("closes the server's open large chunks on a wide screen", () => {
+  it("moves nothing on a phone that shows all code: large chunks stay shut", () => {
     const store = createStore({ ...SERVER_SEED, codeShown: true });
-
-    store.getState().actions.followViewport(readScreen(false));
-
-    expect(store.getState().largeCodePending).toBe(false);
-    expect(store.getState().openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
-  });
-
-  it("keeps the server's open large chunks on a phone", () => {
-    const store = createStore({ ...SERVER_SEED, codeShown: true });
+    const before = store.getState().openChunks;
 
     store.getState().actions.followViewport(readScreen(true));
 
-    expect(store.getState().largeCodePending).toBe(false);
-    expect(store.getState().openChunks).toEqual(new Set(EVERY_ID));
+    expect(before).toEqual(new Set(DEFAULT_OPEN_IDS));
+    expect(store.getState().openChunks).toBe(before);
   });
 });
 
@@ -172,17 +161,29 @@ describe("the Brief view store when the screen crosses the breakpoint", () => {
     expect(store.getState().openChunks).toEqual(new Set(["chunk-b"]));
   });
 
-  it("follows the switch: a phone that shows all code opens every chunk", () => {
+  it("keeps the large chunks the switch opened through both crossings", () => {
     const store = createStore(PHONE_SEED);
     const { actions } = store.getState();
     actions.setPhoneCodeShown(true, undefined);
 
+    actions.followViewport(readScreen(true));
+    const onPhone = store.getState().openChunks;
     actions.followViewport(readScreen(false));
     const onWideScreen = store.getState().openChunks;
     actions.followViewport(readScreen(true));
 
-    expect(onWideScreen).toEqual(new Set(DEFAULT_OPEN_IDS));
+    expect(onPhone).toEqual(new Set(EVERY_ID));
+    expect(onWideScreen).toEqual(new Set(EVERY_ID));
     expect(store.getState().openChunks).toEqual(new Set(EVERY_ID));
+  });
+
+  it("leaves a large chunk closed on a phone whose switch was on already", () => {
+    const store = createStore({ ...WIDE_SEED, codeShown: true });
+    const { actions } = store.getState();
+
+    actions.followViewport(readScreen(true));
+
+    expect(store.getState().openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
   });
 });
 
@@ -240,7 +241,7 @@ describe("the Brief view store's Show all code switch", () => {
     actions.setPhoneCodeShown(true, undefined);
 
     expect(store.getState().openChunks).toEqual(new Set(EVERY_ID));
-    expect(store.getState().readerSetChunks.size).toBe(0);
+    expect(store.getState().readerSetChunks).toEqual(new Set(LARGE_IDS));
   });
 
   it("closes the large chunks with the rest when the reader hides all code", () => {

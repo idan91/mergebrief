@@ -510,8 +510,9 @@ export function isMarkReadyGateMounted(
 
 /**
  * The open chunks once every chunk the reader has not set sits at the
- * screen's default: a phone shows all or none by its switch, a wide screen
- * every chunk but the large ones. The same set when nothing moves.
+ * screen's default. A large chunk's default is closed on every screen; any
+ * other chunk's is open, except on a phone whose switch is off. The same set
+ * when nothing moves.
  */
 export function followViewportDefaults(
   chunks: ViewportChunks,
@@ -523,7 +524,8 @@ export function followViewportDefaults(
       return open;
     }
     const large = chunks.largeChunkIds.has(chunkId);
-    const openByDefault = defaults.onPhone ? chunks.codeShown : !large;
+    const codeHidden = defaults.onPhone && !chunks.codeShown;
+    const openByDefault = !large && !codeHidden;
     if (open) {
       const staysOpen = openByDefault || defaults.holdsChunk(chunkId);
       return staysOpen;

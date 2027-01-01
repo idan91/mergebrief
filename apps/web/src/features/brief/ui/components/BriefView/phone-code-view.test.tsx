@@ -131,12 +131,14 @@ describe("chunk code on a phone", () => {
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
   });
 
-  it("starts a large chunk open once the reader chose to show code", async () => {
+  it("leaves a large chunk behind its notice when code starts showing", async () => {
     writePhoneCodeShown(true);
 
     await mountBriefView({ brief: largeFirstChunkBriefFixture });
 
-    expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
+    expect(readExpanded(await findChunkToggles())).toEqual(["false", "true"]);
+    expect(screen.getAllByTestId("large-chunk-notice")).toHaveLength(1);
+    expect(getCodeSwitch().getAttribute("aria-checked")).toBe("true");
   });
 
   it("opens the chunk a line link names before it scrolls there", async () => {

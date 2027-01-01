@@ -1,7 +1,6 @@
 export {
   briefFixture,
   briefSummaryFixture,
-  largeBelowWindowBriefFixture,
   largeFirstChunkBriefFixture,
   largeReplacementBriefFixture,
   longGroupBriefFixture,
@@ -11,8 +10,6 @@ export {
   makeComparisonState,
   makeRowRefs,
   stubFileRowsCache,
-  wrappingLargeChunkCountsFixture,
-  wrappingLargeChunkLayoutFixture,
 } from "./fixtures";
 export {
   resetHistoryEntry,

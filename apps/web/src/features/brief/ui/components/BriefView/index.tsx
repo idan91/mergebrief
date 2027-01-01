@@ -715,7 +715,6 @@ function BriefViewContent(props: BriefViewProps) {
                                 sinceMarkers={sinceMarkers}
                                 openChunks={session.openChunks}
                                 viewStore={viewStore}
-                                largeCodePending={session.largeCodePending}
                                 addressedReviewComments={brief.reviewComments}
                                 conversationByChunk={
                                   conversationWiring.conversationByChunk

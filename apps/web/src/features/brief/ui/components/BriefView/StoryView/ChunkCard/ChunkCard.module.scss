@@ -469,37 +469,6 @@
       }
     }
   }
-
-  // A large chunk the server opened for a reader who shows all code, before
-  // the viewport is read: a wide screen shows the notice it is about to
-  // close to, a phone the code it keeps. The phone rules must come second:
-  // both have the same specificity.
-  .chunk[data-awaits-viewport] {
-    .body {
-      display: none;
-    }
-
-    // Icon.module.scss turns a closed card's caret by this same quarter.
-    .twist svg {
-      transform: rotate(-90deg);
-    }
-  }
-
-  @include mixins.for-phone {
-    .chunk[data-awaits-viewport] {
-      .body {
-        display: block;
-      }
-
-      .notice {
-        display: none;
-      }
-
-      .twist svg {
-        transform: none;
-      }
-    }
-  }
 }
 
 /* A transient highlight on the chunk the digest jumped to. Motion collapses

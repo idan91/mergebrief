@@ -85,22 +85,6 @@ describe("useViewportCode with focus outside every chunk", () => {
     expect(viewStore.getState().openChunks).toEqual(new Set(["chunk-a"]));
   });
 
-  it("keeps the read-through's large chunk open when a phone widens", () => {
-    setMediaQueryMatches(MOBILE_QUERY, true);
-    const viewStore = createViewStore({
-      focusMode: true,
-      onPhone: true,
-      codeShown: true,
-    });
-    renderViewportCode(viewStore, createPositionOn(LARGE_ID));
-
-    setPhoneScreen(false);
-
-    expect(viewStore.getState().openChunks).toEqual(
-      new Set([...ORDINARY_IDS, LARGE_ID]),
-    );
-  });
-
   it("closes the chunk being read outside a read-through", () => {
     const viewStore = createViewStore({ focusMode: false });
     renderViewportCode(viewStore, createPositionOn("chunk-a"));

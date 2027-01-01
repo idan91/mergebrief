@@ -2,15 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { LARGE_CHUNK_CHANGED_LINES } from "../../consts";
 import {
-  DESKTOP_CARD_METRICS,
-  estimateChunkCardHeight,
   LANDSCAPE_CARD_METRICS,
   LARGE_CHUNK_NOTICE_PX,
   PHONE_CARD_METRICS,
-  type ChunkCardMetrics,
 } from "../../reading/chunk-height-model";
 import { SSR_VIEWPORT_RECT } from "../../reading/useGroupWindow";
-import { planPendingLargeTrack, planPendingPhoneCards } from "./utils";
+import { planPendingPhoneCards } from "./utils";
 
 const SMALL_CHUNK = { loc: { added: 10, deleted: 0 } };
 const LARGE_CHUNK = {
@@ -83,52 +80,5 @@ describe("planPendingPhoneCards", () => {
     });
 
     expect(plan.trackPx).toBe(2 * CLOSED_PX + LARGE_CHUNK_NOTICE_PX);
-  });
-});
-
-describe("planPendingLargeTrack", () => {
-  const LARGE_ROW_COUNT = LARGE_CHUNK_CHANGED_LINES + 1;
-  /** A large card as the server's tracks hold it: the notice a wide screen shows. */
-  const SERVER_NOTICE_PX = estimateChunkCardHeight({
-    diffRowCount: LARGE_ROW_COUNT,
-    open: false,
-    large: true,
-    metrics: DESKTOP_CARD_METRICS,
-  });
-
-  function estimateOpenLarge(metrics: ChunkCardMetrics): number {
-    return estimateChunkCardHeight({
-      diffRowCount: LARGE_ROW_COUNT,
-      open: true,
-      large: true,
-      metrics,
-    });
-  }
-
-  function planLargeTrack(firstUnmounted: number) {
-    return planPendingLargeTrack({
-      chunks: [SMALL_CHUNK, SMALL_CHUNK, LARGE_CHUNK, SMALL_CHUNK],
-      firstUnmounted,
-      estimateServerCard: () => SERVER_NOTICE_PX,
-      estimateOpenCard: (_index, metrics) => estimateOpenLarge(metrics),
-    });
-  }
-
-  it("keeps what follows an unmounted large card where hydration puts it", () => {
-    const track = planLargeTrack(SERVER_WINDOW_SIZE);
-    const uprightBefore = SERVER_NOTICE_PX + track.trackPx;
-    const sidewaysBefore = SERVER_NOTICE_PX + track.landscapeTrackPx;
-
-    expect(uprightBefore).toBe(estimateOpenLarge(PHONE_CARD_METRICS));
-    expect(sidewaysBefore).toBe(estimateOpenLarge(LANDSCAPE_CARD_METRICS));
-  });
-
-  it("adds nothing for a large card the server mounted", () => {
-    const pastLargeCard = 3;
-
-    expect(planLargeTrack(pastLargeCard)).toEqual({
-      trackPx: 0,
-      landscapeTrackPx: 0,
-    });
   });
 });
