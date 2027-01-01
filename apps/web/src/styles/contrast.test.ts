@@ -53,7 +53,6 @@ const BADGE_WORDS_MIN = 4.5;
 const BADGE_TINT = /var\(--badge-color\)\s+var\((--tint-[\w-]+)\)/;
 const COLOR_TOKEN = /^var\((--[\w-]+)\)$/;
 const PERCENT = 100;
-const HOVER_MEDIA = "(hover: hover)";
 const DANGER_BUTTON = ".button[data-variant=danger]";
 const DANGER_BUTTON_HOVER = `${DANGER_BUTTON}:not([aria-disabled=true]):hover`;
 const DANGER_HOVER_FILL = "--color-negative-tint-medium";
