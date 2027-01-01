@@ -3,15 +3,18 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { useKeyedStore } from "@web/hooks/useKeyedStore";
 import type { ViewParam } from "../../../model/comparison/compare-state";
 import type { BriefViewModel } from "../../../model/utils/view-model";
-import { MarkReadyFlowKinds, type MarkReadyFlow } from "./types";
 import {
+  MarkReadyFlowKinds,
+  type ChunkViewportDefaults,
+  type MarkReadyFlow,
+} from "./types";
+import {
+  addToggledChunks,
   advanceMarkReadyFlowBatch,
-  closeChunksForPhone,
   closeMarkReadyFlow,
-  dropOpenedChunks,
   dropSetMembers,
+  followViewportDefaults,
   isCurrentMarkReadyBatch,
-  isReaderClosedChunk,
   listInitiallyOpenChunkIds,
   listLargeChunkIds,
   openMarkReadyFlow,
@@ -24,8 +27,10 @@ export interface BriefViewState {
   shownScopes: ReadonlySet<ViewParam>;
   submitOpen: boolean;
   openChunks: ReadonlySet<string>;
-  /** Chunks the page closed, not the reader, to keep a phone's page short or to spare it a large diff: a jump to one opens it unless it is marked Viewed. */
-  pageClosedChunks: ReadonlySet<string>;
+  /** Chunks whose open or closed state the reader set, on the card or by a jump; every other chunk follows the page's defaults. */
+  readerSetChunks: ReadonlySet<string>;
+  /** The reader's choice to show all code on a phone. */
+  codeShown: boolean;
   /** The server's open chunks are still rendered and the viewport is not read yet; a phone's stylesheet hides their code. */
   codePending: boolean;
   /** The server's large chunks are still rendered open for a reader who shows all code, and the viewport is not read yet; a wide screen's stylesheet shows each as its notice. */
@@ -43,14 +48,17 @@ export interface BriefViewState {
 export interface BriefViewActions {
   markScopeShown: (scope: ViewParam) => void;
   setSubmitOpen: (open: boolean) => void;
+  /** The reader's own change: every chunk it opens or closes becomes one the reader set. */
   updateOpenChunks: (
     update: (current: ReadonlySet<string>) => ReadonlySet<string>,
   ) => void;
-  /** The reader closes these chunks, so a jump to one leaves it closed. */
+  /** The reader closes these chunks: each is theirs from here, one already closed too, so a phone's jump leaves it closed. */
   closeChunks: (chunkIds: readonly string[]) => void;
-  /** The viewport's first read, applied once: a phone closes its chunks, or opens the large ones when the reader shows all code; a wide screen closes large chunks the server rendered open. */
-  settlePhoneCode: (onPhone: boolean) => void;
-  /** The phone's switch over every chunk, the large ones too; the chunk holding an open composer stays open. */
+  /** Closes an open chunk for its Viewed mark. The page's close, so the chunk follows the page's defaults again. */
+  closeMarkedChunk: (chunkId: string) => void;
+  /** Puts every chunk the reader has not set at the screen's default: at the viewport's first read and each time it crosses between a phone and a wide screen. */
+  followViewport: (defaults: ChunkViewportDefaults) => void;
+  /** The phone's switch over every chunk, the large ones too; the chunk holding an open composer stays open, and a chunk the reader closed stays theirs. */
   setPhoneCodeShown: (
     shown: boolean,
     composerChunkId: string | undefined,
@@ -80,32 +88,32 @@ export interface BriefViewSeed {
   /** The chunks too large to open by default; a phone that shows all code opens them with the rest. */
   largeChunkIds?: readonly string[];
   focusMode: boolean;
-  /** A phone whose reader keeps code closed: those chunks start as their header rows. */
-  codeClosed?: boolean;
-  /** The reader's stored choice to show all code; a phone opens the large chunks for it at `settlePhoneCode`. */
+  /** The reader's stored choice to show all code on a phone. */
   codeShown?: boolean;
-  /** Server and hydration render: the chunks start open and wait for `settlePhoneCode`. */
-  codePending?: boolean;
-  /** Server and hydration render for a reader who shows all code: the large chunks start open too and wait for `settlePhoneCode`. */
-  largeCodePending?: boolean;
+  /** The screen is a phone. */
+  onPhone?: boolean;
+  /** Server and hydration render, which cannot read the viewport: the chunks start as a wide screen has them, the large ones open too for a reader who shows all code, and wait for `followViewport`. */
+  viewportPending?: boolean;
 }
 
 export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
   let batchToken = 0;
-  const startsClosed = seed.codeClosed === true;
-  const largeStartOpen = seed.largeCodePending === true;
-  const largeChunkIds = seed.largeChunkIds ?? [];
+  const largeChunkIds = new Set(seed.largeChunkIds);
   const everyChunkId = [...seed.openChunkIds, ...largeChunkIds];
+  const viewportPending = seed.viewportPending === true;
+  const codeShown = seed.codeShown === true;
+  const startsOnPhone = seed.onPhone === true && !viewportPending;
+  const startsClosed = startsOnPhone && !codeShown;
+  const largeStartOpen = codeShown && (startsOnPhone || viewportPending);
   const wideOpenIds = largeStartOpen ? everyChunkId : seed.openChunkIds;
-  const wideClosedIds = largeStartOpen ? [] : largeChunkIds;
-  let viewportSettled = startsClosed;
   return createStore<BriefViewStoreValue>((set, get) => ({
     shownScopes: new Set(),
     submitOpen: false,
     openChunks: new Set(startsClosed ? [] : wideOpenIds),
-    pageClosedChunks: new Set(startsClosed ? everyChunkId : wideClosedIds),
-    codePending: seed.codePending === true,
-    largeCodePending: largeStartOpen,
+    readerSetChunks: new Set(),
+    codeShown,
+    codePending: viewportPending && !codeShown,
+    largeCodePending: viewportPending && codeShown,
     focusMode: seed.focusMode,
     shortcutsOpen: false,
     chunkActionsFor: undefined,
@@ -133,8 +141,9 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
           const openChunks = update(state.openChunks);
           return {
             openChunks,
-            pageClosedChunks: dropOpenedChunks(
-              state.pageClosedChunks,
+            readerSetChunks: addToggledChunks(
+              state.readerSetChunks,
+              state.openChunks,
               openChunks,
             ),
           };
@@ -143,56 +152,58 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
       closeChunks(chunkIds) {
         set((state) => ({
           openChunks: dropSetMembers(state.openChunks, chunkIds),
-          pageClosedChunks: dropSetMembers(state.pageClosedChunks, chunkIds),
+          readerSetChunks: new Set([...state.readerSetChunks, ...chunkIds]),
         }));
       },
-      settlePhoneCode(onPhone) {
-        if (viewportSettled) {
-          return;
-        }
-        viewportSettled = true;
+      closeMarkedChunk(chunkId) {
         set((state) => {
-          if (!onPhone) {
-            if (!largeStartOpen) {
-              return { codePending: false };
-            }
-            return {
-              largeCodePending: false,
-              openChunks: dropSetMembers(state.openChunks, largeChunkIds),
-              pageClosedChunks: new Set(largeChunkIds),
-            };
-          }
-          if (seed.codeShown === true) {
-            return {
-              largeCodePending: false,
-              openChunks: new Set([...state.openChunks, ...largeChunkIds]),
-              pageClosedChunks: new Set(),
-            };
+          if (!state.openChunks.has(chunkId)) {
+            return state;
           }
           return {
-            codePending: false,
-            ...closeChunksForPhone(everyChunkId, undefined),
+            openChunks: dropSetMembers(state.openChunks, [chunkId]),
+            readerSetChunks: dropSetMembers(state.readerSetChunks, [chunkId]),
           };
         });
+      },
+      followViewport(defaults) {
+        set((state) => ({
+          codePending: false,
+          largeCodePending: false,
+          openChunks: followViewportDefaults(
+            {
+              chunkIds: everyChunkId,
+              largeChunkIds,
+              openChunks: state.openChunks,
+              readerSetChunks: state.readerSetChunks,
+              codeShown: state.codeShown,
+            },
+            defaults,
+          ),
+        }));
       },
       setPhoneCodeShown(shown, composerChunkId) {
         set((state) => {
           if (shown) {
             return {
-              openChunks: new Set([...state.openChunks, ...everyChunkId]),
-              pageClosedChunks: new Set(),
+              codeShown: true,
+              openChunks: new Set(everyChunkId),
+              readerSetChunks: new Set(),
             };
           }
           const composerShows =
             composerChunkId !== undefined &&
             state.openChunks.has(composerChunkId);
-          const pageClosableIds = everyChunkId.filter(
-            (chunkId) => !isReaderClosedChunk(state, chunkId),
+          const readerClosedIds = everyChunkId.filter(
+            (chunkId) =>
+              state.readerSetChunks.has(chunkId) &&
+              !state.openChunks.has(chunkId),
           );
-          return closeChunksForPhone(
-            pageClosableIds,
-            composerShows ? composerChunkId : undefined,
-          );
+          return {
+            codeShown: false,
+            openChunks: new Set(composerShows ? [composerChunkId] : []),
+            readerSetChunks: new Set(readerClosedIds),
+          };
         });
       },
       setFocusMode(on) {
@@ -257,14 +268,12 @@ export interface BriefViewStoreInput {
   model: BriefViewModel;
   /** Applies to the Brief the screen mounts with; a switch starts outside Focus mode. */
   initialFocusMode: boolean;
-  /** The viewport is a phone and its reader keeps code closed. */
-  codeClosed: boolean;
   /** The reader's stored choice is to show all code. */
   codeShown: boolean;
+  /** The screen is a phone; false in a render that cannot read it. */
+  onPhone: boolean;
   /** The render is the server's or hydration's, which cannot read the viewport. */
-  codePending: boolean;
-  /** That same render for a reader who shows all code: the large chunks start open. */
-  largeCodePending: boolean;
+  viewportPending: boolean;
 }
 
 /**
@@ -282,10 +291,9 @@ export function useCreateBriefViewStore(
       openChunkIds: listInitiallyOpenChunkIds(input.model.groups),
       largeChunkIds: [...listLargeChunkIds(chunks)],
       focusMode: mounting && input.initialFocusMode,
-      codeClosed: input.codeClosed,
       codeShown: input.codeShown,
-      codePending: input.codePending,
-      largeCodePending: input.largeCodePending,
+      onPhone: input.onPhone,
+      viewportPending: input.viewportPending,
     });
   });
 }

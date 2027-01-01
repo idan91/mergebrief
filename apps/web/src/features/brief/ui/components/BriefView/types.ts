@@ -26,10 +26,23 @@ export const SupportingCollapseStates = {
 
 export type SupportingCollapseState = ValueOf<typeof SupportingCollapseStates>;
 
-/** The view store's two chunk sets as a phone with its code closed holds them. */
-export interface PhoneClosedChunks {
+/** What the page reads of a screen when it puts the chunks at that screen's defaults. */
+export interface ChunkViewportDefaults {
+  onPhone: boolean;
+  /** Chunks marked Viewed, which the page never opens. */
+  viewedChunkIds: ReadonlySet<string>;
+  /** An open chunk the page must leave open: it holds focus or an open composer. */
+  holdsChunk: (chunkId: string) => boolean;
+}
+
+/** A Brief's chunks as the view store holds them when a screen's defaults are applied. */
+export interface ViewportChunks {
+  chunkIds: readonly string[];
+  largeChunkIds: ReadonlySet<string>;
   openChunks: ReadonlySet<string>;
-  pageClosedChunks: ReadonlySet<string>;
+  readerSetChunks: ReadonlySet<string>;
+  /** The reader's choice to show all code on a phone. */
+  codeShown: boolean;
 }
 
 /** The phone's one switch over every chunk's code, and the stored choice it writes. */

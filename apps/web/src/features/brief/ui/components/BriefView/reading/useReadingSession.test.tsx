@@ -46,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetMediaQueries();
   document.body.innerHTML = "";
   document.documentElement.style.removeProperty("--sticky-stack-h");
   vi.useRealTimers();
@@ -77,7 +78,7 @@ interface HostProps {
   compareViewFull?: boolean;
   exitChangesScope?: ((options: ScopeExitOptions) => void) | undefined;
   initialFocusMode?: boolean;
-  codeClosed?: boolean;
+  onPhone?: boolean;
   brief?: Brief;
   viewModel?: BriefViewModel;
 }
@@ -89,7 +90,7 @@ function SessionHost({
   compareViewFull = true,
   exitChangesScope,
   initialFocusMode = false,
-  codeClosed = false,
+  onPhone = false,
   brief = briefFixture,
   viewModel = model,
 }: HostProps) {
@@ -102,7 +103,7 @@ function SessionHost({
       openChunkIds: listInitiallyOpenChunkIds(viewModel.groups),
       largeChunkIds: [...listLargeChunkIds(chunks)],
       focusMode: initialFocusMode,
-      codeClosed,
+      onPhone,
     });
   });
   const session = useReadingSession({
@@ -417,7 +418,8 @@ interface SessionReaderSetup {
   brief: Brief;
   viewModel: BriefViewModel;
   initialFocusMode?: boolean;
-  codeClosed?: boolean;
+  /** A phone: the chunks start closed and the phone's media query matches. */
+  onPhone?: boolean;
   writes?: SessionWrites | undefined;
 }
 
@@ -425,10 +427,11 @@ function renderSessionReader({
   brief,
   viewModel,
   initialFocusMode = false,
-  codeClosed = false,
+  onPhone = false,
   writes,
 }: SessionReaderSetup) {
   let latest: UseReadingSessionValue | null = null;
+  setMediaQueryMatches(MOBILE_QUERY, onPhone);
   render(
     <ReviewSessionProvider
       briefId="fixture-brief"
@@ -437,8 +440,8 @@ function renderSessionReader({
     >
       <SessionHost
         brief={brief}
-        codeClosed={codeClosed}
         initialFocusMode={initialFocusMode}
+        onPhone={onPhone}
         onRender={() => {}}
         onSession={(value) => {
           latest = value;
@@ -469,14 +472,12 @@ describe("useReadingSession large chunk jumps", () => {
   };
   const largeModel = buildBriefViewModel(largeBrief);
 
-  afterEach(() => resetMediaQueries());
-
-  function renderLargeSession(initialFocusMode: boolean, codeClosed = false) {
+  function renderLargeSession(initialFocusMode: boolean, onPhone = false) {
     return renderSessionReader({
       brief: largeBrief,
       viewModel: largeModel,
       initialFocusMode,
-      codeClosed,
+      onPhone,
     });
   }
 
@@ -554,7 +555,6 @@ describe("useReadingSession large chunk jumps", () => {
 
   it("keeps a phone's large chunk shut once the reader closed it", () => {
     vi.useFakeTimers();
-    setMediaQueryMatches(MOBILE_QUERY, true);
     const readSession = renderLargeSession(false, true);
 
     act(() => {
@@ -572,7 +572,6 @@ describe("useReadingSession large chunk jumps", () => {
 
   it("keeps a phone's large chunk shut once the reader marked it Viewed", () => {
     vi.useFakeTimers();
-    setMediaQueryMatches(MOBILE_QUERY, true);
     const readSession = renderLargeSession(false, true);
 
     act(() => {
@@ -587,13 +586,34 @@ describe("useReadingSession large chunk jumps", () => {
 
   it("opens a phone's large chunk that only the page closed", () => {
     vi.useFakeTimers();
-    setMediaQueryMatches(MOBILE_QUERY, true);
     const readSession = renderLargeSession(false, true);
 
     act(() => {
       readSession().jumpToChunk(LARGE_CHUNK_ID);
     });
 
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a phone's large chunk a jump had opened once it is unmarked", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    const closedByMark = !readSession().openChunks.has(LARGE_CHUNK_ID);
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(closedByMark).toBe(true);
     expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
   });
 
@@ -639,7 +659,7 @@ describe("useReadingSession jumps on a phone", () => {
     return renderSessionReader({
       brief: supportingBrief,
       viewModel: supportingModel,
-      codeClosed: true,
+      onPhone: true,
       writes,
     });
   }
@@ -706,6 +726,26 @@ describe("useReadingSession jumps on a phone", () => {
       readSession().jumpToChunk(FIRST_CHUNK_ID);
     });
 
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a chunk the reader had opened once its Viewed write fails", async () => {
+    const readSession = renderPhoneSession(makeRefusedReadWrites());
+    act(() => {
+      readSession().toggleChunk(FIRST_CHUNK_ID);
+    });
+
+    await act(async () => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+      await Promise.resolve();
+    });
+    const closedByMark = !readSession().openChunks.has(FIRST_CHUNK_ID);
+    vi.useFakeTimers();
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(closedByMark).toBe(true);
     expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
   });
 

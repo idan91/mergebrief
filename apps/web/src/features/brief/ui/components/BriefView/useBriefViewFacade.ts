@@ -14,6 +14,7 @@ import { useViewLayout } from "./hooks/useViewLayout";
 import { useViewShortcuts } from "./hooks/useViewShortcuts";
 import { useReading } from "./reading/useReading";
 import { useStoryCardTrack } from "./reading/useStoryCardTrack";
+import { useViewportCode } from "./reading/useViewportCode";
 import type { ChunkFooterWiring } from "./StoryView/ChunkFooter";
 import type { BriefViewProps } from "./types";
 import { buildAnnouncedRevisionNav, resolveDiffViewToggle } from "./utils";
@@ -46,6 +47,7 @@ export function useBriefViewFacade(props: BriefViewProps) {
   const riskAttrCycle = useRiskAttrCycle(viewStore, layout.regions.toolbar);
   const { lineSelection, reanchorArmed, riskModalOpen, ...flow } =
     useReviewFlowState({ t, props, viewStore, session, inChangesScope });
+  useViewportCode({ viewStore, flowStore: flow.flowStore });
   const { conversationPlan, conversationWiring } = useConversation({
     conversation: props.conversation,
     model: props.reading.model,

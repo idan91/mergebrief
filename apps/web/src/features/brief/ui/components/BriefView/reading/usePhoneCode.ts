@@ -1,7 +1,7 @@
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 
 import { useHydrated } from "@web/hooks/useHydrated";
-import { MOBILE_QUERY, useMobileViewport } from "@web/hooks/useMobileViewport";
+import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
 import { useCreateBriefViewStore, type BriefViewStore } from "../store";
 import type { PhoneCodeSwitch } from "../types";
@@ -22,8 +22,8 @@ export interface PhoneCode {
  * On a phone every chunk starts as its header row unless the reader chose
  * otherwise. The server cannot read the viewport, so it and hydration render
  * the chunks open and marked pending, a phone's stylesheet hides their code,
- * and the first layout effect closes them before the page paints. A view
- * built after hydration reads the viewport and starts closed outright.
+ * and `useViewportCode` closes them before the page paints. A view built
+ * after hydration reads the viewport and starts closed outright.
  *
  * A reader who shows all code gets a phone's large chunks open as well. The
  * server and hydration render those open and marked too, a wide screen's
@@ -40,17 +40,10 @@ export function usePhoneCode({
   const viewStore = useCreateBriefViewStore(briefId, {
     model,
     initialFocusMode,
-    codeClosed: onPhone && !shown,
     codeShown: shown,
-    codePending: !hydrated && !shown,
-    largeCodePending: !hydrated && shown,
+    onPhone,
+    viewportPending: !hydrated,
   });
-
-  useLayoutEffect(() => {
-    viewStore
-      .getState()
-      .actions.settlePhoneCode(window.matchMedia(MOBILE_QUERY).matches);
-  }, [viewStore]);
 
   const toggle = (composerChunkId: string | undefined) => {
     const next = !shown;

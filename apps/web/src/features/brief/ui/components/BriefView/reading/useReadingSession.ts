@@ -55,7 +55,6 @@ import {
 import {
   deriveBriefProgress,
   deriveGroupHeadingId,
-  dropSetMembers,
   groupStartIndexes,
   listChunkIds,
   listLargeChunkIds,
@@ -251,6 +250,7 @@ export function useReadingSession(
   const {
     updateOpenChunks,
     closeChunks,
+    closeMarkedChunk,
     setFocusMode,
     setShortcutsOpen,
     setChunkActionsFor,
@@ -467,9 +467,6 @@ export function useReadingSession(
 
   const markReviewed = useCallback(
     (chunkId: string, motion: ScrollMotion = ScrollMotions.SMOOTH) => {
-      // A mark closes the card and leaves it among the page's closes when it
-      // was one: the mark itself holds a jump off, so a refused write hands
-      // the chunk back as the page closed it.
       const alreadyReviewed = reviewedChunksRef.current.has(chunkId);
       // Focus mode: checking collapses + advances (never wraps); un-checking
       // is a correction, reopen and stay put.
@@ -480,7 +477,7 @@ export function useReadingSession(
           return;
         }
         actions.reviewChunk(chunkId);
-        updateOpenChunks((current) => dropSetMembers(current, [chunkId]));
+        closeMarkedChunk(chunkId);
         const index = chunkIds.indexOf(chunkId);
         const next = index >= 0 ? chunkIds[index + 1] : undefined;
         if (next) {
@@ -493,11 +490,12 @@ export function useReadingSession(
         return;
       }
       actions.reviewChunk(chunkId);
-      updateOpenChunks((current) => dropSetMembers(current, [chunkId]));
+      closeMarkedChunk(chunkId);
     },
     [
       actions,
       chunkIds,
+      closeMarkedChunk,
       focusModeRef,
       scrollToTarget,
       reviewedChunksRef,
@@ -519,17 +517,17 @@ export function useReadingSession(
       // so a collapsed target would show nothing. A large chunk starts
       // closed only to spare the page, so a wide screen's jump always opens
       // it. A phone closes the rest for the same reason, and there a jump
-      // opens only what the page closed and the reader has not marked
-      // Viewed. Any other collapsed card is the user's triage: wayfinding
-      // jumps (toc, group stepper, Jump-rail) scroll to it WITHOUT
-      // re-expanding.
+      // opens every target but one the reader closed or marked Viewed. Any
+      // other collapsed card is the user's triage: wayfinding jumps (toc,
+      // group stepper, Jump-rail) scroll to it WITHOUT re-expanding.
       const viewed = reviewedChunksRef.current.has(chunkId);
-      const closedByPage = viewStore.getState().pageClosedChunks.has(chunkId);
-      const sparesPage = closedByPage && !viewed;
+      const view = viewStore.getState();
+      const closedByReader =
+        view.readerSetChunks.has(chunkId) && !view.openChunks.has(chunkId);
+      const opensOnPhone = !viewed && !closedByReader;
       const onPhone = window.matchMedia(MOBILE_QUERY).matches;
-      const largeOnWideScreen = largeChunkIds.has(chunkId) && !onPhone;
-      const opensTarget =
-        focusModeRef.current || sparesPage || largeOnWideScreen;
+      const opensOnScreen = onPhone ? opensOnPhone : largeChunkIds.has(chunkId);
+      const opensTarget = focusModeRef.current || opensOnScreen;
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },

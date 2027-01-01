@@ -55,10 +55,9 @@ import {
   isMarkReadyGateMounted,
   resolveRiskEvidence,
   toggleSetMember,
-  closeChunksForPhone,
-  dropOpenedChunks,
   dropSetMembers,
-  isReaderClosedChunk,
+  followViewportDefaults,
+  addToggledChunks,
   resolveSidebarLayout,
   SidebarLayouts,
   deriveLineLink,
@@ -81,7 +80,9 @@ import {
 import {
   LinkParamErrors,
   MarkReadyStopReasons,
+  type ChunkViewportDefaults,
   type MarkReadyFlow,
+  type ViewportChunks,
 } from "./types";
 import { DiffSides } from "types/comments";
 
@@ -663,51 +664,65 @@ describe("composeMarkReadyStopCopy", () => {
   });
 });
 
-describe("closeChunksForPhone", () => {
-  it("closes every default chunk and records that the page did", () => {
-    expect(closeChunksForPhone(["a", "b"], undefined)).toEqual({
-      openChunks: new Set(),
-      pageClosedChunks: new Set(["a", "b"]),
-    });
-  });
+describe("followViewportDefaults", () => {
+  const chunks: ViewportChunks = {
+    chunkIds: ["a", "b", "large"],
+    largeChunkIds: new Set(["large"]),
+    openChunks: new Set(["a", "large"]),
+    readerSetChunks: new Set(["large"]),
+    codeShown: false,
+  };
+  const screen: ChunkViewportDefaults = {
+    onPhone: false,
+    viewedChunkIds: new Set(),
+    holdsChunk: () => false,
+  };
 
-  it("leaves the kept chunk open and out of the page's own closes", () => {
-    expect(closeChunksForPhone(["a", "b"], "b")).toEqual({
-      openChunks: new Set(["b"]),
-      pageClosedChunks: new Set(["a"]),
-    });
-  });
-});
-
-describe("dropOpenedChunks", () => {
-  it("drops the chunks that are open now", () => {
-    const pageClosed = new Set(["a", "b"]);
-
-    expect(dropOpenedChunks(pageClosed, new Set(["b"]))).toEqual(
-      new Set(["a"]),
+  it("opens what a wide screen shows and leaves what the reader set", () => {
+    expect(followViewportDefaults(chunks, screen)).toEqual(
+      new Set(["a", "b", "large"]),
     );
   });
 
-  it("answers the same set when none of them opened", () => {
-    const pageClosed = new Set(["a", "b"]);
+  it("closes a phone's chunks but the reader's and the held one", () => {
+    const phone = { ...screen, onPhone: true };
+    const holding = { ...phone, holdsChunk: (id: string) => id === "a" };
 
-    expect(dropOpenedChunks(pageClosed, new Set(["c"]))).toBe(pageClosed);
+    expect(followViewportDefaults(chunks, phone)).toEqual(new Set(["large"]));
+    expect(followViewportDefaults(chunks, holding)).toEqual(
+      new Set(["a", "large"]),
+    );
+  });
+
+  it("leaves a closed chunk marked Viewed closed", () => {
+    const viewed = { ...screen, viewedChunkIds: new Set(["b"]) };
+
+    expect(followViewportDefaults(chunks, viewed)).toBe(chunks.openChunks);
+  });
+
+  it("returns the same set when every chunk sits at its default", () => {
+    const settled = { ...chunks, openChunks: new Set(["a", "b", "large"]) };
+
+    expect(followViewportDefaults(settled, screen)).toBe(settled.openChunks);
   });
 });
 
-describe("isReaderClosedChunk", () => {
-  const chunks = {
-    openChunks: new Set(["open"]),
-    pageClosedChunks: new Set(["page-closed"]),
-  };
+describe("addToggledChunks", () => {
+  it("adds each chunk that opened or closed", () => {
+    const readerSet = new Set(["kept"]);
+    const before = new Set(["a", "b"]);
+    const after = new Set(["b", "c"]);
 
-  it("names a closed chunk the page did not close", () => {
-    expect(isReaderClosedChunk(chunks, "reader-closed")).toBe(true);
+    expect(addToggledChunks(readerSet, before, after)).toEqual(
+      new Set(["kept", "a", "c"]),
+    );
   });
 
-  it("passes over an open chunk and one the page closed", () => {
-    expect(isReaderClosedChunk(chunks, "open")).toBe(false);
-    expect(isReaderClosedChunk(chunks, "page-closed")).toBe(false);
+  it("returns the same set when nothing toggled", () => {
+    const readerSet = new Set(["kept"]);
+    const open = new Set(["a"]);
+
+    expect(addToggledChunks(readerSet, open, new Set(open))).toBe(readerSet);
   });
 });
 
