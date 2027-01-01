@@ -125,13 +125,32 @@ function readPrStack(repoId: string, prNumber: number): Promise<PullStack> {
   );
 }
 
-/** The PR's stack on GitHub now, or the record for a closed PR, polled while the tab is visible. */
-export function buildPrStackQueryOptions(repoId: string, prNumber: number) {
+/** The recorded stack or none: an undated stack is the one read while the PR was open. */
+function isStackFinal(read: PullStack | undefined): boolean {
+  if (read === undefined) {
+    return false;
+  }
+  const isOpenStack = read.stack !== undefined && read.asOf === undefined;
+  return !isOpenStack;
+}
+
+/**
+ * The PR's stack on GitHub now, or the record for a closed PR, polled while
+ * the tab is visible. A merged PR's poll stops at its first final answer.
+ */
+export function buildPrStackQueryOptions(
+  repoId: string,
+  prNumber: number,
+  isMerged: boolean,
+) {
   return queryOptions({
     queryKey: ["pr-stack", repoId, prNumber],
     queryFn: () => readPrStack(repoId, prNumber),
     staleTime: STACK_STALE_MS,
-    refetchInterval: (query) => resolvePollMs(query.state, LIVE_POLL_MS),
+    refetchInterval: ({ state }) => {
+      const settled = isMerged && isStackFinal(state.data);
+      return resolvePollMs(state, settled ? false : LIVE_POLL_MS);
+    },
   });
 }
 

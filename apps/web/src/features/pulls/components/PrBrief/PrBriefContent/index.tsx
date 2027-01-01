@@ -9,6 +9,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { PrStates } from "types";
 
 import {
   BriefView,
@@ -217,10 +218,13 @@ export function PrBriefContent({
     ownDraft,
   } = usePrBriefPlans({ repoId, prNumber, span, meta, timeline, revisionJump });
   const compareState = resolveBriefSearch(searchParams, availability);
+  const isMerged = meta.state === PrStates.MERGED;
   // The stack GitHub has now, or the record for a closed PR, not the one the
   // artifact saw at generation. A failed first read leaves it absent and the
   // header keeps the snapshot; a failed poll keeps the last live stack.
-  const liveStack = useQuery(buildPrStackQueryOptions(repoId, prNumber));
+  const liveStack = useQuery(
+    buildPrStackQueryOptions(repoId, prNumber, isMerged),
+  );
   const livePrState: LivePrState = { state: meta.state, draft: meta.draft };
   if (liveStack.data !== undefined) {
     livePrState.stack = liveStack.data;
