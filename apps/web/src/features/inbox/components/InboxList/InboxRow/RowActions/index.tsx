@@ -1,4 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
+import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import {
   type InboxArchivedFilter,
@@ -36,6 +37,7 @@ export interface RowActionsProps {
   onPurgeAttachments: (item: InboxItem) => void;
   /** The row left the list; the list decides where focus goes. */
   onRemoved: () => void;
+  className?: string | undefined;
 }
 
 /**
@@ -57,6 +59,7 @@ export function RowActions({
   onDelete,
   onPurgeAttachments,
   onRemoved,
+  className,
 }: RowActionsProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -90,7 +93,7 @@ export function RowActions({
     item.viewerCanDelete && item.source === PullRequestSources.INSTALLATION;
 
   return (
-    <div className={styles["actions"]}>
+    <div className={clsx(className, styles["actions"])}>
       {githubUrl === undefined ? null : (
         <AccessibleLink
           className={styles["link"]}

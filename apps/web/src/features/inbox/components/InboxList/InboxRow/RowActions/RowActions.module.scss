@@ -43,8 +43,7 @@
 
     @media (pointer: coarse) {
       .actions > :is(a, button) {
-        inline-size: functions.to-rem(40px);
-        block-size: functions.to-rem(40px);
+        @include mixins.hit-area(40px);
       }
     }
   }

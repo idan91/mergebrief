@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,6 +15,7 @@ export interface RowEndProps {
   generation: InboxGeneration | undefined;
   state: InboxItem["state"];
   draft: boolean;
+  className?: string | undefined;
 }
 
 const ICONS: Readonly<Record<RowSignalKind, ReactNode>> = {
@@ -30,18 +32,19 @@ const ICONS: Readonly<Record<RowSignalKind, ReactNode>> = {
 };
 
 /**
- * The right edge: the generation state while a brief is on its way or
- * failed, and the status only when it is not Open. A column that repeats
- * one word on every row carries nothing. Hidden from assistive technology
- * and from the pointer: the row link names these states and takes the click.
+ * The right edge, or on a phone the end of the second line: the generation
+ * state while a brief is on its way or failed, and the status only when it
+ * is not Open. A column that repeats one word on every row carries nothing.
+ * Hidden from assistive technology and from the pointer: the row link names
+ * these states and takes the click.
  */
-export function RowEnd({ generation, state, draft }: RowEndProps) {
+export function RowEnd({ generation, state, draft, className }: RowEndProps) {
   const { t } = useTranslation();
   const generationSignal = readGenerationSignal(generation, state);
   const status = readStatusSignal(state, draft);
 
   return (
-    <span aria-hidden="true" className={styles["end"]}>
+    <span aria-hidden="true" className={clsx(className, styles["end"])}>
       {generationSignal === null ? null : (
         <span
           className={styles["generation"]}

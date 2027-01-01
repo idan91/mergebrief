@@ -224,21 +224,25 @@
 
   @include mixins.for-breakpoint("small-mobile", "<") {
     .row {
+      grid-template-columns: row-grid.$lead-columns minmax(0, 1fr) auto auto;
       gap: var(--space-2) var(--space-3);
       padding-block: var(--space-3);
       padding-inline: var(--space-4);
     }
 
     .main {
+      grid-row: 1 / span 2;
       grid-column: 3 / -1;
+      grid-template: subgrid / subgrid;
     }
 
-    .lead,
-    .mark {
-      align-self: start;
+    .row:has(.reason) .main {
+      grid-row: 1 / span 3;
     }
 
     .title {
+      grid-row: 1;
+      grid-column: 1 / span 2;
       block-size: auto;
       max-block-size: 2lh;
       font-size: var(--font-size-3);
@@ -255,31 +259,42 @@
       -webkit-line-clamp: 2;
     }
 
-    .end {
-      grid-row: 2;
-      grid-column: 3 / -1;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-      justify-content: flex-end;
+    .end,
+    .sub {
+      display: contents;
     }
 
-    .sub:has(.reason) {
-      flex-wrap: wrap;
-      row-gap: var(--space-2);
-      block-size: auto;
+    .actions {
+      position: relative;
+      z-index: 1;
+      grid-row: 1;
+      grid-column: 5;
+    }
+
+    .states {
+      grid-row: 2;
+      grid-column: 4 / -1;
+      justify-self: end;
     }
 
     .meta {
       display: flex;
-      flex: 1 1 100%;
-      gap: inherit;
+      grid-row: 2;
+      grid-column: 1 / -1;
+      gap: var(--space-3);
       align-items: baseline;
+      block-size: functions.to-rem(18px);
       min-inline-size: 0;
       overflow-x: clip;
     }
 
+    .row:has(.states > *) .meta {
+      grid-column: 1;
+    }
+
     .sub > .reason {
-      flex-basis: 100%;
+      grid-row: 3;
+      grid-column: 1 / -1;
       color: var(--color-text-soft);
     }
   }

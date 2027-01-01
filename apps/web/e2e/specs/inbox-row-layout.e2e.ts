@@ -1,6 +1,6 @@
 // The Inbox is one surface: the fold line sits between its rows with no gap.
-// On a phone a row stacks its states and actions under its facts; on a
-// desktop they stay beside the title.
+// On a phone a row keeps its actions beside its title, with its facts on the
+// line under both; on a desktop they stay beside the title and the facts.
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -57,17 +57,19 @@ test("the fold line sits between the rows of one surface", async ({ page }) => {
   }
 });
 
-test("a phone row stacks its actions under its facts", async ({ page }) => {
+test("a phone row keeps its actions beside its title", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await gotoInbox(page);
 
   for (const row of await page.getByTestId("inbox-row").all()) {
     const titleBox = await readBox(row.getByTestId("inbox-row-title"));
-    const linkBox = await readBox(row.locator("[data-row-link]"));
     const actionBox = await readBox(row.getByRole("button").last());
+    const titleMiddle = getMiddle(titleBox);
 
     expect(titleBox.height).toBeLessThanOrEqual(TITLE_BUDGET_PX);
-    expect(actionBox.y).toBeGreaterThanOrEqual(getBottom(linkBox));
+    expect(titleMiddle).toBeGreaterThan(actionBox.y);
+    expect(titleMiddle).toBeLessThan(getBottom(actionBox));
+    expect(actionBox.x).toBeGreaterThanOrEqual(getRight(titleBox));
     expect(actionBox.width).toBeGreaterThanOrEqual(MIN_TARGET_PX);
     expect(actionBox.height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
   }

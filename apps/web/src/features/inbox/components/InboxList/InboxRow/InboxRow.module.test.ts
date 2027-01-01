@@ -72,19 +72,24 @@ describe("InboxRow on a phone", () => {
         rule.declarations.get("display") === "none",
     );
     const reason = readDeclarations(rules, ".sub > .reason", PHONE_MEDIA);
-    const wrapping = readDeclarations(rules, ".sub:has(.reason)", PHONE_MEDIA);
+    const held = readDeclarations(
+      rules,
+      ".row:has(.reason) .main",
+      PHONE_MEDIA,
+    );
 
     expect(hiding.map(readSelector)).toEqual([]);
-    expect(reason.get("flex-basis")).toBe("100%");
-    expect(wrapping.get("flex-wrap")).toBe("wrap");
-    expect(wrapping.get("block-size")).toBe("auto");
+    expect(reason.get("grid-row")).toBe("3");
+    expect(reason.get("grid-column")).toBe("1/-1");
+    expect(held.get("grid-row")).toBe("1/span 3");
   });
 
-  it("holds the meta line to one line while the reason wraps", () => {
+  it("holds the meta line to one line under the title and the actions", () => {
     const meta = readDeclarations(rules, ".meta", PHONE_MEDIA);
 
     expect(meta.get("display")).toBe("flex");
-    expect(meta.get("flex")).toBe("1 1 100%");
+    expect(meta.get("grid-row")).toBe("2");
+    expect(meta.get("grid-column")).toBe("1/-1");
     expect(meta.has("flex-wrap")).toBe(false);
     expect(meta.get("overflow-x")).toBe("clip");
   });
@@ -95,13 +100,34 @@ describe("InboxRow on a phone", () => {
     expect(text.get("-webkit-line-clamp")).toBe("2");
   });
 
-  it("moves the states and actions to their own line under the text", () => {
+  it("puts the actions beside the title", () => {
+    const row = readDeclarations(rules, ".row", PHONE_MEDIA);
     const main = readDeclarations(rules, ".main", PHONE_MEDIA);
-    const end = readDeclarations(rules, ".end", PHONE_MEDIA);
+    const title = readDeclarations(rules, ".title", PHONE_MEDIA);
+    const actions = readDeclarations(rules, ".actions", PHONE_MEDIA);
 
+    expect(row.get("grid-template-columns")).toBe(
+      "20px 20px minmax(0, 1fr) auto auto",
+    );
     expect(main.get("grid-column")).toBe("3/-1");
-    expect(end.get("grid-row")).toBe("2");
-    expect(end.get("grid-column")).toBe("3/-1");
+    expect(main.get("grid-template")).toBe("subgrid/subgrid");
+    expect(title.get("grid-column")).toBe("1/span 2");
+    expect(actions.get("grid-row")).toBe("1");
+    expect(actions.get("grid-column")).toBe("5");
+  });
+
+  it("ends the second line with the states, in room the meta gives up", () => {
+    const states = readDeclarations(rules, ".states", PHONE_MEDIA);
+    const beside = readDeclarations(
+      rules,
+      ".row:has(.states > *) .meta",
+      PHONE_MEDIA,
+    );
+
+    expect(states.get("grid-row")).toBe("2");
+    expect(states.get("grid-column")).toBe("4/-1");
+    expect(states.get("justify-self")).toBe("end");
+    expect(beside.get("grid-column")).toBe("1");
   });
 
   it("keeps the desktop row's meta items inline beside the reason", () => {
