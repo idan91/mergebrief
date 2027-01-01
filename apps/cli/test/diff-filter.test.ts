@@ -50,9 +50,7 @@ describe("filterDiffByChunks", () => {
     // First hunk (new side 8..12) intersects 10..12 → kept whole.
     expect(diff).toContain("@@ -8,3 +8,5 @@");
     expect(diff).toContain("+added two");
-    // Second hunk (42..43) does not → dropped.
     expect(diff).not.toContain("@@ -40,2 +42,2 @@");
-    // File headers survive for the kept file.
     expect(diff).toContain("diff --git a/src/a.ts b/src/a.ts");
     expect(diff).toContain("+++ b/src/a.ts");
   });

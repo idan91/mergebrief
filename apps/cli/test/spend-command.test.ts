@@ -1,5 +1,3 @@
-// The spend command over the real api process: the Operator's verbatim JSON,
-// the one TTY line, and the refusal a non-Operator gets.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

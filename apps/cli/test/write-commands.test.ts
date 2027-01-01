@@ -1,7 +1,3 @@
-// Write-command tests: payload plumbing with the mutual-exclusion rule pinned,
-// the one client-side shape check, receipt passthrough byte-fidelity against
-// the REAL api app for submit -F and reply --body, and the file, flag and
-// stdin arms over a scripted api that pins the body each one sends.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

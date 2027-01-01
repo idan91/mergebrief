@@ -1,4 +1,3 @@
-// A profile whose base URL is plain http, over the offline runner.
 import { describe, expect, it } from "vitest";
 import { ExitCodes } from "../src/exit";
 import { runCliOffline } from "./harness/offline";

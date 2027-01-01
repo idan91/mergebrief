@@ -1,6 +1,3 @@
-// Skew lines: the CLI reads `MergeBrief-Version` off the first response of
-// the run, warns on a major gap after a successful command, suffixes the one
-// error line when versions differ, and stays silent for a dev build.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -100,9 +100,6 @@ function buildEnv(options: ApiProcessOptions): NodeJS.ProcessEnv {
     GITHUB_OAUTH_CLIENT_ID: "Iv1.test-client-id",
     GITHUB_OAUTH_CLIENT_SECRET: "test-client-secret",
     GITHUB_APP_SLUG: "mergebrief-test",
-    // Explicit, not defaulted: `main.ts` loads a `.env` from its own cwd and
-    // from the workspace root above it, and a developer's copy setting this to false would turn boot into
-    // a read-only schema check against a database that is always fresh.
     MERGEBRIEF_AUTO_MIGRATE: "true",
     NODE_OPTIONS: `--import ${PRELOAD}`,
     // Quiet, but not silent: a failing boot must still say why.

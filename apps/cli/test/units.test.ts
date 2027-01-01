@@ -1,6 +1,3 @@
-// Pure-unit coverage for the contract surfaces: the exit-code mapping table
-// (additive-only, never renumbered), profile resolution order (locked),
-// origin-URL parsing, and the client's proxy/IdP detection.
 import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -369,7 +366,6 @@ describe("saveConfig permissions", () => {
   it("re-tightens an existing config file to 0600 on rewrite", () => {
     const tempRoot = tmpdir();
     const dir = mkdtempSync(join(tempRoot, "mb-cfg-"));
-    // Pre-existing world-readable file (created before the CLI owned it).
     writeFileSync(join(dir, "config.json"), "{}", { mode: 0o644 });
     saveConfig(dir, { profiles: {} });
     expect(statSync(join(dir, "config.json")).mode & 0o777).toBe(0o600);

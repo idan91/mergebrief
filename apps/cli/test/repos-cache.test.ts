@@ -1,6 +1,3 @@
-// Repos command + cache tests: the no-TTL disk cache over the REAL api app
-// behind the injected fetch, and the self-healing trigger table over
-// CONTROLLED bodies.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,7 +44,6 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-/** GitHub stub at the GLOBAL fetch boundary (the api app's octokit uses it). */
 function stubGitHub(
   world: CliApiHarness,
   repos: () => ReadonlyArray<{ id: number; full_name: string }>,
@@ -162,7 +158,6 @@ describe("mergebrief repos command + cache", () => {
       return appFetch(input, init);
     };
 
-    // The server's exact body, captured out-of-band for the fidelity pin.
     const reference = await createApiClient({
       fetch: appFetch,
       baseUrl: BASE_URL,
@@ -174,15 +169,11 @@ describe("mergebrief repos command + cache", () => {
     expect(first.io.out.join("")).toBe(reference.bodyText);
     expect(apiRepoHits).toBe(1);
 
-    // Second run: served from DISK, no /api/repos request at all (no TTL),
-    // and STILL byte-identical: the cache returns raw bytes, never
-    // re-serialized.
     const second = deps({ fetch: countingFetch });
     expect(await runCli(["repos", "--json"], second.deps)).toBe(ExitCodes.OK);
     expect(apiRepoHits).toBe(1);
     expect(second.io.out.join("")).toBe(reference.bodyText);
 
-    // --refresh bypasses the disk cache.
     const third = deps({ fetch: countingFetch });
     expect(await runCli(["repos", "--refresh", "--json"], third.deps)).toBe(
       ExitCodes.OK,

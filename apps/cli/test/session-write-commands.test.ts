@@ -1,7 +1,3 @@
-// Session-write command tests: the flag-form drafts and chunk-read against
-// the REAL api app, the payload builders as units, the refusals decided
-// before any request over the offline runner, and the -F relay plus the
-// human-only refusals over a scripted api.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";

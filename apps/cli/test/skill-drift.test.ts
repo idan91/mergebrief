@@ -116,7 +116,6 @@ function collectInvocationFlags(
   return flags;
 }
 
-/** One `## ` section of a skill file, heading to the next heading. */
 function readSection(text: string, heading: string): string {
   const start = text.indexOf(`## ${heading}\n`);
   if (start === -1) {
@@ -141,7 +140,6 @@ function expandCommandSpan(span: string): readonly string[] {
   return paths;
 }
 
-/** The registered command paths a passage names in backticks. */
 function collectNamedCommands(passage: string): readonly string[] {
   const registered = cliCommandPaths();
   const named = new Set<string>();
@@ -155,7 +153,6 @@ function collectNamedCommands(passage: string): readonly string[] {
   return [...named].toSorted();
 }
 
-/** The commands whose mapped operation is an external-write row. */
 function deriveExternalWriteCommands(): readonly string[] {
   const entries = new Map<string, object>(Object.entries(operationsMap));
   const commands = new Set<string>();
@@ -173,7 +170,6 @@ function deriveExternalWriteCommands(): readonly string[] {
   return [...commands].toSorted();
 }
 
-/** The contract's sentence naming what needs an external-write token. */
 function readExternalWriteSentence(): string {
   const section = readSection(contractText, "Human-only operations");
   const sentences = section.replace(/\s+/g, " ").split(/(?<=\.) /);
