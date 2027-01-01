@@ -116,7 +116,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
 | `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
 | `--font-size-overview-body` | 16px | Brief Overview prose, up to 90ch. The expanded changelog keeps 15px text and a 74ch limit. |
-| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line. On the Brief page, a change's title and a heading inside the Overview. |
+| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line. On the Brief page, a change's title and a heading inside the Overview. What a revision changed is a full sentence at this size, so it reads at weight 400. |
 | `--font-size-5` | 20px | Focus panel titles and the Header lockup. |
 | `--font-size-section-title` | 22px | Every section heading on the Brief page at weight 600: the explanation's sections, the Overview's heading beside the stats card, Code review and change group card titles. |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
