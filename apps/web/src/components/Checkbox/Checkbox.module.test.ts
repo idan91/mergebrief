@@ -10,6 +10,7 @@ import {
 const CHECKBOX_STYLESHEET = fileURLToPath(
   new URL("./Checkbox.module.scss", import.meta.url),
 );
+const HOUSE_CURVE = "var(--ease-out)";
 const TOUCH_MEDIA = "(pointer: coarse)";
 const BOX_SIZE = "18px";
 /** 44px. */
@@ -71,6 +72,18 @@ describe("Checkbox styles", () => {
 
     expect(box?.declarations.get("width")).toBe(BOX_SIZE);
     expect(box?.declarations.get("height")).toBe(BOX_SIZE);
+  });
+
+  it("draws the tick in on the house curve", () => {
+    const tick = readRules().find((rule) =>
+      rule.selectors.includes(".box::after"),
+    );
+    const parts = tick?.declarations.get("transition")?.split(",") ?? [];
+
+    expect(parts).toHaveLength(2);
+    for (const part of parts) {
+      expect(part).toContain(HOUSE_CURVE);
+    }
   });
 
   it("gives the label a 44px area on a coarse pointer and on no other", () => {

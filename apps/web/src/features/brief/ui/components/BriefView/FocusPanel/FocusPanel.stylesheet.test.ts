@@ -5,8 +5,36 @@ import { describe, expect, it } from "vitest";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readDeclarations,
   type CompiledRule,
 } from "@web/test/compiled-css";
+
+const SHEET = fileURLToPath(
+  new URL("./FocusPanel.module.scss", import.meta.url),
+);
+const CLOSED_PANEL = ".panel[data-state=closed]";
+const HOUSE_CURVE = "var(--ease-out)";
+const MOVING_PROPERTIES = ["opacity", "transform"];
+
+describe("FocusPanel stylesheet", () => {
+  const rules = parseCompiledRules(compileStylesheet(SHEET));
+
+  it("takes the panel out on the house curve", () => {
+    const parts =
+      readDeclarations(rules, CLOSED_PANEL)
+        .get("transition")
+        ?.split(",")
+        .map((part) => part.trim()) ?? [];
+    const moving = parts.filter((part) =>
+      MOVING_PROPERTIES.some((property) => part.startsWith(property)),
+    );
+
+    expect(moving).toHaveLength(MOVING_PROPERTIES.length);
+    for (const part of moving) {
+      expect(part).toContain(HOUSE_CURVE);
+    }
+  });
+});
 
 const BRIEF_VIEW = fileURLToPath(new URL("../", import.meta.url));
 const INSTANT_MAIN = ':global(.main[data-focus-panel-motion="instant"])';
@@ -16,6 +44,7 @@ function readRules(path: string): CompiledRule[] {
   return parseCompiledRules(compileStylesheet(`${BRIEF_VIEW}${path}`));
 }
 
+/** The transition each rule naming `selector` sets, in source order. */
 function listTransitions(rules: CompiledRule[], selector: string): string[] {
   return rules
     .filter((rule) => rule.selectors.includes(selector))

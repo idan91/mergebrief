@@ -101,8 +101,8 @@
     transform: translate(-50%, calc(-50% - 1.75px)) rotate(45deg) scale(0.6);
     transform-origin: center;
     transition:
-      opacity var(--motion-fast),
-      transform var(--motion-fast);
+      opacity var(--motion-fast) var(--ease-out),
+      transform var(--motion-fast) var(--ease-out);
   }
 
   /* Checked uses the same vocabulary the filter chips use for pressed:

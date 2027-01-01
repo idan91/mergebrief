@@ -27,8 +27,8 @@
     box-shadow: var(--url-box-shadow-rest);
     color: var(--color-text-2);
     transition:
-      background var(--motion-base) ease,
-      box-shadow var(--motion-base) ease;
+      background var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out);
 
     &:has(.input:focus) {
       background: var(--color-surface-3);

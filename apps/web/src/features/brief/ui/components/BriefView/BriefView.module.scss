@@ -75,7 +75,7 @@
 
   .readingColumn {
     transition:
-      opacity var(--motion-fast) ease,
+      opacity var(--motion-fast) var(--ease-out),
       padding-inline-end var(--sidebar-slide) var(--ease-out);
 
     &[data-pending] {
