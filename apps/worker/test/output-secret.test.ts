@@ -168,6 +168,31 @@ describe("findOutputSecret over spaced forms", () => {
     ).toEqual({ fieldPath: "summary", envVar: "PASS_SECRET" });
   });
 
+  it.each([
+    ["blank", " ".repeat(12)],
+    ["two letters far apart", `a${" ".repeat(11)}b`],
+    ["a row of dashes", "- - - - - - -"],
+  ])("takes no form that matches prose from a value of %s", (_label, value) => {
+    const secrets = collectOutputSecrets({ LINEAR_API_KEY: value });
+    const summary = `A table about${" ".repeat(20)}labels\n| ------- |`;
+
+    expect(findOutputSecret({ summary }, secrets)).toBeUndefined();
+  });
+
+  it.each([
+    ["trailing spaces left out", "hunter2-pwd   ", "hunter2-pwd"],
+    ["its words run together", "tr0ub4 or 3!", "tr0ub4or3!"],
+    ["its words on two lines", "correct hors", "correct\nhors"],
+  ])("finds a secret with spaces written with %s", (_label, value, written) => {
+    const secrets = collectOutputSecrets({ PASS_SECRET: value });
+    const summary = `uses ${written} to sign in`;
+
+    expect(findOutputSecret({ summary }, secrets)).toEqual({
+      fieldPath: "summary",
+      envVar: "PASS_SECRET",
+    });
+  });
+
   it("finds a letters-only secret spaced one char at a time", () => {
     const secrets = collectOutputSecrets({ RANDOM_TOKEN: "QwErTyUiOpAsDf" });
 
