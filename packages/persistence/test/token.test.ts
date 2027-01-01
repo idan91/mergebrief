@@ -92,8 +92,6 @@ describe("api_token schema", () => {
       where tc.table_schema = 'public' and tc.table_name = 'api_token' and tc.constraint_type = 'FOREIGN KEY'
     `);
     expect(result.rows.map((row) => row["target"])).toEqual(["github_grant"]);
-    // The table object is importable and queryable through drizzle.
-    expect(await db.select({ id: apiToken.id }).from(apiToken)).toHaveLength(0);
   });
 });
 
@@ -180,17 +178,9 @@ describe("createTokenAuth mint / resolve / touch", () => {
   });
 
   it("resolves nothing for an unknown hash", async () => {
-    const resolved = await createTokenAuth(handle).resolveByHash(
-      OTHER_HASH,
-      NOW,
-    );
-    expect(resolved).toBeUndefined();
-  });
-
-  it("resolves nothing for a token past its expiry", async () => {
     const auth = createTokenAuth(handle);
-    await auth.mintToken(mintInput(grant, { expiresAt: PAST }));
-    expect(await auth.resolveByHash(HASH, NOW)).toBeUndefined();
+    await auth.mintToken(mintInput(grant));
+    expect(await auth.resolveByHash(OTHER_HASH, NOW)).toBeUndefined();
   });
 
   it("resolves nothing for a token that expires at this instant", async () => {

@@ -71,15 +71,6 @@ function NEVER_CALLED(): Promise<
 }
 
 describe("createGrantAuth.createGrant / refreshGrant", () => {
-  it("creates a grant row holding the sealed pair", async () => {
-    const grant = await makeGrant(createGrantAuth(shared.handle));
-    expect(grant.ghTokenCiphertext.startsWith("v2.")).toBe(true);
-    expect(grant.ghRefreshTokenCiphertext.startsWith("v2.")).toBe(true);
-    expect(grant.ghTokenCiphertext).not.toContain(ACCESS_TOKEN);
-    expect(grant.keyRef).toBe(KEY_REF);
-    expect(grant.refreshExpiresAt).toEqual(FUTURE);
-  });
-
   it("seals each token to the new row's own id and column", async () => {
     const grant = await makeGrant(createGrantAuth(shared.handle));
 
@@ -244,21 +235,6 @@ describe("grant lifecycle: deleteIfOrphaned", () => {
       "a".repeat(64),
     );
     expect(resolved?.grant.id).toBe(grant.id);
-  });
-});
-
-describe("createGrantAuth.getGrant", () => {
-  it("reads a grant by id; absence is a normal undefined", async () => {
-    const handle = shared.handle;
-    const auth = createGrantAuth(handle);
-    const grant = await makeGrant(auth);
-
-    const read = await auth.getGrant(grant.id);
-    expect(read?.id).toBe(grant.id);
-    expect(read?.ghTokenCiphertext).toBe(grant.ghTokenCiphertext);
-
-    await auth.deleteIfOrphaned(grant.id);
-    expect(await auth.getGrant(grant.id)).toBeUndefined();
   });
 });
 

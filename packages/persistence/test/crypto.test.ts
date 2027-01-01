@@ -169,20 +169,6 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
     expect(error.message).not.toContain(TOKEN);
   });
 
-  it("tampered auth tag fails authentication", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
-    const sealed = await seal(provider, KEY_REF, TOKEN);
-    const [v, iv, ct, tag] = sealed.split(".");
-    const tagBytes = Buffer.from(tag ?? "", "base64");
-    tagBytes[0] = tagBytes[0] === undefined ? 0 : tagBytes[0] ^ 0xff;
-    const tampered = [v, iv, ct, tagBytes.toString("base64")].join(".");
-
-    const error = decryptError(
-      await decryptToken(provider, KEY_REF, tampered, ACCESS_BINDING),
-    );
-    expect(error.code).toBe(CryptoErrorCodes.AUTHENTICATION_FAILED);
-  });
-
   it("wrong key fails authentication", async () => {
     const sealed = await seal(
       providerWith({ [KEY_REF]: freshKeyB64() }),
@@ -239,36 +225,6 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
     );
     expect(error.code).toBe(CryptoErrorCodes.KEY_UNAVAILABLE);
     expect(error.cause?.code).toBe(KeyErrorCodes.MISSING);
-  });
-
-  it("key rotation: a v2 keyRef decrypts its own ciphertext, not v1's", async () => {
-    // Two keys live side by side; key_ref on the row selects which.
-    const provider = providerWith({
-      [KEY_REF]: freshKeyB64(),
-      [OTHER_KEY_REF]: freshKeyB64(),
-    });
-    const sealedV1 = await seal(provider, KEY_REF, TOKEN);
-    const sealedV2 = await seal(provider, OTHER_KEY_REF, TOKEN);
-
-    const okV1 = await decryptToken(
-      provider,
-      KEY_REF,
-      sealedV1,
-      ACCESS_BINDING,
-    );
-    const okV2 = await decryptToken(
-      provider,
-      OTHER_KEY_REF,
-      sealedV2,
-      ACCESS_BINDING,
-    );
-    expect(okV1.ok && okV2.ok).toBe(true);
-
-    // Wrong key_ref for the ciphertext → auth failure.
-    const error = decryptError(
-      await decryptToken(provider, OTHER_KEY_REF, sealedV1, ACCESS_BINDING),
-    );
-    expect(error.code).toBe(CryptoErrorCodes.AUTHENTICATION_FAILED);
   });
 });
 

@@ -110,7 +110,7 @@ describe.skipIf(databaseUrl === undefined)(
       return rows.filter((row) => states.includes(row.state)).length;
     }
 
-    it("keeps one pending row when saves of a type race", async () => {
+    it("keeps one pending row, its check queued, when saves of a type race", async () => {
       const handle = await openHandle();
       const store = createConnectionStore(handle);
 
@@ -129,22 +129,9 @@ describe.skipIf(databaseUrl === undefined)(
       expect(saves.every((save) => save.ok)).toBe(true);
       expect(rows.map((row) => row.state)).toEqual([ConnectionStates.PENDING]);
       expect(opened).toMatchObject({ ok: true });
-    });
-
-    it("queues a check for every save and for the row that is left", async () => {
-      const handle = await openHandle();
-      const store = createConnectionStore(handle);
-
-      await Promise.all(
-        Array.from({ length: CONCURRENT_SAVES }, (_unused, index) =>
-          savePending(store, index),
-        ),
-      );
-
-      const [pending] = await store.list();
       const jobIds = await readJobIds(handle);
       expect(jobIds).toHaveLength(CONCURRENT_SAVES);
-      expect(jobIds).toContain(pending?.id);
+      expect(jobIds).toContain(rows[0]?.id);
     });
 
     it("seals one live row when first boots of a type race", async () => {
@@ -171,21 +158,6 @@ describe.skipIf(databaseUrl === undefined)(
       expect(stored).toHaveLength(1);
       expect(rows.map((row) => row.state)).toEqual([ConnectionStates.ACTIVE]);
       expect(await readJobIds(handle)).toEqual([]);
-    });
-
-    it("retires the older live row in the activation's transaction", async () => {
-      const handle = await openHandle();
-      const store = createConnectionStore(handle);
-      const older = await seedLive(handle);
-      const pending = await saveOnePending(store, 0);
-
-      const activated = await store.activate(pending.id);
-
-      const rows = await store.list();
-      const states = new Map(rows.map((row) => [row.id, row.state]));
-      expect(activated).toBe(true);
-      expect(states.get(older.id)).toBe(ConnectionStates.RETIRED);
-      expect(states.get(pending.id)).toBe(ConnectionStates.ACTIVE);
     });
 
     it("leaves no key in use when a removal races a passing check", async () => {

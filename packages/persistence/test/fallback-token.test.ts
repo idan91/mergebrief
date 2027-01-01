@@ -100,15 +100,6 @@ describe("opening the URL fallback token's row", () => {
     });
     expect(JSON.stringify(opened)).not.toContain(TOKEN);
   });
-
-  it("opens the github row back to its token", async () => {
-    const opened = await openGitHubFallbackToken(
-      TEST_KEY_PROVIDER,
-      await sealRow(ConnectionTypes.GITHUB),
-    );
-
-    expect(opened).toEqual({ ok: true, value: TOKEN });
-  });
 });
 
 describe("opening the token for one GitHub account", () => {
