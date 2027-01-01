@@ -153,7 +153,7 @@ async function renameMergedRepository(journey: Journey, repoSlug: string) {
 }
 
 it.skipIf(!url).each(["confirmation", "webhook"])(
-  "finishes one merged request when a %s renames the repository during measurement",
+  "finishes one merged request when a %s renames the repository midway",
   async (source) => {
     const journey = await openJourney(url);
     await mergePullRequest(journey);
@@ -191,7 +191,7 @@ it.skipIf(!url).each(["confirmation", "webhook"])(
 );
 
 it.skipIf(!url).each(["active", "revoked"])(
-  "rechecks an %s session when the repository changes name before measurement",
+  "rechecks an %s session when the repository is renamed while it waits",
   async (session) => {
     const journey = await openJourney(url);
     await mergePullRequest(journey);
@@ -339,7 +339,7 @@ it.skipIf(!url).each(["replaced", "retained"])(
 );
 
 it.skipIf(!url)(
-  "finishes a reviewer request when the quoted revision merges before dispatch",
+  "finishes a request when the quoted revision merges before dispatch",
   async () => {
     const journey = await openJourney(url);
     const { id } = await journey.request();
@@ -354,7 +354,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "joins concurrent requests and reuses the answer after one Graphile delivery",
+  "joins concurrent requests and reuses the answer of one delivery",
   async () => {
     const {
       request,
@@ -478,7 +478,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "retains one charge and sends nothing when a worker restarts after dispatch but before the POST",
+  "keeps one charge and sends nothing after a restart ahead of the POST",
   async () => {
     const { handle, request, drain, countCharges, fetch, readAnswers } =
       await openJourney(url);
@@ -502,7 +502,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "refuses an excessive provider input count before charging or generating",
+  "refuses an excessive input count before charging or generating",
   async () => {
     const journey = await openJourney(url);
     const { request, drain, fetch, countCharges, readAnswers } = journey;
@@ -532,7 +532,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "sends a request the provider counts above the estimate but under the limit",
+  "sends a request counted above the estimate but under the limit",
   async () => {
     const { request, drain, fetch, countCharges, inputs, readAnswers } =
       await openJourney(url);
