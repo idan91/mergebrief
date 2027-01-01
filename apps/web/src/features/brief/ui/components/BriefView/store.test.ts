@@ -217,6 +217,21 @@ describe("the Brief view store's chunks on a phone", () => {
     expect(store.getState().pageClosedChunks).toEqual(new Set(EVERY_ID));
   });
 
+  it("ends on then off where a phone that never showed code starts", () => {
+    const seed = { largeChunkIds: LARGE_IDS, codeClosed: true };
+    const untouched = createStore(seed).getState();
+    const store = createStore(seed);
+    const { actions } = store.getState();
+
+    actions.setPhoneCodeShown(true, undefined);
+    actions.setPhoneCodeShown(false, undefined);
+
+    expect(store.getState().openChunks).toEqual(untouched.openChunks);
+    expect(store.getState().pageClosedChunks).toEqual(
+      untouched.pageClosedChunks,
+    );
+  });
+
   it("closes every chunk but the one showing an open composer", () => {
     const store = createStore();
 
