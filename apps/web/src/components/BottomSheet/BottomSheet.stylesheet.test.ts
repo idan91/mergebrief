@@ -41,8 +41,27 @@ describe("BottomSheet stylesheet", () => {
       "transform var(--motion-slow) var(--ease-out)",
     );
     expect(closing.get("transition-duration")).toBe("var(--motion-fast)");
-    expect(closing.get("transform")).toBe("translateY(100%)");
     expect(dragging.get("transition")).toBe("none");
+  });
+
+  it("leaves by its own height and the room it keeps under itself", () => {
+    const resting = rules.find(
+      (rule) =>
+        rule.selectors.join() === ".sheet" && rule.declarations.has("position"),
+    );
+    const bottomInset = resting?.declarations.get("inset-block-end");
+    const closing = readDeclarations(rules, ".sheet[data-state=closing]");
+
+    expect(bottomInset).toBe("var(--bottom-sheet-offset)");
+    expect(closing.get("transform")).toBe(
+      `translateY(calc(100% + ${String(bottomInset)}))`,
+    );
+  });
+
+  it("never stops a slide one bar short of the bottom edge", () => {
+    const transforms = rules.map((rule) => rule.declarations.get("transform"));
+
+    expect(transforms).not.toContain("translateY(100%)");
   });
 
   it("fades in place of the slide under reduced motion", () => {

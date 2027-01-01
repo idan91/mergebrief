@@ -43,8 +43,10 @@
 
     @include mixins.bottom-sheet-chrome;
 
+    // Off the bottom edge takes the sheet's own height and the room it keeps
+    // under itself for a bar: its height alone leaves the top edge on screen.
     @starting-style {
-      transform: translateY(100%);
+      transform: translateY(calc(100% + var(--bottom-sheet-offset)));
     }
 
     &[data-height="full"] {
@@ -59,7 +61,7 @@
 
     &[data-state="closing"] {
       pointer-events: none;
-      transform: translateY(100%);
+      transform: translateY(calc(100% + var(--bottom-sheet-offset)));
       transition-duration: var(--motion-fast);
     }
   }
