@@ -1,3 +1,7 @@
+import type {
+  RevisionEndpoints,
+  RevisionSource,
+} from "../../../../model/comparison/revision-explanation";
 import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
@@ -14,7 +18,8 @@ import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { IconButton } from "@web/components/IconButton";
 import { LocSign, LocSigns } from "@web/components/LocSign";
-import { Markdown } from "@web/components/Markdown";
+import type { EvidenceReview } from "../RevisionExplanation/SupportingCode/utils";
+import { RevisionExplanation } from "../RevisionExplanation";
 import { RegionBoundary } from "@web/components/RegionBoundary";
 import { useViewportShape } from "@web/hooks/useViewportShape";
 import { getComposerHost, useReviewFlow } from "@web/features/review/session";
@@ -44,7 +49,6 @@ import type { ComparisonQuery } from "../../../../model/comparison/comparison-qu
 import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import { DiffTimeoutNotice } from "../../DiffTimeoutNotice";
-import { DeltaContext } from "../DeltaContext";
 import {
   type DeltaSpanLanding,
   type DeltaSpanStatus,
@@ -71,6 +75,11 @@ import styles from "./ChangesOnlyView.module.scss";
  * Only copy ("Delta" never appears as a primary label).
  */
 export interface ChangesOnlyViewProps {
+  evidenceReview?: EvidenceReview | undefined;
+  range?: RevisionEndpoints | undefined;
+  revisionPending?: boolean;
+  selectionKey?: string | undefined;
+  revisionFailure?: RevisionSource["revisionFailure"];
   /** The active baseline; `off` is normalized away before Changes Only renders. */
   compare: Exclude<CompareParam, typeof CompareParams.OFF>;
   /** The full Brief at the selected head, owns the Change-group taxonomy. */
@@ -112,8 +121,9 @@ function ignoreJump(): void {
 }
 
 export function ChangesOnlyView(props: ChangesOnlyViewProps) {
+  const { t } = useTranslation();
   const jumpToChunk = props.jumpToChunk ?? ignoreJump;
-  const summary =
+  const groups =
     props.compare === CompareParams.LAST_REVIEW ? (
       <LastReviewChanges
         brief={props.brief}
@@ -138,20 +148,67 @@ export function ChangesOnlyView(props: ChangesOnlyViewProps) {
         spanRows={props.narrativeSpanRows}
       />
     );
-  if (props.rawSpanDiff === undefined) {
-    return summary;
-  }
+  const hasBody =
+    props.compare === CompareParams.LAST_REVIEW ? props.delta : props.narrative;
+  const checkpoint = props.compare === CompareParams.LAST_REVIEW;
+  const unchanged = checkpoint
+    ? props.deltaUnchanged
+    : props.narrativeUnchanged;
+  const pending = !unchanged && props.revisionPending && !hasBody;
+  const status = pending
+    ? "brief.changes.loadingRevision"
+    : props.revisionFailure;
+  const showStatus = !unchanged && !hasBody && status;
+  const label = checkpoint
+    ? "brief.changes.eyebrowLastReview"
+    : "brief.changes.eyebrowPreviousBrief";
+  const summary = (
+    <>
+      {showStatus ? (
+        <EmptyState>{t(showStatus)}</EmptyState>
+      ) : (
+        <RevisionExplanation
+          key={props.selectionKey}
+          compare={props.compare}
+          source={props}
+          review={props.evidenceReview}
+          query={props.rawSpanDiff}
+        />
+      )}
+
+      {showStatus ? null : groups}
+    </>
+  );
+  const missing =
+    props.compare === CompareParams.LAST_REVIEW
+      ? !props.delta && !props.deltaUnchanged
+      : !props.narrative && !props.narrativeUnchanged;
   // Key on the COMPARISON plus the addressed span so a comparison switch or
   // revision change remounts and resets to the summary, both comparisons can
   // resolve to the SAME span, and a comparison switch is still a view change.
+  const content =
+    props.rawSpanDiff === undefined ? (
+      summary
+    ) : (
+      <RawSpanDiff
+        key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
+        query={props.rawSpanDiff}
+        fallback={missing}
+        pending={pending === true}
+        review={props.review}
+      >
+        {summary}
+      </RawSpanDiff>
+    );
   return (
-    <RawSpanDiff
-      key={`${props.compare}:${JSON.stringify(props.rawSpanDiff.queryKey)}`}
-      query={props.rawSpanDiff}
-      review={props.review}
+    <div
+      role="group"
+      tabIndex={-1}
+      data-revision-heading=""
+      aria-label={t(label)}
     >
-      {summary}
-    </RawSpanDiff>
+      {content}
+    </div>
   );
 }
 
@@ -242,13 +299,9 @@ function PreviousBriefChanges({
   const modelChunks = model.groups.flatMap((group) => group.chunks);
 
   return (
-    <div className={styles["changesOnly"]}>
-      <div className={styles["eyebrow"]}>
-        {t("brief.changes.eyebrowPreviousBrief")}
-      </div>
+    <div className={styles["changesOnly"]} data-testid="previous-brief-changes">
       {restartNote}
       {lengthNote}
-      <p className={styles["overview"]}>{narrative.overview}</p>
       {model.groups.map((group) => {
         if (group.kind !== GroupViewKinds.ATTRIBUTED) {
           return null;
@@ -627,14 +680,7 @@ function LastReviewChanges({
       ref={deltaSpanLanding?.sectionRef}
       tabIndex={-1}
     >
-      <div className={styles["eyebrow"]}>
-        {t("brief.changes.eyebrowLastReview")}
-      </div>
       {hasLengthViolations(delta) ? <LengthGuidanceNote /> : null}
-      <div className={styles["overview"]}>
-        <Markdown content={delta.summary} />
-      </div>
-      <DeltaContext brief={delta} />
       {spanRetry === undefined ? null : <DiffTimeoutNotice retry={spanRetry} />}
       <p className="sr-only" role="status">
         {deltaSpanLanding?.announcement}

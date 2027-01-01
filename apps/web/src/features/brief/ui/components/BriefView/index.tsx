@@ -24,6 +24,9 @@ import {
 } from "@web/features/review/session";
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
+import { RevisionExplanation } from "./RevisionExplanation";
+import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
+import { useRevisionTiming } from "./comparison/useRevisionTiming";
 import { ChangesOnlyView } from "./ChangesOnlyView";
 import { FocusIndicator } from "./FocusIndicator";
 import { FocusPanel } from "./FocusPanel";
@@ -209,6 +212,25 @@ function BriefViewContent(props: BriefViewProps) {
     chunkWindowsRef.current,
   );
   const explanation = useExplanation(explanationScope);
+  useRevisionTiming(overlay, explanation);
+  const readSpan = useMemo(createEvidenceSpanReader, []);
+  const evidenceReview = useMemo(
+    () => ({
+      chunks: session.readingOrderedChunks,
+      marks: overlay.marks,
+      marksPending: overlay.marksPending,
+      open: openPassage,
+      readSpan,
+    }),
+    [
+      session.readingOrderedChunks,
+      overlay.marks,
+      overlay.marksPending,
+      openPassage,
+      readSpan,
+    ],
+  );
+  useHeldCardPosition(overlay.revisionPending, chunkWindowsRef.current);
   const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
   // Per file, shared by both scopes: a story card frames a sibling span with
@@ -580,6 +602,22 @@ function BriefViewContent(props: BriefViewProps) {
                         </Activity>
                       ) : null}
 
+                      {regions.overview &&
+                      overlay.activeCompare !== CompareParams.OFF ? (
+                        <RevisionExplanation
+                          key={JSON.stringify([
+                            briefId,
+                            overlay.activeCompare,
+                            overlay.activeRawSpanDiff?.queryKey,
+                            overlay.selectionKey,
+                          ])}
+                          compare={overlay.activeCompare}
+                          source={overlay}
+                          review={evidenceReview}
+                          query={overlay.activeRawSpanDiff}
+                          collapsed
+                        />
+                      ) : null}
                       {regions.toolbar ? (
                         <ReadingToolbar
                           key={`toolbar-${briefId}`}
@@ -624,6 +662,10 @@ function BriefViewContent(props: BriefViewProps) {
                                 }
                                 brief={brief}
                                 model={model}
+                                range={overlay.range}
+                                revisionPending={overlay.revisionPending}
+                                selectionKey={overlay.selectionKey}
+                                revisionFailure={overlay.revisionFailure}
                                 narrative={overlay.narrative}
                                 skipReason={overlay.skipReason}
                                 narrativeUnchanged={overlay.narrativeUnchanged}
@@ -634,6 +676,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 deltaSpan={overlay.deltaSpanStatus}
                                 deltaSpanLanding={overlay.deltaSpanLanding}
                                 narrativeSpanRows={overlay.narrativeSpanRows}
+                                evidenceReview={evidenceReview}
                                 jumpToChunk={queueChunkJumpFromChanges}
                                 review={changesReview}
                               />

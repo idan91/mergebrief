@@ -287,3 +287,12 @@ describe("buildLocalComparisonPlan delta", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 });
+
+it("keeps both local ranges without prose", () => {
+  const plan = buildLocalComparisonPlan({
+    previousBrief: { marksId: "prev", baselineIndex: 2, baselineSha: "def" },
+    lastReview: { marksId: "review", baselineIndex: null, baselineSha: "abc" },
+  });
+  expect(plan.previousBrief?.baseline).toBe(2);
+  expect(plan.lastReview?.baseline).toBe("abc");
+});

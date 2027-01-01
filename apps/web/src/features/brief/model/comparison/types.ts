@@ -22,6 +22,8 @@ export type CompareParam = ValueOf<typeof CompareParams>;
  */
 export interface BriefComparisonPlan {
   readonly previousBrief?: {
+    readonly unchanged?: boolean;
+    readonly baseline?: string | number;
     readonly marks: ComparisonQuery<ComparisonMarks>;
     /** Present when a narrative artifact exists to fetch (may be a skip stub). */
     readonly narrative?: ComparisonQuery<StoredRevisionNarrative>;
@@ -30,6 +32,7 @@ export interface BriefComparisonPlan {
   };
   /** The personal checkpoint comparison, offered iff marks exist. */
   readonly lastReview?: {
+    readonly baseline?: string | number;
     readonly marks: ComparisonQuery<ComparisonMarks>;
     /** Absent = marks-only tier: the worker skipped the delta core. */
     readonly delta?: ComparisonQuery<Brief>;

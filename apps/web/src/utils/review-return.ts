@@ -6,6 +6,10 @@ export const HISTORY_INDEX = "__TSR_index";
 
 /** Identifies the guest change that owns a Show in Full brief button. */
 export const CHANGE_RETURN_ATTRIBUTE = "data-change-return";
+/** Identifies the supporting code to reopen on a return to the comparison. */
+export const REVISION_EVIDENCE_SELECTOR = "[data-revision-evidence]";
+/** Receives focus when the original comparison control is gone. */
+export const REVISION_HEADING_SELECTOR = "[data-revision-heading]";
 
 /** The root comment whose original revision a button opens. */
 export const REVISION_JUMP_ATTRIBUTE = "data-revision-jump";

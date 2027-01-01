@@ -29,6 +29,7 @@ export function buildLocalComparisonPlan(
   const previous = comparisons?.previousBrief;
   if (previous !== undefined) {
     const previousBrief: PreviousBriefPlan = {
+      baseline: previous.baselineIndex,
       marks: buildLocalComparisonMarksQueryOptions(previous.marksId),
     };
     if (previous.narrativeId !== undefined) {
@@ -42,6 +43,7 @@ export function buildLocalComparisonPlan(
   const lastReview = comparisons?.lastReview;
   if (lastReview !== undefined) {
     const lastReviewPlan: LastReviewPlan = {
+      baseline: lastReview.baselineIndex ?? lastReview.baselineSha,
       marks: buildLocalComparisonMarksQueryOptions(lastReview.marksId),
     };
     if (lastReview.deltaId !== undefined) {

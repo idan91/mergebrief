@@ -287,6 +287,19 @@ To trace one push from GitHub's delivery to its brief:
 
 With [tracing](#tracing) on, the same story is two linked traces: the delivery's, and the job's, which links back to it.
 
+### Time a comparison in the browser
+
+Record a single switch in the browser performance panel. The User Timing
+marks `comparison.view` and `comparison.ready` bracket the first render
+and the end of the pending summary state. The first nonempty explanation
+for that selection emits `comparison.prose`, including after a marks-only
+view. Inspect `prose` on the ready event for initial availability
+and `explanation` for the Full brief state visible to this page. A closed
+disclosure can be ready before a reviewer reads it. Pair an isolated
+`comparison.evidence.open` with `comparison.evidence.ready` to time
+supporting rows. Check `complete` before counting a successful lookup.
+These marks stay in the browser. They carry no identifiers or source text.
+
 ## Read a failed generation's raw output
 
 When a model's answer fails the brief's schema, or is cut off at its output limit, the worker saves it as `<label>-<time>-<n>.failed.json` in `/app/apps/worker/out` inside the worker container, readable by the worker's user only. A high-level explanation whose reply was read and refused is saved the same way, as `explanation-<attemptId>-<time>-<n>.failed.json`, unless the reply holds one of the instance's secrets. It is text about the pull request's code, with credential-shaped strings redacted. Copy the folder out to read it; with more than one worker, add `--index 2` and so on for each:

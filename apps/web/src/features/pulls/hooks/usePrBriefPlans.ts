@@ -104,6 +104,8 @@ export function usePrBriefPlans(
 
     if (previous?.kind === "available") {
       const previousBrief: PreviousBriefPlan = {
+        baseline: previous.baselineIndex,
+        unchanged: previous.unchanged === true,
         marks: buildDbComparisonMarksQueryOptions(
           repoId,
           prNumber,
@@ -138,6 +140,7 @@ export function usePrBriefPlans(
 
     if (lastReview !== undefined && lastReview.kind === "available") {
       const lastReviewPlan: LastReviewPlan = {
+        baseline: lastReview.baselineIndex ?? lastReview.baselineSha,
         marks: buildDbComparisonMarksQueryOptions(
           repoId,
           prNumber,

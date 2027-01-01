@@ -1,3 +1,9 @@
+import { ApiError } from "@web/data/apiFetch";
+import { HttpStatuses } from "types/http";
+import type {
+  RevisionEndpoints,
+  RevisionSource,
+} from "../../../../model/comparison/revision-explanation";
 // The comparison overlay: resolves the View/Compare state and the
 // active baseline's data from the supplied plan's descriptors.
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
@@ -63,6 +69,12 @@ export interface UseComparisonOverlayValue {
   compareState: ResolvedBriefSearch;
   /** The active Compare baseline (`compareState.compare`, named for reach). */
   activeCompare: CompareParam;
+  range: RevisionEndpoints | undefined;
+  revisionPending: boolean;
+  selectionKey: string;
+  spanKey: string;
+  marksPending: boolean;
+  revisionFailure?: RevisionSource["revisionFailure"];
   /** The overlay state machine the story view paints from. */
   comparison: ComparisonOverlayState;
   /** Active baseline's mechanical marks, or null. */
@@ -131,6 +143,11 @@ export function useComparisonOverlay(
     [CompareParams.OFF]: undefined,
   };
   const activePlanSlot = planSlotByCompare[activeCompare];
+  const baseline = activePlanSlot?.baseline;
+  const range =
+    baseline === undefined || brief.index === undefined
+      ? undefined
+      : { baseline, head: brief.index };
   const planActive = activePlanSlot !== undefined;
   // Each slot carries its own baseline's raw span diff. Absent, or Compare
   // off, hides the Changes Only toggle.
@@ -146,17 +163,19 @@ export function useComparisonOverlay(
     ...planNarrativeOptions,
     enabled:
       activeCompare === CompareParams.PREVIOUS_BRIEF &&
-      planPrevious?.narrative !== undefined,
+      planPrevious?.narrative !== undefined &&
+      !planPrevious.unchanged,
   });
   const narrativeArtifact: StoredRevisionNarrative | null =
-    planNarrative.data ?? null;
+    planPrevious?.unchanged ? null : (planNarrative.data ?? null);
   const planDeltaOptions =
     planLastReview?.delta ?? disabledComparisonQuery<Brief>("delta");
   const planDelta = useQuery({
     ...planDeltaOptions,
     enabled:
       activeCompare === CompareParams.LAST_REVIEW &&
-      planLastReview?.delta !== undefined,
+      planLastReview?.delta !== undefined &&
+      !planLastReview.deltaUnchanged,
   });
   // The stored delta core carries no rows: they slice from the span diff,
   // the same query the raw toggle runs, so the two never fetch twice. Only
@@ -169,9 +188,12 @@ export function useComparisonOverlay(
     activeCompare === CompareParams.LAST_REVIEW &&
     planLastReview?.rawDiff !== undefined &&
     planSpanOptions.enabled !== false &&
+    !planLastReview.deltaUnchanged &&
     planDelta.data !== undefined;
   const planSpan = useQuery({ ...planSpanOptions, enabled: spanWanted });
-  const planDeltaCore = planDelta.data;
+  const planDeltaCore = planLastReview?.deltaUnchanged
+    ? undefined
+    : planDelta.data;
   const planSpanDiff = planSpan.data;
   const planDeltaWithRows = useMemo(() => {
     if (planDeltaCore === undefined || planSpanDiff === undefined) {
@@ -198,12 +220,10 @@ export function useComparisonOverlay(
     timedOut: deltaSpanRetry !== undefined,
   });
 
-  const {
-    narrative,
-    skipReason,
-    isUnchanged: narrativeUnchanged,
-  } = discriminateNarrativeArtifact(narrativeArtifact);
+  const { narrative, skipReason, isUnchanged } =
+    discriminateNarrativeArtifact(narrativeArtifact);
 
+  const narrativeUnchanged = isUnchanged || planPrevious?.unchanged === true;
   // Narrative cards show the lines a revision removed from the span diff,
   // whose old side is the previous head; the brief's own rows run base to
   // head and cannot name them. Same query the raw toggle runs.
@@ -278,10 +298,34 @@ export function useComparisonOverlay(
     skipReason,
   ]);
 
+  const checkpoint = activeCompare === CompareParams.LAST_REVIEW;
+  const revision = checkpoint ? planDelta : planNarrative;
+  const bodyKey = checkpoint
+    ? planDeltaOptions.queryKey
+    : planNarrativeOptions.queryKey;
+  const selectionKey = JSON.stringify([
+    activeCompare,
+    planMarksOptions.queryKey,
+    bodyKey,
+  ]);
+  const unchanged = checkpoint
+    ? planLastReview?.deltaUnchanged
+    : narrativeUnchanged;
+  const failed = !unchanged && revision.isError && revision.data === undefined;
+  const revisionFailure = failed
+    ? describeRevisionFailure(revision.error)
+    : undefined;
+
   return {
     availability,
     compareState,
     activeCompare,
+    range,
+    selectionKey,
+    spanKey: JSON.stringify(planMarksOptions.queryKey),
+    marksPending: planMarks.isLoading,
+    revisionFailure,
+    revisionPending: !unchanged && revision.isLoading,
     comparison,
     marks,
     narrative,
@@ -296,6 +340,16 @@ export function useComparisonOverlay(
     narrativeSpanRows,
     sinceReviewMarks,
   };
+}
+
+function describeRevisionFailure(
+  error: unknown,
+): RevisionSource["revisionFailure"] {
+  const missing =
+    error instanceof ApiError && error.status === HttpStatuses.NOT_FOUND;
+  return missing
+    ? "brief.changes.revisionReadMissing"
+    : "brief.changes.revisionReadFailed";
 }
 
 interface DeltaSpanRead {

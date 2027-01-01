@@ -1,0 +1,105 @@
+@use "functions";
+@use "mixins";
+
+@layer components {
+  .disclosure,
+  .account {
+    min-width: 0;
+    color: var(--color-text-1);
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-3);
+    line-height: var(--line-height-reading);
+  }
+
+  .disclosure {
+    margin-block: var(--space-5);
+    border-block: 1px solid var(--color-line);
+
+    summary {
+      @include mixins.focus-visible;
+
+      padding-block: var(--space-4);
+      cursor: pointer;
+      font-weight: 500;
+    }
+  }
+
+  .account h2 {
+    margin: 0;
+    font-size: var(--font-size-3);
+    font-weight: 600;
+  }
+
+  .range {
+    margin-inline-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  .body {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-3) var(--space-6);
+    max-width: 90ch;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .lead {
+    font-size: var(--font-size-overview-body);
+  }
+
+  .effect {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .stacked {
+    margin: 0;
+
+    dt {
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+    }
+
+    dd {
+      margin: 0 0 var(--space-3);
+    }
+  }
+
+  .values {
+    width: 100%;
+    max-width: 68ch;
+    border-collapse: collapse;
+    table-layout: fixed;
+    text-align: start;
+
+    th,
+    td {
+      padding: var(--space-3) var(--space-4);
+      text-align: start;
+      vertical-align: top;
+      font-weight: 400;
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    thead th {
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+      font-weight: 500;
+    }
+
+    td:last-child {
+      font-weight: 600;
+    }
+  }
+}

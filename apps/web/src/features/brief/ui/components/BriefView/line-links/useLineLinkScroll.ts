@@ -17,6 +17,7 @@ import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { AddressEventKinds, type AddressHandle } from "../address/types";
 import {
   ScrollHistories,
+  type ScrollHistory,
   type JumpToChunkFromConversation,
 } from "../scroll-to-target/types";
 import { collectSelectionRowIds, planLineLink } from "./line-link-plan";
@@ -52,7 +53,7 @@ export interface UseLineLinkScrollInput {
 
 export interface LineLinkScroll {
   /** True when the link's one chance is spent, false to keep it. */
-  scrollToLine: (target: LineLinkTarget) => boolean;
+  scrollToLine: (target: LineLinkTarget, history?: ScrollHistory) => boolean;
   missed: boolean;
   dismissMiss: () => void;
 }
@@ -200,12 +201,12 @@ export function useLineLinkScroll(
   );
 
   const scrollToCard = useCallback(
-    (chunk: BriefChunk): boolean => {
+    (chunk: BriefChunk, history: ScrollHistory): boolean => {
       const scheduled = jumpToChunkFromConversation(
         chunk.id,
         undefined,
         "instant",
-        ScrollHistories.REPLACE,
+        history,
       );
       if (scheduled) {
         announce(t("brief.lineLink.readFailed"));
@@ -216,12 +217,16 @@ export function useLineLinkScroll(
   );
 
   const scrollToLines = useCallback(
-    (plan: RowTargetPlan, target: LineLinkTarget): boolean => {
+    (
+      plan: RowTargetPlan,
+      target: LineLinkTarget,
+      history: ScrollHistory,
+    ): boolean => {
       const scheduled = jumpToChunkFromConversation(
         plan.chunk.id,
         plan.row,
         "instant",
-        ScrollHistories.REPLACE,
+        history,
       );
       if (!scheduled) {
         return false;
@@ -246,6 +251,7 @@ export function useLineLinkScroll(
       plan: RowTargetPlan,
       read: LineLinkRead,
       target: LineLinkTarget,
+      history: ScrollHistory,
     ): Promise<void> => {
       const started = liveBriefId.current;
       const outcome = await readIntoEdge(plan.chunk.file, read);
@@ -261,16 +267,19 @@ export function useLineLinkScroll(
       const scrollsToCard =
         outcome === LineReadOutcomes.UNAVAILABLE && read.coversStart;
       if (scrollsToCard) {
-        scrollToCard(plan.chunk);
+        scrollToCard(plan.chunk, history);
         return;
       }
-      scrollToLines(plan, target);
+      scrollToLines(plan, target, history);
     },
     [liveBriefId, scrollToCard, scrollToLines, miss, readIntoEdge],
   );
 
   const scrollToLine = useCallback(
-    (target: LineLinkTarget): boolean => {
+    (
+      target: LineLinkTarget,
+      history: ScrollHistory = ScrollHistories.REPLACE,
+    ): boolean => {
       const plan = planLineLink(chunks, target, rowsSettled);
       if (plan.kind === LineLinkPlanKinds.PENDING) {
         return false;
@@ -280,13 +289,13 @@ export function useLineLinkScroll(
         return true;
       }
       if (plan.kind === LineLinkPlanKinds.CARD) {
-        return scrollToCard(plan.chunk);
+        return scrollToCard(plan.chunk, history);
       }
       if (plan.read === undefined) {
-        return scrollToLines(plan, target);
+        return scrollToLines(plan, target, history);
       }
 
-      void readThenScroll(plan, plan.read, target);
+      void readThenScroll(plan, plan.read, target, history);
       return true;
     },
     [chunks, scrollToCard, scrollToLines, miss, readThenScroll, rowsSettled],

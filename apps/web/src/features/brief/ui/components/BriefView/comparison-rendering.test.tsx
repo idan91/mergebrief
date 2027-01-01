@@ -1,5 +1,8 @@
+import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
+import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
+import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
-import type { RevisionNarrative } from "brief-core/types";
+import type { RevisionNarrative, RevisionEffect } from "brief-core/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -19,6 +22,7 @@ import {
 import type { ComparisonQuery } from "../../../model/comparison/comparison-query";
 import type { Brief, BriefChunk, ComparisonMarks } from "../../../model/types";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
+import { RevisionExplanation } from "./RevisionExplanation";
 import { ChangesOnlyView } from "./ChangesOnlyView";
 import { ComparisonCallout } from "./DiffTable/ComparisonCallout";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
@@ -308,6 +312,27 @@ describe("Full Brief comparison overlay", () => {
 });
 
 describe("Changes Only rendering", () => {
+  it.each(["previous-brief", "last-review"] as const)(
+    "keeps %s pending distinct from a missing account",
+    (compare) => {
+      render(
+        withClient(
+          <ChangesOnlyView
+            compare={compare}
+            brief={fullBrief}
+            model={buildBriefViewModel(fullBrief)}
+            narrative={null}
+            delta={null}
+            skipReason={null}
+            revisionPending
+          />,
+        ),
+      );
+      expect(screen.getByRole("status").textContent).toBe("Loading revision…");
+      expect(screen.queryByText(/summary unavailable/i)).toBeNull();
+    },
+  );
+
   it("Previous Brief groups narrative chunks under full Brief groups", () => {
     render(
       withClient(
@@ -588,6 +613,7 @@ describe("Changes Only rendering", () => {
           skipReason={null}
           delta={null}
           deltaUnchanged
+          revisionFailure="brief.changes.revisionReadFailed"
         />,
       ),
     );
@@ -607,6 +633,7 @@ describe("Changes Only rendering", () => {
           narrative={null}
           skipReason={null}
           narrativeUnchanged
+          revisionPending
           delta={null}
         />,
       ),
@@ -659,7 +686,10 @@ function rawDiffQuery(base: string): ComparisonQuery<string> {
 }
 
 /** Changes Only hosts guest tables, which read the session stores like Full. */
-function withClient(node: ReactNode) {
+function withClient(
+  node: ReactNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const flowStore = createReviewFlowStore(
     {
       saveComment: vi.fn(),
@@ -671,11 +701,7 @@ function withClient(node: ReactNode) {
     appI18n.t,
   );
   return (
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <ReviewSessionProvider
         briefId="test-brief"
         model={buildBriefViewModel(fullBrief)}
@@ -767,4 +793,783 @@ describe("Changes Only raw span diff toggle", () => {
         .getAttribute("aria-pressed"),
     ).toBe("false");
   });
+});
+
+it("shows one lead and a labelled comparison above the reviewable code", () => {
+  const rich: RevisionNarrative = {
+    ...narrative,
+    effects: [
+      {
+        support: [
+          { chunkId: "rc1", line: 11, side: "new" },
+          { chunkId: "rc1", line: 11, side: "old" },
+        ],
+        rows: [
+          {
+            condition: "Brief pages",
+            before: "10 seconds",
+            after: "30 seconds",
+          },
+        ],
+      },
+      {
+        text: "The Inbox keeps its timer.",
+        support: [{ chunkId: "rc1", line: 11, side: "new" }],
+      },
+    ],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        skipReason={null}
+        delta={null}
+      />,
+    ),
+  );
+  expect(screen.getAllByText(rich.overview)).toHaveLength(1);
+  expect(screen.getByRole("rowheader", { name: "Brief pages" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Before" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "30 seconds" })).toBeTruthy();
+  expect(screen.getByText("The Inbox keeps its timer.")).toBeTruthy();
+});
+
+const localDelta: Brief = {
+  ...delta,
+  effects: [
+    {
+      support: [{ chunkId: "dchunk-a", side: "new", line: 11 }],
+      rows: [
+        { condition: "Brief pages", before: "10 seconds", after: "30 seconds" },
+      ],
+    },
+  ],
+};
+
+it("keeps a large fallback file available without mounting its table", async () => {
+  const patch = RAW_DIFF.replace("+1,2", "+1,1001").replace(
+    "+validate(a);",
+    Array.from(
+      { length: 1000 },
+      (_, index) => "+validate(" + index + ");",
+    ).join("\n"),
+  );
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason="span too large"
+        delta={null}
+        rawSpanDiff={{
+          ...rawDiffQuery("prev1234"),
+          queryFn: async () => patch,
+        }}
+      />,
+    ),
+  );
+  const summary = await screen.findByText(
+    "src/a.ts",
+    { selector: "summary" },
+    { timeout: 5000 },
+  );
+  expect(summary.closest("details")?.open).toBe(false);
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+it.each(["previous-brief", "last-review"] as const)(
+  "keeps cached %s rows while prose loads and respects a closed toggle",
+  async (compare) => {
+    const client = new QueryClient();
+    const fetch = vi.fn(async () => RAW_DIFF);
+    const query = { ...rawDiffQuery("prev1234"), queryFn: fetch };
+    client.setQueryData(query.queryKey, RAW_DIFF);
+    function renderRevision(pending: boolean) {
+      return withClient(
+        <ChangesOnlyView
+          compare={compare}
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={null}
+          delta={null}
+          revisionPending={pending}
+          skipReason={null}
+          rawSpanDiff={query}
+        />,
+        client,
+      );
+    }
+    const { rerender } = render(renderRevision(true));
+    expect(
+      await screen.findByText("src/a.ts", { selector: "summary" }),
+    ).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Raw diff" }));
+    rerender(renderRevision(false));
+    expect(screen.queryByText("src/a.ts", { selector: "summary" })).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+it("resets snippet navigation when only the explanation changes", () => {
+  const client = new QueryClient();
+  function renderRevision(selectionKey: string) {
+    return withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        selectionKey={selectionKey}
+        narrative={null}
+        delta={{ ...localDelta, summary: selectionKey }}
+        skipReason={null}
+      />,
+      client,
+    );
+  }
+  const { rerender, container } = render(renderRevision("First explanation"));
+  const readKey = () =>
+    container
+      .querySelector("[data-revision-evidence]")
+      ?.getAttribute("data-revision-evidence");
+  const opener = () => screen.getByRole("button", { name: /Supporting code/ });
+  fireEvent.click(opener());
+  expect(opener().getAttribute("aria-expanded")).toBe("true");
+  const prior = readKey();
+  expect(prior).toBeTruthy();
+  rerender(renderRevision("Second explanation"));
+  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  expect(readKey()).not.toBe(prior);
+});
+
+it("keeps return focus while a replacement explanation loads", () => {
+  function renderStage(pending: boolean) {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={pending ? null : narrative}
+        delta={null}
+        skipReason={null}
+        revisionPending={pending}
+      />,
+    );
+  }
+  const { rerender } = render(renderStage(true));
+  const target = screen.getByRole("group", {
+    name: "Changes since the previous brief",
+  });
+  target.focus();
+  rerender(renderStage(false));
+  expect(document.activeElement).toBe(target);
+  expect(screen.getByText(narrative.overview)).toBeTruthy();
+});
+
+it("keeps return focus when cached raw rows stay pinned", async () => {
+  const client = new QueryClient();
+  const query = rawDiffQuery("prev1234");
+  client.setQueryData(query.queryKey, RAW_DIFF);
+  function renderStage(pending: boolean) {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={pending ? null : narrative}
+        delta={null}
+        skipReason={null}
+        rawSpanDiff={query}
+        revisionPending={pending}
+      />,
+      client,
+    );
+  }
+  const { rerender } = render(renderStage(true));
+  const line = await screen.findByText("validate(a);");
+  fireEvent.wheel(line);
+  const target = screen.getByRole("group", {
+    name: "Changes since the previous brief",
+  });
+  target.focus();
+  rerender(renderStage(false));
+  expect(line.isConnected).toBe(true);
+  expect(document.activeElement).toBe(target);
+});
+
+it("distinguishes a failed read from an unavailable summary", () => {
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        delta={null}
+        skipReason={null}
+        revisionFailure="brief.changes.revisionReadFailed"
+      />,
+    ),
+  );
+  expect(
+    screen.getByText("Could not load the revision explanation."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/summary unavailable/i)).toBeNull();
+});
+
+it("waits for the summary before fetching automatic fallback code", () => {
+  const fetch = vi.fn(async () => "");
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={null}
+        revisionPending
+        rawSpanDiff={{ ...rawDiffQuery("prev1234"), queryFn: fetch }}
+      />,
+    ),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("distinguishes two consequences supported by the same line", () => {
+  const jump = vi.fn();
+  const text = "The client keeps the last result.";
+  const support = [{ chunkId: "dchunk-a", side: "new" as const, line: 11 }];
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={{ ...localDelta, effects: [{ support }, { support, text }] }}
+        evidenceReview={{ chunks: fullBrief.chunks, open: jump }}
+      />,
+    ),
+  );
+  for (const button of screen.getAllByRole("button", {
+    name: /Supporting code/,
+  })) {
+    fireEvent.click(button);
+  }
+  const controls = screen.getAllByRole("button", {
+    name: "Show in Full brief",
+  });
+  expect(controls).toHaveLength(2);
+  const [first, second] = controls;
+  fireEvent.click(second!);
+  expect(jump).toHaveBeenCalledWith(expect.anything(), text);
+  expect(first?.dataset["changeReturn"]).not.toBe(
+    second?.dataset["changeReturn"],
+  );
+});
+
+it("opens the rendered remainder when no authored chunk owns the line", () => {
+  const open = vi.fn();
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={{ ...fullBrief, chunks: [] }}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={localDelta}
+        evidenceReview={{ chunks: [chunkA], open }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Show in Full brief" }));
+  expect(open).toHaveBeenCalledWith(
+    expect.objectContaining({ chunkId: chunkA.id }),
+    expect.any(String),
+  );
+});
+it("opens matching Full brief code from local Delta evidence", () => {
+  const jump = vi.fn();
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={localDelta}
+        evidenceReview={{ chunks: fullBrief.chunks, open: jump }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  const open = screen.getByRole("button", { name: "Show in Full brief" });
+  fireEvent.click(open);
+  expect(document.activeElement).toBe(open);
+  expect(jump).toHaveBeenCalledWith(
+    { chunkId: chunkA.id, side: "new", startLine: 11, endLine: 11 },
+    expect.any(String),
+  );
+  expect(open.dataset["changeReturn"]).toBeTruthy();
+});
+
+it("keeps the Full brief disclosure open for review return", () => {
+  const open = vi.fn();
+  render(
+    withClient(
+      <RevisionExplanation
+        collapsed
+        compare="last-review"
+        source={{ narrative: null, skipReason: null, delta: localDelta }}
+        review={{ chunks: [chunkA], open }}
+      />,
+    ),
+  );
+  const summary = document.querySelector("summary");
+  if (!summary) {
+    throw new Error("Missing disclosure");
+  }
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Show in Full brief" }));
+  expect(open).toHaveBeenCalledWith(
+    { chunkId: chunkA.id, side: "new", startLine: 11, endLine: 11 },
+    expect.any(String),
+  );
+  expect(summary.closest("details")?.open).toBe(true);
+  expect(
+    document.activeElement?.getAttribute("data-change-return"),
+  ).toBeTruthy();
+});
+
+it("stacks labelled values on a phone", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  try {
+    render(
+      withClient(
+        <RevisionExplanation
+          compare="last-review"
+          source={{ narrative: null, skipReason: null, delta: localDelta }}
+        />,
+      ),
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("Before").nextElementSibling?.textContent).toBe(
+      "10 seconds",
+    );
+    expect(screen.getByText("After").nextElementSibling?.textContent).toBe(
+      "30 seconds",
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("reads removed evidence from the selected span only when opened", async () => {
+  const query = rawDiffQuery("prev1234");
+  const fetch = vi.fn(async () =>
+    RAW_DIFF.replace("+validate(a);", "-old\u200DCheck(a);\u202E"),
+  );
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: narrative.chunks.map((chunk) => ({
+      ...chunk,
+      removedRanges: [{ start: 2, end: 2 }],
+    })),
+    effects: [{ support: [{ chunkId: "rc1", side: "old", line: 2 }] }],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        skipReason={null}
+        delta={null}
+        rawSpanDiff={{ ...query, queryFn: fetch }}
+      />,
+    ),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  const mark = vi.spyOn(performance, "mark");
+  const control = screen.getByRole("button", { name: "Supporting code" });
+  fireEvent.click(control);
+  expect(await screen.findByText("old[U+200D]Check(a);[U+202E]")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.open", {
+    detail: { related: false },
+  });
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.ready", {
+    detail: { complete: true },
+  });
+  mark.mockRestore();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Back to change" }), {
+    key: "Escape",
+  });
+  expect(document.activeElement).toBe(control);
+  expect(control.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("opens available span rows immediately when the summary is missing", async () => {
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={null}
+        rawSpanDiff={rawDiffQuery("prev1234")}
+      />,
+    ),
+  );
+  expect(screen.getByText(/Revision summary unavailable/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Raw diff" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(await screen.findByText("validate(a);")).toBeTruthy();
+});
+
+it.each(["scroll", "find", "unrelated"])(
+  "ignores %s outside visible raw code",
+  async (action) => {
+    function changes(value: RevisionNarrative | null) {
+      return withClient(
+        <div data-testid="pane">
+          <div data-testid="other" />
+          <ChangesOnlyView
+            compare="previous-brief"
+            brief={fullBrief}
+            model={buildBriefViewModel(fullBrief)}
+            narrative={value}
+            skipReason={null}
+            delta={null}
+            rawSpanDiff={rawDiffQuery("prev1234")}
+          />
+        </div>,
+      );
+    }
+    const { rerender } = render(changes(null));
+    await screen.findByText("validate(a);");
+    const pane = screen.getByTestId("pane");
+    pane.hidden = action !== "unrelated";
+    if (action === "find") {
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    } else {
+      fireEvent.scroll(
+        action === "scroll" ? window : screen.getByTestId("other"),
+      );
+    }
+    pane.hidden = false;
+    rerender(changes(narrative));
+    expect(
+      screen
+        .getByRole("button", { name: "Raw diff" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+  },
+);
+
+it.each(["pointer", "find", "wheel", "page"])(
+  "keeps the same raw table after %s when prose arrives",
+  async (interaction) => {
+    function renderChanges(value: RevisionNarrative | null) {
+      return withClient(
+        <ChangesOnlyView
+          compare="previous-brief"
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={value}
+          skipReason={null}
+          delta={null}
+          rawSpanDiff={rawDiffQuery("prev1234")}
+        />,
+      );
+    }
+    const { rerender } = render(renderChanges(null));
+    const line = await screen.findByText("validate(a);");
+    if (interaction === "find") {
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    } else if (interaction === "wheel") {
+      fireEvent.wheel(line);
+    } else if (interaction === "page") {
+      fireEvent.keyDown(window, { key: "PageDown" });
+      fireEvent.scroll(window);
+    } else {
+      fireEvent.pointerDown(line);
+    }
+    rerender(renderChanges(narrative));
+    expect(line.isConnected).toBe(true);
+    expect(
+      screen
+        .getByRole("button", { name: "Raw diff" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  },
+);
+
+it("keeps effects and the Checkpoint commit without a lead", () => {
+  const partial = {
+    ...delta,
+    summary: "",
+    baselineIndex: null,
+    headIndex: 3,
+    baselineSha: "abcdef12345",
+    effects: [
+      {
+        text: "Surviving effect.",
+        support: [{ chunkId: "c1", side: "new" as const, line: 1 }],
+      },
+    ],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={partial}
+      />,
+    ),
+  );
+  expect(screen.getByText("Surviving effect.")).toBeTruthy();
+  expect(screen.getByText(/Commit abcdef1 → brief 3/)).toBeTruthy();
+});
+
+it("keeps selected endpoints when skipped prose has no artifact", () => {
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        range={{ baseline: 2, head: 3 }}
+        narrative={null}
+        skipReason="span too large"
+        delta={null}
+      />,
+    ),
+  );
+  expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
+});
+
+it("keeps open rows when only the navigation callback changes", () => {
+  const client = new QueryClient();
+  const readSpan = vi.fn(createEvidenceSpanReader());
+  const query = rawDiffQuery("prev1234");
+  client.setQueryData(query.queryKey, RAW_DIFF);
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: narrative.chunks.map((chunk) => ({
+      ...chunk,
+      addedRanges: [{ start: 2, end: 2 }],
+    })),
+    effects: [{ support: [{ chunkId: "rc1", side: "new", line: 2 }] }],
+  };
+  function renderWithCallback() {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        delta={null}
+        skipReason={null}
+        rawSpanDiff={query}
+        evidenceReview={{ chunks: fullBrief.chunks, open: vi.fn(), readSpan }}
+      />,
+      client,
+    );
+  }
+  const { rerender } = render(renderWithCallback());
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(readSpan).toHaveBeenCalled();
+  readSpan.mockClear();
+  rerender(renderWithCallback());
+  expect(readSpan).not.toHaveBeenCalled();
+});
+
+it("shares parsed evidence for the same span and replaces stale rows", () => {
+  const readSpan = createEvidenceSpanReader();
+  const first = readSpan(RAW_DIFF).rows.getFileRows("src/a.ts");
+  expect(first).toBeDefined();
+  expect(readSpan(RAW_DIFF).rows.getFileRows("src/a.ts")).toBe(first);
+  const replacement = RAW_DIFF.replace("validate(a);", "validate(b);");
+  expect(readSpan(replacement).rows.getFileRows("src/a.ts")).not.toBe(first);
+});
+
+it("reads only marked local narrative additions from the Full brief", async () => {
+  const rich: RevisionNarrative = {
+    ...narrative,
+    effects: [{ support: [{ chunkId: "rc1", side: "new", line: 11 }] }],
+  };
+  const open = vi.fn();
+  function renderLocal(pending: boolean) {
+    return withClient(
+      <ChangesOnlyView
+        compare="previous-brief"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={rich}
+        delta={null}
+        skipReason={null}
+        evidenceReview={{
+          chunks: fullBrief.chunks,
+          marks: pending ? null : previousBriefMarks,
+          marksPending: pending,
+          open,
+        }}
+      />,
+    );
+  }
+  const { rerender } = render(renderLocal(true));
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(screen.getByText("Loading supporting code…")).toBeTruthy();
+  rerender(renderLocal(false));
+  expect(
+    await screen.findByRole("button", { name: "Show in Full brief" }),
+  ).toBeTruthy();
+});
+
+it("waits for the full diff before recording related evidence", async () => {
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: narrative.chunks.map((chunk) => ({
+      ...chunk,
+      addedRanges: [{ start: 2, end: 2 }],
+    })),
+    effects: [
+      {
+        support: [{ chunkId: "rc1", side: "new", line: 2 }],
+        related: { file: "page.js", importLine: 1, line: 2 },
+      },
+    ],
+  };
+  const mark = vi.spyOn(performance, "mark");
+  const cache = createFileRowsCache(
+    new Map([
+      [
+        "page.js",
+        "@@ -0,0 +1,2 @@\n+import { PERIOD } from './timer.js';\n+export const pageDelay = PERIOD;",
+      ],
+    ]),
+  );
+  function renderEvidence(ready: boolean) {
+    return withClient(
+      <FileRowsProvider cache={ready ? cache : undefined}>
+        <ChangesOnlyView
+          compare="previous-brief"
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={rich}
+          skipReason={null}
+          delta={null}
+          rawSpanDiff={rawDiffQuery("prev1234")}
+        />
+      </FileRowsProvider>,
+    );
+  }
+  const { rerender } = render(renderEvidence(false));
+  const opener = screen.getByRole("button", { name: "Supporting code" });
+  fireEvent.click(opener);
+  expect(await screen.findByText("validate(a);")).toBeTruthy();
+  expect(screen.getByText(/Loading supporting code/)).toBeTruthy();
+  expect(mark).not.toHaveBeenCalledWith(
+    "comparison.evidence.ready",
+    expect.anything(),
+  );
+  rerender(renderEvidence(true));
+  expect(
+    await screen.findByText("export const pageDelay = PERIOD;"),
+  ).toBeTruthy();
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.ready", {
+    detail: { complete: true },
+  });
+  mark.mockRestore();
+  const focus = vi.spyOn(opener, "focus");
+  fireEvent.click(screen.getByRole("button", { name: "Back to change" }));
+  expect(focus).toHaveBeenCalledWith();
+  expect(document.activeElement).toBe(opener);
+});
+
+it.each([
+  "duplicate",
+  "outside",
+  "wrong side",
+  "missing patch",
+  "missing caller",
+])("reports incomplete supporting code for %s", async (reason) => {
+  const chunks = narrative.chunks.map((chunk) => ({
+    ...chunk,
+    addedRanges: [{ start: 2, end: 2 }],
+    removedRanges: [{ start: 2, end: 2 }],
+  }));
+  const effect: RevisionEffect = {
+    support: [
+      {
+        chunkId: "rc1",
+        side: reason === "wrong side" ? "old" : "new",
+        line: reason === "outside" ? 3 : 2,
+      },
+    ],
+  };
+  if (reason === "missing caller") {
+    effect.related = { file: "page.js", importLine: 1, line: 2 };
+  }
+  const rich: RevisionNarrative = {
+    ...narrative,
+    chunks: reason === "duplicate" ? [...chunks, ...chunks] : chunks,
+    effects: [effect],
+  };
+  const patch =
+    reason === "missing patch"
+      ? RAW_DIFF.replaceAll("src/a.ts", "other.js")
+      : RAW_DIFF;
+  render(
+    withClient(
+      <FileRowsProvider cache={createFileRowsCache(new Map())}>
+        <ChangesOnlyView
+          compare="previous-brief"
+          brief={fullBrief}
+          model={buildBriefViewModel(fullBrief)}
+          narrative={rich}
+          skipReason={null}
+          delta={null}
+          rawSpanDiff={{
+            ...rawDiffQuery("prev1234"),
+            queryFn: async () => patch,
+          }}
+        />
+      </FileRowsProvider>,
+    ),
+  );
+  const mark = vi.spyOn(performance, "mark");
+  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  expect(
+    await screen.findByText(/Some supporting lines are unavailable/),
+  ).toBeTruthy();
+  expect(mark).toHaveBeenCalledWith("comparison.evidence.ready", {
+    detail: { complete: false },
+  });
+  mark.mockRestore();
 });

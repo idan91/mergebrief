@@ -303,7 +303,8 @@ describe("a composer hosted by the hidden scope pane", () => {
   it("is cancelled on a scope switch, so nothing stays open unseen", async () => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     await mountBriefHost(<Harness />);
-    fireEvent.click(await screen.findByRole("button", { name: "Raw diff" }));
+    const raw = await screen.findByRole("button", { name: "Raw diff" });
+    expect(raw.getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => findSpanRow());
 
     fireEvent.keyDown(findSpanRow(), { key: "Enter" });

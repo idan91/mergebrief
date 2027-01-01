@@ -17,6 +17,7 @@ import {
   type RefObject,
   startTransition,
   type SyntheticEvent,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -38,6 +39,8 @@ import styles from "./RawSpanDiff.module.scss";
 import { joinClosedFileLines, listClosedFileLines } from "./utils";
 
 export interface RawSpanDiffProps {
+  fallback?: boolean;
+  pending?: boolean;
   /** Live span-diff descriptor for the active baseline → selected head. */
   query: ComparisonQuery<string>;
   /** What the guest tables need to take a comment; absent leaves every row inert. */
@@ -48,6 +51,7 @@ export interface RawSpanDiffProps {
 
 interface RawSpanDiffState {
   showRaw: boolean;
+  keepRaw: () => void;
   toggle: () => void;
   isLoading: boolean;
   isError: boolean;
@@ -66,20 +70,26 @@ interface RawSpanDiffState {
 
 /**
  * Facade hook: owns the ephemeral toggle and the span-diff fetch, and
- * reshapes the diff text into one guest chunk per file. The query stays
- * disabled until the reviewer opens the raw view, so the span diff is never
- * fetched for a pane nobody expanded.
+ * reshapes the diff text into one guest chunk per file. Missing prose opens
+ * the raw view until the reviewer chooses a mode or the summary arrives.
  */
-function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
-  const [showRaw, setShowRaw] = useState(false);
+function useRawSpanDiff(
+  query: ComparisonQuery<string>,
+  fallback: boolean,
+  pending: boolean,
+): RawSpanDiffState {
+  const [requested, setShowRaw] = useState<boolean>();
+  const shouldFetch = requested ?? (fallback && !pending);
   // The toggle GATES the descriptor's own `enabled`, never overrides it: a
   // descriptor guarding an unavailable span stays unfetched even when the
   // reviewer opens the raw view.
   const guarded = query.enabled === false;
   const diff = useQuery({
     ...query,
-    enabled: showRaw && !guarded,
+    enabled: shouldFetch && !guarded,
   });
+  const cached = !guarded && diff.data !== undefined;
+  const showRaw = requested ?? (fallback && (!pending || cached));
   const filesRef = useRef<HTMLDivElement>(null);
   const unavailableRef = useRef<HTMLParagraphElement>(null);
   const landing = useDiffRetryLanding(
@@ -88,7 +98,28 @@ function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
   );
   // `enabled: false` only blocks fetching, react-query still serves a cached
   // body for the same key, so the guard has to veto the cache too.
-  const body = guarded ? undefined : diff.data;
+  const body = guarded || !showRaw ? undefined : diff.data;
+  const automatic = requested === undefined && fallback && Boolean(body);
+  useEffect(() => {
+    if (!automatic) {
+      return;
+    }
+    function keep(event: Event) {
+      const files = filesRef.current;
+      if (!files || files.closest("[hidden], [inert]")) {
+        return;
+      }
+      const { target } = event;
+      const inPane =
+        target instanceof Node &&
+        (target.contains(files) || files.contains(target));
+      if (target === event.currentTarget || inPane) {
+        setShowRaw(true);
+      }
+    }
+    window.addEventListener("scroll", keep, true);
+    return () => window.removeEventListener("scroll", keep, true);
+  }, [automatic]);
   const { t } = useTranslation();
   const chunks = useMemo(
     () => (body === undefined ? [] : buildRawSpanDiffChunks(t, body)),
@@ -96,7 +127,8 @@ function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
   );
   return {
     showRaw,
-    toggle: () => setShowRaw((current) => !current),
+    keepRaw: () => setShowRaw(true),
+    toggle: () => setShowRaw(!showRaw),
     isLoading: !guarded && diff.isLoading,
     isError: !guarded && diff.isError,
     isSuccess: !guarded && diff.isSuccess,
@@ -108,9 +140,15 @@ function useRawSpanDiff(query: ComparisonQuery<string>): RawSpanDiffState {
   };
 }
 
-export function RawSpanDiff({ query, review, children }: RawSpanDiffProps) {
+export function RawSpanDiff({
+  query,
+  review,
+  children,
+  fallback = false,
+  pending = false,
+}: RawSpanDiffProps) {
   const { t } = useTranslation();
-  const raw = useRawSpanDiff(query);
+  const raw = useRawSpanDiff(query, fallback, pending);
   return (
     <div className={styles["wrap"]}>
       <div className={styles["toolbar"]}>
@@ -124,7 +162,8 @@ export function RawSpanDiff({ query, review, children }: RawSpanDiffProps) {
           {t("brief.diff.rawToggle")}
         </ToolbarButton>
       </div>
-      {raw.showRaw ? <RawSpanDiffBody review={review} state={raw} /> : children}
+      {fallback || !raw.showRaw ? children : null}
+      {raw.showRaw ? <RawSpanDiffBody review={review} state={raw} /> : null}
       <p className="sr-only" role="status">
         {raw.announcement}
       </p>
@@ -142,7 +181,14 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
   const [searching, setSearching] = useState(false);
   // Find needs every table, and the reader still has to type the words, so
   // they mount in slices the page can interrupt.
-  const mountEveryTable = () => startTransition(() => setSearching(true));
+  const mountEveryTable = () => {
+    const files = state.filesRef.current;
+    if (!files || files.closest("[hidden], [inert]")) {
+      return;
+    }
+    state.keepRaw();
+    startTransition(() => setSearching(true));
+  };
   useFindKeys(mountEveryTable);
   if (state.isLoading) {
     return (
@@ -175,14 +221,27 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
       </p>
     );
   }
+  const expand =
+    state.chunks.length <= MAX_EXPANDED_FILES &&
+    state.chunks.reduce(
+      (total, chunk) => total + (chunk.diff?.length ?? 0),
+      0,
+    ) <= MAX_EXPANDED_ROWS;
   return (
-    <div className={styles["files"]} ref={state.filesRef} tabIndex={-1}>
+    <div
+      className={styles["files"]}
+      ref={state.filesRef}
+      tabIndex={-1}
+      onWheelCapture={state.keepRaw}
+      onPointerDownCapture={state.keepRaw}
+      onFocusCapture={state.keepRaw}
+    >
       {state.chunks.map((chunk) => (
         <SpanFile
           chunk={chunk}
           key={chunk.id}
           onFound={mountEveryTable}
-          openByDefault={state.chunks.length <= 5}
+          openByDefault={expand}
           review={review}
           searching={searching}
         />
@@ -190,6 +249,9 @@ function RawSpanDiffBody({ state, review }: RawSpanDiffBodyProps) {
     </div>
   );
 }
+
+const MAX_EXPANDED_FILES = 5;
+const MAX_EXPANDED_ROWS = 500;
 
 interface SpanFileProps {
   chunk: BriefChunk;

@@ -653,7 +653,9 @@ describe("comparison state matrix characterization", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText("Changes summary unavailable.")).toBeTruthy(),
+      expect(
+        screen.getByText("Could not load the revision explanation."),
+      ).toBeTruthy(),
     );
     expect(
       screen.getByRole("radio", { name: "Your last review", checked: true }),

@@ -12,6 +12,7 @@ import type { ComparisonQuery } from "../../../../model/comparison/comparison-qu
 import type { BriefComparisonPlan } from "../../../../model/comparison/types";
 import type { Brief, ComparisonMarks } from "../../../../model/types";
 import { DeltaSpanStatuses } from "../types";
+import { useRevisionTiming } from "./useRevisionTiming";
 import { useComparisonOverlay } from "./useComparisonOverlay";
 
 const PR = {
@@ -395,4 +396,124 @@ describe("useComparisonOverlay narrative span gate", () => {
     expect(result.current.narrative).not.toBeNull();
     expect(spanFn).not.toHaveBeenCalled();
   });
+});
+
+it("keeps a certified unchanged span closed before the stub loads", () => {
+  const { result } = renderOverlay(
+    {
+      previousBrief: {
+        marks: stubQuery("marks", async () => MARKS),
+        unchanged: true,
+      },
+    },
+    "previous-brief",
+  );
+  expect(result.current.narrativeUnchanged).toBe(true);
+});
+
+it.each([false, true])(
+  "measures surviving revision text with a blank lead %#",
+  async (partial) => {
+    const mark = vi.spyOn(performance, "mark");
+    try {
+      const effects = partial
+        ? [
+            {
+              text: "A second effect.",
+              support: [{ side: "new" as const, line: 1, chunkId: "c1" }],
+            },
+          ]
+        : [];
+      const { result } = renderOverlay(
+        stubNarrativePlan(async () => "", {
+          ...NARRATIVE,
+          overview: "  ",
+          effects,
+        }),
+        "previous-brief",
+      );
+      await waitFor(() => expect(result.current.narrative).not.toBeNull());
+      renderHook(() => useRevisionTiming(result.current, "off"));
+      expect(mark).toHaveBeenCalledWith("comparison.ready", {
+        detail: expect.objectContaining({ prose: partial }),
+      });
+    } finally {
+      mark.mockRestore();
+    }
+  },
+);
+
+it("times late prose without restarting the selected span", async () => {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const mark = vi.spyOn(performance, "mark");
+  try {
+    const { rerender, result } = renderHook(
+      (plan: BriefComparisonPlan) => {
+        const overlay = useComparisonOverlay({
+          brief: BRIEF,
+          comparisonPlan: plan,
+          searchParams: { view: "changes", compare: "previous-brief" },
+        });
+        useRevisionTiming(overlay, "off");
+        return overlay;
+      },
+      { wrapper, initialProps: stubPlan(async () => "") },
+    );
+    await waitFor(() => expect(result.current.marks).not.toBeNull());
+    rerender(stubNarrativePlan(async () => "", NARRATIVE));
+    await waitFor(() => expect(result.current.narrative).not.toBeNull());
+    expect(mark.mock.calls.map(([name]) => name)).toEqual([
+      "comparison.view",
+      "comparison.ready",
+      "comparison.prose",
+    ]);
+  } finally {
+    mark.mockRestore();
+  }
+});
+
+it.each(["previous-brief", "last-review"] as const)(
+  "reports a failed %s read without losing comparison marks",
+  async (compare) => {
+    const fail = async (): Promise<never> => {
+      throw new Error("Unavailable");
+    };
+    const plan: BriefComparisonPlan = {
+      previousBrief: {
+        marks: stubQuery("marks", async () => MARKS),
+        narrative: stubQuery<StoredRevisionNarrative>("narrative", fail),
+      },
+      lastReview: {
+        marks: stubQuery("review", async () => MARKS),
+        delta: stubQuery<Brief>("delta", fail),
+      },
+    };
+    const { result } = renderOverlay(plan, compare);
+    await waitFor(() =>
+      expect(result.current.revisionFailure).toBe(
+        "brief.changes.revisionReadFailed",
+      ),
+    );
+    expect(result.current.marks).toEqual(MARKS);
+  },
+);
+
+it("distinguishes a missing revision after a replacement", async () => {
+  const plan: BriefComparisonPlan = {
+    lastReview: {
+      marks: stubQuery("marks", async () => MARKS),
+      delta: stubQuery<Brief>("delta", async () => {
+        throw new ApiError(ApiErrorCodes.NOT_FOUND, 404, "/delta");
+      }),
+    },
+  };
+  const { result } = renderOverlay(plan, "last-review");
+  await waitFor(() =>
+    expect(result.current.revisionFailure).toBe(
+      "brief.changes.revisionReadMissing",
+    ),
+  );
 });

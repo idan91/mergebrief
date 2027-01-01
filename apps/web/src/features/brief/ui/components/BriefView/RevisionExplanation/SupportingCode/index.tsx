@@ -1,0 +1,186 @@
+import {
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
+import type { RevisionEffect } from "brief-core/types";
+import {
+  formatDisplayDiffLine,
+  formatDisplayPath,
+} from "brief-core/hidden-chars";
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { useFileRows } from "../../../../../model/file-rows/useFileRows";
+import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
+import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
+import { markComparison } from "../../comparison/useRevisionTiming";
+import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
+import { disabledComparisonQuery } from "../../utils";
+import { findReviewTarget, type EvidenceReview, readEvidence } from "./utils";
+import styles from "./SupportingCode.module.scss";
+
+export interface SupportingCodeProps {
+  review?: EvidenceReview | undefined;
+  query: ComparisonQuery<string> | undefined;
+  view: RevisionPresentation;
+  effect: RevisionEffect;
+}
+
+export function SupportingCode({
+  query,
+  view,
+  effect,
+  review,
+}: SupportingCodeProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const full = useFileRows();
+  const enabled = Boolean(query && query.enabled !== false);
+  const descriptor = query ?? disabledComparisonQuery<string>("support");
+  const span = useQuery({ ...descriptor, enabled: open && enabled });
+  const { narrative, delta } = view;
+  const patch = query && enabled ? span.data : undefined;
+  const ready = open && (!query || Boolean(patch));
+  const chunks = review?.chunks;
+  const marks = review?.marks;
+  const readSpan = review?.readSpan;
+  const rows = useMemo(() => {
+    if (!ready) {
+      return [];
+    }
+    const source = chunks ? { chunks, marks, readSpan } : undefined;
+    return readEvidence({ narrative, delta }, effect, patch, full, source);
+  }, [ready, narrative, delta, effect, patch, full, chunks, marks, readSpan]);
+  const evidence = JSON.stringify([
+    view.selectionKey,
+    query?.queryKey,
+    view.delta?.baselineSha,
+    view.narrative?.prevHeadSha,
+    view.delta?.headSha ?? view.narrative?.headSha,
+    view.effects.indexOf(effect),
+    effect.related,
+    effect.support,
+  ]);
+  const links = useMemo(
+    () =>
+      rows.map((row) => ({
+        row,
+        target: chunks && findReviewTarget(row, chunks, full),
+        returnKey: JSON.stringify([evidence, row.file, row.side, row.line]),
+      })),
+    [rows, chunks, full, evidence],
+  );
+  const expected = effect.support.length + (effect.related ? 2 : 0);
+  const awaitingCaller =
+    effect.related &&
+    full === undefined &&
+    rows.length === effect.support.length;
+  const awaitingMarks = !query && narrative && review?.marksPending;
+  const pending =
+    awaitingMarks || (enabled && (span.isLoading || awaitingCaller));
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      reported.current = false;
+      return;
+    }
+    if (!pending && !reported.current) {
+      reported.current = true;
+      markComparison("evidence.ready", { complete: rows.length === expected });
+    }
+  }, [open, pending, rows.length, expected]);
+  const labels = {
+    related: t("brief.changes.relatedCode"),
+    old: t("brief.changes.before"),
+    new: t("brief.changes.after"),
+  };
+  function handleEscape(event: KeyboardEvent<HTMLButtonElement>) {
+    if (open && event.key === "Escape") {
+      event.stopPropagation();
+      close();
+    }
+  }
+  function close() {
+    setOpen(false);
+    opener.current?.focus();
+  }
+  return (
+    <div className={styles["support"]} data-revision-evidence={evidence}>
+      <Button
+        ref={opener}
+        onKeyDown={handleEscape}
+        size={ButtonSizes.SM}
+        variant={ButtonVariants.QUIET}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => {
+          if (!open) {
+            markComparison("evidence.open", {
+              related: Boolean(effect.related),
+            });
+          }
+          setOpen(!open);
+        }}
+      >
+        {t("brief.changes.supportingCode")}
+      </Button>
+      <div id={id} hidden={!open}>
+        {open && rows.length < expected ? (
+          <p role="status">
+            {pending
+              ? t("brief.changes.loadingCode")
+              : t("brief.changes.missingCode")}
+          </p>
+        ) : null}
+        {links.map(({ row, target, returnKey }, index) => {
+          return (
+            <div key={index} className={styles["line"]}>
+              <span>{labels[row.side]}</span>
+              <code>
+                {formatDisplayPath(row.file)}:{row.line}
+              </code>
+              <pre>
+                <code>{formatDisplayDiffLine(row.content)}</code>
+              </pre>
+              {target && review ? (
+                <Button
+                  {...{ [CHANGE_RETURN_ATTRIBUTE]: returnKey }}
+                  size={ButtonSizes.SM}
+                  variant={ButtonVariants.GHOST}
+                  onKeyDown={handleEscape}
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    review.open(
+                      target,
+                      effect.text ||
+                        view.lead ||
+                        t("brief.changes.supportingCode"),
+                    );
+                  }}
+                >
+                  {t("brief.changes.showInFull")}
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
+        {open ? (
+          <Button
+            variant={ButtonVariants.GHOST}
+            size={ButtonSizes.SM}
+            onKeyDown={handleEscape}
+            onClick={close}
+          >
+            {t("brief.changes.backToChange")}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
