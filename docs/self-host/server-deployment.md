@@ -321,7 +321,7 @@ What the steps above mean on the providers this guide has been checked against.
 - Run end to end once, from a VPS.
 - Neon's pooler runs in transaction mode, which [does not support](https://neon.com/docs/connect/connection-pooling) `LISTEN`/`NOTIFY` or session advisory locks. With **Connection pooling** off, the hostname has no `-pooler`.
 - Neon shows `?sslmode=require&channel_binding=require`; use `?sslmode=verify-full` instead.
-- The Free plan gives 100 CU-hours a month, about 16 days of continuous running at 0.25 CU. The worker polls its queue every 2 seconds, so expect the compute not to scale to zero and the allowance to drain around the clock; this is not yet measured. When it runs out, Neon suspends the compute until the next billing period and the app loses its database. Keep the compute at 0.25 CU for a first deployment.
+- The Free plan gives 100 CU-hours a month, about 16 days of continuous running at 0.25 CU. The worker runs a scheduled job every minute to rescue stranded briefs, so expect the compute not to scale to zero and the allowance to drain around the clock, even when nobody uses the instance; this is not yet measured. When it runs out, Neon suspends the compute until the next billing period and the app loses its database. Keep the compute at 0.25 CU for a first deployment.
 
 #### Supabase
 

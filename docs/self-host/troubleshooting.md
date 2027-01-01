@@ -169,7 +169,7 @@ A line `api composition: the instance names nobody` does not stop the api, but e
 
 **You see:** an instance on Neon that worked stops reaching its database: `/readyz` answers 503, `api` and `worker` log connection errors, and a restart keeps failing.
 
-**Cause:** the project used up its compute allowance. On Neon's Free plan the worker polls its queue every 2 seconds, so the compute is not expected to scale to zero, and once the month's allowance runs out Neon suspends it until the next billing period ([the server guide's Neon section](./server-deployment.md#neon)).
+**Cause:** the project used up its compute allowance. The worker runs a scheduled job every minute to rescue stranded briefs, so the compute is not expected to scale to zero, even when nobody uses the instance. On Neon's Free plan, once the month's allowance runs out Neon suspends it until the next billing period ([the server guide's Neon section](./server-deployment.md#neon)).
 
 **Fix:** check the project's compute and usage in the Neon console. Move to a paid plan, or wait for the next period. Once the compute answers, `api` recovers on its own, and a `worker` stuck restarting comes back with `docker compose up -d`.
 
