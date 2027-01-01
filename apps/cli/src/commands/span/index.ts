@@ -223,7 +223,7 @@ export async function runSpanRead(
   }
 
   const { client, repoId, io } = target;
-  const { slice: meta } = await fetchPrMeta(client, repoId, prNumber);
+  const meta = await fetchPrMeta(client, repoId, prNumber);
   const served = pickRevision(selection, meta, prNumber);
   const latest = findLatestRevision(meta) ?? served;
 
@@ -265,7 +265,7 @@ async function runNamedWrite(
   }
 
   const { client, repoId, io } = target;
-  const { slice: meta } = await fetchPrMeta(client, repoId, prNumber);
+  const meta = await fetchPrMeta(client, repoId, prNumber);
   const named = pickRevision(selection, meta, prNumber);
   await write(getRevisionSpan(named));
 
@@ -293,7 +293,7 @@ async function readWritePlace(
   prNumber: number,
 ): Promise<WritePlace> {
   const { client, repoId } = target;
-  const { slice: meta } = await fetchPrMeta(client, repoId, prNumber);
+  const meta = await fetchPrMeta(client, repoId, prNumber);
   const revisions = meta.revisions ?? [];
   const latest = findLatestRevision(meta);
   if (latest === undefined) {

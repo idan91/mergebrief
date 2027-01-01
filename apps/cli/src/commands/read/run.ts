@@ -14,7 +14,7 @@ import type { ApiClient } from "../../client";
 import type { BriefSpan, CommandIo } from "../../types";
 import { CliError, ExitCodes } from "../../exit";
 import { readGroupChunks } from "../brief-chunks";
-import { fetchPrMeta, isSpanBriefStored } from "../span/pr-meta";
+import { fetchPrMeta } from "../span/pr-meta";
 import type { SpanFlags } from "../span/types";
 import { filterDiffByChunks, type ChunkSpan } from "./diff-filter";
 import { formatHeldLine } from "./held-line";
@@ -58,8 +58,8 @@ export async function runPrMeta(
     return;
   }
   const meta = await fetchPrMeta(client, repoId, prNumber);
-  const { baseSha, headSha, generation } = meta.slice;
-  const stored = isSpanBriefStored(meta.slice);
+  const { baseSha, headSha, generation } = meta;
+  const stored = meta.headBriefStored === true;
   io.stdout(
     `PR ${prNumber} · brief ${stored ? "available" : "not ready"}` +
       `${baseSha === null || headSha === null ? "" : ` · span ${formatDisplayText(baseSha.slice(0, 7))}..${formatDisplayText(headSha.slice(0, 7))}`}\n`,
@@ -72,7 +72,7 @@ export async function runPrMeta(
   if (held !== undefined) {
     io.stdout(held);
   }
-  if (meta.slice.generateEveryPush === true) {
+  if (meta.generateEveryPush === true) {
     io.stdout("generates on every push\n");
   }
 }
@@ -245,8 +245,6 @@ export async function runDelta(
     emit(JSON.stringify({ available: false, reason }));
   };
 
-  requireDeltaFlags(options);
-
   let baseline: string;
   let head: string;
   if (options.baseline !== undefined && options.head !== undefined) {
@@ -256,7 +254,7 @@ export async function runDelta(
     // Checkpoint resolution via PR-meta, the CLI's own join, recorded in
     // the envelope's baselineSha.
     const meta = await fetchPrMeta(client, repoId, prNumber);
-    const lastReview = meta.slice.comparisons?.lastReview;
+    const lastReview = meta.comparisons?.lastReview;
     if (lastReview === undefined) {
       unavailable("no-checkpoint");
       return;
@@ -273,12 +271,12 @@ export async function runDelta(
       unavailable("delta-not-generated");
       return;
     }
-    if (meta.slice.headSha === null) {
+    if (meta.headSha === null) {
       unavailable("baseline-unavailable");
       return;
     }
     baseline = lastReview.baselineSha;
-    head = meta.slice.headSha;
+    head = meta.headSha;
   }
 
   // Unmodeled 404 (the artifact vanished between reads / explicit bad span)

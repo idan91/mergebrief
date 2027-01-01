@@ -34,14 +34,6 @@ function parseLine(flag: string, raw: string): number {
   return Number(raw);
 }
 
-function isFileFlagForm(flags: AnchorFlags): boolean {
-  return (
-    flags.file !== undefined &&
-    flags.start === undefined &&
-    flags.end === undefined
-  );
-}
-
 function hasPartialSpan(flags: AnchorFlags): boolean {
   const hasStart = flags.start !== undefined;
   const hasEnd = flags.end !== undefined;
@@ -58,7 +50,7 @@ function anchorFromFlags(flags: AnchorFlags): FlagAnchor {
   if (filePath !== undefined && hasPartialSpan(flags)) {
     throw new CliError(ExitCodes.USAGE, FILE_PARTIAL_SPAN);
   }
-  if (filePath !== undefined && isFileFlagForm(flags)) {
+  if (filePath !== undefined && flags.start === undefined) {
     if (flags.side !== undefined || flags.startSide !== undefined) {
       throw new CliError(ExitCodes.USAGE, FILE_LINE_FLAGS);
     }
