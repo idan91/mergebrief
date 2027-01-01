@@ -25,7 +25,7 @@ const passage: ExplanationPassage = {
 
 describe("buildPassageRows", () => {
   it.each(["    ", "\t"])(
-    "preserves indentation changes across separately displayed sides with %j",
+    "preserves indentation changes across separate sides with %j",
     (indent) => {
       const before = buildPassageRows({
         ...passage,

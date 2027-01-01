@@ -109,7 +109,7 @@ function adjacentClaims(
       owners.set(option.quote, ambiguous ? undefined : claim);
     }
   }
-  const pieces = [...owners].sort(
+  const pieces = [...owners].toSorted(
     ([left], [right]) => left.length - right.length,
   );
   const covered = new Set<number>();
@@ -254,20 +254,21 @@ export function scoreHighlights({
   );
   const used = new Set<string>();
   for (const candidate of ranked) {
-    if (candidate.correct && !used.has(candidate.identity)) {
-      used.add(candidate.identity);
-      if (!candidate.combined.length) {
-        assign(candidate, new Set());
-        continue;
-      }
-      for (const claim of candidate.combined) {
-        const prior = matched.get(claim);
-        if (
-          !prior ||
-          (!prior.combined.length && assign(prior, new Set([claim])))
-        ) {
-          matched.set(claim, candidate);
-        }
+    if (!candidate.correct || used.has(candidate.identity)) {
+      continue;
+    }
+    used.add(candidate.identity);
+    if (!candidate.combined.length) {
+      assign(candidate, new Set());
+      continue;
+    }
+    for (const claim of candidate.combined) {
+      const prior = matched.get(claim);
+      if (
+        !prior ||
+        (!prior.combined.length && assign(prior, new Set([claim])))
+      ) {
+        matched.set(claim, candidate);
       }
     }
   }

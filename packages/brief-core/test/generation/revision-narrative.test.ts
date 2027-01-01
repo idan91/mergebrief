@@ -728,8 +728,6 @@ new file mode 100644
       }
     },
   );
-<<<<<<< HEAD
-=======
   it("selects exact current phrases inside each supported call", async () => {
     const result = {
       current: true,
@@ -835,7 +833,6 @@ new file mode 100644
     ).not.toHaveProperty("highlights");
   });
 
->>>>>>> 9286a32cb (Select and render verified revision passages in the Full brief (BRIEF-544))
   function makeRevisionEffects(chunkId: string) {
     return [
       {
