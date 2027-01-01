@@ -17,8 +17,25 @@ const EMPTY_BLOCK = fileURLToPath(
   ),
 );
 
+const ENTRANCE_ROWS = ".lists[data-first-load=true] .list > li";
+const MOTION_MEDIA = "(prefers-reduced-motion: no-preference)";
+
 describe("InboxList", () => {
   const rules = parseCompiledRules(compileStylesheet(STYLESHEET));
+
+  it("starts the last row of any page within one slow beat", () => {
+    const entrance = readDeclarations(rules, ENTRANCE_ROWS, MOTION_MEDIA);
+
+    expect(entrance.get("animation-delay")).toBe(
+      "calc(var(--index) * min(30ms, var(--motion-slow) / max(var(--rows) - 1, 1)))",
+    );
+  });
+
+  it("shows the rows at once under reduced motion", () => {
+    const entrance = readDeclarations(rules, ENTRANCE_ROWS);
+
+    expect(entrance.size).toBe(0);
+  });
 
   it("gives what stands for the rows the list's own frame", () => {
     const list = readDeclarations(rules, ".lists");

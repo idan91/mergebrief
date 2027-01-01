@@ -36,6 +36,7 @@ import {
   type InboxItem,
   type LiveReadState,
 } from "../../types";
+import { FIRST_LOAD_SETTLE_MS } from "../../consts";
 import { ROW_LINK_ATTRIBUTE } from "./consts";
 import { InboxList } from ".";
 
@@ -201,7 +202,11 @@ async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
 }
 
 /** The list at "/", beside a brief route whose loader waits on `gate`. */
-async function renderBesideSlowBrief(tree: ReactNode, gate: Promise<void>) {
+async function renderBesideSlowBrief(
+  tree: ReactNode,
+  gate: Promise<void>,
+  initialEntry = "/",
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -221,7 +226,7 @@ async function renderBesideSlowBrief(tree: ReactNode, gate: Promise<void>) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([home, brief]),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
   });
   await router.load();
   render(<RouterProvider router={router} />);
@@ -458,6 +463,48 @@ describe("InboxList", () => {
 
     const wrapper = document.querySelector("[data-first-load]");
     expect(wrapper?.querySelectorAll("ol").length).toBe(2);
+  });
+
+  it("arms the row entrance on a document load, then lets go", async () => {
+    vi.useFakeTimers();
+    await renderInRouter(
+      <InboxList
+        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+    );
+    const lists = document.querySelector<HTMLElement>("[data-first-load]");
+
+    expect(lists?.getAttribute("data-first-load")).toBe("true");
+    expect(lists?.style.getPropertyValue("--rows")).toBe("2");
+
+    act(() => {
+      vi.advanceTimersByTime(FIRST_LOAD_SETTLE_MS);
+    });
+
+    expect(lists?.getAttribute("data-first-load")).toBe("false");
+  });
+
+  it("shows the rows at once on the way back from a brief", async () => {
+    const router = await renderBesideSlowBrief(
+      <InboxList
+        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+      Promise.resolve(),
+      "/repos/424242/pulls/1",
+    );
+    expect(document.querySelector("[data-first-load]")).toBeNull();
+
+    await act(() => router.navigate({ to: "/" }));
+
+    expect(
+      document
+        .querySelector("[data-first-load]")
+        ?.getAttribute("data-first-load"),
+    ).toBe("false");
   });
 
   it("frames what stands where the rows would be", async () => {

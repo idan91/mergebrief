@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type ReactNode,
 } from "react";
@@ -52,6 +53,10 @@ import { focusCursorRow, listMatchingRows, readSelectionText } from "./utils";
 
 const NO_PARAMS: InboxQueryParams = {};
 
+type InboxListsStyle = CSSProperties & {
+  "--rows": number;
+};
+
 export interface InboxListProps {
   items: readonly InboxItem[];
   sort: InboxSort;
@@ -81,11 +86,11 @@ export interface InboxListProps {
  * The list under its heading. Folded, it splits at the fold: rows that
  * need the reviewer, a quiet line, then the rest, each side in the server
  * order; mixed, it is one list in that order.
- * On first load the rows fade up with a short stagger; the attribute that
- * arms it leaves once the last row has landed, so a later re-read replays
- * nothing. The keyboard cursor counts rows straight through both sides,
- * and the Toast on the heading's line says what a row action did, with
- * Undo after an archive.
+ * When the document loads on the Inbox, every row fades up in a short
+ * cascade; the arming attribute leaves once the last row has landed, and a
+ * move inside the app never arms it. The keyboard cursor counts rows
+ * straight through both sides, and the Toast on the heading's line says
+ * what a row action did, with Undo after an archive.
  */
 export function InboxList({
   items,
@@ -188,6 +193,7 @@ export function InboxList({
     [setSelected],
   );
   const now = new Date();
+  const listsStyle: InboxListsStyle = { "--rows": ordered.length };
   if (collapsed && !showFold) {
     setCollapsed(false);
   }
@@ -470,6 +476,7 @@ export function InboxList({
         onPointerEnter={steady.handlePointerEnter}
         onPointerLeave={steady.handlePointerLeave}
         ref={listsRef}
+        style={listsStyle}
       >
         <SelectionHeader
           allMatching={allMatching}
@@ -605,15 +612,29 @@ export function InboxList({
 
 const NO_ROWS: readonly InboxItem[] = [];
 
+/**
+ * Whether the row entrance is armed. A move inside the app has not resolved
+ * when its page first renders, so the router still names the page the
+ * reviewer came from; only a document load renders on the page it resolved.
+ */
 function useFirstLoad(): boolean {
-  const [firstLoad, setFirstLoad] = useState(true);
+  const router = useRouter();
+  const [firstLoad, setFirstLoad] = useState(() => {
+    const { location, resolvedLocation } = router.state;
+    return (
+      resolvedLocation === undefined || resolvedLocation.href === location.href
+    );
+  });
   useEffect(() => {
+    if (!firstLoad) {
+      return undefined;
+    }
     const timer = window.setTimeout(
       () => setFirstLoad(false),
       FIRST_LOAD_SETTLE_MS,
     );
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [firstLoad]);
   return firstLoad;
 }
