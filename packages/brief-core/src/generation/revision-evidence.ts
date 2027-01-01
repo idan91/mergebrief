@@ -528,19 +528,28 @@ function collectRejectedClaims(rejected: readonly string[]) {
   return sentences.map(normalizeClaim).filter(Boolean);
 }
 
-const CLAIM_BOUNDARY = /[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`*_~]/u;
+const CLAIM_BOUNDARY = /[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"']/u;
+
+function hasClaimBoundary(
+  text: string,
+  index: number,
+  direction: -1 | 1,
+): boolean {
+  let cursor = index;
+  while (/[`*_~]/u.test(text.charAt(cursor))) {
+    cursor += direction;
+  }
+  const outside = cursor < 0 || cursor >= text.length;
+  return outside || CLAIM_BOUNDARY.test(text.charAt(cursor));
+}
 
 function repeatsClaim(text: string, claims: readonly string[]): boolean {
   const normalized = normalizeClaim(text);
   return claims.some((claim) => {
     let index = normalized.indexOf(claim);
     while (index !== -1) {
-      const start =
-        index === 0 || CLAIM_BOUNDARY.test(normalized.charAt(index - 1));
-      const end = index + claim.length;
-      const complete =
-        end === normalized.length ||
-        CLAIM_BOUNDARY.test(normalized.charAt(end));
+      const start = hasClaimBoundary(normalized, index - 1, -1);
+      const complete = hasClaimBoundary(normalized, index + claim.length, 1);
       if (start && complete) {
         return true;
       }

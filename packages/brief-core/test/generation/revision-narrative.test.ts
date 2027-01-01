@@ -945,26 +945,32 @@ describe("effort threading, delta + narrative", () => {
     },
   );
 
-  it("distinguishes a rejected empty list from an independent default", async () => {
-    const generator = makeLabelRoutedGenerator({
-      delta: {
-        ...deltaGen,
-        summary: "The default is [].",
-        effects: [
-          ...makeRevisionEffects("missing"),
-          ...makeRevisionEffects("c1").map((effect) => ({
-            ...effect,
-            text: "The default is null.",
-          })),
-        ],
-      },
-    });
-    const delta = await categorizeDelta(
-      { ...deltaInput, revisionContext },
-      generator,
-    );
-    expect(delta.summary).toBe("The default is null.");
-  });
+  it.each([
+    ["The default is [].", "The default is null."],
+    ["TIMEOUT is 5.", "READ_TIMEOUT is 5."],
+  ])(
+    "preserves a distinct value after rejecting %s",
+    async (rejected, supported) => {
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          summary: rejected,
+          effects: [
+            ...makeRevisionEffects("missing"),
+            ...makeRevisionEffects("c1").map((effect) => ({
+              ...effect,
+              text: supported,
+            })),
+          ],
+        },
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, revisionContext },
+        generator,
+      );
+      expect(delta.summary).toBe(supported);
+    },
+  );
 
   it("retains independent impact after removing a link from the lead", async () => {
     const generator = makeLabelRoutedGenerator({
