@@ -38,7 +38,7 @@ import {
 import { createApp } from "./app";
 import { createBootLogger, exitOnConfigError, loadBootConfig } from "./boot";
 import { DATABASE_IDLE_TIMEOUT_MS } from "./boot/consts";
-import { loadEnvFiles } from "./boot/env-file";
+import { loadEnvFiles, warnUnreadEnvFiles } from "./boot/env-file";
 import { resolveLocalBriefsDir } from "./boot/local-briefs-dir";
 import { API_SERVER_OPTIONS } from "./boot/server-options";
 import { prepareServerStop, type ServerStop } from "./boot/server-stop";
@@ -48,13 +48,10 @@ import { openInstanceSettings } from "./instance-settings/first-boot";
 import { migrateQueue } from "./queue";
 import { createUpdateCheck, type UpdateCheck } from "./update-check";
 
-function readEnv(): NodeJS.ProcessEnv {
-  loadEnvFiles(process.cwd());
-  return applyDefaultConfigPath(process.env, process.cwd());
-}
-
-const env = readEnv();
+const unreadEnvFiles = loadEnvFiles(process.cwd());
+const env = applyDefaultConfigPath(process.env, process.cwd());
 const logger = createBootLogger(env);
+warnUnreadEnvFiles(unreadEnvFiles, logger);
 
 async function main(): Promise<void> {
   const boot = loadBootConfig(env, logger);

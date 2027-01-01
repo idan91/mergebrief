@@ -1,8 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadEnvFiles } from "../src/env-file";
+import { loadEnvFiles, warnUnreadEnvFiles } from "../src/env-file";
+import { captureLogger } from "./generate/helpers";
 
 const ROOT_ONLY = "ENV_FILE_TEST_ROOT_ONLY";
 const IN_BOTH = "ENV_FILE_TEST_IN_BOTH";
@@ -79,9 +86,35 @@ describe("loadEnvFiles", () => {
   it("loads nothing and does not throw when no file exists", () => {
     const { appDir } = makeWorkspace(true);
 
-    expect(() => {
-      loadEnvFiles(appDir);
-    }).not.toThrow();
+    expect(loadEnvFiles(appDir)).toEqual([]);
     expect(process.env[ROOT_ONLY]).toBeUndefined();
   });
+
+  // Root opens a file whatever its mode.
+  it.skipIf(process.getuid?.() === 0)(
+    "names a file it may not open and still loads the other",
+    () => {
+      const { root, appDir } = makeWorkspace(true);
+      const locked = join(appDir, ".env");
+      writeFileSync(join(root, ".env"), `${ROOT_ONLY}=root\n`);
+      writeFileSync(locked, `${IN_BOTH}=app\n`);
+      chmodSync(locked, 0o000);
+
+      expect(loadEnvFiles(appDir)).toEqual([locked]);
+      expect(process.env[ROOT_ONLY]).toBe("root");
+    },
+  );
+});
+
+it("warns about each file that could not be read", () => {
+  const { logger, readLines } = captureLogger();
+
+  warnUnreadEnvFiles(["/srv/app/.env"], logger);
+
+  expect(readLines()).toMatchObject([
+    {
+      level: "warn",
+      msg: "/srv/app/.env exists but could not be read, so nothing in it is set",
+    },
+  ]);
 });
