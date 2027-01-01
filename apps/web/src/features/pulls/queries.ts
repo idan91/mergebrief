@@ -501,6 +501,10 @@ function withdrawSelection(
   };
 }
 
+// Metadata can still advertise the same selection after an upstream diff 404.
+// Let normal polling handle further failures instead of remounting in a loop.
+const RECOVERY_INTERVAL_MS = 30_000;
+
 async function readComparison<Value>(
   client: QueryClient | undefined,
   repoId: string,
@@ -520,7 +524,17 @@ async function readComparison<Value>(
       client?.setQueryData(meta.queryKey, (current) =>
         withdrawSelection(current, selection),
       );
-      void client?.invalidateQueries({ queryKey: meta.queryKey, exact: true });
+      const recovery = [...meta.queryKey, "comparison-recovery", selection];
+      const last = client?.getQueryData<number>(recovery);
+      const now = Date.now();
+      const refresh = last === undefined || now - last >= RECOVERY_INTERVAL_MS;
+      if (refresh) {
+        client?.setQueryData(recovery, now);
+        void client?.invalidateQueries({
+          queryKey: meta.queryKey,
+          exact: true,
+        });
+      }
     }
     throw error;
   }

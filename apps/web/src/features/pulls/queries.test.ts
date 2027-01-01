@@ -896,6 +896,11 @@ it("refreshes metadata once when certified marks have been replaced", async () =
   await poll;
   expect(read).toHaveBeenCalledTimes(2);
   expect(client.getQueryData(meta.queryKey)).toBe("new");
+  answerText(404, "{}");
+  await expect(client.fetchQuery(options)).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(read).toHaveBeenCalledTimes(2);
   unsubscribe();
   client.clear();
 });

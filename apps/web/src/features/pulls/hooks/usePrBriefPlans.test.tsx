@@ -5,6 +5,7 @@
 import {
   QueryClient,
   QueryClientProvider,
+  QueryObserver,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -211,6 +212,16 @@ describe("usePrBriefPlans", () => {
           ],
         }),
       );
+      const refresh = vi.fn(async (): Promise<PrSummary> => {
+        throw new Error("metadata unavailable");
+      });
+      const observer = new QueryObserver(client, {
+        ...options,
+        queryFn: refresh,
+        retry: false,
+        refetchOnMount: false,
+      });
+      const unsubscribe = observer.subscribe(() => {});
       vi.mocked(apiFetch).mockResolvedValueOnce(
         new Response("{}", { status: 404 }),
       );
@@ -226,11 +237,15 @@ describe("usePrBriefPlans", () => {
       await expect(client.fetchQuery(marks)).rejects.toMatchObject({
         status: 404,
       });
+      await waitFor(() =>
+        expect(observer.getCurrentResult().isError).toBe(true),
+      );
       const updated = client.getQueryData(options.queryKey);
       expect(updated?.comparisons).toEqual({ lastReview: selected.lastReview });
       expect(updated?.revisions?.[0]?.comparisons).toEqual(
         updated?.comparisons,
       );
+      unsubscribe();
       client.clear();
     });
 
