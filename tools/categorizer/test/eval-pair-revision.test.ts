@@ -147,7 +147,11 @@ const STORED_BASE_BRIEF = makeBrief({
   inputFingerprint: await readBaseInputFingerprint(),
 });
 
-function makeNarrativeOutput(groupId: string, addedRanges = PR_LINE): unknown {
+function makeNarrativeOutput(
+  groupId: string,
+  addedRanges = PR_LINE,
+  removedRanges: typeof PR_LINE = [],
+): unknown {
   return {
     overview: "b.ts gained a line",
     chunks: [
@@ -156,14 +160,18 @@ function makeNarrativeOutput(groupId: string, addedRanges = PR_LINE): unknown {
         briefChangeGroupId: groupId,
         file: "b.ts",
         addedRanges,
-        removedRanges: [],
+        removedRanges,
         summary: "adds a line",
       },
     ],
   };
 }
 
-function makeDeltaOutput(chunkGroupId: string, addedRanges = PR_LINE): unknown {
+function makeDeltaOutput(
+  chunkGroupId: string,
+  addedRanges = PR_LINE,
+  removedRanges: typeof PR_LINE = [],
+): unknown {
   return {
     summary: "b.ts gained a line",
     commentsAddressed: "",
@@ -186,7 +194,7 @@ function makeDeltaOutput(chunkGroupId: string, addedRanges = PR_LINE): unknown {
         concern: "implementation",
         role: "core",
         addedRanges,
-        removedRanges: [],
+        removedRanges,
         riskSurface: [],
         summary: "adds a line",
         addressesComments: [],
@@ -459,6 +467,28 @@ describe("runPairCase with the narrative and delta opt-in", () => {
     expect(countPairGenerations(pairCase)).toBe(2);
   });
 
+  it("honours Delta comment opt-in with an empty list", async () => {
+    const pairCase = await loadOnlyCase(
+      writePairCase(
+        "empty-comments",
+        COMMENTS_OPTED_IN_TS,
+        makeSpanPairJson({ reviewComments: [] }),
+      ),
+    );
+    const generator = new SequenceGenerator([
+      BASE_OUTPUT,
+      REVISED_OUTPUT,
+      makeNarrativeOutput("g1"),
+      makeDeltaOutput("d1"),
+    ]);
+    const result = await runPairCase(pairCase, generator, "medium", 1);
+    expect(generator.requests[3]?.label).toBe("delta");
+    expect(generator.requests[3]?.system).not.toContain(
+      "most important consequence",
+    );
+    expect(result.deltas[0]?.reviewComments).toEqual([]);
+  });
+
   it("sends the delta the case's comments when it opts in", async () => {
     const pairCase = await loadOnlyCase(
       writePairCase(
@@ -478,6 +508,7 @@ describe("runPairCase with the narrative and delta opt-in", () => {
 
     const deltaRequest = generator.requests[3];
     expect(deltaRequest?.label).toBe("delta");
+    expect(deltaRequest?.system).not.toContain("most important consequence");
     expect(deltaRequest?.user).toContain(`Baseline SHA: ${PREV_HEAD}`);
     expect(deltaRequest?.user).toContain("please add the second line");
     expect(deltaRequest?.user).not.toContain("base branch edit");
@@ -537,6 +568,9 @@ describe("runPairCase with the narrative and delta opt-in", () => {
     expect(result.failureMessages).toEqual([]);
     expect(generator.requests[3]?.user).not.toContain(
       "please add the second line",
+    );
+    expect(generator.requests[3]?.system).toContain(
+      "most important consequence",
     );
     expect(result.deltas[0]?.reviewComments).toEqual([]);
   });
@@ -923,6 +957,123 @@ const CHECKPOINT = {
 };
 
 describe("submitted Checkpoint", () => {
+  it.each(["previous", "submitted"])(
+    "retains both evidence sides for an authored %s span",
+    async (kind) => {
+      const diff = DIFF_B.replace("-1,2", "-1,3").replace(
+        "+added",
+        "-before\n+added",
+      );
+      const increment = { filteredSpan: diff, unfilteredSpan: diff };
+      const checkpoint =
+        kind === "submitted"
+          ? { ...CHECKPOINT, ...increment, unpairableFiles: [] }
+          : undefined;
+      const pairCase = await loadOnlyCase(
+        writePairCase(
+          "both-sides",
+          OPTED_IN_TS,
+          makePairJson({ increment, checkpoint }),
+        ),
+      );
+      function effects(chunkId: string) {
+        return [
+          {
+            caller: 0,
+            text: "",
+            rows: [],
+            support: [
+              { chunkId, side: "old", line: 2, quote: "before" },
+              { chunkId, side: "new", line: 2, quote: "added" },
+            ],
+          },
+        ];
+      }
+      const generator = new SequenceGenerator([
+        BASE_OUTPUT,
+        REVISED_OUTPUT,
+        Object.assign({}, makeNarrativeOutput("g1", PR_LINE, PR_LINE), {
+          effects: effects("rc1"),
+        }),
+        Object.assign({}, makeDeltaOutput("d1", PR_LINE, PR_LINE), {
+          effects: effects("dc1"),
+        }),
+      ]);
+      const result = await runPairCase(pairCase, generator, "medium", 1);
+      expect(result.failureMessages).toEqual([]);
+      const expected = {
+        effects: [
+          {
+            support: [
+              { side: "old", line: 2 },
+              { side: "new", line: 2 },
+            ],
+          },
+        ],
+      };
+      expect(result.narratives[0]?.narrative).toMatchObject(expected);
+      expect(result.deltas[0]?.delta).toMatchObject(expected);
+    },
+  );
+
+  it.each(["shared", "distinct", "checkpoint only", "conflicting"])(
+    "preserves recorded exclusions on a %s Checkpoint",
+    async (kind) => {
+      const span = {
+        changedFiles: ["b.ts"],
+        unchangedFiles: [],
+        unpairableFiles: ["b.ts"],
+        hop: [],
+        oldSideHop: [],
+        isUnchanged: false,
+      };
+      const pair = makeSpanPairJson(
+        {
+          increment:
+            kind === "checkpoint only"
+              ? {}
+              : {
+                  span:
+                    kind === "conflicting"
+                      ? { ...span, unpairableFiles: [] }
+                      : span,
+                },
+          checkpoint: {
+            ...CHECKPOINT,
+            baselineSha:
+              kind === "distinct" ? CHECKPOINT.baselineSha : PREV_HEAD,
+            baselineIndex: kind === "distinct" ? null : 1,
+            unpairableFiles: ["b.ts"],
+            filteredSpan: DIFF_B,
+            unfilteredSpan: DIFF_B,
+          },
+        },
+        DIFF_B,
+      );
+      const pairCase = await loadOnlyCase(
+        writePairCase("shared", OPTED_IN_TS, pair),
+      );
+      const delta = Object.assign({}, makeDeltaOutput("d1"), {
+        effects: [
+          {
+            caller: 0,
+            text: "",
+            rows: [],
+            support: [{ chunkId: "dc1", side: "new", line: 2, quote: "added" }],
+          },
+        ],
+      });
+      const generator = new SequenceGenerator([
+        BASE_OUTPUT,
+        REVISED_OUTPUT,
+        makeNarrativeOutput("g1"),
+        delta,
+      ]);
+      const result = await runPairCase(pairCase, generator, "medium", 1);
+      expect(result.failureMessages).toEqual([]);
+      expect(result.deltas[0]?.delta).not.toHaveProperty("effects");
+    },
+  );
   it("counts and writes an unchanged Delta independently of a changed push", async () => {
     const pair = makeSpanPairJson({ checkpoint: CHECKPOINT });
     const pairCase = await loadOnlyCase(

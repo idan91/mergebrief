@@ -50,7 +50,7 @@ export function createRevisionSpanReader(
       newBase: prInfo.baseSha,
       newHead: payload.headSha,
     };
-    const read = await readPrSpan(spanSource, refs, signal);
+    const read = await readPrSpan(spanSource, refs, signal, undefined, true);
     if (read.ok || read.error.kind !== PrSpanFailureKinds.TRANSIENT) {
       return read;
     }

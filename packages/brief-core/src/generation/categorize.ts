@@ -1,4 +1,13 @@
+import { fitRevisionEffects, omitRejectedClaims } from "./revision-evidence";
 import {
+  prepareRevisionWriting,
+  renderCallerContext,
+  readProposals,
+  type RevisionContext,
+} from "./revision-writing";
+import {
+  SupportedDeltaSchema,
+  SupportedNarrativeSchema,
   briefGenerationSchemaWith,
   DeltaBriefGenerationSchema,
   RevisionNarrativeGenerationSchema,
@@ -732,6 +741,7 @@ export function carryDraftBrief(
 // --- Delta (per-reviewer carry-over is out of scope) ----------------------
 
 export interface DeltaInput {
+  revisionContext?: RevisionContext;
   locator: PrLocator;
   meta: PrMetadata;
   baselineSha: string;
@@ -882,6 +892,16 @@ function listEmptiedChunkIssues(
   });
 }
 
+function describeRevisionFiles(count: number): string {
+  if (!count) {
+    return "No file changes could be verified.";
+  }
+  if (count === 1) {
+    return "This comparison covers one file.";
+  }
+  return `This comparison covers ${count} files.`;
+}
+
 export async function categorizeDelta(
   input: DeltaInput,
   generator: Generator,
@@ -892,16 +912,26 @@ export async function categorizeDelta(
   // generation are CLI-owned, filled in here.
   const collector = createWarningCollector(log);
   const user = renderDeltaUser(input);
-  const generated = await generator.generate({
-    schema: DeltaBriefGenerationSchema,
-    system: buildDeltaSystemPrompt(),
+  const writing = prepareRevisionWriting(
+    input,
+    buildDeltaSystemPrompt(),
     user,
+    SupportedDeltaSchema,
+  );
+  const answer = await generator.generate({
+    schema: writing.supported
+      ? SupportedDeltaSchema
+      : DeltaBriefGenerationSchema,
+    system: writing.system,
+    user: renderCallerContext(writing.callers) + user,
     effort,
     label: "delta",
     salvageFields: SALVAGE_FIELDS,
     log,
     onWarning: collector.recordGeneratorWarning,
   });
+  const { effects, ...generated } = { effects: undefined, ...answer };
+  const proposals = readProposals(effects);
   // Delta chunk ranges and loc derive from the incremental diff, same
   // discipline as the full brief; the delta carries no concernView/unattributed.
   const fileDiffs = splitDiffByFile(input.incrementalDiff);
@@ -944,21 +974,59 @@ export async function categorizeDelta(
   );
   collector.reportIssues("text length", textLength.issues);
 
-  const summary = removeUnseenLinks(generated.summary, user);
+  const cleaned = new Map<string, string>();
+  function cleanText(text: string): string {
+    const cached = cleaned.get(text);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const removal = removeUnseenLinks(text, user);
+    collector.reportIssues(
+      "unseen links",
+      listUnseenLinkIssues("summary", removal),
+    );
+    cleaned.set(text, removal.text);
+    return removal.text;
+  }
+
+  const revision = fitRevisionEffects({
+    files: fileDiffs,
+    original: restored,
+    surviving: flagged.chunks,
+    proposals,
+    lead: generated.summary,
+    cleanText,
+    callers: writing.callers,
+    unpairableFiles: input.revisionContext?.unpairableFiles,
+    endpoints:
+      proposals.length > 0 &&
+      input.revisionContext &&
+      input.revisionContext.unfilteredDiff !== input.incrementalDiff
+        ? splitDiffByFile(input.revisionContext.unfilteredDiff)
+        : undefined,
+  });
+  const fallback = describeRevisionFiles(fileDiffs.length);
+  const lead = revision.lead || fallback;
+  const summary = proposals.length ? lead : cleanText(lead);
   const commentsAddressed = removeUnseenLinks(
     generated.commentsAddressed,
     user,
   );
   collector.reportIssues("unseen links", [
-    ...listUnseenLinkIssues("summary", summary),
     ...listUnseenLinkIssues("commentsAddressed", commentsAddressed),
   ]);
 
+  const usableLead = /[\p{L}\p{N}]/u.test(summary);
   const delta: DeltaBrief = {
     ...generated,
-    summary: summary.text,
+    summary: usableLead ? summary : fallback,
+    changedGroups: omitRejectedClaims(
+      generated.changedGroups,
+      revision.rejected,
+      fallback,
+    ),
     commentsAddressed: commentsAddressed.text,
-    chunks: flagged.chunks,
+    chunks: omitRejectedClaims(flagged.chunks, revision.rejected, fallback),
     pr: buildPrRef(input.locator, input.meta, input.meta.sha),
     baselineSha: input.baselineSha,
     headSha: input.headSha,
@@ -966,6 +1034,21 @@ export async function categorizeDelta(
     headIndex: input.headIndex ?? null,
     generation: generator.origin(effort),
   };
+  if (revision.effects && usableLead) {
+    delta.effects = revision.effects;
+  }
+  const rejectedEffect = (revision.effects?.length ?? 0) < proposals.length;
+  const impactUnverified =
+    !usableLead || rejectedEffect || !revision.lead.trim();
+  if (impactUnverified) {
+    delta.wholePrImpact = "";
+  }
+  if (input.revisionContext && !input.comments?.length) {
+    delta.commentsAddressed = "";
+    for (const chunk of delta.chunks) {
+      chunk.addressesComments = [];
+    }
+  }
   collector.reportIssues(
     "partition",
     validatePartition(delta.changedGroups, delta.chunks),
@@ -989,6 +1072,7 @@ export async function categorizeDelta(
 // --- Revision narrative ----------------------------------------------------
 
 export interface RevisionNarrativeInput {
+  revisionContext?: RevisionContext;
   locator: PrLocator;
   meta: PrMetadata;
   prevHeadSha: string;
@@ -1157,15 +1241,25 @@ export async function categorizeRevisionNarrative(
   // it cannot know, filled in here.
   const collector = createWarningCollector(log);
   const { user, spanPaths, fileDiffs } = buildRevisionNarrativeRequest(input);
-  const generated = await generator.generate({
-    schema: RevisionNarrativeGenerationSchema,
-    system: buildRevisionNarrativeSystemPrompt(),
+  const writing = prepareRevisionWriting(
+    input,
+    buildRevisionNarrativeSystemPrompt(),
     user,
+    SupportedNarrativeSchema,
+  );
+  const answer = await generator.generate({
+    schema: writing.supported
+      ? SupportedNarrativeSchema
+      : RevisionNarrativeGenerationSchema,
+    system: writing.system,
+    user: renderCallerContext(writing.callers) + user,
     effort,
     label: "revision narrative",
     log,
     onWarning: collector.recordGeneratorWarning,
   });
+  const { effects, ...generated } = { effects: undefined, ...answer };
+  const proposals = readProposals(effects);
   const rawPaths = [
     ...input.brief.chunks.map((chunk) => chunk.file),
     ...spanPaths,
@@ -1197,14 +1291,33 @@ export async function categorizeRevisionNarrative(
       validateMarksNarrativeCoverage(input.marksFiles, chunks),
     );
   }
+  const groupIds = new Set(input.brief.changeGroups.map((group) => group.id));
+  const revision = fitRevisionEffects({
+    files: fileDiffs,
+    original: restored,
+    surviving: chunks.filter((chunk) => groupIds.has(chunk.briefChangeGroupId)),
+    proposals,
+    lead: generated.overview,
+    callers: writing.callers,
+    unpairableFiles: input.revisionContext?.unpairableFiles,
+    endpoints:
+      proposals.length > 0 &&
+      input.revisionContext &&
+      input.revisionContext.unfilteredDiff !== input.incrementalDiff
+        ? splitDiffByFile(input.revisionContext.unfilteredDiff)
+        : undefined,
+  });
   // Warn-only length floor: overview + hover-callout summaries.
-  const textLength = validateNarrativeTextLength(generated.overview, chunks);
+  const fallback = describeRevisionFiles(fileDiffs.length);
+  const overview = revision.lead || fallback;
+  const textLength = validateNarrativeTextLength(overview, chunks);
   collector.reportIssues("text length", textLength.issues);
   const warnings = collector.listWarnings();
   const narrative: RevisionNarrative = {
     artifactKind: "revisionNarrative",
     ...generated,
-    chunks,
+    overview,
+    chunks: omitRejectedClaims(chunks, revision.rejected, fallback),
     pr: buildPrRef(input.locator, input.meta, input.headSha),
     prevHeadSha: input.prevHeadSha,
     headSha: input.headSha,
@@ -1213,6 +1326,9 @@ export async function categorizeRevisionNarrative(
     generation: generator.origin(effort),
   };
 
+  if (revision.effects) {
+    narrative.effects = revision.effects;
+  }
   if (textLength.violations.length > 0) {
     narrative.lengthViolations = textLength.violations;
   }

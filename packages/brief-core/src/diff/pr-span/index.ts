@@ -137,6 +137,7 @@ export async function readPrSpan(
   refs: PrSpanRefs,
   signal: AbortSignal,
   runner: PrSpanRunner = IN_PROCESS_SPAN_RUNNER,
+  retainCurrentDiff = false,
 ): Promise<PrSpanResult> {
   const reads = await Promise.all([
     source.fetchMergeBase({ base: refs.prevBase, head: refs.prevHead }, signal),
@@ -153,10 +154,17 @@ export async function readPrSpan(
 
   const isSameMergeBase = prevMergeBase.value === newMergeBase.value;
   const isFastForward = headsMergeBase.value === refs.prevHead;
-  if (isSameMergeBase && isFastForward) {
-    return readFastForwardSpan(source, refs, newPrDiff.value, signal, runner);
+  const fast = isSameMergeBase && isFastForward;
+  const result = fast
+    ? await readFastForwardSpan(source, refs, newPrDiff.value, signal, runner)
+    : await readBuiltSpan(source, refs, newPrDiff.value, signal, runner);
+  if (!retainCurrentDiff || !result.ok) {
+    return result;
   }
-  return readBuiltSpan(source, refs, newPrDiff.value, signal, runner);
+  return {
+    ok: true,
+    value: { ...result.value, currentPrDiff: newPrDiff.value },
+  };
 }
 
 export { LINE_DIFF_TIMEOUT_MS } from "./consts";

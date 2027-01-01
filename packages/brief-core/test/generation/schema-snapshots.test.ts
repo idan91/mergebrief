@@ -4,6 +4,8 @@ import {
   BriefGenerationSchema,
   briefGenerationSchemaWith,
   DeltaBriefGenerationSchema,
+  SupportedDeltaSchema,
+  SupportedNarrativeSchema,
   detailGenerationSchemaWith,
   DetailGenerationSchema,
   GroupingGenerationSchema,
@@ -31,6 +33,12 @@ describe("wire json schemas are byte-pinned", () => {
     expect(serializeWireSchema(schema)).toMatchSnapshot();
   });
 
+  it("supported delta", () => {
+    expect(serializeWireSchema(SupportedDeltaSchema)).toMatchSnapshot();
+  });
+  it("supported narrative", () => {
+    expect(serializeWireSchema(SupportedNarrativeSchema)).toMatchSnapshot();
+  });
   it("delta", () => {
     expect(serializeWireSchema(DeltaBriefGenerationSchema)).toMatchSnapshot();
   });
@@ -116,6 +124,8 @@ const WIRE_VARIANTS = [
   ["brief", BriefGenerationSchema],
   ["custom brief", briefGenerationSchemaWith(["example-attribute"])],
   ["delta", DeltaBriefGenerationSchema],
+  ["supported delta", SupportedDeltaSchema],
+  ["supported narrative", SupportedNarrativeSchema],
   ["detail", DetailGenerationSchema],
   ["custom detail", detailGenerationSchemaWith(["example-attribute"])],
   ["grouping", GroupingGenerationSchema],

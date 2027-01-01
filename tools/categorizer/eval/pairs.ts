@@ -100,6 +100,7 @@ const PairIncrementSchema = z.object({
 });
 
 const CheckpointSchema = z.object({
+  unpairableFiles: RecordedSpanSchema.shape.unpairableFiles.optional(),
   baselineSha: z.string().min(1),
   prevBaseSha: z.string().min(1),
   newBaseSha: z.string().min(1),
@@ -537,6 +538,7 @@ function readOptInSpanSkip(
   const source = {
     revised: fixture.revised,
     prevHeadSha: fixture.base.commitRange.head,
+    prevBaseSha: fixture.base.commitRange.base,
     filteredSpan: fixture.filteredSpan,
     reviewComments: readsReviewComments ? (fixture.reviewComments ?? []) : [],
   };
@@ -556,15 +558,17 @@ function selectCheckpoint<
   Source extends { prevHeadSha: string; filteredSpan: string },
 >(source: Source, fixture: PairFixture): Source {
   const { checkpoint } = fixture;
-  if (!checkpoint) {
+  if (!checkpoint || checkpoint.baselineSha === source.prevHeadSha) {
     return source;
   }
   return {
     ...source,
     prevHeadSha: checkpoint.baselineSha,
+    prevBaseSha: checkpoint.prevBaseSha,
     baselineIndex: checkpoint.baselineIndex,
     filteredSpan: checkpoint.filteredSpan,
     unfilteredSpan: checkpoint.unfilteredSpan,
+    unpairableFiles: checkpoint.unpairableFiles,
   };
 }
 
@@ -798,12 +802,26 @@ async function runPairWithSpan(
     return run;
   }
 
+  const { checkpoint } = fixture;
+  const span = readPairSpan(fixture);
+  const previous = [
+    ...(span.evidenceExclusions ?? span.unpairableFiles),
+    ...(span.syntheticFiles ?? []),
+  ];
+  const shared = checkpoint?.baselineSha === fixture.base.commitRange.head;
+  const exclusions = shared ? checkpoint.unpairableFiles : undefined;
+  const unpairableFiles = exclusions
+    ? [...new Set([...previous, ...exclusions])]
+    : previous;
   const inputs: RevisionSpanInputs = {
     revised: fixture.revised,
     prevHeadSha: fixture.base.commitRange.head,
+    prevBaseSha: fixture.base.commitRange.base,
     filteredSpan: fixture.filteredSpan,
     unfilteredSpan: fixture.unfilteredSpan,
+    deltaReadsReviewComments: pairCase.deltaReadsReviewComments,
     reviewComments: selectDeltaComments(pairCase),
+    unpairableFiles,
     generator,
     effort,
   };

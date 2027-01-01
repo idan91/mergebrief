@@ -1,3 +1,8 @@
+import {
+  sanitizeUntrustedDiff,
+  sanitizeUntrustedDiffLine,
+  sanitizeUntrustedLine,
+} from "./untrusted-text";
 import type { RevisionCaller } from "./revision-callers";
 import { z } from "zod/v4";
 import {
@@ -12,10 +17,11 @@ import type { FileDiff } from "../diff/file-diff";
 import { parsePatchPaths } from "../diff/chunk-layout/logic/header-paths";
 import { isAddedRow, isRemovedRow, parsePatchRows } from "../diff/patch-rows";
 
-const MAX_QUOTE_LENGTH = 180;
+export const MAX_REVISION_QUOTE_LENGTH = 180;
+const MAX_REVISION_LINE_OFFSET = 2;
 const EffectFields = RevisionEffectsSchema.element.shape;
 const ProposedSupportSchema = EffectFields.support.element.extend({
-  quote: z.string().trim().min(1).max(MAX_QUOTE_LENGTH),
+  quote: z.string().trim().min(1).max(MAX_REVISION_QUOTE_LENGTH),
 });
 export const ProposedEffectSchema = z.strictObject({
   caller: z.number().int().positive().optional(),
@@ -39,14 +45,78 @@ type RevisionReference = z.infer<typeof ProposedSupportSchema>;
 interface RevisionEvidence {
   callers?: readonly RevisionCaller[];
   unpairableFiles: readonly string[] | undefined;
+  endpoints?: readonly FileDiff[] | undefined;
   files: readonly FileDiff[];
   original: readonly ChunkLayoutSource[];
   surviving: readonly ChunkLayoutSource[];
   lead: string;
+  cleanText?: (text: string) => string;
   proposals: readonly unknown[];
 }
 
+function parseRevisionPatch({ patch }: FileDiff) {
+  const safe = sanitizeUntrustedDiff(patch);
+  const rows = parsePatchRows(safe);
+  const altered = safe !== patch;
+  return {
+    paths: parsePatchPaths(patch),
+    rows,
+    original: altered ? parsePatchRows(patch) : rows,
+    source: altered ? patch.split("\n") : undefined,
+  };
+}
+
+type RevisionPatch = ReturnType<typeof parseRevisionPatch>;
+
+function indexRevisionPatches(files: readonly FileDiff[]) {
+  const unambiguous = new Map<string, FileDiff>();
+  const owners = new Map<string, FileDiff>();
+  const collisions = new Set<string>();
+  for (const file of files) {
+    const spellings = new Set([
+      file.file,
+      sanitizeUntrustedDiffLine(file.file),
+      sanitizeUntrustedLine(file.file),
+    ]);
+    for (const shown of spellings) {
+      const owner = owners.get(shown);
+      if (owner) {
+        collisions.add(owner.file);
+        collisions.add(file.file);
+      }
+      owners.set(shown, file);
+    }
+    unambiguous.set(file.file, file);
+  }
+  for (const path of collisions) {
+    unambiguous.delete(path);
+  }
+  const parsed = new Map<string, RevisionPatch>();
+  return (path: string) => {
+    const file = unambiguous.get(path);
+    if (!file) {
+      return undefined;
+    }
+    let entry = parsed.get(path);
+    if (!entry) {
+      entry = parseRevisionPatch(file);
+      parsed.set(path, entry);
+    }
+    return entry;
+  };
+}
+
+type RevisionPatches = ReturnType<typeof indexRevisionPatches>;
+interface IndexedRevisionEvidence extends Omit<
+  RevisionEvidence,
+  "files" | "endpoints"
+> {
+  files: RevisionPatches;
+  endpoints: RevisionPatches | undefined;
+}
+
 interface FittedRevision {
+  rejected: string[];
   lead: string;
   effects?: RevisionEffect[];
 }
@@ -68,36 +138,89 @@ function findOwner(
     : undefined;
 }
 
-function verifyReference(
-  input: RevisionEvidence,
+function resolveReference(
+  input: IndexedRevisionEvidence,
   ref: RevisionReference,
-): boolean {
+): RevisionReference | undefined {
   const original = findOwner(input.original, ref);
   const fitted = findOwner(input.surviving, ref);
-  if (!original || !fitted || original.file !== fitted.file) {
-    return false;
+  const sameFile = original && fitted && original.file === fitted.file;
+  if (!sameFile) {
+    return undefined;
   }
-  if (
+  const unreliable =
     input.unpairableFiles?.includes(original.file) ||
-    (ref.side === "old" && !input.unpairableFiles)
-  ) {
-    return false;
+    (ref.side === "old" && !input.unpairableFiles);
+  if (unreliable) {
+    return undefined;
   }
-  const files = input.files.filter((file) => file.file === original.file);
-  const [file] = files;
-  if (
-    !file ||
-    files.length !== 1 ||
-    parsePatchPaths(file.patch)?.post !== file.file
-  ) {
-    return false;
+
+  const location = resolvePatchReference(input.files, original.file, ref);
+  if (!location) {
+    return undefined;
   }
-  const rows = parsePatchRows(file.patch).filter((row) =>
-    ref.side === "old"
-      ? row.oldLine === ref.line && row.newLine === undefined
-      : row.newLine === ref.line && row.oldLine === undefined,
+  const { line } = location;
+  if (input.endpoints) {
+    const endpoint = resolvePatchReference(input.endpoints, original.file, ref);
+    const agrees =
+      endpoint && endpoint.line === line && endpoint.pre === location.pre;
+    if (!agrees) {
+      return undefined;
+    }
+  }
+  if (line === ref.line) {
+    return ref;
+  }
+  const corrected = { ...ref, line };
+  const retained =
+    findOwner(input.original, corrected) === original &&
+    findOwner(input.surviving, corrected) === fitted;
+  return retained ? corrected : undefined;
+}
+
+function resolvePatchReference(
+  patches: RevisionPatches,
+  path: string,
+  ref: RevisionReference,
+) {
+  const file = patches(path);
+  if (!file || file.paths?.post !== path) {
+    return undefined;
+  }
+  const { paths, rows } = file;
+  const changed = ref.side === "old" ? isRemovedRow : isAddedRow;
+  const side = ref.side === "old" ? "oldLine" : "newLine";
+  const cited = rows.filter((row) => row[side] === ref.line && changed(row));
+  const [reported] = cited;
+  if (!reported || cited.length !== 1) {
+    return undefined;
+  }
+  if (reported.content.trim() === ref.quote) {
+    return { line: ref.line, pre: paths.pre };
+  }
+
+  const matches = rows.filter(
+    (row) => changed(row) && row.content.trim() === ref.quote,
   );
-  return rows.length === 1 && rows[0]?.content.trim() === ref.quote;
+  const [match] = matches;
+  if (!match || matches.length !== 1) {
+    return undefined;
+  }
+  const line = match[side];
+  const nearby =
+    line !== undefined && Math.abs(line - ref.line) <= MAX_REVISION_LINE_OFFSET;
+  const unique = rows.filter((row) => row[side] === line).length === 1;
+  const eligible = nearby && unique && match.hunk === reported.hunk;
+  if (!eligible) {
+    return undefined;
+  }
+  if (file.source) {
+    const source = file.source[match.patchLine];
+    if (source?.slice(1) !== match.content) {
+      return undefined;
+    }
+  }
+  return { line, pre: paths.pre };
 }
 
 function readValueContext(
@@ -138,16 +261,16 @@ function readValueContext(
 }
 
 function isSingleReplacement(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   before: RevisionReference,
   after: RevisionReference,
 ): boolean {
   const owner = findOwner(input.original, before);
-  const file = input.files.find((item) => item.file === owner?.file);
+  const file = owner && input.files(owner.file);
   if (!file) {
     return false;
   }
-  const rows = parsePatchRows(file.patch);
+  const rows = file.original;
   const index = rows.findIndex(
     (row) => isRemovedRow(row) && row.oldLine === before.line,
   );
@@ -157,6 +280,8 @@ function isSingleReplacement(
     !removed ||
     !added ||
     !isAddedRow(added) ||
+    removed.content.trim() !== before.quote ||
+    added.content.trim() !== after.quote ||
     added.newLine !== after.line ||
     added.hunk !== removed.hunk
   ) {
@@ -172,8 +297,11 @@ function isSingleReplacement(
 }
 
 // A missing prefix can hide a block comment, template or continued string.
-function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
-  const paths = parsePatchPaths(file.patch);
+function hasAssignmentContext(
+  file: RevisionPatch,
+  ref: RevisionReference,
+): boolean {
+  const paths = file.paths;
   const path = ref.side === "old" ? paths?.pre : paths?.post;
   const source =
     path && /\.[cm]?[jt]s$/.test(path) && !/\.d\.[cm]?ts$/.test(path);
@@ -181,7 +309,7 @@ function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
     return false;
   }
   let expected = 1;
-  for (const row of parsePatchRows(file.patch)) {
+  for (const row of file.original) {
     const line = ref.side === "old" ? row.oldLine : row.newLine;
     if (line === undefined) {
       continue;
@@ -202,7 +330,7 @@ function hasAssignmentContext(file: FileDiff, ref: RevisionReference): boolean {
 }
 
 function fitComparisonRows(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   proposal: RevisionProposal,
   pairedLines: Set<string>,
 ): RevisionEffect["rows"] {
@@ -237,11 +365,17 @@ function fitComparisonRows(
       return undefined;
     }
     pairedLines.add(key);
-    const file = input.files.find((item) => item.file === owner?.file);
-    const complete =
-      file &&
-      hasAssignmentContext(file, before) &&
-      hasAssignmentContext(file, after);
+    const sources = input.endpoints
+      ? [input.files, input.endpoints]
+      : [input.files];
+    const complete = sources.every((files) => {
+      const file = owner && files(owner.file);
+      const matched =
+        file &&
+        hasAssignmentContext(file, before) &&
+        hasAssignmentContext(file, after);
+      return matched;
+    });
     if (complete) {
       rows.push(row);
     }
@@ -250,7 +384,7 @@ function fitComparisonRows(
 }
 
 function matchesCaller(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   caller: RevisionCaller,
   refs: RevisionReference[],
 ): boolean {
@@ -267,7 +401,7 @@ function matchesCaller(
 }
 
 function fitEffect(
-  input: RevisionEvidence,
+  input: IndexedRevisionEvidence,
   raw: unknown,
   first: boolean,
   pairedLines: Set<string>,
@@ -276,13 +410,18 @@ function fitEffect(
   if (!parsed.success) {
     return undefined;
   }
-  const proposal = parsed.data;
-  if (
-    first !== (proposal.text === undefined) ||
-    !proposal.support.every((ref) => verifyReference(input, ref))
-  ) {
+  if (first !== (parsed.data.text === undefined)) {
     return undefined;
   }
+  const support: RevisionReference[] = [];
+  for (const ref of parsed.data.support) {
+    const resolved = resolveReference(input, ref);
+    if (!resolved) {
+      return undefined;
+    }
+    support.push(resolved);
+  }
+  const proposal = { ...parsed.data, support };
   const effect: RevisionEffect = {
     support: proposal.support.map(({ chunkId, side, line }) => ({
       chunkId,
@@ -320,27 +459,120 @@ function fitEffect(
 }
 
 export function fitRevisionEffects(input: RevisionEvidence): FittedRevision {
+  const rejected: string[] = [];
   if (input.proposals.length === 0) {
-    return { lead: input.lead };
+    return { lead: input.lead, rejected };
   }
+  const indexed = {
+    ...input,
+    files: indexRevisionPatches(input.files),
+    endpoints: input.endpoints && indexRevisionPatches(input.endpoints),
+  };
   const effects: RevisionEffect[] = [];
   const pairedLines = new Set<string>();
   let lead = input.lead;
   for (const [index, raw] of input.proposals
     .slice(0, MAX_REVISION_EFFECTS)
     .entries()) {
-    const effect = fitEffect(input, raw, index === 0, pairedLines);
+    const effect = fitEffect(indexed, raw, index === 0, pairedLines);
     if (!effect) {
+      if (index === 0) {
+        rejected.push(input.lead);
+      }
+      const claim = z.object({ text: z.string() }).safeParse(raw);
+      if (claim.success) {
+        rejected.push(claim.data.text);
+      }
       continue;
     }
-    if (effects.length === 0 && effect.text !== undefined) {
-      lead = effect.text;
-      delete effect.text;
+    const text = effect.text ?? input.lead;
+    if (input.cleanText) {
+      const clean = input.cleanText(text);
+      if (!/[\p{L}\p{N}]/u.test(clean)) {
+        rejected.push(text);
+        continue;
+      }
+      if (effect.text === undefined) {
+        lead = clean;
+      } else {
+        effect.text = clean;
+      }
     }
     effects.push(effect);
   }
-  if (!effects.length) {
-    return { lead: "" };
+  if (input.cleanText) {
+    const cleaned = rejected.map(input.cleanText);
+    rejected.push(...cleaned);
   }
-  return { lead, effects };
+  const claims = collectRejectedClaims(rejected);
+  const surviving = effects.filter(
+    (effect) => !repeatsClaim(effect.text ?? lead, claims),
+  );
+  const [first] = surviving;
+  if (first?.text !== undefined) {
+    lead = first.text;
+    delete first.text;
+  }
+  if (!surviving.length) {
+    return { lead: "", rejected };
+  }
+  return { lead, effects: surviving, rejected };
+}
+
+function normalizeClaim(value: string): string {
+  return value.replace(/\s+/gu, " ").trim();
+}
+
+function collectRejectedClaims(rejected: readonly string[]) {
+  const sentences = rejected.flatMap((text) => text.split(/(?<=[.!?])\s+/u));
+  return sentences.map(normalizeClaim).filter(Boolean);
+}
+
+const CLAIM_BOUNDARY = /[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"']/u;
+
+function hasClaimBoundary(
+  text: string,
+  index: number,
+  direction: -1 | 1,
+): boolean {
+  let cursor = index;
+  while (/[`*_~]/u.test(text.charAt(cursor))) {
+    cursor += direction;
+  }
+  if (direction === -1 && text.charAt(cursor) === ">") {
+    return /^[> ]+$/u.test(text.slice(0, cursor + 1));
+  }
+  const outside = cursor < 0 || cursor >= text.length;
+  return outside || CLAIM_BOUNDARY.test(text.charAt(cursor));
+}
+
+function repeatsClaim(text: string, claims: readonly string[]): boolean {
+  const normalized = normalizeClaim(text);
+  return claims.some((claim) => {
+    let index = normalized.indexOf(claim);
+    while (index !== -1) {
+      const start = hasClaimBoundary(normalized, index - 1, -1);
+      const complete = hasClaimBoundary(normalized, index + claim.length, 1);
+      if (start && complete) {
+        return true;
+      }
+      index = normalized.indexOf(claim, index + 1);
+    }
+    return false;
+  });
+}
+
+export function omitRejectedClaims<T extends { summary: string }>(
+  items: T[],
+  rejected: readonly string[],
+  fallback: string,
+): T[] {
+  if (!rejected.length) {
+    return items;
+  }
+  const claims = collectRejectedClaims(rejected);
+  return items.map((item) => {
+    const repeats = repeatsClaim(item.summary, claims);
+    return repeats ? { ...item, summary: fallback } : item;
+  });
 }

@@ -1,3 +1,4 @@
+import type { Mutable } from "types/utils";
 import { parseHunkSpans, type FileHunkSpans, type HunkSpan } from "../../remap";
 import { IDENTITY_SPAN } from "../consts";
 import {
@@ -27,6 +28,7 @@ import {
 } from "./filter-hunks";
 
 interface FileSpan {
+  readonly synthetic?: true;
   readonly isChanged: boolean;
   readonly hunks: readonly HunkSpan[];
   /** The file's part of the unfiltered span, then of the filtered one. */
@@ -43,6 +45,7 @@ function readChangedFileSpan(
     return {
       isChanged: true,
       hunks: [],
+      synthetic: true,
       unfiltered: fallback,
       filtered: fallback,
     };
@@ -68,13 +71,21 @@ function readChangedFileSpan(
   // A range cannot stay on a path that moved, so a moved file demotes whatever its hunks say.
   const hunks = samePath ? patchHunks : [];
   // Every between-heads hunk away from the PR change is base noise, yet the PR's runs differ: send those runs.
-  const filtered =
-    filterBetweenHeadsHunks(
-      patch,
-      prevPlaces,
-      nextPlaces,
-      betweenHeads.texts,
-    ) ?? formatFallbackPatch(file);
+  const filtered = filterBetweenHeadsHunks(
+    patch,
+    prevPlaces,
+    nextPlaces,
+    betweenHeads.texts,
+  );
+  if (filtered === undefined) {
+    return {
+      isChanged: true,
+      hunks,
+      unfiltered: patch,
+      filtered: formatFallbackPatch(file),
+      synthetic: true,
+    };
+  }
   return { isChanged: true, hunks, unfiltered: patch, filtered };
 }
 
@@ -120,6 +131,7 @@ function readFileSpan(
     return {
       isChanged: true,
       hunks: [IDENTITY_SPAN],
+      synthetic: true,
       unfiltered: patch,
       filtered: patch,
     };
@@ -169,9 +181,13 @@ function assemblePrSpan(
   const filtered: string[] = [];
   const changedFiles: string[] = [];
   const unchangedFiles: string[] = [];
+  const syntheticFiles: string[] = [];
 
   for (const file of compared) {
     const fileSpan = readFileSpan(file, betweenHeads.get(file.path));
+    if (fileSpan.synthetic) {
+      syntheticFiles.push(file.path);
+    }
     const sharers = pathsByPrevPath.get(file.prevPath) ?? [];
     sharers.push(file.path);
     pathsByPrevPath.set(file.prevPath, sharers);
@@ -198,7 +214,7 @@ function assemblePrSpan(
   const unpairableFiles = hopEntries
     .filter((entry) => entry.hunks.length === 0)
     .flatMap((entry) => pathsByPrevPath.get(entry.file) ?? []);
-  return {
+  const span: Mutable<PrSpan> = {
     changedFiles,
     unchangedFiles,
     unpairableFiles,
@@ -208,6 +224,10 @@ function assemblePrSpan(
     oldSideHop: [...oldSideHop.values()],
     isUnchanged: isSpanUnchanged(filteredDiff),
   };
+  if (syntheticFiles.length) {
+    span.syntheticFiles = syntheticFiles;
+  }
+  return span;
 }
 
 /**

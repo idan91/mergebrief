@@ -632,6 +632,645 @@ describe("effort threading, delta + narrative", () => {
     }),
   };
 
+  const revisionContext = {
+    fullDiff: "",
+    unfilteredDiff: incrementalDiff,
+    sameBase: true,
+    unpairableFiles: [],
+  };
+  it.each(["all", "mixed", "unknown"] as const)(
+    "limits citations in both writers when exclusions are %s",
+    async (kind) => {
+      const patch =
+        kind === "mixed"
+          ? incrementalDiff + incrementalDiff.replaceAll("src/a.ts", "src/b.ts")
+          : incrementalDiff;
+      const changes = {
+        incrementalDiff: patch,
+        revisionContext: {
+          ...revisionContext,
+          unfilteredDiff: patch,
+          unpairableFiles: kind === "unknown" ? undefined : ["src/a.ts"],
+        },
+      };
+      const generator = makeLabelRoutedGenerator({
+        delta: deltaGen,
+        "revision narrative": narrativeGen,
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, ...changes },
+        generator,
+      );
+      const narrative = await categorizeRevisionNarrative(
+        { ...narrativeInput, ...changes },
+        generator,
+      );
+      expect(delta.summary).toBe(deltaGen.summary);
+      expect(narrative.overview).toBe(narrativeGen.overview);
+      expect(generator.requests).toHaveLength(2);
+      for (const request of generator.requests) {
+        expect(request.system.includes("Support each with")).toBe(
+          kind !== "all",
+        );
+        expect(
+          request.system.includes(
+            "Do not cite incremental diff file numbers 1.",
+          ),
+        ).toBe(kind === "mixed");
+        expect(request.system.includes("Cite only new lines")).toBe(
+          kind === "unknown",
+        );
+      }
+    },
+  );
+  function makeRevisionEffects(chunkId: string) {
+    return [
+      {
+        text: "",
+        caller: 0,
+        rows: [],
+        support: [{ chunkId, side: "new", line: 6, quote: "inc1" }],
+      },
+    ];
+  }
+  it("fits evidence in the existing narrative and Delta calls", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        effects: makeRevisionEffects("c1"),
+        commentsAddressed: "Resolved",
+        chunks: deltaGen.chunks.map((chunk) => ({
+          ...chunk,
+          addressesComments: ["pretend"],
+        })),
+      },
+      "revision narrative": {
+        ...narrativeGen,
+        effects: makeRevisionEffects("rc1"),
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    const narrative = await categorizeRevisionNarrative(
+      { ...narrativeInput, revisionContext },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(2);
+    expect(delta.effects?.[0]?.support).toEqual([
+      { chunkId: "c1", side: "new", line: 6 },
+    ]);
+    expect(narrative.effects?.[0]?.support).toEqual([
+      { chunkId: "rc1", side: "new", line: 6 },
+    ]);
+    expect(delta.commentsAddressed).toBe("");
+    expect(delta.chunks[0]?.addressesComments).toEqual([]);
+    expect(checkDeltaForWrite(delta).ok).toBe(true);
+    for (const request of generator.requests) {
+      expect(request.system).toContain("most important consequence");
+      expect(request.system).toContain("current QA contradicts");
+      expect(request.system).toContain("current result is unknown");
+    }
+  });
+  it.each([
+    "paired",
+    "partial prefix",
+    "commented prefix",
+    "fallback",
+    "different patch",
+    "unknown",
+    "filtered",
+  ] as const)(
+    "checks the previous value against the %s span in both writers",
+    async (kind) => {
+      const patch = incrementalDiff
+        .replace(
+          "-5,2 +5,4",
+          kind === "partial prefix" ? "-5,3 +5,3" : "-1,7 +1,7",
+        )
+        .replace(
+          " ctx\n",
+          kind === "partial prefix"
+            ? " ctx\n"
+            : " // Timer\n const hour = 60;\n const day = 24;\n const minute = 60;\n const ready = true;\n",
+        )
+        .replace(
+          "+inc1\n+inc2",
+          "-const delay = 60_000;\n+const delay = 30_000;",
+        );
+      const span =
+        kind === "fallback"
+          ? patch + incrementalDiff.replaceAll("src/a.ts", "src/b.ts")
+          : patch;
+      let unfilteredDiff = span;
+      if (kind === "commented prefix") {
+        unfilteredDiff = patch.replace("// Timer", "/*").replace("ctx2", "*/");
+      } else if (kind === "different patch") {
+        unfilteredDiff = patch.replace("60_000;", "20;");
+      } else if (kind === "filtered") {
+        unfilteredDiff = patch + "\n@@ -100 +100 @@\n-ignore\n+upstream";
+      }
+      const excluded = kind === "fallback" ? ["src/a.ts"] : [];
+      const context = {
+        ...revisionContext,
+        unfilteredDiff,
+        unpairableFiles: kind === "unknown" ? undefined : excluded,
+      };
+      const removedRanges = [{ start: 6, end: 6 }];
+      const addedRanges = removedRanges;
+      function makeEffects(chunkId: string) {
+        return [
+          {
+            caller: 0,
+            text: "",
+            support: [
+              { chunkId, side: "old", line: 6, quote: "const delay = 60_000;" },
+              { chunkId, side: "new", line: 6, quote: "const delay = 30_000;" },
+            ],
+            rows: [{ condition: "Delay", before: "60_000", after: "30_000" }],
+          },
+        ];
+      }
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          chunks: deltaGen.chunks.map((chunk) => ({
+            ...chunk,
+            removedRanges,
+            addedRanges,
+          })),
+          effects: makeEffects("c1"),
+        },
+        "revision narrative": {
+          ...narrativeGen,
+          chunks: narrativeGen.chunks.map((chunk) => ({
+            ...chunk,
+            removedRanges,
+            addedRanges,
+          })),
+          effects: makeEffects("rc1"),
+        },
+      });
+      const changes = { incrementalDiff: span, revisionContext: context };
+      const delta = await categorizeDelta(
+        { ...deltaInput, ...changes },
+        generator,
+      );
+      const narrative = await categorizeRevisionNarrative(
+        { ...narrativeInput, ...changes },
+        generator,
+      );
+      for (const artifact of [delta, narrative]) {
+        const cited = [
+          "paired",
+          "filtered",
+          "partial prefix",
+          "commented prefix",
+        ].includes(kind);
+        expect(artifact.effects?.[0]?.support.length).toBe(
+          cited ? 2 : undefined,
+        );
+        expect(Boolean(artifact.effects?.[0]?.rows)).toBe(
+          kind === "paired" || kind === "filtered",
+        );
+      }
+    },
+  );
+  it("preserves support when both writers restore a hidden path marker", async () => {
+    const raw = "src/a\u200B.ts";
+    const patch = incrementalDiff
+      .replaceAll("src/a.ts", raw)
+      .replace("inc1", "inc\u200B1");
+    const context = { ...revisionContext, unfilteredDiff: patch };
+    const makeSupport = (chunkId: string) => [
+      {
+        text: "",
+        caller: 0,
+        rows: [],
+        support: [{ chunkId, side: "new", line: 6, quote: "inc[U+200B]1" }],
+      },
+    ];
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects: makeSupport("c1") },
+      "revision narrative": { ...narrativeGen, effects: makeSupport("rc1") },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, incrementalDiff: patch, revisionContext: context },
+      generator,
+    );
+    const brief = {
+      ...narrativeInput.brief,
+      chunks: narrativeInput.brief.chunks.map((chunk) => ({
+        ...chunk,
+        file: raw,
+      })),
+    };
+    const narrative = await categorizeRevisionNarrative(
+      {
+        ...narrativeInput,
+        brief,
+        incrementalDiff: patch,
+        revisionContext: context,
+      },
+      generator,
+    );
+    expect(delta.effects).toHaveLength(1);
+    expect(narrative.effects).toHaveLength(1);
+  });
+  it.each([180, 181])("handles a changed line of length %i", async (length) => {
+    const quote = "x".repeat(length);
+    const patch = incrementalDiff.replace("inc1", quote);
+    const effects =
+      length === 180
+        ? [
+            {
+              text: "",
+              caller: 0,
+              rows: [],
+              support: [{ chunkId: "c1", side: "new", line: 6, quote }],
+            },
+          ]
+        : [];
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects },
+    });
+    const delta = await categorizeDelta(
+      {
+        ...deltaInput,
+        incrementalDiff: patch,
+        revisionContext: { ...revisionContext, unfilteredDiff: patch },
+      },
+      generator,
+    );
+    expect(delta.summary).toBe(deltaGen.summary);
+    expect(delta.effects?.length ?? 0).toBe(effects.length);
+    expect(generator.requests[0]?.system).toContain("180");
+  });
+  it.each([
+    ["The limit is 50.", "The limit is 50."],
+    ["The limit is 5.5.", "The limit is 5.5."],
+    ["(The limit is 5.)", "This comparison covers one file."],
+    ["> >_The limit is 5._", "This comparison covers one file."],
+    [">_The limit is 5._", "This comparison covers one file."],
+    ["_The limit is 5._", "This comparison covers one file."],
+    ["~~The limit is 5.~~", "This comparison covers one file."],
+    ["„The limit is 5.“", "This comparison covers one file."],
+    ["“The limit is 5.”", "This comparison covers one file."],
+    [
+      "[The limit](https://unseen.invalid/) is 5.",
+      "This comparison covers one file.",
+    ],
+  ])(
+    "checks complete sanitized claims before promoting %s",
+    async (text, expected) => {
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          summary: "The limit is 5.",
+          chunks: deltaGen.chunks.map((chunk) => ({
+            ...chunk,
+            summary: "The limit is 50.",
+          })),
+          effects: [
+            ...makeRevisionEffects("missing"),
+            ...makeRevisionEffects("c1").map((effect) => ({ ...effect, text })),
+          ],
+        },
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, revisionContext },
+        generator,
+      );
+      expect(delta.summary).toBe(expected);
+      expect(delta.chunks[0]?.summary).toBe("The limit is 50.");
+    },
+  );
+
+  it.each([
+    ["The default is [].", "The default is null."],
+    ["TIMEOUT is 5.", "READ_TIMEOUT is 5."],
+    ["retry() now throws.", "client->retry() now throws."],
+  ])(
+    "preserves a distinct value after rejecting %s",
+    async (rejected, supported) => {
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          summary: rejected,
+          effects: [
+            ...makeRevisionEffects("missing"),
+            ...makeRevisionEffects("c1").map((effect) => ({
+              ...effect,
+              text: supported,
+            })),
+          ],
+        },
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, revisionContext },
+        generator,
+      );
+      expect(delta.summary).toBe(supported);
+    },
+  );
+
+  it("retains independent impact after removing a link from the lead", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        summary: "See [the change](https://unseen.invalid/).",
+        effects: makeRevisionEffects("c1"),
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toBe("See the change.");
+    expect(delta.wholePrImpact).toBe(deltaGen.wholePrImpact);
+    expect(delta.effects).toHaveLength(1);
+  });
+
+  it("drops repetitions of rejected claims from both writers", async () => {
+    const claim = "The missing caller retries.";
+    const repeatClaim = <T extends { summary: string }>(item: T) => ({
+      ...item,
+      summary: "Also: " + claim + " Invalid support.",
+    });
+    const rejectCaller = (id: string) => [
+      ...makeRevisionEffects(id).map((effect) => ({ ...effect, caller: 1 })),
+      ...makeRevisionEffects(id).map((effect) => ({ ...effect, text: claim })),
+      { text: "Invalid support.", support: null },
+    ];
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        summary: claim + " A second sentence.",
+        chunks: deltaGen.chunks.map(repeatClaim),
+        changedGroups: deltaGen.changedGroups.map(repeatClaim),
+        effects: rejectCaller("c1"),
+      },
+      "revision narrative": {
+        ...narrativeGen,
+        overview: claim + " A second sentence.",
+        chunks: narrativeGen.chunks.map(repeatClaim),
+        effects: rejectCaller("rc1"),
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    const narrative = await categorizeRevisionNarrative(
+      { ...narrativeInput, revisionContext },
+      generator,
+    );
+    expect(delta.effects).toBeUndefined();
+    expect(narrative.effects).toBeUndefined();
+    expect(delta.chunks[0]?.summary).not.toContain(claim);
+    expect(delta.changedGroups[0]?.summary).not.toContain(claim);
+    expect(narrative.chunks[0]?.summary).not.toContain(claim);
+  });
+
+  it.each(["src/a[U+200B].ts", "src/a.ts"])(
+    "declines ambiguous citations to %s",
+    async (file) => {
+      const patch =
+        incrementalDiff.replaceAll("src/a.ts", file) +
+        incrementalDiff.replaceAll("src/a.ts", "src/a\u200B.ts");
+      const context = { ...revisionContext, unfilteredDiff: patch };
+      const generator = makeLabelRoutedGenerator({
+        delta: {
+          ...deltaGen,
+          chunks: deltaGen.chunks.map((chunk) => ({ ...chunk, file })),
+          effects: makeRevisionEffects("c1"),
+        },
+        "revision narrative": {
+          ...narrativeGen,
+          chunks: narrativeGen.chunks.map((chunk) => ({ ...chunk, file })),
+          effects: makeRevisionEffects("rc1"),
+        },
+      });
+      const delta = await categorizeDelta(
+        { ...deltaInput, incrementalDiff: patch, revisionContext: context },
+        generator,
+      );
+      const narrative = await categorizeRevisionNarrative(
+        { ...narrativeInput, incrementalDiff: patch, revisionContext: context },
+        generator,
+      );
+      expect(delta.effects).toBeUndefined();
+      expect(narrative.effects).toBeUndefined();
+    },
+  );
+
+  it("promotes independent prose past a stripped link", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        effects: [
+          ...makeRevisionEffects("missing"),
+          ...makeRevisionEffects("c1").map((effect) => ({
+            ...effect,
+            text: "https://unseen.invalid/",
+          })),
+          ...makeRevisionEffects("c1").map((effect) => ({
+            ...effect,
+            text: "An independent change.",
+          })),
+        ],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toBe("An independent change.");
+    expect(delta.effects).toHaveLength(1);
+  });
+
+  it("drops malformed secondary prose from Chunk summaries", async () => {
+    const claim = "Unverified caller.";
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        chunks: deltaGen.chunks.map((chunk) => ({ ...chunk, summary: claim })),
+        effects: [...makeRevisionEffects("c1"), { text: claim, support: null }],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.chunks[0]?.summary).not.toContain(claim);
+    expect(delta.summary).toBe(deltaGen.summary);
+  });
+
+  it("falls back without attaching evidence to a stripped Delta lead", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        effects: [
+          ...makeRevisionEffects("missing"),
+          ...makeRevisionEffects("c1").map((effect) => ({
+            ...effect,
+            text: "https://unseen.invalid/",
+          })),
+        ],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toBe("This comparison covers one file.");
+    expect(delta.effects).toBeUndefined();
+  });
+
+  it("filters unseen links after promoting a supported Delta effect", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        effects: [
+          {
+            text: "",
+            caller: 0,
+            rows: [],
+            support: [{ chunkId: "bad", side: "new", line: 6, quote: "inc1" }],
+          },
+          {
+            text: "See [details](https://unseen.invalid/).",
+            caller: 0,
+            rows: [],
+            support: [{ chunkId: "c1", side: "new", line: 6, quote: "inc1" }],
+          },
+        ],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toContain("details");
+    expect(delta.summary).not.toContain("unseen.invalid");
+    expect(delta.wholePrImpact).toBe("");
+  });
+
+  it("clears the impact when only a secondary effect fails", async () => {
+    const rejected = "The missing caller retries.";
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        wholePrImpact: rejected,
+        effects: [
+          {
+            text: "",
+            caller: 0,
+            rows: [],
+            support: [{ chunkId: "c1", side: "new", line: 6, quote: "inc1" }],
+          },
+          {
+            text: rejected,
+            caller: 0,
+            rows: [],
+            support: [
+              { chunkId: "missing", side: "new", line: 7, quote: "inc2" },
+            ],
+          },
+        ],
+      },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(delta.summary).toBe(deltaGen.summary);
+    expect(delta.effects).toHaveLength(1);
+    expect(delta.wholePrImpact).toBe("");
+  });
+
+  it("checks narrative length on the surviving overview", async () => {
+    const generator = makeLabelRoutedGenerator({
+      "revision narrative": {
+        ...narrativeGen,
+        overview: "o".repeat(300),
+        effects: [{ caller: "invalid" }],
+      },
+    });
+    const narrative = await categorizeRevisionNarrative(
+      { ...narrativeInput, revisionContext },
+      generator,
+    );
+    expect(narrative.overview).toBe("This comparison covers one file.");
+    expect(narrative.lengthViolations).toBeUndefined();
+    expect(narrative.generationWarnings?.join(" ") ?? "").not.toContain(
+      "text length issues",
+    );
+  });
+
+  it("drops invalid evidence without requesting repair", async () => {
+    const generator = makeLabelRoutedGenerator({
+      delta: { ...deltaGen, effects: [{ caller: "injected" }] },
+    });
+    const delta = await categorizeDelta(
+      { ...deltaInput, revisionContext },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(1);
+    expect(delta.effects).toBeUndefined();
+    expect(delta.summary).toBe("This comparison covers one file.");
+    expect(delta.wholePrImpact).toBe("");
+  });
+
+  it("reserves adapter overhead in both writers", async () => {
+    const padding = " ".repeat(INPUT_LIMIT_BYTES - 16000);
+    const generator = makeLabelRoutedGenerator();
+    const changes = {
+      incrementalDiff: incrementalDiff + padding,
+      revisionContext,
+    };
+    await categorizeDelta({ ...deltaInput, ...changes }, generator);
+    await categorizeRevisionNarrative(
+      { ...narrativeInput, ...changes },
+      generator,
+    );
+    expect(generator.requests).toHaveLength(2);
+    for (const request of generator.requests) {
+      expect(request.system).not.toContain("most important consequence");
+    }
+  });
+  it("uses the lean request when extra context would cross the limit", async () => {
+    const probe = makeLabelRoutedGenerator();
+    await categorizeDelta(deltaInput, probe);
+    const [request] = probe.requests;
+    if (!request) {
+      throw new Error("Missing request");
+    }
+    const bytes = Buffer.byteLength(request.system + request.user);
+    const room = INPUT_LIMIT_BYTES - bytes;
+    const padded = {
+      ...deltaInput,
+      revisionContext,
+      incrementalDiff: incrementalDiff + " ".repeat(room),
+    };
+    expect(exceedsDeltaCallLimits(padded)).toBe(false);
+    const generator = makeLabelRoutedGenerator({
+      delta: {
+        ...deltaGen,
+        commentsAddressed: "Resolved",
+        chunks: deltaGen.chunks.map((chunk) => ({
+          ...chunk,
+          addressesComments: ["fake"],
+        })),
+      },
+    });
+    const result = await categorizeDelta(padded, generator);
+    expect(result.commentsAddressed).toBe("");
+    expect(result.chunks[0]?.addressesComments).toEqual([]);
+    expect(generator.requests).toHaveLength(1);
+    expect(generator.requests[0]?.system).toBe(request.system);
+  });
   it("delta defaults to medium in request and origin, pinned byte-identical", async () => {
     const generator = makeLabelRoutedGenerator();
     const delta = await categorizeDelta(deltaInput, generator);

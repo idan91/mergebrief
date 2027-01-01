@@ -41,7 +41,144 @@ const NEW = {
 };
 const ROW = { condition: "Delay", before: "10", after: "30" };
 
+const REPLACEMENT = `diff --git a/timer.ts b/timer.ts
+--- a/timer.ts
++++ b/timer.ts
+@@ -10,4 +10,4 @@
+-const delay = 10;
+-const interval = delay;
+-start(interval);
+-refresh();
++const delay = 30;
++const interval = delay * 1000;
++start(interval, retry);
++refresh(delay);`;
+const BLOCK = [{ start: 10, end: 13 }];
+const TIMER = {
+  ...CHUNK,
+  file: "timer.ts",
+  addedRanges: BLOCK,
+  removedRanges: BLOCK,
+};
+const TIMER_INPUT = {
+  ...INPUT,
+  files: splitDiffByFile(REPLACEMENT),
+  original: [TIMER],
+  surviving: [TIMER],
+};
+
 describe("revision evidence", () => {
+  it("does not relocate a synthetic display quote onto hidden source text", () => {
+    const patch = REPLACEMENT.replace("30;", "3\u200B0;");
+    const ref = { ...NEW, line: 11, quote: "const delay = 3[U+200B]0;" };
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support: [ref] }],
+    });
+    expect(result.effects).toBeUndefined();
+  });
+  it("does not recover an old line from a different rename source", () => {
+    const other = REPLACEMENT.replaceAll("a/timer.ts", "a/other.ts");
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      endpoints: splitDiffByFile(other),
+      proposals: [{ support: [{ ...OLD, line: 11 }] }],
+    });
+    expect(result.effects).toBeUndefined();
+  });
+  it("refuses an ambiguous recovered coordinate even if the quote is unique", () => {
+    const patch = REPLACEMENT + "\n@@ -10 +10 @@\n-before\n+different";
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support: [{ ...NEW, line: 11 }] }],
+    });
+    expect(result.effects).toBeUndefined();
+  });
+  it("requires a unique quote only when relocating a citation", () => {
+    const patch = REPLACEMENT.replace("+refresh(delay);", "+" + NEW.quote);
+    const files = splitDiffByFile(patch);
+    const exact = fitRevisionEffects({
+      ...TIMER_INPUT,
+      files,
+      proposals: [{ support: [{ ...NEW, line: 10 }] }],
+    });
+    expect(exact.effects?.[0]?.support[0]?.line).toBe(10);
+    const displaced = fitRevisionEffects({
+      ...TIMER_INPUT,
+      files,
+      proposals: [{ support: [{ ...NEW, line: 11 }] }],
+    });
+    expect(displaced.effects).toBeUndefined();
+  });
+  it.each([
+    { line: 13 },
+    { line: 9 },
+    { side: "old" },
+    { quote: "delay = 30;" },
+    { quote: "const  delay = 30;" },
+  ])("rejects out-of-scope or approximate matches %#", (change) => {
+    const ref = { ...NEW, line: 11, ...change };
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      proposals: [{ support: [ref] }],
+    });
+    expect(result.lead).toBe("");
+    expect(result.effects).toBeUndefined();
+  });
+  const clipped = { ...TIMER, addedRanges: [{ start: 11, end: 13 }] };
+  const moved = REPLACEMENT.replace("+const delay = 30;", "+other();").replace(
+    "+refresh(delay);",
+    "+" + NEW.quote,
+  );
+  it.each([
+    { original: [clipped] },
+    { surviving: [clipped] },
+    { unpairableFiles: ["timer.ts"] },
+    { endpoints: [] },
+    { endpoints: splitDiffByFile(moved) },
+    { endpoints: splitDiffByFile(REPLACEMENT.replace("30;", "60;")) },
+  ])("refuses a quote outside either chunk or endpoint %#", (overrides) => {
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      ...overrides,
+      proposals: [{ support: [{ ...NEW, line: 11 }] }],
+    });
+    expect(result.effects).toBeUndefined();
+  });
+  it("does not cross a hunk boundary to recover a nearby line", () => {
+    const patch = REPLACEMENT.replace("-10,4 +10,4", "-10,4 +10,1").replace(
+      "+const interval = delay * 1000;",
+      "@@ -15,0 +12,2 @@",
+    );
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support: [{ ...NEW, line: 12 }] }],
+    });
+    expect(result.effects).toBeUndefined();
+  });
+  it("stores the corrected line for a unique quote within two changed lines", () => {
+    const support = [
+      { ...OLD, line: 12 },
+      { ...NEW, line: 11 },
+      { ...NEW, line: 11, quote: "refresh(delay);" },
+    ];
+    const result = fitRevisionEffects({
+      ...TIMER_INPUT,
+      proposals: [{ support }],
+    });
+    expect(result.effects).toEqual([
+      {
+        support: [
+          { chunkId: "change", side: "old", line: 10 },
+          { chunkId: "change", side: "new", line: 10 },
+          { chunkId: "change", side: "new", line: 13 },
+        ],
+      },
+    ]);
+  });
   it.each([
     ["example.md", "new.ts"],
     ["old.ts", "example.md"],
@@ -91,6 +228,24 @@ describe("revision evidence", () => {
     expect(result.effects).toBeUndefined();
     expect(result.lead).not.toBe(INPUT.lead);
   });
+  it("reads a cited patch once per fit even with two sides and a row", () => {
+    let reads = 0;
+    const file = {
+      file: CHUNK.file,
+      get patch() {
+        reads += 1;
+        return PATCH;
+      },
+    };
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: [file],
+      proposals: [{ support: [OLD, NEW], rows: [ROW] }],
+    });
+    expect(result.effects?.[0]?.rows).toEqual([ROW]);
+    expect(reads).toBe(1);
+  });
+
   it("binds both sides of a rename and removes source text", () => {
     const result = fitRevisionEffects({
       ...INPUT,
@@ -314,6 +469,27 @@ describe("revision evidence", () => {
       expect(result.effects?.[0]?.rows).toEqual(eligible ? [ROW] : undefined);
     },
   );
+  it("keeps escaped citations only without synthetic values", () => {
+    const patch = PATCH.replace("10;", '"1\u200B0";').replace("30;", '"30";');
+    const before = '"1[U+200B]0"';
+    const after = '"30"';
+    const support = [
+      { ...OLD, quote: "const delay = " + before + ";" },
+      { ...NEW, quote: "const delay = " + after + ";" },
+    ];
+    const result = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support, rows: [{ ...ROW, before, after }] }],
+    });
+    expect(result.effects).toBeUndefined();
+    const citation = fitRevisionEffects({
+      ...INPUT,
+      files: splitDiffByFile(patch),
+      proposals: [{ support }],
+    });
+    expect(citation.effects).toHaveLength(1);
+  });
   it("rejects pairing different entries in a repeated block", () => {
     const patch = PATCH.replace(
       "-const delay = 10;\n+const delay = 30;",
