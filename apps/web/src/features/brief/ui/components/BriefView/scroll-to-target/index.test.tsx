@@ -154,6 +154,7 @@ function renderChangesScroll(
 }
 
 const CHUNK_A = { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" } as const;
+const CHUNK_B = { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-b" } as const;
 
 /** Past the longest settle watch, so any flight has ended. */
 const SETTLED_AFTER_MS = 10_000;
@@ -901,6 +902,52 @@ describe("useScrollToTarget timed scroll", () => {
       behavior: "instant",
       top: 750,
     });
+  });
+
+  it("gives way to a wheel between a chunk key and the scroll it names", () => {
+    mountCard("chunk-a", 300);
+    mountCard("chunk-b", 900);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "j" }));
+      result.current.scrollToTarget(CHUNK_B, TIMED_UNDER_STACK);
+      window.dispatchEvent(new Event("wheel"));
+    });
+    const moved = countScrolls();
+    act(() => {
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(result.current.isScrollInFlight()).toBe(false);
+  });
+
+  it("gives way to a touch after another key replaced the scroll", () => {
+    mountCard("chunk-a", 300);
+    mountCard("chunk-b", 900);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, TIMED_UNDER_STACK);
+      vi.advanceTimersByTime(FRAME_MS * 4);
+    });
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z" }));
+      result.current.scrollToTarget(CHUNK_B, TIMED_UNDER_STACK);
+      window.dispatchEvent(new Event("touchstart"));
+    });
+    const moved = countScrolls();
+    act(() => {
+      vi.advanceTimersByTime(KEY_SCROLL_DURATION_MS + 80);
+    });
+
+    expect(countScrolls()).toBe(moved);
+    expect(result.current.isScrollInFlight()).toBe(false);
   });
 
   it("finishes the scroll when a held chunk key names no other chunk", () => {

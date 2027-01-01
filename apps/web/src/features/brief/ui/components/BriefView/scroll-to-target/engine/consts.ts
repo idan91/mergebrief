@@ -77,6 +77,12 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
  */
 export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
 
+/**
+ * The abort input a shortcut can answer with a scroll of its own, in the
+ * same task. Any other input is the reader moving the page themselves.
+ */
+export const SCROLL_RELAUNCH_EVENTS: ReadonlySet<string> = new Set(["keydown"]);
+
 /** Air between a corrected head and the pinned stack. */
 export const ROW_SCROLL_GAP_PX = 16;
 /** Where a corrected row's top rests, as a share of the band below the stack. */

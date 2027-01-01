@@ -17,6 +17,17 @@ describe("armScrollAbort", () => {
     expect(cancel).not.toHaveBeenCalled();
   });
 
+  it("hands over the input that ended the scroll", () => {
+    const cancel = vi.fn();
+    const removeAbort = armScrollAbort(cancel);
+    const wheel = new Event("wheel");
+
+    window.dispatchEvent(wheel);
+
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(wheel);
+    removeAbort();
+  });
+
   it("keeps the scroll through a press on steering chrome", () => {
     const cancel = vi.fn();
     const bar = document.createElement("div");

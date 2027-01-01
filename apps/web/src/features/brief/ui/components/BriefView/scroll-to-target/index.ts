@@ -9,6 +9,7 @@ import {
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { armScrollAbort } from "./engine/abort";
+import { SCROLL_RELAUNCH_EVENTS } from "./engine/consts";
 import {
   deriveScrollBehavior,
   deriveScrollDuration,
@@ -22,7 +23,7 @@ import {
   type ScrollState,
 } from "./engine/types";
 import { createFlash, startFlash, stopFlash } from "./flash";
-import { stopTimedScroll } from "./timed-scroll";
+import { isTimedScrollRunning, stopTimedScroll } from "./timed-scroll";
 import {
   deriveTargetChunkId,
   findFallbackCard,
@@ -59,7 +60,7 @@ interface ScrollDeps {
   chunkWindows: ChunkWindowsPort | undefined;
   openChunk: (chunkId: string) => void;
   cancel: () => void;
-  interrupt: () => void;
+  interrupt: (input: Event) => void;
   /** Tells the subscribers a scroll ended with nothing left in flight. */
   notifyEnded: () => void;
 }
@@ -100,13 +101,18 @@ function arriveAt(
 
 /**
  * The jump waits a task (and two frames under the stack), then each frame
- * reads, plans and acts until the plan ends or the hook cancels.
+ * reads, plans and acts until the plan ends or the hook cancels. A scroll
+ * that takes over from one the reader could already stop, or from a timed
+ * scroll still moving the page, can be stopped from its launch: the wait
+ * before its own jump is no gap in that.
  */
 function launchScroll(
   target: ScrollTarget,
   options: ScrollTargetOptions,
   deps: ScrollDeps,
 ): void {
+  const takesOver =
+    deps.flightRef.current?.removeAbort !== undefined || isTimedScrollRunning();
   deps.cancel();
   const chunkId = deriveTargetChunkId(target);
   const opensChunk = options.open === true && chunkId !== undefined;
@@ -132,6 +138,9 @@ function launchScroll(
   };
   if (request.behavior === "smooth") {
     flight.endSmoothScroll = deps.chunkWindows?.beginSmoothScroll();
+  }
+  if (takesOver) {
+    flight.removeAbort = armScrollAbort(deps.interrupt);
   }
   deps.flightRef.current = flight;
   const launchedFor = deps.liveBriefId.current;
@@ -193,11 +202,13 @@ function launchScroll(
  * One scroll at a time: a second `scrollToTarget` replaces the first, a
  * brief switch or the reader's own wheel, touch or key drops it, and a brief
  * switch also clears the flash. A timed scroll a key replaces keeps moving
- * the page until its replacement takes over, so a held key never stalls. A row that never renders concedes to its
- * card. In Changes scope a scroll with a history mode parks, leaves the scope
- * in that mode and runs once the story pane renders; parked counts as the
- * one scroll, so a newer one or a brief switch drops it. After unmount
- * `scrollToTarget` refuses, so a late caller never navigates from a page that is gone.
+ * the page until its replacement takes over, so a held key never stalls; a
+ * wheel, touch or press in between stops both. A row that never renders
+ * concedes to its card. In Changes scope a scroll with a history mode
+ * parks, leaves the scope in that mode and runs once the story pane renders;
+ * parked counts as the one scroll, so a newer one or a brief switch drops
+ * it. After unmount `scrollToTarget` refuses, so a late caller never
+ * navigates from a page that is gone.
  */
 export function useScrollToTarget({
   briefId,
@@ -235,18 +246,25 @@ export function useScrollToTarget({
       listener();
     }
   }, [endListeners]);
-  const interrupt = useCallback(() => {
-    cancel();
-    notifyEnded();
-    // A key that starts another scroll launches it within this task, and the
-    // timed scroll in flight carries the page until that one takes over. Any
-    // other input launches nothing, and ends it here.
-    window.setTimeout(() => {
-      if (flightRef.current === undefined) {
+  const interrupt = useCallback(
+    (input: Event) => {
+      cancel();
+      notifyEnded();
+      if (!SCROLL_RELAUNCH_EVENTS.has(input.type)) {
         stopTimedScroll();
+        return;
       }
-    }, 0);
-  }, [cancel, notifyEnded]);
+      // A key that starts another scroll launches it within this task, and
+      // the timed scroll in flight carries the page until that one takes
+      // over. A key that launches nothing ends it once the task is over.
+      window.setTimeout(() => {
+        if (flightRef.current === undefined) {
+          stopTimedScroll();
+        }
+      }, 0);
+    },
+    [cancel, notifyEnded],
+  );
   useEffect(
     () => () => {
       cancel();

@@ -39,6 +39,10 @@ export function easeTimedScroll(progress: number): number {
   return sampleCurve(SHARE_1, SHARE_2, (low + high) / 2);
 }
 
+export function isTimedScrollRunning(): boolean {
+  return stopRunning !== undefined;
+}
+
 export function stopTimedScroll(): void {
   stopRunning?.();
   stopRunning = undefined;
