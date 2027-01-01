@@ -1564,7 +1564,9 @@
       "factFlags_other": "flags",
       "factCoreLines": "core lines",
       "filterThreads": "Filter threads",
-      "account": "Account"
+      "account": "Account",
+      "showCode": "Show code",
+      "showAllCode": "Show all code"
     }
   },
   "review": {

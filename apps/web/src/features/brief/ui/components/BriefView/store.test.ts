@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+
+import { createBriefViewStore, type BriefViewSeed } from "./store";
+
+const DEFAULT_OPEN_IDS = ["chunk-a", "chunk-b"];
+
+function createStore(seed: Partial<BriefViewSeed> = {}) {
+  return createBriefViewStore({
+    openChunkIds: DEFAULT_OPEN_IDS,
+    focusMode: false,
+    ...seed,
+  });
+}
+
+describe("the Brief view store's chunks on a phone", () => {
+  it("starts every default chunk open unless the seed closes the code", () => {
+    const { openChunks, pageClosedChunks, codePending } =
+      createStore().getState();
+
+    expect(openChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
+    expect(pageClosedChunks.size).toBe(0);
+    expect(codePending).toBe(false);
+  });
+
+  it("starts closed and remembers that the page closed the chunks", () => {
+    const { openChunks, pageClosedChunks } = createStore({
+      codeClosed: true,
+    }).getState();
+
+    expect(openChunks.size).toBe(0);
+    expect(pageClosedChunks).toEqual(new Set(DEFAULT_OPEN_IDS));
+  });
+
+  it("closes the server's open chunks when a phone settles", () => {
+    const store = createStore({ codePending: true });
+
+    store.getState().actions.settlePhoneCode(true);
+
+    expect(store.getState().codePending).toBe(false);
+    expect(store.getState().openChunks.size).toBe(0);
+    expect(store.getState().pageClosedChunks).toEqual(
+      new Set(DEFAULT_OPEN_IDS),
+    );
+  });
+
+  it("leaves the chunks open when a wide screen settles", () => {
+    const store = createStore({ codePending: true });
+    const before = store.getState().openChunks;
+
+    store.getState().actions.settlePhoneCode(false);
+
+    expect(store.getState().codePending).toBe(false);
+    expect(store.getState().openChunks).toBe(before);
+  });
+
+  it("settles once: a later call leaves a chunk the reader opened", () => {
+    const store = createStore({ codeClosed: true });
+    const { actions } = store.getState();
+    actions.updateOpenChunks((current) => new Set(current).add("chunk-a"));
+
+    actions.settlePhoneCode(true);
+
+    expect(store.getState().openChunks).toEqual(new Set(["chunk-a"]));
+  });
+
+  it("forgets the page closed a chunk once it opens", () => {
+    const store = createStore({ codeClosed: true });
+    const { actions } = store.getState();
+
+    actions.updateOpenChunks((current) => new Set(current).add("chunk-a"));
+    actions.updateOpenChunks(() => new Set());
+
+    expect(store.getState().pageClosedChunks).toEqual(new Set(["chunk-b"]));
+  });
+
+  it("opens every default chunk and keeps one the reader had open", () => {
+    const store = createStore({ codeClosed: true });
+    const { actions } = store.getState();
+    actions.updateOpenChunks((current) => new Set(current).add("chunk-large"));
+
+    actions.setPhoneCodeShown(true, undefined);
+
+    expect(store.getState().openChunks).toEqual(
+      new Set(["chunk-large", ...DEFAULT_OPEN_IDS]),
+    );
+    expect(store.getState().pageClosedChunks.size).toBe(0);
+  });
+
+  it("closes every chunk but the one showing an open composer", () => {
+    const store = createStore();
+
+    store.getState().actions.setPhoneCodeShown(false, "chunk-b");
+
+    expect(store.getState().openChunks).toEqual(new Set(["chunk-b"]));
+    expect(store.getState().pageClosedChunks).toEqual(new Set(["chunk-a"]));
+  });
+
+  it("closes a composer's chunk too when the reader had closed it", () => {
+    const store = createStore();
+    const { actions } = store.getState();
+    actions.updateOpenChunks(() => new Set(["chunk-a"]));
+
+    actions.setPhoneCodeShown(false, "chunk-b");
+
+    expect(store.getState().openChunks.size).toBe(0);
+  });
+});

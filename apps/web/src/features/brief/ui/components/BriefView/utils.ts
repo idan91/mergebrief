@@ -84,6 +84,7 @@ import {
   type MarkReadyStopReason,
   MarkReadyStopReasons,
   type MarkReadyStopSignals,
+  type PhoneClosedChunks,
   PostDraftOutcomes,
   type PostDraftFailure,
   type PostingMarkReadyFlow,
@@ -504,6 +505,30 @@ export function isMarkReadyGateMounted(
   const posting = input.flow.kind === MarkReadyFlowKinds.POSTING;
   const mounted = hasContent || posting;
   return mounted;
+}
+
+/** The chunk sets of a phone with its code closed; `keptOpenId` is a chunk the close must leave open. */
+export function closeChunksForPhone(
+  defaultOpenChunkIds: readonly string[],
+  keptOpenId: string | undefined,
+): PhoneClosedChunks {
+  return {
+    openChunks: new Set(keptOpenId === undefined ? [] : [keptOpenId]),
+    pageClosedChunks: new Set(
+      defaultOpenChunkIds.filter((id) => id !== keptOpenId),
+    ),
+  };
+}
+
+/** `pageClosed` without the chunks now open; the same set when none opened. */
+export function dropOpenedChunks(
+  pageClosed: ReadonlySet<string>,
+  openChunks: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const stillClosed = [...pageClosed].filter((id) => !openChunks.has(id));
+  return stillClosed.length === pageClosed.size
+    ? pageClosed
+    : new Set(stillClosed);
 }
 
 /** A copy of `current` with `member` toggled in or out. */

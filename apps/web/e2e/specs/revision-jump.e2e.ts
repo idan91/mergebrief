@@ -19,6 +19,7 @@ import {
 import {
   gotoSettledBrief,
   scrollToRest,
+  storePhoneCodeShown,
   waitForRest,
   waitForSettledDiffs,
 } from "../support/page";
@@ -158,6 +159,7 @@ test("keyboard scrolling reaches the end of a short revision preview", async ({
   });
   await page.setViewportSize({ width: 667, height: 320 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await storePhoneCodeShown(page);
   await gotoSettledBrief(
     page,
     `${FIXTURE_ROUTE_REV2}&view=full&compare=previous-brief`,

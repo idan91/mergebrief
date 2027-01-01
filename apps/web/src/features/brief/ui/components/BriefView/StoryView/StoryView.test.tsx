@@ -199,6 +199,8 @@ function buildStoryTree(
                   openChunks={new Set(setup.openChunkIds)}
                   addressedReviewComments={[]}
                   toggleChunk={() => undefined}
+                  codeShown={false}
+                  toggleCode={() => undefined}
                 />
               </ReadingPositionProvider>
             </ReviewPostureProvider>

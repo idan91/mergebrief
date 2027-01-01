@@ -32,6 +32,7 @@ import type {
 import type { ThreadComposerWiring } from "@web/features/conversation";
 import { getComposerHost, useReviewFlow } from "@web/features/review/session";
 import { ChunkCard } from "./ChunkCard";
+import { CodeSwitch } from "./CodeSwitch";
 import { ChunkFooter, type ChunkFooterWiring } from "./ChunkFooter";
 import { GroupCard } from "./GroupCard";
 import { StorySplitter } from "./StorySplitter";
@@ -113,6 +114,9 @@ export interface StoryViewProps {
   cardTrack?: StoryCardTrackControl | undefined;
   /** Focus mode's step and Viewed controls under the chunk. */
   chunkFooter?: ChunkFooterWiring | undefined;
+  /** The phone's stored choice to start with every chunk's code showing. */
+  codeShown: boolean;
+  toggleCode: () => void;
 }
 
 export interface StoryCardTrackControl {
@@ -147,6 +151,9 @@ export function StoryView(props: StoryViewProps) {
       className={styles["storyView"]}
       data-zen={props.focusMode ? "on" : undefined}
     >
+      {props.focusMode ? null : (
+        <CodeSwitch shown={props.codeShown} toggle={props.toggleCode} />
+      )}
       {props.model.groups.map((group, index) => {
         const initiallyNear = index < initialGroups;
         const isActiveFocusGroup =

@@ -3,6 +3,7 @@ import { memo, useId, useMemo, useRef } from "react";
 import { resolveFileStatus } from "brief-core/chunk-layout";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
+import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
 import { CopyButton } from "@web/components/CopyButton";
 import { IconButton } from "@web/components/IconButton";
@@ -281,6 +282,11 @@ export const ChunkCard = memo(function ChunkCard({
     closeActions();
     actionsRef.current?.focus();
   };
+  // The control that asked goes with the closed card, so the toggle takes focus.
+  const showDiff = () => {
+    toggleChunk(chunk.id);
+    toggleRef.current?.focus();
+  };
 
   return (
     <article
@@ -386,6 +392,18 @@ export const ChunkCard = memo(function ChunkCard({
             <LocSign sign={LocSigns.DEL} count={chunk.loc.deleted} />
           </span>
         </span>
+        {large ? null : (
+          <Button
+            aria-expanded={open}
+            className={styles["showCode"]}
+            size={ButtonSizes.SM}
+            variant={ButtonVariants.GHOST}
+            onClick={showDiff}
+          >
+            {t("brief.mobile.showCode")}
+            <ScreenReaderOnly>{` ${displayFile}`}</ScreenReaderOnly>
+          </Button>
+        )}
         <span className={styles["reviewToggle"]}>
           <Checkbox
             checked={reviewed}
@@ -427,10 +445,7 @@ export const ChunkCard = memo(function ChunkCard({
           className={styles["notice"]}
           file={displayFile}
           changedLines={changedLines}
-          showDiff={() => {
-            toggleChunk(chunk.id);
-            toggleRef.current?.focus();
-          }}
+          showDiff={showDiff}
         />
       ) : null}
       {open ? (

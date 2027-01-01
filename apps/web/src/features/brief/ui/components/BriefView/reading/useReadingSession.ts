@@ -517,16 +517,20 @@ export function useReadingSession(
       setActivePosition(chunkId);
       // Focus mode must open the target, every other card is display:none,
       // so a collapsed target would show nothing. A large chunk starts
-      // closed only to spare the page, so a jump to one opens it. Any other
+      // closed only to spare the page, so a jump to one opens it, and so
+      // does a chunk a phone closed for the same reason. Any other
       // collapsed card is the user's triage: wayfinding jumps (toc, group
       // stepper, Jump-rail) scroll to it WITHOUT re-expanding.
-      const opensTarget = focusModeRef.current || largeChunkIds.has(chunkId);
+      const sparesPage =
+        largeChunkIds.has(chunkId) ||
+        viewStore.getState().pageClosedChunks.has(chunkId);
+      const opensTarget = focusModeRef.current || sparesPage;
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },
       );
     },
-    [focusModeRef, largeChunkIds, scrollToTarget, setActivePosition],
+    [focusModeRef, largeChunkIds, scrollToTarget, setActivePosition, viewStore],
   );
   const jumpToChunk = useCallback(
     (

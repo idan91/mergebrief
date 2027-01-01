@@ -1,6 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import {
+  PHONE_CODE_COOKIE,
+  PHONE_CODE_SHOWN,
+} from "../../src/features/brief/ui/components/BriefView/reading/consts";
 import { SHORTCUTS_LIVE_ATTRIBUTE } from "../../src/features/brief/ui/hooks/consts";
+import { E2E_BASE_URL } from "../harness/env";
 
 export const SHORTCUTS_DIALOG_SELECTOR =
   '[aria-labelledby="shortcuts-modal-heading"]';
@@ -186,4 +191,16 @@ export async function gotoSettledBrief(
 ): Promise<void> {
   await gotoBrief(page, path);
   await waitForSettledDiffs(page);
+}
+
+/**
+ * Stores a phone reader's choice to show every chunk's code, so a Brief
+ * loaded after this arrives with its chunks open, as a wide screen's does.
+ */
+export async function storePhoneCodeShown(page: Page): Promise<void> {
+  await page
+    .context()
+    .addCookies([
+      { name: PHONE_CODE_COOKIE, value: PHONE_CODE_SHOWN, url: E2E_BASE_URL },
+    ]);
 }

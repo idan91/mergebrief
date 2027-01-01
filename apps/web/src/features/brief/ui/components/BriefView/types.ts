@@ -26,6 +26,19 @@ export const SupportingCollapseStates = {
 
 export type SupportingCollapseState = ValueOf<typeof SupportingCollapseStates>;
 
+/** The view store's two chunk sets as a phone with its code closed holds them. */
+export interface PhoneClosedChunks {
+  openChunks: ReadonlySet<string>;
+  pageClosedChunks: ReadonlySet<string>;
+}
+
+/** The phone's one switch over every chunk's code, and the stored choice it writes. */
+export interface PhoneCodeSwitch {
+  shown: boolean;
+  /** `composerChunkId` is the chunk an open composer sits in, which a close leaves open. */
+  toggle: (composerChunkId: string | undefined) => void;
+}
+
 import type {
   ConversationPlan,
   ThreadComposerWiring,
@@ -446,6 +459,7 @@ export interface ReadingState {
   readingPosition: ReadingPositionStore;
   expansion: ExpansionStore;
   viewStore: BriefViewStore;
+  codeSwitch: PhoneCodeSwitch;
   session: UseReadingSessionValue;
   jumpToChunkUnderStack: (chunkId: string, behavior?: ScrollBehavior) => void;
   jumpToChunkFromSidebar: (chunkId: string, focus: boolean) => void;

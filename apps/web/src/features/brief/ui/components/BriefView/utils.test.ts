@@ -55,6 +55,8 @@ import {
   isMarkReadyGateMounted,
   resolveRiskEvidence,
   toggleSetMember,
+  closeChunksForPhone,
+  dropOpenedChunks,
   resolveSidebarLayout,
   SidebarLayouts,
   deriveLineLink,
@@ -656,6 +658,38 @@ describe("composeMarkReadyStopCopy", () => {
         total: 2,
       }),
     ).toBe("Posted 2 of 2. The pull request was not marked ready.");
+  });
+});
+
+describe("closeChunksForPhone", () => {
+  it("closes every default chunk and records that the page did", () => {
+    expect(closeChunksForPhone(["a", "b"], undefined)).toEqual({
+      openChunks: new Set(),
+      pageClosedChunks: new Set(["a", "b"]),
+    });
+  });
+
+  it("leaves the kept chunk open and out of the page's own closes", () => {
+    expect(closeChunksForPhone(["a", "b"], "b")).toEqual({
+      openChunks: new Set(["b"]),
+      pageClosedChunks: new Set(["a"]),
+    });
+  });
+});
+
+describe("dropOpenedChunks", () => {
+  it("drops the chunks that are open now", () => {
+    const pageClosed = new Set(["a", "b"]);
+
+    expect(dropOpenedChunks(pageClosed, new Set(["b"]))).toEqual(
+      new Set(["a"]),
+    );
+  });
+
+  it("answers the same set when none of them opened", () => {
+    const pageClosed = new Set(["a", "b"]);
+
+    expect(dropOpenedChunks(pageClosed, new Set(["c"]))).toBe(pageClosed);
   });
 });
 

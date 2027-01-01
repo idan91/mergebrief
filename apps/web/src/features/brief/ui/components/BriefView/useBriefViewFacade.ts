@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
+import { getComposerHost } from "@web/features/review/session";
 import { useAddressSync } from "./address/useAddressSync";
 import { useComparison } from "./comparison/useComparison";
 import { useConversation } from "./conversation/useConversation";
@@ -107,6 +108,10 @@ export function useBriefViewFacade(props: BriefViewProps) {
     revisionNav: readingState.revisionNav,
     announceQuietly: flow.flowStore.getState().actions.announceQuietly,
   });
+  const toggleCode = () => {
+    const { composer } = flow.flowStore.getState();
+    readingState.codeSwitch.toggle(getComposerHost(composer));
+  };
   const chunkFooter: ChunkFooterWiring = {
     jumpToChunk: session.jumpToChunkFromFooter,
     toggleViewed: markViewedFromFooter,
@@ -133,5 +138,7 @@ export function useBriefViewFacade(props: BriefViewProps) {
     largeTitle,
     attachLargeTitle,
     riskAttrCycle,
+    toggleCode,
+    viewStore,
   };
 }

@@ -6,7 +6,9 @@ import type { BriefViewModel } from "../../../model/utils/view-model";
 import { MarkReadyFlowKinds, type MarkReadyFlow } from "./types";
 import {
   advanceMarkReadyFlowBatch,
+  closeChunksForPhone,
   closeMarkReadyFlow,
+  dropOpenedChunks,
   isCurrentMarkReadyBatch,
   listInitiallyOpenChunkIds,
   openMarkReadyFlow,
@@ -19,6 +21,10 @@ export interface BriefViewState {
   shownScopes: ReadonlySet<ViewParam>;
   submitOpen: boolean;
   openChunks: ReadonlySet<string>;
+  /** Chunks the page closed to keep a phone's page short, not the reader: a jump to one opens it. */
+  pageClosedChunks: ReadonlySet<string>;
+  /** The server's open chunks are still rendered and the viewport is not read yet; a phone's stylesheet hides their code. */
+  codePending: boolean;
   focusMode: boolean;
   shortcutsOpen: boolean;
   /** The chunk whose actions sheet is open; the sheet is modal, so one at most. */
@@ -34,6 +40,13 @@ export interface BriefViewActions {
   setSubmitOpen: (open: boolean) => void;
   updateOpenChunks: (
     update: (current: ReadonlySet<string>) => ReadonlySet<string>,
+  ) => void;
+  /** Ends the first render's wait; on a phone the chunks close here. */
+  settlePhoneCode: (onPhone: boolean) => void;
+  /** The phone's switch over every chunk the page opens by default; the chunk holding an open composer stays open. */
+  setPhoneCodeShown: (
+    shown: boolean,
+    composerChunkId: string | undefined,
   ) => void;
   setFocusMode: (on: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
@@ -55,16 +68,24 @@ export interface BriefViewStoreValue extends BriefViewState {
 export type BriefViewStore = StoreApi<BriefViewStoreValue>;
 
 export interface BriefViewSeed {
+  /** The chunks the page opens by default, on any viewport. */
   openChunkIds: readonly string[];
   focusMode: boolean;
+  /** A phone whose reader keeps code closed: those chunks start as their header rows. */
+  codeClosed?: boolean;
+  /** Server and hydration render: the chunks start open and wait for `settlePhoneCode`. */
+  codePending?: boolean;
 }
 
 export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
   let batchToken = 0;
+  const startsClosed = seed.codeClosed === true;
   return createStore<BriefViewStoreValue>((set, get) => ({
     shownScopes: new Set(),
     submitOpen: false,
-    openChunks: new Set(seed.openChunkIds),
+    openChunks: new Set(startsClosed ? [] : seed.openChunkIds),
+    pageClosedChunks: new Set(startsClosed ? seed.openChunkIds : []),
+    codePending: seed.codePending === true,
     focusMode: seed.focusMode,
     shortcutsOpen: false,
     chunkActionsFor: undefined,
@@ -88,7 +109,47 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
         set({ submitOpen: open });
       },
       updateOpenChunks(update) {
-        set((state) => ({ openChunks: update(state.openChunks) }));
+        set((state) => {
+          const openChunks = update(state.openChunks);
+          return {
+            openChunks,
+            pageClosedChunks: dropOpenedChunks(
+              state.pageClosedChunks,
+              openChunks,
+            ),
+          };
+        });
+      },
+      settlePhoneCode(onPhone) {
+        set((state) => {
+          if (!state.codePending) {
+            return state;
+          }
+          if (!onPhone) {
+            return { codePending: false };
+          }
+          return {
+            codePending: false,
+            ...closeChunksForPhone(seed.openChunkIds, undefined),
+          };
+        });
+      },
+      setPhoneCodeShown(shown, composerChunkId) {
+        set((state) => {
+          if (shown) {
+            return {
+              openChunks: new Set([...state.openChunks, ...seed.openChunkIds]),
+              pageClosedChunks: new Set(),
+            };
+          }
+          const composerShows =
+            composerChunkId !== undefined &&
+            state.openChunks.has(composerChunkId);
+          return closeChunksForPhone(
+            seed.openChunkIds,
+            composerShows ? composerChunkId : undefined,
+          );
+        });
       },
       setFocusMode(on) {
         set({ focusMode: on });
@@ -152,6 +213,10 @@ export interface BriefViewStoreInput {
   model: BriefViewModel;
   /** Applies to the Brief the screen mounts with; a switch starts outside Focus mode. */
   initialFocusMode: boolean;
+  /** The viewport is a phone and its reader keeps code closed. */
+  codeClosed: boolean;
+  /** The render is the server's or hydration's, which cannot read the viewport. */
+  codePending: boolean;
 }
 
 /**
@@ -167,6 +232,8 @@ export function useCreateBriefViewStore(
     createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(input.model.groups),
       focusMode: mounting && input.initialFocusMode,
+      codeClosed: input.codeClosed,
+      codePending: input.codePending,
     }),
   );
 }

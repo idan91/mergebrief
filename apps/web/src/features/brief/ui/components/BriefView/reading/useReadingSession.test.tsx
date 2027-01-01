@@ -70,6 +70,7 @@ interface HostProps {
   compareViewFull?: boolean;
   exitChangesScope?: ((options: ScopeExitOptions) => void) | undefined;
   initialFocusMode?: boolean;
+  codeClosed?: boolean;
   brief?: Brief;
   viewModel?: BriefViewModel;
 }
@@ -81,6 +82,7 @@ function SessionHost({
   compareViewFull = true,
   exitChangesScope,
   initialFocusMode = false,
+  codeClosed = false,
   brief = briefFixture,
   viewModel = model,
 }: HostProps) {
@@ -91,6 +93,7 @@ function SessionHost({
     createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(viewModel.groups),
       focusMode: initialFocusMode,
+      codeClosed,
     }),
   );
   const session = useReadingSession({
@@ -414,12 +417,13 @@ describe("useReadingSession large chunk jumps", () => {
   };
   const largeModel = buildBriefViewModel(largeBrief);
 
-  function renderLargeSession(initialFocusMode: boolean) {
+  function renderLargeSession(initialFocusMode: boolean, codeClosed = false) {
     let latest: UseReadingSessionValue | null = null;
     render(
       <ReviewSessionProvider briefId="fixture-brief" model={largeModel}>
         <SessionHost
           brief={largeBrief}
+          codeClosed={codeClosed}
           initialFocusMode={initialFocusMode}
           onRender={() => {}}
           onSession={(value) => {
@@ -448,6 +452,35 @@ describe("useReadingSession large chunk jumps", () => {
     });
 
     expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a chunk the page closed for a phone on a wayfinding jump", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
+
+    act(() => {
+      readSession().jumpToChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(true);
+  });
+
+  it("keeps a phone's chunk shut once the reader opened and closed it", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
   });
 
   it("keeps a card the reader closed shut on a wayfinding jump", () => {
