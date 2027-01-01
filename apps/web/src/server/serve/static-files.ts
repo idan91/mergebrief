@@ -120,7 +120,8 @@ async function compressBody(
 function prepareBody(body: FileBytes): StaticFileBody {
   const hash = createHash("sha256").update(body);
   const digest = hash.digest("base64url");
-  return { body, etag: `"${digest.slice(0, ETAG_HASH_LENGTH)}"` };
+  const etag = `"${digest.slice(0, ETAG_HASH_LENGTH)}"`;
+  return { body, etag };
 }
 
 async function prepareFile(

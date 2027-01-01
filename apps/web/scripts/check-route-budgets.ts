@@ -12,7 +12,11 @@ const DIST_DIR = fileURLToPath(new URL("../dist", import.meta.url));
 const CLIENT_DIR = join(DIST_DIR, "client");
 
 function formatKb(bytes: number | undefined): string {
-  return bytes === undefined ? "none" : (bytes / BYTES_PER_KB).toFixed(1);
+  if (bytes === undefined) {
+    return "none";
+  }
+  const kilobytes = bytes / BYTES_PER_KB;
+  return kilobytes.toFixed(1);
 }
 
 const manifest = await readBuiltRouteManifest(DIST_DIR);

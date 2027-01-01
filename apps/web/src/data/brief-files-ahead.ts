@@ -8,5 +8,8 @@ import tokenWorkerFile from "@web/utils/diffTokens/worker?worker&url";
  * saves data or the Inbox shows no row to click.
  */
 export function listBriefFilesAhead(routeFiles: readonly string[]): string[] {
-  return routeFiles.length === 0 ? [] : [...routeFiles, tokenWorkerFile];
+  if (routeFiles.length === 0) {
+    return [];
+  }
+  return [...routeFiles, tokenWorkerFile];
 }

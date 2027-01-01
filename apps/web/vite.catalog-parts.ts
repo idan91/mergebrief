@@ -85,7 +85,10 @@ export function catalogParts(localesDir: string = resolveLocalesDir()): Plugin {
       wholeInRoot = config.mode === UNIT_TEST_MODE;
     },
     resolveId(id) {
-      return id.startsWith(PART_MODULE_PREFIX) ? `\0${id}` : undefined;
+      if (!id.startsWith(PART_MODULE_PREFIX)) {
+        return undefined;
+      }
+      return `\0${id}`;
     },
     load(id) {
       if (!id.startsWith(RESOLVED_PREFIX)) {
