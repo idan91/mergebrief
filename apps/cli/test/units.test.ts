@@ -1,7 +1,7 @@
 // Pure-unit coverage for the contract surfaces: the exit-code mapping table
 // (additive-only, never renumbered), profile resolution order (locked),
 // origin-URL parsing, and the client's proxy/IdP detection.
-import { mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import pkg from "../package.json" with { type: "json" };
 import { CLI_VERSION, createApiClient } from "../src/client";
 import {
   fullNameFromOriginUrl,
+  loadConfig,
   ownerFromOriginUrl,
   resolveProfile,
   saveConfig,
@@ -132,12 +133,36 @@ describe("profile resolution order", () => {
   });
 });
 
+describe("reading the config file", () => {
+  it("reads an absent file as an empty config", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
+
+    expect(loadConfig(configDir)).toEqual({
+      ok: true,
+      value: { profiles: {} },
+    });
+  });
+
+  it("refuses a file it cannot read instead of reading it as empty", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
+    const path = join(configDir, "config.json");
+    mkdirSync(path);
+
+    expect(loadConfig(configDir)).toEqual({
+      ok: false,
+      error: `config at ${path} cannot be read (EISDIR)`,
+    });
+  });
+});
+
 describe("origin-URL parsing", () => {
   it.each([
     ["git@github.com:acme/widgets.git", "acme", "acme/widgets"],
     ["https://github.com/acme/widgets.git", "acme", "acme/widgets"],
     ["https://github.com/acme/widgets", "acme", "acme/widgets"],
     ["ssh://git@github.example.com/octo/deep.git", "octo", "octo/deep"],
+    ["https://github.com/acme/widgets/", "acme", "acme/widgets"],
+    ["https://github.com/acme/widgets.git/", "acme", "acme/widgets"],
   ])("%s → owner %s, fullName %s", (url, owner, fullName) => {
     expect(ownerFromOriginUrl(url)).toBe(owner);
     expect(fullNameFromOriginUrl(url)).toBe(fullName);

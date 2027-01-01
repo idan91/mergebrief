@@ -1,6 +1,7 @@
 import type { Writable } from "node:stream";
 
 import { ExitCodes } from "../exit";
+import { readErrorCode } from "../utils";
 import {
   type RunEnding,
   type StreamOutcome,
@@ -13,13 +14,6 @@ const READER_CLOSED_CODES: ReadonlySet<string> = new Set([
   "EPIPE",
   "ECONNRESET",
 ]);
-
-function readErrorCode(error: Error): string | undefined {
-  if ("code" in error && typeof error.code === "string") {
-    return error.code;
-  }
-  return undefined;
-}
 
 function classifyWriteError(error: Error): StreamOutcome {
   const code = readErrorCode(error);
