@@ -1,3 +1,4 @@
+import type { RevisionCaller } from "./revision-callers";
 import { z } from "zod/v4";
 import {
   RevisionEffectsSchema,
@@ -17,6 +18,7 @@ const ProposedSupportSchema = EffectFields.support.element.extend({
   quote: z.string().trim().min(1).max(MAX_QUOTE_LENGTH),
 });
 export const ProposedEffectSchema = z.strictObject({
+  caller: z.number().int().positive().optional(),
   text: EffectFields.text,
   support: z.array(ProposedSupportSchema).min(1).max(MAX_EFFECT_SUPPORT),
   rows: z
@@ -35,6 +37,7 @@ export const ProposedEffectSchema = z.strictObject({
 type RevisionProposal = z.infer<typeof ProposedEffectSchema>;
 type RevisionReference = z.infer<typeof ProposedSupportSchema>;
 interface RevisionEvidence {
+  callers?: readonly RevisionCaller[];
   unpairableFiles: readonly string[] | undefined;
   files: readonly FileDiff[];
   original: readonly ChunkLayoutSource[];
@@ -246,6 +249,23 @@ function fitComparisonRows(
   return rows;
 }
 
+function matchesCaller(
+  input: RevisionEvidence,
+  caller: RevisionCaller,
+  refs: RevisionReference[],
+): boolean {
+  const bound = refs.filter(
+    (ref) => findOwner(input.original, ref)?.file === caller.source,
+  );
+  const old = bound.some(
+    (ref) => ref.side === "old" && ref.line === caller.oldLine,
+  );
+  const current = bound.some(
+    (ref) => ref.side === "new" && ref.line === caller.newLine,
+  );
+  return old && current;
+}
+
 function fitEffect(
   input: RevisionEvidence,
   raw: unknown,
@@ -270,6 +290,17 @@ function fitEffect(
       line,
     })),
   };
+  if (proposal.caller !== undefined) {
+    const caller = input.callers?.[proposal.caller - 1];
+    if (!caller || !matchesCaller(input, caller, proposal.support)) {
+      return undefined;
+    }
+    effect.related = {
+      file: caller.file,
+      importLine: caller.importLine,
+      line: caller.line,
+    };
+  }
   const proposedPairs = new Set(pairedLines);
   const rows = fitComparisonRows(input, proposal, proposedPairs);
   if (!rows) {

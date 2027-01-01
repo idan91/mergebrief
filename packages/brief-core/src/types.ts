@@ -1373,9 +1373,18 @@ const ComparisonRowSchema = z.strictObject({
   after: ComparisonValueSchema,
 });
 
+export const REVISION_CALLER_FILE = /^(?:[\w-]+\/)*[\w-]+\.js$/;
+
 const RevisionEffectSchema = z
   .strictObject({
     text: z.string().trim().min(1).max(MAX_EFFECT_TEXT).optional(),
+    related: z
+      .strictObject({
+        file: z.string().regex(REVISION_CALLER_FILE),
+        importLine: z.number().int().positive(),
+        line: z.number().int().positive(),
+      })
+      .optional(),
     support: z.array(RevisionSupportSchema).min(1).max(MAX_EFFECT_SUPPORT),
     rows: z
       .array(ComparisonRowSchema)
@@ -1383,12 +1392,16 @@ const RevisionEffectSchema = z
       .max(MAX_COMPARISON_ROWS)
       .optional(),
   })
-  .refine(
-    ({ support, rows }) =>
-      !rows ||
-      (support.some((ref) => ref.side === "old") &&
-        support.some((ref) => ref.side === "new")),
-  );
+  .refine(({ support, rows, related }) => {
+    if (!rows && !related) {
+      return true;
+    }
+    const bothSides =
+      support.some((ref) => ref.side === "old") &&
+      support.some((ref) => ref.side === "new");
+    const ordered = !related || related.importLine < related.line;
+    return bothSides && ordered;
+  });
 
 /** Item zero supplies evidence for the existing overview or summary. */
 export const RevisionEffectsSchema = z

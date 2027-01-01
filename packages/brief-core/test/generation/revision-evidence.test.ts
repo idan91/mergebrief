@@ -373,3 +373,37 @@ describe("revision evidence", () => {
     );
   });
 });
+
+it("requires a supplied direct caller and both declaration lines", () => {
+  const caller = {
+    file: "page.js",
+    line: 2,
+    importLine: 1,
+    source: "new.ts",
+    oldLine: 2,
+    newLine: 2,
+    name: "PERIOD",
+    binding: "delay",
+  };
+  const proposals = [{ caller: 1, support: [OLD, NEW] }];
+  const matched = fitRevisionEffects({
+    ...INPUT,
+    proposals,
+    callers: [caller],
+  });
+  expect(matched.effects?.[0]?.related).toEqual({
+    file: caller.file,
+    line: 2,
+    importLine: 1,
+  });
+  expect(
+    fitRevisionEffects({ ...INPUT, proposals, callers: [] }).lead,
+  ).not.toBe(INPUT.lead);
+  expect(
+    fitRevisionEffects({
+      ...INPUT,
+      proposals,
+      callers: [{ ...caller, newLine: 3 }],
+    }).lead,
+  ).not.toBe(INPUT.lead);
+});
