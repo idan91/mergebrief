@@ -106,7 +106,6 @@ export async function refreshRepos(deps: RepoCacheDeps): Promise<ListedRepos> {
   return { body: parsed.data, bodyText: response.bodyText };
 }
 
-/** The `repos` command's read: cache unless `--refresh`/missing. */
 export async function loadRepos(
   deps: RepoCacheDeps,
   options: { readonly refresh: boolean },
@@ -120,9 +119,6 @@ export async function loadRepos(
   return refreshRepos(deps);
 }
 
-/**
- * Resolve `owner/name` → repoId with the self-healing triggers.
- */
 export async function resolveRepoId(
   deps: RepoCacheDeps,
   fullName: string,
@@ -132,7 +128,6 @@ export async function resolveRepoId(
   if (hit !== undefined) {
     return hit.repoId;
   }
-  // Miss OR slug mismatch → refresh ONCE and retry.
   const { body } = await refreshRepos(deps);
   const fresh = findRepo(body, fullName);
   if (fresh === undefined) {

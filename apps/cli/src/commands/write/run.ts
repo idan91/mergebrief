@@ -25,10 +25,6 @@ import { buildRequestPath } from "../request-path";
 import type { RepoTarget } from "../target";
 import { isRecord } from "../../utils";
 
-// ---------------------------------------------------------------------------
-// reply
-// ---------------------------------------------------------------------------
-
 export interface ReplyOptions {
   readonly pr: number;
   readonly body: string;
@@ -58,10 +54,6 @@ export async function runReply(
   }
   io.stdout(`replied (receipt: ${response.bodyText})\n`);
 }
-
-// ---------------------------------------------------------------------------
-// thread resolution + ready, span-less GitHub-backed writes
-// ---------------------------------------------------------------------------
 
 /** POST resolve/unresolve on a thread's root comment; receipt passthrough. */
 export async function runThreadResolution(
@@ -138,10 +130,6 @@ export async function runGenerate(
   }
   io.stdout(`${response.bodyText}\n`);
 }
-
-// ---------------------------------------------------------------------------
-// submit
-// ---------------------------------------------------------------------------
 
 export interface SubmitOptions extends SpanFlags {
   readonly preview?: boolean;

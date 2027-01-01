@@ -22,10 +22,6 @@ import { renderTerminalDiff, type TerminalDiffOptions } from "./terminal-diff";
 import { buildRequestPath } from "../request-path";
 import { isRecord } from "../../utils";
 
-// ---------------------------------------------------------------------------
-// Commands. Each takes the resolved client + repoId and the io sinks.
-// ---------------------------------------------------------------------------
-
 /** `pr` with no number: the first Inbox page, verbatim. */
 export async function runPrList(
   client: ApiClient,
@@ -77,7 +73,6 @@ export async function runPrMeta(
   }
 }
 
-/** `groups <n>`: the brief artifact body for the span, verbatim. */
 export async function runGroups(
   client: ApiClient,
   repoId: string,
@@ -99,7 +94,6 @@ export async function runGroups(
   renderGroups(brief.bodyText, io);
 }
 
-/** `conversation <n>`: the PR conversation, verbatim. */
 export async function runConversation(
   client: ApiClient,
   repoId: string,
@@ -294,7 +288,6 @@ export async function runDelta(
   );
 }
 
-/** `collaborators`: the target repo's push-gated roster, verbatim. */
 export async function runCollaborators(
   client: ApiClient,
   repoId: string,

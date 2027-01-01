@@ -31,7 +31,6 @@ export function parsePayloadSource(raw: string): unknown {
   }
 }
 
-/** A `-F` payload: read from its source, then parsed as JSON. */
 export async function readPayload(
   deps: CliDeps,
   source: string,

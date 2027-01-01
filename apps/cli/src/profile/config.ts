@@ -15,12 +15,7 @@ import { readErrorCode } from "../utils";
 
 const profileSchema = z.object({
   baseUrl: z.url(),
-  /** Plaintext by design (0600 file); MERGEBRIEF_TOKEN overrides it. */
   token: z.string().optional(),
-  /**
-   * GitHub owners (org/user slugs) this profile serves; the `owners:`
-   * arm of profile resolution.
-   */
   owners: z.array(z.string().min(1)).optional(),
   /**
    * Extra static headers on every request; the IdP escape hatch for
@@ -110,7 +105,6 @@ export interface StoredProfile {
 export interface ResolveProfileInput {
   readonly config: CliConfig;
   readonly env: ConfigEnv;
-  /** `--profile` value, if given. */
   readonly flagProfile?: string | undefined;
   /** Owner slug inferred from `git remote get-url origin`, if any. */
   readonly gitRemoteOwner?: string | undefined;
@@ -221,14 +215,12 @@ export function resolveProfile(input: ResolveProfileInput): ResolvedProfile {
   return { ...stored, token: envToken ?? stored.profile.token };
 }
 
-/** Parse the owner (org/user) out of a git origin remote URL, if possible. */
 export function ownerFromOriginUrl(url: string): string | undefined {
   // git@github.com:owner/name.git | https://github.com/owner/name(.git)(/)
   const match = /[:/]([^/:]+)\/[^/]+?(?:\.git)?\/?$/.exec(url.trim());
   return match?.[1];
 }
 
-/** Parse `owner/name` from a git origin remote URL, if possible. */
 export function fullNameFromOriginUrl(url: string): string | undefined {
   const match = /[:/]([^/:]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim());
   return match?.[1];

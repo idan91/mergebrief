@@ -39,7 +39,6 @@ type RetryAfterParse = Result<number, string>;
 export const CLI_VERSION: string =
   typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "0.0.0";
 
-/** The request options the client hands its fetch. */
 export interface FetchInit {
   readonly method?: string;
   readonly headers?: Record<string, string>;
@@ -89,11 +88,6 @@ export interface ApiResponse {
   readonly headers: Headers;
 }
 
-/**
- * Best-effort extraction of the server's one-line error text. Tolerant
- * probe: a known wire `code` renders its catalog line; an unknown or absent
- * code, or a render that comes back empty, relays the `error` field verbatim.
- */
 function resolveCatalogErrorLine(
   body: unknown,
   statusLabel: string,
