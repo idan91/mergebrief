@@ -55,6 +55,7 @@ import {
   collectSideIndexes,
   findSelectionStep,
   isSideFocusable,
+  resolveSelectionSides,
   resolveSpanRangeOwner,
   resolveStepAnchor,
   mapToBaseIndexes,
@@ -482,10 +483,14 @@ export function buildRowAttributesFor(
     }
 
     // A unified row is one stop, so focus crosses as many as the step did; a
-    // side's next cell is its next stop.
+    // side's next cell is its next stop. A context row reached on the left
+    // can join the range on the right, and focus follows it there.
     const stopOffset = row.side === undefined ? target - row.index : step;
+    const ends = resolveSelectionSides(selection);
+    const endSide = target < anchor.index ? ends.first : ends.last;
+    const landing = row.side === undefined ? undefined : endSide;
     selectLines(selection);
-    stepLineStop(stop, stopOffset);
+    stepLineStop(stop, stopOffset, landing);
   }
 
   function isLineSelected(index: number, side: SplitSide | undefined): boolean {

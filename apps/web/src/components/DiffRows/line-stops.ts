@@ -182,9 +182,14 @@ export function revealLineStop(stop: HTMLElement): void {
   cancelPendingReveal = endReveal;
 }
 
+/**
+ * Steps focus `offset` stops along `from`'s column. `landing` names the
+ * column focus ends in when the row it steps to holds a stop there.
+ */
 export function stepLineStop(
   from: HTMLElement,
   offset: number,
+  landing?: SplitSide,
 ): HTMLElement | undefined {
   const body = from.closest("tbody");
   if (body === null) {
@@ -194,11 +199,15 @@ export function stepLineStop(
   const column = listLineStops(body).filter(
     (stop) => readLineStopColumn(stop) === fromColumn,
   );
-  const next = column[column.indexOf(from) + offset];
-  if (next !== undefined) {
-    next.focus({ preventScroll: true });
-    revealLineStop(next);
+  const stepped = column[column.indexOf(from) + offset];
+  if (stepped === undefined) {
+    return undefined;
   }
+  const landed =
+    landing === undefined ? undefined : findRowStop(stepped, landing);
+  const next = landed ?? stepped;
+  next.focus({ preventScroll: true });
+  revealLineStop(next);
 
   return next;
 }

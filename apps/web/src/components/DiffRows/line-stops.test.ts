@@ -330,6 +330,20 @@ describe("stepLineStop", () => {
     expect(document.activeElement).toBe(next);
   });
 
+  it("lands in the column it is given on the row it steps to", () => {
+    const body = mountBody(SPLIT_ROWS);
+    document.body.append(body.parentElement ?? body);
+    const from = body.querySelector<HTMLElement>("#l2");
+    if (from === null) {
+      throw new Error("no stop");
+    }
+
+    const next = stepLineStop(from, -1, "right");
+
+    expect(next?.id).toBe("r1");
+    expect(document.activeElement).toBe(next);
+  });
+
   it("leaves focus alone past the end of the column", () => {
     const body = mountBody(UNIFIED_ROWS);
     document.body.append(body.parentElement ?? body);
