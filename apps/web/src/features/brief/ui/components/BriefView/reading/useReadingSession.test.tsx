@@ -12,6 +12,8 @@ import {
   type SessionWrites,
 } from "@web/features/review/session";
 import { briefFixture } from "@web/features/brief/test-utils";
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { Brief } from "../../../../model/types";
 import {
   buildBriefViewModel,
@@ -467,6 +469,8 @@ describe("useReadingSession large chunk jumps", () => {
   };
   const largeModel = buildBriefViewModel(largeBrief);
 
+  afterEach(() => resetMediaQueries());
+
   function renderLargeSession(initialFocusMode: boolean, codeClosed = false) {
     return renderSessionReader({
       brief: largeBrief,
@@ -517,9 +521,41 @@ describe("useReadingSession large chunk jumps", () => {
     expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
   });
 
-  it("keeps a large chunk shut once the reader opened and closed it", () => {
+  it("opens a large chunk the reader closed on a wide screen's jump", () => {
     vi.useFakeTimers();
     const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a large chunk marked Viewed on a wide screen's jump", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("keeps a phone's large chunk shut once the reader closed it", () => {
+    vi.useFakeTimers();
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const readSession = renderLargeSession(false, true);
 
     act(() => {
       readSession().toggleChunk(LARGE_CHUNK_ID);
@@ -534,9 +570,10 @@ describe("useReadingSession large chunk jumps", () => {
     expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(false);
   });
 
-  it("keeps a large chunk shut once the reader marked it Viewed", () => {
+  it("keeps a phone's large chunk shut once the reader marked it Viewed", () => {
     vi.useFakeTimers();
-    const readSession = renderLargeSession(false);
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const readSession = renderLargeSession(false, true);
 
     act(() => {
       readSession().markReviewed(LARGE_CHUNK_ID);
@@ -546,6 +583,18 @@ describe("useReadingSession large chunk jumps", () => {
     });
 
     expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens a phone's large chunk that only the page closed", () => {
+    vi.useFakeTimers();
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
   });
 
   it("keeps a card the reader closed shut on a wayfinding jump", () => {

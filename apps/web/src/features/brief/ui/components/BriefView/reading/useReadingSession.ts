@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
 import { LINE_STOP_SELECTOR } from "@web/components/DiffRows/consts";
-import { readLandscapePhone } from "@web/hooks/useMobileViewport";
+import { MOBILE_QUERY, readLandscapePhone } from "@web/hooks/useMobileViewport";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { useScrollSpy } from "@web/hooks/useScrollSpy";
 import {
@@ -58,6 +58,7 @@ import {
   dropSetMembers,
   groupStartIndexes,
   listChunkIds,
+  listLargeChunkIds,
   toggleSetMember,
 } from "../utils";
 import { useScrollToTarget } from "../scroll-to-target";
@@ -227,6 +228,10 @@ export function useReadingSession(
   );
 
   const chunkIds = useMemo(() => listChunkIds(model.groups), [model.groups]);
+  const largeChunkIds = useMemo(
+    () => listLargeChunkIds(groupedChunks),
+    [groupedChunks],
+  );
   const groupBoundaries = useMemo(
     () => groupStartIndexes(model.groups),
     [model.groups],
@@ -506,15 +511,19 @@ export function useReadingSession(
       setActivePosition(chunkId);
       // Focus mode must open the target, every other card is display:none,
       // so a collapsed target would show nothing. A large chunk starts
-      // closed only to spare the page, and a phone closes the rest for the
-      // same reason, so a jump to one opens it unless the reader marked it
+      // closed only to spare the page, so a wide screen's jump always opens
+      // it. A phone closes the rest for the same reason, and there a jump
+      // opens only what the page closed and the reader has not marked
       // Viewed. Any other collapsed card is the user's triage: wayfinding
       // jumps (toc, group stepper, Jump-rail) scroll to it WITHOUT
       // re-expanding.
       const viewed = reviewedChunksRef.current.has(chunkId);
       const closedByPage = viewStore.getState().pageClosedChunks.has(chunkId);
       const sparesPage = closedByPage && !viewed;
-      const opensTarget = focusModeRef.current || sparesPage;
+      const onPhone = window.matchMedia(MOBILE_QUERY).matches;
+      const largeOnWideScreen = largeChunkIds.has(chunkId) && !onPhone;
+      const opensTarget =
+        focusModeRef.current || sparesPage || largeOnWideScreen;
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },
@@ -522,6 +531,7 @@ export function useReadingSession(
     },
     [
       focusModeRef,
+      largeChunkIds,
       reviewedChunksRef,
       scrollToTarget,
       setActivePosition,
