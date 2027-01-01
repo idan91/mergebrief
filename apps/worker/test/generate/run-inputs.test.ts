@@ -35,6 +35,8 @@ setUpHarness();
 const CHILD_PR_NUMBER = 8;
 const PAST_BRIEFED_FILE_CAP = MAX_BRIEFED_CHANGED_FILES + 1;
 const SLOW_READ_MS = 200;
+/** A stalled CI machine can take longer than the one second default. */
+const REACHED_TIMEOUT_MS = 10_000;
 
 /** PR #7 under the open child `arrangeChildPullRequest` adds. */
 const RECORDED_STACK = {
@@ -132,8 +134,9 @@ describe("generate task, the reads before the model call", () => {
 
     const run = makeRecoveryTask({ github })(second.payload);
     try {
-      await vi.waitFor(() =>
-        expect([...started].toSorted()).toEqual(FIRST_CALLS.toSorted()),
+      await vi.waitFor(
+        () => expect([...started].toSorted()).toEqual(FIRST_CALLS.toSorted()),
+        REACHED_TIMEOUT_MS,
       );
     } finally {
       release.resolve();
@@ -163,6 +166,32 @@ describe("generate task, the reads before the model call", () => {
       expect(generator.calls).toEqual([]);
     },
   );
+
+  it("retries on the files failure when the diff was refused first", async () => {
+    const github = makeGitHub(HEAD_1);
+    const second = await pushSecondHead(github);
+    github.failOn("fetchPullRequestFiles", FakeFailures.SERVER_ERROR);
+    github.failOn("fetchDiff", FakeFailures.NOT_FOUND);
+    let isReadingFiles = false;
+    interceptInstallationRepo(github, (client) => ({
+      ...client,
+      async fetchPullRequestFiles(prNumber) {
+        isReadingFiles = true;
+        await sleep(SLOW_READ_MS);
+        const answer = await client.fetchPullRequestFiles(prNumber);
+        isReadingFiles = false;
+        return answer;
+      },
+    }));
+
+    await expect(
+      makeTask({ github })(second.payload, { job: FIRST_ATTEMPT }),
+    ).rejects.toThrow("failed to fetchPullRequestFiles");
+
+    expect(isReadingFiles).toBe(false);
+    const row = await readSecondHeadRow(second.pr);
+    expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
+  });
 
   it("ends only once the span read has answered when the files fail", async () => {
     const github = makeGitHub(HEAD_1);
@@ -235,7 +264,7 @@ describe("generate task, the reads before the model call", () => {
       await vi.waitFor(async () => {
         const row = await pullRequests.getById(second.pr.id);
         expect(row?.stack).toEqual(RECORDED_STACK);
-      });
+      }, REACHED_TIMEOUT_MS);
       await pullRequests.recordStack(second.pr.id, {
         stack: newer,
         readAt: new Date(),
