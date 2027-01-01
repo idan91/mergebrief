@@ -41,8 +41,8 @@ async function closeFirstChunkAsReader(): Promise<void> {
   fireEvent.click(toggle);
 }
 
-async function waitForFocusOnFirstChunk(): Promise<void> {
-  await waitFor(() => expect(document.activeElement?.id).toBe(firstChunk.id));
+async function waitForFocusOnChunk(chunkId: string): Promise<void> {
+  await waitFor(() => expect(document.activeElement?.id).toBe(chunkId));
 }
 
 function getCodeSwitch(): HTMLElement {
@@ -153,7 +153,7 @@ describe("chunk code on a phone", () => {
 
     rerender({ link: firstChunk.id });
 
-    await waitForFocusOnFirstChunk();
+    await waitForFocusOnChunk(firstChunk.id);
     expect(readExpanded(await findChunkToggles())).toEqual(["false", "false"]);
   });
 
@@ -179,7 +179,7 @@ describe("chunk code on a wide screen", () => {
 
     rerender({ link: firstChunk.id });
 
-    await waitForFocusOnFirstChunk();
+    await waitForFocusOnChunk(firstChunk.id);
     expect(readExpanded(await findChunkToggles())).toEqual(["true", "true"]);
   });
 
