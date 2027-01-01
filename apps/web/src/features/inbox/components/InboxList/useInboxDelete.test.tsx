@@ -137,9 +137,9 @@ describe("useInboxDelete", () => {
     expect(result.current.pending).toBeUndefined();
   });
 
-  it("a dropped connection announces the failure and frees the modal", async () => {
+  it("a dropped connection admits it cannot tell, and re-reads the list", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    const { result, announce } = renderInboxDelete();
+    const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
     await act(async () => {
@@ -147,8 +147,10 @@ describe("useInboxDelete", () => {
     });
 
     expect(announce).toHaveBeenCalledWith(
-      "Delete failed; the row is still here",
+      "We could not confirm this row was deleted. Refresh to check.",
     );
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [INBOX_QUERY_ROOT] });
     expect(result.current.busy).toBe(false);
     expect(result.current.pending).toBeUndefined();
   });
@@ -183,6 +185,26 @@ describe("useInboxDelete", () => {
     );
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(gone.map((row) => row.prNumber)).toEqual([1, 2, 4]);
+  });
+
+  it("a multi-row confirm says which part it could not confirm", async () => {
+    const rows = [makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })];
+    fetchMock.mockImplementation(async (input) => {
+      if (readRequestUrl(input).endsWith("/pulls/2")) {
+        throw new TypeError("Failed to fetch");
+      }
+      return new Response(JSON.stringify({ ok: true }));
+    });
+    const { result, announce } = renderInboxDelete();
+    act(() => result.current.requestDelete(rows, ArchiveScopes.SELECTION));
+
+    await act(async () => {
+      await result.current.confirm();
+    });
+
+    expect(announce).toHaveBeenCalledWith(
+      "Deleted 1 of 2; we could not confirm the rest",
+    );
   });
 
   it("closes the modal before the re-read lands", async () => {

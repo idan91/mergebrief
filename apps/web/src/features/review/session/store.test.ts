@@ -514,7 +514,24 @@ function makeHeldGatewayStore() {
         release(result);
       }
     },
+    /** One answer per held write, in the order they were sent. */
+    settleWrites: (results: readonly SessionWriteResult[]) => {
+      for (const [index, release] of releases.splice(0).entries()) {
+        release(results[index] ?? OK);
+      }
+    },
   };
+}
+
+async function makeHeldGatewayStoreWithDraft() {
+  const held = makeHeldGatewayStore();
+  await held.store.getState().actions.saveComment({
+    anchor: anchorFor("c1"),
+    body: "first",
+    status: DraftCommentStatuses.DRAFT,
+    collapsed: false,
+  });
+  return held;
 }
 
 function deriveReadWithChunks(...chunkIds: string[]) {
@@ -555,6 +572,36 @@ describe("reads the store owns", () => {
 
     expect(store.applyRead(deriveReadWithChunks("c1", "c2"))).toBe(true);
     expect(store.getState().reviewedChunks.has("c2")).toBe(true);
+  });
+
+  it("keeps an edit that saved while a failed re-place was under way", async () => {
+    const { store, settleWrites } = await makeHeldGatewayStoreWithDraft();
+    const placed = anchorFor("c1");
+    const { reanchorComment, updateComment } = store.getState().actions;
+    reanchorComment("9001", anchorFor("c2"));
+    const edited = updateComment("9001", "second");
+
+    settleWrites([FAILED, OK]);
+
+    expect(await edited).toBe(true);
+    await vi.waitFor(() =>
+      expect(store.getState().reviewComments[0]?.anchor).toEqual(placed),
+    );
+    expect(store.getState().reviewComments[0]?.body).toBe("second");
+  });
+
+  it("keeps a new place that saved while a failed edit was under way", async () => {
+    const { store, settleWrites } = await makeHeldGatewayStoreWithDraft();
+    const moved = anchorFor("c2");
+    const { reanchorComment, updateComment } = store.getState().actions;
+    const edited = updateComment("9001", "second");
+    reanchorComment("9001", moved);
+
+    settleWrites([FAILED, OK]);
+
+    expect(await edited).toBe(false);
+    expect(store.getState().reviewComments[0]?.body).toBe("first");
+    expect(store.getState().reviewComments[0]?.anchor).toEqual(moved);
   });
 
   it("reverts a failed write before it stops counting as pending", async () => {

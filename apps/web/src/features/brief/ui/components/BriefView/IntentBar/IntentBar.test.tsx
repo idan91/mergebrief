@@ -452,7 +452,7 @@ describe("IntentBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     // The quote renders as text; no link is produced for the bad scheme.
     expect(screen.getByText("click me")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /source/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /source/i })).toBeNull();
   });
 
   it("renders quotes as text only, no markdown or HTML", () => {

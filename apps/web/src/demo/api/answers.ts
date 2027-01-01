@@ -5,8 +5,10 @@ import {
   DiffModes,
   ExplanationViewStates,
   InboxQueryKeys,
+  ProductActionIds,
   ProductQueryIds,
   type DiffMode,
+  type RevokeSessionsResponse,
 } from "contract";
 import { HttpMethods, InboxGenerationFilters } from "types";
 
@@ -256,12 +258,23 @@ function answerRead(url: URL): Response {
   return read.answer(url.searchParams);
 }
 
-/** Sign out has no session to end and succeeds; every write outside the review session is refused. */
+const REVOKE_SESSIONS_PATH = buildOperationPath(
+  ProductActionIds.REVOKE_SESSIONS,
+  {},
+);
+
+/** Sign out, here or everywhere, has no session to end and succeeds; every write outside the review session is refused. */
 function answerWrite(method: string, url: URL): Response {
   const logout =
     method === HttpMethods.POST && url.pathname === AUTH_LOGOUT_PATH;
   if (logout) {
     return answerEmpty();
+  }
+  const everywhere =
+    method === HttpMethods.DELETE && url.pathname === REVOKE_SESSIONS_PATH;
+  if (everywhere) {
+    const body: RevokeSessionsResponse = { revoked: 0 };
+    return answerJson(body);
   }
   return answerRefusal(ApiErrorCodes.FORBIDDEN);
 }
