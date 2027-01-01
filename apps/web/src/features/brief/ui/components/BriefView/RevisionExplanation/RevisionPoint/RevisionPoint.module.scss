@@ -1,0 +1,49 @@
+@use "../../../explanation-text";
+
+@layer components {
+  .point {
+    min-inline-size: 0;
+
+    &[data-list] {
+      @include explanation-text.change-start;
+    }
+
+    & + & {
+      margin-block-start: var(--space-6);
+    }
+
+    h2,
+    h3 {
+      @include explanation-text.title;
+    }
+
+    > p {
+      @include explanation-text.detail;
+    }
+  }
+
+  .stacked {
+    margin: 0;
+
+    dt {
+      color: var(--color-text-2);
+      font-size: var(--font-size-2);
+    }
+
+    dd {
+      white-space: pre-wrap;
+      margin: 0 0 var(--space-3);
+    }
+  }
+
+  .values {
+    td {
+      white-space: pre-wrap;
+    }
+
+    margin-block-start: var(--space-5);
+    max-inline-size: 68ch;
+    font-size: var(--font-size-2);
+    line-height: var(--line-height-body);
+  }
+}

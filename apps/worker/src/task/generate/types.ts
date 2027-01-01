@@ -1,3 +1,4 @@
+import type { HighlightResult } from "brief-core/highlights";
 import type { RecordComparison } from "./logic/comparison-measures";
 import type {
   Brief,
@@ -83,6 +84,8 @@ export interface ExplanationTimes {
 }
 
 export interface GenerateTaskDeps {
+  /** Disabled until passage selection passes the revision evaluations. */
+  readonly revisionHighlights?: boolean;
   readonly handle: AppDatabase;
   /** The generator and its values: a run takes one reading at its claim and keeps it. */
   readonly runSettings: RunSettingsSource;
@@ -224,6 +227,8 @@ export interface SupersessionWatch {
   readHead(): Promise<HeadRead>;
   /** The newer PR a moved read saw, the successor, already read. */
   getObserved(): PullRequestInfo | undefined;
+  /** Base confirmed by the last pre-call check of this head. */
+  getCheckedBase?(): string | undefined;
   /** From here a moved head no longer ends the run; a lost claim still does. */
   pin(): void;
   isPinned(): boolean;
@@ -290,6 +295,9 @@ export type RevisionSpanReader = (
 ) => Promise<PrSpanResult>;
 
 export interface RevisionArtifactInputs {
+  readonly readHighlight?:
+    | (() => Promise<HighlightResult | undefined>)
+    | undefined;
   readonly store: ArtifactStore;
   /** The revision-narrative gate main.ts read; absent means enabled. */
   readonly revisionNarrative?: RevisionNarrativeConfig | undefined;
@@ -323,6 +331,9 @@ export interface RevisionArtifactInputs {
 }
 
 export interface CheckpointDeltasInputs {
+  readonly readHighlight?:
+    | (() => Promise<HighlightResult | undefined>)
+    | undefined;
   readonly store: ArtifactStore;
   /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;

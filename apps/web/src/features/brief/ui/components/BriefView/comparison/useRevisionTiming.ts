@@ -23,6 +23,7 @@ export function markComparison(
 export function useRevisionTiming(
   overlay: UseComparisonOverlayValue,
   explanation: ExplanationState,
+  permittedResultId?: string,
 ) {
   const last = useRef<SelectionTiming | undefined>(undefined);
   const {
@@ -46,6 +47,9 @@ export function useRevisionTiming(
     if (last.current?.selection !== selection) {
       last.current = { selection, ready: false, prose: false };
       markComparison("view", { comparison, view, explanation });
+      if (permittedResultId) {
+        markComparison("answer", { comparison, view, permittedResultId });
+      }
     }
     if (!revisionPending && !last.current.ready) {
       last.current.ready = true;
@@ -55,5 +59,13 @@ export function useRevisionTiming(
       last.current.prose = true;
       markComparison("prose", { comparison, view, explanation });
     }
-  }, [comparison, view, spanKey, revisionPending, explanation, prose]);
+  }, [
+    comparison,
+    view,
+    spanKey,
+    revisionPending,
+    explanation,
+    prose,
+    permittedResultId,
+  ]);
 }

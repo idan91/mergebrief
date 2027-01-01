@@ -676,7 +676,9 @@ describe("comparison state matrix characterization", () => {
       compare: "last-review",
     });
     await waitFor(() =>
-      expect(screen.getByText(/Changes since your last review/)).toBeTruthy(),
+      expect(
+        screen.getByText("Your last review", { selector: "dt" }),
+      ).toBeTruthy(),
     );
   });
 });

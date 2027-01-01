@@ -24,6 +24,7 @@ import {
 } from "@web/features/review/session";
 import { MarkReadyModal } from "./MarkReadyModal";
 import { ChunkWindowProvider } from "./reading/chunk-windows";
+import { projectRevision } from "../../../model/comparison/revision-explanation";
 import { RevisionExplanation } from "./RevisionExplanation";
 import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
 import { useRevisionTiming } from "./comparison/useRevisionTiming";
@@ -40,7 +41,7 @@ import { OutcomeWarnings } from "../ChangeInventory/OutcomeWarnings";
 import { Explanation } from "../Explanation";
 import { OutcomePictures } from "./OutcomePictures";
 import { ExplanationPanel } from "../../../explanation/ExplanationPanel";
-import { useExplanation } from "../../../explanation/useExplanation";
+import { useExplanationReading } from "../../../explanation/useExplanation";
 import { mayArrive } from "../../../explanation/utils";
 import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
@@ -211,8 +212,6 @@ function BriefViewContent(props: BriefViewProps) {
     chunkLayout?.codePending === true,
     chunkWindowsRef.current,
   );
-  const explanation = useExplanation(explanationScope);
-  useRevisionTiming(overlay, explanation);
   const readSpan = useMemo(createEvidenceSpanReader, []);
   const evidenceReview = useMemo(
     () => ({
@@ -230,6 +229,11 @@ function BriefViewContent(props: BriefViewProps) {
       readSpan,
     ],
   );
+  const { state: explanation, resultId } =
+    useExplanationReading(explanationScope);
+  const permittedResultId = pr?.explanationReadOnly ? undefined : resultId;
+  useRevisionTiming(overlay, explanation, permittedResultId);
+  const revision = projectRevision(overlay.activeCompare, overlay);
   useHeldCardPosition(overlay.revisionPending, chunkWindowsRef.current);
   const holdPassageLink = useHeldPassageLink(fileRows !== undefined);
   useHeldCardPosition(mayArrive(explanation), chunkWindowsRef.current);
@@ -500,6 +504,7 @@ function BriefViewContent(props: BriefViewProps) {
                             renderResult={(result) => (
                               <Explanation
                                 key={result.id}
+                                highlights={overlay.highlights}
                                 result={result}
                                 summary={brief.summary}
                                 intentCheck={brief.intentCheck}
@@ -611,9 +616,8 @@ function BriefViewContent(props: BriefViewProps) {
                             overlay.activeRawSpanDiff?.queryKey,
                             overlay.selectionKey,
                           ])}
-                          compare={overlay.activeCompare}
-                          source={overlay}
                           review={evidenceReview}
+                          view={revision}
                           query={overlay.activeRawSpanDiff}
                           collapsed
                         />

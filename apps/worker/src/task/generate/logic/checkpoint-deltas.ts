@@ -335,7 +335,18 @@ async function writeSpanDelta(
 
   await checkComparison(inputs, () => inputs.watch.assertCurrent());
   await checkComparison(inputs, () => inputs.chargeSpend());
-  inputs.measure?.("dispatch");
+  const answer = await inputs.readHighlight?.();
+  if (answer && deltaInput.revisionContext && !inputs.watch.getObserved()) {
+    deltaInput.revisionContext.highlightSource = {
+      result: answer,
+      previousBase: refs.prevBase,
+    };
+  }
+  inputs.measure?.(
+    "dispatch",
+    undefined,
+    deltaInput.revisionContext?.highlightSource?.result.id,
+  );
   try {
     const delta = await runDeltaCall(deltaInput, inputs);
     if (delta === undefined) {

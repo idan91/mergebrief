@@ -1,29 +1,38 @@
+@use "../../../JumpLink/controls";
+
 @layer components {
   .support {
     min-width: 0;
+    margin-block-start: var(--space-4-5);
     font-size: var(--font-size-2);
   }
 
-  .line {
-    margin-block: var(--space-4);
+  .panel:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    max-inline-size: 104ch;
+
+    > :is(div, p) {
+      flex: 1 1 100%;
+    }
+
+    > p {
+      margin-block-start: var(--space-3);
+      color: var(--color-text-2);
+    }
+  }
+
+  .jumpLabel {
     color: var(--color-text-2);
+  }
 
-    code {
-      font-family: var(--font-mono);
-    }
+  .action[data-size] {
+    @include controls.action;
 
-    span {
-      margin-inline-end: var(--space-4);
-    }
-
-    pre {
-      margin: var(--space-2) 0;
-      padding: var(--space-4);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      color: var(--color-text-1);
-      background: var(--color-surface-2);
-      border-radius: var(--radius-md);
-    }
+    gap: var(--space-2-5);
+    padding-inline: var(--space-4);
+    background: var(--color-surface-1);
   }
 }

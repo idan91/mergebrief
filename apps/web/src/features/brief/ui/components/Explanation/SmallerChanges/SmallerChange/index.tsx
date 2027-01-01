@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
+import { TermHighlightContext } from "../../../TermText/highlights";
 import { useTranslation } from "react-i18next";
 import type { ExplanationSmallerChange } from "types/explanation";
 
@@ -8,7 +9,6 @@ import {
   IconRotations,
   IconSizes,
 } from "@web/components/Icon/types";
-import { InlineCodeText } from "@web/components/InlineCodeText";
 import { RowButton, RowButtonVariants } from "@web/components/RowButton";
 import { PassageLink } from "../../../PassageLink";
 import { TermText } from "../../../TermText";
@@ -30,7 +30,10 @@ export function SmallerChange({
   onOpenCode,
 }: SmallerChangeProps) {
   const { t } = useTranslation();
-  const { title, passage } = change;
+  const hasHighlight = useContext(TermHighlightContext)
+    .get(change)
+    ?.some((range) => range.field === "text");
+  const { passage } = change;
   const titleId = useId();
   const detailId = useId();
   const [open, setOpen] = useState(false);
@@ -39,7 +42,7 @@ export function SmallerChange({
   const rotation = open ? IconRotations.NONE : IconRotations.THREE_QUARTERS;
   const name = (
     <span id={titleId}>
-      <InlineCodeText text={title} />
+      <TermText source={change} field="title" />
     </span>
   );
 
@@ -60,6 +63,11 @@ export function SmallerChange({
               size={IconSizes.SM}
             />
             {name}
+            {!open && hasHighlight ? (
+              <mark data-revision-highlight="">
+                {t("brief.changes.highlightInside")}
+              </mark>
+            ) : null}
           </RowButton>
         ) : (
           name

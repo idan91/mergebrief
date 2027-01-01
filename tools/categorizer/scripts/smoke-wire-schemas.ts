@@ -7,6 +7,10 @@
  * Exit codes: 0 = every variant compiled with headroom, 2 = refused or no
  * headroom, 1 = setup.
  */
+import {
+  HighlightDeltaSchema,
+  HighlightNarrativeSchema,
+} from "brief-core/highlight-writing";
 import { BadRequestError, type Anthropic } from "@anthropic-ai/sdk";
 import type { z } from "zod/v4";
 import { createAnthropicClient, enumPreservingJsonSchema } from "generators";
@@ -43,6 +47,8 @@ const WIRE_VARIANTS: readonly (readonly [string, z.ZodType])[] = [
   ["delta", DeltaBriefGenerationSchema],
   ["supported delta", SupportedDeltaSchema],
   ["supported narrative", SupportedNarrativeSchema],
+  ["highlight delta", HighlightDeltaSchema],
+  ["highlight narrative", HighlightNarrativeSchema],
   ["revision narrative", RevisionNarrativeGenerationSchema],
   ["summary media", SummaryMediaAnswerSchema],
   ["product diff", ProductDiffAnswerSchema],

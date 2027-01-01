@@ -1,26 +1,34 @@
 import {
+  Fragment,
   type KeyboardEvent,
   useEffect,
   useId,
   useMemo,
   useRef,
-  useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import type { RevisionEffect } from "brief-core/types";
-import {
-  formatDisplayDiffLine,
-  formatDisplayPath,
-} from "brief-core/hidden-chars";
-import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
+import { Button, ButtonSizes } from "@web/components/Button";
 import { useFileRows } from "../../../../../model/file-rows/useFileRows";
 import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
+import { Icon } from "@web/components/Icon";
+import {
+  IconNames,
+  IconRotations,
+  IconSizes,
+} from "@web/components/Icon/types";
+import { CodeSnippet } from "../../../CodeSnippet";
+import { DisclosureButton } from "../../../DisclosureButton";
 import { markComparison } from "../../comparison/useRevisionTiming";
 import { CHANGE_RETURN_ATTRIBUTE } from "@web/utils/review-return";
 import { disabledComparisonQuery } from "../../utils";
-import { findReviewTarget, type EvidenceReview, readEvidence } from "./utils";
+import {
+  buildEvidenceSnippets,
+  type EvidenceReview,
+  readEvidence,
+} from "./utils";
 import styles from "./SupportingCode.module.scss";
 
 export interface SupportingCodeProps {
@@ -28,6 +36,9 @@ export interface SupportingCodeProps {
   query: ComparisonQuery<string> | undefined;
   view: RevisionPresentation;
   effect: RevisionEffect;
+  headingId: string;
+  expanded: boolean;
+  onToggle: () => void;
 }
 
 export function SupportingCode({
@@ -35,10 +46,12 @@ export function SupportingCode({
   view,
   effect,
   review,
+  headingId,
+  expanded: open,
+  onToggle,
 }: SupportingCodeProps) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const full = useFileRows();
   const enabled = Boolean(query && query.enabled !== false);
@@ -67,13 +80,8 @@ export function SupportingCode({
     effect.related,
     effect.support,
   ]);
-  const links = useMemo(
-    () =>
-      rows.map((row) => ({
-        row,
-        target: chunks && findReviewTarget(row, chunks, full),
-        returnKey: JSON.stringify([evidence, row.file, row.side, row.line]),
-      })),
+  const snippets = useMemo(
+    () => buildEvidenceSnippets(rows, chunks, full, evidence),
     [rows, chunks, full, evidence],
   );
   const expected = effect.support.length + (effect.related ? 2 : 0);
@@ -100,37 +108,29 @@ export function SupportingCode({
     old: t("brief.changes.before"),
     new: t("brief.changes.after"),
   };
-  function handleEscape(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleEscape(event: KeyboardEvent) {
     if (open && event.key === "Escape") {
       event.stopPropagation();
       close();
     }
   }
   function close() {
-    setOpen(false);
+    onToggle();
     opener.current?.focus();
   }
   return (
     <div className={styles["support"]} data-revision-evidence={evidence}>
-      <Button
+      <DisclosureButton
         ref={opener}
         onKeyDown={handleEscape}
-        size={ButtonSizes.SM}
-        variant={ButtonVariants.QUIET}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => {
-          if (!open) {
-            markComparison("evidence.open", {
-              related: Boolean(effect.related),
-            });
-          }
-          setOpen(!open);
-        }}
+        headingId={headingId}
+        expanded={open}
+        panelId={id}
+        onToggle={onToggle}
       >
-        {t("brief.changes.supportingCode")}
-      </Button>
-      <div id={id} hidden={!open}>
+        {t("brief.outcome.snippet")}
+      </DisclosureButton>
+      <div id={id} hidden={!open} className={styles["panel"]}>
         {open && rows.length < expected ? (
           <p role="status">
             {pending
@@ -138,48 +138,70 @@ export function SupportingCode({
               : t("brief.changes.missingCode")}
           </p>
         ) : null}
-        {links.map(({ row, target, returnKey }, index) => {
+        {snippets.map(({ path, startLine, side, lines, jumps }, index) => {
+          const snippetKey = `${side}:${path}:${startLine}`;
+          const numbered = jumps.length > 1;
+          const description = `${id}-location-${index}`;
+          const [first] = jumps;
           return (
-            <div key={index} className={styles["line"]}>
-              <span>{labels[row.side]}</span>
-              <code>
-                {formatDisplayPath(row.file)}:{row.line}
-              </code>
-              <pre>
-                <code>{formatDisplayDiffLine(row.content)}</code>
-              </pre>
-              {target && review ? (
-                <Button
-                  {...{ [CHANGE_RETURN_ATTRIBUTE]: returnKey }}
-                  size={ButtonSizes.SM}
-                  variant={ButtonVariants.GHOST}
-                  onKeyDown={handleEscape}
-                  onClick={(event) => {
-                    event.currentTarget.focus({ preventScroll: true });
-                    review.open(
-                      target,
-                      effect.text ||
-                        view.lead ||
-                        t("brief.changes.supportingCode"),
-                    );
-                  }}
-                >
-                  {t("brief.changes.showInFull")}
-                </Button>
+            <Fragment key={snippetKey}>
+              <CodeSnippet
+                preserveIndent
+                showFullPath
+                path={path}
+                startLine={startLine}
+                label={t("brief.outcome.snippetOf", { path })}
+                notes={[labels[side]]}
+                side={side}
+                lines={lines}
+              />
+              {!numbered && first ? (
+                <span hidden id={description}>
+                  {first.location}
+                </span>
               ) : null}
-            </div>
+              {numbered ? (
+                <span className={styles["jumpLabel"]}>
+                  {t("brief.changes.showInFull")}
+                </span>
+              ) : null}
+              {review &&
+                jumps.map(({ target, returnKey, location: destination }) => (
+                  <Button
+                    key={returnKey}
+                    aria-label={
+                      numbered
+                        ? t("brief.changes.showInFullAria", {
+                            file: destination,
+                          })
+                        : undefined
+                    }
+                    {...{ [CHANGE_RETURN_ATTRIBUTE]: returnKey }}
+                    size={ButtonSizes.SM}
+                    className={styles["action"]}
+                    aria-describedby={numbered ? undefined : description}
+                    onKeyDown={handleEscape}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      review.open(
+                        target,
+                        effect.text || view.lead || t("brief.outcome.snippet"),
+                      );
+                    }}
+                  >
+                    {numbered
+                      ? target.startLine
+                      : t("brief.changes.showInFull")}
+                    <Icon
+                      name={IconNames.ARROW_UP}
+                      rotation={IconRotations.QUARTER}
+                      size={IconSizes.MD}
+                    />
+                  </Button>
+                ))}
+            </Fragment>
           );
         })}
-        {open ? (
-          <Button
-            variant={ButtonVariants.GHOST}
-            size={ButtonSizes.SM}
-            onKeyDown={handleEscape}
-            onClick={close}
-          >
-            {t("brief.changes.backToChange")}
-          </Button>
-        ) : null}
       </div>
     </div>
   );

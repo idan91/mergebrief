@@ -81,7 +81,7 @@ const EXPLANATION_REQUESTS =
   "^packages/brief-core/src/explanation/(packet|join)/";
 const LEAF_SUBPATH_FILES = [
   EXPLANATION_REQUESTS,
-  "^packages/brief-core/src/(types|path-matching|hidden-chars)\\.ts$",
+  "^packages/brief-core/src/(types|path-matching|hidden-chars|highlights|inline-code)\\.ts$",
   "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
   "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
   "^packages/generators/src/explanation/body\\.ts$",

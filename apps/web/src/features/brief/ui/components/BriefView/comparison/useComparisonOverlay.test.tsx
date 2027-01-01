@@ -433,7 +433,14 @@ it.each([false, true])(
         "previous-brief",
       );
       await waitFor(() => expect(result.current.narrative).not.toBeNull());
-      renderHook(() => useRevisionTiming(result.current, "off"));
+      renderHook(() =>
+        useRevisionTiming(result.current, "current", "current-result"),
+      );
+      expect(mark).toHaveBeenCalledWith("comparison.answer", {
+        detail: expect.objectContaining({
+          permittedResultId: "current-result",
+        }),
+      });
       expect(mark).toHaveBeenCalledWith("comparison.ready", {
         detail: expect.objectContaining({ prose: partial }),
       });
@@ -516,4 +523,97 @@ it("distinguishes a missing revision after a replacement", async () => {
       "brief.changes.revisionReadMissing",
     ),
   );
+});
+
+it("withholds stale or failed marks after switching comparisons", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const span = {
+    base: "base",
+    previousBase: "prior",
+    head: "head1234",
+    headIndex: 2,
+  };
+  const evidence = {
+    effects: [{ support: [{ side: "new" as const, chunkId: "rc1", line: 2 }] }],
+    highlights: {
+      digest: "a".repeat(64),
+      ranges: [
+        {
+          point: "p0",
+          field: "explanation" as const,
+          scope: "inline" as const,
+          start: 0,
+          end: 3,
+          effect: 1,
+        },
+      ],
+    },
+  };
+  const previousBrief = {
+    highlightSpan: {
+      ...span,
+      comparison: "previous" as const,
+      baseline: NARRATIVE.prevHeadSha,
+    },
+    marks: stubQuery("previous", async () => ({
+      ...MARKS,
+      baselineSha: NARRATIVE.prevHeadSha,
+    })),
+    narrative: stubQuery<StoredRevisionNarrative>("narrative", async () => ({
+      ...NARRATIVE,
+      ...evidence,
+    })),
+  };
+  const lastReview = {
+    highlightSpan: {
+      ...span,
+      comparison: "review" as const,
+      baseline: MARKS.baselineSha,
+    },
+
+    delta: stubQuery<Brief>("delta", async () => ({
+      ...DELTA,
+      ...evidence,
+      headIndex: 2,
+    })),
+  };
+  const { result, rerender } = renderHook(
+    (mode: string) => {
+      const compare = mode === "previous" ? "previous-brief" : "last-review";
+      const marks = stubQuery("review-" + mode, async () => {
+        if (mode === "failed") {
+          throw new Error("failed marks");
+        }
+        return mode === "wrong" ? { ...MARKS, baselineSha: "other" } : MARKS;
+      });
+      return useComparisonOverlay({
+        brief: BRIEF,
+        comparisonPlan: { previousBrief, lastReview: { ...lastReview, marks } },
+        searchParams: { view: "full", compare },
+      });
+    },
+    { wrapper, initialProps: "previous" },
+  );
+  await waitFor(() =>
+    expect(result.current.highlights?.span).toEqual(
+      previousBrief.highlightSpan,
+    ),
+  );
+  rerender("checkpoint");
+  await waitFor(() =>
+    expect(result.current.highlights?.span).toEqual(lastReview.highlightSpan),
+  );
+  rerender("wrong");
+  await waitFor(() => expect(result.current.marks?.baselineSha).toBe("other"));
+  expect(result.current.highlights).toBeUndefined();
+  rerender("failed");
+  await waitFor(() =>
+    expect(client.getQueryState(["review-failed"])?.status).toBe("error"),
+  );
+  expect(result.current.highlights).toBeUndefined();
 });

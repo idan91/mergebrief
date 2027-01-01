@@ -6,6 +6,7 @@ import type {
 } from "../../../../model/comparison/revision-explanation";
 // The comparison overlay: resolves the View/Compare state and the
 // active baseline's data from the supplied plan's descriptors.
+import type { ExplanationHighlights } from "../../Explanation/highlights";
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import type { StoredRevisionNarrative } from "brief-core/artifact";
 import { useQuery } from "@tanstack/react-query";
@@ -63,6 +64,7 @@ export interface UseComparisonOverlayInput {
 }
 
 export interface UseComparisonOverlayValue {
+  highlights: ExplanationHighlights | undefined;
   /** Which Compare baselines the header controls may offer. */
   availability: CompareOptionFlags;
   /** Resolved, normalized View/Compare state for the selected point. */
@@ -298,9 +300,9 @@ export function useComparisonOverlay(
     skipReason,
   ]);
 
-  const checkpoint = activeCompare === CompareParams.LAST_REVIEW;
-  const revision = checkpoint ? planDelta : planNarrative;
-  const bodyKey = checkpoint
+  const review = activeCompare === CompareParams.LAST_REVIEW;
+  const revisionRead = review ? planDelta : planNarrative;
+  const bodyKey = review
     ? planDeltaOptions.queryKey
     : planNarrativeOptions.queryKey;
   const selectionKey = JSON.stringify([
@@ -308,15 +310,38 @@ export function useComparisonOverlay(
     planMarksOptions.queryKey,
     bodyKey,
   ]);
-  const unchanged = checkpoint
+  const unchanged = review
     ? planLastReview?.deltaUnchanged
     : narrativeUnchanged;
-  const failed = !unchanged && revision.isError && revision.data === undefined;
-  const revisionFailure = failed
-    ? describeRevisionFailure(revision.error)
+  const failedRead =
+    !unchanged && revisionRead.isError && revisionRead.data === undefined;
+  const revisionFailure = failedRead
+    ? describeRevisionFailure(revisionRead.error)
     : undefined;
 
+  const span = activePlanSlot?.highlightSpan;
+  const revision = review ? delta : narrative;
+  const baselineSha = review ? delta?.baselineSha : narrative?.prevHeadSha;
+  const failed = planMarks.isError || revisionRead.isError;
+  const highlights = useMemo(
+    () =>
+      span &&
+      comparison.available &&
+      !failed &&
+      span.comparison === (review ? "review" : "previous") &&
+      span.baseline === marks?.baselineSha &&
+      span.head === marks.headSha &&
+      revision?.highlights &&
+      revision.effects &&
+      span.headIndex === revision.headIndex &&
+      span.head === revision.headSha &&
+      span.baseline === baselineSha
+        ? { span, effects: revision.effects, stored: revision.highlights }
+        : undefined,
+    [span, comparison.available, failed, review, marks, revision, baselineSha],
+  );
   return {
+    highlights,
     availability,
     compareState,
     activeCompare,
@@ -325,7 +350,7 @@ export function useComparisonOverlay(
     spanKey: JSON.stringify(planMarksOptions.queryKey),
     marksPending: planMarks.isLoading,
     revisionFailure,
-    revisionPending: !unchanged && revision.isLoading,
+    revisionPending: !unchanged && revisionRead.isLoading,
     comparison,
     marks,
     narrative,

@@ -4,7 +4,7 @@ import type { ExplanationSmallerChange } from "types/explanation";
 
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { TermUses } from "../../TermText/types";
-import { SectionHeading } from "../SectionHeading";
+import { SectionHeading } from "../../SectionHeading";
 import { SmallerChange } from "./SmallerChange";
 import styles from "./SmallerChanges.module.scss";
 
@@ -27,6 +27,7 @@ export function SmallerChanges({
   const { t } = useTranslation();
   const headingId = useId();
   const phone = useMobileViewport();
+  const level = nested ? 4 : 3;
 
   return (
     <section
@@ -38,7 +39,7 @@ export function SmallerChanges({
         id={headingId}
         title={t("explanation.page.smaller")}
         count={changes.length}
-        nested={nested}
+        level={level}
       />
       <ul>
         {changes.map((change) => (

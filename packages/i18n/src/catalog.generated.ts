@@ -262,6 +262,7 @@ export type Catalog = typeof en & {
     };
     changes: (typeof en)["brief"]["changes"] & {
       commitRange: "Commit {{from}} → brief {{to}}";
+      briefIndex: "Brief {{index}}";
       briefRange: "Brief {{from}} → {{to}}";
       showInFullAria: "Show in Full brief, {{file}}";
       removedLines_one: "−{{count}} line removed";

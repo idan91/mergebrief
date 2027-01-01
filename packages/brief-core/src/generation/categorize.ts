@@ -1,4 +1,5 @@
 import { fitRevisionEffects, omitRejectedClaims } from "./revision-evidence";
+import { prepareHighlightWriting } from "./highlight-writing";
 import {
   prepareRevisionWriting,
   renderCallerContext,
@@ -918,7 +919,18 @@ export async function categorizeDelta(
     user,
     SupportedDeltaSchema,
   );
-  const answer = await generator.generate({
+  const highlights = prepareHighlightWriting(
+    generator,
+    input.revisionContext?.highlightSource,
+    {
+      comparison: "review",
+      baseline: input.baselineSha,
+      head: input.headSha,
+      base: input.meta.baseSha,
+      headIndex: input.headIndex,
+    },
+  );
+  const answer = await highlights.writer.generate({
     schema: writing.supported
       ? SupportedDeltaSchema
       : DeltaBriefGenerationSchema,
@@ -1036,6 +1048,7 @@ export async function categorizeDelta(
   };
   if (revision.effects && usableLead) {
     delta.effects = revision.effects;
+    highlights.attach(delta);
   }
   const rejectedEffect = (revision.effects?.length ?? 0) < proposals.length;
   const impactUnverified =
@@ -1247,7 +1260,18 @@ export async function categorizeRevisionNarrative(
     user,
     SupportedNarrativeSchema,
   );
-  const answer = await generator.generate({
+  const highlights = prepareHighlightWriting(
+    generator,
+    input.revisionContext?.highlightSource,
+    {
+      comparison: "previous",
+      baseline: input.prevHeadSha,
+      head: input.headSha,
+      base: input.meta.baseSha,
+      headIndex: input.headIndex,
+    },
+  );
+  const answer = await highlights.writer.generate({
     schema: writing.supported
       ? SupportedNarrativeSchema
       : RevisionNarrativeGenerationSchema,
@@ -1328,6 +1352,7 @@ export async function categorizeRevisionNarrative(
 
   if (revision.effects) {
     narrative.effects = revision.effects;
+    highlights.attach(narrative);
   }
   if (textLength.violations.length > 0) {
     narrative.lengthViolations = textLength.violations;

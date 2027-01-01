@@ -5,7 +5,7 @@ import { InlineCodeText } from "@web/components/InlineCodeText";
 import { JumpLink } from "../../JumpLink";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
-import { SectionHeading } from "../SectionHeading";
+import { SectionHeading } from "../../SectionHeading";
 import type { ExplanationSectionView } from "../sections";
 import styles from "./SectionIndex.module.scss";
 

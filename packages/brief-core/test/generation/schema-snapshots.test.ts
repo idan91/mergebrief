@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  HighlightDeltaSchema,
+  HighlightNarrativeSchema,
+} from "../../src/generation/highlight-writing";
 import { enumPreservingJsonSchema } from "generators";
 import {
   BriefGenerationSchema,
@@ -38,6 +42,12 @@ describe("wire json schemas are byte-pinned", () => {
   });
   it("supported narrative", () => {
     expect(serializeWireSchema(SupportedNarrativeSchema)).toMatchSnapshot();
+  });
+  it("highlight delta", () => {
+    expect(serializeWireSchema(HighlightDeltaSchema)).toMatchSnapshot();
+  });
+  it("highlight narrative", () => {
+    expect(serializeWireSchema(HighlightNarrativeSchema)).toMatchSnapshot();
   });
   it("delta", () => {
     expect(serializeWireSchema(DeltaBriefGenerationSchema)).toMatchSnapshot();
@@ -126,6 +136,8 @@ const WIRE_VARIANTS = [
   ["delta", DeltaBriefGenerationSchema],
   ["supported delta", SupportedDeltaSchema],
   ["supported narrative", SupportedNarrativeSchema],
+  ["highlight delta", HighlightDeltaSchema],
+  ["highlight narrative", HighlightNarrativeSchema],
   ["detail", DetailGenerationSchema],
   ["custom detail", detailGenerationSchemaWith(["example-attribute"])],
   ["grouping", GroupingGenerationSchema],

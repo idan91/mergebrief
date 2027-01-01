@@ -1,4 +1,6 @@
 import { createEvidenceSpanReader } from "./RevisionExplanation/SupportingCode/utils";
+import { REVISION_HEADING_SELECTOR } from "@web/utils/review-return";
+import { projectRevision } from "../../../model/comparison/revision-explanation";
 import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
 import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
@@ -795,6 +797,66 @@ describe("Changes Only raw span diff toggle", () => {
   });
 });
 
+it("leads with the consequence and links each point to its evidence", () => {
+  const revised: Brief = {
+    ...delta,
+    baselineIndex: 2,
+    headIndex: 4,
+    summary:
+      "Brief pages refresh every 30 seconds. The Inbox keeps its own timer.",
+    effects: [
+      { support: [{ chunkId: "dchunk-a", line: 11, side: "new" }] },
+      {
+        text: "The client retries failed requests. A 503 keeps the last result.",
+        support: [{ chunkId: "dchunk-a", line: 11, side: "new" }],
+      },
+    ],
+  };
+  render(
+    withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={revised}
+        rawSpanDiff={rawDiffQuery("chk1234")}
+      />,
+    ),
+  );
+  expect(screen.getByText("Your last review")).toBeTruthy();
+  expect(screen.getByText("Brief 2")).toBeTruthy();
+  expect(screen.getByText("Brief 4")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", {
+      level: 2,
+      name: "Revision changes",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText("2", { selector: "span" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", {
+      level: 3,
+      name: "Brief pages refresh every 30 seconds.",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText("The Inbox keeps its own timer.")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", {
+      level: 3,
+      name: "The client retries failed requests.",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText("A 503 keeps the last result.")).toBeTruthy();
+  expect(
+    screen.getByRole("button", {
+      name: "Snippet",
+      description: "The client retries failed requests.",
+    }),
+  ).toBeTruthy();
+});
+
 it("shows one lead and a labelled comparison above the reviewable code", () => {
   const rich: RevisionNarrative = {
     ...narrative,
@@ -809,6 +871,11 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
             condition: "Brief pages",
             before: "10 seconds",
             after: "30 seconds",
+          },
+          {
+            condition: "Expression",
+            before: "`defaultMode`",
+            after: "defaultMode",
           },
         ],
       },
@@ -830,10 +897,16 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
       />,
     ),
   );
+  expect(screen.getByText("Previous brief")).toBeTruthy();
+  expect(screen.getByText("Brief 2")).toBeTruthy();
+  expect(screen.getByText("Current")).toBeTruthy();
+  expect(screen.getByText("Brief 3")).toBeTruthy();
   expect(screen.getAllByText(rich.overview)).toHaveLength(1);
   expect(screen.getByRole("rowheader", { name: "Brief pages" })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Before" })).toBeTruthy();
   expect(screen.getByRole("cell", { name: "30 seconds" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "`defaultMode`" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "defaultMode" })).toBeTruthy();
   expect(screen.getByText("The Inbox keeps its timer.")).toBeTruthy();
 });
 
@@ -937,13 +1010,13 @@ it("resets snippet navigation when only the explanation changes", () => {
     container
       .querySelector("[data-revision-evidence]")
       ?.getAttribute("data-revision-evidence");
-  const opener = () => screen.getByRole("button", { name: /Supporting code/ });
-  fireEvent.click(opener());
-  expect(opener().getAttribute("aria-expanded")).toBe("true");
+  const getOpener = () => screen.getByRole("button", { name: "Snippet" });
+  fireEvent.click(getOpener());
+  expect(getOpener().getAttribute("aria-expanded")).toBe("true");
   const prior = readKey();
   expect(prior).toBeTruthy();
   rerender(renderRevision("Second explanation"));
-  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  expect(getOpener().getAttribute("aria-expanded")).toBe("false");
   expect(readKey()).not.toBe(prior);
 });
 
@@ -1041,6 +1114,74 @@ it("waits for the summary before fetching automatic fallback code", () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("keeps Show snippets in sync with the individual revision changes", () => {
+  const support = [{ chunkId: "dchunk-a", side: "new" as const, line: 11 }];
+  const effects = [{ support }, { support, text: "The client retries." }];
+  render(
+    withClient(
+      <RevisionExplanation
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: { ...localDelta, effects },
+        })}
+      />,
+    ),
+  );
+  const toggle = screen.getByRole("switch", { name: "Show snippets" });
+  const [first, second] = screen.getAllByRole("button", { name: "Snippet" });
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  const mark = vi.spyOn(performance, "mark");
+  fireEvent.click(toggle);
+  expect(mark.mock.calls.slice(0, 2).map(([name]) => name)).toEqual([
+    "comparison.evidence.open",
+    "comparison.evidence.open",
+  ]);
+  expect(first?.getAttribute("aria-expanded")).toBe("true");
+  expect(second?.getAttribute("aria-expanded")).toBe("true");
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  fireEvent.keyDown(first!, { key: "Escape" });
+  expect(document.activeElement).toBe(first);
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(second?.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(toggle);
+  expect(first?.getAttribute("aria-expanded")).toBe("false");
+  expect(second?.getAttribute("aria-expanded")).toBe("false");
+  const opens = mark.mock.calls.filter(
+    ([name]) => name === "comparison.evidence.open",
+  );
+  expect(opens).toHaveLength(3);
+  mark.mockRestore();
+});
+
+it("resets open snippets when a local comparison changes baseline", () => {
+  const support = [{ chunkId: "dchunk-a", side: "new" as const, line: 11 }];
+  const effects = [{ support }, { support, text: "The client retries." }];
+  function renderComparison(baselineSha: string) {
+    return withClient(
+      <ChangesOnlyView
+        compare="last-review"
+        brief={fullBrief}
+        model={buildBriefViewModel(fullBrief)}
+        narrative={null}
+        skipReason={null}
+        delta={{ ...localDelta, baselineSha, effects }}
+      />,
+    );
+  }
+  const { rerender } = render(renderComparison("first123"));
+  fireEvent.click(screen.getByRole("switch", { name: "Show snippets" }));
+  expect(
+    screen.getAllByRole("button", { name: "Snippet", expanded: true }),
+  ).toHaveLength(2);
+  rerender(renderComparison("other123"));
+  expect(
+    screen.getAllByRole("button", { name: "Snippet", expanded: false }),
+  ).toHaveLength(2);
+});
+
 it("distinguishes two consequences supported by the same line", () => {
   const jump = vi.fn();
   const text = "The client keeps the last result.";
@@ -1059,7 +1200,7 @@ it("distinguishes two consequences supported by the same line", () => {
     ),
   );
   for (const button of screen.getAllByRole("button", {
-    name: /Supporting code/,
+    name: "Snippet",
   })) {
     fireEvent.click(button);
   }
@@ -1090,13 +1231,112 @@ it("opens the rendered remainder when no authored chunk owns the line", () => {
       />,
     ),
   );
-  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   fireEvent.click(screen.getByRole("button", { name: "Show in Full brief" }));
   expect(open).toHaveBeenCalledWith(
     expect.objectContaining({ chunkId: chunkA.id }),
     expect.any(String),
   );
 });
+it("reads supporting code in file order and fills only available gaps", () => {
+  const chunk: BriefChunk = {
+    ...chunkA,
+    addedRanges: [
+      { start: 53, end: 53 },
+      { start: 78, end: 82 },
+    ],
+    diff: [
+      { kind: "add", content: "return reason;", newLine: 53 },
+      { kind: "add", content: "large".repeat(1_000), newLine: 54 },
+      { kind: "hunk", content: "@@ -45,0 +78,5 @@" },
+      { kind: "add", content: "const candidates = needs;", newLine: 78 },
+      {
+        kind: "add",
+        content: "const excluded = candidates.find(",
+        newLine: 79,
+      },
+      { kind: "add", content: "  isExcluded,", newLine: 80 },
+      { kind: "add", content: ");", newLine: 81 },
+      { kind: "add", content: "return excluded;", newLine: 82 },
+    ],
+  };
+  const support = [78, 80, 82, 53].map((line) => ({
+    chunkId: chunk.id,
+    side: "new" as const,
+    line,
+  }));
+  render(
+    withClient(
+      <RevisionExplanation
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: { ...delta, chunks: [chunk], effects: [{ support }] },
+        })}
+        review={{ chunks: [chunk], open: vi.fn() }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
+  const snippets = screen.getAllByRole("group", {
+    name: /Snippet from src\/a.ts/,
+  });
+  expect(snippets).toHaveLength(2);
+  expect(snippets[0]?.textContent).toContain("return reason;");
+  expect(snippets[0]?.textContent).not.toContain("large");
+  expect(snippets[1]?.textContent).toContain("src/a.ts · 78–82");
+  expect(snippets[1]?.textContent).toContain(
+    "const excluded = candidates.find(",
+  );
+  expect(snippets[1]?.textContent).toContain("  isExcluded,");
+  expect(snippets[1]?.textContent).toContain(");");
+  expect(
+    screen.getAllByRole("button", { name: /Show in Full brief/ }),
+  ).toHaveLength(4);
+});
+
+it("groups lines in one snippet and keeps each Full brief jump distinct", () => {
+  const jump = vi.fn();
+  const chunk: BriefChunk = {
+    ...chunkA,
+    addedRanges: [{ start: 11, end: 12 }],
+    diff: [
+      { kind: "add", content: "validate(a);", newLine: 11 },
+      { kind: "add", content: "save(a);", newLine: 12 },
+    ],
+  };
+  const support = [11, 12].map((line) => ({
+    chunkId: chunk.id,
+    side: "new" as const,
+    line,
+  }));
+  render(
+    withClient(
+      <RevisionExplanation
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: { ...delta, chunks: [chunk], effects: [{ support }] },
+        })}
+        review={{ chunks: [chunk], open: jump }}
+      />,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
+  const snippet = screen.getByRole("group", {
+    name: /Snippet from src\/a\.ts/,
+  });
+  expect(snippet.textContent).toContain("validate(a);");
+  expect(snippet.textContent).toContain("save(a);");
+  const jumps = screen.getAllByRole("button", { name: /Show in Full brief/ });
+  expect(jumps).toHaveLength(2);
+  fireEvent.click(jumps[1]!);
+  expect(jump).toHaveBeenCalledWith(
+    { chunkId: chunk.id, side: "new", startLine: 12, endLine: 12 },
+    expect.any(String),
+  );
+});
+
 it("opens matching Full brief code from local Delta evidence", () => {
   const jump = vi.fn();
   render(
@@ -1112,8 +1352,11 @@ it("opens matching Full brief code from local Delta evidence", () => {
       />,
     ),
   );
-  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
-  const open = screen.getByRole("button", { name: "Show in Full brief" });
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
+  const open = screen.getByRole("button", {
+    name: "Show in Full brief",
+    description: /src\/a\.ts:11/,
+  });
   fireEvent.click(open);
   expect(document.activeElement).toBe(open);
   expect(jump).toHaveBeenCalledWith(
@@ -1123,14 +1366,52 @@ it("opens matching Full brief code from local Delta evidence", () => {
   expect(open.dataset["changeReturn"]).toBeTruthy();
 });
 
+it("keeps the Full brief disclosure open when toggling all snippets", () => {
+  const support = [{ chunkId: "rc1", side: "new" as const, line: 11 }];
+  const effects = [
+    { support },
+    { support, text: "The Inbox keeps its timer." },
+  ];
+  render(
+    withClient(
+      <RevisionExplanation
+        collapsed
+        view={projectRevision("previous-brief", {
+          narrative: { ...narrative, effects },
+          delta: null,
+          skipReason: null,
+        })}
+      />,
+    ),
+  );
+  const summary = screen
+    .getByText("Changes since the previous brief")
+    .closest("summary");
+  const disclosure = summary?.closest("details");
+  expect(disclosure?.open).toBe(false);
+  fireEvent.click(summary!);
+  expect(screen.queryByText("Revision changes")).toBeNull();
+  const toggle = screen.getByRole("switch", { name: "Show snippets" });
+  fireEvent.click(toggle);
+  expect(disclosure?.open).toBe(true);
+  expect(
+    screen.getAllByRole("button", { name: "Snippet", expanded: true }),
+  ).toHaveLength(2);
+  fireEvent.click(summary!);
+  expect(disclosure?.open).toBe(false);
+});
+
 it("keeps the Full brief disclosure open for review return", () => {
   const open = vi.fn();
   render(
     withClient(
       <RevisionExplanation
         collapsed
-        compare="last-review"
-        source={{ narrative: null, skipReason: null, delta: localDelta }}
+        view={projectRevision("last-review", {
+          narrative: null,
+          skipReason: null,
+          delta: localDelta,
+        })}
         review={{ chunks: [chunkA], open }}
       />,
     ),
@@ -1140,7 +1421,7 @@ it("keeps the Full brief disclosure open for review return", () => {
     throw new Error("Missing disclosure");
   }
   fireEvent.click(summary);
-  fireEvent.click(screen.getByRole("button", { name: /Supporting code/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   fireEvent.click(screen.getByRole("button", { name: "Show in Full brief" }));
   expect(open).toHaveBeenCalledWith(
     { chunkId: chunkA.id, side: "new", startLine: 11, endLine: 11 },
@@ -1162,8 +1443,11 @@ it("stacks labelled values on a phone", () => {
     render(
       withClient(
         <RevisionExplanation
-          compare="last-review"
-          source={{ narrative: null, skipReason: null, delta: localDelta }}
+          view={projectRevision("last-review", {
+            narrative: null,
+            skipReason: null,
+            delta: localDelta,
+          })}
         />,
       ),
     );
@@ -1206,8 +1490,10 @@ it("reads removed evidence from the selected span only when opened", async () =>
     ),
   );
   expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByText("Revision changes")).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Show snippets" })).toBeNull();
   const mark = vi.spyOn(performance, "mark");
-  const control = screen.getByRole("button", { name: "Supporting code" });
+  const control = screen.getByRole("button", { name: "Snippet" });
   fireEvent.click(control);
   expect(await screen.findByText("old[U+200D]Check(a);[U+202E]")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -1218,7 +1504,7 @@ it("reads removed evidence from the selected span only when opened", async () =>
     detail: { complete: true },
   });
   mark.mockRestore();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Back to change" }), {
+  fireEvent.keyDown(control, {
     key: "Escape",
   });
   expect(document.activeElement).toBe(control);
@@ -1335,7 +1621,6 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
     baselineSha: "abcdef12345",
     effects: [
       {
-        text: "Surviving effect.",
         support: [{ chunkId: "c1", side: "new" as const, line: 1 }],
       },
     ],
@@ -1352,8 +1637,11 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
       />,
     ),
   );
-  expect(screen.getByText("Surviving effect.")).toBeTruthy();
-  expect(screen.getByText(/Commit abcdef1 → brief 3/)).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Change details", level: 2 }),
+  ).toBeTruthy();
+  expect(screen.getByText("abcdef1")).toBeTruthy();
+  expect(screen.getByText("Brief 3")).toBeTruthy();
 });
 
 it("keeps selected endpoints when skipped prose has no artifact", () => {
@@ -1370,7 +1658,13 @@ it("keeps selected endpoints when skipped prose has no artifact", () => {
       />,
     ),
   );
-  expect(screen.getByText("Brief 2 → 3")).toBeTruthy();
+  expect(screen.getByText("Brief 2")).toBeTruthy();
+  expect(screen.getByText("Brief 3")).toBeTruthy();
+  const fallback = screen
+    .getByText("Brief 2")
+    .closest<HTMLElement>(REVISION_HEADING_SELECTOR);
+  fallback?.focus();
+  expect(document.activeElement).toBe(fallback);
 });
 
 it("keeps open rows when only the navigation callback changes", () => {
@@ -1402,7 +1696,7 @@ it("keeps open rows when only the navigation callback changes", () => {
     );
   }
   const { rerender } = render(renderWithCallback());
-  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   expect(readSpan).toHaveBeenCalled();
   readSpan.mockClear();
   rerender(renderWithCallback());
@@ -1443,7 +1737,7 @@ it("reads only marked local narrative additions from the Full brief", async () =
     );
   }
   const { rerender } = render(renderLocal(true));
-  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   expect(screen.getByText("Loading supporting code…")).toBeTruthy();
   rerender(renderLocal(false));
   expect(
@@ -1465,6 +1759,8 @@ it("waits for the full diff before recording related evidence", async () => {
       },
     ],
   };
+  expect(screen.queryByText("Revision changes")).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Show snippets" })).toBeNull();
   const mark = vi.spyOn(performance, "mark");
   const cache = createFileRowsCache(
     new Map([
@@ -1490,7 +1786,7 @@ it("waits for the full diff before recording related evidence", async () => {
     );
   }
   const { rerender } = render(renderEvidence(false));
-  const opener = screen.getByRole("button", { name: "Supporting code" });
+  const opener = screen.getByRole("button", { name: "Snippet" });
   fireEvent.click(opener);
   expect(await screen.findByText("validate(a);")).toBeTruthy();
   expect(screen.getByText(/Loading supporting code/)).toBeTruthy();
@@ -1506,9 +1802,10 @@ it("waits for the full diff before recording related evidence", async () => {
     detail: { complete: true },
   });
   mark.mockRestore();
-  const focus = vi.spyOn(opener, "focus");
-  fireEvent.click(screen.getByRole("button", { name: "Back to change" }));
-  expect(focus).toHaveBeenCalledWith();
+  expect(screen.queryByRole("button", { name: "Back to change" })).toBeNull();
+  opener.focus();
+  fireEvent.click(opener);
+  expect(opener.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(opener);
 });
 
@@ -1563,8 +1860,10 @@ it.each([
       </FileRowsProvider>,
     ),
   );
+  expect(screen.queryByText("Revision changes")).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Show snippets" })).toBeNull();
   const mark = vi.spyOn(performance, "mark");
-  fireEvent.click(screen.getByRole("button", { name: "Supporting code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Snippet" }));
   expect(
     await screen.findByText(/Some supporting lines are unavailable/),
   ).toBeTruthy();

@@ -4,6 +4,10 @@
     gap: var(--space-4-5);
     margin-block: var(--space-5);
 
+    &:empty {
+      display: none;
+    }
+
     section {
       padding-block: var(--space-5);
       padding-inline: var(--space-5);

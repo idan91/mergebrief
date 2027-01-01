@@ -298,7 +298,10 @@ and `explanation` for the Full brief state visible to this page. A closed
 disclosure can be ready before a reviewer reads it. Pair an isolated
 `comparison.evidence.open` with `comparison.evidence.ready` to time
 supporting rows. Check `complete` before counting a successful lookup.
-These marks stay in the browser. They carry no identifiers or source text.
+When the first render already has a current result outside read-only mode,
+`comparison.answer` records its ID for comparison with the worker's dispatch
+event. Missing IDs on either side leave the match unknown. These marks stay
+in the browser and carry no source text.
 
 ## Read a failed generation's raw output
 

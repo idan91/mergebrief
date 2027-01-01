@@ -28,6 +28,10 @@ import {
 } from "brief-core/types";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
+import {
+  prepareHighlightTrial,
+  type HighlightTrial,
+} from "brief-core/highlight-writing";
 import type { EvalFixture } from "./loadCase";
 
 type DeltaBriefGeneration = z.infer<typeof DeltaBriefGenerationSchema>;
@@ -87,6 +91,7 @@ export interface DeltaEvalProperty {
 export interface RevisionSpanInputs {
   deltaReadsReviewComments?: boolean;
   unpairableFiles: readonly string[] | undefined;
+  highlightTrial?: HighlightTrial;
   prevBaseSha?: string;
   baselineIndex?: number | null;
   revised: EvalFixture;
@@ -170,7 +175,8 @@ export async function generateNarrativeRun(
 ): Promise<NarrativeRun> {
   const { revised } = inputs;
   const marksFiles = parseChangedRanges(inputs.filteredSpan);
-  const recorded = recordOutputs(inputs.generator);
+  const trial = selectTrial(inputs);
+  const recorded = recordOutputs(trial.writer);
   if (isSpanUnchanged(inputs.filteredSpan)) {
     const unchanged: RevisionNarrativeUnchanged = {
       artifactKind: "revisionNarrativeUnchanged",
@@ -221,6 +227,7 @@ export async function generateNarrativeRun(
     () => {},
     inputs.effort,
   );
+  trial.attach(narrative);
   const answer = RevisionNarrativeGenerationSchema.strip().parse(
     recorded.outputs.at(-1),
   );
@@ -247,7 +254,8 @@ export async function generateDeltaRun(
   inputs: RevisionSpanInputs,
 ): Promise<DeltaRun> {
   const { revised } = inputs;
-  const recorded = recordOutputs(inputs.generator);
+  const trial = selectTrial(inputs);
+  const recorded = recordOutputs(trial.writer);
   if (isSpanUnchanged(inputs.filteredSpan)) {
     const unchanged = shapeDeltaUnchanged({
       locator: revised.pr.locator,
@@ -288,6 +296,7 @@ export async function generateDeltaRun(
     () => {},
     inputs.effort,
   );
+  trial.attach(delta);
   const answer = DeltaBriefGenerationSchema.parse(recorded.outputs.at(-1));
   const knownChunks = listKnownGroupChunks(answer);
   return {
@@ -302,6 +311,23 @@ export async function generateDeltaRun(
     unknownGroupChunkIds: listUnknownGroupChunkIds(answer),
     modelCalls: recorded.outputs.length,
   };
+}
+
+function selectTrial(inputs: RevisionSpanInputs) {
+  const { highlightTrial, generator, revised } = inputs;
+  if (!highlightTrial) {
+    return prepareHighlightTrial(generator, undefined);
+  }
+  const { snapshot, capture } = highlightTrial;
+  if (
+    snapshot.baseline !== inputs.prevHeadSha ||
+    snapshot.previousBase !== inputs.prevBaseSha ||
+    snapshot.head !== revised.commitRange.head ||
+    snapshot.base !== revised.commitRange.base
+  ) {
+    return prepareHighlightTrial(generator, undefined);
+  }
+  return prepareHighlightTrial(generator, snapshot, capture);
 }
 
 interface RecordedGenerator {

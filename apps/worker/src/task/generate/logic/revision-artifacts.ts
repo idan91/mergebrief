@@ -277,7 +277,18 @@ async function writeSpanNarrative(
   }
 
   await checkComparison(record, () => record.chargeSpend());
-  record.measure?.("dispatch");
+  const answer = await record.readHighlight?.();
+  if (answer && narrativeInput.revisionContext && !record.watch.getObserved()) {
+    narrativeInput.revisionContext.highlightSource = {
+      result: answer,
+      previousBase: record.refs.prevBase,
+    };
+  }
+  record.measure?.(
+    "dispatch",
+    undefined,
+    narrativeInput.revisionContext?.highlightSource?.result.id,
+  );
   return writeGeneratedNarrative(payload, record, narrativeInput);
 }
 

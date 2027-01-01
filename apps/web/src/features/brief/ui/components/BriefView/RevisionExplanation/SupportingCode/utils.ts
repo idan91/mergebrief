@@ -1,4 +1,9 @@
 import {
+  formatDisplayDiffLine,
+  formatDisplayPath,
+} from "brief-core/hidden-chars";
+import type { DiffLine } from "@web/utils/diffTokens/types";
+import {
   splitUnifiedDiffByFile,
   parsePatchPaths,
 } from "brief-core/chunk-layout";
@@ -18,6 +23,40 @@ export interface EvidenceLine {
   line: number;
   side: "old" | "new" | "related";
   content: string;
+  excerpt: { startLine: number; lines: string[] };
+}
+
+const CONTEXT_LINES = 4;
+const MAX_CONTEXT_LINE_CHARS = 512;
+
+function readExcerpt(
+  source: readonly DiffLine[],
+  anchor: DiffLine,
+  line: number,
+) {
+  const index = source.indexOf(anchor);
+  const old = anchor.kind === DiffLineKinds.DEL;
+  function matches(offset: number) {
+    const row = source[index + offset];
+    if (!row || row.kind !== anchor.kind) {
+      return false;
+    }
+    if (row.content.length > MAX_CONTEXT_LINE_CHARS || !row.content.trim()) {
+      return false;
+    }
+    const number = old ? row.oldLine : row.newLine;
+    return number === line + offset;
+  }
+  let before = 0;
+  let after = 0;
+  while (before < CONTEXT_LINES && matches(-before - 1)) {
+    before++;
+  }
+  while (after < CONTEXT_LINES && matches(after + 1)) {
+    after++;
+  }
+  const lines = source.slice(index - before, index + after + 1);
+  return { startLine: line - before, lines: lines.map((row) => row.content) };
 }
 
 function readLocalAddition(
@@ -131,6 +170,7 @@ export function readEvidence(
         file,
         line: ref.line,
         side: ref.side,
+        excerpt: readExcerpt(source, row, ref.line),
         content: row.content,
       });
     }
@@ -145,6 +185,7 @@ export function readEvidence(
           file: related.file,
           line,
           side: "related",
+          excerpt: { startLine: line, lines: [row.content] },
           content: row.content,
         });
       }
@@ -196,4 +237,61 @@ export function findReviewTarget(
     startLine: row.line,
     endLine: row.line,
   };
+}
+
+interface EvidenceSnippet {
+  path: string;
+  startLine: number;
+  side: EvidenceLine["side"];
+  lines: string[];
+  jumps: { target: LineLinkTarget; returnKey: string; location: string }[];
+}
+
+export function buildEvidenceSnippets(
+  rows: readonly EvidenceLine[],
+  chunks: readonly BriefChunk[] | undefined,
+  full: FileRowsCache | undefined,
+  evidence: string,
+): EvidenceSnippet[] {
+  const groups = new Map<string, EvidenceLine[]>();
+  for (const row of rows) {
+    const key = `${row.side}:${row.file}`;
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+  }
+  const snippets: EvidenceSnippet[] = [];
+  for (const group of groups.values()) {
+    group.sort((left, right) => left.line - right.line);
+    let snippet: EvidenceSnippet | undefined;
+    for (const row of group) {
+      const { startLine, lines } = row.excerpt;
+      const path = formatDisplayPath(row.file);
+      const end = snippet ? snippet.startLine + snippet.lines.length : 0;
+      if (!snippet || startLine > end) {
+        snippet = { path, startLine, side: row.side, lines: [], jumps: [] };
+        snippets.push(snippet);
+      }
+      const overlap = snippet.startLine + snippet.lines.length - startLine;
+      const tail = lines
+        .slice(overlap)
+        .map((line) => formatDisplayDiffLine(line));
+      snippet.lines.push(...tail);
+      const target = chunks && findReviewTarget(row, chunks, full);
+      if (target) {
+        const returnKey = JSON.stringify([
+          evidence,
+          row.file,
+          row.side,
+          row.line,
+        ]);
+        snippet.jumps.push({
+          target,
+          returnKey,
+          location: `${path}:${row.line}`,
+        });
+      }
+    }
+  }
+  return snippets;
 }

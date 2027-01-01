@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ExplanationOutcome } from "types/explanation";
 
 export interface SnippetToggles {
   readonly expanded: ReadonlySet<string>;
@@ -8,15 +7,13 @@ export interface SnippetToggles {
   readonly toggleAll: () => void;
 }
 
-export function useSnippets(
-  outcomes: readonly ExplanationOutcome[],
-): SnippetToggles {
+export function useSnippets(items: readonly { id: string }[]): SnippetToggles {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const all = expanded.size === outcomes.length;
+  const all = items.length > 0 && items.every((item) => expanded.has(item.id));
   function toggleAll() {
-    setExpanded(new Set(all ? [] : outcomes.map((outcome) => outcome.id)));
+    setExpanded(new Set(all ? [] : items.map((item) => item.id)));
   }
   function toggle(id: string) {
     setExpanded((previous) => {

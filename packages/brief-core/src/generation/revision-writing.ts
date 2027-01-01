@@ -1,3 +1,4 @@
+import type { HighlightSource } from "../highlights";
 import { buildDeltaSystemPrompt } from "./prompt/delta";
 import { enumPreservingJsonSchema } from "generators";
 import {
@@ -12,6 +13,7 @@ import { REVISION_EFFECTS } from "./prompt/revision-effects";
 import { sanitizeUntrustedLine } from "./untrusted-text";
 
 export interface RevisionContext {
+  highlightSource?: HighlightSource | undefined;
   fullDiff: string;
   unfilteredDiff: string;
   unpairableFiles: readonly string[] | undefined;
@@ -21,6 +23,10 @@ export interface RevisionContext {
 /** Allow for adapter instructions, framing and strict-schema expansion. */
 const ADAPTER_RESERVE = " ".repeat(16 * 1024);
 const SCHEMA_COPIES = 2;
+
+export function reserveRevisionSchema(schema: unknown): string {
+  return JSON.stringify(schema).repeat(SCHEMA_COPIES) + ADAPTER_RESERVE;
+}
 
 interface WritingRequest {
   system: string;
@@ -90,8 +96,7 @@ export function prepareRevisionWriting(
       candidate +
       user +
       extra +
-      JSON.stringify(enumPreservingJsonSchema(schema)).repeat(SCHEMA_COPIES) +
-      ADAPTER_RESERVE,
+      reserveRevisionSchema(enumPreservingJsonSchema(schema)),
   );
   if (limit) {
     return lean;

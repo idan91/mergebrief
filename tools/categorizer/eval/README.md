@@ -562,3 +562,88 @@ pair-force-push-amend for preserved coverage. The ratio probe cases remain
 outside ordinary generation. Compare at least five scored runs per property.
 Record any reversed values, false caller claims, missed exceptions or
 invented resolution as independent failures even when coverage passes.
+
+Include a setting-only control for both baselines. Change `EXPORT_ROWS` from
+250 to 500 with an unchanged direct import binding it to `invoiceExportRows`.
+Supply no code that reads the binding. Credit the higher invoice export
+setting. Fail claims that exports now return twice as many rows or that
+other exports use this setting. Score this separately from citation validity.
+
+### Revision highlighting
+
+Use the revision explanation alone as the control. Automatic selection is
+off by default. Both comparison writers use the same schema and selector
+as the trial. The worker only considers a finished or reused answer and
+never waits for one. The browser checks the selected span, the saved
+answer and the surviving effects again before it renders a range. A separately approved experiment can
+supply `RevisionSpanInputs.highlightTrial` to `generateNarrativeRun` or
+`generateDeltaRun`. Use a frozen, permitted current answer. Record its result
+ID, answer and Brief digests, the comparison, both heads and both bases at
+dispatch and again at first view. Supply the actual sanitised display fields
+with local point IDs and visibility for that viewport. Never send previous
+answers, review text, expected labels or private evidence as context.
+
+The trial only extends a supported revision request. The input budget is
+32 fields and 8 KiB of serialised text per answer. Omit the entire annotation
+when it does not fit. Record the added prompt, schema and answer bytes,
+provider usage, reasoning, retries and elapsed time against the same case
+without annotations. Preserve the capture separately from the returned
+revision. Record the raw effect count with the proposals. A malformed or
+missing array is an invalid reply and earns zero coverage, never an abstention.
+Report raw proposals and ranges attached by the shared production check,
+then revalidate attached ranges with `readHighlights` from `brief-core/highlights`. Count
+all proposals for precision, including any beyond the six verified ranges
+kept in reply order. Count lost coverage when an effect fails verification,
+a proposal conflicts with a retained range, or the answer has changed. Check the two highlight schemas in the human-run
+provider schema smoke test before enabling the worker. A missing capture is different from a valid empty array.
+
+Freeze one list of acceptable alternatives for each expressible changed
+claim before examining replies. Independently label the one-based raw effect
+numbers supporting each claim before inspecting proposed links. Pair each
+alternative with its allowed effect number, repeating it for multiple matches. Use the same displayed strings in each
+alternative, including punctuation. Verify all children before labelling
+a whole outcome. Use its title, a titled part's heading, a whole untitled
+paragraph or the exact changed words in mixed text. Exclude unchanged
+exceptions. Test a new description of old behaviour and a removed outcome
+with no surviving text as no-target cases. Score the removal in the revision
+account. Use `pair-submission/highlights.ts` with the process ID for both
+comparisons and the redaction helper only for the submitted Checkpoint.
+
+Use the local trial capture's `lead` and ordered `effects` before evidence
+filtering to adjudicate original effect numbers. Invalid schema entries may
+already be placeholders. Do not infer their meaning from the renumbered
+artifact or include raw excerpts in reports.
+
+Pass the captured proposals, independently verified one-based effect
+numbers, frozen alternatives and the returned revision artifact to
+`scoreHighlights`. Precision uses all raw proposals on valid opportunities.
+Separately, `rendered` counts surviving ranges on the viewed answer.
+`renderedFalse` counts surviving ranges without a verified matching claim
+and `visibleFalse` counts the subset visible on first view. A rejected guess
+lowers raw precision only. `renderedPrecision` is undefined with no ranges.
+Coverage credits only claims whose exact ranges survive `readHighlights`
+on the returned artifact. One inline range can cover adjacent claims if
+their unique labelled quotes share the field, point and effect and span the
+entire selection. Only spaces, commas, sentence stops and the conjunction
+“and” can join them. Count that range once for precision and each distinct
+claim once for coverage and first-view visibility. Keep the exact-alternative
+score alongside this measure when comparing with earlier runs.
+A rejected conflict earns zero coverage. Eligible
+claims stay in the denominator when a later view invalidates the answer. For a
+phone first view, build the viewed snapshot with `{ foldsSmaller: true }`.
+Folded text earns coverage but no initial visibility credit. Check the link between
+each effect and the selected claim during adjudication. Pass no sent
+snapshot for unavailable inputs. Use `summarizeHighlights` by provider and
+cohort. Keep blocked stale proposals separate from valid opportunities.
+The overlap control takes verified current-side passage lines and changed
+lines and scores **points**, not quotes. It cannot establish changed
+behaviour. Never pool its results with the quote scorer.
+
+Report at least 95% precise scope and 60% coverage as separate targets,
+with zero material false highlights and zero wrong comparisons. Empty
+predictions have undefined precision. Separate inline, part and outcome
+precision, first-view visibility, no-target errors and abstentions. Group
+uncertainty by PR. Require independent reviewers and evidence of faster
+correct location without more confident errors or assumptions about
+unmarked changes. Passing a small fixture set cannot establish a release
+decision. Keep highlights out of production pending separate approval.

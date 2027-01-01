@@ -152,6 +152,7 @@ export const StoredBriefReadSchema = BriefSchema.extend({
 
 export const StoredDeltaBriefReadSchema = DeltaBriefSchema.extend({
   effects: DeltaBriefSchema.shape.effects.catch(undefined),
+  highlights: DeltaBriefSchema.shape.highlights.catch(undefined),
   chunks: z.array(DeltaChunkSchema.extend(readRiskFields)),
 });
 

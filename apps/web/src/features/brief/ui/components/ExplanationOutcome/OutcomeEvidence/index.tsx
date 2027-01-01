@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { TermHighlightContext } from "../../TermText/highlights";
 import type { ExplanationOutcome, ExplanationPassage } from "types/explanation";
 
 import { PassageLink } from "../../PassageLink";
 import { TermText } from "../../TermText";
 import type { TermUses } from "../../TermText/types";
-import { DisclosureButton } from "./DisclosureButton";
+import { DisclosureButton } from "../../DisclosureButton";
 import { PassageSnippet } from "./PassageSnippet";
 import { useOutcomeEvidenceFacade } from "./useOutcomeEvidenceFacade";
 import styles from "./OutcomeEvidence.module.scss";
@@ -23,6 +24,9 @@ export interface OutcomeEvidenceProps {
 
 export function OutcomeEvidence(props: OutcomeEvidenceProps) {
   const { headingId, outcome, terms, expanded, hasDraft, onToggle } = props;
+  const hasHighlight = useContext(TermHighlightContext)
+    .get(outcome)
+    ?.some((range) => range.field === "how");
   const { how } = outcome;
   const {
     t,
@@ -72,6 +76,11 @@ export function OutcomeEvidence(props: OutcomeEvidenceProps) {
             onToggle={toggleHow}
           >
             {t("brief.outcome.how")}
+            {!howOpen && hasHighlight ? (
+              <mark data-revision-highlight="">
+                {t("brief.changes.highlightInside")}
+              </mark>
+            ) : null}
           </DisclosureButton>
         ) : null}
         <DisclosureButton

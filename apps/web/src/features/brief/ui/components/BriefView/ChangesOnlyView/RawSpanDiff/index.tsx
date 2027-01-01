@@ -39,6 +39,7 @@ import styles from "./RawSpanDiff.module.scss";
 import { joinClosedFileLines, listClosedFileLines } from "./utils";
 
 export interface RawSpanDiffProps {
+  range?: ReactNode;
   fallback?: boolean;
   pending?: boolean;
   /** Live span-diff descriptor for the active baseline → selected head. */
@@ -144,6 +145,7 @@ export function RawSpanDiff({
   query,
   review,
   children,
+  range,
   fallback = false,
   pending = false,
 }: RawSpanDiffProps) {
@@ -152,6 +154,7 @@ export function RawSpanDiff({
   return (
     <div className={styles["wrap"]}>
       <div className={styles["toolbar"]}>
+        {range}
         {/* Toggle-button contract: the accessible NAME stays stable across
             presses; only aria-pressed flips. */}
         <ToolbarButton

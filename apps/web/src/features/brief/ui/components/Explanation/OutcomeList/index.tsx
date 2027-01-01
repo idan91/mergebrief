@@ -8,7 +8,7 @@ import {
 
 import { ExplanationOutcomeView } from "../../ExplanationOutcome";
 import type { TermUses } from "../../TermText/types";
-import type { SnippetToggles } from "../useSnippets";
+import type { SnippetToggles } from "../../../hooks/useSnippets";
 import { buildHeadingId } from "../utils";
 import styles from "./OutcomeList.module.scss";
 

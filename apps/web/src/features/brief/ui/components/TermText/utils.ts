@@ -4,7 +4,7 @@ import type {
   ExplanationTerm,
 } from "types/explanation";
 
-import { splitInlineCode } from "@web/components/InlineCodeText/utils";
+import { splitInlineCode } from "brief-core/inline-code";
 import type { TermField, TermSegment, TermSource, TermUses } from "./types";
 
 const REGEXP_SYNTAX = /[\\^$.*+?()[\]{}|]/g;

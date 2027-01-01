@@ -32,6 +32,7 @@ export function createSupersessionWatch(
   let renewing = false;
   let pinned = false;
   let seen: PullRequestInfo | undefined;
+  let checkedBase: string | undefined;
 
   /** A pinned run that saw the head move stops polling and pre-checking it; an Entry post still reads it fresh. */
   function hasRecordedMove(): boolean {
@@ -43,12 +44,15 @@ export function createSupersessionWatch(
     return read.kind === HeadReadings.MOVED;
   }
 
-  async function fetchHead(): Promise<HeadRead> {
+  async function fetchHead(forDispatch = false): Promise<HeadRead> {
     const info = await source.fetchPullRequest();
     if (!info.ok) {
       return { kind: HeadReadings.UNREAD, error: info.error.message };
     }
     if (info.value.headSha === headSha) {
+      if (forDispatch) {
+        checkedBase = info.value.baseSha;
+      }
       // A pinned run's head pushed back is current again; an unpinned run's
       // abort keeps the head it stood down for.
       if (pinned) {
@@ -69,11 +73,11 @@ export function createSupersessionWatch(
     }
   }
 
-  async function readHead(): Promise<HeadRead> {
+  async function readHead(forDispatch = false): Promise<HeadRead> {
     rethrowClaimLostAbort();
     let read: HeadRead;
     try {
-      read = await fetchHead();
+      read = await fetchHead(forDispatch);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       read = { kind: HeadReadings.UNREAD, error: message };
@@ -131,13 +135,17 @@ export function createSupersessionWatch(
     getObserved() {
       return seen;
     },
+    getCheckedBase() {
+      return checkedBase;
+    },
     async assertCurrent() {
+      checkedBase = undefined;
       rethrowClaimLostAbort();
       if (hasRecordedMove()) {
         return;
       }
       // Best-effort: an unread head is not a supersession.
-      const read = await readHead();
+      const read = await readHead(true);
       if (read.kind === HeadReadings.MOVED && !pinned) {
         throw new SupersededSignal("head advanced (pre-call check)");
       }

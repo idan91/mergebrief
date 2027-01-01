@@ -1,24 +1,25 @@
-@use "mixins";
+@use "../explanation-text";
 
 @layer components {
   .explanation {
     overflow-wrap: anywhere;
     container-type: inline-size;
 
-    h2 {
-      @include mixins.lead-heading;
+    mark[data-revision-highlight] {
+      color: var(--color-revision-text);
+      background-color: var(--color-revision-fill);
+      border-radius: var(--radius-xs);
+      box-decoration-break: clone;
 
-      max-inline-size: 64ch;
-      text-wrap: balance;
-
-      code {
-        font-size: var(--font-size-group-title);
-        vertical-align: baseline;
-
-        @include mixins.for-phone {
-          font-size: var(--font-size-5);
-        }
+      @media (forced-colors: active) {
+        color: HighlightText;
+        background-color: Highlight;
+        text-decoration: underline;
       }
+    }
+
+    h2 {
+      @include explanation-text.headline;
     }
   }
 
@@ -29,6 +30,40 @@
     font-size: var(--font-size-overview-body);
     line-height: var(--line-height-body);
     text-wrap: pretty;
+  }
+
+  .highlights {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+    color: var(--color-text-2);
+    font-size: var(--font-size-2);
+
+    &::before {
+      --swatch-height: 0.9em;
+      --first-line-inset: calc((1lh - var(--swatch-height)) / 2);
+
+      content: "";
+      flex: none;
+      box-sizing: border-box;
+      inline-size: 1.35em;
+      block-size: var(--swatch-height);
+      margin-block-start: var(--first-line-inset);
+      border: 1px solid
+        color-mix(
+          in srgb,
+          var(--color-revision-text) 55%,
+          var(--color-revision-fill)
+        );
+      border-radius: var(--radius-xs);
+      background: var(--color-revision-fill);
+
+      @media (forced-colors: active) {
+        border-color: Highlight;
+        background: Highlight;
+      }
+    }
   }
 
   .main {

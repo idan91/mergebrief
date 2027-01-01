@@ -27,6 +27,8 @@
     --gray-650: oklch(40% calc(var(--gray-c) * 2) var(--theme-hue));
     --gray-400: oklch(77.3% calc(var(--gray-c) / 3) var(--theme-hue));
     --gray-100: oklch(94.4% calc(var(--gray-c) / 3) var(--theme-hue));
+    --peach-100: oklch(92% 0.04 44deg);
+    --peach-700: oklch(36% 0.049 44deg);
     --green-400: #5fc88f;
     --crimson-400: #df6b7d;
     --amber-400: #d9a45c;
@@ -81,6 +83,8 @@
     --color-accent: var(--accent-400);
 
     // White on the brand is 4.51:1, the AA line the contrast test pins.
+    --color-revision-text: var(--peach-100);
+    --color-revision-fill: var(--peach-700);
     --color-brand: var(--vermilion-500);
     --color-brand-strong: var(--vermilion-600);
     --color-on-brand: #fff;

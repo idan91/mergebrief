@@ -5,11 +5,15 @@ import styles from "./SnippetSwitch.module.scss";
 
 export interface SnippetSwitchProps {
   checked: boolean;
+  describedBy?: string;
   onToggle: () => void;
 }
 
-/** Opens or closes the snippet of every main change at once. */
-export function SnippetSwitch({ checked, onToggle }: SnippetSwitchProps) {
+export function SnippetSwitch({
+  checked,
+  onToggle,
+  describedBy,
+}: SnippetSwitchProps) {
   const { t } = useTranslation();
 
   return (
@@ -19,6 +23,7 @@ export function SnippetSwitch({ checked, onToggle }: SnippetSwitchProps) {
       role="switch"
       tabIndex={0}
       aria-checked={checked}
+      aria-describedby={describedBy}
       onClick={onToggle}
     >
       {t("brief.outcome.showAll")}

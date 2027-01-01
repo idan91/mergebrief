@@ -5,7 +5,6 @@ import {
   type ExplanationPassage,
 } from "types/explanation";
 
-import { InlineCodeText } from "@web/components/InlineCodeText";
 import { TermText } from "../TermText";
 import type { TermUses } from "../TermText/types";
 import { OutcomeEvidence } from "./OutcomeEvidence";
@@ -48,7 +47,7 @@ export function ExplanationOutcomeView({
       <div className={styles["row"]}>
         <div className={styles["answer"]}>
           <h4 id={heading} tabIndex={-1}>
-            <InlineCodeText text={outcome.title} />
+            <TermText source={outcome} field="title" />
           </h4>
           <p>
             <TermText source={outcome} field="explanation" uses={terms} />

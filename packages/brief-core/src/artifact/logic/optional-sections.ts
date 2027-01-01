@@ -35,6 +35,7 @@ const BRIEF_SECTIONS: BriefSectionSchemas = {
 
 const NARRATIVE_SECTIONS: NarrativeSectionSchemas = {
   effects: RevisionNarrativeSchema.shape.effects,
+  highlights: RevisionNarrativeSchema.shape.highlights,
   generationWarnings: RevisionNarrativeSchema.shape.generationWarnings,
   lengthViolations: RevisionNarrativeSchema.shape.lengthViolations,
 };

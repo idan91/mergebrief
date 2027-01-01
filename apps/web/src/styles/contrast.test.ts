@@ -442,3 +442,12 @@ describe("palette contrast", () => {
     expect(failures).toEqual([]);
   });
 });
+
+it("keeps highlighted revision text readable on its fill", async () => {
+  const colorOf = await resolvePalette();
+  const ratio = computeContrast(
+    colorOf("--color-revision-text"),
+    colorOf("--color-revision-fill"),
+  );
+  expect(ratio).toBeGreaterThanOrEqual(WORDS_MIN_ON_PAGE);
+});

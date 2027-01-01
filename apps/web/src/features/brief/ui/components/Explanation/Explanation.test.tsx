@@ -1,4 +1,13 @@
 // @vitest-environment jsdom
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  parseCompiledRules,
+  compileStylesheet,
+  readDeclarations,
+  FORCED_COLORS_MEDIA,
+} from "@web/test/compiled-css";
+import { buildHighlightSnapshot, fitHighlights } from "brief-core/highlights";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeExplanationResult } from "../../../test-utils/fixtures";
@@ -101,6 +110,139 @@ describe("an answer in sections", () => {
       { title: "Shorter wait", text: "Two seconds.", passage, section: 2 },
     ],
   };
+
+  it("points to highlighted text inside folded details on phones", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const span = {
+      comparison: "review" as const,
+      baseline: "c".repeat(40),
+      head: result.headSha,
+      base: result.baseSha,
+      headIndex: result.headIndex,
+      previousBase: result.baseSha,
+    };
+    const [first, ...rest] = answer.outcomes;
+    const outcomes = [{ ...first!, how: "It retries." }, ...rest];
+    const current = { ...result, answer: { ...answer, outcomes } };
+    const snapshot = buildHighlightSnapshot(
+      { result: current, previousBase: span.previousBase },
+      span,
+      { foldsSmaller: true },
+    )!;
+    const effects = [
+      { support: [{ side: "new" as const, chunkId: "c1", line: 4 }] },
+    ];
+    const stored = fitHighlights(snapshot, effects, [
+      {
+        point: "p0",
+        field: "how",
+        scope: "inline",
+        quote: "retries",
+        effect: 1,
+      },
+      {
+        point: "s0",
+        field: "text",
+        scope: "inline",
+        quote: "seconds",
+        effect: 1,
+      },
+    ])!;
+    render(
+      <Explanation result={current} highlights={{ span, effects, stored }} />,
+    );
+    const controls = screen.getAllByRole("button", {
+      name: /Highlights inside/,
+    });
+    expect(controls).toHaveLength(2);
+    expect(
+      snapshot.fields.find(
+        (item) => item.point === "s0" && item.field === "text",
+      )?.visible,
+    ).toBe(false);
+    for (const control of controls) {
+      fireEvent.click(control);
+    }
+    expect(screen.queryByText("Highlights inside")).toBeNull();
+    expect(screen.getByText("retries").closest("[hidden]")).toBeNull();
+    expect(screen.getByText("seconds").closest("[hidden]")).toBeNull();
+  });
+
+  it("marks a whole area once and preserves inline code and terms", () => {
+    const span = {
+      comparison: "review" as const,
+      baseline: "c".repeat(40),
+      head: result.headSha,
+      base: result.baseSha,
+      headIndex: result.headIndex,
+      previousBase: result.baseSha,
+    };
+    const text = "The queue waits `2s` before retrying.";
+    const current = {
+      ...result,
+      answer: {
+        ...answer,
+        terms: [{ term: "queue", meaning: "Waiting jobs." }],
+        smaller: [{ ...answer.smaller[0]!, text }],
+      },
+    };
+    const snapshot = buildHighlightSnapshot(
+      { result: current, previousBase: span.previousBase },
+      span,
+    )!;
+    const effects = [
+      { support: [{ side: "new" as const, chunkId: "c1", line: 4 }] },
+    ];
+    const stored = fitHighlights(snapshot, effects, [
+      {
+        point: "g0",
+        field: "title",
+        scope: "part",
+        quote: "Billing",
+        effect: 1,
+      },
+      {
+        point: "s0",
+        field: "text",
+        scope: "inline",
+        quote: "queue waits `2s`",
+        effect: 1,
+      },
+    ])!;
+    const highlights = { span, stored, effects };
+    const { container, rerender } = render(
+      <Explanation result={current} highlights={highlights} />,
+    );
+    const title = screen.getByRole("heading", { name: "Billing" });
+    expect(title.querySelector("mark")?.textContent).toBe("Billing");
+    expect(container.querySelector("nav mark")).toBeNull();
+    expect(container.querySelector("code mark")?.textContent).toBe("2s");
+    expect(
+      screen.getByRole("button", { name: "queue" }).querySelector("mark")
+        ?.textContent,
+    ).toBe("queue");
+    rerender(
+      <Explanation
+        result={{ ...current, id: "replacement" }}
+        highlights={highlights}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+    rerender(
+      <Explanation
+        result={current}
+        highlights={{
+          ...highlights,
+          effects: [{ support: [{ chunkId: "c1", line: 5, side: "new" }] }],
+        }}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+  });
 
   it("puts each change under its own section", () => {
     render(<Explanation result={{ ...result, answer }} />);
@@ -286,4 +428,94 @@ it("keeps a linked warning visible when snippets are closed", () => {
   );
   expect(screen.getByText("Check 1")).toBeTruthy();
   expect(screen.queryByText("poll();")).toBeNull();
+});
+
+it.each(["previous", "review"] as const)(
+  "marks only the selected %s comparison",
+  (comparison) => {
+    const span = {
+      comparison,
+      baseline: "c".repeat(40),
+      head: result.headSha,
+      base: result.baseSha,
+      headIndex: result.headIndex,
+      previousBase: result.baseSha,
+    };
+    const snapshot = buildHighlightSnapshot(
+      { result, previousBase: span.previousBase },
+      span,
+    )!;
+    const effects = [
+      { support: [{ side: "new" as const, chunkId: "c1", line: 4 }] },
+    ];
+    const proposal = {
+      effect: 1,
+      point: "p0",
+      field: "explanation" as const,
+      scope: "inline" as const,
+      quote: "sooner",
+    };
+    const stored = fitHighlights(snapshot, effects, [proposal])!;
+    const highlights = { span, effects, stored };
+    const { container, rerender } = render(
+      <Explanation result={result} highlights={highlights} />,
+    );
+    expect(container.querySelector("mark")?.textContent).toBe("sooner");
+    expect(
+      container.querySelector("mark")?.hasAttribute("data-revision-highlight"),
+    ).toBe(true);
+    expect(screen.getByText(/^Highlights show/).textContent).toContain(
+      comparison === "previous" ? "previous brief" : "your last review",
+    );
+    const title = fitHighlights(snapshot, effects, [
+      { ...proposal, quote: "Refresh", field: "title", scope: "outcome" },
+    ])!;
+    rerender(
+      <Explanation
+        result={result}
+        highlights={{ ...highlights, stored: title }}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Refresh" }).querySelector("mark")
+        ?.textContent,
+    ).toBe("Refresh");
+    rerender(
+      <Explanation
+        result={result}
+        highlights={{ ...highlights, span: { ...span, baseline: "different" } }}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+    rerender(
+      <Explanation
+        result={{ ...result, current: false }}
+        highlights={highlights}
+      />,
+    );
+    expect(container.querySelector("mark")).toBeNull();
+    rerender(<Explanation result={result} />);
+    expect(screen.queryByText(/^Highlights show/)).toBeNull();
+  },
+);
+
+it("keeps the revision treatment off ordinary whole-PR comparison marks", () => {
+  const path = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "Explanation.module.scss",
+  );
+  const rules = parseCompiledRules(compileStylesheet(path));
+  const selector = ".explanation mark[data-revision-highlight]";
+  expect(readDeclarations(rules, ".explanation mark").size).toBe(0);
+  expect(
+    readDeclarations(rules, ".explanation mark", FORCED_COLORS_MEDIA).size,
+  ).toBe(0);
+  expect(readDeclarations(rules, selector).get("background-color")).toBe(
+    "var(--color-revision-fill)",
+  );
+  expect(
+    readDeclarations(rules, selector, FORCED_COLORS_MEDIA).get(
+      "text-decoration",
+    ),
+  ).toBe("underline");
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { splitInlineCode } from "./utils";
+import { splitInlineCode } from "../src/inline-code";
 
 describe("splitInlineCode", () => {
   it("marks backtick spans as code and keeps the prose around them", () => {
