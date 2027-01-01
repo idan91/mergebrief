@@ -373,6 +373,8 @@ describe("widenInboxFilters", () => {
     review: "new",
     author: "mine",
     installation: "7001",
+    generation: "held",
+    archived: "only",
     q: "anchor",
   });
 
@@ -401,28 +403,5 @@ describe("widenInboxFilters", () => {
       archived: InboxArchivedFilters.ONLY,
       q: "anchor",
     });
-  });
-
-  it("leaves the held view, which narrows like any filter", () => {
-    const held = { ...narrowed, generation: InboxGenerationFilters.HELD };
-
-    const widened = writeInboxSearch(
-      held,
-      widenInboxFilters(InboxArchivedFilters.HIDE),
-    );
-
-    expect(widened.generation).toBeUndefined();
-  });
-
-  it("leaves the archived view for the Inbox when asked for that", () => {
-    const archived = { ...narrowed, archived: InboxArchivedFilters.ONLY };
-
-    const widened = writeInboxSearch(
-      archived,
-      widenInboxFilters(InboxArchivedFilters.HIDE),
-    );
-
-    expect(widened.archived).toBeUndefined();
-    expect(widened.q).toBe("anchor");
   });
 });

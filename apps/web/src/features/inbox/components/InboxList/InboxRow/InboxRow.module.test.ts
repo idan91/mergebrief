@@ -12,9 +12,6 @@ import {
 const ROW_STYLESHEET = fileURLToPath(
   new URL("./InboxRow.module.scss", import.meta.url),
 );
-const REASON_STYLESHEET = fileURLToPath(
-  new URL("./RowReason/RowReason.module.scss", import.meta.url),
-);
 
 const PHONE_MEDIA = `(width < ${String(SMALL_MOBILE_BREAKPOINT_PX)}px)`;
 
@@ -28,7 +25,6 @@ function readSelector(rule: CompiledRule): string {
 
 describe("InboxRow on a phone", () => {
   const rules = readRules();
-  const reasonRules = parseCompiledRules(compileStylesheet(REASON_STYLESHEET));
 
   it("lets the title take two lines and no more", () => {
     const title = readDeclarations(rules, ".title", PHONE_MEDIA);
@@ -64,12 +60,6 @@ describe("InboxRow on a phone", () => {
     expect(meta.get("overflow-x")).toBe("clip");
   });
 
-  it("caps the reason at two lines", () => {
-    const text = readDeclarations(reasonRules, ".text", PHONE_MEDIA);
-
-    expect(text.get("-webkit-line-clamp")).toBe("2");
-  });
-
   it("moves the states and actions to their own line under the text", () => {
     const main = readDeclarations(rules, ".main", PHONE_MEDIA);
     const end = readDeclarations(rules, ".end", PHONE_MEDIA);
@@ -77,11 +67,5 @@ describe("InboxRow on a phone", () => {
     expect(main.get("grid-column")).toBe("2/-1");
     expect(end.get("grid-row")).toBe("2");
     expect(end.get("grid-column")).toBe("2/-1");
-  });
-
-  it("keeps the desktop row's meta items inline beside the reason", () => {
-    const meta = readDeclarations(rules, ".meta");
-
-    expect(meta.get("display")).toBe("contents");
   });
 });

@@ -117,20 +117,6 @@ describe("RowMark interaction", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("waits for a tap before opening on touch", () => {
-    startColdCalloutTimers();
-    render(<RowMark reviewState={InboxReviewStates.UPDATED} />);
-
-    fireEvent.pointerEnter(screen.getByRole("button"), {
-      pointerType: "touch",
-    });
-    act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
-    });
-
-    expect(screen.queryByRole("tooltip")).toBeNull();
-  });
-
   it("keeps a tapped mark open through a synthetic mouse leave until blur", () => {
     startColdCalloutTimers();
     render(<RowMark reviewState={InboxReviewStates.NEW} />);

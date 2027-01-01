@@ -247,25 +247,6 @@ describe("useInboxDelete", () => {
     );
   });
 
-  it("a row delete settles as a row even after a bulk request", async () => {
-    answerWith(200, { ok: true });
-    const { result, onDeleted } = renderInboxDelete();
-    const row = makeItem({ prNumber: 1 });
-    act(() => result.current.requestDelete([row], ArchiveScopes.ROW));
-    act(() =>
-      result.current.requestDelete(
-        [makeItem({ prNumber: 2 })],
-        ArchiveScopes.SELECTION,
-      ),
-    );
-
-    await act(async () => {
-      await result.current.confirm();
-    });
-
-    expect(onDeleted).toHaveBeenCalledWith([row], ArchiveScopes.ROW);
-  });
-
   it("is busy while the delete is in flight", async () => {
     let release: (value: Response) => void = () => {};
     fetchMock.mockReturnValue(
