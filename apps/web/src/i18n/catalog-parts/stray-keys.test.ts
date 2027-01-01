@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { ROOT_ROUTE_ID } from "./consts";
+import { ROOT_ROUTE_ID } from "../../utils/built-routes/consts";
+import type { BuiltRouteFiles } from "../../utils/built-routes/types";
 import { findStrayCatalogKeys, listCatalogKeysFrom } from "./stray-keys";
-import {
-  CatalogPartNames,
-  type BuiltRouteFiles,
-  type CatalogTree,
-} from "./types";
+import { CatalogPartNames, type CatalogTree } from "./types";
 
 const CATALOG: CatalogTree = {
   shell: { signIn: "Sign in" },

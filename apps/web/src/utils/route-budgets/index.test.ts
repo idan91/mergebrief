@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { ROOT_ROUTE_ID } from "./consts";
+import { ROOT_ROUTE_ID } from "../built-routes/consts";
+import type { BuiltRouteFiles } from "../built-routes/types";
 import { findRoutesOverBudget, weighRoutes } from ".";
-import { BudgetedFileKinds, type BudgetedRouteFiles } from "./types";
+import { BudgetedFileKinds } from "./types";
 
 const SENT_BYTES: Readonly<Record<string, number>> = {
   "/assets/root.js": 100,
@@ -12,7 +13,7 @@ const SENT_BYTES: Readonly<Record<string, number>> = {
   "/assets/inbox.css": 5,
 };
 
-const ROUTES: Readonly<Record<string, BudgetedRouteFiles>> = {
+const ROUTES: Readonly<Record<string, BuiltRouteFiles>> = {
   [ROOT_ROUTE_ID]: {
     preloads: ["/assets/root.js", "/assets/shared.js"],
     css: ["/assets/root.css"],

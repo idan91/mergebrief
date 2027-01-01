@@ -1,8 +1,7 @@
+import { ROOT_ROUTE_ID } from "../built-routes/consts";
 import type { RouteBudget } from "./types";
 
-export const ROOT_ROUTE_ID = "__root__";
-
-const BYTES_PER_KB = 1024;
+export const BYTES_PER_KB = 1024;
 
 function buildBudget(scriptKb: number, styleKb: number): RouteBudget {
   return {

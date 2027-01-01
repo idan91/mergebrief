@@ -5,9 +5,6 @@ import {
   type PageCatalogPart,
 } from "./types";
 
-/** The root route's id in the built route manifest. */
-export const ROOT_ROUTE_ID = "__root__";
-
 /**
  * What each page's part takes out of the root part. A key no entry covers
  * ships with the root, so a new section is correct before it is small.

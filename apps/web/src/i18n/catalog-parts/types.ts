@@ -21,11 +21,6 @@ export interface PageCatalogPart {
   readonly subtrees: readonly string[];
 }
 
-/** The files the built route manifest lists for one route. */
-export interface BuiltRouteFiles {
-  readonly preloads?: readonly string[] | undefined;
-}
-
 /** A built file's name, as the manifest writes it, to its text. */
 export type BuiltFileReader = (file: string) => string;
 

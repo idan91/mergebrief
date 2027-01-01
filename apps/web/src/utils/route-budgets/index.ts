@@ -1,7 +1,7 @@
-import { ROOT_ROUTE_ID } from "./consts";
+import { ROOT_ROUTE_ID } from "../built-routes/consts";
+import type { BuiltRouteFiles } from "../built-routes/types";
 import {
   BudgetedFileKinds,
-  type BudgetedRouteFiles,
   type RouteBudget,
   type RouteOverBudget,
   type RouteWeight,
@@ -21,7 +21,7 @@ function sumSentBytes(
 
 /** Each route's first load: the root's files and its own, every file counted once. */
 export function weighRoutes(
-  routes: Readonly<Record<string, BudgetedRouteFiles>>,
+  routes: Readonly<Record<string, BuiltRouteFiles>>,
   readSentBytes: SentBytesReader,
 ): Map<string, RouteWeight> {
   const root = routes[ROOT_ROUTE_ID];

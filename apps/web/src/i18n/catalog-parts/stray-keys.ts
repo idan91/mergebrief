@@ -1,13 +1,10 @@
+import { ROOT_ROUTE_ID } from "../../utils/built-routes/consts";
+import type { BuiltRouteFiles } from "../../utils/built-routes/types";
 import { findCatalogPart } from ".";
-import {
-  PAGE_CATALOG_PARTS,
-  ROOT_ROUTE_ID,
-  ROUTE_CATALOG_PARTS,
-} from "./consts";
+import { PAGE_CATALOG_PARTS, ROUTE_CATALOG_PARTS } from "./consts";
 import {
   CatalogPartNames,
   type BuiltFileReader,
-  type BuiltRouteFiles,
   type CatalogPartName,
   type CatalogTree,
   type StrayCatalogKey,

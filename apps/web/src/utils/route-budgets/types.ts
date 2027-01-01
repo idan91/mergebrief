@@ -1,11 +1,5 @@
 import type { ValueOf } from "types/utils";
 
-/** The files the built route manifest lists for one route. */
-export interface BudgetedRouteFiles {
-  readonly preloads?: readonly string[] | undefined;
-  readonly css?: readonly string[] | undefined;
-}
-
 /** A built file's name, as the manifest writes it, to the bytes a browser downloads for it. */
 export type SentBytesReader = (file: string) => number;
 
