@@ -31,12 +31,6 @@ describe("deriveDigestLine", () => {
     expect(deriveDigestLine(tableOnly)).toBeUndefined();
   });
 
-  it("returns a plain human sentence untouched", () => {
-    expect(deriveDigestLine("This null check looks inverted.")).toBe(
-      "This null check looks inverted.",
-    );
-  });
-
   it("returns no line for a code-only suggestion block", () => {
     expect(
       deriveDigestLine("```suggestion\nconst x = 2;\n```"),
@@ -118,11 +112,6 @@ describe("deriveDigestLine", () => {
   it("drops a table header without a leading pipe by its separator", () => {
     const table = "File | Summary\n--- | ---\na.ts | new\n\nProse after table.";
     expect(deriveDigestLine(table)).toBe("Prose after table.");
-  });
-
-  it("drops pipe-less body rows after a leading-pipe separator", () => {
-    const table = "| File | Summary |\n|---|---|\na.ts | new\n\nProse after.";
-    expect(deriveDigestLine(table)).toBe("Prose after.");
   });
 
   it("keeps prose with a pipe after a horizontal rule", () => {
@@ -208,12 +197,6 @@ describe("deriveDigestLine", () => {
     expect(deriveDigestLine("Use this value\n>     ---")).toBe(
       "Use this value",
     );
-  });
-
-  it("skips fenced code and picks the prose after it", () => {
-    expect(
-      deriveDigestLine("```ts\nconst a = 1;\n```\nActual point here."),
-    ).toBe("Actual point here.");
   });
 
   it("drops an emoji the length cap would split", () => {

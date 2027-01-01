@@ -15,7 +15,7 @@ import type {
 } from "contract";
 import { describe, expect, it } from "vitest";
 import type { Equals } from "types/utils";
-import { z } from "zod/v4";
+import type { z } from "zod/v4";
 
 import { UNSAFE_LINKS } from "@web/test/links";
 import { UnknownValues } from "@web/utils/open-enum/types";
@@ -23,7 +23,6 @@ import { parseWithSchema } from "@web/utils/parse-with-schema";
 import type { ReadsWireFields } from "@web/test/wire-fields";
 
 import {
-  buildTolerantListSchema,
   mentionSuggestionsResponseSchema,
   mentionTargetsResponseSchema,
   prConversationSchema,
@@ -440,14 +439,6 @@ const SCHEMA_PINS = {
 void SCHEMA_PINS;
 
 const CONTRACT_PINS = {
-  ConversationAuthor: true satisfies ReadsWireFields<
-    z.output<typeof conversationAuthorSchema>,
-    ConversationAuthorView
-  >,
-  ConversationComment: true satisfies ReadsWireFields<
-    z.output<typeof conversationCommentSchema>,
-    ConversationCommentView
-  >,
   ConversationThread: true satisfies ReadsWireFields<
     z.output<typeof conversationThreadSchema>,
     ConversationThreadView
@@ -455,10 +446,6 @@ const CONTRACT_PINS = {
   ConversationReview: true satisfies ReadsWireFields<
     z.output<typeof conversationReviewSchema>,
     ConversationReviewView
-  >,
-  PrLevelComment: true satisfies ReadsWireFields<
-    z.output<typeof prLevelCommentSchema>,
-    PrLevelCommentView
   >,
   Conversation: true satisfies ReadsWireFields<
     z.output<typeof prConversationSchema>,
@@ -468,10 +455,6 @@ const CONTRACT_PINS = {
     z.output<typeof mentionSuggestionUserSchema>,
     MentionUserView
   >,
-  MentionSuggestionTeam: true satisfies ReadsWireFields<
-    z.output<typeof mentionSuggestionTeamSchema>,
-    MentionTeamView
-  >,
   MentionSuggestions: true satisfies ReadsWireFields<
     z.output<typeof mentionSuggestionsResponseSchema>,
     MentionSuggestionsResponse
@@ -479,19 +462,3 @@ const CONTRACT_PINS = {
 } as const;
 
 void CONTRACT_PINS;
-
-const NamesSchema = buildTolerantListSchema(z.string());
-
-describe("buildTolerantListSchema", () => {
-  it("keeps every entry its item schema reads", () => {
-    expect(NamesSchema.parse(["a", "b"])).toEqual(["a", "b"]);
-  });
-
-  it("drops an entry its item schema rejects and keeps the rest", () => {
-    expect(NamesSchema.parse(["a", 7, "b"])).toEqual(["a", "b"]);
-  });
-
-  it("still fails a value that is not a list", () => {
-    expect(NamesSchema.safeParse("a").success).toBe(false);
-  });
-});

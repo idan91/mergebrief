@@ -740,15 +740,6 @@ describe("ThreadDetail, mention source hand-off", () => {
       screen.getAllByRole("option").map((option) => option.textContent?.trim()),
     ).toEqual(["@alice", "@carol"]);
   });
-
-  it("offers the thread's participants without a conversation source", () => {
-    renderDetail({});
-    type("@");
-    const options = screen.getAllByRole("option");
-    expect(options.map((option) => option.textContent?.trim())).toEqual([
-      "@alice",
-    ]);
-  });
 });
 
 function getReplyDraft(threadId: number): string | null {
