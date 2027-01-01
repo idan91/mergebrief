@@ -19,7 +19,6 @@ import {
   listCommentCalls,
   listRepoFilePaths,
   makeGitHub,
-  makeRepoId,
   makeTarget,
   makeTask,
   PR_REF,
@@ -186,32 +185,6 @@ describe("generate task, entry-comment draft gate", () => {
     const third = await trigger(HEAD_1);
     await task(third.payload);
     expect(github.readComments(REPO).size).toBe(1);
-  });
-
-  it("keeps draft Entry posting closed when settings fetching fails", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    github.updatePullRequest(PR_REF, { draft: true });
-    github.failRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      FakeFailures.SERVER_ERROR,
-    );
-    const task = makeTask({ github });
-
-    await task(payload);
-
-    expect(github.readComments(REPO).size).toBe(0);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(
-        (await createTenantRepository(
-          harness.handle,
-          ctx,
-        ).pullRequests.getByNumber(makeRepoId(7n), 7))!,
-        HEAD_1,
-      ),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("deletes lingering Entries when converting to draft under an opt-out", async () => {

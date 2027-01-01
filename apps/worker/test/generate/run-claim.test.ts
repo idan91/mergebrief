@@ -4,7 +4,11 @@ import {
   createGenerationProjection,
   type PullRequestRow,
 } from "persistence";
-import { GenerationPhases, GenerationStatuses } from "types/generations";
+import {
+  GenerationFailureCodes,
+  GenerationPhases,
+  GenerationStatuses,
+} from "types/generations";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
@@ -160,6 +164,7 @@ describe("generate task, run claim", () => {
       makeTarget(pr, HEAD_1),
     );
     expect(row?.status).toBe(GenerationStatuses.FAILED);
+    expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_UNAVAILABLE);
   });
 
   it("a row another run holds is left as found and nothing is spent", async () => {

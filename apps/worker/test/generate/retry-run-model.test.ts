@@ -265,6 +265,10 @@ describe("a retry over stored parts", () => {
     const brief = await readBrief(pr);
     expect(brief?.model).toBe(WRITER_MODEL);
     expect(brief?.effort).toBe("high");
+    expect(await listAttemptRunModels()).toEqual([
+      ["anthropic", WRITER_MODEL],
+      ["anthropic", WRITER_MODEL],
+    ]);
   });
 
   it("finishes on the model that wrote them after a restart", async () => {
@@ -279,20 +283,6 @@ describe("a retry over stored parts", () => {
 
     expect(instance.generatorFor(SAVED).calls).toEqual([]);
     expect((await readBrief(pr))?.model).toBe(WRITER_MODEL);
-  });
-
-  it("records the writer's provider and model on both attempt rows", async () => {
-    const instance = await bootInstance();
-    const runSettings = instance.openSource();
-    const { retry } = await failFirstAttempt(instance, runSettings);
-    await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, SAVED);
-
-    await retry(runSettings);
-
-    expect(await listAttemptRunModels()).toEqual([
-      ["anthropic", WRITER_MODEL],
-      ["anthropic", WRITER_MODEL],
-    ]);
   });
 
   it("starts over on the saved provider once the writer's Connection is gone", async () => {

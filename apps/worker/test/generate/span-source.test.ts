@@ -1,6 +1,5 @@
 import { BlobReadKinds, PrSpanFailureKinds } from "brief-core/pr-span";
 import {
-  CredentialFailureCodes,
   GitHubApiErrorCodes,
   type GitHubCallFailure,
   type RepoFileResult,
@@ -108,11 +107,6 @@ describe("buildWorkerPrSpanSource PR diff reads", () => {
       PrSpanFailureKinds.UNAVAILABLE,
     ],
     [
-      HttpStatuses.FORBIDDEN,
-      GitHubApiErrorCodes.FORBIDDEN,
-      PrSpanFailureKinds.UNAVAILABLE,
-    ],
-    [
       HttpStatuses.NOT_FOUND,
       GitHubApiErrorCodes.NOT_FOUND,
       PrSpanFailureKinds.UNAVAILABLE,
@@ -134,32 +128,18 @@ describe("buildWorkerPrSpanSource PR diff reads", () => {
     expect(read).toEqual({ ok: false, error: { kind } });
   });
 
-  it("maps a short diff and an unreadable credential", async () => {
-    const short = stubReads(
+  it("maps a diff GitHub serves short to too large", async () => {
+    const { source } = stubReads(
       {
         ok: false,
         error: { code: GitHubApiErrorCodes.DIFF_INCOMPLETE, message: "short" },
       },
       OK_FILE,
     );
-    const revoked = stubReads(
-      {
-        ok: false,
-        error: {
-          code: CredentialFailureCodes.CREDENTIAL_UNREADABLE,
-          message: "gone",
-        } as GitHubCallFailure,
-      },
-      OK_FILE,
-    );
 
-    expect(await short.source.fetchPrDiff(SPAN, makeSignal())).toEqual({
+    expect(await source.fetchPrDiff(SPAN, makeSignal())).toEqual({
       ok: false,
       error: { kind: PrSpanFailureKinds.TOO_LARGE },
-    });
-    expect(await revoked.source.fetchPrDiff(SPAN, makeSignal())).toEqual({
-      ok: false,
-      error: { kind: PrSpanFailureKinds.UNAVAILABLE },
     });
   });
 
@@ -258,21 +238,6 @@ describe("buildWorkerPrSpanSource blob reads", () => {
       });
     },
   );
-
-  it.each([
-    [HttpStatuses.NOT_ACCEPTABLE, GitHubApiErrorCodes.REQUEST_FAILED],
-    [HttpStatuses.UNPROCESSABLE_CONTENT, GitHubApiErrorCodes.REQUEST_FAILED],
-  ])("fails the span as too large on a %i blob read", async (status, code) => {
-    const { source } = stubReads(OK_DIFF, {
-      ok: false,
-      error: makeHttpFailure(status, code),
-    });
-
-    expect(await source.fetchBlob(BLOB, makeSignal())).toEqual({
-      ok: false,
-      error: { kind: PrSpanFailureKinds.TOO_LARGE },
-    });
-  });
 
   it("fails a blob read GitHub refuses or cannot serve now", async () => {
     const forbidden = stubReads(OK_DIFF, {

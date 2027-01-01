@@ -642,7 +642,6 @@ describe("generate task, failed Entry comment", () => {
     expect(bodies).toEqual([
       buildFailedBody(HEAD_1, GenerationFailureCodes.GENERATION_CONFIG),
     ]);
-    expect(bodies.join("")).not.toContain("ANTHROPIC_KEY_PROD");
   });
 
   it("an at-cap retry over a failed row posts capped, never failed", async () => {

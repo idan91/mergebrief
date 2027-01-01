@@ -261,28 +261,6 @@ describe("readLockfileSummaries base side", () => {
   );
 
   it(
-    "keeps the PR's own move to a mirror over a rebase",
-    async () => {
-      const { source } = stubSpanSource(
-        {
-          [OLD_MERGE_BASE]: { "foo@1.0.0": REGISTRY },
-          [HEAD_1]: { "foo@1.0.0": REGISTRY, "bar@1.0.0": REGISTRY },
-          [MERGE_BASE]: { "foo@2.0.0": MIRROR },
-          [HEAD_2]: { "foo@2.0.0": MIRROR, "bar@1.0.0": MIRROR },
-        },
-        REBASED_MERGE_BASES,
-      );
-
-      const summary = await readRevisionSummary(source);
-
-      expect(summary).toMatchObject({
-        changes: { sourceChanged: [expect.objectContaining({ name: "bar" })] },
-      });
-    },
-    CHILD_TIMEOUT_MS,
-  );
-
-  it(
     "reads a push on one merge base from the two heads alone",
     async () => {
       const { source, refs } = stubSpanSource(

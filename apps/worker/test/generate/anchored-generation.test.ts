@@ -377,58 +377,46 @@ describe("generate task, anchored generation", () => {
     expect(carried?.changeGroupId).toBe("gA");
   });
 
-  it("passes the write check on a carried chunk whose attribute is gone", async () => {
-    const rev1Output = makeTwoGroupBriefOutput("gA", "alpha", "gB", "beta") as {
-      chunks: { file: string }[];
-    };
-    const firingChunks = rev1Output.chunks.map((chunk) =>
-      chunk.file === "a.ts" ? { ...chunk, riskSurface: [CUSTOM_RISK] } : chunk,
-    );
-    const { pr, readLines } = await runTwoRevisions({
-      rev1Output: { ...rev1Output, chunks: firingChunks },
-      rev1OnlyPolicy: CUSTOM_RISK_POLICY,
-    });
+  it.each([
+    [
+      "whose attribute is gone",
+      CUSTOM_RISK,
+      { rev1OnlyPolicy: CUSTOM_RISK_POLICY },
+    ],
+    ["with a built-in risk", BUILT_IN_RISK, {}],
+  ])(
+    "passes the write check on a carried chunk %s",
+    async (_case, risk, policy) => {
+      const rev1Output = makeTwoGroupBriefOutput(
+        "gA",
+        "alpha",
+        "gB",
+        "beta",
+      ) as {
+        chunks: { file: string }[];
+      };
+      const firingChunks = rev1Output.chunks.map((chunk) =>
+        chunk.file === "a.ts" ? { ...chunk, riskSurface: [risk] } : chunk,
+      );
+      const { pr, readLines } = await runTwoRevisions({
+        ...policy,
+        rev1Output: { ...rev1Output, chunks: firingChunks },
+      });
 
-    const store = createArtifactStore(harness.handle, ctx);
-    const row = await store.briefs.get(pr.id, BASE, HEAD_2);
-    expect(row?.anchorState).toBe("anchored");
-    expect(row?.carriedChunkIds).toEqual(["gAc"]);
-    const body = JSON.parse(row?.body ?? "{}") as {
-      chunks: { id: string; riskSurface: string[] }[];
-    };
-    const carried = body.chunks.find((chunk) => chunk.id === "gAc");
-    expect(carried?.riskSurface).toEqual([CUSTOM_RISK]);
-    expect(
-      readLines().some((line) => line["evt"] === "artifact.check.fail"),
-    ).toBe(false);
-  });
-
-  it("passes the write check on a carried chunk with a built-in risk", async () => {
-    const rev1Output = makeTwoGroupBriefOutput("gA", "alpha", "gB", "beta") as {
-      chunks: { file: string }[];
-    };
-    const firingChunks = rev1Output.chunks.map((chunk) =>
-      chunk.file === "a.ts"
-        ? { ...chunk, riskSurface: [BUILT_IN_RISK] }
-        : chunk,
-    );
-    const { pr, readLines } = await runTwoRevisions({
-      rev1Output: { ...rev1Output, chunks: firingChunks },
-    });
-
-    const store = createArtifactStore(harness.handle, ctx);
-    const row = await store.briefs.get(pr.id, BASE, HEAD_2);
-    expect(row?.anchorState).toBe("anchored");
-    expect(row?.carriedChunkIds).toEqual(["gAc"]);
-    const body = JSON.parse(row?.body ?? "{}") as {
-      chunks: { id: string; riskSurface: string[] }[];
-    };
-    const carried = body.chunks.find((chunk) => chunk.id === "gAc");
-    expect(carried?.riskSurface).toEqual([BUILT_IN_RISK]);
-    expect(
-      readLines().some((line) => line["evt"] === "artifact.check.fail"),
-    ).toBe(false);
-  });
+      const store = createArtifactStore(harness.handle, ctx);
+      const row = await store.briefs.get(pr.id, BASE, HEAD_2);
+      expect(row?.anchorState).toBe("anchored");
+      expect(row?.carriedChunkIds).toEqual(["gAc"]);
+      const body = JSON.parse(row?.body ?? "{}") as {
+        chunks: { id: string; riskSurface: string[] }[];
+      };
+      const carried = body.chunks.find((chunk) => chunk.id === "gAc");
+      expect(carried?.riskSurface).toEqual([risk]);
+      expect(
+        readLines().some((line) => line["evt"] === "artifact.check.fail"),
+      ).toBe(false);
+    },
+  );
 
   it("carries the brief with no model call when the push changed nothing", async () => {
     const { pr, generator } = await runTwoRevisions({
@@ -444,18 +432,13 @@ describe("generate task, anchored generation", () => {
       changeGroups?: { id: string; title: string }[];
     };
     expect(briefCalls).toHaveLength(1);
+    expect(await countStartedRuns()).toBe(1);
     expect(row?.anchorState).toBe("anchored");
     expect(body.changeGroups?.map((group) => group.title)).toEqual([
       "alpha",
       "beta",
     ]);
     expect(await store.hunkSpans.listForPullRequest(pr.id)).toHaveLength(1);
-  });
-
-  it("charges no unit for a brief carried with no model call", async () => {
-    await runTwoRevisions({ rev2Arrange: arrangeUnchangedPush });
-
-    expect(await countStartedRuns()).toBe(1);
   });
 
   it("gives the unit back before a success write that then fails", async () => {

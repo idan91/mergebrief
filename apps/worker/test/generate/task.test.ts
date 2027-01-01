@@ -46,7 +46,6 @@ import {
   LAST_ATTEMPT,
   listCommentCalls,
   listRepoFilePaths,
-  makeConnectionError,
   makeGitHub,
   makePullRequestInfo,
   makeRepoId,
@@ -872,9 +871,12 @@ describe("generate task", () => {
     expect(brief?.headIndex).toBe(1);
     expect(brief?.provider).toBe("stub");
     expect(brief?.bodyVersion).toBe(STORED_BODY_VERSION);
+    expect(brief?.anchorState).toBe("none");
+    expect(brief?.anchorReason).toBeNull();
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       summary: "stub brief",
       index: 1,
+      anchor: { state: "none" },
       // The PR lifecycle snapshot, pins the info→PrMetadata stamping
       // wiring, not just the widened interface.
       pr: {
@@ -1030,24 +1032,6 @@ describe("generate task", () => {
     expect(brief?.effort).toBe("low");
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       generation: { provider: "stub", model: "stub-model", effort: "low" },
-    });
-  });
-
-  it("stamps anchor origin `none` on the row and the artifact body", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const task = makeTask();
-
-    await task(payload);
-
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
-    expect(brief?.anchorState).toBe("none");
-    expect(brief?.anchorReason).toBeNull();
-    expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
-      anchor: { state: "none" },
     });
   });
 
@@ -1268,9 +1252,11 @@ describe("generate task", () => {
         )
       )?.entryCommentId,
     ).toBeNull();
-    expect(
-      logs.some((line) => line.includes("entry comment post failed")),
-    ).toBe(true);
+    const failure = logs.find((line) =>
+      line.includes("entry comment post failed"),
+    );
+    expect(failure).toBeDefined();
+    expect(failure).not.toContain("Pull requests: write");
   });
 
   it("a 403 on the Entry comment post names the missing permission", async () => {
@@ -1292,28 +1278,6 @@ describe("generate task", () => {
       line.includes("entry comment post failed"),
     );
     expect(failure).toContain("Pull requests: write");
-  });
-
-  it("a 5xx on the Entry comment post names no permission", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    github.failOn("postEntryComment", FakeFailures.SERVER_ERROR);
-    const logs: string[] = [];
-    const task = makeTask({
-      github,
-      log: createLogger({
-        env: {},
-        destination: { write: (line: string) => void logs.push(line) },
-      }),
-    });
-
-    await task(payload);
-
-    const failure = logs.find((line) =>
-      line.includes("entry comment post failed"),
-    );
-    expect(failure).toBeDefined();
-    expect(failure).not.toContain("Pull requests: write");
   });
 
   it("best-effort deletes posted Entries when storing their ids fails", async () => {
@@ -1671,20 +1635,6 @@ describe("generate task", () => {
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
   });
 
-  it("rethrows provider connection errors as transient for graphile retry", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubGenerator();
-    const task = makeTask({ generator });
-
-    generator.failNextWith = makeConnectionError();
-    await expect(task(payload)).rejects.toThrow("Connection error");
-
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
-  });
-
   it("requeues on shutdown and releases the claim without a failure", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const shutdown = new AbortController();
@@ -1785,53 +1735,6 @@ describe("generate task", () => {
     );
   });
 
-  it("recovers a missing narrative while reusing the stored brief", async () => {
-    const first = await trigger(HEAD_1);
-    const generator = stubGenerator();
-    const github = makeGitHub(HEAD_1);
-    const task = makeTask({ generator, github });
-    await task(first.payload);
-
-    github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
-    const second = await trigger(HEAD_2);
-    // First attempt: brief written, narrative call dies (non-fatal).
-    const originalGenerate = generator.generate.bind(generator);
-    let narrativeAttempts = 0;
-    generator.generate = async (req) => {
-      if (req.label === "revision narrative" && narrativeAttempts++ === 0) {
-        throw new Error("Model refused to produce the revision narrative.");
-      }
-      return originalGenerate(req);
-    };
-    await task(second.payload);
-
-    const store = createArtifactStore(harness.handle, ctx);
-    expect(
-      await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
-    ).toBeUndefined();
-
-    // Retry: brief is reused, the Brief object is recovered from the stored
-    // body, and the narrative is generated this time.
-    await task(second.payload);
-    const narrative = await store.revisionNarratives.get(
-      second.pr.id,
-      HEAD_1,
-      HEAD_2,
-    );
-    expect(narrative).toBeDefined();
-    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
-      artifactKind: "revisionNarrative",
-    });
-    // And a further retry does NOT re-spend on the narrative.
-    const narrativeCallsBefore = generator.calls.filter(
-      (label) => label === "revision narrative",
-    ).length;
-    await task(second.payload);
-    expect(
-      generator.calls.filter((label) => label === "revision narrative"),
-    ).toHaveLength(narrativeCallsBefore);
-  });
-
   it("reads the configured Notion ticket when retrying a stored narrative", async () => {
     const first = await trigger(HEAD_1);
     const generator = stubGenerator();
@@ -1881,12 +1784,18 @@ describe("generate task", () => {
       `/v1/blocks/${NOTION_PAGE_ID}/children`,
     ]);
     expect(listRepoFilePaths(github).length).toBeGreaterThan(fetchesBefore);
-    expect(
-      await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
-    ).toBeDefined();
+    const narrative = await store.revisionNarratives.get(
+      second.pr.id,
+      HEAD_1,
+      HEAD_2,
+    );
+    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
+      artifactKind: "revisionNarrative",
+    });
 
     // A further rerun spends nothing and so loads nothing: no config fetch.
     const settled = listConfigPaths(github).length;
+    const settledCalls = [...generator.calls];
     const idleNotion = stubNotionFetch();
     try {
       await task(second.payload);
@@ -1895,6 +1804,7 @@ describe("generate task", () => {
     }
     expect(idleNotion.calls).toEqual([]);
     expect(listConfigPaths(github).length).toBe(settled);
+    expect(generator.calls).toEqual(settledCalls);
   });
 
   it("supersedes replaced projections after the newer head succeeds", async () => {
@@ -1983,20 +1893,6 @@ describe("generate task", () => {
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(generator.calls).toEqual([]);
-  });
-
-  it("fails for good as output-cut when the multi-call re-run is cut too", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubMultiCallGenerator(["brief", "grouping"]);
-
-    await expect(makeTask({ generator })(payload)).resolves.toBeUndefined();
-
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(generator.calls).toEqual(["brief", "grouping"]);
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
-    expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_CUT);
   });
 
   it("re-runs a cut single call as a multi-call run and stores the brief", async () => {

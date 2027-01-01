@@ -924,49 +924,6 @@ describe("a multi-call run", () => {
     expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
-  it("keeps the stored parts and retries when .gitattributes cannot be read", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const parts = createGenerationPartStore(harness.handle, ctx);
-    await parts.write({
-      ...makeSpan(pr),
-      partKey: "grouping",
-      runModel: TEST_RUN_MODEL,
-      body: {
-        kind: GenerationPartKinds.GROUPING,
-        grouping: MULTI_CALL_GROUPING,
-        gitAttributesDigest: NO_GIT_ATTRIBUTES_DIGEST,
-        anchorPlanDigest: NO_ANCHOR_PLAN_DIGEST,
-      },
-    });
-    await parts.write({
-      ...makeSpan(pr),
-      partKey: "detail:1",
-      runModel: TEST_RUN_MODEL,
-      body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
-    });
-    const github = makeMultiCallGitHub(HEAD_1);
-    github.failRepoFile(
-      REPO,
-      { path: ".gitattributes" },
-      FakeFailures.SERVER_ERROR,
-    );
-    const generator = stubThreeGroupGenerator();
-
-    await expect(
-      makeTask({ generator, github, forceMultiCall: true })(payload),
-    ).rejects.toThrow(".gitattributes unread");
-
-    expect(generator.calls).toEqual([]);
-    expect(await readStatus(pr)).toMatchObject({
-      status: GenerationStatuses.FAILED,
-      errorCode: "github-unavailable",
-    });
-    expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
-    expect(await listAttempts()).toEqual([
-      { units: 1, parts_done: 0, parts_total: null },
-    ]);
-  });
-
   it("fails transient before a single call over parts it cannot tell apart", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     await storeResumableParts(pr);
@@ -988,6 +945,9 @@ describe("a multi-call run", () => {
       errorCode: "github-unavailable",
     });
     expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
+    expect(await listAttempts()).toEqual([
+      { units: 1, parts_done: 0, parts_total: null },
+    ]);
   });
 
   it("fails transient before a single call when the part store fails", async () => {
@@ -1645,16 +1605,6 @@ describe("a multi-call run", () => {
     );
     expect(readAsByFile.get("src/c.ts")).toBe("counts-only");
     expect(readAsByFile.get("src/a.ts")).toBeUndefined();
-  });
-
-  it("runs the single-call plan in the large pool when the guess was wrong", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubGenerator();
-
-    await makeLargePoolTask({ generator, github: makeGitHub(HEAD_1) })(payload);
-
-    expect(generator.calls.slice(0, 1)).toEqual(["brief"]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("runs the multi-call plan in the large pool", async () => {

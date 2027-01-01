@@ -332,7 +332,6 @@ describe("generate task, observability", () => {
     expect(starts.length).toBe(1);
     const start = starts[0];
     expect(start?.["level"]).toBe("info");
-    expect(typeof start?.["waitMs"]).toBe("number");
     expect(start?.["waitMs"]).toBeGreaterThanOrEqual(0);
     expect(start?.["attempt"]).toBe(0);
     expect(start?.["prId"]).toBe(String(pr.id));

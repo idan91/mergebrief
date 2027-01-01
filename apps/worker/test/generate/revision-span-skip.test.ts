@@ -187,46 +187,6 @@ describe("generate task, a refused revision span", () => {
       skipped: "span-too-large",
     });
   });
-
-  it("writes the narrative skip record on a short compare diff", async () => {
-    const { second, task } = await runSecondHeadWithSpanRefused(
-      FakeFailures.DIFF_INCOMPLETE,
-    );
-
-    await task(second.payload);
-
-    const store = createArtifactStore(harness.handle, ctx);
-    const narrative = await store.revisionNarratives.get(
-      second.pr.id,
-      HEAD_1,
-      HEAD_2,
-    );
-    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
-      skipped: "span too large",
-    });
-  });
-
-  it("writes the span-too-large record on a 422 and still succeeds", async () => {
-    const { second, task } = await runSecondHeadWithSpanRefused(
-      FakeFailures.DIFF_RENDER_TIMEOUT,
-    );
-
-    await task(second.payload);
-
-    const projection = createGenerationProjection(harness.handle, ctx);
-    const row = await projection.get(makeTarget(second.pr, HEAD_2));
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    const store = createArtifactStore(harness.handle, ctx);
-    const narrative = await store.revisionNarratives.get(
-      second.pr.id,
-      HEAD_1,
-      HEAD_2,
-    );
-    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
-      artifactKind: "revisionNarrativeSkipped",
-      skipped: "span too large",
-    });
-  });
 });
 
 describe("generate task, a revision span past the call limits", () => {

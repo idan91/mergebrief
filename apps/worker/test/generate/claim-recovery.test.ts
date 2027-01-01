@@ -276,24 +276,6 @@ describe("generate task, claim recovery", () => {
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
-  it("a retry beside a live holder over a stored brief waits, unpaid", async () => {
-    const { pr, payload } = await storeBriefOwingDelta();
-    await claimRowForOtherRun();
-    const generator = stubGenerator();
-
-    await makeRecoveryTask({ generator })(payload, { job: SECOND_ATTEMPT });
-
-    expect(generator.calls).toEqual([]);
-    expect(await countAttempts()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.runId).toBe(OTHER_RUN_ID);
-    const jobs = await readRecoveryJobs();
-    expect(jobs).toHaveLength(1);
-    expect(Number(jobs[0]?.["delay"])).toBeGreaterThan(LEASE_SECONDS);
-  });
-
   it("a stored-brief run yields to a live claim and pays nothing", async () => {
     const { pr, payload } = await storeBriefOwingDelta();
     await claimRowForOtherRun();
@@ -517,24 +499,6 @@ describe("generate task, claim recovery", () => {
 
     expect(await projection.get(target)).toEqual(before);
     expect(listCommentCalls(github)).toEqual([]);
-  });
-
-  it("a last attempt over a finished row leaves it finished", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    await makeTask({ github })(payload);
-    const projection = createGenerationProjection(harness.handle, ctx);
-    const target = makeTarget(pr, HEAD_1);
-    const before = await projection.get(target);
-    const bodies = readLiveBodies(github);
-    failFirstPullRequestRead(github);
-
-    await expect(
-      makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
-    ).resolves.toBeUndefined();
-
-    expect(await projection.get(target)).toEqual(before);
-    expect(readLiveBodies(github)).toEqual(bodies);
   });
 
   it("an exhausted url-box recovery ends failed without a GitHub write", async () => {

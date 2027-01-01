@@ -72,6 +72,7 @@ async function failCutWithFollowUp() {
   const cut = stubMultiCallGenerator(["brief", "grouping"]);
 
   await makeTask({ github, generator: cut })(payload);
+  expect(cut.calls).toEqual(["brief", "grouping"]);
 
   const followUp = await readFollowUpPayload(pr);
   const startedRuns = await countStartedRuns();

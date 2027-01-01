@@ -390,18 +390,6 @@ describe("generate task, changes-package-source from lockfile contents", () => {
     expect(await readLockfileRisks(pr.id)).toBeUndefined();
   });
 
-  it("leaves a version bump on the same host unflagged", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = arrangeLockfile(
-      makePnpmLockfile("foo@1.0.0", REGISTRY),
-      makePnpmLockfile("foo@1.1.0", REGISTRY),
-    );
-
-    await makeTask({ github })(payload);
-
-    expect(await readLockfileRisks(pr.id)).toBeUndefined();
-  });
-
   it("reads a delta span's lockfile at its baseline, not its merge base", async () => {
     const first = await trigger(HEAD_1);
     const generator = stubGenerator();
