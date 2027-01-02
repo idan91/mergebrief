@@ -44,7 +44,6 @@ describe("extractMedia shapes", () => {
         address: SHOT,
         alt: "Login screen",
         caption: "Login screen",
-        stripOnly: false,
       },
     ]);
   });
@@ -73,7 +72,6 @@ describe("extractMedia shapes", () => {
       kind: MediaKinds.VIDEO,
       address: OWN_RAW,
       requiresConfirmation: false,
-      stripOnly: false,
     });
   });
 
@@ -86,7 +84,6 @@ describe("extractMedia shapes", () => {
       address: ASSET,
       caption: "Before the fix",
       requiresConfirmation: true,
-      stripOnly: false,
     });
   });
 
@@ -101,7 +98,7 @@ describe("extractMedia shapes", () => {
     expect(item).toMatchObject({ kind: MediaKinds.VIDEO, address: ASSET });
   });
 
-  it("reads an own-repository link to a video as strip only", () => {
+  it("reads an own-repository link to a video", () => {
     const [item] = extract(`Watch [the demo](${OWN_BLOB}).`);
 
     expect(item).toEqual({
@@ -110,11 +107,10 @@ describe("extractMedia shapes", () => {
       address: OWN_BLOB,
       caption: "the demo",
       requiresConfirmation: false,
-      stripOnly: true,
     });
   });
 
-  it("reads an own-repository link to an image as strip only", () => {
+  it("reads an own-repository link to an image", () => {
     const link = "https://raw.githubusercontent.com/Acme/App/main/a/b.svg";
 
     expect(extract(`[diagram](${link})`)).toEqual([
@@ -123,12 +119,11 @@ describe("extractMedia shapes", () => {
         key: "https://github.com/acme/app/raw/main/a/b.svg",
         address: link,
         caption: "diagram",
-        stripOnly: true,
       },
     ]);
   });
 
-  it("reads an own-repository file page link as strip only", () => {
+  it("reads an own-repository file page link", () => {
     const page = "https://github.com/acme/app/blob/main/docs/demo.mp4";
 
     expect(extract(`Watch [the demo](${page}).`)).toEqual([
@@ -138,7 +133,6 @@ describe("extractMedia shapes", () => {
         address: OWN_RAW,
         caption: "the demo",
         requiresConfirmation: false,
-        stripOnly: true,
       },
     ]);
   });
@@ -471,7 +465,6 @@ describe("extractMedia attack inputs", () => {
         key: SHOT,
         address: SHOT,
         caption: "shot.png",
-        stripOnly: false,
       },
     ]);
   });

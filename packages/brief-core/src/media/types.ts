@@ -38,8 +38,6 @@ interface MediaItemBase {
 interface AddressedMediaItem extends MediaItemBase {
   /** The address as the author wrote it, before any normalising; a link to a file's page reads as that file's raw address. */
   readonly address: string;
-  /** A link to a file in the pull request's own repository: listed in the strip, left a link in the text. */
-  readonly stripOnly: boolean;
 }
 
 export interface ImageMediaItem extends AddressedMediaItem {
@@ -60,7 +58,7 @@ export interface DiagramMediaItem extends MediaItemBase {
 }
 
 export type MediaItem = ImageMediaItem | VideoMediaItem | DiagramMediaItem;
-/** What a link can be read as: a strip-only file, or a pasted video to confirm. */
+/** What a link can be read as: a file in the pull request's own repository, or a pasted video to confirm. */
 export type LinkMediaItem = ImageMediaItem | VideoMediaItem;
 export type LinkMediaKind = Exclude<MediaKind, typeof MediaKinds.DIAGRAM>;
 
