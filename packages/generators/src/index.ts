@@ -23,13 +23,13 @@ export {
   createGenerator,
   type CreateGeneratorDeps,
   type HandedApiKey,
-  type PlainHttpWarning,
 } from "./config/registry";
+export { type GeneratorConfig } from "./config/generator-config";
 export {
-  defaultGeneratorConfig,
-  type GeneratorConfig,
-} from "./config/generator-config";
-export { loadGeneratorConfig, loadGeneratorConfigFile } from "./config/loader";
+  loadGeneratorConfig,
+  loadGeneratorConfigFile,
+  type LoadedGeneratorConfig,
+} from "./config/loader";
 export {
   applyDefaultConfigPath,
   RUNTIME_MARKER_VAR,
@@ -38,7 +38,6 @@ export {
   listMovedVariables,
   MOVED_GENERATOR_VARIABLES,
 } from "./config/moved-variables";
-export { validateRetentionBlock } from "./config/retention";
 export {
   ContextSourceTypes,
   DEFAULT_CONTEXT_SOURCES,

@@ -42,6 +42,7 @@ export type {
   GitHubOAuthApp,
   OAuthError,
   OAuthErrorCode,
+  OAuthTokens,
   UserInstallation,
   UserOctokitFactory,
   UserOctokitOptions,

@@ -3,7 +3,7 @@ import type { MentionSource, ReplyResult, ResolveThreadResult } from "./types";
 /** Scrolls to a chunk, or to the row a thread sits under. */
 export type ThreadChunkJump = (
   chunkId: string,
-  target?: { rowId: string; threadId: number },
+  target?: { threadId: number },
 ) => void;
 
 /** Jump to the briefed revision an outdated thread was anchored on. */
