@@ -136,7 +136,7 @@ export async function loadCaseDirs<LoadedCase>(
   if (onlyCase !== undefined && selected.length === 0) {
     return {
       ok: false,
-      error: `unknown ${caseNoun} "${onlyCase}" — available: ${ids.join(", ") || "(none)"}`,
+      error: `unknown ${caseNoun} "${onlyCase}"; available: ${ids.join(", ") || "(none)"}`,
     };
   }
   const cases: LoadedCase[] = [];

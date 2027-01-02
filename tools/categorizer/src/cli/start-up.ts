@@ -44,7 +44,7 @@ export async function startGenerator(
     const issues = constructed.error.issues.join("; ");
     return {
       ok: false,
-      error: `${issues} — add it to tools/categorizer/.env (see .env.example).`,
+      error: `${issues}. Add it to tools/categorizer/.env (see .env.example).`,
     };
   }
 
