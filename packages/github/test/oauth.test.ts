@@ -57,10 +57,7 @@ describe("exchangeWebFlowCode", () => {
     const app = mockOAuthApp({ createToken });
 
     const result = await exchangeWebFlowCode(app, { code: CODE, state: STATE });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.accessToken).toBe(ACCESS_TOKEN);
     expect(result.value.refreshToken).toBe(REFRESH_TOKEN);
     expect(result.value.accessTokenExpiresAt).toEqual(new Date(ACCESS_EXPIRES));
@@ -77,10 +74,7 @@ describe("exchangeWebFlowCode", () => {
     const app = mockOAuthApp({ createToken });
 
     const result = await exchangeWebFlowCode(app, { code: CODE, state: STATE });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(OAuthErrorCodes.EXPIRATION_NOT_ENABLED);
   });
 
@@ -89,10 +83,7 @@ describe("exchangeWebFlowCode", () => {
     const app = mockOAuthApp({ createToken });
 
     const result = await exchangeWebFlowCode(app, { code: CODE, state: STATE });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(OAuthErrorCodes.EXCHANGE_FAILED);
     const serialized = JSON.stringify(result.error);
     expect(serialized).not.toContain(CODE);
@@ -147,10 +138,7 @@ describe("refreshUserToken", () => {
     const app = mockOAuthApp({ refreshToken: refreshFn });
 
     const result = await refreshUserToken(app, { refreshToken: REFRESH_TOKEN });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.accessToken).toBe("ghu_ROTATED_ACCESS");
     expect(result.value.refreshToken).toBe("ghr_ROTATED_REFRESH");
     expect(result.value.refreshTokenExpiresAt).toEqual(
@@ -164,10 +152,7 @@ describe("refreshUserToken", () => {
     const app = mockOAuthApp({ refreshToken: refreshFn });
 
     const result = await refreshUserToken(app, { refreshToken: REFRESH_TOKEN });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(OAuthErrorCodes.REFRESH_UNAVAILABLE);
     const serialized = JSON.stringify(result.error);
     expect(serialized).not.toContain(REFRESH_TOKEN);
@@ -457,10 +442,7 @@ describe("listUserInstallations", () => {
     );
 
     const result = await listUserInstallations("ghu_ACCESS");
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual([
       { installationId: 1000n, accountLogin: "acme" },
       { installationId: 2000n, accountLogin: "octocat" },
@@ -486,10 +468,7 @@ describe("listUserInstallations", () => {
     );
 
     const result = await listUserInstallations("ghu_ACCESS");
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toHaveLength(31);
     expect(result.value[30]).toEqual({
       installationId: 1030n,
@@ -561,10 +540,7 @@ describe("listUserInstallations", () => {
 
     const result = await listUserInstallations("ghu_ACCESS");
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual([
       { installationId: 1000n, accountLogin: "acme", accountId: 77n },
       { installationId: 2000n, accountLogin: "big-corp" },

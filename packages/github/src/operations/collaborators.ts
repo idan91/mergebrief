@@ -9,6 +9,7 @@ import {
   type GitHubApiError,
 } from "../errors";
 import type { Mutable, Result } from "types/utils";
+import type { RepositoryRef } from "./pull-request/types";
 
 export interface RepoCollaborator {
   readonly login: string;
@@ -21,11 +22,6 @@ export interface RepoCollaborators {
   readonly collaborators: readonly RepoCollaborator[];
   /** True when the page-cap was hit before exhausting the connection. */
   readonly hasMore: boolean;
-}
-
-export interface ListRepoCollaboratorsInput {
-  readonly owner: string;
-  readonly repo: string;
 }
 
 const wireCollaboratorSchema = z.object({
@@ -93,7 +89,7 @@ function resourceNotFoundError(): GitHubApiError {
  */
 export async function listRepoCollaborators(
   octokit: Octokit,
-  input: ListRepoCollaboratorsInput,
+  input: RepositoryRef,
 ): Promise<Result<RepoCollaborators, GitHubApiError>> {
   const collaborators: RepoCollaborator[] = [];
   let cursor: string | null = null;

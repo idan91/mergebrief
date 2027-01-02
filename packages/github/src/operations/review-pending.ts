@@ -4,15 +4,15 @@
 // pending review only to its author, so with the viewer's own token any
 // PENDING entry in the list is theirs.
 import type { Octokit } from "octokit";
-import { RequestError } from "octokit";
 import { z } from "zod/v4";
 import {
+  isNotFoundResponse,
   mapGraphqlErrorWithWait,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
-import { HttpStatuses, type Mutable, type Result } from "types";
+import type { Mutable, Result } from "types/utils";
 import { PullRequestReviewStates, type PullRequestReviewState } from "./review";
 import { readReviewList } from "./review-list";
 
@@ -251,10 +251,7 @@ export async function deletePendingPullRequestReview(
     });
     return { ok: true, value: undefined };
   } catch (error) {
-    if (
-      error instanceof RequestError &&
-      error.status === HttpStatuses.NOT_FOUND
-    ) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: undefined };
     }
     return {

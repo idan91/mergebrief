@@ -1,4 +1,3 @@
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
@@ -11,11 +10,7 @@ import {
   graphqlResponseError,
   makeSecondaryLimitError,
 } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit, readSentInput } from "./helpers";
 
 const REVIEW_NODE_ID = "PRR_kwDOABCD";
 
@@ -23,18 +18,6 @@ function makeSubmitResponse(): unknown {
   return {
     submitPullRequestReview: { pullRequestReview: { id: REVIEW_NODE_ID } },
   };
-}
-
-function readSentInput(graphql: ReturnType<typeof vi.fn>): object {
-  const [, variables] = graphql.mock.calls[0] ?? [];
-  const input: unknown =
-    typeof variables === "object" && variables !== null && "input" in variables
-      ? variables.input
-      : undefined;
-  if (typeof input !== "object" || input === null) {
-    throw new Error("expected a mutation input");
-  }
-  return input;
 }
 
 describe("submitPullRequestReview", () => {
@@ -83,10 +66,7 @@ describe("submitPullRequestReview", () => {
       body: "note",
     });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     const serialized = JSON.stringify(result.error);
     expect(serialized).not.toContain(LEAKED_TOKEN);

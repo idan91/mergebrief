@@ -159,6 +159,12 @@ function codeForStatus(status: number): GitHubApiErrorCode {
   }
 }
 
+export function isNotFoundResponse(error: unknown): boolean {
+  return (
+    error instanceof RequestError && error.status === HttpStatuses.NOT_FOUND
+  );
+}
+
 /**
  * Map any thrown value from an octokit request into a sanitized
  * `GitHubApiError`. `context` must be a STATIC verb phrase supplied by the
@@ -234,6 +240,14 @@ export function buildRenewalUnavailableError(): GitHubApiError {
     code: GitHubApiErrorCodes.REQUEST_FAILED,
     renewalUnavailable: true,
     message: "failed to renew the reviewer token: GitHub did not answer",
+  };
+}
+
+/** GraphQL answers a pull request the token cannot see with a null field, not an HTTP status. */
+export function pullRequestNotFoundError(context: string): GitHubApiError {
+  return {
+    code: GitHubApiErrorCodes.NOT_FOUND,
+    message: `failed to ${context}: pull request not found`,
   };
 }
 

@@ -1,4 +1,3 @@
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
@@ -7,11 +6,7 @@ import {
   fetchRenderedMediaSources,
 } from "../src/operations/attachments";
 import { LEAKED_TOKEN, graphqlResponseError } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 const INPUT = { owner: "o", repo: "r", prNumber: 7 } as const;
 const SIGNED =
@@ -111,10 +106,7 @@ describe("fetchRenderedMediaSources", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
@@ -130,10 +122,7 @@ describe("fetchRenderedMediaSources", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });

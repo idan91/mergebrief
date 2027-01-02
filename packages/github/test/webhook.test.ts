@@ -26,10 +26,7 @@ describe("verifyWebhookSignature", () => {
       payload: `${PAYLOAD} `, // one extra byte
       signature,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.INVALID_SIGNATURE);
     expect(result.error.message).not.toContain(SECRET);
     expect(result.error.message).not.toContain(PAYLOAD);
@@ -44,10 +41,7 @@ describe("verifyWebhookSignature", () => {
       payload: PAYLOAD,
       signature: tampered,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.INVALID_SIGNATURE);
   });
 
@@ -57,10 +51,7 @@ describe("verifyWebhookSignature", () => {
       payload: PAYLOAD,
       signature: "not-a-real-signature",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.INVALID_SIGNATURE);
   });
 
@@ -70,10 +61,7 @@ describe("verifyWebhookSignature", () => {
       payload: PAYLOAD,
       signature: undefined,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.MISSING_SIGNATURE);
   });
 
@@ -83,10 +71,7 @@ describe("verifyWebhookSignature", () => {
       payload: PAYLOAD,
       signature: "   ",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(WebhookVerifyErrorCodes.MISSING_SIGNATURE);
   });
 });

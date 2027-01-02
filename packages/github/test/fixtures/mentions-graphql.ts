@@ -1,33 +1,15 @@
-export interface GqlMentionableUser {
-  readonly login: string;
-  readonly name: string | null;
-  readonly avatarUrl: string;
-}
-
-export interface GqlMentionableUserOptions {
-  readonly login?: string;
-  readonly name?: string | null;
-}
-
-export function makeGqlMentionableUser(
-  options: GqlMentionableUserOptions = {},
-): GqlMentionableUser {
-  const login = options.login ?? "alice";
-  const name = options.name === undefined ? "Alice Example" : options.name;
-  const avatarUrl = `https://avatars.example/${login}.png`;
-  return { login, name, avatarUrl };
-}
+import type { GqlUser } from "./collaborators-graphql";
 
 export interface MentionableUsersWire {
   readonly repository: {
     readonly mentionableUsers: {
-      readonly nodes: ReadonlyArray<GqlMentionableUser | null> | null;
+      readonly nodes: ReadonlyArray<GqlUser | null> | null;
     };
   } | null;
 }
 
 export function makeMentionableUsersResponse(
-  nodes: ReadonlyArray<GqlMentionableUser | null> | null,
+  nodes: ReadonlyArray<GqlUser | null> | null,
 ): MentionableUsersWire {
   return { repository: { mentionableUsers: { nodes } } };
 }

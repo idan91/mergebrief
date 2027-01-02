@@ -10,6 +10,7 @@ import type { Octokit } from "octokit";
 import { RequestError } from "octokit";
 import {
   GitHubApiErrorCodes,
+  isNotFoundResponse,
   mapRequestError,
   type GitHubApiError,
 } from "../errors";
@@ -117,10 +118,6 @@ function refusedError(context: string): GitHubApiError {
   };
 }
 
-function readStatus(error: unknown): number | undefined {
-  return error instanceof RequestError ? error.status : undefined;
-}
-
 /**
  * A 409 that reads as a lost race. The wording is not documented, so it only
  * decides whether a second write is worth making, never what a person is told.
@@ -218,7 +215,7 @@ async function readBranchCommit(
     const ref = await octokit.rest.git.getRef(target);
     return { ok: true, value: ref.data.object.sha };
   } catch (error) {
-    if (readStatus(error) === HttpStatuses.NOT_FOUND) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: undefined };
     }
     return { ok: false, error: mapRequestError(error, CONTEXT) };
@@ -246,10 +243,7 @@ async function readHead(
     });
     return { ok: true, value: { commitSha, treeSha: commit.data.tree.sha } };
   } catch (error) {
-    if (
-      error instanceof RequestError &&
-      error.status === HttpStatuses.NOT_FOUND
-    ) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: undefined };
     }
     return { ok: false, error: mapRequestError(error, CONTEXT) };

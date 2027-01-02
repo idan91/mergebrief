@@ -1,4 +1,4 @@
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
@@ -7,6 +7,7 @@ import {
   ONE_WRITE_MAX_BYTES,
 } from "../src/operations/attachment-branch";
 import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 const INPUT = {
   owner: "o",
@@ -37,17 +38,6 @@ const LARGE_INPUT = {
   ...INPUT,
   bytes: new Uint8Array(ONE_WRITE_MAX_BYTES + 1),
 };
-
-function makeRequestError(status: number, message = `status ${status}`) {
-  return new RequestError(message, status, {
-    request: {
-      method: "POST",
-      url: "https://api.github.com",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: { status, url: "https://api.github.com", headers: {}, data: {} },
-  });
-}
 
 function stubGit(
   overrides: Partial<GitStub> = {},
@@ -444,10 +434,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     expect(git.updateRef).toHaveBeenCalledTimes(4);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -458,10 +445,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     const result = await commitAttachment(octokit, LARGE_INPUT);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(result.error.status).toBe(403);
   });
@@ -477,10 +461,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     const result = await commitAttachment(octokit, LARGE_INPUT);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RULE_REFUSED);
     expect(git.updateRef).toHaveBeenCalledTimes(1);
   });
@@ -492,10 +473,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     const result = await commitAttachment(octokit, LARGE_INPUT);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(result.error.message).not.toContain("moving");
     expect(git.getRef).toHaveBeenCalledTimes(1);
@@ -541,10 +519,7 @@ describe("deleteAttachmentBranch", () => {
 
     const result = await deleteAttachmentBranch(octokit, TARGET);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RULE_REFUSED);
   });
 });

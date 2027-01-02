@@ -5,7 +5,7 @@ import { bindOperatorGitHub } from "../../../src/client/operator";
 import { bindReviewerGitHub } from "../../../src/client/reviewer";
 import {
   collaboratorsResponse,
-  gqlCollaborator,
+  makeGqlUser,
 } from "../../fixtures/collaborators-graphql";
 import type { Mutable } from "types/utils";
 import type {
@@ -330,7 +330,7 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
   deletePendingPullRequestReview: answerOk({ id: 77 }),
   listRepoCollaborators: answerGraphql(
     collaboratorsResponse({
-      nodes: [gqlCollaborator({ login: "bob", name: "Bob Example" })],
+      nodes: [makeGqlUser({ login: "bob", name: "Bob Example" })],
     }),
   ),
   readCollaboratorPermission: answerOk({

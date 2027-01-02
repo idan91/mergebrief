@@ -1,4 +1,4 @@
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import {
   deleteComment,
@@ -20,30 +20,8 @@ import {
   listInstallationRepositoriesForUser,
 } from "../src/operations/repo";
 import { isInstallationId, isRepoId } from "../src/ids";
-
-// A leaked auth header/token must never surface in a sanitized error. We plant
-// one in the thrown RequestError's request options and assert it never escapes.
-const LEAKED_TOKEN = "ghs_PLANTED_INSTALLATION_TOKEN";
-
-function requestError(
-  status: number,
-  responseHeaders: Record<string, string> = {},
-  message = `HTTP ${status}`,
-): RequestError {
-  return new RequestError(message, status, {
-    request: {
-      method: "GET",
-      url: "https://api.github.com/repositories/1",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: {
-      status,
-      url: "https://api.github.com/repositories/1",
-      headers: responseHeaders,
-      data: { message: "Not Found", token: LEAKED_TOKEN },
-    },
-  });
-}
+import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 function mockOctokit(overrides: {
   createComment?: ReturnType<typeof vi.fn>;
@@ -134,10 +112,7 @@ describe("postEntryComment", () => {
       prNumber: 7,
       body: "brief ready",
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.commentId).toBe(42n);
     expect(createComment).toHaveBeenCalledWith({
       owner: "o",
@@ -158,10 +133,7 @@ describe("postEntryComment", () => {
       prNumber: 7,
       body: "brief ready",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });
@@ -217,10 +189,7 @@ describe("fetchComment", () => {
       repo: "r",
       commentId: 99n,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual({ body: "brief ready" });
     expect(getComment).toHaveBeenCalledWith({
       owner: "o",
@@ -237,10 +206,7 @@ describe("fetchRepositoryById", () => {
     });
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.fullName).toBe("o/r");
     expect(result.value.repoId).toBe(1n);
     expect(request).toHaveBeenCalledWith("GET /repositories/{id}", { id: 1 });
@@ -274,13 +240,10 @@ describe("fetchRepositoryById", () => {
   );
 
   it("maps a 404 to a sanitized not-found error with no leaked token", async () => {
-    const request = vi.fn().mockRejectedValue(requestError(404));
+    const request = vi.fn().mockRejectedValue(makeRequestError(404));
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(result.error.status).toBe(404);
     const serialized = JSON.stringify(result.error);
@@ -292,10 +255,7 @@ describe("fetchRepositoryById", () => {
     const request = vi.fn().mockResolvedValue({ data: { id: 1 } });
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });
@@ -317,10 +277,7 @@ describe("listInstallationRepositoriesForUser", () => {
       octokit,
       INSTALLATION,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.size).toBe(3);
     expect(result.value.get(toRepoId(101n))).toEqual({
       fullName: "octo/alpha",
@@ -360,10 +317,7 @@ describe("listInstallationRepositoriesForUser", () => {
       octokit,
       INSTALLATION,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     const flags = [...result.value.values()].map((repo) => [
       repo.viewerIsAdmin,
       repo.viewerCanPush,
@@ -383,10 +337,7 @@ describe("listInstallationRepositoriesForUser", () => {
       octokit,
       INSTALLATION,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -401,10 +352,7 @@ describe("listInstallationRepositoriesForUser", () => {
       octokit,
       INSTALLATION,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });
@@ -413,13 +361,12 @@ describe("mapRequestError rate-limit classification", () => {
   it("classifies a 403 with an exhausted primary limit as rate-limited", async () => {
     const request = vi
       .fn()
-      .mockRejectedValue(requestError(403, { "x-ratelimit-remaining": "0" }));
+      .mockRejectedValue(
+        makeRequestError(403, "HTTP 403", { "x-ratelimit-remaining": "0" }),
+      );
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
     expect(result.error.status).toBe(403);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
@@ -428,29 +375,25 @@ describe("mapRequestError rate-limit classification", () => {
   it("classifies a secondary-limit 403 carrying retry-after as rate-limited", async () => {
     const request = vi
       .fn()
-      .mockRejectedValue(requestError(403, { "retry-after": "60" }));
+      .mockRejectedValue(
+        makeRequestError(403, "HTTP 403", { "retry-after": "60" }),
+      );
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
   });
 
   it("classifies a 403 naming a secondary limit as rate-limited", async () => {
-    const secondary = requestError(
+    const secondary = makeRequestError(
       403,
-      { "x-ratelimit-remaining": "42" },
       "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      { "x-ratelimit-remaining": "42" },
     );
     const request = vi.fn().mockRejectedValue(secondary);
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
     expect(result.error.message).not.toContain("secondary");
   });
@@ -458,13 +401,12 @@ describe("mapRequestError rate-limit classification", () => {
   it("keeps a plain 403 with remaining budget as forbidden", async () => {
     const request = vi
       .fn()
-      .mockRejectedValue(requestError(403, { "x-ratelimit-remaining": "42" }));
+      .mockRejectedValue(
+        makeRequestError(403, "HTTP 403", { "x-ratelimit-remaining": "42" }),
+      );
     const octokit = mockOctokit({ request });
     const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
   });
 });
@@ -513,10 +455,7 @@ describe("fetchPullRequest / fetchDiff", () => {
       repo: "r",
       prNumber: 3,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual({
       repoId: 424242n,
       repoFullName: "o/r",
@@ -577,10 +516,7 @@ describe("fetchPullRequest / fetchDiff", () => {
         repo: "r",
         prNumber: 3,
       });
-      expect(result.ok).toBe(true);
-      if (!result.ok) {
-        throw new Error("unreachable");
-      }
+      expect.assert(result.ok);
       expect("baseRef" in result.value).toBe(false);
     },
   );
@@ -757,10 +693,7 @@ describe("fetchPullRequest / fetchDiff", () => {
       repo: "r",
       prNumber: 4,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.state).toBe("closed");
     expect(result.value.merged).toBe(true);
   });
@@ -776,10 +709,7 @@ describe("fetchPullRequest / fetchDiff", () => {
       repo: "r",
       prNumber: 3,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual([
       { path: "src/a.ts", additions: 3, deletions: 1 },
       { path: "src/b.ts", additions: 10, deletions: 0 },
@@ -882,10 +812,7 @@ describe("listOpenPullRequests", () => {
       owner: "o",
       repo: "r",
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual([
       {
         number: 12,
@@ -937,10 +864,7 @@ describe("listOpenPullRequests", () => {
       owner: "o",
       repo: "r",
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual([
       {
         number: 10,
@@ -971,10 +895,7 @@ describe("listOpenPullRequests", () => {
       owner: "o",
       repo: "r",
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual([]);
   });
 
@@ -985,10 +906,7 @@ describe("listOpenPullRequests", () => {
       owner: "o",
       repo: "r",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(result.error.message).toContain("unexpected");
   });
@@ -1004,10 +922,7 @@ describe("fetchDiff", () => {
       repo: "r",
       prNumber: 3,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toBe(diff);
     expect(pullsGet).toHaveBeenCalledWith({
       owner: "o",
@@ -1068,10 +983,7 @@ describe("fetchIssue", () => {
       },
     });
     const result = await fetchIssue(mockOctokit({ issuesGet }), ISSUE_REF);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.body).toBe("");
     expect(result.value.milestone).toBeNull();
     expect(result.value.stateReason).toBeNull();
@@ -1091,10 +1003,7 @@ describe("fetchIssue", () => {
       },
     });
     const result = await fetchIssue(mockOctokit({ issuesGet }), ISSUE_REF);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.isPullRequest).toBe(true);
   });
 });

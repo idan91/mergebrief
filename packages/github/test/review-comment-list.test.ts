@@ -1,8 +1,9 @@
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { listReviewCommentsSince } from "../src/operations/review-comment-list";
 import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 interface StubPage {
   readonly data: unknown[];
@@ -50,17 +51,6 @@ function makeWireComment(id: number, extra: Record<string, unknown> = {}) {
     start_side: "RIGHT",
     ...extra,
   };
-}
-
-function makeRequestError(status: number): RequestError {
-  return new RequestError(`status ${status}`, status, {
-    request: {
-      method: "GET",
-      url: "https://api.github.com",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: { status, url: "https://api.github.com", headers: {}, data: {} },
-  });
 }
 
 describe("listReviewCommentsSince", () => {
@@ -202,10 +192,7 @@ describe("listReviewCommentsSince", () => {
 
     const listed = await listReviewCommentsSince(octokit, INPUT);
 
-    expect(listed.ok).toBe(false);
-    if (listed.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!listed.ok);
     expect(listed.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(listed.error.status).toBe(502);
     expect(JSON.stringify(listed.error)).not.toContain(LEAKED_TOKEN);

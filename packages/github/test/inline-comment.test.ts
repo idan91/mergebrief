@@ -1,8 +1,9 @@
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { createInlineReviewComment } from "../src/operations/inline-comment";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { ReviewCommentSides } from "types/conversation";
+import { makeRequestError } from "./helpers";
 
 function mockOctokit(createReviewComment: ReturnType<typeof vi.fn>): Octokit {
   const stub = { rest: { pulls: { createReviewComment } } };
@@ -20,13 +21,6 @@ const INPUT = {
   body: "post now",
 } as const;
 
-function requestError(status: number): RequestError {
-  return new RequestError(`status ${status}`, status, {
-    request: { method: "POST", url: "https://api.github.com", headers: {} },
-    response: { status, url: "https://api.github.com", headers: {}, data: {} },
-  });
-}
-
 describe("createInlineReviewComment", () => {
   it("posts the comment with the pinned commit + anchor and returns both ids", async () => {
     const createReviewComment = vi
@@ -40,10 +34,7 @@ describe("createInlineReviewComment", () => {
         startSide: ReviewCommentSides.RIGHT,
       },
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.commentId).toBe(999n);
     expect(result.value.reviewId).toBe(555n);
     expect(createReviewComment).toHaveBeenCalledWith({
@@ -78,10 +69,7 @@ describe("createInlineReviewComment", () => {
       mockOctokit(createReviewComment),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.commentId).toBe(999n);
     expect(result.value.reviewId).toBeUndefined();
   });
@@ -94,10 +82,7 @@ describe("createInlineReviewComment", () => {
       mockOctokit(createReviewComment),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -109,28 +94,23 @@ describe("createInlineReviewComment", () => {
       mockOctokit(createReviewComment),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.commentId).toBe(5n);
     expect(result.value.reviewId).toBeUndefined();
   });
 
   it("maps a 422 to a rejected anchor under the pinned commit", async () => {
-    const createReviewComment = vi.fn().mockRejectedValue(requestError(422));
+    const createReviewComment = vi
+      .fn()
+      .mockRejectedValue(makeRequestError(422));
     const result = await createInlineReviewComment(
       mockOctokit(createReviewComment),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.ANCHOR_REJECTED);
     expect(result.error.status).toBe(422);
-    // Sanitized: the message is derived from the static context + status only,
-    // never the upstream body (the RequestError message here is "status 422").
+    // Built from the static context and the status, never the upstream text.
     expect(result.error.message).toBe(
       "failed to create inline review comment: GitHub API returned status 422",
     );

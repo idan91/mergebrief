@@ -41,10 +41,7 @@ describe("406 retry tuning", () => {
     await vi.advanceTimersByTimeAsync(RETRY_BACKOFF_MS);
     const result = await pending;
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.status).toBe(406);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });

@@ -1,4 +1,3 @@
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { setReviewThreadResolution } from "../src/operations/resolve-thread";
 import { GitHubApiErrorCodes } from "../src/errors";
@@ -7,11 +6,7 @@ import {
   UPSTREAM_TEXT,
   graphqlResponseError,
 } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 const ROOT_COMMENT_ID = 4_242_424_242;
 const THREAD_NODE_ID = "PRRT_kwDOABCD";
@@ -95,10 +90,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.alreadyInTargetState).toBe(false);
     expect(graphql).toHaveBeenCalledTimes(2);
     const [, walkVars] = graphql.mock.calls[0] ?? [];
@@ -132,10 +124,7 @@ describe("setReviewThreadResolution", () => {
       UNRESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.alreadyInTargetState).toBe(false);
     expect(graphql).toHaveBeenCalledTimes(2);
     const [mutationQuery, mutationVars] = graphql.mock.calls[1] ?? [];
@@ -159,10 +148,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.alreadyInTargetState).toBe(true);
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -183,10 +169,7 @@ describe("setReviewThreadResolution", () => {
       UNRESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.alreadyInTargetState).toBe(true);
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -222,10 +205,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.alreadyInTargetState).toBe(false);
     expect(graphql).toHaveBeenCalledTimes(3);
     const [, secondWalkVars] = graphql.mock.calls[1] ?? [];
@@ -269,10 +249,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(2);
   });
@@ -305,10 +282,7 @@ describe("setReviewThreadResolution", () => {
       },
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -333,10 +307,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.alreadyInTargetState).toBe(false);
     const [, mutationVars] = graphql.mock.calls[1] ?? [];
     expect(mutationVars).toEqual({ threadId: THREAD_NODE_ID });
@@ -364,10 +335,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -378,10 +346,7 @@ describe("setReviewThreadResolution", () => {
       mockGraphqlOctokit(graphql),
       RESOLVE_INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -394,10 +359,7 @@ describe("setReviewThreadResolution", () => {
       mockGraphqlOctokit(graphql),
       RESOLVE_INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
@@ -419,10 +381,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(20);
   });
@@ -439,10 +398,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(graphql).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
@@ -476,10 +432,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
     expect(JSON.stringify(result.error)).not.toContain("already resolved");
@@ -495,10 +448,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -523,10 +473,7 @@ describe("setReviewThreadResolution", () => {
       RESOLVE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });

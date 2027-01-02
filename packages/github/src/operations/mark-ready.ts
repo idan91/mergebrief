@@ -9,18 +9,13 @@
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
-  GitHubApiErrorCodes,
   mapGraphqlError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
 import type { Result } from "types/utils";
-
-export interface MarkPullRequestReadyInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly prNumber: number;
-}
+import type { PullRequestRef } from "./pull-request/types";
 
 export interface MarkReadyResult {
   /** GitHub's `updatedAt` for the pull request the call last saw. */
@@ -78,13 +73,6 @@ mutation MarkPullRequestReady($pullRequestId: ID!) {
   }
 }`;
 
-function resourceNotFoundError(): GitHubApiError {
-  return {
-    code: GitHubApiErrorCodes.NOT_FOUND,
-    message: `failed to ${CONTEXT}: pull request not found`,
-  };
-}
-
 // GitHub rejects the mutation on a non-draft PR with a GraphQL error whose
 // discriminator lives ONLY in the human-readable message, so classification is
 // best-effort. The message is regex-tested and NEVER copied into the returned
@@ -106,7 +94,7 @@ function isAlreadyReadyError(error: unknown): boolean {
 
 export async function markPullRequestReadyForReview(
   octokit: Octokit,
-  input: MarkPullRequestReadyInput,
+  input: PullRequestRef,
 ): Promise<Result<MarkReadyResult, GitHubApiError>> {
   const variables = {
     owner: input.owner,
@@ -127,7 +115,7 @@ export async function markPullRequestReadyForReview(
   }
   const pullRequest = parsed.data.repository?.pullRequest;
   if (pullRequest === null || pullRequest === undefined) {
-    return { ok: false, error: resourceNotFoundError() };
+    return { ok: false, error: pullRequestNotFoundError(CONTEXT) };
   }
 
   const readUpdatedAt = pullRequest.updatedAt;
