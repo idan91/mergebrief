@@ -2,7 +2,6 @@ import type { ProductActionId } from "contract";
 import type { GeneratorSettings } from "generators/generator-settings";
 import type {
   ConnectionStore,
-  InstanceSettingsStore,
   ProviderModelStore,
   SettingValue,
 } from "persistence";
@@ -12,7 +11,7 @@ import type { HttpStatuses } from "types/http";
 import type { SaveEffect } from "types/instance-settings";
 import type { ValueOf } from "types/utils";
 import type { z } from "zod/v4";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import type { SettingSaveContext } from "../../instance-settings/types";
 import type { SettingsPassphrase } from "../../instance-settings/settings-passphrase";
 import type { AuditValueChange } from "../../product-operations/audit";
 import type { CodeFor } from "../../shared-errors/api-error";
@@ -28,9 +27,7 @@ export interface SettingValuesRouteDeps extends AuthRouteDeps {
 }
 
 /** What every save handler of this router reads and writes through. */
-export interface RouteContext {
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
+export interface RouteContext extends SettingSaveContext {
   /** Read through `list` alone: no secret reaches a save. */
   readonly connections: Pick<ConnectionStore, "list">;
   readonly models: Pick<ProviderModelStore, "list">;
@@ -40,12 +37,6 @@ export interface RouteContext {
 export interface ParsedBody {
   readonly value: SettingValue;
   readonly readRevision: bigint;
-}
-
-/** The Instance settings in effect now, with the revision they were read at. */
-export interface CurrentReading {
-  readonly settings: ReadonlyMap<string, unknown>;
-  readonly revision: bigint;
 }
 
 /** One single-value save, judged and ready for the store. */

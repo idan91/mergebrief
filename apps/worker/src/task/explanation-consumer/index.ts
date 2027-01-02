@@ -36,7 +36,6 @@ import {
   finishExplanation,
   markExplanationValidating,
   matchesExplanationRevision,
-  ObservationKinds,
   prepareExplanation,
   readExplanationJob,
   readSettingsRefusal,
@@ -169,11 +168,7 @@ async function readAccess(
     return undefined;
   }
   const requests = createExplanationRequests(handle, request.ctx);
-  const status = await requests.status(
-    request,
-    request.id,
-    async (source) => source.kind === ObservationKinds.REQUEST,
-  );
+  const status = await requests.status(request, request.id);
   if (!status) {
     return undefined;
   }

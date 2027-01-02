@@ -15,67 +15,40 @@ import {
 } from "./handler";
 import type { LocalBriefsHandlers, LocalBriefsRouteDeps } from "./types";
 
+const POLICY = {
+  browserSessionOnly: false,
+  requiresOperator: false,
+  requiresPushAccess: false,
+  requiresInstallation: false,
+  requiresStoredPullRequest: false,
+} as const;
+
 function declareLocalBriefQueries(
   app: ProductRouter<AuthzEnv>,
   handlers: LocalBriefsHandlers,
 ): void {
   app.query(
-    {
-      id: ProductQueryIds.LIST_LOCAL_BRIEFS,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: false,
-    },
+    { ...POLICY, id: ProductQueryIds.LIST_LOCAL_BRIEFS },
     "/",
     handlers.listLocalBriefs,
   );
   app.query(
-    {
-      id: ProductQueryIds.READ_LOCAL_BRIEF,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: false,
-    },
+    { ...POLICY, id: ProductQueryIds.READ_LOCAL_BRIEF },
     "/:briefId",
     handlers.readLocalBrief,
   );
   app.query(
-    {
-      id: ProductQueryIds.READ_LOCAL_BRIEF_DIFFS,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: false,
-    },
+    { ...POLICY, id: ProductQueryIds.READ_LOCAL_BRIEF_DIFFS },
     "/:briefId/diffs",
     handlers.readLocalBriefDiffs,
   );
   app.query(
-    {
-      id: ProductQueryIds.READ_LOCAL_COMPARISON_MARKS,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: false,
-    },
+    { ...POLICY, id: ProductQueryIds.READ_LOCAL_COMPARISON_MARKS },
     "/:briefId/comparison-marks",
     handlers.readLocalComparisonMarks,
   );
   app.query(
-    {
-      id: ProductQueryIds.READ_LOCAL_REVISION_NARRATIVE,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: false,
-    },
+    { ...POLICY, id: ProductQueryIds.READ_LOCAL_REVISION_NARRATIVE },
     "/:briefId/revision-narrative",
     handlers.readLocalRevisionNarrative,
   );

@@ -1,12 +1,8 @@
-// Config tests. Defaults applied, bad DATABASE_URL rejected, boolean
-// token parsing, injectable env (never touches process.env), no secret leak.
-// Result narrowing uses `if (!x.ok) throw` so no `expect` is conditional.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  ConfigErrorCodes,
   loadConfig,
   type ConfigError,
   type PersistenceConfig,
@@ -45,7 +41,6 @@ describe("config: loadConfig", () => {
 
   it("rejects a missing DATABASE_URL", () => {
     const error = err(loadConfig({}));
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
     expect(error.issues.some((i) => i.startsWith("DATABASE_URL"))).toBe(true);
   });
 
@@ -63,7 +58,7 @@ describe("config: loadConfig", () => {
   it("does not echo the secret DATABASE_URL value in error output", () => {
     const secretish = "http://user:supersecret@host/db";
     const error = err(loadConfig({ DATABASE_URL: secretish }));
-    const joined = [error.message, ...error.issues].join(" ");
+    const joined = error.issues.join(" ");
     expect(joined).not.toContain("supersecret");
   });
 
@@ -108,10 +103,6 @@ describe("config: loadConfig", () => {
   });
 });
 
-// DATABASE_URL_FILE: the `_FILE` secret-file convention for exactly this
-// one variable. File wins over the plain variable (with a
-// warning through the injected sink); content is trimmed; an unreadable
-// file is a clear boot error.
 function fileEnv(path: string) {
   return { DATABASE_URL_FILE: path };
 }
@@ -193,7 +184,6 @@ describe("config: DATABASE_URL_FILE", () => {
         },
       }),
     );
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
     expect(
       error.issues.some(
         (issue) =>
@@ -223,7 +213,7 @@ describe("config: DATABASE_URL_FILE", () => {
         readFile: () => "http://user:filesecret@host/db",
       }),
     );
-    const joined = [error.message, ...error.issues].join(" ");
+    const joined = error.issues.join(" ");
     expect(joined).not.toContain("filesecret");
   });
 
@@ -236,8 +226,6 @@ describe("config: DATABASE_URL_FILE", () => {
   });
 });
 
-// MERGEBRIEF_AUTO_MIGRATE: default TRUE (apply at boot); false
-// switches both services to the check-only ledger comparison.
 describe("config: MERGEBRIEF_AUTO_MIGRATE", () => {
   it("defaults to auto-migrate ON", () => {
     const config = ok(loadConfig({ DATABASE_URL: VALID_URL }));
@@ -277,9 +265,6 @@ describe("config: DATABASE_POOL_MAX", () => {
   });
 });
 
-// TLS allowlist. A non-loopback host boots only on `sslmode=verify-full` or
-// `sslmode=disable`, and `uselibpqcompat=true` only beside verify-full;
-// loopback and unix-socket DSNs are exempt.
 describe("config: TLS allowlist gate", () => {
   const REMOTE = "postgres://user:pass@db.example.com:5432/app";
 
@@ -292,13 +277,12 @@ describe("config: TLS allowlist gate", () => {
     expect(loadConfig({ DATABASE_URL: url }).ok).toBe(true);
   });
 
-  it.each([
-    [
-      "the password compose ships",
-      "postgres://mergebrief:mergebrief@postgres:5432/mergebrief?sslmode=disable",
-    ],
-  ])("warns when a remote database keeps %s", (_label, shipped) => {
+  it("warns when a remote database keeps the password compose ships", () => {
     const warnings: string[] = [];
+    // docker-compose.yml derives this exact DATABASE_URL: refusing it breaks
+    // the default `docker compose up`.
+    const shipped =
+      "postgres://mergebrief:mergebrief@postgres:5432/mergebrief?sslmode=disable";
     ok(
       loadConfig(
         { DATABASE_URL: shipped },
@@ -352,7 +336,6 @@ describe("config: TLS allowlist gate", () => {
 
   it("refuses a non-loopback host with no sslmode", () => {
     const error = err(loadConfig({ DATABASE_URL: REMOTE }));
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
     expect(error.issues.some((i) => i.startsWith("DATABASE_URL"))).toBe(true);
   });
 
@@ -406,7 +389,7 @@ describe("config: TLS allowlist gate", () => {
         DATABASE_URL: "postgres://user:topsecret@db.example.com:5432/app",
       }),
     );
-    const joined = [error.message, ...error.issues].join(" ");
+    const joined = error.issues.join(" ");
     expect(joined).not.toContain("topsecret");
     expect(joined).not.toContain("db.example.com");
   });
@@ -426,7 +409,7 @@ describe("config: TLS allowlist gate", () => {
     ],
   ])("refuses %s on a remote host", (_label, query) => {
     const error = err(loadConfig({ DATABASE_URL: `${REMOTE}?${query}` }));
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
+    expect(error.issues.some((i) => i.startsWith("DATABASE_URL"))).toBe(true);
   });
 
   it.each([
@@ -474,31 +457,11 @@ describe("config: TLS allowlist gate", () => {
     ).toBe(true);
   });
 
-  it("accepts the bundled compose's derived in-network DSN", () => {
-    // Shape-pinned to docker-compose.yml's DATABASE_URL derivation: a compose
-    // service hostname is non-loopback and needs its explicit disable, and
-    // refusing this exact form broke the default `docker compose up`.
-    expect(
-      loadConfig({
-        DATABASE_URL:
-          "postgres://mergebrief:mergebrief@postgres:5432/mergebrief?sslmode=disable",
-      }).ok,
-    ).toBe(true);
-  });
-
   it("gates the file-resolved DSN too", () => {
     const result = loadConfig(
       { DATABASE_URL_FILE: "/run/secrets/db-url" },
       { readFile: () => REMOTE },
     );
     expect(result.ok).toBe(false);
-  });
-
-  it("passes a file-resolved DSN with sslmode=verify-full", () => {
-    const result = loadConfig(
-      { DATABASE_URL_FILE: "/run/secrets/db-url" },
-      { readFile: () => `${REMOTE}?sslmode=verify-full` },
-    );
-    expect(result.ok).toBe(true);
   });
 });

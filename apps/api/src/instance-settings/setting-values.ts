@@ -1,9 +1,4 @@
-// The single values the Instance settings hold: the daily cap, the draft
-// wait, the generator's, the instance's trigger conditions, link fetching,
-// the Jira site's link hosts, the trackers, the attachment limits, the two
-// retention windows, the update check's switch and the high-level
-// explanation's mode, with the provider key variables the worker read for the last time. Read before each use, so a
-// save reaches the next read with no restart.
+// Read before each use, so a save reaches the next read with no restart.
 import {
   ExplanationModes,
   readExplanationPolicy,
@@ -67,7 +62,6 @@ export interface InstanceSettingValues extends SettingValues {
 }
 
 export interface SettingValuesSource {
-  /** Every value in effect now. */
   read(): Promise<InstanceSettingValues>;
 }
 

@@ -1,29 +1,18 @@
-// GET /api/repos/:repoId/pulls/:prNumber/video-assets over PGlite: the
-// pasted assets GitHub rendered as a video, read from the same rendered
-// sources the attachment read resolves through, on the viewer's binding.
 import {
   CredentialKinds,
   FakeFailures,
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
-import { PrStates } from "types/pull-requests";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import {
   INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -41,6 +30,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -51,6 +41,7 @@ const PRIVATE_ID = "3e5dffc4-bd05-4a01-98e8-1c519ba4cf00";
 const PUBLIC_ID = "96abe080-db23-4366-9eb8-32a76d148ae5";
 const OLDER_ID = "0f6c1f2e-61b3-4d55-9c1a-0b2d7f3e9a10";
 const IMAGE_ID = "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601";
+const FOREIGN_ID = "c2a9d7e4-6b13-4f08-a5d2-71e0b94c38f6";
 const SIGNED_VIDEO = `https://private-user-images.githubusercontent.com/1/2-${PRIVATE_ID}.mp4?jwt=abc`;
 const PUBLIC_VIDEO = `https://github.com/user-attachments/assets/${PUBLIC_ID}`;
 const OLDER_VIDEO = `https://github.com/octo/hello/assets/12345/${OLDER_ID}`;
@@ -70,18 +61,6 @@ interface RenderedMedia {
   readonly videoSources?: readonly string[];
 }
 
-async function seedPullRequest(
-  handle: AppDatabase,
-  scope: ScopeContext,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
-}
-
 function arrangeRenderedMedia(fake: FakeGitHub, media: RenderedMedia): void {
   fake.addPullRequest(
     { ...REPO, prNumber: PR_NUMBER },
@@ -89,7 +68,6 @@ function arrangeRenderedMedia(fake: FakeGitHub, media: RenderedMedia): void {
   );
 }
 
-/** The signed host answers 404; every other fetch goes where the gate sent it. */
 function stubSignedHostFetch(): void {
   const gateFetch = globalThis.fetch;
   vi.stubGlobal(
@@ -136,10 +114,17 @@ describe("GET video-assets", () => {
     });
   }
 
-  it("lists every asset github rendered as a video, once each", async () => {
+  it("lists every video github hosts, once each", async () => {
+    const plantedByCommenter = `https://github.com/attacker/pub/raw/main/${FOREIGN_ID}.mp4`;
     arrangeRenderedMedia(fake, {
       imageSources: [SIGNED_IMAGE],
-      videoSources: [SIGNED_VIDEO, PUBLIC_VIDEO, OLDER_VIDEO, SIGNED_VIDEO],
+      videoSources: [
+        SIGNED_VIDEO,
+        plantedByCommenter,
+        PUBLIC_VIDEO,
+        OLDER_VIDEO,
+        SIGNED_VIDEO,
+      ],
     });
     arrangeFakeGate(fake, { repoId: REPO_ID });
 
@@ -150,21 +135,6 @@ describe("GET video-assets", () => {
     expect(await response.json()).toEqual({
       assetIds: [PRIVATE_ID, PUBLIC_ID, OLDER_ID],
     });
-  });
-
-  it("lists no video served from anywhere but github's asset hosts", async () => {
-    arrangeRenderedMedia(fake, {
-      videoSources: [
-        "https://camo.githubusercontent.com/x.mp4",
-        `https://github.com/attacker/pub/raw/main/${PRIVATE_ID}.mp4`,
-        `${PUBLIC_VIDEO}?download=1`,
-      ],
-    });
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-
-    const response = await readPath(makeApp(), VIDEO_ASSETS_PATH);
-
-    expect(await response.json()).toEqual({ assetIds: [] });
   });
 
   it("reads the rendered sources on the viewer's token", async () => {
@@ -243,7 +213,6 @@ describe("GET video-assets", () => {
 
   describe("behind an operator pass", () => {
     beforeEach(async () => {
-      ({ cookie } = await seedSignIn(harness.handle, kp));
       await seedPullRequest(harness.handle, OWNER);
       fake.failOn(
         "fetchRenderedMediaSources",

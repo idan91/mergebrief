@@ -1,7 +1,3 @@
-// The hourly dead-credential sweep: a grant no session and no live token
-// holds is deleted with its sealed pair, one no row references only after its
-// first day, and a token revoked or expired more than 30 days ago is deleted
-// outright.
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { sweepDeadCredentials } from "../src/auth/credential-sweep";

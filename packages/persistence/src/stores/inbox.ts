@@ -245,10 +245,6 @@ function readRepositoryLabel(repository: InboxRepository): string {
   return repository.repoSlug ?? String(repository.repoId);
 }
 
-function isInboxReviewState(value: string): value is InboxReviewState {
-  return Object.values(InboxReviewStates).some((state) => state === value);
-}
-
 type InboxDb = ReturnType<typeof internal>;
 
 /** The row's latest open Brief, joined laterally so the sort and the state can read it. */
@@ -316,7 +312,7 @@ type LastReviewed = ReturnType<typeof buildLastReviewed>;
 interface RowFacts {
   readonly latest: LatestBrief;
   readonly reviewed: LastReviewed;
-  readonly reviewState: SQL<string | null>;
+  readonly reviewState: SQL<InboxReviewState | null>;
   readonly viewerIsAuthor: SQL<boolean>;
   readonly behind: SQL<boolean>;
   /** The viewer archived the row at its latest brief's head. */
@@ -341,7 +337,7 @@ function buildRowFacts(db: InboxDb, input: InboxListInput): RowFacts {
     input.reviewerLogin === null
       ? sql<boolean>`false`
       : sql<boolean>`coalesce(${pullRequest.authorLogin} = ${input.reviewerLogin}, false)`;
-  const reviewState = sql<string | null>`case
+  const reviewState = sql<InboxReviewState | null>`case
     when ${viewerIsAuthor} then null
     when ${reviewedAtHead} then ${InboxReviewStates.REVIEWED}
     when ${lastReviewedSha} is not null then ${InboxReviewStates.UPDATED}
@@ -661,11 +657,8 @@ function shapeRow({
     matchesRows: _matchesRows,
     ...pullRequestRow
   } = viewable;
-  const hasBrief =
-    latestId !== null &&
-    latestBaseSha !== null &&
-    latestHeadSha !== null &&
-    latestCreatedAt !== null;
+  // The join leaves every column null on a pull request with no brief.
+  const hasBrief = latestId !== null;
   const latestBrief: InboxBriefRef | undefined = hasBrief
     ? {
         id: latestId,
@@ -674,15 +667,11 @@ function shapeRow({
         createdAt: latestCreatedAt,
       }
     : undefined;
-  const state =
-    reviewState !== null && isInboxReviewState(reviewState)
-      ? reviewState
-      : null;
   return {
     pullRequest: pullRequestRow,
     latestBrief,
     latestGeneration: latestGeneration ?? undefined,
-    reviewState: state,
+    reviewState,
     viewerIsAuthor,
     behind,
   };

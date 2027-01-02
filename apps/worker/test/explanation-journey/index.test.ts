@@ -16,7 +16,6 @@ import { ExplanationAttemptStates } from "types/explanation";
 import { expect, it, vi } from "vitest";
 
 import { openJourney, type Journey } from "./helpers";
-import { QueueTasks } from "types";
 import { ctx, PR_REF } from "../generate/helpers";
 import { PrStates } from "types/pull-requests";
 
@@ -66,7 +65,7 @@ async function mergePullRequest(journey: Journey) {
 }
 
 it.skipIf(!url).each(["new", "waiting"])(
-  "keeps a %s merged request away from the previous worker",
+  "runs a %s merged request once",
   async (state) => {
     const journey = await openJourney(url);
     const waiting = state === "waiting" ? await journey.request() : undefined;
@@ -77,12 +76,10 @@ it.skipIf(!url).each(["new", "waiting"])(
       : { disposition: "queued" };
     expect(receipt).toMatchObject(expected);
     const { id } = receipt;
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.request()).toMatchObject({
       id,
       disposition: "joined",
     });
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.status(id)).toMatchObject({ state: "completed" });
     expect(await journey.countCharges()).toBe(1);
@@ -90,46 +87,38 @@ it.skipIf(!url).each(["new", "waiting"])(
 );
 
 it.skipIf(!url)(
-  "replaces a claimed ordinary job before the old worker can send",
+  "finishes the running attempt when the pull request merges mid count",
   async () => {
     const journey = await openJourney(url);
-    const first = await journey.request();
-    let replacement: bigint | undefined;
+    const { id } = await journey.request();
     journey.fetch.mockImplementationOnce(async () => {
       await mergePullRequest(journey);
-      const next = await journey.request();
-      replacement = next.id;
+      expect(await journey.request()).toMatchObject({
+        id,
+        disposition: "joined",
+      });
       return Response.json({
         object: "response.input_tokens",
         input_tokens: 700,
       });
     });
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([first.id]);
-    expect(replacement).toBeDefined();
-    expect(replacement).not.toBe(first.id);
-    expect(await journey.status(first.id)).toMatchObject({ state: "failed" });
-    expect(await journey.countCharges()).toBe(0);
-    expect(await journey.request()).toMatchObject({
-      id: replacement,
-      disposition: "joined",
-    });
-    expect(await journey.drain()).toEqual([replacement]);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.drain()).toEqual([]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
     expect(await journey.readAnswers()).toHaveLength(1);
     expect(await journey.countCharges()).toBe(1);
   },
 );
 
 it.skipIf(!url)(
-  "keeps a live merge on the new worker when an older read joins",
+  "finishes a live merge confirmed before its webhook",
   async () => {
     const journey = await openJourney(url);
     const { id } = await journey.request(journey.inputs, true);
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.request()).toMatchObject({
       id,
       disposition: "joined",
     });
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     await mergePullRequest(journey);
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.status(id)).toMatchObject({ state: "completed" });

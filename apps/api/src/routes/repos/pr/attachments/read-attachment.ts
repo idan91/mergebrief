@@ -2,7 +2,7 @@ import { AttachmentSourceKinds } from "contract";
 import type { RepositoryRef } from "github";
 import type { Mutable, Result } from "types/utils";
 import type { RepoAccess } from "../../../../access/types";
-import { parseOwnerAndName } from "../../utils";
+import { requireOwnerAndName } from "../../utils";
 import {
   fetchAttachmentBytes,
   readBranchAttachment,
@@ -13,7 +13,6 @@ import {
 } from "./logic/rendered-sources";
 import { wrapBytesFailure, wrapDenial } from "./logic/read-failures";
 import {
-  ReadAttachmentFailureKinds,
   type AssetReadInput,
   type AttachmentBytes,
   type ReadAttachmentDeps,
@@ -65,14 +64,7 @@ export async function readAttachment(
   access: RepoAccess,
   input: ReadAttachmentInput,
 ): Promise<ReadResult> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return {
-      ok: false,
-      error: { kind: ReadAttachmentFailureKinds.ASSET_ABSENT },
-    };
-  }
-
+  const repo = requireOwnerAndName(access.repoFullName);
   const { target } = input;
   if (target.kind === AttachmentSourceKinds.BRANCH) {
     const file = { ...repo, file: target.file };

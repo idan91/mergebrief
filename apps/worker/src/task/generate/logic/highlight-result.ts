@@ -1,6 +1,6 @@
 import { hash } from "node:crypto";
 import type { HighlightResult } from "brief-core/highlights";
-import { createExplanationHistory, ObservationKinds } from "persistence";
+import { createExplanationHistory } from "persistence";
 import type { BriefRef, RunContext } from "../types";
 
 /** Never wait for an answer or ask for one on behalf of a comparison. */
@@ -29,10 +29,7 @@ export async function readHighlightResult(
     }
     const history = createExplanationHistory(deps.handle, ctx);
     const target = { pullRequestId, briefId: brief.id };
-    const [result] = await history.results(
-      target,
-      async (source) => source.kind === ObservationKinds.REQUEST,
-    );
+    const [result] = await history.results(target);
     if (
       !result ||
       result.baseSha !== prInfo.baseSha ||

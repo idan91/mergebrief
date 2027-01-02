@@ -28,8 +28,6 @@ export interface LiveReadDeps {
 
 /** What one read did; the rows themselves are read from the store after. */
 export interface LiveReadOutcome {
-  readonly read: number;
-  readonly unreachable: number;
   /** Due rows left for the next read past the chunk cap. */
   readonly deferred: boolean;
   /** The ceiling passed first; the read finishes in the background. */
@@ -55,11 +53,4 @@ export interface PullRequestReadTarget {
   readonly row: PullRequestRow;
   /** The name the gate verified for the row's repository id. */
   readonly repoFullName: string;
-}
-
-/** One row's read, and the row as the read left it. */
-export interface PullRequestRead {
-  readonly outcome: LiveReadOutcome;
-  /** A write's return when this read wrote the row, else the row given. */
-  readonly row: PullRequestRow;
 }

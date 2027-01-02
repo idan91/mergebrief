@@ -71,9 +71,9 @@ outcome, destinations and fallback. Counts are private unless explicitly
 included on this preview. `mergebrief reviews <n> --attempt <previewId>`
 checks delivery without publishing. `mergebrief reviews <n>` reads the confirmed
 history. Only `mergebrief submit <n> --confirm <previewId>` publishes.
-Exit 0 on confirmation returns `{reviewId, commentsDegraded, commentsFolded, commentsTotal}`.
+Exit 0 on confirmation returns `{reviewId, commentsFolded, commentsTotal}`.
 `commentsFolded` of `commentsTotal` had their inline anchors rejected upstream
-and were folded into the review body; `commentsDegraded` is true when any were.
+and were folded into the review body.
 The review posted; never re-submit for it. GitHub rejects APPROVE and
 REQUEST_CHANGES on your own PR (COMMENT passes); that arrives as a
 server-relayed error, not a retry case.

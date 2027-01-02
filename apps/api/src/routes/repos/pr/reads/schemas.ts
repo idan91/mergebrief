@@ -1,4 +1,3 @@
-// Boundary schemas for the read surface. A SHA is a non-empty token.
 import { z } from "zod/v4";
 import { RequestBounds } from "contract";
 import { commitShaSchema, MAX_INT4 } from "../../../wire-bounds";

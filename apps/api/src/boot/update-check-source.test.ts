@@ -31,7 +31,6 @@ describe("resolveUpdateCheckSource", () => {
     expect(result).toEqual({
       ok: false,
       error: {
-        code: "invalid",
         issues: [
           "updateCheck.url: must be an absolute http(s) URL without credentials",
         ],

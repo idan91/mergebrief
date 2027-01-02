@@ -474,7 +474,7 @@ Named spans mark the business steps, so a trace reads as the flow and a monitor 
 | --- | --- | --- | --- |
 | `<METHOD> <route>` | api | The request, named by its matched route, such as `POST /api/webhooks/github` | `http.route` |
 | `<METHOD> /api/*`, `<METHOD> /*` | web | A proxied call, a page render | `http.route` |
-| `<operation id>` | api | One product operation, such as `read-brief` or `submit-review`, with its gate and handler | `mergebrief.operation` |
+| `<operation id>` | api | One product operation, such as `read-brief` or `confirm-review`, with its gate and handler | `mergebrief.operation` |
 | `webhook.verify` | api | The delivery's signature check | `mergebrief.verified` |
 | `webhook.dispatch` | api | The event's writes | `mergebrief.webhook.kind`, `mergebrief.webhook.action` |
 | `generation.trigger` | api | The ingest transaction and its enqueue | `mergebrief.applied`, `mergebrief.queued`, `mergebrief.covered_by_brief`, `mergebrief.pr_id` |

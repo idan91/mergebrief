@@ -179,27 +179,15 @@ async function seedDrafts(
   key: ReviewSessionKey,
   count: number,
 ): Promise<void> {
-  await addDraft(world, key, "draft 1");
-  const sessions = await internal(world.handle)
-    .select({
-      id: reviewSession.id,
-      installationId: reviewSession.installationId,
-    })
-    .from(reviewSession)
-    .where(
-      and(
-        eq(reviewSession.briefId, key.briefId),
-        eq(reviewSession.reviewerId, key.reviewerId),
-      ),
-    );
-  const session = sessions[0];
-  if (session === undefined) {
-    throw new Error("no session to seed");
+  const first = await addDraft(world, key, "draft 1");
+  if (!first.ok) {
+    throw new Error(`setup: the first draft failed (${first.error.code})`);
   }
+  const { installationId, reviewSessionId } = first.value;
 
   const drafts = Array.from({ length: count - 1 }, (_, index) => ({
-    installationId: session.installationId,
-    reviewSessionId: session.id,
+    installationId,
+    reviewSessionId,
     kind: CommentAnchorKinds.FILE,
     filePath: FILE_ANCHOR.file,
     body: `draft ${index + 2}`,

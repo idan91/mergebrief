@@ -2,9 +2,9 @@ import type { StoredExplanationResult } from "./schemas";
 import type { ValueOf } from "types/utils";
 import type { BriefRowId, PullRequestRowId } from "../../types";
 
+/** The stored schemas read this map, so a row resting on any other kind is never shown. */
 export const ObservationKinds = {
   REQUEST: "request",
-  DISCUSSION: "discussion",
 } as const;
 export type ObservationKind = ValueOf<typeof ObservationKinds>;
 export interface HistoryTarget {
@@ -16,10 +16,6 @@ export interface ObservationIdentity {
   readonly reference: string;
   readonly version: string;
 }
-export type CheckSource = (source: ObservationIdentity) => Promise<boolean>;
 export interface ExplanationHistory {
-  results(
-    target: HistoryTarget,
-    check: CheckSource,
-  ): Promise<readonly StoredExplanationResult[]>;
+  results(target: HistoryTarget): Promise<readonly StoredExplanationResult[]>;
 }

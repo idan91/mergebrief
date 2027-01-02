@@ -44,7 +44,6 @@ export type AccessibleSetResolution = Result<
 >;
 
 export interface AccessibleInstallationsResolver {
-  /** Resolve the viewer's reachable set (cache, then GitHub on the request's binding). */
   resolve(request: RequestGitHub): Promise<AccessibleSetResolution>;
 }
 
@@ -77,7 +76,6 @@ async function fetchAccessibleInstallations(
   };
 }
 
-/** Build the shared resolver. ONE instance per app; the cache is its identity. */
 export function createAccessibleInstallationsResolver(): AccessibleInstallationsResolver {
   const cache = createTtlCache<CachedSet>(INSTALLATIONS_CACHE_MAX_ENTRIES);
   const shareWalk = createWalkSharer<AccessibleSetResolution>();

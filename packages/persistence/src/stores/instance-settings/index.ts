@@ -220,7 +220,6 @@ async function writeChange(
   return { ok: true, value: entryId };
 }
 
-/** Writes the change at the step's revision and moves to it; a refused entry change writes nothing. */
 async function applyChange(
   step: SaveStep,
   change: SettingChange,
@@ -278,7 +277,6 @@ async function applyChanges(
 ): Promise<SettingsSaveResult> {
   const current = await lockRevision(tx);
   for (const change of changes) {
-    // One check after another, inside the transaction's lock.
     if (!(await checkChange(tx, change, readRevision))) {
       return { ok: false, error: SettingSaveFailures.STALE };
     }

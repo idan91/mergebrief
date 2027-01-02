@@ -12,7 +12,6 @@ export async function runInBatches<Entry, Outcome>(
   const outcomes: Outcome[] = [];
   for (let start = 0; start < entries.length; start += width) {
     const batch = entries.slice(start, start + width);
-    // Sequential on purpose: each batch bounds what runs at once.
     const done = await Promise.all(batch.map(work));
     outcomes.push(...done);
     if (stopWhen !== undefined && done.some(stopWhen)) {

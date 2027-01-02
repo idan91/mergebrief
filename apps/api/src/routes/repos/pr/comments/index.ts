@@ -1,7 +1,4 @@
-// The /comments write family behind the pr subtree's shared gate:
-//   POST /, publish one held draft comment
-//   POST /:commentId/replies, reply to a review comment
-//   POST /:commentId/{resolve,unresolve}, flip a thread's state
+// The /comments write family behind the pr subtree's shared gate.
 // All run with the VIEWER's token (authorship stays the reviewer's), NOT
 // gated on viewerIsAuthor or draft: GitHub separately authorizes each
 // write. Every one IS a conversation write, success calls the injected
@@ -19,6 +16,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import { BadRequest } from "../../../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { commitShaSchema } from "../../../wire-bounds";
@@ -39,14 +37,19 @@ import {
 } from "./schemas";
 import type { EvictConversation, ReplyInput } from "./types";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
+const POLICY = {
+  browserSessionOnly: false,
+  requiresOperator: false,
+  requiresPushAccess: false,
+  requiresInstallation: false,
+  requiresStoredPullRequest: true,
+} as const;
 
 /** The request body, or `undefined` when it is not JSON at all. */
 async function readJsonBody(c: Context<PullRequestEnv>) {
   return c.req.json().catch(() => undefined);
 }
 
-/** The cached conversation goes stale with any write on it. */
 function evictFor(
   c: Context<PullRequestEnv>,
   evictConversation: EvictConversation,
@@ -170,50 +173,22 @@ export function commentWriteRoutes(
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
   app.action(
-    {
-      id: ProductActionIds.CREATE_INLINE_COMMENT,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.CREATE_INLINE_COMMENT },
     "/",
     createPostNowHandler(deps, evictConversation),
   );
   app.action(
-    {
-      id: ProductActionIds.REPLY_TO_COMMENT,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.REPLY_TO_COMMENT },
     "/:commentId/replies",
     createReplyHandler(deps, evictConversation),
   );
   app.action(
-    {
-      id: ProductActionIds.RESOLVE_THREAD,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.RESOLVE_THREAD },
     "/:commentId/resolve",
     createResolutionHandler(evictConversation, true),
   );
   app.action(
-    {
-      id: ProductActionIds.UNRESOLVE_THREAD,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.UNRESOLVE_THREAD },
     "/:commentId/unresolve",
     createResolutionHandler(evictConversation, false),
   );

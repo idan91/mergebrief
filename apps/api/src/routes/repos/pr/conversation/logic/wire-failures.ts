@@ -1,4 +1,3 @@
-import { NotFound } from "../../../../../shared-errors/api-error";
 import { resolveGitHubDenialError } from "../../../../../shared-errors/github-denial";
 import {
   DenialPostures,
@@ -19,9 +18,6 @@ const POSTURE_BY_CREDENTIAL: Record<ConversationCredential, DenialPosture> = {
 export function throwReadConversationFailure(
   failure: ReadConversationFailure,
 ): never {
-  if (failure.kind === "not-found") {
-    throw new NotFound();
-  }
   const posture = POSTURE_BY_CREDENTIAL[failure.credential];
   throw resolveGitHubDenialError(failure.error, posture);
 }

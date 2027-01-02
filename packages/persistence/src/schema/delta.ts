@@ -23,7 +23,6 @@ export const delta = pgTable(
       .$type<PullRequestRowId>()
       .notNull()
       .references(() => pullRequest.id, { onDelete: "cascade" }),
-    /** Checkpoint baseline: a prior head at last submit. */
     baselineSha: text("baseline_sha").notNull(),
     headSha: text("head_sha").notNull(),
     /** The body is the span's skip record, stamped at write from its `artifactKind`. */

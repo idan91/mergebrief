@@ -1,6 +1,7 @@
 // The session write transport: ONE request per action, each naming its Brief,
 // and every wire code the session routes can return mapped to copy that tells
 // the reviewer the truth.
+import { EXPECTED_VIEWER_HEADER } from "contract";
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../../data/apiFetch";
@@ -22,7 +23,7 @@ const TARGET = {
   head: "a".repeat(40),
 };
 const SPAN = `base=${TARGET.base}&head=${TARGET.head}`;
-const writes = createSessionWrites(TARGET);
+const writes = createSessionWrites(TARGET, "42");
 
 function respond(status: number, body: unknown = {}): void {
   apiFetchMock.mockReset();
@@ -104,6 +105,32 @@ describe("createSessionWrites", () => {
     respond(201, { draftId: "9" });
     await writes.createDraft({ kind: "file", filePath: "a.ts", body: "x" });
     expect(listRequests()).toEqual([[`${base}/comments?${SPAN}`, "POST"]]);
+  });
+
+  it.each([
+    ["42", "42"],
+    [undefined, null],
+  ])("names viewer %s on every write", async (viewerId, sent) => {
+    const named = createSessionWrites(TARGET, viewerId);
+    respond(200, { count: 1, draftId: "9" });
+    await named.setRead("c1", true);
+    await named.setRead("c1", false);
+    await named.reclassify("g1", "bugfix");
+    await named.createDraft({ kind: "file", filePath: "a.ts", body: "x" });
+    await named.updateDraft("41", "edited");
+    await named.reanchorDraft("41", { kind: "file", filePath: "a.ts" });
+    await named.deleteDraft("41");
+    await named.dismissRisks([FLAG], "covered");
+    await named.addressRisks([
+      { ...FLAG, evidence: { kind: "manual-note", ref: "checked" } },
+    ]);
+    await named.reopenRisks([FLAG]);
+    await named.setOutcome("approve");
+
+    const viewers = apiFetchMock.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get(EXPECTED_VIEWER_HEADER),
+    );
+    expect(viewers).toEqual(Array.from({ length: 11 }, () => sent));
   });
 
   it("reads a 204 as success without parsing a body", async () => {
@@ -188,6 +215,7 @@ describe("createSessionWrites", () => {
       [403, "human-only", "review.writeError.humanOnly"],
       [401, "unauthorized", "review.writeError.unauthorized"],
       [401, "signed-out", "review.writeError.unauthorized"],
+      [404, "not-found", "review.writeError.notFound"],
       [400, "bad-request", "review.writeError.failed"],
     ] as const) {
       respond(status, { error: "no", code });

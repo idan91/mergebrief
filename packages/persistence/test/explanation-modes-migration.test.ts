@@ -200,7 +200,7 @@ const ROUTED_INPUTS = {
   reservedMicros: 9,
   update: false,
   sources: [
-    { kind: "discussion", reference: "review:9", version: DIGEST },
+    { kind: "request", reference: "review:9", version: DIGEST },
     { kind: "request", reference: 'request "7"\\é', version: DIGEST },
   ],
 };
@@ -355,7 +355,7 @@ it(
     await migrate(db, { migrationsFolder: MIGRATIONS });
 
     const history = createExplanationHistory(fromDrizzle(db), GATE_CTX);
-    const [result] = await history.results(seeded, async () => true);
+    const [result] = await history.results(seeded);
     expect(result?.answer).toEqual(buildAnswer({}));
   },
 );
@@ -390,7 +390,7 @@ it(
     await migrate(db, { migrationsFolder: MIGRATIONS });
 
     const history = createExplanationHistory(fromDrizzle(db), GATE_CTX);
-    const [result] = await history.results(seeded, async () => true);
+    const [result] = await history.results(seeded);
     expect(result?.answer).toEqual(
       buildAnswer({
         kind: "table",
@@ -439,7 +439,7 @@ it(
     );
     expect(request?.inputs.route).toEqual(OTHER_ROUTE);
     const history = createExplanationHistory(handle, GATE_CTX);
-    const results = await history.results(seeded, async () => true);
+    const results = await history.results(seeded);
     expect(results).toMatchObject([
       {
         ...DIGESTS,

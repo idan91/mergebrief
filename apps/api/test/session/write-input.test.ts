@@ -1,7 +1,3 @@
-// What a session write may say on the wire. The integration suite proves a
-// rejected payload is a 400; this pins the edges that decide it, the int8
-// ceiling a row id must stay under, the line ordering an anchor must hold,
-// and the closed category vocabulary.
 import { ChangeGroupCategories, DiffSides } from "types";
 import { describe, expect, it } from "vitest";
 import {
@@ -105,17 +101,7 @@ describe("anchorSchema two-side ranges", () => {
     });
   });
 
-  it("normalizes a startSide equal to side to null", () => {
-    expect(
-      anchorSchema.parse({ ...ANCHOR, startSide: DiffSides.NEW }),
-    ).toMatchObject({ startSide: null });
-  });
-
-  it("defaults an absent startSide to null", () => {
-    expect(anchorSchema.parse(ANCHOR)).toMatchObject({ startSide: null });
-  });
-
-  it("still rejects an inverted range once startSide collapses to side", () => {
+  it("rejects an inverted range whose startSide equals its side", () => {
     expect(
       anchorSchema.safeParse({
         ...ANCHOR,
@@ -131,19 +117,8 @@ describe("createDraftSchema", () => {
   it("carries the anchor and the body together", () => {
     expect(createDraftSchema.parse({ ...ANCHOR, body: "hi" })).toEqual({
       ...ANCHOR,
-      startSide: null,
       body: "hi",
     });
-  });
-
-  it("normalizes a startSide equal to side, same as the bare anchor", () => {
-    expect(
-      createDraftSchema.parse({
-        ...ANCHOR,
-        startSide: DiffSides.NEW,
-        body: "hi",
-      }),
-    ).toMatchObject({ startSide: null });
   });
 
   it("holds the anchor's line ordering too", () => {

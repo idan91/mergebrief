@@ -32,7 +32,6 @@ export async function runWithDeadline<Value>(
   }
 }
 
-/** One upstream request that gives up at the deadline or when the client goes away. */
 export function fetchWithHeadersDeadline(
   fetchImpl: typeof fetch,
   url: string | URL,

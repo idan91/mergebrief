@@ -1,4 +1,3 @@
-// The PR meta: one pull request with its current span, generation and revisions.
 import type { DraftPolicy, PrState } from "types";
 import type { GenerationSummaryView } from "./generation";
 import type { RevisionComparisons, RevisionView } from "./revisions";

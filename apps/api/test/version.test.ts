@@ -1,26 +1,12 @@
-// `GET /api/version`: gated like every /api/*
-// surface (its second job is the CLI's cheapest authenticated probe), the
-// injected version in the body, no-store, hint-free 401 without auth.
-import { createHash, randomBytes } from "node:crypto";
-import {
-  createEnvKeyProvider,
-  createTokenAuth,
-  type KeyProvider,
-} from "persistence";
-import { seedGrant } from "persistence/testing";
+import { randomBytes } from "node:crypto";
+import { createEnvKeyProvider, type KeyProvider } from "persistence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp, type AuthDeps } from "../src/index";
 import { createUpdateCheck, type UpdateCheck } from "../src/update-check";
 import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  SAME_ORIGIN_HEADERS,
-  brandReviewerId,
-  buildAuthDeps,
-  makeExpiryYearFromNow,
-} from "./fixtures";
+import { KEY_REF, SAME_ORIGIN_HEADERS, buildAuthDeps } from "./fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import { seedSignIn, seedApiToken } from "./sign-in";
 import { AccessLevels } from "types/access-levels";
 import { registerSharedPglite } from "./shared-pglite";
 
@@ -79,23 +65,11 @@ describe("GET /api/version", () => {
   });
 
   it("returns the update snapshot to a Bearer principal, no-store", async () => {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: brandReviewerId(555n),
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: makeExpiryYearFromNow(),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: brandReviewerId(555n),
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
+    const plaintext = await seedApiToken(
+      harness.handle,
+      kp,
+      AccessLevels.EXTERNAL_WRITE,
+    );
 
     const res = await app.request("/api/version", {
       headers: { Authorization: `Bearer ${plaintext}` },
@@ -213,10 +187,15 @@ describe("GET /api/version", () => {
     expect(await after.json()).not.toHaveProperty("dismissedVersion");
   });
 
-  it("rejects a dismiss body that is not a version", async () => {
+  it.each([
+    ["names no version", {}],
+    ["spells no version", { version: "latest" }],
+    ["holds another field", { version: "1.6.0", force: true }],
+  ])("rejects a dismiss body that %s", async (_name, body) => {
     const { cookie } = await seedSignIn(harness.handle, kp);
+    await updateCheck.refresh();
 
-    const res = await dismiss(cookie, { version: "latest" });
+    const res = await dismiss(cookie, body);
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ code: "invalid-request" });

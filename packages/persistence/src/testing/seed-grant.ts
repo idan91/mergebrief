@@ -1,6 +1,6 @@
 import type { KeyProvider } from "../auth/crypto";
-import { createGrantAuth, type GithubGrantRow } from "../auth/grant";
-import type { AppDatabase } from "../db/handle";
+import { insertSealedGrant, type GithubGrantRow } from "../auth/grant";
+import { type AppDatabase, internal } from "../db/handle";
 import type { ReviewerId } from "../types";
 
 const DEFAULT_REFRESH_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -20,7 +20,7 @@ export async function seedGrant(
   handle: AppDatabase,
   input: SeedGrantInput,
 ): Promise<GithubGrantRow> {
-  const created = await createGrantAuth(handle).createGrant({
+  const created = await insertSealedGrant(internal(handle), {
     userId: input.userId,
     accessToken: input.accessToken,
     refreshToken: input.refreshToken,

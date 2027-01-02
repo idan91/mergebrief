@@ -32,7 +32,6 @@ import {
   makeGrant,
 } from "./helpers";
 
-const enabled = { consumerAvailable: true };
 const baseSha = "a".repeat(40);
 const headSha = GATE_HEAD_SHA;
 const body = '{"pr":{"title":"Request","description":"Keep rows"}}';
@@ -109,6 +108,6 @@ export async function seedExplanationRequest(
     inputs,
     expiresAt: future,
   };
-  const requests = createExplanationRequests(handle, ctx, enabled);
+  const requests = createExplanationRequests(handle, ctx);
   return { request, requests, target, repo, pr, store, artifact };
 }

@@ -14,11 +14,10 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { throwRegenerateFailure } from "./logic/wire-failures";
 import { regenerateBrief } from "./regenerate-brief";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 function createRegenerateHandler(
   deps: AuthRouteDeps,

@@ -1,4 +1,4 @@
-import { compareSemver, parseSemver, type Semver } from "persistence";
+import { compareSemver, parseSemver, type Semver } from "brief-core/semver";
 import type { Mutable, Result } from "types/utils";
 import type { z } from "zod/v4";
 import type { ReleaseEntry, VersionManifest } from "../types";

@@ -8,13 +8,7 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
-import { PrStates } from "types/pull-requests";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import {
@@ -24,11 +18,9 @@ import {
 import {
   INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -50,6 +42,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -155,18 +148,6 @@ function answerStatus(status: number): AttachmentAnswer {
   return () => new Response(null, { status });
 }
 
-async function seedPullRequest(
-  handle: AppDatabase,
-  scope: ScopeContext,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
-}
-
 function arrangeRenderedSources(
   fake: FakeGitHub,
   imageSources: readonly string[],
@@ -234,6 +215,7 @@ describe("GET attachments/:assetId", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("image/png");
+      expect(response.headers.get("content-range")).toBeNull();
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
       expect(response.headers.get("x-frame-options")).toBe("DENY");
@@ -574,21 +556,6 @@ describe("GET attachments/:assetId", () => {
       expect(response.status).toBe(413);
       expect(await response.json()).toMatchObject({ code: "media-too-large" });
       expect(cancel).toHaveBeenCalledTimes(1);
-    });
-
-    it("forwards no range for an image asked for whole", async () => {
-      arrangeRenderedSources(fake, [SIGNED_URL]);
-      const fetched = stubAttachmentFetch(
-        fake,
-        { repoId: REPO_ID },
-        makePngResponse,
-      );
-
-      const response = await readAttachment(makeApp(), ASSET_ID);
-
-      expect(response.status).toBe(200);
-      expect(response.headers.get("content-range")).toBeNull();
-      expect(fetched.map((call) => call.range)).toEqual([undefined]);
     });
   });
 

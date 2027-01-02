@@ -218,30 +218,16 @@ it("removes the note an update leaves out and keeps the item", async () => {
   expect(updated).not.toHaveProperty("value.wording");
 });
 
-it("refuses a copy or claim by an incompatible writer", async () => {
-  const { first, sessions, addBrief } = await makeWorld();
-  const refusal = { ok: false, error: { code: "saved-item-incompatible" } };
-  const incapable = { ...first, savedItemWriterVersion: 0 };
-  expect(await sessions.setSavedItem(incapable, reminder)).toMatchObject(
-    refusal,
-  );
-  expect(await sessions.get(first)).toBeUndefined();
-
+it("refuses a claim over an item a newer release wrote", async () => {
+  const { first, sessions } = await makeWorld();
   await sessions.setSavedItem(first, reminder);
-  const next = await addBrief(2);
-  const oldWriter = { ...next, savedItemWriterVersion: 0 };
-  expect(
-    await sessions.setOutcome(oldWriter, ReviewOutcomes.COMMENT),
-  ).toMatchObject(refusal);
-  expect(await sessions.get(next)).toBeUndefined();
-  expect(await sessions.claimDrafts(incapable, { draftIds: [] })).toMatchObject(
-    refusal,
+  await shared.harness.raw(
+    "update saved_item set body_version = body_version + 1",
   );
-  expect(await sessions.claimDrafts(next, { draftIds: [] })).toMatchObject({
-    ok: true,
-  });
-  expect(await sessions.listSavedItems(next)).toMatchObject({
-    value: [reminder],
+
+  expect(await sessions.claimDrafts(first, { draftIds: [] })).toMatchObject({
+    ok: false,
+    error: { code: "saved-item-incompatible" },
   });
 });
 

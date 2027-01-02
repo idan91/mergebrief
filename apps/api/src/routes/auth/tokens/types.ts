@@ -14,7 +14,6 @@ export interface MintFailure {
   readonly kind: "session-gone";
 }
 
-/** The one failure the revoke path can produce. */
 export interface RevokeFailure {
   readonly kind: "token-not-found";
 }
@@ -29,6 +28,4 @@ export interface MintInput {
   readonly scope: AccessLevel;
   /** `null` = no expiry; `undefined` = the default window. */
   readonly expiresInDays: number | null | undefined;
-  /** The opaque secret's scanner-friendly prefix (authz owns the constant). */
-  readonly tokenPrefix: string;
 }

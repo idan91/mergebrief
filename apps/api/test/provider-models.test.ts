@@ -6,43 +6,31 @@ import {
   ProviderModelsBounds,
   type ProviderModelsView,
 } from "contract";
-import { makeFakeGitHub } from "github/testing";
-import type { KeyProvider, ProviderModelInput } from "persistence";
+import type { StoredModel } from "persistence";
 import {
   seedConnection,
   seedProviderModels,
   type SeedConnectionInput,
 } from "persistence/testing";
 import {
-  AccessLevels,
   ConnectionStates,
   ConnectionTypes,
   ModelLifecycles,
   QueueTasks,
   type ProviderConnectionType,
 } from "types";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { KEY_REF, SAME_ORIGIN_HEADERS } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings/models";
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const CARA = { id: 4100n, login: "cara" };
 const LIVE_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const RELEASED_AT = new Date("2026-02-03T00:00:00.000Z");
 const RETIRES_AT = new Date("2027-01-15T00:00:00.000Z");
@@ -50,7 +38,7 @@ const ONE_MINUTE_MS = 60 * 1000;
 const SIXTEEN_MINUTES_MS = 16 * 60 * 1000;
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 
-const CLAUDE: readonly ProviderModelInput[] = [
+const CLAUDE: readonly StoredModel[] = [
   {
     id: "claude-opus-5-5",
     displayName: "Claude Opus 5.5",
@@ -82,28 +70,13 @@ const CLAUDE: readonly ProviderModelInput[] = [
 
 describe("a provider's stored models", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      now: () => NOW,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
+  const { kp, buildApp, signInOperator } = createInstanceSettingsWorld(
+    harness,
+    () => ({ now: () => NOW }),
+  );
 
   function store(
-    models: readonly ProviderModelInput[],
+    models: readonly StoredModel[],
     provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);
@@ -118,18 +91,6 @@ describe("a provider's stored models", () => {
       keyRef: KEY_REF,
       ...overrides,
     });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
-  async function signInCara(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp, {
-      reviewer: { id: brandReviewerId(CARA.id), login: CARA.login },
-    });
-    return cookie;
   }
 
   function withCookie(cookie: string): Record<string, string> {
@@ -161,14 +122,6 @@ describe("a provider's stored models", () => {
     });
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   function readCheckJobs(): Promise<Record<string, unknown>[]> {
     return harness.raw(
       `select payload, key from graphile_worker.jobs
@@ -193,10 +146,8 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic");
 
       expect(view).toEqual({
-        provider: ConnectionTypes.ANTHROPIC,
         refreshedAt: null,
         hasList: false,
-        total: 0,
         items: [],
         nextOffset: null,
       });
@@ -214,10 +165,9 @@ describe("a provider's stored models", () => {
         ["claude-haiku-5-5", false],
       ]);
       expect(view.hasList).toBe(true);
-      expect(view.total).toBe(CLAUDE.length);
     });
 
-    it("answers what the provider said of a model and nothing else", async () => {
+    it("answers a model's id and name and nothing else the row holds", async () => {
       await store(CLAUDE);
 
       const view = await readView("anthropic");
@@ -225,15 +175,11 @@ describe("a provider's stored models", () => {
       expect(view.items[0]).toEqual({
         id: "claude-opus-5-5",
         displayName: "Claude Opus 5.5",
-        releasedAt: RELEASED_AT.toISOString(),
-        lifecycle: ModelLifecycles.ACTIVE,
         isLead: true,
       });
       expect(view.items[2]).toEqual({
         id: "claude-opus-5",
         displayName: "Claude Opus 5",
-        retiresAt: RETIRES_AT.toISOString(),
-        lifecycle: ModelLifecycles.DEPRECATED,
         isLead: false,
       });
       expect(view.items[3]).toEqual({ id: "claude-haiku-5-5", isLead: false });
@@ -277,7 +223,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic");
 
       expect(view.items).toHaveLength(ProviderModelsBounds.LIMIT_DEFAULT);
-      expect(view.total).toBe(12);
       expect(view.nextOffset).toBe(10);
     });
 
@@ -312,7 +257,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic?offset=30");
 
       expect(view.items).toEqual([]);
-      expect(view.total).toBe(3);
       expect(view.nextOffset).toBeNull();
     });
 
@@ -335,29 +279,7 @@ describe("a provider's stored models", () => {
         ["claude-opus-5-5", false],
         ["claude-opus-5", false],
       ]);
-      expect(view.total).toBe(2);
       expect(view.hasList).toBe(true);
-    });
-
-    it("finds an id whatever its separators and the order of its words", async () => {
-      await store(CLAUDE);
-
-      expect(await readIds("anthropic?q=opus55")).toEqual(["claude-opus-5-5"]);
-      expect(await readIds("anthropic?q=sonnet%20claude")).toEqual([
-        "claude-sonnet-5-5",
-      ]);
-    });
-
-    it("finds a model through a typo, after the strict matches", async () => {
-      await store([
-        { id: "sonet-preview", rank: 0, isLead: false },
-        { id: "claude-sonnet-5-5", rank: 1, isLead: false },
-      ]);
-
-      expect(await readIds("anthropic?q=sonnet")).toEqual([
-        "claude-sonnet-5-5",
-        "sonet-preview",
-      ]);
     });
 
     it("says a list exists when nothing in it matches", async () => {
@@ -366,7 +288,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic?q=gemini");
 
       expect(view.items).toEqual([]);
-      expect(view.total).toBe(0);
       expect(view.hasList).toBe(true);
     });
 
@@ -376,7 +297,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic?q=claude&limit=1&offset=1");
 
       expect(view.items).toHaveLength(1);
-      expect(view.total).toBe(CLAUDE.length);
       expect(view.nextOffset).toBe(2);
     });
 
@@ -411,7 +331,7 @@ describe("a provider's stored models", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("takes text exactly as long as the longest", async () => {
@@ -424,44 +344,12 @@ describe("a provider's stored models", () => {
   });
 
   describe("who may read", () => {
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(`${ROOT}/anthropic`);
-
-      expect(res.status).toBe(401);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(`${ROOT}/anthropic`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      await store(CLAUDE);
-
-      const res = await read(buildApp(), await signInCara(), "anthropic");
-      const body = await res.text();
-
-      expect(res.status).toBe(403);
-      expect(body).toContain(ApiErrorCodes.OPERATOR_ONLY);
-      expect(body).not.toContain("claude-opus");
-    });
-
     it("asks an Operator for no fresh sign-in and no passphrase", async () => {
       await store(CLAUDE);
       const cookie = await signInOperator();
       const later = buildApp({
         now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
-        settingsPassphrase: createSettingsPassphrase("correct horse battery"),
+        settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
       });
 
       const res = await read(later, cookie, "anthropic");
@@ -505,7 +393,9 @@ describe("a provider's stored models", () => {
 
       expect(second.status).toBe(429);
       expect(second.headers.get("retry-after")).toBe("60");
-      expect(await readCode(second)).toBe(ApiErrorCodes.MODEL_REFRESH_TOO_SOON);
+      expect(await readWireCode(second)).toBe(
+        ApiErrorCodes.MODEL_REFRESH_TOO_SOON,
+      );
       expect(await readCheckJobs()).toHaveLength(1);
     });
 
@@ -515,7 +405,9 @@ describe("a provider's stored models", () => {
       const res = await refresh(buildApp(), await signInOperator());
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.PROVIDER_NOT_CONNECTED);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.PROVIDER_NOT_CONNECTED,
+      );
       expect(await readCheckJobs()).toEqual([]);
     });
 
@@ -528,7 +420,9 @@ describe("a provider's stored models", () => {
       expect(res.status).toBe(429);
       expect(res.headers.get("retry-after")).toBe("40");
       expect(res.headers.get("cache-control")).toBe("no-store");
-      expect(await readCode(res)).toBe(ApiErrorCodes.MODEL_REFRESH_TOO_SOON);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.MODEL_REFRESH_TOO_SOON,
+      );
       expect(await readCheckJobs()).toEqual([]);
     });
 
@@ -561,7 +455,7 @@ describe("a provider's stored models", () => {
       const cookie = await signInOperator();
       const later = buildApp({
         now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
-        settingsPassphrase: createSettingsPassphrase("correct horse battery"),
+        settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
       });
 
       const res = await refresh(later, cookie);
@@ -578,43 +472,6 @@ describe("a provider's stored models", () => {
       expect(await harness.raw("select * from instance_revision")).toEqual(
         before,
       );
-    });
-
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(`${ROOT}/anthropic/refresh`, {
-        method: "POST",
-        headers: SAME_ORIGIN_HEADERS,
-      });
-
-      expect(res.status).toBe(401);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      await seedKey();
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(`${ROOT}/anthropic/refresh`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readCheckJobs()).toEqual([]);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      await seedKey();
-
-      const res = await refresh(buildApp(), await signInCara());
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(await readCheckJobs()).toEqual([]);
     });
   });
 

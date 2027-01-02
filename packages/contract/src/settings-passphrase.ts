@@ -20,9 +20,6 @@ export const SETTINGS_PASSPHRASE_MAX_LENGTH =
   SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH / HEADER_CHARACTERS_PER_UNIT;
 
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
-const BASE64_QUANTUM = 4;
-/** A base64 length that leaves one character over is no whole byte. */
-const DANGLING_REMAINDER = 1;
 
 function encodeBinaryString(bytes: Uint8Array): string {
   let binary = "";
@@ -58,9 +55,7 @@ export function decodeSettingsPassphrase(
     return undefined;
   }
   const fitsBound = header.length <= SETTINGS_PASSPHRASE_HEADER_MAX_LENGTH;
-  const isWellFormed =
-    BASE64URL_PATTERN.test(header) &&
-    header.length % BASE64_QUANTUM !== DANGLING_REMAINDER;
+  const isWellFormed = BASE64URL_PATTERN.test(header);
   if (!fitsBound || !isWellFormed) {
     return undefined;
   }
@@ -69,7 +64,7 @@ export function decodeSettingsPassphrase(
     const bytes = decodeBase64Url(header);
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    // A fatal decoder throws on bytes that are no UTF-8: no passphrase.
+    // `atob` throws on a length that is no whole byte, the decoder on bytes that are no UTF-8.
     return undefined;
   }
 }

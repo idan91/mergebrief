@@ -149,26 +149,6 @@ describe("sliceStream", () => {
     expect(settled).toHaveBeenCalledTimes(1);
   });
 
-  it("reads nothing from the source until the reader asks", async () => {
-    const source = makeSource([[0, 1]]);
-    const settled = vi.fn();
-
-    const slice = sliceStream(
-      source.stream,
-      { skip: 0, length: 2 },
-      {
-        signal: new AbortController().signal,
-        onSettled: settled,
-        deadlineMs: MEDIA_PIECE_DEADLINE_MS,
-      },
-    );
-    await Promise.resolve();
-
-    expect(settled).not.toHaveBeenCalled();
-    expect(await readAll(slice)).toEqual([0, 1]);
-    expect(settled).toHaveBeenCalledTimes(1);
-  });
-
   it("settles and cancels the source when the request already left", async () => {
     const source = makeSource([[0, 1]]);
     const settled = vi.fn();

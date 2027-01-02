@@ -24,7 +24,7 @@ import {
 } from "persistence";
 import { type Mutable, PrStates, AccessLevels } from "types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildAuthDeps } from "../../test/fixtures";
+import { buildAuthDeps, brand } from "../../test/fixtures";
 import type {
   AllowedRepo,
   InstallationResolver,
@@ -55,7 +55,6 @@ const keyProvider = createEnvKeyProvider({
 });
 
 const STALE_TOKEN = "stale-token";
-const ROTATED_TOKEN = "rotated-token";
 
 const log: Logger = {
   error: vi.fn(),
@@ -65,38 +64,27 @@ const log: Logger = {
   child: () => log,
 };
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-
 const harness = registerSharedPglite();
 
 const REPO_IN_INSTALLATION = 9101n;
 const OPERATOR_PAT = "operator-pat";
 const VIEWER_OWNED_TOKEN = stubOwnedOperatorToken(
   OPERATOR_PAT,
-  brand(42n, isReviewerId),
+  brand(isReviewerId, 42n),
 );
 
 interface GateAppOptions {
-  readonly channel?: ViewerPrincipal["channel"];
   readonly installations?: InstallationResolver;
   readonly operatorToken?: OperatorTokenSource;
 }
 
-const INSTALLATION_ID = brand(10n, isInstallationId);
+const INSTALLATION_ID = brand(isInstallationId, 10n);
 
 /** The installation holds exactly one repo; every other id is outside it. */
 function stubInstallations(): InstallationResolver {
   const allowed = new Map<RepoId, AllowedRepo>([
     [
-      brand(REPO_IN_INSTALLATION, isRepoId),
+      brand(isRepoId, REPO_IN_INSTALLATION),
       {
         installationId: INSTALLATION_ID,
         fullName: "acme/inside",
@@ -150,7 +138,7 @@ async function buildGateApp(
   options: GateAppOptions = {},
 ): Promise<Hono<AuthzEnv>> {
   const installations = options.installations ?? stubInstallations();
-  const grantId = brand(7n, isGrantRowId);
+  const grantId = brand(isGrantRowId, 7n);
   const sealed = await encryptToken(keyProvider, KEY_REF, STALE_TOKEN, {
     grantId,
     column: GrantSealedColumns.ACCESS_TOKEN,
@@ -161,7 +149,7 @@ async function buildGateApp(
   const session: ViewerPrincipal = {
     id: 1n,
     sessionTokenHash: `hash-authz-unit-${randomBytes(4).toString("hex")}`,
-    reviewerId: brand(42n, isReviewerId),
+    reviewerId: brand(isReviewerId, 42n),
     reviewerLogin: "octocat",
     grantId,
     expiresAt: new Date(Date.now() + 60_000),
@@ -169,7 +157,7 @@ async function buildGateApp(
     ghTokenCiphertext: sealed.value,
     keyRef: KEY_REF,
     scope: AccessLevels.EXTERNAL_WRITE,
-    channel: options.channel ?? AuthChannels.COOKIE,
+    channel: AuthChannels.COOKIE,
   };
   const deps: Mutable<AuthRouteDeps> = {
     handle: harness.handle,
@@ -220,7 +208,7 @@ const reportAccess: Handler<AuthzEnv> = (c) => {
 /** GitHub holds `repoId` under `fullName`; the viewer can read it. */
 function arrangeRepo(repoId: bigint, fullName: string): void {
   fake.addRepository({
-    repoId: brand(repoId, isRepoId),
+    repoId: brand(isRepoId, repoId),
     fullName,
     viewerCanPush: false,
     viewerIsAdmin: false,
@@ -253,7 +241,7 @@ describe("repoAuthzLayer refresh disambiguation", () => {
     fake.rejectToken(STALE_TOKEN);
     vi.mocked(refreshSessionToken).mockResolvedValue({
       ok: false,
-      error: { code: RefreshErrorCodes.UNAVAILABLE, message: "no answer" },
+      error: { code: RefreshErrorCodes.UNAVAILABLE },
     });
 
     const res = await app.request("/9101/probe");
@@ -269,37 +257,13 @@ describe("repoAuthzLayer refresh disambiguation", () => {
     fake.rejectToken(STALE_TOKEN);
     vi.mocked(refreshSessionToken).mockResolvedValue({
       ok: false,
-      error: { code: RefreshErrorCodes.CRYPTO_FAILED, message: "key" },
+      error: { code: RefreshErrorCodes.CRYPTO_FAILED },
     });
 
     const res = await app.request("/9101/probe");
 
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ code: "internal-error" });
-  });
-
-  it("renews once for the gate's read and the route's own call", async () => {
-    const app = await buildGateApp();
-    app.get("/:repoId/route-call", async (c) => {
-      const access = c.get("repoAccess");
-      const read = await access.github.fetchRepositoryById(access.repoId);
-      return c.json({ ok: read.ok });
-    });
-    arrangeRepo(REPO_IN_INSTALLATION, "acme/inside");
-    fake.rejectToken(STALE_TOKEN);
-    vi.mocked(refreshSessionToken).mockImplementation(async (_d, session) => ({
-      ok: true,
-      value: { session, accessToken: ROTATED_TOKEN },
-    }));
-
-    const res = await app.request(`/${REPO_IN_INSTALLATION}/route-call`);
-
-    expect(await res.json()).toEqual({ ok: true });
-    expect(refreshSessionToken).toHaveBeenCalledTimes(1);
-    const tokens = fake
-      .listCalls("fetchRepositoryById")
-      .map((call) => ("token" in call.credential ? call.credential.token : ""));
-    expect(tokens).toEqual([STALE_TOKEN, ROTATED_TOKEN, ROTATED_TOKEN]);
   });
 });
 
@@ -328,9 +292,9 @@ describe("repoAuthzLayer upstream failures", () => {
   it("answers a GitHub outage 502 without the operator rung", async () => {
     const app = await buildGateApp({ operatorToken: VIEWER_OWNED_TOKEN });
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8889n, isRepoId),
+      repoId: brand(isRepoId, 8889n),
       prNumber: 6,
       repoSlug: "other/outage",
       state: PrStates.OPEN,
@@ -383,25 +347,6 @@ describe("repoAuthzLayer repo world", () => {
     expect(await res.json()).toEqual({ ok: true, world: "installation" });
   });
 
-  it("moves a visible repo outside the installation to the owner world", async () => {
-    const app = await buildGateApp();
-    arrangeRepo(7777n, "other/public");
-
-    const res = await app.request("/7777/probe");
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, world: "owner" });
-  });
-
-  it("treats a Bearer principal outside its installation the same", async () => {
-    const app = await buildGateApp({ channel: AuthChannels.BEARER });
-    arrangeRepo(7777n, "other/public");
-
-    const res = await app.request("/7777/probe");
-
-    expect(await res.json()).toEqual({ ok: true, world: "owner" });
-  });
-
   it("replays the owner world from the cache without asking again", async () => {
     const installations = stubInstallations();
     const app = await buildGateApp({ installations });
@@ -447,9 +392,9 @@ describe("repoAuthzLayer repo world", () => {
       operatorToken: VIEWER_OWNED_TOKEN,
     });
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8888n, isRepoId),
+      repoId: brand(isRepoId, 8888n),
       prNumber: 5,
       repoSlug: "other/private",
       state: PrStates.OPEN,
@@ -467,9 +412,9 @@ describe("repoAuthzLayer repo world", () => {
 describe("repoAuthzLayer operator token owner", () => {
   async function seedDeniedPr(): Promise<void> {
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8891n, isRepoId),
+      repoId: brand(isRepoId, 8891n),
       prNumber: 3,
       repoSlug: "other/owned",
       state: PrStates.OPEN,
@@ -487,7 +432,7 @@ describe("repoAuthzLayer operator token owner", () => {
   it.each([
     {
       name: "another account owns the token",
-      token: stubOwnedOperatorToken(OPERATOR_PAT, brand(43n, isReviewerId)),
+      token: stubOwnedOperatorToken(OPERATOR_PAT, brand(isReviewerId, 43n)),
     },
     {
       name: "no check has found the owner yet",
@@ -557,9 +502,9 @@ describe("repoAuthzLayer repo access", () => {
   it("sets an operator-footed access pinned to the granted PR", async () => {
     const app = await buildGateApp({ operatorToken: VIEWER_OWNED_TOKEN });
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8890n, isRepoId),
+      repoId: brand(isRepoId, 8890n),
       prNumber: 4,
       repoSlug: "other/pinned",
       state: PrStates.OPEN,

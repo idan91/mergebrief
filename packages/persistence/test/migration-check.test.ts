@@ -1,11 +1,3 @@
-// Check-only ledger comparison (`MERGEBRIEF_AUTO_MIGRATE=false`).
-// The check reads `drizzle.__drizzle_migrations` and compares against the
-// checked-in `drizzle/meta/_journal.json`, read-only, for deployments whose
-// runtime role has no DDL. Matrix: current / behind / ahead-of-journal /
-// virgin database (no ledger table at all).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
 import {
   afterAll,
@@ -22,32 +14,13 @@ import {
   ensureAppSchema,
   IMAGE_MIGRATE_COMMAND,
   resolveMigrateCommand,
-  SchemaCheckErrorCodes,
   type SchemaCheckError,
   type SchemaQueryExecutor,
 } from "../src/db/migrate";
+import journal from "../drizzle/meta/_journal.json" with { type: "json" };
 import { createLogger } from "logging";
 import { Runtimes } from "types/runtime";
 import { createMigratedPglite } from "../src/testing/pglite-snapshot";
-
-/** Journal entry count read straight from the checked-in file, the
- * independent source of truth the virgin-database case is judged against. */
-function journalEntryCount(): number {
-  const journalPath = join(
-    fileURLToPath(new URL("../drizzle/meta", import.meta.url)),
-    "_journal.json",
-  );
-  const parsed: unknown = JSON.parse(readFileSync(journalPath, "utf8"));
-  if (
-    parsed === null ||
-    typeof parsed !== "object" ||
-    !("entries" in parsed) ||
-    !Array.isArray(parsed.entries)
-  ) {
-    throw new Error("unexpected journal shape");
-  }
-  return parsed.entries.length;
-}
 
 function executorFor(client: PGlite): SchemaQueryExecutor {
   return async (sql) => (await client.query<Record<string, unknown>>(sql)).rows;
@@ -89,8 +62,6 @@ describe("migration check checkAppSchemaWith", () => {
 
   it("refuses a behind database with the pending count and the command", async () => {
     const client = readClient();
-    // Move the ledger's newest row one millisecond below the baseline: a
-    // database whose last applied migration is older than the baseline.
     await client.query(
       `update drizzle.__drizzle_migrations
        set created_at = created_at - 1
@@ -103,9 +74,7 @@ describe("migration check checkAppSchemaWith", () => {
     if (result.ok) {
       return;
     }
-    expect(result.error.code).toBe(SchemaCheckErrorCodes.PENDING_MIGRATIONS);
-    expect(result.error.pendingCount).toBe(1);
-    expect(result.error.message).toContain("1");
+    expect(result.error.message).toContain("is 1 migration(s) behind");
     expect(result.error.message).toContain("pnpm -C apps/api migrate");
     expect(result.error.message).toContain("MERGEBRIEF_AUTO_MIGRATE");
   });
@@ -135,7 +104,9 @@ describe("migration check checkAppSchemaWith", () => {
     if (result.ok) {
       return;
     }
-    expect(result.error.pendingCount).toBe(journalEntryCount());
+    expect(result.error.message).toContain(
+      `is ${journal.entries.length} migration(s) behind`,
+    );
   });
 
   it("passes a database ahead of the checked-in journal", async () => {
@@ -161,15 +132,9 @@ describe("migration check resolveMigrateCommand", () => {
   });
 });
 
-// The startup dispatch boundary itself: apply-vs-check selection and refusal
-// propagation, pinned via the injectable deps.
 describe("migration check ensureAppSchema dispatch", () => {
   const URL = "postgres://user:pass@localhost:5432/app";
-  const REFUSAL: SchemaCheckError = {
-    code: SchemaCheckErrorCodes.PENDING_MIGRATIONS,
-    message: "behind",
-    pendingCount: 3,
-  };
+  const REFUSAL: SchemaCheckError = { message: "behind" };
   const stubNeverRecord = async (): Promise<void> => {
     throw new Error("must not record");
   };

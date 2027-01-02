@@ -1,10 +1,10 @@
 import type { LoadedInstanceConfig } from "generators/instance-config";
 import type { StoredTracker } from "generators/stored-trackers";
 import type { TrackerConfig } from "generators/trackers";
-import type { ConnectionStore, InstanceSettingsStore } from "persistence";
+import type { ConnectionStore } from "persistence";
 import type { ConnectionType } from "types/connections";
 import type { ValueOf } from "types/utils";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import type { SettingSaveContext } from "../../instance-settings/types";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
 
 export interface TrackersRouteDeps extends SettingValuesRouteDeps {
@@ -12,9 +12,7 @@ export interface TrackersRouteDeps extends SettingValuesRouteDeps {
   readonly instanceConfig?: LoadedInstanceConfig;
 }
 
-export interface RouteContext {
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
+export interface RouteContext extends SettingSaveContext {
   /** Read through `list` alone: no secret reaches a save. */
   readonly connections: Pick<ConnectionStore, "list">;
   readonly fileSiblingRepos: boolean;
@@ -46,6 +44,4 @@ export interface TrackerSaveInput {
 
 export interface JudgedTrackerSave {
   readonly tracker: TrackerConfig;
-  /** The entry a change replaces. */
-  readonly replaced?: StoredTracker;
 }

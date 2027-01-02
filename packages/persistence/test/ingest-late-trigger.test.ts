@@ -1,13 +1,12 @@
 // A trigger with no time stamp, such as a review, says nothing about order: a
 // late one must not move the PR back to a head it has left.
 import { STORED_BODY_VERSION } from "brief-core/artifact";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { PrStates } from "types/pull-requests";
 import { createArtifactStore } from "../src/stores/artifact-store";
 import { createIngestRoutines } from "../src/stores/ingest";
 import { parseTenantContext } from "../src/stores/scope-context";
 import { createTenantRepository } from "../src/stores/tenant";
-import type { PgliteHarness } from "../src/testing";
 import { isRepoId, isReviewerId } from "../src/types";
 import { brandWith, registerSharedPglite } from "./helpers";
 
@@ -29,14 +28,9 @@ const PULL_REQUEST = {
 
 describe("triggerGeneration with a late untimed trigger", () => {
   const shared = registerSharedPglite();
-  let harness: PgliteHarness;
-
-  beforeEach(() => {
-    harness = shared.harness;
-  });
 
   async function pushHead(headSha: string, at: string): Promise<void> {
-    await createIngestRoutines(harness.handle, CTX).triggerGeneration({
+    await createIngestRoutines(shared.handle, CTX).triggerGeneration({
       pullRequest: { ...PULL_REQUEST, githubUpdatedAt: new Date(at) },
       headSha,
     });
@@ -46,7 +40,7 @@ describe("triggerGeneration with a late untimed trigger", () => {
     headSha: string,
     submission: { reviewSubmittedAt?: Date } = {},
   ): Promise<void> {
-    await createIngestRoutines(harness.handle, CTX).triggerGeneration({
+    await createIngestRoutines(shared.handle, CTX).triggerGeneration({
       pullRequest: PULL_REQUEST,
       headSha,
       ...submission,
@@ -54,40 +48,32 @@ describe("triggerGeneration with a late untimed trigger", () => {
   }
 
   async function readJobHeads(): Promise<unknown[]> {
-    const jobs = await harness.raw(
+    const jobs = await shared.harness.raw(
       "select payload->>'head_sha' as head from graphile_worker.jobs where task_identifier = 'generate'",
     );
     return jobs.map((job) => job["head"]);
   }
 
-  it("keeps the waiting job on the newer head", async () => {
+  it("leaves the older head's row and the newer head's job as they are", async () => {
     await pushHead(OLDER_HEAD, "2026-11-01T10:00:00Z");
     await pushHead(NEWER_HEAD, "2026-11-01T10:00:30Z");
-
-    await review(OLDER_HEAD);
-
-    expect(await readJobHeads()).toEqual([NEWER_HEAD]);
-  });
-
-  it("leaves the older head's row as the newer push left it", async () => {
-    await pushHead(OLDER_HEAD, "2026-11-01T10:00:00Z");
-    await pushHead(NEWER_HEAD, "2026-11-01T10:00:30Z");
-    const before = await harness.raw(
+    const before = await shared.harness.raw(
       "select head_sha, status from generation order by head_sha",
     );
 
     await review(OLDER_HEAD);
 
-    const after = await harness.raw(
+    const after = await shared.harness.raw(
       "select head_sha, status from generation order by head_sha",
     );
     expect(after).toEqual(before);
+    expect(await readJobHeads()).toEqual([NEWER_HEAD]);
   });
 
   it("still queues the delta a late review owes the current head", async () => {
     await pushHead(OLDER_HEAD, "2026-11-01T10:00:00Z");
     const pushed = await createIngestRoutines(
-      harness.handle,
+      shared.handle,
       CTX,
     ).triggerGeneration({
       pullRequest: {
@@ -96,7 +82,7 @@ describe("triggerGeneration with a late untimed trigger", () => {
       },
       headSha: NEWER_HEAD,
     });
-    await createArtifactStore(harness.handle, CTX).briefs.write({
+    await createArtifactStore(shared.handle, CTX).briefs.write({
       pullRequestId: pushed.pullRequest.id,
       baseSha: BASE_SHA,
       headSha: NEWER_HEAD,
@@ -109,17 +95,16 @@ describe("triggerGeneration with a late untimed trigger", () => {
       body: "{}",
       usedGroupIds: [],
     });
-    await harness.raw("update generation set status = 'succeeded'");
-    await harness.raw("truncate graphile_worker.jobs");
-    await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pushed.pullRequest.id,
-      reviewerId: brandWith(isReviewerId, 555n),
-      lastSubmittedSha: OLDER_HEAD,
-      submittedAt: new Date(),
-    });
+    await shared.harness.raw("update generation set status = 'succeeded'");
+    await shared.harness.raw("truncate graphile_worker.jobs");
+    await createTenantRepository(shared.handle, CTX).checkpoints.upsertOnSubmit(
+      {
+        pullRequestId: pushed.pullRequest.id,
+        reviewerId: brandWith(isReviewerId, 555n),
+        lastSubmittedSha: OLDER_HEAD,
+        submittedAt: new Date(),
+      },
+    );
 
     await review(OLDER_HEAD);
 

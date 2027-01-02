@@ -9,10 +9,10 @@ import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import { SaveEffects } from "types/instance-settings";
 import type { AuthzEnv } from "../../access/types";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest, Conflict } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import { toAuditKnob } from "./logic/save-effect";
-import { readBody, readCurrentReading, saveValue } from "./save-value";
+import { readBody, saveValue } from "./save-value";
 import type { KnobRoute, KnobValue, RouteContext, ValueSave } from "./types";
 
 export function createSaveKnobHandler(
@@ -34,7 +34,7 @@ export function createSaveKnobHandler(
       throw new BadRequest(knob.invalidCode);
     }
 
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const inEffect = knob.readStored(
       readGeneratorSettings(current.settings).values,
     );

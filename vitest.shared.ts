@@ -19,7 +19,8 @@ export const coverageReporter = ["text"];
 
 /** Files with no testable behaviour. Vitest itself excludes tests, setup and
  * config files and node_modules; anything else takes a `v8 ignore` comment
- * with a stated reason. */
+ * with a stated reason. Each config pairs this with an explicit `include`:
+ * without one, vitest 4 leaves out every file no test imported. */
 export const coverageExclude = [
   "**/drizzle/**",
   "**/*.gen.*",

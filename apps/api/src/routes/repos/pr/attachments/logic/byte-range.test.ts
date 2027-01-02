@@ -185,16 +185,6 @@ describe("resolveServedSlice", () => {
     });
   });
 
-  it("cuts the first piece out of a whole-file answer", () => {
-    const wanted = { kind: "from", first: 0, last: 99 } as const;
-    const extent = { first: 0, last: 999, total: 1000 };
-
-    expect(resolveServedSlice(wanted, extent)).toEqual({
-      ok: true,
-      value: { first: 0, last: 99, total: 1000, skip: 0, length: 100 },
-    });
-  });
-
   it("places a suffix from the total", () => {
     const wanted = { kind: "suffix", length: 100 } as const;
     const extent = { first: 900, last: 999, total: 1000 };

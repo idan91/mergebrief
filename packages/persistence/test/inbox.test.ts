@@ -1,6 +1,3 @@
-// The Inbox list over a two-installation fixture plus the viewer's own url
-// rows: every review state, the fold under both sorts, the shadowed url
-// row, each filter, and a page past the end.
 import { sql } from "drizzle-orm";
 import {
   InboxArchivedFilters,
@@ -24,7 +21,6 @@ import {
   createInboxStore,
   createTenantRepository,
   isOwnerContext,
-  type AppDatabase,
   type InboxFilters,
   type InboxListInput,
   type PullRequestLifecycle,
@@ -39,7 +35,6 @@ import {
   GenerationKinds,
   isBriefRowId,
   isInstallationId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   type BriefRowId,
@@ -85,10 +80,7 @@ interface SeedRow {
   readonly githubHeadSha?: string;
 }
 
-async function seedRow(
-  handle: AppDatabase,
-  seed: SeedRow,
-): Promise<PullRequestRowId> {
+async function seedRow(seed: SeedRow): Promise<PullRequestRowId> {
   const lifecycle: PullRequestLifecycle = seed.lifecycle ?? {
     state: PrStates.OPEN,
   };
@@ -105,25 +97,27 @@ async function seedRow(
   if (seed.createdAt !== undefined) {
     input.githubCreatedAt = seed.createdAt;
   }
-  const pullRequests = createTenantRepository(handle, seed.ctx).pullRequests;
+  const pullRequests = createTenantRepository(
+    shared.handle,
+    seed.ctx,
+  ).pullRequests;
   const row = await pullRequests.upsert(input);
   if (seed.githubHeadSha !== undefined) {
-    await internal(handle).execute(
+    await internal(shared.handle).execute(
       sql`update pull_request set github_head_sha = ${seed.githubHeadSha} where id = ${row.id}`,
     );
   }
-  return brandWith(isPullRequestRowId, row.id);
+  return row.id;
 }
 
 async function seedBrief(
-  handle: AppDatabase,
   ctx: ScopeContext,
   pullRequestId: PullRequestRowId,
   headSha: string,
   createdAt?: Date,
   baseSha = "base",
 ): Promise<BriefRowId> {
-  const store = createArtifactStore(handle, ctx);
+  const store = createArtifactStore(shared.handle, ctx);
   const prior = await store.briefs.listForPullRequest(pullRequestId);
   const headIndex = (prior.at(-1)?.headIndex ?? 0) + 1;
   const written = await store.briefs.write({
@@ -140,7 +134,7 @@ async function seedBrief(
     usedGroupIds: [],
   });
   if (createdAt !== undefined) {
-    await internal(handle)
+    await internal(shared.handle)
       .update(brief)
       .set({ createdAt })
       .where(sql`${brief.id} = ${written.id}`);
@@ -149,13 +143,12 @@ async function seedBrief(
 }
 
 async function openSession(
-  handle: AppDatabase,
   ctx: ScopeContext,
   briefId: BriefRowId,
   reviewerId: ReviewerId,
   submit = false,
 ): Promise<void> {
-  const sessions = createTenantRepository(handle, ctx).reviewSessions;
+  const sessions = createTenantRepository(shared.handle, ctx).reviewSessions;
   const key = { briefId, reviewerId };
   const published = submit
     ? { draftIds: [], githubReviewId: 77n }
@@ -167,14 +160,13 @@ async function openSession(
 }
 
 async function seedCheckpoint(
-  handle: AppDatabase,
   ctx: ScopeContext,
   pullRequestId: PullRequestRowId,
   reviewerId: ReviewerId,
   lastSubmittedSha: string,
   submittedAt = EARLIER,
 ): Promise<void> {
-  await createTenantRepository(handle, ctx).checkpoints.upsertOnSubmit({
+  await createTenantRepository(shared.handle, ctx).checkpoints.upsertOnSubmit({
     pullRequestId,
     reviewerId,
     reviewerLogin: "reviewer",
@@ -183,11 +175,10 @@ async function seedCheckpoint(
   });
 }
 
-async function stampSubmittedReviews(
-  handle: AppDatabase,
-  createdAt: Date,
-): Promise<void> {
-  await internal(handle).update(reviewSubmittedReview).set({ createdAt });
+async function stampSubmittedReviews(createdAt: Date): Promise<void> {
+  await internal(shared.handle)
+    .update(reviewSubmittedReview)
+    .set({ createdAt });
 }
 
 const HELD_CONDITIONS = JSON.stringify([
@@ -196,7 +187,6 @@ const HELD_CONDITIONS = JSON.stringify([
 
 /** One brief-kind projection row; a later trigger time makes it the head the row shows. */
 async function seedGeneration(
-  handle: AppDatabase,
   ctx: ScopeContext,
   pullRequestId: PullRequestRowId,
   headSha: string,
@@ -204,7 +194,7 @@ async function seedGeneration(
   triggeredAt = EARLIER,
 ): Promise<void> {
   const held = status === GenerationStatuses.HELD;
-  await internal(handle)
+  await internal(shared.handle)
     .insert(generation)
     .values({
       installationId: isOwnerContext(ctx) ? null : ctx.installationId,
@@ -244,113 +234,91 @@ function makeListInput(overrides?: Partial<InboxListInput>): InboxListInput {
 }
 
 async function listNumbers(
-  handle: AppDatabase,
   overrides?: Partial<InboxListInput>,
 ): Promise<number[]> {
-  const page = await createInboxStore(handle).list(makeListInput(overrides));
+  const page = await createInboxStore(shared.handle).list(
+    makeListInput(overrides),
+  );
   return page.items.map((item) => item.pullRequest.prNumber);
 }
 
 describe("createInboxStore.list, review state", () => {
   it("derives every state against the latest brief", async () => {
-    const handle = shared.handle;
-    const fresh = await seedRow(handle, {
+    const fresh = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(handle, CTX_ACME, fresh, "h1");
-    const begun = await seedRow(handle, {
+    await seedBrief(CTX_ACME, fresh, "h1");
+    const begun = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
     });
-    await openSession(
-      handle,
-      CTX_ACME,
-      await seedBrief(handle, CTX_ACME, begun, "h2"),
-      VIEWER,
-    );
-    const done = await seedRow(handle, {
+    await openSession(CTX_ACME, await seedBrief(CTX_ACME, begun, "h2"), VIEWER);
+    const done = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 3,
     });
-    await seedBrief(handle, CTX_ACME, done, "h3");
-    await seedCheckpoint(handle, CTX_ACME, done, VIEWER, "h3");
-    const moved = await seedRow(handle, {
+    await seedBrief(CTX_ACME, done, "h3");
+    await seedCheckpoint(CTX_ACME, done, VIEWER, "h3");
+    const moved = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 4,
     });
-    await seedBrief(
-      handle,
-      CTX_OCTO,
-      moved,
-      "h4a",
-      new Date("2026-08-01T00:00:00Z"),
-    );
-    await seedCheckpoint(handle, CTX_OCTO, moved, VIEWER, "h4a");
-    await seedBrief(
-      handle,
-      CTX_OCTO,
-      moved,
-      "h4b",
-      new Date("2026-08-02T00:00:00Z"),
-    );
-    const mine = await seedRow(handle, {
+    await seedBrief(CTX_OCTO, moved, "h4a", new Date("2026-08-01T00:00:00Z"));
+    await seedCheckpoint(CTX_OCTO, moved, VIEWER, "h4a");
+    await seedBrief(CTX_OCTO, moved, "h4b", new Date("2026-08-02T00:00:00Z"));
+    const mine = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 5,
       author: VIEWER_LOGIN,
     });
-    await seedBrief(handle, CTX_OCTO, mine, "h5");
-    const someoneElse = await seedRow(handle, {
+    await seedBrief(CTX_OCTO, mine, "h5");
+    const someoneElse = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 6,
     });
-    await seedBrief(handle, CTX_OCTO, someoneElse, "h6");
-    await seedCheckpoint(handle, CTX_OCTO, someoneElse, OTHER, "h6");
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 7 });
-    const reviewedTwice = await seedRow(handle, {
+    await seedBrief(CTX_OCTO, someoneElse, "h6");
+    await seedCheckpoint(CTX_OCTO, someoneElse, OTHER, "h6");
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 7 });
+    const reviewedTwice = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 8,
     });
     await seedBrief(
-      handle,
       CTX_OCTO,
       reviewedTwice,
       "h8a",
       new Date("2026-08-01T00:00:00Z"),
     );
     await seedBrief(
-      handle,
       CTX_OCTO,
       reviewedTwice,
       "h8b",
       new Date("2026-08-02T00:00:00Z"),
     );
-    await seedCheckpoint(handle, CTX_OCTO, reviewedTwice, VIEWER, "h8b");
-    const movedAndBegun = await seedRow(handle, {
+    await seedCheckpoint(CTX_OCTO, reviewedTwice, VIEWER, "h8b");
+    const movedAndBegun = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 9,
     });
     await seedBrief(
-      handle,
       CTX_OCTO,
       movedAndBegun,
       "h9a",
       new Date("2026-08-01T00:00:00Z"),
     );
-    await seedCheckpoint(handle, CTX_OCTO, movedAndBegun, VIEWER, "h9a");
+    await seedCheckpoint(CTX_OCTO, movedAndBegun, VIEWER, "h9a");
     await openSession(
-      handle,
       CTX_OCTO,
       await seedBrief(
-        handle,
         CTX_OCTO,
         movedAndBegun,
         "h9b",
@@ -358,24 +326,26 @@ describe("createInboxStore.list, review state", () => {
       ),
       VIEWER,
     );
-    const pasted = await seedRow(handle, {
+    const pasted = await seedRow({
       ctx: CTX_OWNER,
       repoId: REPO_A,
       prNumber: 10,
     });
     await openSession(
-      handle,
       CTX_OWNER,
-      await seedBrief(handle, CTX_OWNER, pasted, "h10"),
+      await seedBrief(CTX_OWNER, pasted, "h10"),
       VIEWER,
       true,
     );
-    await createTenantRepository(handle, CTX_ACME).pullRequests.recordStack(
-      fresh,
-      { stack: { members: [], index: 1 }, readAt: new Date() },
-    );
+    await createTenantRepository(
+      shared.handle,
+      CTX_ACME,
+    ).pullRequests.recordStack(fresh, {
+      stack: { members: [], index: 1 },
+      readAt: new Date(),
+    });
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     const byNumber = new Map(
       page.items.map((item) => [item.pullRequest.prNumber, item]),
@@ -412,23 +382,22 @@ describe("createInboxStore.list, review state", () => {
   });
 
   it("marks a row behind when GitHub reports a head past the brief", async () => {
-    const handle = shared.handle;
-    const behind = await seedRow(handle, {
+    const behind = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
       githubHeadSha: "newer",
     });
-    await seedBrief(handle, CTX_ACME, behind, "h1");
-    const current = await seedRow(handle, {
+    await seedBrief(CTX_ACME, behind, "h1");
+    const current = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
       githubHeadSha: "h2",
     });
-    await seedBrief(handle, CTX_ACME, current, "h2");
+    await seedBrief(CTX_ACME, current, "h2");
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     const flags = page.items.map((item) => [
       item.pullRequest.prNumber,
@@ -444,105 +413,84 @@ describe("createInboxStore.list, review state", () => {
 });
 
 describe("createInboxStore.list, the checkpoint", () => {
-  async function readState(
-    handle: AppDatabase,
-  ): Promise<InboxReviewState | null | undefined> {
-    const page = await createInboxStore(handle).list(makeListInput());
+  async function readState(): Promise<InboxReviewState | null | undefined> {
+    const page = await createInboxStore(shared.handle).list(makeListInput());
     return page.items[0]?.reviewState;
   }
 
   it("reads reviewed from a checkpoint at the latest brief head", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(handle, CTX_ACME, prId, "h1");
-    await seedCheckpoint(handle, CTX_ACME, prId, VIEWER, "h1");
+    await seedBrief(CTX_ACME, prId, "h1");
+    await seedCheckpoint(CTX_ACME, prId, VIEWER, "h1");
 
-    expect(await readState(handle)).toBe(InboxReviewStates.REVIEWED);
+    expect(await readState()).toBe(InboxReviewStates.REVIEWED);
   });
 
   it("reads updated from a checkpoint at an older head", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(handle, CTX_ACME, prId, "h1");
-    await seedBrief(handle, CTX_ACME, prId, "h2");
-    await seedCheckpoint(handle, CTX_ACME, prId, VIEWER, "h1");
+    await seedBrief(CTX_ACME, prId, "h1");
+    await seedBrief(CTX_ACME, prId, "h2");
+    await seedCheckpoint(CTX_ACME, prId, VIEWER, "h1");
 
-    expect(await readState(handle)).toBe(InboxReviewStates.UPDATED);
+    expect(await readState()).toBe(InboxReviewStates.UPDATED);
   });
 
   it("counts a review submitted on GitHub as reviewed", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
       githubHeadSha: "h1",
     });
-    await seedCheckpoint(handle, CTX_ACME, prId, VIEWER, "h1");
+    await seedCheckpoint(CTX_ACME, prId, VIEWER, "h1");
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(page.items[0]?.reviewState).toBe(InboxReviewStates.REVIEWED);
     expect(page.counts.reviewed).toBe(1);
   });
 
   it("a checkpoint past the latest brief head reads reviewed", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
       githubHeadSha: "h2",
     });
-    await seedBrief(handle, CTX_ACME, prId, "h1");
-    await seedCheckpoint(handle, CTX_ACME, prId, VIEWER, "h2");
+    await seedBrief(CTX_ACME, prId, "h1");
+    await seedCheckpoint(CTX_ACME, prId, VIEWER, "h2");
 
-    expect(await readState(handle)).toBe(InboxReviewStates.REVIEWED);
-  });
-
-  it("reads reviewed from a submit before its checkpoint lands", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
-      ctx: CTX_ACME,
-      repoId: REPO_A,
-      prNumber: 1,
-    });
-    const briefId = await seedBrief(handle, CTX_ACME, prId, "h1");
-    await openSession(handle, CTX_ACME, briefId, VIEWER, true);
-
-    expect(await readState(handle)).toBe(InboxReviewStates.REVIEWED);
+    expect(await readState()).toBe(InboxReviewStates.REVIEWED);
   });
 
   async function seedSubmitAndCheckpoint(
-    handle: AppDatabase,
     submittedAt: Date,
     checkpointAt: Date,
   ): Promise<void> {
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(handle, CTX_ACME, prId, "h1");
-    const latest = await seedBrief(handle, CTX_ACME, prId, "h2");
-    await openSession(handle, CTX_ACME, latest, VIEWER, true);
-    await stampSubmittedReviews(handle, submittedAt);
-    await seedCheckpoint(handle, CTX_ACME, prId, VIEWER, "h1", checkpointAt);
+    await seedBrief(CTX_ACME, prId, "h1");
+    const latest = await seedBrief(CTX_ACME, prId, "h2");
+    await openSession(CTX_ACME, latest, VIEWER, true);
+    await stampSubmittedReviews(submittedAt);
+    await seedCheckpoint(CTX_ACME, prId, VIEWER, "h1", checkpointAt);
   }
 
   it("a submit newer than an older checkpoint reads reviewed", async () => {
-    const handle = shared.handle;
-    await seedSubmitAndCheckpoint(handle, LATER, EARLIER);
+    await seedSubmitAndCheckpoint(LATER, EARLIER);
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(page.items[0]?.reviewState).toBe(InboxReviewStates.REVIEWED);
     expect(page.counts.reviewed).toBe(1);
@@ -550,141 +498,110 @@ describe("createInboxStore.list, the checkpoint", () => {
   });
 
   it("a checkpoint newer than the submit reads from the checkpoint", async () => {
-    const handle = shared.handle;
-    await seedSubmitAndCheckpoint(handle, EARLIER, LATER);
+    await seedSubmitAndCheckpoint(EARLIER, LATER);
 
-    expect(await readState(handle)).toBe(InboxReviewStates.UPDATED);
+    expect(await readState()).toBe(InboxReviewStates.UPDATED);
   });
 
   it("a checkpoint at the submit's time wins the tie", async () => {
-    const handle = shared.handle;
-    await seedSubmitAndCheckpoint(handle, EARLIER, EARLIER);
+    await seedSubmitAndCheckpoint(EARLIER, EARLIER);
 
-    expect(await readState(handle)).toBe(InboxReviewStates.UPDATED);
+    expect(await readState()).toBe(InboxReviewStates.UPDATED);
   });
 });
 
 describe("createInboxStore.list, the latest brief", () => {
   it("is the newest head even when an older head was written last", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(
-      handle,
-      CTX_ACME,
-      prId,
-      "head-1",
-      new Date("2026-09-02T00:00:00Z"),
-    );
-    await seedBrief(
-      handle,
-      CTX_ACME,
-      prId,
-      "head-2",
-      new Date("2026-09-01T00:00:00Z"),
-    );
+    await seedBrief(CTX_ACME, prId, "head-1", new Date("2026-09-02T00:00:00Z"));
+    await seedBrief(CTX_ACME, prId, "head-2", new Date("2026-09-01T00:00:00Z"));
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(page.items[0]?.latestBrief?.headSha).toBe("head-2");
   });
 
   it("archives at the newest head even when an older one was written last", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(
-      handle,
-      CTX_ACME,
+    await seedBrief(CTX_ACME, prId, "head-1", new Date("2026-09-02T00:00:00Z"));
+    await seedBrief(CTX_ACME, prId, "head-2", new Date("2026-09-01T00:00:00Z"));
+
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
       prId,
-      "head-1",
-      new Date("2026-09-02T00:00:00Z"),
-    );
-    await seedBrief(
-      handle,
-      CTX_ACME,
-      prId,
-      "head-2",
-      new Date("2026-09-01T00:00:00Z"),
+      VIEWER,
     );
 
-    await createTenantRepository(handle, CTX_ACME).archives.set(prId, VIEWER);
-
-    expect(await listNumbers(handle)).toEqual([]);
-    expect(await listNumbers(handle, { filters: ARCHIVED_ONLY })).toEqual([1]);
+    expect(await listNumbers()).toEqual([]);
+    expect(await listNumbers({ filters: ARCHIVED_ONLY })).toEqual([1]);
   });
 });
 
 describe("createInboxStore.list, fold and sort", () => {
-  async function seedFoldFixture(handle: AppDatabase): Promise<void> {
+  async function seedFoldFixture(): Promise<void> {
     const at = (day: number): Date =>
       new Date(`2026-09-${String(day).padStart(2, "0")}T00:00:00Z`);
     // Reviewed and newest by update: sinks below the fold.
-    const reviewed = await seedRow(handle, {
+    const reviewed = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
       updatedAt: at(9),
     });
     await openSession(
-      handle,
       CTX_ACME,
-      await seedBrief(handle, CTX_ACME, reviewed, "h1", at(1)),
+      await seedBrief(CTX_ACME, reviewed, "h1", at(1)),
       VIEWER,
       true,
     );
-    // New, updated on day 5, brief generated day 8.
-    const newLater = await seedRow(handle, {
+    const newLater = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
       updatedAt: at(5),
     });
-    await seedBrief(handle, CTX_ACME, newLater, "h2", at(8));
-    // New, updated on day 7, brief generated day 3.
-    const newEarlier = await seedRow(handle, {
+    await seedBrief(CTX_ACME, newLater, "h2", at(8));
+    const newEarlier = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 3,
       updatedAt: at(7),
     });
-    await seedBrief(handle, CTX_OCTO, newEarlier, "h3", at(3));
+    await seedBrief(CTX_OCTO, newEarlier, "h3", at(3));
     // In progress, updated day 8: still the reviewer's work, above the fold.
-    const begun = await seedRow(handle, {
+    const begun = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 4,
       updatedAt: at(8),
     });
     await openSession(
-      handle,
       CTX_OCTO,
-      await seedBrief(handle, CTX_OCTO, begun, "h4", at(6)),
+      await seedBrief(CTX_OCTO, begun, "h4", at(6)),
       VIEWER,
     );
   }
 
   it("puts rows that need the viewer first, then the rest, by update", async () => {
-    const handle = shared.handle;
-    await seedFoldFixture(handle);
+    await seedFoldFixture();
 
-    expect(await listNumbers(handle, { sort: InboxSorts.UPDATED })).toEqual([
+    expect(await listNumbers({ sort: InboxSorts.UPDATED })).toEqual([
       4, 3, 2, 1,
     ]);
   });
 
   it("the mixed layout is one list in the sort's order", async () => {
-    const handle = shared.handle;
-    await seedFoldFixture(handle);
+    await seedFoldFixture();
 
     expect(
-      await listNumbers(handle, {
+      await listNumbers({
         sort: InboxSorts.UPDATED,
         layout: InboxLayouts.MIXED,
       }),
@@ -692,25 +609,23 @@ describe("createInboxStore.list, fold and sort", () => {
   });
 
   it("keeps the fold under the generated sort", async () => {
-    const handle = shared.handle;
-    await seedFoldFixture(handle);
+    await seedFoldFixture();
 
-    expect(await listNumbers(handle, { sort: InboxSorts.GENERATED })).toEqual([
+    expect(await listNumbers({ sort: InboxSorts.GENERATED })).toEqual([
       2, 4, 3, 1,
     ]);
   });
 
   it("a draft or a merged row sits below the fold whatever its state", async () => {
-    const handle = shared.handle;
-    await seedFoldFixture(handle);
-    await seedRow(handle, {
+    await seedFoldFixture();
+    await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 5,
       draft: true,
       updatedAt: new Date("2026-09-20T00:00:00Z"),
     });
-    await seedRow(handle, {
+    await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 6,
@@ -722,7 +637,7 @@ describe("createInboxStore.list, fold and sort", () => {
     });
     const everyStatus = Object.values(InboxStatuses);
 
-    const page = await createInboxStore(handle).list(
+    const page = await createInboxStore(shared.handle).list(
       makeListInput({ filters: { ...DEFAULT_FILTERS, statuses: everyStatus } }),
     );
 
@@ -742,7 +657,7 @@ describe("createInboxStore.list, the created sort and the direction", () => {
   };
 
   /** Created 1 newest, then 3, then 2; 4 has no creation time. Updated 2 newest, then 4, 3, 1. */
-  async function seedCreatedFixture(handle: AppDatabase): Promise<void> {
+  async function seedCreatedFixture(): Promise<void> {
     const rows = [
       {
         prNumber: 1,
@@ -762,23 +677,21 @@ describe("createInboxStore.list, the created sort and the direction", () => {
       { prNumber: 4, updatedAt: makeSeptemberDay(7) },
     ];
     for (const row of rows) {
-      await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, ...row });
+      await seedRow({ ctx: CTX_ACME, repoId: REPO_A, ...row });
     }
   }
 
   it("lists the newest created pull request first", async () => {
-    const handle = shared.handle;
-    await seedCreatedFixture(handle);
+    await seedCreatedFixture();
 
-    expect(await listNumbers(handle, MIXED_BY_CREATED)).toEqual([1, 3, 2, 4]);
+    expect(await listNumbers(MIXED_BY_CREATED)).toEqual([1, 3, 2, 4]);
   });
 
   it("ascending lists the oldest created first, the unknown still last", async () => {
-    const handle = shared.handle;
-    await seedCreatedFixture(handle);
+    await seedCreatedFixture();
 
     expect(
-      await listNumbers(handle, {
+      await listNumbers({
         ...MIXED_BY_CREATED,
         direction: InboxSortDirections.ASCENDING,
       }),
@@ -786,11 +699,10 @@ describe("createInboxStore.list, the created sort and the direction", () => {
   });
 
   it("the direction turns the update sort too", async () => {
-    const handle = shared.handle;
-    await seedCreatedFixture(handle);
+    await seedCreatedFixture();
 
     expect(
-      await listNumbers(handle, {
+      await listNumbers({
         sort: InboxSorts.UPDATED,
         layout: InboxLayouts.MIXED,
         direction: InboxSortDirections.ASCENDING,
@@ -799,39 +711,37 @@ describe("createInboxStore.list, the created sort and the direction", () => {
   });
 
   it("the fold stays first whichever way the sort runs", async () => {
-    const handle = shared.handle;
-    const reviewed = await seedRow(handle, {
+    const reviewed = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
       createdAt: makeSeptemberDay(1),
     });
-    const reviewedBrief = await seedBrief(handle, CTX_ACME, reviewed, "h1");
-    await openSession(handle, CTX_ACME, reviewedBrief, VIEWER, true);
+    const reviewedBrief = await seedBrief(CTX_ACME, reviewed, "h1");
+    await openSession(CTX_ACME, reviewedBrief, VIEWER, true);
     for (const prNumber of [2, 3]) {
-      const fresh = await seedRow(handle, {
+      const fresh = await seedRow({
         ctx: CTX_ACME,
         repoId: REPO_A,
         prNumber,
         createdAt: makeSeptemberDay(prNumber),
       });
-      await seedBrief(handle, CTX_ACME, fresh, `h${prNumber}`);
+      await seedBrief(CTX_ACME, fresh, `h${prNumber}`);
     }
 
-    const ascending = await listNumbers(handle, {
+    const ascending = await listNumbers({
       sort: InboxSorts.CREATED,
       direction: InboxSortDirections.ASCENDING,
     });
-    const descending = await listNumbers(handle, { sort: InboxSorts.CREATED });
+    const descending = await listNumbers({ sort: InboxSorts.CREATED });
 
     expect(ascending).toEqual([2, 3, 1]);
     expect(descending).toEqual([3, 2, 1]);
   });
 
   it("rows created at one instant page in a stable order", async () => {
-    const handle = shared.handle;
     for (const prNumber of [1, 2, 3]) {
-      await seedRow(handle, {
+      await seedRow({
         ctx: CTX_ACME,
         repoId: REPO_A,
         prNumber,
@@ -844,8 +754,8 @@ describe("createInboxStore.list, the created sort and the direction", () => {
       pageSize: 2,
     };
 
-    const first = await listNumbers(handle, { ...ascending, page: 1 });
-    const second = await listNumbers(handle, { ...ascending, page: 2 });
+    const first = await listNumbers({ ...ascending, page: 1 });
+    const second = await listNumbers({ ...ascending, page: 2 });
 
     expect([...first, ...second]).toEqual([1, 2, 3]);
   });
@@ -853,12 +763,11 @@ describe("createInboxStore.list, the created sort and the direction", () => {
 
 describe("createInboxStore.list, visibility", () => {
   it("hides an installation row in a repository the viewer cannot read", async () => {
-    const handle = shared.handle;
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_B, prNumber: 2 });
-    await seedRow(handle, { ctx: CTX_OWNER, repoId: REPO_B, prNumber: 2 });
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_B, prNumber: 2 });
+    await seedRow({ ctx: CTX_OWNER, repoId: REPO_B, prNumber: 2 });
 
-    const page = await createInboxStore(handle).list(
+    const page = await createInboxStore(shared.handle).list(
       makeListInput({ allowedRepoIds: [REPO_A] }),
     );
 
@@ -875,19 +784,18 @@ describe("createInboxStore.list, visibility", () => {
   });
 
   it("an archived row leaves the page, counts, total and repositories", async () => {
-    const handle = shared.handle;
-    const archived = await seedRow(handle, {
+    const archived = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedRow(handle, { ctx: CTX_OCTO, repoId: REPO_B, prNumber: 2 });
-    await createTenantRepository(handle, CTX_ACME).archives.set(
+    await seedRow({ ctx: CTX_OCTO, repoId: REPO_B, prNumber: 2 });
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
       archived,
       VIEWER,
     );
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(page.items.map((item) => item.pullRequest.prNumber)).toEqual([2]);
     expect(page.total).toBe(1);
@@ -897,103 +805,73 @@ describe("createInboxStore.list, visibility", () => {
   });
 
   it("a newer brief lifts the archive", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(
-      handle,
-      CTX_ACME,
+    await seedBrief(CTX_ACME, prId, "head-1", new Date("2026-09-01T00:00:00Z"));
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
       prId,
-      "head-1",
-      new Date("2026-09-01T00:00:00Z"),
-    );
-    await createTenantRepository(handle, CTX_ACME).archives.set(prId, VIEWER);
-    expect(await listNumbers(handle)).toEqual([]);
-
-    await seedBrief(handle, CTX_ACME, prId, "head-2");
-
-    expect(await listNumbers(handle)).toEqual([1]);
-    expect(await listNumbers(handle, { filters: ARCHIVED_ONLY })).toEqual([]);
-  });
-
-  it("the archived view lists only archived rows and totals them", async () => {
-    const handle = shared.handle;
-    const archived = await seedRow(handle, {
-      ctx: CTX_ACME,
-      repoId: REPO_A,
-      prNumber: 1,
-    });
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 2 });
-    await createTenantRepository(handle, CTX_ACME).archives.set(
-      archived,
       VIEWER,
     );
+    expect(await listNumbers()).toEqual([]);
 
-    const page = await createInboxStore(handle).list(
-      makeListInput({ filters: ARCHIVED_ONLY }),
-    );
+    await seedBrief(CTX_ACME, prId, "head-2");
 
-    expect(page.items.map((item) => item.pullRequest.prNumber)).toEqual([1]);
-    expect(page.total).toBe(1);
-    expect(page.archivedTotal).toBe(1);
+    expect(await listNumbers()).toEqual([1]);
+    expect(await listNumbers({ filters: ARCHIVED_ONLY })).toEqual([]);
   });
 
   it("a brief at the same head, a retarget, keeps the archive", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedBrief(
-      handle,
-      CTX_ACME,
+    await seedBrief(CTX_ACME, prId, "head-1", new Date("2026-09-01T00:00:00Z"));
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
       prId,
-      "head-1",
-      new Date("2026-09-01T00:00:00Z"),
+      VIEWER,
     );
-    await createTenantRepository(handle, CTX_ACME).archives.set(prId, VIEWER);
 
-    await seedBrief(handle, CTX_ACME, prId, "head-1", undefined, "base-2");
+    await seedBrief(CTX_ACME, prId, "head-1", undefined, "base-2");
 
-    expect(await listNumbers(handle)).toEqual([]);
-    expect(await listNumbers(handle, { filters: ARCHIVED_ONLY })).toEqual([1]);
+    expect(await listNumbers()).toEqual([]);
+    expect(await listNumbers({ filters: ARCHIVED_ONLY })).toEqual([1]);
   });
 
-  it("the counts never include an archived row, in either view", async () => {
-    const handle = shared.handle;
-    const archived = await seedRow(handle, {
+  it("the archived view lists its rows, which no view counts", async () => {
+    const archived = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 2 });
-    await createTenantRepository(handle, CTX_ACME).archives.set(
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 2 });
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
       archived,
       VIEWER,
     );
-    const store = createInboxStore(handle);
+    const store = createInboxStore(shared.handle);
 
     const inbox = await store.list(makeListInput());
     const view = await store.list(makeListInput({ filters: ARCHIVED_ONLY }));
 
     expect(inbox.counts).toEqual(view.counts);
     expect(view.counts.new).toBe(1);
+    expect(view.items.map((item) => item.pullRequest.prNumber)).toEqual([1]);
     expect(view.total).toBe(1);
+    expect(view.archivedTotal).toBe(1);
     expect(view.repositories.map((repo) => repo.repoId)).toEqual([REPO_A]);
   });
 
   it("the archived total ignores the other filters", async () => {
-    const handle = shared.handle;
-    const open = await seedRow(handle, {
+    const open = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    const merged = await seedRow(handle, {
+    const merged = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
@@ -1002,12 +880,12 @@ describe("createInboxStore.list, visibility", () => {
         closedAt: new Date(),
       },
     });
-    const archives = createTenantRepository(handle, CTX_ACME).archives;
+    const archives = createTenantRepository(shared.handle, CTX_ACME).archives;
     await archives.set(open, VIEWER);
     await archives.set(merged, VIEWER);
 
-    const page = await createInboxStore(handle).list(makeListInput());
-    const view = await createInboxStore(handle).list(
+    const page = await createInboxStore(shared.handle).list(makeListInput());
+    const view = await createInboxStore(shared.handle).list(
       makeListInput({ filters: ARCHIVED_ONLY }),
     );
 
@@ -1019,25 +897,26 @@ describe("createInboxStore.list, visibility", () => {
   });
 
   it("another reviewer's archive does not touch the viewer's list", async () => {
-    const handle = shared.handle;
-    const prId = await seedRow(handle, {
+    const prId = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await createTenantRepository(handle, CTX_ACME).archives.set(prId, OTHER);
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
+      prId,
+      OTHER,
+    );
 
-    expect(await listNumbers(handle)).toEqual([1]);
-    expect(await listNumbers(handle, { filters: ARCHIVED_ONLY })).toEqual([]);
+    expect(await listNumbers()).toEqual([1]);
+    expect(await listNumbers({ filters: ARCHIVED_ONLY })).toEqual([]);
   });
 
   it("hides a url row shadowed by a visible installation row", async () => {
-    const handle = shared.handle;
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
-    await seedRow(handle, { ctx: CTX_OWNER, repoId: REPO_A, prNumber: 1 });
-    await seedRow(handle, { ctx: CTX_OWNER, repoId: REPO_B, prNumber: 2 });
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
+    await seedRow({ ctx: CTX_OWNER, repoId: REPO_A, prNumber: 1 });
+    await seedRow({ ctx: CTX_OWNER, repoId: REPO_B, prNumber: 2 });
 
-    const both = await createInboxStore(handle).list(makeListInput());
+    const both = await createInboxStore(shared.handle).list(makeListInput());
     expect(
       both.items.map((item) => [
         item.pullRequest.prNumber,
@@ -1048,7 +927,7 @@ describe("createInboxStore.list, visibility", () => {
       [1, "installation"],
     ]);
 
-    const noAcme = await createInboxStore(handle).list(
+    const noAcme = await createInboxStore(shared.handle).list(
       makeListInput({ installationIds: [OCTO] }),
     );
     expect(
@@ -1063,27 +942,26 @@ describe("createInboxStore.list, visibility", () => {
   });
 
   it("shows another owner's url rows to nobody else", async () => {
-    const handle = shared.handle;
-    await seedRow(handle, {
+    await seedRow({
       ctx: { ownerUserId: OTHER },
       repoId: REPO_A,
       prNumber: 1,
     });
 
-    expect(await listNumbers(handle, { installationIds: [] })).toEqual([]);
+    expect(await listNumbers({ installationIds: [] })).toEqual([]);
   });
 });
 
 describe("createInboxStore.list, filters", () => {
-  async function seedFilterFixture(handle: AppDatabase): Promise<void> {
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
-    await seedRow(handle, {
+  async function seedFilterFixture(): Promise<void> {
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
+    await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
       draft: true,
     });
-    await seedRow(handle, {
+    await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 3,
@@ -1092,7 +970,7 @@ describe("createInboxStore.list, filters", () => {
         closedAt: new Date(),
       },
     });
-    await seedRow(handle, {
+    await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 4,
@@ -1101,30 +979,29 @@ describe("createInboxStore.list, filters", () => {
         closedAt: new Date(),
       },
     });
-    const mine = await seedRow(handle, {
+    const mine = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 5,
       author: VIEWER_LOGIN,
     });
-    await seedBrief(handle, CTX_OCTO, mine, "h5");
-    const reviewed = await seedRow(handle, {
+    await seedBrief(CTX_OCTO, mine, "h5");
+    const reviewed = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 6,
     });
-    await seedBrief(handle, CTX_OCTO, reviewed, "h6");
-    await seedCheckpoint(handle, CTX_OCTO, reviewed, VIEWER, "h6");
+    await seedBrief(CTX_OCTO, reviewed, "h6");
+    await seedCheckpoint(CTX_OCTO, reviewed, VIEWER, "h6");
   }
 
   it("a row with no author is nobody's own and shows under others", async () => {
-    const handle = shared.handle;
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
-    await internal(handle).execute(
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
+    await internal(shared.handle).execute(
       sql`update pull_request set author_login = null`,
     );
 
-    const page = await createInboxStore(handle).list(
+    const page = await createInboxStore(shared.handle).list(
       makeListInput({
         filters: { ...DEFAULT_FILTERS, author: InboxAuthorFilters.OTHERS },
       }),
@@ -1134,13 +1011,12 @@ describe("createInboxStore.list, filters", () => {
   });
 
   it("status defaults to open and draft; merged and closed opt in", async () => {
-    const handle = shared.handle;
-    await seedFilterFixture(handle);
+    await seedFilterFixture();
 
     // The open new row leads; the reviewed one, the viewer's own and the draft sink.
-    expect(await listNumbers(handle)).toEqual([1, 6, 5, 2]);
+    expect(await listNumbers()).toEqual([1, 6, 5, 2]);
     expect(
-      await listNumbers(handle, {
+      await listNumbers({
         filters: {
           ...DEFAULT_FILTERS,
           statuses: [InboxStatuses.MERGED, InboxStatuses.CLOSED],
@@ -1148,17 +1024,16 @@ describe("createInboxStore.list, filters", () => {
       }),
     ).toEqual([4, 3]);
     expect(
-      await listNumbers(handle, {
+      await listNumbers({
         filters: { ...DEFAULT_FILTERS, statuses: [] },
       }),
     ).toHaveLength(6);
   });
 
   it("narrows by repository, review state, author and installation", async () => {
-    const handle = shared.handle;
-    await seedFilterFixture(handle);
+    await seedFilterFixture();
     const filtered = (filters: Partial<InboxFilters>) =>
-      listNumbers(handle, { filters: { ...DEFAULT_FILTERS, ...filters } });
+      listNumbers({ filters: { ...DEFAULT_FILTERS, ...filters } });
 
     expect(await filtered({ repoIds: [REPO_A] })).toEqual([1, 2]);
     expect(
@@ -1171,11 +1046,10 @@ describe("createInboxStore.list, filters", () => {
     expect(await filtered({ installationIds: [OCTO] })).toEqual([6, 5]);
   });
 
-  it("counts open rows that are not drafts, whatever the filters", async () => {
-    const handle = shared.handle;
-    await seedFilterFixture(handle);
+  it("counts open rows and names every repository, whatever the filters", async () => {
+    await seedFilterFixture();
 
-    const page = await createInboxStore(handle).list(
+    const page = await createInboxStore(shared.handle).list(
       makeListInput({ filters: { ...DEFAULT_FILTERS, repoIds: [REPO_A] } }),
     );
 
@@ -1186,16 +1060,6 @@ describe("createInboxStore.list, filters", () => {
       reviewed: 1,
       updated: 0,
     });
-  });
-
-  it("names every viewable repository once, whatever the filters", async () => {
-    const handle = shared.handle;
-    await seedFilterFixture(handle);
-
-    const page = await createInboxStore(handle).list(
-      makeListInput({ filters: { ...DEFAULT_FILTERS, repoIds: [REPO_A] } }),
-    );
-
     expect(page.repositories).toEqual([
       { repoId: REPO_A, repoSlug: `org/repo-${REPO_A}` },
       { repoId: REPO_B, repoSlug: `org/repo-${REPO_B}` },
@@ -1203,16 +1067,15 @@ describe("createInboxStore.list, filters", () => {
   });
 
   it("a repository named by one row and not another keeps its name", async () => {
-    const handle = shared.handle;
-    await seedFilterFixture(handle);
-    await createTenantRepository(handle, CTX_ACME).pullRequests.upsert({
+    await seedFilterFixture();
+    await createTenantRepository(shared.handle, CTX_ACME).pullRequests.upsert({
       repoId: REPO_A,
       prNumber: 99,
       title: "PR 99",
       state: PrStates.OPEN,
     });
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(
       page.repositories.find((repository) => repository.repoId === REPO_A),
@@ -1222,59 +1085,39 @@ describe("createInboxStore.list, filters", () => {
 
 describe("createInboxStore.list, held heads", () => {
   it("the held view lists only rows whose newest head is held", async () => {
-    const handle = shared.handle;
-    const held = await seedRow(handle, {
+    const held = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedGeneration(handle, CTX_ACME, held, "h1", GenerationStatuses.HELD);
-    const done = await seedRow(handle, {
+    await seedGeneration(CTX_ACME, held, "h1", GenerationStatuses.HELD);
+    const done = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
     });
-    await seedGeneration(
-      handle,
-      CTX_ACME,
-      done,
-      "h2",
-      GenerationStatuses.SUCCEEDED,
-    );
-    const moved = await seedRow(handle, {
+    await seedGeneration(CTX_ACME, done, "h2", GenerationStatuses.SUCCEEDED);
+    const moved = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,
       prNumber: 3,
     });
+    await seedGeneration(CTX_OCTO, moved, "h3a", GenerationStatuses.HELD);
     await seedGeneration(
-      handle,
-      CTX_OCTO,
-      moved,
-      "h3a",
-      GenerationStatuses.HELD,
-    );
-    await seedGeneration(
-      handle,
       CTX_OCTO,
       moved,
       "h3b",
       GenerationStatuses.PENDING,
       LATER,
     );
-    const pasted = await seedRow(handle, {
+    const pasted = await seedRow({
       ctx: CTX_OWNER,
       repoId: REPO_B,
       prNumber: 4,
     });
-    await seedGeneration(
-      handle,
-      CTX_OWNER,
-      pasted,
-      "h4",
-      GenerationStatuses.HELD,
-    );
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 5 });
-    const store = createInboxStore(handle);
+    await seedGeneration(CTX_OWNER, pasted, "h4", GenerationStatuses.HELD);
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 5 });
+    const store = createInboxStore(shared.handle);
 
     const inbox = await store.list(makeListInput());
     const view = await store.list(makeListInput({ filters: HELD_ONLY }));
@@ -1288,19 +1131,18 @@ describe("createInboxStore.list, held heads", () => {
   });
 
   it("the held total follows the filters and skips a merged pull request", async () => {
-    const handle = shared.handle;
-    const open = await seedRow(handle, {
+    const open = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    const merged = await seedRow(handle, {
+    const merged = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
       lifecycle: { state: PrStates.MERGED, closedAt: new Date() },
     });
-    const archived = await seedRow(handle, {
+    const archived = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 3,
@@ -1310,19 +1152,13 @@ describe("createInboxStore.list, held heads", () => {
       [merged, "h2"],
       [archived, "h3"],
     ] as const) {
-      await seedGeneration(
-        handle,
-        CTX_ACME,
-        prId,
-        head,
-        GenerationStatuses.HELD,
-      );
+      await seedGeneration(CTX_ACME, prId, head, GenerationStatuses.HELD);
     }
-    await createTenantRepository(handle, CTX_ACME).archives.set(
+    await createTenantRepository(shared.handle, CTX_ACME).archives.set(
       archived,
       VIEWER,
     );
-    const store = createInboxStore(handle);
+    const store = createInboxStore(shared.handle);
     const everyStatus: InboxFilters = {
       ...HELD_ONLY,
       statuses: Object.values(InboxStatuses),
@@ -1345,32 +1181,24 @@ describe("createInboxStore.list, held heads", () => {
   });
 
   it("never lists or counts a held row outside the viewer's reach", async () => {
-    const handle = shared.handle;
-    const unreadable = await seedRow(handle, {
+    const unreadable = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_B,
       prNumber: 1,
     });
-    await seedGeneration(
-      handle,
-      CTX_ACME,
-      unreadable,
-      "h1",
-      GenerationStatuses.HELD,
-    );
-    const othersPaste = await seedRow(handle, {
+    await seedGeneration(CTX_ACME, unreadable, "h1", GenerationStatuses.HELD);
+    const othersPaste = await seedRow({
       ctx: { ownerUserId: OTHER },
       repoId: REPO_A,
       prNumber: 2,
     });
     await seedGeneration(
-      handle,
       { ownerUserId: OTHER },
       othersPaste,
       "h2",
       GenerationStatuses.HELD,
     );
-    const store = createInboxStore(handle);
+    const store = createInboxStore(shared.handle);
     const reach = { allowedRepoIds: [REPO_A] };
 
     const inbox = await store.list(makeListInput(reach));
@@ -1386,33 +1214,25 @@ describe("createInboxStore.list, held heads", () => {
 
 describe("createInboxStore.list, the newest run", () => {
   it("a url row and an installation row for one pull request keep their own", async () => {
-    const handle = shared.handle;
-    const installed = await seedRow(handle, {
+    const installed = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    const pasted = await seedRow(handle, {
+    const pasted = await seedRow({
       ctx: CTX_OWNER,
       repoId: REPO_A,
       prNumber: 1,
     });
+    await seedGeneration(CTX_ACME, installed, "h1", GenerationStatuses.HELD);
     await seedGeneration(
-      handle,
-      CTX_ACME,
-      installed,
-      "h1",
-      GenerationStatuses.HELD,
-    );
-    await seedGeneration(
-      handle,
       CTX_OWNER,
       pasted,
       "h1",
       GenerationStatuses.PENDING,
       LATER,
     );
-    const store = createInboxStore(handle);
+    const store = createInboxStore(shared.handle);
 
     const reached = await store.list(makeListInput());
     const unreached = await store.list(
@@ -1434,25 +1254,24 @@ describe("createInboxStore.list, the newest run", () => {
   });
 
   it("never comes from another installation or owner", async () => {
-    const handle = shared.handle;
-    const installed = await seedRow(handle, {
+    const installed = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    const pasted = await seedRow(handle, {
+    const pasted = await seedRow({
       ctx: CTX_OWNER,
       repoId: REPO_B,
       prNumber: 2,
     });
     const succeeded = GenerationStatuses.SUCCEEDED;
     const pending = GenerationStatuses.PENDING;
-    await seedGeneration(handle, CTX_ACME, installed, "own", succeeded);
-    await seedGeneration(handle, CTX_OCTO, installed, "x1", pending, LATER);
-    await seedGeneration(handle, CTX_OWNER, installed, "x2", pending, LATER);
-    await seedGeneration(handle, CTX_ACME, pasted, "x3", pending, LATER);
+    await seedGeneration(CTX_ACME, installed, "own", succeeded);
+    await seedGeneration(CTX_OCTO, installed, "x1", pending, LATER);
+    await seedGeneration(CTX_OWNER, installed, "x2", pending, LATER);
+    await seedGeneration(CTX_ACME, pasted, "x3", pending, LATER);
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(
       page.items.map((item) => [
@@ -1466,20 +1285,13 @@ describe("createInboxStore.list, the newest run", () => {
   });
 
   it("is a brief run, never a later comparison run", async () => {
-    const handle = shared.handle;
-    const briefed = await seedRow(handle, {
+    const briefed = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    await seedGeneration(
-      handle,
-      CTX_ACME,
-      briefed,
-      "h1",
-      GenerationStatuses.SUCCEEDED,
-    );
-    await internal(handle).insert(generation).values({
+    await seedGeneration(CTX_ACME, briefed, "h1", GenerationStatuses.SUCCEEDED);
+    await internal(shared.handle).insert(generation).values({
       installationId: ACME,
       pullRequestId: briefed,
       kind: GenerationKinds.DELTA,
@@ -1489,7 +1301,7 @@ describe("createInboxStore.list, the newest run", () => {
       triggeredAt: LATER,
     });
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(page.items.map((item) => item.latestGeneration?.status)).toEqual([
       GenerationStatuses.SUCCEEDED,
@@ -1497,24 +1309,23 @@ describe("createInboxStore.list, the newest run", () => {
   });
 
   it("is the last triggered one, the later row winning a tie", async () => {
-    const handle = shared.handle;
-    const moved = await seedRow(handle, {
+    const moved = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 1,
     });
-    const tied = await seedRow(handle, {
+    const tied = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
       prNumber: 2,
     });
     const { HELD, PENDING, SUCCEEDED } = GenerationStatuses;
-    await seedGeneration(handle, CTX_ACME, moved, "new", PENDING, LATER);
-    await seedGeneration(handle, CTX_ACME, moved, "old", SUCCEEDED, EARLIER);
-    await seedGeneration(handle, CTX_ACME, tied, "first", SUCCEEDED);
-    await seedGeneration(handle, CTX_ACME, tied, "second", HELD);
+    await seedGeneration(CTX_ACME, moved, "new", PENDING, LATER);
+    await seedGeneration(CTX_ACME, moved, "old", SUCCEEDED, EARLIER);
+    await seedGeneration(CTX_ACME, tied, "first", SUCCEEDED);
+    await seedGeneration(CTX_ACME, tied, "second", HELD);
 
-    const page = await createInboxStore(handle).list(makeListInput());
+    const page = await createInboxStore(shared.handle).list(makeListInput());
 
     expect(page.items.map((item) => item.latestGeneration)).toEqual([
       {
@@ -1533,8 +1344,7 @@ describe("createInboxStore.list, the newest run", () => {
 
 describe("createInboxStore.list, pages", () => {
   it("refuses a page or page size that is not a whole number of at least 1", async () => {
-    const handle = shared.handle;
-    const store = createInboxStore(handle);
+    const store = createInboxStore(shared.handle);
 
     await expect(store.list(makeListInput({ page: 0 }))).rejects.toThrow(
       "whole pages",
@@ -1548,28 +1358,26 @@ describe("createInboxStore.list, pages", () => {
   });
 
   it("narrowing to an installation keeps the viewer's own url rows", async () => {
-    const handle = shared.handle;
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
-    await seedRow(handle, { ctx: CTX_OCTO, repoId: REPO_B, prNumber: 2 });
-    await seedRow(handle, { ctx: CTX_OWNER, repoId: REPO_B, prNumber: 3 });
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
+    await seedRow({ ctx: CTX_OCTO, repoId: REPO_B, prNumber: 2 });
+    await seedRow({ ctx: CTX_OWNER, repoId: REPO_B, prNumber: 3 });
 
     expect(
-      await listNumbers(handle, {
+      await listNumbers({
         filters: { ...DEFAULT_FILTERS, installationIds: [ACME] },
       }),
     ).toEqual([3, 1]);
   });
 
   it("a page past the end is empty and carries the true total", async () => {
-    const handle = shared.handle;
     for (const prNumber of [1, 2, 3]) {
-      await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber });
+      await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber });
     }
 
-    const second = await createInboxStore(handle).list(
+    const second = await createInboxStore(shared.handle).list(
       makeListInput({ page: 2, pageSize: 2 }),
     );
-    const past = await createInboxStore(handle).list(
+    const past = await createInboxStore(shared.handle).list(
       makeListInput({ page: 5, pageSize: 2 }),
     );
 
@@ -1584,12 +1392,9 @@ describe("createInboxStore.list, pages", () => {
 const SORTS: readonly InboxSort[] = Object.values(InboxSorts);
 describe("createInboxStore.list, an empty reach", () => {
   it.each(SORTS)("lists only the viewer's url rows under %s", async (sort) => {
-    const handle = shared.handle;
-    await seedRow(handle, { ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
-    await seedRow(handle, { ctx: CTX_OWNER, repoId: REPO_B, prNumber: 2 });
+    await seedRow({ ctx: CTX_ACME, repoId: REPO_A, prNumber: 1 });
+    await seedRow({ ctx: CTX_OWNER, repoId: REPO_B, prNumber: 2 });
 
-    expect(await listNumbers(handle, { installationIds: [], sort })).toEqual([
-      2,
-    ]);
+    expect(await listNumbers({ installationIds: [], sort })).toEqual([2]);
   });
 });

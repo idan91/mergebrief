@@ -15,6 +15,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import { NotFound } from "../../../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import {
@@ -22,8 +23,6 @@ import {
   turnOnGenerateEveryPush,
 } from "./switch-every-push";
 import { throwTurnOnEveryPushFailure } from "./logic/wire-failures";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 /** Turning it on may release a held head into a paid run, so the instance's access rules apply. */
 function createTurnOnHandler(

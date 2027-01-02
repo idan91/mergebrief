@@ -41,6 +41,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import {
   BadRequest,
   NotFound,
@@ -65,7 +66,6 @@ import {
   MEDIA_PIECE_BYTES,
   MEDIA_PIECE_DEADLINE_MS,
   MEDIA_SNIFF_WINDOW_BYTES,
-  NO_STORE,
   PREVIEW_TURN_LIMITS,
   RESIZE_TURN_WAIT_MS,
   RESIZED_IMAGES_MAX_BYTES,
@@ -152,7 +152,6 @@ interface MediaRequest {
   readonly bytes: BytesReadOptions;
 }
 
-/** What a permitted stream carries and how long it may stream. */
 interface PermittedSlice {
   readonly window: StreamWindow;
   readonly deadlineMs: number;
@@ -172,7 +171,6 @@ interface ThumbnailRequest {
   readonly sharing: ThumbnailSharing | undefined;
 }
 
-/** How a pasted asset's copy is shared between its viewers. */
 interface ThumbnailSharing {
   readonly key: string;
   /** Ends when this viewer leaves or the thumbnail's deadline passes. */
@@ -186,7 +184,6 @@ interface ThumbnailSource {
   readonly readAgain: () => Promise<AttachmentBytes | undefined>;
 }
 
-/** A bare id is a GitHub asset; `<id>.<ext>` is a file on the attachments branch. */
 function parseAttachmentTarget(
   param: string | undefined,
 ): AttachmentTarget | undefined {
@@ -574,7 +571,6 @@ function buildThumbnailSource(
   };
 }
 
-/** The shared streams held to the file limit in effect for this request. */
 async function readRequestBudget(
   readLimits: ReadAttachmentLimits,
   streams: SharedMediaStreams,

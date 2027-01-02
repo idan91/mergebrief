@@ -22,10 +22,6 @@ const VERSION = "v2";
 const SEALED_TABLE = "github_grant";
 const AAD_SEPARATOR = "|";
 
-// ---------------------------------------------------------------------------
-// Key provider interface + its env implementation.
-// ---------------------------------------------------------------------------
-
 /** Why a key could not be resolved. No value/material is ever surfaced. */
 export const KeyErrorCodes = {
   /** The named env var is absent or empty. */
@@ -100,10 +96,6 @@ export function createEnvKeyProvider(env: EnvSource): KeyProvider {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Crypto errors, expected failures. Messages never carry plaintext/key bytes.
-// ---------------------------------------------------------------------------
-
 export const CryptoErrorCodes = {
   /** The key provider could not resolve `keyRef` (see `cause`). */
   KEY_UNAVAILABLE: "key-unavailable",
@@ -147,11 +139,6 @@ export async function resolveSealKey(
   }
   return resolved;
 }
-
-// Ciphertext format: v2.<iv_b64>.<ct_b64>.<tag_b64>, with a 12-byte random IV
-// and the 16-byte GCM tag. The AAD is never stored: both sides rebuild it as
-// v2|github_grant|<column>|<grant_id>|<key_ref>. An unknown prefix is a clean
-// `UNKNOWN_VERSION` error rather than a misparse.
 
 function buildAad(keyRef: string, binding: GrantSealBinding): Buffer {
   const fields = [

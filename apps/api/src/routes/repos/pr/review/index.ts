@@ -16,6 +16,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import {
   BadRequest,
   Conflict,
@@ -38,7 +39,6 @@ import {
 } from "./schemas";
 import type { EvictConversation } from "./types";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
 const POLICY = {
   browserSessionOnly: false,
   requiresOperator: false,
@@ -80,17 +80,6 @@ export function reviewSubmitRoute(
   evictConversation: EvictConversation,
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
-  app.action(
-    { ...POLICY, id: ProductActionIds.SUBMIT_REVIEW },
-    "/review",
-    (c) => {
-      c.header(
-        "Link",
-        '<review/preview>; rel="successor-version"; title="Update your client to preview and confirm this review"',
-      );
-      throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
-    },
-  );
   app.action(
     { ...POLICY, id: ProductActionIds.PREVIEW_REVIEW },
     "/review/preview",
@@ -182,7 +171,6 @@ export function reviewSubmitRoute(
         reviewId: Number(reviewId),
         commentsFolded,
         commentsTotal,
-        commentsDegraded: commentsFolded > 0,
       };
       if (finishedOnGitHub) {
         body.finishedOnGitHub = true;

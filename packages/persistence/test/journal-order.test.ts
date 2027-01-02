@@ -1,21 +1,19 @@
 // The journal-order judgment of `check:migrations`: every journal `when` sits
 // above the one before it, or drizzle skips the later entry for good on a
 // database already migrated past the earlier one; every `idx` is its position.
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   collectJournalOrderOffenders,
   findJournalIndexOffenders,
   findJournalOrderOffenders,
 } from "../scripts/journal-order";
 
-const MIGRATIONS_DIR = fileURLToPath(new URL("../drizzle", import.meta.url));
-
 function makeMigrationsDir(journal: string): string {
   const dir = mkdtempSync(join(tmpdir(), "mb-journal-order-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "meta"));
   writeFileSync(join(dir, "meta", "_journal.json"), journal);
   return dir;
@@ -90,10 +88,13 @@ describe("findJournalIndexOffenders", () => {
 });
 
 describe("collectJournalOrderOffenders", () => {
-  it("refuses a journal it cannot parse", () => {
-    const dir = makeMigrationsDir('{"entries":[{"tag":"0001_a"}]}');
+  it("leaves naming the file to its caller when it is not JSON", () => {
+    const dir = makeMigrationsDir("{");
 
-    expect(collectJournalOrderOffenders(dir)).toMatchObject({ ok: false });
+    expect(collectJournalOrderOffenders(dir)).toEqual({
+      ok: false,
+      error: "not JSON",
+    });
   });
 
   it("refuses a journal entry without an idx", () => {
@@ -120,13 +121,6 @@ describe("collectJournalOrderOffenders", () => {
         ],
         index: [{ tag: "0001_b", idx: 2, expectedIdx: 1 }],
       },
-    });
-  });
-
-  it("holds the checked-in journal rising and sequential", () => {
-    expect(collectJournalOrderOffenders(MIGRATIONS_DIR)).toEqual({
-      ok: true,
-      value: { order: [], index: [] },
     });
   });
 });

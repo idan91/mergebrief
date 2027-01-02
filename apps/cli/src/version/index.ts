@@ -1,19 +1,30 @@
+<<<<<<< HEAD
+=======
+// What the CLI says about versions: the skew between two releases, the two
+// major-gap lines, the failure suffix, and the update command for the launch
+// form.
+import {
+  compareSemver,
+  formatSemver,
+  isDevVersion,
+  parseSemver,
+} from "brief-core/semver";
+>>>>>>> chore/api-old-leftovers
 import {
   CLI_BEHIND_REASON,
-  DEV_VERSIONS,
   MAJOR_GAP_SUFFIX,
   NPM_COMMAND_ENV,
   NPM_EXEC_COMMAND,
   PACKAGE_NAME,
   SERVER_BEHIND_REASON,
 } from "./consts";
-import type { Result } from "types/utils";
-import { LaunchForms, type LaunchForm, type Semver, type Skew } from "./types";
+import { LaunchForms, type LaunchForm, type Skew } from "./types";
 
 export { NO_VERSION_WARNING_ENV, VERSION_HEADER } from "./consts";
 export type { LaunchForm, Skew } from "./types";
 export { readObservedServerVersion, recordServerVersion } from "./observed";
 
+<<<<<<< HEAD
 const SEMVER_PATTERN =
   /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:\+[0-9A-Za-z.-]+)?$/;
 const NOT_SEMVER = "not major.minor.patch";
@@ -57,6 +68,8 @@ export function isDevVersion(value: string): boolean {
   return DEV_VERSIONS.has(value);
 }
 
+=======
+>>>>>>> chore/api-old-leftovers
 /** The skew between two releases, or nothing: equal, non-semver or a dev build on either side. */
 export function deriveSkew(
   server: string | undefined,

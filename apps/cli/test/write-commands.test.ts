@@ -21,7 +21,6 @@ const SUBMIT_PATH = `${PULL_PATH}/review/confirm?base=${BASE_SHA}&head=${HEAD_SH
 const REPLY_PATH = `${PULL_PATH}/comments/12345/replies`;
 const SUBMIT_RECEIPT = JSON.stringify({
   reviewId: 987001,
-  commentsDegraded: false,
   commentsFolded: 0,
   commentsTotal: 0,
 });
@@ -91,7 +90,6 @@ describe("write commands over the real api app", () => {
     expect(result.code).toBe(ExitCodes.OK);
     expect(JSON.parse(result.out)).toEqual({
       reviewId: 987001,
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 0,
     });
@@ -347,7 +345,6 @@ describe("write relays over a scripted api", () => {
   it("submit warns on stderr how many of the comments were folded", async () => {
     const receipt = JSON.stringify({
       reviewId: 987001,
-      commentsDegraded: true,
       commentsFolded: 1,
       commentsTotal: 3,
     });

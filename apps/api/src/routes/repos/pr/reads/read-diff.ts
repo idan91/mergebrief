@@ -11,7 +11,7 @@ import type { Logger } from "logging";
 import type { Mutable } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
 import { FailureKinds } from "../../../../shared-errors/failures";
-import { parseOwnerAndName } from "../../utils";
+import { requireOwnerAndName } from "../../utils";
 import { DIFF_FETCH_DEADLINE_MS } from "./consts";
 import { buildDiffCacheKey } from "./logic/keys";
 import { measureHeldBytes } from "./logic/held-bytes";
@@ -52,10 +52,7 @@ export async function readDiff(
   access: PullRequestAccess,
   query: DiffQuery,
 ): Promise<ModedDiffRead> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return { mode: DiffModes.COMPARE, read: NOT_FOUND };
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
 
   const spanRead = await deps.spanKeys.classify(access, query);
   if (spanRead.kind === SpanReadKinds.REFUSED) {

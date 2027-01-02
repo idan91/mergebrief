@@ -43,10 +43,6 @@ export interface SessionWithGrantCreateInput {
   readonly endsSessionTokenHash?: string | undefined;
 }
 
-// ---------------------------------------------------------------------------
-// The surface.
-// ---------------------------------------------------------------------------
-
 /** What a session delete removed, and the grants it left with no referent. */
 export interface SessionDeleteResult {
   readonly deleted: number;

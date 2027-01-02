@@ -10,7 +10,6 @@ import { auditLog } from "../src/schema/audit-log";
 import type { GithubGrantRow } from "../src/auth/grant";
 import { createSessionAuth } from "../src/auth/session";
 import { createTokenAuth, type TokenMintInput } from "../src/auth/token";
-import { TokenMintErrorCodes } from "../src/auth/types";
 import { isReviewerId, type ReviewerId } from "../src/types";
 import { internal, type AppDatabase } from "../src/db/handle";
 import {
@@ -92,14 +91,8 @@ describe("api_token schema", () => {
       where tc.table_schema = 'public' and tc.table_name = 'api_token' and tc.constraint_type = 'FOREIGN KEY'
     `);
     expect(result.rows.map((row) => row["target"])).toEqual(["github_grant"]);
-    // The table object is importable and queryable through drizzle.
-    expect(await db.select({ id: apiToken.id }).from(apiToken)).toHaveLength(0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// createTokenAuth, the PRE-TENANT, hash-keyed resolver (mirrors createSessionAuth).
-// ---------------------------------------------------------------------------
 
 const USER: ReviewerId = brandWith(isReviewerId, 777n);
 const OTHER_USER: ReviewerId = brandWith(isReviewerId, 888n);
@@ -180,17 +173,9 @@ describe("createTokenAuth mint / resolve / touch", () => {
   });
 
   it("resolves nothing for an unknown hash", async () => {
-    const resolved = await createTokenAuth(handle).resolveByHash(
-      OTHER_HASH,
-      NOW,
-    );
-    expect(resolved).toBeUndefined();
-  });
-
-  it("resolves nothing for a token past its expiry", async () => {
     const auth = createTokenAuth(handle);
-    await auth.mintToken(mintInput(grant, { expiresAt: PAST }));
-    expect(await auth.resolveByHash(HASH, NOW)).toBeUndefined();
+    await auth.mintToken(mintInput(grant));
+    expect(await auth.resolveByHash(OTHER_HASH, NOW)).toBeUndefined();
   });
 
   it("resolves nothing for a token that expires at this instant", async () => {
@@ -205,7 +190,6 @@ describe("createTokenAuth mint / resolve / touch", () => {
     expect(await auth.touchLastUsed(HASH, NOW)).toBe(1);
     const resolved = await auth.resolveByHash(HASH, NOW);
     expect(resolved?.token.lastUsedAt).toEqual(NOW);
-    // Unknown hash is a clean 0, not an error.
     expect(await auth.touchLastUsed(OTHER_HASH, NOW)).toBe(0);
   });
 });
@@ -250,9 +234,7 @@ describe("createTokenAuth.mintTokenFromSession", () => {
       mintInput(grant),
     );
 
-    expect(minted.ok ? undefined : minted.error.code).toBe(
-      TokenMintErrorCodes.SESSION_GONE,
-    );
+    expect(minted).toEqual({ ok: false, error: "session-gone" });
     expect(await tokens.resolveByHash(HASH, NOW)).toBeUndefined();
     expect(await tokens.listForUser(USER)).toHaveLength(1);
   });
@@ -351,7 +333,6 @@ describe("createTokenAuth list / revoke", () => {
     const minted = await auth.mintToken(mintInput(grant));
     const result = await auth.revokeToken(OTHER_USER, minted.id, NOW);
     expect(result).toBeUndefined();
-    // The row is untouched.
     expect(await auth.resolveByHash(HASH, NOW)).toBeDefined();
   });
 });

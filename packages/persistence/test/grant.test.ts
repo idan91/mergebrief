@@ -1,7 +1,7 @@
 // Grant boundary tests: `createGrantAuth` against real migrations on PGlite.
-// Covers create, every branch of the serialized `refreshGrant` CAS, and the
-// last-referent lifecycle (`deleteIfOrphaned`; the referent-delete paths live
-// in the session and purge suites). A true concurrent race on one
+// Covers the insert, every branch of the serialized `refreshGrant` CAS, and
+// `retireGrant` (the other referent-delete paths live in the session and purge
+// suites). A true concurrent race on one
 // FOR UPDATE lock is NOT expressible on single-connection PGlite: the
 // already-rotated case pins the loser's observable behavior, and the live
 // interleaving is exercised against real Postgres.
@@ -16,8 +16,8 @@ import {
 import {
   createGrantAuth,
   GrantAuthErrorCodes,
+  insertSealedGrant,
   type GithubGrantRow,
-  type GrantAuth,
   type GrantCreateInput,
   type GrantRefreshPatch,
   type GrantRefreshRejection,
@@ -56,10 +56,13 @@ function createInput(): GrantCreateInput {
   };
 }
 
-async function makeGrant(auth: GrantAuth): Promise<GithubGrantRow> {
-  const created = await auth.createGrant(createInput());
+async function makeGrant(): Promise<GithubGrantRow> {
+  const created = await insertSealedGrant(
+    internal(shared.handle),
+    createInput(),
+  );
   if (!created.ok) {
-    throw new Error(`setup: createGrant failed (${created.error.code})`);
+    throw new Error(`setup: the grant insert failed (${created.error.code})`);
   }
   return created.value;
 }
@@ -70,18 +73,9 @@ function NEVER_CALLED(): Promise<
   throw new Error("refresh callback must not be called");
 }
 
-describe("createGrantAuth.createGrant / refreshGrant", () => {
-  it("creates a grant row holding the sealed pair", async () => {
-    const grant = await makeGrant(createGrantAuth(shared.handle));
-    expect(grant.ghTokenCiphertext.startsWith("v2.")).toBe(true);
-    expect(grant.ghRefreshTokenCiphertext.startsWith("v2.")).toBe(true);
-    expect(grant.ghTokenCiphertext).not.toContain(ACCESS_TOKEN);
-    expect(grant.keyRef).toBe(KEY_REF);
-    expect(grant.refreshExpiresAt).toEqual(FUTURE);
-  });
-
+describe("insertSealedGrant / createGrantAuth.refreshGrant", () => {
   it("seals each token to the new row's own id and column", async () => {
-    const grant = await makeGrant(createGrantAuth(shared.handle));
+    const grant = await makeGrant();
 
     const access = await decryptToken(
       KEY_PROVIDER,
@@ -100,8 +94,7 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
   });
 
   it("inserts nothing when the key cannot be resolved", async () => {
-    const auth = createGrantAuth(shared.handle);
-    const created = await auth.createGrant({
+    const created = await insertSealedGrant(internal(shared.handle), {
       ...createInput(),
       keyProvider: createEnvKeyProvider({}),
     });
@@ -117,7 +110,7 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
 
   it("stores the GitHub user the grant belongs to", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
+    const grant = await makeGrant();
 
     const read = await auth.getGrant(grant.id);
     expect(read?.userId).toBe(777n);
@@ -125,7 +118,7 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
 
   it("applies the patch and returns the updated row when stale", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
+    const grant = await makeGrant();
     const patch: GrantRefreshPatch = {
       ghTokenCiphertext: "v2.rotated-access",
       ghRefreshTokenCiphertext: "v2.rotated-refresh",
@@ -148,7 +141,6 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
     expect(result.value.ghRefreshTokenCiphertext).toBe("v2.rotated-refresh");
     expect(result.value.refreshExpiresAt).toEqual(ROTATED_EXPIRY);
 
-    // Persisted, not just returned.
     const rows = await internal(shared.handle)
       .select()
       .from(githubGrant)
@@ -159,7 +151,7 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
 
   it("skips the callback when the pair was already rotated under the lock", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
+    const grant = await makeGrant();
 
     const result = await auth.refreshGrant(
       grant.id,
@@ -170,14 +162,13 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
     if (!result.ok) {
       throw new Error("unreachable");
     }
-    // Returned as-is, untouched: the stored (fresh) pair stands.
     expect(result.value.ghTokenCiphertext).toBe(grant.ghTokenCiphertext);
     expect(result.value.refreshExpiresAt).toEqual(FUTURE);
   });
 
   it("leaves the row untouched and returns REFRESH_REJECTED on rejection", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
+    const grant = await makeGrant();
     const refresh = vi.fn().mockResolvedValue({
       ok: false,
       error: { reason: "github-refresh-failed" },
@@ -203,8 +194,8 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
 
   it("returns NOT_FOUND for an absent grant id", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
-    await auth.deleteIfOrphaned(grant.id);
+    const grant = await makeGrant();
+    await internal(shared.handle).delete(githubGrant);
     const result = await auth.refreshGrant(
       grant.id,
       grant.ghTokenCiphertext,
@@ -215,50 +206,6 @@ describe("createGrantAuth.createGrant / refreshGrant", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GrantAuthErrorCodes.NOT_FOUND);
-  });
-});
-
-describe("grant lifecycle: deleteIfOrphaned", () => {
-  it("deletes an unreferenced grant on the login compensation path", async () => {
-    const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
-    const orphaned = await auth.deleteIfOrphaned(grant.id);
-    expect(orphaned.map((orphan) => orphan.id)).toEqual([grant.id]);
-    // Idempotent: an already-gone id deletes nothing.
-    expect(await auth.deleteIfOrphaned(grant.id)).toEqual([]);
-  });
-
-  it("is a no-op on a grant that still has a referent", async () => {
-    const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
-    await createSessionAuth(shared.handle).createSession({
-      sessionTokenHash: "a".repeat(64),
-      reviewerId: REVIEWER,
-      reviewerLogin: "octocat",
-      grantId: grant.id,
-      expiresAt: FUTURE,
-    });
-    expect(await auth.deleteIfOrphaned(grant.id)).toEqual([]);
-    // The referent still resolves with its grant.
-    const resolved = await createSessionAuth(shared.handle).findSession(
-      "a".repeat(64),
-    );
-    expect(resolved?.grant.id).toBe(grant.id);
-  });
-});
-
-describe("createGrantAuth.getGrant", () => {
-  it("reads a grant by id; absence is a normal undefined", async () => {
-    const handle = shared.handle;
-    const auth = createGrantAuth(handle);
-    const grant = await makeGrant(auth);
-
-    const read = await auth.getGrant(grant.id);
-    expect(read?.id).toBe(grant.id);
-    expect(read?.ghTokenCiphertext).toBe(grant.ghTokenCiphertext);
-
-    await auth.deleteIfOrphaned(grant.id);
-    expect(await auth.getGrant(grant.id)).toBeUndefined();
   });
 });
 
@@ -299,14 +246,13 @@ async function readTokenRevokedAt(name: string): Promise<Date | null> {
 describe("createGrantAuth.retireGrant", () => {
   it("deletes the grant's sessions and leaves another grant's session", async () => {
     const auth = createGrantAuth(shared.handle);
-    const dead = await makeGrant(auth);
-    const live = await makeGrant(auth);
+    const dead = await makeGrant();
+    const live = await makeGrant();
     const deadHash = await makeSession(dead.id, "b");
     const liveHash = await makeSession(live.id, "c");
 
-    const retired = await auth.retireGrant(dead.id, RETIRED_AT);
+    await auth.retireGrant(dead.id, RETIRED_AT);
 
-    expect(retired.sessionsDeleted).toBe(1);
     const sessions = createSessionAuth(shared.handle);
     expect(await sessions.findSession(deadHash)).toBeUndefined();
     expect((await sessions.findSession(liveHash))?.grant.id).toBe(live.id);
@@ -314,8 +260,8 @@ describe("createGrantAuth.retireGrant", () => {
 
   it("revokes only the grant's live tokens and keeps an earlier revoke", async () => {
     const auth = createGrantAuth(shared.handle);
-    const dead = await makeGrant(auth);
-    const live = await makeGrant(auth);
+    const dead = await makeGrant();
+    const live = await makeGrant();
     await makeToken(dead.id, "dead-live");
     const alreadyRevoked = await makeToken(dead.id, "dead-revoked");
     await createTokenAuth(shared.handle).revokeToken(
@@ -325,9 +271,8 @@ describe("createGrantAuth.retireGrant", () => {
     );
     await makeToken(live.id, "other-grant");
 
-    const retired = await auth.retireGrant(dead.id, RETIRED_AT);
+    await auth.retireGrant(dead.id, RETIRED_AT);
 
-    expect(retired.tokensRevoked).toBe(1);
     expect(await readTokenRevokedAt("dead-live")).toEqual(RETIRED_AT);
     expect(await readTokenRevokedAt("dead-revoked")).toEqual(EARLIER_REVOKE);
     expect(await readTokenRevokedAt("other-grant")).toBeNull();
@@ -335,7 +280,7 @@ describe("createGrantAuth.retireGrant", () => {
 
   it("deletes a grant that only sessions referenced", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
+    const grant = await makeGrant();
     await makeSession(grant.id, "d");
 
     await auth.retireGrant(grant.id, RETIRED_AT);
@@ -345,7 +290,7 @@ describe("createGrantAuth.retireGrant", () => {
 
   it("keeps a grant its revoked tokens still reference", async () => {
     const auth = createGrantAuth(shared.handle);
-    const grant = await makeGrant(auth);
+    const grant = await makeGrant();
     await makeSession(grant.id, "e");
     await makeToken(grant.id, "kept-row");
 

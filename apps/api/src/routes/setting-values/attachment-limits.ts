@@ -12,10 +12,10 @@ import {
   attachmentLimitsFormSchema,
   listAttachmentLimitRows,
 } from "../../instance-settings/attachment-limits";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import { chooseStaleCheckRevision } from "./logic/save-effect";
-import { readBody, readCurrentReading } from "./save-value";
+import { readBody } from "./save-value";
 import type { RouteContext } from "./types";
 
 /** What the audit row names as the setting saved: the whole form, with no value, since it holds four. */
@@ -30,7 +30,7 @@ export function createSaveAttachmentLimitsHandler(
     if (!form.success) {
       throw new BadRequest(ApiErrorCodes.ATTACHMENT_LIMITS_INVALID);
     }
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const saved = await saveSettingsForRequest(c, route.saveDeps, {
       changes: listAttachmentLimitRows(form.data).map(([key, value]) => ({
         kind: SettingChangeKinds.SET_VALUE,

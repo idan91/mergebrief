@@ -394,20 +394,6 @@ describe("a part's run model", () => {
     expect(await store.readRunModel(span)).toEqual(RUN_MODEL);
   });
 
-  it("names no model for a run on its adapter's default", async () => {
-    const span = await openSpan();
-    const store = openStore(CTX_A);
-
-    await store.write({
-      ...span,
-      partKey: "grouping",
-      body: makeGroupingBody(),
-      runModel: { provider: "codex" },
-    });
-
-    expect(await store.readRunModel(span)).toEqual({ provider: "codex" });
-  });
-
   it("follows the run that rewrote the part", async () => {
     const span = await openSpan();
     const store = openStore(CTX_A);

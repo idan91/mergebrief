@@ -24,13 +24,7 @@ async function retireDeadGrant(
     evt: "token.refresh.fail",
     reviewerId: String(session.reviewerId),
   });
-  return {
-    ok: false,
-    error: {
-      code: RefreshErrorCodes.GRANT_DEAD,
-      message: "refresh token refused; re-authentication required",
-    },
-  };
+  return { ok: false, error: { code: RefreshErrorCodes.GRANT_DEAD } };
 }
 
 /**
@@ -48,21 +42,12 @@ function reportUnavailable(
     reviewerId: String(session.reviewerId),
     refreshTokenPossiblyConsumed,
   });
-  return {
-    ok: false,
-    error: {
-      code: RefreshErrorCodes.UNAVAILABLE,
-      message: "GitHub did not answer the token refresh",
-    },
-  };
+  return { ok: false, error: { code: RefreshErrorCodes.UNAVAILABLE } };
 }
 
 const CRYPTO_FAILURE: RefreshFailure = {
   ok: false,
-  error: {
-    code: RefreshErrorCodes.CRYPTO_FAILED,
-    message: "the grant's tokens could not be opened or sealed",
-  },
+  error: { code: RefreshErrorCodes.CRYPTO_FAILED },
 };
 
 /** Same event and fields as the credential's own unreadable-token line. */
@@ -99,13 +84,7 @@ function reportClientMisconfigured(
     reviewerId: String(session.reviewerId),
     kind: clientError,
   });
-  return {
-    ok: false,
-    error: {
-      code: RefreshErrorCodes.CLIENT_MISCONFIGURED,
-      message: "GitHub refused the App's OAuth credentials or settings",
-    },
-  };
+  return { ok: false, error: { code: RefreshErrorCodes.CLIENT_MISCONFIGURED } };
 }
 
 /**

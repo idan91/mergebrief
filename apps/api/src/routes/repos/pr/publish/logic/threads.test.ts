@@ -81,11 +81,12 @@ function stubPoster(
   const aloneQueue = [...alone];
   const togetherQueue = [...together];
   return {
-    postThread: vi.fn(async (_input: AddReviewThreadInput) =>
+    addPullRequestReviewThread: vi.fn(async (_input: AddReviewThreadInput) =>
       takeNext(aloneQueue),
     ),
-    postThreads: vi.fn(async (_inputs: readonly AddReviewThreadInput[]) =>
-      takeNext(togetherQueue),
+    addPullRequestReviewThreads: vi.fn(
+      async (_inputs: readonly AddReviewThreadInput[]) =>
+        takeNext(togetherQueue),
     ),
   };
 }
@@ -115,9 +116,9 @@ describe("postReviewThreads", () => {
       ok: true,
       value: { landed: makeLanded(COMMENTS), rejected: [] },
     });
-    expect(poster.postThread).not.toHaveBeenCalled();
-    expect(poster.postThreads).toHaveBeenCalledTimes(1);
-    const [inputs] = poster.postThreads.mock.calls[0] ?? [];
+    expect(poster.addPullRequestReviewThread).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThreads).toHaveBeenCalledTimes(1);
+    const [inputs] = poster.addPullRequestReviewThreads.mock.calls[0] ?? [];
     expect(inputs).toEqual([
       expect.objectContaining({ path: "src/a.ts", line: 12, side: "RIGHT" }),
       {
@@ -147,12 +148,14 @@ describe("postReviewThreads", () => {
     );
 
     expect(result).toMatchObject({ ok: true, value: { rejected: [] } });
-    const batches = poster.postThreads.mock.calls.map(([inputs]) => inputs);
+    const batches = poster.addPullRequestReviewThreads.mock.calls.map(
+      ([inputs]) => inputs,
+    );
     expect(batches.map((batch) => batch.length)).toEqual([10, 10, 3]);
     expect(batches.flat().map((input) => input.body)).toEqual(
       comments.map((comment) => comment.body),
     );
-    expect(poster.postThread).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThread).not.toHaveBeenCalled();
   });
 
   it("sends a comment left on its own as a single thread", async () => {
@@ -166,8 +169,8 @@ describe("postReviewThreads", () => {
     );
 
     expect(result).toMatchObject({ ok: true });
-    expect(poster.postThreads).not.toHaveBeenCalled();
-    expect(poster.postThread).toHaveBeenCalledTimes(1);
+    expect(poster.addPullRequestReviewThreads).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThread).toHaveBeenCalledTimes(1);
   });
 
   it("reports an anchor GitHub rejects again in its own request", async () => {
@@ -189,8 +192,8 @@ describe("postReviewThreads", () => {
         rejected: [FILE_COMMENT],
       },
     });
-    expect(poster.postThread).toHaveBeenCalledTimes(1);
-    expect(poster.postThread).toHaveBeenCalledWith(
+    expect(poster.addPullRequestReviewThread).toHaveBeenCalledTimes(1);
+    expect(poster.addPullRequestReviewThread).toHaveBeenCalledWith(
       expect.objectContaining({ body: "on the file" }),
     );
   });
@@ -231,8 +234,8 @@ describe("postReviewThreads", () => {
         rejected: [FILE_COMMENT],
       },
     });
-    expect(poster.postThread).toHaveBeenCalledTimes(3);
-    expect(poster.postThreads).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThread).toHaveBeenCalledTimes(3);
+    expect(poster.addPullRequestReviewThreads).not.toHaveBeenCalled();
   });
 
   it("stops at a transport failure of one thread and returns it whole", async () => {
@@ -248,7 +251,7 @@ describe("postReviewThreads", () => {
     expect(result).toEqual(
       makeRefusedResult(GitHubApiErrorCodes.REQUEST_FAILED),
     );
-    expect(poster.postThread).toHaveBeenCalledTimes(2);
+    expect(poster.addPullRequestReviewThread).toHaveBeenCalledTimes(2);
   });
 
   it("answers unanswered when a request for several fails", async () => {
@@ -273,8 +276,8 @@ describe("postReviewThreads", () => {
         }),
       },
     });
-    expect(poster.postThreads).toHaveBeenCalledTimes(1);
-    expect(poster.postThread).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThreads).toHaveBeenCalledTimes(1);
+    expect(poster.addPullRequestReviewThread).not.toHaveBeenCalled();
   });
 
   it.each([GitHubApiErrorCodes.FORBIDDEN, GitHubApiErrorCodes.NOT_FOUND])(
@@ -319,12 +322,14 @@ describe("postReviewThreads", () => {
         resumeAt: new Date(limit.seconds * 1000),
       },
     });
-    expect(poster.postThreads).toHaveBeenCalledTimes(1);
+    expect(poster.addPullRequestReviewThreads).toHaveBeenCalledTimes(1);
   });
 
   it("sends no rejected comment on its own past the deadline", async () => {
     const poster = stubPoster([makeTogetherResult(LANDED, undefined, LANDED)]);
-    const hasExpired = vi.fn(() => poster.postThreads.mock.calls.length > 0);
+    const hasExpired = vi.fn(
+      () => poster.addPullRequestReviewThreads.mock.calls.length > 0,
+    );
 
     const result = await postReviewThreads(poster, "PRR_node", COMMENTS, {
       hasExpired,
@@ -332,7 +337,7 @@ describe("postReviewThreads", () => {
     });
 
     expect(result).toEqual({ ok: false, error: { kind: "publish-expired" } });
-    expect(poster.postThread).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThread).not.toHaveBeenCalled();
   });
 
   it("lands nothing and posts nothing for an empty review", async () => {
@@ -340,7 +345,7 @@ describe("postReviewThreads", () => {
     const result = await postReviewThreads(poster, "PRR_node", [], TOGETHER);
 
     expect(result).toEqual({ ok: true, value: { landed: [], rejected: [] } });
-    expect(poster.postThread).not.toHaveBeenCalled();
-    expect(poster.postThreads).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThread).not.toHaveBeenCalled();
+    expect(poster.addPullRequestReviewThreads).not.toHaveBeenCalled();
   });
 });

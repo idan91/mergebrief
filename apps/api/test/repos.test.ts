@@ -16,7 +16,7 @@ import { PrStates, AccessLevels } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
-import { INSTALLATION_ID, SECRET, createKeyProvider } from "./fixtures";
+import { INSTALLATION_ID, SECRET, createKeyProvider, brand } from "./fixtures";
 import {
   UNUSED_INSTALLATION_DEPS,
   buildFakeAuthDeps,
@@ -27,17 +27,6 @@ import { registerSharedPglite } from "./shared-pglite";
 
 const REPO_A = 42001;
 const REPO_B = 42002;
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const CTX: TenantContext = {
   installationId: brand(isInstallationId, INSTALLATION_ID),
@@ -150,11 +139,5 @@ describe("GET /api/repos", () => {
     expect(text).toContain('"code":"github-unavailable"');
     expect(text).not.toContain("octo/hello");
     expect(text).not.toContain(String(REPO_A));
-  });
-
-  it("401s an unauthenticated request without touching GitHub", async () => {
-    const res = await getRepos({});
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
   });
 });

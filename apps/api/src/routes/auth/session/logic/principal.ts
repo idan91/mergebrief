@@ -2,7 +2,6 @@ import type { SessionWithGrant, TokenWithGrant } from "persistence";
 import { AuthChannels, type ViewerPrincipal } from "../types";
 import { AccessLevels } from "types/access-levels";
 
-/** Shape a resolved cookie session (+ its grant) into the principal. */
 export function derivePrincipalFromSession(
   resolved: SessionWithGrant,
 ): ViewerPrincipal {
@@ -24,7 +23,6 @@ export function derivePrincipalFromSession(
  */
 const NO_EXPIRY_SENTINEL = new Date(8_640_000_000_000_000);
 
-/** Shape a resolved `api_token` (+ its grant) into the channel-agnostic principal. */
 export function derivePrincipalFromApiToken({
   token,
   grant,

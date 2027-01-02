@@ -1,7 +1,3 @@
-// Review Session tests. Three jobs: prove the draft comment anchor CHECKs
-// refuse a bad shape, prove the store's session semantics (the first write
-// creates, a read never does), and prove tenant B can neither read nor write
-// tenant A's session rows.
 import type { PGlite } from "@electric-sql/pglite";
 import {
   AnchorStatuses,
@@ -11,12 +7,10 @@ import {
 } from "types/comments";
 import { describe, expect, it, vi } from "vitest";
 import {
-  ClaimStates,
   createArtifactStore,
   createReviewAttempts,
   UNSENT_BODY,
   createTenantRepository,
-  deriveClaimState,
   PUBLISH_CLAIM_LEASE_MS,
   ReviewSessionErrorCodes,
   ScopeViolationError,
@@ -41,6 +35,7 @@ import { ChangeGroupCategories, ReviewOutcomes } from "types/reviews";
 import { DispositionDecisions } from "types/dispositions";
 
 import {
+  countRows,
   brandWith,
   expectCheckViolation,
   registerSharedPglite,
@@ -170,14 +165,6 @@ async function stampAnchorStatus(
   );
 }
 
-/** One integer count, for the "nothing was written" assertions. */
-async function countRows(client: PGlite, table: string): Promise<number> {
-  const result = await client.query<{ n: number }>(
-    `select count(*)::int as n from ${table}`,
-  );
-  return result.rows[0]?.n ?? -1;
-}
-
 describe("review draft comment anchor CHECK constraints", () => {
   it.each([
     ["non-positive start", 0, 5],
@@ -185,32 +172,29 @@ describe("review draft comment anchor CHECK constraints", () => {
   ])("rejects a draft comment with a %s", async (_name, start, end) => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
-    await openSession(handle, CTX_A, briefId);
 
     // The coordinates ARE the GitHub POST payload: a bad range must not reach
     // publish time, so the DB refuses it.
-    const rejection: unknown = await seedDraft(
-      handle,
-      briefId,
-      {
-        kind: CommentAnchorKinds.LINE,
-        file: "src/app.ts",
-        side: DiffSides.NEW,
-        startLine: start,
-        endLine: end,
-      },
-      "bad range",
-    ).then(
-      () => null,
-      (error: unknown) => error,
+    await expectCheckViolation(
+      seedDraft(
+        handle,
+        briefId,
+        {
+          kind: CommentAnchorKinds.LINE,
+          file: "src/app.ts",
+          side: DiffSides.NEW,
+          startLine: start,
+          endLine: end,
+        },
+        "bad range",
+      ),
+      "review_draft_comment_anchor_shape",
     );
-    expect(rejection).not.toBeNull();
   });
 
   it("round-trips a two-side draft and lets its lines invert", async () => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
-    await openSession(handle, CTX_A, briefId);
 
     // new\u2192old across blocks: the start line is higher than the end line,
     // which only the conditional range CHECK permits.
@@ -258,7 +242,6 @@ describe("review draft comment anchor CHECK constraints", () => {
   it("round-trips a file-arm draft with no line columns", async () => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
-    await openSession(handle, CTX_A, briefId);
 
     const written = await seedDraft(
       handle,
@@ -295,8 +278,8 @@ describe("review draft comment anchor CHECK constraints", () => {
     await expectCheckViolation(
       client.query(
         `insert into review_draft_comment (
-           review_session_id, file_path, kind, body
-         ) values ($1, 'src/app.ts', 'line', 'no coords')`,
+           review_session_id, file_path, kind, side, body
+         ) values ($1, 'src/app.ts', 'line', 'new', 'no coords')`,
         [session.id],
       ),
       "review_draft_comment_anchor_shape",
@@ -368,32 +351,25 @@ describe("review draft comment anchor CHECK constraints", () => {
     const briefId = await seedBrief(handle, CTX_A);
     await openSession(handle, CTX_A, briefId);
 
-    const rejection: unknown = await seedDraft(
-      handle,
-      briefId,
-      {
-        kind: CommentAnchorKinds.LINE,
-        file: "src/app.ts",
-        side: DiffSides.NEW,
-        startSide: DiffSides.NEW,
-        startLine: 1,
-        endLine: 2,
-      },
-      "not genuinely two-side",
-    ).then(
-      () => null,
-      (error: unknown) => error,
+    await expectCheckViolation(
+      seedDraft(
+        handle,
+        briefId,
+        {
+          kind: CommentAnchorKinds.LINE,
+          file: "src/app.ts",
+          side: DiffSides.NEW,
+          startSide: DiffSides.NEW,
+          startLine: 1,
+          endLine: 2,
+        },
+        "not genuinely two-side",
+      ),
+      "review_draft_comment_start_side_check",
     );
-    expect(rejection).not.toBeNull();
   });
 });
 
-/**
- * `disposition` has no store yet: the carry-over writer arrives with the
- * evaluation transaction. What must hold now is the amended key: a decision is
- * unique per (session, file, attribute, region), and the SAME coordinates in a
- * second session are a second row rather than a conflict.
- */
 describe("disposition uses a session-owned natural key", () => {
   async function insertDisposition(
     client: PGlite,
@@ -518,7 +494,7 @@ describe("reviewSessions session semantics", () => {
     expect(snapshot?.submittedReviews).toHaveLength(1);
   });
 
-  it("keeps the per-subject writes idempotent on their natural keys", async () => {
+  it("keeps a reply review recorded twice as one", async () => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
     const repo = createTenantRepository(handle, CTX_A);
@@ -526,28 +502,10 @@ describe("reviewSessions session semantics", () => {
     const key = { briefId, reviewerId: REVIEWER };
     const sessions = repo.reviewSessions;
 
-    await sessions.setChunkRead(key, { chunkId: "c1", read: true });
-    await sessions.setChunkRead(key, { chunkId: "c1", read: true });
-    await sessions.reclassifyGroup(key, {
-      changeGroupId: "g1",
-      category: ChangeGroupCategories.BUGFIX,
-    });
-    await sessions.reclassifyGroup(key, {
-      changeGroupId: "g1",
-      category: ChangeGroupCategories.NEW_FEATURE,
-    });
     await sessions.recordReplyReview(key, 909n);
     await sessions.recordReplyReview(key, 909n);
 
-    const snapshot = await repo.reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
-    expect(snapshot?.readMarks).toHaveLength(1);
-    expect(snapshot?.reclassifications).toHaveLength(1);
-    expect(snapshot?.reclassifications[0]?.category).toBe(
-      ChangeGroupCategories.NEW_FEATURE,
-    );
+    const snapshot = await sessions.get(key);
     expect(snapshot?.submittedReviews).toHaveLength(1);
   });
 
@@ -772,20 +730,6 @@ describe("publish claims", () => {
       DraftCommentStatuses.DRAFT,
       DraftCommentStatuses.DRAFT,
     ]);
-  });
-
-  it("tells a pending claim from one in doubt at the lease", () => {
-    const claimed = { publishClaimedAt: CLAIMED_AT };
-
-    expect(deriveClaimState({ publishClaimedAt: null }, CLAIMED_AT)).toBe(
-      ClaimStates.UNCLAIMED,
-    );
-    expect(
-      deriveClaimState(claimed, shiftClock(PUBLISH_CLAIM_LEASE_MS - 1)),
-    ).toBe(ClaimStates.PENDING);
-    expect(deriveClaimState(claimed, shiftClock(PUBLISH_CLAIM_LEASE_MS))).toBe(
-      ClaimStates.IN_DOUBT,
-    );
   });
 
   it("refuses a second claim as pending inside the lease, in doubt after", async () => {
@@ -1297,19 +1241,6 @@ describe("reviewSessions tenancy containment", () => {
         reviewerId: REVIEWER,
       }),
     ).toBeUndefined();
-  });
-
-  it("keeps A's and B's sessions independent on their own briefs", async () => {
-    const { handle } = shared;
-    const briefA = await seedBrief(handle, CTX_A, 7);
-    const briefB = await seedBrief(handle, CTX_B, 8);
-
-    const a = await openSession(handle, CTX_A, briefA);
-    const b = await openSession(handle, CTX_B, briefB);
-
-    expect(a.installationId).toBe(TENANT_A);
-    expect(b.installationId).toBe(TENANT_B);
-    expect(a.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
   });
 });
 

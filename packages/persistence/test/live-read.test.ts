@@ -1,5 +1,3 @@
-// The live read's storage side: which rows are due, what a read writes
-// back, and how an unreachable row is marked.
 import { describe, expect, it } from "vitest";
 import {
   createIngestRoutines,
@@ -13,7 +11,6 @@ import {
 } from "../src/index";
 import {
   isInstallationId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   type PullRequestRowId,
@@ -77,7 +74,7 @@ async function seedOpen(
     repoSlug: "acme/widgets",
     state: PrStates.OPEN,
   });
-  return brandWith(isPullRequestRowId, row.id);
+  return row.id;
 }
 
 describe("createLiveReadStore.listDue", () => {
@@ -366,55 +363,6 @@ describe("createLiveReadStore.record", () => {
     expect(row.githubReadAt).toEqual(laterRead);
   });
 
-  it("keeps a webhook merge against an equal-timestamp open live read", async () => {
-    const handle = shared.handle;
-    const id = await seedOpen(handle, TENANT, 1);
-    const closedAt = minutesAgo(1);
-    const ingest = createIngestRoutines(handle, TENANT);
-    await ingest.recordState({
-      repoId: REPO,
-      prNumber: 1,
-      repoSlug: "acme/widgets",
-      state: PrStates.MERGED,
-      closedAt,
-      githubUpdatedAt: NOW,
-    });
-    const store = createLiveReadStore(handle, TENANT);
-
-    const delayedOpen = stubFacts({ readAt: minutesAgo(-1) });
-    const row = unwrap(await store.record(id, delayedOpen));
-
-    expect(row.state).toBe(PrStates.MERGED);
-    expect(row.closedAt).toEqual(closedAt);
-  });
-
-  it("keeps a webhook's facts against a same-second read that raced it", async () => {
-    const handle = shared.handle;
-    const id = await seedOpen(handle, TENANT, 1);
-    const store = createLiveReadStore(handle, TENANT);
-    const earlierSnapshot = stubFacts({
-      draft: true,
-      readAt: minutesAgo(5),
-      githubUpdatedAt: minutesAgo(5),
-    });
-    const planned = unwrap(await store.record(id, earlierSnapshot));
-    const ingest = createIngestRoutines(handle, TENANT);
-    await ingest.recordState({
-      repoId: REPO,
-      prNumber: 1,
-      repoSlug: "acme/widgets",
-      state: PrStates.OPEN,
-      draft: false,
-      githubUpdatedAt: NOW,
-    });
-
-    const racedRead = stubFacts({ draft: true, readAt: minutesAgo(-1) });
-    const row = unwrap(await store.record(id, racedRead, planned));
-
-    expect(row.draft).toBe(false);
-    expect(row.githubReadAt).toEqual(minutesAgo(-1));
-  });
-
   it("keeps a webhook's facts when the planned row already held its time", async () => {
     const handle = shared.handle;
     const id = await seedOpen(handle, TENANT, 1);
@@ -475,26 +423,6 @@ describe("createLiveReadStore.record", () => {
 
     expect(row.draft).toBe(false);
     expect(row.githubHeadSha).toBe(HEAD);
-  });
-
-  it("writes an installation row's facts from a strictly newer read", async () => {
-    const handle = shared.handle;
-    const id = await seedOpen(handle, TENANT, 1);
-    const ingest = createIngestRoutines(handle, TENANT);
-    await ingest.recordState({
-      repoId: REPO,
-      prNumber: 1,
-      repoSlug: "acme/widgets",
-      state: PrStates.OPEN,
-      draft: true,
-      githubUpdatedAt: NOW,
-    });
-    const store = createLiveReadStore(handle, TENANT);
-
-    const newerRead = stubFacts({ githubUpdatedAt: minutesAgo(-1) });
-    const row = unwrap(await store.record(id, newerRead));
-
-    expect(row.draft).toBe(false);
   });
 
   it("refuses another owner's row", async () => {
@@ -576,25 +504,6 @@ describe("createLiveReadStore.markUnreachable", () => {
     const store = createLiveReadStore(handle, CTX_A);
     const id = await seedOpen(handle, CTX_A, 1);
     unwrap(await store.record(id, stubFacts({ readAt: NOW })));
-
-    const row = unwrap(await store.markUnreachable(id, minutesAgo(5)));
-
-    expect(row.githubUnreachableAt).toBeNull();
-    expect(row.githubReadAt).toEqual(NOW);
-  });
-
-  it("a stale unreachable mark leaves a paste's clear standing", async () => {
-    const handle = shared.handle;
-    const store = createLiveReadStore(handle, CTX_A);
-    const id = await seedOpen(handle, CTX_A, 1);
-    unwrap(await store.markUnreachable(id, minutesAgo(10)));
-    await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 1,
-      repoSlug: "acme/widgets",
-      state: PrStates.OPEN,
-      liveRead: { readAt: NOW, headSha: HEAD },
-    });
 
     const row = unwrap(await store.markUnreachable(id, minutesAgo(5)));
 

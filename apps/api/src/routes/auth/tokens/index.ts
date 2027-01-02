@@ -13,7 +13,6 @@ import type { AuthzEnv } from "../../../access/types";
 import type { AuthRouteDeps } from "../session/types";
 import { createTokensHandlers } from "./handler";
 
-/** Mount the token-management surface over the cookie session gate. */
 export function tokensRoutes(
   deps: AuthRouteDeps,
   instanceAccess: InstanceAccessCheck,

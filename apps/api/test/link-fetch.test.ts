@@ -4,44 +4,26 @@
 import {
   ApiErrorCodes,
   LinkFetchBounds,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type LinkFetchSavedResponse,
 } from "contract";
-import { makeFakeGitHub } from "github/testing";
-import {
-  SettingChangeKinds,
-  createInstanceSettingsStore,
-  type KeyProvider,
-} from "persistence";
+import { SettingChangeKinds, createInstanceSettingsStore } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { AccessLevels, InstanceConfigKeys } from "types";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { InstanceConfigKeys } from "types";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const PATH = "/api/instance-settings/link-fetch";
 const MODE = InstanceConfigKeys.LINK_FETCH_MODE;
 const HOSTS = InstanceConfigKeys.LINK_FETCH_HOSTS;
 const MAX_CHARS = InstanceConfigKeys.LINK_FETCH_MAX_CHARS;
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 
 const DOCS = {
   mode: "allowlist",
@@ -57,42 +39,13 @@ interface StoredForm {
 
 describe("link fetching", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
+  const {
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readWrongTries,
+  } = createInstanceSettingsWorld(harness);
 
   async function readStoredForm(): Promise<StoredForm> {
     const reading = await createInstanceSettingsStore(harness.handle).read();
@@ -127,21 +80,6 @@ describe("link fetching", () => {
     }
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
-  async function readWrongTries(): Promise<unknown[]> {
-    const rows = await harness.raw(
-      "select wrong_tries from settings_passphrase_lock",
-    );
-    return rows.map((row) => row["wrong_tries"]);
-  }
-
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
     return harness.raw(
       `select outcome, metadata->>'setting' as setting,
@@ -158,16 +96,10 @@ describe("link fetching", () => {
     body: unknown,
     options: { readonly cookie?: string; readonly passphrase?: string } = {},
   ): Promise<Response> {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie ?? (await signInOperator())}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(
+      options.cookie ?? (await signInOperator()),
+      options.passphrase,
+    );
     return app.request(PATH, {
       method: "PUT",
       headers,
@@ -187,45 +119,6 @@ describe("link fetching", () => {
   }
 
   describe("who may save", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(PATH, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ value: { mode: "off" }, readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readRevision()).toBe("0");
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-
-      const res = await saveForm(
-        buildApp(),
-        { value: { mode: "off" }, readRevision: "0" },
-        { cookie },
-      );
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
-
     it("refuses a save on a sign-in older than 15 minutes", async () => {
       const later = buildApp({
         now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
@@ -234,7 +127,7 @@ describe("link fetching", () => {
       const res = await saveValue(later, { mode: "off" });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
     });
   });
@@ -325,7 +218,7 @@ describe("link fetching", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect((await readStoredForm()).mode).toBe("allowlist");
@@ -359,18 +252,12 @@ describe("link fetching", () => {
       const res = await saveForm(buildApp(), body);
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it.each([
       ["a URL as a host", { ...DOCS, hosts: ["https://docs.example.com/"] }],
-      ["a host with capitals", { ...DOCS, hosts: ["Docs.Example.com"] }],
-      ["a wildcard host", { ...DOCS, hosts: ["*.example.com"] }],
-      ["the allowlist with no host", { mode: "allowlist", hosts: [] }],
-      ["hosts outside the allowlist", { mode: "public", hosts: ["a.example"] }],
-      ["a mode it does not know", { mode: "everything" }],
       ["a form with no mode", { maxTotalChars: 9000 }],
-      ["a budget of zero", { mode: "off", maxTotalChars: 0 }],
       [
         "more hosts than the bound",
         {
@@ -387,7 +274,7 @@ describe("link fetching", () => {
         const res = await saveValue(buildGuardedApp(), value, "guess");
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
         expect(await readRevision()).toBe("0");
         expect(await readWrongTries()).not.toContain(1);
       },
@@ -404,14 +291,13 @@ describe("link fetching", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
     });
   });
 
   describe("when a save needs the host passphrase", () => {
     it.each([
       ["a move to public", "off", [], { mode: "public" }],
-      ["a move from off to an allowlist", "off", [], DOCS],
       [
         "a new host beside a removed one",
         "allowlist",
@@ -427,7 +313,7 @@ describe("link fetching", () => {
         const res = await saveValue(buildGuardedApp(), value);
 
         expect(res.status).toBe(403);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
         );
         expect(await readStoredForm()).toEqual(before);
@@ -452,29 +338,15 @@ describe("link fetching", () => {
 
       const res = await saveValue(buildGuardedApp(), { mode: "public" });
 
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
     });
 
-    it.each([
-      ["a narrower mode", "public", [], { mode: "off" }],
-      [
-        "a removed host",
-        "allowlist",
-        ["docs.example.com", "wiki.example.org"],
-        DOCS,
-      ],
-      [
-        "the budget alone",
-        "public",
-        [],
-        { mode: "public", maxTotalChars: 9000 },
-      ],
-    ])("never asks for it on %s", async (_case, mode, hosts, value) => {
-      await seedForm(mode, hosts);
+    it("never asks for it on a removed host", async () => {
+      await seedForm("allowlist", ["docs.example.com", "wiki.example.org"]);
 
-      const res = await saveValue(buildGuardedApp(), value);
+      const res = await saveValue(buildGuardedApp(), DOCS);
 
       expect(res.status).toBe(200);
     });

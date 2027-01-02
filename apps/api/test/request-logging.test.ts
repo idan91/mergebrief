@@ -1,9 +1,6 @@
-// The request-logging middleware: request-id
-// accept/mint/echo + the ONE api.access line per request, assembled from
-// whatever the authz layers stamped into context.
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
-import { createLogger, type Logger } from "logging";
+import type { Logger } from "logging";
 import { startTestTracing, type TestTracing } from "logging/testing";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,36 +8,7 @@ import {
   stampAccess,
   type RequestLogEnv,
 } from "../src/request-logging";
-
-interface CapturedLine {
-  [key: string]: unknown;
-}
-
-function isRecord(value: unknown): value is CapturedLine {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function captureLogger(env: Record<string, string> = {}): {
-  logger: Logger;
-  lines: () => CapturedLine[];
-} {
-  const written: string[] = [];
-  const logger = createLogger({
-    env,
-    destination: { write: (line: string) => void written.push(line) },
-  });
-  return {
-    logger,
-    lines: () =>
-      written.map((line) => {
-        const parsed: unknown = JSON.parse(line);
-        if (!isRecord(parsed)) {
-          throw new Error(`expected NDJSON object: ${line}`);
-        }
-        return parsed;
-      }),
-  };
-}
+import { testLogging } from "./logging";
 
 function buildApp(logger: Logger): Hono<RequestLogEnv> {
   const app = new Hono<RequestLogEnv>();
@@ -52,8 +20,8 @@ function buildApp(logger: Logger): Hono<RequestLogEnv> {
     return c.json({ ok: true });
   });
   app.get("/api/stamped", (c) => {
-    stampAccess(c, "404", { reviewerId: 42n });
-    return c.json({ error: "not found" }, 404);
+    stampAccess(c, "403-cross-origin", { reviewerId: 42n });
+    return c.json({ error: "forbidden" }, 403);
   });
   app.get("/api/version", (c) => c.json({ version: "1.4.0" }));
   app.get("/api/repos/:repoId/brief", (context) => context.json({ ok: true }));
@@ -62,7 +30,7 @@ function buildApp(logger: Logger): Hono<RequestLogEnv> {
 
 describe("requestLogging", () => {
   it("logs a successful polled version read at debug, a failure at info", async () => {
-    const { logger, lines } = captureLogger({ LOG_LEVEL: "debug" });
+    const { logger, lines } = testLogging({ LOG_LEVEL: "debug" });
     const app = buildApp(logger);
 
     await app.request("/api/version");
@@ -78,7 +46,7 @@ describe("requestLogging", () => {
   });
 
   it("emits one api.access line with the access fields + reqId", async () => {
-    const { logger, lines } = captureLogger();
+    const { logger, lines } = testLogging();
     const res = await buildApp(logger).request("/api/ok");
     expect(res.status).toBe(200);
     const access = lines().filter((l) => l["evt"] === "api.access");
@@ -93,7 +61,7 @@ describe("requestLogging", () => {
   });
 
   it("echoes a valid inbound X-Request-Id and logs it", async () => {
-    const { logger, lines } = captureLogger();
+    const { logger, lines } = testLogging();
     const res = await buildApp(logger).request("/api/ok", {
       headers: { "x-request-id": "operator-abc-123" },
     });
@@ -102,7 +70,7 @@ describe("requestLogging", () => {
   });
 
   it("hands routes a child logger bound to the request id", async () => {
-    const { logger, lines } = captureLogger();
+    const { logger, lines } = testLogging();
     await buildApp(logger).request("/api/logs", {
       headers: { "x-request-id": "bound-id-1" },
     });
@@ -112,7 +80,7 @@ describe("requestLogging", () => {
   });
 
   it("still emits the access line when the handler throws", async () => {
-    const { logger, lines } = captureLogger();
+    const { logger, lines } = testLogging();
     const app = buildApp(logger);
     app.get("/api/boom", () => {
       throw new Error("handler exploded");
@@ -125,11 +93,11 @@ describe("requestLogging", () => {
   });
 
   it("prefers a stamped gate decision over the response status", async () => {
-    const { logger, lines } = captureLogger();
+    const { logger, lines } = testLogging();
     await buildApp(logger).request("/api/stamped");
     const line = lines().find((l) => l["evt"] === "api.access");
-    expect(line?.["status"]).toBe(404);
-    expect(line?.["decision"]).toBe("404");
+    expect(line?.["status"]).toBe(403);
+    expect(line?.["decision"]).toBe("403-cross-origin");
     expect(line?.["reviewerId"]).toBe("42");
   });
 });
@@ -137,7 +105,7 @@ describe("requestLogging", () => {
 describe("request span naming", () => {
   it("names the request's span for the matched route pattern", async () => {
     const tracing = startTestTracing();
-    const app = buildApp(captureLogger().logger);
+    const app = buildApp(testLogging().logger);
 
     let spans: ReturnType<TestTracing["readFinishedSpans"]> = [];
     try {

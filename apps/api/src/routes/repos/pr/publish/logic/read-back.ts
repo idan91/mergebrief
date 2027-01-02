@@ -162,7 +162,6 @@ async function verifySharedThreads(
   return { ok: true, value: undefined };
 }
 
-/** Whether the review holds the threads that landed, and nothing else. */
 export async function verifyPendingReview(
   repo: ReviewerRepoClient,
   check: PendingReviewCheck,

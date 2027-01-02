@@ -1,10 +1,10 @@
 # mergebrief changelog
 
 The CLI carries the same version number as the server: one git tag stamps
-both at release, and the repo holds `0.0.0`, the dev sentinel. Once
-released, the output contract is additive within a major; anything breaking
-ships expand/contract with a deprecation entry here first. Before the first
-release a field may still be removed.
+both at release, and the repo holds `0.0.0`, the dev sentinel. Any release can
+add to the output contract. A removal or rename is announced here, or in the
+API changelog for a shape the server sends, and happens no earlier than the
+release after that one.
 Server-side shape changes live in
 [`docs/api-changelog.md`](../../docs/api-changelog.md), keyed to the server
 version (`auth status` → `server.version`).

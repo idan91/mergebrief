@@ -26,7 +26,6 @@ export async function setTestSettingValue(
   }
 }
 
-/** Saves `cap` over whatever the instance holds. */
 export async function setTestDailyCap(
   handle: AppDatabase,
   cap: DailyCap,

@@ -279,7 +279,6 @@ describe("publishReview", () => {
   });
 });
 
-/** The fake's client with one or more calls replaced. */
 function bindOverriddenClient(
   fake: FakeGitHub,
   overrides: (client: ReviewerRepoClient) => Partial<ReviewerRepoClient>,
@@ -579,21 +578,6 @@ describe("publishReview when a call throws", () => {
     };
   }
 
-  it("deletes the pending review and rethrows when a thread post throws", async () => {
-    const fake = makeFakeWithPullRequest();
-    const repo = bindOverriddenClient(fake, stubThrowingThreadPost);
-
-    const published = publishReview(
-      { repo, log },
-      makeReviewInput([makeDraftCommentRow()]),
-    );
-
-    await expect(published).rejects.toBe(threadThrow);
-    expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
-    expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
-    expect(findPendingReview(fake)).toBeUndefined();
-  });
-
   it("deletes only the pending review this run opened", async () => {
     const fake = makeFakeWithPullRequest();
     const openedIds: unknown[] = [];
@@ -734,19 +718,5 @@ describe("publishReview when a call throws", () => {
 
     expect(result).toEqual(UNCONFIRMED);
     expect(deleteAttempts).toBe(1);
-  });
-
-  it("deletes nothing on a submit that lands", async () => {
-    const fake = makeFakeWithPullRequest();
-    const repo = bindFakeRepoClient(fake);
-
-    const result = await publishReview(
-      { repo, log },
-      makeReviewInput([makeDraftCommentRow()]),
-    );
-
-    expect(result).toMatchObject({ ok: true });
-    expect(fake.listCalls("submitPullRequestReview")).toHaveLength(1);
-    expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
   });
 });

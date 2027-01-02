@@ -161,9 +161,6 @@ export function attachComparisons(
   summary: LocalBriefSummary,
   sources: ComparisonSources,
 ): LocalBriefSummary {
-  if (summary.artifactKind !== LocalBriefKinds.BRIEF) {
-    return summary;
-  }
   const comparisons = buildComparisonAvailability(summary, sources);
   if (comparisons === undefined) {
     return summary;

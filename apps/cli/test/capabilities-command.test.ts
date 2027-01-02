@@ -30,7 +30,7 @@ const WEB_ONLY = { reason: "browser flow", owner: "maintainer" };
 
 const MAP = {
   "read-pull": { command: "mergebrief pr" },
-  "submit-review": { gap: GAP },
+  "confirm-review": { gap: GAP },
   "mint-token": { webOnly: WEB_ONLY },
   "read-gone": { command: "mergebrief gone" },
 };
@@ -44,7 +44,7 @@ const OPERATIONS = [
     futureField: "passes through",
   },
   {
-    id: "submit-review",
+    id: "confirm-review",
     kind: "action",
     classification: "external-write",
     endpoint: "POST /api/x",
@@ -131,7 +131,7 @@ describe("runCapabilities --require is fail-closed", () => {
         io: c.io,
         requireIds: [
           "read-gone",
-          "submit-review",
+          "confirm-review",
           "mint-token",
           "brand-new-op",
           "read-pull",
@@ -145,7 +145,7 @@ describe("runCapabilities --require is fail-closed", () => {
     }
     expect(error.code).toBe(ExitCodes.INCOMPATIBLE);
     expect(error.message).toContain("read-gone");
-    expect(error.message).toContain("submit-review");
+    expect(error.message).toContain("confirm-review");
     expect(error.message).toContain("mint-token");
     expect(error.message).toContain("brand-new-op");
     expect(error.message).not.toContain("read-pull");

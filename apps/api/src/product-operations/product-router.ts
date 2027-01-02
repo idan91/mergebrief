@@ -102,10 +102,6 @@ function stampEndpoint(entry: PendingOperation): ProductEndpoint {
   return endpoint;
 }
 
-function isActionHttpMethod(method: HttpMethod): method is ActionHttpMethod {
-  return method !== HttpMethods.GET;
-}
-
 function formatKindMismatch(
   id: ProductOperationId,
   actual: OperationKind,
@@ -129,9 +125,6 @@ function resolveActionRow(id: ProductOperationId): ProductActionRow {
   const row: ProductOperationRow = resolveRow(id);
   if (row.kind !== OperationKinds.ACTION) {
     throw new Error(formatKindMismatch(id, row.kind, OperationKinds.ACTION));
-  }
-  if (!isActionHttpMethod(row.method)) {
-    throw new Error(`product action "${id}" cannot mount under GET`);
   }
   return row;
 }
@@ -178,7 +171,6 @@ const SEAL_CAUSE: Readonly<Record<SealReason, string>> = {
 export interface ProductRouter<E extends Env> {
   /** The underlying Hono, for serving/mounting, never for adding routes. */
   readonly app: Hono<E>;
-  /** Middleware passthrough. */
   use(...middleware: MiddlewareHandler<E>[]): void;
   use(path: string, ...middleware: MiddlewareHandler<E>[]): void;
   /** Declare-and-mount a Product Query as GET. */

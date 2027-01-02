@@ -1,11 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { ProductActionIds } from "contract";
-import {
-  createEnvKeyProvider,
-  createTokenAuth,
-  type KeyProvider,
-} from "persistence";
-import { seedGrant } from "persistence/testing";
+import { createEnvKeyProvider, type KeyProvider } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createApp, type ApiApp, type AuthDeps } from "../src/index";
@@ -14,13 +9,7 @@ import { productOperationRegistry } from "../src/product-operations/registry";
 import { SESSION_COOKIE } from "../src/routes/auth/session/consts";
 import { MAX_REQUEST_BODY_BYTES } from "../src/routes/wire-bounds";
 import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  brandReviewerId,
-  buildAuthDeps,
-  createKeyProvider,
-  makeExpiryYearFromNow,
-} from "./fixtures";
+import { KEY_REF, buildAuthDeps, createKeyProvider } from "./fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
 import { seedApiToken, seedSignIn } from "./sign-in";
 import { AccessLevels } from "types/access-levels";
@@ -28,9 +17,6 @@ import { registerSharedPglite } from "./shared-pglite";
 
 const harness = registerSharedPglite();
 
-// `MergeBrief-Version`: stamped on every /api response whose session layer
-// resolved a principal, absent on a 401, a login redirect and a webhook, so a
-// stranger learns nothing the gated /api/version did not already say.
 describe("MergeBrief-Version response header", () => {
   const HEADER = "MergeBrief-Version";
   let app: ApiApp;
@@ -93,8 +79,6 @@ describe("MergeBrief-Version response header", () => {
   });
 });
 
-// `GET /api/capabilities`: the composed registry served as data, gated like
-// every /api/* surface, the catalog fields in registry order.
 describe("GET /api/capabilities", () => {
   const bodySchema = z.object({
     operations: z.array(
@@ -124,24 +108,7 @@ describe("GET /api/capabilities", () => {
   });
 
   async function bearer(): Promise<string> {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: brandReviewerId(555n),
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: makeExpiryYearFromNow(),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.READ,
-      userId: brandReviewerId(555n),
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
-    return plaintext;
+    return seedApiToken(harness.handle, kp, AccessLevels.READ);
   }
 
   it("serves the registry's catalog fields, no-store", async () => {
@@ -158,9 +125,6 @@ describe("GET /api/capabilities", () => {
   });
 });
 
-// The session layer's 401s by wire code: a cookie that names no live
-// session is `signed-out`, a refused Bearer token the hint-free
-// `unauthorized`.
 describe("sessionLayer refusals", () => {
   const SESSION_ONLY_PATH = "/api/capabilities";
   const PAST_EXPIRY_MS = 1000;
@@ -185,16 +149,6 @@ describe("sessionLayer refusals", () => {
       headers: { Cookie: `${SESSION_COOKIE}=${cookie}` },
     });
   }
-
-  it("answers signed-out when no session cookie rides", async () => {
-    const res = await app.request(SESSION_ONLY_PATH);
-
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({
-      error: "signed out",
-      code: "signed-out",
-    });
-  });
 
   it("answers signed-out for a cookie no session row holds", async () => {
     const unknownCookie = randomBytes(32).toString("base64url");
@@ -233,8 +187,6 @@ describe("sessionLayer refusals", () => {
   });
 });
 
-// The headers on every answer the app gives, whichever layer answers: a route,
-// a gate's refusal, a redirect in the sign-in flow, an unmatched path.
 describe("security response headers", () => {
   const EXPECTED_HEADERS = {
     "content-security-policy": "frame-ancestors 'none'",

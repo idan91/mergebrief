@@ -2,7 +2,6 @@
 export { createApp } from "./app";
 export type { ApiApp } from "./app";
 export type { AppDeps } from "./routes";
-// The audit knobs the composition root reads from persistence config.
 export type { AuditEmitConfig } from "./product-operations/audit";
 
 // The serialized token-refresh orchestrator: called by the authz middleware
@@ -13,15 +12,4 @@ export {
   derivePrincipalFromSession,
 } from "./routes/auth/session/logic/principal";
 export { refreshSessionToken } from "./routes/auth/session/logic/refresh";
-export type {
-  AuthDeps,
-  AuthRouteDeps,
-  RefreshedSession,
-  RefreshError,
-  RefreshErrorCode,
-} from "./routes/auth/session/types";
-
-// Installs/upgrades the `graphile_worker` schema so the webhook's by-name
-// `add_job` enqueue works against real Postgres. Composition roots call this
-// once at startup.
-export { migrateQueue } from "./queue";
+export type { AuthDeps } from "./routes/auth/session/types";

@@ -6,34 +6,21 @@
 // call it at startup. Drizzle's scope is the app schema only; the
 // `graphile_worker` schema is graphile-owned, and its migrate step reaches this
 // module as the caller's `migrateQueue`, which runs under the same lock.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { Logger } from "logging";
 import { Pool } from "pg";
 import { Runtimes } from "types/runtime";
 import { z } from "zod/v4";
-import type { Result, ValueOf } from "types/utils";
+import type { Result } from "types/utils";
 import { recordInstanceVersion } from "./instance-version";
 import { runUnderMigrationLock } from "./migration-lock";
 
-/**
- * Locate the checked-in `drizzle/` folder at RUNTIME. Two cases:
- * (a) this module runs from package source (worker via tsx, tests), so
- *     `import.meta.url` sits in `src/` and `../drizzle` is right;
- * (b) this module was BUNDLED into a consumer's server build (the web app's
- *     vite SSR bundle), where `import.meta.url` points into the consumer's
- *     dist, so resolve the package itself through node's resolver and take
- *     `drizzle/` beside its entry (`src/index.ts`).
- */
+/** Resolved as a package, because a bundled service runs from its own `dist/`. */
 function migrationsFolder(): string {
-  const fromModule = fileURLToPath(new URL("../drizzle", import.meta.url));
-  if (existsSync(join(fromModule, "meta"))) {
-    return fromModule;
-  }
   const require = createRequire(import.meta.url);
   const entry = require.resolve("persistence");
   return join(dirname(entry), "..", "drizzle");
@@ -67,7 +54,6 @@ export async function migrateApp(
   );
 }
 
-// ---------------------------------------------------------------------------
 // Check-only mode: `MERGEBRIEF_AUTO_MIGRATE=false`.
 //
 // A RUNTIME role without DDL cannot apply migrations at boot, so this path
@@ -75,18 +61,12 @@ export async function migrateApp(
 // and refuses boot when behind. An entry is pending when its journal `when` is
 // newer than the latest ledger `created_at`, the drizzle migrator's own rule;
 // a database AHEAD of the journal passes. App schema only.
-// ---------------------------------------------------------------------------
 
 /** The journal shape the check consumes; `when` (ms) is the ordering key
  * drizzle's own migrator applies by. */
 const JournalSchema = z.object({
   entries: z.array(z.object({ when: z.number(), tag: z.string() })),
 });
-
-export const SchemaCheckErrorCodes = {
-  PENDING_MIGRATIONS: "pending-migrations",
-} as const;
-export type SchemaCheckErrorCode = ValueOf<typeof SchemaCheckErrorCodes>;
 
 /** The manual migrate command a refusal names: the api's migrate entry, in
  * its checkout form for a source run and its image form inside the shipped
@@ -110,11 +90,9 @@ export function resolveMigrateCommand(
 }
 
 export interface SchemaCheckError {
-  readonly code: SchemaCheckErrorCode;
   /** Operator-facing refusal: pending count + the manual command. Never
    * carries the connection string. */
   readonly message: string;
-  readonly pendingCount: number;
 }
 
 /** One read-only query round-trip: rows out, driver-agnostic (pg in
@@ -151,7 +129,7 @@ async function latestAppliedMillis(
 /**
  * Read-only schema check over an injected executor. `ok` when every
  * checked-in migration is recorded as applied (or the ledger is ahead);
- * `PENDING_MIGRATIONS` with the count and the manual command when behind.
+ * a refusal with the count and the manual command when behind.
  * Infra failures (unreachable database, bad permissions on the READ) throw;
  * they are not a "behind" verdict.
  */
@@ -174,8 +152,6 @@ export async function checkAppSchemaWith(
   return {
     ok: false,
     error: {
-      code: SchemaCheckErrorCodes.PENDING_MIGRATIONS,
-      pendingCount: pending,
       message:
         `database schema is ${pending} migration(s) behind the checked-in set ` +
         "and MERGEBRIEF_AUTO_MIGRATE=false forbids applying at boot. Run " +
@@ -186,7 +162,6 @@ export async function checkAppSchemaWith(
   };
 }
 
-/** `checkAppSchemaWith` over a short-lived single-connection pool. */
 export async function checkAppSchema(
   databaseUrl: string,
   migrateCommand: MigrateCommand = CHECKOUT_MIGRATE_COMMAND,

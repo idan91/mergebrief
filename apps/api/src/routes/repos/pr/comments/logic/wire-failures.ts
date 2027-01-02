@@ -1,6 +1,3 @@
-// The comments domain's failure->throw mappers: domain codes first, the
-// fresh re-resolve as the gate would answer it, every other GitHub refusal
-// through the denial mapper under the write's posture.
 import { ApiErrorCodes } from "contract";
 import { GitHubApiErrorCodes } from "github";
 import type { AccessFooting } from "../../../../../access/types";

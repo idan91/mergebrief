@@ -23,11 +23,9 @@ import {
   type AnchorStatus,
   AnchorStatuses,
   CommentAnchorKinds,
-  type DiffSide,
   DiffSides,
   type DraftCommentStatus,
   DraftCommentStatuses,
-  PrStates,
   ReviewOutcomes,
 } from "types";
 import { stampDraftAnchorStatus } from "persistence/testing";
@@ -58,6 +56,7 @@ import {
   arrangeFakeGate,
   listCallsPastGate,
   type RepoClientOverrides,
+  type GateGitHub,
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import {
@@ -66,6 +65,8 @@ import {
   type SharedPglite,
 } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { readWireCode } from "./wire-code";
+import { seedDraftPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -76,14 +77,11 @@ const BASE_SHA = "b".repeat(40);
 const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const REVIEWER = brandReviewerId(BigInt(REVIEWER_ID));
 
-// ---------------------------------------------------------------------------
-// GitHub as the fake holds it.
-// ---------------------------------------------------------------------------
-
 interface GitHubArrangement {
   readonly fullName?: string;
   readonly reviews?: readonly FakeReview[];
   readonly listed?: readonly ListedReviewComment[];
+  readonly isListCutShort?: boolean;
 }
 
 /** The repository the fresh re-resolve reads and the PR a comment lands on. */
@@ -97,7 +95,10 @@ function arrangeGitHub(
     repoId: REPO_ID,
     fullName,
     reviews: arrangement.reviews ?? [],
-    reviewComments: { comments: arrangement.listed ?? [], complete: true },
+    reviewComments: {
+      comments: arrangement.listed ?? [],
+      complete: arrangement.isListCutShort !== true,
+    },
   });
 }
 
@@ -121,20 +122,6 @@ function readPostedInput(fake: FakeGitHub): unknown {
   return call.input;
 }
 
-// ---------------------------------------------------------------------------
-// Seeding.
-// ---------------------------------------------------------------------------
-
-async function seedPr(handle: AppDatabase): Promise<void> {
-  await createTenantRepository(handle, CTX).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    draft: true,
-    state: PrStates.OPEN,
-  });
-}
-
 /**
  * The Brief the request names and the one draft it publishes. The Brief's head
  * IS the commit the comment pins to, which is why it is a real SHA here.
@@ -144,7 +131,6 @@ async function seedDraft(
   body = "post now",
   status: DraftCommentStatus = DraftCommentStatuses.DRAFT,
   anchorStatus: AnchorStatus | null = null,
-  startSide: DiffSide | null = null,
 ): Promise<{ briefId: BriefRowId; draftId: bigint }> {
   const repo = createTenantRepository(handle, CTX);
   const pr = await repo.pullRequests.getByNumber(
@@ -167,15 +153,13 @@ async function seedDraft(
     body: "{}",
     usedGroupIds: [],
   });
-  const line = {
+  const anchor: DraftAnchor = {
     kind: CommentAnchorKinds.LINE,
     file: "src/index.ts",
     side: DiffSides.NEW,
     startLine: 10,
     endLine: 12,
   };
-  const anchor: DraftAnchor =
-    startSide === null ? line : { ...line, startSide };
   const draftId = await writeDraft(handle, brief.id, anchor, body);
   if (status === DraftCommentStatuses.SUBMITTED) {
     await createTenantRepository(
@@ -210,15 +194,6 @@ async function writeDraft(
     throw new Error("draft seed failed");
   }
   return written.value.id;
-}
-
-/** The wire code an error response carries. */
-async function readWireCode(res: Response): Promise<string> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    throw new Error("no wire code on the response");
-  }
-  return String(body.code);
 }
 
 /** The ids a 201 answered with. */
@@ -293,10 +268,6 @@ async function commentAuditCount(harness: SharedPglite): Promise<number> {
   return n;
 }
 
-// ---------------------------------------------------------------------------
-// Request helper.
-// ---------------------------------------------------------------------------
-
 const PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/comments?base=${BASE_SHA}&head=${COMMIT_ID}`;
 
 /** The wire the route takes: the draft it publishes, and nothing else. */
@@ -331,6 +302,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
   let app: ApiApp;
   let kp: KeyProvider;
   let fake: FakeGitHub;
+  let gate: GateGitHub;
+  let cookie: string;
 
   /** An app whose reviewer repo clients answer `overrides` first. */
   function buildOverriddenApp(overrides: RepoClientOverrides): ApiApp {
@@ -356,7 +329,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     kp = createKeyProvider();
     fake = makeFakeGitHub();
     app = createApp({
@@ -366,36 +339,19 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       auth: buildFakeAuthDeps(kp, fake),
       ...buildFakeInstallationDeps(fake),
     });
+    gate = arrangeFakeGate(fake, { repoId: REPO_ID });
+    await seedDraftPullRequest(harness.handle);
+    ({ cookie } = await seedSignIn(harness.handle, kp));
   });
 
   /** A request refused at the parse leaves the gate's pass cached. */
-  async function cacheGatePass(cookie: string): Promise<void> {
+  async function cacheGatePass(): Promise<void> {
     expect((await post(app, cookie, "{not json")).status).toBe(400);
   }
 
-  it("404s a denied fresh repo resolution after the gate passes", async () => {
-    // A viewer whose access was revoked inside the positive-cache TTL: the
-    // route's own re-resolve collapses to the gate's 404 and posts nothing.
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const { draftId } = await seedDraft(harness.handle);
-    await cacheGatePass(cookie);
-    fake.failOn("fetchRepositoryById", FakeFailures.FORBIDDEN);
-    const res = await post(app, cookie, named(draftId));
-    expect(res.status).toBe(404);
-    expect(countFreshReads(fake)).toBe(1);
-    expect(countPosts(fake)).toBe(0);
-    expect(await commentAuditCount(harness)).toBe(0);
-  });
-
   it("201 posts to the fresh slug with ids, audit, no-store, one row read", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
-    await cacheGatePass(cookie);
+    await cacheGatePass();
     arrangeGitHub(fake, { fullName: "octo/renamed" });
     const lookups = spyPullRequestLookups(harness);
 
@@ -425,10 +381,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
   });
 
   it("201 with reviewId omitted when GitHub assigns no wrapping review id", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
     const unwrapped = buildOverriddenApp((client) => ({
       async createInlineReviewComment(input) {
@@ -446,50 +399,17 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     expect(await res.json()).toEqual({ commentId: 999 });
   });
 
-  it("409s stale anchors when GitHub rejects the pinned head with 422", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    fake.failOn("createInlineReviewComment", FakeFailures.ANCHOR_REJECTED);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const { draftId } = await seedDraft(harness.handle);
-    const res = await post(app, cookie, named(draftId));
-    expect(res.status).toBe(409);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await readWireCode(res)).toBe("pr-changed-since-read");
-    expect(await commentAuditCount(harness)).toBe(0);
-  });
-
-  it("502s a hard GitHub failure after one comment call, no audit row", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    fake.failOn("createInlineReviewComment", FakeFailures.SERVER_ERROR);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const { draftId } = await seedDraft(harness.handle);
-    const res = await post(app, cookie, named(draftId));
-    expect(res.status).toBe(502);
-    expect(countPosts(fake)).toBe(1);
-    expect(await commentAuditCount(harness)).toBe(0);
-  });
-
   it("answers 404 when the comment target is gone", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
     fake.failOn("createInlineReviewComment", FakeFailures.NOT_FOUND);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
     const res = await post(app, cookie, named(draftId));
     expect(res.status).toBe(404);
   });
 
   it("answers an honest 403 when GitHub forbids the comment", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
     fake.failOn("createInlineReviewComment", FakeFailures.FORBIDDEN);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
     const res = await post(app, cookie, named(draftId));
     expect(res.status).toBe(403);
@@ -497,11 +417,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
   });
 
   it("renews once after a mid-request 401 and posts once", async () => {
-    const gate = arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
     fake.rejectToken(ACCESS_TOKEN);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
     const res = await post(app, cookie, named(draftId));
     expect(res.status).toBe(201);
@@ -514,15 +431,12 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
   });
 
   it("401s when the post still 401s after a good refresh", async () => {
-    const gate = arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
     fake.failOn(
       "createInlineReviewComment",
       FakeFailures.UNAUTHORIZED,
       CredentialKinds.REVIEWER,
     );
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
     const res = await post(app, cookie, named(draftId));
     expect(res.status).toBe(401);
@@ -531,10 +445,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
   });
 
   it("evicts cached PR conversations after posting a comment", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     const { draftId } = await seedDraft(harness.handle);
 
     const conversationPath = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/conversation`;
@@ -545,33 +456,25 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
     expect((await get()).status).toBe(200);
     expect((await get()).status).toBe(200);
-    // Second read served from the cache, the TTL is warm.
     expect(fake.listCalls("fetchPullRequestConversation")).toHaveLength(1);
 
     const posted = await post(app, cookie, named(draftId));
     expect(posted.status).toBe(201);
 
-    // The post evicted the entry: the next read reaches GitHub again.
     expect((await get()).status).toBe(200);
     expect(fake.listCalls("fetchPullRequestConversation")).toHaveLength(2);
   });
 
   describe("the draft the request names", () => {
     it("400s a payload that names no draft, and a malformed one", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       expect((await post(app, cookie, "{not json")).status).toBe(400);
       expect((await post(app, cookie, { draftId: "x" })).status).toBe(400);
       expect(listCallsPastGate(fake)).toEqual([]);
     });
 
     it("404s a draft this session does not hold, no GitHub write", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       await seedDraft(harness.handle);
       const res = await post(app, cookie, named(987654321n));
       expect(res.status).toBe(404);
@@ -579,10 +482,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("409 draft-already-published on a repeat, no second GitHub write", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(
         harness.handle,
         "already there",
@@ -596,10 +496,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("409 draft-anchor-orphaned on an orphaned anchor, no GitHub call", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(
         harness.handle,
         "stale anchor",
@@ -611,9 +508,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       expect(res.status).toBe(409);
       expect(await readWireCode(res)).toBe("draft-anchor-orphaned");
       expect(res.headers.get("cache-control")).toBe("no-store");
-      // Refused before the fresh re-resolve: only the gate's pass ran.
       expect(listCallsPastGate(fake)).toEqual([]);
-      // The draft is still held, nothing is dropped for the reviewer.
       const rows = await harness.raw(
         "select status from review_draft_comment order by id",
       );
@@ -621,10 +516,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("a moved anchor is not orphaned, it posts at its carried coordinates", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(
         harness.handle,
         "moved note",
@@ -637,10 +529,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("409s a frozen session before spending a GitHub call", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
       await freezeWithNewerBrief(harness.handle);
 
@@ -651,10 +540,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("records the wrapping review id on the session", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
 
       const res = await post(app, cookie, named(draftId));
@@ -674,10 +560,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       // a session-row flip alerts the operator on the wrong thing.
       const capture = testLogging();
       const own = await openPerTestPglite();
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(own.handle);
-      const { cookie } = await seedSignIn(own.handle, kp);
+      await seedDraftPullRequest(own.handle);
+      const owner = await seedSignIn(own.handle, kp);
       const { draftId } = await seedDraft(own.handle);
       // Reads still work; only the publication flip is refused.
       await own.raw(
@@ -687,7 +572,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
       const res = await post(
         buildCaptureApp(capture, own.handle),
-        cookie,
+        owner.cookie,
         named(draftId),
       );
 
@@ -807,7 +692,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       };
     }
 
-    async function editDraft(cookie: string, draftId: bigint) {
+    async function editDraft(draftId: bigint) {
       return app.request(
         `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session/comments/${String(draftId)}?base=${BASE_SHA}&head=${COMMIT_ID}`,
         {
@@ -824,10 +709,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
     it("saves the claim before GitHub is called", async () => {
       let claimedAtCall: unknown;
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
       const watched = buildOverriddenApp((client) => ({
         async createInlineReviewComment(input) {
@@ -842,10 +724,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("settles a posted draft: submitted, claim cleared", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
 
       expect((await post(app, cookie, named(draftId))).status).toBe(201);
@@ -857,33 +736,36 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("releases the claim when GitHub refuses the comment", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
       fake.failOn("createInlineReviewComment", FakeFailures.ANCHOR_REJECTED);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
 
-      expect((await post(app, cookie, named(draftId))).status).toBe(409);
+      const res = await post(app, cookie, named(draftId));
 
+      expect(res.status).toBe(409);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await readWireCode(res)).toBe("pr-changed-since-read");
+      expect(await commentAuditCount(harness)).toBe(0);
       expect(await readDraftRow()).toEqual({
         status: DraftCommentStatuses.DRAFT,
         claim: null,
       });
-      expect((await editDraft(cookie, draftId)).status).toBe(204);
+      expect((await editDraft(draftId)).status).toBe(204);
     });
 
     it("releases the claim when the fresh re-resolve is refused", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
+      // A viewer whose access was revoked inside the positive-cache TTL: the
+      // route's own re-resolve collapses to the gate's 404 and posts nothing.
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
-      await cacheGatePass(cookie);
+      await cacheGatePass();
       fake.failOn("fetchRepositoryById", FakeFailures.FORBIDDEN);
 
       expect((await post(app, cookie, named(draftId))).status).toBe(404);
 
+      expect(countFreshReads(fake)).toBe(1);
+      expect(countPosts(fake)).toBe(0);
+      expect(await commentAuditCount(harness)).toBe(0);
       expect(await readDraftRow()).toEqual({
         status: DraftCommentStatuses.DRAFT,
         claim: null,
@@ -891,28 +773,24 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("keeps the claim when GitHub's answer is unknown", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
       fake.failOn("createInlineReviewComment", FakeFailures.SERVER_ERROR);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
 
       expect((await post(app, cookie, named(draftId))).status).toBe(502);
 
+      expect(countPosts(fake)).toBe(1);
+      expect(await commentAuditCount(harness)).toBe(0);
       const row = await readDraftRow();
       expect(row.status).toBe(DraftCommentStatuses.DRAFT);
       expect(typeof row.claim).toBe("string");
-      const edited = await editDraft(cookie, draftId);
+      const edited = await editDraft(draftId);
       expect(edited.status).toBe(409);
       expect(await readWireCode(edited)).toBe("draft-publish-pending");
     });
 
     it("409s a second post-now while the first is pending", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, 0);
 
@@ -924,10 +802,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("settles an in-doubt draft GitHub already holds, posting nothing", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { listed: [makeListedComment()] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       const claimedAt = await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -949,10 +824,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("looks for an in-doubt draft on the viewer's token alone", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { listed: [makeListedComment()] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -976,10 +848,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
         originalLine: 12,
         originalStartLine: 10,
       };
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { listed: [moved] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -995,10 +864,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("409s already-published when a claim sibling is on GitHub", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { listed: [makeListedComment()] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId: landed } = await seedDraft(harness.handle);
       const folded = await writeDraft(
         harness.handle,
@@ -1031,10 +897,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
         "**`src/index.ts:10-12`**",
         "first line\r\nsecond line",
       ].join("\r\n\r\n");
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { reviews: [makeSubmittedReview(folded)] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(
         harness.handle,
         "first line\nsecond line",
@@ -1050,10 +913,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("posts once when the only review since is a post-now's wrapper", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { reviews: [makeSubmittedReview()] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -1069,13 +929,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("409s in-doubt when the draft sits in the viewer's pending review", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, {
         reviews: [makePendingReview()],
         listed: [makeListedComment()],
       });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -1087,17 +944,27 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       const row = await readDraftRow();
       expect(row.status).toBe(DraftCommentStatuses.DRAFT);
       expect(typeof row.claim).toBe("string");
-      const edited = await editDraft(cookie, draftId);
+      const edited = await editDraft(draftId);
       expect(edited.status).toBe(409);
       expect(await readWireCode(edited)).toBe("draft-publish-in-doubt");
     });
 
+    it("409s in-doubt when the list of comments was cut short", async () => {
+      arrangeGitHub(fake, { isListCutShort: true });
+      const { briefId, draftId } = await seedDraft(harness.handle);
+      await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
+
+      const res = await post(app, cookie, named(draftId));
+
+      expect(res.status).toBe(409);
+      expect(await readWireCode(res)).toBe("draft-publish-in-doubt");
+      expect(countPosts(fake)).toBe(0);
+      expect(typeof (await readDraftRow()).claim).toBe("string");
+    });
+
     it("409s in-doubt when the viewer's reviews cannot be read", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
       fake.failOn("listReviewsByAuthor", FakeFailures.FORBIDDEN);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -1111,10 +978,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
     it("posts an in-doubt draft once when GitHub does not hold it", async () => {
       // The same words on the same lines, but another reviewer's comment.
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake, { listed: [makeListedComment(VIEWER_ID + 1n)] });
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 
@@ -1133,11 +997,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("409s draft-publish-in-doubt when the check cannot list comments", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
       fake.failOn("listReviewCommentsSince", FakeFailures.FORBIDDEN);
-      await seedPr(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       const { briefId, draftId } = await seedDraft(harness.handle);
       await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
 

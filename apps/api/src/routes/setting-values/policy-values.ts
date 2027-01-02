@@ -16,10 +16,10 @@ import { HttpStatuses } from "types/http";
 import { InstanceConfigKeys } from "types/instance-config";
 import { SaveEffects } from "types/instance-settings";
 import type { AuthzEnv } from "../../access/types";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import { toAuditDraftDebounce } from "./logic/save-effect";
-import { readBody, readCurrentReading, saveValue } from "./save-value";
+import { readBody, saveValue } from "./save-value";
 import type { RouteContext, ValueSave } from "./types";
 
 export function createSaveDailyCapHandler(
@@ -31,7 +31,7 @@ export function createSaveDailyCapHandler(
     if (!cap.success) {
       throw new BadRequest(ApiErrorCodes.DAILY_CAP_INVALID);
     }
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const { dailyCap } = readSettingValues(current.settings).values;
     const save: ValueSave = {
       key: InstanceConfigKeys.DAILY_CAP,
@@ -61,7 +61,7 @@ export function createSaveDraftDebounceHandler(
     if (!seconds.success) {
       throw new BadRequest(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID);
     }
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const oldSeconds = readSettingValues(current.settings).values
       .draftDebounceSeconds;
     // The draft wait only moves when a draft's brief runs; it lets no one in

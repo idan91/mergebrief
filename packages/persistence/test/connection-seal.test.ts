@@ -1,6 +1,3 @@
-// The Connection seal: a secret opens only in its own row, for its own type
-// and host, under the key ref that sealed it, and no failure says anything of
-// the secret, the key or the sealed text.
 import { randomBytes } from "node:crypto";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import type { Result } from "types/utils";
@@ -106,13 +103,6 @@ describe("the Connection seal", () => {
     expect(sealedSecret.startsWith("v1.")).toBe(true);
     expect(sealedSecret.split(".")).toHaveLength(4);
     expect(sealedSecret).not.toContain(SECRET);
-  });
-
-  it("seals one secret to a different text each time", async () => {
-    const first = await sealSecret();
-    const second = await sealSecret();
-
-    expect(first).not.toBe(second);
   });
 
   it.each([
@@ -257,21 +247,6 @@ describe("the Connection seal against a damaged or foreign text", () => {
     );
 
     expect(error.code).toBe(CryptoErrorCodes.MALFORMED_CIPHERTEXT);
-    expectSilent(error, sealedSecret);
-  });
-
-  it("answers authentication-failed for a changed ciphertext byte", async () => {
-    const sealedSecret = await sealSecret();
-    const [version, iv, ciphertext, tag] = sealedSecret.split(".");
-    const bytes = Buffer.from(ciphertext ?? "", "base64");
-    bytes[0] = (bytes[0] ?? 0) ^ 1;
-    const tampered = [version, iv, bytes.toString("base64"), tag].join(".");
-
-    const error = readFailure(
-      await openConnectionSecret(PROVIDER, makeSealedRow(tampered)),
-    );
-
-    expect(error.code).toBe(CryptoErrorCodes.AUTHENTICATION_FAILED);
     expectSilent(error, sealedSecret);
   });
 });

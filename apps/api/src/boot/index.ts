@@ -42,7 +42,6 @@ export function createBootLogger(
   }
 }
 
-/** Log the config error and exit with the code the entry chose. */
 export function exitOnConfigError(
   logger: Logger,
   message: string,
@@ -52,19 +51,16 @@ export function exitOnConfigError(
   process.exit(code);
 }
 
-/** Every config block, or the process exits before anything is constructed,
- * with `configExitCode` (the service's SUCCESS by default). */
+/** Every config block, or the process exits before anything is constructed. */
 export function loadBootConfig(
   env: NodeJS.ProcessEnv,
   logger: Logger,
-  configExitCode: ExitCode = ExitCodes.SUCCESS,
 ): BootConfig {
   const config = loadConfig(env);
   if (!config.ok) {
     exitOnConfigError(
       logger,
       `api composition: invalid configuration: ${config.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
   const githubConfig = loadGitHubConfig(env, {
@@ -74,7 +70,6 @@ export function loadBootConfig(
     exitOnConfigError(
       logger,
       `api composition: invalid GitHub configuration: ${githubConfig.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
   const persistenceConfig = loadPersistenceConfig(env, {
@@ -84,7 +79,6 @@ export function loadBootConfig(
     exitOnConfigError(
       logger,
       `api composition: invalid persistence configuration: ${persistenceConfig.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
   // The `operators` and `audit` blocks and `updateCheck.url` run this
@@ -98,7 +92,6 @@ export function loadBootConfig(
     exitOnConfigError(
       logger,
       `api composition: invalid instance policy: ${instancePolicy.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
   const instanceConfig = loadInstanceConfig(instancePolicy.value.source);
@@ -106,7 +99,6 @@ export function loadBootConfig(
     exitOnConfigError(
       logger,
       `api composition: invalid instance config: ${instanceConfig.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
   const attachments = checkAttachmentsBlock(instancePolicy.value.attachments);
@@ -114,7 +106,6 @@ export function loadBootConfig(
     exitOnConfigError(
       logger,
       `api composition: invalid instance policy: ${attachments.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
   const updateCheck = resolveUpdateCheckSource(
@@ -124,7 +115,6 @@ export function loadBootConfig(
     exitOnConfigError(
       logger,
       `api composition: invalid instance policy: ${updateCheck.error.issues.join("; ")}`,
-      configExitCode,
     );
   }
 

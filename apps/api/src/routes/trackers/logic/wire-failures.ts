@@ -7,7 +7,6 @@ import {
 } from "../../../shared-errors/api-error";
 import { TrackerSaveFailures, type TrackerSaveFailure } from "../types";
 
-/** The wire answer to an add or a change refused before the save rules. */
 export function resolveTrackerSaveError(failure: TrackerSaveFailure): ApiError {
   switch (failure) {
     case TrackerSaveFailures.INVALID:

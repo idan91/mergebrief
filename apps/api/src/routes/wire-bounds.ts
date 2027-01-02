@@ -1,8 +1,7 @@
 // The wire bounds the routes enforce at the boundary, defined once: past
 // any of these, Postgres or GitHub fails mid-operation instead of the route
-// refusing up front. The Inbox page size lives here too, a server fact the
-// client never sends.
-import { ALLOWED_ID_PATTERN, InboxQueryBounds } from "contract";
+// refusing up front.
+import { ALLOWED_ID_PATTERN } from "contract";
 import { isInstallationId, isRepoId, type RepoId } from "persistence";
 import type { Result } from "types/utils";
 import { z } from "zod/v4";
@@ -96,14 +95,3 @@ export function parsePrNumberParam(
   }
   return { ok: true, value: parsed.data };
 }
-
-/** Rows per Inbox page; the client asks for a page number, never a size. */
-export const INBOX_PAGE_SIZE = InboxQueryBounds.PAGE_SIZE;
-export const MAX_INBOX_FILTER_VALUES = InboxQueryBounds.MAX_FILTER_VALUES;
-export const MAX_INBOX_SEARCH_TEXT_LENGTH =
-  InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH;
-/** The contract's number is the `int4` offset ceiling; this holds it to that. */
-export const MAX_INBOX_PAGE: number = Math.min(
-  InboxQueryBounds.MAX_PAGE,
-  Math.floor(MAX_INT4 / INBOX_PAGE_SIZE),
-);

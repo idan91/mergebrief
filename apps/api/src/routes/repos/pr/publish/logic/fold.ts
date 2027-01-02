@@ -32,23 +32,16 @@ function shapeFoldPreamble(folded: number, total: number): string {
   return `These ${String(folded)} comments could not be anchored to the diff, so they are included here:`;
 }
 
-/**
- * The review body with the rejected comments folded in as quoted blocks.
- * Nothing rejected returns the body as given, `undefined` included.
- */
+/** The review body with the rejected comments folded in as quoted blocks. */
 export function foldCommentsIntoBody(
-  body: string | undefined,
+  body: string,
   rejected: readonly PublishComment[],
   total: number,
-): string | undefined {
+): string {
   if (rejected.length === 0) {
     return body;
   }
   const preamble = shapeFoldPreamble(rejected.length, total);
-  const sections: string[] = [];
-  if (body !== undefined && body.trim() !== "") {
-    sections.push(body);
-  }
-  sections.push("---", preamble, ...rejected.map(shapeFoldedCommentBlock));
-  return sections.join("\n\n");
+  const blocks = rejected.map(shapeFoldedCommentBlock);
+  return [body, "---", preamble, ...blocks].join("\n\n");
 }

@@ -11,9 +11,17 @@ what a skewed client can actually see. (Within this monorepo, pre-release
 "versions" are the `SERVER_VERSION` the operator sets; `dev` means an
 untagged build; key such entries to the merge date instead.)
 
-The contract discipline: response shapes change additively
-within a major; removals/renames ship expand/contract: new field first,
-deprecation note here, removal only at a major.
+The rule: any release can add a field or a route. A removal, a rename or a
+change of type is announced on this page first and happens no earlier than the
+release after that one. An entry that breaks the rule says so.
+
+## dev (2027-01-02)
+
+The removals below predate the rule above, so this page did not announce them first. The CLI and the web app of 0.7.0 and later need none of them.
+
+- **Removed** `POST /api/repos/:repoId/pulls/:prNumber/review`, the one-step review submit, and its `submit-review` operation. Since 0.7.0 it only answered `409 pr-changed-since-read`; it now answers `404`. `mergebrief submit` of 0.6.5 or earlier exits 4 where it exited 5, and the `mergebrief` skill of 0.6.5 or earlier stops at its opening `capabilities --require` check, because `submit-review` is no longer listed. Update the CLI and the skill, then use `submit --preview` and `submit --confirm <id>`.
+- **Removed** `commentsDegraded` from the receipt of `submit --confirm`, which the CLI prints as the server sent it. It was true when `commentsFolded` was above 0, so read `commentsFolded > 0` instead. A script that reads the old field from a newer server finds nothing there, whatever the CLI version. The CLI's README had called the field temporary since 0.1.0.
+- **Removed** five fields from `GET /api/instance-settings/models/:provider`: `provider` and `total` from the answer, and `releasedAt`, `retiresAt` and `lifecycle` from each item. Only a signed-in browser can read this route, and no version of the web app reads any of the five, so nobody on an older version sees a difference.
 
 ## dev (2026-12-29)
 

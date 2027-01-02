@@ -1,7 +1,3 @@
-// The calls around one pending review on the viewer's bound repo client:
-// open it, attach threads, submit it, and delete it when the submit cannot
-// finish. The creates ride the client's retry-off runner, so a renewed
-// re-run after a 401 cannot double-post.
 import {
   GitHubApiErrorCodes,
   PullRequestReviewStates,
@@ -11,11 +7,8 @@ import {
   type PendingReview,
   type PendingReviewComment,
   type ReviewerRepoClient,
-  type ReviewEvent,
-  type SubmitPullRequestReviewInput,
 } from "github";
 import type { DeliveredReview } from "persistence";
-import type { Mutable } from "types";
 import { StateToOutcome } from "../consts";
 import {
   ReviewDeliveries,
@@ -26,7 +19,6 @@ import {
   type PublishDeps,
   type ReviewDelivery,
   type SentReview,
-  type ThreadPoster,
   type UnsettledCause,
 } from "../types";
 
@@ -49,29 +41,6 @@ export async function openPendingReview(
     return { ok: false, error: { kind: "pending-review-held" } };
   }
   return pending;
-}
-
-export function createThreadPoster(repo: ReviewerRepoClient): ThreadPoster {
-  return {
-    postThread: (thread) => repo.addPullRequestReviewThread(thread),
-    postThreads: (threads) => repo.addPullRequestReviewThreads(threads),
-  };
-}
-
-export async function submitPendingReview(
-  repo: ReviewerRepoClient,
-  pending: PendingReview,
-  event: ReviewEvent,
-  body: string | undefined,
-): GitHubCall<void> {
-  const submission: Mutable<SubmitPullRequestReviewInput> = {
-    reviewNodeId: pending.reviewNodeId,
-    event,
-  };
-  if (body !== undefined) {
-    submission.body = body;
-  }
-  return repo.submitPullRequestReview(submission);
 }
 
 interface ReviewLookup extends PendingReview {

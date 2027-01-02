@@ -67,7 +67,6 @@ const SubmitKinds: WriteKindTable<SubmitFailureKind> = {
   fallback: SubmitReviewResultKinds.UPSTREAM,
 };
 
-/** The receipt's counts; `commentsDegraded` is left for the CLI. */
 export const submittedReviewSchema = z
   .object({
     reviewId: z.number(),
@@ -81,10 +80,7 @@ export const submittedReviewSchema = z
         kind: SubmitReviewResultKinds.SUBMITTED,
         ...receipt,
       }) satisfies SubmittedReview,
-  ) satisfies z.ZodType<
-  SubmittedReview,
-  Omit<SubmitReviewResponse, "commentsDegraded">
->;
+  ) satisfies z.ZodType<SubmittedReview, SubmitReviewResponse>;
 
 /**
  * The write NAMES its Brief, exactly as the session read did: resolving "the

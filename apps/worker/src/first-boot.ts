@@ -10,7 +10,6 @@ import { listJiraLinkHostSeeds } from "generators/tracker-connections";
 import { listTriggerConditionSeeds } from "generators/trigger-conditions";
 import type { Logger } from "logging";
 import {
-  createInstanceSettingsStore,
   listRetentionSeeds,
   seedSettingValues,
   type AppDatabase,
@@ -65,17 +64,6 @@ export async function seedInstanceSettings(
     // An unreadable trigger conditions or link fetching row reads narrower
     // rather than taking a default, so its reader logs it, not this line.
     listUnreadableKeys: listUnreadableGeneratorKeys,
+    lists: [linkFetch.hosts, listTrackerSeeds(file.trackers ?? [])],
   });
-  // After the mode: an allowlist whose hosts a stopped boot never copied
-  // reads as off, never wider.
-  const copied = await createInstanceSettingsStore(handle).seedLists([
-    linkFetch.hosts,
-    listTrackerSeeds(file.trackers ?? []),
-  ]);
-  if (copied.length > 0) {
-    log.info(
-      "instance settings: copied from the config file on this first boot",
-      { keys: copied },
-    );
-  }
 }

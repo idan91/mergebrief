@@ -63,13 +63,13 @@ it("does not return a damaged optional result or change the stored Brief", async
  values (${target.briefId},${target.pullRequestId},'same',12,'completed','{}') returning id)
  insert into explanation_result(brief_id,pull_request_id,attempt_id,body_version,body)
  select ${target.briefId},${target.pullRequestId},id,2,'{"missing":"answer"}' from attempt`);
-  expect(await history.results(target, async () => true)).toEqual([]);
+  expect(await history.results(target)).toEqual([]);
   expect(
     (await store.briefs.get(input.pullRequestId, "base", "head"))?.body,
   ).toContain("Keep rows");
 });
 
-it("withholds the entire result after any input loses permission", async () => {
+it("withholds a whole result that rests on any other source", async () => {
   const { target } = await seedBrief();
   const history = createExplanationHistory(shared.handle, owner);
   const source = {
@@ -123,10 +123,11 @@ it("withholds the entire result after any input loses permission", async () => {
  values (${target.briefId},${target.pullRequestId},'done',12,'completed','{}') returning id)
  insert into explanation_result(brief_id,pull_request_id,attempt_id,body_version,body)
  select ${target.briefId},${target.pullRequestId},id,2,'${JSON.stringify(body)}' from attempt`);
-  expect(
-    await history.results(target, async (item) => item.reference === "request"),
-  ).toEqual([]);
-  const [allowed] = await history.results(target, async () => true);
+  expect(await history.results(target)).toEqual([]);
+  await shared.harness.raw("update explanation_result set body=$1", [
+    JSON.stringify({ ...body, sources: [source] }),
+  ]);
+  const [allowed] = await history.results(target);
   expect(allowed).toMatchObject({
     headSha: "head",
     baseSha: "base",

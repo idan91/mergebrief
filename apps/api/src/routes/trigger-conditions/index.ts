@@ -21,9 +21,7 @@ import type { Context, Handler } from "hono";
 import type { Logger } from "logging";
 import {
   SettingChangeKinds,
-  createInstanceSettingsStore,
   createTryPullStore,
-  type InstanceSettingsStore,
   type TryPullStore,
 } from "persistence";
 import { HttpStatuses } from "types/http";
@@ -32,11 +30,13 @@ import { SaveEffects } from "types/instance-settings";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv, InstallationBinder } from "../../access/types";
 import { saveSettingForRequest } from "../../instance-settings";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import { buildSettingSaveContext } from "../../instance-settings/save-context";
+import type { SettingSaveContext } from "../../instance-settings/types";
 import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import {
   BadRequest,
   NotFound,
@@ -44,6 +44,7 @@ import {
 } from "../../shared-errors/api-error";
 import { resolveGitHubDenialError } from "../../shared-errors/github-denial";
 import { DenialPostures } from "../../shared-errors/github-denial/types";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
 import { settingValueBodySchema } from "../wire-bounds";
@@ -65,25 +66,11 @@ export interface TriggerConditionsRouteDeps extends SettingValuesRouteDeps {
   readonly bindInstallationGitHub: InstallationBinder;
 }
 
-const NO_STORE = { "cache-control": "no-store" } as const;
 const KEY = InstanceConfigKeys.TRIGGER_CONDITIONS;
 const PULLS_PATH = "/pulls";
 const TRY_PATH = "/try";
 /** How a refusal's log names an issue on the block as a whole. */
 const WHOLE_BLOCK = "triggerConditions";
-
-const OPERATOR_POLICY = {
-  browserSessionOnly: true,
-  requiresOperator: true,
-  requiresPushAccess: false,
-  requiresInstallation: false,
-  requiresStoredPullRequest: false,
-} as const;
-
-interface RouteContext {
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
-}
 
 /**
  * The stored block in the file's shape, written again from its parse. A row
@@ -115,7 +102,7 @@ function logRefusal(
   });
 }
 
-function createReadHandler(route: RouteContext): Handler<AuthzEnv> {
+function createReadHandler(route: SettingSaveContext): Handler<AuthzEnv> {
   return async (c) => {
     const reading = await route.store.read();
     const view: TriggerConditionsView = {
@@ -135,7 +122,7 @@ async function readSaveBody(c: Context<AuthzEnv>) {
   return parsed.data;
 }
 
-function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
+function createSaveHandler(route: SettingSaveContext): Handler<AuthzEnv> {
   return async (c) => {
     const body = await readSaveBody(c);
     const next =
@@ -216,15 +203,7 @@ export function triggerConditionsRoute(
   deps: TriggerConditionsRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const store = createInstanceSettingsStore(deps.handle);
-  const route: RouteContext = {
-    store,
-    saveDeps: {
-      store,
-      now: deps.now ?? (() => new Date()),
-      passphrase: deps.settingsPassphrase,
-    },
-  };
+  const route = buildSettingSaveContext(deps);
 
   const tryDeps: TryDraftDeps = {
     pulls: createTryPullStore(deps.handle),

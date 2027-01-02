@@ -16,7 +16,6 @@ import {
   hasReviewFoldedDraft,
   hasWriteDeadlinePassed,
   isCommentUnsent,
-  listViewerReviews,
   publishComment,
   releaseUnsentClaim,
 } from "../../publish";
@@ -44,17 +43,6 @@ export async function readHeldDraft(
 
 export function isClaimInDoubt(draft: HeldDraft): boolean {
   return deriveClaimState(draft, new Date()) === ClaimStates.IN_DOUBT;
-}
-
-/**
- * Hold the draft for this attempt. Unknown, published, orphaned, frozen and
- * already-claimed drafts are refused here, with nothing written.
- */
-export async function claimDraft(
-  session: ResolvedSessionWrite,
-  draftId: bigint,
-): Promise<Result<DraftClaim, SessionWriteFailure>> {
-  return session.publish.claim([draftId]);
 }
 
 /**
@@ -160,7 +148,10 @@ export async function checkInDoubtDraft(
   }
 
   const { repo, prNumber, viewerId } = check;
-  const reviews = await listViewerReviews(repo, prNumber, viewerId);
+  const reviews = await repo.listReviewsByAuthor({
+    prNumber,
+    authorId: viewerId,
+  });
   if (!reviews.ok) {
     return IN_DOUBT;
   }

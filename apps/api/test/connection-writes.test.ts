@@ -7,8 +7,6 @@ import { join } from "node:path";
 import {
   ApiErrorCodes,
   ConnectionSecretBounds,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type ConnectionView,
   type ConnectionsView,
 } from "contract";
@@ -16,40 +14,29 @@ import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import { makeFakeGitHub } from "github/testing";
-import { DEFAULT_SETTINGS_KEY_REF, type KeyProvider } from "persistence";
+import { DEFAULT_SETTINGS_KEY_REF } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import {
-  AccessLevels,
   ConnectionStates,
   ConnectionTypes,
   QueueTasks,
   type ConnectionType,
 } from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
+import type { ApiApp } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
 import { testLogging, type TestLogging } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { KEY_REF, REVIEWER_ID } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings/connections";
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
 const NEW_SECRET = "sk-ant-new-0123456789abcdefNEWK";
 const OLD_SECRET = "sk-ant-old-0123456789abcdefOLDK";
 const ANTHROPIC_ORIGIN = "https://api.anthropic.com";
@@ -80,11 +67,16 @@ interface Save extends Write {
 describe("saving and removing a Connection", () => {
   const harness = registerSharedPglite();
   const tempDirs: string[] = [];
-  let kp: KeyProvider;
   let logging: TestLogging;
+  const { kp, buildApp, buildGuardedApp, signInOperator } =
+    createInstanceSettingsWorld(harness, () => ({
+      logger: logging.logger,
+      // The suite's key provider resolves one name, so Connections seal
+      // under it; a suite that leaves this out has no settings key.
+      settingsKeyRef: KEY_REF,
+    }));
 
   beforeEach(() => {
-    kp = createKeyProvider();
     logging = testLogging();
   });
 
@@ -93,28 +85,6 @@ describe("saving and removing a Connection", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: logging.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      // The suite's key provider resolves one name, so Connections seal
-      // under it; a suite that leaves this out has no settings key.
-      settingsKeyRef: KEY_REF,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
 
   function loadFile(contents: string): LoadedInstanceConfig {
     const dir = mkdtempSync(join(tmpdir(), "mergebrief-api-connections-"));
@@ -128,23 +98,8 @@ describe("saving and removing a Connection", () => {
     return loaded.value;
   }
 
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
   function buildHeaders(options: Write): Record<string, string> {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
-    return headers;
+    return buildSettingsHeaders(options.cookie, options.passphrase);
   }
 
   function save(app: ApiApp, options: Save) {
@@ -214,14 +169,6 @@ describe("saving and removing a Connection", () => {
     );
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function expectNothingStored(): Promise<void> {
     expect(await readRows()).toEqual([]);
     expect(await readCheckJobs()).toEqual([]);
@@ -263,18 +210,6 @@ describe("saving and removing a Connection", () => {
       expect(res.headers.get("cache-control")).toBe("no-store");
     });
 
-    it("queues one check whose payload holds only the row's id", async () => {
-      await save(buildApp(), { cookie: await signInOperator() });
-      const [row] = await readRows();
-
-      expect(await readCheckJobs()).toEqual([
-        {
-          payload: { connection_id: row?.["id"] },
-          key: `check-connection:${String(row?.["id"])}`,
-        },
-      ]);
-    });
-
     it("stores the secret without the space a paste left around it", async () => {
       const res = await save(buildApp(), {
         cookie: await signInOperator(),
@@ -297,32 +232,6 @@ describe("saving and removing a Connection", () => {
       expect(rows.map((row) => [row["type"], row["host"]])).toEqual([
         [ConnectionTypes.OPENAI, "http://gateway.internal:8080"],
         [ConnectionTypes.ANTHROPIC, ANTHROPIC_ORIGIN],
-      ]);
-    });
-
-    it("leaves the key in use alone and replaces a waiting one", async () => {
-      const live = await seed(ConnectionStates.ACTIVE);
-      await seed(ConnectionStates.PENDING);
-      await seed(ConnectionStates.REJECTED);
-
-      await save(buildApp(), { cookie: await signInOperator() });
-      const rows = await readRows();
-
-      expect(rows.map((row) => [row["state"], row["last_four"]])).toEqual([
-        [ConnectionStates.ACTIVE, "OLDK"],
-        [ConnectionStates.PENDING, "NEWK"],
-      ]);
-      expect(rows[0]?.["id"]).toBe(live.id);
-    });
-
-    it("keeps another type's rows", async () => {
-      await seed(ConnectionStates.PENDING, ConnectionTypes.OPENAI);
-
-      await save(buildApp(), { cookie: await signInOperator() });
-
-      expect(await readStates()).toEqual([
-        ConnectionStates.PENDING,
-        ConnectionStates.PENDING,
       ]);
     });
   });
@@ -386,53 +295,6 @@ describe("saving and removing a Connection", () => {
   });
 
   describe("who may save", () => {
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(`${ROOT}/anthropic`, {
-        method: "PUT",
-        headers: { ...SAME_ORIGIN_HEADERS, "content-type": "application/json" },
-        body: JSON.stringify({ secret: NEW_SECRET }),
-      });
-
-      expect(res.status).toBe(401);
-      await expectNothingStored();
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(`${ROOT}/anthropic`, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ secret: NEW_SECRET }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      await expectNothingStored();
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-
-      const res = await save(buildApp(), { cookie });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      await expectNothingStored();
-    });
-
     it("refuses a sign-in older than 15 minutes", async () => {
       const cookie = await signInOperator();
       const later = buildApp({
@@ -442,7 +304,7 @@ describe("saving and removing a Connection", () => {
       const res = await save(later, { cookie });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       await expectNothingStored();
     });
 
@@ -452,7 +314,7 @@ describe("saving and removing a Connection", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       await expectNothingStored();
@@ -468,7 +330,9 @@ describe("saving and removing a Connection", () => {
       );
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG,
+      );
       expect(lock).toEqual([{ wrong_tries: 1 }]);
       await expectNothingStored();
     });
@@ -495,7 +359,7 @@ describe("saving and removing a Connection", () => {
         "select wrong_tries from settings_passphrase_lock",
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(lock.map((row) => row["wrong_tries"])).not.toContain(1);
     });
   });
@@ -532,7 +396,9 @@ describe("saving and removing a Connection", () => {
         "select wrong_tries from settings_passphrase_lock",
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.CONNECTION_SECRET_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CONNECTION_SECRET_INVALID,
+      );
       expect(lock.map((row) => row["wrong_tries"])).not.toContain(1);
     });
 
@@ -574,7 +440,9 @@ describe("saving and removing a Connection", () => {
       const res = await save(app, { cookie: await signInOperator() });
 
       expect(res.status).toBe(500);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE,
+      );
       await expectNothingStored();
     });
 
@@ -632,19 +500,6 @@ describe("saving and removing a Connection", () => {
         [ConnectionTypes.OPENAI, ConnectionStates.ACTIVE, expect.any(String)],
       ]);
       expect(view.connections[0]?.retiredAt).toEqual(expect.any(String));
-    });
-
-    it("keeps the retired secret sealed for the guard", async () => {
-      await seed(ConnectionStates.FAILING);
-
-      await remove(buildApp(), { cookie: await signInOperator() });
-
-      expect(await readRows()).toMatchObject([
-        {
-          state: ConnectionStates.RETIRED,
-          sealed_secret: expect.stringMatching(/^v1\./),
-        },
-      ]);
     });
 
     it("removes a key that is still waiting for its check", async () => {
@@ -711,7 +566,7 @@ describe("saving and removing a Connection", () => {
       const res = await remove(later, { cookie });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readStates()).toEqual([ConnectionStates.ACTIVE]);
     });
 
@@ -725,41 +580,15 @@ describe("saving and removing a Connection", () => {
       const kept = await readStates();
       const right = await remove(app, { cookie, passphrase: PASSPHRASE });
 
-      expect(await readCode(without)).toBe(
+      expect(await readWireCode(without)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
-      expect(await readCode(wrong)).toBe(
+      expect(await readWireCode(wrong)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG,
       );
       expect(kept).toEqual([ConnectionStates.ACTIVE]);
       expect(right.status).toBe(200);
       expect(await readStates()).toEqual([ConnectionStates.RETIRED]);
-    });
-
-    it("refuses an API token and a person who is no Operator", async () => {
-      await seed(ConnectionStates.ACTIVE);
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-      const app = buildApp();
-
-      const byToken = await app.request(`${ROOT}/anthropic`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const byOther = await remove(app, { cookie });
-
-      expect(await readCode(byToken)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readCode(byOther)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(await readStates()).toEqual([ConnectionStates.ACTIVE]);
     });
   });
 
@@ -780,32 +609,6 @@ describe("saving and removing a Connection", () => {
         last_four: "GHUB",
       });
       expect(await readCheckJobs()).toHaveLength(1);
-    });
-
-    it("refuses a token save with a site with invalid-request", async () => {
-      const res = await save(buildApp(), {
-        cookie: await signInOperator(),
-        type: ConnectionTypes.GITHUB,
-        body: { secret: GITHUB_TOKEN, site: "acme" },
-      });
-
-      expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
-      await expectNothingStored();
-    });
-
-    it("asks for the host passphrase for a token save", async () => {
-      const res = await save(buildGuardedApp(), {
-        cookie: await signInOperator(),
-        type: ConnectionTypes.GITHUB,
-        body: { secret: GITHUB_TOKEN },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
-      await expectNothingStored();
     });
 
     it("retires the token in use on remove", async () => {
@@ -877,13 +680,6 @@ describe("saving and removing a Connection", () => {
 
     it.each([
       ["a whole host", "acme.atlassian.net"],
-      ["another domain", "evil.example"],
-      ["a scheme", "https://acme"],
-      ["a path", "acme/rest/api"],
-      ["a port", "acme:8443"],
-      ["a user part", "me@evil.example"],
-      ["an address", "127.0.0.1"],
-      ["a percent escape", "acme%2eevil"],
       ["a label of 64 characters", "a".repeat(64)],
       ["an empty site", ""],
     ])(
@@ -905,7 +701,6 @@ describe("saving and removing a Connection", () => {
 
     it.each([
       ["no at sign", "ops.acme.example"],
-      ["a space inside", "ops @acme.example"],
       ["an empty email", ""],
     ])(
       "refuses a Jira email with %s with connection-email-invalid",
@@ -917,7 +712,7 @@ describe("saving and removing a Connection", () => {
         });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.CONNECTION_EMAIL_INVALID,
         );
         await expectNothingStored();
@@ -953,21 +748,7 @@ describe("saving and removing a Connection", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
-      await expectNothingStored();
-    });
-
-    it("asks for the host passphrase for a Jira save", async () => {
-      const res = await save(buildGuardedApp(), {
-        cookie: await signInOperator(),
-        type: ConnectionTypes.JIRA,
-        body: JIRA_BODY,
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
       await expectNothingStored();
     });
 

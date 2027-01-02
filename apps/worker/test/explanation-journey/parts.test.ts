@@ -1,6 +1,6 @@
 import { createConnectionStore } from "persistence";
 import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
-import { InstanceConfigKeys, QueueTasks } from "types";
+import { InstanceConfigKeys } from "types";
 import { setTimeout } from "node:timers/promises";
 import { JOIN_PROMPT } from "brief-core/explanation-join";
 import {
@@ -97,24 +97,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "leaves a request in parts to a worker that knows them",
-  async () => {
-    const { request, drain, status } = await openLargeJourney();
-    const { id } = await request();
-
-    expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
-    expect(await status(id)).toMatchObject({ state: "waiting" });
-
-    // A second click moves the job up and must not rename it.
-    await request();
-    expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
-    expect(await drain()).toEqual([id]);
-  },
-  TIMEOUT_MS,
-);
-
-it.skipIf(!url)(
-  "leaves one that names a file unread to a worker that can",
+  "names a file it cannot read in one request",
   async () => {
     const [first, second] = added;
     const lines = [...(first?.lines ?? []), ...(second?.lines ?? [])];
@@ -122,7 +105,6 @@ it.skipIf(!url)(
     expect(journey.inputs.parts).toBe(1);
     const { id } = await journey.request();
 
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.drain()).toEqual([id]);
 
     expect(await journey.countCharges()).toBe(1);
@@ -135,13 +117,12 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "leaves a request the previous release cannot fit to a worker that can",
+  "sends one large file whole and charges it once",
   async () => {
     const journey = await openLargeJourney(added.slice(0, 1));
     expect(journey.inputs.parts).toBeUndefined();
     const { id } = await journey.request();
 
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.drain()).toEqual([id]);
 
     expect(await journey.countCharges()).toBe(1);

@@ -21,6 +21,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest, NotFound } from "../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../auth/session/types";
 import { parseRepoIdParam, prNumberSchema } from "../wire-bounds";
@@ -29,8 +30,6 @@ import { listInbox } from "./list-inbox";
 import { throwListInboxFailure } from "./logic/wire-failures";
 import { inboxQuerySchema, type InboxQuery } from "./schemas";
 import type { InboxShared } from "./types";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 function parseInboxQuery(c: Context<AuthzEnv>): InboxQuery {
   const query = inboxQuerySchema.safeParse({

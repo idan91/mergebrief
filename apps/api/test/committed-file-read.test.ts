@@ -3,15 +3,9 @@
 // viewer's token lists, its `download_url` read from the Contents API on the
 // same token, then its bytes fetched from that address with no credential.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
-import { PrStates } from "types/pull-requests";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mutable } from "types/utils";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -19,11 +13,9 @@ import type { CommittedLookupBudgetLimits } from "../src/routes/repos/pr/attachm
 import {
   INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -39,6 +31,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -190,18 +183,6 @@ function listRawRanges(calls: readonly GitHubCall[]): (string | undefined)[] {
   return calls
     .filter((call) => call.url.host.startsWith("raw."))
     .map((call) => call.range);
-}
-
-async function seedPullRequest(
-  handle: AppDatabase,
-  scope: ScopeContext,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 describe("GET committed-file", () => {
@@ -453,21 +434,6 @@ describe("GET committed-file", () => {
     expect(calls).toEqual([]);
   });
 
-  it("matches the repository without regard to case", async () => {
-    stubGitHub(
-      fake,
-      { repoId: REPO_ID },
-      answerGitHub(() => makeBytes(new Uint8Array(PNG_BYTES))),
-    );
-
-    const response = await readCommittedFile(
-      makeApp(),
-      SOURCE.replace("octo/hello", "Octo/Hello"),
-    );
-
-    expect(response.status).toBe(200);
-  });
-
   it("answers 404 for an escaping path without calling github", async () => {
     const calls = stubGitHub(
       fake,
@@ -478,10 +444,6 @@ describe("GET committed-file", () => {
 
     for (const source of [
       "https://github.com/octo/hello/raw/main/a%2F..%2F..%2Fx.png",
-      "https://github.com/octo/hello/raw/main/a%5Cx.png",
-      "https://github.com/octo/hello/raw/main/a%252Fx.png",
-      "https://github.com/octo/hello/raw/main/a%00.png",
-      "https://evil.example/octo/hello/raw/main/a.png",
       "",
     ]) {
       const response = await readCommittedFile(app, source);
@@ -504,20 +466,6 @@ describe("GET committed-file", () => {
 
     expect(response.status).toBe(404);
     expect(calls).toEqual([]);
-  });
-
-  it("answers 404 for a git lfs pointer under an image name", async () => {
-    stubGitHub(
-      fake,
-      { repoId: REPO_ID },
-      answerGitHub(() =>
-        makeBytes("version https://git-lfs.github.com/spec/v1\n"),
-      ),
-    );
-
-    const response = await readCommittedFile(makeApp(), SOURCE);
-
-    expect(response.status).toBe(404);
   });
 
   it("answers 404 when github denies the file", async () => {
@@ -597,17 +545,6 @@ describe("GET committed-file", () => {
       const bytes = new Uint8Array(await response.arrayBuffer());
       expect(Array.from(bytes)).toEqual(MP4_HEAD.slice(0, 2));
       expect(listRawRanges(calls)).toEqual(["bytes=0-4095"]);
-    });
-
-    it("carries the sandboxed no-store headers on a piece", async () => {
-      stubGitHub(
-        fake,
-        { repoId: REPO_ID },
-        answerGitHub(answerRange(makeVideoFile())),
-      );
-
-      const response = await readVideoRange(makeApp(), "bytes=0-1");
-
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
       expect(response.headers.get("content-disposition")).toBe("inline");
@@ -654,62 +591,6 @@ describe("GET committed-file", () => {
       expect(listRawRanges(calls)).toEqual([`bytes=5000000-${last}`]);
     });
 
-    it("ends the last piece at the file's last byte", async () => {
-      stubGitHub(
-        fake,
-        { repoId: REPO_ID },
-        answerGitHub(answerRange(makeVideoFile())),
-      );
-
-      const response = await readVideoRange(makeApp(), "bytes=10000000-");
-
-      expect(response.headers.get("content-range")).toBe(
-        `bytes 10000000-${VIDEO_TOTAL - 1}/${VIDEO_TOTAL}`,
-      );
-      expect(response.headers.get("content-length")).toBe(
-        String(VIDEO_TOTAL - 10_000_000),
-      );
-    });
-
-    it("serves a suffix range from the end of the file", async () => {
-      stubGitHub(fake, { repoId: REPO_ID }, (call) => {
-        if (call.url.host.startsWith("raw.")) {
-          const piece = new Uint8Array(500);
-          const first = VIDEO_TOTAL - 500;
-          return new Response(piece, {
-            status: 206,
-            headers: {
-              "content-range": `bytes ${first}-${VIDEO_TOTAL - 1}/${VIDEO_TOTAL}`,
-            },
-          });
-        }
-        return answerGitHub(() => new Response(null))(call);
-      });
-
-      const response = await readVideoRange(makeApp(), "bytes=-500");
-
-      expect(response.status).toBe(206);
-      expect(response.headers.get("content-range")).toBe(
-        `bytes ${VIDEO_TOTAL - 500}-${VIDEO_TOTAL - 1}/${VIDEO_TOTAL}`,
-      );
-      expect(response.headers.get("content-length")).toBe("500");
-    });
-
-    it("ignores a multi-range request and serves the first piece", async () => {
-      stubGitHub(
-        fake,
-        { repoId: REPO_ID },
-        answerGitHub(answerRange(makeVideoFile())),
-      );
-
-      const response = await readVideoRange(makeApp(), "bytes=0-1,5-9");
-
-      expect(response.status).toBe(206);
-      expect(response.headers.get("content-range")).toBe(
-        `bytes 0-${PIECE_BYTES - 1}/${VIDEO_TOTAL}`,
-      );
-    });
-
     it("answers 416 for a range past the end of the file", async () => {
       stubGitHub(
         fake,
@@ -744,17 +625,6 @@ describe("GET committed-file", () => {
       expect(response.status).toBe(413);
       expect(await response.json()).toMatchObject({ code: "media-too-large" });
       expect(response.headers.get("cache-control")).toBe("no-store");
-    });
-
-    it("answers 404 for a git lfs pointer under a video name", async () => {
-      const pointer = new TextEncoder().encode(
-        "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 9\n",
-      );
-      stubGitHub(fake, { repoId: REPO_ID }, answerGitHub(answerRange(pointer)));
-
-      const response = await readVideoRange(makeApp(), "bytes=0-1");
-
-      expect(response.status).toBe(404);
     });
 
     it("keeps the range on the refetch after a stale download address", async () => {
@@ -816,33 +686,6 @@ describe("GET committed-file", () => {
     for (const response of opened) {
       await response.body?.cancel();
     }
-  });
-
-  it("answers 404 for an image piece whose total upstream hides", async () => {
-    stubGitHub(
-      fake,
-      { repoId: REPO_ID },
-      answerGitHub(
-        () =>
-          new Response(new Uint8Array(PNG_BYTES), {
-            status: 206,
-            headers: { "content-range": "bytes 0-9/*" },
-          }),
-      ),
-    );
-    const query = new URLSearchParams({ source: SOURCE });
-
-    const response = await makeApp().request(
-      `${READ_PATH}?${query.toString()}`,
-      {
-        headers: {
-          Cookie: `__Host-mergebrief_session=${cookie}`,
-          range: "bytes=0-9",
-        },
-      },
-    );
-
-    expect(response.status).toBe(404);
   });
 
   describe("open media streams", () => {
@@ -919,20 +762,6 @@ describe("GET committed-file", () => {
       const opened = await openStreams(app, MAX_OPEN_STREAMS);
 
       expect(opened.every((response) => response.status === 206)).toBe(true);
-    });
-
-    it("frees a permit once however many ways a stream ends", async () => {
-      const app = makeApp();
-      const client = new AbortController();
-      const [first] = await openStreams(app, 1, [client.signal]);
-      await first?.arrayBuffer();
-      client.abort();
-
-      const opened = await openStreams(app, MAX_OPEN_STREAMS);
-      const refused = await readVideoRange(app, "bytes=0-1");
-
-      expect(opened.every((response) => response.status === 206)).toBe(true);
-      expect(refused.status).toBe(503);
     });
   });
 

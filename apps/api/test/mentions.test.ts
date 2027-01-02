@@ -98,7 +98,7 @@ describe("mention routes", () => {
       expect(calls[0]?.credential.kind).toBe(CredentialKinds.REVIEWER);
     });
 
-    it("searches teams once the typed text names the owner org", async () => {
+    it("searches only teams once the text names the owner org", async () => {
       const { cookie } = await seedSignIn(harness.handle, kp);
 
       const res = await getWithCookie(
@@ -109,6 +109,8 @@ describe("mention routes", () => {
 
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ users: [], teams: [BACKEND] });
+      const operations = listMentionCalls(fake).map((call) => call.operation);
+      expect(operations).toEqual(["searchMentionableTeams"]);
     });
 
     it("offers the owner's teams while the org name is being typed", async () => {
@@ -120,23 +122,15 @@ describe("mention routes", () => {
       expect(await res.json()).toEqual({ users: [], teams: [BACKEND] });
     });
 
-    it("answers no teams when GitHub refuses the team read", async () => {
+    it("answers no teams on a refused team read, and caches that", async () => {
       fake.failOn("searchMentionableTeams", FakeFailures.FORBIDDEN);
       const { cookie } = await seedSignIn(harness.handle, kp);
 
       const res = await getWithCookie(app, cookie, `${SUGGESTIONS_PATH}?q=oct`);
+      await getWithCookie(app, cookie, `${SUGGESTIONS_PATH}?q=oct`);
 
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ users: [], teams: [] });
-    });
-
-    it("caches a team read the App lacks the permission for", async () => {
-      fake.failOn("searchMentionableTeams", FakeFailures.FORBIDDEN);
-      const { cookie } = await seedSignIn(harness.handle, kp);
-
-      await getWithCookie(app, cookie, `${SUGGESTIONS_PATH}?q=oct`);
-      await getWithCookie(app, cookie, `${SUGGESTIONS_PATH}?q=oct`);
-
       expect(listMentionCalls(fake)).toHaveLength(2);
     });
 
@@ -150,15 +144,6 @@ describe("mention routes", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ users: [], teams: [] });
       expect(listMentionCalls(fake)).toHaveLength(2);
-    });
-
-    it("skips the user search once the text holds a slash", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp);
-
-      await getWithCookie(app, cookie, `${SUGGESTIONS_PATH}?q=octo%2Fback`);
-
-      const operations = listMentionCalls(fake).map((call) => call.operation);
-      expect(operations).toEqual(["searchMentionableTeams"]);
     });
 
     it("matches the owner org ignoring case", async () => {

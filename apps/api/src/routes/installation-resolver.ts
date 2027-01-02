@@ -185,10 +185,6 @@ async function walkInstallations(
   return walks;
 }
 
-/**
- * Build the shared resolver. ONE instance per app; the cache identity is what
- * makes the list routes and the gate share walks.
- */
 export function createInstallationResolver(
   installations: AccessibleInstallationsResolver,
 ): InstallationResolver {

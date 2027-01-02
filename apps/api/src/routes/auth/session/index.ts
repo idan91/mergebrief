@@ -8,11 +8,10 @@ import type { AuthSessionResponse } from "contract";
 import { Hono } from "hono";
 import { accessStampLayer, sessionLayer } from "../../../access/session-layer";
 import type { AuthzEnv } from "../../../access/types";
+import { NO_STORE } from "../../../response-headers";
 import type { AuthRouteDeps } from "./types";
 import { shapeViewer } from "../../viewer";
 import { HttpStatuses } from "types/http";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function sessionRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
   const app = new Hono<AuthzEnv>();

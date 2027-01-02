@@ -5,13 +5,13 @@ import {
   type RevokeTokenResponse,
 } from "contract";
 import type { Context } from "hono";
+import { NO_STORE } from "../../../response-headers";
 import {
   BadRequest,
   NotFound,
   Unauthorized,
 } from "../../../shared-errors/api-error";
 import { stampAuditTarget } from "../../../product-operations/audit";
-import { API_TOKEN_PREFIX } from "../../../access/consts";
 import {
   throwInstanceAccessFailure,
   type InstanceAccessCheck,
@@ -23,9 +23,6 @@ import { tokensController } from "./controller";
 import { mintBodySchema } from "./schemas";
 import { buildTokenView, parseTokenId } from "./utils";
 import { HttpStatuses } from "types/http";
-
-// Every response is per-viewer state → `no-store`, error paths included.
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export interface TokensHandlers {
   readonly mintToken: (c: Context<AuthzEnv>) => Promise<Response>;
@@ -58,7 +55,6 @@ export function createTokensHandlers(
         name: parsed.data.name,
         scope: parsed.data.scope,
         expiresInDays: parsed.data.expiresInDays,
-        tokenPrefix: API_TOKEN_PREFIX,
       },
     );
     if (!minted.ok) {

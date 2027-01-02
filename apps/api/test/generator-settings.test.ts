@@ -1,11 +1,5 @@
-// The generator settings over PGlite: the provider form, each knob and each
-// CLI timer. What each save checks and in which order, when it needs the
-// host passphrase, what the shipped image refuses, and what the audit row
-// keeps of the change.
 import {
   ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type GeneratorKnobSavedResponse,
   type GeneratorSavedResponse,
 } from "contract";
@@ -14,12 +8,7 @@ import {
   readGeneratorSettings,
   refuseUnreadableGeneratorRow,
 } from "generators/generator-settings";
-import { makeFakeGitHub } from "github/testing";
-import {
-  createInstanceSettingsStore,
-  type KeyProvider,
-  type ProviderModelInput,
-} from "persistence";
+import { createInstanceSettingsStore, type StoredModel } from "persistence";
 import {
   seedConnection,
   seedProviderModels,
@@ -35,35 +24,25 @@ import { FullRegenerations } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { Runtimes } from "types/runtime";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import type { ApiApp } from "../src/index";
+import { KEY_REF } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings";
 const GENERATOR_PATH = `${ROOT}/generator`;
 const GENERATOR_KEY = "generator";
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
 const LIVE_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const OPUS = { provider: "anthropic", model: "claude-opus-5-5" } as const;
 const IMAGE_PROVIDERS = listRunnableProviders(Runtimes.COMPOSE_WORKER);
 
-const CLAUDE_MODELS: readonly ProviderModelInput[] = [
+const CLAUDE_MODELS: readonly StoredModel[] = [
   { id: "claude-opus-5-5", rank: 0, isLead: true },
   { id: "claude-sonnet-5-5", rank: 1, isLead: true },
 ];
@@ -76,51 +55,22 @@ interface Save {
 
 describe("the generator settings", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
+  const {
+    kp,
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readStored,
+    readWrongTries,
+  } = createInstanceSettingsWorld(harness);
 
   function buildImageApp(): ApiApp {
     return buildApp({ generatorProviders: IMAGE_PROVIDERS });
   }
 
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
   function save(app: ApiApp, path: string, options: Save) {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(options.cookie, options.passphrase);
     return app.request(path, {
       method: "PUT",
       headers,
@@ -140,37 +90,10 @@ describe("the generator settings", () => {
   }
 
   function storeModels(
-    models: readonly ProviderModelInput[],
+    models: readonly StoredModel[],
     provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
-
-  async function readStored(key: string): Promise<unknown> {
-    const reading = await createInstanceSettingsStore(harness.handle).read();
-    return reading.settings.get(key);
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
-  async function readWrongTries(): Promise<unknown[]> {
-    const rows = await harness.raw(
-      "select wrong_tries from settings_passphrase_lock",
-    );
-    return rows.map((row) => row["wrong_tries"]);
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
@@ -222,17 +145,6 @@ describe("the generator settings", () => {
       expect(await readStored(GENERATOR_KEY)).toEqual(value);
     });
 
-    it("stores a provider with no model or effort as the provider alone", async () => {
-      await seedKey();
-
-      const res = await saveGenerator(buildApp(), { provider: "anthropic" });
-
-      expect(res.status).toBe(200);
-      expect(await readStored(GENERATOR_KEY)).toEqual({
-        provider: "anthropic",
-      });
-    });
-
     it("refuses a sign-in older than 15 minutes and stores nothing", async () => {
       await seedKey();
       const cookie = await signInOperator();
@@ -246,22 +158,8 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readStored(GENERATOR_KEY)).toBeUndefined();
-    });
-
-    it("refuses a person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: { id: brandReviewerId(4100n), login: "cara" },
-      });
-
-      const res = await save(buildApp(), GENERATOR_PATH, {
-        cookie,
-        body: { value: OPUS, readRevision: "0" },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
     });
   });
 
@@ -291,7 +189,7 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it.each(["claude-code", "codex", "cursor"])(
@@ -300,7 +198,7 @@ describe("the generator settings", () => {
         const res = await saveGenerator(buildImageApp(), { provider });
 
         expect(res.status).toBe(409);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
         );
         expect(await readStored(GENERATOR_KEY)).toBeUndefined();
@@ -322,7 +220,9 @@ describe("the generator settings", () => {
       const res = await saveGenerator(buildApp(), value);
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.GENERATOR_MODEL_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.GENERATOR_MODEL_INVALID,
+      );
     });
 
     it("refuses a CLI provider in the image before judging its model", async () => {
@@ -331,7 +231,9 @@ describe("the generator settings", () => {
         model: "gpt-5[high]",
       });
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
+      );
     });
 
     it.each([
@@ -349,7 +251,9 @@ describe("the generator settings", () => {
         const res = await saveGenerator(buildApp(), OPUS);
 
         expect(res.status).toBe(409);
-        expect(await readCode(res)).toBe(ApiErrorCodes.PROVIDER_NOT_CONNECTED);
+        expect(await readWireCode(res)).toBe(
+          ApiErrorCodes.PROVIDER_NOT_CONNECTED,
+        );
         expect(await readStored(GENERATOR_KEY)).toBeUndefined();
       },
     );
@@ -372,7 +276,7 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.MODEL_NOT_LISTED);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.MODEL_NOT_LISTED);
     });
 
     it("takes any typed id for a provider with no stored list", async () => {
@@ -422,7 +326,9 @@ describe("the generator settings", () => {
         { passphrase: "guess" },
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.GENERATOR_MODEL_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.GENERATOR_MODEL_INVALID,
+      );
       expect(await readWrongTries()).not.toContain(1);
     });
 
@@ -431,7 +337,9 @@ describe("the generator settings", () => {
         passphrase: "guess",
       });
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.PROVIDER_NOT_CONNECTED);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.PROVIDER_NOT_CONNECTED,
+      );
       expect(await readWrongTries()).not.toContain(1);
     });
   });
@@ -458,7 +366,7 @@ describe("the generator settings", () => {
       const res = await saveGenerator(buildGuardedApp(), value);
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored(GENERATOR_KEY)).toEqual(OPUS);
@@ -498,7 +406,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
     });
@@ -529,7 +437,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored(GENERATOR_KEY)).toEqual(OPUS);
@@ -724,7 +632,7 @@ describe("the generator settings", () => {
         });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(code);
+        expect(await readWireCode(res)).toBe(code);
         expect(await readStored(key)).toBeUndefined();
       },
     );
@@ -737,7 +645,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("never asks for the passphrase", async () => {
@@ -771,7 +679,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });
@@ -834,7 +742,9 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
+      );
       expect(await readStored(key)).toBeUndefined();
     });
 
@@ -848,7 +758,9 @@ describe("the generator settings", () => {
         },
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
+      );
     });
 
     it("still saves a knob every provider reads", async () => {

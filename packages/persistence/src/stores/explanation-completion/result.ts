@@ -1,10 +1,8 @@
-import { createHash } from "node:crypto";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import type { ExplanationAnswer } from "types/explanation";
 import { DiffSides } from "types/comments";
 import type { Result } from "types/utils";
 import type { Tx } from "../../db/handle";
-import { brief } from "../../schema/brief";
 import { githubGrant } from "../../schema/github-grant";
 import {
   explanationObservation,
@@ -17,6 +15,7 @@ import {
   StoredResultSchema,
   type StoredExplanationResult,
 } from "../explanation-history/schemas";
+import { matchesBrief } from "../explanation-request/eligibility";
 import type {
   ExplanationCaller,
   StoredExplanationRequest,
@@ -55,29 +54,8 @@ async function lockGrant(tx: Tx, caller: ExplanationCaller) {
 
 // A newer head may exist. Only the original Brief and caller authorise this answer.
 async function canStoreResult(tx: Tx, scope: RowScope, request: ResultRequest) {
-  const { caller, pullRequestId, briefId, inputs } = request;
-  if (!(await lockGrant(tx, caller))) {
-    return false;
-  }
-  const scoped = scope.matchesChild(brief.installationId, brief.pullRequestId);
-  const [row] = await tx
-    .select({ body: brief.body })
-    .from(brief)
-    .where(
-      and(
-        scoped,
-        eq(brief.pullRequestId, pullRequestId),
-        eq(brief.id, briefId),
-        eq(brief.baseSha, inputs.baseSha),
-        eq(brief.headSha, inputs.headSha),
-      ),
-    )
-    .for("share");
-  if (!row) {
-    return false;
-  }
-  const digest = createHash("sha256").update(row.body).digest("hex");
-  return digest === inputs.briefDigest;
+  const isGrantLive = await lockGrant(tx, request.caller);
+  return isGrantLive && (await matchesBrief(tx, scope, request));
 }
 
 async function readSources(tx: Tx, scope: RowScope, request: ResultRequest) {

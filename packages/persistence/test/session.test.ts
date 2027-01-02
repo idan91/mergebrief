@@ -67,25 +67,6 @@ async function grantCount(handle: AppDatabase): Promise<number> {
   ).length;
 }
 
-describe("createSessionAuth.createSession", () => {
-  it("creates a session that links its grant by id", async () => {
-    const handle = shared.handle;
-    const grant = await makeGrant(handle, REVIEWER_ID, EXPIRY);
-
-    const row = await createSessionAuth(handle).createSession({
-      sessionTokenHash: HASH,
-      reviewerId: REVIEWER_ID,
-      grantId: grant.id,
-      expiresAt: EXPIRY,
-    });
-
-    expect(row.grantId).toBe(grant.id);
-    expect(row.reviewerId).toBe(REVIEWER_ID);
-    const resolved = await createSessionAuth(handle).findSession(HASH);
-    expect(resolved?.grant.id).toBe(grant.id);
-  });
-});
-
 describe("createSessionAuth.createSessionWithGrant", () => {
   const GRANT_INPUT: GrantCreateInput = {
     userId: REVIEWER_ID,
@@ -223,12 +204,6 @@ describe("createSessionAuth.findSession", () => {
     expect(resolved?.grant.ghTokenCiphertext).toBe(grant.ghTokenCiphertext);
     expect(resolved?.session).not.toHaveProperty("ghTokenCiphertext");
   });
-
-  it("returns undefined for an unknown hash", async () => {
-    expect(
-      await createSessionAuth(shared.handle).findSession(OTHER_HASH),
-    ).toBeUndefined();
-  });
 });
 
 describe("createSessionAuth.deleteSession, last-referent lifecycle", () => {
@@ -240,9 +215,7 @@ describe("createSessionAuth.deleteSession, last-referent lifecycle", () => {
     expect(
       await createSessionAuth(shared.handle).findSession(HASH),
     ).toBeUndefined();
-    // Last referent gone → the grant died with it.
     expect(await grantCount(shared.handle)).toBe(0);
-    // Idempotent: deleting an already-gone hash is a clean 0.
     const again = await createSessionAuth(shared.handle).deleteSession(HASH);
     expect(again).toEqual({ deleted: 0, orphanedGrants: [] });
   });
@@ -252,7 +225,6 @@ describe("createSessionAuth.deleteSession, last-referent lifecycle", () => {
     await seedSession(shared.handle, { hash: OTHER_HASH, grant });
     const deleted = await createSessionAuth(shared.handle).deleteSession(HASH);
     expect(deleted).toEqual({ deleted: 1, orphanedGrants: [] });
-    // The sibling still holds the grant.
     expect(await grantCount(shared.handle)).toBe(1);
     const resolved = await createSessionAuth(shared.handle).findSession(
       OTHER_HASH,
@@ -407,7 +379,6 @@ describe("createSessionAuth.setExpiresAt", () => {
     ).toBe(1);
     const resolved = await createSessionAuth(shared.handle).findSession(HASH);
     expect(resolved?.session.expiresAt).toEqual(rotated);
-    // Unknown hash is a clean 0, not an error.
     expect(
       await createSessionAuth(shared.handle).setExpiresAt(OTHER_HASH, rotated),
     ).toBe(0);

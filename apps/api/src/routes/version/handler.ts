@@ -1,13 +1,12 @@
 import type { VersionResponse } from "contract";
 import type { Context } from "hono";
 import { HttpStatuses } from "types/http";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
 import type { AuthzEnv } from "../../access/types";
 import { versionController } from "./controller";
 import { dismissVersionBodySchema } from "./schemas";
 import type { VersionControllerDeps } from "./types";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 type VersionHandler = (c: Context<AuthzEnv>) => Promise<Response>;
 

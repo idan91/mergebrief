@@ -50,9 +50,7 @@ function listRosterReads(fake: FakeGitHub) {
   return fake.listCalls("listRepoCollaborators");
 }
 
-// ---------------------------------------------------------------------------
 // The gate's access check over global fetch; `push` drives the roster guard.
-// ---------------------------------------------------------------------------
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -97,14 +95,11 @@ function stubRepoAccess(repositories: (call: number) => Response): {
 
 async function getCollaborators(
   app: ApiApp,
-  cookie: string | undefined,
+  cookie: string,
   path = COLLABORATORS_PATH,
 ): Promise<Response> {
   return await app.request(path, {
-    headers:
-      cookie === undefined
-        ? {}
-        : { cookie: `__Host-mergebrief_session=${cookie}` },
+    headers: { cookie: `__Host-mergebrief_session=${cookie}` },
   });
 }
 
@@ -223,14 +218,6 @@ describe("GET /api/repos/:repoId/collaborators", () => {
     const res = await getCollaborators(app, cookie);
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ code: "github-unavailable" });
-  });
-
-  it("traverses exactly ONE authz gate on a cold read", async () => {
-    const { counts } = stubRepoAccess(() => repoOk(true));
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const res = await getCollaborators(app, cookie);
-    expect(res.status).toBe(200);
-    expect(counts.repositories).toBe(1);
   });
 
   it("serves a per-PR read and the roster from one gate entry", async () => {

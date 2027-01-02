@@ -22,7 +22,6 @@ function shapeRepoList(
   return { repos };
 }
 
-/** The allowed set from the shared resolver, on the request's binding. */
 export async function listRepos(
   installations: InstallationResolver,
   request: RequestGitHub,

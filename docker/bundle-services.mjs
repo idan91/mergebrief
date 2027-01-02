@@ -86,7 +86,7 @@ const CHECKED_FILES = {
   "packages/generators/src/harness/run.ts": [],
   // Resolved by package name, which the link beside the bundle answers.
   "packages/logging/src/tracing/import-hook.ts": [],
-  // Falls back to the `persistence` package, whose folder the image ships.
+  // Resolves the `persistence` package, whose folder the image ships.
   "packages/persistence/src/db/migrate.ts": [],
 };
 

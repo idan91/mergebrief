@@ -1796,6 +1796,7 @@
     "writeError": {
       "frozen": "This pull request has new commits and your review moved to the newer brief, so this view is read-only. Open the newest brief to continue.",
       "failed": "That change wasn't saved. It may or may not have reached the server. Try the same action again.",
+      "notFound": "That change wasn't saved. You may be signed in as someone else now, or no longer have access. Reload the page, then try again.",
       "draftLimit": "This review holds as many unposted comments as it can. Submit or delete one before adding another.",
       "recordLimit": "This review already holds as many marks and decisions as this brief allows, so that one can't be added.",
       "savedItemChanged": "This was changed somewhere else. Check it, then try again.",

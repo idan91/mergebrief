@@ -26,7 +26,6 @@ import {
   SAME_ORIGIN_HEADERS,
   SECRET,
   createKeyProvider,
-  getRequestUrl,
   hashSha256Hex,
 } from "./fixtures";
 import { testLogger } from "./logging";
@@ -56,25 +55,6 @@ const SLOW_TEST_MS = 20_000;
 const POLL_MS = 25;
 const SESSION_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session?base=base&head=head-1`;
 const ROTATED = makeTokenSuccess("ghu_ROTATED", "ghr_ROTATED");
-
-/** GitHub's token endpoint never answers; `onReached` fires once it is hit. */
-function stubHungTokenRefresh(onReached: () => void): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL | Request, init?: RequestInit) => {
-      const url = getRequestUrl(input);
-      if (!url.includes("/login/oauth/access_token")) {
-        return Promise.reject(new Error(`unexpected fetch: ${url}`));
-      }
-      onReached();
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          reject(init.signal?.reason);
-        });
-      });
-    }),
-  );
-}
 
 describe.skipIf(databaseUrl === undefined)("refresh on real Postgres", () => {
   vi.setConfig({ testTimeout: SLOW_TEST_MS });
@@ -120,10 +100,7 @@ describe.skipIf(databaseUrl === undefined)("refresh on real Postgres", () => {
     const kp = createKeyProvider();
     const fake = makeFakeGitHub();
     fake.failOn("listUserInstallations", FakeFailures.UNAUTHORIZED);
-    let refreshReached = false;
-    stubHungTokenRefresh(() => {
-      refreshReached = true;
-    });
+    const endpoint = holdTokenRefresh();
     const signIn = await seedSignIn(handle, kp);
     const app = createApp({
       logger: testLogger(),
@@ -139,7 +116,7 @@ describe.skipIf(databaseUrl === undefined)("refresh on real Postgres", () => {
     const pending = app.request("/api/inbox", {
       headers: { Cookie: `__Host-mergebrief_session=${signIn.cookie}` },
     });
-    await waitUntil(() => refreshReached, CLIENT_END_WAIT_MS);
+    await waitUntil(() => endpoint.calls() > 0, CLIENT_END_WAIT_MS);
     const ended = await terminateIdleTransactions(
       observer,
       HELD_REFRESH_APPLICATION,

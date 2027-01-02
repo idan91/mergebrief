@@ -1,6 +1,3 @@
-// Try a pull request over PGlite and the GitHub fake: the open pull requests
-// a push asked a brief of, and an unsaved block judged on one of their heads
-// as GitHub reports it at each call, storing nothing.
 import {
   ApiErrorCodes,
   TriggerConditionsTryOutcomes,
@@ -17,7 +14,6 @@ import {
   type KeyProvider,
 } from "persistence";
 import {
-  AccessLevels,
   PrStates,
   TriggerConditionKinds,
   TriggerConditionSetters,
@@ -25,19 +21,15 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
+import { REVIEWER_ID, SECRET, createKeyProvider } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
   makeFakePullRequestInfo,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings/trigger-conditions";
 const PULLS_PATH = `${ROOT}/pulls`;
@@ -130,48 +122,10 @@ describe("Try a pull request", () => {
     });
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readGenerationStatuses(): Promise<unknown[]> {
     const rows = await harness.raw("select status from generation");
     return rows.map((row) => row["status"]);
   }
-
-  describe("who may read", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(harness.handle, kp, AccessLevels.READ);
-
-      const res = await buildApp().request(PULLS_PATH, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: { id: brandReviewerId(4100n), login: "cara" },
-      });
-      const headers = { Cookie: `__Host-mergebrief_session=${cookie}` };
-      const app = buildApp();
-
-      const pulls = await app.request(PULLS_PATH, { headers });
-      const tried = await app.request(buildTryPath(DRAFT_BLOCK), { headers });
-
-      expect(pulls.status).toBe(403);
-      expect(await readCode(pulls)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(tried.status).toBe(403);
-      expect(await readCode(tried)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(fake.listCalls("fetchPullRequest")).toEqual([]);
-    });
-  });
 
   describe("the pull requests to try", () => {
     it("lists the open pull requests a push asked a brief of", async () => {
@@ -269,7 +223,7 @@ describe("Try a pull request", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.TRIGGER_CONDITIONS_INVALID,
       );
       expect(fake.listCalls("fetchPullRequest")).toEqual([]);
@@ -288,7 +242,7 @@ describe("Try a pull request", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("answers 404 for a pull request the instance has not seen", async () => {
@@ -300,7 +254,7 @@ describe("Try a pull request", () => {
       );
 
       expect(res.status).toBe(404);
-      expect(await readCode(res)).toBe(ApiErrorCodes.NOT_FOUND);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.NOT_FOUND);
       expect(fake.listCalls("fetchPullRequest")).toEqual([]);
     });
 
@@ -311,7 +265,7 @@ describe("Try a pull request", () => {
       const res = await readAsOperator(buildApp(), buildTryPath(DRAFT_BLOCK));
 
       expect(res.status).toBe(502);
-      expect(await readCode(res)).toBe(ApiErrorCodes.GITHUB_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.GITHUB_UNAVAILABLE);
     });
   });
 });

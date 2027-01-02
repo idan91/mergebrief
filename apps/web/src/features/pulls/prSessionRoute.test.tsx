@@ -22,6 +22,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { EXPECTED_VIEWER_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
@@ -304,6 +305,9 @@ describe("per-action writes through the route", () => {
     );
     expect(writes[0]?.[1]?.method).toBe("POST");
     expect(writes[0]?.[1]?.body).toBeUndefined();
+    expect(
+      new Headers(writes[0]?.[1]?.headers).get(EXPECTED_VIEWER_HEADER),
+    ).toBe("42");
   });
 
   it("a frozen 409 closes the SCREEN, not just the one action", async () => {
