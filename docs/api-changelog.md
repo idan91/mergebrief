@@ -11,9 +11,9 @@ what a skewed client can actually see. (Within this monorepo, pre-release
 "versions" are the `SERVER_VERSION` the operator sets; `dev` means an
 untagged build; key such entries to the merge date instead.)
 
-The contract discipline: response shapes change additively
-within a major; removals/renames ship expand/contract: new field first,
-deprecation note here, removal only at a major.
+The rule: any release can add a field or a route. A removal, a rename or a
+change of type is announced on this page first and happens no earlier than the
+release after that one. An entry that breaks the rule says so.
 
 ## dev (2026-12-29)
 

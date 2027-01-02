@@ -545,7 +545,7 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 - **Exit 0:** stdout is the documented JSON, the raw diff for `diff`, or empty for a command whose success has no body (`draft update`, `reanchor`, `delete`, `reclassify`, `chunk-read`, `ready`, `generate <number>`, `auth use`, `auth owners`).
 - **Any other exit:** stdout is empty and stderr is exactly one line. For an error the server sent, the line carries its message and HTTP status. One exception: if writing stdout fails for a reason other than the reader closing it, a successful command exits 1 and stdout may hold a partial write.
 - **Responses pass through as the server sent them,** in the same shape the web app reads. Five shapes are the CLI's own: `delta`, `auth status`, `auth profiles`, `capabilities` and `product-diff`.
-- **Within a major version, fields are only added,** never removed, renamed or retyped, so read them tolerantly. Before the first release a field can still be removed; each removal is listed in [api-changelog.md](../api-changelog.md).
+- **Any release can add a field,** so read responses tolerantly. A field is removed, renamed or retyped only after [api-changelog.md](../api-changelog.md) announced it, and no earlier than the release after that one.
 - **Stderr carries notices on success:** which revision a read served, `diff mode: revision-span` or `diff mode: compare` after a diff, and the version lines.
 - **On a terminal, `diff` shows control and invisible characters as visible escapes** and adds color, so a pull request cannot drive your terminal. Piped, it prints the bytes unchanged. `NO_COLOR` or `TERM=dumb` turns color off, and `$PAGER` gets the escaped copy without color.
 

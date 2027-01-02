@@ -9,8 +9,9 @@ Start with the [self-host guide](https://github.com/idan91/mergebrief/tree/main/
 then the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md).
 Coding agents use the [`mergebrief` skill](https://github.com/idan91/mergebrief/tree/main/skills/mergebrief).
 
-Always-latest is safe: the output contract is additive within a major (see
-below). Pinning is supported but never required for compatibility.
+Always-latest is safe: a field is removed or renamed no earlier than the
+release after the one that announced it (see below). Pinning is supported but
+never required for compatibility.
 
 ## Quickstart
 
@@ -67,7 +68,7 @@ npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
 
 ## Output contract and exit codes
 
-Exit 0 means stdout is the documented JSON (the raw diff for `diff`, or empty for a command whose success has no body); any other exit means stdout is empty and stderr is one line. Within a major version fields are only added. The full contract and the exit code table, with the next move for each code, are in the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md#reference).
+Exit 0 means stdout is the documented JSON (the raw diff for `diff`, or empty for a command whose success has no body); any other exit means stdout is empty and stderr is one line. Any release can add a field. One is removed or renamed only after the [API changelog](https://github.com/idan91/mergebrief/blob/main/docs/api-changelog.md) announced it, and no earlier than the release after that one. The full contract and the exit code table, with the next move for each code, are in the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md#reference).
 
 ## Commands
 
