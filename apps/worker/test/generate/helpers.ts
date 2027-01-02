@@ -518,10 +518,6 @@ export function makeMultiCallGitHub(
   headSha: string,
   paths: readonly string[] = MULTI_CALL_PATHS,
 ): FakeGitHub {
-  if (paths === MULTI_CALL_PATHS) {
-    return makeGitHub(headSha, MULTI_CALL_FILES, MULTI_CALL_DIFF);
-  }
-
   const diff = paths
     .map((path) => makeHunkedFileDiff(path, MULTI_CALL_HUNKS_PER_FILE))
     .join("");
@@ -1514,6 +1510,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
       }),
       buildContextProviders: createBuiltInContextProviders,
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,
+      log: captureLogger().logger,
       ...rest,
       github: openTestPort(github, operatorToken),
     },

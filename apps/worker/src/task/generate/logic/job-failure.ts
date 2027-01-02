@@ -1,4 +1,3 @@
-import type { LogFields } from "logging";
 import { GenerationErrorCodes, type GenerationFailure } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import { classifyFailure } from "../../failure";
@@ -49,18 +48,15 @@ export async function reportJobFailure(
   emitProviderError(log, inputs, error);
   const attempt = job?.attempts;
   const maxAttempts = job?.max_attempts;
-  const failFields: LogFields = { evt: "job.fail", permanent };
-
-  if (attempt !== undefined) {
-    failFields["attempt"] = attempt;
-  }
-  if (maxAttempts !== undefined) {
-    failFields["maxAttempts"] = maxAttempts;
-  }
 
   // Message-only: no `err` field, provider cause chains may carry
   // request contents, which the boundary's URL scrub does not cover.
-  log.error(describeFailure(message, permanent, handsBack), failFields);
+  log.error(describeFailure(message, permanent, handsBack), {
+    evt: "job.fail",
+    permanent,
+    attempt,
+    maxAttempts,
+  });
   if (lastAttempt) {
     log.error("generate: retries exhausted", {
       evt: "job.retries.exhausted",

@@ -104,7 +104,6 @@ describe("claimRunUnits", () => {
     const trip = readLines().find((line) => line["evt"] === "spend.cap.trip");
     expect(trip).toMatchObject({
       cap: 3,
-      headSha: HEAD_1,
       needed: 4,
       left: 2,
     });

@@ -1883,6 +1883,7 @@ describe("generate task", () => {
       runSettings: stubRunSettingsSource({ generator }),
       buildContextProviders: createBuiltInContextProviders,
       github: createGitHubPort(createAppGitHubBinders(refusingApp)),
+      log: captureLogger().logger,
     });
 
     await expect(task(payload)).rejects.toThrow(TransientJobError);

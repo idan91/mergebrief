@@ -1,5 +1,4 @@
 import type { Generator } from "generators";
-import type { Logger } from "logging";
 import { calculateVisibilityBound } from "./logic/comparison-measures";
 import {
   createGenerationProjection,
@@ -71,7 +70,6 @@ import {
 } from "./types";
 import {
   buildAttemptFields,
-  createNoopLogger,
   getBriefTarget,
   isFinalRunAttempt,
   requireRunSettings,
@@ -88,14 +86,13 @@ export function createGenerateTask(
   deps: GenerateTaskDeps,
   options: GenerateTaskOptions = {},
 ): GenerateTask {
-  const log = deps.log ?? createNoopLogger();
   const pool = options.pool ?? RunPools.NORMAL;
 
   return async function generate(
     rawPayload: unknown,
     helpers?: GenerateTaskHelpers,
   ): Promise<void> {
-    const start = buildRunStart(deps, log, rawPayload, helpers, pool);
+    const start = buildRunStart(deps, rawPayload, helpers, pool);
     if (start === undefined) {
       return;
     }
@@ -114,14 +111,13 @@ export function createRecoverGenerationTask(
   deps: GenerateTaskDeps,
   options: GenerateTaskOptions = {},
 ): GenerateTask {
-  const log = deps.log ?? createNoopLogger();
   const pool = options.pool ?? RunPools.NORMAL;
 
   return async function recoverGeneration(
     rawPayload: unknown,
     helpers?: GenerateTaskHelpers,
   ): Promise<void> {
-    const opened = buildRunStart(deps, log, rawPayload, helpers, pool);
+    const opened = buildRunStart(deps, rawPayload, helpers, pool);
     if (opened === undefined) {
       return;
     }
@@ -143,7 +139,7 @@ export function createRecoverGenerationTask(
  * job never writes to GitHub.
  */
 export function createSyncEntryTask(deps: GenerateTaskDeps): GenerateTask {
-  const log = deps.log ?? createNoopLogger();
+  const { log } = deps;
 
   return async function syncEntry(
     rawPayload: unknown,
@@ -178,11 +174,11 @@ export function createSyncEntryTask(deps: GenerateTaskDeps): GenerateTask {
 
 function buildRunStart(
   deps: GenerateTaskDeps,
-  log: Logger,
   rawPayload: unknown,
   helpers: GenerateTaskHelpers | undefined,
   pool: RunPool,
 ): Omit<RunStart, "recovering"> | undefined {
+  const { log } = deps;
   const parsed = parseGeneratePayload(rawPayload);
   if (!parsed.ok) {
     // Poisoned/foreign job: no projection row is addressable, drop it.
@@ -256,7 +252,7 @@ async function settleFailedRun(
   }
   let failure = error;
   if (start.shutdownSignal?.aborted === true) {
-    if (isRetriedAfterShutdown(start)) {
+    if (!isFinalRunAttempt(start)) {
       await releaseClaimOnShutdown(start);
       log.info("generate: aborted by shutdown — job returns to the queue");
       throw error;
@@ -299,15 +295,6 @@ async function settleFailedRun(
   if (retried) {
     throw failure;
   }
-}
-
-/**
- * A shutdown leaves the run to a retry: graphile's next attempt of this job,
- * or, for a takeover, the head's recovery job its claim queued. On the job's
- * last attempt no retry follows, so the run ends there instead.
- */
-function isRetriedAfterShutdown(start: RunStart): boolean {
-  return !isFinalRunAttempt(start);
 }
 
 /**
@@ -438,8 +425,8 @@ async function runGeneration(
     },
   );
   if (decision.kind === RunDecisionKinds.CAPPED) {
-    if (decision.storedBrief !== undefined) {
-      await postOwedReadyEntry(context, decision.storedBrief.headIndex);
+    if (context.existingBrief !== undefined) {
+      await postOwedReadyEntry(context, context.existingBrief.headIndex);
       await settleStoredBriefRun(context);
     }
     return;

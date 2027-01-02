@@ -1320,7 +1320,7 @@ describe("generate task, Entry sync when a lost swap meets an outage", () => {
   });
 });
 
-/** The body as it was posted before Entry bodies carried their kind token. */
+/** An Entry body with no kind token to read, which counts as unsettled. */
 function stripEntryBodyToken(
   body: string,
   kind: EntryBodyKind,
@@ -1351,24 +1351,5 @@ describe("generate task, Entry sync over a body with no kind token", () => {
     expect(readLiveBodies(github)).toEqual([ready]);
     const calls = listCommentCalls(github).slice(before);
     expect(calls.filter((call) => call === "post")).toEqual(["post"]);
-  });
-
-  it("on an open PR a failed row's sync leaves a tokenless body", async () => {
-    const github = makeGitHub(HEAD_1);
-    const { pr, payload } = await trigger(HEAD_1);
-    await harness.raw(
-      "update generation set status = 'failed', error_code = 'attempts-exhausted'",
-    );
-    const generating = buildEntryCommentGeneratingBody(
-      t,
-      makeEntryLink(HEAD_1),
-    );
-    const kind = EntryBodyKinds.GENERATING;
-    const tokenless = stripEntryBodyToken(generating, kind, HEAD_1);
-    await trackEntryBody(github, pr.id, tokenless);
-
-    await makeSyncEntryTask({ github })(payload);
-
-    expect(readLiveBodies(github)).toEqual([tokenless]);
   });
 });

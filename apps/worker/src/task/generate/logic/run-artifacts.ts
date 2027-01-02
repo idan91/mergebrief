@@ -326,7 +326,7 @@ async function writeRevisionSpan(
 
   const span = spanRead.value;
   const refs = readSpanBaseRefs(prevBrief, context.prInfo.baseSha);
-  const marksDuty = await writeRevisionArtifacts(payload, {
+  const marksWithheld = await writeRevisionArtifacts(payload, {
     measure: spend.measure,
     readHighlight: spend.readHighlight,
     defaultRatio: settings.defaultRatio,
@@ -350,7 +350,7 @@ async function writeRevisionSpan(
     loadContext: inputs.loadContext,
     log,
   });
-  return { baselineSha, span, refs, marksDuty };
+  return { baselineSha, span, refs, marksWithheld };
 }
 
 /** A span GitHub would not render still gets its skip record, without marks: stale ones are dropped first. */

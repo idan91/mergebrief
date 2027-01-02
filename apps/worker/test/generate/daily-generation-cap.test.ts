@@ -439,6 +439,7 @@ describe("generate task, daily generation cap", () => {
     expect(trip?.["level"]).toBe("warn");
     expect(trip?.["repo"]).toBe("acme/widget");
     expect(trip?.["prId"]).toBe(String(pr.id));
+    expect(trip?.["headSha"]).toBe(HEAD_2);
     expect(trip?.["cap"]).toBe(1);
     expect(typeof trip?.["dayUtc"]).toBe("string");
     // Nothing interpolated into msg.

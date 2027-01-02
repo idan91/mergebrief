@@ -39,11 +39,6 @@ export function createSupersessionWatch(
     return pinned && seen !== undefined;
   }
 
-  async function hasHeadMoved(): Promise<boolean> {
-    const read = await fetchHead();
-    return read.kind === HeadReadings.MOVED;
-  }
-
   async function fetchHead(forDispatch = false): Promise<HeadRead> {
     const info = await source.fetchPullRequest();
     if (!info.ok) {
@@ -103,8 +98,8 @@ export function createSupersessionWatch(
 
   async function pollOnce(): Promise<void> {
     try {
-      const moved = await hasHeadMoved();
-      if (moved && !pinned) {
+      const read = await fetchHead();
+      if (read.kind === HeadReadings.MOVED && !pinned) {
         controller.abort();
       }
     } catch {
