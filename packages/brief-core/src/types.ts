@@ -702,12 +702,7 @@ export const IntentCheckSchema = z.object({
     .describe(
       "the linked-context URLs treated as ticket-like intent sources — ONLY URLs present in the Linked context section, never invented",
     ),
-  // `.default([])` is stored-side back-compat only: pre-title artifacts parse
-  // as title-less. The generation schema requires the field.
-  ticketTitles: z
-    .array(z.string())
-    .default([])
-    .describe(TICKET_TITLES_DESCRIPTION),
+  ticketTitles: z.array(z.string()).describe(TICKET_TITLES_DESCRIPTION),
   specificity: z
     .enum([Specificities.PRECISE, Specificities.BROAD, Specificities.NONE])
     .describe(
