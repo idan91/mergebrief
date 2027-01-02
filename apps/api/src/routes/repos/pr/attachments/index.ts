@@ -152,7 +152,6 @@ interface MediaRequest {
   readonly bytes: BytesReadOptions;
 }
 
-/** What a permitted stream carries and how long it may stream. */
 interface PermittedSlice {
   readonly window: StreamWindow;
   readonly deadlineMs: number;
@@ -172,7 +171,6 @@ interface ThumbnailRequest {
   readonly sharing: ThumbnailSharing | undefined;
 }
 
-/** How a pasted asset's copy is shared between its viewers. */
 interface ThumbnailSharing {
   readonly key: string;
   /** Ends when this viewer leaves or the thumbnail's deadline passes. */
@@ -186,7 +184,6 @@ interface ThumbnailSource {
   readonly readAgain: () => Promise<AttachmentBytes | undefined>;
 }
 
-/** A bare id is a GitHub asset; `<id>.<ext>` is a file on the attachments branch. */
 function parseAttachmentTarget(
   param: string | undefined,
 ): AttachmentTarget | undefined {
@@ -574,7 +571,6 @@ function buildThumbnailSource(
   };
 }
 
-/** The shared streams held to the file limit in effect for this request. */
 async function readRequestBudget(
   readLimits: ReadAttachmentLimits,
   streams: SharedMediaStreams,

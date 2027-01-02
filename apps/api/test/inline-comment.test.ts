@@ -75,10 +75,6 @@ const BASE_SHA = "b".repeat(40);
 const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const REVIEWER = brandReviewerId(BigInt(REVIEWER_ID));
 
-// ---------------------------------------------------------------------------
-// GitHub as the fake holds it.
-// ---------------------------------------------------------------------------
-
 interface GitHubArrangement {
   readonly fullName?: string;
   readonly reviews?: readonly FakeReview[];
@@ -123,10 +119,6 @@ function readPostedInput(fake: FakeGitHub): unknown {
   }
   return call.input;
 }
-
-// ---------------------------------------------------------------------------
-// Seeding.
-// ---------------------------------------------------------------------------
 
 async function seedPr(handle: AppDatabase): Promise<void> {
   await createTenantRepository(handle, CTX).pullRequests.upsert({
@@ -292,10 +284,6 @@ async function commentAuditCount(harness: SharedPglite): Promise<number> {
   }
   return n;
 }
-
-// ---------------------------------------------------------------------------
-// Request helper.
-// ---------------------------------------------------------------------------
 
 const PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/comments?base=${BASE_SHA}&head=${COMMIT_ID}`;
 
@@ -501,13 +489,11 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
     expect((await get()).status).toBe(200);
     expect((await get()).status).toBe(200);
-    // Second read served from the cache, the TTL is warm.
     expect(fake.listCalls("fetchPullRequestConversation")).toHaveLength(1);
 
     const posted = await post(app, cookie, named(draftId));
     expect(posted.status).toBe(201);
 
-    // The post evicted the entry: the next read reaches GitHub again.
     expect((await get()).status).toBe(200);
     expect(fake.listCalls("fetchPullRequestConversation")).toHaveLength(2);
   });
@@ -567,9 +553,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       expect(res.status).toBe(409);
       expect(await readWireCode(res)).toBe("draft-anchor-orphaned");
       expect(res.headers.get("cache-control")).toBe("no-store");
-      // Refused before the fresh re-resolve: only the gate's pass ran.
       expect(listCallsPastGate(fake)).toEqual([]);
-      // The draft is still held, nothing is dropped for the reviewer.
       const rows = await harness.raw(
         "select status from review_draft_comment order by id",
       );

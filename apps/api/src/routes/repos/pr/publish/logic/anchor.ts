@@ -50,7 +50,6 @@ export function shapePublishComment(draft: PublishableDraft): PublishComment {
   return { anchor: readGitHubAnchor(draft), body: draft.body };
 }
 
-/** The REST input for one comment posted on its own; the binding names the repo. */
 export function shapeInlineCommentInput(
   comment: PublishComment,
   pin: CommentPin,
@@ -58,7 +57,6 @@ export function shapeInlineCommentInput(
   return { ...pin, ...comment.anchor, body: comment.body };
 }
 
-/** The GraphQL input for one comment as a thread on a pending review. */
 export function shapeThreadInput(
   reviewNodeId: string,
   comment: PublishComment,
@@ -71,7 +69,6 @@ export function shapeThreadInput(
   };
 }
 
-/** One comment as GitHub lists it on a pending review. */
 export function shapePendingComment({
   anchor,
   body,

@@ -1,8 +1,3 @@
-// DELETE /api/inbox/:repoId/:prNumber, the owner-only purge of one pasted
-// row. Full wire over PGlite. Session-gated only, no GitHub call at all:
-// ownership under the viewer's owner scope is the wall, so a pasted row
-// whose repository nobody can read any more still goes, and the erase
-// cascades every artifact.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createArtifactStore,

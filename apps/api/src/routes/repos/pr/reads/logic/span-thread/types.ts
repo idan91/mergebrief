@@ -48,7 +48,6 @@ export type SpanStep =
       readonly input: FastForwardSpanInput;
     };
 
-/** One step posted to the thread. */
 export interface SpanStepRequest {
   readonly id: number;
   readonly step: SpanStep;

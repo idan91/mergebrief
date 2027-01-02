@@ -273,7 +273,6 @@ describe("publishReview", () => {
   });
 });
 
-/** The fake's client with one or more calls replaced. */
 function bindOverriddenClient(
   fake: FakeGitHub,
   overrides: (client: ReviewerRepoClient) => Partial<ReviewerRepoClient>,

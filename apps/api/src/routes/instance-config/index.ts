@@ -37,7 +37,6 @@ export interface InstanceConfigRouteDeps extends AuthRouteDeps {
   readonly instanceConfig?: LoadedInstanceConfig;
   /** Read only for whether it is set. */
   readonly settingsPassphrase?: SettingsPassphrase | undefined;
-  /** The daily cap and the draft wait as the Instance settings hold them. */
   readonly settingValues: SettingValuesSource;
   /** The provider key variables the environment sets, by name; omitted = none. */
   readonly providerKeyVariables?: ReadonlySet<string> | undefined;

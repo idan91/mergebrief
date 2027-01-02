@@ -1,5 +1,4 @@
-// The two single-value Instance settings an Operator saves. A revision is a
-// decimal string, as on the `allowed` lists.
+// A revision is a decimal string, as on the `allowed` lists.
 import {
   DailyCaps,
   SaveEffects,
@@ -29,13 +28,6 @@ export interface DraftDebounceSavedResponse {
   readonly value: number | null;
 }
 
-/**
- * What a save of the daily cap does to the Instance's guard. Raising the cap
- * or lifting it is loosening; lowering it, or putting a cap on an unlimited
- * instance, is tightening. A cap saved unchanged is neither. The server
- * judges it against the value in effect; the page judges it against the value
- * it read, to know whether to ask for the host passphrase first.
- */
 export function decideDailyCapEffect(
   current: DailyCap,
   next: DailyCap,
@@ -75,14 +67,8 @@ export interface UpdateCheckSavedResponse {
 }
 
 /**
- * What a save of a retention window does to the Instance's guard, `null`
- * being forever. A shorter window, or a number after forever, lets the next
- * nightly purge delete rows it kept, so it is loosening; a longer window, or
- * forever after a number, is tightening. A window saved unchanged is
- * neither. The server judges it against the stored window, where one that
- * does not parse reads as forever; the page judges it against the window it
- * read, to know whether to ask for the typed confirmation and the host
- * passphrase first.
+ * `null` is forever. A shorter window is loosening: it lets the next nightly
+ * purge delete rows it kept.
  */
 export function decideRetentionEffect(
   current: number | null,

@@ -1,6 +1,3 @@
-// GET /api/repos/:repoId/pulls/:prNumber/video-assets over PGlite: the
-// pasted assets GitHub rendered as a video, read from the same rendered
-// sources the attachment read resolves through, on the viewer's binding.
 import {
   CredentialKinds,
   FakeFailures,
@@ -90,7 +87,6 @@ function arrangeRenderedMedia(fake: FakeGitHub, media: RenderedMedia): void {
   );
 }
 
-/** The signed host answers 404; every other fetch goes where the gate sent it. */
 function stubSignedHostFetch(): void {
   const gateFetch = globalThis.fetch;
   vi.stubGlobal(

@@ -1,6 +1,3 @@
-// POST /api/repos/:repoId/pulls/:prNumber/generate-every-push/on and /off
-// over PGlite: a pusher's per-PR switch from a signed-in browser. On releases
-// a held head as a Generate click does; off leaves every head as it stands.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createGenerationProjection,

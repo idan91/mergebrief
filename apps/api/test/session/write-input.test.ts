@@ -1,7 +1,3 @@
-// What a session write may say on the wire. The integration suite proves a
-// rejected payload is a 400; this pins the edges that decide it, the int8
-// ceiling a row id must stay under, the line ordering an anchor must hold,
-// and the closed category vocabulary.
 import { ChangeGroupCategories, DiffSides } from "types";
 import { describe, expect, it } from "vitest";
 import {

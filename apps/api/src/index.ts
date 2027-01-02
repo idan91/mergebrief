@@ -2,7 +2,6 @@
 export { createApp } from "./app";
 export type { ApiApp } from "./app";
 export type { AppDeps } from "./routes";
-// The audit knobs the composition root reads from persistence config.
 export type { AuditEmitConfig } from "./product-operations/audit";
 
 // The serialized token-refresh orchestrator: called by the authz middleware

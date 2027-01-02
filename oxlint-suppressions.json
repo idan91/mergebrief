@@ -1,15 +1,5 @@
 {
-  "apps/api/src/routes/auth/tokens/consts.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "apps/api/src/routes/repos/collaborators/consts.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
-  "apps/api/src/routes/repos/pr/conversation/consts.ts": {
     "house/no-em-dash": {
       "count": 2
     }

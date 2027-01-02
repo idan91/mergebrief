@@ -71,6 +71,5 @@ export interface InboxPageInput {
   readonly layout: InboxLayout;
   /** One-based. */
   readonly page: number;
-  /** The App's URL name; absent composes no Install link. */
   readonly githubAppSlug: string | undefined;
 }

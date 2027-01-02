@@ -1,8 +1,4 @@
 // Shape store rows and carried work into the payload's wire shapes.
-// The session read's wire shape, built from either side of materialization: a
-// session's own rows, or the carry-over verdicts held in memory. The two
-// differ only in whether a subject has a row id yet, so one payload type
-// covers both and `materialized` is what tells them apart.
 import type { CarriedWork, ReviewSessionSnapshot } from "persistence";
 import {
   type DispositionEvidence,
@@ -116,8 +112,3 @@ export function shapeCarriedWork(carried: CarriedWork): SessionWork {
     submittedReviewIds: [],
   };
 }
-
-/**
- * `headIndex` is the CURRENT Brief's, the revision count is the distance to
- * the Brief the work carried from, which is what the carry-over row states.
- */

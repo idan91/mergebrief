@@ -15,7 +15,6 @@ const CREDENTIAL_UNREADABLE = "credential-unreadable";
 /** The `code` set the `grant.revoke.fail` line documents. */
 type RevokeFailureCode = OAuthErrorCode | typeof CREDENTIAL_UNREADABLE;
 
-/** Revoke each orphaned grant's access token at GitHub, bounded by the OAuth timeout. */
 export async function revokeOrphanedGrantsAtGitHub(
   deps: AuthRouteDeps,
   orphanedGrants: readonly OrphanedGrant[],

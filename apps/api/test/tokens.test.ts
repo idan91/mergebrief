@@ -1,6 +1,3 @@
-// Bearer /api/* access yields the same principal as cookies and hint-free 401s on invalid tokens.
-// Refresh-once must not extend token expiry. Mint/list/revoke stay cookie-only.
-// Mint checks live installation access and returns token material exactly once.
 import { randomBytes } from "node:crypto";
 import {
   createTenantRepository,
@@ -548,7 +545,6 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     const body = (await res.json()) as MintedBody;
     expect(body.token.startsWith("mergebrief_")).toBe(true);
 
-    // Hash-only storage: the DB row carries sha256(token), never the token.
     const rows = await harness.raw(
       "select token_hash, grant_id from api_token",
     );
@@ -565,7 +561,6 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       String(grantRows[0]?.["id"]),
     );
 
-    // Default expiry ≈ 90 days out.
     const expiresAt = body.apiToken.expiresAt;
     if (expiresAt === null) {
       throw new Error("expected a default expiry");
@@ -574,13 +569,11 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     expect(days).toBeGreaterThan(89);
     expect(days).toBeLessThan(91);
 
-    // The minted token authenticates on /api/* immediately.
     const read = await app.request("/api/inbox", {
       headers: { Authorization: `Bearer ${body.token}` },
     });
     expect(read.status).toBe(200);
 
-    // The list never re-surfaces token material.
     const list = await app.request("/api/auth/tokens", {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
@@ -848,7 +841,6 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       )
     ).json()) as MintedBody;
 
-    // Works before revocation.
     expect(
       (
         await app.request("/api/inbox", {

@@ -42,7 +42,6 @@ export function createBootLogger(
   }
 }
 
-/** Log the config error and exit with the code the entry chose. */
 export function exitOnConfigError(
   logger: Logger,
   message: string,

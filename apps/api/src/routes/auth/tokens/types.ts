@@ -14,7 +14,6 @@ export interface MintFailure {
   readonly kind: "session-gone";
 }
 
-/** The one failure the revoke path can produce. */
 export interface RevokeFailure {
   readonly kind: "token-not-found";
 }

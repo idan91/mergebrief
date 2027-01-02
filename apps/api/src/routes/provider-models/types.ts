@@ -21,7 +21,6 @@ export const MatchTiers = {
 } as const;
 export type MatchTier = ValueOf<typeof MatchTiers>;
 
-/** What ranking reads of a stored model. */
 export interface RankableModel {
   readonly id: string;
   readonly displayName?: string | undefined;
@@ -30,7 +29,6 @@ export interface RankableModel {
   readonly isLead: boolean;
 }
 
-/** The page of a list a read asks for. */
 export interface ModelsPageInput {
   /** The typed text, trimmed. */
   readonly text: string;

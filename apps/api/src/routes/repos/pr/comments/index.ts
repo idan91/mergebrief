@@ -1,7 +1,4 @@
-// The /comments write family behind the pr subtree's shared gate:
-//   POST /, publish one held draft comment
-//   POST /:commentId/replies, reply to a review comment
-//   POST /:commentId/{resolve,unresolve}, flip a thread's state
+// The /comments write family behind the pr subtree's shared gate.
 // All run with the VIEWER's token (authorship stays the reviewer's), NOT
 // gated on viewerIsAuthor or draft: GitHub separately authorizes each
 // write. Every one IS a conversation write, success calls the injected
@@ -46,7 +43,6 @@ async function readJsonBody(c: Context<PullRequestEnv>) {
   return c.req.json().catch(() => undefined);
 }
 
-/** The cached conversation goes stale with any write on it. */
 function evictFor(
   c: Context<PullRequestEnv>,
   evictConversation: EvictConversation,

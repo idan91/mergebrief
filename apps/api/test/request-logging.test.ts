@@ -1,6 +1,3 @@
-// The request-logging middleware: request-id
-// accept/mint/echo + the ONE api.access line per request, assembled from
-// whatever the authz layers stamped into context.
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { createLogger, type Logger } from "logging";

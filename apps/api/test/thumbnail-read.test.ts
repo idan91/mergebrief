@@ -1,7 +1,3 @@
-// `?thumbnail=` on both attachment reads over PGlite: the original read whole
-// with no `Range`, resized to one of the fixed WebP forms, answered under the
-// same sandboxed no-store headers; anything that cannot be resized answers as
-// a failed read, and a preview that would not help answers the original.
 import {
   CredentialKinds,
   FakeFailures,

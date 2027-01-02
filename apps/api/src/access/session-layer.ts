@@ -46,12 +46,9 @@ const BEARER_SPAN: SpanAttributes = { "mergebrief.credential": "bearer" };
 const COOKIE_SPAN: SpanAttributes = { "mergebrief.credential": "cookie" };
 
 /**
- * A cookie rides on every request the browser sends, whoever built it, so a
- * cookie principal on a state-changing method must prove the request came
- * from this instance's own origin. Bearer never rides ambient and needs no
- * such proof. The layer calls it after the principal is set, so the ledger
- * records who the request was aimed at; logout, outside the layer, calls it
- * with no principal. The wire stays a plain 403 either way.
+ * Bearer never rides ambient, so only a cookie principal owes the proof. The
+ * layer calls this after the principal is set, so the ledger records who the
+ * request was aimed at; logout, outside the layer, calls it with none.
  */
 export function requireSameOrigin(
   c: Context<AuthzEnv>,
@@ -180,8 +177,6 @@ export function sessionLayer(deps: AuthRouteDeps): MiddlewareHandler<AuthzEnv> {
       throw new Unauthorized(ApiErrorCodes.SIGNED_OUT);
     }
 
-    // No credential holds an installation: the audit world starts as the
-    // owner's, and behind the repo gate the resolver names the repo's.
     const ownScope = { ownerUserId: resolved.session.reviewerId };
     stampAuditScope(c, ownScope);
     c.set("session", derivePrincipalFromSession(resolved));

@@ -1,7 +1,3 @@
-// POST /api/generate route tests: the url-box door end to end over PGlite,
-// viewer-token resolve on the `github/testing` fake, owner-scoped upsert,
-// and the enqueued worker job. The read-backs pass the repo gate, whose own
-// reads still go over `fetch`.
 import {
   CredentialKinds,
   FakeFailures,
@@ -65,7 +61,6 @@ interface PastedPull {
   readonly merged?: boolean;
 }
 
-/** The pasted pull request as GitHub holds it. */
 function arrangePastedPull(fake: FakeGitHub, pasted: PastedPull = {}): void {
   const merged = pasted.merged === true;
   const info = {
@@ -84,7 +79,6 @@ function arrangePastedPull(fake: FakeGitHub, pasted: PastedPull = {}): void {
   fake.addPullRequest(PR_REF, { info });
 }
 
-/** The tokens the paste's pull request reads carried, in order. */
 function listPullReadTokens(fake: FakeGitHub): string[] {
   return fake
     .listCalls("fetchPullRequest")

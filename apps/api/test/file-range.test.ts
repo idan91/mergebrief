@@ -1,5 +1,3 @@
-// GET .../file-range over PGlite: one file's line window at a commit, read on
-// the viewer's binding through the `github/testing` fake and held per session.
 import { RepoFileKinds, type RepoFileResult } from "github";
 import {
   CredentialKinds,

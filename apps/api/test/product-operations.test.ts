@@ -186,7 +186,6 @@ describe("product router", () => {
     ).toBe(200);
     const res = await router.app.request("/tokens/7", { method: "DELETE" });
     expect(await res.json()).toEqual({ id: "7" });
-    // The wrong method for a declared path falls through to 404.
     expect((await router.app.request("/review")).status).toBe(404);
   });
 

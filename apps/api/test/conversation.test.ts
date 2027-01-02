@@ -77,10 +77,6 @@ const OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(REVIEWER_ID)),
 };
 
-// ---------------------------------------------------------------------------
-// Canned conversation and the fake GitHub that serves it.
-// ---------------------------------------------------------------------------
-
 function conversationFixture(): PrConversation {
   return {
     threads: [
@@ -152,10 +148,6 @@ function listConversationReads(fake: FakeGitHub) {
   return fake.listCalls("fetchPullRequestConversation");
 }
 
-// ---------------------------------------------------------------------------
-// Seeding + request helpers.
-// ---------------------------------------------------------------------------
-
 async function seedPullRequest(
   handle: AppDatabase,
   scope: ScopeContext = CTX,
@@ -169,7 +161,6 @@ async function seedPullRequest(
   });
 }
 
-/** Seed + stamp the stored Entry-comment id (delete+repost tracking). */
 async function seedPullRequestWithEntryComment(
   handle: AppDatabase,
   entryCommentId: bigint,
@@ -287,10 +278,6 @@ async function replyAuditCount(harness: SharedPglite): Promise<number> {
   }
   return n;
 }
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
 
 describe("conversation surface", () => {
   const harness = registerSharedPglite();

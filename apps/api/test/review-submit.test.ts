@@ -119,10 +119,6 @@ const SWAPPED_COMMENTS = [
   { path: "src/a.ts", body: "added on GitHub" },
 ];
 
-// ---------------------------------------------------------------------------
-// GitHub as the fake holds it.
-// ---------------------------------------------------------------------------
-
 interface GitHubArrangement {
   readonly fullName?: string;
   readonly reviews?: readonly FakeReview[];
@@ -238,10 +234,6 @@ async function readReviewPublished(
   });
   return published.ok && published.value;
 }
-
-// ---------------------------------------------------------------------------
-// Seeding.
-// ---------------------------------------------------------------------------
 
 async function seedPullRequest(
   handle: AppDatabase,
@@ -372,10 +364,6 @@ async function writeDraft(
   return written.value.id;
 }
 
-// ---------------------------------------------------------------------------
-// Request helpers.
-// ---------------------------------------------------------------------------
-
 const SUBMIT_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review?base=${BASE_SHA}&head=${COMMIT_ID}`;
 
 function makeValidBody(): Record<string, unknown> {
@@ -391,7 +379,6 @@ async function readWireCode(res: Response): Promise<string> {
   return String(body.code);
 }
 
-/** The review id a 201 answered with. */
 async function readReviewId(res: Response): Promise<number> {
   const body: unknown = await res.json();
   const hasId = typeof body === "object" && body !== null && "reviewId" in body;
@@ -513,7 +500,6 @@ function makeSessionPath(suffix: string): string {
   return `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session${suffix}?base=${BASE_SHA}&head=${COMMIT_ID}`;
 }
 
-/** The two operations the attention list names, over HTTP. */
 async function reanchorDraft(
   app: ApiApp,
   cookie: string,
@@ -561,10 +547,6 @@ async function readSubmitAuditCount(harness: SharedPglite): Promise<number> {
   }
   return n;
 }
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
 
 describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   const harness = registerSharedPglite();
@@ -1389,10 +1371,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(res.status).toBe(409);
     expect(await readWireCode(res)).toBe("draft-anchor-orphaned");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    // Refused before the mutating write's fresh re-resolve, and long before
-    // the pending review: the gate's own pass is the only upstream call.
     expect(listCallsPastGate(fake)).toEqual([]);
-    // Nothing is deleted for the reviewer: every draft is still held.
     expect(await readDraftStatuses(harness)).toEqual([
       "draft",
       "draft",
@@ -1446,7 +1425,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const res = await postSubmit(app, cookie, makeValidBody());
     expect(res.status).toBe(201);
     expect(countCalls(fake, "createPullRequestReview")).toBe(1);
-    // Re-placed, then published, the draft the reviewer wrote still lands.
     expect(await readDraftStatuses(harness)).toEqual([
       "submitted",
       "submitted",
@@ -1820,7 +1798,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const res = await postSubmit(app, cookie, makeValidBody());
     expect(res.status).toBe(409);
     expect(await readWireCode(res)).toBe("pr-changed-since-read");
-    // Only the gate's own pass ran, the route never re-resolved.
     expect(listCallsPastGate(fake)).toEqual([]);
     expect(await readDraftStatuses(harness)).not.toContain("submitted");
   });

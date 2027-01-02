@@ -49,7 +49,6 @@ import { seedSignIn, seedApiToken } from "../sign-in";
 import { registerSharedPglite } from "../shared-pglite";
 
 const OTHER_REVIEWER = brandReviewerId(4242n);
-/** How many unposted drafts one session may hold. */
 const SESSION_DRAFT_CAP = 64;
 
 function pathFor(suffix: string, head: string): string {
@@ -102,7 +101,6 @@ const FLAG = {
   regionEnd: 12,
 };
 
-/** The review outcome the session read reports. */
 async function readOutcome(res: Response): Promise<string> {
   return z.object({ reviewOutcome: z.string() }).parse(await res.json())
     .reviewOutcome;
@@ -406,7 +404,6 @@ describe("the Review Session writes", () => {
     const previous = await seedBrief(harness.handle, 1);
     const current = await seedBrief(harness.handle, 2);
     await seedPreviousWork(harness.handle, previous);
-    // One session, the previous one, and nothing on the new Brief yet.
     expect(await countRows("review_session")).toBe(1);
 
     // A read mark owns none of the carried subjects and still creates the
@@ -424,7 +421,6 @@ describe("the Review Session writes", () => {
       briefId: current,
       reviewerId: REVIEWER,
     });
-    // The carried draft comment and reclassification, plus the write.
     expect(snapshot?.draftComments).toHaveLength(1);
     expect(snapshot?.reclassifications).toHaveLength(1);
     expect(snapshot?.readMarks.map((row) => row.chunkId)).toEqual(["c1"]);
@@ -561,7 +557,6 @@ describe("the Review Session writes", () => {
     expect(deleted.headers.get("cache-control")).toBe("no-store");
     expect(await deleted.text()).toBe("");
     expect(await countRows("review_draft_comment")).toBe(0);
-    // A second delete has nothing left to name.
     expect(
       (await write("DELETE", `/comments/${draftId}`, "head-1")).status,
     ).toBe(404);
@@ -1026,7 +1021,6 @@ describe("the Review Session writes", () => {
     expect(reopened.status).toBe(200);
     expect(await reopened.json()).toEqual({ count: 2 });
     expect(await countRows("disposition")).toBe(0);
-    // Repeating the undo is the same undo, and says it changed nothing.
     const again = await write("POST", "/risks/reopen", "head-1", {
       flags: [FLAG],
     });

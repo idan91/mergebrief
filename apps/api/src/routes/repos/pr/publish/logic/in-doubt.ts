@@ -98,7 +98,6 @@ export function matchPostedComment<Draft extends PublishableDraft>(
   return undefined;
 }
 
-/** Where a lookup for writes made since a claim starts. */
 export function deriveLookupSince(claimedAt: Date): Date {
   const wholeSeconds = Math.floor(claimedAt.getTime() / MS_PER_SECOND);
   return new Date(wholeSeconds * MS_PER_SECOND - IN_DOUBT_LOOKUP_MARGIN_MS);

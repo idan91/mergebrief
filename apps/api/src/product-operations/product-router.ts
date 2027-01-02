@@ -171,7 +171,6 @@ const SEAL_CAUSE: Readonly<Record<SealReason, string>> = {
 export interface ProductRouter<E extends Env> {
   /** The underlying Hono, for serving/mounting, never for adding routes. */
   readonly app: Hono<E>;
-  /** Middleware passthrough. */
   use(...middleware: MiddlewareHandler<E>[]): void;
   use(path: string, ...middleware: MiddlewareHandler<E>[]): void;
   /** Declare-and-mount a Product Query as GET. */

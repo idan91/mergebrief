@@ -1,6 +1,3 @@
-// The calls around one pending review on the viewer's bound repo client:
-// open it, read it back, and delete it when the submit cannot finish. The creates ride the client's retry-off runner, so a renewed
-// re-run after a 401 cannot double-post.
 import {
   GitHubApiErrorCodes,
   PullRequestReviewStates,

@@ -1,7 +1,3 @@
-// The session read's wire shape before materialization: the side no row
-// exists for, where the payload is an in-memory verdict. The integration
-// suite covers a materialized session end to end; this pins what only the
-// projection decides: the id a carried subject carries.
 import type {
   CarriedWork,
   ReviewSessionId,

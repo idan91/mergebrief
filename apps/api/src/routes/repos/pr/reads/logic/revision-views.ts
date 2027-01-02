@@ -1,6 +1,4 @@
 import type { Mutable } from "types/utils";
-// Shapes one browsable revision entry from the pre-joined artifact listings,
-// pure composition over the tested derivations in revision-comparisons.
 import { buildSelection, matchesRevision } from "./comparison-selection";
 import type { BriefSpanRow, ComparisonCertificate } from "persistence";
 import type {

@@ -18,7 +18,6 @@ const SEC_FETCH_SITE_SAME_ORIGIN = "same-origin";
 const ORIGIN_HEADER = "origin";
 const SEC_FETCH_SITE_HEADER = "sec-fetch-site";
 
-/** The two headers off a request, in the shape the decision reads. */
 export function readOriginHeaders(request: {
   header(name: string): string | undefined;
 }): RequestOriginHeaders {
@@ -38,7 +37,6 @@ export function isSafeMethod(method: string): boolean {
   return SAFE_METHODS.has(method.toUpperCase());
 }
 
-/** Whether the request provably came from `allowedOrigin`. */
 export function isSameOriginRequest(
   headers: RequestOriginHeaders,
   allowedOrigin: string,

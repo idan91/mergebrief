@@ -1,4 +1,3 @@
-// Pure key/body builders for the reads ops.
 import type { PrSpanRefs } from "brief-core/pr-span";
 import type { RepoId } from "persistence";
 

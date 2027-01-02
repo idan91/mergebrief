@@ -1,5 +1,3 @@
-// The PR-meta comparison machinery: span-existence joins and the
-// previous-brief / last-review derivations. Pure over lean listing rows.
 import {
   LastReviewUnavailableReasons,
   type AvailableLastReviewComparisonView,

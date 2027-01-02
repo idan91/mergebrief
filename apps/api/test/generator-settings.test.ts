@@ -1,7 +1,3 @@
-// The generator settings over PGlite: the provider form, each knob and each
-// CLI timer. What each save checks and in which order, when it needs the
-// host passphrase, what the shipped image refuses, and what the audit row
-// keeps of the change.
 import {
   ApiErrorCodes,
   SETTINGS_PASSPHRASE_HEADER,

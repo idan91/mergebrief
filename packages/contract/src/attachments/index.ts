@@ -171,7 +171,6 @@ export function parseAttachmentSource(
   return parseBranchPath(parsed);
 }
 
-/** The asset id of either shape. */
 export function parseAttachmentAssetId(
   url: string,
 ): ParseResult<AttachmentAssetId> {
