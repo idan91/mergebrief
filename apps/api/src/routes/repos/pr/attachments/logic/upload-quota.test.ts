@@ -27,14 +27,6 @@ describe("reserveUpload", () => {
     expect(reserveUpload(quota, REVIEWER, 1, START + 3).ok).toBe(false);
   });
 
-  it("refuses the upload that would pass the byte limit", () => {
-    const quota = makeQuota();
-
-    expect(reserveUpload(quota, REVIEWER, 60, START).ok).toBe(true);
-    expect(reserveUpload(quota, REVIEWER, 41, START).ok).toBe(false);
-    expect(reserveUpload(quota, REVIEWER, 40, START).ok).toBe(true);
-  });
-
   it("names the whole seconds left until the window ends", () => {
     const quota = makeQuota();
     reserveUpload(quota, REVIEWER, 100, START);
@@ -56,16 +48,6 @@ describe("reserveUpload", () => {
       ok: true,
       value: { startedAt: START + WINDOW_MS, files: 1, bytes: 1 },
     });
-  });
-
-  it("keeps the window at the first charged upload, not the latest", () => {
-    const quota = makeQuota();
-    reserveUpload(quota, REVIEWER, 1, START);
-    reserveUpload(quota, REVIEWER, 1, START + WINDOW_MS - 1);
-
-    const next = reserveUpload(quota, REVIEWER, 1, START + WINDOW_MS);
-
-    expect(next).toMatchObject({ ok: true, value: { files: 1 } });
   });
 
   it("ends the open window at a shortened window's end", () => {

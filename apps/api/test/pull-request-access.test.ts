@@ -43,6 +43,10 @@ const CREDENTIAL_TABLES = [
   "api_token",
 ];
 const QUEUE_TABLE = "graphile_worker.jobs";
+const CROSS_ORIGIN_HEADERS = {
+  "sec-fetch-site": "cross-site",
+  origin: "https://evil.example.test",
+};
 const DENIED_GATE_FETCHES = [`GET /repositories/${REPO_ID}`];
 const OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(REVIEWER_ID)),
@@ -224,6 +228,21 @@ describe("the descriptor policy over every operation", () => {
     return app.request(path, init);
   }
 
+  async function listAnswers(
+    operations: readonly ProductOperationDescriptor[],
+    send: (
+      descriptor: ProductOperationDescriptor,
+    ) => Response | Promise<Response>,
+  ): Promise<string[]> {
+    const answers: string[] = [];
+    for (const descriptor of operations) {
+      const res = await send(descriptor);
+      const body = (await res.json()) as { code?: string };
+      answers.push(`${descriptor.id}: ${res.status} ${body.code ?? ""}`);
+    }
+    return answers;
+  }
+
   interface RefusalSweep {
     readonly operations: readonly ProductOperationDescriptor[];
     readonly status: number;
@@ -364,24 +383,6 @@ describe("the descriptor policy over every operation", () => {
       status: 404,
       calls,
       gateCalls: [],
-      send: (descriptor) => sendAsCookie(descriptor, cookie),
-    });
-
-    expect(mismatches).toEqual([]);
-  });
-
-  it("answers a malformed body on a missing row with 404, not 400", async () => {
-    const calls = stubGitHub({ reach: RepoReaches.INSTALLATION, push: true });
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const mismatches = await collectMismatches({
-      operations: listOperations(
-        (descriptor) =>
-          descriptor.requiresStoredPullRequest && hasBody(descriptor),
-      ),
-      status: 404,
-      calls,
-      gateCalls: [],
       send: (descriptor) => sendAsCookie(descriptor, cookie, "{not json"),
     });
 
@@ -396,12 +397,12 @@ describe("the descriptor policy over every operation", () => {
       kp,
       AccessLevels.EXTERNAL_WRITE,
     );
+    const storedBefore = await readStoredWorld();
 
     const operations = listOperations(
       (descriptor) => descriptor.browserSessionOnly,
     );
-    const codes: string[] = [];
-    for (const descriptor of operations) {
+    const answers = await listAnswers(operations, (descriptor) => {
       const { method, path } = buildOperationRequest(descriptor);
       const init: RequestInit = {
         method,
@@ -410,14 +411,58 @@ describe("the descriptor policy over every operation", () => {
       if (hasBody(descriptor)) {
         init.body = "{not json";
       }
-      const res = await app.request(path, init);
-      const body = (await res.json()) as { code?: string };
-      codes.push(`${descriptor.id}: ${res.status} ${body.code ?? ""}`);
-    }
+      return app.request(path, init);
+    });
 
-    expect(codes).toEqual(
+    expect(answers).toEqual(
       operations.map((descriptor) => `${descriptor.id}: 403 human-only`),
     );
+    expect(await readStoredWorld()).toEqual(storedBefore);
+  });
+
+  it("refuses a signed-in person who is no Operator with 403", async () => {
+    const calls = stubGitHub({ reach: RepoReaches.INSTALLATION, push: true });
+    await seedDraftPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const storedBefore = await readStoredWorld();
+
+    const operations = listOperations(
+      (descriptor) => descriptor.requiresOperator,
+    );
+    const answers = await listAnswers(operations, (descriptor) =>
+      sendAsCookie(descriptor, cookie, "{not json"),
+    );
+
+    expect(answers).toEqual(
+      operations.map((descriptor) => `${descriptor.id}: 403 operator-only`),
+    );
+    expect(calls.sent).toEqual([]);
+    expect(await readStoredWorld()).toEqual(storedBefore);
+  });
+
+  it("refuses a cross-origin cookie on every writing operation", async () => {
+    const calls = stubGitHub({ reach: RepoReaches.INSTALLATION, push: true });
+    await seedDraftPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    const storedBefore = await readStoredWorld();
+
+    const operations = listOperations(hasBody);
+    const answers = await listAnswers(operations, (descriptor) => {
+      const { method, path } = buildOperationRequest(descriptor);
+      return app.request(path, {
+        method,
+        headers: {
+          ...CROSS_ORIGIN_HEADERS,
+          Cookie: `__Host-mergebrief_session=${cookie}`,
+        },
+      });
+    });
+
+    expect(answers).toEqual(
+      operations.map((descriptor) => `${descriptor.id}: 403 forbidden`),
+    );
+    expect(calls.sent).toEqual([]);
+    expect(await readStoredWorld()).toEqual(storedBefore);
   });
 
   it("answers 404 to requiresInstallation on a repo in no Installation", async () => {

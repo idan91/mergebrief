@@ -35,7 +35,6 @@ import {
   SECRET,
   brandInstallationId,
   brandRepoId,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import { testLogger } from "./logging";
@@ -59,7 +58,6 @@ const HEAD_2 = "2".repeat(40);
 const CHECKPOINT = "c".repeat(40);
 /** A merge base no head descends from: the push rewrote history. */
 const FORK_POINT = "f".repeat(40);
-const OTHER_REVIEWER_ID = 999n;
 const PAST_FILE_BOUND = 301;
 const FILE_PATH = "src/a.ts";
 const FILE_LINES = 12;
@@ -262,19 +260,6 @@ async function seedSkippedDelta(
       skipped: "span-too-large",
       artifactKind: "deltaSkipped",
     }),
-  });
-}
-
-async function seedCheckpoint(
-  handle: AppDatabase,
-  pr: PullRequestRow,
-  reviewerId: bigint,
-): Promise<void> {
-  await createTenantRepository(handle, CTX).checkpoints.upsertOnSubmit({
-    pullRequestId: pr.id,
-    reviewerId: brandReviewerId(reviewerId),
-    lastSubmittedSha: CHECKPOINT,
-    submittedAt: new Date(),
   });
 }
 
@@ -507,24 +492,6 @@ describe("diff read of a marked span", () => {
       "b...2",
       "e...2",
     ]);
-  });
-
-  it("serves another reviewer's Checkpoint SHA with marks as a span", async () => {
-    const pr = await seedPullRequest(harness.handle, NEW_BASE);
-    await seedBrief(harness.handle, pr, {
-      base: NEW_BASE,
-      head: HEAD_2,
-      headIndex: 1,
-    });
-    await seedCheckpoint(harness.handle, pr, OTHER_REVIEWER_ID);
-    const refs = { ...RETARGET_REFS, prevBase: NEW_BASE, prevHead: CHECKPOINT };
-    await seedMarks(harness.handle, pr, refs);
-    arrangeSpanWorld(fake, makeRewriteWorld(refs, "aaaaaaa..1111111"));
-
-    const res = await readDiff({ base: CHECKPOINT, head: HEAD_2 });
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get(DIFF_MODE_HEADER)).toBe(DiffModes.REVISION_SPAN);
   });
 
   it("compares a head still generating, then reads its span once marked", async () => {

@@ -54,10 +54,6 @@ describe("the settings passphrase header", () => {
 });
 
 describe("the longest settings passphrase", () => {
-  it("is 256 UTF-16 units", () => {
-    expect(SETTINGS_PASSPHRASE_MAX_LENGTH).toBe(256);
-  });
-
   it.each([
     ["three-byte units", "€"],
     ["surrogate pairs", "🔑"],

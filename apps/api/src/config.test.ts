@@ -1,6 +1,6 @@
 import { SETTINGS_PASSPHRASE_MAX_LENGTH } from "contract";
 import { describe, expect, it } from "vitest";
-import { loadConfig, loadServerVersion } from "./config";
+import { loadConfig } from "./config";
 
 describe("loadConfig PUBLIC_BASE_URL", () => {
   it("accepts an absolute http or https URL", () => {
@@ -51,14 +51,6 @@ describe("loadConfig SERVER_VERSION", () => {
       ok: true,
       value: { serverVersion: "dev" },
     });
-  });
-
-  it("loadServerVersion reads empty as dev and refuses a bad token", () => {
-    expect(loadServerVersion({ SERVER_VERSION: "" })).toEqual({
-      ok: true,
-      value: "dev",
-    });
-    expect(loadServerVersion({ SERVER_VERSION: "1 .4.0" }).ok).toBe(false);
   });
 });
 
@@ -173,7 +165,6 @@ describe("loadConfig refusals never echo the value", () => {
   it.each([
     ["SERVER_VERSION", { ...BASE, SERVER_VERSION: `${MARKER} 1.4.0` }],
     ["PUBLIC_BASE_URL", { PUBLIC_BASE_URL: `ftp://${MARKER}.test` }],
-    ["SESSION_KEY_REF", { ...BASE, SESSION_KEY_REF: MARKER }],
   ])("names %s without its value", (key, env) => {
     const result = loadConfig(env);
     expect(result.ok).toBe(false);

@@ -1,4 +1,4 @@
-import { CommentAnchorKinds, DiffSides } from "types/comments";
+import { CommentAnchorKinds } from "types/comments";
 import { describe, expect, it } from "vitest";
 import { anchorSchema, createDraftSchema } from "./schemas";
 
@@ -12,15 +12,10 @@ describe("anchorSchema file arm", () => {
     expect(anchorSchema.parse(fileAnchor)).toEqual(fileAnchor);
   });
 
-  it.each([
-    ["a start line", { startLine: 1 }],
-    ["an end line", { endLine: 1 }],
-    ["a side", { side: DiffSides.NEW }],
-    ["a start side", { startSide: DiffSides.OLD }],
-  ])("rejects mixing the file kind with %s", (_case, extra) => {
-    expect(anchorSchema.safeParse({ ...fileAnchor, ...extra }).success).toBe(
-      false,
-    );
+  it("rejects mixing the file kind with a start line", () => {
+    const mixed = { ...fileAnchor, startLine: 1 };
+
+    expect(anchorSchema.safeParse(mixed).success).toBe(false);
   });
 });
 

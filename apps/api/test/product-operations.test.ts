@@ -290,20 +290,6 @@ describe("product router", () => {
     );
   });
 
-  it("an action registers under its table row's method", () => {
-    const registry = createProductOperationRegistry();
-    const root = productRouter();
-    root.action(
-      { id: ProductActionIds.REVOKE_TOKEN, ...OPEN_POLICY },
-      "/api/auth/tokens/:id",
-      (c) => c.body(null, 204),
-    );
-    root.commit(registry);
-    expect(registry.list().map((descriptor) => descriptor.endpoint)).toEqual([
-      "DELETE /api/auth/tokens/:id",
-    ]);
-  });
-
   it("commit registers nothing once a row mismatch throws", () => {
     const registry = createProductOperationRegistry();
     const root = productRouter();

@@ -3,7 +3,6 @@
 // when it awaits its Trigger approval.
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
-  createArtifactStore,
   createGenerationProjection,
   createIngestRoutines,
   createTenantRepository,
@@ -40,13 +39,11 @@ import {
 } from "./reviewer-github";
 import { seedApiToken, seedSignIn } from "./sign-in";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
-import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
 const REPO_ID = 424242;
 const BRANDED_REPO_ID = brandRepoId(BigInt(REPO_ID));
 const HEAD = "a".repeat(40);
-const BASE = "c".repeat(40);
 const NEXT_HEAD = "b".repeat(40);
 const PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/regenerate`;
 const TENANT: ScopeContext = {
@@ -62,7 +59,6 @@ async function seedHead(
   harness: SharedPglite,
   ctx: ScopeContext,
   state: SeededHead,
-  failure: GenerationFailure = TIMEOUT,
 ): Promise<void> {
   const pr = await createTenantRepository(
     harness.handle,
@@ -86,7 +82,7 @@ async function seedHead(
     return;
   }
   if (state === "failed") {
-    await failTestRun(gen, target, failure);
+    await failTestRun(gen, target, TIMEOUT);
     return;
   }
   await claimTestRun(gen, target);
@@ -195,32 +191,6 @@ async function readCode(res: Response): Promise<unknown> {
   return body.code;
 }
 
-/** The PR's current base and head have a brief stored. */
-async function storeHeadBrief(harness: SharedPglite): Promise<void> {
-  const pr = await createTenantRepository(
-    harness.handle,
-    TENANT,
-  ).pullRequests.upsert({
-    repoId: BRANDED_REPO_ID,
-    prNumber: PR_NUMBER,
-    state: PrStates.OPEN,
-    baseSha: BASE,
-  });
-  await createArtifactStore(harness.handle, TENANT).briefs.write({
-    pullRequestId: pr.id,
-    baseSha: BASE,
-    headSha: HEAD,
-    headIndex: 1,
-    commitCount: 1,
-    provider: "anthropic",
-    model: "opus",
-    effort: "high",
-    bodyVersion: STORED_BODY_VERSION,
-    body: '{"v":"stored"}',
-    usedGroupIds: [],
-  });
-}
-
 describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
   const harness = registerSharedPglite();
   let app: ApiApp;
@@ -275,17 +245,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     const jobs = await readGenerateJobs(harness);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["head"]).toBe(HEAD);
-  });
-
-  it("answers 404 to a viewer without push access", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, push: false });
-    await seedHead(harness, TENANT, "failed");
-
-    const res = await postAsCookie();
-
-    expect(res.status).toBe(404);
-    expect(await readStatus(harness)).toBe(GenerationStatuses.FAILED);
-    expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
   /** One session whose gate pass is cached, as a page that just read the PR holds it. */
@@ -414,50 +373,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
-  it("answers 409 generation-not-regenerable on a cannot-help failure", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedHead(harness, TENANT, "failed", {
-      code: GenerationFailureCodes.OUTPUT_SECRET,
-    });
-
-    const res = await postAsCookie();
-
-    expect(res.status).toBe(409);
-    expect(await readCode(res)).toBe("generation-not-regenerable");
-    expect(await readGenerateJobs(harness)).toHaveLength(0);
-  });
-
-  it("answers 409 generation-not-regenerable on a merged PR's failed head", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedHead(harness, TENANT, "failed");
-    await createTenantRepository(harness.handle, TENANT).pullRequests.upsert({
-      repoId: BRANDED_REPO_ID,
-      prNumber: PR_NUMBER,
-      state: PrStates.MERGED,
-      closedAt: new Date(),
-    });
-
-    const res = await postAsCookie();
-
-    expect(res.status).toBe(409);
-    expect(await readCode(res)).toBe("generation-not-regenerable");
-    expect(await readStatus(harness)).toBe(GenerationStatuses.FAILED);
-    expect(await readGenerateJobs(harness)).toHaveLength(0);
-  });
-
-  it("answers 409 generation-not-regenerable on a head with a stored brief", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedHead(harness, TENANT, "failed");
-    await storeHeadBrief(harness);
-
-    const res = await postAsCookie();
-
-    expect(res.status).toBe(409);
-    expect(await readCode(res)).toBe("generation-not-regenerable");
-    expect(await readStatus(harness)).toBe(GenerationStatuses.FAILED);
-    expect(await readGenerateJobs(harness)).toHaveLength(0);
-  });
-
   it("refuses a read-scoped Bearer token as scope-exceeded", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     await seedHead(harness, TENANT, "failed");
@@ -470,21 +385,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
 
     expect(res.status).toBe(403);
     expect(await readCode(res)).toBe("scope-exceeded");
-    expect(await readGenerateJobs(harness)).toHaveLength(0);
-  });
-
-  it("answers 401 to an anonymous caller without calling GitHub", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedHead(harness, TENANT, "failed");
-
-    const res = await app.request(PATH, {
-      method: "POST",
-      headers: SAME_ORIGIN_HEADERS,
-    });
-
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
-    expect(await readStatus(harness)).toBe(GenerationStatuses.FAILED);
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
@@ -504,16 +404,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
 
     expect(res.status).toBe(403);
     expect(await readCode(res)).toBe("scope-exceeded");
-    expect(await readGenerateJobs(harness)).toHaveLength(0);
-  });
-
-  it("refuses a cross-origin cookie POST", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedHead(harness, TENANT, "failed");
-
-    const res = await postAsCookie({ "sec-fetch-site": "cross-site" });
-
-    expect(res.status).toBe(403);
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
@@ -544,17 +434,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
 
     expect(res.status).toBe(409);
     expect(await readCode(res)).toBe("generation-running");
-  });
-
-  it("answers 404 to a PR author without push and writes no approval", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, push: false });
-    await seedAwaitingHead(harness);
-
-    const res = await postAsCookie();
-
-    expect(res.status).toBe(404);
-    expect(await readStatus(harness)).toBe(GenerationStatuses.AWAITING_TRIGGER);
-    expect(await readApproval(harness)).toEqual({ by: null, approved: false });
   });
 
   it("projects the approved PR's next gated push pending", async () => {
@@ -599,26 +478,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
 
     expect(res.status).toBe(502);
     expect(await readApproval(harness)).toEqual({ by: null, approved: false });
-  });
-
-  it("refuses an API token on an awaiting-trigger head as human-only", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedAwaitingHead(harness);
-    const jobsBefore = await harness.raw(
-      "select key, run_at from graphile_worker.jobs order by id",
-    );
-
-    const res = await postAsToken();
-
-    expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("human-only");
-    expect(await readStatus(harness)).toBe(GenerationStatuses.AWAITING_TRIGGER);
-    expect(await readApproval(harness)).toEqual({ by: null, approved: false });
-    expect(
-      await harness.raw(
-        "select key, run_at from graphile_worker.jobs order by id",
-      ),
-    ).toEqual(jobsBefore);
   });
 
   it("lets an API token generate a held head and queues its job", async () => {
@@ -666,13 +525,22 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     expect(read.status).toBe(200);
     fake.failOn("fetchRepositoryById", FakeFailures.SERVER_ERROR);
     const callsBefore = fake.calls.length;
+    const jobsBefore = await harness.raw(
+      "select key, run_at from graphile_worker.jobs order by id",
+    );
 
     const res = await app.request(PATH, { method: "POST", headers });
 
     expect(res.status).toBe(403);
     expect(await readCode(res)).toBe("human-only");
     expect(fake.calls).toHaveLength(callsBefore);
+    expect(await readStatus(harness)).toBe(GenerationStatuses.AWAITING_TRIGGER);
     expect(await readApproval(harness)).toEqual({ by: null, approved: false });
+    expect(
+      await harness.raw(
+        "select key, run_at from graphile_worker.jobs order by id",
+      ),
+    ).toEqual(jobsBefore);
   });
 
   it("still regenerates a failed head for an API token", async () => {

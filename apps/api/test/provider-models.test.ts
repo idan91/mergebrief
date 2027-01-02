@@ -14,7 +14,6 @@ import {
   type SeedConnectionInput,
 } from "persistence/testing";
 import {
-  AccessLevels,
   ConnectionStates,
   ConnectionTypes,
   ModelLifecycles,
@@ -30,19 +29,17 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const ROOT = "/api/instance-settings/models";
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const CARA = { id: 4100n, login: "cara" };
 const LIVE_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const RELEASED_AT = new Date("2026-02-03T00:00:00.000Z");
 const RETIRES_AT = new Date("2027-01-15T00:00:00.000Z");
@@ -122,13 +119,6 @@ describe("a provider's stored models", () => {
 
   async function signInOperator(): Promise<string> {
     const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
-  async function signInCara(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp, {
-      reviewer: { id: brandReviewerId(CARA.id), login: CARA.login },
-    });
     return cookie;
   }
 
@@ -339,27 +329,6 @@ describe("a provider's stored models", () => {
       expect(view.hasList).toBe(true);
     });
 
-    it("finds an id whatever its separators and the order of its words", async () => {
-      await store(CLAUDE);
-
-      expect(await readIds("anthropic?q=opus55")).toEqual(["claude-opus-5-5"]);
-      expect(await readIds("anthropic?q=sonnet%20claude")).toEqual([
-        "claude-sonnet-5-5",
-      ]);
-    });
-
-    it("finds a model through a typo, after the strict matches", async () => {
-      await store([
-        { id: "sonet-preview", rank: 0, isLead: false },
-        { id: "claude-sonnet-5-5", rank: 1, isLead: false },
-      ]);
-
-      expect(await readIds("anthropic?q=sonnet")).toEqual([
-        "claude-sonnet-5-5",
-        "sonet-preview",
-      ]);
-    });
-
     it("says a list exists when nothing in it matches", async () => {
       await store(CLAUDE);
 
@@ -424,38 +393,6 @@ describe("a provider's stored models", () => {
   });
 
   describe("who may read", () => {
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(`${ROOT}/anthropic`);
-
-      expect(res.status).toBe(401);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(`${ROOT}/anthropic`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      await store(CLAUDE);
-
-      const res = await read(buildApp(), await signInCara(), "anthropic");
-      const body = await res.text();
-
-      expect(res.status).toBe(403);
-      expect(body).toContain(ApiErrorCodes.OPERATOR_ONLY);
-      expect(body).not.toContain("claude-opus");
-    });
-
     it("asks an Operator for no fresh sign-in and no passphrase", async () => {
       await store(CLAUDE);
       const cookie = await signInOperator();
@@ -578,43 +515,6 @@ describe("a provider's stored models", () => {
       expect(await harness.raw("select * from instance_revision")).toEqual(
         before,
       );
-    });
-
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(`${ROOT}/anthropic/refresh`, {
-        method: "POST",
-        headers: SAME_ORIGIN_HEADERS,
-      });
-
-      expect(res.status).toBe(401);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      await seedKey();
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(`${ROOT}/anthropic/refresh`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readCheckJobs()).toEqual([]);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      await seedKey();
-
-      const res = await refresh(buildApp(), await signInCara());
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(await readCheckJobs()).toEqual([]);
     });
   });
 

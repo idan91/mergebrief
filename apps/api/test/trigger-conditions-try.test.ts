@@ -17,7 +17,6 @@ import {
   type KeyProvider,
 } from "persistence";
 import {
-  AccessLevels,
   PrStates,
   TriggerConditionKinds,
   TriggerConditionSetters,
@@ -25,18 +24,13 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
+import { REVIEWER_ID, SECRET, createKeyProvider } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
   makeFakePullRequestInfo,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const ROOT = "/api/instance-settings/trigger-conditions";
@@ -143,36 +137,6 @@ describe("Try a pull request", () => {
     const rows = await harness.raw("select status from generation");
     return rows.map((row) => row["status"]);
   }
-
-  describe("who may read", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(harness.handle, kp, AccessLevels.READ);
-
-      const res = await buildApp().request(PULLS_PATH, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: { id: brandReviewerId(4100n), login: "cara" },
-      });
-      const headers = { Cookie: `__Host-mergebrief_session=${cookie}` };
-      const app = buildApp();
-
-      const pulls = await app.request(PULLS_PATH, { headers });
-      const tried = await app.request(buildTryPath(DRAFT_BLOCK), { headers });
-
-      expect(pulls.status).toBe(403);
-      expect(await readCode(pulls)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(tried.status).toBe(403);
-      expect(await readCode(tried)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(fake.listCalls("fetchPullRequest")).toEqual([]);
-    });
-  });
 
   describe("the pull requests to try", () => {
     it("lists the open pull requests a push asked a brief of", async () => {

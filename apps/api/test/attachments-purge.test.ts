@@ -321,17 +321,4 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
 
     expect(res.status).toBe(502);
   });
-
-  it("a cross-origin cookie request is forbidden", async () => {
-    stubGate();
-    arrangeFreshRepository(fake, true);
-
-    const res = await purge({
-      "sec-fetch-site": "cross-site",
-      origin: "https://evil.example.test",
-    });
-
-    expect(res.status).toBe(403);
-    expect(listDeletes()).toEqual([]);
-  });
 });

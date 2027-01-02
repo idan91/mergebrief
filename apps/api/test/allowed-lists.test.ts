@@ -16,11 +16,7 @@ import {
   createInstanceSettingsStore,
   type KeyProvider,
 } from "persistence";
-import {
-  AccessLevels,
-  SettingsPassphraseLimits,
-  InstanceConfigKeys,
-} from "types";
+import { SettingsPassphraseLimits, InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsAllowedAccess } from "../src/instance-settings/allowed-access";
@@ -39,7 +35,7 @@ import {
   buildFakeInstallationDeps,
   makeFakePullRequestInfo,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const ROOT = "/api/instance-settings/allowed";
@@ -177,34 +173,6 @@ describe("the allowed lists", () => {
   }
 
   describe("who may read and save", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(ROOT, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const app = buildApp();
-      const cookie = await signInCara();
-
-      const read = await send(app, "", { cookie });
-      const add = await addCara(app, cookie);
-
-      expect(read.status).toBe(403);
-      expect(await readCode(read)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(add.status).toBe(403);
-      expect(await readCode(add)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
-
     it("refuses a save on a sign-in older than 15 minutes", async () => {
       const cookie = await signInOperator();
       const fresh = buildApp();

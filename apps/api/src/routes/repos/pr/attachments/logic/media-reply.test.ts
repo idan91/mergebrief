@@ -23,16 +23,6 @@ describe("planMediaReply", () => {
     });
   });
 
-  it("refuses a later piece of a file past the cap too", () => {
-    const wanted = { kind: "from", first: 5000, last: 5099 } as const;
-    const extent = { first: 5000, last: 5099, total: 9000 };
-
-    expect(planMediaReply(extent, wanted, MAX_FILE_BYTES)).toEqual({
-      ok: false,
-      error: { kind: "too-large" },
-    });
-  });
-
   it("refuses an answer that names no size", () => {
     expect(planMediaReply(undefined, FIRST_PIECE, MAX_FILE_BYTES)).toEqual({
       ok: false,

@@ -373,23 +373,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     expect((await post(app, cookie, "{not json")).status).toBe(400);
   }
 
-  it("404s a denied fresh repo resolution after the gate passes", async () => {
-    // A viewer whose access was revoked inside the positive-cache TTL: the
-    // route's own re-resolve collapses to the gate's 404 and posts nothing.
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const { draftId } = await seedDraft(harness.handle);
-    await cacheGatePass(cookie);
-    fake.failOn("fetchRepositoryById", FakeFailures.FORBIDDEN);
-    const res = await post(app, cookie, named(draftId));
-    expect(res.status).toBe(404);
-    expect(countFreshReads(fake)).toBe(1);
-    expect(countPosts(fake)).toBe(0);
-    expect(await commentAuditCount(harness)).toBe(0);
-  });
-
   it("201 posts to the fresh slug with ids, audit, no-store, one row read", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     await seedPr(harness.handle);
@@ -444,33 +427,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     const res = await post(unwrapped, cookie, named(draftId));
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ commentId: 999 });
-  });
-
-  it("409s stale anchors when GitHub rejects the pinned head with 422", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    fake.failOn("createInlineReviewComment", FakeFailures.ANCHOR_REJECTED);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const { draftId } = await seedDraft(harness.handle);
-    const res = await post(app, cookie, named(draftId));
-    expect(res.status).toBe(409);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await readWireCode(res)).toBe("pr-changed-since-read");
-    expect(await commentAuditCount(harness)).toBe(0);
-  });
-
-  it("502s a hard GitHub failure after one comment call, no audit row", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    fake.failOn("createInlineReviewComment", FakeFailures.SERVER_ERROR);
-    await seedPr(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const { draftId } = await seedDraft(harness.handle);
-    const res = await post(app, cookie, named(draftId));
-    expect(res.status).toBe(502);
-    expect(countPosts(fake)).toBe(1);
-    expect(await commentAuditCount(harness)).toBe(0);
   });
 
   it("answers 404 when the comment target is gone", async () => {
@@ -864,8 +820,12 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       const { cookie } = await seedSignIn(harness.handle, kp);
       const { draftId } = await seedDraft(harness.handle);
 
-      expect((await post(app, cookie, named(draftId))).status).toBe(409);
+      const res = await post(app, cookie, named(draftId));
 
+      expect(res.status).toBe(409);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await readWireCode(res)).toBe("pr-changed-since-read");
+      expect(await commentAuditCount(harness)).toBe(0);
       expect(await readDraftRow()).toEqual({
         status: DraftCommentStatuses.DRAFT,
         claim: null,
@@ -874,6 +834,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
     });
 
     it("releases the claim when the fresh re-resolve is refused", async () => {
+      // A viewer whose access was revoked inside the positive-cache TTL: the
+      // route's own re-resolve collapses to the gate's 404 and posts nothing.
       arrangeFakeGate(fake, { repoId: REPO_ID });
       arrangeGitHub(fake);
       await seedPr(harness.handle);
@@ -884,6 +846,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
       expect((await post(app, cookie, named(draftId))).status).toBe(404);
 
+      expect(countFreshReads(fake)).toBe(1);
+      expect(countPosts(fake)).toBe(0);
+      expect(await commentAuditCount(harness)).toBe(0);
       expect(await readDraftRow()).toEqual({
         status: DraftCommentStatuses.DRAFT,
         claim: null,
@@ -900,6 +865,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
 
       expect((await post(app, cookie, named(draftId))).status).toBe(502);
 
+      expect(countPosts(fake)).toBe(1);
+      expect(await commentAuditCount(harness)).toBe(0);
       const row = await readDraftRow();
       expect(row.status).toBe(DraftCommentStatuses.DRAFT);
       expect(typeof row.claim).toBe("string");

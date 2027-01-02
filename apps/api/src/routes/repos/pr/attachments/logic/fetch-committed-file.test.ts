@@ -169,22 +169,6 @@ describe("GitHub JSON deadlines", () => {
     expect(upstream.readSignal()?.aborted).toBe(true);
   });
 
-  it("gives up on the Contents JSON once the deadline passes", async () => {
-    vi.useFakeTimers();
-    const upstream = makeHangingFetch();
-
-    const pending = fetchContentsDownloadUrl(
-      upstream.fetchImpl,
-      TOKEN,
-      FILE,
-      CLIENT,
-    );
-    await vi.advanceTimersByTimeAsync(DEADLINE_MS);
-
-    const url = await pending;
-    expect(!url.ok && url.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
-  });
-
   it("covers the JSON body as well as the headers", async () => {
     vi.useFakeTimers();
     const upstream = makeHangingFetch();

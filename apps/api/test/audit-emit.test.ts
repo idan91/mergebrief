@@ -75,7 +75,6 @@ async function auditRows(harness: SharedPglite): Promise<AuditRow[]> {
     outcome: String(row["outcome"]),
     installation_id: stringOrNull(row["installation_id"]),
     classification: stringOrNull(row["classification"]),
-    ...OPEN_POLICY,
     channel: stringOrNull(row["channel"]),
     credential_id: stringOrNull(row["credential_id"]),
     request_id: stringOrNull(row["request_id"]),
@@ -157,7 +156,6 @@ describe("the audit choke point", () => {
       // The acting credential's tenant keys the row.
       installation_id: String(INSTALLATION_ID),
       classification: AccessLevels.PRIVATE_WRITE,
-      ...OPEN_POLICY,
       channel: "cookie",
       client: CLI_AGENT,
       actor_id: String(REVIEWER_ID),

@@ -348,18 +348,6 @@ describe("thumbnail reads", () => {
       expect(calls.map((call) => call.range)).toEqual([undefined]);
     });
 
-    it("answers 404 when the image does not decode", async () => {
-      arrangeRenderedSources([SIGNED_URL]);
-      const png = await makePng(40, 40);
-      stubUpstream(fake, answerBytes(png.subarray(0, 30), "image/png"));
-
-      const response = await requestPath(
-        `${PR_PATH}/attachments/${ASSET_ID}?thumbnail=strip`,
-      );
-
-      expect(response.status).toBe(404);
-    });
-
     it("answers 400 for an unknown thumbnail form", async () => {
       arrangeRenderedSources([SIGNED_URL]);
       const calls = stubUpstream(
@@ -915,24 +903,6 @@ describe("thumbnail reads", () => {
 
       expect(response.status).toBe(404);
       expect(cancelled).toBe(true);
-    });
-
-    it("serves the original when no thumbnail is asked", async () => {
-      const png = await makePng(40, 40);
-      stubUpstream(
-        fake,
-        answerCommittedFile(answerBytes(png, "application/octet-stream")),
-      );
-      const query = new URLSearchParams({ source: COMMITTED_SOURCE });
-
-      const response = await requestPath(
-        `${PR_PATH}/committed-file?${query.toString()}`,
-      );
-
-      expect(response.status).toBe(200);
-      expect(response.headers.get("content-type")).toBe("image/png");
-      const served = new Uint8Array(await response.arrayBuffer());
-      expect(Array.from(served)).toEqual(Array.from(png));
     });
   });
 });

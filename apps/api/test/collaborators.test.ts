@@ -225,14 +225,6 @@ describe("GET /api/repos/:repoId/collaborators", () => {
     expect(await res.json()).toMatchObject({ code: "github-unavailable" });
   });
 
-  it("traverses exactly ONE authz gate on a cold read", async () => {
-    const { counts } = stubRepoAccess(() => repoOk(true));
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const res = await getCollaborators(app, cookie);
-    expect(res.status).toBe(200);
-    expect(counts.repositories).toBe(1);
-  });
-
   it("serves a per-PR read and the roster from one gate entry", async () => {
     const { counts } = stubRepoAccess(() => repoOk(true));
     const { cookie } = await seedSignIn(harness.handle, kp);

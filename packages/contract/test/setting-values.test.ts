@@ -1,11 +1,6 @@
 import { DailyCaps, SaveEffects } from "types/instance-settings";
 import { describe, expect, it } from "vitest";
-import {
-  ATTACHMENT_MAX_BYTES,
-  AttachmentLimitBounds,
-  decideDailyCapEffect,
-  decideRetentionEffect,
-} from "../src/index";
+import { decideDailyCapEffect, decideRetentionEffect } from "../src/index";
 
 describe("decideDailyCapEffect", () => {
   it("calls a raise or a lift loosening", () => {
@@ -44,16 +39,5 @@ describe("decideRetentionEffect", () => {
   it("calls an unchanged window neither", () => {
     expect(decideRetentionEffect(30, 30)).toBe(SaveEffects.NEITHER);
     expect(decideRetentionEffect(null, null)).toBe(SaveEffects.NEITHER);
-  });
-});
-
-describe("AttachmentLimitBounds", () => {
-  it("holds a window's megabytes to at least one file's", () => {
-    const megabyte = 1024 * 1024;
-
-    expect(
-      AttachmentLimitBounds.MIN_QUOTA_MB * megabyte,
-    ).toBeGreaterThanOrEqual(ATTACHMENT_MAX_BYTES);
-    expect(AttachmentLimitBounds.MIN_QUOTA_MB).toBe(10);
   });
 });

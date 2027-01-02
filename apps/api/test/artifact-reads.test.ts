@@ -63,19 +63,6 @@ const LAYOUT_BODY = {
   chunks: { c1: LAYOUT_COUNTS },
   files: { "src/orphan.ts": LAYOUT_COUNTS },
 };
-const ROW_RUNS_LAYOUT_BODY = {
-  chunks: {
-    c1: {
-      ...LAYOUT_COUNTS,
-      splitLineWidths: {
-        counts: [2, 0, 0, 0, 0, 0, 0, 0, 0],
-        overflowColumns: 0,
-      },
-      rowRuns: "h1c1a1c1e1",
-    },
-  },
-  files: { "src/orphan.ts": LAYOUT_COUNTS },
-};
 const PULL_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`;
 
 async function seedPullRequest(
@@ -178,25 +165,6 @@ describe("stored artifact reads", () => {
     expect(await readCode(missing)).toBe("not-found");
     expect(lookups.count()).toBe(2);
     expect(listCallsPastGate(fake)).toEqual([]);
-  });
-
-  it("serves a card's row runs and split widths as stored", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    const pr = await seedPullRequest(harness.handle);
-    const briefId = await seedBrief(harness.handle, pr, {
-      base: "base1",
-      head: "head1",
-    });
-    await createArtifactStore(harness.handle, CTX).chunkLayouts.backfill({
-      pullRequestId: pr.id,
-      briefId,
-      body: ROW_RUNS_LAYOUT_BODY,
-    });
-
-    const res = await get("/brief-layout?base=base1&head=head1");
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ layout: ROW_RUNS_LAYOUT_BODY });
   });
 
   it("400s a brief query missing its head", async () => {
@@ -374,7 +342,10 @@ describe("stored artifact reads", () => {
     expect(gate.repositoryReads()).toBe(1);
   });
 
-  it("404s a span whose delta row is its skip record", async () => {
+  it.each([
+    ["skip", "deltaSkipped"],
+    ["no-change", "deltaUnchanged"],
+  ])("404s a span whose delta row is its %s record", async (_record, kind) => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     const pr = await seedPullRequest(harness.handle);
     await createArtifactStore(harness.handle, CTX).deltas.write({
@@ -385,26 +356,7 @@ describe("stored artifact reads", () => {
       model: "claude",
       effort: "high",
       bodyVersion: STORED_BODY_VERSION,
-      body: JSON.stringify({ artifactKind: "deltaSkipped" }),
-    });
-
-    const res = await get("/delta?baseline=cp-1&head=head-2");
-
-    expect(res.status).toBe(404);
-  });
-
-  it("404s a span whose delta row is its no-change record", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    const pr = await seedPullRequest(harness.handle);
-    await createArtifactStore(harness.handle, CTX).deltas.write({
-      pullRequestId: pr.id,
-      baselineSha: "cp-1",
-      headSha: "head-2",
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: STORED_BODY_VERSION,
-      body: JSON.stringify({ artifactKind: "deltaUnchanged" }),
+      body: JSON.stringify({ artifactKind: kind }),
     });
 
     const res = await get("/delta?baseline=cp-1&head=head-2");

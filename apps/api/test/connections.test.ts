@@ -1,10 +1,10 @@
 // The Connections read over PGlite: what an Operator sees of each saved
 // secret, who is refused, and that no answer carries a secret.
-import { ApiErrorCodes, type ConnectionsView } from "contract";
+import type { ConnectionsView } from "contract";
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import { type KeyProvider } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
-import { AccessLevels, ConnectionStates, ConnectionTypes } from "types";
+import { ConnectionStates, ConnectionTypes } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
@@ -20,12 +20,11 @@ import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const ROOT = "/api/instance-settings/connections";
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const CARA = { id: 4100n, login: "cara" };
 const ANTHROPIC_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const OPENAI_SECRET = "sk-test-0123456789abcdefghijQRST";
 const SET_AT = new Date("2026-12-01T09:30:00.000Z");
@@ -85,14 +84,6 @@ describe("the Connections read", () => {
     const res = await read(buildApp(), cookie);
     expect(res.status).toBe(200);
     return (await res.json()) as ConnectionsView;
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   describe("what an Operator reads", () => {
@@ -244,46 +235,6 @@ describe("the Connections read", () => {
       const res = await read(buildApp(), await signInOperator());
 
       expect(res.headers.get("cache-control")).toBe("no-store");
-    });
-  });
-
-  describe("who may read", () => {
-    it("answers 401 without a session", async () => {
-      const res = await buildApp().request(ROOT);
-
-      expect(res.status).toBe(401);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(ROOT, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      await seed({
-        type: ConnectionTypes.ANTHROPIC,
-        state: ConnectionStates.ACTIVE,
-      });
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: { id: brandReviewerId(CARA.id), login: CARA.login },
-      });
-
-      const res = await read(buildApp(), cookie);
-      const body = await res.text();
-
-      expect(res.status).toBe(403);
-      expect(body).toContain(ApiErrorCodes.OPERATOR_ONLY);
-      expect(body).not.toContain("WXYZ");
     });
   });
 });

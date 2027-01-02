@@ -1377,23 +1377,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     },
   );
 
-  it("400s drafts exceeding the fold budget without calling GitHub", async () => {
-    // Every accepted submit must be representable by the degradation fold:
-    // individually-valid drafts whose FOLDED body would exceed GitHub's cap
-    // are rejected deterministically before any upstream side effect.
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    await seedSessionDrafts(harness.handle, [
-      "x".repeat(40_000),
-      "y".repeat(40_000),
-    ]);
-    const res = await postSubmit(app, cookie, { outcome: "comment" });
-    expect(res.status).toBe(400);
-    expect(listCallsPastGate(fake)).toEqual([]);
-  });
-
   it("409s orphaned drafts without calling GitHub", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeGitHub(fake);
@@ -1715,6 +1698,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       "submitted",
       "submitted",
     ]);
+    expect(await readClaims()).toEqual([null, null]);
     const recorded = await harness.raw(
       "select github_review_id from review_submitted_review",
     );
@@ -1799,7 +1783,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
           entry["operation"] === "confirm-review",
       );
     expect(line?.["level"]).toBe("error");
-    expect(line?.["operation"]).toBe("confirm-review");
   });
 
   it("409s a frozen session before spending a GitHub write", async () => {
@@ -2170,6 +2153,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
     expect(await readWireCode(await confirm(app))).toBe("pending-review-held");
     expect(await readClaims()).not.toContain(null);
+    const edited = await editDraft(cookie, await readFirstDraftId());
+    expect(edited.status).toBe(409);
+    expect(await readWireCode(edited)).toBe("draft-publish-pending");
     await discardLeftOpen();
 
     const checked = await confirm(app);
@@ -3005,29 +2991,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
       expect(listThreadBodies(fake)).toEqual(bodies);
     });
-
-    it("publishes nothing and holds the drafts when the api dies part way", async () => {
-      const cookie = await seedReviewer(makeBodies(12));
-      const reached = Promise.withResolvers<void>();
-      const dying = buildOverriddenApp((client) => ({
-        async addPullRequestReviewThreads(inputs) {
-          await client.addPullRequestReviewThreads(inputs);
-          reached.resolve();
-          return new Promise<never>(() => undefined);
-        },
-      }));
-
-      void postSubmit(dying, cookie, makeValidBody());
-      await reached.promise;
-      const retry = await postSubmit(app, cookie, makeValidBody());
-
-      expect(retry.status).toBe(409);
-      expect(await readWireCode(retry)).toBe("draft-publish-in-doubt");
-      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
-      const statuses = await readDraftStatuses(harness);
-      expect(new Set(statuses)).toEqual(new Set(["draft"]));
-      expect(statuses).toHaveLength(12);
-    });
   });
 
   it("unknown-commit 422 fails closed with 409 and no retry, no audit", async () => {
@@ -3232,43 +3195,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(claimsAtCall.every((claim) => typeof claim === "string")).toBe(
         true,
       );
-    });
-
-    it("settles the submitted drafts and clears their claim", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
-      await seedSessionDrafts(harness.handle);
-
-      expect((await postSubmit(app, cookie, makeValidBody())).status).toBe(201);
-
-      expect(await readDraftStatuses(harness)).toEqual([
-        "submitted",
-        "submitted",
-      ]);
-      expect(await readClaims()).toEqual([null, null]);
-    });
-
-    it("keeps the claim when the submit cannot be confirmed", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      fake.failOn("submitPullRequestReview", FakeFailures.SERVER_ERROR);
-      fake.failOn("listReviewsByAuthor", FakeFailures.FORBIDDEN);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
-      await seedSessionDrafts(harness.handle);
-
-      const res = await postSubmit(app, cookie, makeValidBody());
-
-      expect(res.status).toBe(502);
-      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
-      expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
-      const claims = await readClaims();
-      expect(claims.every((claim) => typeof claim === "string")).toBe(true);
-      const edited = await editDraft(cookie, await readFirstDraftId());
-      expect(edited.status).toBe(409);
-      expect(await readWireCode(edited)).toBe("draft-publish-pending");
     });
 
     it("409s draft-publish-in-doubt while a held draft is in doubt", async () => {

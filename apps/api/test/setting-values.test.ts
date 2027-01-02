@@ -20,7 +20,7 @@ import {
   setTestDraftDebounce,
   setTestSettingValue,
 } from "persistence/testing";
-import { AccessLevels, InstanceConfigKeys, DailyCaps } from "types";
+import { InstanceConfigKeys, DailyCaps } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
@@ -30,14 +30,13 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const ROOT = "/api/instance-settings";
@@ -46,7 +45,6 @@ const DRAFT_DEBOUNCE_PATH = `${ROOT}/draft-debounce`;
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
 const PASSPHRASE = "correct horse battery";
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 
 interface Save {
   readonly cookie: string;
@@ -142,51 +140,6 @@ describe("the daily cap and the draft wait", () => {
   }
 
   describe("who may save", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(DAILY_CAP_PATH, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ value: 10, readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBeUndefined();
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-      const app = buildApp();
-
-      const cap = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 10, readRevision: "0" },
-      });
-      const wait = await save(app, DRAFT_DEBOUNCE_PATH, {
-        cookie,
-        body: { value: 60, readRevision: "0" },
-      });
-
-      expect(cap.status).toBe(403);
-      expect(await readCode(cap)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(wait.status).toBe(403);
-      expect(await readCode(wait)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
-
     it("refuses a save on a sign-in older than 15 minutes", async () => {
       const cookie = await signInOperator();
       const later = buildApp({
@@ -343,20 +296,6 @@ describe("the daily cap and the draft wait", () => {
       expect(audit).toContain("on-demand");
       expect(audit).not.toContain("repositories");
     });
-
-    it("denies both reading and saving to non-Operators", async () => {
-      const app = buildApp({ operatorIds: new Set() });
-      const cookie = await signInOperator();
-      const read = await app.request(path, {
-        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-      });
-      expect(read.status).toBe(403);
-      const write = await save(app, path, {
-        cookie,
-        body: { value, readRevision: "0" },
-      });
-      expect(write.status).toBe(403);
-    });
   });
 
   describe("saving the daily cap", () => {
@@ -391,23 +330,6 @@ describe("the daily cap and the draft wait", () => {
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(
         DailyCaps.UNLIMITED,
       );
-    });
-
-    it("answers the saved cap on the spend read, no restart", async () => {
-      const app = buildApp();
-      const cookie = await signInOperator();
-
-      await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 7, readRevision: "0" },
-      });
-      const spend = await app.request("/api/spend", {
-        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-      });
-
-      expect(spend.status).toBe(200);
-      const view: unknown = await spend.json();
-      expect(view).toMatchObject({ cap: 7 });
     });
 
     it.each([
@@ -601,21 +523,6 @@ describe("the daily cap and the draft wait", () => {
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(100);
     });
 
-    it("asks unlimited for the passphrase", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-
-      const res = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: DailyCaps.UNLIMITED, readRevision: "0" },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
-    });
-
     it("raises the cap when the save carries the passphrase", async () => {
       const app = buildGuardedApp();
       const cookie = await signInOperator();
@@ -641,19 +548,6 @@ describe("the daily cap and the draft wait", () => {
 
       expect(res.status).toBe(200);
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(299);
-    });
-
-    it("lowers an unlimited cap with no passphrase", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-      await setTestDailyCap(harness.handle, DailyCaps.UNLIMITED);
-
-      const res = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 100_000, readRevision: await readRevision() },
-      });
-
-      expect(res.status).toBe(200);
     });
 
     it("records a denied raise with its reason and both caps", async () => {

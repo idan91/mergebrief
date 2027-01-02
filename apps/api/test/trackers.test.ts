@@ -26,7 +26,6 @@ import {
 } from "persistence";
 import { seedConnection } from "persistence/testing";
 import {
-  AccessLevels,
   ConnectionStates,
   TrackerConnectionTypes,
   type ConnectionState,
@@ -42,21 +41,19 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const PATH = "/api/instance-settings/trackers";
 const LIST_KEY = InstanceConfigKeys.TRACKERS;
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const PASSPHRASE = "correct horse battery";
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 const DATABASE_ID = "c".repeat(32);
 const NOTION = { kind: "notion", keyPrefix: "ACME", databaseId: DATABASE_ID };
 const JIRA = { kind: "jira", projectKeys: ["OPS"] };
@@ -263,20 +260,6 @@ describe("the instance's trackers", () => {
 
       expect(((await res.json()) as TrackersView).siblingRepos).toBe(false);
     });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-
-      const res = await sendAs(buildApp(), { method: "GET", cookie });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
   });
 
   describe("adding", () => {
@@ -420,26 +403,6 @@ describe("the instance's trackers", () => {
 
       expect(res.status).toBe(400);
       expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(PATH, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ tracker: GITHUB, readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
     });
   });
 

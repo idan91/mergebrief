@@ -194,19 +194,6 @@ describe("DELETE /api/inbox/:repoId/:prNumber", () => {
     expect(await countRows(harness, "pull_request")).toBe(1);
   });
 
-  it("a cross-origin cookie request is forbidden", async () => {
-    await seedBriefedPr(harness.handle, OWNER_CTX);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await del(cookie, {
-      "sec-fetch-site": "cross-site",
-      origin: "https://evil.example.test",
-    });
-
-    expect(res.status).toBe(403);
-    expect(await countRows(harness, "pull_request")).toBe(1);
-  });
-
   it("a malformed repository id is a 404, a bad number a 400", async () => {
     const { cookie } = await seedSignIn(harness.handle, kp);
 

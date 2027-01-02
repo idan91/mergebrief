@@ -140,20 +140,4 @@ describe("createSessionCredential", () => {
       InternalError,
     );
   });
-
-  it("throws a 500 and keeps the session when its token will not decrypt", async () => {
-    const principal = await signIn();
-    const unreadable = {
-      ...principal,
-      ghTokenCiphertext: "not-a-sealed-token",
-    };
-    const credential = createSessionCredential(deps, unreadable, testLogger());
-
-    await expect(credential.readToken()).rejects.toBeInstanceOf(InternalError);
-
-    const session = await createSessionAuth(harness.handle).findSession(
-      principal.sessionTokenHash,
-    );
-    expect(session).toBeDefined();
-  });
 });

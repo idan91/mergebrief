@@ -1,15 +1,14 @@
 // The session read's wire shape before materialization: the side no row
 // exists for, where the payload is an in-memory verdict. The integration
 // suite covers a materialized session end to end; this pins what only the
-// projection decides: the id a carried subject carries, and the default
-// outcome a session with no row reports.
+// projection decides: the id a carried subject carries.
 import {
   isReviewSessionId,
   type CarriedWork,
   type ReviewSessionId,
   type ReviewSessionView,
 } from "persistence";
-import { ChangeGroupCategories, ReviewOutcomes } from "types/reviews";
+import { ChangeGroupCategories } from "types/reviews";
 import {
   DispositionCarryStatuses,
   DispositionDecisions,
@@ -82,13 +81,6 @@ const CARRIED_VIEW: ReviewSessionView = {
 };
 
 describe("buildSessionPayload", () => {
-  it("reports an unmaterialized session and the default outcome", () => {
-    const payload = buildSessionPayload(CARRIED_VIEW, 5);
-    expect(payload.materialized).toBe(false);
-    expect(payload.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
-    expect(payload.submittedReviewIds).toEqual([]);
-  });
-
   it("keeps a carried draft addressable by the previous session's row", () => {
     const [draft] = buildSessionPayload(CARRIED_VIEW, 5).draftComments;
     expect(draft?.id).toBe("71");

@@ -182,5 +182,6 @@ describe("sign-in return-to", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
     expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await harness.raw("select id from auth_session")).toEqual([]);
   });
 });

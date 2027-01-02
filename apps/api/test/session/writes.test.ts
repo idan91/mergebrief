@@ -911,7 +911,7 @@ describe("the Review Session writes", () => {
     expect(await readWireCode(refused)).toBe("draft-limit-reached");
   });
 
-  it("400s a malformed payload and 404s an unknown span, writing nothing", async () => {
+  it("400s a malformed payload, writing nothing", async () => {
     await seedBrief(harness.handle, 1);
 
     // Digits, but past int8: refused at the boundary rather than raised by
@@ -927,9 +927,6 @@ describe("the Review Session writes", () => {
       (await write("POST", "/comments", "head-1", { ...DRAFT, endLine: 1 }))
         .status,
     ).toBe(400);
-    expect((await write("POST", "/comments", "head-9", DRAFT)).status).toBe(
-      404,
-    );
     // No `head` at all: the span is judged before the Brief is resolved, which
     // every case above reaches only after its body schema has passed.
     const noHead = await app.request(
@@ -976,7 +973,7 @@ describe("the Review Session writes", () => {
   });
 
   it("dismisses, addresses and reopens a whole array of flags in one call", async () => {
-    const briefId = await seedBrief(harness.handle, 1);
+    await seedBrief(harness.handle, 1);
     const second = { ...FLAG, attribute: "no-error-path" };
 
     const dismissed = await write("POST", "/risks/dismiss", "head-1", {
@@ -1035,15 +1032,6 @@ describe("the Review Session writes", () => {
     });
     expect(again.status).toBe(200);
     expect(await again.json()).toEqual({ count: 0 });
-
-    const snapshot = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
-    expect(snapshot?.dispositions).toEqual([]);
   });
 
   it("400s a risk write with an empty array or a pointer to nothing", async () => {

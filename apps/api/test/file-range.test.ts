@@ -130,18 +130,6 @@ describe("file range read", () => {
     expect(lookups.count()).toBe(1);
   });
 
-  it("reads the blob once for two ranges of the same file", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeFile(makeTextFile("a\nb\nc\nd\n"));
-
-    const first = await readWindow(2, 3);
-    const second = await readWindow(1, 1);
-
-    expect(first.status).toBe(200);
-    expect(await second.json()).toMatchObject({ lines: ["a"] });
-    expect(listFileReads()).toHaveLength(1);
-  });
-
   it("reads the blob again once a minute has passed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     arrangeFakeGate(fake, { repoId: REPO_ID });
@@ -149,7 +137,8 @@ describe("file range read", () => {
 
     await readWindow(2, 3);
     vi.advanceTimersByTime(MINUTE_MS - 1);
-    await readWindow(1, 1);
+    const held = await readWindow(1, 1);
+    expect(await held.json()).toMatchObject({ lines: ["a"] });
     expect(listFileReads()).toHaveLength(1);
 
     vi.advanceTimersByTime(1);

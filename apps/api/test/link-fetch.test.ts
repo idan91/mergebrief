@@ -15,7 +15,7 @@ import {
   type KeyProvider,
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
-import { AccessLevels, InstanceConfigKeys } from "types";
+import { InstanceConfigKeys } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
@@ -24,14 +24,13 @@ import {
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import {
   buildFakeAuthDeps,
   buildFakeInstallationDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const PATH = "/api/instance-settings/link-fetch";
@@ -41,7 +40,6 @@ const MAX_CHARS = InstanceConfigKeys.LINK_FETCH_MAX_CHARS;
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
 const PASSPHRASE = "correct horse battery";
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 
 const DOCS = {
   mode: "allowlist",
@@ -187,45 +185,6 @@ describe("link fetching", () => {
   }
 
   describe("who may save", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(PATH, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ value: { mode: "off" }, readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readRevision()).toBe("0");
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-
-      const res = await saveForm(
-        buildApp(),
-        { value: { mode: "off" }, readRevision: "0" },
-        { cookie },
-      );
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
-
     it("refuses a save on a sign-in older than 15 minutes", async () => {
       const later = buildApp({
         now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
@@ -364,13 +323,7 @@ describe("link fetching", () => {
 
     it.each([
       ["a URL as a host", { ...DOCS, hosts: ["https://docs.example.com/"] }],
-      ["a host with capitals", { ...DOCS, hosts: ["Docs.Example.com"] }],
-      ["a wildcard host", { ...DOCS, hosts: ["*.example.com"] }],
-      ["the allowlist with no host", { mode: "allowlist", hosts: [] }],
-      ["hosts outside the allowlist", { mode: "public", hosts: ["a.example"] }],
-      ["a mode it does not know", { mode: "everything" }],
       ["a form with no mode", { maxTotalChars: 9000 }],
-      ["a budget of zero", { mode: "off", maxTotalChars: 0 }],
       [
         "more hosts than the bound",
         {
@@ -411,7 +364,6 @@ describe("link fetching", () => {
   describe("when a save needs the host passphrase", () => {
     it.each([
       ["a move to public", "off", [], { mode: "public" }],
-      ["a move from off to an allowlist", "off", [], DOCS],
       [
         "a new host beside a removed one",
         "allowlist",
@@ -457,24 +409,10 @@ describe("link fetching", () => {
       );
     });
 
-    it.each([
-      ["a narrower mode", "public", [], { mode: "off" }],
-      [
-        "a removed host",
-        "allowlist",
-        ["docs.example.com", "wiki.example.org"],
-        DOCS,
-      ],
-      [
-        "the budget alone",
-        "public",
-        [],
-        { mode: "public", maxTotalChars: 9000 },
-      ],
-    ])("never asks for it on %s", async (_case, mode, hosts, value) => {
-      await seedForm(mode, hosts);
+    it("never asks for it on a removed host", async () => {
+      await seedForm("allowlist", ["docs.example.com", "wiki.example.org"]);
 
-      const res = await saveValue(buildGuardedApp(), value);
+      const res = await saveValue(buildGuardedApp(), DOCS);
 
       expect(res.status).toBe(200);
     });

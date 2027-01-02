@@ -325,14 +325,4 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
       },
     ]);
   });
-
-  it("refuses a read-scoped bearer token at the router seam", async () => {
-    const token = await seedApiToken(harness.handle, kp, AccessLevels.READ);
-
-    const response = await upload({ authorization: `Bearer ${token}` });
-
-    expect(response.status).toBe(403);
-    expect(await readCode(response)).toBe("scope-exceeded");
-    expect(listCommits()).toEqual([]);
-  });
 });

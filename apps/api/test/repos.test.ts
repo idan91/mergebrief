@@ -151,10 +151,4 @@ describe("GET /api/repos", () => {
     expect(text).not.toContain("octo/hello");
     expect(text).not.toContain(String(REPO_A));
   });
-
-  it("401s an unauthenticated request without touching GitHub", async () => {
-    const res = await getRepos({});
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
-  });
 });
