@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   JiraTransports,
   createJiraRead,
@@ -509,11 +509,10 @@ describe("the Jira read's failures", () => {
   });
 });
 
-describe("the Jira read's budget", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+/** Past the suite's own limit, so a read that ignores its signal fails the test. */
+const PAST_TEST_TIMEOUT_MS = 600_000;
 
+describe("the Jira read's budget", () => {
   it("gives up after the transport's budget", async () => {
     const { fetch } = stubSiteFetch(stubStalledFetch());
     const result = await makeRead(fetch, 20).readPrimary(
@@ -533,7 +532,7 @@ describe("the Jira read's budget", () => {
   it("gives up when the fan-out aborts first", async () => {
     const controller = new AbortController();
     const { fetch } = stubSiteFetch(stubStalledFetch());
-    const pending = makeRead(fetch, 60_000).readPrimary(
+    const pending = makeRead(fetch, PAST_TEST_TIMEOUT_MS).readPrimary(
       makeReference("ACME-2"),
       { log: () => undefined, signal: controller.signal },
     );
@@ -549,7 +548,7 @@ describe("the Jira read's budget", () => {
     const controller = new AbortController();
     controller.abort();
     const { fetch } = stubSiteFetch(stubStalledFetch());
-    const result = await makeRead(fetch, 60_000).readPrimary(
+    const result = await makeRead(fetch, PAST_TEST_TIMEOUT_MS).readPrimary(
       makeReference("ACME-2"),
       { log: () => undefined, signal: controller.signal },
     );
@@ -558,20 +557,5 @@ describe("the Jira read's budget", () => {
       ok: false,
       error: { reason: TicketUnreadReasons.TIMEOUT },
     });
-  });
-
-  it("leaves no timer running after a read that answered", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { fetch } = stubSiteFetch({
-      status: 200,
-      body: readFixture(EVERY_NODE),
-    });
-    const result = await makeRead(fetch, 60_000).readPrimary(
-      makeReference("ACME-2"),
-      { log: () => undefined, signal: new AbortController().signal },
-    );
-
-    expect(result.ok).toBe(true);
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

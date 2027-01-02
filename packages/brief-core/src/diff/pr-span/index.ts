@@ -1,9 +1,9 @@
 import type { Result } from "types/utils";
 import { MAX_SPAN_CHANGED_FILES } from "./consts";
 import { pickLastingFailure } from "./logic/lasting-failure";
-import { SpanRunnerError } from "./logic/line-diff";
 import { confirmBaseRenames, readBetweenHeadsFiles } from "./logic/read-blobs";
 import { IN_PROCESS_SPAN_RUNNER } from "./logic/span-runner";
+import { runSpanStep } from "./logic/span-step";
 import {
   PrSpanFailureKinds,
   type PrSpanFailure,
@@ -18,26 +18,6 @@ function pickRoundFailure(
 ): PrSpanFailure {
   const failures = reads.flatMap((read) => (read.ok ? [] : [read.error]));
   return failures.reduce(pickLastingFailure);
-}
-
-/**
- * The runner step's answer. A `SpanRunnerError` is infrastructure, so the
- * span reads transient; an aborted read throws the signal's reason, and any
- * other throw is a bug that propagates.
- */
-async function runSpanStep<Answer>(
-  step: Promise<Answer>,
-  signal: AbortSignal,
-): Promise<Result<Answer, PrSpanFailure>> {
-  try {
-    return { ok: true, value: await step };
-  } catch (error) {
-    signal.throwIfAborted();
-    if (!(error instanceof SpanRunnerError)) {
-      throw error;
-    }
-    return { ok: false, error: { kind: PrSpanFailureKinds.TRANSIENT } };
-  }
 }
 
 async function readFastForwardSpan(

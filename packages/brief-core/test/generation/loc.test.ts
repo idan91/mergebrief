@@ -9,7 +9,6 @@ import {
   diffLocTotals,
   intersectRanges,
   subtractRanges,
-  unattributedTotals,
 } from "../../src/generation/loc";
 import {
   parseChangedRanges,
@@ -234,21 +233,6 @@ describe("deriveUnattributed", () => {
     ).toEqual([
       { file: "b.ts", addedRanges: ranges([1, 2]), removedRanges: [] },
     ]);
-  });
-});
-
-describe("unattributedTotals", () => {
-  it("sums added and deleted lines across files", () => {
-    expect(
-      unattributedTotals([
-        {
-          file: "a.ts",
-          addedRanges: ranges([1, 5]),
-          removedRanges: ranges([2, 2]),
-        },
-        { file: "b.ts", addedRanges: ranges([10, 11]), removedRanges: [] },
-      ]),
-    ).toEqual({ added: 7, deleted: 1 });
   });
 });
 

@@ -236,28 +236,6 @@ export function listPatchPaths(
   return paths;
 }
 
-/** The first path the lines from `start` to the patch's first hunk name through `kinds`. */
-function findPatchPath(
-  patch: string,
-  start: number,
-  kinds: readonly PatchPathLine[],
-): string | undefined {
-  for (let lineStart = start; lineStart < patch.length; ) {
-    const newline = patch.indexOf("\n", lineStart);
-    const lineEnd = newline === -1 ? patch.length : newline;
-    const line = patch.slice(lineStart, lineEnd);
-    if (line.startsWith(HUNK_LEAD)) {
-      return undefined;
-    }
-    const path = readPathLine(line, kinds);
-    if (path !== undefined) {
-      return path;
-    }
-    lineStart = lineEnd + 1;
-  }
-  return undefined;
-}
-
 /**
  * The pre and post paths of one file's patch, its `diff --git` line first. A
  * header whose unquoted paths split at more than one ` b/` takes each side
@@ -274,9 +252,8 @@ export function parsePatchPaths(patch: string): DiffHeaderPaths | undefined {
     return header?.paths;
   }
 
-  const bodyStart = headerEnd + 1;
   return {
-    pre: findPatchPath(patch, bodyStart, PRE_PATH_LINES) ?? header.paths.pre,
-    post: findPatchPath(patch, bodyStart, POST_PATH_LINES) ?? header.paths.post,
+    pre: listPatchPaths(patch, PRE_PATH_LINES)[0] ?? header.paths.pre,
+    post: listPatchPaths(patch, POST_PATH_LINES)[0] ?? header.paths.post,
   };
 }
