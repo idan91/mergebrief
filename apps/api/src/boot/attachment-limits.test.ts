@@ -20,7 +20,6 @@ describe("checkAttachmentsBlock", () => {
     expect(checkAttachmentsBlock({ quotaMb: 9 })).toEqual({
       ok: false,
       error: {
-        code: "invalid",
         issues: [
           "attachments.quotaMb: must be at least 10, the megabyte limit of one file",
         ],

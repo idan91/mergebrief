@@ -252,7 +252,7 @@ describe("repoAuthzLayer refresh disambiguation", () => {
     fake.rejectToken(STALE_TOKEN);
     vi.mocked(refreshSessionToken).mockResolvedValue({
       ok: false,
-      error: { code: RefreshErrorCodes.UNAVAILABLE, message: "no answer" },
+      error: { code: RefreshErrorCodes.UNAVAILABLE },
     });
 
     const res = await app.request("/9101/probe");
@@ -268,7 +268,7 @@ describe("repoAuthzLayer refresh disambiguation", () => {
     fake.rejectToken(STALE_TOKEN);
     vi.mocked(refreshSessionToken).mockResolvedValue({
       ok: false,
-      error: { code: RefreshErrorCodes.CRYPTO_FAILED, message: "key" },
+      error: { code: RefreshErrorCodes.CRYPTO_FAILED },
     });
 
     const res = await app.request("/9101/probe");

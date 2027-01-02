@@ -88,7 +88,6 @@ export type RefreshErrorCode = ValueOf<typeof RefreshErrorCodes>;
 
 export interface RefreshError {
   readonly code: RefreshErrorCode;
-  readonly message: string;
 }
 
 /** Why a refresh wrote nothing to the grant. */

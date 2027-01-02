@@ -22,11 +22,6 @@ import type {
 
 export type { UpdateCheck, UpdateCheckDeps, VersionSnapshot } from "./types";
 
-interface CachedAnswer {
-  readonly snapshot: VersionSnapshot;
-  readonly checkedAtMs: number;
-}
-
 /** The body as text, or `undefined` once it passes `maxBytes`; the rest is cancelled. */
 async function readBoundedText(
   response: Response,
@@ -99,7 +94,7 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
   const active = running !== undefined && !isDevVersion(deps.serverVersion);
   const bootDelayMs = deps.bootDelayMs ?? BOOT_DELAY_MS;
 
-  let cached: CachedAnswer | undefined;
+  let cached: VersionSnapshot | undefined;
   let lastFetchMs: number | undefined;
   let switchedOn = true;
   let started = false;
@@ -221,15 +216,14 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
       reportFailure("latest is not a version");
       return;
     }
-    const checkedAt = new Date();
     const snapshot = shapeSnapshot(
       deps.serverVersion,
       running,
       latest.value,
       manifest,
-      checkedAt,
+      new Date(),
     );
-    cached = { snapshot, checkedAtMs: checkedAt.getTime() };
+    cached = snapshot;
     announce(snapshot);
   }
 
@@ -266,7 +260,7 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
       if (started) {
         void startRefresh(false);
       }
-      return cached?.snapshot ?? { version: deps.serverVersion };
+      return cached ?? { version: deps.serverVersion };
     },
   };
 }
