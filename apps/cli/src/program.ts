@@ -59,7 +59,6 @@ export function buildProgram(deps: CliDeps): Command {
     )
     .version(resolveCliVersion(deps))
     .option("--json", "machine output: the documented JSON contract", false)
-    .option("--agents", "deprecated: prints where the agent guide moved", false)
     .option(
       "--profile <name>",
       "config profile (default: owners match, then the default profile)",
@@ -136,15 +135,6 @@ function readGlobalOptions(program: Command): GlobalOptions {
   return globalOptions;
 }
 
-const AGENTS_MOVED = `The packaged agent guide moved: it now ships as the \`mergebrief\`
-agent skill, alongside the CLI in its repository (skills/mergebrief).
-Install it into your agent with skills.sh:
-
-    npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
-
-With the skill installed, your agent needs nothing from this flag.
-`;
-
 /** After a successful command: one stderr line when the CLI and the server differ by a major. */
 function warnOnMajorGap(deps: CliDeps): void {
   if (deps.env[NO_VERSION_WARNING_ENV] !== undefined) {
@@ -185,10 +175,6 @@ export async function runCli(
   argv: readonly string[],
   deps: CliDeps,
 ): Promise<number> {
-  if (argv.includes("--agents")) {
-    deps.stdout(AGENTS_MOVED);
-    return ExitCodes.OK;
-  }
   try {
     await buildProgram(deps).parseAsync([...argv], { from: "user" });
     warnOnMajorGap(deps);
