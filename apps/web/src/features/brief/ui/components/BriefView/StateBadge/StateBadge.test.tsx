@@ -33,33 +33,21 @@ function readBadge(props: StateBadgeProps): Element | null {
 
 describe("StateBadge", () => {
   it("renders the live state over the stamp", () => {
-    const { container } = render(
-      <I18nProvider>
-        <StateBadge
-          live={{ state: "merged", draft: false }}
-          pr={STAMPED_OPEN}
-        />
-      </I18nProvider>,
-    );
+    const badge = readBadge({
+      pr: STAMPED_OPEN,
+      live: { state: "merged", draft: false },
+    });
 
-    expect(
-      container
-        .querySelector("[data-state-badge]")
-        ?.getAttribute("data-variant"),
-    ).toBe("merged");
+    expect(badge?.getAttribute("data-variant")).toBe("merged");
   });
 
   it("renders nothing for a live state this bundle predates", () => {
-    const { container } = render(
-      <I18nProvider>
-        <StateBadge
-          live={{ state: "unknown", draft: true }}
-          pr={STAMPED_OPEN}
-        />
-      </I18nProvider>,
-    );
+    const badge = readBadge({
+      pr: STAMPED_OPEN,
+      live: { state: "unknown", draft: true },
+    });
 
-    expect(container.querySelector("[data-state-badge]")).toBeNull();
+    expect(badge).toBeNull();
   });
 
   it.each([

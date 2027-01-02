@@ -2,6 +2,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { parseInboxResponse } from "../../schemas";
 import type { InboxItem } from "../../types";
@@ -29,16 +30,6 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset();
 });
-
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
-}
 
 function makeWireItem(prNumber: number) {
   return {

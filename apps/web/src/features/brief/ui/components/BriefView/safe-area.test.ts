@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { LANDSCAPE_PHONE_QUERY } from "@web/hooks/useMobileViewport";
 import {
   compileStylesheet,
+  isWidthConditionMatching,
   normalizeMediaQuery,
   parseCompiledRules,
   type CompiledRule,
@@ -31,7 +32,6 @@ const NOTCHES = [
 ];
 
 const [SIDEWAYS_BRANCH] = normalizeMediaQuery(LANDSCAPE_PHONE_QUERY);
-const WIDTH_CONDITION = /^width(<=|<|>=|>)(\d+)px$/;
 const CHUNK_SELECTOR = ":global(.main) .chunk";
 const FOOTER_SELECTOR = "[data-zen=on] .footer";
 
@@ -93,15 +93,7 @@ function isBranchMatching(branch: string, width: number): boolean {
   if (branch === SIDEWAYS_BRANCH) {
     return true;
   }
-  const [, operator, limit] = WIDTH_CONDITION.exec(branch) ?? [];
-  const bound = Number(limit);
-  const comparisons: Record<string, boolean> = {
-    "<=": width <= bound,
-    "<": width < bound,
-    ">=": width >= bound,
-    ">": width > bound,
-  };
-  return operator === undefined ? false : comparisons[operator] === true;
+  return isWidthConditionMatching(branch, width);
 }
 
 /** Whether a media query matches a phone held sideways at this width. */

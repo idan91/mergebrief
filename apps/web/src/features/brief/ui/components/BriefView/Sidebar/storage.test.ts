@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
   DEFAULT_SIDEBAR_PREFERENCE,
   parseSidebarPreference,
   readSidebarOverlayHint,
   readSidebarPreference,
   resolveShownPreference,
-  SIDEBAR_COOKIE,
-  SIDEBAR_OVERLAY_COOKIE,
   writeSidebarOverlayHint,
   writeSidebarPreference,
 } from "./storage";
@@ -17,12 +14,6 @@ import {
 function encodePreference(value: unknown): string {
   return encodeURIComponent(JSON.stringify(value));
 }
-
-afterEach(() => {
-  clearPreferenceCookie(SIDEBAR_COOKIE);
-  clearPreferenceCookie(SIDEBAR_OVERLAY_COOKIE);
-  vi.restoreAllMocks();
-});
 
 describe("parseSidebarPreference", () => {
   it("defaults to collapsed on This PR when nothing is stored", () => {

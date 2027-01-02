@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { briefFixture } from "@web/features/brief/test-utils";
 import { buildBriefViewModel } from "../../../../../../../model/utils/view-model";
@@ -36,8 +36,6 @@ function renderRows(jumpToChunk = vi.fn()) {
 }
 
 describe("ChunkRows", () => {
-  afterEach(cleanup);
-
   it("shows a bidi override in a file name instead of obeying it", () => {
     const store = createReadingPositionStore();
     const hostile = { ...firstChunk, file: "src/pay\u202Egnp.exe" };

@@ -1,28 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ViewportBand } from "@web/hooks/useViewportBoundary";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { REDUCED_MOTION_QUERY } from "@web/utils/motion";
 import { SIDEBAR_OVERLAY_QUERY } from "./consts";
-import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
   readSidebarPreference,
   SIDEBAR_COOKIE,
-  SIDEBAR_OVERLAY_COOKIE,
   writeSidebarPreference,
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
-
-afterEach(() => {
-  // Every hook here is rendered, and nothing auto-unmounts: a hook left
-  // mounted past the file lets React flush scheduled work after the jsdom
-  // window is gone, which surfaces as an unhandled `window is not defined`.
-  cleanup();
-  clearPreferenceCookie(SIDEBAR_COOKIE);
-  clearPreferenceCookie(SIDEBAR_OVERLAY_COOKIE);
-});
 
 function stored(): unknown {
   return readSidebarPreference();
@@ -353,7 +342,6 @@ describe("useSidebarState slide", () => {
 
     expect(result.current.expanded).toBe(true);
     expect(result.current.slide).toBeUndefined();
-    vi.restoreAllMocks();
   });
 
   it("does not slide under reduced motion", async () => {

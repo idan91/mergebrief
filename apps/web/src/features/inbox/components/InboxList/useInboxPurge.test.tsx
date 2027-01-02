@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { InboxReviewStates } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
 import type { InboxItem } from "../../types";
 import { useInboxPurge } from "./useInboxPurge";
 
@@ -40,16 +41,6 @@ function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
   };
 }
 
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
-}
-
 function answerWith(status: number, body: unknown): void {
   fetchMock.mockResolvedValue(
     new Response(JSON.stringify(body), {
@@ -77,9 +68,7 @@ describe("useInboxPurge", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(readRequestUrl(url ?? "")).toMatch(
-      /\/api\/repos\/424242\/attachments$/,
-    );
+    expect(readRequestUrl(url)).toMatch(/\/api\/repos\/424242\/attachments$/);
     expect(init?.method).toBe("DELETE");
     expect(announce).toHaveBeenCalledWith("Attachment branch deleted");
     expect(result.current.pending).toBeUndefined();

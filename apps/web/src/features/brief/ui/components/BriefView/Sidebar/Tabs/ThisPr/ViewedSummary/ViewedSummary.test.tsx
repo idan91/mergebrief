@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { briefFixture } from "@web/features/brief/test-utils";
@@ -37,7 +37,6 @@ const totalChunks = firstGroup.chunks.length + 1;
 
 describe("ViewedSummary", () => {
   afterEach(() => {
-    cleanup();
     session.reviewedChunks = new Set();
   });
 

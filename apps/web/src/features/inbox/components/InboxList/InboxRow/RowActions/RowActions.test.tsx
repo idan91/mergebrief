@@ -7,6 +7,7 @@ import {
 } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
 import { omitFields } from "@web/test/fields";
 import { renderInRouter } from "../../../../../../test/router";
 import { INBOX_QUERY_ROOT } from "../../../../consts";
@@ -73,19 +74,6 @@ const HELD_ROW = makeItem({
 function readRequestBody(init: RequestInit | undefined): unknown {
   const body = init?.body;
   return typeof body === "string" ? JSON.parse(body) : undefined;
-}
-
-function readRequestUrl(input: string | URL | Request | undefined): string {
-  if (input === undefined) {
-    return "";
-  }
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
 }
 
 async function renderActions(

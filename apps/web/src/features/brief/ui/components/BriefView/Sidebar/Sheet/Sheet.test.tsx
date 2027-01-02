@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { briefFixture } from "@web/features/brief/test-utils";
 import { ReviewSessionProvider } from "@web/features/review/session";
@@ -15,11 +15,6 @@ import { CHUNK_ROW_SELECTOR } from "../Tabs/ThisPr/ChunkRows/consts";
 import { Sheet, type SheetProps } from ".";
 
 const model = buildBriefViewModel(briefFixture);
-
-afterEach(() => {
-  cleanup();
-  document.body.style.overflow = "";
-});
 
 function noop(): void {}
 

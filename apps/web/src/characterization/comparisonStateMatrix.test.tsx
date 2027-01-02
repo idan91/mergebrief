@@ -313,6 +313,10 @@ function buildQueryClient() {
   return queryClient;
 }
 
+async function waitForTitle(title = PR.title): Promise<void> {
+  await screen.findAllByRole("heading", { level: 1, name: title });
+}
+
 async function renderAt(
   initialPath: string,
   prepare?: (queryClient: QueryClient) => Promise<void>,
@@ -350,11 +354,7 @@ describe("comparison state matrix characterization", () => {
         );
       },
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
     // The same region must stay mounted across the pick: a remounted one
     // starts with its text and announces nothing.
     const status = screen.getByText("Viewing brief 2 of 2.");
@@ -429,11 +429,7 @@ describe("comparison state matrix characterization", () => {
 
   it("renders the full Brief unchanged at compare=off when one is available", async () => {
     await renderAt("/briefs/head-brief-2?view=full&compare=off");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     expect(screen.getByText("Tighten validation")).toBeTruthy();
     expect(screen.queryByText(/Changes since /)).toBeNull();
@@ -443,11 +439,7 @@ describe("comparison state matrix characterization", () => {
 
   it("offers Previous Brief on a later Brief and overlays it on selection", async () => {
     await renderAt("/briefs/head-brief-2?view=full&compare=off");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     const previousBriefButton = screen.getByRole("radio", {
       name: "Previous brief",
@@ -465,11 +457,7 @@ describe("comparison state matrix characterization", () => {
 
   it("offers Your last review as a compare option when a local Delta exists", async () => {
     await renderAt("/briefs/head-brief-2?view=full&compare=off");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     const lastReviewButton = screen.getByRole("radio", {
       name: "Your last review",
@@ -574,14 +562,7 @@ describe("comparison state matrix characterization", () => {
 
   it("cannot select Changes Only without an available comparison", async () => {
     await renderAt("/briefs/lonely-brief-1");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: lonelyBrief.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle(lonelyBrief.pr.title);
 
     expect(
       screen
@@ -610,11 +591,7 @@ describe("comparison state matrix characterization", () => {
     const { router } = await renderAt(
       "/briefs/head-brief-2?view=full&compare=previous-brief&diff=split",
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     fireEvent.click(screen.getByRole("radio", { name: "Changes only" }));
 

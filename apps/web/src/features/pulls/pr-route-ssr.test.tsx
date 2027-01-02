@@ -1,7 +1,7 @@
 // No jsdom: this renders the route the way the server does, to a string.
 // The real root and the PR route's real loader and head run; only the PR
 // page's component is a stub, so the Brief UI graph never loads.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRouteWithContext,
@@ -28,6 +28,7 @@ import { Route as appRootRoute } from "../../routes/__root";
 import { Route as appPrRoute } from "../../routes/repos.$repoId.pulls.$prNumber";
 import { buildPrMetaQueryOptions } from "./queries";
 import type { PrSummary } from "./types";
+import { stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
@@ -92,9 +93,7 @@ async function renderPrRouteToString(
   meta: PrSummary = waitingPr,
   entry: string = PR_PATH,
 ): Promise<string> {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     meta,

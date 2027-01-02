@@ -534,9 +534,7 @@ describe("DiffTable guest rows", () => {
     expect(document.getElementById(reasonId)?.textContent).toBe(
       appI18n.t("brief.diff.guest.removedBeforeHead"),
     );
-    expect(
-      view.container.querySelector('[data-testid="reason-row"]'),
-    ).toBeNull();
+    expect(findReasonRow(view.container)).toBeNull();
   });
 
   it("opens the reason row on Enter, lands on Close, and Escape returns", () => {
@@ -546,9 +544,7 @@ describe("DiffTable guest rows", () => {
 
     fireEvent.keyDown(row, { key: "Enter" });
 
-    const reasonRow = view.container.querySelector(
-      '[data-testid="reason-row"]',
-    );
+    const reasonRow = findReasonRow(view.container);
     expect(reasonRow).not.toBeNull();
     expect(row.nextElementSibling?.contains(reasonRow)).toBe(true);
     expect(reasonRow?.textContent).toContain(
@@ -559,9 +555,7 @@ describe("DiffTable guest rows", () => {
 
     fireEvent.keyDown(close, { key: "Escape" });
 
-    expect(
-      view.container.querySelector('[data-testid="reason-row"]'),
-    ).toBeNull();
+    expect(findReasonRow(view.container)).toBeNull();
     expect(document.activeElement).toBe(row);
   });
 
@@ -570,23 +564,15 @@ describe("DiffTable guest rows", () => {
     const row = findDeletedRow(view.container);
 
     fireEvent.keyDown(row, { key: " " });
-    expect(
-      view.container.querySelector('[data-testid="reason-row"]'),
-    ).not.toBeNull();
+    expect(findReasonRow(view.container)).not.toBeNull();
     fireEvent.keyDown(row, { key: " " });
-    expect(
-      view.container.querySelector('[data-testid="reason-row"]'),
-    ).toBeNull();
+    expect(findReasonRow(view.container)).toBeNull();
 
     fireEvent.mouseDown(findNumber(row));
     fireEvent.mouseUp(findNumber(row));
-    expect(
-      view.container.querySelector('[data-testid="reason-row"]'),
-    ).not.toBeNull();
+    expect(findReasonRow(view.container)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(
-      view.container.querySelector('[data-testid="reason-row"]'),
-    ).toBeNull();
+    expect(findReasonRow(view.container)).toBeNull();
     expect(document.activeElement).toBe(row);
   });
 
@@ -611,12 +597,8 @@ describe("DiffTable guest rows", () => {
   it("names the owner in a line selection so the link lands in Full", () => {
     const { view, flowStore } = renderGuestTable();
     const row = findRowByNewLine(view.container, "40");
-    const number = row.querySelector("[data-select-anchor]");
-    if (!(number instanceof HTMLElement)) {
-      throw new Error("expected a number");
-    }
 
-    fireEvent.mouseDown(number);
+    fireEvent.mouseDown(findNumber(row));
     fireEvent.mouseUp(row);
 
     expect(flowStore.getState().lineSelection).toMatchObject({

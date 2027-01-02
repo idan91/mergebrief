@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRouter,
@@ -15,6 +15,7 @@ import { ViewerStates, type ViewerState } from "../account/types";
 import { buildInboxQueryOptions } from "../inbox/queries";
 import { InboxStates, type InboxPage, type InboxState } from "../inbox/types";
 import { routeTree } from "../../routeTree.gen";
+import { stubQueryClient } from "./test-utils";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -52,9 +53,7 @@ const VIEWER_KEY = buildViewerQueryOptions().queryKey;
 const INBOX_KEY = buildInboxQueryOptions({}).queryKey;
 
 async function loadSignedInApp(path = "/") {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(VIEWER_KEY, SIGNED_IN_VIEWER);
   queryClient.setQueryData(INBOX_KEY, READY_INBOX);
   queryClient.setQueryData(buildLocalBriefsQueryOptions().queryKey, []);
@@ -83,9 +82,7 @@ async function loadAppAnswering(
   path = "/",
   viewerCached = true,
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   if (viewerCached) {
     queryClient.setQueryData(VIEWER_KEY, SIGNED_IN_VIEWER);
   }
