@@ -32,7 +32,7 @@ import {
   buildPrDiffQueryOptions,
   buildPrMetaQueryOptions,
 } from "./queries";
-import type { PrSummary } from "./types";
+import type { PrComparisons, PrSummary } from "./types";
 import type { Span } from "./utils";
 
 const REPO_ID = "424242";
@@ -64,6 +64,18 @@ function meta(overrides: Partial<PrSummary>): PrSummary {
     updatedAt: "2026-07-06T12:00:00.000Z",
     ...overrides,
   };
+}
+
+/** A meta whose one stored revision, the current head, offers these comparisons. */
+function metaOfferingComparisons(comparisons: PrComparisons): PrSummary {
+  const revision = {
+    headSha: SPAN.head,
+    baseSha: SPAN.base,
+    headIndex: 2,
+    createdAt: "2026-07-06T12:00:00.000Z",
+    comparisons,
+  };
+  return meta({ comparisons, revisions: [revision] });
 }
 
 /** Every span the fixture brief answers for; `SPAN` always, older ones on request. */
@@ -315,14 +327,12 @@ describe("DB brief route", () => {
 
   it("Compare previous-brief activates from the URL when the meta offers it", async () => {
     const queryClient = await (async () => {
-      const withComparison = meta({
-        comparisons: {
-          previousBrief: {
-            kind: "available",
-            baselineSha: "head-0",
-            baselineIndex: 1,
-            narrativeAvailable: false,
-          },
+      const withComparison = metaOfferingComparisons({
+        previousBrief: {
+          kind: "available",
+          baselineSha: "head-0",
+          baselineIndex: 1,
+          narrativeAvailable: false,
         },
       });
       return renderRouteWithMarks(
@@ -348,13 +358,11 @@ describe("DB brief route", () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const withLastReview = meta({
-      comparisons: {
-        lastReview: {
-          kind: "available",
-          deltaAvailable: false,
-          baselineSha: "cp-1",
-        },
+    const withLastReview = metaOfferingComparisons({
+      lastReview: {
+        kind: "available",
+        deltaAvailable: false,
+        baselineSha: "cp-1",
       },
     });
     queryClient.setQueryData(
@@ -419,13 +427,11 @@ describe("DB brief route", () => {
     });
     queryClient.setQueryData(
       buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
-      meta({
-        comparisons: {
-          lastReview: {
-            kind: "available",
-            deltaAvailable: true,
-            baselineSha: "cp-1",
-          },
+      metaOfferingComparisons({
+        lastReview: {
+          kind: "available",
+          deltaAvailable: true,
+          baselineSha: "cp-1",
         },
       }),
     );
@@ -493,8 +499,8 @@ describe("DB brief route", () => {
 
   it("explains a pending last-review checkpoint on the disabled radio", async () => {
     await renderRoute(
-      meta({
-        comparisons: { lastReview: { kind: "unavailable", reason: "pending" } },
+      metaOfferingComparisons({
+        lastReview: { kind: "unavailable", reason: "pending" },
       }),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
     );

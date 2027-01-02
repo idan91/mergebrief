@@ -66,7 +66,7 @@ import {
   pullStackSchema,
   videoAssetsSchema,
 } from "./schemas";
-import type { PrComparisons, PrSummary, StoredBriefLayout } from "./types";
+import type { BriefLayoutReply, PrComparisons, PrSummary } from "./types";
 import { isFullCommitSha } from "@web/utils/commit-sha";
 import { buildBriefReadHeaders } from "./utils/brief-read-headers";
 import { resolvePollMs } from "./utils/poll-backoff";
@@ -197,29 +197,24 @@ async function readDbBrief(
   return parsed.value;
 }
 
-async function readDbBriefLayout(
+function readDbBriefLayout(
   repoId: string,
   prNumber: number,
   base: string,
   head: string,
-): Promise<StoredBriefLayout> {
-  const reply = await request(
+): Promise<BriefLayoutReply> {
+  return request(
     ProductQueryIds.READ_BRIEF_LAYOUT,
     { params: { repoId, prNumber }, query: { base, head } },
     briefLayoutReplySchema,
   );
-  const layout: StoredBriefLayout = {};
-  if (reply.layout !== undefined) {
-    layout.body = reply.layout;
-  }
-  return layout;
 }
 
 /**
  * The brief's stored per-chunk row counts, written with the brief and
- * immutable like it. A brief written without them reads as a layout with no
- * body: the page then sizes its cards from its own estimate, as it does when
- * the read fails.
+ * immutable like it. A brief written without them answers with no layout: the
+ * page then sizes its cards from its own estimate, as it does when the read
+ * fails.
  */
 export function buildDbBriefLayoutQueryOptions(
   repoId: string,

@@ -89,15 +89,11 @@ export function usePrBriefPlans(
   const { t } = useTranslation();
   const { repoId, prNumber, span, meta, timeline, revisionJump } = input;
 
-  // On the timeline path the SELECTED revision's own availability drives the
-  // plan, each envelope is scoped to its head. On the legacy non-timeline
-  // path, meta.comparisons applies only to the current head: a pinned older
-  // span must not borrow the current head's baselines.
+  // The SELECTED revision's own availability drives the plan: a pinned older
+  // span must not borrow the current head's baselines from meta.comparisons.
   const currentHead =
     meta.headSha === span.head && (!meta.baseSha || meta.baseSha === span.base);
-  const effectiveComparisons =
-    timeline?.selected.comparisons ??
-    (currentHead ? meta.comparisons : undefined);
+  const effectiveComparisons = timeline?.selected.comparisons;
   const previous = effectiveComparisons?.previousBrief;
   const lastReview = effectiveComparisons?.lastReview;
   const selectedIndex =

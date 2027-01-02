@@ -9,6 +9,6 @@ export function measureChangeShare(
   changedLines: number,
   largestChange: number,
 ): number {
-  const share = Math.sqrt(changedLines / Math.max(1, largestChange));
-  return Math.min(1, Math.max(SMALLEST_SHARE, share));
+  const share = Math.sqrt(changedLines / largestChange);
+  return Math.max(SMALLEST_SHARE, share);
 }

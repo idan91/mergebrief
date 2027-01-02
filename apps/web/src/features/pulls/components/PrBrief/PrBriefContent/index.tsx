@@ -43,7 +43,6 @@ import { comparisonsWarming } from "../../../utils/briefRouteState";
 import {
   buildRevisionTimelineViewFromDb,
   findDbTimelinePoint,
-  type DbTimelinePoint,
   type DbTimelineSelection,
 } from "../../../utils/dbTimeline";
 import { usePrBriefPlans } from "../../../hooks/usePrBriefPlans";
@@ -56,11 +55,12 @@ import {
   buildSessionQueryOptions,
   createSessionReads,
 } from "../../../queries";
-import type { PrSummary } from "../../../types";
+import type { PrSummary, RevisionSummary } from "../../../types";
 import { useNewerCommits } from "./DbBriefControls/NewerCommitsChip/hooks/useNewerCommits";
 import { DbBriefControls } from "./DbBriefControls";
 import { WarmingChip } from "../WarmingChip";
-import { buildPrReview, findMainContent } from "./utils";
+import { MAIN_CONTENT_ID } from "@web/utils/main-content";
+import { buildPrReview } from "./utils";
 import type { ConversationFilter } from "@web/features/conversation/utils";
 
 export interface PrBriefContentProps {
@@ -79,7 +79,7 @@ export interface PrBriefContentProps {
   /** Present only when a newer briefed revision exists to move to. */
   onGoToNewest?: (() => void) | undefined;
   timeline?: DbTimelineSelection | undefined;
-  onSelectRevision?: ((point: DbTimelinePoint) => void) | undefined;
+  onSelectRevision?: ((point: RevisionSummary) => void) | undefined;
   revisionJump?: ThreadRevisionJump | undefined;
   conversationFocusThreadId?: number | undefined;
   /** Reviewer/verdict filter carried in the URL. */
@@ -196,10 +196,12 @@ export function PrBriefContent({
     }
     return diff.isError ? createFileRowsCache(new Map()) : undefined;
   }, [filePatches, diff.isError]);
-  const diffLanding = useDiffRetryLanding(diff, findMainContent);
+  const diffLanding = useDiffRetryLanding(diff, () =>
+    document.getElementById(MAIN_CONTENT_ID),
+  );
   const layoutCounts = useMemo(
-    () => buildChunkLayoutCounts(layout.data?.body),
-    [layout.data?.body],
+    () => buildChunkLayoutCounts(layout.data?.layout),
+    [layout.data?.layout],
   );
   const chunkLayout = useMemo<ChunkLayoutState>(
     () => ({ counts: layoutCounts, codePending: fileRows === undefined }),
@@ -272,32 +274,23 @@ export function PrBriefContent({
   ]);
   // Scope-axis exit for the IntentBar's jumps: the same normalized search
   // write the header View control makes, pinned to `full`.
-  const exitChangesScope = useCallback(
-    (options?: ScopeExitOptions) => {
-      const flags = {
-        previousBrief: previousBriefAvailable,
-        lastReview: lastReviewAvailable,
-      };
-      navigateSearch(
-        withView(
-          resolveBriefSearch(
-            buildBriefSearchParams(searchView, searchCompare),
-            flags,
-          ),
-          "full",
+  const exitChangesScope = (options?: ScopeExitOptions) => {
+    const flags = {
+      previousBrief: previousBriefAvailable,
+      lastReview: lastReviewAvailable,
+    };
+    navigateSearch(
+      withView(
+        resolveBriefSearch(
+          buildBriefSearchParams(searchView, searchCompare),
           flags,
         ),
-        options,
-      );
-    },
-    [
-      lastReviewAvailable,
-      navigateSearch,
-      previousBriefAvailable,
-      searchCompare,
-      searchView,
-    ],
-  );
+        "full",
+        flags,
+      ),
+      options,
+    );
+  };
   const revisionView = useMemo(
     () =>
       timeline === undefined

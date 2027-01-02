@@ -3,7 +3,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
-import { SupersededStops } from "../../../types";
 import { SupersededCard } from ".";
 
 afterEach(cleanup);
@@ -12,7 +11,7 @@ describe("SupersededCard", () => {
   it("names the newer push in a level-one heading and keeps busy", () => {
     render(
       <I18nProvider>
-        <SupersededCard />
+        <SupersededCard stopped={false} />
       </I18nProvider>,
     );
 
@@ -24,7 +23,7 @@ describe("SupersededCard", () => {
   it("says the newest push is briefed as usual", () => {
     render(
       <I18nProvider>
-        <SupersededCard />
+        <SupersededCard stopped={false} />
       </I18nProvider>,
     );
 
@@ -38,7 +37,7 @@ describe("SupersededCard", () => {
   it("promises no newer brief once a closed PR stops it", () => {
     render(
       <I18nProvider>
-        <SupersededCard stop={SupersededStops.CLOSED} />
+        <SupersededCard stopped />
       </I18nProvider>,
     );
 

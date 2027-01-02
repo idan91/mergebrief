@@ -22,7 +22,7 @@ import {
   RUNNING_BRIEF_POLL_MS,
 } from "../consts";
 import type { DbTimelineSelection } from "./dbTimeline";
-import { readSupersededStop } from "./pr-state";
+import { isSupersededForGood } from "./pr-state";
 import { isOwnDraft } from "./ownDraft";
 import { resolvePollMs, type PollRead } from "./poll-backoff";
 import type { HeldCondition } from "@web/utils/unmet-conditions/types";
@@ -276,7 +276,7 @@ export function shouldPollMeta(meta: PrSummary): boolean {
   const awaitsReplacement =
     status === GenerationStatuses.SUPERSEDED &&
     !hasStoredHeadBrief(meta) &&
-    readSupersededStop(meta) === undefined;
+    !isSupersededForGood(meta);
   if (awaitsReplacement) {
     return true;
   }

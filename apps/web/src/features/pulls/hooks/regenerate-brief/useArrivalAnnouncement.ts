@@ -1,5 +1,5 @@
 import type { TranslationKey } from "i18n";
-import { useCallback, useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { PullRequestKey } from "../../utils/pull-request-key";
@@ -58,7 +58,7 @@ export function useArrivalAnnouncement(
     announceArrival(notice);
   }, [arrived, head, notice, pullRequest]);
 
-  return useCallback((requestedOn: PullRequestKey, requestedHead?: string) => {
+  return (requestedOn: PullRequestKey, requestedHead?: string) => {
     awaited.current = { pullRequest: requestedOn, head: requestedHead };
-  }, []);
+  };
 }

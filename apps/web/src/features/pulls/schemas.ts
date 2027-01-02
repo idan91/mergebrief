@@ -54,12 +54,7 @@ function liftErrorParams(value: unknown): unknown {
   if (!isPlainRecord(value)) {
     return value;
   }
-  const {
-    errorParams,
-    errorDetail: _unliftedDetail,
-    cappedUnits: _unliftedUnits,
-    ...generation
-  } = value;
+  const { errorParams, ...generation } = value;
   if (!isRecord(errorParams)) {
     return generation;
   }
@@ -293,15 +288,7 @@ export const generationSummarySchema = z
           .exactOptional(),
         unmetConditionsPartial: z.literal(true).exactOptional(),
       }),
-      [
-        "phase",
-        "errorCode",
-        "cappedUnits",
-        "waitReason",
-        "startedAt",
-        "parts",
-        "unmetConditions",
-      ],
+      ["phase", "errorCode", "cappedUnits", "waitReason", "startedAt", "parts"],
     ),
   )
   .readonly();

@@ -89,6 +89,7 @@ const STORED_POINT = {
   headSha: "head-0",
   baseSha: "base-0",
   headIndex: 1,
+  createdAt: "2026-07-06T12:00:00.000Z",
   comparisons: {},
 };
 

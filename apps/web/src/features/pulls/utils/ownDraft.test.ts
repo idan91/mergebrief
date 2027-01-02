@@ -42,13 +42,11 @@ describe("draftPolicyNotice", () => {
 
   it("states the CONFIGURED damping window in minutes", () => {
     const notice = draftPolicyNotice(t, damped, ownDraft);
-    expect(notice).toEqual({ text: expect.stringContaining("15 minutes") });
+    expect(notice).toContain("15 minutes");
   });
 
   it("rounds sub-2-minute windows to 'about a minute'", () => {
     const notice = draftPolicyNotice(t, { debounceSeconds: 90 }, ownDraft);
-    expect(notice).toEqual({
-      text: expect.stringContaining("about a minute"),
-    });
+    expect(notice).toContain("about a minute");
   });
 });

@@ -12,25 +12,23 @@ import type { ThreadRevisionJump } from "@web/features/conversation";
 import type { ConversationFilter } from "@web/features/conversation/utils";
 import type { deriveBriefRouteState } from "../../../utils/briefRouteState";
 import { comparisonsWarming } from "../../../utils/briefRouteState";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../../utils/dbTimeline";
-import { isNoLongerOpen, readSupersededStop } from "../../../utils/pr-state";
+import type { DbTimelineSelection } from "../../../utils/dbTimeline";
+import { isNoLongerOpen, isSupersededForGood } from "../../../utils/pr-state";
 import { draftPolicyNotice } from "../../../utils/ownDraft";
 import { buildPullRequestKey } from "../../../utils/pull-request-key";
-import type { PrSummary } from "../../../types";
+import type { PrSummary, RevisionSummary } from "../../../types";
 import { AwaitingTriggerCard } from "../AwaitingTriggerCard";
 import { CappedCard } from "../CappedCard";
 import { buildCappedLabel } from "../capped-head";
 import { EmptyCard } from "../EmptyCard";
+import { buildEmptyCopyOverride } from "../EmptyCard/utils";
 import { FailedCard } from "../FailedCard";
 import { HeldCard } from "../HeldCard";
 import { PrBriefContent } from "../PrBriefContent";
 import { SupersededCard } from "../SupersededCard";
 import { WaitCard } from "../WaitCard";
 import { waitLabel } from "../waiting-head";
-import { readEmptyCopyOverride, readSupersededAnnouncementKey } from "./utils";
+import { readSupersededAnnouncementKey } from "./utils";
 
 type BriefRouteState = ReturnType<typeof deriveBriefRouteState>;
 
@@ -76,7 +74,7 @@ export function stateAnnouncement(
         status: state.status,
         phase: state.phase,
         waitReason: state.waitReason,
-        pendingNotice: notice?.text,
+        pendingNotice: notice,
       });
     case "failed":
       return t("pulls.announce.failed");
@@ -93,7 +91,7 @@ export function stateAnnouncement(
     case "capped":
       return buildCappedLabel(t, state);
     case "empty":
-      return readEmptyCopyOverride(t, meta) ?? t("pulls.announce.noBrief");
+      return buildEmptyCopyOverride(t, meta) ?? t("pulls.announce.noBrief");
   }
 }
 
@@ -118,7 +116,7 @@ export interface PrBriefBodyProps {
   onGoToNewest?: (() => void) | undefined;
   /** The resolved revision timeline; absent on legacy metas. */
   timeline?: DbTimelineSelection | undefined;
-  onSelectRevision?: ((point: DbTimelinePoint) => void) | undefined;
+  onSelectRevision?: ((point: RevisionSummary) => void) | undefined;
   /** Outdated-thread revision jump; absent when there is no timeline. */
   revisionJump?: ThreadRevisionJump | undefined;
   /** `?thread=` landing target. */
@@ -161,7 +159,6 @@ function PrBriefBodyState({
   // pull request.
   const cardKey = buildPullRequestKey(repoId, prNumber);
   const policyNotice = metaPolicyNotice(t, meta);
-  const supersededStop = readSupersededStop(meta);
   switch (state.kind) {
     case "render":
       return (
@@ -196,7 +193,7 @@ function PrBriefBodyState({
           phase={state.phase}
           prNumber={prNumber}
           prTitle={meta.title}
-          pendingNotice={policyNotice?.text}
+          pendingNotice={policyNotice}
           repoId={repoId}
           repoSlug={meta.repoSlug}
           rerun={{
@@ -259,7 +256,7 @@ function PrBriefBodyState({
     case "superseded":
       return (
         <main className="main" id="main-content" tabIndex={-1}>
-          <SupersededCard stop={supersededStop} />
+          <SupersededCard stopped={isSupersededForGood(meta)} />
         </main>
       );
     case "capped":
@@ -276,7 +273,7 @@ function PrBriefBodyState({
     case "empty":
       return (
         <main className="main" id="main-content" tabIndex={-1}>
-          <EmptyCard copyOverride={readEmptyCopyOverride(t, meta)} />
+          <EmptyCard copyOverride={buildEmptyCopyOverride(t, meta)} />
         </main>
       );
   }

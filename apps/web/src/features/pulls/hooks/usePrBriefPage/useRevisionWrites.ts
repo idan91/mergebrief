@@ -5,10 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NavigateSearch } from "@web/features/brief";
 import { buildPrSearch } from "../../search";
 import type { PrBriefSearch } from "../../search/types";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../utils/dbTimeline";
+import type { RevisionSummary } from "../../types";
+import type { DbTimelineSelection } from "../../utils/dbTimeline";
 import type { RevisionWrites } from "./types";
 import {
   buildRevisionSpansKey,
@@ -70,7 +68,7 @@ export function useRevisionWrites(
   navigate: NavigateSearch<PrBriefSearch>,
   timeline: DbTimelineSelection | undefined,
 ): RevisionWrites {
-  const goToNewest = useCallback(() => {
+  const goToNewest = () => {
     void navigate({
       search: (previous) =>
         buildPrSearch(previous, {
@@ -83,25 +81,22 @@ export function useRevisionWrites(
       replace: false,
       resetScroll: false,
     });
-  }, [navigate]);
+  };
 
-  const selectRevision = useCallback(
-    (point: DbTimelinePoint) => {
-      void navigate({
-        search: (previous) =>
-          buildPrSearch(previous, {
-            rev: point.headIndex,
-            head: undefined,
-            base: undefined,
-            thread: undefined,
-            l: undefined,
-          }),
-        replace: false,
-        resetScroll: false,
-      });
-    },
-    [navigate],
-  );
+  const selectRevision = (point: RevisionSummary) => {
+    void navigate({
+      search: (previous) =>
+        buildPrSearch(previous, {
+          rev: point.headIndex,
+          head: undefined,
+          base: undefined,
+          thread: undefined,
+          l: undefined,
+        }),
+      replace: false,
+      resetScroll: false,
+    });
+  };
 
   const spansKey = buildRevisionSpansKey(timeline);
   const currentHeadSha = timeline?.selected.headSha;
