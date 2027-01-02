@@ -3,7 +3,7 @@ import type { DigestGroup } from "../../../utils/digest";
 import { Button } from "@web/components/Button";
 import { LinkButton } from "@web/components/LinkButton";
 import rowStyles from "../../../rows.module.scss";
-import type { ThreadComposerWiring } from "../../../wiring";
+import type { ThreadChunkJump, ThreadComposerWiring } from "../../../wiring";
 import { ThreadRowView } from "../../ThreadRowView";
 import { BotGroupRowView } from "./BotGroupRowView";
 import { PrCommentRow } from "./PrCommentRow";
@@ -21,10 +21,7 @@ export interface DigestGroupViewProps {
   showGeneralHeading: boolean;
   shownAll: boolean;
   showAll: (groupId: string) => void;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: ThreadChunkJump;
   composer: ThreadComposerWiring;
   /** Generation cutoff for PR-level rows only; thread rows carry their own. */
   briefGeneratedAt?: string | undefined;

@@ -268,7 +268,7 @@ export function useMarkdownTextareaFacade({
     );
   const prefix = (linePrefix: string) =>
     applyMaybeTextEdit((text, start, end) =>
-      applyLinePrefix(text, start, end, linePrefix),
+      applyLinePrefix(text, start, end, () => linePrefix),
     );
   const insertLink = () =>
     applyMaybeTextEdit((text, start, end) =>

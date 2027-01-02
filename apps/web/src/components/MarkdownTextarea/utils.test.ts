@@ -45,7 +45,7 @@ describe("applyMarkdownWrap", () => {
 
 describe("applyLinePrefix", () => {
   it("prefixes every selected line and collapses the caret to the end", () => {
-    expect(applyLinePrefix("one\ntwo", 0, 7, "- ")).toEqual({
+    expect(applyLinePrefix("one\ntwo", 0, 7, () => "- ")).toEqual({
       text: "- one\n- two",
       selectionStart: 11,
       selectionEnd: 11,
@@ -53,18 +53,18 @@ describe("applyLinePrefix", () => {
   });
 
   it("puts the marker at the line start when the selection begins mid-line", () => {
-    expect(applyLinePrefix("see docs", 4, 8, "- ")).toEqual({
+    expect(applyLinePrefix("see docs", 4, 8, () => "- ")).toEqual({
       text: "- see docs",
       selectionStart: 10,
       selectionEnd: 10,
     });
-    expect(applyLinePrefix("one two\nthree four", 4, 13, "> ").text).toBe(
+    expect(applyLinePrefix("one two\nthree four", 4, 13, () => "> ").text).toBe(
       "> one two\n> three four",
     );
   });
 
   it("inserts only the marker at a collapsed selection, no placeholder", () => {
-    expect(applyLinePrefix("", 0, 0, "- [ ] ")).toEqual({
+    expect(applyLinePrefix("", 0, 0, () => "- [ ] ")).toEqual({
       text: "- [ ] ",
       selectionStart: 6,
       selectionEnd: 6,
@@ -72,7 +72,7 @@ describe("applyLinePrefix", () => {
   });
 
   it("puts the marker at the line start when the caret sits mid-line", () => {
-    expect(applyLinePrefix("note", 4, 4, "> ")).toEqual({
+    expect(applyLinePrefix("note", 4, 4, () => "> ")).toEqual({
       text: "> note",
       selectionStart: 6,
       selectionEnd: 6,

@@ -37,10 +37,11 @@ export function applyLinePrefix(
   text: string,
   selectionStart: number,
   selectionEnd: number,
-  prefix: string,
+  readPrefix: (lineIndex: number) => string,
 ): TextEdit {
   if (selectionStart === selectionEnd) {
     const lineStart = lineStartAt(text, selectionStart);
+    const prefix = readPrefix(0);
     const caret = selectionStart + prefix.length;
     return {
       text: `${text.slice(0, lineStart)}${prefix}${text.slice(lineStart)}`,
@@ -52,7 +53,7 @@ export function applyLinePrefix(
   const selected = text.slice(firstLineStart, selectionEnd);
   const replacement = selected
     .split("\n")
-    .map((line) => `${prefix}${line}`)
+    .map((line, lineIndex) => `${readPrefix(lineIndex)}${line}`)
     .join("\n");
   const caret = firstLineStart + replacement.length;
   return {
@@ -243,29 +244,12 @@ export function applyOrderedListPrefix(
       start = Number(numbered[1]) + 1;
     }
   }
-  // Same no-placeholder contract as applyLinePrefix: collapsed → marker at
-  // line start, caret in the text; selection → numbered, caret at the end.
-  if (selectionStart === selectionEnd) {
-    const lineStart = lineStartAt(text, selectionStart);
-    const prefix = `${start}. `;
-    const caret = selectionStart + prefix.length;
-    return {
-      text: `${text.slice(0, lineStart)}${prefix}${text.slice(lineStart)}`,
-      selectionStart: caret,
-      selectionEnd: caret,
-    };
-  }
-  const selected = text.slice(firstLineStart, selectionEnd);
-  const replacement = selected
-    .split("\n")
-    .map((line, index) => `${start + index}. ${line}`)
-    .join("\n");
-  const caret = firstLineStart + replacement.length;
-  return {
-    text: `${text.slice(0, firstLineStart)}${replacement}${text.slice(selectionEnd)}`,
-    selectionStart: caret,
-    selectionEnd: caret,
-  };
+  return applyLinePrefix(
+    text,
+    selectionStart,
+    selectionEnd,
+    (lineIndex) => `${start + lineIndex}. `,
+  );
 }
 
 export interface MentionQuery {
