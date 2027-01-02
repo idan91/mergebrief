@@ -11,8 +11,8 @@ import {
 import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import type { AuthzEnv } from "../../access/types";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import {
   findGeneratorRefusal,
   shapeGeneratorChoice,

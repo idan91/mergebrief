@@ -32,7 +32,11 @@ import {
   listCallsPastGate,
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
-import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
+import {
+  registerSharedPglite,
+  type SharedPglite,
+  countRows,
+} from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 vi.setConfig({ testTimeout: 10_000 });
@@ -126,13 +130,6 @@ async function readOwners(harness: SharedPglite): Promise<string[]> {
     "select owner_user_id from pull_request order by id",
   );
   return rows.map((row) => String(row["owner_user_id"]));
-}
-
-async function countRows(
-  harness: SharedPglite,
-  table: string,
-): Promise<number> {
-  return (await harness.raw(`select id from ${table}`)).length;
 }
 
 describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {

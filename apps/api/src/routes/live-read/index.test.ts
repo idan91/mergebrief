@@ -42,6 +42,7 @@ import type {
   InboxListedRowsReader,
 } from "./types";
 import { registerSharedPglite } from "../../../test/shared-pglite";
+import { brand } from "../../../test/fixtures";
 
 const VIEWER_TOKEN = "ghu_viewer";
 const OTHER_TOKEN = "ghu_other_reader";
@@ -50,21 +51,12 @@ const NOW = new Date("2026-09-20T12:00:00Z");
 const TEN_MINUTES_AGO = new Date("2026-09-20T11:50:00Z");
 const HEAD = "a".repeat(40);
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-const OWNER: ReviewerId = brand(501n, isReviewerId);
-const OTHER_READER: ReviewerId = brand(502n, isReviewerId);
-const REPO: RepoId = brand(777n, isRepoId);
+const OWNER: ReviewerId = brand(isReviewerId, 501n);
+const OTHER_READER: ReviewerId = brand(isReviewerId, 502n);
+const REPO: RepoId = brand(isRepoId, 777n);
 const OWNER_SCOPE = { ownerUserId: OWNER };
-const UNREAD_REPO: RepoId = brand(778n, isRepoId);
-const INSTALLATION = brand(9001n, isInstallationId);
+const UNREAD_REPO: RepoId = brand(isRepoId, 778n);
+const INSTALLATION = brand(isInstallationId, 9001n);
 const INSTALLATION_SCOPE = { installationId: INSTALLATION };
 
 const log: Logger = {
@@ -365,7 +357,7 @@ describe("readInboxRowsLive for url rows", () => {
   });
 
   it("facts about another repository are refused", async () => {
-    arrangePulls(1, { repoId: brand(999n, isRepoId) });
+    arrangePulls(1, { repoId: brand(isRepoId, 999n) });
     await seedRows(1);
 
     await readOwnerRowsLive(buildLiveDeps(), OWNER);

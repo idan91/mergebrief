@@ -29,6 +29,7 @@ import {
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
+import { readWireCode } from "./wire-code";
 
 const REPO_ID = 424242;
 const BRANDED_REPO_ID = brandRepoId(BigInt(REPO_ID));
@@ -102,14 +103,6 @@ async function readAuditRows(
   return harness.raw(
     "select operation, outcome, target_type from audit_log order by id",
   );
-}
-
-async function readCode(res: Response): Promise<unknown> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    return undefined;
-  }
-  return body.code;
 }
 
 describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
@@ -255,7 +248,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("account-not-allowed");
+    expect(await readWireCode(res)).toBe("account-not-allowed");
     expect(await readSwitch(harness)).toEqual({ by: null, on: false });
     expect((await readHead(harness))?.["status"]).toBe(GenerationStatuses.HELD);
   });

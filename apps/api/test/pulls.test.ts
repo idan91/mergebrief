@@ -36,7 +36,7 @@ import {
   succeedTestRun,
 } from "persistence/testing";
 import { ExplanationModes } from "brief-core/explanation-policy";
-import { ApiErrorCodes, WaitReasons } from "contract";
+import { ApiErrorCodes, WaitReasons, type PullMetaView } from "contract";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { startTestTracing, type TestTracing } from "logging/testing";
@@ -54,6 +54,7 @@ import {
   SECRET,
   buildOperatorToken,
   createKeyProvider,
+  brand,
 } from "./fixtures";
 import { enableExplanation } from "./explanation/fixtures";
 import { spyPullRequestLookups } from "./pull-request-lookups";
@@ -79,17 +80,6 @@ const SETTLE_MS = 20;
 
 /** The name the gate verifies, apart from the stored `octo/hello` slug. */
 const VERIFIED_SLUG = "octo/verified-a";
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const CTX: TenantContext = {
   installationId: brand(isInstallationId, INSTALLATION_ID),
@@ -138,63 +128,6 @@ async function seedPr(handle: AppDatabase, input: SeedPrInput) {
   }
 
   return createTenantRepository(handle, ctx).pullRequests.upsert(upsert);
-}
-
-// PR-meta `revisions[]` wire shape + runtime guards, the test boundary
-// parses, never casts.
-interface RevisionEntry {
-  readonly headSha: string;
-  readonly baseSha: string;
-  readonly headIndex: number;
-  readonly createdAt: string;
-  readonly generatedAt: string;
-  readonly comparisons: {
-    readonly previousBrief?: Record<string, unknown>;
-    readonly lastReview?: Record<string, unknown>;
-  };
-}
-
-interface MetaRevisionsBody {
-  readonly briefAvailable: boolean;
-  readonly headBriefStored?: boolean;
-  readonly baseSha?: string | null;
-  readonly comparisons?: Record<string, unknown>;
-  readonly revisions?: RevisionEntry[];
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isRevisionEntry(value: unknown): value is RevisionEntry {
-  if (!isPlainRecord(value)) {
-    return false;
-  }
-  const comparisons = value["comparisons"];
-  return (
-    typeof value["headSha"] === "string" &&
-    typeof value["baseSha"] === "string" &&
-    typeof value["headIndex"] === "number" &&
-    typeof value["createdAt"] === "string" &&
-    typeof value["generatedAt"] === "string" &&
-    isPlainRecord(comparisons)
-  );
-}
-
-function isMetaRevisionsBody(value: unknown): value is MetaRevisionsBody {
-  if (!isPlainRecord(value) || typeof value["briefAvailable"] !== "boolean") {
-    return false;
-  }
-  const comparisons = value["comparisons"];
-  if (comparisons !== undefined && !isPlainRecord(comparisons)) {
-    return false;
-  }
-  const revisions = value["revisions"];
-  return (
-    revisions === undefined ||
-    (Array.isArray(revisions) &&
-      revisions.every((entry) => isRevisionEntry(entry)))
-  );
 }
 
 describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
@@ -1161,17 +1094,10 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(refused).toBe("span-too-large");
   });
 
-  interface MetaComparisons {
-    comparisons?: { lastReview?: Record<string, unknown> };
-  }
-
   async function metaLastReview(
     cookie: string,
-  ): Promise<Record<string, unknown> | undefined> {
-    const res = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as MetaComparisons;
-    return body.comparisons?.lastReview;
+  ): Promise<PullMetaView["comparisons"]["lastReview"]> {
+    return (await metaBody(cookie)).comparisons.lastReview;
   }
 
   async function seedCheckpoint(
@@ -1426,14 +1352,10 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(await metaLastReview(cookie)).toBeUndefined();
   });
 
-  async function metaBody(cookie: string): Promise<MetaRevisionsBody> {
+  async function metaBody(cookie: string): Promise<PullMetaView> {
     const res = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     expect(res.status).toBe(200);
-    const raw: unknown = await res.json();
-    if (!isMetaRevisionsBody(raw)) {
-      throw new Error("PR-meta body failed the revisions shape guard");
-    }
-    return raw;
+    return (await res.json()) as PullMetaView;
   }
 
   /** Write a brief with its OWN base (base drift across revisions). */

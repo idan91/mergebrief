@@ -5,6 +5,7 @@ import {
   type RevokeTokenResponse,
 } from "contract";
 import type { Context } from "hono";
+import { NO_STORE } from "../../../response-headers";
 import {
   BadRequest,
   NotFound,
@@ -22,9 +23,6 @@ import { tokensController } from "./controller";
 import { mintBodySchema } from "./schemas";
 import { buildTokenView, parseTokenId } from "./utils";
 import { HttpStatuses } from "types/http";
-
-// Every response is per-viewer state → `no-store`, error paths included.
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export interface TokensHandlers {
   readonly mintToken: (c: Context<AuthzEnv>) => Promise<Response>;

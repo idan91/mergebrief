@@ -19,11 +19,15 @@ import {
   type ExplanationRequestError,
 } from "./types";
 
-async function matchesBrief(
+/** The Brief the request was built from, locked so neither it nor its text can change. */
+export async function matchesBrief(
   tx: Tx,
   scope: RowScope,
-  request: ExplanationRequestDetails,
-) {
+  request: Pick<
+    ExplanationRequestDetails,
+    "pullRequestId" | "briefId" | "inputs"
+  >,
+): Promise<boolean> {
   const { pullRequestId, briefId, inputs } = request;
   const scoped = scope.matchesChild(brief.installationId, brief.pullRequestId);
   const [row] = await tx

@@ -7,7 +7,6 @@ import type { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import type { AppDatabase } from "../src/db/handle";
 import {
-  ClaimOutcomes,
   createGenerationProjection,
   createPurgeRoutines,
   createTenantRepository,
@@ -17,6 +16,7 @@ import {
   utcDayBounds,
 } from "../src/index";
 import {
+  claimTestRun,
   setTestDailyCap,
   TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
@@ -88,18 +88,9 @@ async function makeHarness(): Promise<Harness> {
     async spend(target, startedAt, ctx = CTX) {
       const projection = createGenerationProjection(handle, ctx);
       await projection.upsertPending(target);
-      const claimed = await projection.claimRun({
-        settingsRevision: TEST_SETTINGS_REVISION,
-        runModel: TEST_RUN_MODEL,
-        target,
-        leaseMs: LEASE_MS,
-        ...ALL_TIME,
-      });
-      if (!claimed.ok || claimed.value.kind !== ClaimOutcomes.CLAIMED) {
-        throw new Error("expected a claim");
-      }
-      await stampAttempt(client, claimed.value.runId, startedAt);
-      await projection.finishRun(target, claimed.value.runId, {
+      const runId = await claimTestRun(projection, target);
+      await stampAttempt(client, runId, startedAt);
+      await projection.finishRun(target, runId, {
         status: GenerationStatuses.SUCCEEDED,
       });
     },

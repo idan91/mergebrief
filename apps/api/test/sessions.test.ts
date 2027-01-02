@@ -1,17 +1,8 @@
 import { randomBytes } from "node:crypto";
-import {
-  createSessionAuth,
-  createTokenAuth,
-  type AppDatabase,
-  type GithubGrantRow,
-  type KeyProvider,
-  type ReviewerId,
-} from "persistence";
-import { seedGrant } from "persistence/testing";
+import { createTokenAuth, type KeyProvider } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import {
-  KEY_REF,
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
@@ -25,51 +16,11 @@ import {
 import { testLogger } from "./logging";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
 import { AccessLevels } from "types/access-levels";
-import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
+import { registerSharedPglite, countRows } from "./shared-pglite";
+import { seedApiToken, seedSignIn } from "./sign-in";
 
 const OTHER_REVIEWER_ID = 777;
 const REVOKE_PATH = "/api/auth/sessions";
-
-interface SeededSession {
-  readonly cookie: string;
-  readonly grantId: GithubGrantRow["id"];
-}
-
-async function seedSessionFor(
-  handle: AppDatabase,
-  kp: KeyProvider,
-  reviewerId: ReviewerId,
-): Promise<SeededSession> {
-  const cookie = randomBytes(32).toString("base64url");
-  const grant = await seedGrant(handle, {
-    userId: reviewerId,
-    accessToken: "ghu_ACCESS",
-    refreshToken: "ghr_REFRESH",
-    keyProvider: kp,
-    keyRef: KEY_REF,
-    refreshExpiresAt: makeExpiryYearFromNow(),
-  });
-  await createSessionAuth(handle).createSession({
-    sessionTokenHash: hashSha256Hex(cookie),
-    reviewerId,
-    reviewerLogin: `reviewer-${String(reviewerId)}`,
-    grantId: grant.id,
-    expiresAt: makeExpiryYearFromNow(),
-  });
-  return { cookie, grantId: grant.id };
-}
-
-async function countRows(
-  harness: SharedPglite,
-  table: string,
-): Promise<number> {
-  const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-  const n = rows[0]?.["n"];
-  if (typeof n !== "number") {
-    throw new Error(`count of ${table} is not a number`);
-  }
-  return n;
-}
 
 describe("DELETE /api/auth/sessions", () => {
   const harness = registerSharedPglite();
@@ -110,9 +61,11 @@ describe("DELETE /api/auth/sessions", () => {
   }
 
   it("revokes every session of the reviewer and clears the cookie", async () => {
-    const laptop = await seedSessionFor(harness.handle, kp, reviewer);
-    const phone = await seedSessionFor(harness.handle, kp, reviewer);
-    const stranger = await seedSessionFor(harness.handle, kp, otherReviewer);
+    const laptop = await seedSignIn(harness.handle, kp);
+    const phone = await seedSignIn(harness.handle, kp);
+    const stranger = await seedSignIn(harness.handle, kp, {
+      reviewer: { id: otherReviewer, login: "stranger" },
+    });
 
     const res = await revokeAll(laptop.cookie);
 
@@ -131,8 +84,8 @@ describe("DELETE /api/auth/sessions", () => {
   });
 
   it("revokes each orphaned grant's token at GitHub", async () => {
-    const laptop = await seedSessionFor(harness.handle, kp, reviewer);
-    await seedSessionFor(harness.handle, kp, reviewer);
+    const laptop = await seedSignIn(harness.handle, kp);
+    await seedSignIn(harness.handle, kp);
 
     await revokeAll(laptop.cookie);
 
@@ -146,7 +99,7 @@ describe("DELETE /api/auth/sessions", () => {
   });
 
   it("keeps a grant an API token still links", async () => {
-    const seeded = await seedSessionFor(harness.handle, kp, reviewer);
+    const seeded = await seedSignIn(harness.handle, kp);
     const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
     await createTokenAuth(harness.handle).mintToken({
       scope: AccessLevels.READ,
@@ -170,17 +123,12 @@ describe("DELETE /api/auth/sessions", () => {
   });
 
   it("answers 401 without a cookie and ignores Bearer", async () => {
-    const seeded = await seedSessionFor(harness.handle, kp, reviewer);
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: reviewer,
-      userLogin: "octocat",
-      name: "ci-token",
-      tokenHash: hashSha256Hex(plaintext),
-      grantId: seeded.grantId,
-      expiresAt: makeExpiryYearFromNow(),
-    });
+    await seedSignIn(harness.handle, kp);
+    const plaintext = await seedApiToken(
+      harness.handle,
+      kp,
+      AccessLevels.EXTERNAL_WRITE,
+    );
 
     const bare = await app.request(REVOKE_PATH, {
       method: "DELETE",
@@ -200,7 +148,7 @@ describe("DELETE /api/auth/sessions", () => {
   });
 
   it("writes one audit row naming the reviewer", async () => {
-    const seeded = await seedSessionFor(harness.handle, kp, reviewer);
+    const seeded = await seedSignIn(harness.handle, kp);
 
     await revokeAll(seeded.cookie);
 

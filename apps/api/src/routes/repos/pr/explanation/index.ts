@@ -23,6 +23,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import {
   BadRequest,
   Conflict,
@@ -56,7 +57,6 @@ import type {
 } from "./types";
 
 const MERGED_HEAD_CACHE_MAX_ENTRIES = 2_000;
-const NO_STORE = { "cache-control": "no-store" } as const;
 const POLICY = {
   browserSessionOnly: false,
   requiresOperator: false,

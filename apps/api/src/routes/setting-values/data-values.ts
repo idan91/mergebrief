@@ -29,8 +29,8 @@ import {
   updateCheckSwitchSchema,
 } from "../../instance-settings/update-check-switch";
 import type { AuditSettingValue } from "../../product-operations/audit";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import { toAuditKnob } from "./logic/save-effect";
 import { readBody, saveValue } from "./save-value";
 import type { RouteContext, ValueSave } from "./types";

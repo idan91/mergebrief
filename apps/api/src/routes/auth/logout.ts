@@ -7,14 +7,13 @@ import { deleteCookie, getCookie } from "hono/cookie";
 import { createSessionAuth } from "persistence";
 import { requireSameOrigin } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
+import { NO_STORE } from "../../response-headers";
 import type { AuthRouteDeps } from "./session/types";
 import { HOST_COOKIE_CLEAR, SESSION_COOKIE } from "./session/consts";
 import { revokeOrphanedGrantsAtGitHub } from "./session/logic/revoke-at-github";
 import { resolveAllowedOrigin } from "./session/logic/same-origin";
 import { sha256Hex } from "./session/utils";
 import { HttpStatuses } from "types/http";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function logoutRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
   const app = new Hono<AuthzEnv>();

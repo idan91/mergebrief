@@ -34,7 +34,8 @@ import {
 } from "./reviewer-github";
 import { CTX, REPO_ID } from "./session/fixtures";
 import { seedSignIn } from "./sign-in";
-import { registerSharedPglite } from "./shared-pglite";
+import { registerSharedPglite, countRows } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings";
 const ATTACHMENTS_PATH = `${ROOT}/attachments`;
@@ -123,14 +124,6 @@ describe("the attachment limits, retention and the update check", () => {
     return reading.settings.get(key);
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
     return harness.raw(
       `select operation, outcome, metadata->>'setting' as setting,
@@ -151,11 +144,6 @@ describe("the attachment limits, retention and the update check", () => {
       state: PrStates.CLOSED,
       closedAt: LONG_AGO,
     });
-  }
-
-  async function countRows(table: string): Promise<number> {
-    const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-    return Number(rows[0]?.["n"]);
   }
 
   describe("saving a retention window", () => {
@@ -187,8 +175,8 @@ describe("the attachment limits, retention and the update check", () => {
          values ('read-brief', 'ok', 'system', 'url', null, $1)`,
         [LONG_AGO],
       );
-      const pullRequests = await countRows("pull_request");
-      const auditRows = await countRows("audit_log");
+      const pullRequests = await countRows(harness, "pull_request");
+      const auditRows = await countRows(harness, "audit_log");
 
       const short = await save(app, PULL_REQUEST_RETENTION_PATH, {
         cookie,
@@ -201,9 +189,9 @@ describe("the attachment limits, retention and the update check", () => {
 
       expect(short.status).toBe(200);
       expect(audit.status).toBe(200);
-      expect(await countRows("pull_request")).toBe(pullRequests);
+      expect(await countRows(harness, "pull_request")).toBe(pullRequests);
       // Each save adds its own audit row and removes none.
-      expect(await countRows("audit_log")).toBe(auditRows + 2);
+      expect(await countRows(harness, "audit_log")).toBe(auditRows + 2);
     });
 
     it("stores forever as null", async () => {
@@ -237,7 +225,9 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.RETENTION_DAYS_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.RETENTION_DAYS_INVALID,
+      );
       expect(await readStored(InstanceConfigKeys.AUDIT_RETENTION)).toBe(
         undefined,
       );
@@ -256,7 +246,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("answers 409 when the window changed after the Operator read it", async () => {
@@ -275,7 +265,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored(InstanceConfigKeys.PULL_REQUEST_RETENTION)).toBe(
@@ -333,7 +323,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored(InstanceConfigKeys.PULL_REQUEST_RETENTION)).toBe(
@@ -351,7 +341,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored(InstanceConfigKeys.AUDIT_RETENTION)).toBe(
@@ -432,7 +422,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readAuditRows()).toEqual([
@@ -488,7 +478,7 @@ describe("the attachment limits, retention and the update check", () => {
         });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.ATTACHMENT_LIMITS_INVALID,
         );
         expect(
@@ -528,7 +518,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored(InstanceConfigKeys.ATTACHMENT_WINDOW)).toBe(5);
@@ -595,7 +585,7 @@ describe("the attachment limits, retention and the update check", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
       expect(await readStored(InstanceConfigKeys.UPDATE_CHECK)).toBeUndefined();
     });
   });

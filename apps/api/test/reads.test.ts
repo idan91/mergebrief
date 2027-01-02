@@ -18,6 +18,7 @@ import {
   type AppDatabase,
   type KeyProvider,
   type BriefWriteInput,
+  type GithubGrantRow,
 } from "persistence";
 import { WARM_SPAN_DIFF_HEADER } from "contract";
 import { PrStates, AccessLevels } from "types";
@@ -37,7 +38,6 @@ import {
   brandReviewerId,
   createKeyProvider,
   hashSha256Hex,
-  getRequestUrl,
 } from "./fixtures";
 import {
   ROTATED_ACCESS_TOKEN,
@@ -47,14 +47,16 @@ import {
   listCallTokens,
   listCallsPastGate,
   type GateGitHubOptions,
+  BAD_REFRESH_TOKEN_BODY,
+  holdTokenRefresh,
+  stubRefusedTokenRefresh,
+  type GateGitHub,
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 const REPO_ID = 424242;
-
-const ROTATED_REFRESH = "ghr_ROTATED_REFRESH_PLAINTEXT";
 
 const BRIEF_BODY = JSON.stringify({ summary: "the brief", findings: [] });
 const DIFF_TEXT = "diff --git a/f b/f\n@@ -1 +1 @@\n-old\n+new\n";
@@ -64,68 +66,12 @@ const HEAD_SHA = "c".repeat(40);
 const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const REPO = { owner: "octo", repo: "hello" };
 
-// The OAuth token endpoint over a global fetch stub, counting refreshes.
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      date: new Date().toUTCString(),
-    },
-  });
-}
-
-function answerRotatedTokens(): Response {
-  return jsonResponse({
-    access_token: ROTATED_ACCESS_TOKEN,
-    refresh_token: ROTATED_REFRESH,
-    expires_in: 28_800,
-    refresh_token_expires_in: 15_897_600,
-    token_type: "bearer",
-    scope: "",
-  });
-}
-
-function answerDeadRefresh(): Response {
-  return jsonResponse({
-    error: "bad_refresh_token",
-    error_description: "expired",
-    error_uri: "https://docs.github.com/",
-  });
-}
-
-interface GateCounts {
-  repositories(): number;
-  refreshes(): number;
-}
-
-/**
- * The gate's repo on the fake, readable on the viewer's token unless
- * `viewerStatus` says otherwise; the token endpoint answers `refresh`.
- */
+/** The gate on this suite's repo; the token endpoint answers a rotation. */
 function stubGate(
   fake: FakeGitHub,
-  refresh: () => Response = answerRotatedTokens,
   options: Omit<GateGitHubOptions, "repoId"> = {},
-): GateCounts {
-  arrangeFakeGate(fake, { ...options, repoId: REPO_ID });
-  let refreshes = 0;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string | URL | Request): Promise<Response> => {
-      const url = getRequestUrl(input);
-      if (!url.includes("/login/oauth/access_token")) {
-        throw new Error(`unexpected fetch: ${url}`);
-      }
-      refreshes += 1;
-      return refresh();
-    }),
-  );
-  return {
-    repositories: () => fake.listCalls("fetchRepositoryById").length,
-    refreshes: () => refreshes,
-  };
+): GateGitHub {
+  return arrangeFakeGate(fake, { ...options, repoId: REPO_ID });
 }
 
 async function seedPullRequest(handle: AppDatabase): Promise<void> {
@@ -208,11 +154,11 @@ describe("reviewer read API + authz gate", () => {
       },
     });
     expect(res.status).toBe(401);
-    expect(counts.repositories()).toBe(0);
+    expect(counts.repositoryReads()).toBe(0);
   });
 
   it("404s repo denial without an audit row or negative cache entry", async () => {
-    const counts = stubGate(fake, answerRotatedTokens, { viewerStatus: 404 });
+    const counts = stubGate(fake, { viewerStatus: 404 });
     const { cookie } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
 
@@ -230,11 +176,11 @@ describe("reviewer read API + authz gate", () => {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(second.status).toBe(404);
-    expect(counts.repositories()).toBe(2);
+    expect(counts.repositoryReads()).toBe(2);
   });
 
   it("collapses GitHub 403 to a uniform 404", async () => {
-    stubGate(fake, answerRotatedTokens, { viewerStatus: 403 });
+    stubGate(fake, { viewerStatus: 403 });
     const { cookie } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
     const res = await app.request(briefPath("b", "h"), {
@@ -244,7 +190,7 @@ describe("reviewer read API + authz gate", () => {
   });
 
   it("answers a rate-limited access check 502 and never caches it", async () => {
-    const counts = stubGate(fake, answerRotatedTokens, { viewerStatus: 429 });
+    const counts = stubGate(fake, { viewerStatus: 429 });
     const { cookie } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
 
@@ -258,7 +204,7 @@ describe("reviewer read API + authz gate", () => {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(second.status).toBe(502);
-    expect(counts.repositories()).toBe(2);
+    expect(counts.repositoryReads()).toBe(2);
   });
 
   it("answers 401 when the access check still 401s after a refresh", async () => {
@@ -273,8 +219,8 @@ describe("reviewer read API + authz gate", () => {
     });
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ code: "unauthorized" });
-    expect(counts.repositories()).toBe(2);
-    expect(counts.refreshes()).toBe(1);
+    expect(counts.repositoryReads()).toBe(2);
+    expect(counts.tokenRefreshes()).toBe(1);
     // The refresh succeeded, so the session it rotated stays.
     const rows = await harness.raw(
       "select count(*)::int as n from auth_session",
@@ -296,7 +242,7 @@ describe("reviewer read API + authz gate", () => {
     });
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
-    expect(counts.repositories()).toBe(1);
+    expect(counts.repositoryReads()).toBe(1);
   });
 
   it("denies revoked grants after the positive-cache TTL expires", async () => {
@@ -322,12 +268,12 @@ describe("reviewer read API + authz gate", () => {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(b.status).toBe(404);
-    expect(counts.repositories()).toBe(2);
+    expect(counts.repositoryReads()).toBe(2);
   });
 
   it("401 from GitHub → refresh → retry succeeds", async () => {
     // The access token expired: the first access check 401s, the retry 200s.
-    const counts = stubGate(fake, answerRotatedTokens, { viewerStatus: 401 });
+    const counts = stubGate(fake, { viewerStatus: 401 });
     const { cookie, cookieHash } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
     await seedBrief(harness.handle, "base1", "head1");
@@ -337,8 +283,8 @@ describe("reviewer read API + authz gate", () => {
     });
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(BRIEF_BODY);
-    expect(counts.repositories()).toBe(2); // 401 then 200
-    expect(counts.refreshes()).toBe(1); // one refresh
+    expect(counts.repositoryReads()).toBe(2); // 401 then 200
+    expect(counts.tokenRefreshes()).toBe(1); // one refresh
 
     // The linked grant's access ciphertext rotated to the refreshed token,
     // decrypt and compare, an existence check alone proves nothing.
@@ -360,38 +306,39 @@ describe("reviewer read API + authz gate", () => {
     expect(decrypted.value).toBe(ROTATED_ACCESS_TOKEN);
   });
 
+  async function mintLinkedBearer(
+    grantId: GithubGrantRow["id"],
+  ): Promise<string> {
+    const bearer = `mergebrief_${randomBytes(32).toString("base64url")}`;
+    await createTokenAuth(harness.handle).mintToken({
+      scope: AccessLevels.READ,
+      userId: brandReviewerId(BigInt(REVIEWER_ID)),
+      name: "cli-agent",
+      tokenHash: hashSha256Hex(bearer),
+      grantId,
+      expiresAt: null,
+    });
+    return bearer;
+  }
+
   it("keeps Bearer access working after browser-triggered grant rotation", async () => {
     // Both channels share ONE grant row, so the browser's rotation is the CLI's.
     // The first access check 401s; every later one, on the rotated token, 200s.
-    const counts = stubGate(fake, answerRotatedTokens, { viewerStatus: 401 });
-    const { cookie, cookieHash } = await seedSignIn(harness.handle, kp);
+    const counts = stubGate(fake, { viewerStatus: 401 });
+    const { cookie, grantId } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
     await seedBrief(harness.handle, "base1", "head1");
 
     // Mint a Bearer token LINKED to the session's grant, the route's exact
     // link-never-copy semantics (tokens.ts passes currentSession.grantId).
-    const resolved = await createSessionAuth(harness.handle).findSession(
-      cookieHash,
-    );
-    if (resolved === undefined) {
-      throw new Error("seeded session not found");
-    }
-    const bearer = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: brandReviewerId(BigInt(REVIEWER_ID)),
-      name: "cli-agent",
-      tokenHash: hashSha256Hex(bearer),
-      grantId: resolved.session.grantId,
-      expiresAt: null,
-    });
+    const bearer = await mintLinkedBearer(grantId);
 
     // Browser request: 401, refresh, retry. Exactly one exchange.
     const viaCookie = await app.request(briefPath("base1", "head1"), {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(viaCookie.status).toBe(200);
-    expect(counts.refreshes()).toBe(1);
+    expect(counts.tokenRefreshes()).toBe(1);
 
     // The CLI's gate runs a FRESH GitHub check on the grant's rotated token.
     const viaBearer = await app.request(briefPath("base1", "head1"), {
@@ -399,12 +346,13 @@ describe("reviewer read API + authz gate", () => {
     });
     expect(viaBearer.status).toBe(200);
     expect(await viaBearer.text()).toBe(BRIEF_BODY);
-    expect(counts.refreshes()).toBe(1); // STILL one, no second refresh spent
-    expect(counts.repositories()).toBe(3); // 401, cookie-retry 200, bearer 200
+    expect(counts.tokenRefreshes()).toBe(1); // STILL one, no second refresh spent
+    expect(counts.repositoryReads()).toBe(3); // 401, cookie-retry 200, bearer 200
   });
 
   it("401 from GitHub → refresh FAILS → 401 and the session is deleted", async () => {
-    const counts = stubGate(fake, answerDeadRefresh, { viewerStatus: 401 });
+    const counts = stubGate(fake, { viewerStatus: 401 });
+    stubRefusedTokenRefresh();
     const { cookie } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
 
@@ -412,7 +360,7 @@ describe("reviewer read API + authz gate", () => {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(res.status).toBe(401);
-    expect(counts.repositories()).toBe(1);
+    expect(counts.repositoryReads()).toBe(1);
     const rows = await harness.raw(
       "select count(*)::int as n from auth_session",
     );
@@ -431,7 +379,7 @@ describe("reviewer read API + authz gate", () => {
     });
     expect(res.status).toBe(401);
     // Rejected before the access check, no GitHub call at all.
-    expect(counts.repositories()).toBe(0);
+    expect(counts.repositoryReads()).toBe(0);
     const rows = await harness.raw(
       "select count(*)::int as n from auth_session",
     );
@@ -462,25 +410,6 @@ describe("reviewer read API + authz gate", () => {
           [WARM_SPAN_DIFF_HEADER]: "1",
         },
       });
-    }
-
-    async function mintLinkedBearer(cookieHash: string): Promise<string> {
-      const resolved = await createSessionAuth(harness.handle).findSession(
-        cookieHash,
-      );
-      if (resolved === undefined) {
-        throw new Error("seeded session not found");
-      }
-      const bearer = `mergebrief_${randomBytes(32).toString("base64url")}`;
-      await createTokenAuth(harness.handle).mintToken({
-        scope: AccessLevels.READ,
-        userId: brandReviewerId(BigInt(REVIEWER_ID)),
-        name: "cli-agent",
-        tokenHash: hashSha256Hex(bearer),
-        grantId: resolved.session.grantId,
-        expiresAt: null,
-      });
-      return bearer;
     }
 
     /** The brief read's warm has called GitHub and settled. */
@@ -525,10 +454,10 @@ describe("reviewer read API + authz gate", () => {
 
     it("warms nothing for a Bearer brief read that asks", async () => {
       stubGate(fake);
-      const { cookieHash } = await seedSignIn(harness.handle, kp);
+      const { grantId } = await seedSignIn(harness.handle, kp);
       await seedPullRequest(harness.handle);
       await seedBrief(harness.handle, "base1", "head1");
-      const bearer = await mintLinkedBearer(cookieHash);
+      const bearer = await mintLinkedBearer(grantId);
 
       const brief = await app.request(briefPath("base1", "head1"), {
         headers: {
@@ -663,7 +592,7 @@ describe("reviewer read API + authz gate", () => {
     });
 
     it("targets the GitHub-verified repo name, not the stored slug", async () => {
-      stubGate(fake, answerRotatedTokens, { fullName: "octo/renamed" });
+      stubGate(fake, { fullName: "octo/renamed" });
       const renamed = { owner: "octo", repo: "renamed" };
       fake.addCompare(
         renamed,
@@ -733,8 +662,8 @@ describe("reviewer read API + authz gate", () => {
       expect(first.status).toBe(200);
       expect(second.status).toBe(200);
       expect(await second.text()).toBe(DIFF_TEXT);
-      expect(counts.repositories()).toBe(1);
-      expect(counts.refreshes()).toBe(1);
+      expect(counts.repositoryReads()).toBe(1);
+      expect(counts.tokenRefreshes()).toBe(1);
       expect(listCallTokens(listCallsPastGate(fake))).toEqual([
         ACCESS_TOKEN,
         ACCESS_TOKEN,
@@ -751,19 +680,21 @@ describe("reviewer read API + authz gate", () => {
 
       expect(res.status).toBe(401);
       expect(await res.json()).toMatchObject({ code: "unauthorized" });
-      expect(counts.refreshes()).toBe(1);
+      expect(counts.tokenRefreshes()).toBe(1);
       expect(listDiffCalls()).toHaveLength(2);
     });
 
     it("answers 401 when the diff 401s and the refresh fails", async () => {
-      const counts = stubGate(fake, answerDeadRefresh);
+      stubGate(fake);
+      const endpoint = holdTokenRefresh();
+      endpoint.answer(BAD_REFRESH_TOKEN_BODY);
       fake.failOn("fetchCheckedCompareDiff", FakeFailures.UNAUTHORIZED);
       const cookie = await signInWithRow();
 
       const res = await readDiff(cookie, "b", "h");
 
       expect(res.status).toBe(401);
-      expect(counts.refreshes()).toBe(1);
+      expect(endpoint.calls()).toBe(1);
       expect(listDiffCalls()).toHaveLength(1);
     });
 

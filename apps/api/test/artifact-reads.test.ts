@@ -44,6 +44,7 @@ import {
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { readWireCode } from "./wire-code";
 
 const REPO_ID = 424242;
 const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
@@ -139,13 +140,6 @@ describe("stored artifact reads", () => {
     });
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    return typeof body === "object" && body !== null && "code" in body
-      ? body.code
-      : undefined;
-  }
-
   it("serves a stored brief verbatim and 404s a missing span", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     const pr = await seedPullRequest(harness.handle);
@@ -162,7 +156,7 @@ describe("stored artifact reads", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.text()).toBe(BRIEF_BODY);
     expect(missing.status).toBe(404);
-    expect(await readCode(missing)).toBe("not-found");
+    expect(await readWireCode(missing)).toBe("not-found");
     expect(lookups.count()).toBe(2);
     expect(listCallsPastGate(fake)).toEqual([]);
   });
@@ -174,7 +168,7 @@ describe("stored artifact reads", () => {
     const res = await get("/brief?base=only");
 
     expect(res.status).toBe(400);
-    expect(await readCode(res)).toBe("invalid-request");
+    expect(await readWireCode(res)).toBe("invalid-request");
   });
 
   it("serves snapshots, null for legacy rows, and 404 for missing rows", async () => {
@@ -199,9 +193,9 @@ describe("stored artifact reads", () => {
     expect(nullConfig.status).toBe(200);
     expect(await nullConfig.text()).toBe('{"repoConfig":null}');
     expect(missing.status).toBe(404);
-    expect(await readCode(missing)).toBe("not-found");
+    expect(await readWireCode(missing)).toBe("not-found");
     expect(malformed.status).toBe(400);
-    expect(await readCode(malformed)).toBe("invalid-request");
+    expect(await readWireCode(malformed)).toBe("invalid-request");
   });
 
   it("serves a brief's layout, null for a brief without one", async () => {
@@ -229,9 +223,9 @@ describe("stored artifact reads", () => {
     expect(bare.status).toBe(200);
     expect(await bare.text()).toBe('{"layout":null}');
     expect(missing.status).toBe(404);
-    expect(await readCode(missing)).toBe("not-found");
+    expect(await readWireCode(missing)).toBe("not-found");
     expect(malformed.status).toBe(400);
-    expect(await readCode(malformed)).toBe("invalid-request");
+    expect(await readWireCode(malformed)).toBe("invalid-request");
     expect(listCallsPastGate(fake)).toEqual([]);
   });
 

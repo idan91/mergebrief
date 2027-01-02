@@ -35,6 +35,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings";
 const DAILY_CAP_PATH = `${ROOT}/daily-cap`;
@@ -116,14 +117,6 @@ describe("the daily cap and the draft wait", () => {
     return reading.settings.get(key);
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
     return harness.raw(
       `select operation, outcome, target_type, metadata->>'setting' as setting,
@@ -153,9 +146,9 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(cap.status).toBe(403);
-      expect(await readCode(cap)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(cap)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(wait.status).toBe(403);
-      expect(await readCode(wait)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(wait)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
     });
   });
@@ -252,7 +245,7 @@ describe("the daily cap and the draft wait", () => {
       await saveFirst(app, cookie);
       const body = { value: next, readRevision: "1" };
       const refused = await save(app, path, { cookie, body });
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored("explanation-policy")).toEqual(value);
@@ -272,7 +265,7 @@ describe("the daily cap and the draft wait", () => {
         cookie,
         body: { value, readRevision: "0" },
       });
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       await saveFirst(app, cookie);
@@ -345,7 +338,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.DAILY_CAP_INVALID);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.DAILY_CAP_INVALID);
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBeUndefined();
     });
 
@@ -369,7 +362,7 @@ describe("the daily cap and the draft wait", () => {
         const res = await save(app, DAILY_CAP_PATH, { cookie, body });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
       },
     );
 
@@ -410,7 +403,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(50);
@@ -514,7 +507,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(100);
@@ -581,7 +574,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
     });
@@ -634,7 +627,9 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.DRAFT_DEBOUNCE_INVALID,
+      );
     });
 
     it("answers 409 when the wait changed after the Operator read it", async () => {
@@ -648,7 +643,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });

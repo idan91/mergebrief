@@ -47,6 +47,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings";
 const GENERATOR_PATH = `${ROOT}/generator`;
@@ -153,14 +154,6 @@ describe("the generator settings", () => {
     return reading.settings.get(key);
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readWrongTries(): Promise<unknown[]> {
     const rows = await harness.raw(
       "select wrong_tries from settings_passphrase_lock",
@@ -230,7 +223,7 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readStored(GENERATOR_KEY)).toBeUndefined();
     });
   });
@@ -261,7 +254,7 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it.each(["claude-code", "codex", "cursor"])(
@@ -270,7 +263,7 @@ describe("the generator settings", () => {
         const res = await saveGenerator(buildImageApp(), { provider });
 
         expect(res.status).toBe(409);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
         );
         expect(await readStored(GENERATOR_KEY)).toBeUndefined();
@@ -292,7 +285,9 @@ describe("the generator settings", () => {
       const res = await saveGenerator(buildApp(), value);
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.GENERATOR_MODEL_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.GENERATOR_MODEL_INVALID,
+      );
     });
 
     it("refuses a CLI provider in the image before judging its model", async () => {
@@ -301,7 +296,9 @@ describe("the generator settings", () => {
         model: "gpt-5[high]",
       });
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
+      );
     });
 
     it.each([
@@ -319,7 +316,9 @@ describe("the generator settings", () => {
         const res = await saveGenerator(buildApp(), OPUS);
 
         expect(res.status).toBe(409);
-        expect(await readCode(res)).toBe(ApiErrorCodes.PROVIDER_NOT_CONNECTED);
+        expect(await readWireCode(res)).toBe(
+          ApiErrorCodes.PROVIDER_NOT_CONNECTED,
+        );
         expect(await readStored(GENERATOR_KEY)).toBeUndefined();
       },
     );
@@ -342,7 +341,7 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.MODEL_NOT_LISTED);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.MODEL_NOT_LISTED);
     });
 
     it("takes any typed id for a provider with no stored list", async () => {
@@ -392,7 +391,9 @@ describe("the generator settings", () => {
         { passphrase: "guess" },
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.GENERATOR_MODEL_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.GENERATOR_MODEL_INVALID,
+      );
       expect(await readWrongTries()).not.toContain(1);
     });
 
@@ -401,7 +402,9 @@ describe("the generator settings", () => {
         passphrase: "guess",
       });
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.PROVIDER_NOT_CONNECTED);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.PROVIDER_NOT_CONNECTED,
+      );
       expect(await readWrongTries()).not.toContain(1);
     });
   });
@@ -428,7 +431,7 @@ describe("the generator settings", () => {
       const res = await saveGenerator(buildGuardedApp(), value);
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored(GENERATOR_KEY)).toEqual(OPUS);
@@ -468,7 +471,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
     });
@@ -499,7 +502,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored(GENERATOR_KEY)).toEqual(OPUS);
@@ -694,7 +697,7 @@ describe("the generator settings", () => {
         });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(code);
+        expect(await readWireCode(res)).toBe(code);
         expect(await readStored(key)).toBeUndefined();
       },
     );
@@ -707,7 +710,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("never asks for the passphrase", async () => {
@@ -741,7 +744,7 @@ describe("the generator settings", () => {
       );
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });
@@ -804,7 +807,9 @@ describe("the generator settings", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
+      );
       expect(await readStored(key)).toBeUndefined();
     });
 
@@ -818,7 +823,9 @@ describe("the generator settings", () => {
         },
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CLI_PROVIDERS_UNAVAILABLE,
+      );
     });
 
     it("still saves a knob every provider reads", async () => {

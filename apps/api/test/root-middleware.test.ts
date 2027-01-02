@@ -1,11 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { ProductActionIds } from "contract";
-import {
-  createEnvKeyProvider,
-  createTokenAuth,
-  type KeyProvider,
-} from "persistence";
-import { seedGrant } from "persistence/testing";
+import { createEnvKeyProvider, type KeyProvider } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createApp, type ApiApp, type AuthDeps } from "../src/index";
@@ -14,13 +9,7 @@ import { productOperationRegistry } from "../src/product-operations/registry";
 import { SESSION_COOKIE } from "../src/routes/auth/session/consts";
 import { MAX_REQUEST_BODY_BYTES } from "../src/routes/wire-bounds";
 import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  brandReviewerId,
-  buildAuthDeps,
-  createKeyProvider,
-  makeExpiryYearFromNow,
-} from "./fixtures";
+import { KEY_REF, buildAuthDeps, createKeyProvider } from "./fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
 import { seedApiToken, seedSignIn } from "./sign-in";
 import { AccessLevels } from "types/access-levels";
@@ -119,24 +108,7 @@ describe("GET /api/capabilities", () => {
   });
 
   async function bearer(): Promise<string> {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: brandReviewerId(555n),
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: makeExpiryYearFromNow(),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.READ,
-      userId: brandReviewerId(555n),
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
-    return plaintext;
+    return seedApiToken(harness.handle, kp, AccessLevels.READ);
   }
 
   it("serves the registry's catalog fields, no-store", async () => {

@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
 import {
   afterAll,
@@ -20,28 +17,10 @@ import {
   type SchemaCheckError,
   type SchemaQueryExecutor,
 } from "../src/db/migrate";
+import journal from "../drizzle/meta/_journal.json" with { type: "json" };
 import { createLogger } from "logging";
 import { Runtimes } from "types/runtime";
 import { createMigratedPglite } from "../src/testing/pglite-snapshot";
-
-/** Journal entry count read straight from the checked-in file, the
- * independent source of truth the virgin-database case is judged against. */
-function journalEntryCount(): number {
-  const journalPath = join(
-    fileURLToPath(new URL("../drizzle/meta", import.meta.url)),
-    "_journal.json",
-  );
-  const parsed: unknown = JSON.parse(readFileSync(journalPath, "utf8"));
-  if (
-    parsed === null ||
-    typeof parsed !== "object" ||
-    !("entries" in parsed) ||
-    !Array.isArray(parsed.entries)
-  ) {
-    throw new Error("unexpected journal shape");
-  }
-  return parsed.entries.length;
-}
 
 function executorFor(client: PGlite): SchemaQueryExecutor {
   return async (sql) => (await client.query<Record<string, unknown>>(sql)).rows;
@@ -126,7 +105,7 @@ describe("migration check checkAppSchemaWith", () => {
       return;
     }
     expect(result.error.message).toContain(
-      `is ${journalEntryCount()} migration(s) behind`,
+      `is ${journal.entries.length} migration(s) behind`,
     );
   });
 

@@ -10,7 +10,7 @@ import {
   isReviewerId,
 } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KEY_REF, createKeyProvider } from "../../../test/fixtures";
+import { KEY_REF, createKeyProvider, brand } from "../../../test/fixtures";
 import { buildFakeAuthDeps } from "../../../test/reviewer-github";
 import { seedSignIn } from "../../../test/sign-in";
 import { AUTHZ_CACHE_TTL_MS } from "../../access/consts";
@@ -34,21 +34,11 @@ const log: Logger = {
   child: () => log,
 };
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-
 const harness = registerSharedPglite();
 let fake: FakeGitHub;
 
 async function stubPrincipal(): Promise<ViewerPrincipal> {
-  const grantId = brand(7n, isGrantRowId);
+  const grantId = brand(isGrantRowId, 7n);
   const sealed = await encryptToken(keyProvider, KEY_REF, "ghu_TOKEN", {
     grantId,
     column: GrantSealedColumns.ACCESS_TOKEN,
@@ -59,7 +49,7 @@ async function stubPrincipal(): Promise<ViewerPrincipal> {
   return {
     id: 1n,
     sessionTokenHash: `hash-installations-${randomBytes(4).toString("hex")}`,
-    reviewerId: brand(42n, isReviewerId),
+    reviewerId: brand(isReviewerId, 42n),
     reviewerLogin: "octocat",
     grantId,
     expiresAt: new Date(Date.now() + 60_000),
@@ -85,7 +75,7 @@ function countInstallationReads(): number {
 }
 
 const ACME = {
-  installationId: brand(10n, isInstallationId),
+  installationId: brand(isInstallationId, 10n),
   accountLogin: "acme",
 };
 

@@ -32,6 +32,7 @@ import {
   createFixedAllowedAccess,
   createSettingsAllowedAccess,
 } from "../src/instance-settings/allowed-access";
+import { readWireCode } from "./wire-code";
 
 const PR_URL = "https://github.com/o/r/pull/7";
 const PR_REF = { owner: "o", repo: "r", prNumber: 7 };
@@ -115,14 +116,6 @@ describe("who may start a paid run from a paste", () => {
     return rows.length;
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   describe("with nothing configured", () => {
     it("refuses a viewer in an installation, before any read or job", async () => {
       arrangeInstallation(fake, LISTED_ACCOUNT);
@@ -130,7 +123,7 @@ describe("who may start a paid run from a paste", () => {
       const res = await paste(buildApp());
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe("account-not-allowed");
+      expect(await readWireCode(res)).toBe("account-not-allowed");
       expect(fake.listCalls("fetchPullRequest")).toEqual([]);
       expect(await countGenerateJobs()).toBe(0);
     });
@@ -252,7 +245,7 @@ describe("who may start a paid run from a paste", () => {
 
       expect(listed.status).toBe(202);
       expect(removed.status).toBe(403);
-      expect(await readCode(removed)).toBe("account-not-allowed");
+      expect(await readWireCode(removed)).toBe("account-not-allowed");
     });
   });
 

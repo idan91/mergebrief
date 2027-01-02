@@ -105,20 +105,7 @@ function readRunId(outcome: ClaimRunOutcome): string {
   return outcome.runId;
 }
 
-async function claim(world: ClaimWorld): Promise<ClaimRunOutcome> {
-  return unwrap(
-    await world.gen.claimRun({
-      settingsRevision: TEST_SETTINGS_REVISION,
-      runModel: TEST_RUN_MODEL,
-      target: world.target,
-      leaseMs: LEASE_MS,
-      ...WINDOW,
-    }),
-  );
-}
-
-/** A claim as the worker makes it: the Entry sync named, and the stored brief when the run stands on one. */
-async function claimAsRun(
+async function claim(
   world: ClaimWorld,
   extra: Partial<ClaimRunInput> = {},
 ): Promise<ClaimRunOutcome> {
@@ -128,11 +115,21 @@ async function claimAsRun(
       runModel: TEST_RUN_MODEL,
       target: world.target,
       leaseMs: LEASE_MS,
-      entrySync: { delaySeconds: ENTRY_SYNC_DELAY_SECONDS },
       ...WINDOW,
       ...extra,
     }),
   );
+}
+
+/** A claim as the worker makes it: the Entry sync named, and the stored brief when the run stands on one. */
+async function claimAsRun(
+  world: ClaimWorld,
+  extra: Partial<ClaimRunInput> = {},
+): Promise<ClaimRunOutcome> {
+  return claim(world, {
+    entrySync: { delaySeconds: ENTRY_SYNC_DELAY_SECONDS },
+    ...extra,
+  });
 }
 
 async function listJobKeys(world: ClaimWorld): Promise<unknown[]> {
@@ -171,16 +168,7 @@ describe("claimRun", () => {
   it("claims a pending row with a run id, a lease and one attempt", async () => {
     const world = await makeClaimWorld();
 
-    const outcome = unwrap(
-      await world.gen.claimRun({
-        settingsRevision: TEST_SETTINGS_REVISION,
-        runModel: TEST_RUN_MODEL,
-        target: world.target,
-        phase: GenerationPhases.FETCHING,
-        leaseMs: LEASE_MS,
-        ...WINDOW,
-      }),
-    );
+    const outcome = await claim(world, { phase: GenerationPhases.FETCHING });
 
     const runId = readRunId(outcome);
     const row = await world.gen.get(world.target);
@@ -438,18 +426,7 @@ describe("claimRun attempt budget and recovery job", () => {
   it("queues the head's recovery job in the claim's transaction", async () => {
     const world = await makeClaimWorld();
 
-    readRunId(
-      unwrap(
-        await world.gen.claimRun({
-          settingsRevision: TEST_SETTINGS_REVISION,
-          runModel: TEST_RUN_MODEL,
-          target: world.target,
-          leaseMs: LEASE_MS,
-          recovery: { delaySeconds: 125 },
-          ...WINDOW,
-        }),
-      ),
-    );
+    readRunId(await claim(world, { recovery: { delaySeconds: 125 } }));
 
     const jobs = await world.harness.raw(
       "select task_identifier, key from graphile_worker.jobs",
@@ -466,14 +443,7 @@ describe("claimRun attempt budget and recovery job", () => {
     const world = await makeClaimWorld();
     readRunId(await claim(world));
 
-    await world.gen.claimRun({
-      settingsRevision: TEST_SETTINGS_REVISION,
-      runModel: TEST_RUN_MODEL,
-      target: world.target,
-      leaseMs: LEASE_MS,
-      recovery: { delaySeconds: 125 },
-      ...WINDOW,
-    });
+    await claim(world, { recovery: { delaySeconds: 125 } });
 
     expect(
       await world.harness.raw("select key from graphile_worker.jobs"),

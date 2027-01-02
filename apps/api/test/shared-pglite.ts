@@ -60,3 +60,23 @@ export function registerSharedPglite(): SharedPglite {
     },
   };
 }
+
+/** Counts a table's rows, for an assertion on what a route wrote. */
+export async function countRows(
+  harness: SharedPglite,
+  table: string,
+): Promise<number> {
+  const rows = await harness.raw(`select count(*)::int as n from ${table}`);
+  return Number(rows[0]?.["n"]);
+}
+
+/** A raw timestamp cell, which the driver answers as a Date or as text. */
+export function epochMs(cell: unknown): number {
+  if (cell instanceof Date) {
+    return cell.getTime();
+  }
+  if (typeof cell === "string") {
+    return new Date(cell).getTime();
+  }
+  throw new Error(`expected a timestamp cell, got ${typeof cell}`);
+}

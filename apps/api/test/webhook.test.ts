@@ -49,6 +49,8 @@ import {
   openPerTestPglite,
   registerSharedPglite,
   type SharedPglite,
+  countRows,
+  epochMs,
 } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
@@ -70,17 +72,6 @@ const BASE_SHA = "f95f852bd8fca8fcc58a9a2d6c842781e32a215e";
 /** A `run_at` no delivery computes, so one that moved it cannot match. */
 const PINNED_RUN_AT = new Date("2026-01-01T00:00:00Z");
 const HOUR_MS = 60 * 60 * 1000;
-
-/** Coerce a raw timestamptz cell (Date on PGlite) to epoch milliseconds. */
-function epochMs(cell: unknown): number {
-  if (cell instanceof Date) {
-    return cell.getTime();
-  }
-  if (typeof cell === "string") {
-    return new Date(cell).getTime();
-  }
-  throw new Error(`expected a timestamp cell, got ${typeof cell}`);
-}
 
 function brandRepoId(value: bigint): RepoId {
   if (!isRepoId(value)) {
@@ -281,19 +272,13 @@ async function seedPullRequest(
   });
 }
 
-async function countRows(
-  harness: SharedPglite,
-  table: string,
-): Promise<number> {
-  const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-  const n = rows[0]?.["n"];
-  if (typeof n !== "number") {
-    throw new Error(`unexpected count result for ${table}`);
-  }
-  return n;
-}
-
 const harness = registerSharedPglite();
+
+async function readJobHeads(): Promise<unknown[]> {
+  return harness.raw(
+    "select payload->>'head_sha' as head from graphile_worker.jobs",
+  );
+}
 
 async function readStamped(): Promise<unknown[]> {
   return harness.raw(
@@ -427,10 +412,7 @@ describe("webhook deliveries by repository owner", () => {
       pullRequestReviewPayload({ submittedAt: "2020-01-01T00:00:00Z" }),
     );
 
-    const jobs = await harness.raw(
-      "select payload->>'head_sha' as head from graphile_worker.jobs",
-    );
-    expect(jobs.map((job) => job["head"])).toEqual([newerHead]);
+    expect(await readJobHeads()).toEqual([{ head: newerHead }]);
   });
 
   it("records a close from an unlisted owner on a stored PR", async () => {
@@ -497,10 +479,7 @@ describe("webhook deliveries by repository owner", () => {
         updatedAt: "2026-07-07T12:03:00Z",
       }),
     );
-    const jobs = await harness.raw(
-      "select payload->>'head_sha' as head from graphile_worker.jobs",
-    );
-    expect(jobs.map((job) => job["head"])).toEqual([newerHead]);
+    expect(await readJobHeads()).toEqual([{ head: newerHead }]);
   });
 
   async function readEntrySyncJobs(): Promise<unknown[]> {
@@ -607,6 +586,10 @@ describe("POST /api/webhooks/github", () => {
     });
   });
 
+  async function send(payload: Record<string, unknown>): Promise<void> {
+    expect((await deliver(app, "pull_request", payload)).status).toBe(200);
+  }
+
   it("200s signed opened events with PR, generation and debounced job rows", async () => {
     const before = Date.now();
     const res = await deliver(
@@ -671,19 +654,13 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("a pull_request_review does NOT overwrite stored draft/author_login", async () => {
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "opened",
-            draft: true,
-            authorLogin: "author-octocat",
-          }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(
+      pullRequestPayload({
+        action: "opened",
+        draft: true,
+        authorLogin: "author-octocat",
+      }),
+    );
     expect(
       (await deliver(app, "pull_request_review", pullRequestReviewPayload()))
         .status,
@@ -695,33 +672,21 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("preserves stored author_login when the event author is deleted", async () => {
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "opened",
-            draft: true,
-            authorLogin: "author-octocat",
-          }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(
+      pullRequestPayload({
+        action: "opened",
+        draft: true,
+        authorLogin: "author-octocat",
+      }),
+    );
     // GitHub sends `user: null` for a deleted author.
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "synchronize",
-            draft: false,
-            authorLogin: null,
-          }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(
+      pullRequestPayload({
+        action: "synchronize",
+        draft: false,
+        authorLogin: null,
+      }),
+    );
     const prs = await harness.raw("select * from pull_request");
     expect(prs).toHaveLength(1);
     expect(prs[0]?.["author_login"]).toBe("author-octocat");
@@ -729,32 +694,20 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("clears the stored draft flag on a ready_for_review event", async () => {
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "opened",
-            draft: true,
-            authorLogin: "author-octocat",
-          }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "ready_for_review",
-            draft: false,
-            authorLogin: "author-octocat",
-          }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(
+      pullRequestPayload({
+        action: "opened",
+        draft: true,
+        authorLogin: "author-octocat",
+      }),
+    );
+    await send(
+      pullRequestPayload({
+        action: "ready_for_review",
+        draft: false,
+        authorLogin: "author-octocat",
+      }),
+    );
     const prs = await harness.raw("select * from pull_request");
     expect(prs).toHaveLength(1);
     expect(prs[0]?.["draft"]).toBe(false);
@@ -762,19 +715,13 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("updates draft state without touching generation or enqueueing", async () => {
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "opened",
-            draft: false,
-            authorLogin: "author-octocat",
-          }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(
+      pullRequestPayload({
+        action: "opened",
+        draft: false,
+        authorLogin: "author-octocat",
+      }),
+    );
     const genBefore = await harness.raw(
       "select status, attempts from generation",
     );
@@ -784,19 +731,13 @@ describe("POST /api/webhooks/github", () => {
     expect(genBefore).toHaveLength(1);
     expect(jobsBefore).toHaveLength(1);
 
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({
-            action: "converted_to_draft",
-            draft: true,
-            authorLogin: "author-octocat",
-          }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(
+      pullRequestPayload({
+        action: "converted_to_draft",
+        draft: true,
+        authorLogin: "author-octocat",
+      }),
+    );
     const prs = await harness.raw("select * from pull_request");
     expect(prs).toHaveLength(1);
     expect(prs[0]?.["draft"]).toBe(true);
@@ -827,10 +768,7 @@ describe("POST /api/webhooks/github", () => {
     );
 
     expect(res.status).toBe(200);
-    const jobs = await harness.raw(
-      "select payload->>'head_sha' as head from graphile_worker.jobs",
-    );
-    expect(jobs).toEqual([{ head: HEAD_SHA }]);
+    expect(await readJobHeads()).toEqual([{ head: HEAD_SHA }]);
     expect(await harness.raw("select status from generation")).toEqual([
       { status: "held" },
     ]);
@@ -865,12 +803,6 @@ describe("POST /api/webhooks/github", () => {
         return;
       }
       await harness.raw(`update generation set status = '${status}'`);
-    }
-
-    async function readJobHeads(): Promise<unknown[]> {
-      return harness.raw(
-        "select payload->>'head_sha' as head from graphile_worker.jobs",
-      );
     }
 
     it.each(FACT_EVENTS)(
@@ -1782,33 +1714,9 @@ describe("POST /api/webhooks/github", () => {
 
   it("a stale synchronize redelivered after close does NOT reopen the PR", async () => {
     // A synchronize writes state:open, so a late one could reopen the PR.
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ action: "opened" }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ action: "closed" }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ action: "synchronize" }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(pullRequestPayload({ action: "opened" }));
+    await send(pullRequestPayload({ action: "closed" }));
+    await send(pullRequestPayload({ action: "synchronize" }));
 
     const prs = await harness.raw("select state, closed_at from pull_request");
     expect(prs).toHaveLength(1);
@@ -1817,33 +1725,9 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("an explicit reopened event transitions a closed PR back to open", async () => {
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ action: "opened" }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ action: "closed" }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await deliver(
-          app,
-          "pull_request",
-          pullRequestPayload({ action: "reopened" }),
-        )
-      ).status,
-    ).toBe(200);
+    await send(pullRequestPayload({ action: "opened" }));
+    await send(pullRequestPayload({ action: "closed" }));
+    await send(pullRequestPayload({ action: "reopened" }));
 
     const prs = await harness.raw("select state, closed_at from pull_request");
     expect(prs[0]?.["state"]).toBe("open");
@@ -1893,10 +1777,6 @@ describe("POST /api/webhooks/github", () => {
   describe("the late event guard", () => {
     const T1 = "2026-09-20T10:00:00Z";
     const T2 = "2026-09-20T10:05:00Z";
-
-    async function send(payload: Record<string, unknown>): Promise<void> {
-      expect((await deliver(app, "pull_request", payload)).status).toBe(200);
-    }
 
     async function readRow(): Promise<Record<string, unknown>> {
       const rows = await harness.raw(
@@ -1961,10 +1841,7 @@ describe("POST /api/webhooks/github", () => {
         }),
       );
 
-      const jobs = await harness.raw(
-        "select payload->>'head_sha' as head from graphile_worker.jobs",
-      );
-      expect(jobs).toEqual([{ head: "b".repeat(40) }]);
+      expect(await readJobHeads()).toEqual([{ head: "b".repeat(40) }]);
       const generations = await harness.raw(
         "select head_sha from generation order by id",
       );
@@ -2048,10 +1925,7 @@ describe("POST /api/webhooks/github", () => {
 
       const rows = await harness.raw("select draft from pull_request");
       expect(rows).toEqual([{ draft: true }]);
-      const jobs = await harness.raw(
-        "select payload->>'head_sha' as head from graphile_worker.jobs",
-      );
-      expect(jobs).toEqual([{ head: HEAD_SHA }]);
+      expect(await readJobHeads()).toEqual([{ head: HEAD_SHA }]);
     });
 
     it("a late review still writes its checkpoint", async () => {
@@ -2642,12 +2516,6 @@ describe("check runs and statuses wake a held head", () => {
         `update generation set status = 'held', unmet_conditions = '${HELD_ON_CI}'`,
       );
     }
-  }
-
-  async function readJobHeads(): Promise<unknown[]> {
-    return harness.raw(
-      "select payload->>'head_sha' as head from graphile_worker.jobs",
-    );
   }
 
   it("a run naming the PR queues its held head and keeps it held", async () => {

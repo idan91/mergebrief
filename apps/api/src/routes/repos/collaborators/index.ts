@@ -13,16 +13,12 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
+import { SERIALIZED_JSON } from "../../../response-headers";
 import { createTtlCache } from "../../ttl-cache";
 import { COLLABORATORS_CACHE_MAX_ENTRIES } from "./consts";
 import { listCollaborators } from "./list-collaborators";
 import { throwListCollaboratorsFailure } from "./logic/wire-failures";
 import type { CollaboratorsDeps } from "./types";
-
-const SERIALIZED_JSON = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-} as const;
 
 function createListCollaboratorsHandler(
   deps: CollaboratorsDeps,

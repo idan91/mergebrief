@@ -14,11 +14,16 @@ import {
 } from "contract";
 import type { Context, Handler } from "hono";
 import { HttpStatuses } from "types/http";
-import type { PullRequestEnv } from "../../../../access/types";
+import type { z } from "zod/v4";
+import type {
+  PullRequestAccess,
+  PullRequestEnv,
+} from "../../../../access/types";
 import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import { BadRequest } from "../../../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { rowIdSchema } from "../../../wire-bounds";
@@ -49,10 +54,22 @@ import {
   reopenSchema,
 } from "./schemas";
 import { setReviewOutcome } from "./set-review-outcome";
-import type { SessionStoreDeps } from "./types";
+import type {
+  SessionRequest,
+  SessionRequestResult,
+  SessionStoreDeps,
+} from "./types";
 import { updateDraftComment } from "./update-draft-comment";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
+const POLICY = {
+  browserSessionOnly: false,
+  requiresOperator: false,
+  requiresPushAccess: false,
+  requiresInstallation: false,
+  requiresStoredPullRequest: true,
+} as const;
+
+const BROWSER_POLICY = { ...POLICY, browserSessionOnly: true } as const;
 
 /** The request body, or `undefined` when it is not JSON at all. */
 async function readJsonBody(c: Context<PullRequestEnv>) {
@@ -241,73 +258,34 @@ function createReclassifyGroupHandler(
   };
 }
 
-function createDismissRiskHandler(
+type RiskOperation<Body> = (
+  deps: SessionStoreDeps,
+  access: PullRequestAccess,
+  request: SessionRequest & Body,
+) => Promise<SessionRequestResult<number>>;
+
+function createRiskHandler<Body extends object>(
   deps: AuthRouteDeps,
+  bodySchema: z.ZodType<Body>,
+  writeRisk: RiskOperation<Body>,
 ): Handler<PullRequestEnv> {
   return async (c) => {
-    const parsed = dismissSchema.safeParse(await readJsonBody(c));
+    const parsed = bodySchema.safeParse(await readJsonBody(c));
     const span = parseSpanQuery(c);
     if (!parsed.success || span === undefined) {
       throw new BadRequest();
     }
 
     const access = c.get("pullRequestAccess");
-    const dismissed = await dismissRisk(buildStoreDeps(deps, c), access, {
+    const written = await writeRisk(buildStoreDeps(deps, c), access, {
+      ...parsed.data,
       span,
-      flags: parsed.data.flags,
-      reason: parsed.data.reason,
     });
-    if (!dismissed.ok) {
-      throwSessionFailure(dismissed.error);
+    if (!written.ok) {
+      throwSessionFailure(written.error);
     }
 
-    const body: RiskWriteResponse = { count: dismissed.value };
-    return c.json(body, HttpStatuses.OK, NO_STORE);
-  };
-}
-
-function createAddressRiskHandler(
-  deps: AuthRouteDeps,
-): Handler<PullRequestEnv> {
-  return async (c) => {
-    const parsed = addressSchema.safeParse(await readJsonBody(c));
-    const span = parseSpanQuery(c);
-    if (!parsed.success || span === undefined) {
-      throw new BadRequest();
-    }
-
-    const access = c.get("pullRequestAccess");
-    const addressed = await addressRisk(buildStoreDeps(deps, c), access, {
-      span,
-      flags: parsed.data.flags,
-    });
-    if (!addressed.ok) {
-      throwSessionFailure(addressed.error);
-    }
-
-    const body: RiskWriteResponse = { count: addressed.value };
-    return c.json(body, HttpStatuses.OK, NO_STORE);
-  };
-}
-
-function createReopenRiskHandler(deps: AuthRouteDeps): Handler<PullRequestEnv> {
-  return async (c) => {
-    const parsed = reopenSchema.safeParse(await readJsonBody(c));
-    const span = parseSpanQuery(c);
-    if (!parsed.success || span === undefined) {
-      throw new BadRequest();
-    }
-
-    const access = c.get("pullRequestAccess");
-    const reopened = await reopenRisk(buildStoreDeps(deps, c), access, {
-      span,
-      flags: parsed.data.flags,
-    });
-    if (!reopened.ok) {
-      throwSessionFailure(reopened.error);
-    }
-
-    const body: RiskWriteResponse = { count: reopened.value };
+    const body: RiskWriteResponse = { count: written.value };
     return c.json(body, HttpStatuses.OK, NO_STORE);
   };
 }
@@ -345,194 +323,89 @@ export function sessionRoutes(
   const app = productRouter<PullRequestEnv>();
 
   app.query(
-    {
-      id: ProductQueryIds.READ_SAVED_ITEMS,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductQueryIds.READ_SAVED_ITEMS },
     "/saved-items",
     readSavedItems(deps),
   );
   app.query(
-    {
-      id: ProductQueryIds.READ_REVIEW_SESSION,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductQueryIds.READ_REVIEW_SESSION },
     "/",
     checkNamedReviewer,
     createReadSessionHandler(deps),
   );
   app.action(
-    {
-      id: ProductActionIds.CREATE_DRAFT_COMMENT,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.CREATE_DRAFT_COMMENT },
     "/comments",
     checkNamedReviewer,
     createDraftCommentHandler(deps),
   );
   app.action(
-    {
-      id: ProductActionIds.UPDATE_DRAFT_COMMENT,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.UPDATE_DRAFT_COMMENT },
     "/comments/:draftId",
     checkNamedReviewer,
     createUpdateDraftHandler(deps),
   );
   app.action(
-    {
-      id: ProductActionIds.REANCHOR_DRAFT_COMMENT,
-      browserSessionOnly: true,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...BROWSER_POLICY, id: ProductActionIds.REANCHOR_DRAFT_COMMENT },
     "/comments/:draftId/anchor",
     checkNamedReviewer,
     createReanchorDraftHandler(deps),
   );
   app.action(
-    {
-      id: ProductActionIds.DELETE_DRAFT_COMMENT,
-      browserSessionOnly: true,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...BROWSER_POLICY, id: ProductActionIds.DELETE_DRAFT_COMMENT },
     "/comments/:draftId",
     checkNamedReviewer,
     createDeleteDraftHandler(deps),
   );
   app.action(
-    {
-      id: ProductActionIds.MARK_CHUNK_READ,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.MARK_CHUNK_READ },
     "/chunks/:chunkId/read",
     checkNamedReviewer,
     createMarkChunkHandler(deps, markChunkRead),
   );
   app.action(
-    {
-      id: ProductActionIds.MARK_CHUNK_UNREAD,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.MARK_CHUNK_UNREAD },
     "/chunks/:chunkId/unread",
     checkNamedReviewer,
     createMarkChunkHandler(deps, markChunkUnread),
   );
   app.action(
-    {
-      id: ProductActionIds.RECLASSIFY_GROUP,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.RECLASSIFY_GROUP },
     "/groups/:groupId/classification",
     checkNamedReviewer,
     createReclassifyGroupHandler(deps),
   );
   // Three operations, not one with a mode: each payload records a different judgment.
   app.action(
-    {
-      id: ProductActionIds.DISMISS_RISK,
-      browserSessionOnly: true,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...BROWSER_POLICY, id: ProductActionIds.DISMISS_RISK },
     "/risks/dismiss",
     checkNamedReviewer,
-    createDismissRiskHandler(deps),
+    createRiskHandler(deps, dismissSchema, dismissRisk),
   );
   app.action(
-    {
-      id: ProductActionIds.ADDRESS_RISK,
-      browserSessionOnly: true,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...BROWSER_POLICY, id: ProductActionIds.ADDRESS_RISK },
     "/risks/address",
     checkNamedReviewer,
-    createAddressRiskHandler(deps),
+    createRiskHandler(deps, addressSchema, addressRisk),
   );
   app.action(
-    {
-      id: ProductActionIds.REOPEN_RISK,
-      browserSessionOnly: true,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...BROWSER_POLICY, id: ProductActionIds.REOPEN_RISK },
     "/risks/reopen",
     checkNamedReviewer,
-    createReopenRiskHandler(deps),
+    createRiskHandler(deps, reopenSchema, reopenRisk),
   );
   app.action(
-    {
-      id: ProductActionIds.SET_SAVED_ITEM,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.SET_SAVED_ITEM },
     "/saved-items/:id",
     setSavedItem(deps, explanation),
   );
   app.action(
-    {
-      id: ProductActionIds.CLEAR_SAVED_ITEM,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.CLEAR_SAVED_ITEM },
     "/saved-items/:id",
     clearSavedItem(deps),
   );
   app.action(
-    {
-      id: ProductActionIds.SET_REVIEW_OUTCOME,
-      browserSessionOnly: false,
-      requiresOperator: false,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: true,
-    },
+    { ...POLICY, id: ProductActionIds.SET_REVIEW_OUTCOME },
     "/outcome",
     checkNamedReviewer,
     createSetOutcomeHandler(deps),

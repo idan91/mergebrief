@@ -7,44 +7,6 @@ import {
   createGenerationProjection,
   createTenantRepository,
 } from "../src/index";
-import {
-  apiToken,
-  auditLog,
-  authSession,
-  brief,
-  checkpoint,
-  chunkLayout,
-  explanationAttempt,
-  explanationObservation,
-  explanationResult,
-  comparisonMarks,
-  connection,
-  delta,
-  disposition,
-  generation,
-  generationAttempt,
-  generationPart,
-  githubGrant,
-  hunkSpan,
-  inboxArchive,
-  instanceRevision,
-  instanceSetting,
-  instanceSettingEntry,
-  instanceVersion,
-  providerModel,
-  pullRequest,
-  revisionNarrative,
-  reviewAttempt,
-  reviewDraftComment,
-  reviewGroupReclassification,
-  savedItem,
-  reviewReadMark,
-  reviewSession,
-  reviewSubmittedReview,
-  settingsPassphraseLock,
-  userSettings,
-  webhookDelivery,
-} from "../src/schema";
 import { isInstallationId, isRepoId } from "../src/types";
 import { PrStates } from "types/pull-requests";
 import {
@@ -56,45 +18,6 @@ import {
   STALE_RUN_ID,
   virginPglite,
 } from "./helpers";
-
-const SCHEMA_TABLES = {
-  apiToken,
-  auditLog,
-  authSession,
-  brief,
-  checkpoint,
-  chunkLayout,
-  explanationAttempt,
-  explanationObservation,
-  explanationResult,
-  comparisonMarks,
-  connection,
-  delta,
-  disposition,
-  generation,
-  generationAttempt,
-  generationPart,
-  githubGrant,
-  hunkSpan,
-  inboxArchive,
-  instanceRevision,
-  instanceSetting,
-  instanceSettingEntry,
-  instanceVersion,
-  providerModel,
-  pullRequest,
-  revisionNarrative,
-  reviewAttempt,
-  reviewDraftComment,
-  reviewGroupReclassification,
-  savedItem,
-  reviewReadMark,
-  reviewSession,
-  reviewSubmittedReview,
-  settingsPassphraseLock,
-  userSettings,
-  webhookDelivery,
-};
 
 const ARRAY_LITERAL = /ARRAY\[([^\]]*)\]/g;
 
@@ -130,9 +53,10 @@ function sortArrayMembers(definition: string): string {
 
 async function buildDatabaseFromSchema(): Promise<PGlite> {
   const client = await virginPglite();
+  const schema = await import("../src/schema");
   const statements = await generateMigration(
     generateDrizzleJson({}),
-    generateDrizzleJson(SCHEMA_TABLES),
+    generateDrizzleJson(schema),
   );
   for (const statement of statements) {
     await client.exec(statement);

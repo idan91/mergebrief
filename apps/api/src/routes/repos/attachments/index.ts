@@ -10,11 +10,10 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
+import { NO_STORE } from "../../../response-headers";
 import { createRepositoryTargetLayer } from "../logic/repository-target";
 import { throwPurgeAttachmentsFailure } from "./logic/wire-failures";
 import { purgeAttachments } from "./purge-attachments";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 function createPurgeAttachmentsHandler(
   deps: InstallationBindingDeps,

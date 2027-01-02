@@ -16,6 +16,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import {
   BadRequest,
   Conflict,
@@ -38,7 +39,6 @@ import {
 } from "./schemas";
 import type { EvictConversation } from "./types";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
 const POLICY = {
   browserSessionOnly: false,
   requiresOperator: false,

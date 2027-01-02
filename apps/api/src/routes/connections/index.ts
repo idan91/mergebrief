@@ -39,11 +39,13 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import {
   BadRequest,
   InternalError,
   NotFound,
 } from "../../shared-errors/api-error";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { CONNECTIONS_SETTING_KEY, CONNECTION_TARGET } from "./consts";
 import { readConnections, toConnectionView } from "./read-connections";
 import { removeConnection } from "./remove-connection";
@@ -56,16 +58,7 @@ import {
   type ConnectionsRouteDeps,
 } from "./types";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
 const TYPE_PATH = "/:type";
-
-const OPERATOR_POLICY = {
-  browserSessionOnly: true,
-  requiresOperator: true,
-  requiresPushAccess: false,
-  requiresInstallation: false,
-  requiresStoredPullRequest: false,
-} as const;
 
 interface RouteContext {
   readonly store: ConnectionStore;

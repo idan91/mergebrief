@@ -40,6 +40,7 @@ import {
 import { seedApiToken, seedSignIn } from "./sign-in";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
+import { readWireCode } from "./wire-code";
 
 const REPO_ID = 424242;
 const BRANDED_REPO_ID = brandRepoId(BigInt(REPO_ID));
@@ -183,14 +184,6 @@ async function readStatus(harness: SharedPglite): Promise<string> {
   return String(rows[0]?.["status"]);
 }
 
-async function readCode(res: Response): Promise<unknown> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    return undefined;
-  }
-  return body.code;
-}
-
 describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
   const harness = registerSharedPglite();
   let app: ApiApp;
@@ -224,9 +217,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
 
   async function postAsCookie(
     headers: Record<string, string> = SAME_ORIGIN_HEADERS,
+    target: ApiApp = app,
   ): Promise<Response> {
     const { cookie } = await seedSignIn(harness.handle, kp);
-    return app.request(PATH, {
+    return target.request(PATH, {
       method: "POST",
       headers: { ...headers, Cookie: `__Host-mergebrief_session=${cookie}` },
     });
@@ -293,10 +287,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
-  it("refuses a pusher on an account the instance does not list", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, accountId: 7070n });
-    await seedHead(harness, TENANT, "failed");
-    const listing = createApp({
+  function buildAccountListingApp(): ApiApp {
+    return createApp({
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
@@ -308,18 +300,19 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
         accounts: new Set([9919n]),
       }),
     });
-    const { cookie } = await seedSignIn(harness.handle, kp);
+  }
 
-    const res = await listing.request(PATH, {
-      method: "POST",
-      headers: {
-        ...SAME_ORIGIN_HEADERS,
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-      },
-    });
+  it("refuses a pusher on an account the instance does not list", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID, accountId: 7070n });
+    await seedHead(harness, TENANT, "failed");
+
+    const res = await postAsCookie(
+      SAME_ORIGIN_HEADERS,
+      buildAccountListingApp(),
+    );
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("account-not-allowed");
+    expect(await readWireCode(res)).toBe("account-not-allowed");
     expect(await readGenerateJobs(harness)).toEqual([]);
     expect(await readStatus(harness)).toBe(GenerationStatuses.FAILED);
   });
@@ -327,27 +320,11 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
   it("reruns for a pusher on a listed account", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID, accountId: 9919n });
     await seedHead(harness, TENANT, "failed");
-    const listing = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-      allowedAccess: createFixedAllowedAccess({
-        users: new Set(),
-        accounts: new Set([9919n]),
-      }),
-    });
-    const { cookie } = await seedSignIn(harness.handle, kp);
 
-    const res = await listing.request(PATH, {
-      method: "POST",
-      headers: {
-        ...SAME_ORIGIN_HEADERS,
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-      },
-    });
+    const res = await postAsCookie(
+      SAME_ORIGIN_HEADERS,
+      buildAccountListingApp(),
+    );
 
     expect(res.status).toBe(202);
   });
@@ -359,7 +336,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     const res = await postAsCookie();
 
     expect(res.status).toBe(409);
-    expect(await readCode(res)).toBe("generation-running");
+    expect(await readWireCode(res)).toBe("generation-running");
   });
 
   it("answers 409 generation-not-regenerable on a succeeded head", async () => {
@@ -369,7 +346,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     const res = await postAsCookie();
 
     expect(res.status).toBe(409);
-    expect(await readCode(res)).toBe("generation-not-regenerable");
+    expect(await readWireCode(res)).toBe("generation-not-regenerable");
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
@@ -384,7 +361,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("scope-exceeded");
+    expect(await readWireCode(res)).toBe("scope-exceeded");
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
@@ -403,7 +380,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("scope-exceeded");
+    expect(await readWireCode(res)).toBe("scope-exceeded");
     expect(await readGenerateJobs(harness)).toHaveLength(0);
   });
 
@@ -433,7 +410,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     const res = await postAsCookie();
 
     expect(res.status).toBe(409);
-    expect(await readCode(res)).toBe("generation-running");
+    expect(await readWireCode(res)).toBe("generation-running");
   });
 
   it("projects the approved PR's next gated push pending", async () => {
@@ -532,7 +509,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     const res = await app.request(PATH, { method: "POST", headers });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("human-only");
+    expect(await readWireCode(res)).toBe("human-only");
     expect(fake.calls).toHaveLength(callsBefore);
     expect(await readStatus(harness)).toBe(GenerationStatuses.AWAITING_TRIGGER);
     expect(await readApproval(harness)).toEqual({ by: null, approved: false });

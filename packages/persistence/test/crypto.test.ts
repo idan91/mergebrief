@@ -57,59 +57,34 @@ describe("crypto: createEnvKeyProvider", () => {
     expect(result.value.length).toBe(32);
   });
 
-  it("missing env var → missing error, no throw", async () => {
-    const result = await createEnvKeyProvider({}).resolveKey(KEY_REF);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("expected missing");
-    }
-    expect(result.error.code).toBe(KeyErrorCodes.MISSING);
-  });
-
-  it("empty env var → missing error", async () => {
-    const result = await createEnvKeyProvider({ [KEY_REF]: "" }).resolveKey(
+  it.each([
+    ["a missing env var", undefined, KeyErrorCodes.MISSING],
+    ["an empty env var", "", KeyErrorCodes.MISSING],
+    ["a value off base64", "not valid base64 !!!", KeyErrorCodes.MALFORMED],
+    [
+      "a key that is not 32 bytes",
+      randomBytes(16).toString("base64"),
+      KeyErrorCodes.WRONG_LENGTH,
+    ],
+  ])("refuses %s", async (_, value, code) => {
+    const result = await createEnvKeyProvider({ [KEY_REF]: value }).resolveKey(
       KEY_REF,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("expected missing");
-    }
-    expect(result.error.code).toBe(KeyErrorCodes.MISSING);
-  });
 
-  it("non-base64 env var → malformed error", async () => {
-    const result = await createEnvKeyProvider({
-      [KEY_REF]: "not valid base64 !!!",
-    }).resolveKey(KEY_REF);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("expected malformed");
-    }
-    expect(result.error.code).toBe(KeyErrorCodes.MALFORMED);
-  });
-
-  it("rejects a key that is not 32 bytes with wrongLength", async () => {
-    const short = randomBytes(16).toString("base64");
-    const result = await createEnvKeyProvider({ [KEY_REF]: short }).resolveKey(
-      KEY_REF,
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("expected wrongLength");
-    }
-    expect(result.error.code).toBe(KeyErrorCodes.WRONG_LENGTH);
+    expect(result).toMatchObject({ ok: false, error: { code } });
   });
 
   it("no error message contains the key value", async () => {
     const short = randomBytes(30).toString("base64");
+
     const result = await createEnvKeyProvider({ [KEY_REF]: short }).resolveKey(
       KEY_REF,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("expected wrongLength");
-    }
-    expect(result.error.message).not.toContain(short);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { message: expect.not.stringContaining(short) },
+    });
   });
 });
 

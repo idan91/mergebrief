@@ -7,6 +7,7 @@ import type { Context, Handler } from "hono";
 import { SavedItemTargetKinds } from "types/reviews";
 import { HttpStatuses } from "types/http";
 import type { PullRequestEnv } from "../../../../access/types";
+import { NO_STORE } from "../../../../response-headers";
 import { BadRequest, NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
 import { readResults } from "../explanation/read-explanation";
@@ -21,8 +22,6 @@ import {
   setSavedItemSchema,
   savedItemIdSchema,
 } from "./schemas";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function readSavedItems(deps: AuthRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {

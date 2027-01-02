@@ -66,6 +66,12 @@ export interface SaveSettingDeps {
   readonly passphrase?: SettingsPassphrase | undefined;
 }
 
+/** What a route that saves Instance settings reads and writes through. */
+export interface SettingSaveContext {
+  readonly store: InstanceSettingsStore;
+  readonly saveDeps: SaveSettingDeps;
+}
+
 /** Why the rules refused a save before the store saw it. */
 export const SaveRuleFailures = {
   API_TOKEN: "api-token",

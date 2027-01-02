@@ -40,6 +40,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import {
   BadRequest,
   NotFound,
@@ -64,7 +65,6 @@ import {
   MEDIA_PIECE_BYTES,
   MEDIA_PIECE_DEADLINE_MS,
   MEDIA_SNIFF_WINDOW_BYTES,
-  NO_STORE,
   PREVIEW_TURN_LIMITS,
   RESIZE_TURN_WAIT_MS,
   RESIZED_IMAGES_MAX_BYTES,

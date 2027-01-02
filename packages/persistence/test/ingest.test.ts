@@ -21,8 +21,6 @@ import {
   createPgliteHarness,
   succeedTestRun,
   type PgliteHarness,
-  TEST_RUN_MODEL,
-  TEST_SETTINGS_REVISION,
 } from "../src/testing";
 import {
   GenerationKinds,
@@ -36,7 +34,12 @@ import {
 } from "../src/types";
 import { GenerationPhases, GenerationStatuses } from "types/generations";
 import { PrStates } from "types/pull-requests";
-import { brandWith, registerSharedPglite, writeJobRunAt } from "./helpers";
+import {
+  brandWith,
+  makeBriefTarget,
+  registerSharedPglite,
+  writeJobRunAt,
+} from "./helpers";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 const CTX = parseTenantContext({ installationId: 100n });
@@ -52,15 +55,6 @@ function expectGeneration(
     throw new Error("expected a generation row on this trigger");
   }
   return outcome.generation;
-}
-
-function briefTarget(pullRequestId: PullRequestRowId) {
-  return {
-    pullRequestId,
-    kind: GenerationKinds.BRIEF,
-    headSha: HEAD_SHA,
-    baselineSha: null,
-  } as const;
 }
 
 function epochMs(cell: unknown): number {
@@ -139,6 +133,20 @@ describe("createIngestRoutines.triggerGeneration", () => {
       state: PrStates.CLOSED,
       closedAt: new Date(),
     });
+  }
+
+  /** Lock every job, as a worker that picked it up would. */
+  async function lockJobs(): Promise<void> {
+    await harness.raw("update graphile_worker.jobs set locked_at = now()");
+  }
+
+  /**
+   * Mark the PR's stored brief generation(s) succeeded, out-of-band, and
+   * drop the drained job as graphile does once a job completes.
+   */
+  async function drainSucceeded(): Promise<void> {
+    await harness.raw("update generation set status = 'succeeded'");
+    await harness.raw("delete from graphile_worker.jobs");
   }
 
   it("atomically writes PR, pending generation and debounced job rows", async () => {
@@ -355,21 +363,11 @@ describe("createIngestRoutines.triggerGeneration", () => {
 
   describe("a re-trigger and the claim", () => {
     async function claimHead(pullRequestId: PullRequestRowId): Promise<void> {
-      const claimed = await createGenerationProjection(
-        harness.handle,
-        CTX,
-      ).claimRun({
-        settingsRevision: TEST_SETTINGS_REVISION,
-        runModel: TEST_RUN_MODEL,
-        target: briefTarget(pullRequestId),
-        phase: GenerationPhases.GENERATING,
-        leaseMs: 120_000,
-        from: new Date(0),
-        to: new Date("2100-01-01T00:00:00.000Z"),
-      });
-      if (!claimed.ok) {
-        throw new Error(claimed.error.message);
-      }
+      await claimTestRun(
+        createGenerationProjection(harness.handle, CTX),
+        makeBriefTarget(pullRequestId, HEAD_SHA),
+        { phase: GenerationPhases.GENERATING },
+      );
       await harness.raw("delete from graphile_worker.jobs");
     }
 
@@ -409,11 +407,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
 
   describe("a re-trigger and the queued job", () => {
     const NEXT_HEAD_SHA = "b".repeat(40);
-
-    /** Lock every job, as a worker that picked it up would. */
-    async function lockJobs(): Promise<void> {
-      await harness.raw("update graphile_worker.jobs set locked_at = now()");
-    }
 
     async function readJobs(): Promise<Record<string, unknown>[]> {
       return harness.raw(
@@ -457,10 +450,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
   });
 
   describe("routeToLargePool", () => {
-    async function lockJobs(): Promise<void> {
-      await harness.raw("update graphile_worker.jobs set locked_at = now()");
-    }
-
     async function readJobs(): Promise<Record<string, unknown>[]> {
       return harness.raw(
         "select task_identifier, key, locked_at, max_attempts, payload::text as payload, run_at <= now() as due from graphile_worker.jobs order by id",
@@ -559,10 +548,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
   describe("requeueGenerateJob", () => {
     const DELAY_SECONDS = 125;
     const DELAY_SLACK_SECONDS = 2;
-
-    async function lockJobs(): Promise<void> {
-      await harness.raw("update graphile_worker.jobs set locked_at = now()");
-    }
 
     async function readQueuedJobs(): Promise<Record<string, unknown>[]> {
       return harness.raw(
@@ -816,7 +801,7 @@ describe("createIngestRoutines.triggerGeneration", () => {
     const firstRunAt = epochMs(firstJobs[0]?.["run_at"]);
     await claimTestRun(
       createGenerationProjection(harness.handle, CTX),
-      briefTarget(first.pullRequest.id),
+      makeBriefTarget(first.pullRequest.id, HEAD_SHA),
     );
 
     await trigger({ debounceSeconds: 10, refreshRunAt: true });
@@ -828,7 +813,7 @@ describe("createIngestRoutines.triggerGeneration", () => {
 
   it("a succeeded head is reset to pending and enqueued again", async () => {
     const first = await trigger();
-    const target = briefTarget(first.pullRequest.id);
+    const target = makeBriefTarget(first.pullRequest.id, HEAD_SHA);
     await succeedTestRun(
       createGenerationProjection(harness.handle, CTX),
       target,
@@ -1137,11 +1122,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
       });
     }
 
-    async function drainSucceeded(): Promise<void> {
-      await harness.raw("update generation set status = 'succeeded'");
-      await harness.raw("delete from graphile_worker.jobs");
-    }
-
     async function readGeneration(): Promise<Record<string, unknown>> {
       const rows = await harness.raw("select status, attempts from generation");
       const row = rows[0];
@@ -1280,15 +1260,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
   });
 
   describe("regeneration debounce", () => {
-    /**
-     * Mark the PR's stored brief generation(s) succeeded, out-of-band, and
-     * drop the drained job as graphile does once a job completes.
-     */
-    async function markSucceeded(): Promise<void> {
-      await harness.raw("update generation set status = 'succeeded'");
-      await harness.raw("delete from graphile_worker.jobs");
-    }
-
     it("uses the normal window while no prior brief has succeeded", async () => {
       const before = Date.now();
       await trigger({ regenerationDebounceSeconds: 900 });
@@ -1313,7 +1284,7 @@ describe("createIngestRoutines.triggerGeneration", () => {
 
     it("applies regenerationDebounceSeconds once a prior brief succeeded", async () => {
       await trigger();
-      await markSucceeded();
+      await drainSucceeded();
       const before = Date.now();
       await trigger({
         regenerationDebounceSeconds: 900,

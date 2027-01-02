@@ -24,7 +24,7 @@ import {
 } from "persistence";
 import { type Mutable, PrStates, AccessLevels } from "types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildAuthDeps } from "../../test/fixtures";
+import { buildAuthDeps, brand } from "../../test/fixtures";
 import type {
   AllowedRepo,
   InstallationResolver,
@@ -64,23 +64,13 @@ const log: Logger = {
   child: () => log,
 };
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-
 const harness = registerSharedPglite();
 
 const REPO_IN_INSTALLATION = 9101n;
 const OPERATOR_PAT = "operator-pat";
 const VIEWER_OWNED_TOKEN = stubOwnedOperatorToken(
   OPERATOR_PAT,
-  brand(42n, isReviewerId),
+  brand(isReviewerId, 42n),
 );
 
 interface GateAppOptions {
@@ -88,13 +78,13 @@ interface GateAppOptions {
   readonly operatorToken?: OperatorTokenSource;
 }
 
-const INSTALLATION_ID = brand(10n, isInstallationId);
+const INSTALLATION_ID = brand(isInstallationId, 10n);
 
 /** The installation holds exactly one repo; every other id is outside it. */
 function stubInstallations(): InstallationResolver {
   const allowed = new Map<RepoId, AllowedRepo>([
     [
-      brand(REPO_IN_INSTALLATION, isRepoId),
+      brand(isRepoId, REPO_IN_INSTALLATION),
       {
         installationId: INSTALLATION_ID,
         fullName: "acme/inside",
@@ -148,7 +138,7 @@ async function buildGateApp(
   options: GateAppOptions = {},
 ): Promise<Hono<AuthzEnv>> {
   const installations = options.installations ?? stubInstallations();
-  const grantId = brand(7n, isGrantRowId);
+  const grantId = brand(isGrantRowId, 7n);
   const sealed = await encryptToken(keyProvider, KEY_REF, STALE_TOKEN, {
     grantId,
     column: GrantSealedColumns.ACCESS_TOKEN,
@@ -159,7 +149,7 @@ async function buildGateApp(
   const session: ViewerPrincipal = {
     id: 1n,
     sessionTokenHash: `hash-authz-unit-${randomBytes(4).toString("hex")}`,
-    reviewerId: brand(42n, isReviewerId),
+    reviewerId: brand(isReviewerId, 42n),
     reviewerLogin: "octocat",
     grantId,
     expiresAt: new Date(Date.now() + 60_000),
@@ -218,7 +208,7 @@ const reportAccess: Handler<AuthzEnv> = (c) => {
 /** GitHub holds `repoId` under `fullName`; the viewer can read it. */
 function arrangeRepo(repoId: bigint, fullName: string): void {
   fake.addRepository({
-    repoId: brand(repoId, isRepoId),
+    repoId: brand(isRepoId, repoId),
     fullName,
     private: false,
     viewerCanPush: false,
@@ -303,9 +293,9 @@ describe("repoAuthzLayer upstream failures", () => {
   it("answers a GitHub outage 502 without the operator rung", async () => {
     const app = await buildGateApp({ operatorToken: VIEWER_OWNED_TOKEN });
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8889n, isRepoId),
+      repoId: brand(isRepoId, 8889n),
       prNumber: 6,
       repoSlug: "other/outage",
       state: PrStates.OPEN,
@@ -403,9 +393,9 @@ describe("repoAuthzLayer repo world", () => {
       operatorToken: VIEWER_OWNED_TOKEN,
     });
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8888n, isRepoId),
+      repoId: brand(isRepoId, 8888n),
       prNumber: 5,
       repoSlug: "other/private",
       state: PrStates.OPEN,
@@ -423,9 +413,9 @@ describe("repoAuthzLayer repo world", () => {
 describe("repoAuthzLayer operator token owner", () => {
   async function seedDeniedPr(): Promise<void> {
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8891n, isRepoId),
+      repoId: brand(isRepoId, 8891n),
       prNumber: 3,
       repoSlug: "other/owned",
       state: PrStates.OPEN,
@@ -443,7 +433,7 @@ describe("repoAuthzLayer operator token owner", () => {
   it.each([
     {
       name: "another account owns the token",
-      token: stubOwnedOperatorToken(OPERATOR_PAT, brand(43n, isReviewerId)),
+      token: stubOwnedOperatorToken(OPERATOR_PAT, brand(isReviewerId, 43n)),
     },
     {
       name: "no check has found the owner yet",
@@ -513,9 +503,9 @@ describe("repoAuthzLayer repo access", () => {
   it("sets an operator-footed access pinned to the granted PR", async () => {
     const app = await buildGateApp({ operatorToken: VIEWER_OWNED_TOKEN });
     await createTenantRepository(harness.handle, {
-      ownerUserId: brand(42n, isReviewerId),
+      ownerUserId: brand(isReviewerId, 42n),
     }).pullRequests.upsert({
-      repoId: brand(8890n, isRepoId),
+      repoId: brand(isRepoId, 8890n),
       prNumber: 4,
       repoSlug: "other/pinned",
       state: PrStates.OPEN,

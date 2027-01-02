@@ -5,6 +5,7 @@ import {
   createTenantRepository,
   PUBLISH_CLAIM_LEASE_MS,
   type KeyProvider,
+  type BriefRowId,
 } from "persistence";
 import {
   ChangeGroupCategories,
@@ -46,18 +47,14 @@ import {
   listCallsPastGate,
 } from "../reviewer-github";
 import { seedSignIn, seedApiToken } from "../sign-in";
-import { registerSharedPglite } from "../shared-pglite";
+import { registerSharedPglite, countRows } from "../shared-pglite";
+import { readWireCode } from "../wire-code";
 
 const OTHER_REVIEWER = brandReviewerId(4242n);
 const SESSION_DRAFT_CAP = 64;
 
 function pathFor(suffix: string, head: string): string {
   return `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session${suffix}?base=base&head=${head}`;
-}
-
-/** The wire code an error response carries. */
-async function readWireCode(res: Response): Promise<string> {
-  return z.object({ code: z.string() }).parse(await res.json()).code;
 }
 
 /** The created draft's row id, as the write route reports it. */
@@ -206,9 +203,11 @@ describe("the Review Session writes", () => {
     });
   }
 
-  async function countRows(table: string): Promise<number> {
-    const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-    return Number(rows[0]?.["n"] ?? -1);
+  async function readStoredSession(briefId: BriefRowId) {
+    return createTenantRepository(harness.handle, CTX).reviewSessions.get({
+      briefId,
+      reviewerId: REVIEWER,
+    });
   }
 
   /** A Brief with one draft of the reviewer's own; the draft's row id. */
@@ -258,7 +257,7 @@ describe("the Review Session writes", () => {
       },
     );
     expect(put.status).toBe(404);
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
   });
 
   it("refuses every write from a tab showing another account", async () => {
@@ -277,8 +276,8 @@ describe("the Review Session writes", () => {
 
     expect(statuses).toEqual(writes.map(() => 404));
     expect(await readSessions()).toEqual(before);
-    expect(await countRows("review_draft_comment")).toBe(1);
-    expect(await countRows("review_read_mark")).toBe(0);
+    expect(await countRows(harness, "review_draft_comment")).toBe(1);
+    expect(await countRows(harness, "review_read_mark")).toBe(0);
   });
 
   it("accepts every write from a client that names no viewer", async () => {
@@ -309,7 +308,7 @@ describe("the Review Session writes", () => {
     const list = await write("GET", "/saved-items", "head-1");
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({ items: [] });
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
     const forged = await write("PUT", item, "head-1", {
       ...selected,
       attribution: { checker: "someone" },
@@ -345,7 +344,7 @@ describe("the Review Session writes", () => {
         items: [],
       },
     );
-    expect(await countRows("review_read_mark")).toBe(0);
+    expect(await countRows(harness, "review_read_mark")).toBe(0);
   });
 
   it("refuses a saved item write by a read-only token", async () => {
@@ -365,7 +364,7 @@ describe("the Review Session writes", () => {
       },
     );
     expect(response.status).toBe(403);
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
   });
 
   it("loads the row once per write and calls GitHub never", async () => {
@@ -397,14 +396,14 @@ describe("the Review Session writes", () => {
     );
 
     expect(refused.map((res) => res.status)).toEqual(writes.map(() => 404));
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
   });
 
   it("writes the carry-over on whichever write lands first", async () => {
     const previous = await seedBrief(harness.handle, 1);
     const current = await seedBrief(harness.handle, 2);
     await seedPreviousWork(harness.handle, previous);
-    expect(await countRows("review_session")).toBe(1);
+    expect(await countRows(harness, "review_session")).toBe(1);
 
     // A read mark owns none of the carried subjects and still creates the
     // session and copies the carried work: materialization belongs to no
@@ -413,14 +412,8 @@ describe("the Review Session writes", () => {
 
     expect(res.status).toBe(204);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await countRows("review_session")).toBe(2);
-    const snapshot = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId: current,
-      reviewerId: REVIEWER,
-    });
+    expect(await countRows(harness, "review_session")).toBe(2);
+    const snapshot = await readStoredSession(current);
     expect(snapshot?.draftComments).toHaveLength(1);
     expect(snapshot?.reclassifications).toHaveLength(1);
     expect(snapshot?.readMarks.map((row) => row.chunkId)).toEqual(["c1"]);
@@ -432,13 +425,13 @@ describe("the Review Session writes", () => {
     const previous = await seedBrief(harness.handle, 1);
     await seedBrief(harness.handle, 2, '{"not":"a brief"}');
     await seedPreviousWork(harness.handle, previous);
-    expect(await countRows("review_session")).toBe(1);
+    expect(await countRows(harness, "review_session")).toBe(1);
 
     const res = await write("POST", "/chunks/c1/read", "head-2");
 
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ code: "internal-error" });
-    expect(await countRows("review_session")).toBe(1);
+    expect(await countRows(harness, "review_session")).toBe(1);
   });
 
   it("409s a read mark or a decision past the Brief's own counts", async () => {
@@ -460,8 +453,8 @@ describe("the Review Session writes", () => {
     expect(await readWireCode(marks[2]!)).toBe("session-record-limit-reached");
     expect(decided.status).toBe(409);
     expect(await readWireCode(decided)).toBe("session-record-limit-reached");
-    expect(await countRows("review_read_mark")).toBe(2);
-    expect(await countRows("disposition")).toBe(0);
+    expect(await countRows(harness, "review_read_mark")).toBe(2);
+    expect(await countRows(harness, "disposition")).toBe(0);
   });
 
   it("refuses every write to a frozen session with 409", async () => {
@@ -482,35 +475,14 @@ describe("the Review Session writes", () => {
     );
     expect(opened.ok).toBe(true);
 
-    const refusals = await Promise.all([
-      write("POST", "/comments", "head-1", DRAFT),
-      write("PATCH", `/comments/${draftId}`, "head-1", { body: "edited" }),
-      write("PUT", `/comments/${draftId}/anchor`, "head-1", {
-        filePath: "src/app.ts",
-        side: "new",
-        startLine: 40,
-        endLine: 41,
-      }),
-      write("DELETE", `/comments/${draftId}`, "head-1"),
-      write("POST", "/chunks/c1/read", "head-1"),
-      write("POST", "/chunks/c1/unread", "head-1"),
-      write("PUT", "/groups/g1/classification", "head-1", {
-        category: ChangeGroupCategories.BUGFIX,
-      }),
-      write("POST", "/risks/dismiss", "head-1", {
-        flags: [FLAG],
-        reason: "not on this path",
-      }),
-      write("POST", "/risks/address", "head-1", {
-        flags: [{ ...FLAG, evidence: { kind: "manual-note", ref: "checked" } }],
-      }),
-      write("POST", "/risks/reopen", "head-1", { flags: [FLAG] }),
-      write("PUT", "/outcome", "head-1", { outcome: "approve" }),
-    ]);
+    const writes = listSessionWrites(draftId);
+    const refusals = await Promise.all(
+      writes.map(([method, suffix, body]) =>
+        write(method, suffix, "head-1", body),
+      ),
+    );
 
-    expect(refusals.map((res) => res.status)).toEqual([
-      409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409,
-    ]);
+    expect(refusals.map((res) => res.status)).toEqual(writes.map(() => 409));
     expect(await refusals[0]!.json()).toEqual({
       error: expect.any(String),
       code: "pr-changed-since-read",
@@ -535,13 +507,7 @@ describe("the Review Session writes", () => {
     expect([edited.status, reanchored.status]).toEqual([204, 204]);
     expect([await edited.text(), await reanchored.text()]).toEqual(["", ""]);
 
-    const snapshot = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
+    const snapshot = await readStoredSession(briefId);
     expect(snapshot?.draftComments[0]).toMatchObject({
       body: "on reflection, bounded",
       anchor: expect.objectContaining({
@@ -556,7 +522,7 @@ describe("the Review Session writes", () => {
     expect(deleted.status).toBe(204);
     expect(deleted.headers.get("cache-control")).toBe("no-store");
     expect(await deleted.text()).toBe("");
-    expect(await countRows("review_draft_comment")).toBe(0);
+    expect(await countRows(harness, "review_draft_comment")).toBe(0);
     expect(
       (await write("DELETE", `/comments/${draftId}`, "head-1")).status,
     ).toBe(404);
@@ -571,13 +537,7 @@ describe("the Review Session writes", () => {
     });
     expect(created.status).toBe(201);
 
-    const snapshot = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
+    const snapshot = await readStoredSession(briefId);
     expect(snapshot?.draftComments[0]).toMatchObject({
       anchor: {
         kind: CommentAnchorKinds.FILE,
@@ -600,13 +560,7 @@ describe("the Review Session writes", () => {
     );
     expect(reanchored.status).toBe(204);
 
-    const snapshot = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
+    const snapshot = await readStoredSession(briefId);
     expect(snapshot?.draftComments[0]).toMatchObject({
       anchor: {
         kind: CommentAnchorKinds.FILE,
@@ -628,14 +582,8 @@ describe("the Review Session writes", () => {
 
     expect(res.status).toBe(204);
     expect(await res.text()).toBe("");
-    expect(await countRows("review_group_reclassification")).toBe(1);
-    const snapshot = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
+    expect(await countRows(harness, "review_group_reclassification")).toBe(1);
+    const snapshot = await readStoredSession(briefId);
     expect(snapshot?.reclassifications[0]?.category).toBe(
       ChangeGroupCategories.NEW_FEATURE,
     );
@@ -697,7 +645,7 @@ describe("the Review Session writes", () => {
     });
 
     expect(res.status).toBe(204);
-    expect(await countRows("review_session")).toBe(2);
+    expect(await countRows(harness, "review_session")).toBe(2);
     const rows = await harness.raw(
       "select id::text as id, start_line, anchor_status from review_draft_comment order by id",
     );
@@ -730,7 +678,7 @@ describe("the Review Session writes", () => {
     ];
 
     expect(cleared.map((res) => res.status)).toEqual([204, 204]);
-    expect(await countRows("review_session")).toBe(2);
+    expect(await countRows(harness, "review_session")).toBe(2);
     // The previous session keeps both its rows; of the two copies, one was
     // deleted and one re-placed.
     expect(
@@ -753,7 +701,7 @@ describe("the Review Session writes", () => {
       (await write("DELETE", "/comments/987654321", "head-2")).status,
     ).toBe(404);
     // A refused write rolls back whole: no session, no copies, nothing frozen.
-    expect(await countRows("review_session")).toBe(1);
+    expect(await countRows(harness, "review_session")).toBe(1);
   });
 
   it("keeps one reviewer's drafts out of another's session", async () => {
@@ -776,10 +724,7 @@ describe("the Review Session writes", () => {
 
     expect(seen.draftComments).toEqual([]);
     expect([edited.status, deleted.status]).toEqual([404, 404]);
-    const owned = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.get({ briefId, reviewerId: REVIEWER });
+    const owned = await readStoredSession(briefId);
     expect(owned?.draftComments).toEqual([
       expect.objectContaining({ body: DRAFT.body }),
     ]);
@@ -874,7 +819,7 @@ describe("the Review Session writes", () => {
     expect(edited.status).toBe(409);
     expect(await readWireCode(edited)).toBe("draft-publish-in-doubt");
     expect(deleted.ok).toBe(true);
-    expect(await countRows("review_draft_comment")).toBe(0);
+    expect(await countRows(harness, "review_draft_comment")).toBe(0);
   });
 
   it("refuses the 65th unposted draft the session would hold", async () => {
@@ -899,7 +844,9 @@ describe("the Review Session writes", () => {
        from review_draft_comment, generate_series(2, $1)`,
       [SESSION_DRAFT_CAP],
     );
-    expect(await countRows("review_draft_comment")).toBe(SESSION_DRAFT_CAP);
+    expect(await countRows(harness, "review_draft_comment")).toBe(
+      SESSION_DRAFT_CAP,
+    );
 
     const refused = await write("POST", "/comments", "head-1", DRAFT);
     expect(refused.status).toBe(409);
@@ -935,7 +882,7 @@ describe("the Review Session writes", () => {
       },
     );
     expect(noHead.status).toBe(400);
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
   });
 
   it("gates the writes on the credential's scope", async () => {
@@ -961,10 +908,10 @@ describe("the Review Session writes", () => {
       code: "scope-exceeded",
     });
     // Refused before the handler ran: nothing was created.
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
 
     expect((await asToken(writer)).status).toBe(204);
-    expect(await countRows("review_read_mark")).toBe(1);
+    expect(await countRows(harness, "review_read_mark")).toBe(1);
   });
 
   it("dismisses, addresses and reopens a whole array of flags in one call", async () => {
@@ -978,7 +925,7 @@ describe("the Review Session writes", () => {
 
     expect(dismissed.status).toBe(200);
     expect(await dismissed.json()).toEqual({ count: 2 });
-    expect(await countRows("disposition")).toBe(2);
+    expect(await countRows(harness, "disposition")).toBe(2);
 
     // A different payload recording a different judgment on the same anchor:
     // the upsert re-decides the row rather than adding a second one.
@@ -993,7 +940,7 @@ describe("the Review Session writes", () => {
     });
     expect(addressed.status).toBe(200);
     expect(await addressed.json()).toEqual({ count: 2 });
-    expect(await countRows("disposition")).toBe(2);
+    expect(await countRows(harness, "disposition")).toBe(2);
     expect(
       await harness.raw(
         `select decision, reason, evidence_kind, evidence_ref
@@ -1020,7 +967,7 @@ describe("the Review Session writes", () => {
     });
     expect(reopened.status).toBe(200);
     expect(await reopened.json()).toEqual({ count: 2 });
-    expect(await countRows("disposition")).toBe(0);
+    expect(await countRows(harness, "disposition")).toBe(0);
     const again = await write("POST", "/risks/reopen", "head-1", {
       flags: [FLAG],
     });
@@ -1062,7 +1009,7 @@ describe("the Review Session writes", () => {
     expect(refused.map((res) => res.status)).toEqual([
       400, 400, 400, 400, 400, 400, 400,
     ]);
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
   });
 
   it("keeps clearing human-only while allowing token-authored decisions", async () => {
@@ -1116,10 +1063,10 @@ describe("the Review Session writes", () => {
       error: expect.any(String),
       code: "human-only",
     });
-    expect(await countRows("disposition")).toBe(0);
+    expect(await countRows(harness, "disposition")).toBe(0);
     // Nothing was written at all, the refusal lands before the session is
     // materialized, so a refused clear cannot freeze an older Brief.
-    expect(await countRows("review_session")).toBe(0);
+    expect(await countRows(harness, "review_session")).toBe(0);
 
     // The SAME credential authors its own drafts freely: this restricts
     // clearing, never authoring.

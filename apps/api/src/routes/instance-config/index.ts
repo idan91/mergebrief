@@ -20,13 +20,14 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import type { AuthRouteDeps } from "../auth/session/types";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import {
   readInstanceConfig,
   type ReadInstanceConfigDeps,
 } from "./read-instance-config";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
 const NOBODY_ALLOWED = createFixedAllowedAccess({
   users: new Set(),
   accounts: new Set(),
@@ -80,11 +81,7 @@ export function instanceConfigRoute(
   app.query(
     {
       id: ProductQueryIds.READ_INSTANCE_CONFIG,
-      browserSessionOnly: true,
-      requiresOperator: true,
-      requiresPushAccess: false,
-      requiresInstallation: false,
-      requiresStoredPullRequest: false,
+      ...OPERATOR_POLICY,
     },
     "/",
     createReadInstanceConfigHandler(readDeps),

@@ -7,14 +7,10 @@
 // form).
 import { ProductActionIds, ProductQueryIds } from "contract";
 import { listRunnableProviders } from "generators/generator-settings";
-import {
-  createConnectionStore,
-  createInstanceSettingsStore,
-  createProviderModelStore,
-} from "persistence";
+import { createConnectionStore, createProviderModelStore } from "persistence";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import { buildSettingSaveContext } from "../../instance-settings/save-context";
 import {
   productRouter,
   type ProductRouter,
@@ -54,15 +50,8 @@ export function settingValuesRoute(
   deps: SettingValuesRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const store = createInstanceSettingsStore(deps.handle);
-  const saveDeps: SaveSettingDeps = {
-    store,
-    now: deps.now ?? (() => new Date()),
-    passphrase: deps.settingsPassphrase,
-  };
   const route: RouteContext = {
-    store,
-    saveDeps,
+    ...buildSettingSaveContext(deps),
     connections: createConnectionStore(deps.handle),
     models: createProviderModelStore(deps.handle),
     generatorProviders:

@@ -20,7 +20,6 @@ import type { Context, Handler } from "hono";
 import {
   SettingChangeKinds,
   createConnectionStore,
-  createInstanceSettingsStore,
   type SettingChange,
 } from "persistence";
 import { ConnectionStates, type ConnectionType } from "types/connections";
@@ -39,9 +38,11 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { buildSettingSaveContext } from "../../instance-settings/save-context";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest, NotFound } from "../../shared-errors/api-error";
 import { wireIdSchema, wireRevisionSchema } from "../wire-bounds";
-import { NO_STORE, OPERATOR_POLICY } from "../setting-values/consts";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import { judgeTrackerSave } from "./logic/judge-save";
 import { shapeTrackersView, toTrackerEntryView } from "./logic/views";
@@ -239,14 +240,8 @@ export function trackersRoute(
   deps: TrackersRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const store = createInstanceSettingsStore(deps.handle);
   const route: RouteContext = {
-    store,
-    saveDeps: {
-      store,
-      now: deps.now ?? (() => new Date()),
-      passphrase: deps.settingsPassphrase,
-    },
+    ...buildSettingSaveContext(deps),
     connections: createConnectionStore(deps.handle),
     fileSiblingRepos: deps.instanceConfig?.config.siblingRepos ?? false,
   };

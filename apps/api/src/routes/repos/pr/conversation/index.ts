@@ -13,16 +13,12 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { SERIALIZED_JSON } from "../../../../response-headers";
 import { createConversationCache } from "./logic/conversation-cache";
 import { throwReadConversationFailure } from "./logic/wire-failures";
 import { readConversation } from "./read-conversation";
 import type { ConversationDeps } from "./types";
 import { buildConversationCacheKey } from "./utils";
-
-const SERIALIZED_JSON = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-} as const;
 
 export interface ConversationRoutes {
   readonly router: ProductRouter<PullRequestEnv>;
