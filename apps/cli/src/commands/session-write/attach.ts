@@ -14,6 +14,7 @@ import { CliError, ExitCodes } from "../../exit";
 import type { BriefSpan, CliDeps, CommandIo } from "../../types";
 import { buildRequestPath } from "../request-path";
 import { isRecord } from "../../utils";
+import { relayReceipt } from "./run";
 
 /**
  * The server validates the bytes; the leading bytes only pick the declared
@@ -226,9 +227,5 @@ export async function runAttach(
     await appendToDraft(client, options, options.draft, url);
   }
 
-  if (io.json) {
-    io.stdout(uploaded.bodyText); // verbatim receipt: {url}
-    return;
-  }
-  io.stdout(`${uploaded.bodyText}\n`);
+  relayReceipt(uploaded.bodyText, io);
 }

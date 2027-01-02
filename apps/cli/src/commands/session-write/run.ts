@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 /** The receipt verbatim; a success that carries no body prints nothing. */
-function relayReceipt(bodyText: string, io: CommandIo): void {
+export function relayReceipt(bodyText: string, io: CommandIo): void {
   if (bodyText === "") {
     return;
   }
