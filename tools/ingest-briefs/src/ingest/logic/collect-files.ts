@@ -1,6 +1,4 @@
 // Phase 1: sort the directory into artifact families.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import {
   ANY_BRIEF_SUFFIX,
   BRIEF_FILE,
@@ -11,22 +9,10 @@ import {
 } from "../consts";
 import { BriefMetaSchema } from "../schemas";
 import type { CollectedFiles, IngestRun, ParsedBriefFile } from "../types";
-import { throwFileError } from "../utils";
-
-async function readParsedBody(
-  dir: string,
-  name: string,
-): Promise<{ body: string; json: unknown }> {
-  const body = await readFile(join(dir, name), "utf8");
-  try {
-    return { body, json: JSON.parse(body) };
-  } catch {
-    return throwFileError(name, "not valid JSON");
-  }
-}
+import { readArtifactFile, throwFileError } from "../utils";
 
 async function readBrief(dir: string, name: string): Promise<ParsedBriefFile> {
-  const { body, json } = await readParsedBody(dir, name);
+  const { body, json } = await readArtifactFile(dir, name);
   const meta = BriefMetaSchema.safeParse(json);
   if (!meta.success) {
     return throwFileError(name, "brief body missing its metadata slice");

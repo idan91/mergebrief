@@ -16,7 +16,7 @@ import {
   type MarkedFile,
 } from "../schemas";
 import type { IngestRun } from "../types";
-import { readJsonFile, resolveStemRow, throwFileError } from "../utils";
+import { readArtifactFile, resolveStemRow, throwFileError } from "../utils";
 
 /** Each PR's Brief list, read once per ingest run however many marks files name the PR. */
 type BriefListCache = Map<PullRequestRow["id"], Promise<BriefSpanRow[]>>;
@@ -95,9 +95,8 @@ export async function writeComparisonMarks(
   const briefLists: BriefListCache = new Map();
 
   for (const name of comparisonNames) {
-    const parsed = ComparisonFileSchema.safeParse(
-      await readJsonFile(run.dir, name),
-    );
+    const { json } = await readArtifactFile(run.dir, name);
+    const parsed = ComparisonFileSchema.safeParse(json);
     if (!parsed.success) {
       return throwFileError(name, "comparison body unreadable");
     }
@@ -121,9 +120,8 @@ export async function writeComparisonMarks(
   }
 
   for (const name of revchangesNames) {
-    const parsed = RevchangesSchema.safeParse(
-      await readJsonFile(run.dir, name),
-    );
+    const { json } = await readArtifactFile(run.dir, name);
+    const parsed = RevchangesSchema.safeParse(json);
     if (!parsed.success) {
       return throwFileError(name, "revchanges body unreadable");
     }

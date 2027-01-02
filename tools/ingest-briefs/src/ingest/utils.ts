@@ -10,13 +10,19 @@ export function throwFileError(name: string, detail: string): never {
   throw new Error(`${name}: ${detail}`);
 }
 
-export async function readJsonFile(
+/** An artifact file's text as written, beside its parsed JSON. */
+export interface ArtifactFile {
+  readonly body: string;
+  readonly json: unknown;
+}
+
+export async function readArtifactFile(
   dir: string,
   name: string,
-): Promise<unknown> {
+): Promise<ArtifactFile> {
   const body = await readFile(join(dir, name), "utf8");
   try {
-    return JSON.parse(body);
+    return { body, json: JSON.parse(body) };
   } catch {
     return throwFileError(name, "not valid JSON");
   }
