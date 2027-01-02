@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/**"
+      - ".github/actions/**"
   workflow_dispatch:
 
 permissions: {}
@@ -57,4 +58,4 @@ jobs:
       # (stale-action / known-vulnerable-action lookups); everything the
       # fork-safety bundle is made of is checked statically.
       - name: Run zizmor
-        run: zizmor --offline --no-progress --format=github .github/workflows
+        run: zizmor --offline --no-progress --format=github .github/workflows .github/actions
