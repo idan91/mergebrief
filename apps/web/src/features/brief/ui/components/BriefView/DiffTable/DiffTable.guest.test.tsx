@@ -4,6 +4,7 @@ import {
   ThreadSubjectTypes,
   type ReviewCommentSide,
 } from "types/conversation";
+import { DiffSides } from "types/comments";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +19,7 @@ import {
   type ReviewSessionPayload,
 } from "@web/features/review/session";
 import { type DiffView, DiffViews } from "@web/components/DiffRows/types";
+import { findRowByLine } from "@web/components/DiffRows/utils";
 import {
   type DigestThreadRow,
   DigestRowKinds,
@@ -356,11 +358,8 @@ function renderGuestTable({
 }
 
 function findRowByNewLine(container: HTMLElement, line: string): HTMLElement {
-  const cell = container.querySelector(
-    `tbody tr[data-line-kind] > [data-line-new="${line}"]`,
-  );
-  const row = cell?.closest("tr") ?? undefined;
-  if (row === undefined) {
+  const row = findRowByLine(container, DiffSides.NEW, Number(line));
+  if (row === null) {
     throw new Error(`no row shows new line ${line}`);
   }
   return row;
