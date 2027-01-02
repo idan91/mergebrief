@@ -6,7 +6,7 @@ import type {
 } from "contract";
 import type { CommentAnchorKinds } from "types/comments";
 import type { BriefSpan } from "../../types";
-import type { SpanFlags } from "../span/types";
+import type { SpanFlags, SpanSelection } from "../span/types";
 
 export interface ChunkMarks {
   readonly id:
@@ -73,6 +73,12 @@ export interface SessionOperation<Id extends ProductActionId> {
   readonly span: BriefSpan;
   /** The JSON body; absent sends none. */
   readonly payload?: unknown;
+}
+
+/** The pull request a private write names, and the brief its span flags pick. */
+export interface PrivateWriteSelection {
+  readonly prNumber: number;
+  readonly selection: SpanSelection;
 }
 
 /** The three risk verbs `risk dismiss|address|reopen` send. */

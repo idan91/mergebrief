@@ -3,9 +3,16 @@
 import { ProductOperations, type ProductActionId } from "contract";
 import type { ApiClient } from "../../client";
 import { CliError } from "../../exit";
-import type { CommandIo } from "../../types";
+import type { PullRequestAddress } from "../../profile/cache-records";
+import type { CommandContext, CommandIo } from "../../types";
 import { buildRequestPath } from "../request-path";
-import type { ChunkMarks, SessionOperation } from "./types";
+import { runPrivateWrite } from "../span";
+import { resolveRepoTarget } from "../target";
+import type {
+  ChunkMarks,
+  PrivateWriteSelection,
+  SessionOperation,
+} from "./types";
 
 /** The receipt verbatim; a success that carries no body prints nothing. */
 function relayReceipt(bodyText: string, io: CommandIo): void {
@@ -36,6 +43,22 @@ export async function runSessionOperation<Id extends ProductActionId>(
       : { method, path, body: operation.payload },
   );
   relayReceipt(response.bodyText, io);
+}
+
+/** Flags and payload are checked before this: resolving the repository may already send a request. */
+export async function runPrivateOperation<Id extends ProductActionId>(
+  context: CommandContext,
+  { prNumber, selection }: PrivateWriteSelection,
+  describeOperation: (
+    address: PullRequestAddress,
+  ) => Omit<SessionOperation<Id>, "span">,
+): Promise<void> {
+  const target = await resolveRepoTarget(context);
+  const { client, repoId, io } = target;
+  const operation = describeOperation({ repoId, prNumber });
+  await runPrivateWrite(target, prNumber, selection, (span) =>
+    runSessionOperation(client, { ...operation, span }, io),
+  );
 }
 
 /** Where a batch stopped, ahead of the line, whose documented tail stays last; a lone chunk keeps it as is. */
