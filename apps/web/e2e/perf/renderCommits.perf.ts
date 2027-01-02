@@ -120,7 +120,6 @@ test("render work per pure scroll-spy tick", async ({ page }) => {
   });
 
   expect(stats.commits).toBeGreaterThan(0);
-  // Same fiber-contract canary as the storm test.
   expect(sumSamples(stats.renderedComponents)).toBeGreaterThan(0);
   reportCommitStats("spy-tick", stats);
 });

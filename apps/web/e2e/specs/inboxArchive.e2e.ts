@@ -1,6 +1,3 @@
-// Archive puts a row out of the viewer's Inbox: it leaves the list and the
-// personal line, Archived under More filters lists it on its own, and
-// Unarchive brings it back.
 import { expect, test } from "@playwright/test";
 
 import { INBOX_ROWS } from "../fixtures/inbox";

@@ -55,7 +55,6 @@ export async function startApiServer(): Promise<void> {
   // Before spawning: a stranger on this port answers `/readyz` too, and the
   // wait below would take that answer while our own child was still binding.
   // The suite would then run against an API nobody in this run configured.
-  // Playwright's webServer refused an occupied port; nothing else does now.
   if (await portIsOccupied()) {
     throw new Error(
       `e2e api port ${String(E2E_API_PORT)} is already in use. Stop whatever holds it, or set MERGEBRIEF_E2E_API_PORT.`,

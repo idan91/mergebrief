@@ -21,7 +21,6 @@ function tocButtons(page: Page): Locator {
   return page.getByRole("button", { name: /^Group \d+: rework synthetic/ });
 }
 
-/** First chunk card of a story-group section. */
 function getFirstChunk(section: Locator): Locator {
   return section.getByTestId("brief-chunk").first();
 }

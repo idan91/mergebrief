@@ -1,6 +1,3 @@
-// The occupied-port refusal. Playwright's `webServer` rejected an existing
-// server on the port; starting the API from globalSetup lost that, and a
-// stranger answering `/readyz` would be taken for our own child.
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

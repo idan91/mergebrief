@@ -1,8 +1,6 @@
 // Playwright global setup: a disposable postgres container (OURS, created
 // and removed by this harness, never a dev database), the seed, the API
-// process, and the signed-in storage state. The API starts HERE and not as a
-// `webServer` entry, because Playwright starts and awaits every webServer
-// before this runs, and the API connects to Postgres before it listens.
+// process, and the signed-in storage state.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -80,9 +78,6 @@ export default async function globalSetup(): Promise<void> {
     `127.0.0.1:${String(E2E_PG_PORT)}:5432`,
     "postgres:17-alpine",
   ]).trim();
-  // The teardown removes THIS id and nothing else. It runs even when the
-  // setup above refused, and a name-based removal would then take the
-  // container belonging to whichever run is actually using it.
   mkdirSync(dirname(CONTAINER_ID_PATH), { recursive: true });
   writeFileSync(CONTAINER_ID_PATH, containerId);
   // Docker can accept host connections during init, when only the temporary
@@ -128,7 +123,6 @@ export default async function globalSetup(): Promise<void> {
   // Only now: the database exists, is migrated and is seeded.
   await startApiServer();
 
-  // The signed-in browser state: the seeded session's cookie.
   mkdirSync(dirname(STORAGE_STATE_PATH), { recursive: true });
   writeFileSync(
     STORAGE_STATE_PATH,
