@@ -1,0 +1,50 @@
+import { CatalogPartNames, type PageCatalogPart } from "./types";
+
+/**
+ * How every part's id starts. The id rides in the part's module, so a built
+ * file that carries a part's text carries its id, and the build's catalog
+ * check reads the ids to see which files load which part.
+ */
+export const CATALOG_PART_ID_START = "catalog-part/";
+
+/**
+ * What each page's part takes out of the root part. A key no entry covers
+ * ships with the root, so a new section is correct before it is small.
+ */
+export const PAGE_CATALOG_PARTS: readonly PageCatalogPart[] = [
+  {
+    name: CatalogPartNames.SETTINGS,
+    subtrees: ["instance", "spend", "tokens"],
+  },
+  {
+    name: CatalogPartNames.BRIEF,
+    subtrees: ["brief", "review", "conversation", "explanation"],
+  },
+];
+
+/**
+ * Subtrees inside a page's part that a file of another page also reads, so
+ * they stay in the root part. The build's catalog check names a missing one.
+ */
+export const SHARED_SUBTREES: readonly string[] = [
+  "brief.compareTitles",
+  "brief.details.applied",
+  "brief.details.notApplied",
+  "brief.shortcuts",
+  "conversation.digestGeneral",
+  "conversation.digestOutdated",
+  "instance.connections.detail.purpose",
+  "instance.connections.notice",
+  "instance.connections.purpose",
+  "review.comment.addReviewComment",
+  "review.comment.anchorCross",
+  "review.comment.pathTooLongToPost",
+  "review.comment.startReview",
+  "review.comment.tooLongToPost",
+];
+
+/** Sections only the worker and the docs site render. */
+export const UNRENDERED_SUBTREES: readonly string[] = [
+  "entryComment",
+  "docsSite",
+];

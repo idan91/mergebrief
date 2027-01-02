@@ -69,6 +69,7 @@ import {
   readLiveReadState,
 } from "../features/inbox/utils";
 import type { ApiErrorCode } from "../data/apiFetch";
+import { listBriefFilesAhead } from "../data/brief-files-ahead";
 import { listRouteFiles } from "../data/route-files";
 import { appI18n } from "../i18n/I18nProvider";
 import { useAskAgain } from "@web/hooks/useAskAgain";
@@ -185,7 +186,7 @@ function Home() {
   const { t } = useTranslation();
   const search = Route.useSearch();
   const { briefFiles, serverRunId } = Route.useLoaderData();
-  useIdleFileDownloads(briefFiles);
+  useIdleFileDownloads(listBriefFilesAhead(briefFiles));
   const queryClient = useQueryClient();
   const params = readInboxParams(search);
   const inbox = useSuspenseQuery({

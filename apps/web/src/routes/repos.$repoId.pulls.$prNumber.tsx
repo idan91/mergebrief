@@ -1,4 +1,3 @@
-import titleFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url";
 import type { QueryClient } from "@tanstack/react-query";
 import type { LinkHTMLAttributes } from "react";
 import {
@@ -20,6 +19,7 @@ import {
 } from "../data/apiFetch";
 import { applySsrResponseStatus } from "../data/ssr-response-status";
 import { appI18n } from "../i18n/I18nProvider";
+import { addBriefCatalog } from "../i18n/route-catalogs/brief";
 import { buildSignInHref } from "@web/data/sign-in";
 import { useBriefAddress } from "@web/features/brief";
 import {
@@ -370,14 +370,7 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
       href: loaderData.diffPreloadPath,
       crossOrigin: "use-credentials",
     };
-    const titlePreload: LinkHTMLAttributes<HTMLLinkElement> = {
-      rel: "preload",
-      as: "font",
-      type: "font/woff2",
-      href: titleFont,
-      crossOrigin: "anonymous",
-    };
-    return { meta, links: [preloadLink, titlePreload] };
+    return { meta, links: [preloadLink] };
   },
   component: PrBriefRoute,
   errorComponent: PrBriefErrorRoute,
@@ -394,6 +387,7 @@ function PrBriefErrorRoute({ error }: ErrorComponentProps) {
 }
 
 function PrBriefRoute() {
+  addBriefCatalog();
   // Route-level so BriefView itself stays renderable without a router.
   useUnsavedComposerBlocker();
   const params = Route.useParams();

@@ -6,7 +6,8 @@
   "description": "The string-catalog boundary: en.json + createI18n() with resources baked in. apps/web binds react-i18next on top; the CLI and the worker call t() bare. Locale files are community-owned; the QA gates in this package's suite are the review bar.",
   "license": "FSL-1.1-ALv2",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./locales/en.json": "./src/locales/en.json"
   },
   "scripts": {
     "generate:types": "node scripts/generate-catalog-types.mjs",

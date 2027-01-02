@@ -4,7 +4,6 @@
 // (or a sibling flow hook) consumes.
 import type { ReviewOutcome } from "types/reviews";
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { createI18n } from "i18n";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
@@ -27,8 +26,7 @@ import {
   type SessionSnapshot,
 } from "@web/features/review/session";
 import { isFocusLost, MAIN_CONTENT_ID } from "@web/utils/main-content";
-
-const receiptArtifactI18n = createI18n();
+import { englishI18n } from "@web/i18n/I18nProvider";
 import {
   summarizeProgress,
   type ProgressTotals,
@@ -405,8 +403,7 @@ export function useReadingSession(
     ],
   );
   const receipt = useMemo(
-    () =>
-      buildReceipt(receiptArtifactI18n.t, snapshot, brief, model, repoConfig),
+    () => buildReceipt(englishI18n.t, snapshot, brief, model, repoConfig),
     [snapshot, brief, model, repoConfig],
   );
 

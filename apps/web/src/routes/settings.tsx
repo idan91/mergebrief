@@ -26,6 +26,7 @@ import { AccountMenu } from "@web/features/account";
 import { buildViewerQueryOptions } from "../features/account/queries";
 import { ViewerStates } from "../features/account/types";
 import { appI18n } from "../i18n/I18nProvider";
+import { addSettingsCatalog } from "../i18n/route-catalogs/settings";
 import { SignInPage } from "@web/components/SignInPage";
 import { useUnsavedComposerBlocker } from "@web/hooks/useUnsavedComposerGuard";
 import { buildPageTitle } from "@web/utils/pageTitle";
@@ -90,6 +91,7 @@ function SettingsUnavailable({ reset }: ErrorComponentProps) {
 }
 
 function SettingsPage() {
+  addSettingsCatalog();
   const { t } = useTranslation();
   const viewer = useSuspenseQuery(buildViewerQueryOptions()).data;
   // The router hands over the address's own value for a key the validator

@@ -4,6 +4,7 @@
 @use "@fontsource/ibm-plex-mono/400.css" as mono-400;
 @use "@fontsource/ibm-plex-mono/500.css" as mono-500;
 @use "@fontsource/ibm-plex-mono/600.css" as mono-600;
+@use "font-fallback";
 @use "layers";
 @use "tokens";
 @use "base";

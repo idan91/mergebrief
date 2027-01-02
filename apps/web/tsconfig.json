@@ -29,6 +29,8 @@
     "vite.config.ts",
     "vite.demo.config.ts",
     "vite.shared.ts",
+    "vite.catalog-parts.ts",
+    "vite.catalog-parts.test.ts",
     "vite.shared.test.ts",
     "playwright.config.ts",
     "playwright.perf.config.ts"

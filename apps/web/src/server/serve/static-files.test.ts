@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdtempSync,
@@ -14,12 +15,19 @@ import {
   brotliDecompressSync,
   type BrotliOptions,
   type CompressCallback,
+  constants,
   gunzipSync,
+  gzipSync,
   type InputType,
 } from "node:zlib";
 import type { ServerRequest } from "srvx";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ETAG_HASH_LENGTH, PREPARE_BATCH_SIZE } from "./consts";
+import {
+  BUILD_BROTLI_QUALITY,
+  ETAG_HASH_LENGTH,
+  PREPARE_BATCH_SIZE,
+  START_BROTLI_QUALITY,
+} from "./consts";
 import {
   indexStaticFiles,
   serveStaticFiles,
@@ -27,8 +35,13 @@ import {
   writeEncodedFiles,
 } from "./static-files";
 
-/** Every encoder the module creates, and the most that were open together. */
-const encoders = vi.hoisted(() => ({ created: 0, open: 0, mostOpen: 0 }));
+/** Every encoder the module creates, the most that were open together, and each brotli level asked for. */
+const encoders = vi.hoisted(() => ({
+  created: 0,
+  open: 0,
+  mostOpen: 0,
+  brotliQualities: new Set<number | boolean | undefined>(),
+}));
 
 vi.mock("node:zlib", async (importOriginal) => {
   const zlib = await importOriginal<typeof zlibModule>();
@@ -47,7 +60,12 @@ vi.mock("node:zlib", async (importOriginal) => {
       body: InputType,
       options: BrotliOptions,
       done: CompressCallback,
-    ) => zlib.brotliCompress(body, options, countEncoder(done)),
+    ) => {
+      encoders.brotliQualities.add(
+        options.params?.[zlib.constants.BROTLI_PARAM_QUALITY],
+      );
+      zlib.brotliCompress(body, options, countEncoder(done));
+    },
     gzip: (body: InputType, done: CompressCallback) =>
       zlib.gzip(body, countEncoder(done)),
   };
@@ -57,6 +75,16 @@ vi.mock("node:zlib", async (importOriginal) => {
 const LARGE_FILE_BYTES = 4096;
 const SCRIPT = `export const answer = "${"x".repeat(LARGE_FILE_BYTES)}";`;
 const STRONG_ETAG = new RegExp(`^"[\\w-]{${ETAG_HASH_LENGTH}}"$`);
+const SCRIPT_PATH = "/assets/app-abc123.js";
+const NOT_MODIFIED = 304;
+const OK = 200;
+
+/** What a client accepts, and the coding the reply then names. */
+const CODINGS = [
+  { accepted: "identity", named: null },
+  { accepted: "gzip", named: "gzip" },
+  { accepted: "br", named: "br" },
+];
 
 let files: StaticFiles;
 
@@ -77,10 +105,11 @@ beforeAll(async () => {
 async function requestFile(
   path: string,
   init: RequestInit = {},
+  served: StaticFiles = files,
 ): Promise<Response | undefined> {
   const request = new Request(`http://localhost${path}`, init);
   let passed = false;
-  const middleware = serveStaticFiles(files);
+  const middleware = serveStaticFiles(served);
   const response = await middleware(request as ServerRequest, () => {
     passed = true;
     return new Response(null);
@@ -95,12 +124,45 @@ async function requestFile(
 async function requireFile(
   path: string,
   init: RequestInit = {},
+  served: StaticFiles = files,
 ): Promise<Response> {
-  const response = await requestFile(path, init);
+  const response = await requestFile(path, init, served);
   if (response === undefined) {
     throw new Error(`${path} passed to the next handler`);
   }
   return response;
+}
+
+interface CodingReply {
+  status: number;
+  etag: string;
+  encoding: string | null;
+  sent: Buffer;
+}
+
+/** The script's reply in one coding, asked with a validator when one is given. */
+async function requestCoding(
+  served: StaticFiles,
+  accepted: string,
+  validator?: string,
+): Promise<CodingReply> {
+  const headers: Record<string, string> = { "accept-encoding": accepted };
+  if (validator !== undefined) {
+    headers["if-none-match"] = validator;
+  }
+  const reply = await requireFile(SCRIPT_PATH, { headers }, served);
+  return {
+    status: reply.status,
+    etag: reply.headers.get("etag") ?? "",
+    encoding: reply.headers.get("content-encoding"),
+    sent: Buffer.from(await reply.arrayBuffer()),
+  };
+}
+
+/** The strong validator the bytes of a reply must carry. */
+function buildValidator(sent: Buffer): string {
+  const digest = createHash("sha256").update(sent).digest("base64url");
+  return `"${digest.slice(0, ETAG_HASH_LENGTH)}"`;
 }
 
 describe("indexStaticFiles", () => {
@@ -134,6 +196,7 @@ describe("writeEncodedFiles", () => {
       writeScript(`chunk-${index}.js`, `${SCRIPT}// ${index}`);
     }
     Object.assign(encoders, { created: 0, open: 0, mostOpen: 0 });
+    encoders.brotliQualities.clear();
   });
 
   it("leaves a start nothing to compress and the same files to serve", async () => {
@@ -144,7 +207,28 @@ describe("writeEncodedFiles", () => {
     const loaded = await indexStaticFiles(dir);
 
     expect(encoders.created).toBe(0);
-    expect(loaded).toEqual(compressedAtStart);
+    expect([...loaded.keys()]).toEqual([...compressedAtStart.keys()]);
+    for (const [pathname, file] of loaded) {
+      const atStart = compressedAtStart.get(pathname);
+      expect(file.etag).toBe(atStart?.etag);
+      expect(file.gzip).toEqual(atStart?.gzip);
+      expect(brotliDecompressSync(file.brotli?.body ?? "")).toEqual(
+        Buffer.from(file.body),
+      );
+    }
+  });
+
+  it("compresses slowest in the build and quicker at a start", async () => {
+    await writeEncodedFiles(dir);
+    const atBuild = [...encoders.brotliQualities];
+    rmSync(encodedDir, { recursive: true });
+    encoders.brotliQualities.clear();
+
+    await indexStaticFiles(dir);
+
+    expect(atBuild).toEqual([BUILD_BROTLI_QUALITY]);
+    expect([...encoders.brotliQualities]).toEqual([START_BROTLI_QUALITY]);
+    expect(BUILD_BROTLI_QUALITY).toBe(constants.BROTLI_MAX_QUALITY);
   });
 
   it("compresses a few files at a time when the build wrote no encodings", async () => {
@@ -166,8 +250,10 @@ describe("writeEncodedFiles", () => {
 
     const file = loaded.get("/assets/chunk-0.js");
     expect(encoders.created).toBe(ENCODERS_PER_FILE);
-    expect(brotliDecompressSync(file?.brotli ?? "").toString()).toBe(changed);
-    expect(gunzipSync(file?.gzip ?? "").toString()).toBe(changed);
+    const brotli = brotliDecompressSync(file?.brotli?.body ?? "");
+    const gzipped = gunzipSync(file?.gzip?.body ?? "");
+    expect(brotli.toString()).toBe(changed);
+    expect(gzipped.toString()).toBe(changed);
   });
 
   it("compresses a file whose encodings are incomplete", async () => {
@@ -265,7 +351,7 @@ describe("serveStaticFiles", () => {
 
     expect(reply.headers.get("content-encoding")).toBe("br");
     expect(reply.headers.get("vary")).toBe("accept-encoding");
-    expect(reply.headers.get("etag")).toMatch(/-br"$/);
+    expect(reply.headers.get("etag")).toMatch(STRONG_ETAG);
   });
 
   it("leaves a font uncompressed", async () => {
@@ -309,5 +395,108 @@ describe("serveStaticFiles", () => {
 
     expect(unknownPath).toBeUndefined();
     expect(posted).toBeUndefined();
+  });
+
+  describe("validators", () => {
+    const VARIED_LINE_COUNT = 400;
+    const VARIED_SCRIPT = Array.from(
+      { length: VARIED_LINE_COUNT },
+      (_, index) => `export const value${index} = ${index * index};`,
+    ).join("\n");
+    let compressedAtStart: StaticFiles;
+    let prebuilt: StaticFiles;
+
+    /** A client folder holding one script, with no encodings beside it yet. */
+    function makeClientDir(): string {
+      const prefix = join(tmpdir(), "validators-");
+      const dir = join(mkdtempSync(prefix), "client");
+      mkdirSync(join(dir, "assets"), { recursive: true });
+      writeFileSync(join(dir, SCRIPT_PATH), VARIED_SCRIPT);
+      return dir;
+    }
+
+    beforeAll(async () => {
+      const dir = makeClientDir();
+      compressedAtStart = await indexStaticFiles(dir);
+      await writeEncodedFiles(dir);
+      prebuilt = await indexStaticFiles(dir);
+    });
+
+    it.each(CODINGS)(
+      "names $accepted a start compressed after the bytes it sends",
+      async ({ accepted, named }) => {
+        const reply = await requestCoding(compressedAtStart, accepted);
+
+        expect(reply.encoding).toBe(named);
+        expect(reply.etag).toBe(buildValidator(reply.sent));
+      },
+    );
+
+    it.each(CODINGS)(
+      "names $accepted the build wrote after the bytes it sends",
+      async ({ accepted, named }) => {
+        const reply = await requestCoding(prebuilt, accepted);
+
+        expect(reply.encoding).toBe(named);
+        expect(reply.etag).toBe(buildValidator(reply.sent));
+      },
+    );
+
+    it("names a start's brotli and the build's alike only for the same bytes", async () => {
+      const atStart = await requestCoding(compressedAtStart, "br");
+      const built = await requestCoding(prebuilt, "br");
+
+      const sameBytes = built.sent.equals(atStart.sent);
+      expect(built.etag === atStart.etag).toBe(sameBytes);
+    });
+
+    it.each(CODINGS)(
+      "answers the validator of $accepted with 304 on both paths",
+      async ({ accepted }) => {
+        for (const served of [compressedAtStart, prebuilt]) {
+          const first = await requestCoding(served, accepted);
+
+          const again = await requestCoding(served, accepted, first.etag);
+
+          expect(again.status).toBe(NOT_MODIFIED);
+          expect(again.etag).toBe(first.etag);
+          expect(again.sent).toHaveLength(0);
+        }
+      },
+    );
+
+    it("sends a coding again when the validator names another coding", async () => {
+      for (const served of [compressedAtStart, prebuilt]) {
+        const gzipped = await requestCoding(served, "gzip");
+
+        const brotli = await requestCoding(served, "br", gzipped.etag);
+
+        expect(brotli.status).toBe(OK);
+        expect(brotliDecompressSync(brotli.sent).toString()).toBe(
+          VARIED_SCRIPT,
+        );
+      }
+    });
+
+    it("sends the file again when its gzip bytes changed under the client", async () => {
+      const dir = makeClientDir();
+      await writeEncodedFiles(dir);
+      const encodedDir = `${dir}-encoded`;
+      const names = readdirSync(encodedDir);
+      const gzipName = names.find((name) => name.endsWith(".gzip")) ?? "";
+      const stored = gzipSync(VARIED_SCRIPT, {
+        level: constants.Z_NO_COMPRESSION,
+      });
+      writeFileSync(join(encodedDir, gzipName), stored);
+      const rewritten = await indexStaticFiles(dir);
+      const cached = await requestCoding(prebuilt, "gzip");
+
+      const reply = await requestCoding(rewritten, "gzip", cached.etag);
+
+      expect(reply.status).toBe(OK);
+      expect(reply.etag).not.toBe(cached.etag);
+      expect(reply.sent.equals(cached.sent)).toBe(false);
+      expect(gunzipSync(reply.sent).toString()).toBe(VARIED_SCRIPT);
+    });
   });
 });

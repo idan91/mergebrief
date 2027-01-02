@@ -37,7 +37,9 @@
     --vermilion-500: #e91f00;
     --vermilion-600: #d81b00;
     --font-mono: "IBM Plex Mono", ui-monospace, menlo, monospace;
-    --font-sans: "IBM Plex Sans", -apple-system, "Helvetica Neue", sans-serif;
+    --font-sans:
+      "IBM Plex Sans", "IBM Plex Sans Fallback", -apple-system,
+      "Helvetica Neue", sans-serif;
 
     // ── Surfaces ─────────────────────────────────────────────────────────
     // surface-3 sits below the line colour on purpose: a menu's fill is

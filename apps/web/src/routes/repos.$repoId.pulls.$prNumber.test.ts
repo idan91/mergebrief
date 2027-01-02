@@ -256,3 +256,43 @@ describe("pull request route loader and the failing-key band", () => {
     expect(listConnectionReads()).toHaveLength(0);
   });
 });
+
+/** The preload links the page's head sends for a loaded pull request. */
+async function listHeadPreloads(diffPreloadPath?: string) {
+  const head = Route.options.head;
+  if (head === undefined) {
+    throw new Error("the pull request route declares no head");
+  }
+  const loaderData = {
+    title: SPANLESS_PR.title,
+    prNumber: PR_NUMBER,
+    repoSlug: SPANLESS_PR.repoSlug,
+    diffPreloadPath,
+  };
+  const resolved = await head({
+    loaderData,
+    match: {
+      error: undefined,
+      updatedAt: Date.now(),
+      context: { queryClient: new QueryClient() },
+    },
+  } as never);
+  const links = resolved.links ?? [];
+  return links.filter((link) => link?.rel === "preload");
+}
+
+describe("pull request route head", () => {
+  it("leaves the fonts to the root's head on a page with no diff", async () => {
+    const preloads = await listHeadPreloads();
+
+    expect(preloads).toEqual([]);
+  });
+
+  it("preloads the diff and no font a second time when the page has one", async () => {
+    const preloads = await listHeadPreloads(DIFF_PATH);
+
+    expect(preloads.map((link) => [link?.as, link?.href])).toEqual([
+      ["fetch", DIFF_PATH],
+    ]);
+  });
+});

@@ -1,7 +1,7 @@
 // ENTRY: the package's public surface (`package.json` `exports["."]`).
 
 // The factory: shipped catalogs baked in, pseudo postProcessor registered.
-export { createI18n, type CreateI18nOptions } from "./create";
+export { createI18n, createI18nFrom, type CreateI18nOptions } from "./create";
 
 // Locale registry: the picker's curated list and the baked resource map.
 export { LOCALES, RESOURCES, type LocaleEntry } from "./locales";
