@@ -1,4 +1,7 @@
-import { formatDisplayText } from "brief-core/hidden-chars";
+import {
+  formatDisplayText,
+  stripHiddenCharacters,
+} from "brief-core/hidden-chars";
 import type { Mutable } from "types";
 import {
   describeOtherProfiles,
@@ -33,9 +36,6 @@ import {
   resolveFromDisk,
 } from "../target";
 import {
-  DELETE_CODE,
-  LAST_C0_CODE,
-  LAST_C1_CODE,
   PATH_SEPARATOR,
   RELEASE_FLAG_FIELDS,
   RELEASE_STRING_FIELDS,
@@ -121,28 +121,13 @@ function describeAuthState(server: ServerStatus): string {
   return "server unreachable";
 }
 
-function isPrintable(character: string): boolean {
-  const code = character.charCodeAt(0);
-  const isC0 = code <= LAST_C0_CODE;
-  const isDeleteOrC1 = code >= DELETE_CODE && code <= LAST_C1_CODE;
-  const printable = !isC0 && !isDeleteOrC1;
-  return printable;
-}
-
-/** A version as the terminal may show it: canonical when it parses, otherwise stripped of controls. */
+/** A version as the terminal may show it: canonical when it parses, otherwise stripped of what could drive it. */
 function describeVersionText(value: string): string {
   const parsed = parseSemver(value);
   if (parsed.ok) {
     return formatSemver(parsed.value);
   }
-  let printable = "";
-  for (const character of value) {
-    const keep = isPrintable(character);
-    if (keep) {
-      printable += character;
-    }
-  }
-  return printable;
+  return stripHiddenCharacters(value);
 }
 
 function emitStatus(
