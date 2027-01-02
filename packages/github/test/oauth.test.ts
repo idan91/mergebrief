@@ -504,15 +504,7 @@ describe("listUserInstallations", () => {
         if (url.searchParams.get("page") === "2") {
           return jsonResponse({ total_count: 31, installations: secondPage });
         }
-        const response = jsonResponse({
-          total_count: 31,
-          installations: firstPage,
-        });
-        response.headers.set(
-          "link",
-          `<${url.origin}${url.pathname}?per_page=100&page=2>; rel="next"`,
-        );
-        return response;
+        return jsonResponse({ total_count: 31, installations: firstPage });
       }),
     );
 

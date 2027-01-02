@@ -167,7 +167,7 @@ describe("getRepoFile", () => {
   it("rejects a directory listing as a permanent not-a-blob", async () => {
     const request = vi
       .fn()
-      .mockResolvedValue({ data: [{ type: "file", name: "a" }] });
+      .mockResolvedValue({ data: [{ type: "file", name: LEAKED_TOKEN }] });
     const result = await getRepoFile(mockOctokit(request), {
       owner: "o",
       repo: "r",

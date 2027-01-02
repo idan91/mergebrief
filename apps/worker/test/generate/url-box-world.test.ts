@@ -391,26 +391,23 @@ describe("generate task, url-box world", () => {
   );
 
   it("a url-box job cannot address an installation tenant's PR", async () => {
-    // Installation world owns the row; a url-box payload naming its id must
-    // drop (no artifacts, no projection transition).
     const { pr } = await trigger(HEAD_1);
     const payload = {
       owner_user_id: "555",
-      grant_id: "31",
+      grant_id: String(await seedViewerGrant()),
       pull_request_id: String(pr.id),
       head_sha: HEAD_1,
     };
+    const github = makeGitHub(HEAD_1);
     const generator = stubGenerator();
-    const task = makeTask({ generator });
+    const task = makeTask({ generator, github });
 
     await task(payload);
 
+    expect(github.calls).toEqual([]);
     expect(generator.calls).toEqual([]);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
-    expect(brief).toBeUndefined();
+    const projection = createGenerationProjection(harness.handle, ctx);
+    const row = await projection.get(makeTarget(pr, HEAD_1));
+    expect(row?.status).toBe(GenerationStatuses.PENDING);
   });
 });

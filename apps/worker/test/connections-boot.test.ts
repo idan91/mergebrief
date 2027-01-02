@@ -730,6 +730,7 @@ describe("the first boot with tracker tokens in the environment", () => {
 
     const text = JSON.stringify(log.readLines());
     expect(text).not.toContain(NOTION_TOKEN);
+    expect(text).not.toContain(JIRA_EMAIL);
     expect(text).not.toContain(JIRA_TOKEN);
   });
 

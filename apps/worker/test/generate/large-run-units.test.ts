@@ -72,17 +72,20 @@ async function startUnitsRun(
   return { context, projection, bodies, readLines };
 }
 
+function countUnits(projection: GenerationProjection): Promise<number> {
+  return projection.countStartedRuns({
+    from: new Date(0),
+    to: new Date("2100-01-01T00:00:00.000Z"),
+  });
+}
+
 describe("claimRunUnits", () => {
   it("charges the units under the cap and lets the run go on", async () => {
     const { context, projection } = await startUnitsRun(10);
 
     await claimRunUnits(context, 4);
 
-    const started = await projection.countStartedRuns({
-      from: new Date(0),
-      to: new Date("2100-01-01T00:00:00.000Z"),
-    });
-    expect(started).toBe(5);
+    expect(await countUnits(projection)).toBe(5);
   });
 
   it("ends the run capped with the runs it needed and the day's rest", async () => {
@@ -154,7 +157,6 @@ describe("claimRunUnits", () => {
 
     await claimRunUnits(context, 40);
 
-    const row = await projection.get(context.target);
-    expect(row?.status).toBe(GenerationStatuses.RUNNING);
+    expect(await countUnits(projection)).toBe(41);
   });
 });
