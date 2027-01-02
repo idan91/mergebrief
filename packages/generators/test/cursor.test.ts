@@ -24,8 +24,7 @@ import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
  * Adapter-specific behavior on real fake-cursor processes: invocation
  * profile (argv/stdin/cwd), envelope classification, stderr-prefix error
  * taxonomy, and the boot-probe interpreters. The pipeline conformance cases
- * (cursor.contract.test.ts) ride the registry-wiring change that makes the
- * adapter constructable.
+ * live in cursor.contract.test.ts.
  */
 
 const FAKE_CURSOR = join(

@@ -10,8 +10,7 @@ export type ReviewOutcome = ValueOf<typeof ReviewOutcomes>;
 
 /**
  * Category - the intent of a Change-group: what the model assigns at
- * generation and what a reviewer reclassifies to. Persistence's
- * `test/review-session.test.ts` pins it against the DB CHECK.
+ * generation and what a reviewer reclassifies to.
  */
 export const ChangeGroupCategories = {
   BUGFIX: "bugfix", // correct a defect in existing behavior

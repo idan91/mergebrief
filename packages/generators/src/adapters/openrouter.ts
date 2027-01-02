@@ -24,13 +24,6 @@ import {
 } from "./openaiCore";
 
 /**
- * Preflight requires the model and structured_outputs so strict routing can succeed.
- * Force require_parameters over configured options; never route around response_format.
- * Seed effort support from advertised reasoning capabilities without spending on a failed probe.
- * Warn on served-model mismatches while preserving the configured origin declaration.
- */
-
-/**
  * OpenRouter's own default is "allow", which routes to upstreams that keep
  * request data and may train on it. "deny" can leave a model no upstream,
  * and that request then fails.

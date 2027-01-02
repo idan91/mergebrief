@@ -399,14 +399,10 @@ function isPathsUnseen(facts: ConditionFacts): boolean {
 }
 
 /**
- * Git paths are case-sensitive, so a glob matches as written. A stamp under
- * the same globs meets it before any path is read. A scan past its budget
- * reads as unmet: the head holds, nothing is spent, and a Generate click
- * still runs it. Unread paths read as met: the list is read only when the
- * verdict turns on it (`isVerdictOnPaths`), so a head held on another
- * condition lists no `paths` item, nor an `any` group holding one, until the
- * others pass. GitHub lists at most 3,000 files, so a larger PR matches on
- * those alone. The match is the one `addPathsMatch` scanned.
+ * Git paths are case-sensitive, so a glob matches as written. Unread paths
+ * read as met, so a head held on another condition lists no `paths` item, nor
+ * an `any` group holding one, until the others pass. GitHub lists at most
+ * 3,000 files, so a larger PR matches on those alone.
  */
 function checkPaths({
   value,

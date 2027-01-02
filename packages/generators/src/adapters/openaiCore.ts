@@ -33,13 +33,6 @@ import {
   sendRequest,
 } from "./utils";
 
-/**
- * Every response passes the shared schema floor; native strict schema is an extra layer.
- * Propagate aborts unchanged. Discover absent effort support on a parameter-naming 400,
- * retry once without it, then cache the gap and stamp effort null.
- * Never interpolate request bodies, headers or credentials into errors.
- */
-
 /** One streamed chunk, the narrow shape the core reads. */
 export interface OpenAiStreamChunk {
   choices?: {
@@ -279,9 +272,6 @@ export class OpenAiCompatibleCore implements Generator {
     return runWithSchemaFloor(floor);
   }
 
-  /** One streamed request; retries without reasoning_effort or
-   * stream_options on a 400 that names the parameter (then remembers it is
-   * absent), each at most once. */
   private async request<S extends z.ZodType>(
     req: GenerateRequest<S>,
     wireSchema: Record<string, unknown>,
@@ -382,7 +372,6 @@ export class OpenAiCompatibleCore implements Generator {
     return undefined;
   }
 
-  /** Drive one stream to completion with heartbeat progress logging. */
   private async consume<S extends z.ZodType>(
     req: GenerateRequest<S>,
     body: OpenAiChatRequest,

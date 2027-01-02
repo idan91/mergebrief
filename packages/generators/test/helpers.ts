@@ -25,7 +25,6 @@ export function getRequestUrl(input: string | URL | Request): string {
   return input.url;
 }
 
-/** One request a capturing fetch saw. */
 export interface CapturedRequest {
   url: string;
   headers: Headers;
@@ -73,7 +72,6 @@ export function stubAmbientOpenAiEnv(): void {
   }
 }
 
-/** Asserts no request header names an organization or project. */
 export function expectNoAmbientAccountHeaders(headers: Headers): void {
   expect(headers.has("openai-organization")).toBe(false);
   expect(headers.has("openai-project")).toBe(false);

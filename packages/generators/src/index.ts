@@ -1,13 +1,3 @@
-/**
- * ENTRY POINT: the generators package's main export (`package.json`
- * `exports["."]`). Everything importable from `"generators"` is re-exported
- * here, grouped by the folder it lives in. Map + glossary: `AGENTS.md`.
- *
- * The package: structured generation,
- * `(schema, system, user) → object valid against the schema`, behind one
- * `Generator` contract, with six interchangeable adapters.
- */
-
 // --- contract/: what an adapter IS -----------------------------------------
 export {
   type Generator,

@@ -49,19 +49,6 @@ import {
  */
 export const RUNTIME_MARKER_VAR = "MERGEBRIEF_RUNTIME";
 
-/**
- * The narrow instance-policy loader: the api startup wiring reads ONLY the
- * `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and
- * `updateCheck` blocks out of `mergebrief.config.yaml`.
- * Deliberately tolerant of everything else in the file. An invalid generator
- * block or an unknown root key is the FULL loader's (worker's) problem; the
- * api process must boot without adapter validation and without provider
- * keys. Its own keys are strict: bad values refuse boot here exactly as they
- * do in the full loader.
- */
-
-/** The zero-config draft policy: no damping. Lives here (not `types`).
- * That package holds vocab maps, not defaults. */
 export const DEFAULT_DRAFT_POLICY: DraftPolicy = {
   debounceSeconds: null,
 };

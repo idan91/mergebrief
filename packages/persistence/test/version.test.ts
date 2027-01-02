@@ -1,5 +1,3 @@
-// The semver grammar: a parse that accepts a leading v and drops a suffix,
-// an ordering, and the canonical text.
 import { describe, expect, it } from "vitest";
 import {
   compareSemver,

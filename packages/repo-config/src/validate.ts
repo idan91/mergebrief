@@ -37,7 +37,6 @@ export interface RepoConfigFileInput {
   readonly blobSha: string;
 }
 
-/** The three fixed files; any omitted field is treated as absent. */
 export interface RepoConfigInput {
   readonly instructions?: RepoConfigFileInput;
   readonly settings?: RepoConfigFileInput;
@@ -55,7 +54,6 @@ export interface RepoConfigFileOutcome {
   readonly warning?: string;
 }
 
-/** Instructions text carried whole once within budget. */
 export interface ValidatedInstructions {
   readonly content: string;
   readonly blobSha: string;
@@ -67,7 +65,6 @@ export interface ValidatedRepoPolicy {
   readonly deEmphasize: readonly DeEmphasisRule[];
 }
 
-/** The validated config the generator consumes, plus the full outcome table. */
 export interface ValidatedRepoConfig {
   readonly settings?: RepoSettingsV1;
   readonly policy?: ValidatedRepoPolicy;

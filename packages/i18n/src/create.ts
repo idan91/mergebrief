@@ -7,15 +7,10 @@ export interface CreateI18nOptions {
   locale?: string;
 }
 
-/**
- * A ready instance with every shipped catalog baked in — no backend, no
- * detection: locale selection belongs to the caller (web header picker, CLI).
- * react-i18next binding stays in apps/web; this package never pulls React.
- */
 export function createI18n(options: CreateI18nOptions = {}): i18n {
   const instance = createInstance();
   instance.use(pseudoPostProcessor);
-  // Baked resources + initAsync:false make init synchronous — t() is
+  // Baked resources + initAsync:false make init synchronous: t() is
   // usable on the very next line, so the promise carries nothing.
   void instance.init({
     resources: RESOURCES,

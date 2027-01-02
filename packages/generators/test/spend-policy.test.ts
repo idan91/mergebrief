@@ -5,12 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
 import { validateSpendBlock } from "../src/config/spendPolicy";
 
-/**
- * The instance `spend` block: one instance-wide cap that defaults to 300,
- * the positive-integer-or-unlimited gate, and the strict-key refusal of the
- * retired per-repo shape. Enforcement lives in the worker's generation gate.
- */
-
 const tempDirs: string[] = [];
 function configFile(contents: string): string {
   const dir = mkdtempSync(join(tmpdir(), "mergebrief-spend-"));

@@ -14,7 +14,6 @@ export const LOCALES = [
   { id: "en", nativeName: "English" },
 ] as const satisfies readonly LocaleEntry[];
 
-/** Catalogs baked into `createI18n`; no backend, no loading states. */
 export const RESOURCES = {
   en: { translation: en },
 } as const;

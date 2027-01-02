@@ -20,10 +20,6 @@ afterEach(() => {
   }
 });
 
-/**
- * The instance `operators` block: the GitHub user ids of the people who run
- * the Instance. An id never changes; a login can be freed and claimed.
- */
 describe("validateOperatorsBlock", () => {
   it("parses a list of GitHub user ids", () => {
     const result = validateOperatorsBlock([583231, 9919]);

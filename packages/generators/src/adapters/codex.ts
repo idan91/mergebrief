@@ -283,7 +283,6 @@ function interpretCodexRun(
   return { raw: lastAnswer };
 }
 
-/** One parsed JSONL line, narrowed to what the adapter reads. */
 type CodexEvent = { kind: "agent-message"; text: string } | { kind: "failure" };
 
 function parseCodexLine(line: string): CodexEvent | null {
@@ -393,7 +392,6 @@ export const CODEX_VERSION_POLICY: CliVersionPolicy = {
   updateHint: "update the CLI (`npm install -g @openai/codex`)",
 };
 
-/** Boot-probe wiring shared with the registry entry. */
 export const CODEX_PROBE = {
   versionArgv: ["--version"],
   authArgv: ["login", "status"],

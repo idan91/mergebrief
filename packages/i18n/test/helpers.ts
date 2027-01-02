@@ -1,6 +1,3 @@
-// Catalog-shape checkers shared by the QA gates. Pure functions over parsed
-// JSON so fixture cases can exercise every failure mode.
-
 export interface CatalogIssue {
   readonly key: string;
   readonly problem: string;
@@ -69,7 +66,6 @@ export function slots(
   return found;
 }
 
-/** Slot indices a value references, in source order and with repeats. */
 export function tagIndices(template: string): number[] {
   return slots(template).map((slot) => slot.index);
 }

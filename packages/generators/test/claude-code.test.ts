@@ -576,7 +576,6 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
         message: expect.stringContaining("modelUsage reports claude-haiku-4-5"),
       },
     ]);
-    // The stamp stays the declaration.
     expect(generator.origin("medium").model).toBe("claude-opus-5-5");
   });
 

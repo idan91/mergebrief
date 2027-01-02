@@ -29,11 +29,6 @@ import {
   stubCapturingFetch,
 } from "./helpers";
 
-/**
- * Fetch fixtures cover preflight plus transport assembly and shared conformance.
- * The OpenAI contract suite separately pins the shared streaming pipeline.
- */
-
 const SLUG = "test-lab/test-model-1";
 
 const Schema = z.object({ ok: z.boolean() });
@@ -476,7 +471,6 @@ describe("OpenRouter served-model verification", () => {
     const generator = await mustCore(scripted, {
       log: (m) => assemblyLogs.push(m),
     });
-    // No req.log: the mismatch warning must still reach SOME log.
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(assemblyLogs.join("\n")).toContain(
       "stream reports other-lab/shadow-model",
@@ -676,10 +670,6 @@ describe("openrouter registry entry", () => {
     expect(result.error.issues[0]).toMatch(/^model: /);
   });
 });
-
-// ---------------------------------------------------------------------------
-// The shared conformance suite, over the full assembly (preflight + wrapper).
-// ---------------------------------------------------------------------------
 
 function makeOpenRouterHarness(): GeneratorContractHarness {
   let recorded: { messages: { role: string; content: string }[] }[] = [];

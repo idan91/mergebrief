@@ -18,11 +18,6 @@ import {
   SDK_LOG_LEVEL,
 } from "./utils";
 
-/**
- * The model preflight checks credentials and model existence in one call.
- * Custom baseURL probes warn instead of refusing boot because compatible servers may lack /models.
- */
-
 export interface OpenAiAssemblyOptions {
   apiKey: string;
   /** What a refused key's message tells the operator to do; the env key's advice when absent. */

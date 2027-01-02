@@ -190,7 +190,6 @@ if (scenario === "scripted") {
       process.exit(0);
     }
     if (script.errorSubtype) {
-      // Drifted/unknown error subtype arm (error-hygiene tests).
       emit(
         resultEnvelope({
           subtype: script.errorSubtype,

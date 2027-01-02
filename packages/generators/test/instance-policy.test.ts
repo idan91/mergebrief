@@ -7,15 +7,6 @@ import {
   loadInstancePolicy,
 } from "../src/config/instancePolicy";
 
-/**
- * The narrow instance-policy loader: the api process
- * reads ONLY the `drafts`, `spend`, `operators`, `allowed` and `attachments`
- * blocks out of
- * mergebrief.config.yaml. It must
- * succeed on files whose generator block would refuse the full loader;
- * the api never validates adapters and never needs provider keys.
- */
-
 const tempDirs: string[] = [];
 function configFile(contents: string): string {
   const dir = mkdtempSync(join(tmpdir(), "mergebrief-policy-"));
@@ -411,7 +402,6 @@ describe("loadInstancePolicy update check", () => {
 });
 
 describe("applyDefaultConfigPath", () => {
-  /** A workspace root holding the marker file, and a member directory inside it. */
   function makeWorkspace(): { root: string; memberDir: string } {
     const root = mkdtempSync(join(tmpdir(), "mergebrief-workspace-"));
     tempDirs.push(root);

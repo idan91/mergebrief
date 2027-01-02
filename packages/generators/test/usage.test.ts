@@ -11,13 +11,6 @@ import { createOpenRouterCore } from "../src/adapters/openrouter";
 import type { TokenUsage } from "../src/contract/generator";
 import { getRequestUrl } from "./helpers";
 
-/**
- * onUsage reporting: adapters with provider-reported usage invoke the callback
- * once per underlying request, retries included, and callers sum. CLI adapters
- * never call it, and the OpenAI-compatible core asks the wire for usage only
- * when a callback is present, so existing callers see zero wire change.
- */
-
 const Schema = z.object({ ok: z.boolean() });
 
 const tempDirs: string[] = [];
@@ -31,10 +24,6 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
-// ---------------------------------------------------------------------------
-// Anthropic: usage is on every final response, no wire change at all.
-// ---------------------------------------------------------------------------
 
 interface AnthropicWireUsage {
   input_tokens: number;
@@ -134,11 +123,6 @@ describe("anthropic usage reporting", () => {
     expect(seen[1]?.inputTokens).toBe(150);
   });
 });
-
-// ---------------------------------------------------------------------------
-// OpenAI-compatible core: usage exists on the wire only when requested via
-// stream_options.include_usage, sent iff the caller passed onUsage.
-// ---------------------------------------------------------------------------
 
 function sse(content: string, usage?: unknown, model?: string): Response {
   const stamp = model !== undefined ? { model } : {};
@@ -362,10 +346,6 @@ describe("openai-core usage reporting", () => {
     ]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// OpenRouter assembly: stream_options must survive the wire-body translation.
-// ---------------------------------------------------------------------------
 
 const SLUG = "test/model";
 

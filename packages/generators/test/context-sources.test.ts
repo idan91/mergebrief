@@ -1,11 +1,3 @@
-/**
- * Invariants:
- * - the block is a list of typed entries, one per type: `notion` or `jira`
- * - `tokenEnv` is an env-var NAME; a pasted value refuses the file without
- *   being echoed
- * - unknown keys and unknown types are named through the key gate
- * - the failure carries the context-source message, not the generator's
- */
 import { describe, expect, it } from "vitest";
 import { validateContextSourcesBlock } from "../src/config/context-sources";
 

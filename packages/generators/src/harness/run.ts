@@ -159,7 +159,6 @@ export async function runHarnessProcess(
     const terminalCause = (): boolean =>
       timedOut !== null || aborted || consumerFailed || overflowed;
 
-    // --- kill ladder (shared by both timers and abort) ---------------------
     // Signals go to the process GROUP (negative pid) so forked grandchildren
     // die with the CLI; falls back to the direct child if the group is gone.
     const signalTree = (sig: NodeJS.Signals): void => {
@@ -202,7 +201,6 @@ export async function runHarnessProcess(
       }, args.timeouts.killGraceMs);
     };
 
-    // --- timers -------------------------------------------------------------
     const hardTimer = setTimeout(() => {
       if (terminalCause()) {
         return;
@@ -272,7 +270,6 @@ export async function runHarnessProcess(
       args.signal?.removeEventListener("abort", onAbort);
     };
 
-    // --- stdio --------------------------------------------------------------
     // setEncoding: Node's StringDecoder holds multibyte sequences split
     // across chunks, so a UTF-8 character never decodes as replacement junk
     // mid-envelope.
