@@ -14,7 +14,7 @@
 
     h2,
     h3 {
-      @include explanation-text.title;
+      @include explanation-text.statement;
     }
 
     > p {

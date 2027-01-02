@@ -14,6 +14,8 @@ export type Catalog = typeof en & {
       groups_other: "{{count}} change groups";
       chunks_one: "{{count}} chunk";
       chunks_other: "{{count}} chunks";
+      overviewWords_one: "{{count}} word, the brief’s own summary";
+      overviewWords_other: "{{count}} words, the brief’s own summary";
       goalsMet_one: "{{count}} stated goal is met.";
       goalsMet_other: "All {{count}} stated goals are met.";
       goalsPartlyMet_one: "{{met}} of {{count}} stated goal is met.";

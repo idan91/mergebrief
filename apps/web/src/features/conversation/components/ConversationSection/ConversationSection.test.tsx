@@ -37,6 +37,7 @@ import {
   ReviewCommentSides,
   ThreadSubjectTypes,
 } from "types";
+import { readDescription } from "@web/test/descriptions";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import type { PrConversation } from "../../types";
 import {
@@ -575,7 +576,7 @@ describe("ConversationSection", () => {
     // Both fixture comments postdate the cutoff.
     const head = await screen.findByRole("button", { name: /^Conversation/ });
     await waitFor(() =>
-      expect(head.textContent).toContain("2 new since this brief"),
+      expect(readDescription(head)).toContain("2 new since this brief"),
     );
     expect(await screen.findByText("New since this brief")).toBeDefined();
   });
@@ -609,7 +610,7 @@ describe("ConversationSection", () => {
     // Only the bot's comment is news; alice's thread is the reviewer's own.
     const head = await screen.findByRole("button", { name: /^Conversation/ });
     await waitFor(() =>
-      expect(head.textContent).toContain("1 new since this brief"),
+      expect(readDescription(head)).toContain("1 new since this brief"),
     );
     fireEvent.click(
       screen.getByRole("button", {
@@ -697,7 +698,10 @@ describe("ConversationSection", () => {
       plan: plan([ready()]),
       open: false,
     });
-    await screen.findByRole("button", { name: /Conversation.*2 threads/ });
+    await screen.findByRole("button", {
+      name: /^Conversation/,
+      description: /2 threads/,
+    });
 
     openSection();
 
@@ -711,7 +715,10 @@ describe("ConversationSection", () => {
       open: false,
       focusThreadId: 9001,
     });
-    await screen.findByRole("button", { name: /Conversation.*2 threads/ });
+    await screen.findByRole("button", {
+      name: /^Conversation/,
+      description: /2 threads/,
+    });
 
     openSection();
 
@@ -964,9 +971,15 @@ describe("thread resolution wiring", () => {
         },
       ]),
     });
-    await screen.findByRole("button", { name: /Conversation.*2 threads/ });
+    await screen.findByRole("button", {
+      name: /^Conversation/,
+      description: /2 threads/,
+    });
     await client.invalidateQueries();
-    await screen.findByRole("button", { name: /Conversation.*1 thread/ });
+    await screen.findByRole("button", {
+      name: /^Conversation/,
+      description: /1 thread/,
+    });
     openSection();
     const row = await screen.findByRole("button", {
       name: /This null check looks inverted/,
@@ -1045,7 +1058,8 @@ describe("disclosure and focus behaviour", () => {
     const onToggle = vi.fn();
     renderSection({ plan: plan([ready()]), open: false, onToggle });
     const toggle = await screen.findByRole("button", {
-      name: /Conversation.*2 threads.*1.*open/,
+      name: /^Conversation/,
+      description: /2 threads.*1.*open/,
     });
     // A button is natively focusable, the C shortcut's focus target.
     expect(toggle.id).toBe("conversation-heading");
@@ -1366,11 +1380,10 @@ describe("ConversationSection outdated-thread revision jump", () => {
       // header keeps describing the whole conversation, so a hard filter
       // cannot dress totals up as data loss.
       renderSection(filterProps(parseConversationFilter({ reviewers: "bob" })));
-      await waitFor(() =>
-        expect(
-          screen.getByRole("button", { name: /^Conversation/ }).textContent,
-        ).toMatch(/2 threads · 1 open$/),
-      );
+      await screen.findByRole("button", {
+        name: /^Conversation/,
+        description: /2 threads · 1 open$/,
+      });
       expect(screen.queryByText(/filtered/)).toBeNull();
     });
   });

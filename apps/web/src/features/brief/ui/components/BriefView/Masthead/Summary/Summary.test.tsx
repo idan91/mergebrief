@@ -67,6 +67,9 @@ describe("Summary heading", () => {
     expect(headings[0]?.tagName).toBe("H2");
     fireEvent.click(screen.getByRole("button", { name: "Show changelog" }));
     expect(screen.getByText("Retries twice")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Changelog", level: 3 }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hide changelog" }));
     expect(screen.queryByRole("heading", { name: "Changelog" })).toBeNull();
   });

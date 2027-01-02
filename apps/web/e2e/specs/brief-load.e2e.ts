@@ -14,6 +14,7 @@ import {
 } from "../fixtures/inbox";
 import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
 import {
+  storePhoneCodeShown,
   waitForFirstLoad,
   waitForShortcutsBound,
   waitForSettledDiffs,
@@ -200,6 +201,7 @@ for (const viewport of [DESKTOP, PHONE]) {
       page,
     }) => {
       await page.setViewportSize(viewport);
+      await storePhoneCodeShown(page);
       const release = await holdResponses(page, /\/diff\?/);
       if (stored) {
         await page.goto("/");

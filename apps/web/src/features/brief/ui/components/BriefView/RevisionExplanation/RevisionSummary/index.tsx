@@ -27,15 +27,13 @@ export function RevisionSummary({
   return (
     <>
       <summary className={styles["summary"]} data-revision-heading="">
-        <h2 id={headingId}>
-          {t(view.title)}
-          {multiple ? <span className={styles["count"]}>{count}</span> : null}
-          {hasRange ? (
-            <span className={styles["range"]}>
-              {t(rangeKey, { from: baseline, to: head })}
-            </span>
-          ) : null}
-        </h2>
+        <h2 id={headingId}>{t(view.title)}</h2>
+        {multiple ? <span className={styles["count"]}>{count}</span> : null}
+        {hasRange ? (
+          <span className={styles["range"]}>
+            {t(rangeKey, { from: baseline, to: head })}
+          </span>
+        ) : null}
       </summary>
       {multiple ? (
         <div className={styles["controls"]}>

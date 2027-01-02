@@ -72,7 +72,7 @@ test("renders the fixture brief and its Product diff with no faults", async ({
 
   await test.step("the Product diff shows a change as before and after", async () => {
     const toggle = page.getByRole("button", { name: /Product diff/ });
-    await expect(toggle).toContainText("5 product changes");
+    await expect(toggle).toHaveAccessibleDescription("5 product changes");
     await toggle.click();
 
     const bar = page.getByTestId("product-diff-bar");

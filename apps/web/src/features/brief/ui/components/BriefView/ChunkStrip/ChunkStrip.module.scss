@@ -36,7 +36,7 @@ $forced-resting-opacity: 0.45;
       content: "";
       block-size: functions.to-rem(4px);
       border-radius: var(--radius-xs);
-      background: var(--color-line-strong);
+      background: var(--color-control-edge);
       transition: background-color var(--motion-fast) ease;
 
       @include mixins.forced-fill;
@@ -47,7 +47,7 @@ $forced-resting-opacity: 0.45;
     }
 
     &[data-state="peek"]::before {
-      background: var(--color-text-3);
+      background: var(--color-text-2);
 
       @include mixins.forced-fill;
 
@@ -71,7 +71,7 @@ $forced-resting-opacity: 0.45;
 
   @include mixins.hover {
     .mark:hover::before {
-      background: var(--color-text-3);
+      background: var(--color-text-2);
 
       @include mixins.forced-fill;
 

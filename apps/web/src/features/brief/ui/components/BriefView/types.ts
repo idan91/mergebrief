@@ -26,6 +26,32 @@ export const SupportingCollapseStates = {
 
 export type SupportingCollapseState = ValueOf<typeof SupportingCollapseStates>;
 
+/** What the page reads of a screen when it puts the chunks at that screen's defaults. */
+export interface ChunkViewportDefaults {
+  onPhone: boolean;
+  /** Chunks marked Viewed, which the page never opens. */
+  viewedChunkIds: ReadonlySet<string>;
+  /** An open chunk the page must leave open: it holds focus or an open composer, or the read-through is on it. */
+  holdsChunk: (chunkId: string) => boolean;
+}
+
+/** A Brief's chunks as the view store holds them when a screen's defaults are applied. */
+export interface ViewportChunks {
+  chunkIds: readonly string[];
+  largeChunkIds: ReadonlySet<string>;
+  openChunks: ReadonlySet<string>;
+  readerSetChunks: ReadonlySet<string>;
+  /** The reader's choice to show all code on a phone. */
+  codeShown: boolean;
+}
+
+/** The phone's one switch over every chunk's code, and the stored choice it writes. */
+export interface PhoneCodeSwitch {
+  shown: boolean;
+  /** `composerChunkId` is the chunk an open composer sits in, which a close leaves open. */
+  toggle: (composerChunkId: string | undefined) => void;
+}
+
 import type {
   ConversationPlan,
   ThreadComposerWiring,
@@ -446,6 +472,7 @@ export interface ReadingState {
   readingPosition: ReadingPositionStore;
   expansion: ExpansionStore;
   viewStore: BriefViewStore;
+  codeSwitch: PhoneCodeSwitch;
   session: UseReadingSessionValue;
   jumpToChunkUnderStack: (chunkId: string, behavior?: ScrollBehavior) => void;
   jumpToChunkFromSidebar: (chunkId: string, focus: boolean) => void;

@@ -3,7 +3,7 @@ import type { ConcernRollup } from "brief-core/types";
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 
-import { computeConcernShares, labelConcernShares } from "./utils";
+import { computeConcernShares, countWords, labelConcernShares } from "./utils";
 const rollup: ConcernRollup[] = [
   { concern: "implementation", added: 412, deleted: 118 },
   { concern: "test", added: 186, deleted: 22 },
@@ -123,5 +123,11 @@ describe("labelConcernShares", () => {
         name: "t:brief.unattributed.label",
       },
     ]);
+  });
+});
+
+describe("countWords", () => {
+  it("counts words across any whitespace", () => {
+    expect(countWords("Fix the\n\nleak   in  parsing")).toBe(5);
   });
 });

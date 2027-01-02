@@ -35,14 +35,13 @@ export function ResolvedFlagItem({
   });
   return (
     <span className={styles["resolvedItem"]}>
-      <span className={styles["resolvedChip"]}>
-        <RiskChipDisclosure detail={<CatalogChipDetail flag={flag} />}>
-          <RiskBadge
-            attribute={flag.attr}
-            meta={{ source: flag.source, deEmphasized: flag.deEmphasized }}
-          />
-        </RiskChipDisclosure>
-      </span>
+      <RiskChipDisclosure detail={<CatalogChipDetail flag={flag} />}>
+        <RiskBadge
+          attribute={flag.attr}
+          meta={{ source: flag.source, deEmphasized: flag.deEmphasized }}
+          resolved
+        />
+      </RiskChipDisclosure>
       {showReopen ? (
         <LinkButton
           aria-label={reopenLabel}

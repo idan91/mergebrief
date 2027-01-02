@@ -1,6 +1,7 @@
 export {
   briefFixture,
   briefSummaryFixture,
+  longGroupBriefFixture,
   makeChunk,
   makeExplanationResult,
   makeProductDiff,
@@ -8,6 +9,7 @@ export {
   makeRowRefs,
   stubFileRowsCache,
 } from "./fixtures";
+export { largeFirstChunkBriefFixture } from "./large-chunk";
 export {
   FixtureBriefView,
   useFixtureComparisonOverlay,

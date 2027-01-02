@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import {
@@ -46,6 +47,11 @@ export interface SidebarState {
   expand: () => void;
   collapse: () => void;
   collapseInstantly: () => void;
+  /** The expanded desktop panel lies on top of the story right now. */
+  coversStory: boolean;
+  /** Closes the panel and leaves the stored preference as it is. */
+  dismiss: () => void;
+  dismissInstantly: () => void;
   selectTab: (tab: SidebarTab) => void;
   /** Marks a revision pick: the next brief's sidebar takes focus back. */
   requestRevisionRefocus: () => void;
@@ -53,15 +59,29 @@ export interface SidebarState {
   takeRevisionRefocus: () => boolean;
 }
 
+function subscribeToOverlay(onChange: () => void): () => void {
+  const overlay = window.matchMedia(SIDEBAR_OVERLAY_QUERY);
+  overlay.addEventListener("change", onChange);
+  return () => overlay.removeEventListener("change", onChange);
+}
+
+function readOverlay(): boolean {
+  return window.matchMedia(SIDEBAR_OVERLAY_QUERY).matches;
+}
+
+function readServerOverlay(): boolean {
+  return false;
+}
+
 /**
  * The sidebar's state for the current viewport band. On desktop `expanded`
  * is the stored preference, except that a load where the panel would overlay
  * the story starts it collapsed without writing, and stays so until toggled.
+ * A dismissal closes it the same way: shown collapsed, stored as it was.
  * Narrow keeps the sheet's open state for the session only, always starting
- * closed, and writes just the tab. Hiding force-collapses the sheet
- * but leaves the stored preference untouched; on desktop the caller derives
- * hidden from `expanded` and never writes here. A brief change closes the
- * sheet too, and the next brief's sidebar takes focus back.
+ * closed, and writes just the tab. Hiding force-collapses the sheet but
+ * leaves the stored preference untouched; on desktop the caller derives hidden
+ * from `expanded`. A brief change closes the sheet and returns focus.
  */
 export function useSidebarState(
   band: ViewportBand,
@@ -79,7 +99,7 @@ export function useSidebarState(
   );
   const latest = useRef(preference);
   // What the cookie holds: it differs from `latest` only while a load in the
-  // overlay range keeps a stored open sidebar collapsed.
+  // overlay range, or a dismissal, keeps a stored open sidebar collapsed.
   const stored = useRef(storedAtFirstRender);
   // False until a frame after the stored preference is applied, so the first
   // paint never slides.
@@ -160,7 +180,31 @@ export function useSidebarState(
     [briefId, motionReady, temporary, update],
   );
 
+  const dismissPanel = useCallback(
+    (instantly: boolean) => {
+      if (temporary) {
+        setSheetOpenFor(undefined);
+        return;
+      }
+      if (!latest.current.expanded) {
+        return;
+      }
+
+      const slides = motionReady && !instantly && !prefersReducedMotion();
+      setSliding(slides);
+      const next = { ...latest.current, expanded: false };
+      latest.current = next;
+      setPreference(next);
+    },
+    [motionReady, temporary],
+  );
+
   const expanded = temporary ? sheetOpen : preference.expanded;
+  const overlaysStory = useSyncExternalStore(
+    subscribeToOverlay,
+    readOverlay,
+    readServerOverlay,
+  );
 
   useEffect(() => {
     if (!sliding) {
@@ -191,6 +235,11 @@ export function useSidebarState(
     () => setExpanded(false, true),
     [setExpanded],
   );
+  const dismiss = useCallback(() => dismissPanel(false), [dismissPanel]);
+  const dismissInstantly = useCallback(
+    () => dismissPanel(true),
+    [dismissPanel],
+  );
   const selectTab = useCallback((tab: SidebarTab) => update({ tab }), [update]);
 
   // A ref, not state: the screen keys the Sidebar per brief, and only this
@@ -208,6 +257,7 @@ export function useSidebarState(
 
   const panelShown = expanded || sliding;
   const slideDirection = expanded ? SidebarSlides.IN : SidebarSlides.OUT;
+  const coversStory = !temporary && visible && expanded && overlaysStory;
   return {
     expanded,
     panelShown,
@@ -218,6 +268,9 @@ export function useSidebarState(
     expand,
     collapse,
     collapseInstantly,
+    coversStory,
+    dismiss,
+    dismissInstantly,
     selectTab: compact ? setCompactTab : selectTab,
     requestRevisionRefocus,
     takeRevisionRefocus,

@@ -26,7 +26,7 @@ export function JumpLink({
     >
       <span className={styles["text"]}>
         {children}
-        <Icon name={IconNames.ARROW_UP_RIGHT} size={IconSizes.MD} />
+        <Icon name={IconNames.ARROW_ELBOW_DOWN_RIGHT} size={IconSizes.MD} />
       </span>
     </LinkButton>
   );

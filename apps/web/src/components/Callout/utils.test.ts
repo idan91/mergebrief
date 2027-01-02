@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  areOnlyTooltipsOpen,
   crossesFocusBoundary,
   deriveScrollDistance,
   isInsideCallout,
@@ -26,6 +27,35 @@ describe("isInsideCallout", () => {
     expect(isInsideCallout(outside)).toBe(false);
     expect(isInsideCallout(document)).toBe(false);
     expect(isInsideCallout(null)).toBe(false);
+  });
+});
+
+function addCallout(role: string | undefined): void {
+  const callout = document.createElement("span");
+  callout.setAttribute("data-callout", "");
+  if (role !== undefined) {
+    callout.setAttribute("role", role);
+  }
+  document.body.append(callout);
+}
+
+describe("areOnlyTooltipsOpen", () => {
+  it("is false with no callout on screen", () => {
+    expect(areOnlyTooltipsOpen()).toBe(false);
+  });
+
+  it("is true while every callout on screen is a tooltip", () => {
+    addCallout("tooltip");
+    addCallout("tooltip");
+
+    expect(areOnlyTooltipsOpen()).toBe(true);
+  });
+
+  it("is false once a callout that holds a control is open too", () => {
+    addCallout("tooltip");
+    addCallout(undefined);
+
+    expect(areOnlyTooltipsOpen()).toBe(false);
   });
 });
 

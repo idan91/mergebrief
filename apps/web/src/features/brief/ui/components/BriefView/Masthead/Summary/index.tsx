@@ -79,7 +79,7 @@ export function Summary({
             onOpen={openMedia}
           />
           <div className={styles["prose"]} data-lede="true">
-            <Markdown content={prose.lede} />
+            <Markdown content={prose.lede} underSectionHeading />
           </div>
           <ShownMedia
             className={styles["preview"]}
@@ -106,7 +106,7 @@ export function Summary({
         </div>
         {expanded && prose.changelog !== undefined ? (
           <div ref={changelogRef} className={styles["prose"]} data-changelog>
-            <Markdown content={prose.changelog} />
+            <Markdown content={prose.changelog} underSectionHeading />
           </div>
         ) : null}
         {placed.pointer === undefined ? null : (

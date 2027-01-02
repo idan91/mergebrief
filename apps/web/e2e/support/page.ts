@@ -1,6 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import {
+  PHONE_CODE_COOKIE,
+  PHONE_CODE_SHOWN,
+} from "../../src/features/brief/ui/components/BriefView/reading/consts";
 import { SHORTCUTS_LIVE_ATTRIBUTE } from "../../src/features/brief/ui/hooks/consts";
+import { E2E_BASE_URL } from "../harness/env";
 
 export const SHORTCUTS_DIALOG_SELECTOR =
   '[aria-labelledby="shortcuts-modal-heading"]';
@@ -156,6 +161,17 @@ export async function scrollToRest(target: Locator): Promise<void> {
 }
 
 /**
+ * Resolve once a target and the page hold still, moving neither. A scroll
+ * shifts which cards are mounted, and the cards above settle by a fraction of
+ * a pixel a frame later, which the browser can answer with a scroll of its own.
+ */
+export async function waitForRest(target: Locator): Promise<void> {
+  await expect(async () => {
+    expect(await target.evaluate(measureDrift, REST_FRAMES)).toBe(0);
+  }).toPass({ timeout: HYDRATION_BUDGET_MS });
+}
+
+/**
  * Navigate to a brief URL (repo route) and wait for it to answer its keys.
  * The perf suite's gate: it does not wait for the diffs.
  */
@@ -175,4 +191,16 @@ export async function gotoSettledBrief(
 ): Promise<void> {
   await gotoBrief(page, path);
   await waitForSettledDiffs(page);
+}
+
+/**
+ * Stores a phone reader's choice to show every chunk's code, so a Brief
+ * loaded after this arrives with its chunks open, as a wide screen's does.
+ */
+export async function storePhoneCodeShown(page: Page): Promise<void> {
+  await page
+    .context()
+    .addCookies([
+      { name: PHONE_CODE_COOKIE, value: PHONE_CODE_SHOWN, url: E2E_BASE_URL },
+    ]);
 }

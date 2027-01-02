@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { ReviewSessionProvider } from "@web/features/review/session";
+import { appI18n } from "@web/i18n/I18nProvider";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
@@ -21,6 +23,8 @@ import {
 } from "../reading/reading-position";
 import { Button } from "@web/components/Button";
 import type { ViewportBand } from "@web/hooks/useViewportBoundary";
+import { deriveInventory } from "../../ChangeInventory/utils";
+import type { Inventory } from "../../ChangeInventory/types";
 import { Sidebar } from ".";
 import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
@@ -31,6 +35,8 @@ import {
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
 import { CHUNK_ROW_SELECTOR } from "./Tabs/ThisPr/ChunkRows/consts";
+import { waitForFrame } from "./test-utils";
+import { SIDEBAR_OVERLAY_QUERY, SIDEBAR_PANEL_ID } from "./consts";
 import type { RevisionTimelinePlan } from "../../../../model/types";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 
@@ -92,6 +98,7 @@ interface HarnessProps {
   /** False renders the foot without the split view control. */
   diffToggleWired?: boolean;
   revisions?: RevisionTimelinePlan;
+  inventory?: Inventory;
   /** The screen keys the Sidebar per brief; a new key remounts it. */
   sidebarKey?: string;
   sheetTriggerRef?: ShownButtonRef;
@@ -112,6 +119,7 @@ function Harness({
   toggleDiffView = noop,
   diffToggleWired = true,
   revisions,
+  inventory,
   sidebarKey,
   sheetTriggerRef,
 }: HarnessProps) {
@@ -126,6 +134,7 @@ function Harness({
         band={band}
         groupThreadCounts={groupThreadCounts}
         groups={model.groups}
+        inventory={inventory}
         jumpToGroup={jumpToGroup}
         jumpToGroupHeading={jumpToGroupHeading}
         jumpToChunk={jumpToChunk}
@@ -383,6 +392,183 @@ describe("Sidebar", () => {
   });
 });
 
+describe("Sidebar lying on the story", () => {
+  const STORED_OPEN = { expanded: true, tab: "this-pr" };
+
+  beforeEach(() => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+  });
+
+  function openPanel(props: HarnessProps = {}) {
+    renderSidebar(props);
+    fireEvent.click(chevron());
+    expect(readSidebarPreference()).toEqual(STORED_OPEN);
+  }
+
+  const listRowName = firstGroup.group.title || firstGroup.group.summary;
+
+  function getListRow(): HTMLElement {
+    const row = screen
+      .getAllByRole("button", { name: new RegExp(listRowName) })
+      .find((candidate) => candidate.closest("li") !== null);
+    if (row === undefined) {
+      throw new Error("no list row");
+    }
+    return row;
+  }
+
+  function expectDismissed() {
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(readSidebarPreference()).toEqual(STORED_OPEN);
+  }
+
+  it("a picked group closes the panel and keeps the stored choice", () => {
+    const jumpToGroup = vi.fn();
+    openPanel({ jumpToGroup });
+    const row = getListRow();
+    row.focus();
+
+    fireEvent.click(row, { detail: 1 });
+
+    expect(jumpToGroup).toHaveBeenCalledWith(firstGroup.id);
+    expectDismissed();
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("turns the sliding panel inert and hands the chevron its focus", async () => {
+    openPanel();
+    await act(waitForFrame);
+    const panel = document.getElementById(SIDEBAR_PANEL_ID);
+    const row = getListRow();
+    row.focus();
+    expect(panel?.hasAttribute("inert")).toBe(false);
+
+    fireEvent.click(row, { detail: 1 });
+
+    expect(row.isConnected).toBe(true);
+    expect(panel?.hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("a keyboard pick closes the panel and still takes the heading jump", () => {
+    const jumpToGroupHeading = vi.fn();
+    openPanel({ jumpToGroupHeading });
+
+    fireEvent.click(getListRow(), { detail: 0 });
+
+    expect(jumpToGroupHeading).toHaveBeenCalledWith(firstGroup.id);
+    expectDismissed();
+  });
+
+  it("a chunk picked from the search closes the panel", () => {
+    const jumpToChunk = vi.fn();
+    openPanel({
+      jumpToChunk,
+      inventory: deriveInventory(appI18n.t, model, undefined),
+    });
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "leak.ts" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "leak.ts" }), {
+      detail: 1,
+    });
+
+    expect(jumpToChunk).toHaveBeenCalledTimes(1);
+    expectDismissed();
+  });
+
+  it("a click on the page closes the panel and leaves focus where it is", () => {
+    openPanel();
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+
+    fireEvent.click(outside);
+
+    expectDismissed();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it("a click inside the sidebar or a dialog leaves the panel open", () => {
+    openPanel();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+
+    fireEvent.click(screen.getByRole("tab", { name: "This PR" }));
+    fireEvent.click(dialog);
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("true");
+    dialog.remove();
+  });
+
+  it("Escape inside closes the panel and keeps the stored choice", () => {
+    openPanel();
+    const tab = screen.getByRole("tab", { name: "This PR" });
+    tab.focus();
+
+    fireEvent.keyDown(tab, { key: "Escape" });
+
+    expectDismissed();
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("a picked revision closes the panel and keeps the stored choice", () => {
+    const revisions = makeRevisionPlan();
+    openPanel({ revisions });
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }));
+
+    expect(revisions.selectRevision).toHaveBeenCalledWith("b");
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(readSidebarPreference()).toEqual({
+      expanded: true,
+      tab: "revisions",
+    });
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("closes at once when a key picks a revision", async () => {
+    openPanel({ revisions: makeRevisionPlan() });
+    await act(waitForFrame);
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }), {
+      detail: 0,
+    });
+
+    expect(screen.queryByTestId("revision-list")).toBeNull();
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("slides closed when a pointer picks a revision", async () => {
+    openPanel({ revisions: makeRevisionPlan() });
+    await act(waitForFrame);
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }), {
+      detail: 1,
+    });
+
+    expect(screen.queryByTestId("revision-list")).not.toBeNull();
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("stays open after a pick and a page click where it covers nothing", () => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, false);
+    renderSidebar();
+    fireEvent.click(chevron());
+
+    fireEvent.click(getListRow(), { detail: 1 });
+    fireEvent.click(document.body);
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
 describe("the Revisions tab", () => {
   it("sits after This PR only when the route offers revisions", () => {
     renderSidebar({ revisions: makeRevisionPlan() });
@@ -446,6 +632,37 @@ describe("focus after a revision pick", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: /Revision 2/ }),
     );
+  });
+
+  it("returns to the chevron when the pick closed a panel on the story", () => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+    const { view, renderTree } = renderSwitchingSidebar("desktop");
+    fireEvent.click(chevron());
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }));
+
+    view.rerender(renderTree("b", true));
+    view.rerender(renderTree("b", false));
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(chevron());
+  });
+
+  it("returns to the chevron while the picked panel still slides out", async () => {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+    const { view, renderTree } = renderSwitchingSidebar("desktop");
+    await act(waitForFrame);
+    fireEvent.click(chevron());
+    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+    fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }), {
+      detail: 1,
+    });
+
+    view.rerender(renderTree("b", true));
+    view.rerender(renderTree("b", false));
+
+    expect(screen.queryByTestId("revision-list")).not.toBeNull();
+    expect(document.activeElement).toBe(chevron());
   });
 
   it("returns to the bar chevron on the narrow band", () => {

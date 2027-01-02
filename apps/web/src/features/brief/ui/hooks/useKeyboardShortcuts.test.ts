@@ -30,6 +30,7 @@ function state(over: Partial<ShortcutState> = {}): ShortcutState {
     lineSelected: false,
     reanchorArmed: false,
     focusPanelOpen: false,
+    sidebarCovers: false,
     ...over,
   };
 }
@@ -287,6 +288,7 @@ describe("conversation shortcut", () => {
     lineSelected: false,
     reanchorArmed: false,
     focusPanelOpen: false,
+    sidebarCovers: false,
   };
 
   it("maps C to jump-to-conversation", () => {
@@ -303,6 +305,44 @@ describe("conversation shortcut", () => {
         shortcutState,
       ),
     ).toEqual({ type: "jumpToConversation" });
+  });
+});
+
+describe("resolveShortcut for a sidebar lying on the story", () => {
+  const covered = (over: Partial<ShortcutState> = {}) =>
+    state({ sidebarCovers: true, ...over });
+
+  it("Escape closes it once nothing else wants the key", () => {
+    expect(resolveShortcut(key("Escape"), covered())).toEqual({
+      type: "dismissSidebar",
+    });
+  });
+
+  it("Escape typed in a field is left to the field", () => {
+    expect(
+      resolveShortcut(key("Escape", { isTyping: true }), covered()),
+    ).toBeNull();
+  });
+
+  it("Escape goes to a line selection and a carried draft first", () => {
+    expect(
+      resolveShortcut(key("Escape"), covered({ lineSelected: true })),
+    ).toEqual({ type: "clearLineSelection" });
+    expect(
+      resolveShortcut(key("Escape"), covered({ reanchorArmed: true })),
+    ).toEqual({ type: "cancelReanchor" });
+  });
+
+  it("Escape goes to focus mode first", () => {
+    expect(
+      resolveShortcut(key("Escape"), covered({ focusModeActive: true })),
+    ).toEqual({ type: "toggleFocus" });
+  });
+
+  it("Escape is ignored while a dialog has the page", () => {
+    expect(
+      resolveShortcut(key("Escape"), covered({ disabled: true })),
+    ).toBeNull();
   });
 });
 

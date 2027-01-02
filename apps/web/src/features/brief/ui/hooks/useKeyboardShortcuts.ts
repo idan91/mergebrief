@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { isTypingTarget } from "../../../../utils/typingTarget";
 import { isInsideMenuOrDialog } from "../../../../utils/overlay-target";
+import { areOnlyTooltipsOpen } from "@web/components/Callout/utils";
 import {
   isSuppressedSingleKey,
   readShortcutKey,
@@ -36,6 +37,9 @@ export interface KeyboardShortcutsOptions {
   focusPanelOpen?: boolean | undefined;
   toggleFocusPanel?: (() => void) | undefined;
   closeFocusPanel?: (() => void) | undefined;
+  /** The expanded sidebar lies on the story; Escape closes it once nothing else wants the key. */
+  sidebarCovers?: boolean | undefined;
+  dismissSidebar?: (() => void) | undefined;
 }
 
 export interface ShortcutEvent {
@@ -58,6 +62,7 @@ export interface ShortcutState {
   lineSelected: boolean;
   reanchorArmed: boolean;
   focusPanelOpen: boolean;
+  sidebarCovers: boolean;
 }
 
 export type StepKey = "j" | "k";
@@ -73,6 +78,7 @@ export type ShortcutAction =
   | { type: "cancelReanchor" }
   | { type: "toggleFocusPanel" }
   | { type: "closeFocusPanel" }
+  | { type: "dismissSidebar" }
   | { type: "markViewed"; chunkId: string };
 
 function resolveGroupJump(
@@ -129,12 +135,15 @@ export function resolveShortcut(
     if (state.lineSelected) {
       return { type: "clearLineSelection" };
     }
-    if (!state.focusModeActive) {
-      return null;
+    if (state.focusModeActive) {
+      return state.focusPanelOpen
+        ? { type: "closeFocusPanel" }
+        : { type: "toggleFocus" };
     }
-    return state.focusPanelOpen
-      ? { type: "closeFocusPanel" }
-      : { type: "toggleFocus" };
+    // Last in line, and never from a field: an Escape typed there is the
+    // field's own, whether or not it used it.
+    const dismissesSidebar = state.sidebarCovers && !event.isTyping;
+    return dismissesSidebar ? { type: "dismissSidebar" } : null;
   }
   if (state.disabled) {
     return null;
@@ -222,6 +231,7 @@ const SHORTCUT_HANDLERS: ShortcutHandlers = {
   cancelReanchor: (options) => options.cancelReanchor,
   toggleFocusPanel: (options) => options.toggleFocusPanel,
   closeFocusPanel: (options) => options.closeFocusPanel,
+  dismissSidebar: (options) => options.dismissSidebar,
   markViewed: (options, action) => () => options.markViewed(action.chunkId),
 };
 
@@ -245,12 +255,12 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
   });
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
+    function readAction(event: KeyboardEvent): ShortcutAction | null {
       if (isInsideMenuOrDialog(event.target) || isSuppressedSingleKey(event)) {
-        return;
+        return null;
       }
       const current = latest.current;
-      const action = resolveShortcut(
+      return resolveShortcut(
         {
           key: event.key,
           metaKey: event.metaKey,
@@ -270,8 +280,14 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
           lineSelected: current.lineSelected === true,
           reanchorArmed: current.reanchorArmed === true,
           focusPanelOpen: current.focusPanelOpen === true,
+          sidebarCovers: current.sidebarCovers === true,
         },
       );
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      const current = latest.current;
+      const action = readAction(event);
       if (!action) {
         return;
       }
@@ -284,11 +300,31 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
       handler();
     }
 
+    // A tooltip swallows the Escape that closes it before `onKeyDown` hears
+    // it, and the panel lying on the story must not wait a press for that.
+    // The key goes on to the tooltip, which closes on the same press.
+    function dismissSidebarPastTooltip(event: KeyboardEvent) {
+      const escapesPastTooltip =
+        event.key === "Escape" && areOnlyTooltipsOpen();
+      if (!escapesPastTooltip) {
+        return;
+      }
+      if (readAction(event)?.type === "dismissSidebar") {
+        latest.current.dismissSidebar?.();
+      }
+    }
+
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", dismissSidebarPastTooltip, {
+      capture: true,
+    });
     document.documentElement.setAttribute(SHORTCUTS_LIVE_ATTRIBUTE, "");
     return () => {
       document.documentElement.removeAttribute(SHORTCUTS_LIVE_ATTRIBUTE);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", dismissSidebarPastTooltip, {
+        capture: true,
+      });
     };
   }, []);
 }

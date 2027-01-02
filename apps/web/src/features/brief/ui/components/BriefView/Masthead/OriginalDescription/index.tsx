@@ -6,7 +6,7 @@ import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Markdown } from "@web/components/Markdown";
-import { countWords } from "./utils";
+import { countWords } from "../utils";
 import styles from "./OriginalDescription.module.scss";
 
 export interface OriginalDescriptionProps {

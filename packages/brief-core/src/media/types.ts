@@ -42,9 +42,17 @@ interface AddressedMediaItem extends MediaItemBase {
   readonly stripOnly: boolean;
 }
 
+/** An image's size in pixels, as its tag states it. */
+export interface ImageMediaSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface ImageMediaItem extends AddressedMediaItem {
   readonly kind: typeof MediaKinds.IMAGE;
   readonly alt?: string;
+  /** Present when the author's tag states both a width and a height; Markdown's own image syntax states neither. */
+  readonly statedSize?: ImageMediaSize;
 }
 
 export interface VideoMediaItem extends AddressedMediaItem {

@@ -98,6 +98,9 @@ function buildImageEntry(
   if (githubLink !== undefined) {
     entry.githubLink = githubLink;
   }
+  if (item.statedSize !== undefined) {
+    entry.statedSize = item.statedSize;
+  }
 
   return entry;
 }

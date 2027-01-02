@@ -3,12 +3,20 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { useKeyedStore } from "@web/hooks/useKeyedStore";
 import type { ViewParam } from "../../../model/comparison/compare-state";
 import type { BriefViewModel } from "../../../model/utils/view-model";
-import { MarkReadyFlowKinds, type MarkReadyFlow } from "./types";
 import {
+  MarkReadyFlowKinds,
+  type ChunkViewportDefaults,
+  type MarkReadyFlow,
+} from "./types";
+import {
+  addToggledChunks,
   advanceMarkReadyFlowBatch,
   closeMarkReadyFlow,
+  dropSetMembers,
+  followViewportDefaults,
   isCurrentMarkReadyBatch,
   listInitiallyOpenChunkIds,
+  listLargeChunkIds,
   openMarkReadyFlow,
   startMarkReadyFlowBatch,
 } from "./utils";
@@ -19,6 +27,12 @@ export interface BriefViewState {
   shownScopes: ReadonlySet<ViewParam>;
   submitOpen: boolean;
   openChunks: ReadonlySet<string>;
+  /** Chunks whose open or closed state the reader set, on the card, by a jump, or by the switch that opened a large one; every other chunk follows the page's defaults. */
+  readerSetChunks: ReadonlySet<string>;
+  /** The reader's choice to show all code on a phone. */
+  codeShown: boolean;
+  /** The server's open chunks are still rendered and the viewport is not read yet; a phone's stylesheet hides their code. */
+  codePending: boolean;
   focusMode: boolean;
   shortcutsOpen: boolean;
   /** The chunk whose actions sheet is open; the sheet is modal, so one at most. */
@@ -32,8 +46,20 @@ export interface BriefViewState {
 export interface BriefViewActions {
   markScopeShown: (scope: ViewParam) => void;
   setSubmitOpen: (open: boolean) => void;
+  /** The reader's own change: every chunk it opens or closes becomes one the reader set. */
   updateOpenChunks: (
     update: (current: ReadonlySet<string>) => ReadonlySet<string>,
+  ) => void;
+  /** The reader closes these chunks: each is theirs from here, one already closed too, so a phone's jump leaves it closed. */
+  closeChunks: (chunkIds: readonly string[]) => void;
+  /** Closes an open chunk for its Viewed mark. The page's close, so the chunk follows the page's defaults again. */
+  closeMarkedChunk: (chunkId: string) => void;
+  /** Puts every chunk the reader has not set at the screen's default: at the viewport's first read and each time it crosses between a phone and a wide screen. */
+  followViewport: (defaults: ChunkViewportDefaults) => void;
+  /** The reader's press on the phone's switch, over every chunk. On, it opens the large ones too, as the reader's own; off, the chunk holding an open composer stays open and a chunk the reader closed stays theirs. */
+  setPhoneCodeShown: (
+    shown: boolean,
+    composerChunkId: string | undefined,
   ) => void;
   setFocusMode: (on: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
@@ -55,16 +81,34 @@ export interface BriefViewStoreValue extends BriefViewState {
 export type BriefViewStore = StoreApi<BriefViewStoreValue>;
 
 export interface BriefViewSeed {
+  /** The chunks a screen opens by default: every chunk but the large ones. */
   openChunkIds: readonly string[];
+  /** The chunks too large to open by default: each stays behind its notice until the reader opens it or presses the phone's switch. */
+  largeChunkIds?: readonly string[];
   focusMode: boolean;
+  /** The reader's stored choice to show all code on a phone. */
+  codeShown?: boolean;
+  /** The screen is a phone. */
+  onPhone?: boolean;
+  /** Server and hydration render, which cannot read the viewport: the chunks start as a wide screen has them and wait for `followViewport`. */
+  viewportPending?: boolean;
 }
 
 export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
   let batchToken = 0;
+  const largeChunkIds = new Set(seed.largeChunkIds);
+  const everyChunkId = [...seed.openChunkIds, ...largeChunkIds];
+  const viewportPending = seed.viewportPending === true;
+  const codeShown = seed.codeShown === true;
+  const startsOnPhone = seed.onPhone === true && !viewportPending;
+  const startsClosed = startsOnPhone && !codeShown;
   return createStore<BriefViewStoreValue>((set, get) => ({
     shownScopes: new Set(),
     submitOpen: false,
-    openChunks: new Set(seed.openChunkIds),
+    openChunks: new Set(startsClosed ? [] : seed.openChunkIds),
+    readerSetChunks: new Set(),
+    codeShown,
+    codePending: viewportPending && !codeShown,
     focusMode: seed.focusMode,
     shortcutsOpen: false,
     chunkActionsFor: undefined,
@@ -88,7 +132,73 @@ export function createBriefViewStore(seed: BriefViewSeed): BriefViewStore {
         set({ submitOpen: open });
       },
       updateOpenChunks(update) {
-        set((state) => ({ openChunks: update(state.openChunks) }));
+        set((state) => {
+          const openChunks = update(state.openChunks);
+          return {
+            openChunks,
+            readerSetChunks: addToggledChunks(
+              state.readerSetChunks,
+              state.openChunks,
+              openChunks,
+            ),
+          };
+        });
+      },
+      closeChunks(chunkIds) {
+        set((state) => ({
+          openChunks: dropSetMembers(state.openChunks, chunkIds),
+          readerSetChunks: new Set([...state.readerSetChunks, ...chunkIds]),
+        }));
+      },
+      closeMarkedChunk(chunkId) {
+        set((state) => {
+          if (!state.openChunks.has(chunkId)) {
+            return state;
+          }
+          return {
+            openChunks: dropSetMembers(state.openChunks, [chunkId]),
+            readerSetChunks: dropSetMembers(state.readerSetChunks, [chunkId]),
+          };
+        });
+      },
+      followViewport(defaults) {
+        set((state) => ({
+          codePending: false,
+          openChunks: followViewportDefaults(
+            {
+              chunkIds: everyChunkId,
+              largeChunkIds,
+              openChunks: state.openChunks,
+              readerSetChunks: state.readerSetChunks,
+              codeShown: state.codeShown,
+            },
+            defaults,
+          ),
+        }));
+      },
+      setPhoneCodeShown(shown, composerChunkId) {
+        set((state) => {
+          if (shown) {
+            return {
+              codeShown: true,
+              openChunks: new Set(everyChunkId),
+              readerSetChunks: new Set(largeChunkIds),
+            };
+          }
+          const composerShows =
+            composerChunkId !== undefined &&
+            state.openChunks.has(composerChunkId);
+          const readerClosedIds = everyChunkId.filter(
+            (chunkId) =>
+              state.readerSetChunks.has(chunkId) &&
+              !state.openChunks.has(chunkId),
+          );
+          return {
+            codeShown: false,
+            openChunks: new Set(composerShows ? [composerChunkId] : []),
+            readerSetChunks: new Set(readerClosedIds),
+          };
+        });
       },
       setFocusMode(on) {
         set({ focusMode: on });
@@ -152,6 +262,12 @@ export interface BriefViewStoreInput {
   model: BriefViewModel;
   /** Applies to the Brief the screen mounts with; a switch starts outside Focus mode. */
   initialFocusMode: boolean;
+  /** The reader's stored choice is to show all code. */
+  codeShown: boolean;
+  /** The screen is a phone; false in a render that cannot read it. */
+  onPhone: boolean;
+  /** The render is the server's or hydration's, which cannot read the viewport. */
+  viewportPending: boolean;
 }
 
 /**
@@ -163,10 +279,15 @@ export function useCreateBriefViewStore(
   briefId: string,
   input: BriefViewStoreInput,
 ): BriefViewStore {
-  return useKeyedStore(briefId, (mounting) =>
-    createBriefViewStore({
+  return useKeyedStore(briefId, (mounting) => {
+    const chunks = input.model.groups.flatMap((group) => group.chunks);
+    return createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(input.model.groups),
+      largeChunkIds: [...listLargeChunkIds(chunks)],
       focusMode: mounting && input.initialFocusMode,
-    }),
-  );
+      codeShown: input.codeShown,
+      onPhone: input.onPhone,
+      viewportPending: input.viewportPending,
+    });
+  });
 }

@@ -12,9 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Button } from "@web/components/Button";
 import { MarkLoaderTones } from "@web/components/MarkLoader/types";
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { BriefAddressPort } from "./address/types";
 import { buildFileAddress } from "./address/utils";
 import type { BriefSearchParams } from "../../../model/comparison/compare-state";
+import type { BriefComparisonPlan } from "../../../model/comparison/types";
 import type { ComparisonMarks } from "../../../model/types";
 import { PENDING_APPEAR_MS } from "../../hooks/useDelayedPending";
 import { useBriefReading } from "../../hooks/useBriefReading";
@@ -76,6 +79,19 @@ const narrative: RevisionNarrative = {
   ],
 };
 
+const narrativePlan: BriefComparisonPlan = {
+  previousBrief: {
+    marks: {
+      queryKey: ["test-previous-marks"],
+      queryFn: () => Promise.resolve(previousBriefMarks),
+    },
+    narrative: {
+      queryKey: ["test-narrative"],
+      queryFn: () => Promise.resolve(narrative),
+    },
+  },
+};
+
 function NarrativeHarness() {
   const [search, setSearch] = useState<BriefSearchParams>({
     view: "changes",
@@ -83,24 +99,66 @@ function NarrativeHarness() {
   });
   return (
     <FixtureBriefView
-      comparisonPlan={{
-        previousBrief: {
-          marks: {
-            queryKey: ["test-previous-marks"],
-            queryFn: () => Promise.resolve(previousBriefMarks),
-          },
-          narrative: {
-            queryKey: ["test-narrative"],
-            queryFn: () => Promise.resolve(narrative),
-          },
-        },
-      }}
+      comparisonPlan={narrativePlan}
       exitChangesScope={() =>
         setSearch({ view: "full", compare: "previous-brief" })
       }
       searchParams={search}
     />
   );
+}
+
+/** The narrative Brief from Full, with a control that takes it to Changes. */
+function FullFirstNarrativeHarness() {
+  const [search, setSearch] = useState<BriefSearchParams>({
+    view: "full",
+    compare: "previous-brief",
+  });
+  return (
+    <>
+      <Button
+        onClick={() =>
+          setSearch({ view: "changes", compare: "previous-brief" })
+        }
+      >
+        to changes
+      </Button>
+      <FixtureBriefView
+        comparisonPlan={narrativePlan}
+        exitChangesScope={() =>
+          setSearch({ view: "full", compare: "previous-brief" })
+        }
+        searchParams={search}
+      />
+    </>
+  );
+}
+
+async function findFirstChunkToggle(): Promise<HTMLElement> {
+  const [toggle] = await screen.findAllByTestId("chunk-toggle");
+  if (toggle === undefined) {
+    throw new Error("no chunk toggle");
+  }
+  return toggle;
+}
+
+/**
+ * Closes the first chunk as its reader, goes to Changes and comes back on
+ * that chunk's Show in Full brief. A chunk the page closed is opened first,
+ * so the closing is the reader's own.
+ */
+async function returnToClosedChunkFromChanges(): Promise<void> {
+  const toggle = await findFirstChunkToggle();
+  if (toggle.getAttribute("aria-expanded") === "false") {
+    fireEvent.click(toggle);
+  }
+  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole("button", { name: "to changes" }));
+  const jump = await screen.findByRole("button", {
+    name: "Show in Full brief, src/leak.ts",
+  });
+  fireEvent.click(jump);
+  await waitFor(() => expect(document.activeElement?.id).toBe("chunk-a"));
 }
 
 function viewedBoxes(): HTMLInputElement[] {
@@ -234,6 +292,35 @@ describe("jumps out of the Changes scope", () => {
       fireEvent.click(jump);
 
       await waitFor(() => expect(document.activeElement?.id).toBe("chunk-a"));
+    });
+  });
+
+  describe("Card jump back to a chunk the reader closed", () => {
+    beforeEach(() => {
+      vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      resetMediaQueries();
+    });
+
+    it("opens the chunk again on a wide screen", async () => {
+      await mountBriefHost(<FullFirstNarrativeHarness />);
+
+      await returnToClosedChunkFromChanges();
+
+      const toggle = await findFirstChunkToggle();
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("leaves the chunk shut on a phone", async () => {
+      setMediaQueryMatches(MOBILE_QUERY, true);
+      await mountBriefHost(<FullFirstNarrativeHarness />);
+
+      await returnToClosedChunkFromChanges();
+
+      const toggle = await findFirstChunkToggle();
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
     });
   });
 

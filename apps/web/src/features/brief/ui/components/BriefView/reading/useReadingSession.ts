@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
 import { LINE_STOP_SELECTOR } from "@web/components/DiffRows/consts";
-import { readLandscapePhone } from "@web/hooks/useMobileViewport";
+import { MOBILE_QUERY, readLandscapePhone } from "@web/hooks/useMobileViewport";
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import { useScrollSpy } from "@web/hooks/useScrollSpy";
 import {
@@ -176,6 +176,12 @@ export interface UseReadingSessionValue {
   jumpToChunkFromFooter: (chunkId: string) => void;
   /** Ensure-open for row-target jumps; wayfinding jumps never call it. */
   openChunk: (chunkId: string) => void;
+  /**
+   * Whether a jump to a card opens it. Always in focus mode. A phone opens
+   * every card but one the reader closed or marked Viewed; a wide screen
+   * answers `opensOnWide`, the caller's own rule for that jump.
+   */
+  opensOnJump: (chunkId: string, opensOnWide: boolean) => boolean;
   jumpToGroup: (groupId: string, history?: ScrollHistory) => void;
   /** A keyboard jump to a group: scrolls and focuses the group heading. */
   jumpToGroupHeading: (groupId: string, history?: ScrollHistory) => void;
@@ -243,6 +249,8 @@ export function useReadingSession(
   const chunkActionsFor = useStore(viewStore, (state) => state.chunkActionsFor);
   const {
     updateOpenChunks,
+    closeChunks,
+    closeMarkedChunk,
     setFocusMode,
     setShortcutsOpen,
     setChunkActionsFor,
@@ -289,21 +297,18 @@ export function useReadingSession(
         : SupportingCollapseStates.SOME;
   }
   const toggleCollapseSupporting = useCallback(() => {
-    updateOpenChunks((current) => {
-      const next = new Set(current);
-      const allCollapsed =
-        supportingChunkIds.length > 0 &&
-        supportingChunkIds.every((id) => !current.has(id));
-      for (const id of supportingChunkIds) {
-        if (allCollapsed) {
-          next.add(id);
-        } else {
-          next.delete(id);
-        }
-      }
-      return next;
-    });
-  }, [supportingChunkIds, updateOpenChunks]);
+    const shownChunks = viewStore.getState().openChunks;
+    const allCollapsed =
+      supportingChunkIds.length > 0 &&
+      supportingChunkIds.every((id) => !shownChunks.has(id));
+    if (allCollapsed) {
+      updateOpenChunks(
+        (current) => new Set([...current, ...supportingChunkIds]),
+      );
+      return;
+    }
+    closeChunks(supportingChunkIds);
+  }, [closeChunks, supportingChunkIds, updateOpenChunks, viewStore]);
   const focusModeRef = useLatestRef(focusMode);
   // The one write path into the reading-position store: chunk and derived
   // group land together, so subscribers never see them disagree.
@@ -472,11 +477,7 @@ export function useReadingSession(
           return;
         }
         actions.reviewChunk(chunkId);
-        updateOpenChunks((current) => {
-          const next = new Set(current);
-          next.delete(chunkId);
-          return next;
-        });
+        closeMarkedChunk(chunkId);
         const index = chunkIds.indexOf(chunkId);
         const next = index >= 0 ? chunkIds[index + 1] : undefined;
         if (next) {
@@ -489,15 +490,12 @@ export function useReadingSession(
         return;
       }
       actions.reviewChunk(chunkId);
-      updateOpenChunks((current) => {
-        const next = new Set(current);
-        next.delete(chunkId);
-        return next;
-      });
+      closeMarkedChunk(chunkId);
     },
     [
       actions,
       chunkIds,
+      closeMarkedChunk,
       focusModeRef,
       scrollToTarget,
       reviewedChunksRef,
@@ -506,6 +504,23 @@ export function useReadingSession(
     ],
   );
 
+  const opensOnJump = useCallback(
+    (chunkId: string, opensOnWide: boolean): boolean => {
+      if (focusModeRef.current) {
+        return true;
+      }
+      if (!window.matchMedia(MOBILE_QUERY).matches) {
+        return opensOnWide;
+      }
+      const viewed = reviewedChunksRef.current.has(chunkId);
+      const view = viewStore.getState();
+      const closedByReader =
+        view.readerSetChunks.has(chunkId) && !view.openChunks.has(chunkId);
+      const leftToReader = viewed || closedByReader;
+      return !leftToReader;
+    },
+    [focusModeRef, reviewedChunksRef, viewStore],
+  );
   const jumpToChunkWith = useCallback(
     (
       chunkId: string,
@@ -517,16 +532,18 @@ export function useReadingSession(
       setActivePosition(chunkId);
       // Focus mode must open the target, every other card is display:none,
       // so a collapsed target would show nothing. A large chunk starts
-      // closed only to spare the page, so a jump to one opens it. Any other
-      // collapsed card is the user's triage: wayfinding jumps (toc, group
-      // stepper, Jump-rail) scroll to it WITHOUT re-expanding.
-      const opensTarget = focusModeRef.current || largeChunkIds.has(chunkId);
+      // closed only to spare the page, so a wide screen's jump always opens
+      // it. A phone closes the rest for the same reason, and there a jump
+      // opens every target but one the reader closed or marked Viewed. Any
+      // other collapsed card is the user's triage: wayfinding jumps (toc,
+      // group stepper, Jump-rail) scroll to it WITHOUT re-expanding.
+      const opensTarget = opensOnJump(chunkId, largeChunkIds.has(chunkId));
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
         { motion, history, open: opensTarget, focus, placement },
       );
     },
-    [focusModeRef, largeChunkIds, scrollToTarget, setActivePosition],
+    [largeChunkIds, opensOnJump, scrollToTarget, setActivePosition],
   );
   const jumpToChunk = useCallback(
     (
@@ -735,6 +752,7 @@ export function useReadingSession(
     jumpToChunkFromShortcut,
     jumpToChunkFromFooter,
     openChunk,
+    opensOnJump,
     jumpToGroup,
     jumpToGroupHeading,
     toggleFocusMode,

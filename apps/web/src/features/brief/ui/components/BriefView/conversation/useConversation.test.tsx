@@ -100,6 +100,7 @@ function renderWiring(
     );
   }
   const openChunk = vi.fn();
+  const opensOnJump = vi.fn(() => true);
   const setActiveChunk = vi.fn();
   const recordSubmittedReview = vi.fn();
   const capability =
@@ -126,6 +127,7 @@ function renderWiring(
           actions: { recordSubmittedReview },
           scrollToTarget,
           setActiveChunk,
+          opensOnJump,
           readingOrderedChunks: [makeChunk()],
           submittedReviewIds,
         },
@@ -138,6 +140,7 @@ function renderWiring(
     result,
     invalidate,
     openChunk,
+    opensOnJump,
     setActiveChunk,
   };
 }
@@ -414,6 +417,53 @@ describe("useConversation, thread scroll holds the row", () => {
     });
     expect(scrollBy).toHaveBeenCalled();
     expect(readsAtCorrection).toBeGreaterThan(11);
+  });
+});
+
+describe("useConversation, card scroll", () => {
+  it("opens the card where the session's jump rule opens it", () => {
+    const { result, openChunk } = renderWiring(plan());
+
+    act(() => {
+      result.current.jumpToChunkFromConversation("c1");
+    });
+
+    expect(openChunk).toHaveBeenCalledWith("c1");
+  });
+
+  it("asks the jump rule to open the card on a wide screen", () => {
+    const { result, opensOnJump } = renderWiring(plan());
+
+    act(() => {
+      result.current.jumpToChunkFromConversation("c1");
+    });
+
+    expect(opensOnJump).toHaveBeenCalledWith("c1", true);
+  });
+
+  it("leaves the card shut where the jump rule leaves it shut", () => {
+    const { result, openChunk, opensOnJump } = renderWiring(plan());
+    opensOnJump.mockReturnValue(false);
+
+    act(() => {
+      result.current.jumpToChunkFromConversation("c1");
+    });
+
+    expect(openChunk).not.toHaveBeenCalled();
+  });
+
+  it("opens that card all the same for a row inside it", () => {
+    const { result, openChunk, opensOnJump } = renderWiring(plan());
+    opensOnJump.mockReturnValue(false);
+
+    act(() => {
+      result.current.jumpToChunkFromConversation("c1", {
+        side: "new",
+        line: 10,
+      });
+    });
+
+    expect(openChunk).toHaveBeenCalledWith("c1");
   });
 });
 

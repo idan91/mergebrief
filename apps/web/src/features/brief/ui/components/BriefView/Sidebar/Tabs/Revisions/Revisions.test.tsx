@@ -76,6 +76,16 @@ describe("Revisions", () => {
     expect(afterActivate).toHaveBeenCalledOnce();
   });
 
+  it("tells the after hook whether a key or a pointer picked the row", () => {
+    const { afterActivate } = renderRevisions();
+    const row = screen.getByRole("button", { name: /Revision 1/ });
+
+    fireEvent.click(row, { detail: 0 });
+    fireEvent.click(row, { detail: 1 });
+
+    expect(afterActivate.mock.calls).toEqual([[true], [false]]);
+  });
+
   it("does not reselect the current revision", () => {
     const { plan, afterActivate } = renderRevisions();
     fireEvent.click(screen.getByRole("button", { name: /Revision 2/ }));

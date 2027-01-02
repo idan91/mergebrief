@@ -32,8 +32,10 @@ import type {
 import type { ThreadComposerWiring } from "@web/features/conversation";
 import { getComposerHost, useReviewFlow } from "@web/features/review/session";
 import { ChunkCard } from "./ChunkCard";
+import { CodeSwitch } from "./CodeSwitch";
 import { ChunkFooter, type ChunkFooterWiring } from "./ChunkFooter";
 import { GroupCard } from "./GroupCard";
+import { PendingPhoneCards } from "./PendingPhoneCards";
 import { StorySplitter } from "./StorySplitter";
 import { useChunkLayout } from "../../../../model/chunk-layout/useChunkLayout";
 import { useExpansion } from "../../../../model/expansion/useExpansion";
@@ -48,6 +50,7 @@ import { WINDOW_LIST_STYLE } from "../reading/window-layout";
 import { WindowedCards } from "../reading/WindowedCards";
 import { useWrapColumns } from "../reading/useWrapColumns";
 import { useReadingPosition } from "../reading/reading-position";
+import type { BriefViewStore } from "../store";
 import {
   CHUNK_WINDOW_INDEX_ATTR,
   useGroupWindow,
@@ -81,6 +84,8 @@ export interface StoryViewProps {
   comparison: ComparisonOverlayState;
   focusMode: boolean;
   openChunks: ReadonlySet<string>;
+  /** Its pending flag adds a phone's closed cards below the server's window; absent, the list adds none. */
+  viewStore?: BriefViewStore | undefined;
   addressedReviewComments: AddressedReviewComment[] | undefined;
   jumpToChunk: (chunkId: string) => void;
   markReviewed: (chunkId: string) => void;
@@ -113,6 +118,9 @@ export interface StoryViewProps {
   cardTrack?: StoryCardTrackControl | undefined;
   /** Focus mode's step and Viewed controls under the chunk. */
   chunkFooter?: ChunkFooterWiring | undefined;
+  /** The phone's stored choice to show all code. */
+  codeShown: boolean;
+  toggleCode: () => void;
 }
 
 export interface StoryCardTrackControl {
@@ -147,6 +155,9 @@ export function StoryView(props: StoryViewProps) {
       className={styles["storyView"]}
       data-zen={props.focusMode ? "on" : undefined}
     >
+      {props.focusMode ? null : (
+        <CodeSwitch shown={props.codeShown} toggle={props.toggleCode} />
+      )}
       {props.model.groups.map((group, index) => {
         const initiallyNear = index < initialGroups;
         const isActiveFocusGroup =
@@ -441,7 +452,7 @@ function WindowedChunkList({
   const listRef = useMergedRef(attachWrapper, window.listRef);
   const { t } = useTranslation();
   const { briefKey } = useTokenPlan();
-  function buildCard(index: number) {
+  function buildCardAt(index: number, closed: boolean) {
     const chunk = group.chunks[index];
     if (!chunk) {
       return undefined;
@@ -452,6 +463,7 @@ function WindowedChunkList({
     // thread-id-scoped or gesture-transient.
     const cardKey = `${chunk.file}#${chunk.id}`;
     const cardResetKey = `${briefKey}:${cardKey}`;
+    const open = !closed && view.openChunks.has(chunk.id);
     const failureHeading = (
       <h3>
         {t("brief.chunk.cardFailed", { file: formatDisplayPath(chunk.file) })}
@@ -468,7 +480,7 @@ function WindowedChunkList({
           riskMeta={view.model.riskMetaByChunk.get(chunk.id)}
           comparison={view.comparison}
           diffView={diffView}
-          open={view.openChunks.has(chunk.id)}
+          open={open}
           addressedReviewComments={addressedReviewComments}
           conversationComposer={view.conversationComposer}
           conversationRows={view.conversationByChunk?.get(chunk.id)}
@@ -488,6 +500,10 @@ function WindowedChunkList({
       </RegionBoundary>
     );
   }
+  const buildCard = (index: number) => buildCardAt(index, false);
+  const buildClosedCard = (index: number) => buildCardAt(index, true);
+  const lastMounted = window.items.at(-1);
+  const firstUnmounted = lastMounted === undefined ? 0 : lastMounted.index + 1;
 
   return (
     <div
@@ -499,6 +515,16 @@ function WindowedChunkList({
       onFocus={handleFocus}
     >
       <WindowedCards window={window} buildCard={buildCard} />
+      {view.viewStore === undefined ? null : (
+        <PendingPhoneCards
+          viewStore={view.viewStore}
+          chunks={group.chunks}
+          chunkKeys={chunkKeys}
+          firstUnmounted={firstUnmounted}
+          near={initiallyNear}
+          buildClosedCard={buildClosedCard}
+        />
+      )}
     </div>
   );
 }

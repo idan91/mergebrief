@@ -53,6 +53,20 @@ describe("buildStripEntries", () => {
     });
   });
 
+  it("carries the size a pasted image's tag states", () => {
+    const [sized, unsized] = buildStripEntries(
+      readItems(
+        `<img width="1512" height="982" src="${ASSET_URL}">\n\n![After](${COMMITTED_IMAGE_URL})`,
+      ),
+      SCOPE,
+      undefined,
+    );
+
+    expect(sized).toMatchObject({ statedSize: { width: 1512, height: 982 } });
+    expect(unsized).toBeDefined();
+    expect(unsized).not.toHaveProperty("statedSize");
+  });
+
   it("serves a committed image through the committed-file read", () => {
     const [entry] = buildStripEntries(
       readItems(`![After](${COMMITTED_IMAGE_URL})`),

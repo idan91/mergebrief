@@ -134,17 +134,16 @@ export function FileRow({
       <div className={styles["chips"]}>
         {flagChips.map(({ flag, dim, showReopen, reopenLabel }) => (
           <span className={styles["chipItem"]} key={flag.id}>
-            <span data-resolved={dim ? "" : undefined}>
-              <RiskChipDisclosure detail={<CatalogChipDetail flag={flag} />}>
-                <RiskBadge
-                  attribute={flag.attr}
-                  meta={{
-                    source: flag.source,
-                    deEmphasized: flag.deEmphasized,
-                  }}
-                />
-              </RiskChipDisclosure>
-            </span>
+            <RiskChipDisclosure detail={<CatalogChipDetail flag={flag} />}>
+              <RiskBadge
+                attribute={flag.attr}
+                meta={{
+                  source: flag.source,
+                  deEmphasized: flag.deEmphasized,
+                }}
+                resolved={dim}
+              />
+            </RiskChipDisclosure>
             {showReopen ? (
               <LinkButton
                 aria-label={reopenLabel}

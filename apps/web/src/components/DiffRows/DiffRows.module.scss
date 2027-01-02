@@ -267,7 +267,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
         inline-size: var(--diff-unified-number-w);
         min-inline-size: var(--diff-unified-number-w);
         padding-inline: 0 var(--space-3);
-        font-size: var(--font-size-1);
+        font-size: var(--font-size-glyph);
 
         // The code's line box, so the smaller digits centre on its first line.
         line-height: var(--diff-line-box);

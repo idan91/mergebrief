@@ -58,18 +58,19 @@ afterEach(() => {
 });
 
 describe("focusConversationHeading", () => {
-  it("scrolls to and focuses the heading a frame later", () => {
-    const heading = document.createElement("h2");
+  it("scrolls to the row and focuses its heading a frame later", () => {
+    const row = document.createElement("section");
+    const heading = document.createElement("button");
     heading.id = "conversation-heading";
-    heading.tabIndex = -1;
-    heading.scrollIntoView = vi.fn();
-    document.body.append(heading);
+    row.scrollIntoView = vi.fn();
+    row.append(heading);
+    document.body.append(row);
 
     focusConversationHeading();
     expect(document.activeElement).not.toBe(heading);
     runFrames(1);
 
-    expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    expect(row.scrollIntoView).toHaveBeenCalledWith({ block: "start" });
     expect(document.activeElement).toBe(heading);
   });
 });

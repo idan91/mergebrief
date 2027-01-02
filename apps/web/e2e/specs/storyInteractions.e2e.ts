@@ -10,7 +10,7 @@ import {
   getMiddle,
   readBox,
 } from "../support/geometry";
-import { gotoSettledBrief } from "../support/page";
+import { gotoSettledBrief, storePhoneCodeShown } from "../support/page";
 
 test("chunk cards collapse and expand", async ({ page }) => {
   await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
@@ -325,6 +325,7 @@ const ABOVE_BAR_PX = 2;
 const PINNED_TITLE_HEIGHT_PX = 34;
 /** An upright phone, where a card's pinned head is its two-line phone height. */
 const UPRIGHT_PHONE_VIEWPORT = { width: 390, height: 844 };
+const MINIMUM_TARGET_PX = 24;
 /** Wide enough for the page, narrow enough that the sidebar is the bottom bar. */
 const BOTTOM_BAR_VIEWPORT = { width: 1000, height: 800 };
 
@@ -405,9 +406,41 @@ test.describe("an upright phone", () => {
     isMobile: true,
   });
 
+  test("a chunk's code starts closed and opens from its head or the switch", async ({
+    page,
+  }) => {
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    const first = page.locator("article#c1");
+    const firstLine = first.locator("[data-line-kind]").first();
+    const showCode = first.getByRole("button", { name: /^Show code/ });
+    await expect(showCode).toHaveAttribute("aria-expanded", "false");
+    await expect(firstLine).toBeHidden();
+    const target = await readBox(showCode);
+    expect(target.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX);
+
+    await showCode.tap();
+    await expect(firstLine).toBeVisible();
+    await expect(showCode).toBeHidden();
+    await expect(first.getByTestId("chunk-toggle")).toBeFocused();
+
+    const secondLine = page.locator("article#c2 [data-line-kind]").first();
+    await expect(secondLine).toBeHidden();
+    const codeSwitch = page.getByRole("switch", { name: "Show all code" });
+    await expect(codeSwitch).toHaveAttribute("aria-checked", "false");
+    await codeSwitch.tap();
+    await expect(codeSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(secondLine).toBeVisible();
+
+    await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
+    await expect(codeSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(firstLine).toBeVisible();
+    await expect(secondLine).toBeVisible();
+  });
+
   test("the pinned title follows the group and returns focus to its heading", async ({
     page,
   }) => {
+    await storePhoneCodeShown(page);
     await gotoSettledBrief(page, FIXTURE_ROUTE_REV2);
     const groups = page.getByTestId("story-group");
     const pinned = page.getByTestId("sticky-group-title");
@@ -619,6 +652,7 @@ test.describe("an upright phone", () => {
   test("a line stepped to under the card head clears it with its ring", async ({
     page,
   }) => {
+    await storePhoneCodeShown(page);
     const target = await coverLineUnderHead(page);
 
     for (let step = 0; step < LINE_STEPS; step += 1) {

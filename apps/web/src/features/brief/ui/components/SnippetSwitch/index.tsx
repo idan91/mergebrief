@@ -5,6 +5,8 @@ import styles from "./SnippetSwitch.module.scss";
 
 export interface SnippetSwitchProps {
   checked: boolean;
+  /** What the switch shows all of; absent names the snippets. */
+  label?: string;
   describedBy?: string;
   onToggle: () => void;
 }
@@ -13,6 +15,7 @@ export function SnippetSwitch({
   checked,
   onToggle,
   describedBy,
+  label,
 }: SnippetSwitchProps) {
   const { t } = useTranslation();
 
@@ -26,7 +29,7 @@ export function SnippetSwitch({
       aria-describedby={describedBy}
       onClick={onToggle}
     >
-      {t("brief.outcome.showAll")}
+      {label ?? t("brief.outcome.showAll")}
       <span aria-hidden="true" className={styles["track"]} />
     </Button>
   );

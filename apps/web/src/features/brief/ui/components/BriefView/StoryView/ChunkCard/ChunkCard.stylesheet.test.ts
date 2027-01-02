@@ -12,12 +12,22 @@ const CARD_STYLESHEET = fileURLToPath(
   new URL("./ChunkCard.module.scss", import.meta.url),
 );
 const rules = parseCompiledRules(compileStylesheet(CARD_STYLESHEET));
+const ICON_STYLESHEET = fileURLToPath(
+  new URL(
+    "../../../../../../../components/Icon/Icon.module.scss",
+    import.meta.url,
+  ),
+);
+const iconRules = parseCompiledRules(compileStylesheet(ICON_STYLESHEET));
 
 const TOP_RADII = ["border-start-start-radius", "border-start-end-radius"];
 const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const PHONE_MEDIA = "(max-width: 880px)";
 const LANDSCAPE_QUERY = "(orientation: landscape)";
+const ANY_PHONE_WIDTH = "(width <= 880px)";
+const CODE_PENDING = "[data-code-pending]";
+const CLOSED_CARET_TURN = "270";
 
 function readTopRadii(selector: string): (string | undefined)[] {
   const declarations = readDeclarations(rules, selector);
@@ -66,6 +76,58 @@ describe("ChunkCard stylesheet", () => {
     expect(
       menus.map((rule) => rule.declarations.get("border-start-end-radius")),
     ).toEqual(menus.map(() => "inherit"));
+  });
+
+  it("keeps Show code off every screen but a phone's closed card", () => {
+    const shown = rules.filter(
+      (rule) =>
+        rule.selectors.some((selector) => selector.endsWith(".showCode")) &&
+        rule.declarations.get("display") === "inline-flex",
+    );
+
+    expect(readDeclarations(rules, ".head .showCode").get("display")).toBe(
+      "none",
+    );
+    expect(shown.map((rule) => rule.media?.includes(ANY_PHONE_WIDTH))).toEqual([
+      true,
+    ]);
+    expect(shown.flatMap((rule) => rule.selectors)).toEqual([
+      ".chunk[data-state=collapsed] .head .showCode",
+      ":root:has([data-code-pending]) .chunk .head .showCode",
+    ]);
+  });
+
+  it("hides the code of chunks waiting for the viewport only on a phone", () => {
+    const waiting = rules.filter((rule) =>
+      rule.selectors.some((selector) => selector.includes(CODE_PENDING)),
+    );
+    const bodies = waiting.filter((rule) =>
+      rule.selectors.includes(`:root:has(${CODE_PENDING}) .chunk .body`),
+    );
+
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(
+      waiting.every((rule) => rule.media?.includes(ANY_PHONE_WIDTH) === true),
+    ).toBe(true);
+    expect(bodies.map((rule) => rule.declarations.get("display"))).toEqual([
+      "none",
+    ]);
+  });
+
+  it("draws a waiting card's caret as the icon draws a closed card's", () => {
+    const closedCaret = iconRules
+      .find((rule) =>
+        rule.selectors.some((selector) => selector.includes(CLOSED_CARET_TURN)),
+      )
+      ?.declarations.get("transform");
+    const pendingCarets = rules.filter((rule) =>
+      rule.selectors.includes(`:root:has(${CODE_PENDING}) .chunk .twist svg`),
+    );
+
+    expect(closedCaret).toBeDefined();
+    expect(
+      pendingCarets.map((rule) => rule.declarations.get("transform")),
+    ).toEqual([closedCaret]);
   });
 
   it("clips the Viewed box's touch area to its own phone row", () => {

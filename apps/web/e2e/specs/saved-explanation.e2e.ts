@@ -34,7 +34,11 @@ import {
 } from "../harness/saved-explanation";
 import { expectNoSeriousAxeViolations } from "../support/axe";
 import { collectPageFaults } from "../support/console";
-import { gotoSettledBrief, waitForShortcutsBound } from "../support/page";
+import {
+  gotoSettledBrief,
+  storePhoneCodeShown,
+  waitForShortcutsBound,
+} from "../support/page";
 
 const PHONE = { width: 390, height: 844 };
 const SPAN = { base: FIXTURE_BASE_SHA, head: FIXTURE_REV2_HEAD };
@@ -352,6 +356,7 @@ for (const width of [320, 390, 1440]) {
     await page
       .context()
       .addCookies(buildStorageState(E2E_OPERATOR.cookie).cookies);
+    await storePhoneCodeShown(page);
     const quoteId = "d".repeat(64);
     const calls: string[] = [];
     let ended: Record<string, string> = {};

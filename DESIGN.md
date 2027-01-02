@@ -10,7 +10,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - One dark Graphite palette. There is no light theme.
 - Flat surfaces. Depth comes from brightness steps and 1px hairlines. A list is one container with dividers, never a card per row.
 - No backdrop blur. Bars and panels that sit over content take an opaque fill.
-- One accent, one brand colour and four state colours. There is no info colour: a note that is neither a state nor the brand is neutral.
+- One accent, one brand colour, four state colours and one highlight pair for what a revision changed. There is no info colour: a note that is none of these is neutral.
 - Every colour, font size, radius, shadow, spacing step, duration and `z-index` reads a token.
 
 ## Colour
@@ -39,7 +39,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | Decorative   | `--color-decorative`   | Separators only. Never text.                                                    |
 | Line         | `--color-line`         | Dividers and default borders.                                                   |
 | Line Strong  | `--color-line-strong`  | The borders of buttons, filters and menus.                             |
-| Control Edge | `--color-control-edge` | A form control's edge at rest: text fields, selects, checkboxes, the URL box.   |
+| Control Edge | `--color-control-edge` | A control drawn by its edge or as a bare bar, at rest: text fields, selects, checkboxes, the URL box, a sidebar group line and a chunk strip mark. It holds 3:1 against every surface. |
 
 ### Accent and brand
 
@@ -54,6 +54,17 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - `--color-warning` is for warnings only. A change to read, such as new commits, takes the accent tint.
 - A state fill is the state colour over transparent at one of four strengths: `--tint-faint` 5%, `--tint-subtle` 8%, `--tint-medium` 12% and `--tint-strong` 18%.
 - Read a `--color-<state>-tint-<strength>` token, such as `--color-warning-tint-medium`. A fill whose colour varies per element mixes that colour at a `--tint-*` strength, as `Badge` does with `--badge-color`.
+
+### Revision highlight
+
+- `--color-revision-text` on `--color-revision-fill` is a peach pair with one meaning: a revision changed this. It says nothing about whether the change is good, open or wrong, so it is not a state.
+- It appears in two places, both on the Brief page while a comparison is on: the words of the explanation that the revision changed, with the legend line that names the fill, and the newer end of the revision range above the changes.
+- Always the pair. The fill sits only under `--color-revision-text`, and that text sits only on the fill. A part that belongs to the pair, the legend's swatch edge or the range's connector, mixes the two tokens and adds no third value.
+- It marks content, never a control. What the reader can act on keeps the accent: focus, selection, a pressed control, and a chip that says there is something new to read.
+- A state colour is a saturated ink for words and marks. The highlight is a quiet fill under words at a fifth of the brand's chroma, and never tints a badge, an icon or an edge.
+- The fill is 1.64:1 against Card, too faint to carry the meaning alone. Its legend names it, and forced colours swap it for `Highlight` with an underline.
+- A fill is silent to a screen reader, so every marked range in the explanation speaks its own start and end: hidden generated text on the mark, which a copy of the words does not carry.
+- The primitives `--peach-100` and `--peach-700` keep a fixed hue of 44 degrees. They do not follow `--theme-hue`.
 
 ### Concern
 
@@ -78,7 +89,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 ### The Four Lanes Rule
 
 - Green, violet, crimson and amber belong to the states. The brand owns the vermilion lane. A hue inside a lane reads as that state or as the brand.
-- A state or concern colour within 20 degrees of the brand's OKLCH hue sits at least 0.05 darker in lightness, or at no more than 75% of the brand's chroma. `lane-separation.test.ts` holds this.
+- A state, concern or revision colour within 20 degrees of the brand's OKLCH hue sits at least 0.05 darker in lightness, or at no more than 75% of the brand's chroma. `lane-separation.test.ts` holds this. The revision pair sits 13 degrees from the brand and passes on chroma: 0.04 and 0.05 against the brand's 0.23.
 - A new colour picks a hue outside the lanes, or passes that test.
 
 ## Contrast
@@ -89,6 +100,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - **Marks 3:1** or better on every surface: the concern colours and the brand mark.
 - A form control's edge at rest is 3:1 or better on every fill a control sits on or holds, the Inbox's selected row included.
 - **Exception at the AA line (4.5:1): the selected diff row.** It lifts the well by 14% of the accent (`--diff-selected-tint`) and its number cells by 24% (`--diff-selected-gutter-tint`). Code and syntax colours read against the row, and the numbers in Text 1 against the number cells, at 4.5:1 or better.
+- The revision highlight's text on its fill is held at 5.5:1. It measures 8.64:1.
 - Also held at 4.5:1: the white label on `--color-brand` and `--color-brand-strong`, and a badge's words on their own tint over every surface, at rest and under the pointer.
 
 ## Typography
@@ -99,20 +111,21 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 | Token           | Size | For                                                                             |
 | --------------- | ---- | ------------------------------------------------------------------------------- |
-| `--font-size-1` | 11px | Badges, meta rows and key caps. The smallest step.                              |
+| `--font-size-glyph` | 11px | Key caps, and a single character or a count drawn inside a fixed box: an avatar's initial, a count bubble, a phone's diff line numbers. Never a word. |
+| `--font-size-1` | 12px | Badges and meta rows. The smallest step for words.                              |
 | `--font-size-2` | 13px | Sentences in the interface, control labels and code.                            |
 | `--font-size-3` | 15px | Row titles, section titles and reading prose.                                   |
 | `--font-size-overview-body` | 16px | Brief Overview prose, up to 90ch. The expanded changelog keeps 15px text and a 74ch limit. |
-| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line.                                                 |
+| `--font-size-4` | 18px | Section and panel titles at weight 600, and the lead line. On the Brief page, a change's title and a heading inside the Overview. What a revision changed is a full sentence at this size, so it reads at weight 400. |
 | `--font-size-5` | 20px | Focus panel titles and the Header lockup. |
-| `--font-size-overview-title` | 21px | Explanation outcome titles, and the Overview's headings beside the stats card and inside its row, at weight 600. |
-| `--font-size-group-title` | 22px | Change group card titles at weight 600. |
+| `--font-size-section-title` | 22px | Every section heading on the Brief page at weight 600: the explanation's sections, the Overview's heading beside the stats card, Code review and change group card titles. |
 | `--font-size-6` | 24px | The Brief header's pull request title.                                          |
 | `--font-size-7` | 26px | Page titles at weight 600. Use `--font-size-6` for a compact title. |
 
 - Line height reads a `--line-height-*` step: control 1, display 1.1, heading 1.2, group-title 1.25, compact 1.35, body 1.5, reading 1.7. A row whose height other code counts sets a fixed line box with `functions.to-rem()`.
 - `--font-size-root` is the body's 14 to 15px clamp. It is not a step; a component names a step.
 - With an explanation on the page, the heading that leads it, the explanation's headline or the Overview's while only an older one is there, takes `mixins.lead-heading`: 24 to 29px with its column. It and the root size are the only fluid values.
+- The Brief page's reading column has three heading steps and no others: the lead heading, `--font-size-section-title` for every section, and `--font-size-4` for a title inside a section. Only `SectionHeading`, the section heading with a count beside it, steps down: in a column under 340px wide it takes `--font-size-4`, and every other section heading keeps its size.
 - Intent check uses 16px for the claim and 15px for the evidence. Change group cards use `--line-height-group-title` and −0.02em letter spacing. The focus panel keeps its 20px heading.
 - Change group cards leave 13px above the description and use 1.55 line height. The counter uses Text Soft at weight 500 on a 1.4 line.
 - A text field includes `mixins.touch-field-text`, which sets 16px on a coarse pointer so the browser does not zoom into the field.
@@ -143,6 +156,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 - One family, Phosphor at the Bold weight, one file per icon: `apps/web/src/components/icons/<phosphor-name>.svg`. The brand marks are the exception: the provider marks (`anthropic`, `claude-code`, `cursor`, `openai`, `openrouter`) are each provider's official logo, for the provenance badge and the Connections list, and `notion`, `jira` and `github-mark` are the simple-icons drawings of those brands, for the Connections list. A new icon also joins `IconNames` and the glyph map in `components/Icon`.
 - Render through `Icon`. Three sizes: 12 in a chip, 14 in a control, 16 in a row or a state. Colour is `currentColor`, set by the site's token.
 - Direction by rotation: one drawing per shape, turned in quarter steps with `rotation`. No mirrored files.
+- An arrow says where a control takes the reader. `arrow-up-right` leaves for another site or a new tab. `arrow-elbow-down-right` moves within the page. `caret-down` belongs to what opens in place and never marks a jump.
 - Without `label` an icon is decorative and `aria-hidden`; the control or row around it carries the name. With `label` it takes `role="img"`.
 - The mark and the wordmark are committed files outside the set: `mergebrief-mark.svg` and `mergebrief-wordmark.svg`.
 

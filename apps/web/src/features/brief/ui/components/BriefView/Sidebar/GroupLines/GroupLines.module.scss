@@ -4,6 +4,7 @@
 $line-size: 16px;
 $line-size-hover: 20px;
 $mark-size: 12px;
+$forced-resting-opacity: 0.45;
 
 @layer components {
   .lines {
@@ -37,25 +38,31 @@ $mark-size: 12px;
       block-size: 4px;
       margin-inline: auto;
       border-radius: var(--radius-xs);
-      background: var(--color-text-3);
-      opacity: 0.45;
+      background: var(--color-control-edge);
       content: "";
       transform: translateY(-50%);
       transition:
         inline-size var(--motion-fast) ease,
-        opacity var(--motion-fast) ease,
         background-color var(--motion-fast) ease;
 
       @include mixins.forced-fill;
+
+      // One ink for every line there, so rest keeps its own step.
+      @include mixins.forced-colors {
+        opacity: $forced-resting-opacity;
+      }
     }
 
     @include mixins.hover {
       &:hover::before {
         inline-size: $line-size-hover;
         background: var(--color-text-1);
-        opacity: 1;
 
         @include mixins.forced-fill;
+
+        @include mixins.forced-colors {
+          opacity: 1;
+        }
       }
     }
 
@@ -65,9 +72,12 @@ $mark-size: 12px;
 
     &[data-current]::before {
       background: var(--color-accent);
-      opacity: 1;
 
       @include mixins.forced-fill(Highlight);
+
+      @include mixins.forced-colors {
+        opacity: 1;
+      }
     }
   }
 

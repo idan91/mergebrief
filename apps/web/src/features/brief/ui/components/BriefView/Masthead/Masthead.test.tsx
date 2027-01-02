@@ -32,6 +32,7 @@ import {
   buildUnservedGitHubImageUrl,
   OUTSIDE_IMAGE_URL,
 } from "@web/test/attachments";
+import { readDescription } from "@web/test/descriptions";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
 import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import {
@@ -576,7 +577,8 @@ describe("Masthead media beside an explanation", () => {
     );
 
     const row = getMediaRow();
-    expect(row.textContent).toBe(`Media${String(counts)}`);
+    expect(row.textContent).toBe("Media");
+    expect(readDescription(row)).toBe(String(counts));
     fireEvent.click(row);
 
     const shown = screen.getAllByTestId("media-tile");
@@ -604,6 +606,13 @@ describe("Masthead media beside an explanation", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(tile));
+  });
+
+  it("says how long the folded Overview is", () => {
+    renderMasthead(makeBrief(LEDE), ExplanationStates.CURRENT);
+
+    const row = screen.getByRole("button", { name: "Brief overview" });
+    expect(readDescription(row)).toBe("6 words, the brief’s own summary");
   });
 
   it("opens the viewer from the Overview while the row is closed", () => {

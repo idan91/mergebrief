@@ -827,6 +827,7 @@
         "apps/web/src/features/brief/ui/components/BriefView/Sidebar/storage.ts",
         "apps/web/src/features/brief/ui/components/BriefView/diff-view/diff-view-storage.ts",
         "apps/web/src/features/brief/ui/components/BriefView/reading/story-card-track-storage.ts",
+        "apps/web/src/features/brief/ui/components/BriefView/reading/phone-code-storage.ts",
         "apps/web/src/**/*.test.ts",
         "apps/web/src/**/*.test.tsx",
         "apps/web/src/test/**"

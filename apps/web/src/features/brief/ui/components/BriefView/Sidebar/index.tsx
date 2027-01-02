@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   type FocusEvent,
   type KeyboardEvent,
@@ -16,6 +17,7 @@ import { Tabs } from "@web/components/Tabs";
 import { TabsVariants } from "@web/components/Tabs/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import { isFocusLost } from "@web/utils/main-content";
+import { isInsideMenuOrDialog } from "@web/utils/overlay-target";
 import {
   ViewportBands,
   type ViewportBand,
@@ -107,25 +109,77 @@ export function Sidebar({
   const triggerRef =
     mobile && sheetTriggerRef !== undefined ? sheetTriggerRef : chevronRef;
   const currentRevisionRef = useRef<HTMLButtonElement | null>(null);
-  const { expanded } = state;
+  const asideRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const { expanded, panelShown, coversStory, dismiss } = state;
   const narrow = band === ViewportBands.NARROW;
-  const wasExpanded = useRef(expanded);
+  const wasShown = useRef(panelShown);
   const holdsFocus = useRef(false);
 
-  // A collapse the Sidebar did not start (S) unmounts the focused control;
-  // focus comes back to the chevron rather than dropping to the body. Only
-  // when the aside held focus: a body-focused S must not summon the callout.
+  // A panel that slides out is inert from the moment it starts to close.
+  // Focus inside it would drop to the body, so it goes to the chevron first.
+  useLayoutEffect(() => {
+    const leavesFocus =
+      !expanded && panelRef.current?.contains(document.activeElement) === true;
+    if (leavesFocus) {
+      triggerRef.current?.focus();
+    }
+  }, [expanded, triggerRef]);
+
+  // A close the Sidebar did not start (S, a pick, a click on the page)
+  // unmounts the focused control, at once or when the slide ends; focus
+  // comes back to the chevron rather than dropping to the body. Only when
+  // the aside held focus: a body-focused S must not summon the callout.
   useEffect(() => {
-    const collapsed = wasExpanded.current && !expanded;
-    wasExpanded.current = expanded;
-    if (!collapsed || !holdsFocus.current) {
+    const hidden = wasShown.current && !panelShown;
+    wasShown.current = panelShown;
+    const closedWithFocus = hidden && holdsFocus.current;
+    if (!closedWithFocus) {
       return;
     }
 
     if (isFocusLost(document.activeElement)) {
       triggerRef.current?.focus();
     }
-  }, [expanded, triggerRef]);
+  }, [panelShown, triggerRef]);
+
+  // While the panel lies on the story, a click on the page behind it closes
+  // it. Capture: a control that stops its own click still counts.
+  useEffect(() => {
+    if (!coversStory) {
+      return;
+    }
+    const closeFromPage = (event: MouseEvent) => {
+      const inside =
+        event.target instanceof Node &&
+        asideRef.current?.contains(event.target) === true;
+      const keepsPanel = inside || isInsideMenuOrDialog(event.target);
+      if (keepsPanel) {
+        return;
+      }
+      dismiss();
+    };
+    document.addEventListener("click", closeFromPage, { capture: true });
+    return () =>
+      document.removeEventListener("click", closeFromPage, { capture: true });
+  }, [coversStory, dismiss]);
+
+  // A pick takes the reader to the story, so a panel lying on it gets out
+  // of the way; a keyboard pick never slides.
+  const { dismissInstantly } = state;
+  const dismissAfterPick = useCallback(
+    (byKeyboard: boolean) => {
+      if (!coversStory) {
+        return;
+      }
+      if (byKeyboard) {
+        dismissInstantly();
+        return;
+      }
+      dismiss();
+    },
+    [coversStory, dismiss, dismissInstantly],
+  );
 
   const trackFocus = {
     onFocus: () => {
@@ -149,6 +203,7 @@ export function Sidebar({
     if (narrow) {
       state.collapse();
     }
+    dismissAfterPick(event.detail === 0);
     if (event.detail !== 0) {
       jumpToGroup(groupId);
       if (narrow) {
@@ -160,8 +215,12 @@ export function Sidebar({
   };
 
   const jumpInventoryChunk = useCallback<JumpChunkFromSidebar>(
-    (id, event) => jumpToChunk?.(id, event.detail === 0),
-    [jumpToChunk],
+    (id, event) => {
+      const byKeyboard = event.detail === 0;
+      dismissAfterPick(byKeyboard);
+      jumpToChunk?.(id, byKeyboard);
+    },
+    [dismissAfterPick, jumpToChunk],
   );
   const jumpChunkFromSheet: JumpChunkFromSidebar = (chunkId, event) => {
     state.collapse();
@@ -184,12 +243,14 @@ export function Sidebar({
     triggerRef.current?.focus();
   };
 
-  // Same scroll to target as a group jump on the narrow band: the sheet
-  // closes and focus returns to the bar. The column stays as it is.
-  const afterRevision = () => {
-    if (narrow) {
-      collapseToChevron();
+  // A panel lying on the story closes after a revision pick like after any
+  // other pick and keeps the stored choice; a panel beside the story stays.
+  const afterPanelRevision = (byKeyboard: boolean) => {
+    if (!coversStory) {
+      return;
     }
+    dismissAfterPick(byKeyboard);
+    triggerRef.current?.focus();
   };
   const shownTab = resolveShownTab(state.tab, revisions !== undefined);
   const { requestRevisionRefocus, takeRevisionRefocus } = state;
@@ -207,14 +268,18 @@ export function Sidebar({
   // A pick remounts this aside with the next brief, and the aside is inert
   // while it loads, so the picked control is gone either way. Once the aside
   // is live again, focus goes back where the reviewer was: the new current
-  // row in the column, the chevron on the narrow band.
+  // row while the panel is open on it, the chevron where the pick closed the
+  // sheet or the panel, a panel still sliding out included.
   useEffect(() => {
     if (pending || !takeRevisionRefocus()) {
       return;
     }
-    const target = narrow ? triggerRef.current : currentRevisionRef.current;
+    const currentRow = currentRevisionRef.current;
+    const rowTakesFocus =
+      currentRow !== null && currentRow.closest("[inert]") === null;
+    const target = rowTakesFocus ? currentRow : triggerRef.current;
     target?.focus();
-  }, [pending, narrow, takeRevisionRefocus, triggerRef]);
+  }, [pending, takeRevisionRefocus, triggerRef]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !expanded) {
@@ -223,6 +288,11 @@ export function Sidebar({
 
     event.preventDefault();
     event.stopPropagation();
+    if (coversStory) {
+      dismissInstantly();
+      triggerRef.current?.focus();
+      return;
+    }
     collapseToChevronInstantly();
   };
 
@@ -254,7 +324,7 @@ export function Sidebar({
             groups={groups}
             jumpToGroup={jumpFromSidebar}
             jumpToChunk={sheetChunkJump}
-            afterRevision={afterRevision}
+            afterRevision={collapseToChevron}
             revisions={revisionPlan}
             selectTab={state.selectTab}
             tab={shownTab}
@@ -285,6 +355,7 @@ export function Sidebar({
       data-testid="sidebar"
       data-variant="desktop"
       inert={pending || undefined}
+      ref={asideRef}
       onBlur={trackFocus.onBlur}
       onFocus={trackFocus.onFocus}
       onKeyDown={handleKeyDown}
@@ -346,6 +417,8 @@ export function Sidebar({
         className={styles["panel"]}
         hidden={!state.panelShown}
         id={SIDEBAR_PANEL_ID}
+        inert={!expanded || undefined}
+        ref={panelRef}
       >
         {state.panelShown ? (
           <Tabs
@@ -392,7 +465,7 @@ export function Sidebar({
                   resetKey={shownTab}
                 >
                   <Revisions
-                    afterActivate={afterRevision}
+                    afterActivate={afterPanelRevision}
                     currentRowRef={currentRevisionRef}
                     plan={revisionPlan}
                   />

@@ -18,6 +18,15 @@ export const MARKDOWN_COMPONENTS = {
   video: InlineVideo,
 } as const;
 
+/**
+ * For the brief's own prose, which sits directly under a level 2 heading:
+ * its "##" is an h3, so the outline skips no level.
+ */
+export const SECTION_PROSE_COMPONENTS = {
+  ...MARKDOWN_COMPONENTS,
+  h2: "h3",
+} as const;
+
 /** The renderer's components, plus the span a mention renders through. */
 export const MENTION_AWARE_COMPONENTS = {
   ...MARKDOWN_COMPONENTS,

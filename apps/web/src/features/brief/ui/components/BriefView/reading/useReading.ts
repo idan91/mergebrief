@@ -5,11 +5,11 @@ import type { ExpansionSource } from "../../../../model/expansion/useExpansionSo
 import { useRevisionNavigation } from "../../../hooks/useRevisionNavigation";
 import { ScrollPlacements } from "../scroll-to-target/engine/types";
 import { ScrollHistories } from "../scroll-to-target/types";
-import { useCreateBriefViewStore } from "../store";
 import type { ReadingState, UseReadingInput } from "../types";
 import { createChunkWindowRegistry } from "./chunk-windows";
 import { useCreateReadingPositionStore } from "./reading-position";
 import { scrollPageToTop } from "./scroll-to-top";
+import { usePhoneCode } from "./usePhoneCode";
 import { useReadingSession } from "./useReadingSession";
 
 export function useReading({
@@ -29,7 +29,8 @@ export function useReading({
     compareViewFull &&
     address.searchParams.focus === true &&
     model.chunkToGroup.size > 0;
-  const viewStore = useCreateBriefViewStore(briefId, {
+  const { viewStore, codeSwitch } = usePhoneCode({
+    briefId,
     model,
     initialFocusMode,
   });
@@ -93,6 +94,7 @@ export function useReading({
     readingPosition,
     expansion,
     viewStore,
+    codeSwitch,
     session,
     jumpToChunkUnderStack,
     jumpToChunkFromSidebar,

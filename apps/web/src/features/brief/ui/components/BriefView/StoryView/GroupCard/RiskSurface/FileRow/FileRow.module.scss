@@ -125,10 +125,6 @@
     flex-wrap: wrap;
     gap: var(--space-2-5);
     min-inline-size: 0;
-
-    [data-resolved] {
-      opacity: 0.62;
-    }
   }
 
   .chipItem {

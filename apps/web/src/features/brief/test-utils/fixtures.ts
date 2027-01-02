@@ -91,6 +91,34 @@ export const briefFixture: Brief = {
   ],
 };
 
+const LONG_GROUP_CHUNK_COUNT = 8;
+const LONG_CHUNK_ROW_COUNT = 100;
+
+function makeLongChunk(position: number): BriefChunk {
+  const rows = Array.from({ length: LONG_CHUNK_ROW_COUNT }, (_, row) => row);
+  return {
+    ...makeChunk(),
+    id: `long-${String(position)}`,
+    file: `src/long-${String(position)}.ts`,
+    loc: { added: LONG_CHUNK_ROW_COUNT, deleted: 0 },
+    diff: rows.map(
+      (row): DiffLine => ({
+        kind: "add",
+        content: `const row${String(row)} = ${String(row)};`,
+        newLine: row + 1,
+      }),
+    ),
+  };
+}
+
+/** `briefFixture` with one group of eight chunks of a hundred lines each: open, two of them fill the server's window; closed, all eight fit a phone's screen. */
+export const longGroupBriefFixture: Brief = {
+  ...briefFixture,
+  chunks: Array.from({ length: LONG_GROUP_CHUNK_COUNT }, (_, position) =>
+    makeLongChunk(position),
+  ),
+};
+
 export const briefSummaryFixture: LocalBriefSummary = {
   id: "fixture-brief-1",
   artifactKind: "brief",

@@ -7,7 +7,7 @@
   text-wrap: balance;
 
   code {
-    font-size: var(--font-size-group-title);
+    font-size: var(--font-size-section-title);
     vertical-align: baseline;
 
     @include mixins.for-phone {
@@ -16,12 +16,24 @@
   }
 }
 
-@mixin title {
+@mixin title-shape {
   font-size: var(--font-size-4);
-  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: var(--line-height-compact);
   text-wrap: balance;
+}
+
+@mixin title {
+  @include title-shape;
+
+  font-weight: 600;
+}
+
+// A full sentence at title size, which weight 600 would make a block.
+@mixin statement {
+  @include title-shape;
+
+  font-weight: 400;
 }
 
 @mixin detail {
@@ -35,14 +47,10 @@
 }
 
 @mixin section-title {
-  font-size: var(--font-size-overview-title);
+  font-size: var(--font-size-section-title);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   line-height: var(--line-height-group-title);
-
-  @include mixins.for-phone {
-    font-size: var(--font-size-5);
-  }
 }
 
 @mixin section-count {

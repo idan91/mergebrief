@@ -47,6 +47,7 @@ import { Masthead } from "./Masthead";
 import { IntentBar } from "./IntentBar";
 import { ProductDiffBar } from "./ProductDiffBar";
 import { CarryOver } from "./CarryOver";
+import { CodePendingMark } from "./CodePendingMark";
 import { Header } from "./Header";
 import { BriefControlsSheet } from "./BriefControlsSheet";
 import { LandscapeRow } from "./LandscapeRow";
@@ -194,6 +195,9 @@ function BriefViewContent(props: BriefViewProps) {
     shareChunk,
     jumpToChunkUnderStack,
     jumpToChunkFromSidebar,
+    codeSwitch,
+    toggleCode,
+    viewStore,
     staleHead,
     largeTitle,
     attachLargeTitle,
@@ -656,6 +660,7 @@ function BriefViewContent(props: BriefViewProps) {
                           jumpToGroupHeading={session.jumpToGroupHeading}
                         />
                       ) : null}
+                      <CodePendingMark viewStore={viewStore} />
                       <ChunkWindowProvider registry={chunkWindowsRef.current}>
                         {changesPaneMounted ? (
                           <div hidden={!inChangesScope || undefined}>
@@ -709,6 +714,7 @@ function BriefViewContent(props: BriefViewProps) {
                                 openComparison={pr?.openComparison}
                                 sinceMarkers={sinceMarkers}
                                 openChunks={session.openChunks}
+                                viewStore={viewStore}
                                 addressedReviewComments={brief.reviewComments}
                                 conversationByChunk={
                                   conversationWiring.conversationByChunk
@@ -731,6 +737,8 @@ function BriefViewContent(props: BriefViewProps) {
                                 marksDisabled={writesDisabled}
                                 toggleChunk={session.toggleChunk}
                                 chunkFooter={chunkFooter}
+                                codeShown={codeSwitch.shown}
+                                toggleCode={toggleCode}
                               />
                             </ScopePane>
                           </div>

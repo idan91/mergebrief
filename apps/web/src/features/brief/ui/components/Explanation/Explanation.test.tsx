@@ -464,6 +464,12 @@ it.each(["previous", "review"] as const)(
     expect(
       container.querySelector("mark")?.hasAttribute("data-revision-highlight"),
     ).toBe(true);
+    expect(
+      container.querySelector("mark")?.getAttribute("data-start-label"),
+    ).toBe("Changed:");
+    expect(
+      container.querySelector("mark")?.getAttribute("data-end-label"),
+    ).toBe("end of change.");
     expect(screen.getByText(/^Highlights show/).textContent).toContain(
       comparison === "previous" ? "previous brief" : "your last review",
     );
@@ -518,4 +524,19 @@ it("keeps the revision treatment off ordinary whole-PR comparison marks", () => 
       "text-decoration",
     ),
   ).toBe("underline");
+});
+
+it("speaks the start and the end of a highlight without showing either", () => {
+  const path = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "Explanation.module.scss",
+  );
+  const rules = parseCompiledRules(compileStylesheet(path));
+  const mark = ".explanation mark[data-revision-highlight]";
+  const start = readDeclarations(rules, `${mark}[data-start-label]::before`);
+  const end = readDeclarations(rules, `${mark}[data-end-label]::after`);
+  expect(start.get("content")).toBe('attr(data-start-label) " "');
+  expect(end.get("content")).toBe('" " attr(data-end-label) " "');
+  expect(start.get("clip-path")).toBe("inset(50%)");
+  expect(end.get("clip-path")).toBe("inset(50%)");
 });

@@ -24,7 +24,7 @@
     box-shadow: var(--kbd-lip), var(--kbd-shade), var(--kbd-drop);
     color: var(--color-text-2);
     font-family: var(--font-mono);
-    font-size: var(--font-size-1);
+    font-size: var(--font-size-glyph);
     font-weight: 600;
     line-height: var(--line-height-control);
     white-space: nowrap;
@@ -39,7 +39,7 @@
     padding-inline: var(--space-2-5);
     background: var(--color-surface-2);
     color: var(--color-text-2);
-    font-size: var(--font-size-1);
+    font-size: var(--font-size-glyph);
   }
 
   // Off is drawn by ink and shape, never by opacity: the legend keeps the
@@ -59,7 +59,7 @@
 
   .join {
     color: var(--color-text-3);
-    font-size: var(--font-size-1);
+    font-size: var(--font-size-glyph);
     font-weight: 500;
     line-height: var(--line-height-control);
   }

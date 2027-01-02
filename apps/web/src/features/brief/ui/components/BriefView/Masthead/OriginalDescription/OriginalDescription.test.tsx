@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { UNSERVED_GITHUB_IMAGE_URL } from "@web/test/attachments";
+import { readDescription } from "@web/test/descriptions";
 import { OriginalDescription } from ".";
 
 describe("OriginalDescription", () => {
@@ -14,8 +15,8 @@ describe("OriginalDescription", () => {
     const toggle = screen.getByRole("button", {
       name: /original description/i,
     });
-    expect(toggle.textContent).toContain("5 words, as the author wrote it");
-    expect(toggle.querySelector("b")?.textContent).toBe("5");
+    expect(readDescription(toggle)).toBe("5 words, as the author wrote it");
+    expect(screen.getByText("5").tagName).toBe("B");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Fix the leak in parsing")).toBeNull();
 
@@ -68,7 +69,7 @@ describe("OriginalDescription", () => {
     const toggle = screen.getByRole("button", {
       name: /original description/i,
     });
-    expect(toggle.textContent).toContain("Empty");
+    expect(readDescription(toggle)).toContain("Empty");
     fireEvent.click(toggle);
     expect(screen.getByText("No PR description provided.")).toBeTruthy();
   });

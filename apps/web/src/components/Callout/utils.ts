@@ -34,6 +34,18 @@ export function isInsideCallout(target: EventTarget | null): boolean {
   );
 }
 
+/**
+ * Whether tooltips are the only callouts on screen. Each swallows the Escape
+ * that closes it, so a page key that must not wait a press for one asks first.
+ */
+export function areOnlyTooltipsOpen(): boolean {
+  const callouts = [...document.querySelectorAll(CALLOUT_ROOT_SELECTOR)];
+  const onlyTooltips =
+    callouts.length > 0 &&
+    callouts.every((callout) => callout.getAttribute("role") === "tooltip");
+  return onlyTooltips;
+}
+
 /** Whether focus moved into or out of the container, floating-ui's park test. */
 export function crossesFocusBoundary(
   container: Element,

@@ -19,6 +19,8 @@ import {
 import {
   gotoSettledBrief,
   scrollToRest,
+  storePhoneCodeShown,
+  waitForRest,
   waitForSettledDiffs,
 } from "../support/page";
 
@@ -157,6 +159,7 @@ test("keyboard scrolling reaches the end of a short revision preview", async ({
   });
   await page.setViewportSize({ width: 667, height: 320 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await storePhoneCodeShown(page);
   await gotoSettledBrief(
     page,
     `${FIXTURE_ROUTE_REV2}&view=full&compare=previous-brief`,
@@ -172,6 +175,9 @@ test("keyboard scrolling reaches the end of a short revision preview", async ({
   await scrollToRest(marker);
   await marker.focus();
   await page.keyboard.press("Shift+Tab");
+  // Stepping back scrolls the row above out from under the pinned bars, and
+  // a scroll that lands after the preview opens would close it.
+  await waitForRest(marker);
   await page.keyboard.press("Tab");
   await expect(marker).toBeFocused();
   const preview = page.getByRole("tooltip").getByTestId("callout-content");

@@ -63,6 +63,7 @@ export function useConversation({
   const jumpToChunkFromConversation = useConversationScroll({
     scrollToTarget: session.scrollToTarget,
     setActiveChunk: session.setActiveChunk,
+    opensOnJump: session.opensOnJump,
   });
 
   return {

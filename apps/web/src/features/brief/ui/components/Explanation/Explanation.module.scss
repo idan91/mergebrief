@@ -1,3 +1,4 @@
+@use "mixins";
 @use "../explanation-text";
 
 @layer components {
@@ -15,6 +16,22 @@
         color: HighlightText;
         background-color: Highlight;
         text-decoration: underline;
+      }
+
+      // Generated, so a screen reader hears where the fill starts and ends
+      // while a copy of the text and a find in the page never carry it.
+      &[data-start-label]::before {
+        @include mixins.visually-hidden;
+
+        content: attr(data-start-label) " ";
+        white-space: pre;
+      }
+
+      &[data-end-label]::after {
+        @include mixins.visually-hidden;
+
+        content: " " attr(data-end-label) " ";
+        white-space: pre;
       }
     }
 

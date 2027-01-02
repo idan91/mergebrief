@@ -68,6 +68,7 @@ import {
 import type { RevisionNavigation } from "../../hooks/useRevisionNavigation";
 import {
   type AnnouncedRevisionNavInput,
+  type ChunkViewportDefaults,
   type ConversationReadOnly,
   type DiffViewToggleInput,
   type FilePathParts,
@@ -89,6 +90,7 @@ import {
   type PostingMarkReadyFlow,
   type ReviewCapability,
   type SinceMarkers,
+  type ViewportChunks,
 } from "./types";
 
 /** Typed placeholder for a plan slot that is absent, always `enabled: false`. */
@@ -504,6 +506,64 @@ export function isMarkReadyGateMounted(
   const posting = input.flow.kind === MarkReadyFlowKinds.POSTING;
   const mounted = hasContent || posting;
   return mounted;
+}
+
+/**
+ * The open chunks once every chunk the reader has not set sits at the
+ * screen's default. A large chunk's default is closed on every screen; any
+ * other chunk's is open, except on a phone whose switch is off. The same set
+ * when nothing moves.
+ */
+export function followViewportDefaults(
+  chunks: ViewportChunks,
+  defaults: ChunkViewportDefaults,
+): ReadonlySet<string> {
+  const openIds = chunks.chunkIds.filter((chunkId) => {
+    const open = chunks.openChunks.has(chunkId);
+    if (chunks.readerSetChunks.has(chunkId)) {
+      return open;
+    }
+    const large = chunks.largeChunkIds.has(chunkId);
+    const codeHidden = defaults.onPhone && !chunks.codeShown;
+    const openByDefault = !large && !codeHidden;
+    if (open) {
+      const staysOpen = openByDefault || defaults.holdsChunk(chunkId);
+      return staysOpen;
+    }
+    const opens = openByDefault && !defaults.viewedChunkIds.has(chunkId);
+    return opens;
+  });
+  const unmoved =
+    openIds.length === chunks.openChunks.size &&
+    openIds.every((chunkId) => chunks.openChunks.has(chunkId));
+  return unmoved ? chunks.openChunks : new Set(openIds);
+}
+
+/** `readerSet` with every chunk whose open state differs between the two sets. */
+export function addToggledChunks(
+  readerSet: ReadonlySet<string>,
+  before: ReadonlySet<string>,
+  after: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const toggled = [...before, ...after].filter(
+    (chunkId) => before.has(chunkId) !== after.has(chunkId),
+  );
+  return toggled.length === 0 ? readerSet : new Set([...readerSet, ...toggled]);
+}
+
+/** `current` without `members`; the same set when it held none of them. */
+export function dropSetMembers(
+  current: ReadonlySet<string>,
+  members: readonly string[],
+): ReadonlySet<string> {
+  if (!members.some((member) => current.has(member))) {
+    return current;
+  }
+  const next = new Set(current);
+  for (const member of members) {
+    next.delete(member);
+  }
+  return next;
 }
 
 /** A copy of `current` with `member` toggled in or out. */

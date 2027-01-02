@@ -14,6 +14,7 @@ import {
   SIDEBAR_OVERLAY_COOKIE,
   writeSidebarPreference,
 } from "./storage";
+import { waitForFrame } from "./test-utils";
 import { useSidebarState } from "./useSidebarState";
 
 afterEach(() => {
@@ -311,13 +312,61 @@ describe("useSidebarState on a load in the overlay range", () => {
   });
 });
 
-describe("useSidebarState slide", () => {
-  function waitForFrame(): Promise<void> {
-    return new Promise((resolve) => {
-      window.requestAnimationFrame(() => resolve());
-    });
+describe("useSidebarState dismissal", () => {
+  afterEach(resetMediaQueries);
+
+  function openInOverlayRange(band: ViewportBand = "desktop") {
+    setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true);
+    const hook = renderHook(() => useSidebarState(band, true, "brief-a"));
+    act(() => hook.result.current.toggle());
+    return hook;
   }
 
+  it("closes the panel and leaves the stored choice open", () => {
+    const { result } = openInOverlayRange();
+    expect(stored()).toEqual({ expanded: true, tab: "this-pr" });
+
+    act(() => result.current.dismiss());
+
+    expect(result.current.expanded).toBe(false);
+    expect(stored()).toEqual({ expanded: true, tab: "this-pr" });
+  });
+
+  it("keeps the stored choice through a later tab pick, and a toggle reopens", () => {
+    const { result } = openInOverlayRange();
+    act(() => result.current.dismissInstantly());
+
+    act(() => result.current.selectTab("revisions"));
+    expect(stored()).toEqual({ expanded: true, tab: "revisions" });
+
+    act(() => result.current.toggle());
+    expect(result.current.expanded).toBe(true);
+  });
+
+  it("covers the story only while open in the overlay range", () => {
+    const { result } = openInOverlayRange();
+    expect(result.current.coversStory).toBe(true);
+
+    act(() => setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, false));
+    expect(result.current.coversStory).toBe(false);
+
+    act(() => setMediaQueryMatches(SIDEBAR_OVERLAY_QUERY, true));
+    act(() => result.current.dismiss());
+    expect(result.current.coversStory).toBe(false);
+  });
+
+  it("never reads the phone sheet as covering, and closes it all the same", () => {
+    const { result } = openInOverlayRange("narrow");
+    expect(result.current.expanded).toBe(true);
+    expect(result.current.coversStory).toBe(false);
+
+    act(() => result.current.dismiss());
+
+    expect(result.current.expanded).toBe(false);
+  });
+});
+
+describe("useSidebarState slide", () => {
   // A slide is only named a frame after the stored preference is applied.
   async function renderReady() {
     const rendered = renderHook(() =>

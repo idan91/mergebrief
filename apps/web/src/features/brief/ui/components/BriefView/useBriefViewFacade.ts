@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
+import { getComposerHost } from "@web/features/review/session";
 import { useAddressSync } from "./address/useAddressSync";
 import { useComparison } from "./comparison/useComparison";
 import { useConversation } from "./conversation/useConversation";
@@ -13,6 +14,7 @@ import { useViewLayout } from "./hooks/useViewLayout";
 import { useViewShortcuts } from "./hooks/useViewShortcuts";
 import { useReading } from "./reading/useReading";
 import { useStoryCardTrack } from "./reading/useStoryCardTrack";
+import { useViewportCode } from "./reading/useViewportCode";
 import type { ChunkFooterWiring } from "./StoryView/ChunkFooter";
 import type { BriefViewProps } from "./types";
 import { buildAnnouncedRevisionNav, resolveDiffViewToggle } from "./utils";
@@ -45,6 +47,11 @@ export function useBriefViewFacade(props: BriefViewProps) {
   const riskAttrCycle = useRiskAttrCycle(viewStore, layout.regions.toolbar);
   const { lineSelection, reanchorArmed, riskModalOpen, ...flow } =
     useReviewFlowState({ t, props, viewStore, session, inChangesScope });
+  useViewportCode({
+    viewStore,
+    flowStore: flow.flowStore,
+    readingPosition,
+  });
   const { conversationPlan, conversationWiring } = useConversation({
     conversation: props.conversation,
     model: props.reading.model,
@@ -107,6 +114,10 @@ export function useBriefViewFacade(props: BriefViewProps) {
     revisionNav: readingState.revisionNav,
     announceQuietly: flow.flowStore.getState().actions.announceQuietly,
   });
+  const toggleCode = () => {
+    const { composer } = flow.flowStore.getState();
+    readingState.codeSwitch.toggle(getComposerHost(composer));
+  };
   const chunkFooter: ChunkFooterWiring = {
     jumpToChunk: session.jumpToChunkFromFooter,
     toggleViewed: markViewedFromFooter,
@@ -133,5 +144,7 @@ export function useBriefViewFacade(props: BriefViewProps) {
     largeTitle,
     attachLargeTitle,
     riskAttrCycle,
+    toggleCode,
+    viewStore,
   };
 }

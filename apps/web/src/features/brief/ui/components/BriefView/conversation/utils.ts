@@ -24,7 +24,9 @@ const NO_LOCAL_COMMENTS: [] = [];
 
 /**
  * The heading exists whether or not the section is expanded, so focus and
- * scroll reach it a frame later, after the expand has rendered.
+ * scroll reach it a frame later, after the expand has rendered. The scroll
+ * lands the whole row, which owns the scroll margin; the toggle is only its
+ * title.
  */
 export function focusConversationHeading(): void {
   window.requestAnimationFrame(() => {
@@ -32,7 +34,8 @@ export function focusConversationHeading(): void {
     if (!(heading instanceof HTMLElement)) {
       return;
     }
-    heading.scrollIntoView({ block: "start" });
+    const row = heading.closest("section") ?? heading;
+    row.scrollIntoView({ block: "start" });
     heading.focus({ preventScroll: true });
   });
 }

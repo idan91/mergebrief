@@ -55,6 +55,9 @@ import {
   isMarkReadyGateMounted,
   resolveRiskEvidence,
   toggleSetMember,
+  dropSetMembers,
+  followViewportDefaults,
+  addToggledChunks,
   resolveSidebarLayout,
   SidebarLayouts,
   deriveLineLink,
@@ -77,7 +80,9 @@ import {
 import {
   LinkParamErrors,
   MarkReadyStopReasons,
+  type ChunkViewportDefaults,
   type MarkReadyFlow,
+  type ViewportChunks,
 } from "./types";
 import { DiffSides } from "types/comments";
 
@@ -656,6 +661,95 @@ describe("composeMarkReadyStopCopy", () => {
         total: 2,
       }),
     ).toBe("Posted 2 of 2. The pull request was not marked ready.");
+  });
+});
+
+describe("followViewportDefaults", () => {
+  const chunks: ViewportChunks = {
+    chunkIds: ["a", "b", "large"],
+    largeChunkIds: new Set(["large"]),
+    openChunks: new Set(["a", "large"]),
+    readerSetChunks: new Set(["large"]),
+    codeShown: false,
+  };
+  const screen: ChunkViewportDefaults = {
+    onPhone: false,
+    viewedChunkIds: new Set(),
+    holdsChunk: () => false,
+  };
+
+  it("opens what a wide screen shows and leaves what the reader set", () => {
+    expect(followViewportDefaults(chunks, screen)).toEqual(
+      new Set(["a", "b", "large"]),
+    );
+  });
+
+  it("closes a phone's chunks but the reader's and the held one", () => {
+    const phone = { ...screen, onPhone: true };
+    const holding = { ...phone, holdsChunk: (id: string) => id === "a" };
+
+    expect(followViewportDefaults(chunks, phone)).toEqual(new Set(["large"]));
+    expect(followViewportDefaults(chunks, holding)).toEqual(
+      new Set(["a", "large"]),
+    );
+  });
+
+  it("opens a phone's chunks but the large one when it shows all code", () => {
+    const shown: ViewportChunks = {
+      ...chunks,
+      openChunks: new Set(),
+      readerSetChunks: new Set(),
+      codeShown: true,
+    };
+    const phone = { ...screen, onPhone: true };
+
+    expect(followViewportDefaults(shown, phone)).toEqual(new Set(["a", "b"]));
+  });
+
+  it("leaves a closed chunk marked Viewed closed", () => {
+    const viewed = { ...screen, viewedChunkIds: new Set(["b"]) };
+
+    expect(followViewportDefaults(chunks, viewed)).toBe(chunks.openChunks);
+  });
+
+  it("returns the same set when every chunk sits at its default", () => {
+    const settled = { ...chunks, openChunks: new Set(["a", "b", "large"]) };
+
+    expect(followViewportDefaults(settled, screen)).toBe(settled.openChunks);
+  });
+});
+
+describe("addToggledChunks", () => {
+  it("adds each chunk that opened or closed", () => {
+    const readerSet = new Set(["kept"]);
+    const before = new Set(["a", "b"]);
+    const after = new Set(["b", "c"]);
+
+    expect(addToggledChunks(readerSet, before, after)).toEqual(
+      new Set(["kept", "a", "c"]),
+    );
+  });
+
+  it("returns the same set when nothing toggled", () => {
+    const readerSet = new Set(["kept"]);
+    const open = new Set(["a"]);
+
+    expect(addToggledChunks(readerSet, open, new Set(open))).toBe(readerSet);
+  });
+});
+
+describe("dropSetMembers", () => {
+  it("drops the named members without mutating the input", () => {
+    const current = new Set(["a", "b", "c"]);
+
+    expect(dropSetMembers(current, ["a", "c", "d"])).toEqual(new Set(["b"]));
+    expect(current).toEqual(new Set(["a", "b", "c"]));
+  });
+
+  it("answers the same set when it holds none of them", () => {
+    const current = new Set(["a"]);
+
+    expect(dropSetMembers(current, ["b"])).toBe(current);
   });
 });
 

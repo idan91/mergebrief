@@ -1,0 +1,14 @@
+@use "mixins";
+
+@layer components {
+  .row {
+    display: none;
+  }
+
+  @include mixins.for-phone {
+    .row {
+      display: flex;
+      margin-block-end: var(--space-3);
+    }
+  }
+}

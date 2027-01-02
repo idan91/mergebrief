@@ -17,6 +17,8 @@
       "chunks_one": "{{count}} chunk",
       "chunks_other": "{{count}} chunks",
       "overview": "Brief overview",
+      "overviewWords_one": "{{count}} word, the brief’s own summary",
+      "overviewWords_other": "{{count}} words, the brief’s own summary",
       "back": "Back to explanation",
       "type": "Type",
       "types": {
@@ -1133,6 +1135,8 @@
       "before": "Before",
       "after": "After",
       "highlightInside": "Highlights inside",
+      "highlightStart": "Changed:",
+      "highlightEnd": "end of change.",
       "changeDetails": "Change details",
       "revisionChanges": "Revision changes",
       "loadingCode": "Loading supporting code…",
@@ -1560,7 +1564,9 @@
       "factFlags_other": "flags",
       "factCoreLines": "core lines",
       "filterThreads": "Filter threads",
-      "account": "Account"
+      "account": "Account",
+      "showCode": "Show code",
+      "showAllCode": "Show all code"
     }
   },
   "review": {

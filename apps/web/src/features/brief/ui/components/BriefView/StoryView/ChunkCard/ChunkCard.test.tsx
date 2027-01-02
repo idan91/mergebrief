@@ -290,6 +290,27 @@ describe("ChunkCard file status", () => {
     expect(document.activeElement).toBe(screen.getByTestId("chunk-toggle"));
   });
 
+  it("offers Show code on a small chunk, naming the file", () => {
+    const { toggleChunk } = renderCard({ open: false });
+
+    const showCode = screen.getByRole("button", { name: /^Show code/ });
+    expect(showCode.textContent).toBe(`Show code ${chunk.file}`);
+    expect(showCode.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(showCode);
+
+    expect(toggleChunk).toHaveBeenCalledWith(chunk.id);
+    expect(document.activeElement).toBe(screen.getByTestId("chunk-toggle"));
+  });
+
+  it("leaves a large chunk to its Show diff notice alone", () => {
+    renderCard({
+      chunk: { ...chunk, loc: { added: 2_100, deleted: 40 } },
+      open: false,
+    });
+
+    expect(screen.queryByRole("button", { name: /^Show code/ })).toBeNull();
+  });
+
   it("shows no large-diff notice once the chunk is open", () => {
     renderCard({
       chunk: { ...chunk, loc: { added: 2_100, deleted: 40 } },

@@ -5,9 +5,15 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Roles } from "brief-core/types";
 
-import { ReviewSessionProvider } from "@web/features/review/session";
+import {
+  ReviewSessionProvider,
+  type SessionWrites,
+} from "@web/features/review/session";
 import { briefFixture } from "@web/features/brief/test-utils";
+import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
+import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { Brief } from "../../../../model/types";
 import {
   buildBriefViewModel,
@@ -21,6 +27,7 @@ import {
   deriveGroupHeadingId,
   deriveGroupSectionId,
   listInitiallyOpenChunkIds,
+  listLargeChunkIds,
 } from "../utils";
 import {
   createReadingPositionStore,
@@ -39,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetMediaQueries();
   document.body.innerHTML = "";
   document.documentElement.style.removeProperty("--sticky-stack-h");
   vi.useRealTimers();
@@ -70,6 +78,7 @@ interface HostProps {
   compareViewFull?: boolean;
   exitChangesScope?: ((options: ScopeExitOptions) => void) | undefined;
   initialFocusMode?: boolean;
+  onPhone?: boolean;
   brief?: Brief;
   viewModel?: BriefViewModel;
 }
@@ -81,18 +90,22 @@ function SessionHost({
   compareViewFull = true,
   exitChangesScope,
   initialFocusMode = false,
+  onPhone = false,
   brief = briefFixture,
   viewModel = model,
 }: HostProps) {
   useEffect(() => {
     onRender();
   });
-  const [viewStore] = useState(() =>
-    createBriefViewStore({
+  const [viewStore] = useState(() => {
+    const chunks = viewModel.groups.flatMap((group) => group.chunks);
+    return createBriefViewStore({
       openChunkIds: listInitiallyOpenChunkIds(viewModel.groups),
+      largeChunkIds: [...listLargeChunkIds(chunks)],
       focusMode: initialFocusMode,
-    }),
-  );
+      onPhone,
+    });
+  });
   const session = useReadingSession({
     brief,
     briefId: "fixture-brief",
@@ -401,6 +414,51 @@ describe("useReadingSession heading jump from Changes scope", () => {
   });
 });
 
+interface SessionReaderSetup {
+  brief: Brief;
+  viewModel: BriefViewModel;
+  initialFocusMode?: boolean;
+  /** A phone: the chunks start closed and the phone's media query matches. */
+  onPhone?: boolean;
+  writes?: SessionWrites | undefined;
+}
+
+function renderSessionReader({
+  brief,
+  viewModel,
+  initialFocusMode = false,
+  onPhone = false,
+  writes,
+}: SessionReaderSetup) {
+  let latest: UseReadingSessionValue | null = null;
+  setMediaQueryMatches(MOBILE_QUERY, onPhone);
+  render(
+    <ReviewSessionProvider
+      briefId="fixture-brief"
+      model={viewModel}
+      writes={writes}
+    >
+      <SessionHost
+        brief={brief}
+        initialFocusMode={initialFocusMode}
+        onPhone={onPhone}
+        onRender={() => {}}
+        onSession={(value) => {
+          latest = value;
+        }}
+        position={createReadingPositionStore()}
+        viewModel={viewModel}
+      />
+    </ReviewSessionProvider>,
+  );
+  return function readSession(): UseReadingSessionValue {
+    if (!latest) {
+      throw new Error("session not captured");
+    }
+    return latest;
+  };
+}
+
 describe("useReadingSession large chunk jumps", () => {
   const LARGE_CHUNK_ID = "chunk-b";
   const SMALL_CHUNK_ID = "chunk-a";
@@ -414,28 +472,13 @@ describe("useReadingSession large chunk jumps", () => {
   };
   const largeModel = buildBriefViewModel(largeBrief);
 
-  function renderLargeSession(initialFocusMode: boolean) {
-    let latest: UseReadingSessionValue | null = null;
-    render(
-      <ReviewSessionProvider briefId="fixture-brief" model={largeModel}>
-        <SessionHost
-          brief={largeBrief}
-          initialFocusMode={initialFocusMode}
-          onRender={() => {}}
-          onSession={(value) => {
-            latest = value;
-          }}
-          position={createReadingPositionStore()}
-          viewModel={largeModel}
-        />
-      </ReviewSessionProvider>,
-    );
-    return function readSession(): UseReadingSessionValue {
-      if (!latest) {
-        throw new Error("session not captured");
-      }
-      return latest;
-    };
+  function renderLargeSession(initialFocusMode: boolean, onPhone = false) {
+    return renderSessionReader({
+      brief: largeBrief,
+      viewModel: largeModel,
+      initialFocusMode,
+      onPhone,
+    });
   }
 
   it("opens a large chunk that a wayfinding jump targets", () => {
@@ -447,6 +490,130 @@ describe("useReadingSession large chunk jumps", () => {
       readSession().jumpToChunk(LARGE_CHUNK_ID);
     });
 
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a chunk the page closed for a phone on a wayfinding jump", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
+
+    act(() => {
+      readSession().jumpToChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(true);
+  });
+
+  it("keeps a phone's chunk shut once the reader opened and closed it", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens a large chunk the reader closed on a wide screen's jump", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a large chunk marked Viewed on a wide screen's jump", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("keeps a phone's large chunk shut once the reader closed it", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(false);
+  });
+
+  it("keeps a phone's large chunk shut once the reader marked it Viewed", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens a phone's large chunk that only the page closed", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a phone's large chunk a jump had opened once it is unmarked", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+    const closedByMark = !readSession().openChunks.has(LARGE_CHUNK_ID);
+    act(() => {
+      readSession().jumpToChunk(LARGE_CHUNK_ID);
+    });
+
+    expect(closedByMark).toBe(true);
     expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
   });
 
@@ -464,6 +631,71 @@ describe("useReadingSession large chunk jumps", () => {
     expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
   });
 
+  it("lets a phone's scroll to a card open one the reader left alone", () => {
+    const readSession = renderLargeSession(false, true);
+
+    expect(readSession().opensOnJump(LARGE_CHUNK_ID, false)).toBe(true);
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, false)).toBe(true);
+  });
+
+  it("holds a card a phone's reader closed shut for a scroll to it", () => {
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, true)).toBe(false);
+  });
+
+  it("holds a card marked Viewed on a phone shut for a scroll to it", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false, true);
+
+    act(() => {
+      readSession().markReviewed(LARGE_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(LARGE_CHUNK_ID, true)).toBe(false);
+  });
+
+  it("gives a wide screen's closed card the answer its caller passes", () => {
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(SMALL_CHUNK_ID)).toBe(false);
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, true)).toBe(true);
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, false)).toBe(false);
+  });
+
+  it("gives a wide screen's Viewed card the answer its caller passes", () => {
+    vi.useFakeTimers();
+    const readSession = renderLargeSession(false);
+
+    act(() => {
+      readSession().markReviewed(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, true)).toBe(true);
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, false)).toBe(false);
+  });
+
+  it("opens a card the reader closed for a scroll in focus mode", () => {
+    const readSession = renderLargeSession(true);
+
+    act(() => {
+      readSession().toggleChunk(SMALL_CHUNK_ID);
+    });
+
+    expect(readSession().opensOnJump(SMALL_CHUNK_ID, false)).toBe(true);
+  });
+
   it("opens a large next chunk when focus mode marks one reviewed", () => {
     vi.useFakeTimers();
     const readSession = renderLargeSession(true);
@@ -473,5 +705,159 @@ describe("useReadingSession large chunk jumps", () => {
     });
 
     expect(readSession().openChunks.has(LARGE_CHUNK_ID)).toBe(true);
+  });
+});
+
+describe("useReadingSession jumps on a phone", () => {
+  const FIRST_CHUNK_ID = "chunk-a";
+  const SECOND_CHUNK_ID = "chunk-b";
+  const supportingBrief: Brief = {
+    ...briefFixture,
+    chunks: briefFixture.chunks.map((chunk) => ({
+      ...chunk,
+      role: Roles.SUPPORTING,
+    })),
+  };
+  const supportingModel = buildBriefViewModel(supportingBrief);
+
+  function renderPhoneSession(writes?: SessionWrites) {
+    return renderSessionReader({
+      brief: supportingBrief,
+      viewModel: supportingModel,
+      onPhone: true,
+      writes,
+    });
+  }
+
+  /** Session writes whose Viewed mark the server refuses. */
+  function makeRefusedReadWrites(): SessionWrites {
+    const land = (): ReturnType<SessionWrites["setRead"]> =>
+      Promise.resolve({ ok: true, value: undefined });
+    return {
+      setRead: () =>
+        Promise.resolve({
+          ok: false,
+          failure: { frozen: false, copy: "review.writeError.failed" },
+        }),
+      reclassify: land,
+      createDraft: () => Promise.resolve({ ok: true, value: "1" }),
+      updateDraft: land,
+      reanchorDraft: land,
+      deleteDraft: land,
+      dismissRisks: land,
+      addressRisks: land,
+      reopenRisks: land,
+      setOutcome: land,
+    };
+  }
+
+  it("keeps a closed chunk shut once the reader marked it Viewed", () => {
+    vi.useFakeTimers();
+    const readSession = renderPhoneSession();
+
+    act(() => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(false);
+  });
+
+  it("keeps a chunk shut that was Viewed before the page loaded", () => {
+    vi.useFakeTimers();
+    const readSession = renderPhoneSession();
+
+    act(() => {
+      readSession().actions.reviewChunk(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens a phone-closed chunk once its Viewed write was refused", async () => {
+    const readSession = renderPhoneSession(makeRefusedReadWrites());
+
+    await act(async () => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+      await Promise.resolve();
+    });
+    vi.useFakeTimers();
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a chunk the reader had opened once its Viewed write fails", async () => {
+    const readSession = renderPhoneSession(makeRefusedReadWrites());
+    act(() => {
+      readSession().toggleChunk(FIRST_CHUNK_ID);
+    });
+
+    await act(async () => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+      await Promise.resolve();
+    });
+    const closedByMark = !readSession().openChunks.has(FIRST_CHUNK_ID);
+    vi.useFakeTimers();
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(closedByMark).toBe(true);
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
+  });
+
+  it("opens a phone-closed chunk once its Viewed mark is taken off", () => {
+    vi.useFakeTimers();
+    const readSession = renderPhoneSession();
+
+    act(() => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().markReviewed(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().jumpToChunk(FIRST_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(true);
+  });
+
+  it("keeps a supporting chunk shut once the reader collapsed a mixed set", () => {
+    vi.useFakeTimers();
+    const readSession = renderPhoneSession();
+
+    act(() => {
+      readSession().toggleChunk(FIRST_CHUNK_ID);
+    });
+    act(() => {
+      readSession().toggleCollapseSupporting();
+    });
+    act(() => {
+      readSession().jumpToChunk(SECOND_CHUNK_ID);
+    });
+
+    expect(readSession().openChunks.has(FIRST_CHUNK_ID)).toBe(false);
+    expect(readSession().openChunks.has(SECOND_CHUNK_ID)).toBe(false);
+  });
+
+  it("opens every supporting chunk when the page had closed them all", () => {
+    const readSession = renderPhoneSession();
+
+    act(() => {
+      readSession().toggleCollapseSupporting();
+    });
+
+    expect(readSession().openChunks).toEqual(
+      new Set([FIRST_CHUNK_ID, SECOND_CHUNK_ID]),
+    );
   });
 });
