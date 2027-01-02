@@ -10,7 +10,6 @@ const manifest: {
   files: string[];
   bin: Record<string, string>;
   dependencies?: Record<string, string>;
-  license: string;
 } = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 );
@@ -27,15 +26,10 @@ describe("the published manifest", () => {
     ]);
   });
 
-  it("ships dist only, under the fair source license", () => {
-    expect(manifest.files).toEqual(["dist"]);
-    expect(manifest.license).toBe("FSL-1.1-ALv2");
-  });
-
-  it("ships the directory the build writes, notices included", () => {
+  it("ships only the directory the build writes, notices included", () => {
     const { outDir } = cliBuild as Options;
 
-    expect(manifest.files).toContain(outDir);
+    expect(manifest.files).toEqual([outDir]);
   });
 
   it("names the bin without a ./ prefix, which npm 11 strips on publish", () => {

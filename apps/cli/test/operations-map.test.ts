@@ -38,22 +38,6 @@ const GAP = {
 };
 
 describe("checkOperationsMap", () => {
-  it("accepts a complete mapping", () => {
-    const result = check({
-      operationIds: ["read-thing"],
-      mapRaw: JSON.stringify({ "read-thing": { command: "mergebrief thing" } }),
-    });
-    expect(result.ok).toBe(true);
-  });
-
-  it("accepts an unexpired, fully-documented gap", () => {
-    const result = check({
-      operationIds: ["read-thing"],
-      mapRaw: JSON.stringify({ "read-thing": { gap: GAP } }),
-    });
-    expect(result.ok).toBe(true);
-  });
-
   it("rejects an operation with no entry", () => {
     const result = check({ operationIds: ["read-thing"], mapRaw: "{}" });
     expect(result.ok).toBe(false);

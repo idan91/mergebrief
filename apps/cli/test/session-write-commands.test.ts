@@ -394,50 +394,27 @@ describe("session write payload builders", () => {
     });
   });
 
-  it("buildCreateDraftPayload rejects --file mixed with a partial span", () => {
-    expect(() =>
-      buildCreateDraftPayload({
-        file: "src/a.ts",
-        start: "10",
-        body: "on the file",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: ExitCodes.USAGE,
-        message: expect.stringMatching(/only one of --start\/--end/),
-      }),
-    );
-  });
-
-  it("buildCreateDraftPayload rejects --file mixed with only --end", () => {
-    expect(() =>
-      buildCreateDraftPayload({
-        file: "src/a.ts",
-        end: "12",
-        body: "on the file",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: ExitCodes.USAGE,
-        message: expect.stringMatching(/only one of --start\/--end/),
-      }),
-    );
-  });
-
-  it("buildCreateDraftPayload rejects --file mixed with --side", () => {
-    expect(() =>
-      buildCreateDraftPayload({
-        file: "src/a.ts",
-        side: "new",
-        body: "on the file",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: ExitCodes.USAGE,
-        message: expect.stringMatching(/cannot take --side or --start-side/),
-      }),
-    );
-  });
+  it.each([
+    [{ start: "10" }, /only one of --start\/--end/],
+    [{ end: "12" }, /only one of --start\/--end/],
+    [{ side: "new" }, /cannot take --side or --start-side/],
+  ])(
+    "buildCreateDraftPayload rejects --file with only %j",
+    (flags, message) => {
+      expect(() =>
+        buildCreateDraftPayload({
+          file: "src/a.ts",
+          ...flags,
+          body: "on the file",
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: ExitCodes.USAGE,
+          message: expect.stringMatching(message),
+        }),
+      );
+    },
+  );
 
   it("buildReanchorPayload converts a Line comment onto a file", () => {
     expect(buildReanchorPayload({ file: "src/a.ts" })).toEqual({

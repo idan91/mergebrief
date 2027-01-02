@@ -277,33 +277,17 @@ describe("session read commands over the real api app", () => {
 
 describe("session read span refusals before any request", () => {
   it.each([
-    [["marks", "7", "--head", HEAD_SHA], "--baseline and --head"],
+    [
+      ["marks", "7", "--head", HEAD_SHA],
+      "--baseline and --head are required: name the comparison span (see `mergebrief pr <n> --json` revisions)",
+    ],
     [
       ["narrative", "7", "--prev-head", PREV_HEAD_SHA],
-      "--prev-head and --head",
+      "--prev-head and --head are required: name the revision hop (see `mergebrief pr <n> --json` revisions)",
     ],
     [["context", "7", "--base", BASE_SHA], "--base and --head"],
-  ])("%j exits 2 with one line naming %s", async (argv, flags) => {
+  ])("%j exits 2 with one line naming its flags", async (argv, line) => {
     const result = await runCliOffline([...argv, "--json"]);
-    expectRefusedBeforeRequest(result, flags);
+    expectRefusedBeforeRequest(result, line);
   });
-
-  it.each([
-    {
-      command: "marks",
-      argv: ["marks", "7", "--head", HEAD_SHA],
-      pointer: "`mergebrief pr <n> --json` revisions",
-    },
-    {
-      command: "narrative",
-      argv: ["narrative", "7", "--prev-head", PREV_HEAD_SHA],
-      pointer: "`mergebrief pr <n> --json` revisions",
-    },
-  ])(
-    "points $command at the full SHAs pr --json carries",
-    async ({ argv, pointer }) => {
-      const result = await runCliOffline([...argv, "--json"]);
-      expectRefusedBeforeRequest(result, pointer);
-    },
-  );
 });

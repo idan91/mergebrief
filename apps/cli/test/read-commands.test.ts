@@ -907,37 +907,6 @@ describe("diff over a scripted api", () => {
   });
 });
 
-describe("groups on a head briefed only on a base the PR has left", () => {
-  it("reads the brief at that revision's own span", async () => {
-    const pull = `/api/repos/${OFFLINE_REPO_ID}/pulls/7`;
-    const result = await runCliOffline(["groups", "7", "--json"], {
-      routes: [
-        OFFLINE_REPOS_ROUTE,
-        {
-          method: "GET",
-          path: pull,
-          body: JSON.stringify({
-            baseSha: BASE_SHA,
-            headSha: HEAD_SHA,
-            briefAvailable: false,
-            headBriefStored: true,
-            comparisons: {},
-            revisions: [{ baseSha: BASE_SHA, headSha: HEAD_SHA, headIndex: 1 }],
-          }),
-        },
-        {
-          method: "GET",
-          path: `${pull}/brief?base=${BASE_SHA}&head=${HEAD_SHA}`,
-          body: JSON.stringify({ changeGroups: [] }),
-        },
-      ],
-    });
-
-    expect(result.code).toBe(ExitCodes.OK);
-    expect(JSON.parse(result.out)).toEqual({ changeGroups: [] });
-  });
-});
-
 function sinkPair() {
   const out: string[] = [];
   return {

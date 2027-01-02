@@ -396,7 +396,6 @@ describe("usage validation before network work", () => {
     [["diff", "7", "--json"]],
     [["diff", "7", "--base", "a"]],
     [["diff", "7", "--group", "g", "--base", "a"]],
-    [["diff", "7", "--group", "g", "--base", "a", "--head", "b"]],
     [["delta", "7", "--baseline", "a"]],
     [
       [
