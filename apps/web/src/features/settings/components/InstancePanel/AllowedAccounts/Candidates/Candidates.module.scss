@@ -1,4 +1,5 @@
 @use "functions";
+@use "../../layout";
 
 @layer components {
   // Margins, not a gap: the none-left line is always mounted and takes no
@@ -55,21 +56,8 @@
     list-style: none;
   }
 
-  // The shape's box tracks AllowedRow's, so the rows land where their shapes sat.
   .shape {
-    display: grid;
-    gap: var(--space-2);
-    align-content: center;
-    min-block-size: functions.to-rem(56px);
-    padding-inline: var(--space-5);
-
-    & + & {
-      border-block-start: 1px solid var(--color-line);
-    }
-  }
-
-  [data-layer="shine"] .shape {
-    border-block-start-color: transparent;
+    @include layout.allowed-row-shape;
   }
 
   .failed {

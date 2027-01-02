@@ -37,9 +37,7 @@ export function ReasonRow({ layout, reason, onClose }: ReasonRowProps) {
   return (
     <UnderRow layout={layout}>
       <div className={styles["reason"]} data-testid="reason-row">
-        <p className={styles["text"]} id={textId}>
-          {t(GUEST_REASON_KEYS[reason])}
-        </p>
+        <p id={textId}>{t(GUEST_REASON_KEYS[reason])}</p>
         <Button
           aria-describedby={textId}
           onClick={onClose}

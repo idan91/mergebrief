@@ -65,7 +65,6 @@ $columns-width: functions.to-rem(860px);
 
   .text {
     max-inline-size: 72ch;
-    margin: 0;
     color: var(--color-text-soft);
     font-size: var(--font-size-3);
     text-wrap: pretty;
@@ -77,7 +76,6 @@ $columns-width: functions.to-rem(860px);
 
   .note {
     grid-column: 1 / -1;
-    margin: 0;
     color: var(--color-text-2);
 
     // Out of the row but still rendered, or its first message goes unannounced.

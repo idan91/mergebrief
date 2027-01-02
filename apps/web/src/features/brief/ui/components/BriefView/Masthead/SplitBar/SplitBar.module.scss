@@ -24,7 +24,6 @@
   .segment {
     @include mixins.concern-color;
 
-    display: block;
     flex-basis: 0;
     min-inline-size: 3px;
     background: var(--concern-color);
@@ -36,8 +35,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-5);
-    margin: 0;
-    padding: 0;
     color: var(--color-text-1);
     font-size: var(--font-size-2);
     list-style: none;
@@ -61,7 +58,6 @@
   }
 
   .percent {
-    color: var(--color-text-1);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
   }

@@ -1,6 +1,3 @@
-@use "functions";
-@use "mixins";
-
 @layer components {
   .marker {
     color: var(--color-text-2);
@@ -13,15 +10,6 @@
       flex: none;
       color: var(--color-accent);
       white-space: nowrap;
-    }
-  }
-
-  /* LinkButton's grammar; only the hover token differs. */
-  .deltaLink {
-    @include mixins.hover {
-      &:hover {
-        color: var(--color-text-1);
-      }
     }
   }
 }

@@ -1,5 +1,6 @@
 @use "functions";
 @use "mixins";
+@use "../layout";
 
 @layer components {
   .field {
@@ -23,28 +24,13 @@
   .input {
     min-inline-size: 8ch;
     inline-size: functions.to-rem(128px);
-    block-size: functions.to-rem(38px);
-    padding-inline: var(--space-4);
-    border: 1px solid var(--color-control-edge);
-    border-radius: var(--radius-md);
     background: var(--color-well);
-    color: var(--color-text-1);
-    font-size: var(--font-size-2);
     font-variant-numeric: tabular-nums;
 
-    @include mixins.touch-field-text;
-    @include mixins.focus-visible;
-
-    &[aria-invalid="true"] {
-      border-color: var(--color-negative);
-    }
+    @include layout.text-field;
 
     &:disabled {
       @include mixins.dimmed(null);
-    }
-
-    @media (pointer: coarse) {
-      block-size: functions.to-rem(44px);
     }
   }
 

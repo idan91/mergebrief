@@ -38,7 +38,6 @@ export function ActionButton({ action, className }: ActionButtonProps) {
       loading={action.pending}
       ref={handOffFocusOnRemoval}
       size="sm"
-      type="button"
       variant="secondary"
       onClick={action.onTrigger}
     >

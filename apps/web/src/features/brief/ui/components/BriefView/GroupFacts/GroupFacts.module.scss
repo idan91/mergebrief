@@ -1,5 +1,4 @@
 @use "functions";
-@use "mixins";
 
 @layer components {
   .titleLine {
@@ -14,13 +13,10 @@
     margin-block-start: var(--space-3);
     color: var(--color-text-1);
     font-size: var(--font-size-5);
-    font-weight: 600;
     line-height: var(--line-height-heading);
     text-wrap: balance;
 
     &[data-variant="card"] {
-      @include mixins.focus-visible;
-
       margin-block-start: 0;
       min-inline-size: 0;
       overflow-wrap: anywhere;

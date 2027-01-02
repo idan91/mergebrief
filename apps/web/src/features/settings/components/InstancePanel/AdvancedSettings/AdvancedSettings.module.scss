@@ -32,11 +32,8 @@
     justify-content: space-between;
     background: var(--color-surface-2);
     color: var(--color-text-2);
-    font-weight: 500;
     font-size: var(--font-size-3);
     line-height: var(--line-height-body);
-
-    @include mixins.focus-visible;
 
     @media (pointer: coarse) {
       min-block-size: functions.to-rem(44px);

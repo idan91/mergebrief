@@ -1,5 +1,5 @@
 @use "functions";
-@use "mixins";
+@use "../../layout";
 
 @layer components {
   // A negative edge on a faint negative tint: the one step on the tab that
@@ -15,7 +15,6 @@
   }
 
   .heading {
-    margin: 0;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 600;
@@ -29,7 +28,6 @@
 
   .line,
   .problem {
-    margin: 0;
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
     text-wrap: pretty;
@@ -51,7 +49,6 @@
 
   .phrase {
     color: var(--color-text-1);
-    font-weight: 600;
   }
 
   .actions {
@@ -71,19 +68,8 @@
   .field {
     flex-basis: 100%;
     min-inline-size: 0;
-    block-size: functions.to-rem(38px);
-    padding-inline: var(--space-4);
-    border: 1px solid var(--color-control-edge);
-    border-radius: var(--radius-md);
     background: var(--color-ground);
-    color: var(--color-text-1);
-    font-size: var(--font-size-2);
 
-    @include mixins.touch-field-text;
-    @include mixins.focus-visible;
-
-    @media (pointer: coarse) {
-      block-size: functions.to-rem(44px);
-    }
+    @include layout.text-field;
   }
 }

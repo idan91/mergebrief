@@ -13,15 +13,13 @@
     gap: var(--space-3);
   }
 
-  /* Raw-toggle deltas on ToolbarButton's box: filled, roomier, lg label —
+  /* Raw-toggle deltas on ToolbarButton's box: filled, roomier,
      re-pinned at the box's state-selector specificity. */
   .toggle {
     margin-inline-start: auto;
     padding-block: var(--space-2-5);
     padding-inline: var(--space-4);
-    border-radius: var(--radius-md);
     background: var(--color-surface-1);
-    font-size: var(--font-size-2);
     font-weight: 500;
     white-space: normal;
 
@@ -35,8 +33,6 @@
       border-color: var(--color-accent);
       background: var(--color-surface-1);
       color: var(--color-text-1);
-
-      @include mixins.forced-selected;
     }
   }
 

@@ -1,5 +1,4 @@
-@use "functions";
-@use "mixins";
+@use "../../../layout";
 
 @layer components {
   .field {
@@ -29,29 +28,14 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     inline-size: 100%;
-    block-size: functions.to-rem(38px);
-    padding-inline: var(--space-4);
-    border: 1px solid var(--color-control-edge);
-    border-radius: var(--radius-md);
     background: var(--color-surface-1);
-    color: var(--color-text-1);
     font-family: var(--font-mono);
-    font-size: var(--font-size-2);
 
-    @include mixins.touch-field-text;
-    @include mixins.focus-visible;
+    @include layout.text-field;
 
     &::placeholder {
       color: var(--color-text-3);
       font-family: var(--font-sans);
-    }
-
-    &[aria-invalid="true"] {
-      border-color: var(--color-negative);
-    }
-
-    @media (pointer: coarse) {
-      block-size: functions.to-rem(44px);
     }
   }
 

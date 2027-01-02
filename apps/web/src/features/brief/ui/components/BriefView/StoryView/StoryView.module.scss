@@ -24,15 +24,9 @@
   }
 
   .group {
-    display: flex;
     flex-direction: column;
-    gap: var(--space-4-5);
     /* stylelint-disable-next-line declaration-property-value-allowed-list -- the room after a change group, 8px from 32 and 48 */
     margin-block-end: functions.to-rem(40px);
-
-    .chunks {
-      order: 2;
-    }
   }
 
   .cardFailure {
@@ -53,7 +47,6 @@
     // The card precedes the chunks in the DOM; without a row, sparse
     // auto-placement drops the chunks to a second row under it.
     .chunks {
-      order: initial;
       grid-row: 1;
       grid-column: 1;
       min-inline-size: 0;
@@ -61,7 +54,6 @@
   }
 
   :global(.main) .group > article {
-    order: initial;
     grid-row: 1;
     grid-column: 2;
     min-inline-size: 0;

@@ -82,12 +82,7 @@ export function PurgeAttachmentsModal({
           />
         </label>
         <Modal.Footer>
-          <Button
-            disabled={busy}
-            ref={cancelRef}
-            onClick={cancel}
-            type="button"
-          >
+          <Button disabled={busy} ref={cancelRef} onClick={cancel}>
             {t("home.inbox.purgeModal.cancel")}
           </Button>
           <Button

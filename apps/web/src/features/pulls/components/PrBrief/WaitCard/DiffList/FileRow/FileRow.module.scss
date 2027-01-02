@@ -27,12 +27,9 @@
     // Focus scrolls a control into the scrollport only, and the pinned track
     // covers the top of that: without the margin a row tabbed to hides under it.
     scroll-margin-block-start: var(--wait-bar-h);
-    padding-block: 0;
     padding-inline: var(--space-5);
     border: 0;
     background: var(--color-surface-1);
-    color: inherit;
-    font: inherit;
     text-align: start;
     cursor: pointer;
     transition: background-color var(--motion-fast) var(--ease-out);
@@ -92,7 +89,6 @@
 
   .folder {
     overflow: hidden;
-    flex: 0 1 auto;
     color: var(--color-text-2);
     text-overflow: ellipsis;
   }

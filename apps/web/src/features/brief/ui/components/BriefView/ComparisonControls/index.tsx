@@ -112,7 +112,6 @@ export function ComparisonControls({
   return (
     <div className={styles["comparisonRegion"]}>
       <SegmentedControl
-        className={styles["scope"]}
         density={SegmentedDensities.ROOMY}
         legend={t("brief.timeline.viewLegend")}
         name="local-brief-view"

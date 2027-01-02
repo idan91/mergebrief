@@ -2,12 +2,4 @@
   .action {
     gap: var(--space-2);
   }
-
-  .caret {
-    flex: none;
-
-    @media (prefers-reduced-motion: no-preference) {
-      transition: transform var(--motion-fast) var(--ease-out);
-    }
-  }
 }

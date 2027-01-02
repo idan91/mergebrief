@@ -7,14 +7,4 @@
     gap: var(--space-3);
     min-inline-size: 0;
   }
-
-  // SegmentedControl owns the bordered group; this only carries the metrics
-  // this surface had before the control was shared.
-  .scope {
-    display: flex;
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
 }
