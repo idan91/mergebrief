@@ -19,7 +19,6 @@ export const CheckRunConclusions = {
   STALE: "stale",
   STARTUP_FAILURE: "startup_failure",
 } as const;
-export type CheckRunConclusion = ValueOf<typeof CheckRunConclusions>;
 
 /** GitHub's wire values for a commit status's state. */
 export const CommitStatusStates = {
