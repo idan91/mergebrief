@@ -62,6 +62,19 @@ export const BRIEF_SHORTCUT_SECTIONS: ShortcutSection[] = [
       { keys: ["↓"], descriptionKey: "brief.shortcuts.nextLine" },
       { keys: ["↑"], descriptionKey: "brief.shortcuts.previousLine" },
       { keys: ["Enter"], descriptionKey: "brief.shortcuts.commentLine" },
+      { keys: ["Space"], descriptionKey: "brief.shortcuts.selectLine" },
+      {
+        keys: ["Shift", "Space"],
+        descriptionKey: "brief.shortcuts.extendLineSelection",
+      },
+      {
+        keys: ["Shift", "↓"],
+        descriptionKey: "brief.shortcuts.extendSelectionDown",
+      },
+      {
+        keys: ["Shift", "↑"],
+        descriptionKey: "brief.shortcuts.extendSelectionUp",
+      },
     ],
   },
 ];

@@ -269,14 +269,14 @@ describe("estimateReservedRowsHeight", () => {
 
     expect(
       estimateReservedRowsHeight(counts, DiffViews.SPLIT, DESKTOP_WRAP_COLUMNS),
-    ).toBe(282);
+    ).toBe(302);
     expect(
       estimateReservedRowsHeight(
         counts,
         DiffViews.UNIFIED,
         DESKTOP_WRAP_COLUMNS,
       ),
-    ).toBe(304);
+    ).toBe(326);
   });
 
   it("wraps the split view by the unified widths when no pair differs", () => {
@@ -286,7 +286,7 @@ describe("estimateReservedRowsHeight", () => {
 
     expect(
       estimateReservedRowsHeight(counts, DiffViews.SPLIT, DESKTOP_WRAP_COLUMNS),
-    ).toBe(348);
+    ).toBe(374);
   });
 });
 

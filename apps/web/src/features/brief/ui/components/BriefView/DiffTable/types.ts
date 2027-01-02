@@ -152,6 +152,8 @@ export interface RowKeyDown {
   kind: typeof RowGestureKinds.KEY_DOWN;
   key: string;
   shift: boolean;
+  /** Alt, Ctrl or Meta is held: the press is the browser's or assistive tech's. */
+  modified: boolean;
   target: RowTarget;
 }
 
@@ -212,6 +214,8 @@ export interface LineRowState extends RowStateBase {
 export interface ReasonRowState extends RowStateBase {
   kind: typeof RowStateKinds.REASON;
   reasonOpen: boolean;
+  /** A draft waits for its lines, in this file or another: no step selects. */
+  reanchorPending: boolean;
 }
 
 export type RowState = LineRowState | ReasonRowState;
@@ -226,6 +230,8 @@ export const RowEffects = {
   MARK_SELECTING_SIDE: "mark-selecting-side",
   SELECT_RANGE: "select-range",
   EXTEND_SELECTION: "extend-selection",
+  STEP_SELECTION_UP: "step-selection-up",
+  STEP_SELECTION_DOWN: "step-selection-down",
   CLEAR_SELECTION: "clear-selection",
   COMMENT_RANGE: "comment-range",
   COMMENT_SELECTION: "comment-selection",
@@ -234,11 +240,29 @@ export const RowEffects = {
 } as const;
 export type RowEffect = ValueOf<typeof RowEffects>;
 
+export const LineSelectionSteps = {
+  UP: -1,
+  DOWN: 1,
+} as const;
+export type LineSelectionStep = ValueOf<typeof LineSelectionSteps>;
+
 export interface RowIntent {
   effects: RowEffect[];
   preventDefault: boolean;
   /** The row consumes the key, so the composer's and the screen's never see it. */
   stopPropagation: boolean;
+}
+
+/** One end of a range: a rendered row, and its side in split view. */
+export interface RangeEnd {
+  index: number;
+  side: SplitSide | undefined;
+}
+
+/** The split side each end of the line selection sits on; they differ when it crosses. */
+export interface LineSelectionSides {
+  first: SplitSide;
+  last: SplitSide;
 }
 
 /** Where the selection's link glyph renders: a rendered row on one side. */

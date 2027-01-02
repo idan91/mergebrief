@@ -1,5 +1,5 @@
 // The split view on the perf fixture: one row per pair, no side pending, and
-// every row on the 22px grid. The unified numbers live in tokenParity.
+// every row on the 24px grid. The unified numbers live in tokenParity.
 import { expect, test, type Page } from "@playwright/test";
 
 import { gotoBrief, waitForColours } from "../support/page";
@@ -8,7 +8,7 @@ import { report } from "./report";
 
 const OPENED_CARDS = 10;
 const PENDING_TIMEOUT_MS = 60_000;
-const ROW_LINE_PX = 22;
+const ROW_LINE_PX = 24;
 const FULL_WIDTH_ROW_PX = 31;
 const LINE_TOLERANCE_PX = 1;
 const SPLIT_ROUTE = `${PERF_ROUTE_REV1}&diff=split`;

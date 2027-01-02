@@ -7,6 +7,7 @@ import {
   readLineStop,
   REVEAL_FRAME_BUDGET,
   revealLineStop,
+  stepLineStop,
   syncTabStop,
 } from "./line-stops";
 
@@ -305,5 +306,54 @@ describe("revealLineStop", () => {
 
     expect(marks).toEqual(["stepping", "stepping"]);
     expect(first.dataset["state"]).toBeUndefined();
+  });
+});
+
+describe("stepLineStop", () => {
+  afterEach(() => {
+    // The reveal a step starts repeats until the reader scrolls.
+    window.dispatchEvent(new Event("wheel"));
+    document.body.replaceChildren();
+  });
+
+  it("moves focus to the next stop in the column", () => {
+    const body = mountBody(UNIFIED_ROWS);
+    document.body.append(body.parentElement ?? body);
+    const from = body.querySelector<HTMLElement>("#u1");
+    if (from === null) {
+      throw new Error("no stop");
+    }
+
+    const next = stepLineStop(from, 1);
+
+    expect(next?.id).toBe("u2");
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("lands in the column it is given on the row it steps to", () => {
+    const body = mountBody(SPLIT_ROWS);
+    document.body.append(body.parentElement ?? body);
+    const from = body.querySelector<HTMLElement>("#l2");
+    if (from === null) {
+      throw new Error("no stop");
+    }
+
+    const next = stepLineStop(from, -1, "right");
+
+    expect(next?.id).toBe("r1");
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("leaves focus alone past the end of the column", () => {
+    const body = mountBody(UNIFIED_ROWS);
+    document.body.append(body.parentElement ?? body);
+    const from = body.querySelector<HTMLElement>("#u1");
+    if (from === null) {
+      throw new Error("no stop");
+    }
+    from.focus();
+
+    expect(stepLineStop(from, -1)).toBeUndefined();
+    expect(document.activeElement).toBe(from);
   });
 });

@@ -37,14 +37,18 @@ import {
 } from "@web/components/DiffRows/consts";
 import {
   type DragSelection,
+  type LineSelectionSides,
   type RangeDrag,
+  type RangeEnd,
   RailSides,
   type RailView,
   type SelectionGlyphPlacement,
+  type LineSelectionStep,
   type SideRailInput,
   type UnderRowLayout,
 } from "./types";
 import { FIRST_PAINT_ATTRIBUTE, NO_SELECTION } from "./consts";
+import { isFullWidthDiffRow } from "@web/components/DiffRows/utils";
 import { isContextKind } from "@web/utils/diffTokens/utils";
 import {
   type ExpandableEdge,
@@ -170,7 +174,21 @@ export function resolvePlacement(
   if (startSide !== undefined && startSide !== side) {
     return undefined;
   }
+  return resolveSplitSide(side);
+}
+
+function resolveSplitSide(side: DiffSide): SplitSide {
   return side === DiffSides.OLD ? SplitSides.LEFT : SplitSides.RIGHT;
+}
+
+/** Where each end of a range sits in split view: its first row's side, then its last row's. */
+export function resolveSelectionSides(
+  selection: LineRangeShape,
+): LineSelectionSides {
+  return {
+    first: resolveSplitSide(selection.startSide ?? selection.side),
+    last: resolveSplitSide(selection.side),
+  };
 }
 
 export function placementForAnchor(
@@ -270,6 +288,89 @@ export function spansFullWidthRow(pairs: SplitRow[], span: number[]): boolean {
   );
 
   return span.some((index) => full.has(index));
+}
+
+function findUnifiedSelectionStep(
+  rows: readonly DiffLine[],
+  from: number,
+  step: LineSelectionStep,
+  headLinesOnly: boolean,
+): number | undefined {
+  let position = from + step;
+  let row = rows[position];
+  while (row !== undefined) {
+    if (isFullWidthDiffRow(row)) {
+      return undefined;
+    }
+    const passedOver = headLinesOnly && row.newLine === undefined;
+    if (!passedOver) {
+      return position;
+    }
+    position += step;
+    row = rows[position];
+  }
+
+  return undefined;
+}
+
+/**
+ * `headLinesOnly` is a guest table's rule: its selection holds head lines
+ * alone, so a step landing on a baseline row would lose the end it holds.
+ */
+export function findSelectionStep(
+  rows: readonly DiffLine[],
+  pairs: SplitRow[],
+  from: number,
+  side: SplitSide | undefined,
+  step: LineSelectionStep,
+  headLinesOnly = false,
+): number | undefined {
+  if (side === undefined) {
+    return findUnifiedSelectionStep(rows, from, step, headLinesOnly);
+  }
+  const fromAt = pairs.findIndex((pair) => pair[side]?.index === from);
+  if (fromAt < 0) {
+    return undefined;
+  }
+
+  let position = fromAt + step;
+  let pair = pairs[position];
+  while (pair !== undefined && pair.full === undefined) {
+    const cell = pair[side];
+    if (cell !== undefined) {
+      return cell.index;
+    }
+    position += step;
+    pair = pairs[position];
+  }
+
+  return undefined;
+}
+
+/**
+ * The end a stepped selection keeps: the one away from the focused row, so
+ * a step from either end grows or shrinks that end. It stays on its own
+ * side, which in a selection that crosses is not the focused one. A row
+ * outside the selection starts a new one from itself. `sides` is absent in
+ * unified view.
+ */
+export function resolveStepAnchor(
+  selected: readonly number[],
+  focused: RangeEnd,
+  held: boolean,
+  sides: LineSelectionSides | undefined,
+): RangeEnd {
+  const first = selected[0];
+  const last = selected.at(-1);
+  const startsAtFocus = !held || first === undefined || last === undefined;
+  if (startsAtFocus) {
+    return { index: focused.index, side: focused.side };
+  }
+  if (focused.index === first) {
+    return { index: last, side: sides?.last };
+  }
+
+  return { index: first, side: sides?.first };
 }
 
 /** The unified indexes one side shows between two of its cells, in order. */

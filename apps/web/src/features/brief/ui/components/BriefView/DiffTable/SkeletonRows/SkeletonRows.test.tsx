@@ -73,7 +73,7 @@ describe("SkeletonRows", () => {
     );
     const unified = screen.getByTestId("skeleton-rows");
     expect(unified.style.getPropertyValue("--skeleton-block-size")).toBe(
-      "291px",
+      "309px",
     );
     cleanup();
 
@@ -85,7 +85,7 @@ describe("SkeletonRows", () => {
       />,
     );
     const split = screen.getByTestId("skeleton-rows");
-    expect(split.style.getPropertyValue("--skeleton-block-size")).toBe("269px");
+    expect(split.style.getPropertyValue("--skeleton-block-size")).toBe("285px");
   });
 
   it("draws the stored added and removed rows in muted colour", () => {

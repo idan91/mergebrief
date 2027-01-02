@@ -28,6 +28,11 @@
         transform var(--motion-fast) ease,
         visibility 0s linear var(--motion-fast);
     }
+
+    // The S key's change: after the closed state, which sets its own exit.
+    &[data-motion="instant"] {
+      transition: none;
+    }
   }
 
   .tab[data-width] {
@@ -52,6 +57,12 @@
 
     @starting-style {
       opacity: 0;
+    }
+
+    &[data-motion="instant"] {
+      @starting-style {
+        opacity: 1;
+      }
     }
 
     @include mixins.hover {

@@ -62,6 +62,9 @@ export const SCROLL_STEERING_PRESSES: ReadonlySet<string> = new Set([
   "touchstart",
 ]);
 
+/** The chunk keys: one pressed while the scroll they steer is watched leaves it running. */
+export const SCROLL_STEERING_KEYS: ReadonlySet<string> = new Set(["j", "k"]);
+
 /** Air between a corrected head and the pinned stack. */
 export const ROW_SCROLL_GAP_PX = 16;
 /** Where a corrected row's top rests, as a share of the band below the stack. */

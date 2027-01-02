@@ -182,6 +182,36 @@ export function revealLineStop(stop: HTMLElement): void {
   cancelPendingReveal = endReveal;
 }
 
+/**
+ * Steps focus `offset` stops along `from`'s column. `landing` names the
+ * column focus ends in when the row it steps to holds a stop there.
+ */
+export function stepLineStop(
+  from: HTMLElement,
+  offset: number,
+  landing?: SplitSide,
+): HTMLElement | undefined {
+  const body = from.closest("tbody");
+  if (body === null) {
+    return undefined;
+  }
+  const fromColumn = readLineStopColumn(from);
+  const column = listLineStops(body).filter(
+    (stop) => readLineStopColumn(stop) === fromColumn,
+  );
+  const stepped = column[column.indexOf(from) + offset];
+  if (stepped === undefined) {
+    return undefined;
+  }
+  const landed =
+    landing === undefined ? undefined : findRowStop(stepped, landing);
+  const next = landed ?? stepped;
+  next.focus({ preventScroll: true });
+  revealLineStop(next);
+
+  return next;
+}
+
 /** A unified row holds both number cells; a split code cell follows its one. */
 function listNumberCells(stop: HTMLElement): Element[] {
   if (stop instanceof HTMLTableRowElement) {

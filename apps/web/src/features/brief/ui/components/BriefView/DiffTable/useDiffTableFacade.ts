@@ -54,6 +54,7 @@ import {
   resolveDragSelection,
   resolvePlacement,
   resolveRowRef,
+  resolveSelectionSides,
 } from "./utils";
 
 /**
@@ -114,6 +115,7 @@ export function useDiffTableFacade({
   // Instance-scoped ids for the reasons the disabled rows point at.
   const composerDisabledReasonId = `${useId()}-composer-disabled`;
   const expandedReasonId = `${useId()}-outside-diff`;
+  const lineKeysHintId = `${useId()}-line-keys`;
   const guestReasonIdBase = useId();
   const reasonIdFor = (reason: GuestRowReason): string =>
     `${guestReasonIdBase}-reason-${reason}`;
@@ -153,6 +155,8 @@ export function useDiffTableFacade({
     lineSelection === null
       ? undefined
       : resolvePlacement(lineSelection.side, lineSelection.startSide);
+  const selectionSides =
+    lineSelection === null ? undefined : resolveSelectionSides(lineSelection);
   const selectionGlyph = resolveSelectionGlyph(
     lineSelection,
     selectionIndexes,
@@ -265,6 +269,7 @@ export function useDiffTableFacade({
     composerDisabledReason: review.composerDisabledReason,
     composerDisabledReasonId,
     expandedReasonId,
+    lineKeysHintId,
     drag,
     dragSelection,
     dragIndexes,
@@ -275,6 +280,7 @@ export function useDiffTableFacade({
     openComposer: review.openComposer,
     selectionIndexes,
     selectionPlacement,
+    selectionSides,
     reanchorArmed: review.reanchorArmed,
     reanchorElsewhere: review.reanchorElsewhere,
     selectLines,
@@ -336,6 +342,7 @@ export function useDiffTableFacade({
     tableRef,
     composerDisabledReasonId,
     expandedReasonId,
+    lineKeysHintId,
     guestReasons,
     reasonIdFor,
     openReasonRowId: reasonRow.openReasonRowId,

@@ -1,9 +1,9 @@
 // Shared height model for chunk cards: the CSS paint-skip estimate and the
 // window virtualizer must agree on what a not-yet-rendered card is worth, or
 // scroll targets drift as real heights reveal.
-// DIFF_ROW_HEIGHT_PX is in lockstep with the row line-height in
-// `DiffRows.module.scss` and with `DiffTable.module.scss`'s
-// `contain-intrinsic-block-size` estimate: change all three or none. It is
+// DIFF_ROW_HEIGHT_PX is in lockstep with the `--diff-line-box` token, which
+// the row line-height in `DiffRows.module.scss` and `DiffTable.module.scss`'s
+// `contain-intrinsic-block-size` estimate both read. It is
 // one line; a wrapped row is a multiple, so the estimate is a lower bound
 // that `measureElement` and the painted size correct after first paint.
 import {
@@ -18,10 +18,10 @@ import {
 } from "@web/hooks/useViewportShape/types";
 import { SPLIT_MIN_WIDTH_PX } from "../StoryView/useSplitWidth";
 
-export const DIFF_ROW_HEIGHT_PX = 22;
+export const DIFF_ROW_HEIGHT_PX = 24;
 
 /** What a hunk header or an expand lane adds over a code row (a 31px lane). */
-export const TALL_ROW_EXTRA_PX = 9;
+export const TALL_ROW_EXTRA_PX = 7;
 
 /**
  * Columns a code cell fits before a line wraps, a fixed middle of the

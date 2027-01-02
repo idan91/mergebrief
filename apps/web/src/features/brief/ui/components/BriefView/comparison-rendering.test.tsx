@@ -952,7 +952,7 @@ it("keeps a large fallback file available without mounting its table", async () 
     { timeout: 5000 },
   );
   expect(summary.closest("details")?.open).toBe(false);
-  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByRole("grid")).toBeNull();
 });
 
 it.each(["previous-brief", "last-review"] as const)(

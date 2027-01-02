@@ -443,6 +443,30 @@ describe("DiffRows", () => {
     expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
 
+  it("names a focusable row and states whether it is selected", () => {
+    const view = renderRows({
+      rowAttributes: (row) => ({
+        focusable: true,
+        selected: row.kind === "add",
+      }),
+    });
+    const added = view.container.querySelector('tr[data-line-kind="add"]');
+    const removed = view.container.querySelector('tr[data-line-kind="del"]');
+
+    expect(added?.getAttribute("aria-label")).toBe("Added line 2: fresh");
+    expect(added?.getAttribute("aria-selected")).toBe("true");
+    expect(removed?.getAttribute("aria-label")).toBe("Removed line 2: gone");
+    expect(removed?.getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("leaves a row nothing focuses without a name or a selected state", () => {
+    const view = renderRows();
+    const row = view.container.querySelector('tr[data-line-kind="add"]');
+
+    expect(row?.hasAttribute("aria-label")).toBe(false);
+    expect(row?.hasAttribute("aria-selected")).toBe(false);
+  });
+
   it("renders the code trailer and under-row slots", () => {
     const view = renderRows({
       codeTrailer: (row) => (row.kind === "add" ? <b>tag</b> : null),

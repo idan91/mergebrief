@@ -178,7 +178,9 @@ function launchScroll(
     const watching = next.phase === ScrollPhases.SETTLE;
     const armsAbort = watching && flight.removeAbort === undefined;
     if (armsAbort) {
-      flight.removeAbort = armScrollAbort(deps.interrupt);
+      flight.removeAbort = armScrollAbort(deps.interrupt, {
+        steeredByChunkKeys: true,
+      });
     }
     state = next;
     flight.frame = window.requestAnimationFrame(step);

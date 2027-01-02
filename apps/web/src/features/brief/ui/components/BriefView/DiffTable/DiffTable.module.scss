@@ -48,7 +48,7 @@
     contain-intrinsic-block-size: auto
       var(
         --diff-reserved-size,
-        calc(var(--diff-rows, 40) * functions.to-rem(22px))
+        calc(var(--diff-rows, 40) * var(--diff-line-box))
       );
 
     // `content-visibility: auto` always applies paint containment, which would

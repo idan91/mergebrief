@@ -43,7 +43,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 
 ### Accent and brand
 
-- `--color-accent` is a white: chroma 0 at 91% lightness. It draws focus rings, links, pressed and active controls, the selected diff row, a changed filter's value and the current page.
+- `--color-accent` is a white: chroma 0 at 91% lightness. It draws focus rings, links, pressed and active controls, the selected diff row, the comment cue on a hovered or focused diff line, a changed filter's value and the current page.
 - The accent is never a primary button's fill, a state or decoration.
 - **The Brand Colour Rule.** `--color-brand` appears in three places only: the mark, the fill of the one primary action in a view, and the Brief header's review progress bar. It is never a state, a link, focus or selection.
 - One primary button per view. Its label is `--color-on-brand`. Hover takes `--color-brand-strong`; press mixes 12% of `--color-ground` into that. A primary only darkens.

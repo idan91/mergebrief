@@ -37,8 +37,9 @@ import {
 import type { Brief, BriefChunk } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { DiffTable } from ".";
-import { DiffViews } from "@web/components/DiffRows/types";
+import { DiffViews, type SplitSide } from "@web/components/DiffRows/types";
 import type { ChunkLayoutCounts } from "brief-core/chunk-layout";
+import type { DiffLineKind } from "types/diff-lines";
 import type { StoredChunkCounts } from "../../../../model/chunk-layout/useChunkLayout";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import {
@@ -393,7 +394,7 @@ describe("DiffTable before the code lands", () => {
       { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
     );
     setProps({ chunk: chunk() });
-    const viewport = screen.getByRole("table").parentElement as HTMLElement;
+    const viewport = screen.getByRole("grid").parentElement as HTMLElement;
     expect(viewport.getAttribute("data-state")).toBe("arrived");
 
     act(() => fireAnimationEnd(viewport));
@@ -414,7 +415,7 @@ describe("DiffTable before the code lands", () => {
       { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
     );
     setProps({ chunk: chunk() });
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("grid");
 
     act(() => fireAnimationEnd(table));
 
@@ -857,6 +858,7 @@ describe("DiffTable re-anchor pick affordance", () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       expect(row.getAttribute("data-pick")).toBe("available");
+      expect(row.getAttribute("aria-describedby")).toBe("reanchor-hint");
     }
   });
 
@@ -899,8 +901,36 @@ describe("DiffTable re-anchor pick affordance", () => {
   });
 });
 
+describe("DiffTable line semantics", () => {
+  it("is a grid whose commentable rows point at the keys they answer", () => {
+    const { view } = renderTable();
+    const table = view.container.querySelector("table");
+    const rows = commentableRows(view.container);
+    const hintId = rows[0]?.getAttribute("aria-describedby") ?? "";
+
+    expect(table?.getAttribute("role")).toBe("grid");
+    expect(table?.getAttribute("aria-multiselectable")).toBe("true");
+    expect(document.getElementById(hintId)?.textContent).toBe(
+      "Enter comments on this line. Space selects it. Shift with Space, Up Arrow or Down Arrow extends the selection.",
+    );
+    for (const row of rows) {
+      expect(row.getAttribute("aria-describedby")).toBe(hintId);
+      expect(row.getAttribute("aria-selected")).toBe("false");
+    }
+  });
+});
+
 describe("DiffTable read-only comment affordances", () => {
   const REASON = "You're viewing an earlier revision.";
+
+  it("renders no key hint while no row takes a comment", () => {
+    const { view } = renderTable(
+      {},
+      { posture: { composerDisabledReason: REASON } },
+    );
+
+    expect(view.container.textContent).not.toContain("Space selects it");
+  });
 
   it("rows stay focusable but are aria-disabled with a reachable reason", () => {
     const { view } = renderTable(
@@ -1332,6 +1362,53 @@ describe("DiffTable line selection", () => {
     });
   });
 
+  it("Shift and an arrow key grow, then shrink, the selection with focus", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk() });
+    const [ctx, del, add] = commentableRows(container);
+    if (!ctx || !del || !add) {
+      throw new Error("expected three diff rows");
+    }
+    ctx.focus();
+
+    fireEvent.keyDown(ctx, { key: "ArrowDown", shiftKey: true });
+    fireEvent.keyDown(del, { key: "ArrowDown", shiftKey: true });
+
+    expect(document.activeElement).toBe(add);
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 9,
+      endLine: 10,
+    });
+    expect(del.getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(add, { key: "ArrowUp", shiftKey: true });
+
+    expect(document.activeElement).toBe(del);
+    expect(add.getAttribute("aria-selected")).toBe("false");
+    expect(ctx.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("Shift and an arrow key leave the selection alone at a hunk row", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: twoHunkChunk() });
+    const rows = commentableRows(container);
+    const last = rows[3];
+    if (!last) {
+      throw new Error("expected four diff rows before the second hunk");
+    }
+    last.focus();
+
+    fireEvent.keyDown(last, { key: "ArrowDown", shiftKey: true });
+
+    expect(document.activeElement).toBe(last);
+    expect(flowStore.getState().lineSelection).toBeNull();
+  });
+
   it("the composer range wins over the selection while a composer is open", () => {
     const {
       view: { container },
@@ -1670,7 +1747,11 @@ function twoHunkChunk(): BriefChunk {
   } as BriefChunk;
 }
 
-function sideCells(container: HTMLElement, side: string, kind: string) {
+function sideCells(
+  container: HTMLElement,
+  side: SplitSide,
+  kind: DiffLineKind,
+) {
   const number = container.querySelector<HTMLElement>(
     `td[data-side="${side}"][data-line-number][data-line-kind="${kind}"]`,
   );
@@ -1682,6 +1763,75 @@ function sideCells(container: HTMLElement, side: string, kind: string) {
     throw new Error(`expected ${side} ${kind} cells`);
   }
   return { number, code, sign };
+}
+
+const OLD_10_TO_NEW_10 = {
+  startSide: "old",
+  side: "new",
+  startLine: 10,
+  endLine: 10,
+};
+const OLD_10_TO_NEW_11 = { ...OLD_10_TO_NEW_10, endLine: 11 };
+const NEW_9_TO_OLD_10 = {
+  startSide: "new",
+  side: "old",
+  startLine: 9,
+  endLine: 10,
+};
+
+/** Drags the numbers from the deleted line to the added one beside it. */
+function dragAcrossSides(container: HTMLElement) {
+  const left = sideCells(container, "left", "del");
+  const right = sideCells(container, "right", "add");
+  fireEvent.mouseDown(left.number);
+  fireEvent.mouseEnter(right.number);
+  fireEvent.mouseUp(right.number);
+
+  return right;
+}
+
+/** Selects the deleted line through the added one in unified, then shows split. */
+function selectAcrossSidesThenSplit(table: ReturnType<typeof renderTable>) {
+  const { container } = table.view;
+  const deleted = commentableRows(container)[1];
+  if (!deleted) {
+    throw new Error("expected a deleted row");
+  }
+  deleted.focus();
+  fireEvent.keyDown(deleted, { key: "ArrowDown", shiftKey: true });
+  expect(table.flowStore.getState().lineSelection).toMatchObject(
+    OLD_10_TO_NEW_10,
+  );
+  table.setProps({ view: "split" });
+
+  return sideCells(container, "right", "add");
+}
+
+/** One side's last line of `kind`. */
+function findLastSideCode(
+  container: HTMLElement,
+  side: SplitSide,
+  kind: DiffLineKind,
+): HTMLElement {
+  const cells = container.querySelectorAll<HTMLElement>(
+    `td[data-side="${side}"][class*="code"][data-line-kind="${kind}"]`,
+  );
+  const last = cells[cells.length - 1];
+  if (!last) {
+    throw new Error(`expected a ${side} ${kind} cell`);
+  }
+  return last;
+}
+
+function splitChunkWithTail(): BriefChunk {
+  const base = splitChunk();
+  return {
+    ...base,
+    diff: [
+      ...(base.diff ?? []),
+      { kind: "ctx", content: "tail", oldLine: 11, newLine: 12 },
+    ],
+  } as BriefChunk;
 }
 
 describe("DiffTable split selection", () => {
@@ -1710,6 +1860,176 @@ describe("DiffTable split selection", () => {
     expect(
       container.querySelectorAll('td[data-side="left"][data-selected]').length,
     ).toBe(0);
+  });
+
+  it("Shift and ArrowDown extend a split selection down its own side", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    const first = sideCells(container, "right", "add");
+    first.code.focus();
+
+    fireEvent.keyDown(first.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 10,
+      endLine: 11,
+    });
+    expect(document.activeElement?.textContent).toContain("more");
+    expect(
+      container.querySelectorAll('td[data-side="left"][data-selected]').length,
+    ).toBe(0);
+  });
+
+  it("Shift and ArrowDown keep a crossing drag's left end", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    const right = dragAcrossSides(container);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject(OLD_10_TO_NEW_11);
+    expect(document.activeElement?.textContent).toContain("more");
+  });
+
+  it("Shift and ArrowUp keep a crossing drag's left end", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    const right = dragAcrossSides(container);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowUp", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject(NEW_9_TO_OLD_10);
+    expect(document.activeElement).toBe(
+      sideCells(container, "right", "ctx").code,
+    );
+  });
+
+  it("Shift and ArrowDown keep the left end after a switch to split", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    const right = selectAcrossSidesThenSplit(table);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(table.flowStore.getState().lineSelection).toMatchObject(
+      OLD_10_TO_NEW_11,
+    );
+  });
+
+  it("Shift and ArrowUp keep the left end after a switch to split", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    const right = selectAcrossSidesThenSplit(table);
+    right.code.focus();
+
+    fireEvent.keyDown(right.code, { key: "ArrowUp", shiftKey: true });
+
+    expect(table.flowStore.getState().lineSelection).toMatchObject(
+      NEW_9_TO_OLD_10,
+    );
+  });
+
+  it("Shift and ArrowUp from the old end land where Enter comments", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    const { container } = table.view;
+    selectAcrossSidesThenSplit(table);
+    const left = sideCells(container, "left", "del");
+    left.code.focus();
+
+    fireEvent.keyDown(left.code, { key: "ArrowUp", shiftKey: true });
+
+    const landed = sideCells(container, "right", "ctx").code;
+    expect(document.activeElement).toBe(landed);
+
+    fireEvent.keyDown(landed, { key: "Enter" });
+
+    expect(table.openCommentComposer.mock.calls[0]?.[0]).toMatchObject({
+      side: "new",
+      startLine: 9,
+      endLine: 10,
+    });
+  });
+
+  it("Shift and ArrowDown from the old end follow the range to the right", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunkWithTail(), view: "split" });
+    const right = dragAcrossSides(container);
+    right.code.focus();
+    fireEvent.keyDown(right.code, { key: "ArrowUp", shiftKey: true });
+    expect(flowStore.getState().lineSelection).toMatchObject(NEW_9_TO_OLD_10);
+    const left = sideCells(container, "left", "del");
+    left.code.focus();
+
+    fireEvent.keyDown(left.code, { key: "ArrowDown", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 9,
+      endLine: 12,
+    });
+    expect(document.activeElement).toBe(
+      findLastSideCode(container, "right", "ctx"),
+    );
+  });
+
+  it("Shift and Space keep a crossing drag's left end", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunk(), view: "split" });
+    dragAcrossSides(container);
+    const lastAdded = findLastSideCode(container, "right", "add");
+    lastAdded.focus();
+
+    fireEvent.keyDown(lastAdded, { key: " ", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject(OLD_10_TO_NEW_11);
+  });
+
+  it("Shift and Space keep the left end after a switch to split", () => {
+    const table = renderTable({ chunk: splitChunk() });
+    selectAcrossSidesThenSplit(table);
+    const lastAdded = findLastSideCode(table.view.container, "right", "add");
+    lastAdded.focus();
+
+    fireEvent.keyDown(lastAdded, { key: " ", shiftKey: true });
+
+    expect(table.flowStore.getState().lineSelection).toMatchObject(
+      OLD_10_TO_NEW_11,
+    );
+  });
+
+  it("Shift and Space on a left context line follow the range right", () => {
+    const {
+      view: { container },
+      flowStore,
+    } = renderTable({ chunk: splitChunkWithTail(), view: "split" });
+    const added = sideCells(container, "right", "add");
+    fireEvent.mouseDown(added.number);
+    fireEvent.mouseUp(added.number);
+    const tail = findLastSideCode(container, "left", "ctx");
+    tail.focus();
+
+    fireEvent.keyDown(tail, { key: " ", shiftKey: true });
+
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      side: "new",
+      startLine: 10,
+      endLine: 12,
+    });
+    expect(document.activeElement).toBe(
+      findLastSideCode(container, "right", "ctx"),
+    );
   });
 
   it("a sign click inside a split selection comments on that side", () => {

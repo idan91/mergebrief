@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
+import { appI18n } from "@web/i18n/I18nProvider";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import { DiffViews } from "./types";
 import {
   buildCodeIndentStyle,
+  buildLineStopLabel,
   countIndentColumns,
   findRowByLine,
   flipDiffView,
@@ -22,6 +24,40 @@ describe("hasPairedSides", () => {
     expect(hasPairedSides([ctx, add])).toBe(false);
     expect(hasPairedSides([ctx, del])).toBe(false);
     expect(hasPairedSides([ctx])).toBe(false);
+  });
+});
+
+describe("buildLineStopLabel", () => {
+  it("names a line by its kind, its number and its code", () => {
+    expect(buildLineStopLabel(appI18n.t, add)).toBe("Added line 2: b");
+    expect(buildLineStopLabel(appI18n.t, del)).toBe("Removed line 2: c");
+    expect(buildLineStopLabel(appI18n.t, ctx)).toBe("Unchanged line 1: a");
+  });
+
+  it("names a split cell by its own side's number", () => {
+    const moved: DiffLine = { ...ctx, oldLine: 4, newLine: 9 };
+
+    expect(buildLineStopLabel(appI18n.t, moved)).toBe("Unchanged line 9: a");
+    expect(buildLineStopLabel(appI18n.t, moved, "old")).toBe(
+      "Unchanged line 4: a",
+    );
+    expect(buildLineStopLabel(appI18n.t, moved, "new")).toBe(
+      "Unchanged line 9: a",
+    );
+  });
+
+  it("leaves a row that is no line stop unnamed", () => {
+    const hunk: DiffLine = { kind: "hunk", content: "@@ -1,2 +1,2 @@" };
+
+    expect(buildLineStopLabel(appI18n.t, hunk)).toBeUndefined();
+  });
+
+  it("keeps code that looks like markup as written", () => {
+    const markup: DiffLine = { kind: "add", content: "<b>&</b>", newLine: 3 };
+
+    expect(buildLineStopLabel(appI18n.t, markup)).toBe(
+      "Added line 3: <b>&</b>",
+    );
   });
 });
 

@@ -4,12 +4,14 @@ import {
   ThreadSubjectTypes,
   type ReviewCommentSide,
 } from "types/conversation";
+import { DiffSides } from "types/comments";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Concerns, Roles } from "brief-core/types";
 import {
+  ComposerStateKinds,
   createReviewFlowStore,
   emptySessionPayload,
   ReviewFlowProvider,
@@ -17,6 +19,7 @@ import {
   type ReviewSessionPayload,
 } from "@web/features/review/session";
 import { type DiffView, DiffViews } from "@web/components/DiffRows/types";
+import { findRowByLine } from "@web/components/DiffRows/utils";
 import {
   type DigestThreadRow,
   DigestRowKinds,
@@ -260,6 +263,10 @@ interface GuestTableOptions {
   posting?: string[];
   composerDisabledReason?: string;
   guest?: Partial<GuestRowsInput>;
+  /** The chunk the table renders in; its file decides whose draft is armed here. */
+  host?: BriefChunk;
+  /** A draft armed for re-anchoring before the table renders. */
+  reanchorDraftId?: string;
   view?: DiffView;
   fileThreads?: DigestThreadRow[];
   expansion?: ExpandedRows;
@@ -271,6 +278,8 @@ function renderGuestTable({
   posting = [],
   composerDisabledReason,
   guest: guestOverrides = {},
+  host = stubHost(),
+  reanchorDraftId,
   view: diffView = DiffViews.UNIFIED,
   fileThreads,
   expansion,
@@ -293,6 +302,14 @@ function renderGuestTable({
       openComposer: openCommentComposer,
     },
   });
+  if (reanchorDraftId !== undefined) {
+    flowStore.setState({
+      composer: {
+        kind: ComposerStateKinds.REANCHORING,
+        draftId: reanchorDraftId,
+      },
+    });
+  }
   const posture = makeReviewPosture({
     composerDisabledReason,
     postingCommentIds: new Set(posting),
@@ -315,7 +332,7 @@ function renderGuestTable({
           <ReviewPostureProvider posture={posture}>
             <DiffTable
               addressedComments={[]}
-              chunk={stubHost()}
+              chunk={host}
               comparisonSkipReason={null}
               comparisonSource={{ kind: "last-review", delta: null }}
               comparisonView={{
@@ -341,16 +358,8 @@ function renderGuestTable({
 }
 
 function findRowByNewLine(container: HTMLElement, line: string): HTMLElement {
-  const rows = Array.from(
-    container.querySelectorAll<HTMLElement>("tbody tr[data-line-kind]"),
-  );
-  const row = rows.find((candidate) => {
-    const numbers = Array.from(
-      candidate.querySelectorAll("[data-line-number]"),
-    ).map((cell) => cell.textContent ?? "");
-    return numbers[1] === line;
-  });
-  if (row === undefined) {
+  const row = findRowByLine(container, DiffSides.NEW, Number(line));
+  if (row === null) {
     throw new Error(`no row shows new line ${line}`);
   }
   return row;
@@ -376,6 +385,14 @@ function findDeletedRow(container: HTMLElement): HTMLElement {
     throw new Error("expected a deleted row");
   }
   return row;
+}
+
+function pressShiftArrow(key: "ArrowDown" | "ArrowUp"): void {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement)) {
+    throw new Error("expected a focused row");
+  }
+  fireEvent.keyDown(focused, { key, shiftKey: true });
 }
 
 describe("DiffTable guest rows", () => {
@@ -712,6 +729,67 @@ describe("DiffTable guest rows", () => {
       startLine: 10,
       endLine: 11,
     });
+  });
+
+  it("Shift and ArrowDown keep the held end across a deleted row", () => {
+    const { view, flowStore } = renderGuestTable();
+    findRowByNewLine(view.container, "9").focus();
+
+    pressShiftArrow("ArrowDown");
+    pressShiftArrow("ArrowDown");
+
+    expect(document.activeElement).toBe(findRowByNewLine(view.container, "11"));
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      chunkId: "c1",
+      side: "new",
+      startLine: 9,
+      endLine: 11,
+    });
+  });
+
+  it("Shift and ArrowUp keep the held end across a deleted row", () => {
+    const { view, flowStore } = renderGuestTable();
+    findRowByNewLine(view.container, "11").focus();
+
+    pressShiftArrow("ArrowUp");
+    pressShiftArrow("ArrowUp");
+
+    expect(document.activeElement).toBe(findRowByNewLine(view.container, "9"));
+    expect(flowStore.getState().lineSelection).toMatchObject({
+      chunkId: "c1",
+      side: "new",
+      startLine: 9,
+      endLine: 11,
+    });
+  });
+
+  it("Shift and ArrowDown on an inert row wait for an armed draft", () => {
+    const { view, flowStore } = renderGuestTable({
+      session: stubOwnerDraft(),
+      reanchorDraftId: "71",
+    });
+    const deleted = findDeletedRow(view.container);
+    deleted.focus();
+
+    pressShiftArrow("ArrowDown");
+
+    expect(document.activeElement).toBe(deleted);
+    expect(flowStore.getState().lineSelection).toBeNull();
+  });
+
+  it("Shift and ArrowDown on an inert row wait for another file's draft", () => {
+    const { view, flowStore } = renderGuestTable({
+      session: stubOwnerDraft(),
+      reanchorDraftId: "71",
+      host: { ...stubHost(), file: "src/b.ts" },
+    });
+    const deleted = findDeletedRow(view.container);
+    deleted.focus();
+
+    pressShiftArrow("ArrowDown");
+
+    expect(document.activeElement).toBe(deleted);
+    expect(flowStore.getState().lineSelection).toBeNull();
   });
 
   it("extends a selection with a Shift click on an inert row's numbers", () => {

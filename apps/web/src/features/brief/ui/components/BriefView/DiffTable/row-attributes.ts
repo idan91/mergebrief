@@ -19,6 +19,7 @@ import type { BriefChunk, GuestRowReason } from "../../../../model/types";
 import type { GuestRowsInput } from "../../../utils/guest-rows";
 import type { DiffRowView } from "./diff-row-view";
 import { REANCHOR_HINT_ID } from "../consts";
+import { findRowStop, stepLineStop } from "@web/components/DiffRows/line-stops";
 import { COMMENT_ANCHOR_SELECTOR, SELECT_ANCHOR_SELECTOR } from "./consts";
 import { deriveRowIntent } from "./gestures";
 import {
@@ -26,7 +27,9 @@ import {
   DragModes,
   type DragSelection,
   type LineRowState,
+  type LineSelectionSides,
   type RangeDrag,
+  type RangeEnd,
   type ReasonRowState,
   type RowDragState,
   type RowEffect,
@@ -38,6 +41,8 @@ import {
   RowStateKinds,
   type RowTarget,
   RowTargets,
+  type LineSelectionStep,
+  LineSelectionSteps,
 } from "./types";
 import {
   buildGuestLineSelection,
@@ -48,8 +53,11 @@ import {
   collectOwnerRowIds,
   compareAscending,
   collectSideIndexes,
+  findSelectionStep,
   isSideFocusable,
+  resolveSelectionSides,
   resolveSpanRangeOwner,
+  resolveStepAnchor,
   mapToBaseIndexes,
 } from "./utils";
 
@@ -73,6 +81,7 @@ export interface RowAttributesDeps {
   composerDisabledReason: string | undefined;
   composerDisabledReasonId: string;
   expandedReasonId: string;
+  lineKeysHintId: string;
   drag: {
     inFlight: RangeDrag | undefined;
     beginDrag: (
@@ -94,6 +103,8 @@ export interface RowAttributesDeps {
   /** Rendered indexes the live selection covers in this table, if it is here. */
   selectionIndexes: ReadonlySet<number>;
   selectionPlacement: SplitSide | undefined;
+  /** The side each end of the live selection sits on; absent with no selection. */
+  selectionSides: LineSelectionSides | undefined;
   /** A draft waits for its lines: every row pick places it, none selects. */
   reanchorArmed: boolean;
   /** A draft from another file waits for its lines: these rows stay inert. */
@@ -103,12 +114,6 @@ export interface RowAttributesDeps {
 }
 
 const BUTTON_SELECTOR = "button";
-
-/** One end of a range: a rendered row, and its side in split view. */
-interface RangeEnd {
-  index: number;
-  side: SplitSide | undefined;
-}
 
 /** The row a gesture landed on. */
 interface RowContext extends RangeEnd {
@@ -163,6 +168,7 @@ function readKeyGesture(event: KeyboardEvent<HTMLElement>): RowGesture {
     kind: RowGestureKinds.KEY_DOWN,
     key: event.key,
     shift: event.shiftKey,
+    modified: event.altKey || event.ctrlKey || event.metaKey,
     target: readRowTarget(event.target),
   };
 }
@@ -212,6 +218,7 @@ export function buildRowAttributesFor(
     composerDisabledReason,
     composerDisabledReasonId,
     expandedReasonId,
+    lineKeysHintId,
     drag,
     dragSelection,
     dragIndexes,
@@ -222,6 +229,7 @@ export function buildRowAttributesFor(
     openComposer,
     selectionIndexes,
     selectionPlacement,
+    selectionSides,
     reanchorArmed,
     reanchorElsewhere,
     selectLines,
@@ -429,18 +437,80 @@ export function buildRowAttributesFor(
     }
   }
 
-  /** Shift: the range runs from the selection's first row to this one. */
-  function extendLineSelection(rowIndex: number, side?: SplitSide): void {
+  /**
+   * Shift: the range runs from the selection's first row to this one. A
+   * context row taken on the left can join the range on the right, and a
+   * cell that held focus hands it across.
+   */
+  function extendLineSelection(
+    rowIndex: number,
+    side: SplitSide | undefined,
+    pressed: HTMLElement,
+  ): void {
     const first = [...selectionIndexes].toSorted(compareAscending)[0];
     if (first === undefined) {
       finishLineSelection(rowIndex, side);
       return;
     }
-    const startSide = resolveSelectionSide(side) ?? side;
+    const firstSide = selectionSides?.first ?? side;
+    const startSide = side === undefined ? undefined : firstSide;
     const selection = buildSelection(first, startSide, rowIndex, side);
-    if (selection !== null) {
-      selectLines(selection);
+    if (selection === null) {
+      return;
     }
+    selectLines(selection);
+    if (side === undefined) {
+      return;
+    }
+    const ends = resolveSelectionSides(selection);
+    const endSide = rowIndex < first ? ends.first : ends.last;
+    const held = findRowStop(pressed, side);
+    const handsFocusAcross =
+      held !== undefined && endSide !== side && document.activeElement === held;
+    if (handsFocusAcross) {
+      stepLineStop(held, 0, endSide);
+    }
+  }
+
+  function stepLineSelection(
+    row: RowContext,
+    stop: HTMLElement,
+    step: LineSelectionStep,
+  ): void {
+    const target = findSelectionStep(
+      rows,
+      pairs,
+      row.index,
+      row.side,
+      step,
+      guest !== undefined,
+    );
+    if (target === undefined) {
+      return;
+    }
+    const selected = [...selectionIndexes].toSorted(compareAscending);
+    const held = isLineSelected(row.index, row.side);
+    const endSides = row.side === undefined ? undefined : selectionSides;
+    const anchor = resolveStepAnchor(selected, row, held, endSides);
+    const selection = buildSelection(
+      anchor.index,
+      anchor.side,
+      target,
+      row.side,
+    );
+    if (selection === null) {
+      return;
+    }
+
+    // A unified row is one stop, so focus crosses as many as the step did; a
+    // side's next cell is its next stop. A context row reached on the left
+    // can join the range on the right, and focus follows it there.
+    const stopOffset = row.side === undefined ? target - row.index : step;
+    const ends = resolveSelectionSides(selection);
+    const endSide = target < anchor.index ? ends.first : ends.last;
+    const landing = row.side === undefined ? undefined : endSide;
+    selectLines(selection);
+    stepLineStop(stop, stopOffset, landing);
   }
 
   function isLineSelected(index: number, side: SplitSide | undefined): boolean {
@@ -503,12 +573,14 @@ export function buildRowAttributesFor(
     row: RowContext,
     reasonOpen: boolean,
   ): ReasonRowState {
+    const reanchorPending = reanchorArmed || reanchorElsewhere;
     return {
       kind: RowStateKinds.REASON,
       drag: readDragState(row.index),
       composerOpen,
       hasSelection: selectionIndexes.size > 0,
       reasonOpen,
+      reanchorPending,
     };
   }
 
@@ -536,8 +608,14 @@ export function buildRowAttributesFor(
     [RowEffects.SELECT_RANGE]: ({ index, side }) => {
       finishLineSelection(index, side);
     },
-    [RowEffects.EXTEND_SELECTION]: ({ index, side }) => {
-      extendLineSelection(index, side);
+    [RowEffects.EXTEND_SELECTION]: ({ index, side }, pressed) => {
+      extendLineSelection(index, side, pressed);
+    },
+    [RowEffects.STEP_SELECTION_UP]: (row, stop) => {
+      stepLineSelection(row, stop, LineSelectionSteps.UP);
+    },
+    [RowEffects.STEP_SELECTION_DOWN]: (row, stop) => {
+      stepLineSelection(row, stop, LineSelectionSteps.DOWN);
     },
     [RowEffects.CLEAR_SELECTION]: () => {
       clearLineSelection();
@@ -676,6 +754,10 @@ export function buildRowAttributesFor(
         attributes.describedById = expandedReasonId;
       }
       attributes.disabled = true;
+    } else {
+      attributes.describedById = reanchorArmed
+        ? REANCHOR_HINT_ID
+        : lineKeysHintId;
     }
     if (reanchorArmed && commentable) {
       attributes.pick = DiffRowPicks.AVAILABLE;

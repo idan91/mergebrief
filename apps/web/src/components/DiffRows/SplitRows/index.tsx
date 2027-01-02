@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefCallback,
 } from "react";
+import { useTranslation } from "react-i18next";
 
 import {
   type ChunkTokenStatus,
@@ -15,7 +16,11 @@ import { DiffCodeText } from "../DiffCodeText";
 import { DIFF_LINE_SIGNS } from "@web/utils/diffTokens/consts";
 import { findRowStop, readLineStopColumn } from "../line-stops";
 import { pairSplitRows } from "../pairSplitRows";
-import { buildCodeIndentStyle, getTokensMark } from "../utils";
+import {
+  buildCodeIndentStyle,
+  buildLineStopLabel,
+  getTokensMark,
+} from "../utils";
 import {
   type DiffEdgeRowSlot,
   type DiffFullRowSlot,
@@ -90,6 +95,7 @@ export function SplitRows({
   beforeRow,
   trailingRow,
 }: SplitRowsProps) {
+  const { t } = useTranslation();
   const pairs = givenPairs ?? pairSplitRows(rows);
   const gutterColumns = gutterCell === undefined ? 0 : GUTTER_COLUMNS;
   const seamColumns = seamCell === undefined ? 0 : GUTTER_COLUMNS;
@@ -141,6 +147,14 @@ export function SplitRows({
           pair.right,
           SplitSides.RIGHT,
         );
+        const leftLabel =
+          pair.left === undefined
+            ? undefined
+            : buildLineStopLabel(t, pair.left.line, DiffSides.OLD);
+        const rightLabel =
+          pair.right === undefined
+            ? undefined
+            : buildLineStopLabel(t, pair.right.line, DiffSides.NEW);
 
         return (
           <Fragment key={pair.key}>
@@ -156,6 +170,7 @@ export function SplitRows({
                 lineNumberAttributes={lineNumberAttributes}
                 attributes={leftAttributes}
                 cell={pair.left}
+                label={leftLabel}
                 codeTrailer={codeTrailer}
                 lineNumberContent={lineNumberContent}
                 side={SplitSides.LEFT}
@@ -168,6 +183,7 @@ export function SplitRows({
                 lineNumberAttributes={lineNumberAttributes}
                 attributes={rightAttributes}
                 cell={pair.right}
+                label={rightLabel}
                 codeTrailer={codeTrailer}
                 lineNumberContent={lineNumberContent}
                 side={SplitSides.RIGHT}
@@ -214,6 +230,7 @@ function readSideAttributes(
 interface SideCellsProps {
   cell: SplitCell | undefined;
   side: SplitSide;
+  label: string | undefined;
   attributes: DiffRowAttributes;
   tokensByRow: RowTokenMap | undefined;
   emphasisByRow: EmphasisByRow | undefined;
@@ -226,6 +243,7 @@ interface SideCellsProps {
 function SideCells({
   cell,
   side,
+  label,
   attributes,
   tokensByRow,
   emphasisByRow,
@@ -294,6 +312,8 @@ function SideCells({
       <td
         aria-describedby={attributes.describedById}
         aria-disabled={attributes.disabled ? true : undefined}
+        aria-label={label}
+        aria-selected={attributes.selected}
         className={rowStyles["code"]}
         data-commentable={commentable}
         data-line-kind={line.kind}

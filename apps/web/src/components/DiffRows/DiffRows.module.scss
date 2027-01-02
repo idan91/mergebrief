@@ -3,11 +3,45 @@
 
 $sign-w: functions.to-rem(16px);
 $sign-inset: functions.to-rem(8px);
+$comment-cue-size: functions.to-rem(20px);
+$comment-cue-glyph: functions.to-rem(12px);
+$comment-cue-hover-shade: 10%;
+$comment-cue-press-shade: 20%;
+$comment-mark-h: 2px;
 
 // A wrapped phone line hangs under its own indent, capped so a deep line
 // keeps room to wrap into: about 40% of the code columns either view fits.
 $unified-hang: min(var(--code-indent, 0) * 1ch, 16ch);
 $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
+
+@mixin comment-cue {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    inset-block-start: calc((var(--diff-line-box) - #{$comment-cue-size}) / 2);
+    inset-inline-end: calc(100% + var(--space-2));
+    inline-size: $comment-cue-size;
+    block-size: $comment-cue-size;
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    content: "";
+    mask:
+      url("../icons/plus.svg") center / #{$comment-cue-glyph} no-repeat,
+      linear-gradient(currentcolor 0 0);
+    mask-composite: exclude;
+
+    @include mixins.forced-fill;
+  }
+
+  &::after {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(var(--diff-number-overhang) - 2 * var(--space-4-5)) 0;
+    content: "";
+    cursor: pointer;
+  }
+}
 
 @layer components {
   .line[data-line-stop][data-state="stepping"],
@@ -22,9 +56,9 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     font-family: var(--font-mono);
     font-size: var(--font-size-2);
 
-    // Row height: 22px at this font size, the number the chunk height model
-    // and the paint-skip estimate are both built on.
-    line-height: var(--line-height-reading);
+    // Row height: the number the chunk height model and the paint-skip
+    // estimate are both built on.
+    line-height: var(--diff-line-box);
 
     > td {
       padding-block: 0;
@@ -98,6 +132,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       background: var(--color-surface-2);
       color: var(--color-text-3);
       font-size: var(--font-size-1);
+      line-height: var(--line-height-reading);
     }
 
     &[data-line-kind="note"] td {
@@ -106,6 +141,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       color: var(--color-text-3);
       font-size: var(--font-size-1);
       font-style: italic;
+      line-height: var(--line-height-reading);
     }
 
     > .lineNumber[data-select-anchor] {
@@ -213,7 +249,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     display: inline-block;
     inline-size: $sign-w;
     color: var(--row-hue);
-    opacity: 0.6;
     text-indent: 0;
 
     // Comment anchor like the gutter.
@@ -318,6 +353,61 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       &[data-line-kind="note"] > td {
         white-space: pre-wrap;
       }
+    }
+  }
+}
+
+@layer components {
+  @include mixins.for-breakpoint("mobile", ">") {
+    @media (pointer: fine) {
+      @include mixins.hover {
+        .line[data-commentable]:hover .sign,
+        .line:has(> td[data-side="left"][data-commentable]:hover)
+          > td[data-side="left"]
+          .sign,
+        .line:has(> td[data-side="right"][data-commentable]:hover)
+          > td[data-side="right"]
+          .sign {
+          @include comment-cue;
+        }
+
+        .line .sign:hover::before {
+          background: color-mix(
+            in srgb,
+            var(--color-ground) $comment-cue-hover-shade,
+            var(--color-accent)
+          );
+        }
+      }
+    }
+  }
+
+  @include mixins.for-line-comment-cue {
+    .line[data-commentable]:focus-visible .sign,
+    .line > .code[data-commentable]:focus-visible .sign {
+      @include comment-cue;
+    }
+
+    .line .sign:active::before {
+      background: color-mix(
+        in srgb,
+        var(--color-ground) $comment-cue-press-shade,
+        var(--color-accent)
+      );
+    }
+  }
+
+  @include mixins.for-phone {
+    .line[data-commentable]:focus-visible .sign::before,
+    .line > .code[data-commentable]:focus-visible .sign::before {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline: 0;
+      block-size: $comment-mark-h;
+      background: var(--color-accent);
+      content: "";
+
+      @include mixins.forced-fill;
     }
   }
 }

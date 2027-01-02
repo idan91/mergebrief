@@ -834,6 +834,10 @@
       "nextLine": "Next line of the focused diff",
       "previousLine": "Previous line of the focused diff",
       "commentLine": "Comment on the focused line",
+      "selectLine": "Select the focused line",
+      "extendLineSelection": "Extend the selection to the focused line",
+      "extendSelectionDown": "Extend the selection to the next line",
+      "extendSelectionUp": "Extend the selection to the previous line",
       "singleKeys": "Letter and symbol shortcuts",
       "singleKeysOn": "On",
       "singleKeysOnHint": "The keys listed below run their shortcuts.",
@@ -1101,7 +1105,9 @@
       "groupOf": "Change-group {{index}} of {{total}}",
       "dominantAnnounce": "Dominant category set to {{category}}, recorded on the receipt.",
       "splitterLabel": "Resize the change-group column beside the diffs",
-      "splitterValueText": "Change-group column {{width}} pixels wide"
+      "splitterNarrow": "Narrow the change-group column",
+      "splitterValueText": "Change-group column {{width}} pixels wide",
+      "splitterWiden": "Widen the change-group column"
     },
     "changes": {
       "regeneratedModelChange": "Regenerated from scratch after a model change.",
@@ -1169,6 +1175,10 @@
       "timeoutFailed": "The diff did not load.",
       "noMatchingRaw": "The brief loaded, but no raw diff matches this chunk.",
       "caption": "Diff for {{file}}",
+      "lineAdded": "Added line {{line}}: {{code}}",
+      "lineRemoved": "Removed line {{line}}: {{code}}",
+      "lineUnchanged": "Unchanged line {{line}}: {{code}}",
+      "lineKeysHint": "Enter comments on this line. Space selects it. Shift with Space, Up Arrow or Down Arrow extends the selection.",
       "calloutIn": "In: {{group}}",
       "spanSummaryUnavailable": "Showing context from the full brief.",
       "copyLineLink": "Copy link to line {{line}}",

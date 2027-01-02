@@ -1,5 +1,6 @@
 import { IconRotations } from "@web/components/Icon/types";
 import { DiffRowOrigins } from "@web/utils/diffTokens/types";
+import type { TranslationKey } from "i18n";
 import {
   DiffViews,
   type LineStop,
@@ -8,7 +9,12 @@ import {
   type SplitSide,
   SplitSides,
 } from "./types";
-import { type DiffSide, DiffSides } from "types/comments";
+import {
+  type DiffLineKind,
+  DiffLineKinds,
+  type DiffSide,
+  DiffSides,
+} from "types";
 
 /** Past this many tokens on a side the whole line is the change; no emphasis. */
 export const INTRA_LINE_TOKEN_CAP = 200;
@@ -101,6 +107,13 @@ export const READER_INPUT_EVENTS = [
   "keydown",
   "pointerdown",
 ] as const;
+export const LINE_STOP_LABEL_KEYS: Partial<
+  Record<DiffLineKind, TranslationKey>
+> = {
+  [DiffLineKinds.ADD]: "brief.diff.lineAdded",
+  [DiffLineKinds.DEL]: "brief.diff.lineRemoved",
+  [DiffLineKinds.CTX]: "brief.diff.lineUnchanged",
+};
 /** The tab index of the one line stop `useLineStops` keeps in a table's Tab order. */
 export const IN_TAB_ORDER = 0;
 /** The tab index every other line stop renders with. */

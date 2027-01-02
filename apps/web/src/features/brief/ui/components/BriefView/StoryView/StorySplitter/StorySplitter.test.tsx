@@ -364,6 +364,60 @@ describe("StorySplitter", () => {
     expect(setTrack).not.toHaveBeenCalled();
   });
 
+  it("steps the card wider and narrower from the two step buttons", () => {
+    const setTrack = vi.fn();
+    stubHarness({ setTrack });
+    measure(1400, 450);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Widen the change-group column" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Narrow the change-group column" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Narrow the change-group column" }),
+    );
+
+    expect(setTrack.mock.calls).toEqual([[498], [450], [402]]);
+  });
+
+  it("stops a step button at the bound and marks it unavailable there", () => {
+    const setTrack = vi.fn();
+    stubHarness({ setTrack });
+    measure(1400, 720);
+    const widen = screen.getByRole("button", {
+      name: "Widen the change-group column",
+    });
+
+    fireEvent.click(widen);
+    expect(setTrack.mock.calls).toEqual([[750]]);
+
+    measure(1400, 750);
+    fireEvent.click(widen);
+    expect(widen.getAttribute("aria-disabled")).toBe("true");
+    expect(setTrack).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the step buttons beside the separator and out of the Tab order", () => {
+    stubHarness();
+    measure(1400, 450);
+    const separator = screen.getByRole("separator");
+    const buttons = screen.getAllByRole("button");
+
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(separator.contains(button)).toBe(false);
+      expect(button.tabIndex).toBe(-1);
+    }
+  });
+
+  it("offers no step buttons until the first measurement", () => {
+    stubHarness();
+
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("resets on double-click", () => {
     const resetTrack = vi.fn();
     stubHarness({ resetTrack });

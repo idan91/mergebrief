@@ -238,6 +238,29 @@ describe("Read-through progress + auto-advance", () => {
     expect(activeChunkId()).toBe("chunk-1");
   });
 
+  it("V advances to the next chunk without a smooth scroll", async () => {
+    await renderReadThroughScreen();
+    const scrollTo = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => undefined);
+
+    fireEvent.click(screen.getByRole("button", { name: /Start read-through/ }));
+    await waitFor(() => expect(activeChunkId()).toBe("chunk-1"));
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    scrollTo.mockClear();
+
+    fireEvent.keyDown(window, { key: "v" });
+
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: "instant" }),
+      ),
+    );
+    expect(scrollTo).not.toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "smooth" }),
+    );
+  });
+
   it("advances across the group boundary and never wraps past the end", async () => {
     await renderReadThroughScreen();
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);

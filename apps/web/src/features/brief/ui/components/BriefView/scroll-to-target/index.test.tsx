@@ -204,6 +204,25 @@ describe("useScrollToTarget", () => {
     });
   });
 
+  it("aims an instant under-stack scroll with one instant scrollTo", () => {
+    mountCard("chunk-a", 300);
+    const { result } = renderScrollToTarget();
+
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, {
+        motion: ScrollMotions.INSTANT,
+        history: ScrollHistories.NONE,
+        placement: ScrollPlacements.UNDER_STACK,
+      });
+      vi.advanceTimersByTime(SETTLED_AFTER_MS);
+    });
+
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({
+      behavior: "instant",
+      top: 150,
+    });
+  });
+
   it("opens the chunk's card before the jump when asked", () => {
     const openChunk = vi.fn();
     const { result } = renderScrollToTarget(undefined, openChunk);
@@ -473,6 +492,50 @@ describe("useScrollToTarget", () => {
     expect(document.activeElement).toBe(card);
 
     inner.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    card.getBoundingClientRect = () => makeRect(9600);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps re-placing its chunk through a chunk key that names no other", () => {
+    const card = mountCard("chunk-a", 9000);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, SMOOTH);
+      vi.advanceTimersByTime(200);
+    });
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", repeat: true }),
+    );
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Shift", shiftKey: true }),
+    );
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "K", shiftKey: true }),
+    );
+    card.getBoundingClientRect = () => makeRect(9600);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(window.scrollBy).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops re-placing its chunk on a key that is no chunk key", () => {
+    const card = mountCard("chunk-a", 9000);
+    const { result } = renderScrollToTarget();
+    act(() => {
+      result.current.scrollToTarget(CHUNK_A, SMOOTH);
+      vi.advanceTimersByTime(200);
+    });
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s" }));
     card.getBoundingClientRect = () => makeRect(9600);
     act(() => {
       vi.advanceTimersByTime(200);

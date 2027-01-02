@@ -63,6 +63,7 @@ import {
 import { useScrollToTarget } from "../scroll-to-target";
 import { deriveScrollMotion } from "../scroll-to-target/engine/plan";
 import {
+  type ScrollMotion,
   ScrollMotions,
   ScrollPlacements,
   type ScrollPlacement,
@@ -153,7 +154,8 @@ export interface UseReadingSessionValue {
   closeChunkActions: () => void;
   // navigation,
   toggleChunk: (chunkId: string) => void;
-  markReviewed: (chunkId: string) => void;
+  /** `motion` is the read-through's advance to the next chunk: smooth unless a key asks. */
+  markReviewed: (chunkId: string, motion?: ScrollMotion) => void;
   /** `focus` moves focus onto the card once the scroll finds it mounted. */
   jumpToChunk: (
     chunkId: string,
@@ -170,6 +172,8 @@ export interface UseReadingSessionValue {
   placeChunkUnderStack: (chunkId: string) => void;
   /** Keep the target below the pinned controls in both reading modes. */
   jumpToChunkFromShortcut: (chunkId: string) => void;
+  /** The reading footer's step: a pointer control, so the browser times its scroll. */
+  jumpToChunkFromFooter: (chunkId: string) => void;
   /** Ensure-open for row-target jumps; wayfinding jumps never call it. */
   openChunk: (chunkId: string) => void;
   jumpToGroup: (groupId: string, history?: ScrollHistory) => void;
@@ -457,7 +461,7 @@ export function useReadingSession(
   );
 
   const markReviewed = useCallback(
-    (chunkId: string) => {
+    (chunkId: string, motion: ScrollMotion = ScrollMotions.SMOOTH) => {
       const alreadyReviewed = reviewedChunksRef.current.has(chunkId);
       // Focus mode: checking collapses + advances (never wraps); un-checking
       // is a correction, reopen and stay put.
@@ -479,7 +483,7 @@ export function useReadingSession(
           setActivePosition(next);
           scrollToTarget(
             { kind: ScrollTargetKinds.CHUNK, chunkId: next },
-            { ...SMOOTH_UNDER_STACK, open: true },
+            { ...SMOOTH_UNDER_STACK, motion, open: true },
           );
         }
         return;
@@ -502,13 +506,13 @@ export function useReadingSession(
     ],
   );
 
-  const jumpToChunk = useCallback(
+  const jumpToChunkWith = useCallback(
     (
       chunkId: string,
-      behavior: ScrollBehavior = "smooth",
-      placement: ScrollPlacement = ScrollPlacements.VIEWPORT_TOP,
-      history: ScrollHistory = ScrollHistories.NONE,
-      focus = false,
+      motion: ScrollMotion,
+      placement: ScrollPlacement,
+      history: ScrollHistory,
+      focus: boolean,
     ) => {
       setActivePosition(chunkId);
       // Focus mode must open the target, every other card is display:none,
@@ -519,16 +523,23 @@ export function useReadingSession(
       const opensTarget = focusModeRef.current || largeChunkIds.has(chunkId);
       scrollToTarget(
         { kind: ScrollTargetKinds.CHUNK, chunkId },
-        {
-          motion: deriveScrollMotion(behavior),
-          history,
-          open: opensTarget,
-          focus,
-          placement,
-        },
+        { motion, history, open: opensTarget, focus, placement },
       );
     },
     [focusModeRef, largeChunkIds, scrollToTarget, setActivePosition],
+  );
+  const jumpToChunk = useCallback(
+    (
+      chunkId: string,
+      behavior: ScrollBehavior = "smooth",
+      placement: ScrollPlacement = ScrollPlacements.VIEWPORT_TOP,
+      history: ScrollHistory = ScrollHistories.NONE,
+      focus = false,
+    ) => {
+      const motion = deriveScrollMotion(behavior);
+      jumpToChunkWith(chunkId, motion, placement, history, focus);
+    },
+    [jumpToChunkWith],
   );
   const placeChunkUnderStack = useCallback(
     (chunkId: string) => {
@@ -548,7 +559,7 @@ export function useReadingSession(
   // Plain handlers from here down: no consumer memoizes on their identity
   // (the memo boundaries live at ChunkCard/GroupCard, whose props stay the
   // stable callbacks above). closeShortcuts is the one exception below.
-  const jumpToChunkFromShortcut = (chunkId: string) => {
+  const stepToChunk = (chunkId: string, motion: ScrollMotion) => {
     // Move the keyboard cursor with a jump out of a diff. Otherwise the next
     // arrow key moves the old row back into view.
     const active = document.activeElement;
@@ -556,13 +567,19 @@ export function useReadingSession(
     const onChunk =
       active?.tagName === "ARTICLE" && chunkIds.includes(active.id);
     const moveFocus = inDiff || onChunk;
-    jumpToChunk(
+    jumpToChunkWith(
       chunkId,
-      "auto",
+      motion,
       ScrollPlacements.UNDER_STACK,
       ScrollHistories.NONE,
       moveFocus,
     );
+  };
+  const jumpToChunkFromShortcut = (chunkId: string) => {
+    stepToChunk(chunkId, ScrollMotions.INSTANT);
+  };
+  const jumpToChunkFromFooter = (chunkId: string) => {
+    stepToChunk(chunkId, ScrollMotions.SMOOTH);
   };
 
   const toggleFocusMode = () => {
@@ -583,7 +600,7 @@ export function useReadingSession(
       { kind: ScrollTargetKinds.CHUNK, chunkId: target },
       {
         ...SMOOTH_UNDER_STACK,
-        motion: entering ? ScrollMotions.SMOOTH : ScrollMotions.INSTANT,
+        motion: ScrollMotions.INSTANT,
         open: true,
         focus: !entering,
       },
@@ -716,6 +733,7 @@ export function useReadingSession(
     scrollToTarget,
     setActiveChunk: setActivePosition,
     jumpToChunkFromShortcut,
+    jumpToChunkFromFooter,
     openChunk,
     jumpToGroup,
     jumpToGroupHeading,

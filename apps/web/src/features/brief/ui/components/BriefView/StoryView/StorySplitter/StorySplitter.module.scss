@@ -77,6 +77,48 @@ $line-active: 5px;
     }
   }
 
+  .steps {
+    position: absolute;
+    inset-block: 0 functions.to-rem(layout.$chunk-card-gap);
+    inset-inline-start: calc(($hit-area + $gap) / -2);
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    inline-size: $hit-area;
+    overflow-anchor: none;
+    pointer-events: none;
+  }
+
+  .stepButtons {
+    position: sticky;
+    inset-block-start: var(--sticky-stack-h);
+    display: grid;
+    border-radius: var(--radius-sm);
+    background: var(--color-ground);
+    pointer-events: auto;
+    transition: opacity var(--motion-fast) ease;
+
+    &:dir(rtl) {
+      scale: -1 1;
+    }
+  }
+
+  @include mixins.hover {
+    .stepButtons {
+      opacity: 0;
+    }
+
+    .splitter:hover + .steps .stepButtons,
+    .steps:hover .stepButtons,
+    .steps:focus-within .stepButtons {
+      opacity: 1;
+    }
+  }
+
+  .splitter[data-state="dragging"] + .steps {
+    visibility: hidden;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .splitter::before {
       transition: none;

@@ -5,6 +5,9 @@ export const STORY_DIFF_HEADROOM_PX = 2;
 
 export const STORY_CARD_KEYBOARD_STEP_PX = 16;
 
+/** One press of a step button: nine cross the whole range, where a key press takes twenty-five. */
+export const STORY_CARD_BUTTON_STEP_PX = 48;
+
 /** Pointer travel before a press counts as a resize rather than a click. */
 export const STORY_DRAG_SLOP_PX = 2;
 

@@ -17,7 +17,7 @@ $cell-pad: functions.to-rem(14px);
     --skeleton-lane-fill: var(--color-well);
 
     position: relative;
-    block-size: calc(var(--diff-line-box) + 9px);
+    block-size: calc(var(--diff-line-box) + 7px);
     background: var(--skeleton-lane-fill);
     font-family: var(--font-mono);
     font-size: var(--font-size-1);

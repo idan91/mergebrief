@@ -47,7 +47,7 @@ export function useViewShortcuts(input: UseViewShortcutsInput): void {
     reanchorArmed: input.reanchorArmed,
     cancelReanchor: flowActions.cancelReanchor,
     focusPanelOpen: focusPanelShown && focusPanel.open,
-    toggleFocusPanel: focusPanelShown ? focusPanel.toggle : undefined,
+    toggleFocusPanel: focusPanelShown ? focusPanel.toggleInstantly : undefined,
     closeFocusPanel: focusPanel.close,
     jumpToConversation: conversationJumpShown
       ? input.conversationWiring.jumpToConversation

@@ -24,7 +24,7 @@ export interface FocusPanelFacadeOptions {
   jumpToChunk: (chunkId: string) => void;
   open: boolean;
   sheet: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: (open: boolean, instantly?: boolean) => void;
 }
 
 /**
@@ -155,7 +155,9 @@ export function useFocusPanelFacade({
     }
     event.preventDefault();
     event.stopPropagation();
-    closeFromPointer();
+    focusReturn.current = "tab";
+    // S hides at once wherever it is pressed; Escape leaves like a pointer close.
+    setOpen(false, hideKey);
   };
 
   return {

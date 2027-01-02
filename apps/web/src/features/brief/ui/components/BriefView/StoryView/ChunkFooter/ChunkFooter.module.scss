@@ -62,4 +62,8 @@
 
     translate: calc(-1 * var(--focus-shift)) 0;
   }
+
+  :global(.main[data-focus-panel-motion="instant"]) .footer {
+    transition: none;
+  }
 }

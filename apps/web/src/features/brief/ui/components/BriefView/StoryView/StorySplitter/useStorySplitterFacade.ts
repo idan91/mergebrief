@@ -11,6 +11,7 @@ import {
 
 import type { SidebarLayout } from "../../utils";
 import {
+  STORY_CARD_BUTTON_STEP_PX,
   STORY_CARD_FLOOR_PX,
   STORY_CARD_KEYBOARD_STEP_PX,
   STORY_CARD_TRACK_PROPERTY,
@@ -195,6 +196,12 @@ export function useStorySplitterFacade({
     setTrack(next);
   };
 
+  const stepBy = (delta: number) => {
+    const next = clamp(latestRef.current.card + delta);
+    latestRef.current = { ...latestRef.current, card: next };
+    setTrack(next);
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || dragRef.current !== undefined) {
       return;
@@ -284,6 +291,10 @@ export function useStorySplitterFacade({
     floor,
     ceiling,
     cardWidth: measure.card,
+    canWiden: measure.card < ceiling,
+    canNarrow: measure.card > floor,
+    widen: () => stepBy(STORY_CARD_BUTTON_STEP_PX),
+    narrow: () => stepBy(-STORY_CARD_BUTTON_STEP_PX),
     onKeyDown,
     onPointerDown,
     onPointerMove,

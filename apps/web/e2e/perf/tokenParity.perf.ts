@@ -14,7 +14,7 @@ const PENDING_TIMEOUT_MS = 60_000;
 // 314ms across the ten leading cards the budget was set against.
 const TOKENIZE_BUDGET_PER_CARD_MS = 31.4;
 const PAINT_BUDGET_MS = 2_000;
-const ROW_LINE_PX = 22;
+const ROW_LINE_PX = 24;
 const FULL_WIDTH_ROW_PX = 31;
 const LINE_TOLERANCE_PX = 1;
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
@@ -196,7 +196,7 @@ function readRowHeights(page: Page): Promise<number[]> {
     );
 }
 
-/** A code row is a whole number of 22px lines; a hunk or note row is 31px. */
+/** A code row is a whole number of 24px lines; a hunk or note row is 31px. */
 function isRowHeight(height: number): boolean {
   if (Math.abs(height - FULL_WIDTH_ROW_PX) <= LINE_TOLERANCE_PX) {
     return true;
