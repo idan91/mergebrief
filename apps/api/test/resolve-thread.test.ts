@@ -5,25 +5,15 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
-import { PrStates } from "types/pull-requests";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
 import {
-  INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SAME_ORIGIN_HEADERS,
   SECRET,
-  brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -42,6 +32,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 // Every case drives a full request over the PGlite harness; the slowest
 // measures 3.0s, cold snapshot cache included.
@@ -51,7 +42,6 @@ const REPO_ID = 424242;
 const ROOT_COMMENT_ID = 91001;
 const OPERATOR_PAT = "ghp_OPERATOR_PAT";
 
-const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(REVIEWER_ID)),
 };
@@ -83,18 +73,6 @@ function makeThreadConversation(
     hasMoreReviews: false,
     hasMorePrComments: false,
   };
-}
-
-async function seedPr(
-  handle: AppDatabase,
-  scope: ScopeContext = CTX,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 async function auditCount(
@@ -182,7 +160,7 @@ describe("thread resolve and unresolve routes", () => {
   it("400 on a malformed comment id, 404 on a malformed PR number", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
     const badComment = await post(app, cookie, BAD_COMMENT_PATH);
     expect(badComment.status).toBe(400);
@@ -202,7 +180,7 @@ describe("thread resolve and unresolve routes", () => {
       fullName: "octo/renamed",
       conversation: makeThreadConversation(false),
     });
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
     // The gate caches its pass under the old name before the rename lands.
     expect((await post(app, cookie, BAD_COMMENT_PATH)).status).toBe(400);
@@ -240,7 +218,7 @@ describe("thread resolve and unresolve routes", () => {
   it("200 unresolve happy path with its own audit action", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(true);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(app, cookie, UNRESOLVE_PATH);
@@ -256,7 +234,7 @@ describe("thread resolve and unresolve routes", () => {
   it("200 converges when already in the target state and still evicts", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(true);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     // Convergence means someone else flipped the thread inside the TTL, so
@@ -279,7 +257,7 @@ describe("thread resolve and unresolve routes", () => {
   it("404 when no thread has the comment as its root", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false, 777_777);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(app, cookie, RESOLVE_PATH);
@@ -291,7 +269,7 @@ describe("thread resolve and unresolve routes", () => {
   it("404 collapse when the in-route fresh repo resolve is denied", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
     // A malformed comment id stops past the gate, which caches its pass.
     expect((await post(app, cookie, BAD_COMMENT_PATH)).status).toBe(400);
@@ -311,7 +289,7 @@ describe("thread resolve and unresolve routes", () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
     fake.failOn("setReviewThreadResolution", FakeFailures.FORBIDDEN);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(app, cookie, RESOLVE_PATH);
@@ -327,7 +305,7 @@ describe("thread resolve and unresolve routes", () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
     fake.failOn("setReviewThreadResolution", FakeFailures.SERVER_ERROR);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(app, cookie, RESOLVE_PATH);
@@ -340,7 +318,7 @@ describe("thread resolve and unresolve routes", () => {
     const gate = arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
     fake.rejectToken(ACCESS_TOKEN);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(app, cookie, RESOLVE_PATH);
@@ -362,7 +340,7 @@ describe("thread resolve and unresolve routes", () => {
       FakeFailures.UNAUTHORIZED,
       CredentialKinds.REVIEWER,
     );
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(app, cookie, RESOLVE_PATH);
@@ -374,7 +352,7 @@ describe("thread resolve and unresolve routes", () => {
 
   it("refuses a flip behind an operator pass with no-repo-write-access", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID, viewerStatus: 404 });
-    await seedPr(harness.handle, OWNER);
+    await seedPullRequest(harness.handle, OWNER);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await post(buildApp(OPERATOR_PAT), cookie, RESOLVE_PATH);
@@ -390,7 +368,7 @@ describe("thread resolve and unresolve routes", () => {
   it("busts the PR's conversation cache so a refetch reflects the write", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     expect(await readConversation(cookie)).toBe(200);
@@ -408,7 +386,7 @@ describe("thread resolve and unresolve routes", () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeThread(false);
     fake.failOn("setReviewThreadResolution", FakeFailures.SERVER_ERROR);
-    await seedPr(harness.handle);
+    await seedPullRequest(harness.handle);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     expect(await readConversation(cookie)).toBe(200);

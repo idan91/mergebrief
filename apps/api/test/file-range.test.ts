@@ -5,24 +5,11 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-} from "persistence";
-import { PrStates } from "types/pull-requests";
+import { type KeyProvider } from "persistence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { FILE_BLOB_MAX_BYTES } from "../src/routes/repos/pr/reads/consts";
-import {
-  INSTALLATION_ID,
-  PR_NUMBER,
-  REPO_SLUG,
-  SECRET,
-  brandInstallationId,
-  brandRepoId,
-  createKeyProvider,
-} from "./fixtures";
+import { PR_NUMBER, SECRET, createKeyProvider } from "./fixtures";
 import { testLogger } from "./logging";
 import { spyPullRequestLookups } from "./pull-request-lookups";
 import {
@@ -33,10 +20,10 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 const REPO_ID = 424242;
 const REPO = { owner: "octo", repo: "hello" };
-const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const HEAD_SHA = `${"0".repeat(39)}a`;
 const FILE_PATH = "src/app.ts";
 const RANGE_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/file-range`;
@@ -45,15 +32,6 @@ const MINUTE_MS = 60_000;
 
 function makeTextFile(content: string, size = content.length): RepoFileResult {
   return { kind: RepoFileKinds.FILE, content, blobSha: "blob-sha", size };
-}
-
-async function seedPullRequest(handle: AppDatabase): Promise<void> {
-  await createTenantRepository(handle, CTX).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 describe("file range read", () => {

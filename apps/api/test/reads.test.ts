@@ -21,7 +21,7 @@ import {
   type GithubGrantRow,
 } from "persistence";
 import { WARM_SPAN_DIFF_HEADER } from "contract";
-import { PrStates, AccessLevels } from "types";
+import { AccessLevels } from "types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
@@ -30,7 +30,6 @@ import {
   INSTALLATION_ID,
   KEY_REF,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
@@ -55,6 +54,7 @@ import {
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { seedPullRequest } from "./session/fixtures";
 
 const REPO_ID = 424242;
 
@@ -72,15 +72,6 @@ function stubGate(
   options: Omit<GateGitHubOptions, "repoId"> = {},
 ): GateGitHub {
   return arrangeFakeGate(fake, { ...options, repoId: REPO_ID });
-}
-
-async function seedPullRequest(handle: AppDatabase): Promise<void> {
-  await createTenantRepository(handle, CTX).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 async function seedBrief(

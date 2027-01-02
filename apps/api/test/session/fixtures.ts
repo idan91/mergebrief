@@ -4,6 +4,7 @@ import {
   type AppDatabase,
   type BriefRowId,
   type TenantContext,
+  type ScopeContext,
 } from "persistence";
 import { ChangeGroupCategories } from "types/reviews";
 import { DispositionDecisions } from "types/dispositions";
@@ -49,11 +50,25 @@ export const CTX: TenantContext = {
 };
 export const REVIEWER = brandReviewerId(BigInt(REVIEWER_ID));
 
-export async function seedPullRequest(handle: AppDatabase): Promise<void> {
+export async function seedPullRequest(
+  handle: AppDatabase,
+  scope: ScopeContext = CTX,
+): Promise<void> {
+  await createTenantRepository(handle, scope).pullRequests.upsert({
+    repoId: brandRepoId(BigInt(REPO_ID)),
+    prNumber: PR_NUMBER,
+    repoSlug: REPO_SLUG,
+    state: PrStates.OPEN,
+  });
+}
+
+/** A draft, so a refused mark-ready that still wrote would show in the row. */
+export async function seedDraftPullRequest(handle: AppDatabase): Promise<void> {
   await createTenantRepository(handle, CTX).pullRequests.upsert({
     repoId: brandRepoId(BigInt(REPO_ID)),
     prNumber: PR_NUMBER,
     repoSlug: REPO_SLUG,
+    draft: true,
     state: PrStates.OPEN,
   });
 }

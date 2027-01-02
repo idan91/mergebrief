@@ -63,6 +63,7 @@ import {
 } from "./shared-pglite";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 import type { Logger } from "logging";
+import { makeHangingFetch } from "./hanging-fetch";
 
 // GitHub token plaintexts the stub hands back, asserted ABSENT from responses.
 const ROTATED_ACCESS = "ghu_ROTATED_ACCESS_PLAINTEXT";
@@ -779,7 +780,7 @@ describe("reviewer auth routes", () => {
   });
 
   it("logout still answers 204 when the token delete hangs", async () => {
-    vi.stubGlobal("fetch", vi.fn(stubHangingFetch));
+    vi.stubGlobal("fetch", makeHangingFetch().fetchImpl);
     const { cookie } = await seedSignIn(harness.handle, kp);
     const capture = testLogging();
     const boundedApp = buildAuthApp({
@@ -1044,7 +1045,7 @@ describe("reviewer auth routes", () => {
   });
 
   it("answers unavailable once a hung refresh passes the request bound", async () => {
-    vi.stubGlobal("fetch", vi.fn(stubHangingFetch));
+    vi.stubGlobal("fetch", makeHangingFetch().fetchImpl);
     const signIn = await seedSignIn(harness.handle, kp);
     const principal = await makeCookiePrincipal(signIn.cookieHash);
 
@@ -1313,17 +1314,5 @@ async function logOut(app: ApiApp, cookie: string): Promise<Response> {
       ...SAME_ORIGIN_HEADERS,
       Cookie: `__Host-mergebrief_session=${cookie}`,
     },
-  });
-}
-
-/** A GitHub that never answers: only the request's abort signal ends it. */
-function stubHangingFetch(
-  _input: string | URL | Request,
-  init?: RequestInit,
-): Promise<Response> {
-  return new Promise((_resolve, reject) => {
-    init?.signal?.addEventListener("abort", () => {
-      reject(init.signal?.reason);
-    });
   });
 }
