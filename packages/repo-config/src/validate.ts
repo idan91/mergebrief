@@ -30,11 +30,9 @@ import {
 
 /**
  * One repo-local file as handed to validation. `undefined` at the input = absent
- * (404). `path` is advisory (caller bookkeeping), origin outcomes always
- * report the canonical fixed slot path, never this field.
+ * (404).
  */
 export interface RepoConfigFileInput {
-  readonly path: string;
   readonly content: string;
   readonly blobSha: string;
 }
@@ -61,7 +59,6 @@ export interface RepoConfigFileOutcome {
 export interface ValidatedInstructions {
   readonly content: string;
   readonly blobSha: string;
-  readonly bytes: number;
 }
 
 /** Policy after collision resolution + de-emphasis warn-and-drop. */
@@ -187,35 +184,13 @@ function shapeAppliedFields(
   return fields;
 }
 
-/** Build an outcome, omitting optional keys entirely (exactOptionalPropertyTypes). */
 function makeOutcome(
   path: string,
   blobSha: string | null,
   outcome: RepoConfigOutcome,
   fields: OutcomeFields = {},
 ): RepoConfigFileOutcome {
-  const result: {
-    path: string;
-    blobSha: string | null;
-    outcome: RepoConfigOutcome;
-    detail?: string;
-    bytesUsed?: number;
-    bytesBudget?: number;
-    warning?: string;
-  } = { path, blobSha, outcome };
-  if (fields.detail !== undefined) {
-    result.detail = fields.detail;
-  }
-  if (fields.bytesUsed !== undefined) {
-    result.bytesUsed = fields.bytesUsed;
-  }
-  if (fields.bytesBudget !== undefined) {
-    result.bytesBudget = fields.bytesBudget;
-  }
-  if (fields.warning !== undefined) {
-    result.warning = fields.warning;
-  }
-  return result;
+  return { path, blobSha, outcome, ...fields };
 }
 
 /** Sanitized error token for an unparseable YAML file, carries no source. */
@@ -247,8 +222,6 @@ interface InstructionsResult {
 function validateInstructions(
   file: RepoConfigFileInput | undefined,
 ): InstructionsResult {
-  // Origin path is the canonical fixed slot, never the caller-supplied
-  // `file.path`, the three paths are structural, not data.
   const path = RepoConfigPaths.INSTRUCTIONS;
   if (file === undefined) {
     return { outcome: makeOutcome(path, null, RepoConfigOutcomes.ABSENT) };
@@ -266,7 +239,7 @@ function validateInstructions(
   }
   const warning = nearingCapWarning(bytes, budget);
   return {
-    value: { content: file.content, blobSha: file.blobSha, bytes },
+    value: { content: file.content, blobSha: file.blobSha },
     outcome: makeOutcome(
       path,
       file.blobSha,

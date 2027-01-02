@@ -1,26 +1,24 @@
 import { stringify } from "yaml";
-import { RepoConfigPaths } from "../src/consts";
 import type { RepoConfigFileInput } from "../src/validate";
 
 /** A file input with a deterministic fake blob SHA. */
 export function file(
-  path: string,
   content: string,
   blobSha = "sha-fake",
 ): RepoConfigFileInput {
-  return { path, content, blobSha };
+  return { content, blobSha };
 }
 
 export function settingsFile(content: string): RepoConfigFileInput {
-  return file(RepoConfigPaths.SETTINGS, content);
+  return file(content);
 }
 
 export function policyFile(content: string): RepoConfigFileInput {
-  return file(RepoConfigPaths.POLICY, content);
+  return file(content);
 }
 
 export function instructionsFile(content: string): RepoConfigFileInput {
-  return file(RepoConfigPaths.INSTRUCTIONS, content);
+  return file(content);
 }
 
 /** Serialize a value to YAML; exercises the real parse path in validate. */

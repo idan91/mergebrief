@@ -1,7 +1,5 @@
 import type { ValueOf } from "types/utils";
 
-export const REPO_CONFIG_DIR = ".mergebrief";
-
 export const RepoConfigPaths = {
   INSTRUCTIONS: ".mergebrief/instructions.md",
   SETTINGS: ".mergebrief/settings.yaml",

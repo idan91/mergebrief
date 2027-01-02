@@ -47,18 +47,6 @@ describe("validateRepoConfig outcome table", () => {
     expect(result.policy?.attributes).toHaveProperty("touches-billing");
     expect(result.outcomes[1]?.blobSha).toBe("sha-fake");
   });
-
-  it("reports the canonical slot path, not the caller-supplied one", () => {
-    const result = validateRepoConfig({
-      settings: {
-        path: "../evil/elsewhere.yaml",
-        content: yaml({ version: 1 }),
-        blobSha: "s",
-      },
-    });
-    expect(result.outcomes[1]?.path).toBe(RepoConfigPaths.SETTINGS);
-    expect(JSON.stringify(result.outcomes)).not.toContain("evil");
-  });
 });
 
 describe("validateRepoConfig prototype pollution resistance", () => {
