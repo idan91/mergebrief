@@ -1090,7 +1090,6 @@ describe("categorize, effort threading", () => {
   });
 });
 
-// --- repo-context injection (golden + adversarial) --------------------------
 // The FakeGenerator parses fixtures through the REQUEST's own schema, so these
 // also prove the per-generation extended vocabulary end to end.
 

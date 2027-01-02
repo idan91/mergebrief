@@ -24,8 +24,6 @@ import {
   UNSAFE_ATTRIBUTE_NAMES,
 } from "./consts";
 
-// --- settings.yaml (v1) -----------------------------------------------------
-
 type BotLogin = Lowercase<string>;
 
 function isLowercaseBotLogin(value: unknown): value is BotLogin {
@@ -87,8 +85,6 @@ export const settingsV1Schema = z
   .superRefine(refineTrackerSettings);
 
 export type RepoSettingsV1 = z.infer<typeof settingsV1Schema>;
-
-// --- policy.yaml (v1) -------------------------------------------------------
 
 /**
  * One custom risk attribute, a flat fact. No tier/severity/weight, and none

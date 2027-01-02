@@ -239,8 +239,6 @@ export function renderPrimaryTicket(
   return `## Primary ticket\n<primary_ticket url="${url}" key="${key}" tracker="${tracker}">\n${text}\n</primary_ticket>\n\n`;
 }
 
-// --- Full brief -----------------------------------------------------------
-
 /** One accepted repo-context view and the user-message blocks it renders to. */
 export interface AcceptedRepoContext {
   readonly context: RepoContext | undefined;
@@ -733,8 +731,6 @@ export function carryDraftBrief(
   return { brief, context };
 }
 
-// --- Delta (per-reviewer carry-over is out of scope) ----------------------
-
 export interface DeltaInput {
   revisionContext?: RevisionContext;
   locator: PrLocator;
@@ -1067,8 +1063,6 @@ export async function categorizeDelta(
 
   return delta;
 }
-
-// --- Revision narrative ----------------------------------------------------
 
 export interface RevisionNarrativeInput {
   revisionContext?: RevisionContext;

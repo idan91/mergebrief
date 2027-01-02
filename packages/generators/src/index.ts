@@ -1,4 +1,4 @@
-// --- contract/: what an adapter IS -----------------------------------------
+// contract/: what an adapter IS
 export {
   type Generator,
   type GenerateRequest,
@@ -18,7 +18,7 @@ export {
   type GeneratorErrorKind,
 } from "./contract/errors";
 
-// --- config/: how an instance CHOOSES an adapter ---------------------------
+// config/: how an instance CHOOSES an adapter
 export {
   createGenerator,
   type CreateGeneratorDeps,
@@ -51,10 +51,10 @@ export {
 export { DEFAULT_LINK_FETCH } from "./config/link-fetch";
 export { type TrackerConfig } from "./config/trackers";
 
-// --- adapters/: the bare client a probe script calls -----------------------
+// adapters/: the bare client a probe script calls
 export { createAnthropicClient } from "./adapters/anthropic";
 
-// --- validation/: what every adapter's OUTPUT passes through ---------------
+// validation/: what every adapter's OUTPUT passes through
 export {
   dumpFailure,
   FAILURE_DUMP_SUFFIX,
@@ -71,7 +71,7 @@ export {
   toStrictJsonSchema,
 } from "./validation/jsonSchema";
 
-// --- model-list/: what a provider's key can use ----------------------------
+// model-list/: what a provider's key can use
 export { findDefaultModel, listProviderModels } from "./model-list";
 export { arrangeStoredModels } from "./model-list/logic/stored-models";
 export {
@@ -82,5 +82,5 @@ export {
   type StoredProviderModel,
 } from "./model-list/types";
 
-// --- harness/: how the CLI adapters RUN local binaries ---------------------
+// harness/: how the CLI adapters RUN local binaries
 export { redactSecrets } from "./harness/redact";

@@ -1,4 +1,4 @@
-// --- root: cross-cutting plumbing ------------------------------------------
+// root: cross-cutting plumbing
 
 export { loadConfig, FALLBACK_TOKEN_KEY } from "./config";
 export type { GitHubConfig } from "./config";
@@ -19,7 +19,7 @@ export {
   isSpanUnrendered,
 } from "./call-failures";
 
-// --- auth/: how a client gets CONSTRUCTED + AUTHENTICATED ------------------
+// auth/: how a client gets CONSTRUCTED + AUTHENTICATED
 
 export { createAppClient } from "./auth/app";
 export type { AppClient } from "./auth/app";
@@ -49,7 +49,7 @@ export type {
 } from "./auth/oauth";
 export type { QuickReads } from "./auth/quick-reads";
 
-// --- client/: GitHub bound to one credential ---------------------------------
+// client/: GitHub bound to one credential
 
 // Retry, token renewal and the operator read fallback live inside a binding.
 // One binding per request or job.
@@ -88,7 +88,7 @@ export type {
   ReviewerRepoClient,
 } from "./client/types";
 
-// --- webhook/: what GitHub PUSHES at us -------------------------------------
+// webhook/: what GitHub PUSHES at us
 
 export { verifyWebhookSignature } from "./webhook/verify";
 
@@ -120,7 +120,7 @@ export {
   type AuthorAssociation,
 } from "./webhook/types";
 
-// --- operations/: what we CALL on GitHub (REST + GraphQL) -------------------
+// operations/: what we CALL on GitHub (REST + GraphQL)
 
 export type { IssueComment } from "./operations/comments";
 export type { InstallationRepository, RepositoryInfo } from "./operations/repo";

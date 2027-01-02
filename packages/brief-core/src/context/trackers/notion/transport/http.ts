@@ -32,7 +32,7 @@ export interface NotionHttpTransportOptions {
   readonly timeoutMs?: number | undefined;
 }
 
-// --- wire shapes: what api.notion.com answers, decoded here and nowhere else
+// wire shapes: what api.notion.com answers, decoded here and nowhere else
 
 const errorBodySchema = z.looseObject({
   code: z.string().optional(),

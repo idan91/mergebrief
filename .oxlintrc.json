@@ -76,6 +76,7 @@
     "house/test-title": "error",
     "house/comment-run": ["error", { "maxContentLines": 8 }],
     "house/comment-density": "error",
+    "house/no-banner-comment": "error",
     "house/no-em-dash": "error",
     // Config enters at the composition root; the roots are listed in the
     // overrides.

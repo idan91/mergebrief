@@ -68,7 +68,7 @@ interface JiraHttpTransportOptions {
   readonly timeoutMs?: number | undefined;
 }
 
-// --- wire shapes: what Jira answers, decoded here and nowhere else
+// wire shapes: what Jira answers, decoded here and nowhere else
 
 const namedSchema = z.looseObject({ name: z.string() });
 
