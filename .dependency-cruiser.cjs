@@ -605,7 +605,7 @@ module.exports = {
       severity: "error",
       from: {
         path: "^(apps/(api|worker|web)|packages/[^/]+)/src/",
-        pathNot: "(\\.test\\.|\\.stories\\.|/test/|/testing/|/test-utils)",
+        pathNot: "(\\.test\\.|/test/|/testing/|/test-utils)",
       },
       to: {
         dependencyTypes: ["npm-dev"],
