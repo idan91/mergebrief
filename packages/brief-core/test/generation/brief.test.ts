@@ -15,7 +15,6 @@ import {
 } from "../../src/generation/warnings/types";
 import type { FetchedPr, PrMetadata } from "../../src/github/types";
 import type { PrStack } from "../../src/pr-stack";
-import type { LockfileSummary } from "../../src/generation/shortened/types";
 import { countLines } from "../../src/generation/loc";
 import { buildAddressMediaKey, buildMermaidMediaKey } from "../../src/media";
 import { ContextProviderTypes } from "../../src/context/types";
@@ -806,10 +805,9 @@ const addedFileDiff = [
   "",
 ].join("\n");
 
-function makeTicketPr(key: string, body = pr.meta.body): FetchedPr {
+function makeTicketPr(key: string): FetchedPr {
   return {
     ...pr,
-    meta: { ...pr.meta, body },
     primaryTicket: {
       status: "read",
       snippet: {
@@ -1310,7 +1308,6 @@ describe("generateBrief, a push that left every group's change as it was", () =>
 
 describe("generateBrief, a flagged file with no changed line", () => {
   const CHANGES_PACKAGE_SOURCE = RiskSurfaceAttributes.CHANGES_PACKAGE_SOURCE;
-  const NO_SUMMARIES: ReadonlyMap<string, LockfileSummary> = new Map();
   const coveringOutput = {
     ...baseOutput,
     chunks: [
@@ -1342,7 +1339,6 @@ describe("generateBrief, a flagged file with no changed line", () => {
 
   async function runWithTail(
     tail: string[],
-    lockfileSummaries: ReadonlyMap<string, LockfileSummary>,
     output: unknown = coveringOutput,
   ): Promise<Brief> {
     const result = await generateBrief({
@@ -1350,38 +1346,29 @@ describe("generateBrief, a flagged file with no changed line", () => {
       headIndex: 1,
       commitRange,
       generator: makeQueuedGenerator([output]),
-      lockfileSummaries,
     });
     return result.brief;
   }
 
   it.each([
-    ["a renamed registry config", renamedConfig, NO_SUMMARIES, ".npmrc"],
-    ["a binary lockfile", binaryLockfile, NO_SUMMARIES, "yarn.lock"],
-    [
-      "a mode change on a registry config",
-      modeOnlyConfig,
-      NO_SUMMARIES,
-      ".npmrc",
-    ],
-  ])(
-    "carries the flag on %s in the remainder",
-    async (_label, tail, summaries, file) => {
-      const brief = await runWithTail(tail, summaries);
+    ["a renamed registry config", renamedConfig, ".npmrc"],
+    ["a binary lockfile", binaryLockfile, "yarn.lock"],
+    ["a mode change on a registry config", modeOnlyConfig, ".npmrc"],
+  ])("carries the flag on %s in the remainder", async (_label, tail, file) => {
+    const brief = await runWithTail(tail);
 
-      expect(brief.unattributed).toEqual([
-        {
-          file,
-          addedRanges: [],
-          removedRanges: [],
-          riskSurface: [CHANGES_PACKAGE_SOURCE],
-        },
-      ]);
-    },
-  );
+    expect(brief.unattributed).toEqual([
+      {
+        file,
+        addedRanges: [],
+        removedRanges: [],
+        riskSurface: [CHANGES_PACKAGE_SOURCE],
+      },
+    ]);
+  });
 
   it("adds no entry for a lockfile whose patch only changes its mode", async () => {
-    const brief = await runWithTail(modeOnlyLockfile, NO_SUMMARIES);
+    const brief = await runWithTail(modeOnlyLockfile);
 
     expect(brief.unattributed).toEqual([]);
   });
@@ -1397,7 +1384,7 @@ describe("generateBrief, a flagged file with no changed line", () => {
       chunks: [...coveringOutput.chunks, makeChunk("c3", "g2", "yarn.lock", 1)],
     };
 
-    const brief = await runWithTail(changedLockfile, NO_SUMMARIES, output);
+    const brief = await runWithTail(changedLockfile, output);
 
     expect(brief.unattributed).toEqual([]);
     expect(brief.chunks.at(-1)?.riskSurface).toEqual([CHANGES_PACKAGE_SOURCE]);

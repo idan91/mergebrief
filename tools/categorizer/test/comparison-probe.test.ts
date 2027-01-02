@@ -126,10 +126,15 @@ describe("default ratio counterfactual", () => {
       }));
       expect(boundComparisonSpend(actual)).toBeUndefined();
       expect(
-        readRatioProbe(filteredSpan, changed, true, delta === undefined),
+        readRatioProbe(filteredSpan, changed, true, () => delta === undefined),
       ).toBe("input-fits");
       expect(
-        readRatioProbe(filteredSpan, changed, true, narrative === undefined),
+        readRatioProbe(
+          filteredSpan,
+          changed,
+          true,
+          () => narrative === undefined,
+        ),
       ).toBe("input-fits");
     },
   );

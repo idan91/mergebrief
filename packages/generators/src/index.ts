@@ -39,7 +39,7 @@ export {
 } from "./contract/errors";
 
 // --- config/: how an instance CHOOSES an adapter ---------------------------
-export { COMPOSE_WORKER_RUNTIME, ENV_VAR_NAME } from "./config/consts";
+export { COMPOSE_WORKER_RUNTIME } from "./config/consts";
 export {
   createGenerator,
   GENERATOR_REGISTRY,

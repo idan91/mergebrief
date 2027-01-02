@@ -45,10 +45,6 @@ function parseIssueLocator(url: string): IssueLocator | undefined {
   return { owner, repo, number: Number(number) };
 }
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
-}
-
 async function readPrimaryIssue(
   transport: GitHubTransport,
   reference: TicketReference,
@@ -65,18 +61,7 @@ async function readPrimaryIssue(
     };
   }
 
-  let read: Result<IssueRecord, ContextReadFailure>;
-  try {
-    read = await transport.readIssue(locator, deps.signal);
-  } catch (error) {
-    if (!deps.signal.aborted && !isAbortError(error)) {
-      throw error;
-    }
-    return {
-      ok: false,
-      error: { reason: TicketUnreadReasons.TIMEOUT, detail: "read aborted" },
-    };
-  }
+  const read = await transport.readIssue(locator, deps.signal);
   if (!read.ok) {
     return read;
   }
@@ -121,7 +106,6 @@ export function createGitHubRead(
   return {
     ok: true,
     value: {
-      kind: TicketTrackers.GITHUB,
       readPrimary: (reference, deps) =>
         readPrimaryIssue(transport, reference, deps),
     },

@@ -33,10 +33,8 @@ export {
 export {
   categorizeDelta,
   categorizeRevisionNarrative,
-  exceedsDeltaCallLimits,
   readDeltaLimit,
   readNarrativeLimit,
-  exceedsNarrativeCallLimits,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
   type DeltaInput,

@@ -236,7 +236,6 @@ export function resolveJiraAccount(
   }
   const email = resolveCredentialByName(shared.env, {
     owner: "jira",
-    field: "emailEnv",
     name: entry.emailEnv ?? DEFAULT_JIRA_EMAIL_ENV,
     holds: "account email",
   });
@@ -245,7 +244,6 @@ export function resolveJiraAccount(
   }
   const token = resolveCredentialByName(shared.env, {
     owner: "jira",
-    field: "tokenEnv",
     name: entry.tokenEnv ?? DEFAULT_JIRA_TOKEN_ENV,
     holds: "API token",
   });
@@ -281,7 +279,6 @@ export function createJiraRead(
   return {
     ok: true,
     value: {
-      kind: TicketTrackers.JIRA,
       readPrimary: (reference, deps) =>
         readJiraPrimary(client, reference, deps),
     },

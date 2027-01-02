@@ -21,10 +21,7 @@ function makeSnippet(source: string): ProviderSnippet {
 }
 
 const query: ContextQuery = {
-  title: "t",
   body: "see https://a.example/x",
-  headRef: "",
-  repo: { owner: "o", repo: "r" },
   trackers: [],
   references: [],
 };

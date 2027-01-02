@@ -120,19 +120,13 @@ export function validateNarrativeGroups(
 export function validateReadingOrder(
   readingOrder: Pick<ReadingOrderStep, "groupId">[] | undefined,
   groups: Pick<ChangeGroup, "id">[],
-  /**
-   * Frozen groups are withheld from the model's output but their ids are live
-   * anchors, the contract demands the whole ordering, so they join both the
-   * known-id set and the required set.
-   */
-  carriedGroupIds: readonly string[] = [],
 ): string[] {
   if (readingOrder === undefined) {
     return [];
   }
 
   const issues: string[] = [];
-  const groupIds = new Set([...groups.map((g) => g.id), ...carriedGroupIds]);
+  const groupIds = new Set(groups.map((g) => g.id));
   const stepIds = readingOrder.map((s) => s.groupId);
   const seen = new Set<string>();
 
@@ -340,9 +334,6 @@ export function validateIntentCheck(
   changeGroups: Pick<ChangeGroup, "id">[],
   injectedUrls: readonly string[],
   fetchedContent: readonly IntentSource[],
-  /** Frozen group ids are live anchors, never pruned as unknown; the stitch
-   * re-verifies against the merged brief. */
-  carriedGroupIds: readonly string[] = [],
   primary?: PrimaryTicketFacts,
 ): CheckedIntent {
   const issues: string[] = [];
@@ -390,10 +381,7 @@ export function validateIntentCheck(
   const contentByUrl = new Map(
     fetchedContent.map((s) => [s.url, normalizeQuoteText(s.content)]),
   );
-  const groupIds = new Set([
-    ...changeGroups.map((g) => g.id),
-    ...carriedGroupIds,
-  ]);
+  const groupIds = new Set(changeGroups.map((g) => g.id));
 
   function keepSource(
     bucket: string,
@@ -869,7 +857,6 @@ function collectDepEntries(
 ): DepEntry[] {
   const entries: DepEntry[] = [];
   const changedMarker = side === "added" ? "+" : "-";
-  const oppositeMarker = side === "added" ? "-" : "+";
   let lineNo = 0;
   let jsonSection: JsonSection | undefined;
   let tomlTable: string | undefined;
@@ -886,19 +873,10 @@ function collectDepEntries(
       inPomDependencies = false;
       continue;
     }
-    if (
-      raw.startsWith("+++ ") ||
-      raw.startsWith("--- ") ||
-      raw.startsWith("diff --git") ||
-      raw.startsWith("index ") ||
-      raw.startsWith("\\")
-    ) {
+    if (raw.startsWith("+++ ") || raw.startsWith("--- ")) {
       continue;
     }
     const marker = raw === "" ? " " : raw[0];
-    if (marker === oppositeMarker) {
-      continue;
-    }
     if (marker !== " " && marker !== changedMarker) {
       continue;
     }

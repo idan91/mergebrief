@@ -408,9 +408,5 @@ export function readNpmLockfile(text: string): LockfileRead {
   if (!installed.ok) {
     return installed;
   }
-  const entries = [...tree.value, ...installed.value];
-  if (!entries.every((entry) => isPackageName(entry.name))) {
-    return failRead(LockfileReadFailures.UNPARSEABLE);
-  }
-  return { ok: true, value: entries };
+  return { ok: true, value: [...tree.value, ...installed.value] };
 }

@@ -5,7 +5,6 @@ export const NotionTransports = {
   HTTP: { create: createNotionHttpTransport },
 } as const;
 
-export { type NotionHttpTransportOptions } from "./http";
 export {
   type NotionBlock,
   type NotionBlockPage,

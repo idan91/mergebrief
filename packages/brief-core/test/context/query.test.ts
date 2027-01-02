@@ -30,7 +30,7 @@ function measureBodyGrowth(makeBody: (chars: number) => string): number {
 }
 
 describe("buildContextQuery", () => {
-  it("carries the metadata tier and the resolved primary", () => {
+  it("resolves the primary", () => {
     const query = buildContextQuery({
       title: "Add thing",
       body: "Fixes #12\nsee https://docs.example/x",
@@ -39,11 +39,6 @@ describe("buildContextQuery", () => {
       trackers: [],
       readable: ["github"],
       contextSources: [],
-    });
-    expect(query).toMatchObject({
-      title: "Add thing",
-      headRef: "feature/12-thing",
-      repo: REPO,
     });
     expect(query.primary).toMatchObject({
       number: 12,

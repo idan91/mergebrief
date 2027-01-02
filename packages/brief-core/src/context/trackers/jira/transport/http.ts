@@ -337,9 +337,8 @@ async function readIssueOverHttp(
 
 function failCloudId(
   reason: JiraCloudIdFailureReason,
-  detail: string,
 ): Result<never, JiraCloudIdFailure> {
-  return { ok: false, error: { reason, detail } };
+  return { ok: false, error: { reason } };
 }
 
 /**
@@ -368,14 +367,11 @@ async function readCloudIdOverHttp(
 ): Promise<Result<string, JiraCloudIdFailure>> {
   const url = buildTenantInfoUrl(site);
   if (url === undefined) {
-    return failCloudId(
-      JiraCloudIdFailureReasons.NO_SUCH_SITE,
-      "not a site host",
-    );
+    return failCloudId(JiraCloudIdFailureReasons.NO_SUCH_SITE);
   }
   const sent = await sendGet(context, url, { Accept: "application/json" });
   if (!sent.ok) {
-    return failCloudId(JiraCloudIdFailureReasons.UNKNOWN, sent.error);
+    return failCloudId(JiraCloudIdFailureReasons.UNKNOWN);
   }
 
   const response = sent.value;
@@ -385,19 +381,16 @@ async function readCloudIdOverHttp(
       response.status === 404
         ? JiraCloudIdFailureReasons.NO_SUCH_SITE
         : JiraCloudIdFailureReasons.UNKNOWN;
-    return failCloudId(reason, `jira answered ${response.status}`);
+    return failCloudId(reason);
   }
 
   const body = await readBody(context, response, MAX_TENANT_INFO_BYTES);
   if (!body.ok) {
-    return failCloudId(JiraCloudIdFailureReasons.UNKNOWN, body.error);
+    return failCloudId(JiraCloudIdFailureReasons.UNKNOWN);
   }
   const tenant = tenantInfoSchema.safeParse(parseJson(body.value));
   if (!tenant.success) {
-    return failCloudId(
-      JiraCloudIdFailureReasons.UNKNOWN,
-      "jira tenant info had an unexpected shape",
-    );
+    return failCloudId(JiraCloudIdFailureReasons.UNKNOWN);
   }
   return { ok: true, value: tenant.data.cloudId };
 }

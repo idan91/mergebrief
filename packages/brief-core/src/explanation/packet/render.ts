@@ -15,30 +15,6 @@ import {
   type RequestGroup,
 } from "./types";
 
-export function measureInput(
-  packet: string,
-  meter: ExplanationInputMeter,
-): number | undefined {
-  try {
-    const { framingTokens } = meter;
-    const valid = Number.isSafeInteger(framingTokens) && framingTokens >= 0;
-    if (!valid) {
-      return undefined;
-    }
-    const tokens = meter.measurePacket(packet);
-    if (tokens === undefined || tokens <= 0) {
-      return undefined;
-    }
-    if (!Number.isSafeInteger(tokens)) {
-      return undefined;
-    }
-    const total = framingTokens + tokens;
-    return Number.isSafeInteger(total) ? total : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Without a group whose every file is shortened: no passage could prove what it says. */
 function listShownTitleChanges(
   { title, groups }: ExplanationPacketInput,
@@ -105,10 +81,7 @@ export function renderPacket(
     ? `${input.prompt}\n${PART_NOTE}`
     : input.prompt;
   const packet = `${opening}\n${request}\n\n${numberRows(rows)}`;
-  const inputTokens = measureInput(packet, meter);
-  if (inputTokens === undefined) {
-    return { ok: false, error: PacketFailures.UNMEASURABLE };
-  }
+  const inputTokens = meter.framingTokens + meter.measurePacket(packet);
 
   const hidden = shortened.map(({ path }) => path);
   const value: Mutable<ExplanationPacket> = {

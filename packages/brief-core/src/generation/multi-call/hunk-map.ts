@@ -351,7 +351,5 @@ export function resolveHunkMap(input: HunkMapInput): ResolvedHunkMap {
   return {
     groupByShortenedFile,
     hunksByGroup,
-    unlistedHunkIds,
-    unlistedFileIds,
   };
 }

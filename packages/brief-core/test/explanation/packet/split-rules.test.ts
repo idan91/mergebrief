@@ -7,10 +7,7 @@ import {
   type ExplanationPacketInput,
 } from "../../../src/explanation/packet";
 
-const meter = createWireMeter(1_000, {
-  framingTokens: 0,
-  enforcesInputLimit: true,
-});
+const meter = createWireMeter(1_000, 0);
 const MAX_TOKENS = 60_000;
 const PULL_REQUESTS = 40;
 const MULTIPLIER = 48_271;

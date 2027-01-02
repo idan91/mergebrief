@@ -47,10 +47,7 @@ function displayUrl(raw: string): string {
 export function extractLinks(body: string): string[] {
   const seen = new Set<string>();
   for (const raw of body.match(URL_IN_TEXT) ?? []) {
-    const url = trimTrailingPunctuation(raw);
-    if (!seen.has(url)) {
-      seen.add(url);
-    }
+    seen.add(trimTrailingPunctuation(raw));
   }
   return [...seen].slice(0, MAX_LINKS);
 }

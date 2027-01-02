@@ -30,7 +30,6 @@ import {
   renderCustomAttributes,
   renderRepoInstructions,
   sanitizeCustomAttributes,
-  stripForgedRepoFences,
   type RepoContext,
 } from "./repo-context";
 import type { Generator, Logger } from "generators";
@@ -448,15 +447,9 @@ function renderFileList(files: PrMetadata["files"]): string {
 function renderUser(
   pr: FetchedPr,
   repoBlocks = "",
-  defuseForgedFences = false,
   anchorBlock = "",
   primaryBlock = renderPrimaryTicket(readPrimary(pr.primaryTicket)),
 ): string {
-  // With repo context in play, forged fences elsewhere in the message are
-  // neutralized so a PR cannot impersonate default-branch config.
-  const clean = defuseForgedFences
-    ? stripForgedRepoFences
-    : (text: string) => text;
   const fileList = renderFileList(pr.meta.files);
   return `PR: ${pr.meta.url}
 Repo: ${pr.locator.owner}/${pr.locator.repo}
@@ -466,8 +459,8 @@ Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
 ## Description
 ${renderPrDescription(pr.meta)}
 
-${clean(primaryBlock)}## Linked context
-${clean(renderLinked(pr.links))}${repoBlocks}${clean(anchorBlock)}
+${primaryBlock}## Linked context
+${renderLinked(pr.links)}${repoBlocks}${anchorBlock}
 
 ## Files changed
 ${fileList || "(none reported)"}
@@ -587,7 +580,6 @@ function renderDraftPrompt(options: DraftBriefOptions): DraftPrompt {
   const user = renderUser(
     pr,
     accepted.blocks,
-    effectiveContext !== undefined,
     anchorBlock,
     renderPrimaryTicket(primary, primaryText),
   );
@@ -819,11 +811,6 @@ ${renderComments(input.comments ?? [])}
 ${renderPrDiff(input.incrementalDiff)}
 
 ${DATA_REMINDER}`;
-}
-
-/** True when the delta call for this span would exceed a single call's limits. */
-export function exceedsDeltaCallLimits(input: DeltaInput): boolean {
-  return readDeltaLimit(input) !== undefined;
 }
 
 export function readDeltaLimit(input: DeltaInput): ComparisonLimit | undefined {
@@ -1226,13 +1213,6 @@ function buildRevisionNarrativeRequest(
   const spanPaths = fileDiffs.map((fileDiff) => fileDiff.file);
   const user = renderRevisionNarrativeUser(input, new Set(spanPaths));
   return { user, spanPaths, fileDiffs };
-}
-
-/** True when the narrative call for this span would exceed a single call's limits. */
-export function exceedsNarrativeCallLimits(
-  input: RevisionNarrativeInput,
-): boolean {
-  return readNarrativeLimit(input) !== undefined;
 }
 
 export function readNarrativeLimit(

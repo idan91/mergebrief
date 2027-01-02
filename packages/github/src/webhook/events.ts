@@ -213,14 +213,12 @@ export interface ParsedInstallationEvent {
   readonly installationId: InstallationId;
   /** Repos included in the install/uninstall payload, when present. */
   readonly repoIds?: readonly RepoId[];
-  readonly senderId: bigint;
 }
 
 export interface ParsedInstallationRepositoriesEvent {
   readonly kind: typeof ParsedWebhookEventKinds.INSTALLATION_REPOSITORIES;
   readonly action: InstallationRepositoriesAction;
   readonly installationId: InstallationId;
-  readonly repoIdsAdded: readonly RepoId[];
   readonly repoIdsRemoved: readonly RepoId[];
 }
 
@@ -621,7 +619,6 @@ function parseInstallation(
     kind: ParsedWebhookEventKinds.INSTALLATION,
     action,
     installationId: data.installation.id,
-    senderId: data.sender.id,
   };
 
   if (repoIds !== undefined) {
@@ -649,7 +646,6 @@ function parseInstallationRepositories(
       kind: ParsedWebhookEventKinds.INSTALLATION_REPOSITORIES,
       action,
       installationId: data.installation.id,
-      repoIdsAdded: data.repositories_added.map((repo) => repo.id),
       repoIdsRemoved: data.repositories_removed.map((repo) => repo.id),
     },
   };

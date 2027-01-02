@@ -137,7 +137,7 @@ export function readStoredBrief(json: string): StoredBriefReadResult {
   const { orphans } = membership;
   const stored: StoredBrief = {
     ...rest,
-    changeGroups: membership.changeGroups,
+    changeGroups,
     chunks: membership.chunks,
   };
   if (orphans.length > 0) {

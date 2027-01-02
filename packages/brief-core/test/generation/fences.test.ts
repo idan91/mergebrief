@@ -4,7 +4,6 @@ import {
   KNOWN_FENCE_TAGS,
   attributeSafe,
   removeModelAuthoredBlocks,
-  stripFenceTags,
   stripKnownFences,
 } from "../../src/generation/fences";
 import { LINEAR_GROWTH_CEILING, measureGrowthRatio } from "../growth-ratio";
@@ -164,15 +163,6 @@ describe("stripKnownFences", () => {
   it("leaves unrelated angle brackets and unknown tags alone", () => {
     expect(stripKnownFences("<div>a < b</div> <other_tag>")).toBe(
       "<div>a < b</div> <other_tag>",
-    );
-  });
-});
-
-describe("stripFenceTags", () => {
-  it("strips only the tags it is given", () => {
-    const text = "<linked_context><repo_instructions>";
-    expect(stripFenceTags(text, ["repo_instructions"])).toBe(
-      `<linked_context>${MARK}>`,
     );
   });
 });

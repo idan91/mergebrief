@@ -78,13 +78,7 @@ export function fetchText(
   lookup: LookupFunction,
 ): Promise<FetchTextResult> {
   return new Promise((resolve) => {
-    let url: URL;
-    try {
-      url = new URL(rawUrl);
-    } catch {
-      resolve({ error: "malformed URL" });
-      return;
-    }
+    const url = new URL(rawUrl);
     const isHttps = url.protocol === "https:";
     const get = isHttps ? httpsGet : httpGet;
     const agent = isHttps ? HTTPS_LINK_AGENT : HTTP_LINK_AGENT;

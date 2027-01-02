@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  exceedsCallLimits,
   readCallLimit,
   readRatioProbe,
   isHugeSpan,
@@ -34,32 +33,19 @@ describe("isHugeSpan", () => {
   });
 });
 
-describe("exceedsCallLimits", () => {
+describe("readCallLimit", () => {
   it("refuses a span of more than 120 hunks", () => {
     const diff = makeDiff(121);
 
-    expect(exceedsCallLimits(makeDiff(120), () => "")).toBe(false);
-    expect(exceedsCallLimits(diff, () => "")).toBe(true);
+    expect(readCallLimit(makeDiff(120), () => "")).toBeUndefined();
+    expect(readCallLimit(diff, () => "")).toBe("hunks");
   });
 
   it("refuses a request past 400k tokens at two bytes per token", () => {
     const atLimit = "a".repeat(MAX_INPUT_BYTES);
 
-    expect(exceedsCallLimits(makeDiff(1), () => atLimit)).toBe(false);
-    expect(exceedsCallLimits(makeDiff(1), () => `${atLimit}aa`)).toBe(true);
-  });
-
-  it("refuses a span diff past the limit without rendering the request", () => {
-    const diff = `${makeDiff(1)}+${"a".repeat(MAX_INPUT_BYTES)}\n`;
-    let rendered = false;
-
-    const exceeds = exceedsCallLimits(diff, () => {
-      rendered = true;
-      return diff;
-    });
-
-    expect(exceeds).toBe(true);
-    expect(rendered).toBe(false);
+    expect(readCallLimit(makeDiff(1), () => atLimit)).toBeUndefined();
+    expect(readCallLimit(makeDiff(1), () => `${atLimit}aa`)).toBe("request");
   });
 });
 
@@ -76,12 +62,12 @@ describe("comparison limit diagnosis", () => {
   });
   it("counts only otherwise eligible small default skips", () => {
     const span = makeDiff(2);
-    expect(readRatioProbe(span, 20, true, true)).toBe("input-fits");
-    expect(readRatioProbe(span, 20, true, undefined)).toBe("unknown");
-    expect(readRatioProbe(span, 20, undefined, true)).toBe("unknown");
-    expect(readRatioProbe(span, 20, false, true)).toBe("excluded");
-    expect(readRatioProbe(span, 20, true, false)).toBe("excluded");
-    expect(readRatioProbe(makeDiff(3), 20, true, true)).toBe("excluded");
-    expect(readRatioProbe(span, 21, true, true)).toBe("excluded");
+    expect(readRatioProbe(span, 20, true, () => true)).toBe("input-fits");
+    expect(readRatioProbe(span, 20, true, () => undefined)).toBe("unknown");
+    expect(readRatioProbe(span, 20, undefined, () => true)).toBe("unknown");
+    expect(readRatioProbe(span, 20, false, () => true)).toBe("excluded");
+    expect(readRatioProbe(span, 20, true, () => false)).toBe("excluded");
+    expect(readRatioProbe(makeDiff(3), 20, true, () => true)).toBe("excluded");
+    expect(readRatioProbe(span, 21, true, () => true)).toBe("excluded");
   });
 });

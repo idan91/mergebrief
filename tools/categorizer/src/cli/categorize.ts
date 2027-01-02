@@ -9,7 +9,7 @@ import {
   countChangedLines,
   DEFAULT_HUGE_SPAN_RATIO,
   DEFAULT_REVISION_NARRATIVE_ENABLED,
-  exceedsNarrativeCallLimits,
+  readNarrativeLimit,
   fetchContextSnippets,
   generateBrief,
   isHugeSpan,
@@ -620,7 +620,7 @@ async function generateAndWriteRevisionNarrative(args: {
   };
 
   try {
-    if (exceedsNarrativeCallLimits(narrativeInput)) {
+    if (readNarrativeLimit(narrativeInput)) {
       await writeSkipStub(
         RevisionNarrativeSkipReasons.SPAN_TOO_LARGE,
         "revision span past the single-call limits (hunks or input tokens)",

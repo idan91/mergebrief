@@ -710,7 +710,6 @@ describe("generateBrief on the multi-call path", () => {
       );
       for (const chainGroupIds of resumedChains) {
         stored.delete("detail:2");
-        // oxlint-disable-next-line no-await-in-loop -- each resume stores what the next one reads
         await generateBrief(
           makeChainOptions(new FakeGenerator(makeAnswer()), seed.brief, {
             chainGroupIds,

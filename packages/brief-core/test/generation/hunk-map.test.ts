@@ -258,7 +258,7 @@ describe("resolveHunkMap", () => {
     ]);
 
     expect(readHunkOwner(resolved, "f1h3")).toBe("g1");
-    expect(resolved.result.unlistedHunkIds).toEqual([]);
+    expect(resolved.warnings).toEqual([]);
   });
 
   it("a hunk item on a shortened file claims the file whole", () => {
@@ -285,7 +285,6 @@ describe("resolveHunkMap", () => {
         items: ["f9", "f2:h3", "f1:h3-h2", "src/a.ts", ""],
       },
     ]);
-    expect(resolved.result.unlistedHunkIds).toEqual([]);
   });
 
   it("rejects every item of an entry for a group the grouping never produced", () => {
@@ -331,8 +330,6 @@ describe("resolveHunkMap", () => {
   it("leaves what no group lists to the unattributed remainder", () => {
     const resolved = resolve([{ groupId: "g1", hunks: ["f1:h1", "f2"] }]);
 
-    expect(resolved.result.unlistedHunkIds).toEqual(["f1h2", "f1h3"]);
-    expect(resolved.result.unlistedFileIds).toEqual(["f3"]);
     expect(resolved.warnings).toEqual([
       {
         kind: GenerationWarningKinds.HUNK_MAP_UNLISTED,

@@ -1,7 +1,6 @@
 import { formatPatch, OMIT_HEADERS, structuredPatch } from "diff";
 import {
   LINE_DIFF_CONTEXT_LINES,
-  LINE_DIFF_MAX_EDIT_LENGTH,
   LINE_DIFF_TIMEOUT_MS,
   MAX_LINE_DIFF_BYTES,
   UTF8_BYTES_PER_UNIT,
@@ -22,11 +21,6 @@ export interface BetweenHeadsContents {
   readonly modeChange?: ModeChange | undefined;
   readonly prevMode?: string | undefined;
   readonly newMode?: string | undefined;
-}
-
-export interface LineDiffBounds {
-  readonly maxEditLength: number;
-  readonly timeoutMs: number;
 }
 
 /** One changed file's line diff, under the edit length the span's work bound affords it. */
@@ -51,11 +45,6 @@ export type LineDiffRunner = (
   signal: AbortSignal,
 ) => Promise<string | undefined>;
 
-const DEFAULT_BOUNDS: LineDiffBounds = {
-  maxEditLength: LINE_DIFF_MAX_EDIT_LENGTH,
-  timeoutMs: LINE_DIFF_TIMEOUT_MS,
-};
-
 const UTF8_ENCODER = new TextEncoder();
 
 export function isPastByteBound(content: string | undefined): boolean {
@@ -74,12 +63,15 @@ export function isPastByteBound(content: string | undefined): boolean {
  * One file's git-style patch from the previous head to the new head, three
  * lines of context. The caller refuses a side past the byte bound first.
  * Nothing when the diff passes its edit bound, or its time bound, a
- * crash-only stop the span's work bound keeps out of reach.
+ * crash-only stop the span's work bound keeps out of reach. Every runner
+ * computes this one, so a span's text does not depend on where it ran: only a
+ * test passes `timeoutMs`.
  */
-export function formatBetweenHeadsPatch(
-  contents: BetweenHeadsContents,
-  bounds: LineDiffBounds = DEFAULT_BOUNDS,
+export function formatLineDiffPatch(
+  input: LineDiffInput,
+  timeoutMs = LINE_DIFF_TIMEOUT_MS,
 ): string | undefined {
+  const { contents, maxEditLength } = input;
   const structured = structuredPatch(
     contents.prevPath,
     contents.path,
@@ -89,8 +81,8 @@ export function formatBetweenHeadsPatch(
     undefined,
     {
       context: LINE_DIFF_CONTEXT_LINES,
-      maxEditLength: bounds.maxEditLength,
-      timeout: bounds.timeoutMs,
+      maxEditLength,
+      timeout: timeoutMs,
     },
   );
   if (structured === undefined) {
@@ -113,20 +105,6 @@ export function formatBetweenHeadsPatch(
   const formatted = formatPatch(structured, OMIT_HEADERS);
   const hunks = formatted.endsWith("\n") ? formatted.slice(0, -1) : formatted;
   return [...lines, ...formatFileLines(header), hunks].join("\n");
-}
-
-/**
- * The line diff every runner computes, so a span's text does not depend on
- * where it ran: only a test passes `timeoutMs`.
- */
-export function formatLineDiffPatch(
-  input: LineDiffInput,
-  timeoutMs = LINE_DIFF_TIMEOUT_MS,
-): string | undefined {
-  return formatBetweenHeadsPatch(input.contents, {
-    maxEditLength: input.maxEditLength,
-    timeoutMs,
-  });
 }
 
 /** The runner the worker and the dev CLI keep: the line diff on the calling thread. */

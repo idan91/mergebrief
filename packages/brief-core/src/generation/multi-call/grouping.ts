@@ -11,7 +11,6 @@ import {
 } from "../categorize";
 import type { Outline } from "../outline/types";
 import { buildGroupingSystemPrompt, renderGroupingAnchorView } from "../prompt";
-import { stripForgedRepoFences } from "../repo-context";
 import type { GroupingRequest, GroupingRequestInput } from "./types";
 
 function describeDiff(
@@ -33,10 +32,6 @@ export function buildGroupingRequest(
 ): GroupingRequest {
   const { pr, outline, fileCount, hunkCount, accepted, holdsMedia, anchor } =
     input;
-  const clean =
-    accepted.context === undefined
-      ? (text: string) => text
-      : stripForgedRepoFences;
   const primary = readPrimary(pr.primaryTicket);
   const primaryText =
     primary === undefined ? "" : buildPrimaryTicketText(primary);
@@ -53,8 +48,8 @@ Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
 ## Description
 ${renderPrDescription(pr.meta)}
 
-${clean(primaryBlock)}## Linked context
-${clean(renderLinked(pr.links))}${repoBlocks}${clean(anchorBlock)}
+${primaryBlock}## Linked context
+${renderLinked(pr.links)}${repoBlocks}${anchorBlock}
 
 ${describeDiff(fileCount, outline, hunkCount)}
 <pr_diff>

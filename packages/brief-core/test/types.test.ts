@@ -136,6 +136,7 @@ function briefGen(riskSurface: string[]) {
 
 const validIntentCheck = {
   ticketUrls: ["https://tracker.example/T-1"],
+  ticketTitles: [],
   specificity: "precise",
   scopeNote: "",
   accomplished: [
@@ -221,6 +222,7 @@ describe("IntentCheckSchema", () => {
     for (const specificity of ["broad", "none"]) {
       const parsed = IntentCheckSchema.safeParse({
         ticketUrls: [],
+        ticketTitles: [],
         specificity,
         scopeNote: "",
         accomplished: [],
@@ -275,19 +277,6 @@ describe("IntentCheckSchema", () => {
       noMissingIds.statedButMissing[0]!;
     delete missing.groupIds;
     expect(IntentCheckSchema.safeParse(noMissingIds).success).toBe(false);
-  });
-
-  it("defaults ticketTitles to [] on a legacy stored check", () => {
-    // validIntentCheck deliberately carries no ticketTitles; it doubles as
-    // the legacy-artifact fixture.
-    const legacy = IntentCheckSchema.safeParse(
-      structuredClone(validIntentCheck),
-    );
-    expect(legacy.success).toBe(true);
-    if (!legacy.success) {
-      return;
-    }
-    expect(legacy.data.ticketTitles).toEqual([]);
   });
 });
 

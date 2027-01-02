@@ -87,7 +87,6 @@ function validateIntent(
     brief.changeGroups,
     context.injectedUrls,
     context.corpus,
-    [],
     context.primaryFacts,
   );
   warnings.reportIssues("intent check", checked.issues);

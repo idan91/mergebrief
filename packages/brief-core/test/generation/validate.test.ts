@@ -63,34 +63,6 @@ describe("validatePartition", () => {
   });
 });
 
-describe("validateReadingOrder with frozen ids on anchored runs", () => {
-  const emitted = [{ id: "tmp1" }];
-
-  it("accepts an order spanning emitted + carried ids and demands BOTH", () => {
-    expect(
-      validateReadingOrder(
-        [{ groupId: "gFrozen" }, { groupId: "tmp1" }],
-        emitted,
-        ["gFrozen"],
-      ),
-    ).toEqual([]);
-    // Missing the carried id is an issue, the anchored contract demands the
-    // whole ordering, frozen ids included.
-    expect(
-      validateReadingOrder([{ groupId: "tmp1" }], emitted, ["gFrozen"]).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("keeps rejecting genuinely unknown ids alongside carried ones", () => {
-    const issues = validateReadingOrder(
-      [{ groupId: "gFrozen" }, { groupId: "tmp1" }, { groupId: "ghost" }],
-      emitted,
-      ["gFrozen"],
-    );
-    expect(issues.join(" ")).toContain("ghost");
-  });
-});
-
 describe("validateNarrativeGroups", () => {
   it("returns no issues when every briefChangeGroupId exists", () => {
     const chunks = [
@@ -2073,7 +2045,6 @@ describe("validateIntentCheck, the alignment read", () => {
       anchorGroups,
       [primaryUrl],
       sources,
-      [],
       readPrimary,
     );
     expect(result.intentCheck.alignment).toEqual(spaced);
@@ -2087,7 +2058,6 @@ describe("validateIntentCheck, the alignment read", () => {
       anchorGroups,
       [primaryUrl],
       sources,
-      [],
       readPrimary,
     );
     expect(result.intentCheck.alignment).toEqual(short);
@@ -2116,7 +2086,6 @@ describe("validateIntentCheck, the alignment read", () => {
         groups,
         [primaryUrl],
         sources,
-        [],
         primary,
       );
       expect(result.intentCheck.alignment).toBeUndefined();
@@ -2133,7 +2102,6 @@ describe("validateIntentCheck, the alignment read", () => {
         groups,
         [primaryUrl],
         sources,
-        [],
         readPrimary,
       );
       expect(result.intentCheck.alignment).toBeUndefined();
@@ -2147,7 +2115,6 @@ describe("validateIntentCheck, the alignment read", () => {
       anchorGroups,
       [primaryUrl],
       sources,
-      [],
       readPrimary,
     );
     expect(result.intentCheck.alignment).toBeUndefined();

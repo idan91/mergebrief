@@ -3,7 +3,7 @@ import { indexDiff } from "../../src/diff/hunk-index";
 import { acceptRepoContext } from "../../src/generation/categorize";
 import { buildGroupingRequest } from "../../src/generation/multi-call/grouping";
 import type { GroupingRequestInput } from "../../src/generation/multi-call/types";
-import { chooseOutline, renderOutline } from "../../src/generation/outline";
+import { chooseOutline } from "../../src/generation/outline";
 import { OUTLINE_LIMITS } from "../../src/generation/outline/consts";
 import { buildGroupingSystemPrompt } from "../../src/generation/prompt";
 import type { RepoContext } from "../../src/generation/repo-context";
@@ -169,7 +169,11 @@ describe("grouping prompt outline grammar", () => {
     (form) => {
       const prompt = buildGroupingSystemPrompt(form);
       const files = indexDiff(LONG_HUNK_DIFF);
-      const outline = renderOutline({ files, shortened: new Map() }, form);
+      const { text: outline } = chooseOutline({
+        files,
+        shortened: new Map(),
+        forcedForm: form,
+      });
 
       for (const literal of OUTLINE_LITERALS[form]) {
         expect(prompt).toContain(literal.described);

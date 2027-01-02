@@ -1,20 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { MAX_LINE_DIFF_BYTES } from "../../../src/diff/pr-span/consts";
 import {
-  LINE_DIFF_TIMEOUT_MS,
-  MAX_LINE_DIFF_BYTES,
-} from "../../../src/diff/pr-span/consts";
-import {
-  formatBetweenHeadsPatch,
   formatLineDiffPatch,
   isPastByteBound,
 } from "../../../src/diff/pr-span/logic/line-diff";
 import { parsePatchPaths } from "../../../src/diff/chunk-layout/logic/header-paths";
 import { splitDiffByFile } from "../../../src/diff/file-diff";
 import { parsePatchRows } from "../../../src/diff/patch-rows";
+import { formatContentsPatch } from "./helpers";
 
-describe("formatBetweenHeadsPatch", () => {
+describe("formatLineDiffPatch of two heads", () => {
   it("round-trips through splitDiffByFile and parsePatchRows", () => {
-    const patch = formatBetweenHeadsPatch({
+    const patch = formatContentsPatch({
       prevPath: "src/a.ts",
       path: "src/a.ts",
       prevContent: "one\ntwo\nthree\n",
@@ -36,7 +33,7 @@ describe("formatBetweenHeadsPatch", () => {
   it.each(["docs/café notes.md", 'quote"and\\slash.ts', "docs/my file.ts"])(
     "writes a header the path reader reads back for %j",
     (path) => {
-      const patch = formatBetweenHeadsPatch({
+      const patch = formatContentsPatch({
         prevPath: path,
         path,
         prevContent: "a\n",
@@ -48,7 +45,7 @@ describe("formatBetweenHeadsPatch", () => {
   );
 
   it("writes dev null for a side the file is absent on", () => {
-    const patch = formatBetweenHeadsPatch({
+    const patch = formatContentsPatch({
       prevPath: "n.ts",
       path: "n.ts",
       newContent: "a\n",
@@ -59,13 +56,13 @@ describe("formatBetweenHeadsPatch", () => {
   });
 
   it("names the mode of a file created or deleted between heads", () => {
-    const created = formatBetweenHeadsPatch({
+    const created = formatContentsPatch({
       prevPath: "n.ts",
       path: "n.ts",
       newContent: "a\n",
       newMode: "100755",
     });
-    const deleted = formatBetweenHeadsPatch({
+    const deleted = formatContentsPatch({
       prevPath: "n.ts",
       path: "n.ts",
       prevContent: "a\n",
@@ -94,15 +91,9 @@ describe("formatLineDiffPatch", () => {
     newContent: "a\nx\nc\n",
   };
 
-  it("diffs under the afforded edit length and the per-file time limit", () => {
+  it("diffs under the afforded edit length", () => {
     const patch = formatLineDiffPatch({ contents, maxEditLength: 2 });
 
-    expect(patch).toBe(
-      formatBetweenHeadsPatch(contents, {
-        maxEditLength: 2,
-        timeoutMs: LINE_DIFF_TIMEOUT_MS,
-      }),
-    );
     expect(patch).toContain("+x");
   });
 
