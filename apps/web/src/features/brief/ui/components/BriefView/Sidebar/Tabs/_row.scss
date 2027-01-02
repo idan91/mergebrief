@@ -1,0 +1,49 @@
+@use "mixins";
+
+// A row in either sidebar tab: the button's shell, its states and the current
+// row's mark.
+@mixin nav-row {
+  inline-size: 100%;
+  padding-inline: var(--space-3-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-2);
+  font-family: var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+
+  @include mixins.hover {
+    &:hover {
+      background: var(--color-surface-1);
+      color: var(--color-text-1);
+    }
+  }
+
+  &:active {
+    background: var(--color-surface-2);
+  }
+
+  @include mixins.focus-visible {
+    outline-offset: -2px;
+  }
+
+  &[data-current] {
+    background: var(--color-surface-3);
+    color: var(--color-text-1);
+
+    &:where(:not(:focus-visible)) {
+      outline: 1px solid var(--color-line-strong);
+      outline-offset: -1px;
+    }
+
+    @include mixins.forced-current;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

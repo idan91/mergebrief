@@ -70,7 +70,7 @@ $forced-resting-opacity: 0.45;
   }
 
   @include mixins.hover {
-    .mark:hover::before {
+    .mark:not([aria-current="true"]):hover::before {
       background: var(--color-text-3);
 
       @include mixins.forced-fill;
@@ -78,12 +78,6 @@ $forced-resting-opacity: 0.45;
       @include mixins.forced-colors {
         opacity: 1;
       }
-    }
-
-    .mark[aria-current="true"]:hover::before {
-      background: var(--color-text-1);
-
-      @include mixins.forced-fill(Highlight);
     }
   }
 
@@ -114,7 +108,6 @@ $forced-resting-opacity: 0.45;
     flex: none;
     margin-inline-start: auto;
     color: var(--color-text-3);
-    font-size: var(--font-size-1);
     font-variant-numeric: tabular-nums;
   }
 }

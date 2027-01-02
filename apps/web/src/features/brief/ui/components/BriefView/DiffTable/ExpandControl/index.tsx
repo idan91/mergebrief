@@ -195,7 +195,6 @@ function ExpandArrow({
     <IconButton
       aria-busy={control.busy || undefined}
       aria-describedby={noteId}
-      aria-label={label}
       data-direction={direction}
       disabled={control.busy}
       label={label}

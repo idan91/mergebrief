@@ -30,9 +30,7 @@
   }
 
   .resolvedFile > .path {
-    display: inline-block;
     max-inline-size: 100%;
-    min-inline-size: 0;
     overflow: hidden;
     color: var(--color-text-3);
     direction: rtl;

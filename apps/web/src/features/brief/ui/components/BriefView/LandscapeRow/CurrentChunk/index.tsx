@@ -115,7 +115,6 @@ export function CurrentChunk({
     <span className={styles["current"]} inert={pending || undefined}>
       <IconButton
         aria-expanded={open}
-        aria-label={displayFile}
         className={styles["fold"]}
         label={displayFile}
         onClick={foldChunk}

@@ -12,7 +12,6 @@
   }
 
   .warnDot {
-    display: inline-block;
     inline-size: 6px;
     block-size: 6px;
     border-radius: var(--radius-circle);
@@ -29,7 +28,6 @@
   }
 
   .title {
-    display: block;
     font-weight: 600;
   }
 

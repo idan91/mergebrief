@@ -27,9 +27,5 @@
         text-decoration-color: currentcolor;
       }
     }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
-    }
   }
 }

@@ -168,7 +168,6 @@ export function UnattributedDisclosure({
             <Button
               className={styles["jump"]}
               size="sm"
-              type="button"
               onClick={jumpFromCallout}
             >
               {t("brief.unattributed.jumpToGroup")}

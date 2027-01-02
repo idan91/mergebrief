@@ -96,9 +96,7 @@ export function GroupRow({
             <span>{chunkCounts}</span>
           </span>
         ) : (
-          <span className={styles["facts"]}>
-            <span>{filesCount}</span>
-          </span>
+          <span className={styles["facts"]}>{filesCount}</span>
         )}
         {showsLines ? (
           <span className={styles["lines"]}>

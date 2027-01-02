@@ -55,7 +55,6 @@ export function SinceMarker({
         <>
           <LinkButton
             aria-description={description}
-            className={styles["deltaLink"]}
             ref={setAnchor}
             onBlur={hover.close}
             onClick={openComparison}
