@@ -1,12 +1,9 @@
 // Hono-free. The release snapshot plus the viewer's own dismissal, and the
 // dismissal write, which takes only the latest release the check knows of
 // and never a security release.
+import { formatSemver, parseSemver } from "brief-core/semver";
 import type { VersionResponse } from "contract";
-import {
-  createUserSettingsStore,
-  formatSemver,
-  parseSemver,
-} from "persistence";
+import { createUserSettingsStore } from "persistence";
 import type { Mutable, Result } from "types/utils";
 import {
   DismissRefusals,

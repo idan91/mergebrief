@@ -15,8 +15,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
-import { createTtlCache } from "../../../ttl-cache";
-import { CONVERSATION_CACHE_MAX_ENTRIES } from "./consts";
+import { createConversationCache } from "./logic/conversation-cache";
 import { throwReadConversationFailure } from "./logic/wire-failures";
 import { readConversation } from "./read-conversation";
 import type { ConversationDeps } from "./types";
@@ -54,7 +53,7 @@ export function conversationRoute(
   deps: InstallationBindingDeps,
 ): ConversationRoutes {
   const app = productRouter<PullRequestEnv>();
-  const cache = createTtlCache<string>(CONVERSATION_CACHE_MAX_ENTRIES);
+  const cache = createConversationCache();
   const bindInstallationGitHub = deps.bindInstallationGitHub;
   app.query(
     {
@@ -72,7 +71,7 @@ export function conversationRoute(
   return {
     router: app,
     evictConversation(ctx, repoId, prNumber) {
-      cache.delete(buildConversationCacheKey(ctx, repoId, prNumber));
+      cache.evict(buildConversationCacheKey(ctx, repoId, prNumber));
     },
   };
 }

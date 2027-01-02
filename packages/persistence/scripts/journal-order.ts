@@ -58,7 +58,7 @@ export function collectJournalOrderOffenders(
   try {
     json = JSON.parse(text);
   } catch {
-    return { ok: false, error: "meta/_journal.json is not JSON" };
+    return { ok: false, error: "not JSON" };
   }
 
   const parsed = JournalSchema.safeParse(json);

@@ -2,7 +2,6 @@ import type { GitHubCallFailure } from "github";
 import type { ValueOf } from "types/utils";
 import type { InstallationBindingDeps } from "../../../../access/types";
 import type { FailureKinds } from "../../../../shared-errors/failures";
-import type { TtlCache } from "../../../ttl-cache";
 
 /** Whose GitHub read the conversation: it decides the denial's posture. */
 export const ConversationCredentials = {
@@ -11,9 +10,19 @@ export const ConversationCredentials = {
 } as const;
 export type ConversationCredential = ValueOf<typeof ConversationCredentials>;
 
+/** Serialized bodies keyed by row scope, repo and PR, shared across viewers. */
+export interface ConversationCache {
+  get(key: string): string | undefined;
+  /**
+   * Called before GitHub is asked. The returned store keeps nothing once a
+   * write evicted in between: the body may predate that write.
+   */
+  startRead(key: string): (body: string) => void;
+  evict(key: string): void;
+}
+
 export interface ConversationDeps extends InstallationBindingDeps {
-  /** Serialized bodies keyed by row scope, repo and PR, shared across viewers. */
-  readonly cache: TtlCache<string>;
+  readonly cache: ConversationCache;
 }
 
 export interface ConversationDeniedFailure {

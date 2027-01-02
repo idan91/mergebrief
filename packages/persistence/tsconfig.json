@@ -22,6 +22,7 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
+    "drizzle.config.ts",
     "vitest.config.ts",
     "toDelete-*.ts"
   ]

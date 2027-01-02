@@ -19,11 +19,14 @@ const IDENTIFIER = String.raw`("[^"]+"|\w+)`;
 /** The `ALTER [COLUMN] x DROP ...` position, where IDENTITY and EXPRESSION are clauses, not column names. */
 const ALTER_COLUMN_DROP = String.raw`\bALTER\s+(COLUMN\s+)?${IDENTIFIER}\s+DROP\s+`;
 
+/** The rest of one `ADD COLUMN`, up to the statement's next column action. */
+const COLUMN_DEFINITION = String.raw`((?!,\s*(ADD|ALTER)\b).)*`;
+
 /**
  * What release N-1 cannot survive: a dropped table, column, constraint,
  * index or trigger, a rename, a column type change, a NOT NULL tightening,
  * a NOT NULL column added with no default (N-1's inserts omit it), and a
- * DELETE (rows N-1 still reads go away).
+ * DELETE or TRUNCATE (rows N-1 still reads go away).
  * A bare `DROP name` is a column drop with the keyword left out, so it
  * counts; the four `ALTER COLUMN ... DROP` clauses (NOT NULL, DEFAULT,
  * IDENTITY, EXPRESSION) only widen, so they pass.
@@ -36,8 +39,10 @@ const DESTRUCTIVE_STATEMENT = new RegExp(
     String.raw`\bRENAME\s+${IDENTIFIER}\s+TO\b`,
     String.raw`\bALTER\s+(COLUMN\s+)?${IDENTIFIER}\s+(SET\s+DATA\s+)?TYPE\b`,
     String.raw`\bALTER\s+(COLUMN\s+)?${IDENTIFIER}\s+SET\s+NOT\s+NULL\b`,
-    String.raw`\bADD\s+COLUMN\s+(IF\s+NOT\s+EXISTS\s+)?${IDENTIFIER}(?!.*\bDEFAULT\b).*\bNOT\s+NULL\b`,
+    String.raw`\bADD\s+COLUMN\s+(IF\s+NOT\s+EXISTS\s+)?${IDENTIFIER}(?!${COLUMN_DEFINITION}\bDEFAULT\b)${COLUMN_DEFINITION}\bNOT\s+NULL\b`,
     String.raw`\bDELETE\s+FROM\b`,
+    // Before ON or OR it names a trigger's event.
+    String.raw`\bTRUNCATE\s+(?!(ON|OR)\b)`,
   ].join("|"),
   "i",
 );

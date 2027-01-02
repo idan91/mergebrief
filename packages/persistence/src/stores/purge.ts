@@ -73,11 +73,12 @@ export interface InstallationPurgeCounts {
 export interface PurgeRoutines {
   readonly ctx: ScopeContext;
   /**
-   * Erase one PR: verify it belongs to ctx, emit a `delete` audit entry, then
-   * delete the `pull_request` row (all 8 child tables die by FK cascade, the
-   * DB guarantees erasure completeness). False, with nothing written, if the
-   * row is not in ctx's scope. `actor` names the reviewer on the audit row;
-   * the webhook and sweep callers pass none and stay `app`.
+   * Erase one PR: delete the `pull_request` row in ctx's scope (all 8 child
+   * tables die by FK cascade, the DB guarantees erasure completeness) and
+   * write its `delete` audit entry. False, with nothing written, if the scope
+   * holds no such row or a concurrent purge already erased it. `actor` names
+   * the reviewer on the audit row; the webhook and sweep callers pass none
+   * and stay `app`.
    */
   purgePullRequest(
     prRowId: PullRequestRowId,
@@ -134,17 +135,18 @@ export function createPurgeRoutines(
 
     async purgePullRequest(prRowId, actor) {
       return db.transaction(async (tx) => {
-        // Verify the row belongs to ctx BEFORE writing anything.
-        const parents = await tx
-          .select({ id: pullRequest.id })
-          .from(pullRequest)
-          .where(and(scope.matchesPullRequest(), eq(pullRequest.id, prRowId)))
-          .limit(1);
-        if (parents[0] === undefined) {
+        const scopedPullRequest = and(
+          scope.matchesPullRequest(),
+          eq(pullRequest.id, prRowId),
+        );
+        const deleted = await tx
+          .delete(pullRequest)
+          .where(scopedPullRequest)
+          .returning({ id: pullRequest.id });
+        if (deleted.length === 0) {
           return false;
         }
-        // Emit the audit BEFORE the delete lands, same tx, so it survives the
-        // cascade it records (audit_log has no FK to pull_request).
+
         const entry: Mutable<AuditEntry> = {
           installationId: scope.installationId,
           source: scope.source,
@@ -159,11 +161,6 @@ export function createPurgeRoutines(
           entry.actorId = actor.reviewerId;
         }
         await insertAudit(tx, entry);
-        const scopedPullRequest = and(
-          scope.matchesPullRequest(),
-          eq(pullRequest.id, prRowId),
-        );
-        await tx.delete(pullRequest).where(scopedPullRequest);
         return true;
       });
     },

@@ -59,11 +59,11 @@ const NOTHING_READ: LiveReadOutcome = {
 };
 
 /**
- * Readers whose last read GitHub refused, and until when their next one
- * waits. A refusal stamps no row, so without this the next request would
- * ask again at once; the same window a good read earns applies. Keyed by
- * the credential refused, not the row owner: on brief open the reader may
- * be another user, whose token failing is no reason to freeze the owner.
+ * Readers whose last read failed, and until when their next one waits. A
+ * refusal stamps no row, so without this the next request would ask again
+ * at once; the same window a good read earns applies. Keyed by the
+ * credential that read, not the row owner: on brief open the reader may be
+ * another user, whose token failing is no reason to freeze the owner.
  */
 const cooldownUntil = new Map<string, number>();
 
@@ -71,7 +71,7 @@ function readerKey(deps: Pick<LiveReadDeps, "readerId">): string {
   return String(deps.readerId);
 }
 
-/** Whether GitHub refused the reader's last read so recently that none is asked for now. */
+/** Whether the reader's last read failed so recently that none is asked for now. */
 export function isCoolingDown(
   deps: Pick<LiveReadDeps, "readerId">,
   now: Date,
@@ -360,7 +360,12 @@ function keepWrittenRows(
   return keeping;
 }
 
-function startRead(
+/**
+ * A throw inside the read is the same failure as a refusal: the stored rows
+ * are served and the reader cools down, in the foreground and past the
+ * ceiling alike.
+ */
+async function startRead(
   deps: LiveReadDeps,
   stores: RowStores,
   plan: ReadPlan,
@@ -368,15 +373,17 @@ function startRead(
   deferred: boolean,
 ): Promise<FlightResult> {
   const written = new Map<PullRequestRowId, PullRequestRow>();
-  // A throw inside the read is the same failure as a refusal: the stored
-  // rows are served, and the foreground and background paths agree.
-  return readPlan(deps, keepWrittenRows(stores, written), plan, now)
-    .then((outcome) => ({ outcome: { ...outcome, deferred }, written }))
-    .catch((error: unknown) => {
-      deps.log.warn("live read failed, serving stored rows", { err: error });
-      const outcome = { ...NOTHING_READ, deferred, failed: true };
-      return { outcome, written };
-    });
+  let outcome: LiveReadOutcome;
+  try {
+    outcome = await readPlan(deps, keepWrittenRows(stores, written), plan, now);
+  } catch (error) {
+    deps.log.warn("live read failed, serving stored rows", { err: error });
+    outcome = { ...NOTHING_READ, failed: true };
+  }
+  if (outcome.failed) {
+    cooldownUntil.set(readerKey(deps), now.getTime() + LIVE_READ_STALE_MS);
+  }
+  return { outcome: { ...outcome, deferred }, written };
 }
 
 async function readWithinCeiling(
@@ -433,7 +440,7 @@ async function readPlan(
   const outcomes = await Promise.all(
     chunks.map((chunk) => readChunk(deps, stores, chunk, now)),
   );
-  const total = outcomes.reduce(
+  return outcomes.reduce(
     (sum, outcome) => ({
       ...sum,
       read: sum.read + outcome.read,
@@ -442,10 +449,6 @@ async function readPlan(
     }),
     { ...NOTHING_READ, unreachable },
   );
-  if (total.failed) {
-    cooldownUntil.set(readerKey(deps), now.getTime() + LIVE_READ_STALE_MS);
-  }
-  return total;
 }
 
 async function readChunk(

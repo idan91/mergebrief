@@ -160,8 +160,8 @@ describe("reviewer auth routes", () => {
     expect(setCookie).toContain("Max-Age=600");
   });
 
-  it("callback lands home with github-unavailable when the user read fails", async () => {
-    stubGitHub({
+  it("lands home and revokes the fresh token when the user read fails", async () => {
+    const fetchFn = stubGitHub({
       token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
       userStatus: 401,
     });
@@ -175,6 +175,30 @@ describe("reviewer auth routes", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/?error=github-unavailable");
     expect(await countRows(harness, "auth_session")).toBe(0);
+    expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
+  });
+
+  it("revokes the fresh token when the grant cannot be sealed", async () => {
+    const fetchFn = stubGitHub({
+      token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+    });
+    const sealless = createApp({
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: { ...buildAuthDeps(kp), sessionKeyRef: "missing-key" },
+      ...UNUSED_INSTALLATION_DEPS,
+      ...LISTED_REVIEWER_DEPS,
+    });
+    const state = "state-unsealed";
+
+    const res = await sealless.request(
+      `/api/auth/github/callback?code=c&state=${state}`,
+      { headers: { Cookie: `__Host-mergebrief_oauth_state=${state}` } },
+    );
+
+    expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
+    expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
   });
 
   it("logs a wrong client secret at sign-in as an operator error", async () => {
@@ -273,8 +297,10 @@ describe("reviewer auth routes", () => {
     expect(expiresAt - before).toBeGreaterThan(15_000_000_000);
   });
 
-  it("stores no grant when the session insert fails", async () => {
-    stubGitHub({ token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN) });
+  it("stores no grant and revokes the token when the session insert fails", async () => {
+    const fetchFn = stubGitHub({
+      token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+    });
     const own = await openPerTestPglite();
     await own.raw(
       "create function refuse_write() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$",
@@ -305,6 +331,7 @@ describe("reviewer auth routes", () => {
 
     expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
     expect(await own.raw("select id from github_grant")).toEqual([]);
+    expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
   });
 
   it("callback stores a session that names the reviewer and no installation", async () => {

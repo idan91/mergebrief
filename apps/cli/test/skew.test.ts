@@ -258,20 +258,28 @@ describe("the failure suffix", () => {
     expect(run.err).toEqual(["not found (HTTP 404)"]);
   });
 
-  it("stays off the line for a dev build", async () => {
-    const run = stubDeps({
-      status: 404,
-      body: { error: "not found" },
-      serverVersion: "dev",
-    });
-    await runCli(["repos"], run.deps);
+  it.each(["dev", "0.0.0", "v0.0.0"])(
+    "stays off the line for a server on dev build %s",
+    async (serverVersion) => {
+      const run = stubDeps({
+        status: 404,
+        body: { error: "not found" },
+        serverVersion,
+      });
+
+      await runCli(["repos"], run.deps);
+
+      expect(run.err).toEqual(["not found (HTTP 404)"]);
+    },
+  );
+
+  it("stays off the line for a dev build of the CLI", async () => {
     const devCli = stubDeps(
       { status: 404, body: { error: "not found" }, serverVersion: "1.4.0" },
       { cliVersion: "0.0.0" },
     );
     await runCli(["repos"], devCli.deps);
 
-    expect(run.err).toEqual(["not found (HTTP 404)"]);
     expect(devCli.err).toEqual(["not found (HTTP 404)"]);
   });
 

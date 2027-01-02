@@ -1,12 +1,11 @@
 // The Review Session routes, the reviewer's private work on one Brief.
 //
-// Three rules shape every write. Each NAMES its Brief, since resolving "the
-// newest Brief" would redirect a stale tab into a session it has never seen.
-// Each binds through the session write seam, so whichever write lands first
-// creates the session and copies the carried work in one transaction. And a
-// frozen session refuses every write with `pr-changed-since-read`.
+// Each write NAMES its Brief, since resolving "the newest Brief" would redirect
+// a stale tab into a session it has never seen. Each binds through the session
+// write seam, so whichever lands first creates the session and copies the
+// carried work in one transaction. A frozen session refuses every write, and
+// `checkNamedReviewer` keeps a tab of one account out of another's session.
 import {
-  EXPECTED_VIEWER_HEADER,
   ProductActionIds,
   ProductQueryIds,
   type CreateDraftCommentResponse,
@@ -30,7 +29,7 @@ import { deleteDraftComment } from "./delete-draft-comment";
 import { dismissRisk } from "./dismiss-risk";
 import { shapeDraftAnchor, shapeNewDraft } from "./logic/draft-write";
 import { throwSessionFailure } from "./logic/wire-failures";
-import { checkReviewer, parseSpanQuery } from "./logic/write-seam";
+import { checkNamedReviewer, parseSpanQuery } from "./logic/write-seam";
 import { markChunkRead } from "./mark-chunk-read";
 import { markChunkUnread } from "./mark-chunk-unread";
 import { readSavedItems, setSavedItem, clearSavedItem } from "./saved-items";
@@ -71,11 +70,6 @@ function createReadSessionHandler(
   deps: AuthRouteDeps,
 ): Handler<PullRequestEnv> {
   return async (c) => {
-    // Older clients do not send a viewer. A bound read must never seed
-    // another account's cache when its cookie changes during navigation.
-    if (c.req.header(EXPECTED_VIEWER_HEADER) !== undefined) {
-      checkReviewer(c);
-    }
     const span = parseSpanQuery(c);
     if (span === undefined) {
       throw new BadRequest();
@@ -372,6 +366,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/",
+    checkNamedReviewer,
     createReadSessionHandler(deps),
   );
   app.action(
@@ -384,6 +379,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/comments",
+    checkNamedReviewer,
     createDraftCommentHandler(deps),
   );
   app.action(
@@ -396,6 +392,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/comments/:draftId",
+    checkNamedReviewer,
     createUpdateDraftHandler(deps),
   );
   app.action(
@@ -408,6 +405,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/comments/:draftId/anchor",
+    checkNamedReviewer,
     createReanchorDraftHandler(deps),
   );
   app.action(
@@ -420,6 +418,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/comments/:draftId",
+    checkNamedReviewer,
     createDeleteDraftHandler(deps),
   );
   app.action(
@@ -432,6 +431,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/chunks/:chunkId/read",
+    checkNamedReviewer,
     createMarkChunkHandler(deps, markChunkRead),
   );
   app.action(
@@ -444,6 +444,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/chunks/:chunkId/unread",
+    checkNamedReviewer,
     createMarkChunkHandler(deps, markChunkUnread),
   );
   app.action(
@@ -456,6 +457,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/groups/:groupId/classification",
+    checkNamedReviewer,
     createReclassifyGroupHandler(deps),
   );
   // The three risk operations. Three, not one carrying a mode: a reason, a
@@ -472,6 +474,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/risks/dismiss",
+    checkNamedReviewer,
     createDismissRiskHandler(deps),
   );
   app.action(
@@ -484,6 +487,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/risks/address",
+    checkNamedReviewer,
     createAddressRiskHandler(deps),
   );
   app.action(
@@ -496,6 +500,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/risks/reopen",
+    checkNamedReviewer,
     createReopenRiskHandler(deps),
   );
   app.action(
@@ -532,6 +537,7 @@ export function sessionRoutes(
       requiresStoredPullRequest: true,
     },
     "/outcome",
+    checkNamedReviewer,
     createSetOutcomeHandler(deps),
   );
 

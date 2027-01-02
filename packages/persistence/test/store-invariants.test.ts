@@ -52,7 +52,7 @@ const WRITE_TIME_STAMP = "stampWriteTime()";
 const DATABASE_CLOCK = "clock_timestamp()";
 
 const ROW_VERSION_BUMP = "buildNextRowVersion()";
-const PULL_REQUEST_WRITE_SITES_FLOOR = 10;
+const PULL_REQUEST_WRITE_SITES_FLOOR = 9;
 
 const HANDLE_TYPE = "AppDatabase";
 const TRACE_CALL = "traceStore";

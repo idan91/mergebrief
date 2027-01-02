@@ -65,15 +65,8 @@ export type {
   EntryCommentSwapErrorCode,
 } from "./types";
 
-// --- version/: the one semver grammar for a MergeBrief version string ------
-export {
-  compareSemver,
-  formatSemver,
-  isDevVersion,
-  parseSemver,
-  parseServerVersion,
-} from "./version";
-export type { Semver } from "./version";
+// --- version/: the version an instance reports as its own -------------------
+export { parseServerVersion } from "./version";
 export { isHttpUrl } from "./url";
 
 // --- db/: the opaque handle + its lifecycle ---------------------------------

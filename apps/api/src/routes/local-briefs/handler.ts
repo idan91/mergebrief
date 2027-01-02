@@ -1,4 +1,3 @@
-import type { LocalBriefSummary } from "contract";
 import type { Context } from "hono";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
@@ -38,24 +37,17 @@ function respondWithArtifact(
 export function createLocalBriefsHandlers(
   deps: LocalBriefsHandlerDeps,
 ): LocalBriefsHandlers {
-  let cachedSummaries: readonly LocalBriefSummary[] | undefined;
-
   function buildDeps(c: Context<AuthzEnv>): LocalBriefsControllerDeps {
     return { dir: deps.dir, log: c.get("logger") };
   }
 
   return {
     listLocalBriefs: async (c) => {
-      if (cachedSummaries === undefined) {
-        const listed = await localBriefsController.listLocalBriefs(
-          buildDeps(c),
-        );
-        if (!listed.ok) {
-          throw toLocalBriefsError(listed.error);
-        }
-        cachedSummaries = listed.value;
+      const listed = await localBriefsController.listLocalBriefs(buildDeps(c));
+      if (!listed.ok) {
+        throw toLocalBriefsError(listed.error);
       }
-      return c.json(cachedSummaries, HttpStatuses.OK, NO_STORE);
+      return c.json(listed.value, HttpStatuses.OK, NO_STORE);
     },
     readLocalBrief: async (c) => {
       const briefId = parseBriefId(c);

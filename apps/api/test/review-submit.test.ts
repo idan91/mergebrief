@@ -1754,6 +1754,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(line?.["level"]).toBe("error");
     expect(line?.["evt"]).toBeUndefined();
     expect(line?.["reviewId"]).toBe(String(reviewId));
+    expect(line?.["err"]).toMatchObject({
+      message: expect.stringContaining("review_submitted_review"),
+    });
     expect(capture.lines().some((l) => l["evt"] === "audit.fail")).toBe(false);
 
     await own.raw(

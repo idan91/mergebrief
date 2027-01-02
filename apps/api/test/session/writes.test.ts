@@ -181,12 +181,15 @@ describe("the Review Session writes", () => {
     suffix: string,
     head: string,
     body?: unknown,
+    viewer: Readonly<Record<string, string>> = {
+      "MergeBrief-Expected-Viewer": String(REVIEWER),
+    },
   ): Promise<Response> {
     const init: RequestInit = {
       method,
       headers: {
         ...SAME_ORIGIN_HEADERS,
-        "MergeBrief-Expected-Viewer": String(REVIEWER),
+        ...viewer,
         Cookie: `__Host-mergebrief_session=${cookie}`,
         "content-type": "application/json",
       },
@@ -208,6 +211,31 @@ describe("the Review Session writes", () => {
   async function countRows(table: string): Promise<number> {
     const rows = await harness.raw(`select count(*)::int as n from ${table}`);
     return Number(rows[0]?.["n"] ?? -1);
+  }
+
+  /** A Brief with one draft of the reviewer's own; the draft's row id. */
+  async function seedDraft(): Promise<string> {
+    const briefId = await seedBrief(harness.handle, 1);
+    const seeded = await createTenantRepository(
+      harness.handle,
+      CTX,
+    ).reviewSessions.addDraft(
+      { briefId, reviewerId: REVIEWER },
+      {
+        anchor: {
+          kind: CommentAnchorKinds.LINE,
+          file: "src/app.ts",
+          side: DiffSides.NEW,
+          startLine: 10,
+          endLine: 12,
+        },
+        body: "seeded",
+      },
+    );
+    if (!seeded.ok) {
+      throw new Error("draft seed failed");
+    }
+    return String(seeded.value.id);
   }
 
   it("refuses saved item reads and writes after an account switch", async () => {
@@ -233,6 +261,37 @@ describe("the Review Session writes", () => {
     );
     expect(put.status).toBe(404);
     expect(await countRows("review_session")).toBe(0);
+  });
+
+  it("refuses every write from a tab showing another account", async () => {
+    const draftId = await seedDraft();
+    const readSessions = () => harness.raw("select * from review_session");
+    const before = await readSessions();
+    const writes = listSessionWrites(draftId);
+
+    const statuses: number[] = [];
+    for (const [method, suffix, body] of writes) {
+      const res = await write(method, suffix, "head-1", body, {
+        "MergeBrief-Expected-Viewer": String(OTHER_REVIEWER),
+      });
+      statuses.push(res.status);
+    }
+
+    expect(statuses).toEqual(writes.map(() => 404));
+    expect(await readSessions()).toEqual(before);
+    expect(await countRows("review_draft_comment")).toBe(1);
+    expect(await countRows("review_read_mark")).toBe(0);
+  });
+
+  it("accepts every write from a client that names no viewer", async () => {
+    const writes = listSessionWrites(await seedDraft());
+
+    const accepted: boolean[] = [];
+    for (const [method, suffix, body] of writes) {
+      accepted.push((await write(method, suffix, "head-1", body, {})).ok);
+    }
+
+    expect(accepted).toEqual(writes.map(() => true));
   });
 
   it("edits only a selected item at its current version", async () => {
@@ -312,27 +371,8 @@ describe("the Review Session writes", () => {
   });
 
   it("loads the row once per write and calls GitHub never", async () => {
-    const briefId = await seedBrief(harness.handle, 1);
-    const seeded = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).reviewSessions.addDraft(
-      { briefId, reviewerId: REVIEWER },
-      {
-        anchor: {
-          kind: CommentAnchorKinds.LINE,
-          file: "src/app.ts",
-          side: DiffSides.NEW,
-          startLine: 10,
-          endLine: 12,
-        },
-        body: "seeded",
-      },
-    );
-    if (!seeded.ok) {
-      throw new Error("draft seed failed");
-    }
-    const writes = listSessionWrites(String(seeded.value.id));
+    const draftId = await seedDraft();
+    const writes = listSessionWrites(draftId);
     const lookups = spyPullRequestLookups(harness);
 
     const counted: [string, string, boolean, number][] = [];

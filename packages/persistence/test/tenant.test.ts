@@ -198,6 +198,8 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
     expect(advanced?.githubUpdatedAt).toEqual(later);
     expect(held?.githubUpdatedAt).toEqual(later);
     expect(held?.updatedAt).toEqual(advanced?.updatedAt);
+    expect(held?.rowVersion).toBe(advanced?.rowVersion);
+    expect(advanced?.rowVersion).toBe(aPr.rowVersion + 1);
     expect(advanced !== undefined && advanced.updatedAt > aPr.updatedAt).toBe(
       true,
     );

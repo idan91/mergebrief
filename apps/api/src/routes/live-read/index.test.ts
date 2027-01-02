@@ -422,6 +422,20 @@ describe("readInboxRowsLive for url rows", () => {
     expect(listFactReads()).toHaveLength(1);
   });
 
+  it("a read that throws cools the owner down for the window", async () => {
+    await seedRows(1);
+    const readPullRequestFacts = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const deps = buildLiveDeps({ github: { readPullRequestFacts } });
+    await readOwnerRowsLive(deps, OWNER);
+
+    const again = await readOwnerRowsLive(deps, OWNER);
+
+    expect(again).toMatchObject({ failed: true });
+    expect(readPullRequestFacts).toHaveBeenCalledTimes(1);
+  });
+
   it("another reader's refusal does not cool the owner down", async () => {
     arrangePulls(1);
     fake.rejectToken(OTHER_TOKEN);

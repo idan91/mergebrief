@@ -90,6 +90,15 @@ describe("findJournalIndexOffenders", () => {
 });
 
 describe("collectJournalOrderOffenders", () => {
+  it("leaves naming the file to its caller when it is not JSON", () => {
+    const dir = makeMigrationsDir("{");
+
+    expect(collectJournalOrderOffenders(dir)).toEqual({
+      ok: false,
+      error: "not JSON",
+    });
+  });
+
   it("refuses a journal it cannot parse", () => {
     const dir = makeMigrationsDir('{"entries":[{"tag":"0001_a"}]}');
 
