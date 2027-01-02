@@ -611,7 +611,6 @@ export function groupEdgesByRow(
 export function focusExpandedLine(
   table: HTMLTableElement | null,
   line: number,
-  options: FocusOptions,
 ): HTMLElement | undefined {
   if (table === null) {
     return undefined;
@@ -626,7 +625,7 @@ export function focusExpandedLine(
     if (!(row instanceof HTMLElement)) {
       return undefined;
     }
-    row.focus(options);
+    row.focus({ preventScroll: true });
     return row;
   }
   const cells = table.querySelectorAll(EXPANDED_RIGHT_NUMBER_SELECTOR);
@@ -638,7 +637,7 @@ export function focusExpandedLine(
     if (!(target instanceof HTMLElement) || !target.matches("[tabindex]")) {
       return undefined;
     }
-    target.focus(options);
+    target.focus({ preventScroll: true });
     return target;
   }
   return undefined;

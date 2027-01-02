@@ -384,17 +384,11 @@ export function widenInboxFilters(
 
 /** Every filter back to its default; the sort, its direction and the layout stay. */
 export function clearInboxFilters(current: InboxSearch): InboxSearch {
-  const kept: Record<string, unknown> = {};
-  if (current.sort !== undefined) {
-    kept["sort"] = current.sort;
-  }
-  if (current.direction !== undefined) {
-    kept["direction"] = current.direction;
-  }
-  if (current.layout !== undefined) {
-    kept["layout"] = current.layout;
-  }
-  return parseInboxSearch(kept);
+  return parseInboxSearch({
+    sort: current.sort,
+    direction: current.direction,
+    layout: current.layout,
+  });
 }
 
 /** A multi-valued filter toggles one value; an empty set is the default. */

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
@@ -76,7 +76,6 @@ export const Route = createFileRoute("/briefs/$briefId")({
       context.queryClient.ensureQueryData(
         buildLocalBriefDiffsQueryOptions(params.briefId),
       ),
-      context.queryClient.ensureQueryData(buildLocalBriefsQueryOptions()),
     ]);
     // First in array order, not first to settle: a missing Brief's diffs read
     // fails too, and the Brief's own refusal decides the screen.
@@ -115,15 +114,12 @@ function BriefRoute() {
 
   // Keeps View and Compare for the new brief to re-normalise; drops only the
   // link, whose chunk id means nothing in another brief.
-  const selectRevision = useCallback(
-    (targetBriefId: string) => {
-      void navigate({
-        params: { briefId: targetBriefId },
-        search: ({ l: _link, ...rest }) => rest,
-      });
-    },
-    [navigate],
-  );
+  const selectRevision = (targetBriefId: string) => {
+    void navigate({
+      params: { briefId: targetBriefId },
+      search: ({ l: _link, ...rest }) => rest,
+    });
+  };
   return (
     <BriefPage
       artifacts={artifacts}

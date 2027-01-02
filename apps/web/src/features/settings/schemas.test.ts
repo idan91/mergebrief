@@ -564,7 +564,13 @@ describe("triedPullSchema", () => {
 
     expect(parseWithSchema(triedPullSchema, view)).toEqual({
       ok: true,
-      value: view,
+      value: {
+        outcome: "held",
+        conditions: [
+          { kind: "ready-for-review", met: true, unmet: [] },
+          { kind: "labels", met: false, unmet: [LABELS_UNMET] },
+        ],
+      },
     });
   });
 
@@ -586,11 +592,8 @@ describe("triedPullSchema", () => {
     expect(parseWithSchema(triedPullSchema, view)).toEqual({
       ok: true,
       value: {
-        headSha: "abc1234",
         outcome: "unknown",
-        conditions: [
-          { kind: "labels", inAny: false, met: false, unmet: [LABELS_UNMET] },
-        ],
+        conditions: [{ kind: "labels", met: false, unmet: [LABELS_UNMET] }],
       },
     });
   });

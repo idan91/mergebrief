@@ -45,7 +45,6 @@ import type { PolicyDraft, RouteDraft } from "./types";
 import {
   describePolicy,
   describeRepositoryChange,
-  describeStale,
   findDraftProblem,
   findNote,
   isModelInvalid,
@@ -286,12 +285,16 @@ export function useExplanationPolicyEditorFacade({
 
   const stale =
     outcome?.kind === RowOutcomeKinds.STALE && parsed.ok
-      ? describeStale(t, {
-          theirs: outcome.theirs,
-          mine: parsed.value,
-          generator,
-          nameRepository: search.nameRepository,
-        })
+      ? {
+          theirs: describePolicy(t, outcome.theirs, generator),
+          mine: describePolicy(t, parsed.value, generator),
+          detail: describeRepositoryChange(
+            t,
+            outcome.theirs,
+            parsed.value,
+            search.nameRepository,
+          ),
+        }
       : undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED && !dirty;
   // A refresh that fails leaves the form and its edits in place.

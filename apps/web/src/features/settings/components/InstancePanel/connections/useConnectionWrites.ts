@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { SaveConnectionBody } from "contract";
 import type { TranslationKey } from "i18n";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HttpStatuses, SaveEffects, type ConnectionType } from "types";
 
@@ -83,23 +83,20 @@ export function useConnectionWrites({
   const queryClient = useQueryClient();
   const { queryKey } = buildConnectionsQueryOptions();
   const [sendingType, setSendingType] = useState<ConnectionType>();
-  const sending = useRef(false);
 
   function rereadConnections(): void {
     void queryClient.invalidateQueries({ queryKey });
   }
 
-  /** Marks the row's write while it is on the wire; a second one is refused until it answers. */
+  /** Marks the row's write while it is on the wire. */
   async function sendMarked<Answer>(
     type: ConnectionType,
     send: () => Promise<Answer>,
   ): Promise<Answer> {
-    sending.current = true;
     setSendingType(type);
     try {
       return await send();
     } finally {
-      sending.current = false;
       setSendingType(undefined);
     }
   }
@@ -110,9 +107,6 @@ export function useConnectionWrites({
     body: SaveConnectionBody,
     outcome: ConnectionWriteOutcome,
   ): void {
-    if (sending.current) {
-      return;
-    }
     const { type, name, copy } = target;
     saver.submit({
       summary: t(pickSummaryKey(action, copy), { name }),
@@ -138,9 +132,6 @@ export function useConnectionWrites({
     target: ConnectionWriteTarget,
     outcome: ConnectionWriteOutcome,
   ): void {
-    if (sending.current) {
-      return;
-    }
     const { type, name, copy } = target;
     const removed = (line: TranslationKey) => {
       outcome.onDone();

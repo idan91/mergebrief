@@ -42,7 +42,6 @@ export function ConnectionNotice({ surface }: ConnectionNoticeProps) {
       aria-label={t("instance.connections.notice.regionLabel")}
       className={styles["notice"]}
       data-surface={surface}
-      data-testid="connection-notice"
       role="status"
     >
       <div className={styles["inner"]}>

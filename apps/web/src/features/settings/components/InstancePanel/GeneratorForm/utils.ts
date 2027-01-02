@@ -318,7 +318,6 @@ export interface RefreshWait {
   /** Reads the list's time again. */
   readonly readTime: () => Promise<string | null>;
   readonly signal: AbortSignal;
-  readonly now?: () => number;
 }
 
 /** Reads the list's time, less often the longer it waits, until it moves; false once it gives up or is aborted. A failed read waits for the next. */
@@ -326,12 +325,11 @@ export async function waitForRefresh({
   before,
   readTime,
   signal,
-  now = Date.now,
 }: RefreshWait): Promise<boolean> {
-  const startedAt = now();
+  const startedAt = Date.now();
   let start = before;
   while (!signal.aborted) {
-    const elapsed = now() - startedAt;
+    const elapsed = Date.now() - startedAt;
     if (elapsed > RefreshPollBounds.GIVE_UP_MS) {
       return false;
     }

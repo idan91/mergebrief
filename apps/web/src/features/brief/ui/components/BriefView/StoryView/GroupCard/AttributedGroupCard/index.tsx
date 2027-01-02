@@ -1,5 +1,4 @@
 import { Trans, useTranslation } from "react-i18next";
-import { memo } from "react";
 import { SavedItemTargetKinds } from "types/reviews";
 
 import { Button } from "@web/components/Button";
@@ -26,7 +25,7 @@ export interface AttributedGroupCardProps extends Omit<
   group: AttributedGroupView;
 }
 
-export const AttributedGroupCard = memo(function AttributedGroupCard({
+export function AttributedGroupCard({
   id,
   group,
   model,
@@ -140,4 +139,4 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
       />
     </article>
   );
-});
+}

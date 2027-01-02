@@ -1,8 +1,7 @@
 // The flag-disposition modal pair: the dismiss-with-reason modal and the
 // address-with-evidence modal. Targets and selection live in the ReviewFlow
 // store; the commit/warn choreography lives in the colocated facade hook.
-import { DismissModal } from "@web/features/review";
-import { EvidenceModal } from "@web/features/review";
+import { DismissModal, EvidenceModal } from "@web/features/review";
 import { useReviewSession } from "@web/features/review/session";
 import type { RiskFlag } from "../../../../model/utils/view-model";
 import { useRiskFlagModalsFacade } from "./useRiskFlagModalsFacade";

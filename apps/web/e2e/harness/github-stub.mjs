@@ -7,17 +7,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FIXTURE_DIR = process.env.MERGEBRIEF_E2E_FIXTURES;
-const REPO_ID = process.env.MERGEBRIEF_E2E_REPO_ID ?? "424242";
-const REPO_SLUG =
-  process.env.MERGEBRIEF_E2E_REPO_SLUG ?? "mergebrief/e2e-fixture";
+const REPO_ID = process.env.MERGEBRIEF_E2E_REPO_ID;
+const REPO_SLUG = process.env.MERGEBRIEF_E2E_REPO_SLUG;
 const CODELESS_HEADS = new Set(
-  JSON.parse(process.env.MERGEBRIEF_E2E_CODELESS_HEADS ?? "[]"),
+  JSON.parse(process.env.MERGEBRIEF_E2E_CODELESS_HEADS),
 );
-const INBOX = JSON.parse(
-  process.env.MERGEBRIEF_E2E_INBOX ?? '{"installations":[],"urlRows":[]}',
-);
+const INBOX = JSON.parse(process.env.MERGEBRIEF_E2E_INBOX);
 const OUTDATED_THREADS = JSON.parse(
-  process.env.MERGEBRIEF_E2E_OUTDATED_THREADS ?? "[]",
+  process.env.MERGEBRIEF_E2E_OUTDATED_THREADS,
 );
 const OUTDATED_THREAD_PATH =
   "apps/web/src/features/brief/components/BriefPage/BriefPage.tsx";

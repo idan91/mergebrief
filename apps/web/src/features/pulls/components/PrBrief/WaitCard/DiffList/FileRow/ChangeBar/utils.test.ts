@@ -14,12 +14,4 @@ describe("measureChangeShare", () => {
   it("keeps a sliver for a one-line change beside a huge one", () => {
     expect(measureChangeShare(1, 10_000)).toBe(0.06);
   });
-
-  it("never overflows when a change passes the stated largest", () => {
-    expect(measureChangeShare(900, 400)).toBe(1);
-  });
-
-  it("holds the sliver when the largest change is zero", () => {
-    expect(measureChangeShare(0, 0)).toBe(0.06);
-  });
 });

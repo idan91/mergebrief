@@ -47,8 +47,7 @@ export function parseRetentionDraft(
     return { ok: true, value: null };
   }
   const days = WHOLE_NUMBER.test(draft) ? Number(draft) : Number.NaN;
-  const inWindow = days >= spec.floorDays && days <= spec.ceilingDays;
-  const valid = Number.isSafeInteger(days) && inWindow;
+  const valid = days >= spec.floorDays && days <= spec.ceilingDays;
   return valid ? { ok: true, value: days } : { ok: false };
 }
 

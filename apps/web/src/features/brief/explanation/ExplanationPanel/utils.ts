@@ -83,17 +83,6 @@ export function classifyStartError(error: unknown): RunFailure {
   }
 }
 
-function classifyEnded(attempt: ExplanationAttempt): RunFailure {
-  switch (attempt.state) {
-    case ExplanationAttemptStates.LIMITED:
-      return RunFailures.LIMIT;
-    case ExplanationAttemptStates.SUPERSEDED:
-      return RunFailures.CHANGED;
-    default:
-      return classifyReason(attempt.reason);
-  }
-}
-
 function deriveStage(attempt: ExplanationAttempt) {
   switch (attempt.state) {
     case ExplanationAttemptStates.WAITING:
@@ -149,7 +138,7 @@ export function deriveRun(reading: RunReading): Run {
       : buildFailed(RunFailures.UNAVAILABLE);
   }
   return attempt
-    ? buildFailed(classifyEnded(attempt))
+    ? buildFailed(classifyReason(attempt.reason))
     : { phase: RunPhases.IDLE };
 }
 

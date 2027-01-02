@@ -12,10 +12,7 @@ import {
   parseCompiledRules,
   scopeCompiledRules,
 } from "@web/test/compiled-css";
-import {
-  buildExplanationQueryOptions,
-  buildSavedExplanationQueryOptions,
-} from "../../../explanation/queries";
+import { buildExplanationQueryOptions } from "../../../explanation/queries";
 import type { ExplanationScope } from "../../../explanation/types";
 import {
   briefFixture,
@@ -68,15 +65,12 @@ function seedCurrent(client: QueryClient, headline: string) {
 }
 
 function seedOutdated(client: QueryClient, headline: string) {
-  const saved = buildSavedExplanationQueryOptions(SCOPE, true);
-  client.setQueryDefaults(saved.queryKey, { staleTime: Infinity });
-  const older: ExplanationResult = { ...makeResult(headline), current: false };
-  client.setQueryData(saved.queryKey, older);
   const { queryKey } = buildExplanationQueryOptions(SCOPE);
   client.setQueryData(queryKey, {
     state: "historical",
     enabled: true,
     canRequest: false,
+    outdatedResult: { ...makeResult(headline), current: false },
   });
 }
 

@@ -35,7 +35,6 @@ const LIVE_TOKEN: ApiTokenView = {
   id: "3",
   name: "ci-token",
   scope: "external-write",
-  userLogin: "octocat",
   expiresAt: "2026-10-07T00:00:00.000Z",
   createdAt: "2026-07-09T12:00:00.000Z",
 };
@@ -48,7 +47,7 @@ function renderSettings(tokens: TokensView = { tokens: [] }) {
   render(
     <I18nextProvider i18n={appI18n}>
       <QueryClientProvider client={queryClient}>
-        <TokenSettings enabled />
+        <TokenSettings />
       </QueryClientProvider>
     </I18nextProvider>,
   );

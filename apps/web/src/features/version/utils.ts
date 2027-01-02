@@ -109,18 +109,10 @@ function readStoredSeenVersion(): string | undefined {
 
 /** The release the viewer already opened the menu for; absent when none. */
 export function readSeenVersion(): string | undefined {
-  if (typeof window === "undefined") {
-    return undefined;
-  }
-
   return readStoredSeenVersion() ?? seenInMemory;
 }
 
 export function writeSeenVersion(version: string): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
   seenInMemory = version;
   try {
     window.localStorage.setItem(

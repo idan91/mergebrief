@@ -167,7 +167,6 @@ function IntentBucket({
   );
 }
 
-/** One frozen default so the prop keeps its identity across renders. */
 const NO_GROUP_TITLES: Readonly<Record<string, string>> = {};
 
 /**

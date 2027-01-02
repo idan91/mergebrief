@@ -6,10 +6,7 @@ import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import {
-  hasUnsavedComposerText,
-  shouldPromptOnLeave,
-} from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { InstanceSectionIds } from "../../../types";
 import {
   DAILY_CAP_PATH,
@@ -359,16 +356,16 @@ describe("the daily cap's row", () => {
   it("arms the page's leave warning while it holds a draft", async () => {
     mountInstance(InstanceSectionIds.OVERVIEW);
     const field = await findCapField();
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
 
     typeCap(field, "60");
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(true);
+      expect(shouldPromptOnLeave()).toBe(true);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(false);
+      expect(shouldPromptOnLeave()).toBe(false);
     });
   });
 

@@ -11,7 +11,7 @@ import {
   useReviewActions,
   useReviewFlow,
 } from "@web/features/review/session";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import {
   type ReactNode,
   type RefObject,
@@ -24,7 +24,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import { buildRawSpanDiffChunks } from "../../../../../model/utils/raw-span-diff";
 import type { BriefChunk } from "../../../../../model/types";
 import { DiffTimeoutNotice } from "../../../DiffTimeoutNotice";
@@ -43,7 +42,7 @@ export interface RawSpanDiffProps {
   fallback?: boolean;
   pending?: boolean;
   /** Live span-diff descriptor for the active baseline → selected head. */
-  query: ComparisonQuery<string>;
+  query: UseQueryOptions<string>;
   /** What the guest tables need to take a comment; absent leaves every row inert. */
   review?: ChangesReviewWiring | undefined;
   /** The Changes Only summary, shown when the raw diff is toggled off. */
@@ -75,7 +74,7 @@ interface RawSpanDiffState {
  * the raw view until the reviewer chooses a mode or the summary arrives.
  */
 function useRawSpanDiff(
-  query: ComparisonQuery<string>,
+  query: UseQueryOptions<string>,
   fallback: boolean,
   pending: boolean,
 ): RawSpanDiffState {

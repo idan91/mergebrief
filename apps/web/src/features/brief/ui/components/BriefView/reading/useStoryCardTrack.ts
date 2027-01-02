@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   clearStoryCardTrack,
-  migrateLegacyStoryCardTrack,
   readStoryCardTrack,
   writeStoryCardTrack,
 } from "./story-card-track-storage";
@@ -24,22 +23,15 @@ export function useStoryCardTrack(): StoryCardTrack {
     readStoryCardTrack,
   );
 
-  useEffect(() => {
-    const migrated = migrateLegacyStoryCardTrack();
-    if (migrated !== undefined) {
-      setTrackState(migrated);
-    }
-  }, []);
-
-  const setTrack = useCallback((px: number) => {
+  const setTrack = (px: number) => {
     setTrackState(px);
     writeStoryCardTrack(px);
-  }, []);
+  };
 
-  const resetTrack = useCallback(() => {
+  const resetTrack = () => {
     setTrackState(undefined);
     clearStoryCardTrack();
-  }, []);
+  };
 
   return { track, setTrack, resetTrack };
 }

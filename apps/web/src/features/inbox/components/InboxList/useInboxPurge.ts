@@ -59,16 +59,11 @@ export function useInboxPurge({ announce }: InboxPurgeInput): InboxPurge {
       return;
     }
     setBusy(true);
-    let outcome: PurgeOutcome;
-    try {
-      outcome = (await purgeAttachments(pending.repoId)).kind;
-    } catch {
-      outcome = RowWriteResultKinds.FAILED;
-    }
+    const { kind } = await purgeAttachments(pending.repoId);
     setBusy(false);
     setPending(undefined);
 
-    announce(t(PurgeOutcomeCopy[outcome]));
+    announce(t(PurgeOutcomeCopy[kind]));
   }, [announce, busy, pending, t]);
 
   return { pending, busy, requestPurge, cancel, confirm };

@@ -455,10 +455,8 @@ describe("useGroupWindow", () => {
     expect(indexes).toContain(0);
   });
 
-  it("maps keys to indexes and rejects unknown keys", () => {
+  it("refuses a scroll to an unknown key", () => {
     const { current } = renderHarness();
-    expect(current().indexOfKey(KEYS[7] ?? "")).toBe(7);
-    expect(current().indexOfKey("missing#c0")).toBe(-1);
     expect(current().scrollToKey("missing#c0")).toBe(false);
   });
 

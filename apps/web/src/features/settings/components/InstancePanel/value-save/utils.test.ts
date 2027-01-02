@@ -16,7 +16,6 @@ import {
   isDirtyEdit,
   isStaleRefusal,
   markProblem,
-  markSaved,
   markStale,
   pickLatestReading,
   pickLiveEdit,
@@ -108,13 +107,6 @@ describe("the outcome of a save", () => {
     outcome: undefined,
   };
 
-  it("leaves a saved row following the read", () => {
-    expect(markSaved()).toEqual({
-      edit: undefined,
-      outcome: { kind: RowOutcomeKinds.SAVED },
-    });
-  });
-
   it("keeps the draft under a problem, and drops the problem for a new try", () => {
     const notice = { key: "instance.valueSave.problem.unconfirmed" } as const;
 
@@ -151,7 +143,10 @@ describe("the outcome of a save", () => {
   it("calls the row saved when the field still holds what was sent", () => {
     const answer = { value: 120, revision: "13" };
 
-    expect(settleSaved(editing, "120", answer)).toEqual(markSaved());
+    expect(settleSaved(editing, "120", answer)).toEqual({
+      edit: undefined,
+      outcome: { kind: RowOutcomeKinds.SAVED },
+    });
   });
 
   it("keeps a draft typed while the save was out, on the answer's reading", () => {

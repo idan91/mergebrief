@@ -60,7 +60,6 @@ describe("resolveSectionFlags", () => {
       {
         file: "src/a.ts",
         addedRanges: [{ start: 12, end: 20 }],
-        removedRanges: [],
       },
     ];
 
@@ -74,7 +73,6 @@ describe("resolveSectionFlags", () => {
       {
         file: "src/a.ts",
         addedRanges: [],
-        removedRanges: [{ start: 71, end: 71 }],
       },
     ];
 
@@ -86,12 +84,10 @@ describe("resolveSectionFlags", () => {
       {
         file: "src/a.ts",
         addedRanges: [{ start: 41, end: 41 }],
-        removedRanges: [],
       },
       {
         file: "src/a.ts",
         addedRanges: [{ start: 10, end: 10 }],
-        removedRanges: [],
       },
     ];
 

@@ -202,13 +202,7 @@ export function useConnectionListFacade({
     opener: HTMLElement | undefined,
     outcome: ConnectionWriteOutcome,
   ): void {
-    const target = {
-      type: view.type,
-      name: view.name,
-      copy: view.copy,
-      opener,
-    };
-    writes.save(target, view.action, body, outcome);
+    writes.save({ ...view, opener }, view.action, body, outcome);
   }
 
   function remove(
@@ -216,13 +210,7 @@ export function useConnectionListFacade({
     opener: HTMLElement | undefined,
     outcome: ConnectionWriteOutcome,
   ): void {
-    const target = {
-      type: view.type,
-      name: view.name,
-      copy: view.copy,
-      opener,
-    };
-    writes.remove(target, outcome);
+    writes.remove({ ...view, opener }, outcome);
   }
 
   function retry(): void {

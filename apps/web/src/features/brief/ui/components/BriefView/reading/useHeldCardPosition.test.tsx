@@ -135,9 +135,7 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} />);
 
     moveTo(420);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: "instant" });
   });
@@ -149,9 +147,7 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} />);
 
     next.moveTo(444);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 244, behavior: "instant" });
   });
@@ -165,9 +161,7 @@ describe("useHeldCardPosition", () => {
       window.dispatchEvent(new Event("scroll"));
     });
     moveTo(100);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 40, behavior: "instant" });
   });
@@ -181,9 +175,7 @@ describe("useHeldCardPosition", () => {
       notifyLayoutObservers();
     });
     moveTo(480);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: "instant" });
   });
@@ -201,9 +193,7 @@ describe("useHeldCardPosition", () => {
 
     row.moveTo(320);
     card.moveTo(645);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 200, behavior: "instant" });
   });
@@ -212,9 +202,7 @@ describe("useHeldCardPosition", () => {
     mountCard(120);
     const view = render(<Harness codePending={true} />);
 
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(layoutObservers.length).toBeGreaterThan(0);
     expect(layoutObservers.some((observer) => observer.watching)).toBe(false);
@@ -226,31 +214,9 @@ describe("useHeldCardPosition", () => {
 
     vi.stubGlobal("scrollY", 7350);
     moveTo(-7230);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).not.toHaveBeenCalled();
-  });
-
-  it("keeps an instant jump made in the frame of one of its corrections", () => {
-    const { moveTo } = mountCard(120);
-    const view = render(<Harness codePending={true} />);
-
-    moveTo(420);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
-    expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: "instant" });
-    moveTo(120);
-    vi.stubGlobal("scrollY", 5300);
-    moveTo(-5000);
-    act(() => {
-      window.dispatchEvent(new Event("scroll"));
-      flushFrames(1);
-    });
-
-    expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a jump whose scroll event has not fired by the next frame", () => {
@@ -258,9 +224,7 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} />);
 
     moveTo(420);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
     moveTo(120);
     vi.stubGlobal("scrollY", 5300);
     moveTo(-5000);
@@ -275,9 +239,7 @@ describe("useHeldCardPosition", () => {
     mountCard(120);
     const view = render(<Harness codePending={true} />);
 
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).not.toHaveBeenCalled();
   });
@@ -288,15 +250,11 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} windows={windows} />);
 
     moveTo(200);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
     expect(windows.held).toEqual([true]);
     expect(scrollBy).toHaveBeenCalledWith({ top: 80, behavior: "instant" });
 
-    act(() => {
-      view.unmount();
-    });
+    view.unmount();
     expect(windows.held).toEqual([true, false]);
   });
 
@@ -306,12 +264,8 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} windows={windows} />);
 
     moveTo(200);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
+    view.rerender(<Harness codePending={false} windows={windows} />);
 
     expect(windows.held).toEqual([true]);
   });
@@ -322,21 +276,15 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} windows={windows} />);
 
     moveTo(200);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
     act(() => {
       flushFrames(HOLD_FRAMES);
     });
     expect(windows.held).toEqual([true, false]);
 
-    act(() => {
-      view.rerender(<Harness codePending={true} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={true} windows={windows} />);
     moveTo(260);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
 
     expect(windows.held).toEqual([true, false, true]);
     expect(scrollBy).toHaveBeenLastCalledWith({ top: 60, behavior: "instant" });
@@ -348,15 +296,9 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} windows={windows} />);
 
     moveTo(200);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
-    act(() => {
-      view.rerender(<Harness codePending={true} windows={windows} />);
-    });
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
+    view.rerender(<Harness codePending={true} windows={windows} />);
+    view.rerender(<Harness codePending={false} windows={windows} />);
 
     expect(windows.held).toEqual([true]);
   });
@@ -365,9 +307,7 @@ describe("useHeldCardPosition", () => {
     const windows = stubWindows();
     const view = render(<Harness codePending={true} windows={windows} />);
 
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
 
     expect(windows.held).toEqual([true, false]);
     expect(scrollBy).not.toHaveBeenCalled();
@@ -380,9 +320,7 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={true} windows={windows} />);
 
     moveTo(200);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
+    view.rerender(<Harness codePending={false} windows={windows} />);
 
     expect(scrollBy).not.toHaveBeenCalled();
     expect(windows.held).toEqual([true, false]);
@@ -394,9 +332,7 @@ describe("useHeldCardPosition", () => {
     const view = render(<Harness codePending={false} />);
 
     moveTo(500);
-    act(() => {
-      view.rerender(<Harness codePending={false} />);
-    });
+    view.rerender(<Harness codePending={false} />);
 
     expect(scrollBy).not.toHaveBeenCalled();
   });

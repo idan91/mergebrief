@@ -127,13 +127,12 @@ const ROWS = [
 ];
 
 describe("useInboxArchive over a selection", () => {
-  it("archives every row, announces the tally once and answers them", async () => {
+  it("archives every row, and announces the tally once", async () => {
     answerByPull([]);
     const { result, announce, onRemoved, invalidate } = renderArchive();
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -143,21 +142,19 @@ describe("useInboxArchive over a selection", () => {
     expect(announce).toHaveBeenCalledWith("Archived 3");
     expect(onRemoved).toHaveBeenCalledWith(ROWS);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [INBOX_QUERY_ROOT] });
-    expect(gone.map((row) => row.prNumber)).toEqual([1, 2, 3]);
     expect(result.current.pending).toBe(false);
   });
 
-  it("a partial failure tallies both sides and answers the rows that went", async () => {
+  it("a partial failure tallies both sides and removes the rows that went", async () => {
     answerByPull([2]);
-    const { result, announce } = renderArchive();
+    const { result, announce, onRemoved } = renderArchive();
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
 
     expect(announce).toHaveBeenCalledWith("Archived 2 of 3; 1 failed");
-    expect(gone.map((row) => row.prNumber)).toEqual([1, 3]);
+    expect(onRemoved).toHaveBeenCalledWith([ROWS[0], ROWS[2]]);
   });
 
   it("unarchives in the archived view and reads one row as a sentence", async () => {
@@ -178,9 +175,8 @@ describe("useInboxArchive over a selection", () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     const { result, announce, onRemoved, invalidate } = renderArchive();
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
 
     expect(announce).toHaveBeenCalledWith(
@@ -188,7 +184,6 @@ describe("useInboxArchive over a selection", () => {
     );
     expect(onRemoved).not.toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalled();
-    expect(gone).toEqual([]);
   });
 
   it("a refused write says failed and skips the re-read", async () => {
@@ -213,7 +208,7 @@ describe("useInboxArchive over a selection", () => {
     const { result, invalidate } = renderArchive();
     const release = stubHeldReread(invalidate);
 
-    let run: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let run: Promise<void> = Promise.resolve();
     await act(async () => {
       run = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
@@ -231,13 +226,13 @@ describe("useInboxArchive over a selection", () => {
     const { result, invalidate } = renderArchive();
     const rereads = stubQueuedRereads(invalidate);
 
-    let first: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let first: Promise<void> = Promise.resolve();
     await act(async () => {
       first = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
     });
     const answers = stubHeldFetches();
-    let second: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let second: Promise<void> = Promise.resolve();
     await act(async () => {
       second = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
@@ -246,11 +241,9 @@ describe("useInboxArchive over a selection", () => {
     });
 
     expect(result.current.pending).toBe(true);
-    let third: readonly InboxItem[] = ROWS;
     await act(async () => {
-      third = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
-    expect(third).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(6);
 
     await act(async () => {
@@ -266,14 +259,12 @@ describe("useInboxArchive over a selection", () => {
     answerByPull([]);
     const { result, announce } = renderArchive();
 
-    let second: readonly InboxItem[] = ROWS;
     await act(async () => {
       const first = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
-      second = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await first;
     });
 
-    expect(second).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(announce).toHaveBeenCalledTimes(1);
   });
@@ -402,7 +393,7 @@ describe("useInboxArchive over one row", () => {
     const { result, invalidate } = renderArchive(ArchiveScopes.ROW);
     const release = stubHeldReread(invalidate);
 
-    let run: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let run: Promise<void> = Promise.resolve();
     await act(async () => {
       run = result.current.archive([ROW], InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());

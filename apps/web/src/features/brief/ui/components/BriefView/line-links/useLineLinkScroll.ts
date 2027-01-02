@@ -169,7 +169,7 @@ export function useLineLinkScroll(
         if (result.range.end < step.end) {
           return LineReadOutcomes.SHORT;
         }
-        expandEdge(read.edgeKey, result.range, result.totalLines, path);
+        expandEdge(read.edgeKey, result.range, path, result.totalLines);
         return LineReadOutcomes.LANDED;
       } catch (error) {
         console.error(error);
@@ -185,7 +185,7 @@ export function useLineLinkScroll(
       const alreadyCovered =
         known !== undefined && isExpansionCovered(known, read.range);
       if (alreadyCovered) {
-        expandEdge(read.edgeKey, read.range, undefined, path);
+        expandEdge(read.edgeKey, read.range, path);
         return LineReadOutcomes.LANDED;
       }
       for (const step of splitReadRange(read)) {
@@ -303,10 +303,10 @@ export function useLineLinkScroll(
 
   // Dismiss unmounts the button under focus; the page's main landmark
   // takes it so Tab does not restart at the top.
-  const dismissMiss = useCallback(() => {
+  const dismissMiss = () => {
     setMissedFor(undefined);
     document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true });
-  }, []);
+  };
 
   return { scrollToLine, missed: missedFor === briefId, dismissMiss };
 }

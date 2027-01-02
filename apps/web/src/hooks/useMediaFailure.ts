@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { useLatestRef } from "./useLatestRef";
-
 /** A media element's load failure, tagged with the source it failed on. */
 export interface MediaFailure<MediaElement extends HTMLElement> {
   readonly mediaRef: RefObject<MediaElement | null>;
@@ -21,8 +19,6 @@ function useBrokenImageCheck(
   source: string | undefined,
   onBroken: (source: string) => void,
 ): void {
-  const latestOnBroken = useLatestRef(onBroken);
-
   useEffect(() => {
     const image = imageRef.current;
     const settled = source !== undefined && image?.complete === true;
@@ -30,9 +26,9 @@ function useBrokenImageCheck(
       return;
     }
     image.decode().catch(() => {
-      latestOnBroken.current(source);
+      onBroken(source);
     });
-  }, [imageRef, latestOnBroken, source]);
+  }, [imageRef, onBroken, source]);
 }
 
 /** The failure plus the setter a settled check reports a source through. */

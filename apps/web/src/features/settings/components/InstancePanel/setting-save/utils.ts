@@ -14,7 +14,6 @@ import {
   OUTCOME_SETBACKS,
 } from "./consts";
 import {
-  PassphraseProblems,
   SaveFlowKinds,
   SignInVerdicts,
   type AskingFlow,
@@ -22,7 +21,6 @@ import {
   type HeldChange,
   type HoldingFlow,
   type PassphraseFlow,
-  type PassphraseProblem,
   type SaveFlow,
   type SettingChange,
   type SignInFlow,
@@ -192,21 +190,21 @@ export function reportBlockedWindow(flow: SignInFlow): BlockedFlow {
 export interface PassphraseAsk {
   readonly change: HeldChange;
   readonly madeBy: ViewerSignIn | undefined;
-  readonly problem?: PassphraseProblem | undefined;
+  readonly wrong?: true;
 }
 
 export function askForPassphrase({
   change,
   madeBy,
-  problem,
+  wrong,
 }: PassphraseAsk): PassphraseFlow {
   const asking: Mutable<PassphraseFlow> = {
     kind: SaveFlowKinds.PASSPHRASE,
     change,
     madeBy,
   };
-  if (problem !== undefined) {
-    asking.problem = problem;
+  if (wrong !== undefined) {
+    asking.wrong = wrong;
   }
   return asking;
 }
@@ -240,8 +238,7 @@ export function resumeRefusedSave({
     return askForPassphrase({ change: needing, madeBy });
   }
   if (error.code === ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG) {
-    const problem = PassphraseProblems.WRONG;
-    return askForPassphrase({ change: needing, madeBy, problem });
+    return askForPassphrase({ change: needing, madeBy, wrong: true });
   }
   return undefined;
 }

@@ -1,13 +1,9 @@
 import type { TFunction } from "i18next";
-import type { PrState } from "types";
-import type { UnknownValue } from "@web/utils/open-enum/types";
+import type { PrSummary } from "../../../types";
 import { isNoLongerOpen } from "../../../utils/pr-state";
 
 /** What decides whether the default "next push" promise holds. */
-export interface EmptyCopyFacts {
-  readonly appInstalled: boolean;
-  readonly prState: PrState | UnknownValue;
-}
+export type EmptyCopyFacts = Pick<PrSummary, "appInstalled" | "state">;
 
 /**
  * The line replacing the default empty copy, which promises a run on the
@@ -21,7 +17,7 @@ export function buildEmptyCopyOverride(
   if (!facts.appInstalled) {
     return undefined;
   }
-  if (isNoLongerOpen(facts.prState)) {
+  if (isNoLongerOpen(facts.state)) {
     return t("pulls.empty.notOpenCopy");
   }
   return undefined;

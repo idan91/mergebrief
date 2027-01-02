@@ -57,27 +57,11 @@ function readSegmentState(
   return parts.done >= firstPart ? StepStates.ACTIVE : StepStates.NOT_STARTED;
 }
 
-/** Whole parts within range; a total that plans no part reads as no parts known. */
-function clampParts(
-  parts: GenerationPartsView | undefined,
-): GenerationPartsView | undefined {
-  if (parts === undefined || !Number.isFinite(parts.total)) {
-    return undefined;
-  }
-  const total = Math.floor(parts.total);
-  if (total < 1) {
-    return undefined;
-  }
-  const done = Number.isNaN(parts.done) ? 0 : Math.floor(parts.done);
-  return { done: Math.min(Math.max(done, 0), total), total };
-}
-
 /** One segment per planned part, grouped past the rail's cap, so a finished part shows on the track. */
 function readGenerateSegments(
   state: StepState,
-  rawParts: GenerationPartsView | undefined,
+  parts: GenerationPartsView | undefined,
 ): StepState[] {
-  const parts = clampParts(rawParts);
   if (parts === undefined) {
     return [state];
   }

@@ -7,7 +7,6 @@ import {
   isSameMeasure,
   readEntryWidth,
   readServerStacked,
-  releaseCapture,
   resolveStackedQuery,
   restoreTrack,
   stepTrack,
@@ -129,14 +128,6 @@ describe("hasMovedPastSlop", () => {
 describe("readServerStacked", () => {
   it("never stacks on the server", () => {
     expect(readServerStacked()).toBe(false);
-  });
-});
-
-describe("releaseCapture", () => {
-  it("releases the pointer on a target that captures", () => {
-    const releasePointerCapture = vi.fn();
-    releaseCapture({ releasePointerCapture } as unknown as Element, 7);
-    expect(releasePointerCapture).toHaveBeenCalledWith(7);
   });
 });
 

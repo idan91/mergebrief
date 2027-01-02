@@ -24,10 +24,7 @@ export interface ThreadRowViewProps {
   previous?: DigestRow | undefined;
   expanded: boolean;
   toggle: (threadId: number) => void;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: (chunkId: string, target?: { threadId: number }) => void;
   composer: ThreadComposerWiring;
   /** Marks the inline (at-chunk) renders, which suppress the jump action. */
   hideJump?: boolean;

@@ -5,7 +5,11 @@ import { FileRowsProvider } from "../../../model/file-rows/useFileRows";
 import { createFileRowsCache } from "../../../model/file-rows/cache";
 // @vitest-environment jsdom
 import type { RevisionNarrative, RevisionEffect } from "brief-core/types";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +25,6 @@ import {
   buildChunkComparisonView,
   type ComparisonSource,
 } from "../../../model/comparison/runs";
-import type { ComparisonQuery } from "../../../model/comparison/comparison-query";
 import type { Brief, BriefChunk, ComparisonMarks } from "../../../model/types";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
 import { RevisionExplanation } from "./RevisionExplanation";
@@ -678,7 +681,7 @@ const RAW_DIFF = [
   "+validate(a);",
 ].join("\n");
 
-function rawDiffQuery(base: string): ComparisonQuery<string> {
+function rawDiffQuery(base: string): UseQueryOptions<string> {
   return {
     queryKey: ["pr-diff", "424242", 7, base, "head1234"],
     queryFn: async (): Promise<string> => RAW_DIFF,

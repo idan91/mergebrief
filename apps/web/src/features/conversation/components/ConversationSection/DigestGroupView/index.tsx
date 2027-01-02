@@ -21,10 +21,7 @@ export interface DigestGroupViewProps {
   showGeneralHeading: boolean;
   shownAll: boolean;
   showAll: (groupId: string) => void;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: (chunkId: string, target?: { threadId: number }) => void;
   composer: ThreadComposerWiring;
   /** Generation cutoff for PR-level rows only; thread rows carry their own. */
   briefGeneratedAt?: string | undefined;

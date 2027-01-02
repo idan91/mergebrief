@@ -18,12 +18,11 @@ const result = makeExplanationResult(
   "2026-12-20T12:00:00.000Z",
 );
 
-it("shows the headline, the summary and a counted list of main changes", () => {
+it("shows the headline and a counted list of main changes", () => {
   render(<Explanation result={result} />);
   expect(
     screen.getByRole("heading", { level: 2, name: result.answer.headline }),
   ).toBeTruthy();
-  expect(screen.getByText(result.answer.summary)).toBeTruthy();
   const main = screen.getByRole("region", { name: "Main changes" });
   const title = within(main).getByRole("heading", { level: 3 });
   expect(title.nextElementSibling?.textContent).toBe("1");
@@ -31,9 +30,9 @@ it("shows the headline, the summary and a counted list of main changes", () => {
   expect(screen.getByText("Poll sooner.")).toBeTruthy();
 });
 
-it("opens with the area and reason of a newer answer", () => {
+it("opens with the area and the reason of the change", () => {
   const area = "Lists: the pages that show pull requests.";
-  const answer = { ...result.answer, summary: "", area, why: "Too slow." };
+  const answer = { ...result.answer, area, why: "Too slow." };
   render(<Explanation result={{ ...result, answer }} />);
   const heading = screen.getByRole("heading", { level: 2 });
   expect(heading.nextElementSibling?.tagName).toBe("DL");
@@ -72,15 +71,14 @@ it("keeps revision hashes, counts and gap codes out of the reader", () => {
   expect(container.textContent).not.toMatch(/[ab]{7}|invalid-related|outcome/);
 });
 
-it("says how many changes were left out and drops an empty summary", () => {
-  const answer = { ...result.answer, summary: "", omitted: 2 };
+it("says how many changes were left out", () => {
+  const answer = { ...result.answer, omitted: 2 };
   render(<Explanation result={{ ...result, answer }} />);
   expect(
     screen.getByText(
       "2 more changes could not be tied to the code, so they are not shown.",
     ),
   ).toBeTruthy();
-  expect(screen.queryByText(result.answer.summary)).toBeNull();
 });
 
 it("names the files it did not read, and nothing without any", () => {
@@ -399,7 +397,7 @@ it("releases linked context on result changes and removal", () => {
     <Explanation
       result={result}
       onDisplay={display}
-      summary={`${result.answer.headline} ${result.answer.summary}`}
+      summary={result.answer.headline}
     />,
   );
   expect(display).toHaveBeenLastCalledWith(result);

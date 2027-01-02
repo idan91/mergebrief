@@ -39,14 +39,8 @@ export function FailedReadLine({ code, onRetry }: FailedReadLineProps) {
 
   async function retry(): Promise<void> {
     setPending(true);
-    let arrived = false;
-    try {
-      arrived = await onRetry();
-    } catch {
-      arrived = false;
-    } finally {
-      setPending(false);
-    }
+    const arrived = await onRetry();
+    setPending(false);
     if (arrived) {
       const focused = document.activeElement;
       const focusWasLost = focused === null || focused === document.body;

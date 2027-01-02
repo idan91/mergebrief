@@ -56,9 +56,9 @@ export function useFilesReading({
     listed: read.state === FilesReadStates.READY,
   });
 
-  const toggleFolder = useCallback((path: string) => {
+  const toggleFolder = (path: string) => {
     setClosedFolders((closed) => toggleMember(closed, path));
-  }, []);
+  };
   const changeQuery = (next: string) => {
     const startsFiltering = filter.query.trim() === "" && next.trim() !== "";
     if (startsFiltering) {

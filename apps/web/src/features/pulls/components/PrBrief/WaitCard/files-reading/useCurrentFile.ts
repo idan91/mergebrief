@@ -40,7 +40,7 @@ export function useCurrentFile(
     rowIds,
     setCurrentRowId,
     () => readBarBottom(barRef.current) + READING_LINE_OFFSET_PX,
-    undefined,
+    "",
     {
       ...NEVER_HELD,
       readActive: () => currentRowId,

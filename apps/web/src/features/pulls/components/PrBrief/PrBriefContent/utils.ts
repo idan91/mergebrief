@@ -7,7 +7,6 @@ import type {
 import type { PreviewReviewAction } from "@web/features/review/publication";
 import type { SubmitReviewAction } from "@web/features/review/utils";
 import type { PrSummary } from "../../../types";
-import { MAIN_CONTENT_ID } from "@web/utils/main-content";
 
 export interface PrReviewInput {
   submitReview: SubmitReviewAction;
@@ -56,9 +55,4 @@ export function buildPrReview(input: PrReviewInput): ReviewCapability {
   }
 
   return review;
-}
-
-/** Where focus lands when the brief's rows arrive after a timed-out read. */
-export function findMainContent(): HTMLElement | null {
-  return document.getElementById(MAIN_CONTENT_ID);
 }

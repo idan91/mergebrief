@@ -265,7 +265,7 @@ describe("buildDbBriefLayoutQueryOptions queryFn", () => {
 
   it("parses the stored counts", async () => {
     resolveBodyText({ layout: LAYOUT });
-    await expect(runLayout()).resolves.toEqual({ body: LAYOUT });
+    await expect(runLayout()).resolves.toEqual({ layout: LAYOUT });
   });
 
   it("parses a card's stored split widths", async () => {
@@ -279,7 +279,7 @@ describe("buildDbBriefLayoutQueryOptions queryFn", () => {
     const layout = { chunks: { c1: withSplitWidths }, files: {} };
     resolveBodyText({ layout });
 
-    await expect(runLayout()).resolves.toEqual({ body: layout });
+    await expect(runLayout()).resolves.toEqual({ layout });
   });
 
   it("settles a brief without counts with no console error", async () => {

@@ -1,10 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@web/components/Button";
-import { isSignedOutError } from "@web/data/apiFetch";
+import {
+  ApiError,
+  isSignedOutError,
+  isSignInRequired,
+} from "@web/data/apiFetch";
 import { SignInPage } from "@web/components/SignInPage";
 import { SIGN_IN_PATH } from "@web/data/sign-in";
 import { prBriefErrorDetail } from "@web/features/brief/model";
-import { prBriefErrorNeedsSignIn } from "./utils";
 import { StatusCard } from "../StatusCard";
 
 export interface PrBriefErrorProps {
@@ -29,7 +32,8 @@ export function PrBriefError({ error, returnTo }: PrBriefErrorProps) {
   // server-function rejection serializes its own text, and even ApiError's
   // message embeds the request path.
   const detail = prBriefErrorDetail(t, error);
-  const action = prBriefErrorNeedsSignIn(error) ? (
+  const needsSignIn = error instanceof ApiError && isSignInRequired(error.code);
+  const action = needsSignIn ? (
     <Button as="a" href={SIGN_IN_PATH} variant="primary">
       {t("pulls.errorBoundary.signIn")}
     </Button>

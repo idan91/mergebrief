@@ -293,12 +293,9 @@ function listFailures(
 function resolveArrowLabel(
   t: TFunction,
   edge: ExpandableEdge,
-  step: ExpanderStep | undefined,
+  step: ExpanderStep,
 ): string {
   const isUp = edge.gap.edge.direction === ExpansionDirections.UP;
-  if (step === undefined) {
-    return "";
-  }
   const span = step.range.end - step.range.start + 1;
   if (step.takesAll) {
     return t(isUp ? "brief.diff.expandAllUp" : "brief.diff.expandAllDown", {

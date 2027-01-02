@@ -2,10 +2,8 @@ import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 
 import type { BriefRouteState } from "../../utils/briefRouteState";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../utils/dbTimeline";
+import type { RevisionSummary } from "../../types";
+import type { DbTimelineSelection } from "../../utils/dbTimeline";
 import type { BriefHandOff, WaitingRouteState } from "./types";
 import {
   buildRevisionSpansKey,
@@ -24,12 +22,18 @@ function makePoint(
   headIndex: number,
   headSha: string,
   baseSha = "base-1",
-): DbTimelinePoint {
-  return { headIndex, headSha, baseSha, comparisons: {} };
+): RevisionSummary {
+  return {
+    headIndex,
+    headSha,
+    baseSha,
+    createdAt: "2026-07-06T12:00:00.000Z",
+    comparisons: {},
+  };
 }
 
 function makeTimeline(
-  points: readonly DbTimelinePoint[],
+  points: readonly RevisionSummary[],
   selectedIndex: number,
   degraded = false,
 ): DbTimelineSelection {

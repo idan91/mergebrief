@@ -36,7 +36,6 @@ export function reviewCommentMatchesDiffLine(
   comment: AddressedReviewComment,
   chunkFile: string,
   line: DiffLine,
-  _chunkDiff: DiffLine[] = [],
 ): boolean {
   if (line.kind === "hunk" || line.kind === "note") {
     return false;

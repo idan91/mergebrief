@@ -44,7 +44,6 @@ export function StatsCard({
     deriveBriefProgress({
       ownDraftActive: ownDraft,
       totals,
-      flagCount: totals.flagTotal,
     }) === COMPLETE_PERCENT;
   const progressLabel = ownDraft
     ? t("brief.masthead.optionalReviewProgress")

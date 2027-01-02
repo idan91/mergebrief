@@ -12,12 +12,10 @@ export const ScrollTargetKinds = {
   RAIL: "rail",
   SECTION: "section",
 } as const;
-/** @public */
 export type ScrollTargetKind = ValueOf<typeof ScrollTargetKinds>;
 
 /** A thread's own row, addressable wherever the thread renders. */
 export interface ThreadScrollTarget {
-  rowId: string;
   threadId: number;
 }
 

@@ -3,7 +3,7 @@
 // (local path) the key is a no-op that must NOT be swallowed: the early
 // return sits before preventDefault, which the pure resolver tests cannot
 // reach.
-import { cleanup, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
@@ -103,12 +103,10 @@ function readShortcutsLive(): boolean {
 
 describe("useKeyboardShortcuts live mark", () => {
   afterEach(() => {
-    cleanup();
     vi.restoreAllMocks();
   });
 
   it("marks the root element only while the listener is bound", () => {
-    cleanup();
     expect(readShortcutsLive()).toBe(false);
 
     const { unmount } = renderHook(() => useKeyboardShortcuts(options({})));

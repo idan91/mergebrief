@@ -50,9 +50,6 @@ export const NotionContextSourceSchema = z.strictObject({
   /** NAME of the env var holding the integration token; default NOTION_TOKEN. */
   tokenEnv: z.string().regex(ENV_VAR_NAME, ENV_VAR_NAME_MESSAGE).optional(),
 });
-export type NotionContextSourceConfig = z.infer<
-  typeof NotionContextSourceSchema
->;
 
 /** Fixed messages: a pasted URL may carry a credential, so no value echoes. */
 const JIRA_SITE_MESSAGE =

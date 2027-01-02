@@ -79,11 +79,10 @@ function chooseFilterValue(filter: FilterView, value: string): void {
 /** The selection a filter's own listbox runs on: many that toggle, or one that replaces. */
 export function deriveFilterSelection(filter: FilterView): DropdownSelection {
   if (!filter.multiple) {
-    const allTicked = filter.all?.checked === true;
     return {
       multiple: false,
-      value: allTicked ? FILTER_ALL_VALUE : filter.chosen[0],
-      onValueChange: (value) => chooseFilterValue(filter, value),
+      value: filter.chosen[0],
+      onValueChange: filter.onChoose,
     };
   }
   const ticked = listTickedValues(filter);

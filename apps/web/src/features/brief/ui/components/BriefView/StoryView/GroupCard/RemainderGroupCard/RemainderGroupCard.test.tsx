@@ -140,7 +140,6 @@ function mountCard(model: BriefViewModel, group: GroupView) {
           <ReadingPositionProvider store={createReadingPositionStore()}>
             <GroupCard
               group={group}
-              brief={briefFixture}
               model={model}
               jumpToChunk={() => undefined}
             />

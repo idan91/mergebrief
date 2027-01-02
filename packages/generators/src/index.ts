@@ -88,7 +88,6 @@ export {
   validateContextSourcesBlock,
   type ContextSourceType,
   type ContextSourcesConfig,
-  type NotionContextSourceConfig,
 } from "./config/context-sources";
 export { DEFAULT_LINK_FETCH } from "./config/link-fetch";
 export {

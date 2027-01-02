@@ -35,14 +35,8 @@ export function SpendFailure({ onRetry, onFocusHandOff }: SpendFailureProps) {
 
   async function retry(): Promise<void> {
     setPending(true);
-    let settled = false;
-    try {
-      settled = await onRetry();
-    } catch {
-      settled = false;
-    } finally {
-      setPending(false);
-    }
+    const settled = await onRetry();
+    setPending(false);
     if (!settled) {
       announcer.announce(detail);
     }

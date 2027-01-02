@@ -173,7 +173,6 @@ function mountPanel(options: MountOptions = {}) {
       <QueryClientProvider client={queryClient}>
         <InstancePanel
           active={options.active ?? true}
-          namedByRail
           section={options.section}
           onSectionChange={options.onSectionChange}
         />

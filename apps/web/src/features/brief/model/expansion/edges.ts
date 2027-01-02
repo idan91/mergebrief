@@ -51,16 +51,11 @@ export function collectStoredEdges(
  * reads that meet drop the seam header) and applies them bottom-up.
  */
 export function spliceStoredEdges(params: SpliceStoredEdgesParams): DiffLine[] {
-  const applications: ExpansionApplication[] = params.edges.map((edge) => {
-    const application: ExpansionApplication = {
-      gap: edge.gap,
-      slice: sliceLines(edge.expansion.range, params.lines),
-    };
-    if (params.fileRows !== undefined) {
-      application.fileRows = params.fileRows;
-    }
-    return application;
-  });
+  const applications: ExpansionApplication[] = params.edges.map((edge) => ({
+    gap: edge.gap,
+    slice: sliceLines(edge.expansion.range, params.lines),
+    fileRows: params.fileRows,
+  }));
 
   return spliceAllExpandedRows(params.rows, applications);
 }
@@ -247,12 +242,9 @@ export function buildExpansionKey(
 export function resolveExpanderStep(
   edge: ExpandableEdge,
 ): ExpanderStep | undefined {
-  if (isPastFileEnd(edge)) {
-    return undefined;
-  }
   const params: ResolveExpansionRangeParams = { gap: edge.gap };
   if (edge.sibling !== undefined) {
-    params.blocked = [edge.sibling];
+    params.blocked = edge.sibling;
   }
   if (edge.expansion !== undefined) {
     params.expanded = edge.expansion.range;
@@ -293,21 +285,6 @@ function clampToFileEnd(
   }
 
   return { start: range.start, end: Math.min(range.end, edge.fileEnd) };
-}
-
-function isPastFileEnd(edge: ExpandableEdge): boolean {
-  if (edge.gap.edge.direction !== ExpansionDirections.DOWN) {
-    return false;
-  }
-  if (edge.fileEnd !== undefined && edge.gap.start > edge.fileEnd) {
-    return true;
-  }
-  const expansion = edge.expansion;
-  if (expansion?.totalLines === undefined) {
-    return false;
-  }
-
-  return expansion.range.end >= expansion.totalLines;
 }
 
 /**

@@ -317,7 +317,6 @@ describe("useConversation, thread scroll holds the row", () => {
   function jumpToThread(result: ReturnType<typeof renderWiring>["result"]) {
     act(() => {
       result.current.jumpToChunkFromConversation("c1", {
-        rowId: "c1:0",
         threadId: 7,
       });
     });
@@ -465,7 +464,6 @@ describe("useConversation, line scroll", () => {
     const { result } = renderWiring(plan());
     act(() => {
       result.current.jumpToChunkFromConversation("c1", {
-        rowId: "c1:0",
         threadId: 7,
       });
     });

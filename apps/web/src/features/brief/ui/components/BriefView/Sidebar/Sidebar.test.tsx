@@ -101,7 +101,7 @@ function noop(): void {}
 function Harness({
   jumpToGroup = noop,
   jumpToGroupHeading = noop,
-  jumpToChunk,
+  jumpToChunk = noop,
   toggleShortcuts = noop,
   scrollToTop = noop,
   groupThreadCounts,
@@ -736,8 +736,8 @@ describe("Sidebar tab content that cannot render", () => {
     fireEvent.click(within(sheet).getByRole("tab", { name: "This PR" }));
 
     expect(
-      within(within(sheet).getByRole("tabpanel")).getByRole("list"),
-    ).toBeTruthy();
+      within(within(sheet).getByRole("tabpanel")).getAllByRole("list"),
+    ).not.toHaveLength(0);
     expect(within(sheet).queryByTestId("failure-block")).toBeNull();
   });
 
@@ -753,7 +753,7 @@ describe("Sidebar tab content that cannot render", () => {
 
     fireEvent.click(within(sheet).getByRole("tab", { name: "This PR" }));
     expect(
-      within(within(sheet).getByRole("tabpanel")).getByRole("list"),
-    ).toBeTruthy();
+      within(within(sheet).getByRole("tabpanel")).getAllByRole("list"),
+    ).not.toHaveLength(0);
   });
 });

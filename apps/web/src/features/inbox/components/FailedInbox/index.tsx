@@ -42,14 +42,8 @@ export function FailedInbox({ code, onRetry }: FailedInboxProps) {
 
   async function retry(): Promise<void> {
     setPending(true);
-    let arrived = false;
-    try {
-      arrived = await onRetry();
-    } catch {
-      arrived = false;
-    } finally {
-      setPending(false);
-    }
+    const arrived = await onRetry();
+    setPending(false);
     if (!arrived) {
       announcer.announce(detail);
     }

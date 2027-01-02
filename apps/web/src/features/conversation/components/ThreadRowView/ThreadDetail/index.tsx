@@ -20,10 +20,7 @@ import { useThreadResolution } from "./useThreadResolution";
 
 export interface ThreadDetailProps {
   row: DigestThreadRow;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: (chunkId: string, target?: { threadId: number }) => void;
   composer: ThreadComposerWiring;
   /** True when the detail already renders AT its chunk (inline). */
   hideJump?: boolean;
@@ -160,10 +157,7 @@ export function ThreadDetail({
     if (placement.kind !== ThreadPlacementKinds.CHUNK) {
       return;
     }
-    jumpToChunk(placement.chunkId, {
-      rowId: placement.rowId,
-      threadId: thread.rootCommentId,
-    });
+    jumpToChunk(placement.chunkId, { threadId: thread.rootCommentId });
   };
   return (
     <div className={rowStyles["detail"]} ref={detailRef}>

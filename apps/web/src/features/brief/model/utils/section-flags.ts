@@ -6,7 +6,6 @@ import type { RiskFlag } from "./view-model";
 export interface SectionRegion {
   file: string;
   addedRanges: LineRange[];
-  removedRanges: LineRange[];
 }
 
 function doRangesOverlap(

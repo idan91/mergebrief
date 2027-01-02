@@ -17,14 +17,6 @@ import type { HeldCondition } from "@web/utils/unmet-conditions/types";
 
 import { WriteFailureKinds } from "../../data/request/types";
 
-/**
- * A brief's stored chunk layout read. `body` is absent for a brief written
- * without one; the wrapper keeps the query's data defined either way.
- */
-export interface StoredBriefLayout {
-  body?: ChunkLayoutBody;
-}
-
 /** `read-brief-layout`'s reply; `layout` is absent for a brief stored without one. */
 export interface BriefLayoutReply {
   layout?: ChunkLayoutBody;
@@ -191,11 +183,6 @@ export interface PrSummary {
 }
 
 /** Why a superseded installation run has no newer push coming after it. */
-export const SupersededStops = {
-  /** The PR closed or merged: the worker stands its run down. */
-  CLOSED: "closed",
-} as const;
-export type SupersededStop = ValueOf<typeof SupersededStops>;
 
 /** What a Regenerate click came back with. */
 export const RegenerateResultKinds = {

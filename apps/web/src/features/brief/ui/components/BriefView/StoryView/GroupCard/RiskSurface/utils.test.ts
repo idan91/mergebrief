@@ -50,14 +50,13 @@ describe("groupFlagsByFile", () => {
     expect(rows[0]?.flags.map((entry) => entry.id)).toEqual(["c1-1", "c2-1"]);
   });
 
-  it("splits open flags from resolved flags on the same file", () => {
+  it("lists only the open flags of a file as open", () => {
     const flags = [
       flag("open-1", "src/a.ts", "c1", "no-tests"),
       flag("done-1", "src/a.ts", "c1", "dense-logic"),
     ];
     const rows = groupFlagsByFile(flags, { "done-1": DISMISSED }, ["src/a.ts"]);
     expect(rows[0]?.openFlags.map((entry) => entry.id)).toEqual(["open-1"]);
-    expect(rows[0]?.resolvedFlags.map((entry) => entry.id)).toEqual(["done-1"]);
   });
 });
 

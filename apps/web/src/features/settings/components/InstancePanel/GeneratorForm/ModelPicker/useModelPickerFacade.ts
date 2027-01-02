@@ -7,7 +7,7 @@ import type { ConnectionType } from "types";
 import type { FetchDropdownSearchPage } from "@web/components/Dropdown/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import {
-  buildModelListedFilter,
+  buildModelListedKeyRoot,
   buildModelListedQueryOptions,
   buildModelListStateQueryOptions,
   buildModelSearchKey,
@@ -169,7 +169,9 @@ export function useModelPickerFacade({
     }
     if (landed) {
       await queryClient.resetQueries({ queryKey: sourceKey });
-      void queryClient.invalidateQueries(buildModelListedFilter(type));
+      void queryClient.invalidateQueries({
+        queryKey: buildModelListedKeyRoot(type),
+      });
     }
     setRefresh({ phase: landed ? RefreshPhases.LANDED : RefreshPhases.SLOW });
   }

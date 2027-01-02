@@ -33,10 +33,6 @@ export function useNearGroup(
   const intersecting = useRef(false);
 
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") {
-      setNear(true);
-      return;
-    }
     if (!listEl || !active) {
       return;
     }

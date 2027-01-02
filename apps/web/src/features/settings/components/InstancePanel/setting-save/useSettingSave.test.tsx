@@ -9,14 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiErrorCode } from "@web/data/apiFetch";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { broadcast, FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import {
-  PassphraseProblems,
-  SaveFlowKinds,
-  SignInSetbacks,
-  type SettingChange,
-} from "./types";
+import { SaveFlowKinds, SignInSetbacks, type SettingChange } from "./types";
 import { useSettingSave } from "./useSettingSave";
 
 const NOW = Date.parse("2026-12-10T04:00:00.000Z");
@@ -175,7 +170,7 @@ describe("useSettingSave", () => {
     act(() => {
       view.result.current.saver.submit(probe.change);
     });
-    expect(view.result.current.saver.saving).toBe(true);
+    expect(view.result.current.saver.busy).toBe(true);
     await settle();
 
     expect(probe.saved).toEqual(["8"]);
@@ -531,7 +526,7 @@ describe("useSettingSave with a host passphrase", () => {
       madeBy: { id: OPERATOR_ID },
       change: { summary: "Let cara sign in", needsPassphrase: true },
     });
-    expect(view.result.current.passphraseFlow?.problem).toBeUndefined();
+    expect(view.result.current.passphraseFlow?.wrong).toBeUndefined();
   });
 
   it("sends the typed passphrase with the save", async () => {
@@ -545,7 +540,7 @@ describe("useSettingSave with a host passphrase", () => {
       view.result.current.submitPassphrase(PASSPHRASE);
     });
     expect(view.result.current.passphraseFlow).toBeUndefined();
-    expect(view.result.current.saver.saving).toBe(true);
+    expect(view.result.current.saver.busy).toBe(true);
     await settle();
 
     expect(probe.send).toHaveBeenCalledWith(PASSPHRASE);
@@ -669,7 +664,7 @@ describe("useSettingSave with a host passphrase", () => {
       kind: SaveFlowKinds.PASSPHRASE,
       change: { needsPassphrase: true },
     });
-    expect(view.result.current.passphraseFlow?.problem).toBeUndefined();
+    expect(view.result.current.passphraseFlow?.wrong).toBeUndefined();
   });
 
   it("asks up front once the server said the passphrase is on", async () => {
@@ -714,7 +709,7 @@ describe("useSettingSave with a host passphrase", () => {
     expect(view.result.current.signInFlow).toBeUndefined();
     expect(view.result.current.passphraseFlow).toMatchObject({
       kind: SaveFlowKinds.PASSPHRASE,
-      problem: PassphraseProblems.WRONG,
+      wrong: true,
     });
   });
 
@@ -783,11 +778,11 @@ describe("useSettingSave with a host passphrase", () => {
     act(() => {
       view.result.current.saver.submit(makeChange().change);
     });
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
 
     act(() => {
       view.result.current.cancel();
     });
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 });

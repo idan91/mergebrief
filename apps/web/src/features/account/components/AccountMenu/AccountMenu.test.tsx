@@ -2,7 +2,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -24,7 +23,6 @@ const PRESS_TO_CLICK_MS = 40;
 const fetchMock = vi.fn<typeof fetch>();
 
 afterEach(() => {
-  cleanup();
   fetchMock.mockReset();
   vi.useRealTimers();
   resetMediaQueries();

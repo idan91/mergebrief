@@ -264,8 +264,7 @@ export interface PullRequestContext {
 
 /** Present only where the reader has a review session to write to; absent reads only. */
 export interface ReviewCapability {
-  /** Absent leaves Submit a local mockup. */
-  submitReview?: SubmitReviewAction | undefined;
+  submitReview: SubmitReviewAction;
   previewReview?: PreviewReviewAction | undefined;
   /** Base drift: anchors can land wrong, so nothing is written. */
   readOnly?: { reason: string } | undefined;
@@ -597,7 +596,6 @@ export interface UseReviewCommandsInput {
 
 export interface ReviewCommands {
   submitFlow: UseReviewSubmitValue;
-  liveSubmit: boolean;
   markReady: UseMarkReadyFlowValue;
   intentBarRef: RefCallback<IntentBarHandle>;
   /** Opens the Intent check and scrolls to it; `focus` moves the keyboard there. */

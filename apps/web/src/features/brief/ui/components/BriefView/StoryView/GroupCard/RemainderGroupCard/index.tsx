@@ -1,4 +1,8 @@
-import type { UnattributedRemainderGroupView } from "../../../../../../model/utils/view-model";
+import type {
+  RiskFlag,
+  UnattributedRemainderGroupView,
+} from "../../../../../../model/utils/view-model";
+import { useFlagSurface } from "../../../../../hooks/useFlagSurface";
 import { ChunkStrip } from "../../../ChunkStrip";
 import { GroupCardHead } from "../GroupCardHead";
 import { deriveGroupHeadingId } from "../../../utils";
@@ -7,7 +11,8 @@ import { useGroupCardPosition } from "../useGroupCardPosition";
 import { SinceMarker } from "../SinceMarker";
 import styles from "../GroupCard.module.scss";
 import type { GroupCardProps } from "../types";
-import { useRemainderGroupCardFacade } from "./useRemainderGroupCardFacade";
+
+const EMPTY_RISK_FLAGS: RiskFlag[] = [];
 
 export interface RemainderGroupCardProps extends Omit<GroupCardProps, "group"> {
   group: UnattributedRemainderGroupView;
@@ -22,18 +27,8 @@ export function RemainderGroupCard({
   sinceBaselineShortSha,
   openComparison,
 }: RemainderGroupCardProps) {
-  const {
-    groupFlags,
-    hasFlags,
-    dispositions,
-    flagsReadOnly,
-    flagsReadOnlyReason,
-    selectedFlagSet,
-    reopenFlag,
-    setDismissTarget,
-    setEvidenceTarget,
-    toggleRiskGroup,
-  } = useRemainderGroupCardFacade({ group, model });
+  const groupFlags = model.flagsByGroup.get(group.id) ?? EMPTY_RISK_FLAGS;
+  const surface = useFlagSurface(groupFlags);
   const { cardRef, fits } = useGroupCardPosition();
   const headingId = deriveGroupHeadingId(group.id);
   const sinceMarker =
@@ -67,20 +62,20 @@ export function RemainderGroupCard({
           jumpToChunk={jumpToChunk}
         />
       </div>
-      {hasFlags ? (
+      {groupFlags.length > 0 ? (
         <RiskSurface
-          dispositions={dispositions}
-          flagsReadOnly={flagsReadOnly}
-          flagsReadOnlyReason={flagsReadOnlyReason}
+          dispositions={surface.dispositions}
+          flagsReadOnly={surface.flagsReadOnly}
+          flagsReadOnlyReason={surface.flagsReadOnlyReason}
           followsReader
           group={group}
           groupFlags={groupFlags}
           jumpToChunk={jumpToChunk}
-          reopenFlag={reopenFlag}
-          selectedFlagSet={selectedFlagSet}
-          setDismissTarget={setDismissTarget}
-          setEvidenceTarget={setEvidenceTarget}
-          toggleRiskGroup={toggleRiskGroup}
+          reopenFlag={surface.reopenFlag}
+          selectedFlagSet={surface.selectedFlagSet}
+          setDismissTarget={surface.setDismissTarget}
+          setEvidenceTarget={surface.setEvidenceTarget}
+          toggleRiskGroup={surface.toggleRiskGroup}
         />
       ) : null}
     </article>

@@ -6,7 +6,6 @@ import { Button } from "@web/components/Button";
 import { readCookieValue } from "@web/utils/preference-cookie";
 import {
   clearStoryCardTrack,
-  LEGACY_STORY_CARD_TRACK_STORAGE_KEY,
   STORY_CARD_TRACK_COOKIE,
   writeStoryCardTrack,
 } from "./story-card-track-storage";
@@ -15,7 +14,6 @@ import { useStoryCardTrack } from "./useStoryCardTrack";
 afterEach(() => {
   cleanup();
   clearStoryCardTrack();
-  window.localStorage.clear();
 });
 
 function readCookie(): string | undefined {
@@ -51,13 +49,6 @@ describe("useStoryCardTrack", () => {
     writeStoryCardTrack(600);
     render(<Harness />);
     expect(readTrack()).toBe("600");
-  });
-
-  it("adopts a width stored before the cookie", () => {
-    window.localStorage.setItem(LEGACY_STORY_CARD_TRACK_STORAGE_KEY, "600");
-    render(<Harness />);
-    expect(readTrack()).toBe("600");
-    expect(readCookie()).toBe("600");
   });
 
   it("setTrack updates state and the cookie", () => {

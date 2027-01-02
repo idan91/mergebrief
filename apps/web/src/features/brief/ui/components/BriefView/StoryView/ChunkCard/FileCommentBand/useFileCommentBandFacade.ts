@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CommentAnchorKinds } from "types/comments";
 
 import {
@@ -47,20 +47,11 @@ export function useFileCommentBandFacade({
     postBlockedExternally,
     postingCommentIds: postingInBrief,
   } = useReviewPosture();
-  const ownInbound = useMemo(
-    () => inboundRows.filter((row) => row.isOwn).map((row) => row.thread),
-    [inboundRows],
-  );
-  const comments = useMemo(() => {
-    if (ownInbound.length === 0) {
-      return fileComments;
-    }
-    const demoted = demotedSubmittedCommentIds(fileComments, ownInbound);
-    if (demoted.size === 0) {
-      return fileComments;
-    }
-    return fileComments.filter((comment) => !demoted.has(comment.id));
-  }, [fileComments, ownInbound]);
+  const ownInbound = inboundRows
+    .filter((row) => row.isOwn)
+    .map((row) => row.thread);
+  const demoted = demotedSubmittedCommentIds(fileComments, ownInbound);
+  const comments = fileComments.filter((comment) => !demoted.has(comment.id));
   const postingCommentIds = comments
     .filter((comment) => postingInBrief.has(comment.id))
     .map((comment) => comment.id);
@@ -81,7 +72,6 @@ export function useFileCommentBandFacade({
   const fileAnchor = createFileCommentAnchor(chunk.file);
 
   return {
-    collapsed,
     comments,
     composerSaving,
     expandedConversation,
@@ -95,12 +85,7 @@ export function useFileCommentBandFacade({
     chunkKey,
     deleteComment,
     saveComment,
-    toggleCollapsed: () => {
-      if (composerOpen) {
-        return;
-      }
-      setCollapsed((current) => !current);
-    },
+    toggleCollapsed: () => setCollapsed((current) => !current),
     toggleComment,
     toggleConversationThread,
     updateComment,

@@ -98,13 +98,6 @@ export function hasMovedPastSlop(
   return drag.moved || Math.abs(clientX - drag.startX) >= slop;
 }
 
-/** jsdom has no pointer capture; the guard keeps the tests on real paths. */
-export function releaseCapture(target: Element, pointerId: number): void {
-  if (typeof target.releasePointerCapture === "function") {
-    target.releasePointerCapture(pointerId);
-  }
-}
-
 export function restoreTrack(drag: StoryDrag): void {
   if (drag.priorTrack === "") {
     drag.main.style.removeProperty(STORY_CARD_TRACK_PROPERTY);

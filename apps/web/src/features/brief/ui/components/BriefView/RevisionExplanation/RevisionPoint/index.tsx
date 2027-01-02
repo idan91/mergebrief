@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { RevisionEffect } from "brief-core/types";
 import { ExplanationVisualKinds, type TableVisual } from "types/explanation";
 import { InlineCodeText } from "@web/components/InlineCodeText";
-import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
+import type { UseQueryOptions } from "@tanstack/react-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
 import { VisualTable } from "../../../VisualTable";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
@@ -19,7 +19,7 @@ export interface RevisionPointProps {
   nested: boolean;
   expanded: boolean;
   onToggle: () => void;
-  query?: ComparisonQuery<string> | undefined;
+  query?: UseQueryOptions<string> | undefined;
 }
 
 export function RevisionPoint({

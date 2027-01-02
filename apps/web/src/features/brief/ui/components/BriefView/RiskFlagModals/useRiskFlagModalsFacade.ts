@@ -3,10 +3,9 @@
 // store and sweep the flow store's selection. The TARGETS live in the ReviewFlow
 // store; only the dismiss modal's input state is local here.
 import type { DispositionEvidenceKind } from "types/dispositions";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import type { DismissTarget } from "@web/features/review";
-import type { EvidenceTarget } from "@web/features/review";
 import {
   useReviewSessionActions,
   useReviewActions,
@@ -22,22 +21,6 @@ export interface UseRiskFlagModalsFacadeInput {
   flagsById: Map<string, RiskFlag>;
 }
 
-export interface UseRiskFlagModalsFacadeValue {
-  dismissTarget: DismissTarget | null;
-  dismissReason: string;
-  dismissWarned: boolean;
-  setDismissReason: (reason: string) => void;
-  cancelDismiss: () => void;
-  confirmDismiss: () => void;
-  evidenceTarget: EvidenceTarget | null;
-  cancelEvidence: () => void;
-  confirmEvidence: (
-    kind: DispositionEvidenceKind,
-    commentId: string | undefined,
-    note: string | undefined,
-  ) => void;
-}
-
 interface DismissInputState {
   /** The target this input belongs to, a new target resets the input. */
   target: DismissTarget | null;
@@ -45,9 +28,7 @@ interface DismissInputState {
   warned: boolean;
 }
 
-export function useRiskFlagModalsFacade(
-  input: UseRiskFlagModalsFacadeInput,
-): UseRiskFlagModalsFacadeValue {
+export function useRiskFlagModalsFacade(input: UseRiskFlagModalsFacadeInput) {
   const { t } = useTranslation();
   const { flagsById } = input;
   const sessionActions = useReviewSessionActions();
@@ -66,17 +47,13 @@ export function useRiskFlagModalsFacade(
     setDismissInput({ target: dismissTarget, reason: "", warned: false });
   }
 
-  const setDismissReason = useCallback((reason: string) => {
+  const setDismissReason = (reason: string) => {
     setDismissInput((current) => ({ ...current, reason }));
-  }, []);
-  const cancelDismiss = useCallback(() => {
-    flowActions.setDismissTarget(null);
-  }, [flowActions]);
-  const cancelEvidence = useCallback(() => {
-    flowActions.setEvidenceTarget(null);
-  }, [flowActions]);
+  };
+  const cancelDismiss = () => flowActions.setDismissTarget(null);
+  const cancelEvidence = () => flowActions.setEvidenceTarget(null);
 
-  const confirmDismiss = useCallback(() => {
+  const confirmDismiss = () => {
     if (!dismissTarget) {
       return;
     }
@@ -95,40 +72,37 @@ export function useRiskFlagModalsFacade(
     flowActions.announce(
       t("review.announce.flagsDismissed", { count: dismissedCount }),
     );
-  }, [dismissInput, dismissTarget, flowActions, sessionActions, t]);
+  };
 
-  const confirmEvidence = useCallback(
-    (
-      kind: DispositionEvidenceKind,
-      commentId: string | undefined,
-      note: string | undefined,
-    ) => {
-      if (!evidenceTarget) {
-        return;
+  const confirmEvidence = (
+    kind: DispositionEvidenceKind,
+    commentId: string | undefined,
+    note: string | undefined,
+  ) => {
+    if (!evidenceTarget) {
+      return;
+    }
+    const evidenceByFlagId = new Map<string, RiskEvidence>();
+    for (const flagId of evidenceTarget.flagIds) {
+      const flag = flagsById.get(flagId);
+      if (flag) {
+        evidenceByFlagId.set(
+          flag.id,
+          resolveRiskEvidence(kind, commentId, note, flag.chunkId),
+        );
       }
-      const evidenceByFlagId = new Map<string, RiskEvidence>();
-      for (const flagId of evidenceTarget.flagIds) {
-        const flag = flagsById.get(flagId);
-        if (flag) {
-          evidenceByFlagId.set(
-            flag.id,
-            resolveRiskEvidence(kind, commentId, note, flag.chunkId),
-          );
-        }
-      }
-      flowActions.setEvidenceTarget(null);
-      if (evidenceByFlagId.size === 0) {
-        return;
-      }
-      sessionActions.addressFlags(evidenceByFlagId);
-      const addressedIds = [...evidenceByFlagId.keys()];
-      flowActions.clearRiskSelection(addressedIds);
-      flowActions.announce(
-        t("review.announce.risksAddressed", { count: addressedIds.length }),
-      );
-    },
-    [evidenceTarget, flagsById, flowActions, sessionActions, t],
-  );
+    }
+    flowActions.setEvidenceTarget(null);
+    if (evidenceByFlagId.size === 0) {
+      return;
+    }
+    sessionActions.addressFlags(evidenceByFlagId);
+    const addressedIds = [...evidenceByFlagId.keys()];
+    flowActions.clearRiskSelection(addressedIds);
+    flowActions.announce(
+      t("review.announce.risksAddressed", { count: addressedIds.length }),
+    );
+  };
 
   return {
     dismissTarget,

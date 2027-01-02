@@ -119,28 +119,6 @@ describe("deriveFilterSelection", () => {
     expect(onChoose).toHaveBeenCalledWith("updated");
   });
 
-  it("a single filter with a ticked All row shows All and routes it home", () => {
-    const onChoose = vi.fn();
-    const onChooseAll = vi.fn();
-    const all = {
-      label: "All",
-      triggerLabel: "All",
-      checked: true,
-      onChoose: onChooseAll,
-    };
-    const selection = deriveFilterSelection(
-      makeFilter({ multiple: false, chosen: ["new"], all, onChoose }),
-    );
-
-    if (selection.multiple) {
-      throw new Error("expected a single selection");
-    }
-    expect(selection.value).toBe(FILTER_ALL_VALUE);
-    selection.onValueChange(FILTER_ALL_VALUE);
-    expect(onChooseAll).toHaveBeenCalledOnce();
-    expect(onChoose).not.toHaveBeenCalled();
-  });
-
   it("a multiple filter ticks its choices plus a ticked All row", () => {
     const onChoose = vi.fn();
     const onChooseAll = vi.fn();

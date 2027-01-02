@@ -35,17 +35,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function runQueryFn(): Promise<unknown> {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return client.fetchQuery(buildTokensQueryOptions());
-}
-
 describe("buildTokensQueryOptions queryFn", () => {
   it("parses a realistic wire body through the boundary guard", async () => {
     apiFetch.mockResolvedValue(makeJsonResponse({ tokens: [WIRE_TOKEN] }, 200));
-    const view = await runQueryFn();
+    const view = await new QueryClient().fetchQuery(buildTokensQueryOptions());
     expect(view).toEqual({
       tokens: [expect.objectContaining({ id: "3", name: "ci-token" })],
     });

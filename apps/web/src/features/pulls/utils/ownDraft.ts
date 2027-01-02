@@ -24,10 +24,6 @@ export interface DraftPolicyNoticeSource {
   readonly debounceSeconds?: number;
 }
 
-export interface DraftPolicyNotice {
-  readonly text: string;
-}
-
 /**
  * The own-draft policy notice: explains why the brief is slow to refresh
  * (damping window). It is shown to the DRAFT'S OWN AUTHOR only; reviewers of
@@ -40,22 +36,17 @@ export function draftPolicyNotice(
   t: TFunction,
   policy: DraftPolicyNoticeSource | undefined,
   view: OwnDraftSource,
-): DraftPolicyNotice | undefined {
+): string | undefined {
   if (policy === undefined || !isOwnDraft(view)) {
     return undefined;
   }
   if (policy.debounceSeconds !== undefined) {
     // "can take up to" is an upper bound, deliberately: the FE cannot tell a
-    // damped regeneration from the two never-damped pending cases (first
-    // generation, review-triggered regen), where the
-    // job fires on the normal window. An exact claim would over-promise the
-    // wait there; the bound is true in every case. Revisit trigger recorded
-    // in the plan (echo the applied window on the generation summary).
-    return {
-      text: t("pulls.ownDraft.damped", {
-        window: formatWindow(t, policy.debounceSeconds),
-      }),
-    };
+    // damped regeneration from a first or review-triggered one, which fires on
+    // the normal window.
+    return t("pulls.ownDraft.damped", {
+      window: formatWindow(t, policy.debounceSeconds),
+    });
   }
   return undefined;
 }

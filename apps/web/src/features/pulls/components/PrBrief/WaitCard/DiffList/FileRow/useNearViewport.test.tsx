@@ -45,7 +45,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -102,12 +101,5 @@ describe("useNearViewport", () => {
     view.unmount();
 
     expect(intersectionObservers.at(-1)?.disconnected).toBe(true);
-  });
-
-  it("reads near from the start with no IntersectionObserver", () => {
-    vi.stubGlobal("IntersectionObserver", undefined);
-    render(<NearProbe />);
-
-    expect(screen.getByTestId("probe").textContent).toBe("near");
   });
 });

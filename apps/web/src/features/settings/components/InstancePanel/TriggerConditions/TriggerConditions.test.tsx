@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds, TriggerViews } from "../../../types";
 import {
@@ -143,7 +143,7 @@ describe("the trigger conditions form", () => {
     ).toBe(true);
 
     fireEvent.click(findPlacement(form, "Out of draft", "Required"));
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     fireEvent.click(getSave(form));
 
     await waitFor(() => {
@@ -307,12 +307,12 @@ describe("the trigger conditions form", () => {
     expect(sizeRow?.textContent).toContain(
       "Enter a whole number of lines, or leave the field empty.",
     );
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
 
     fireEvent.change(field, { target: { value: "400" } });
 
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 
   it("keeps a row set while the save was out, to save next", async () => {

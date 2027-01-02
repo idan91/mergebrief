@@ -5,14 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button } from "@web/components/Button";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
-import { DIFF_VIEW_COOKIE, LEGACY_DIFF_VIEW_STORAGE_KEY } from "./consts";
+import { DIFF_VIEW_COOKIE } from "./consts";
 import { readDiffView } from "./diff-view-storage";
 import { useDiffViewPreference } from "./useDiffViewPreference";
 
 afterEach(() => {
   cleanup();
   document.cookie = `${DIFF_VIEW_COOKIE}=; Path=/; Max-Age=0`;
-  window.localStorage.clear();
 });
 
 interface HarnessProps {
@@ -61,20 +60,6 @@ describe("useDiffViewPreference", () => {
   it("draws the stored view on the first render, before any effect", () => {
     seedStored(DiffViews.SPLIT);
     expect(renderToString(<Harness />)).toContain(DiffViews.SPLIT);
-  });
-
-  it("moves a view stored before the cookie into it once", () => {
-    window.localStorage.setItem(
-      LEGACY_DIFF_VIEW_STORAGE_KEY,
-      JSON.stringify(DiffViews.SPLIT),
-    );
-    render(<Harness />);
-
-    expect(readView()).toBe(DiffViews.SPLIT);
-    expect(readDiffView()).toBe(DiffViews.SPLIT);
-    expect(
-      window.localStorage.getItem(LEGACY_DIFF_VIEW_STORAGE_KEY),
-    ).toBeNull();
   });
 
   it("lets the param win over the stored preference", () => {

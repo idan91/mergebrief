@@ -166,7 +166,7 @@ export interface ChunkCardSizeInput {
   diffRowCount: number;
   open: boolean;
   /** Past the large-diff limit: a closed card shows the notice. */
-  large?: boolean;
+  large?: boolean | undefined;
   metrics: ChunkCardMetrics;
 }
 
@@ -238,11 +238,7 @@ export function estimateReservedChunkCardHeight(
 ): number {
   const { counts, view, open, large, metrics, wrapColumns } = input;
   if (!open) {
-    const collapsed: ChunkCardSizeInput = { diffRowCount: 0, open, metrics };
-    if (large !== undefined) {
-      collapsed.large = large;
-    }
-    return estimateChunkCardHeight(collapsed);
+    return estimateChunkCardHeight({ diffRowCount: 0, open, large, metrics });
   }
 
   const cardHeight =

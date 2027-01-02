@@ -1,6 +1,5 @@
 // The DEV file surface's list: the artifacts in MERGEBRIEF_OUT_DIR. Renders
-// nothing without a session (the readers refuse; `enabled` keeps the query
-// idle), when no directory is named (the listing is empty) or when it is
+// nothing when no directory is named (the listing is empty) or when it is
 // empty. Callers gate on `import.meta.env.PROD`, a build-time constant, so
 // this leaves a production bundle entirely.
 import { useQuery } from "@tanstack/react-query";
@@ -10,16 +9,9 @@ import { buildLocalBriefsQueryOptions } from "../../../queries";
 import { LocalBriefRow } from "./LocalBriefRow";
 import styles from "./LocalBriefsSection.module.scss";
 
-export interface LocalBriefsSectionProps {
-  enabled: boolean;
-}
-
-export function LocalBriefsSection({ enabled }: LocalBriefsSectionProps) {
+export function LocalBriefsSection() {
   const { t } = useTranslation();
-  const { data: briefs } = useQuery({
-    ...buildLocalBriefsQueryOptions(),
-    enabled,
-  });
+  const { data: briefs } = useQuery(buildLocalBriefsQueryOptions());
 
   if (briefs === undefined || briefs.length === 0) {
     return null;

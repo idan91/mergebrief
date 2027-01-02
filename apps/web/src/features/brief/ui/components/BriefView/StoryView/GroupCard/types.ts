@@ -1,4 +1,3 @@
-import type { BriefChunk } from "../../../../../model/types";
 import type {
   BriefViewModel,
   GroupView,
@@ -8,7 +7,6 @@ export interface GroupCardProps {
   /** Set on the article so the story splitter can name it as its pane. */
   id?: string | undefined;
   group: GroupView;
-  brief: { chunks: BriefChunk[] };
   model: BriefViewModel;
   jumpToChunk: (chunkId: string) => void;
   /**

@@ -480,7 +480,7 @@ function SignedInHome({
           />
         </div>
       )}
-      {import.meta.env.PROD ? null : <LocalBriefsSection enabled />}
+      {import.meta.env.PROD ? null : <LocalBriefsSection />}
     </>
   );
 }

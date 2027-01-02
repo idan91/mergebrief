@@ -199,8 +199,6 @@ describe("resolveStackArrow", () => {
   it("names an end of the stack as having no neighbour", () => {
     expect(resolveStackArrow(t, "next", undefined, "42", REPO_SLUG)).toEqual({
       label: "No next PR in stack",
-      target: { kind: "none" },
-      disabled: true,
     });
   });
 

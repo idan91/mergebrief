@@ -218,20 +218,6 @@ describe("prSummarySchema", () => {
     expect(parsed.value.generation).not.toHaveProperty("cappedUnits");
   });
 
-  it("ignores a top-level errorDetail the wire never sends", () => {
-    for (const errorDetail of ["forged", 5]) {
-      const parsed = parseWithSchema(prSummarySchema, {
-        ...ROW,
-        generation: { ...PENDING_GENERATION, errorDetail },
-      });
-
-      if (!parsed.ok) {
-        throw new Error("unreachable");
-      }
-      expect(parsed.value.generation).not.toHaveProperty("errorDetail");
-    }
-  });
-
   it("ignores a non-object errorParams and a non-string detail", () => {
     const base = {
       status: "failed",

@@ -525,7 +525,7 @@ describe("useScrollToTarget", () => {
         {
           kind: ScrollTargetKinds.ROW,
           chunkId: "chunk-a",
-          row: { rowId: "chunk-a:0", threadId: 7 },
+          row: { threadId: 7 },
         },
         ROW_SCROLL,
       );

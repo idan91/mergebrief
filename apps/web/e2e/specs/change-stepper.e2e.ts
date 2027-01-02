@@ -117,7 +117,6 @@ for (const view of ["unified", "split"]) {
     page,
   }) => {
     await gotoSettledBrief(page, `${COMPARED_FULL}&diff=${view}`);
-    await waitForSettledDiffs(page);
     const row = page.locator('#c4 tr:has([data-line-new="542"])').first();
     const number = row.locator("[data-gutter] + [data-select-anchor]").last();
     await number.evaluate((cell) =>

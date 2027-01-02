@@ -1,8 +1,4 @@
-import type {
-  ExplanationEstimateResponse,
-  ExplanationResult,
-  ExplanationHistoryResponse,
-} from "contract";
+import type { ExplanationEstimateResponse } from "contract";
 import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
 import { describe, expect, it } from "vitest";
@@ -12,8 +8,6 @@ import {
   buildExplanationSchema,
   type attemptSchema,
   type estimateSchema,
-  type buildHistorySchema,
-  type buildEvidenceSchema,
 } from "./schemas";
 
 true satisfies Equals<
@@ -24,14 +18,6 @@ true satisfies Equals<z.output<typeof attemptSchema>, ExplanationAttempt>;
 true satisfies Equals<
   z.output<typeof estimateSchema>,
   ExplanationEstimateResponse
->;
-true satisfies Equals<
-  z.output<ReturnType<typeof buildHistorySchema>>,
-  ExplanationHistoryResponse
->;
-true satisfies Equals<
-  z.output<ReturnType<typeof buildEvidenceSchema>>,
-  ExplanationResult
 >;
 
 const SCOPE = { base: "a".repeat(40), head: "b".repeat(40) };

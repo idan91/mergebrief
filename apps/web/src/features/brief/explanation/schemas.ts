@@ -328,24 +328,3 @@ export const estimateSchema = z
     }),
   ])
   .readonly();
-
-export function buildHistorySchema(scope: ExplanationScope) {
-  const item = summary
-    .refine(
-      (value) => value.baseSha === scope.base && value.headSha === scope.head,
-    )
-    .readonly();
-  return z.object({ results: z.array(item).readonly() }).readonly();
-}
-
-export function buildEvidenceSchema(scope: ExplanationScope, id: string) {
-  return z
-    .object({ resultId: rowId })
-    .passthrough()
-    .refine((value) => value.resultId === id)
-    .transform(({ resultId, ...rest }) => ({ ...rest, id: resultId }))
-    .pipe(resultSchema)
-    .refine(
-      (value) => value.baseSha === scope.base && value.headSha === scope.head,
-    );
-}

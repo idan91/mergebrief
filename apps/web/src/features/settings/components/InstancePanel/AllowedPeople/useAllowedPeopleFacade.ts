@@ -9,15 +9,9 @@ import { SentChangeKinds, type ListNotice } from "../allowed-lists/types";
 import { useAllowedEntries } from "../allowed-lists/useAllowedEntries";
 import { explainSaveFailure, findListBlock } from "../allowed-lists/utils";
 import type { SettingSaver } from "../setting-save/types";
-import { TYPING_FLOW } from "./consts";
+import { LOOKING_FLOW, TYPING_FLOW } from "./consts";
 import { AddSteps, type AddFlow, type LoginFieldHandle } from "./types";
-import {
-  checkLogin,
-  explainLookupFailure,
-  showFound,
-  showProblem,
-  startLookup,
-} from "./utils";
+import { checkLogin, explainLookupFailure, showFound } from "./utils";
 
 const LIST_KEY = InstanceConfigKeys.ALLOWED_USERS;
 
@@ -54,7 +48,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   }
 
   function showLookupProblem(problem: ListNotice): void {
-    setFlow(showProblem(problem));
+    setFlow({ kind: AddSteps.TYPING, problem });
     field.current?.focus();
   }
 
@@ -73,7 +67,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
 
     lookups.current += 1;
     const token = lookups.current;
-    setFlow(startLookup(token));
+    setFlow(LOOKING_FLOW);
     try {
       const person = await findAllowedPerson(wanted);
       if (lookups.current !== token) {
@@ -142,9 +136,9 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     });
   }
 
-  const flowProblem = flow.kind === AddSteps.LOOKING ? undefined : flow.problem;
-  const lookupProblem = flow.kind === AddSteps.TYPING ? flowProblem : undefined;
-  const addProblem = flow.kind === AddSteps.FOUND ? flowProblem : undefined;
+  const lookupProblem =
+    flow.kind === AddSteps.TYPING ? flow.problem : undefined;
+  const addProblem = flow.kind === AddSteps.FOUND ? flow.problem : undefined;
   const fullList = found === undefined ? listBlock : undefined;
   const foundBlock = found === undefined ? undefined : listBlock;
 

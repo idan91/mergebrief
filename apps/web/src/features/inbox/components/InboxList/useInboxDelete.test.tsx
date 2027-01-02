@@ -7,15 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INBOX_QUERY_ROOT } from "../../consts";
 import type { InboxItem } from "../../types";
-import { runWithConcurrency } from "../../utils";
-import type * as InboxUtilsModule from "../../utils";
 import { ArchiveScopes } from "./types";
 import { useInboxDelete } from "./useInboxDelete";
-
-vi.mock("../../utils", async (importOriginal) => {
-  const actual = await importOriginal<typeof InboxUtilsModule>();
-  return { ...actual, runWithConcurrency: vi.fn(actual.runWithConcurrency) };
-});
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -155,7 +148,7 @@ describe("useInboxDelete", () => {
     expect(result.current.pending).toBeUndefined();
   });
 
-  it("a multi-row confirm fans out, tallies and answers the rows that went", async () => {
+  it("a multi-row confirm fans out, tallies and reports the rows that went", async () => {
     const rows = [
       makeItem({ prNumber: 1 }),
       makeItem({ prNumber: 2 }),
@@ -172,9 +165,8 @@ describe("useInboxDelete", () => {
     const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete(rows, ArchiveScopes.SELECTION));
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.confirm();
+      await result.current.confirm();
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(4);
@@ -184,7 +176,6 @@ describe("useInboxDelete", () => {
       ArchiveScopes.SELECTION,
     );
     expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(gone.map((row) => row.prNumber)).toEqual([1, 2, 4]);
   });
 
   it("a multi-row confirm says which part it could not confirm", async () => {
@@ -213,7 +204,7 @@ describe("useInboxDelete", () => {
     invalidate.mockReturnValue(new Promise(() => {}));
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
-    let confirmed: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let confirmed: Promise<void> = Promise.resolve();
     await act(async () => {
       confirmed = result.current.confirm();
       await Promise.resolve();
@@ -257,7 +248,7 @@ describe("useInboxDelete", () => {
     const { result } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
-    let confirmed: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let confirmed: Promise<void> = Promise.resolve();
     act(() => {
       confirmed = result.current.confirm();
     });
@@ -267,20 +258,6 @@ describe("useInboxDelete", () => {
       release(new Response(JSON.stringify({ ok: true }), { status: 200 }));
       await confirmed;
     });
-    expect(result.current.busy).toBe(false);
-  });
-
-  it("frees the modal when the run itself throws", async () => {
-    vi.mocked(runWithConcurrency).mockRejectedValueOnce(new Error("run"));
-    const { result } = renderInboxDelete();
-    act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
-
-    let thrown: unknown;
-    await act(async () => {
-      thrown = await result.current.confirm().catch((error: unknown) => error);
-    });
-
-    expect(thrown).toBeInstanceOf(Error);
     expect(result.current.busy).toBe(false);
   });
 });

@@ -50,8 +50,6 @@ export type TriggerView = ValueOf<typeof TriggerViews>;
 export interface SettingsPanelProps {
   /** Its tab is the one shown; a panel that polls pauses while hidden. */
   readonly active: boolean;
-  /** The rail beside it names the panel, so the panel's own heading only needs to reach assistive tech. */
-  readonly namedByRail: boolean;
   /** The sub-tab the address names; a panel without sub-tabs ignores it. */
   readonly section?: InstanceSectionId | undefined;
   readonly onSectionChange?: ((section: InstanceSectionId) => void) | undefined;
@@ -186,15 +184,12 @@ export interface ConnectionService {
 /** One condition of a tried draft as this bundle reads it, with the unmet items it reads. */
 export interface TriedCondition {
   readonly kind: TriggerConditionKind;
-  /** It sits in the `any` group, where one member met is enough. */
-  readonly inAny: boolean;
   readonly met: boolean;
   readonly unmet: readonly HeldPlainCondition[];
 }
 
 /** A draft tried on a pull request's head; an outcome this bundle predates reads `unknown`. */
 export interface TriedPull {
-  readonly headSha: string;
   readonly outcome: TriggerConditionsTryOutcome | UnknownValue;
   readonly conditions: readonly TriedCondition[];
 }

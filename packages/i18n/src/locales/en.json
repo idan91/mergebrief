@@ -1273,7 +1273,6 @@
       "sessionUnavailable": "Your review session couldn't be loaded, so this brief is read-only. Reload to try again; commenting now could duplicate drafts you already have.",
       "fileBriefReadOnly": "This brief was loaded from a file, so there is no review session to save work to. It is read-only.",
       "staleRevisionReason": "This isn't the pull request's current revision. Switch to the latest revision to comment.",
-      "mockupSubmit": "Submitting is not available for this brief.",
       "ariaLabelShortcuts": "Keyboard shortcuts",
       "sessionFrozen": "This brief is superseded and read-only. Your review carried to the newest one."
     },
@@ -1950,7 +1949,6 @@
     "scopeRequired": "Pick what the token is allowed to do.",
     "noExpiry": "No expiry",
     "ariaLabelRevoke": "Revoke {{name}}",
-    "nameTooLong": "Token names are capped at {{max}} characters.",
     "intro": "Tokens let the <0/> CLI and agents read and submit through the API as you, across every organization you can reach.",
     "expiry30": "30 days",
     "expiry90": "90 days",
@@ -2099,9 +2097,6 @@
       "none": "None",
       "notSet": "Not set",
       "builtIn": "Built-in default",
-      "forever": "Kept forever",
-      "notSetUp": "Not set up",
-      "noWait": "No wait",
       "providerAddress": "The provider's own address",
       "variable": "Read from <0/>",
       "withheld": "Not shown"

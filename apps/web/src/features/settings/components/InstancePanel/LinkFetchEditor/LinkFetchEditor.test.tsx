@@ -57,21 +57,10 @@ function writeFormKeys(): void {
 
 /** The form a save's body sends, as the server would store it. */
 function readSentForm(body: unknown): StoredForm {
-  const value =
-    typeof body === "object" && body !== null && "value" in body
-      ? body.value
-      : undefined;
-  const sent = typeof value === "object" && value !== null ? value : {};
-  const mode = "mode" in sent && typeof sent.mode === "string" ? sent.mode : "";
-  const hosts =
-    "hosts" in sent && Array.isArray(sent.hosts)
-      ? sent.hosts.filter((host): host is string => typeof host === "string")
-      : [];
-  const maxTotalChars =
-    "maxTotalChars" in sent && typeof sent.maxTotalChars === "number"
-      ? sent.maxTotalChars
-      : 40_000;
-  return { mode, hosts, maxTotalChars };
+  const { value } = body as {
+    value: Omit<StoredForm, "hosts"> & { hosts?: string[] };
+  };
+  return { ...value, hosts: value.hosts ?? [] };
 }
 
 function saveForm(body: unknown): Response {

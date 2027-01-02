@@ -4,7 +4,6 @@
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { RequestBounds } from "contract";
 import type { AccessLevel } from "types/access-levels";
 
 import { buildTokensQueryOptions, mintToken, revokeToken } from "../queries";
@@ -50,12 +49,10 @@ export interface TokenSettingsState {
   readonly revoke: (tokenId: string) => void;
 }
 
-export function useTokenSettings(enabled: boolean): TokenSettingsState {
+export function useTokenSettings(): TokenSettingsState {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  // `enabled` gates the fetches too: a disabled mount must never hit the
-  // protected /api/auth/* endpoints.
-  const tokensQuery = useQuery({ ...buildTokensQueryOptions(), enabled });
+  const tokensQuery = useQuery(buildTokensQueryOptions());
 
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState<ExpiryChoice>(ExpiryChoices.NINETY_DAYS);
@@ -73,35 +70,22 @@ export function useTokenSettings(enabled: boolean): TokenSettingsState {
     },
   });
 
-  const [revokePendingId, setRevokePendingId] = useState<string | null>(null);
-  const [revokedHereId, setRevokedHereId] = useState<string | undefined>(
-    undefined,
-  );
   const revoking = useMutation({
     mutationFn: revokeToken,
-    onSuccess: (_answer, tokenId) => {
-      setRevokedHereId(tokenId);
-    },
     onSettled: () => {
-      setRevokePendingId(null);
       void queryClient.invalidateQueries({
         queryKey: buildTokensQueryOptions().queryKey,
       });
     },
   });
 
+  const revokePendingId = revoking.isPending ? revoking.variables : null;
+  const revokedHereId = revoking.isSuccess ? revoking.variables : undefined;
+
   const trimmedName = name.trim();
   const readMintBlock = (): MintBlock | undefined => {
     if (trimmedName.length === 0) {
       return { field: MintFields.NAME, reason: t("tokens.nameRequired") };
-    }
-    if (trimmedName.length > RequestBounds.TOKEN_NAME_LENGTH) {
-      return {
-        field: MintFields.NAME,
-        reason: t("tokens.nameTooLong", {
-          max: RequestBounds.TOKEN_NAME_LENGTH,
-        }),
-      };
     }
     if (scope === SCOPE_UNCHOSEN) {
       return { field: MintFields.SCOPE, reason: t("tokens.scopeRequired") };
@@ -163,8 +147,6 @@ export function useTokenSettings(enabled: boolean): TokenSettingsState {
       if (revoking.isPending) {
         return;
       }
-      setRevokedHereId(undefined);
-      setRevokePendingId(tokenId);
       revoking.mutate(tokenId);
     },
   };
