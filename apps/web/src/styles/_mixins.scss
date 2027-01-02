@@ -382,7 +382,7 @@ $spinner-pulse-low: 0.35;
 
 // Every screen for-phone leaves out: past the mobile width and, branch by
 // branch, not the landscape shape. There a diff line has room for its comment
-// button, and the line link gives it that room under the same query.
+// button.
 @mixin for-line-comment-cue {
   $mobile: functions.get-breakpoint("mobile");
 
