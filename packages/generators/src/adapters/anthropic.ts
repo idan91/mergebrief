@@ -17,7 +17,6 @@ import {
   schemaFeedbackMessage,
   type RunWithSchemaFloorArgs,
 } from "../validation/enforceSchema";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type { Generation } from "../contract/generation";
 import { DEFAULT_ANTHROPIC_BASE_URL } from "../config/consts";
 import {
@@ -26,6 +25,7 @@ import {
   type ResendOptions,
 } from "./provider-overload";
 import {
+  buildWireSchema,
   CLAUDE_OUTPUT_MAX_TOKENS,
   NO_REDIRECT_FETCH_OPTIONS,
   readClaudeOutputCeiling,
@@ -182,22 +182,10 @@ export class AnthropicGenerator implements Generator {
 
     // Built once per generate(): an unrepresentable schema is a programmer/
     // config error (taxonomy kind config), not a generation failure.
-    let wireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
 
     const floor: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -245,19 +233,6 @@ export class AnthropicGenerator implements Generator {
         return { raw };
       },
     };
-
-    if (req.salvageFields) {
-      floor.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floor.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floor.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floor.screenAttempt = req.screenAttempt;
-    }
 
     return runWithSchemaFloor(floor);
   }

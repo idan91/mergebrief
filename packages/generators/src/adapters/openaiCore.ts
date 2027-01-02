@@ -17,13 +17,13 @@ import type {
   Logger,
   TokenUsage,
 } from "../contract/generator";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import {
   stripInjectedNulls,
   withAllRequired,
 } from "../validation/openaiStrict";
 import type { Generation } from "../contract/generation";
 import {
+  buildWireSchema,
   isRefusedRedirect,
   joinUserText,
   QUOTA_SPENT_ERROR_CODE,
@@ -170,23 +170,11 @@ export class OpenAiCompatibleCore implements Generator {
   ): Promise<z.infer<S>> {
     const log = req.log ?? (() => {});
 
-    let wireSchema: Record<string, unknown>;
-    let openAiWireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-      // OpenAI-lineage strict mode rejects optional properties ("'required'
-      // ... must include every key in properties"), send the all-required
-      // null-union variant, and strip the stand-in nulls back out below.
-      openAiWireSchema = withAllRequired(wireSchema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
+    // OpenAI-lineage strict mode rejects optional properties ("'required'
+    // ... must include every key in properties"), send the all-required
+    // null-union variant, and strip the stand-in nulls back out below.
+    const openAiWireSchema = withAllRequired(wireSchema);
 
     const baseMessages: OpenAiChatRequest["messages"] = [
       { role: "system", content: req.system },
@@ -194,8 +182,7 @@ export class OpenAiCompatibleCore implements Generator {
     ];
 
     const floor: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -255,19 +242,6 @@ export class OpenAiCompatibleCore implements Generator {
         return { raw: outcome.raw };
       },
     };
-
-    if (req.salvageFields) {
-      floor.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floor.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floor.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floor.screenAttempt = req.screenAttempt;
-    }
 
     return runWithSchemaFloor(floor);
   }
