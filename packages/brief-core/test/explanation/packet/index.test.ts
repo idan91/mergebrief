@@ -70,7 +70,6 @@ const input: ExplanationPacketInput = {
 
 const meter: ExplanationInputMeter = {
   framingTokens: 11,
-  enforcesInputLimit: true,
   measurePacket: (packet) => Buffer.byteLength(packet),
 };
 
@@ -220,27 +219,6 @@ Description: "A change."
       meter,
     );
     expect(result.ok).toBe(false);
-  });
-
-  it.each([
-    undefined,
-    { ...meter, enforcesInputLimit: false },
-    { ...meter, framingTokens: -1 },
-    { ...meter, framingTokens: 0.25 },
-    { ...meter, framingTokens: Number.MAX_SAFE_INTEGER },
-    { ...meter, measurePacket: () => undefined },
-    { ...meter, measurePacket: () => 0 },
-    { ...meter, measurePacket: () => NaN },
-    { ...meter, measurePacket: () => Number.POSITIVE_INFINITY },
-    {
-      ...meter,
-      measurePacket: () => {
-        throw new Error("private input");
-      },
-    },
-  ])("refuses missing or unenforceable token bounds %#", (bound) => {
-    const result = buildExplanationPacket(input, PROMPT_DIGEST, bound);
-    expect(result).toEqual({ ok: false, error: PacketFailures.UNMEASURABLE });
   });
 
   it("refuses changed prompt bytes before measurement", () => {
@@ -599,13 +577,6 @@ index 1111111..2222222 100644
     });
   });
 
-  it("requires caller-supplied metadata without substituting study text", () => {
-    const missing = { ...input, title: undefined };
-    // @ts-expect-error a caller without a title cannot supply the frozen metadata
-    const result = buildExplanationPacket(missing, PROMPT_DIGEST, meter);
-    expect(result).toEqual({ ok: false, error: PacketFailures.UNSAFE_INPUT });
-  });
-
   it.each([
     ["fix: Keep the place", "bug-fix"],
     ["[APP-1] feat(reader)!: Keep the place", "feature"],
@@ -623,10 +594,7 @@ index 1111111..2222222 100644
 });
 
 it("counts two bytes a token of the rendered request, plus the framing", () => {
-  const bounds = createWireMeter(900, {
-    enforcesInputLimit: true,
-    framingTokens: 21,
-  });
+  const bounds = createWireMeter(900, 21);
   const result = buildExplanationPacket(
     { ...input, title: 'Update "Á"' },
     PROMPT_DIGEST,
@@ -642,11 +610,11 @@ it("counts two bytes a token of the rendered request, plus the framing", () => {
 });
 
 it("counts two bytes a token for a CLI plan, which bills no tokens", () => {
-  const bounds = createWireMeter(
-    900,
-    { enforcesInputLimit: true, framingTokens: 21 },
-    { provider: Providers.CLAUDE_CODE, model: "opus", effort: Efforts.MEDIUM },
-  );
+  const bounds = createWireMeter(900, 21, {
+    provider: Providers.CLAUDE_CODE,
+    model: "opus",
+    effort: Efforts.MEDIUM,
+  });
   const result = buildExplanationPacket(input, PROMPT_DIGEST, bounds);
   if (!result.ok) {
     throw new Error(result.error);

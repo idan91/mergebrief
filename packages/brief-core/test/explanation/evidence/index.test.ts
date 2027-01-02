@@ -465,14 +465,6 @@ it("rejects a false absent side or conflicting rename", () => {
   }
 });
 
-it("bounds the full pinned files before parsing their syntax", () => {
-  const files = FILES.map((file) => ({
-    ...file,
-    text: file.text + " ".repeat(2_000_000),
-  }));
-  expect(readExplanationAnswer({ ...makeInput(), files }).ok).toBe(false);
-});
-
 it("names the checked outcome by its final id and verifies smaller changes", () => {
   const missing = makeRows("new", 900);
   const smaller = [

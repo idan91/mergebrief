@@ -26,28 +26,6 @@ import {
 export { type ExplanationReadInput, type ExplanationSource } from "./types";
 export { MAX_CITED_ROWS } from "./passage";
 
-const MAX_PACKET_CHARS = 8_000_000;
-const MAX_FILE_CHARS = 1_048_576;
-const MAX_SOURCE_CHARS = 16_777_216;
-const MAX_SOURCE_FILES = 256;
-
-function bounded(input: ExplanationReadInput) {
-  if (
-    input.packet.length > MAX_PACKET_CHARS ||
-    input.files.length > MAX_SOURCE_FILES
-  ) {
-    return false;
-  }
-  let remaining = MAX_SOURCE_CHARS;
-  for (const file of input.files) {
-    remaining -= file.text.length;
-    if (file.text.length > MAX_FILE_CHARS || remaining < 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
 /** Pictures stand only while the changed screen is one the packet listed. */
 function resolveVisual(
   visual: ParsedVisual,
@@ -163,9 +141,6 @@ function trackExplainedGroups({ input, rows }: Omit<EvidenceContext, "used">) {
 export function readExplanationAnswer(
   input: ExplanationReadInput,
 ): ExplanationRead {
-  if (!bounded(input)) {
-    return { ok: false, error: AnswerFailures.INVALID_PACKET };
-  }
   const parsed = parseExplanationAnswer(input.response, {
     requiresStrictGroupReferences: Boolean(input.covers),
   });

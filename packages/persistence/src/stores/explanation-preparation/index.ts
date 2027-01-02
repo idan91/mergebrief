@@ -253,10 +253,7 @@ export async function prepareExplanation(
   const framingTokens = subscription ? SUBSCRIPTION_FRAMING_ALLOWANCE : 0;
   const meter = createWireMeter(
     EXPLANATION_OUTPUT_TOKENS,
-    {
-      enforcesInputLimit: true,
-      framingTokens,
-    },
+    framingTokens,
     selection,
   );
   // The stored brief's copy of the request, and the guides as they were before it. Neither private work nor discussion enters the prompt.
