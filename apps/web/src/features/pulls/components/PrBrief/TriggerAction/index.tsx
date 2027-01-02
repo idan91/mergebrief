@@ -57,7 +57,6 @@ export function TriggerAction({
             ref={handOffFocusOnRemoval}
             className={styles["run"]}
             loading={pending}
-            type="button"
             variant="primary"
             onClick={onTrigger}
           >

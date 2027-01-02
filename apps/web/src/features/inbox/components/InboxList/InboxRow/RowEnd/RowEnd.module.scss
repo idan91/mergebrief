@@ -1,10 +1,8 @@
 @use "mixins";
 
 @layer components {
-  /* Reads only; the row's link keeps the pointer under the labels. */
   .end {
     display: flex;
-    pointer-events: none;
     gap: var(--space-5);
     align-items: center;
     color: var(--color-text-2);

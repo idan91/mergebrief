@@ -21,14 +21,9 @@
       background: var(--color-surface-1);
       color: var(--color-text-1);
       font-family: var(--font-mono);
-      font-size: var(--font-size-2);
 
       @include mixins.touch-field-text;
       @include mixins.focus-visible;
     }
-  }
-
-  .branch {
-    font-family: var(--font-mono);
   }
 }

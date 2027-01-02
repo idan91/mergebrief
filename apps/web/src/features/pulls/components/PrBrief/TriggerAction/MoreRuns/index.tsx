@@ -38,7 +38,6 @@ export function MoreRuns({ label, rows, disabled, anchor }: MoreRunsProps) {
           aria-label={label}
           className={styles["caret"]}
           disabled={disabled}
-          type="button"
           variant="primary"
         >
           <Icon name={IconNames.CARET_DOWN} size={IconSizes.MD} />
