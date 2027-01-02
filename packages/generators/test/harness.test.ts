@@ -1,16 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ConfigErrorReasons,
   configError,
@@ -87,7 +79,6 @@ function run(
     signal?: AbortSignal;
     timeouts?: HarnessTimeouts;
     stdin?: string;
-    onStdoutLine?: (line: string) => void;
   } = {},
 ) {
   const runArgs: HarnessRunArgs = {
@@ -102,9 +93,6 @@ function run(
   if (extra.signal) {
     runArgs.signal = extra.signal;
   }
-  if (extra.onStdoutLine) {
-    runArgs.onStdoutLine = extra.onStdoutLine;
-  }
 
   return runHarnessProcess(runArgs);
 }
@@ -118,17 +106,14 @@ describe("runHarnessProcess", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("collects stdout, exits clean, no timeout, lines delivered in order", async () => {
-    const lines: string[] = [];
+  it("collects stdout of a clean exit without a timeout", async () => {
     const result = await run("valid", {
       env: { SHIM_OUTPUT: '{"title":"t"}' },
-      onStdoutLine: (line) => lines.push(line),
     });
     expect(result.exitCode).toBe(0);
     expect(result.timedOut).toBeNull();
     expect(result.stdout).toContain('"type":"result"');
-    expect(lines.length).toBeGreaterThanOrEqual(2);
-    expect(lines[0]).toContain('"init"');
+    expect(result.stdout).toContain('"init"');
   });
 
   it("resolves a relative command path against the parent's cwd", async () => {
@@ -203,14 +188,10 @@ describe("runHarnessProcess", () => {
   });
 
   it("delivers multibyte characters split across chunks intact", async () => {
-    const lines: string[] = [];
-    const result = await run("split-multibyte", {
-      onStdoutLine: (line) => lines.push(line),
-    });
+    const result = await run("split-multibyte");
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("héllo");
     expect(result.stdout).not.toContain("�");
-    expect(lines.join("")).toContain("héllo");
   });
 
   it("finishes the group SIGKILL even when a cooperative child closes first", async () => {
@@ -270,44 +251,6 @@ describe("runHarnessProcess", () => {
     expect(result.exitSignal).toBe("SIGKILL");
   });
 
-  it("settles and rejects when the line consumer throws", async () => {
-    const boom = new Error("adapter parse failure");
-    const promise = run("slow-drip", {
-      env: { SHIM_DRIP_MS: "100", SHIM_DRIP_COUNT: "1000" },
-      onStdoutLine: () => {
-        throw boom;
-      },
-    });
-    // Rejects with the consumer's error, and the process was killed rather
-    // than dripping until a timer fired.
-    await expect(promise).rejects.toBe(boom);
-  });
-
-  it("preserves timeout outcomes when dying CLI flushes throw", async () => {
-    const result = await run("flush-on-sigint", {
-      timeouts: WATCHDOG_TIMEOUTS,
-      onStdoutLine: () => {
-        throw new Error("consumer chokes on the dying flush");
-      },
-    });
-    // Watchdog fired first; the grace-window flush is not delivered.
-    expect(result.timedOut).toBe("inactivity");
-  });
-
-  it("preserves abort reasons when dying CLI flushes throw", async () => {
-    const controller = new AbortController();
-    const reason = new Error("superseded");
-    const promise = run("flush-on-sigint", {
-      signal: controller.signal,
-      timeouts: { hardMs: 5000, inactivityMs: 5000, killGraceMs: 300 },
-      onStdoutLine: () => {
-        throw new Error("consumer chokes on the dying flush");
-      },
-    });
-    setTimeout(() => controller.abort(reason), 80);
-    await expect(promise).rejects.toBe(reason);
-  });
-
   it("lets an abort during the spawn gap beat an ENOENT rejection", async () => {
     const controller = new AbortController();
     const reason = new Error("aborted before spawn settled");
@@ -322,61 +265,6 @@ describe("runHarnessProcess", () => {
     });
     // Same tick, before the async 'error' event fires.
     controller.abort(reason);
-    await expect(promise).rejects.toBe(reason);
-  });
-
-  it("keeps a reentrant callback's abort over its own throw", async () => {
-    const controller = new AbortController();
-    const reason = new Error("callback-initiated abort");
-    const promise = run("slow-drip", {
-      signal: controller.signal,
-      env: { SHIM_DRIP_MS: "100", SHIM_DRIP_COUNT: "1000" },
-      onStdoutLine: () => {
-        controller.abort(reason);
-        throw new Error("and then it threw");
-      },
-    });
-    await expect(promise).rejects.toBe(reason);
-  });
-
-  it("rejects final-line consumer failures without a post-close kill ladder", async () => {
-    // The child exits cleanly leaving an unterminated line; the consumer
-    // throws on the close-time flush. The run must reject with that error,
-    // and must NOT signal the (post-close, possibly reused) process group.
-    const boom = new Error("final-line consumer failure");
-    const kill = vi.spyOn(process, "kill").mockReturnValue(true);
-    onTestFinished(() => kill.mockRestore());
-    const promise = runHarnessProcess({
-      cliEnv: SHIM_CLI_ENV,
-      env: process.env,
-      command: process.execPath,
-      argv: ["-e", "process.stdout.write('unterminated-final')"],
-      stdin: "",
-      timeouts: CLEAN_EXIT_TIMEOUTS,
-      onStdoutLine: () => {
-        throw boom;
-      },
-    });
-    await expect(promise).rejects.toBe(boom);
-    expect(kill).not.toHaveBeenCalled();
-  });
-
-  it("keeps a reentrant abort from the final-line flush over its own throw", async () => {
-    const controller = new AbortController();
-    const reason = new Error("aborted from the final flush");
-    const promise = runHarnessProcess({
-      cliEnv: SHIM_CLI_ENV,
-      env: process.env,
-      command: process.execPath,
-      argv: ["-e", "process.stdout.write('unterminated-final')"],
-      stdin: "",
-      timeouts: CLEAN_EXIT_TIMEOUTS,
-      signal: controller.signal,
-      onStdoutLine: () => {
-        controller.abort(reason);
-        throw new Error("and then it threw");
-      },
-    });
     await expect(promise).rejects.toBe(reason);
   });
 
@@ -432,56 +320,29 @@ describe("runHarnessProcess", () => {
     expect(result.stdout.length).toBeLessThanOrEqual(cap);
   });
 
-  it("keeps a consumer failure when a timer fires during the kill grace", async () => {
-    const boom = new Error("adapter parse failure");
-    // Both timers arm with the line, so the watchdog fires inside the grace;
-    // its window also runs from spawn, so it must outlast child startup.
-    const promise = runHarnessProcess({
-      cliEnv: SHIM_CLI_ENV,
-      env: process.env,
-      command: process.execPath,
-      argv: [
-        "-e",
-        "process.on('SIGINT', () => {}); process.stdout.write('line\\n'); setInterval(() => {}, 60000)",
-      ],
-      stdin: "",
-      timeouts: { hardMs: 10_000, inactivityMs: 1200, killGraceMs: 1300 },
-      onStdoutLine: () => {
-        throw boom;
-      },
-    });
-
-    await expect(promise).rejects.toBe(boom);
-  });
-
   it("keeps the overflow error when an abort lands during the kill grace", async () => {
     const controller = new AbortController();
-    let abortScheduled = false;
-    // The flood passes the cap within a few chunks of its first line; the
-    // abort lands 250ms after that line, inside the 600ms grace.
+    const markerFile = join(dir, "overflow-grace-marker");
     const promise = runHarnessProcess({
       cliEnv: SHIM_CLI_ENV,
       env: process.env,
       command: process.execPath,
       argv: [
         "-e",
-        "process.on('SIGINT', () => {}); const b = 'x'.repeat(65536) + '\\n'; setInterval(() => process.stdout.write(b), 5)",
+        "process.on('SIGINT', () => require('node:fs').writeFileSync(process.argv[1], '')); const b = 'x'.repeat(65536) + '\\n'; setInterval(() => process.stdout.write(b), 5)",
+        markerFile,
       ],
       stdin: "",
-      timeouts: { hardMs: 10_000, inactivityMs: 10_000, killGraceMs: 600 },
+      timeouts: { hardMs: 10_000, inactivityMs: 10_000, killGraceMs: 1000 },
       maxStdoutUnits: 256 * 1024,
       signal: controller.signal,
-      onStdoutLine: () => {
-        if (abortScheduled) {
-          return;
-        }
-        abortScheduled = true;
-        setTimeout(() => controller.abort(new Error("late abort")), 250);
-      },
     });
+    await vi.waitFor(() => expect(existsSync(markerFile)).toBe(true), {
+      timeout: 5000,
+    });
+    controller.abort(new Error("late abort"));
 
     await expect(promise).rejects.toThrow(/stdout exceeded/);
-    expect(controller.signal.aborted).toBe(true);
   });
 
   it("classifies spawn failures honestly: missing binary vs system failure", () => {

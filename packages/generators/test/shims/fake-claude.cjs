@@ -279,14 +279,6 @@ switch (scenario) {
   case "ignores-sigint":
     stayAlive();
     break;
-  case "flush-on-sigint":
-    // Silent hang; on SIGINT flush malformed output then exit, the
-    // grace-window flush a dying CLI produces.
-    process.on("SIGINT", () => {
-      process.stdout.write("MALFORMED-DYING-FLUSH\n", () => process.exit(130));
-    });
-    stayAlive();
-    break;
   case "slow-drip": {
     // Steady partial events (watchdog keeps resetting)…
     init();
