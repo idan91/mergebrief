@@ -198,21 +198,19 @@ function useMarkReadyWiring(
     }
   }, []);
   const { exitToStoryView, scrollToTarget } = session;
-  const showIntentBar = useCallback(
-    (focus = false) => {
-      exitToStoryView();
-      if (intentBar.current) {
-        intentBar.current.expand();
-      } else {
-        expandOnMount.current = true;
-      }
-      scrollToTarget(
-        { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
-        { motion: ScrollMotions.SMOOTH, history: ScrollHistories.PUSH, focus },
-      );
-    },
-    [exitToStoryView, scrollToTarget],
-  );
+
+  function showIntentBar(focus = false): void {
+    exitToStoryView();
+    if (intentBar.current) {
+      intentBar.current.expand();
+    } else {
+      expandOnMount.current = true;
+    }
+    scrollToTarget(
+      { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
+      { motion: ScrollMotions.SMOOTH, history: ScrollHistories.PUSH, focus },
+    );
+  }
 
   const markReady = useMarkReadyFlow({
     action: props.review?.ownDraft?.markReady,
