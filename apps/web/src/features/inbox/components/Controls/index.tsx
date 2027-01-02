@@ -108,7 +108,6 @@ export function Controls({
             <Button
               size="sm"
               variant="quiet"
-              className={styles["clear"]}
               onClick={() => {
                 searchFieldRef?.current?.focus({ preventScroll: true });
                 onClear();

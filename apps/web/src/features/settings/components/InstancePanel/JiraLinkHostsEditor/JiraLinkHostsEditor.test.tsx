@@ -220,4 +220,31 @@ describe("the Jira link hosts", () => {
     ).toBeTruthy();
     expect(getHost(2).value).toBe("docs.acme.example");
   });
+
+  it("names both lists when another Operator saved first", async () => {
+    server.linkHostsSave = () => {
+      server.linkHosts = [];
+      server.revision += 1;
+      return refuse("setting-changed-since-read", 409);
+    };
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    await findEditor();
+    typeInto(getHost(1), "tickets.acme.example");
+
+    clickSave();
+
+    const notice = await screen.findByRole("group", {
+      name: "Not saved: the value changed while you were editing",
+    });
+    expect(notice.textContent).toContain("The saved value is now 0 hosts.");
+    fireEvent.click(
+      within(notice).getByRole("button", { name: "Review my 1 host" }),
+    );
+    expect(getHost(1).value).toBe("tickets.acme.example");
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Add link host" }),
+      );
+    });
+  });
 });

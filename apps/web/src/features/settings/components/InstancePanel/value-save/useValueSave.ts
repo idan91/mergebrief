@@ -49,8 +49,8 @@ export interface ValueSaveOptions<Draft, Value> {
   readonly refreshConfig: () => Promise<boolean>;
   /** The change in words, for a dialog that holds it. */
   readonly summarise: (from: Value, to: Value) => string;
-  /** Lines under the summary, for a change whose consequence a sentence would bury. */
-  readonly readBack?: (from: Value, to: Value) => ReadBack;
+  /** Lines under the summary, for a change whose consequence a sentence would bury; answers none when the summary says it all. */
+  readonly readBack?: (from: Value, to: Value) => ReadBack | undefined;
   readonly decideEffect: (from: Value, to: Value) => SaveEffect;
   /** Sends the save and answers the value and revision now stored. */
   readonly send: (

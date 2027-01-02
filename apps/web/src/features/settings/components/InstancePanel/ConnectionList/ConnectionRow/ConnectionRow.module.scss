@@ -86,22 +86,18 @@
   }
 
   .name {
-    flex: 0 1 auto;
     min-inline-size: 0;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 500;
-    line-height: var(--name-line);
     overflow-wrap: anywhere;
   }
 
   .aside {
-    flex: 0 1 auto;
     min-inline-size: 0;
     color: var(--color-text-soft);
     font-size: var(--font-size-1);
     font-weight: 500;
-    line-height: var(--name-line);
     overflow-wrap: anywhere;
   }
 
@@ -134,7 +130,6 @@
 
   .variable {
     font-family: var(--font-mono);
-    font-size: var(--font-size-2);
   }
 
   .status {
@@ -155,10 +150,6 @@
     > span {
       min-inline-size: 0;
       overflow-wrap: anywhere;
-    }
-
-    > svg {
-      flex: none;
     }
 
     &[data-color="positive"],
@@ -204,7 +195,6 @@
       display: flex;
       grid-row: 3;
       grid-column: 2 / -1;
-      justify-content: flex-start;
       margin-block-start: var(--space-3);
 
       > button {

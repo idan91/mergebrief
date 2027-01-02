@@ -24,8 +24,6 @@
     display: grid;
     gap: var(--space-5);
     min-inline-size: 0;
-    margin: 0;
-    padding: 0;
     border: 0;
   }
 
@@ -50,12 +48,9 @@
     display: grid;
     gap: var(--space-2);
     min-inline-size: 0;
-    margin: 0;
-    padding: 0;
     border: 0;
 
     > legend {
-      padding: 0;
       color: var(--color-text-1);
       font-size: var(--font-size-3);
       font-weight: 600;
@@ -64,8 +59,6 @@
 
     @include mixins.for-phone {
       > div {
-        flex-wrap: wrap;
-
         &[data-density] input + label {
           padding-inline: var(--space-2);
         }
@@ -85,9 +78,7 @@
   // The rows run the card's whole width between two lines, so the card is
   // the only box around them.
   .rows {
-    margin-block: 0;
     margin-inline: calc(-1 * var(--condition-inset));
-    padding: 0;
     border-block: 1px solid var(--color-line-strong);
     list-style: none;
   }
@@ -105,7 +96,6 @@
   }
 
   .fault {
-    margin: 0;
     color: var(--color-negative);
     font-size: var(--font-size-2);
     line-height: var(--line-height-body);
@@ -120,7 +110,6 @@
   }
 
   .readsAsLabel {
-    margin: 0;
     color: var(--color-text-2);
     font-size: var(--font-size-2);
     font-weight: 500;
@@ -133,7 +122,6 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
-    margin: 0;
     padding-block: var(--space-3);
     padding-inline: var(--space-4);
     border: 1px solid var(--color-line-strong);
@@ -145,6 +133,5 @@
 
   .failedText {
     flex: 1 1 16em;
-    margin: 0;
   }
 }

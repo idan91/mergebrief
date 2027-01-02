@@ -45,6 +45,7 @@ import type {
 import type { RepoConfigContext } from "../../../../model/utils/repo-config";
 import type { ChunkWindowRegistry } from "./chunk-windows";
 import type { ReadingPositionStore } from "./reading-position";
+import { usePublishedHeight } from "../hooks/usePublishedHeight";
 import type { BriefViewStore } from "../store";
 import {
   SupportingCollapseStates,
@@ -307,23 +308,7 @@ export function useReadingSession(
   // Publishes --focus-indicator-h so sticky chunk heads stack below the
   // pill; 0px whenever focus mode is off (pill unmounted).
   const focusIndicatorRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const setIndicatorHeight = (value: string) =>
-      document.documentElement.style.setProperty("--focus-indicator-h", value);
-    const el = focusIndicatorRef.current;
-    if (!focusMode || !el) {
-      setIndicatorHeight("0px");
-      return;
-    }
-    const apply = () => setIndicatorHeight(`${el.offsetHeight}px`);
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      setIndicatorHeight("0px");
-    };
-  }, [focusMode]);
+  usePublishedHeight(focusIndicatorRef, "--focus-indicator-h", focusMode);
   const firstChunkId = chunkIds[0];
 
   const totals = useMemo(

@@ -1,7 +1,5 @@
 @layer components {
   .rows {
-    margin: 0;
-    padding: 0;
     list-style: none;
   }
 
@@ -11,10 +9,6 @@
 
   .addButton {
     gap: var(--space-2-5);
-  }
-
-  .form {
-    margin: 0;
   }
 
   .rows .form {

@@ -32,16 +32,16 @@ describe("ReanchorBanner", () => {
   });
 
   it("publishes its height and returns it to zero on unmount", () => {
-    const offsetHeight = vi
-      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-      .mockReturnValue(64);
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 900, 64));
     try {
       const { view } = renderBanner();
       expect(readBannerHeight()).toBe("64px");
       view.unmount();
       expect(readBannerHeight()).toBe("0px");
     } finally {
-      offsetHeight.mockRestore();
+      bounds.mockRestore();
     }
   });
 });

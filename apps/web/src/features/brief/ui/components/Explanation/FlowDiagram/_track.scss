@@ -10,8 +10,6 @@ $head: 6px;
 @mixin list {
   display: grid;
   gap: var(--space-6);
-  margin: 0;
-  padding: 0;
   list-style: none;
 }
 

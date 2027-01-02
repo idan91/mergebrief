@@ -55,7 +55,6 @@
   }
 
   .comparisonNotice {
-    margin: 0;
     padding-block: var(--space-2-5);
     padding-inline: var(--brief-header-inset);
     color: var(--color-text-soft);
@@ -68,10 +67,6 @@
     align-items: center;
     justify-content: center;
     color: var(--color-brand);
-
-    &:focus-visible {
-      @include mixins.focus-ring;
-    }
   }
 
   .mark {
@@ -152,7 +147,6 @@
     overflow: hidden;
     color: var(--color-text-1);
     font-size: var(--header-title-font);
-    font-weight: 600;
     line-height: var(--line-height-heading);
     text-overflow: ellipsis;
     transform-origin: 0 0;
@@ -228,7 +222,6 @@
 
   .stat {
     position: relative;
-    padding: 0;
     border: 0;
     background: transparent;
     color: var(--color-text-2);
@@ -242,9 +235,7 @@
     b {
       display: block;
       color: var(--color-text-1);
-      font-variant-numeric: tabular-nums;
       font-size: var(--font-size-2);
-      font-weight: 600;
     }
   }
 
@@ -403,7 +394,6 @@
     .identityRow {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
       gap: 0;
       block-size: functions.to-rem(43px);
       min-block-size: 0;
@@ -420,8 +410,6 @@
       color: var(--color-text-2);
 
       &:focus-visible {
-        @include mixins.focus-ring;
-
         outline-offset: -2px;
       }
     }

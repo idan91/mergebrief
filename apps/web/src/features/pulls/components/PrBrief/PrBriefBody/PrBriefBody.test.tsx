@@ -79,6 +79,7 @@ const STORED_POINT = {
   baseSha: "base-0",
   headIndex: 1,
   createdAt: "2026-07-06T12:00:00.000Z",
+  generatedAt: "2026-07-06T12:00:00.000Z",
   comparisons: {},
 };
 
@@ -113,7 +114,7 @@ function makeBodyFor(
           prNumber={meta.prNumber}
           repoId={meta.repoId}
           searchParams={{}}
-          state={deriveBriefRouteState(meta, undefined)}
+          state={deriveBriefRouteState(meta)}
           timeline={timeline}
         />
       </I18nProvider>

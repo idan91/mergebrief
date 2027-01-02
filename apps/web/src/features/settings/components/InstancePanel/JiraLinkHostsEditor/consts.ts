@@ -1,5 +1,7 @@
 import { DnsLabelRules, JiraSiteRules } from "types";
 
+import { ApiErrorCodes } from "@web/data/apiFetch";
+import type { ListNotice } from "../allowed-lists/types";
 import type { HostListCopy } from "../HostList/types";
 import type { ValueSaveCopy } from "../value-save/types";
 
@@ -14,9 +16,14 @@ export const LINK_HOSTS_COPY: HostListCopy = {
   addHost: "instance.jiraLinkHosts.addHost",
 };
 
+const LINK_HOSTS_INVALID: ListNotice = {
+  key: "pulls.briefError.jira-link-hosts-invalid",
+};
+
 /** The list never loosens the guard, so no lock applies to it. */
 export const LINK_HOSTS_SAVE_COPY: ValueSaveCopy = {
-  invalid: { key: "pulls.briefError.jira-link-hosts-invalid" },
+  invalid: LINK_HOSTS_INVALID,
+  refusals: { [ApiErrorCodes.JIRA_LINK_HOSTS_INVALID]: LINK_HOSTS_INVALID },
 };
 
 /** A host name as the server checks one: two labels or more, lowercased before the test. */

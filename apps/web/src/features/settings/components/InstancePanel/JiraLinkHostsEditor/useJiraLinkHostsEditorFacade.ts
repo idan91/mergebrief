@@ -1,44 +1,29 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects } from "types";
 
-import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
-import { useCommittedRef } from "@web/hooks/useCommittedRef";
-import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
-import { buildInstanceConfigQueryOptions } from "../../../queries";
 import { setJiraLinkHosts } from "../../../writes";
-import type { ListNotice } from "../allowed-lists/types";
-import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
-import type { HostDraft } from "../HostList/types";
+import { useHostRows } from "../HostList/useHostRows";
+import { isSameHosts, toHostRows } from "../HostList/utils";
 import type { SettingSaver } from "../setting-save/types";
-import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "../value-save/consts";
-import {
-  RowOutcomeKinds,
-  type RowState,
-  type ValueReading,
-} from "../value-save/types";
-import {
-  clearOutcome,
-  editDraft,
-  explainValueSaveFailure,
-  isStaleRefusal,
-  markProblem,
-  settleSaved,
-  pickLatestReading,
-} from "../value-save/utils";
+import type { ValueCodec, ValueReading } from "../value-save/types";
+import { useValueSave } from "../value-save/useValueSave";
 import { LINK_HOSTS_SAVE_COPY } from "./consts";
 import type { LinkHostsDraft } from "./types";
 import {
   checkLinkHostsDraft,
   describeLinkHosts,
-  isDirtyLinkHostsEdit,
-  markLinkHostsStale,
-  pickLiveLinkHostsEdit,
   readJiraLinkHosts,
-  toLinkHostsDraft,
   writeJiraLinkHosts,
 } from "./utils";
+
+const LINK_HOSTS_CODEC: ValueCodec<LinkHostsDraft, readonly string[]> = {
+  readValue: readJiraLinkHosts,
+  writeValue: writeJiraLinkHosts,
+  isSameValue: isSameHosts,
+  toDraft: toHostRows,
+  parseDraft: checkLinkHostsDraft,
+};
 
 export interface JiraLinkHostsEditorOptions {
   readonly saved: ValueReading<readonly string[]>;
@@ -46,22 +31,6 @@ export interface JiraLinkHostsEditorOptions {
   readonly refreshConfig: () => Promise<boolean>;
   readonly addRef: RefObject<HTMLButtonElement | null>;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
-}
-
-/** Where focus goes once the form has drawn its next render. */
-type FocusTarget =
-  | { readonly kind: "host"; readonly id: string }
-  | { readonly kind: "add" };
-
-type LinkHostsRow = RowState<LinkHostsDraft, readonly string[]>;
-
-function explainRefusal(error: unknown): ListNotice {
-  const invalid =
-    error instanceof ApiError &&
-    error.code === ApiErrorCodes.JIRA_LINK_HOSTS_INVALID;
-  return invalid
-    ? LINK_HOSTS_SAVE_COPY.invalid
-    : explainValueSaveFailure(error, LINK_HOSTS_SAVE_COPY);
 }
 
 export function useJiraLinkHostsEditorFacade({
@@ -72,179 +41,36 @@ export function useJiraLinkHostsEditorFacade({
   saveRef,
 }: JiraLinkHostsEditorOptions) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const configQuery = buildInstanceConfigQueryOptions();
-  const [state, setState] = useState<LinkHostsRow>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
   const [open, setOpen] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
-  // The answer to this form's last save, which stands until a read catches up with it.
-  const [ownSave, setOwnSave] = useState<ValueReading<readonly string[]>>();
-  const read = pickLatestReading(saved, ownSave);
-  const pendingFocus = useRef<FocusTarget | undefined>(undefined);
-  const hostFields = useRef(new Map<string, HTMLInputElement>());
-  const addedHosts = useRef(0);
-  // A refused save settles after a read, and typing may have moved the draft meanwhile.
-  const committedState = useCommittedRef(state);
-
-  // The save names the revision the draft began on, so the stale check still sees
-  // another Operator's change after a refetch.
-  const liveEdit = pickLiveLinkHostsEdit(state.edit, read);
-  const dirty = liveEdit !== undefined && isDirtyLinkHostsEdit(liveEdit);
-  const draft = liveEdit?.draft ?? toLinkHostsDraft(read.value);
-  const checked = checkLinkHostsDraft(draft);
-  const outcome = state.outcome;
-  const guardId = useId();
-  useUnsavedComposerText(guardId, dirty);
-
-  // A control may only take focus once this render has drawn it.
-  useEffect(() => {
-    const target = pendingFocus.current;
-    if (target === undefined) {
-      return;
-    }
-    pendingFocus.current = undefined;
-    if (target.kind === "host") {
-      hostFields.current.get(target.id)?.focus();
-      return;
-    }
-    addRef.current?.focus();
+  const list = useValueSave({
+    read: saved,
+    codec: LINK_HOSTS_CODEC,
+    saver,
+    copy: LINK_HOSTS_SAVE_COPY,
+    refreshConfig,
+    summarise: (from, to) =>
+      t("instance.jiraLinkHosts.summary", {
+        from: describeLinkHosts(t, from),
+        to: describeLinkHosts(t, to),
+      }),
+    decideEffect: () => SaveEffects.NEITHER,
+    send: async (hosts, readRevision) => {
+      const answer = await setJiraLinkHosts({ hosts, readRevision });
+      return { value: answer.hosts, revision: answer.revision };
+    },
+    // Closing the form hides its fields, so focus goes back to Edit.
+    focusControl: () => {
+      const control = open ? addRef : editRef;
+      control.current?.focus();
+    },
   });
-
-  function edit(next: LinkHostsDraft): void {
-    setState(editDraft(liveEdit, next, read));
-  }
-
-  function addHost(): void {
-    addedHosts.current += 1;
-    const row: HostDraft = {
-      id: `${NEW_HOST_ID_PREFIX}${addedHosts.current}`,
-      text: "",
-    };
-    pendingFocus.current = { kind: "host", id: row.id };
-    edit([...draft, row]);
-  }
-
-  function editHost(id: string, text: string): void {
-    edit(draft.map((row) => (row.id === id ? { id, text } : row)));
-  }
-
-  function removeHost(id: string): void {
-    const index = draft.findIndex((row) => row.id === id);
-    const neighbour = draft[index + 1] ?? draft[index - 1];
-    pendingFocus.current =
-      neighbour === undefined
-        ? { kind: "add" }
-        : { kind: "host", id: neighbour.id };
-    edit(draft.filter((row) => row.id !== id));
-  }
-
-  function registerHostField(id: string, field: HTMLInputElement | null): void {
-    if (field === null) {
-      hostFields.current.delete(id);
-    } else {
-      hostFields.current.set(id, field);
-    }
-  }
-
-  function discard(): void {
-    setState(CLEAN_ROW);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function readFresh(): Promise<
-    ValueReading<readonly string[]> | undefined
-  > {
-    const answered = await refreshConfig();
-    const readout = answered
-      ? queryClient.getQueryData(configQuery.queryKey)
-      : undefined;
-    const fresh =
-      readout === undefined ? undefined : readJiraLinkHosts(readout.keys);
-    return readout === undefined || fresh === undefined
-      ? undefined
-      : { value: fresh.value, revision: readout.revision };
-  }
-
-  async function settleStaleRefusal(): Promise<void> {
-    const fresh = await sendMarked(readFresh);
-    if (fresh === undefined) {
-      setState((current) => markProblem(current, VALUE_CHANGED_UNREAD));
-      return;
-    }
-    const settled = markLinkHostsStale(committedState.current, fresh);
-    if (settled.outcome === undefined) {
-      pendingFocus.current = { kind: "add" };
-    }
-    setState(settled);
-  }
-
-  function settleRefusal(error: unknown): void {
-    if (isStaleRefusal(error)) {
-      void settleStaleRefusal();
-      return;
-    }
-    const notice = explainRefusal(error);
-    setState((current) => markProblem(current, notice));
-  }
-
-  function writeSaved(answer: ValueReading<readonly string[]>): void {
-    queryClient.setQueryData(configQuery.queryKey, (current) =>
-      current === undefined
-        ? undefined
-        : { ...current, keys: writeJiraLinkHosts(current.keys, answer.value) },
-    );
-    void queryClient.invalidateQueries({ queryKey: configQuery.queryKey });
-  }
+  const { draft, dirty, edit, sending } = list;
+  const checked = checkLinkHostsDraft(draft);
+  const rows = useHostRows({ hosts: draft, onChange: edit, addRef });
 
   function submit(): void {
-    const held = sending || saver.busy;
-    // Enter in a field is no answer to a stale refusal; its two buttons are.
-    const awaitsChoice = outcome?.kind === RowOutcomeKinds.STALE;
-    if (liveEdit === undefined || !dirty || !checked.ok || held) {
-      return;
-    }
-    if (awaitsChoice) {
-      return;
-    }
-    const { base, draft: sentDraft } = liveEdit;
-    const hosts = checked.value;
-    setState(clearOutcome);
-    saver.submit({
-      guardId,
-      summary: t("instance.jiraLinkHosts.summary", {
-        from: describeLinkHosts(t, base.value),
-        to: describeLinkHosts(t, hosts),
-      }),
-      effect: SaveEffects.NEITHER,
-      opener: saveRef.current ?? undefined,
-      send: () =>
-        sendMarked(() =>
-          setJiraLinkHosts({ hosts, readRevision: base.revision }),
-        ),
-      onSaved: (answer) => {
-        const reading = { value: answer.hosts, revision: answer.revision };
-        writeSaved(reading);
-        setOwnSave(reading);
-        const settled = settleSaved(committedState.current, sentDraft, reading);
-        // Focus moves only onto a form that is done; one still being typed in keeps it.
-        if (settled.edit === undefined) {
-          pendingFocus.current = { kind: "add" };
-        }
-        setState(settled);
-      },
-      onFailed: settleRefusal,
-    });
+    list.save(saveRef.current ?? undefined);
   }
 
   /** A save on the wire keeps the form open. */
@@ -252,9 +78,8 @@ export function useJiraLinkHostsEditorFacade({
     if (sending) {
       return;
     }
-    discard();
+    list.cancel();
     setOpen(false);
-    editRef.current?.focus();
   }
 
   function toggle(): void {
@@ -265,26 +90,13 @@ export function useJiraLinkHostsEditorFacade({
     setOpen(true);
   }
 
-  function keepTheirs(): void {
-    if (outcome?.kind !== RowOutcomeKinds.STALE) {
-      return;
-    }
-    pendingFocus.current = { kind: "add" };
-    setState(CLEAN_ROW);
-  }
-
-  function reviewOwn(): void {
-    pendingFocus.current = { kind: "add" };
-    setState(clearOutcome);
-  }
-
   const stale =
-    outcome?.kind === RowOutcomeKinds.STALE && checked.ok
-      ? {
-          theirs: describeLinkHosts(t, outcome.theirs),
-          mine: describeLinkHosts(t, checked.value),
-        }
-      : undefined;
+    list.stale === undefined
+      ? undefined
+      : {
+          theirs: describeLinkHosts(t, list.stale.theirs),
+          mine: describeLinkHosts(t, list.stale.mine),
+        };
 
   return {
     open,
@@ -294,19 +106,18 @@ export function useJiraLinkHostsEditorFacade({
     /** Each rule the draft breaks; shown only once it differs from what is saved. */
     problems: dirty && !checked.ok ? checked.problems : undefined,
     savable: checked.ok,
-    saved: outcome?.kind === RowOutcomeKinds.SAVED,
+    saved: list.saved,
     sending,
     stale,
-    problem:
-      outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
-    addHost,
-    editHost,
-    removeHost,
-    registerHostField,
+    problem: list.problem,
+    addHost: rows.addHost,
+    editHost: rows.editHost,
+    removeHost: rows.removeHost,
+    registerHostField: rows.registerHostField,
     submit,
     close,
     toggle,
-    keepTheirs,
-    reviewOwn,
+    keepTheirs: list.keepTheirs,
+    reviewOwn: list.reviewOwn,
   };
 }

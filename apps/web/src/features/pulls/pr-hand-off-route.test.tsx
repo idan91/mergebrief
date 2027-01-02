@@ -31,6 +31,7 @@ function stubMeta(overrides: Partial<PrSummary>): PrSummary {
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
@@ -42,6 +43,7 @@ function stubMeta(overrides: Partial<PrSummary>): PrSummary {
 
 const GENERATING_META = stubMeta({
   briefAvailable: false,
+  headBriefStored: false,
   generation: {
     status: "running",
     phase: "generating",

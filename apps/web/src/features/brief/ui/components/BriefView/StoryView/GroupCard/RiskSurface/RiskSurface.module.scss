@@ -32,7 +32,6 @@
       color: var(--color-warning);
     }
 
-    margin: 0;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
     font-weight: 500;
@@ -61,8 +60,6 @@
 
   .list {
     display: grid;
-    margin: 0;
-    padding: 0;
     list-style: none;
   }
 

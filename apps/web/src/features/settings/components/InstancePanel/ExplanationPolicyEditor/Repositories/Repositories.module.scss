@@ -10,7 +10,6 @@
   // The rows hold their own height, so the list needs less room around it.
   .list {
     margin: calc(-1 * var(--space-2)) 0;
-    padding: 0;
     list-style: none;
   }
 

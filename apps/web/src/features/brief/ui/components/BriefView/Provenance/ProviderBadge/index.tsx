@@ -75,9 +75,7 @@ export function ProviderBadge({ generation }: ProviderBadgeProps) {
         {effort ? <span>{effort}</span> : null}
       </span>
       {classTag !== undefined ? (
-        <span className={styles["classTag"]}>
-          <span>{classTag}</span>
-        </span>
+        <span className={styles["classTag"]}>{classTag}</span>
       ) : null}
     </span>
   );

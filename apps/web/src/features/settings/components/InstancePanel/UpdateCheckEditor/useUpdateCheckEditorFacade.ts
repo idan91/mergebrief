@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects } from "types";
 
@@ -13,8 +13,6 @@ export interface UpdateCheckEditorOptions {
   readonly saved: ValueReading<boolean>;
   readonly saver: SettingSaver;
   readonly refreshConfig: () => Promise<boolean>;
-  readonly boxRef: RefObject<HTMLInputElement | null>;
-  readonly saveRef: RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -26,10 +24,10 @@ export function useUpdateCheckEditorFacade({
   saved,
   saver,
   refreshConfig,
-  boxRef,
-  saveRef,
 }: UpdateCheckEditorOptions) {
   const { t } = useTranslation();
+  const controlRef = useRef<HTMLInputElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
 
   const row = useValueSave({
     read: saved,
@@ -45,15 +43,13 @@ export function useUpdateCheckEditorFacade({
     decideEffect: () => SaveEffects.NEITHER,
     send: (value, readRevision) => setUpdateCheck({ value, readRevision }),
     focusControl: () => {
-      boxRef.current?.focus();
+      controlRef.current?.focus();
     },
     revertsRefusedDraft: true,
   });
 
-  function change(enabled: boolean): void {
-    if (!saver.busy) {
-      row.commit(enabled, boxRef.current ?? undefined);
-    }
+  function commit(enabled: boolean): void {
+    row.commit(enabled, controlRef.current ?? undefined);
   }
 
   function submit(): void {
@@ -76,7 +72,9 @@ export function useUpdateCheckEditorFacade({
     problem: row.problem,
     dismissable: row.dismissable,
     stale,
-    change,
+    controlRef,
+    saveRef,
+    commit,
     submit,
     cancel: row.cancel,
     dismiss: row.dismiss,

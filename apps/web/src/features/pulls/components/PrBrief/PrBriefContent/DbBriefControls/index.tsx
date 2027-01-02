@@ -2,14 +2,15 @@
 // Header's control slot: the header measures itself into --top-bar-h, so the
 // controls stay reachable after the focus-to-heading selection effect.
 import { useTranslation } from "react-i18next";
-import { DbCompareBar, type DbCompareBarProps } from "./DbCompareBar";
+
+import { ComparisonBar, type ComparisonBarProps } from "@web/features/brief";
 import { NewerCommitsChip } from "./NewerCommitsChip";
 import type { NewerCommitsChipState } from "./NewerCommitsChip/types";
 import styles from "./DbBriefControls.module.scss";
 
 export interface DbBriefControlsProps {
   /** The scope and comparison wiring. */
-  compare: DbCompareBarProps;
+  compare: ComparisonBarProps;
   /**
    * Compact status line under the controls (e.g. a degraded revision link).
    * Display only; the page live region owns the SR announcement.
@@ -33,7 +34,7 @@ export function DbBriefControls({
   return (
     <>
       <div className={styles["comparisonRegion"]}>
-        <DbCompareBar {...compare} />
+        <ComparisonBar {...compare} />
         {note !== undefined ? <p className={styles["note"]}>{note}</p> : null}
       </div>
       {showRevisionRegion ? (

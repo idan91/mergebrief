@@ -49,7 +49,6 @@ $fill-widths: 62, 48, 74, 36, 58, 81, 44, 69, 27, 53, 77, 40;
   // The block size is the only height the page reads: a card past the row
   // cap, or one whose rows fall short of it, still measures at its estimate.
   .skeleton {
-    box-sizing: border-box;
     block-size: var(--skeleton-block-size, auto);
     content-visibility: auto;
     contain-intrinsic-block-size: auto var(--skeleton-block-size, auto);

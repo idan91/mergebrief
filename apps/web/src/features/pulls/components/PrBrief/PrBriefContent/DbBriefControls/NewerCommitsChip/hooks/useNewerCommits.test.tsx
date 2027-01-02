@@ -102,7 +102,11 @@ describe("useNewerCommits across pull requests", () => {
 
 describe("useNewerCommits", () => {
   it("shows no chip while the brief on screen covers the head", () => {
-    const meta = makeMeta({ briefAvailable: true, behind: false });
+    const meta = makeMeta({
+      briefAvailable: true,
+      headBriefStored: true,
+      behind: false,
+    });
     const { result } = renderNewerCommits(meta, false);
 
     expect(result.current.status).toBeUndefined();
@@ -183,6 +187,7 @@ describe("useNewerCommits", () => {
     const meta = makeMeta({
       appInstalled: false,
       briefAvailable: true,
+      headBriefStored: true,
       generation: makeGeneration({ status: "succeeded" }),
     });
     const { result } = renderNewerCommits(meta, false);
@@ -285,7 +290,7 @@ describe("useNewerCommits on a base-only retarget", () => {
         view.rerender({ meta });
         await settlePoll();
         expect(view.result.current.status).toBeUndefined();
-        expect(deriveBriefRouteState(meta, undefined).kind).toBe("render");
+        expect(deriveBriefRouteState(meta).kind).toBe("render");
       }
       expect(countAnnouncements(view.announcements, arrivedAnnouncement)).toBe(
         0,

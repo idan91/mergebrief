@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -22,14 +21,13 @@ export function MediaStrip({ gallery, heldFocus, className }: MediaStripProps) {
   const headingId = useId();
   const strip = useRecordFocus<HTMLElement>(heldFocus);
   const locale = renderedLocale(i18n.resolvedLanguage);
-  const stripClass = clsx(styles["strip"], className);
   const counts = describeStripCounts(t, gallery.entries, locale);
 
   return (
     <section
       ref={strip}
       aria-labelledby={headingId}
-      className={stripClass}
+      className={className}
       data-testid="media-strip"
     >
       <div className={styles["head"]}>
