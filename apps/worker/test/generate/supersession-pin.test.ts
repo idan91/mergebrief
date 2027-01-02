@@ -1,18 +1,12 @@
 // A push during a multi-call run: before the first detail call it ends the
 // run superseded as any push does; from the first detail call on, the run is
 // pinned and finishes on its head, its Entry posts standing down.
-import {
-  createArtifactStore,
-  createGenerationProjection,
-  createTenantRepository,
-  parseScopeContext,
-} from "persistence";
+import { createArtifactStore, createGenerationProjection } from "persistence";
 import { GeneratorError, GeneratorErrorKinds } from "generators";
 import type { FakeGitHub } from "github/testing";
 import { createI18n } from "i18n";
 import { claimTestRun } from "persistence/testing";
 import { GenerationStatuses } from "types/generations";
-import { PrStates } from "types/pull-requests";
 import { describe, expect, it } from "vitest";
 import {
   BASE,
@@ -24,13 +18,11 @@ import {
   makeGitHub,
   makeMultiCallGitHub,
   makeRecoveryTask,
-  makeRepoId,
   makeTarget,
   makeTask,
   PR_REF,
   readLiveBodies,
   readQueuedPayloads,
-  seedViewerGrant,
   setUpHarness,
   stubGenerator,
   stubPushPolicy,
@@ -38,6 +30,7 @@ import {
   trigger,
   type ThreeGroupStubGenerator,
   readBriefRow,
+  seedUrlBoxJob,
 } from "./helpers";
 
 setUpHarness();
@@ -242,19 +235,8 @@ describe("a push during a multi-call run", () => {
   ])(
     "schedules the moved head for a url-box PR when a pinned run %s",
     async (_ending, detailFailure, status) => {
-      const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-      const grantId = await seedViewerGrant();
-      const pr = await createTenantRepository(
-        harness.handle,
-        ownerCtx,
-      ).pullRequests.upsert({
-        repoId: makeRepoId(7n),
-        prNumber: 7,
-        repoSlug: "acme/widget",
-        state: PrStates.OPEN,
-      });
+      const { ownerCtx, pr, payload } = await seedUrlBoxJob();
       const projection = createGenerationProjection(harness.handle, ownerCtx);
-      await projection.upsertPending(makeTarget(pr, HEAD_1));
       const github = makeMultiCallGitHub(HEAD_1);
       const generator = stubThreeGroupGenerator();
       pushHeadDuring(generator, github, "detail:1");
@@ -267,12 +249,7 @@ describe("a push during a multi-call run", () => {
         github,
         forceMultiCall: true,
         headPollIntervalMs: POLL_MS,
-      })({
-        owner_user_id: "555",
-        grant_id: String(grantId),
-        pull_request_id: String(pr.id),
-        head_sha: HEAD_1,
-      });
+      })(payload);
 
       expect((await projection.get(makeTarget(pr, HEAD_1)))?.status).toBe(
         status,
@@ -285,7 +262,7 @@ describe("a push during a multi-call run", () => {
       );
       expect(jobs).toHaveLength(1);
       expect(jobs[0]?.["payload"]).toMatchObject({
-        grant_id: String(grantId),
+        grant_id: payload.grant_id,
         head_sha: HEAD_2,
       });
     },

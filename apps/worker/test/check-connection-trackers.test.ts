@@ -13,13 +13,10 @@ import {
   type JiraTransport,
   type NotionTransport,
 } from "brief-core";
-import type { JobHelpers } from "graphile-worker";
 import {
   createConnectionStore,
   createEnvKeyProvider,
-  createInstanceSettingsReader,
   createInstanceSettingsStore,
-  createProviderModelStore,
   formatJiraCredential,
   type ConnectionSummary,
 } from "persistence";
@@ -29,8 +26,13 @@ import { QueueTasks } from "types/jobs";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";
 import { prepareConnections } from "../src/connections/boot";
-import { createCheckConnectionTask } from "../src/task/check-connection";
-import { captureLogger, stubNoGitHubCheck } from "./generate/helpers";
+import {
+  captureLogger,
+  openConnectionCheck,
+  makeTrackerTransports,
+  type ConnectionCheck,
+  type KeyedTrackerTransports,
+} from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 import { JIRA_EMAIL, JIRA_SITE, JIRA_TOKEN } from "./helpers";
 
@@ -44,7 +46,6 @@ const JIRA_SECRET = formatJiraCredential({
   email: JIRA_EMAIL,
   token: JIRA_TOKEN,
 });
-const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
 const LAST_ATTEMPT = { attempts: 5, max_attempts: 5 };
 
 function seedNotion(
@@ -128,41 +129,11 @@ function stubJira(
 
 const FOUND_SITE: Result<string, never> = { ok: true, value: "cloud-1" };
 
-interface OpenedCheck {
-  readonly run: (
-    id: string,
-    attempts?: typeof FIRST_ATTEMPT,
-  ) => Promise<unknown>;
-  readonly readLogLines: () => Array<Record<string, unknown>>;
-}
-
-function openCheck(trackers: {
-  readonly notion?: NotionTransport;
-  readonly jira?: JiraTransport;
-}): OpenedCheck {
-  const log = captureLogger();
-  const task = createCheckConnectionTask({
-    store: createConnectionStore(shared.handle),
-    models: createProviderModelStore(shared.handle),
+function openCheck(trackers: Partial<KeyedTrackerTransports>): ConnectionCheck {
+  return openConnectionCheck(shared.handle, {
     keyProvider: KEYS,
-    fileGenerator: { provider: "anthropic" },
-    settings: createInstanceSettingsReader(
-      createInstanceSettingsStore(shared.handle),
-    ),
-    trackers: {
-      notion: trackers.notion ?? NotionTransports.HTTP.create(),
-      jira: trackers.jira ?? JiraTransports.HTTP.create(),
-    },
-    github: stubNoGitHubCheck(),
-    envSecrets: [],
-    log: log.logger,
-    maxRetries: 0,
+    trackers: { ...makeTrackerTransports(), ...trackers },
   });
-  return {
-    run: async (id, attempts = FIRST_ATTEMPT) =>
-      task({ connection_id: id }, { job: attempts } as JobHelpers),
-    readLogLines: log.readLines,
-  };
 }
 
 async function findConnection(id: string): Promise<ConnectionSummary> {

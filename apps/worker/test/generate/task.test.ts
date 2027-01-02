@@ -3,7 +3,6 @@ import {
   createArtifactStore,
   createTenantRepository,
   createGenerationProjection,
-  parseScopeContext,
 } from "persistence";
 import { ConnectionTypes } from "types/connections";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
@@ -59,7 +58,6 @@ import {
   REPO,
   runAfterEachPost,
   runWithPullRequestsOffline,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   stubGenerator,
@@ -72,6 +70,8 @@ import {
   readRowStatus,
   readBriefRow,
   addSettings,
+  seedUrlBoxJob,
+  submitCheckpoint,
 } from "./helpers";
 import {
   JIRA_CLOUD_ID,
@@ -305,25 +305,7 @@ describe("generate task", () => {
   it.each([false, true])(
     "keeps a url-box read in the PR's repo when siblingRepos is %s",
     async (siblingRepos) => {
-      const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-      const pr = await createTenantRepository(
-        harness.handle,
-        ownerCtx,
-      ).pullRequests.upsert({
-        repoId: makeRepoId(7n),
-        prNumber: 7,
-        repoSlug: "acme/widget",
-        state: PrStates.OPEN,
-      });
-      await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-        makeTarget(pr, HEAD_1),
-      );
-      const payload = {
-        owner_user_id: "555",
-        grant_id: String(await seedViewerGrant()),
-        pull_request_id: String(pr.id),
-        head_sha: HEAD_1,
-      };
+      const { ownerCtx, pr, payload } = await seedUrlBoxJob();
       const github = makeGitHub(HEAD_1);
       github.updatePullRequest(PR_REF, {
         body: "fixes acme/private-tracker#42",
@@ -525,25 +507,7 @@ describe("generate task", () => {
   });
 
   it("never offers a url-box job the deployment's Notion integration", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
-    const payload = {
-      owner_user_id: "555",
-      grant_id: String(await seedViewerGrant()),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    };
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeGitHub(HEAD_1);
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
@@ -610,25 +574,7 @@ describe("generate task", () => {
   });
 
   it("leaves a Jira link as text on a url-box job", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
-    const payload = {
-      owner_user_id: "555",
-      grant_id: String(await seedViewerGrant()),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    };
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { body: `Fixes ${JIRA_ISSUE_URL}` });
     const recorded = recordContextQueries();
@@ -1455,15 +1401,7 @@ describe("generate task", () => {
 
   it("supersedes between artifacts before spending on a delta", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: "d".repeat(40),
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, "d".repeat(40));
 
     const github = makeGitHub(HEAD_1);
     // The push lands after the brief call; the next head check sees it.

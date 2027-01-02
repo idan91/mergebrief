@@ -31,6 +31,7 @@ import {
   requeueStrandedHeads,
   TriggerOnDemandOutcomes,
   type PullRequestRowId,
+  type RepoId,
   type TenantContext,
 } from "persistence";
 import { createBuiltInContextProviders } from "brief-core";
@@ -72,6 +73,27 @@ const databaseUrl = readTestPostgresUrl(process.env);
 const SMALLEST_FIXTURE_ID = 1_000_000_000_000;
 const FIXTURE_ID_SPAN = 2 ** 40;
 const SILENT_GRAPHILE_LOGGER = new GraphileLogger(() => () => undefined);
+
+function makeInstallationId(): number {
+  return randomInt(SMALLEST_FIXTURE_ID, SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN);
+}
+
+/** Enqueues HEAD_1 of an open pull request, due at once. */
+function triggerHead(
+  ingest: ReturnType<typeof createIngestRoutines>,
+  repoId: RepoId,
+): ReturnType<typeof ingest.triggerGeneration> {
+  return ingest.triggerGeneration({
+    pullRequest: {
+      repoId,
+      prNumber: 7,
+      repoSlug: "acme/widget",
+      state: PrStates.OPEN,
+    },
+    headSha: HEAD_1,
+    debounceSeconds: 0,
+  });
+}
 
 function failUnexpectedTask(): never {
   throw new Error("claimed a job this test never enqueued");
@@ -227,10 +249,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
     const url = databaseUrl ?? "";
     await prepareQueue(url);
     const handle = createDb(url);
-    const installationId = randomInt(
-      SMALLEST_FIXTURE_ID,
-      SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
-    );
+    const installationId = makeInstallationId();
     const ctx = parseTenantContext({ installationId });
     const repoId = makeRepoId(BigInt(installationId));
 
@@ -239,19 +258,10 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       claimed.push(payload);
     };
     try {
-      const triggered = await createIngestRoutines(
-        handle,
-        ctx,
-      ).triggerGeneration({
-        pullRequest: {
-          repoId,
-          prNumber: 7,
-          repoSlug: "acme/widget",
-          state: PrStates.OPEN,
-        },
-        headSha: HEAD_1,
-        debounceSeconds: 0,
-      });
+      const triggered = await triggerHead(
+        createIngestRoutines(handle, ctx),
+        repoId,
+      );
       await runOnce({
         connectionString: url,
         logger: SILENT_GRAPHILE_LOGGER,
@@ -286,28 +296,16 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       connectionString: url,
       logger: SILENT_GRAPHILE_LOGGER,
     });
-    const installationId = randomInt(
-      SMALLEST_FIXTURE_ID,
-      SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
-    );
+    const installationId = makeInstallationId();
     const claimed: unknown[] = [];
     const taskList = buildRecordingTaskList((payload) => {
       claimed.push(payload);
     });
     try {
-      const triggered = await createIngestRoutines(
-        handle,
-        parseTenantContext({ installationId }),
-      ).triggerGeneration({
-        pullRequest: {
-          repoId: makeRepoId(BigInt(installationId)),
-          prNumber: 9,
-          repoSlug: "acme/widget",
-          state: PrStates.OPEN,
-        },
-        headSha: HEAD_1,
-        debounceSeconds: 0,
-      });
+      const triggered = await triggerHead(
+        createIngestRoutines(handle, parseTenantContext({ installationId })),
+        makeRepoId(BigInt(installationId)),
+      );
       const pullRequestId = triggered.pullRequest.id;
       const holder = `worker-${installationId}`;
       async function countClaims(): Promise<number> {
@@ -358,10 +356,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
     const url = databaseUrl ?? "";
     await prepareQueue(url);
     const handle = createDb(url);
-    const installationId = randomInt(
-      SMALLEST_FIXTURE_ID,
-      SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
-    );
+    const installationId = makeInstallationId();
     const ctx = parseTenantContext({ installationId });
     const repoId = makeRepoId(BigInt(installationId));
     const tracing = startTestTracing();
@@ -376,19 +371,10 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
     try {
       let pullRequestId = "";
       const enqueue = await tracing.runInSpan(async () => {
-        const triggered = await createIngestRoutines(
-          handle,
-          ctx,
-        ).triggerGeneration({
-          pullRequest: {
-            repoId,
-            prNumber: 8,
-            repoSlug: "acme/widget",
-            state: PrStates.OPEN,
-          },
-          headSha: HEAD_1,
-          debounceSeconds: 0,
-        });
+        const triggered = await triggerHead(
+          createIngestRoutines(handle, ctx),
+          repoId,
+        );
         pullRequestId = String(triggered.pullRequest.id);
       });
       await runOnce({
@@ -425,10 +411,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       connectionString: url,
       logger: SILENT_GRAPHILE_LOGGER,
     });
-    const installationId = randomInt(
-      SMALLEST_FIXTURE_ID,
-      SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
-    );
+    const installationId = makeInstallationId();
     const ctx = parseTenantContext({ installationId });
     const repoId = makeRepoId(BigInt(installationId));
     const ingest = createIngestRoutines(handle, ctx);
@@ -443,16 +426,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
         taskList: buildRecordingTaskList(recordPayload),
       });
     try {
-      const triggered = await ingest.triggerGeneration({
-        pullRequest: {
-          repoId,
-          prNumber: 9,
-          repoSlug: "acme/widget",
-          state: PrStates.OPEN,
-        },
-        headSha: HEAD_1,
-        debounceSeconds: 0,
-      });
+      const triggered = await triggerHead(ingest, repoId);
       const pullRequestId = triggered.pullRequest.id;
       await updateGenerateJob(
         utils,
@@ -494,10 +468,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       connectionString: url,
       logger: SILENT_GRAPHILE_LOGGER,
     });
-    const installationId = randomInt(
-      SMALLEST_FIXTURE_ID,
-      SMALLEST_FIXTURE_ID + FIXTURE_ID_SPAN,
-    );
+    const installationId = makeInstallationId();
     const ctx = parseTenantContext({ installationId });
     const repoId = makeRepoId(BigInt(installationId));
     const ingest = createIngestRoutines(handle, ctx);
@@ -523,16 +494,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
         }),
       });
     try {
-      const triggered = await ingest.triggerGeneration({
-        pullRequest: {
-          repoId,
-          prNumber: 7,
-          repoSlug: "acme/widget",
-          state: PrStates.OPEN,
-        },
-        headSha: HEAD_1,
-        debounceSeconds: 0,
-      });
+      const triggered = await triggerHead(ingest, repoId);
       const pullRequestId = triggered.pullRequest.id;
       await createGenerationProjection(handle, ctx).markFailed(
         {

@@ -15,6 +15,7 @@ import {
   fetchDiff,
   listOpenPullRequests,
 } from "../src/operations/pull-request";
+import type { PullRequestInfo } from "../src/operations/pull-request/types";
 import {
   fetchRepositoryById,
   listInstallationRepositoriesForUser,
@@ -411,6 +412,43 @@ describe("mapRequestError rate-limit classification", () => {
   });
 });
 
+const PULL_BASE = {
+  sha: "base-sha",
+  repo: { id: 424242, full_name: "o/r" },
+} as const;
+
+/** Reads a pull request GitHub answers without its optional fields, plus the given ones. */
+async function readPull(
+  fields: Record<string, unknown>,
+): Promise<PullRequestInfo> {
+  const pullsGet = vi.fn().mockResolvedValue({
+    data: {
+      head: { sha: "head-sha" },
+      base: PULL_BASE,
+      state: "open",
+      draft: false,
+      merged: false,
+      title: "A PR",
+      body: "",
+      html_url: "https://github.com/o/r/pull/3",
+      commits: 1,
+      labels: [],
+      user: { login: "octocat" },
+      closed_at: null,
+      updated_at: "2026-09-20T10:00:00Z",
+      ...fields,
+    },
+  });
+  const octokit = mockOctokit({ pullsGet });
+  const result = await fetchPullRequest(octokit, {
+    owner: "o",
+    repo: "r",
+    prNumber: 3,
+  });
+  expect.assert(result.ok);
+  return result.value;
+}
+
 describe("fetchPullRequest / fetchDiff", () => {
   it("extracts the minimal PR fields", async () => {
     const pullsGet = vi.fn().mockResolvedValue({
@@ -489,35 +527,8 @@ describe("fetchPullRequest / fetchDiff", () => {
   it.each([undefined, ""])(
     "omits baseRef when GitHub sends no usable base.ref",
     async (baseRef) => {
-      const pullsGet = vi.fn().mockResolvedValue({
-        data: {
-          head: { sha: "head-sha", ref: "feature/thing" },
-          base: {
-            sha: "base-sha",
-            ref: baseRef,
-            repo: { id: 424242, full_name: "o/r" },
-          },
-          state: "open",
-          draft: false,
-          merged: false,
-          title: "A PR",
-          body: "does a thing",
-          html_url: "https://github.com/o/r/pull/3",
-          commits: 4,
-          labels: [],
-          user: { login: "octocat" },
-          closed_at: null,
-          updated_at: "2026-09-20T10:00:00Z",
-        },
-      });
-      const octokit = mockOctokit({ pullsGet });
-      const result = await fetchPullRequest(octokit, {
-        owner: "o",
-        repo: "r",
-        prNumber: 3,
-      });
-      expect.assert(result.ok);
-      expect("baseRef" in result.value).toBe(false);
+      const pull = await readPull({ base: { ...PULL_BASE, ref: baseRef } });
+      expect("baseRef" in pull).toBe(false);
     },
   );
 
@@ -526,33 +537,8 @@ describe("fetchPullRequest / fetchDiff", () => {
     ["a User", false, { login: "octocat", type: "User" }],
     ["no", false, null],
   ])("reads %s author as authorIsBot %s", async (_label, expected, user) => {
-    const pullsGet = vi.fn().mockResolvedValue({
-      data: {
-        head: { sha: "head-sha", ref: "feature/thing" },
-        base: { sha: "base-sha", repo: { id: 424242, full_name: "o/r" } },
-        state: "open",
-        draft: false,
-        merged: false,
-        title: "A PR",
-        body: "",
-        html_url: "https://github.com/o/r/pull/3",
-        commits: 1,
-        labels: [],
-        user,
-        closed_at: null,
-        updated_at: "2026-09-20T10:00:00Z",
-      },
-    });
-    const octokit = mockOctokit({ pullsGet });
-    const result = await fetchPullRequest(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 3,
-    });
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.authorIsBot).toBe(expected);
+    const pull = await readPull({ user });
+    expect(pull.authorIsBot).toBe(expected);
   });
 
   it.each([
@@ -563,139 +549,39 @@ describe("fetchPullRequest / fetchDiff", () => {
   ])(
     "reads %s base repository as repoPrivate %s",
     async (_label, expected, fields) => {
-      const pullsGet = vi.fn().mockResolvedValue({
-        data: {
-          head: { sha: "head-sha", ref: "feature/thing" },
-          base: {
-            sha: "base-sha",
-            repo: {
-              id: 424242,
-              full_name: "o/r",
-              owner: { id: 77, login: "o" },
-              ...fields,
-            },
-          },
-          state: "open",
-          draft: false,
-          merged: false,
-          title: "A PR",
-          body: "",
-          html_url: "https://github.com/o/r/pull/3",
-          commits: 1,
-          labels: [],
-          user: null,
-          closed_at: null,
-          updated_at: "2026-09-20T10:00:00Z",
-        },
-      });
-      const octokit = mockOctokit({ pullsGet });
-      const result = await fetchPullRequest(octokit, {
-        owner: "o",
-        repo: "r",
-        prNumber: 3,
-      });
-      if (!result.ok) {
-        throw new Error("unreachable");
-      }
-      expect(result.value.repoPrivate).toBe(expected);
-      expect(result.value.repoOwnerId).toBe(77n);
+      const owner = { id: 77, login: "o" };
+      const repo = { ...PULL_BASE.repo, owner, ...fields };
+      const pull = await readPull({ base: { ...PULL_BASE, repo } });
+      expect(pull.repoPrivate).toBe(expected);
+      expect(pull.repoOwnerId).toBe(77n);
     },
   );
 
   it("counts no review request a bot reviewer holds", async () => {
-    const pullsGet = vi.fn().mockResolvedValue({
-      data: {
-        head: { sha: "head-sha" },
-        base: { sha: "base-sha", repo: { id: 424242, full_name: "o/r" } },
-        state: "open",
-        draft: false,
-        merged: false,
-        title: "A PR",
-        body: "",
-        html_url: "https://github.com/o/r/pull/5",
-        commits: 1,
-        labels: [],
-        requested_reviewers: [
-          { login: "copilot-pull-request-reviewer[bot]", type: "Bot" },
-          { login: "octocat", type: "User" },
-        ],
-        requested_teams: [],
-        user: { login: "octocat" },
-        closed_at: null,
-        updated_at: "2026-09-20T10:00:00Z",
-      },
+    const pull = await readPull({
+      requested_reviewers: [
+        { login: "copilot-pull-request-reviewer[bot]", type: "Bot" },
+        { login: "octocat", type: "User" },
+      ],
+      requested_teams: [],
     });
-    const octokit = mockOctokit({ pullsGet });
-    const result = await fetchPullRequest(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 5,
-    });
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.pendingReviewRequests).toBe(1);
+    expect(pull.pendingReviewRequests).toBe(1);
   });
 
   it("counts no pending review request when GitHub sends none", async () => {
-    const pullsGet = vi.fn().mockResolvedValue({
-      data: {
-        head: { sha: "head-sha" },
-        base: { sha: "base-sha", repo: { id: 424242, full_name: "o/r" } },
-        state: "open",
-        draft: false,
-        merged: false,
-        title: "A PR",
-        body: "",
-        html_url: "https://github.com/o/r/pull/5",
-        commits: 1,
-        labels: [],
-        requested_reviewers: null,
-        user: { login: "octocat" },
-        closed_at: null,
-        updated_at: "2026-09-20T10:00:00Z",
-      },
-    });
-    const octokit = mockOctokit({ pullsGet });
-    const result = await fetchPullRequest(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 5,
-    });
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.pendingReviewRequests).toBe(0);
-    expect(result.value.labels).toEqual([]);
+    const pull = await readPull({ requested_reviewers: null });
+    expect(pull.pendingReviewRequests).toBe(0);
+    expect(pull.labels).toEqual([]);
   });
 
   it("captures merged on a merged and closed PR", async () => {
-    const pullsGet = vi.fn().mockResolvedValue({
-      data: {
-        head: { sha: "head-sha" },
-        base: { sha: "base-sha", repo: { id: 424242, full_name: "o/r" } },
-        state: "closed",
-        draft: false,
-        merged: true,
-        title: "A merged PR",
-        body: "",
-        html_url: "https://github.com/o/r/pull/4",
-        commits: 2,
-        labels: [],
-        user: { login: "octocat" },
-        closed_at: "2026-08-01T00:00:00Z",
-        updated_at: "2026-09-20T10:00:00Z",
-      },
+    const pull = await readPull({
+      state: "closed",
+      merged: true,
+      closed_at: "2026-08-01T00:00:00Z",
     });
-    const octokit = mockOctokit({ pullsGet });
-    const result = await fetchPullRequest(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 4,
-    });
-    expect.assert(result.ok);
-    expect(result.value.state).toBe("closed");
-    expect(result.value.merged).toBe(true);
+    expect(pull.state).toBe("closed");
+    expect(pull.merged).toBe(true);
   });
 
   it("lists changed files via pagination, mapping path + churn", async () => {

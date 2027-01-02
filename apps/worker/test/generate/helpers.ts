@@ -1,13 +1,15 @@
 // Use migrated PGlite, a graphile queue stub, a stub model and github/testing's fake GitHub.
 import { randomBytes } from "node:crypto";
-import { onTestFinished } from "vitest";
+import { expect, onTestFinished } from "vitest";
 import {
   createArtifactStore,
+  createConnectionStore,
   createEnvKeyProvider,
   createGenerationProjection,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   createIngestRoutines,
+  createProviderModelStore,
   createTenantRepository,
   GenerationKinds,
   isConnectionId,
@@ -15,7 +17,9 @@ import {
   isRepoId,
   isReviewerId,
   MAX_GENERATION_ATTEMPTS,
+  parseScopeContext,
   parseTenantContext,
+  type AppDatabase,
   type BriefRow,
   type GenerationRow,
   type GenerationTarget,
@@ -44,6 +48,7 @@ import {
   TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "persistence/testing";
+import type { JobHelpers } from "graphile-worker";
 import type { z } from "zod/v4";
 import {
   DEFAULT_LINK_FETCH,
@@ -95,9 +100,18 @@ import {
   type GenerateTaskDeps,
 } from "../../src/task/generate";
 import { buildEntryCommentCappedBody } from "../../src/task/entry-comment";
-import type { GitHubTokenOwnerReader } from "../../src/task/check-connection/types";
+import { createCheckConnectionTask } from "../../src/task/check-connection";
+import type {
+  CheckConnectionTaskDeps,
+  GitHubTokenOwnerReader,
+  JobAttempts,
+} from "../../src/task/check-connection/types";
 import type { EntryCommentLink } from "../../src/task/entry-comment/types";
-import { RunPools, type GenerateTask } from "../../src/task/generate/types";
+import {
+  RunPools,
+  type GenerateTask,
+  type GenerateTaskHelpers,
+} from "../../src/task/generate/types";
 import type {
   RunSettings,
   RunSettingsSource,
@@ -1272,6 +1286,58 @@ export function makeTarget(
   };
 }
 
+interface UrlBoxJobPayload {
+  readonly owner_user_id: string;
+  readonly grant_id: string;
+  readonly pull_request_id: string;
+  readonly head_sha: string;
+}
+
+export interface UrlBoxJob {
+  readonly ownerCtx: ScopeContext;
+  readonly pr: PullRequestRow;
+  readonly payload: UrlBoxJobPayload;
+}
+
+/** A url-box PR with its pending row, and the job payload the enqueue door writes. */
+export async function seedUrlBoxJob(): Promise<UrlBoxJob> {
+  const ownerCtx = parseScopeContext({ ownerUserId: 555 });
+  const grantId = await seedViewerGrant();
+  const pr = await createTenantRepository(
+    harness.handle,
+    ownerCtx,
+  ).pullRequests.upsert({
+    repoId: makeRepoId(7n),
+    prNumber: 7,
+    repoSlug: "acme/widget",
+    state: PrStates.OPEN,
+  });
+  await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
+    makeTarget(pr, HEAD_1),
+  );
+  const payload = {
+    owner_user_id: "555",
+    grant_id: String(grantId),
+    pull_request_id: String(pr.id),
+    head_sha: HEAD_1,
+  };
+  return { ownerCtx, pr, payload };
+}
+
+/** A reviewer's checkpoint, so a run over the head owes that reviewer a delta. */
+export async function submitCheckpoint(
+  pullRequestId: PullRequestRowId,
+  lastSubmittedSha: string,
+): Promise<void> {
+  const repository = createTenantRepository(harness.handle, ctx);
+  await repository.checkpoints.upsertOnSubmit({
+    pullRequestId,
+    reviewerId: makeReviewerId(100n),
+    lastSubmittedSha,
+    submittedAt: new Date(),
+  });
+}
+
 export async function readRow(
   pr: PullRequestRow,
   headSha: string,
@@ -1387,6 +1453,41 @@ export function stubNoGitHubCheck(): GitHubTokenOwnerReader {
   return {
     readTokenOwner: () =>
       Promise.reject(new Error("this suite checks no GitHub token")),
+  };
+}
+
+export interface ConnectionCheck {
+  /** Runs the task for one row id, as graphile hands it a job. */
+  readonly run: (id: string, attempts?: JobAttempts) => Promise<void>;
+  readonly readLogLines: () => Array<Record<string, unknown>>;
+}
+
+type ConnectionCheckInputs = Pick<CheckConnectionTaskDeps, "keyProvider"> &
+  Partial<Omit<CheckConnectionTaskDeps, "log">>;
+
+/** The `check-connection` task over `handle`'s stores and an Anthropic file, unless `inputs` says otherwise. */
+export function openConnectionCheck(
+  handle: AppDatabase,
+  inputs: ConnectionCheckInputs,
+): ConnectionCheck {
+  const log = captureLogger();
+  const task = createCheckConnectionTask({
+    store: createConnectionStore(handle),
+    models: createProviderModelStore(handle),
+    fileGenerator: { provider: "anthropic" },
+    settings: createInstanceSettingsReader(createInstanceSettingsStore(handle)),
+    trackers: makeTrackerTransports(),
+    github: stubNoGitHubCheck(),
+    envSecrets: [],
+    log: log.logger,
+    maxRetries: 0,
+    ...inputs,
+  });
+  return {
+    run: async (id, attempts = { attempts: 1, max_attempts: 5 }) => {
+      await task({ connection_id: id }, { job: attempts } as JobHelpers);
+    },
+    readLogLines: log.readLines,
   };
 }
 
@@ -1557,6 +1658,18 @@ function runUnderDailyCap(
 export function makeTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(createGenerateTask(setup.deps), setup);
+}
+
+/** One `generate` run whose model call ends in a lost connection. */
+export async function failRunOnConnection(
+  payload: unknown,
+  overrides: TaskOverrides = {},
+  helpers?: GenerateTaskHelpers,
+): Promise<void> {
+  const generator = stubGenerator();
+  generator.failNextWith = makeConnectionError();
+  const task = makeTask({ ...overrides, generator });
+  await expect(task(payload, helpers)).rejects.toThrow("Connection error");
 }
 
 export function makeRecoveryTask(overrides: TaskOverrides = {}): GenerateTask {

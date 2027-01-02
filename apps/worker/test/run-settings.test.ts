@@ -1,9 +1,7 @@
 // The settings a run generates on: one reading from the real settings store,
 // holding what the first boot copied from the config file, with the generator
 // built once per generator block.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   createGenerator,
   type ConfigError,
@@ -24,8 +22,8 @@ import { InstanceConfigKeys } from "types/instance-config";
 import { LinkFetchModes } from "types/link-fetch";
 import { TicketTrackers } from "types/trackers";
 import type { Result } from "types/utils";
-import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, type WorkerConfig } from "../src/config";
+import { describe, expect, it } from "vitest";
+import type { WorkerConfig } from "../src/config";
 import { seedInstanceSettings } from "../src/first-boot";
 import { createRateLimitGates } from "../src/rate-limit-gate";
 import {
@@ -37,14 +35,10 @@ import {
 import type { GeneratorBuilder } from "../src/run-settings/types";
 import { serializeGeneratorConfig } from "../src/run-settings/utils";
 import { captureLogger, stubConnectionSource } from "./generate/helpers";
+import { loadBootConfig } from "./helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
-
-const VALID_ENV = {
-  DATABASE_URL: "postgres://user:pass@localhost:5432/db",
-  PUBLIC_BASE_URL: "https://brief.example",
-};
 
 const FULL_GENERATOR_BLOCK = `generator:
   provider: claude-code
@@ -61,26 +55,6 @@ const FULL_GENERATOR_BLOCK = `generator:
     inactivityMs: 120000
     killGraceMs: 5000
 `;
-
-const tempDirs: string[] = [];
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-/** What boot receives for a config file holding `contents`; empty is no file. */
-function loadBootConfig(contents: string): WorkerConfig {
-  const dir = mkdtempSync(join(tmpdir(), "worker-run-settings-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  const loaded = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-  if (!loaded.ok) {
-    throw new Error(loaded.error.issues.join("; "));
-  }
-  return loaded.value;
-}
 
 /** A built generator that names which build it came from: a reading's generator is guarded anew, so it is told by its origin, never by identity. */
 function stubBuiltGenerator(build: number): Generator {

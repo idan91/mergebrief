@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   createTenantRepository,
   createGenerationProjection,
-  parseScopeContext,
 } from "persistence";
 import { GenerationStatuses, type GenerationStatus } from "types/generations";
-import { PrStates } from "types/pull-requests";
 import type { z } from "zod/v4";
 import {
   GeneratorError,
@@ -25,7 +23,6 @@ import {
   HEAD_2,
   listCommentCalls,
   makeGitHub,
-  makeRepoId,
   makeTarget,
   makeTask,
   pushHeadAfterFirstRead,
@@ -37,34 +34,10 @@ import {
   type StubGenerator,
   readRow,
   readBriefRow,
+  seedUrlBoxJob,
 } from "./helpers";
 
 setUpHarness();
-
-/** A url-box PR with its pending row, and the job payload the enqueue door writes. */
-async function seedUrlBoxJob() {
-  const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-  const grantId = await seedViewerGrant();
-  const pr = await createTenantRepository(
-    harness.handle,
-    ownerCtx,
-  ).pullRequests.upsert({
-    repoId: makeRepoId(7n),
-    prNumber: 7,
-    repoSlug: "acme/widget",
-    state: PrStates.OPEN,
-  });
-  await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-    makeTarget(pr, HEAD_1),
-  );
-  const payload = {
-    owner_user_id: "555",
-    grant_id: String(grantId),
-    pull_request_id: String(pr.id),
-    head_sha: HEAD_1,
-  };
-  return { ownerCtx, pr, payload };
-}
 
 function expectEveryReadOnViewerToken(github: FakeGitHub): void {
   const credentials = github.calls.map((call) => call.credential);
@@ -200,19 +173,7 @@ describe("generate task, url-box world", () => {
   });
 
   it("queries the context providers main.ts injected with the PR's metadata", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    const projection = createGenerationProjection(harness.handle, ownerCtx);
-    await projection.upsertPending(makeTarget(pr, HEAD_1));
+    const { payload } = await seedUrlBoxJob();
     const queries: ContextQuery[] = [];
     const provider: ContextProvider = {
       providerId: "url",
@@ -223,12 +184,7 @@ describe("generate task, url-box world", () => {
     };
     const task = makeTask({ buildContextProviders: () => [provider] });
 
-    await task({
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    });
+    await task(payload);
 
     expect(queries).toHaveLength(1);
     expect(queries[0]).toMatchObject({
@@ -241,28 +197,12 @@ describe("generate task, url-box world", () => {
   it("requeues the observed head when a url-box PR moves before draining", async () => {
     // No installation means no webhook: if this run only stood down, the
     // paste would end with no brief and nothing scheduled.
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const projection = createGenerationProjection(harness.handle, ownerCtx);
-    await projection.upsertPending(makeTarget(pr, HEAD_1));
     const generator = stubGenerator();
     const task = makeTask({ generator, github: makeGitHub(HEAD_2) });
 
-    await task({
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    });
+    await task(payload);
 
     expect(generator.calls).toEqual([]);
     expect((await projection.get(makeTarget(pr, HEAD_1)))?.status).toBe(
@@ -277,7 +217,7 @@ describe("generate task, url-box world", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["payload"]).toMatchObject({
       owner_user_id: "555",
-      grant_id: String(grantId),
+      grant_id: payload.grant_id,
       head_sha: HEAD_2,
     });
   });
@@ -287,19 +227,8 @@ describe("generate task, url-box world", () => {
     // HEAD_2 off the read the watch already made, re-reading here would
     // finalize `superseded` with nothing scheduled, and no webhook exists to
     // bring the successor back.
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const projection = createGenerationProjection(harness.handle, ownerCtx);
-    await projection.upsertPending(makeTarget(pr, HEAD_1));
     const github = makeGitHub(HEAD_1);
     pushHeadAfterFirstRead(github, HEAD_2);
     const hangingGenerator: Generator = {
@@ -329,12 +258,7 @@ describe("generate task, url-box world", () => {
       headPollIntervalMs: 5,
     });
 
-    await task({
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    });
+    await task(payload);
 
     expect((await projection.get(makeTarget(pr, HEAD_1)))?.status).toBe(
       GenerationStatuses.SUPERSEDED,
@@ -348,7 +272,7 @@ describe("generate task, url-box world", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["payload"]).toMatchObject({
       owner_user_id: "555",
-      grant_id: String(grantId),
+      grant_id: payload.grant_id,
       head_sha: HEAD_2,
     });
   });
