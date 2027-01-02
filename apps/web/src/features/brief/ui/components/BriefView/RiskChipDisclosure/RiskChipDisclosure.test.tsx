@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import { PREVIEW_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import {
   HOVER_INTERRUPTIONS,
   restMouseOn,
@@ -74,7 +74,7 @@ describe("RiskChipDisclosure", () => {
       fireEvent.pointerEnter(chip, { pointerType: "mouse" });
       interrupt(chip);
       act(() => {
-        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+        vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
       });
 
       expect(chip.getAttribute("aria-expanded")).toBe("false");

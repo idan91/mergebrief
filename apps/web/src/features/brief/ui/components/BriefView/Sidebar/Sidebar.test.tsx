@@ -423,17 +423,16 @@ describe("Sidebar lying on the story", () => {
     expect(readSidebarPreference()).toEqual(STORED_OPEN);
   }
 
-  it("a picked group closes the panel and keeps the stored choice", () => {
+  it("a group picked with a pointer leaves the panel open for the next pick", () => {
     const jumpToGroup = vi.fn();
     openPanel({ jumpToGroup });
     const row = getListRow();
-    row.focus();
 
     fireEvent.click(row, { detail: 1 });
+    fireEvent.click(row, { detail: 1 });
 
-    expect(jumpToGroup).toHaveBeenCalledWith(firstGroup.id);
-    expectDismissed();
-    expect(document.activeElement).toBe(chevron());
+    expect(jumpToGroup).toHaveBeenCalledTimes(2);
+    expect(chevron().getAttribute("aria-expanded")).toBe("true");
   });
 
   it("turns the sliding panel inert and hands the chevron its focus", async () => {
@@ -444,7 +443,7 @@ describe("Sidebar lying on the story", () => {
     row.focus();
     expect(panel?.hasAttribute("inert")).toBe(false);
 
-    fireEvent.click(row, { detail: 1 });
+    fireEvent.click(document.body);
 
     expect(row.isConnected).toBe(true);
     expect(panel?.hasAttribute("inert")).toBe(true);
@@ -461,7 +460,7 @@ describe("Sidebar lying on the story", () => {
     expectDismissed();
   });
 
-  it("a chunk picked from the search closes the panel", () => {
+  function pickChunkFromSearch(detail: number) {
     const jumpToChunk = vi.fn();
     openPanel({
       jumpToChunk,
@@ -472,10 +471,21 @@ describe("Sidebar lying on the story", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "leak.ts" }), {
-      detail: 1,
+      detail,
     });
 
     expect(jumpToChunk).toHaveBeenCalledTimes(1);
+  }
+
+  it("a chunk picked from the search with a pointer leaves the panel open", () => {
+    pickChunkFromSearch(1);
+
+    expect(chevron().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("a chunk picked from the search with a key closes the panel", () => {
+    pickChunkFromSearch(0);
+
     expectDismissed();
   });
 

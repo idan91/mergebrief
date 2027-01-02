@@ -40,10 +40,16 @@ const INBOX_ROW_URL = new URL(
   "../features/inbox/components/InboxList/InboxRow/InboxRow.module.scss",
   import.meta.url,
 );
+const GHOST_MARK_URL = new URL(
+  "../components/GhostMark/GhostMark.module.scss",
+  import.meta.url,
+);
 
 const WORDS_MIN = 5;
 const WORDS_MIN_ON_PAGE = 5.5;
 const MARKS_MIN = 3;
+/** Decorative, so under the marks line, but never as faint as the panel edge. */
+const GHOST_MARK_MIN = 1.9;
 // The primary's label is a button label, held at AA rather than the words
 // line: white on the brand is 4.51:1 by design.
 const BUTTON_LABEL_MIN = 4.5;
@@ -479,6 +485,21 @@ describe("palette contrast", () => {
     }
 
     expect(failures).toEqual([]);
+  });
+
+  it("keeps the mark over an empty state visible on its panel and the page", async () => {
+    const colorOf = await resolvePalette();
+    const ghost = readDeclarations(
+      parseCompiledRules(compileStylesheet(fileURLToPath(GHOST_MARK_URL))),
+      ".ghost",
+    );
+    const token = COLOR_TOKEN.exec(ghost.get("color") ?? "")?.[1] ?? "";
+
+    for (const surface of ["--color-surface-1", "--color-ground"]) {
+      expect(
+        computeContrast(colorOf(token), colorOf(surface)),
+      ).toBeGreaterThanOrEqual(GHOST_MARK_MIN);
+    }
   });
 
   it("gives every concern a branch in the concern-color mixin", async () => {

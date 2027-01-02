@@ -1,6 +1,5 @@
 import type { KeyboardEvent } from "react";
 import {
-  CALLOUT_HOVER_DELAY_MS,
   CALLOUT_ROOT_SELECTOR,
   CALLOUT_CONTENT_SELECTOR,
   FALLBACK_LINE_HEIGHT_PX,
@@ -36,19 +35,34 @@ export function isInsideCallout(target: EventTarget | null): boolean {
 }
 
 /**
- * Runs `onRest` once the hover delay has passed. What would close the open
+ * Tells a document scroll that ended before this call from a new one: the
+ * browser can report it a frame late, with the page already where it is now.
+ */
+export function createLateScrollCheck(): (event: Event) => boolean {
+  const { scrollX, scrollY } = window;
+  return (event) => {
+    const pageStayed =
+      event.target === document &&
+      window.scrollX === scrollX &&
+      window.scrollY === scrollY;
+    return pageStayed;
+  };
+}
+
+/**
+ * Runs `onRest` once the policy's delay has passed. What would close the open
  * callout ends the wait for it too: an Escape, and a page scroll where the
  * policy says so. The returned function ends it as well.
  */
 export function startCalloutRest(
   onRest: () => void,
-  { closesOnPageScroll }: CalloutRestPolicy,
+  { delayMs, closesOnPageScroll }: CalloutRestPolicy,
 ): () => void {
   const waiting = new AbortController();
   const timer = window.setTimeout(() => {
     waiting.abort();
     onRest();
-  }, CALLOUT_HOVER_DELAY_MS);
+  }, delayMs);
   const cancel = () => {
     window.clearTimeout(timer);
     waiting.abort();
@@ -68,10 +82,13 @@ export function startCalloutRest(
     listenerOptions,
   );
   if (closesOnPageScroll) {
+    const isLateScroll = createLateScrollCheck();
     window.addEventListener(
       "scroll",
       (event) => {
-        if (!isInsideCallout(event.target)) {
+        const keepsWaiting =
+          isLateScroll(event) || isInsideCallout(event.target);
+        if (!keepsWaiting) {
           cancel();
         }
       },

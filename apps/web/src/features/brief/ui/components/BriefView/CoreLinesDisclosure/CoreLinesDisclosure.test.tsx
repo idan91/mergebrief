@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import { PREVIEW_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import {
   CALLOUT_DISMISSALS,
   focusByKeyboard,
@@ -67,7 +67,7 @@ describe("CoreLinesDisclosure", () => {
     fireEvent.pointerEnter(wrap, { pointerType: "mouse" });
     fireEvent.pointerLeave(wrap, { pointerType: "mouse" });
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
     expect(trigger.dataset["state"]).toBe("closed");
 
@@ -87,7 +87,7 @@ describe("CoreLinesDisclosure", () => {
     fireEvent.click(trigger);
     fireEvent.click(trigger);
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(trigger.dataset["state"]).toBe("closed");
@@ -108,7 +108,7 @@ describe("CoreLinesDisclosure", () => {
       expect(trigger.dataset["state"]).toBe("open");
       dismiss(trigger);
       act(() => {
-        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+        vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
       });
 
       expect(trigger.dataset["state"]).toBe("closed");
@@ -128,7 +128,7 @@ describe("CoreLinesDisclosure", () => {
       fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
       interrupt(trigger);
       act(() => {
-        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+        vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
       });
 
       expect(trigger.dataset["state"]).toBe("closed");

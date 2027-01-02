@@ -3,9 +3,9 @@ import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ANCHORED_PREVIEW_REST,
   CALLOUT_HOVER_DELAY_MS,
-  CLOSES_ON_PAGE_SCROLL,
-  STAYS_THROUGH_PAGE_SCROLL,
+  TOOLTIP_REST,
 } from "./consts";
 import {
   areOnlyTooltipsOpen,
@@ -26,7 +26,7 @@ describe("startCalloutRest", () => {
     vi.useFakeTimers();
     const onRest = vi.fn();
 
-    startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    startCalloutRest(onRest, TOOLTIP_REST);
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS - 1);
     expect(onRest).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1 + CALLOUT_HOVER_DELAY_MS);
@@ -37,13 +37,13 @@ describe("startCalloutRest", () => {
   it.each([
     [
       "Escape",
-      STAYS_THROUGH_PAGE_SCROLL,
+      TOOLTIP_REST,
       () => fireEvent.keyDown(document.body, { key: "Escape" }),
     ],
-    ["a page scroll", CLOSES_ON_PAGE_SCROLL, () => fireEvent.scroll(window)],
+    ["a page scroll", ANCHORED_PREVIEW_REST, () => fireEvent.scroll(window)],
     [
       "a nested scroll",
-      CLOSES_ON_PAGE_SCROLL,
+      ANCHORED_PREVIEW_REST,
       () => fireEvent.scroll(document.body),
     ],
   ])("runs nothing once %s ends the wait", (_name, policy, interrupt) => {
@@ -62,7 +62,7 @@ describe("startCalloutRest", () => {
     vi.useFakeTimers();
     const onRest = vi.fn();
 
-    const cancel = startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    const cancel = startCalloutRest(onRest, TOOLTIP_REST);
     cancel();
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
 
@@ -73,7 +73,7 @@ describe("startCalloutRest", () => {
     vi.useFakeTimers();
     const onRest = vi.fn();
 
-    startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    startCalloutRest(onRest, TOOLTIP_REST);
     fireEvent.scroll(window);
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
 
@@ -87,7 +87,7 @@ describe("startCalloutRest", () => {
     callout.setAttribute("data-callout", "");
     document.body.append(callout);
 
-    startCalloutRest(onRest, CLOSES_ON_PAGE_SCROLL);
+    startCalloutRest(onRest, ANCHORED_PREVIEW_REST);
     fireEvent.scroll(callout);
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
 
@@ -98,7 +98,7 @@ describe("startCalloutRest", () => {
     vi.useFakeTimers();
     const onRest = vi.fn();
 
-    startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    startCalloutRest(onRest, TOOLTIP_REST);
     fireEvent.keyDown(document.body, { key: "j" });
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
 
@@ -110,7 +110,7 @@ describe("startCalloutRest", () => {
     const onPageKey = vi.fn();
     window.addEventListener("keydown", onPageKey);
 
-    startCalloutRest(vi.fn(), STAYS_THROUGH_PAGE_SCROLL);
+    startCalloutRest(vi.fn(), TOOLTIP_REST);
     const unhandled = fireEvent.keyDown(document.body, { key: "Escape" });
     window.removeEventListener("keydown", onPageKey);
 

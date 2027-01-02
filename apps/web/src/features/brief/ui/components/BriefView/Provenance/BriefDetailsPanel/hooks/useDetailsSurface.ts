@@ -1,6 +1,7 @@
 import type { OpenChangeReason } from "@floating-ui/react";
 import { useRef, type PointerEvent } from "react";
 
+import { PREVIEW_REST } from "@web/components/Callout/consts";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import type { DetailsSurface, DetailsSurfaceState } from "../types";
 import { isReplaceableByPreview, pickLeaveTarget } from "../utils";
@@ -14,7 +15,7 @@ export function useDetailsSurface(
   const { openSurface, moveTo, pinOpen, isPinned, getLatestSurface } =
     useSurfaceMove(surfaceId, chipEl, triggerEl);
   const hoveredSurface = useRef<DetailsSurface | undefined>(undefined);
-  const rest = useCalloutRest();
+  const rest = useCalloutRest(PREVIEW_REST);
 
   // A surface that unmounts under a resting pointer sends its hover area no
   // leave, so an explicit move forgets the hover, and the rest it had

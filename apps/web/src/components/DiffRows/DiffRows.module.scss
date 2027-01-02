@@ -3,11 +3,14 @@
 
 $sign-w: functions.to-rem(16px);
 $sign-inset: functions.to-rem(8px);
-$comment-cue-size: functions.to-rem(20px);
+$comment-cue-size: functions.to-rem(18px);
 $comment-cue-glyph: functions.to-rem(12px);
 $comment-cue-hover-shade: 10%;
 $comment-cue-press-shade: 20%;
 $comment-mark-h: 2px;
+
+// The focus ring covers the last 2px of the row, so 3px of it shows between.
+$comment-mark-lift: 5px;
 
 // A wrapped phone line hangs under its own indent, capped so a deep line
 // keeps room to wrap into: about 40% of the code columns either view fits.
@@ -20,16 +23,12 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
   &::before {
     position: absolute;
     inset-block-start: calc((var(--diff-line-box) - #{$comment-cue-size}) / 2);
-    inset-inline-end: calc(100% + var(--space-2));
+    inset-inline-start: calc((1ch - #{$comment-cue-size}) / 2);
     inline-size: $comment-cue-size;
     block-size: $comment-cue-size;
     border-radius: var(--radius-sm);
     background: var(--color-accent);
     content: "";
-    mask:
-      url("../icons/plus.svg") center / #{$comment-cue-glyph} no-repeat,
-      linear-gradient(currentcolor 0 0);
-    mask-composite: exclude;
 
     @include mixins.forced-fill;
   }
@@ -37,9 +36,14 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
   &::after {
     position: absolute;
     inset-block: 0;
-    inset-inline: calc(var(--diff-number-overhang) - 2 * var(--space-4-5)) 0;
+    inset-inline-start: calc((1ch - var(--diff-line-box)) / 2);
+    inline-size: var(--diff-line-box);
+    background: var(--color-ground);
     content: "";
     cursor: pointer;
+    mask: url("../icons/plus.svg") center / #{$comment-cue-glyph} no-repeat;
+
+    @include mixins.forced-fill(Canvas);
   }
 }
 
@@ -50,6 +54,24 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
         var(--sticky-stack-h) + var(--diff-line-cover) + var(--ring-room)
       )
       calc(var(--sidebar-reserve-bottom) + var(--space-6));
+  }
+
+  // Positioned cells paint over their row's outline, so they go below it.
+  .line:focus-visible {
+    position: relative;
+    z-index: 0;
+    outline-offset: -2px;
+
+    > td:not(.code, .oldNumber) {
+      z-index: -1;
+    }
+
+    // Not on a phone, which draws a deleted line's number over the next cell.
+    @include mixins.for-line-comment-cue {
+      > .oldNumber {
+        z-index: -1;
+      }
+    }
   }
 
   .line {
@@ -401,7 +423,7 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     .line[data-commentable]:focus-visible .sign::before,
     .line > .code[data-commentable]:focus-visible .sign::before {
       position: absolute;
-      inset-block-end: 0;
+      inset-block-end: $comment-mark-lift;
       inset-inline: 0;
       block-size: $comment-mark-h;
       background: var(--color-accent);

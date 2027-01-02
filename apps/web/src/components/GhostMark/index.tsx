@@ -7,7 +7,7 @@ export interface GhostMarkProps {
   className?: string | undefined;
 }
 
-/** The mark in Surface 3, leading an empty state with nothing in it yet. Decorative. */
+/** The mark in the decorative grey, leading an empty state with nothing in it yet. Decorative. */
 export function GhostMark({ className }: GhostMarkProps) {
   return (
     <MergeBriefMark

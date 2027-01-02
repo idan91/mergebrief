@@ -19,6 +19,9 @@ const TOKENS = fileURLToPath(
 const CUE_FILL = "var(--color-accent)";
 const FOCUSED_CUE =
   ".line[data-commentable]:focus-visible .sign::before, .line > .code[data-commentable]:focus-visible .sign::before";
+const FOCUSED_PLUS = FOCUSED_CUE.replaceAll("::before", "::after");
+const LINE_BOX = "var(--diff-line-box)";
+const RING_WIDTH_REM = 2 / 16;
 const REM_LENGTH = /^(\d*\.?\d+)rem$/;
 
 /** A compiled length in rem: two of them compare alike at every root font size. */
@@ -55,10 +58,9 @@ describe("DiffRows stylesheet", () => {
     const cue = readDeclarations(rules, FOCUSED_CUE, LINE_COMMENT_CUE_MEDIA);
 
     expect(cue.get("background")).toBe(CUE_FILL);
-    expect(cue.get("mask-composite")).toBe("exclude");
   });
 
-  it("underlines a focused line's sign where the gutter has no room", () => {
+  it("underlines a focused line's sign clear of the ring on a phone", () => {
     const phoneMarks = rules.filter(
       (rule) =>
         rule.selectors.join(", ") === FOCUSED_CUE &&
@@ -66,12 +68,16 @@ describe("DiffRows stylesheet", () => {
         rule.media !== LINE_COMMENT_CUE_MEDIA,
     );
     const [mark] = phoneMarks;
+    const ring = readDeclarations(rules, ".line:focus-visible");
+    const ringDepth = -Number.parseInt(ring.get("outline-offset") ?? "", 10);
 
     expect(phoneMarks).toHaveLength(1);
     expect(normalizeMediaQuery(mark?.media ?? "")).toEqual(
       normalizeMediaQuery(MOBILE_QUERY),
     );
-    expect(mark?.declarations.get("inset-block-end")).toBe("0");
+    expect(
+      Number.parseInt(mark?.declarations.get("inset-block-end") ?? "", 10),
+    ).toBeGreaterThan(ringDepth);
     expect(mark?.declarations.get("inset-inline")).toBe("0");
     expect(mark?.declarations.get("block-size")).toBe("2px");
     expect(mark?.declarations.has("mask")).toBe(false);
@@ -87,44 +93,58 @@ describe("DiffRows stylesheet", () => {
     }
   });
 
-  it("fits the cue and its gap in the gutter at any root font size", () => {
+  it("draws the cue solid, so nothing shows through its plus", () => {
+    const face = readDeclarations(rules, FOCUSED_CUE, LINE_COMMENT_CUE_MEDIA);
+    const plus = readDeclarations(rules, FOCUSED_PLUS, LINE_COMMENT_CUE_MEDIA);
+
+    expect(face.has("mask")).toBe(false);
+    expect(plus.get("mask")).toContain("plus.svg");
+    expect(plus.get("background")).toBe("var(--color-ground)");
+  });
+
+  it("centres the cue and its pointer area on the sign", () => {
+    const face = readDeclarations(rules, FOCUSED_CUE, LINE_COMMENT_CUE_MEDIA);
+    const plus = readDeclarations(rules, FOCUSED_PLUS, LINE_COMMENT_CUE_MEDIA);
+    const size = face.get("inline-size");
+
+    expect(face.get("block-size")).toBe(size);
+    expect(face.get("inset-inline-start")).toBe(
+      `calc((1ch - ${String(size)}) / 2)`,
+    );
+    expect(plus.get("inline-size")).toBe(LINE_BOX);
+    expect(plus.get("inset-inline-start")).toBe(
+      `calc((1ch - ${LINE_BOX}) / 2)`,
+    );
+    expect(plus.get("cursor")).toBe("pointer");
+  });
+
+  it("leaves room for the focus ring above and below the cue", () => {
     const tokens = readDeclarations(
       parseCompiledRules(compileStylesheet(TOKENS)),
       ":root",
     );
-    const cue = readDeclarations(rules, FOCUSED_CUE, LINE_COMMENT_CUE_MEDIA);
-    const gutter = 2 * readRem(tokens.get("--space-4-5"));
-    const overhang = readRem(tokens.get("--space-1"));
-    const cueSize = readRem(cue.get("inline-size"));
-    const cueReach = cueSize + readRem(tokens.get("--space-2"));
+    const face = readDeclarations(rules, FOCUSED_CUE, LINE_COMMENT_CUE_MEDIA);
+    const spare =
+      readRem(tokens.get("--diff-line-box")) - readRem(face.get("block-size"));
 
-    expect(tokens.get("--diff-number-overhang")).toBe("var(--space-1)");
-    expect(cue.get("inset-inline-end")).toBe("calc(100% + var(--space-2))");
-    expect(cue.get("block-size")).toBe(cue.get("inline-size"));
-    expect(cueReach).toBeLessThanOrEqual(gutter - overhang);
-    expect(cueSize).toBeLessThanOrEqual(readRem(tokens.get("--diff-line-box")));
+    expect(spare).toBeGreaterThan(2 * RING_WIDTH_REM);
   });
 
-  it("starts the cue's pointer area where the line link's overhang ends", () => {
-    const cell = readDeclarations(rules, ".line > td");
-    const pressable = rules.filter(
-      (rule) => rule.declarations.get("cursor") === "pointer",
+  it("draws a focused line's ring inside the row and over its number cells", () => {
+    const row = readDeclarations(rules, ".line:focus-visible");
+    const cells = readDeclarations(
+      rules,
+      ".line:focus-visible > td:not(.code, .oldNumber)",
     );
-    const pointerAreas = pressable.filter((rule) => rule.media !== undefined);
-
-    expect(cell.get("padding-inline")).toBe("var(--space-4-5)");
-    expect(pointerAreas.map((rule) => rule.media)).toEqual([
-      LINE_COMMENT_HOVER_MEDIA,
+    const oldNumber = readDeclarations(
+      rules,
+      ".line:focus-visible > .oldNumber",
       LINE_COMMENT_CUE_MEDIA,
-    ]);
-    expect(pointerAreas[1]?.selectors).toEqual([
-      ".line[data-commentable]:focus-visible .sign::after",
-      ".line > .code[data-commentable]:focus-visible .sign::after",
-    ]);
-    for (const area of pointerAreas) {
-      expect(area.declarations.get("inset-inline")).toBe(
-        "calc(var(--diff-number-overhang) - 2 * var(--space-4-5)) 0",
-      );
-    }
+    );
+
+    expect(row.get("outline-offset")).toBe("-2px");
+    expect(row.get("z-index")).toBe("0");
+    expect(cells.get("z-index")).toBe("-1");
+    expect(oldNumber.get("z-index")).toBe("-1");
   });
 });

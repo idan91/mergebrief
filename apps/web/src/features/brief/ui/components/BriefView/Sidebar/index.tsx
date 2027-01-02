@@ -165,21 +165,17 @@ export function Sidebar({
       document.removeEventListener("click", closeFromPage, { capture: true });
   }, [coversStory, dismiss]);
 
-  // A pick takes the reader to the story, so a panel lying on it gets out
-  // of the way; a keyboard pick never slides.
+  // A keyboard jump moves focus to the story, where a panel lying on it could
+  // hide what has focus. A pointer jump leaves the panel for the next pick.
   const { dismissInstantly } = state;
-  const dismissAfterPick = useCallback(
+  const uncoverKeyboardJump = useCallback(
     (byKeyboard: boolean) => {
-      if (!coversStory) {
-        return;
-      }
-      if (byKeyboard) {
+      const hidesFocus = byKeyboard && coversStory;
+      if (hidesFocus) {
         dismissInstantly();
-        return;
       }
-      dismiss();
     },
-    [coversStory, dismiss, dismissInstantly],
+    [coversStory, dismissInstantly],
   );
 
   const trackFocus = {
@@ -204,7 +200,7 @@ export function Sidebar({
     if (narrow) {
       state.collapse();
     }
-    dismissAfterPick(event.detail === 0);
+    uncoverKeyboardJump(event.detail === 0);
     if (event.detail !== 0) {
       jumpToGroup(groupId);
       if (narrow) {
@@ -218,10 +214,10 @@ export function Sidebar({
   const jumpInventoryChunk = useCallback<JumpChunkFromSidebar>(
     (id, event) => {
       const byKeyboard = event.detail === 0;
-      dismissAfterPick(byKeyboard);
+      uncoverKeyboardJump(byKeyboard);
       jumpToChunk?.(id, byKeyboard);
     },
-    [dismissAfterPick, jumpToChunk],
+    [jumpToChunk, uncoverKeyboardJump],
   );
   const jumpChunkFromSheet: JumpChunkFromSidebar = (chunkId, event) => {
     state.collapse();
@@ -246,13 +242,17 @@ export function Sidebar({
     triggerRef.current?.focus();
   };
 
-  // A panel lying on the story closes after a revision pick like after any
-  // other pick and keeps the stored choice; a panel beside the story stays.
+  // A revision pick loads another brief, so a panel lying on the story closes
+  // and keeps the stored choice; a panel beside the story stays.
   const afterPanelRevision = (byKeyboard: boolean) => {
     if (!coversStory) {
       return;
     }
-    dismissAfterPick(byKeyboard);
+    if (byKeyboard) {
+      dismissInstantly();
+    } else {
+      dismiss();
+    }
     triggerRef.current?.focus();
   };
   const shownTab = resolveShownTab(state.tab, revisions !== undefined);

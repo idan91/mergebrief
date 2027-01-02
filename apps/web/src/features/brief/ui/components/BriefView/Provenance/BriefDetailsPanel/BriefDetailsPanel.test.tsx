@@ -12,7 +12,10 @@ import {
 
 import { AnchorWarnings } from "brief-core/types";
 
-import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import {
+  CALLOUT_HOVER_DELAY_MS,
+  PREVIEW_HOVER_DELAY_MS,
+} from "@web/components/Callout/consts";
 import { appI18n } from "@web/i18n/I18nProvider";
 import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 import type { Brief } from "../../../../../model/types";
@@ -413,7 +416,7 @@ describe("BriefDetailsPanel hover previews", () => {
       expect(findTrigger().getAttribute("aria-expanded")).toBe("false");
 
       act(() => {
-        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+        vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
       });
       expect(findTrigger().getAttribute("aria-expanded")).toBe("true");
     },
@@ -429,7 +432,7 @@ describe("BriefDetailsPanel hover previews", () => {
         pointerType: "mouse",
       });
       act(() => {
-        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+        vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
       });
 
       expect(findTrigger().getAttribute("aria-expanded")).toBe("false");
@@ -443,7 +446,7 @@ describe("BriefDetailsPanel hover previews", () => {
     fireEvent.click(infoTrigger());
 
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(infoTrigger().getAttribute("aria-expanded")).toBe("false");

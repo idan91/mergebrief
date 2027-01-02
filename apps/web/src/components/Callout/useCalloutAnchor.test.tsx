@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startColdCalloutTimers } from "@web/test/callouts";
 
-import { CALLOUT_HOVER_DELAY_MS } from "./consts";
+import { PREVIEW_HOVER_DELAY_MS } from "./consts";
 import { useCalloutAnchor } from "./useCalloutAnchor";
 
 afterEach(() => {
@@ -32,7 +32,7 @@ describe("useCalloutAnchor", () => {
     act(() => result.current.arm(makePointer("mouse"), trigger));
     expect(result.current.anchor).toBeUndefined();
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(result.current.anchor).toBe(trigger);
@@ -45,7 +45,7 @@ describe("useCalloutAnchor", () => {
 
     act(() => result.current.arm(makePointer(pointerType), trigger));
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(result.current.anchor).toBeUndefined();
@@ -70,7 +70,7 @@ describe("useCalloutAnchor", () => {
     act(() => result.current.arm(makePointer("mouse"), trigger));
     act(() => result.current.place(undefined));
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(result.current.anchor).toBeUndefined();
@@ -84,7 +84,7 @@ describe("useCalloutAnchor", () => {
     act(() => result.current.arm(makePointer("mouse"), trigger));
     fireEvent.scroll(window);
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(result.current.anchor).toBeUndefined();

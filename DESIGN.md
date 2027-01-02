@@ -36,7 +36,7 @@ The rules a frontend change in `apps/web` must follow. Each rule names the token
 | Text Soft    | `--color-text-soft`    | Reviewed titles, chip text and reading prose.                                   |
 | Text 2       | `--color-text-2`       | Second lines, labels and quiet icons.                                           |
 | Text 3       | `--color-text-3`       | Placeholders, unreachable rows and line numbers. The floor for readable text.   |
-| Decorative   | `--color-decorative`   | Separators only. Never text.                                                    |
+| Decorative   | `--color-decorative`   | Separators, and the mark over an empty state. Never text.                       |
 | Line         | `--color-line`         | Dividers and default borders.                                                   |
 | Line Strong  | `--color-line-strong`  | The borders of buttons, filters and menus.                             |
 | Control Edge | `--color-control-edge` | A control drawn by its edge or as a bare bar, at rest: text fields, selects, checkboxes, the URL box, a sidebar group line and a chunk strip mark. It holds 3:1 against every surface. |
@@ -209,7 +209,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - Menus, popovers and interactive callouts use Surface 3. Descriptive callouts use Surface 2 with a matching arrow. Both use a `--color-line-strong` border, `--radius-lg` and `--shadow-float`. Build them on `Popover`, `Menu`, `Dropdown` or `Callout`.
 - A list too long to hand over whole takes `Dropdown.Search` in the panel: a search field that stays put over rows its source answers a page at a time, in a panel 320px wide. The row the arrows are on takes the pointer's fill and the cursor ring.
 - A dropdown that picks a form value opens from `Dropdown.FieldTrigger`, drawn as a field: the chosen row's mark and label, a caret at the end, the field's own height and border.
-- A compact callout is the tooltip: `--radius-chip` and `--shadow-tooltip`. It opens after a 350ms pointer rest, or at once on keyboard focus. Within 600ms of one leaving, the next opens with no delay and no entrance.
+- A compact callout is the tooltip: `--radius-chip` and `--shadow-tooltip`. It opens after a 350ms pointer rest, and a preview card after 150ms; one that opens on keyboard focus opens at once. Within 600ms of one leaving, the next opens with no delay and no entrance.
 - Dialog (`Modal`): Dialog fill, a `--color-dialog-edge` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box, 680px for the review editor), over the scrim.
 - Bottom sheet: `mixins.bottom-sheet-chrome`. Dialog fill under a `--color-dialog-edge` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall. It rises and changes height over `--motion-slow` on one curve, and leaves over `--motion-fast`. Its handle follows a drag: a quarter of the sheet's height or a flick takes a half sheet out and a full one to half, and a tap toggles the two heights.
 - Toast: Surface 3, a `--color-line-strong` border, `--radius-md`, `--shadow-sheet`, `--font-size-2` at weight 500, 560px wide at most. It hides with opacity so its live region stays in the accessibility tree.
@@ -226,7 +226,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 
 ## Accessibility
 
-- Focus is one ring: `mixins.focus-ring` or `mixins.focus-visible`. 2px solid `--color-focus-ring` at a 2px offset, 3px under `prefers-contrast: more`. Never restate its geometry. The one exception is the Markdown field, which marks focus with an accent edge and `--shadow-field-focus`.
+- Focus is one ring: `mixins.focus-ring` or `mixins.focus-visible`. 2px solid `--color-focus-ring` at a 2px offset, 3px under `prefers-contrast: more`. Never restate its geometry. A diff line, which has no room around it, draws the ring inside its own edge. The one exception is the Markdown field, which marks focus with an accent edge and `--shadow-field-focus`.
 - **The Hover Rule.** Every `:hover` sits inside `mixins.hover`, so a tap never leaves one stuck; stylelint holds it. A control that hover reveals needs a touch route.
 - A small control grows its hit area to the 24px floor with `mixins.hit-area`. On a coarse pointer the checkbox passes it 44px, an overlay that grows no row. Text that only a screen reader needs takes `.sr-only`.
 - Colour never carries a state alone: pair it with words, an icon or an edge style.

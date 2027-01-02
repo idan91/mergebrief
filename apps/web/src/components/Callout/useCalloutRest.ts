@@ -1,6 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 
-import { STAYS_THROUGH_PAGE_SCROLL } from "./consts";
 import type { CalloutRest, CalloutRestPolicy } from "./types";
 import { areCalloutsWarm, startCalloutRest } from "./utils";
 
@@ -11,9 +10,7 @@ import { areCalloutsWarm, startCalloutRest } from "./utils";
  * would have no close), never once an Escape or, by `policy`, a page scroll
  * has ended the wait, and never after the anchor unmounts.
  */
-export function useCalloutRest(
-  policy: CalloutRestPolicy = STAYS_THROUGH_PAGE_SCROLL,
-): CalloutRest {
+export function useCalloutRest(policy: CalloutRestPolicy): CalloutRest {
   const cancelWait = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => cancelWait.current?.(), []);
 
