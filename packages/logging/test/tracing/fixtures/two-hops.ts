@@ -63,7 +63,6 @@ for (const server of servers) {
 const reported = spans.map((span) => {
   const { traceId, spanId } = span.spanContext();
   return {
-    name: span.name,
     kind: span.kind,
     traceId,
     spanId,

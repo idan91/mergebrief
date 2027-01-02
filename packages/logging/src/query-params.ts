@@ -7,7 +7,9 @@ const MAX_CAUSE_DEPTH = 8;
 /** The props a query error carries its statement and bound values on. */
 const QUERY_ERROR_PROPS: readonly string[] = ["query", "params"];
 
-function isQueryError(error: Record<string, unknown>): boolean {
+type QueryError = Record<string, unknown> & { readonly query: string };
+
+function isQueryError(error: Record<string, unknown>): error is QueryError {
   return typeof error["query"] === "string" && "params" in error;
 }
 
@@ -15,12 +17,8 @@ function readSafeMessage(
   error: Record<string, unknown>,
   message: string,
 ): string {
-  const query = error["query"];
-  if (!isQueryError(error)) {
-    return redactQueryParams(message);
-  }
-  return typeof query === "string"
-    ? `${QUERY_MESSAGE_PREFIX}${query}`
+  return isQueryError(error)
+    ? `${QUERY_MESSAGE_PREFIX}${error.query}`
     : redactQueryParams(message);
 }
 

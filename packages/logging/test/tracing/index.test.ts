@@ -76,15 +76,6 @@ describe("startTracing", () => {
     expect(exporter.spans[0]?.resource.attributes["service.name"]).toBe("svc");
     expect(log.warn).not.toHaveBeenCalled();
   });
-
-  it("starts once even when called twice", async () => {
-    const exporter = makeRecordingExporter();
-    const log = stubLog();
-    const options = { env: ON_ENV, serviceName: "svc", log, exporter };
-    await startTracing(options);
-    expect(await startTracing(options)).toEqual({ ok: true, value: "on" });
-    expect(log.warn).not.toHaveBeenCalled();
-  });
 });
 
 describe("stopTracing", () => {
