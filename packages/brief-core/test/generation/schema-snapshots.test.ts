@@ -26,6 +26,13 @@ function serializeWireSchema(
   return JSON.stringify(enumPreservingJsonSchema(schema), null, 2);
 }
 
+function addCustomAttribute(wireSchema: string): string {
+  return wireSchema.replace(
+    /^( *)"release-imminent"$/m,
+    '$&,\n$1"example-attribute"',
+  );
+}
+
 describe("wire json schemas are byte-pinned", () => {
   it("brief", () => {
     expect(serializeWireSchema(BriefGenerationSchema)).toMatchSnapshot();
@@ -34,7 +41,9 @@ describe("wire json schemas are byte-pinned", () => {
   it("brief with a custom attribute", () => {
     const schema = briefGenerationSchemaWith(["example-attribute"]);
 
-    expect(serializeWireSchema(schema)).toMatchSnapshot();
+    expect(serializeWireSchema(schema)).toBe(
+      addCustomAttribute(serializeWireSchema(BriefGenerationSchema)),
+    );
   });
 
   it("supported delta", () => {
@@ -60,7 +69,9 @@ describe("wire json schemas are byte-pinned", () => {
   it("detail with a custom attribute", () => {
     const schema = detailGenerationSchemaWith(["example-attribute"]);
 
-    expect(serializeWireSchema(schema)).toMatchSnapshot();
+    expect(serializeWireSchema(schema)).toBe(
+      addCustomAttribute(serializeWireSchema(DetailGenerationSchema)),
+    );
   });
 
   it("grouping", () => {
