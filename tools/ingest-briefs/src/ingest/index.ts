@@ -3,8 +3,8 @@
 // upsert, so a re-run rewrites the same rows in place. Only brief,
 // revision-narrative, comparison/revchanges and delta files have a database
 // home; diffs, comments and the manifest have none. Skipped
-// files are reported, and a *.brief.json that fails to map (the pre-index
-// format) is reported apart from the routine skips: the cutover would lose it.
+// files are reported, and a *.brief.json under an unrecognised name is
+// reported apart from the routine skips: the cutover would lose it.
 import { readdir } from "node:fs/promises";
 import { createArtifactStore, createTenantRepository } from "persistence";
 import type { AppDatabase } from "persistence";
@@ -16,12 +16,7 @@ import { writeNarratives } from "./logic/narratives";
 import { writePullRequestRows } from "./logic/pull-request-rows";
 import type { IngestBriefOptions, IngestRun, IngestSummary } from "./types";
 
-export type {
-  IngestBriefOptions,
-  IngestSummary,
-  RepoResolution,
-  ResolveRepo,
-} from "./types";
+export type { IngestSummary, RepoResolution, ResolveRepo } from "./types";
 import { buildStemIndex } from "./utils";
 
 /**
@@ -45,25 +40,21 @@ export async function ingestBriefDirectory(
   const names = (await readdir(options.dir)).toSorted();
   const files = await collectArtifactFiles(run, names);
 
-  const resolved = await writePullRequestRows(
+  const prRows = await writePullRequestRows(
     run,
     files.briefFiles,
     options.resolveRepo,
   );
 
-  const briefs = await writeBriefs(run, files.briefFiles, resolved);
-  const narratives = await writeNarratives(run, files.narrativeNames, resolved);
+  const briefs = await writeBriefs(run, files.briefFiles, prRows);
+  const narratives = await writeNarratives(run, files.narrativeNames, prRows);
   const marks = await writeComparisonMarks(
     run,
     files.comparisonNames,
     files.revchangesNames,
-    buildStemIndex(resolved.prRows),
+    buildStemIndex(prRows),
   );
-  const deltas = await writeDeltas(run, files.deltaNames, resolved);
-
-  for (const name of run.unmapped) {
-    run.log(`UNMAPPED brief: ${name} — pre-index format, NOT ingested`);
-  }
+  const deltas = await writeDeltas(run, files.deltaNames, prRows);
 
   return {
     briefs,

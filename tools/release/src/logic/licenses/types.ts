@@ -36,10 +36,5 @@ export interface LicensesCommandDeps {
   readonly writeError: (text: string) => void;
 }
 
-/** Where an SPDX expression stopped being well formed. */
-export interface MalformedExpression {
-  readonly position: number;
-}
-
-/** Whether an SPDX expression passes the pass list, or why it could not be read. */
-export type ExpressionParse = Result<boolean, MalformedExpression>;
+/** Whether an SPDX expression passes the pass list; an error when it is malformed. */
+export type ExpressionParse = Result<boolean, void>;

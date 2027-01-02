@@ -1,5 +1,3 @@
-// Revision-pair case: AUTHORED fixture (own-repo file shapes,
-// difflib-generated diffs; PR locator is a placeholder).
 // Meaning-changing increment: the health route becomes a DB probe. Completeness side of spec pair 2.
 import type { PairEvalProperty } from "../../pairs";
 import {

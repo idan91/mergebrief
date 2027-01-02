@@ -5,6 +5,7 @@ import {
   buildComparisonMarks,
   buildContextQuery,
   categorizeDelta,
+  createBuiltInContextProviders,
   DeltaSkipReasons,
   exceedsDeltaCallLimits,
   fetchContextSnippets,
@@ -34,18 +35,14 @@ import {
 } from "../github";
 import { readBriefBase } from "./categorize";
 import {
-  createGenerator,
   DEFAULT_CONTEXT_SOURCES,
   DEFAULT_LINK_FETCH,
-  defaultGeneratorConfig,
-  loadGeneratorConfigFile,
   type ContextSourcesConfig,
   type Generator,
 } from "generators";
-import { extractConfigFlag, extractContextFlag } from "./config";
+import { extractPathFlag } from "./config";
 import { describeUnreadPrimary, readContextFile } from "./context-file";
 import {
-  createCliContextProviders,
   createCliRootDeps,
   describeTrackerRefusal,
   resolveCliTrackerReads,
@@ -56,25 +53,17 @@ import {
 } from "generators/trackers";
 import type { Effort } from "types/generator-config";
 import { readLocalTracker } from "./settings";
+import { loadEnv, startGenerator } from "./start-up";
 import { lookupBriefIndex } from "../artifacts/manifest";
 import {
   deltaCommentsName,
   deltaDiffsName,
   deltaOutName,
+  deltaSummaryLines,
   prStem,
-  printDeltaSummary,
 } from "../artifacts/output";
 
 const OUT_DIR = "out";
-
-/** Load tools/categorizer/.env if present; otherwise rely on the ambient env. */
-function loadEnv(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // no .env file, ANTHROPIC_API_KEY may still be set in the environment
-  }
-}
 
 /** What `generateAndWriteDelta` reads beyond the span, its generator and its log. */
 interface DeltaOptions {
@@ -111,7 +100,7 @@ export async function generateAndWriteDelta(
     effort,
     trackers = [],
     fetchOptions = {},
-    contextProviders = createCliContextProviders(DEFAULT_LINK_FETCH),
+    contextProviders = createBuiltInContextProviders(DEFAULT_LINK_FETCH),
     contextSources = DEFAULT_CONTEXT_SOURCES,
   } = options;
   const locator = parsePrUrl(url);
@@ -236,7 +225,6 @@ export async function generateAndWriteDelta(
   await writeFile(file, `${JSON.stringify(delta, null, 2)}\n`);
   const diffsFile = join(outDir, deltaDiffsName(delta));
   await writeFile(diffsFile, `${JSON.stringify(fileDiffs, null, 2)}\n`);
-  // Review comments sidecar (display data, +outdated), matches the brief.
   const commentsFile = join(outDir, deltaCommentsName(delta));
   await writeFile(commentsFile, `${JSON.stringify(comments, null, 2)}\n`);
   log(`wrote ${file}`);
@@ -285,8 +273,10 @@ async function writeUnchangedDelta(
 }
 
 async function main(): Promise<void> {
-  const flagged = extractConfigFlag(process.argv.slice(2));
-  const contextFlag = flagged ? extractContextFlag(flagged.rest) : null;
+  const flagged = extractPathFlag(process.argv.slice(2), "--config");
+  const contextFlag = flagged
+    ? extractPathFlag(flagged.rest, "--context")
+    : null;
   const [url, baselineSha, headSha] = contextFlag ? contextFlag.rest : [];
   if (!flagged || !contextFlag || !url || !baselineSha || !headSha) {
     console.error(
@@ -295,56 +285,32 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const supplied =
-    contextFlag.contextPath === null
-      ? null
-      : readContextFile(contextFlag.contextPath);
+    contextFlag.path === null ? null : readContextFile(contextFlag.path);
   if (supplied !== null && !supplied.ok) {
     console.error(supplied.error);
     process.exit(1);
   }
 
   loadEnv();
-  // Explicit --config only (no ambient MERGEBRIEF_CONFIG); absent → the
-  // zero-config default through the registry interface.
-  const loaded =
-    flagged.configPath !== null
-      ? loadGeneratorConfigFile(flagged.configPath)
-      : {
-          ok: true as const,
-          value: {
-            generator: defaultGeneratorConfig,
-            trackers: [],
-            contextSources: DEFAULT_CONTEXT_SOURCES,
-            linkFetch: DEFAULT_LINK_FETCH,
-          },
-        };
-  if (!loaded.ok) {
-    console.error(loaded.error.issues.join("; "));
+  const started = await startGenerator(flagged.path, process.env, OUT_DIR);
+  if (!started.ok) {
+    console.error(started.error);
     process.exit(1);
   }
-  const constructed = await createGenerator(loaded.value.generator, {
-    env: process.env,
-    failureDir: OUT_DIR,
-  });
-  if (!constructed.ok) {
-    console.error(
-      `${constructed.error.issues.join("; ")} — add it to tools/categorizer/.env (see .env.example).`,
-    );
-    process.exit(1);
-  }
+  const { config, generator } = started.value;
   const locator = parsePrUrl(url);
   const tag = `${locator.owner}/${locator.repo}#${locator.number}`;
   const log = (msg: string): void => console.error(`[${tag}] ${msg}`);
 
   // Local-only mode: the working tree's settings.yaml names the tracker.
   const local = readLocalTracker(process.cwd());
-  const trackers = resolveEffectiveTrackers(local, loaded.value.trackers);
+  const trackers = resolveEffectiveTrackers(local, config.trackers);
   // Same spot, same rule: tracker tokens resolve by env-var NAME here only.
   const suppliedPrimary = supplied?.ok ? supplied.value : undefined;
   const reads = resolveCliTrackerReads(
     suppliedPrimary,
     trackers,
-    createCliRootDeps(process.env, loaded.value.contextSources),
+    createCliRootDeps(process.env, config.contextSources),
   );
   if (!reads.ok) {
     console.error(describeTrackerRefusal(reads.error));
@@ -361,14 +327,14 @@ async function main(): Promise<void> {
     url,
     baselineSha,
     headSha,
-    constructed.value,
+    generator,
     log,
     {
-      effort: loaded.value.generator.effort,
+      effort: config.generator.effort,
       trackers,
       fetchOptions: { ...fetchOptions, reads: reads.value },
-      contextProviders: createCliContextProviders(loaded.value.linkFetch),
-      contextSources: loaded.value.contextSources,
+      contextProviders: createBuiltInContextProviders(config.linkFetch),
+      contextSources: config.contextSources,
     },
   );
 
@@ -376,7 +342,7 @@ async function main(): Promise<void> {
     return;
   }
   console.log("");
-  printDeltaSummary(delta);
+  console.log(deltaSummaryLines(delta).join("\n"));
 }
 
 // Only run the CLI when this file is the process entry point: `generateAndWriteDelta`

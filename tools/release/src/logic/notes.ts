@@ -38,7 +38,7 @@ export function readReleaseNotes(
   const errors: NotesError[] = [];
   for (const name of names.toSorted()) {
     const path = join(dir, name);
-    const parsed = readOneNotesFile(path);
+    const parsed = parseReleaseNotes(path, readFileSync(path, "utf8"));
     if (parsed.ok) {
       notes.push(parsed.value);
     } else {
@@ -55,12 +55,8 @@ export function readReleaseNotes(
   return { ok: true, value: newestFirst };
 }
 
-function readOneNotesFile(path: string): Result<ReleaseNotes, NotesError> {
-  return parseReleaseNotes(path, readFileSync(path, "utf8"));
-}
-
 /** One notes file's text as it would parse at `path`; nothing is read. */
-export function parseReleaseNotes(
+function parseReleaseNotes(
   path: string,
   text: string,
 ): Result<ReleaseNotes, NotesError> {

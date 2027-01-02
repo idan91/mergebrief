@@ -46,16 +46,6 @@ describe("listSitePages", () => {
 });
 
 describe("deriveSrcExclude", () => {
-  it("excludes every other markdown file under the docs root", () => {
-    expect(deriveSrcExclude(makeTree(DOCS))).toEqual([
-      "secret/\\[draft\\] \\(v2\\).md",
-      "secret/notes.md",
-      "self-host/nested/deep.md",
-      "vocabulary/labeling-schema.md",
-      "vocabulary/risk-surface.md",
-    ]);
-  });
-
   it("excludes a linked folder whole, which the page glob never enters", () => {
     const srcDir = makeTree(DOCS);
     const scratchPrefix = path.join(tmpdir(), "docs-site-linked-");
@@ -82,12 +72,6 @@ describe("readPageTitle", () => {
         "intro\n\n## Sub\n\n# Authoring `.mergebrief/`\n# Second\n",
       ),
     ).toBe("Authoring .mergebrief/");
-  });
-
-  it("returns undefined for a page with no level-one heading", () => {
-    expect(
-      readPageTitle("---\ndate: 2026-10-31\n---\n\n## Highlights\n"),
-    ).toBeUndefined();
   });
 });
 

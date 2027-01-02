@@ -12,7 +12,6 @@ export const SITE_PAGE_GLOBS = [
   "releases/*.md",
 ] as const;
 
-/** The Use MergeBrief group's reading order. A page left off follows them, by path. */
 export const USE_PAGE_ORDER: readonly string[] = [
   "use/reviewing.md",
   "use/risk-flags.md",
@@ -62,7 +61,6 @@ export const SELF_HOST_SECTIONS: readonly SelfHostSection[] = [
   },
 ];
 
-/** The Repo config group's reading order; a page left off follows them, by path. */
 export const REPO_CONFIG_PAGE_ORDER: readonly string[] = [
   "repo-config/README.md",
   "repo-config/settings.md",
@@ -72,7 +70,6 @@ export const REPO_CONFIG_PAGE_ORDER: readonly string[] = [
   "repo-config/instructions-template.md",
 ];
 
-/** The Reference group's reading order; a page left off follows them, by path. */
 export const REFERENCE_PAGE_ORDER: readonly string[] = [
   "glossary.md",
   "architecture.md",

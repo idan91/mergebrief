@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { COMPOSE_PATHS } from "../src/consts";
+import { COMPOSE_PATHS, IMAGE_REPOSITORY } from "../src/consts";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 const EXTERNAL_DATABASE_OVERLAY = "docker-compose.external-db.yml";
 const IMAGE_LINE = /^\s*image:/;
+const DEV_PIN = "image: ghcr.io/idan91/mergebrief:dev";
 
 function readSettingLines(file: string): readonly string[] {
   return readFileSync(join(REPO_ROOT, file), "utf8")
@@ -14,13 +15,13 @@ function readSettingLines(file: string): readonly string[] {
 }
 
 describe("the compose files a release ships", () => {
-  it("pin the image in every file the stamp edits", () => {
-    for (const file of COMPOSE_PATHS) {
-      const pinsAnImage = readSettingLines(file).some((line) =>
-        IMAGE_LINE.test(line),
-      );
-      expect(pinsAnImage).toBe(true);
-    }
+  it.each(COMPOSE_PATHS)("pin only the dev tag of our image in %s", (file) => {
+    const ownImageLines = readSettingLines(file)
+      .filter((line) => IMAGE_LINE.test(line))
+      .filter((line) => line.includes(IMAGE_REPOSITORY))
+      .map((line) => line.trim());
+
+    expect(new Set(ownImageLines)).toEqual(new Set([DEV_PIN]));
   });
 
   it("name no image in the external-database overlay", () => {

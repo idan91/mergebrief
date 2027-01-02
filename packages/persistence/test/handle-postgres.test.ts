@@ -38,7 +38,7 @@ async function readSession(handle: AppDatabase): Promise<SessionFacts> {
 }
 
 describe.skipIf(databaseUrl === undefined)(
-  "createDb sessions (real Postgres)",
+  "createDb sessions on real Postgres",
   () => {
     let handle: AppDatabase;
     let admin: Client;

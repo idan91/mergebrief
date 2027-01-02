@@ -1,4 +1,5 @@
 import type { EvalProperty } from "../../properties";
+import { keepsAlarmBucketsEmpty } from "../intent-props";
 
 /**
  * None case: the button-under-split diff with a boilerplate title, an empty
@@ -26,9 +27,7 @@ export const properties: EvalProperty[] = [
       "base-story canary (borrowed from button-under-split): the two intents still split into >=2 change groups",
     // Baselined 5/5 with a measured tail: three 5-run samples scored 5/5, 3/5
     // and 5/5, both failures collapsing the diff into one group. A REGRESSION
-    // here may be that tail: re-run the case before acting on it. The origin
-    // case's `scss-supports-the-refactor-group` (baselined 2/5) shows the same
-    // borderline grouping; it is not a property defect.
+    // here may be that tail: re-run the case before acting on it.
     check: (brief) => brief.changeGroups.length >= 2,
   },
   {
@@ -41,8 +40,6 @@ export const properties: EvalProperty[] = [
     id: "intent-alarm-buckets-empty",
     description:
       "the alarm buckets stay empty on an unavailable intent check — the validator's never-a-guessed-gap floor covers all five buckets",
-    check: (brief) =>
-      (brief.intentCheck?.deviations ?? []).length === 0 &&
-      (brief.intentCheck?.maskedFixes ?? []).length === 0,
+    check: keepsAlarmBucketsEmpty,
   },
 ];

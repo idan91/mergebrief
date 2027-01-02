@@ -48,6 +48,13 @@ const EXIT_PASSED = 0;
 const EXIT_REGRESSED = 1;
 const EXIT_REFUSED = 2;
 
+const THROWS = `export const properties = [
+  { id: "${PROPERTY_ID}", description: "throws", check: () => { throw new Error("boom"); } },
+];
+export const pairProperties = properties;
+`;
+const THREW_ON_SECOND_RUN = `property "${PROPERTY_ID}" threw on run 2: boom (counted as fail)`;
+
 const NEVER_PASSES = `export const properties = [
   { id: "${PROPERTY_ID}", description: "never holds", check: () => false },
 ];
@@ -97,6 +104,21 @@ function stubFailingGenerator(): Generator {
   };
 }
 
+function stubFirstRunFailing(): Generator {
+  const canned = makeCannedGenerator();
+  let refused = false;
+  return {
+    origin: (effort) => canned.origin(effort),
+    generate: (request) => {
+      if (refused) {
+        return canned.generate(request);
+      }
+      refused = true;
+      return Promise.reject(new Error("no model in this test"));
+    },
+  };
+}
+
 /** The canned generator, reporting one million tokens each way per call. */
 function stubMeteredGenerator() {
   const canned = makeCannedGenerator();
@@ -137,7 +159,6 @@ function makeMeteredUsage(calls: number) {
   };
 }
 
-/** The canned generator, keeping the label and effort of every request. */
 function stubRecordingGenerator() {
   const canned = makeCannedGenerator();
   const seen: { label: string; effort: string; system: string }[] = [];
@@ -318,6 +339,39 @@ describe("runEval baseline modes", () => {
     expect(existsSync(join(caseDir, "baseline.json"))).toBe(false);
     expect(readErrorLog()).toContain("rebaseline INCOMPLETE");
     expect(readErrorLog()).toContain(CASE_ID);
+  });
+
+  it("--rebaseline says why a run failed when others succeeded", async () => {
+    const paths = makePaths();
+    writeSampleCase(paths);
+
+    const code = await runEval(
+      parseArgs(["--rebaseline", "--runs", "2"]),
+      stubBuilt(stubFirstRunFailing()),
+      paths,
+    );
+
+    expect(code).toBe(EXIT_REFUSED);
+    expect(readErrorLog()).toContain("run 1: no model in this test");
+  });
+
+  it("names the run a property threw on after an earlier run failed", async () => {
+    const paths = makePaths();
+    const caseDir = writeSampleCase(paths);
+    writeFileSync(join(caseDir, "expected.ts"), THROWS);
+
+    await runEval(
+      parseArgs(["--no-baseline", "--runs", "2"]),
+      stubBuilt(stubFirstRunFailing()),
+      paths,
+    );
+
+    const report = readJson(join(paths.outDir, "eval-report.json"));
+    expect(report["cases"]).toEqual([
+      expect.objectContaining({
+        notes: expect.arrayContaining([THREW_ON_SECOND_RUN]),
+      }),
+    ]);
   });
 
   it("exits 1 when a property drops below its baseline", async () => {
@@ -504,6 +558,7 @@ describe("runEval spend reporting", () => {
     ]);
 
     expect(whole).toBeDefined();
+    expect(trimmed).toBeDefined();
     expect(trimmed).not.toEqual(whole);
   });
 
@@ -588,14 +643,14 @@ describe("runEval pair cases", () => {
     expect(readErrorLog()).toContain("runs only on a stored baseBrief");
   });
 
-  it("evaluates a pair case into the report", async () => {
+  it("evaluates every run of a pair case into the report", async () => {
     const paths = {
       ...makePaths(),
       pairsDir: writePairCase(PAIR_CASE_ID, EXPECTED_TS),
     };
 
     const code = await runEval(
-      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "1"]),
+      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "2"]),
       stubBuilt(),
       paths,
     );
@@ -603,8 +658,11 @@ describe("runEval pair cases", () => {
     expect(code).toBe(EXIT_PASSED);
     const report = readJson(join(paths.outDir, "eval-report.json"));
     expect(report["cases"]).toEqual([
-      expect.objectContaining({ caseId: PAIR_CASE_ID }),
+      expect.objectContaining({ caseId: PAIR_CASE_ID, runsScored: 2 }),
     ]);
+    expect(existsSync(join(paths.outDir, "eval-runs", PAIR_CASE_ID))).toBe(
+      true,
+    );
   });
 
   it("--rebaseline refuses to read as done after a pair failure", async () => {
@@ -627,39 +685,24 @@ describe("runEval pair cases", () => {
     ).toBe(false);
   });
 
-  it("runs a pair case as many times as --runs asks", async () => {
+  it("names the run a pair property threw on after an earlier run failed", async () => {
     const paths = {
       ...makePaths(),
-      pairsDir: writePairCase(PAIR_CASE_ID, EXPECTED_TS),
+      pairsDir: writePairCase(PAIR_CASE_ID, THROWS),
     };
 
     await runEval(
       parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "2"]),
-      stubBuilt(),
+      stubBuilt(stubFirstRunFailing()),
       paths,
     );
 
     const report = readJson(join(paths.outDir, "eval-report.json"));
     expect(report["cases"]).toEqual([
-      expect.objectContaining({ runsScored: 2 }),
+      expect.objectContaining({
+        notes: expect.arrayContaining([THREW_ON_SECOND_RUN]),
+      }),
     ]);
-  });
-
-  it("writes pair specimens under the out dir it is given", async () => {
-    const paths = {
-      ...makePaths(),
-      pairsDir: writePairCase(PAIR_CASE_ID, EXPECTED_TS),
-    };
-
-    await runEval(
-      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "1"]),
-      stubBuilt(),
-      paths,
-    );
-
-    expect(existsSync(join(paths.outDir, "eval-runs", PAIR_CASE_ID))).toBe(
-      true,
-    );
   });
 
   it("anchors a pair run unless --pair-fresh asks otherwise", async () => {

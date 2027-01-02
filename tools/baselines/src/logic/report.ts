@@ -1,7 +1,15 @@
-import { RetirementReasons, type BaselineVerdict } from "../types";
+import type { GateError } from "../gate";
+import {
+  RetirementReasons,
+  type BaselineVerdict,
+  type RetirementReason,
+} from "../types";
 
-function countByReason(verdict: BaselineVerdict, reason: string): number {
-  return verdict.retired.filter((entry) => entry.reason === reason).length;
+function countByReason(
+  verdict: BaselineVerdict,
+  reason: RetirementReason,
+): number {
+  return verdict.retired.filter((entry) => entry === reason).length;
 }
 
 /**
@@ -20,7 +28,6 @@ export function renderVerdict(
   lines.push(
     `  suppressions retired: ${fixed} fixed, ${policy} by policy, ${deleted} with a deleted file`,
   );
-  lines.push(`  boundary records retired: ${verdict.retiredBoundaryRecords}`);
 
   if (verdict.findings.length === 0) {
     lines.push("  no new or retained debt");
@@ -32,4 +39,11 @@ export function renderVerdict(
     lines.push(`      ${finding.detail}`);
   }
   return lines.join("\n");
+}
+
+/** A parse failure names its file, which the JSON parser's message does not. */
+export function renderGateError(error: GateError): string {
+  const message =
+    "source" in error ? `${error.source}: ${error.message}` : error.message;
+  return `baselines: ${message}`;
 }

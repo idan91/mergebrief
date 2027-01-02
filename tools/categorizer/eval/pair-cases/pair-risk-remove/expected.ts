@@ -1,5 +1,3 @@
-// Revision-pair case: AUTHORED fixture (own-repo file shapes,
-// difflib-generated diffs; PR locator is a placeholder).
 // Fixed risky code: rev1 removed the token guard (attr fires); rev2 restores it (stale attr must drop). Completeness side of spec pair 5, drop direction.
 import type { PairEvalProperty } from "../../pairs";
 import { attrsOn, coverage, untouchedGroupSurvives } from "../props";

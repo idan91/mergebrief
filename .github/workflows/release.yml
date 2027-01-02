@@ -1,17 +1,9 @@
 name: Release
 
-# One git tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) publishes a release with nothing
-# committed. `verify` refuses a tag without its notes file; `cli` stamps the
-# version and packs the tarball; `npm` publishes it through trusted
-# publishing, an rc under the `next` dist-tag; `image` pushes
-# `ghcr.io/idan91/mergebrief:X.Y.Z` for linux/amd64 and linux/arm64; and
-# `release` drafts the GitHub Release, uploads the stamped compose files
-# and version.json, then publishes it. `latest` on npm, on ghcr and on the
-# Releases page moves only when the tag is the highest stable version. A
-# run that does not publish (a dispatch, or a tag on any repository but the
-# publishing one) rehearses the same path with `--dry-run`, a `dry-run`
-# image built as `dev` that stays on the runner, and the assets as a
-# workflow artifact.
+# A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) publishes a release with nothing
+# committed. A run that does not publish (a dispatch, or a tag on any
+# repository but the publishing one) rehearses the same path: dry runs, and
+# the assets as a workflow artifact.
 on:
   push:
     tags:
@@ -54,7 +46,6 @@ jobs:
       channel: ${{ steps.place.outputs.channel }}
       latest: ${{ steps.place.outputs.latest }}
       dist_tag: ${{ steps.place.outputs.dist_tag }}
-      known_tags: ${{ steps.place.outputs.known_tags }}
 
     steps:
       - name: Check out repository
@@ -143,7 +134,6 @@ jobs:
             echo "channel=$CHANNEL"
             echo "latest=$LATEST"
             echo "dist_tag=$DIST_TAG"
-            echo "known_tags=$KNOWN"
           } >> "$GITHUB_OUTPUT"
 
   cli:
@@ -167,8 +157,6 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-          # A publishing workflow restores no cache: a poisoned entry would
-          # ship in the release.
           package-manager-cache: false
 
       # The whole workspace: the CLI bundle takes the i18n catalog in.
@@ -253,7 +241,8 @@ jobs:
       # skipped. (`npm view` of a missing version exits 0 with no output once
       # the package exists, so presence is read from the output, not the
       # exit code.) A rehearsal skips the check: its dry run publishes
-      # nothing, whatever npm holds.
+      # nothing, whatever npm holds. `--force` is what lets that dry run pass
+      # for a version npm already has.
       - name: Skip a version these bytes already published
         id: existing
         if: needs.verify.outputs.publish == 'true'
@@ -303,7 +292,7 @@ jobs:
           fi
           ARGS=(--tag "$DIST_TAG")
           if [ "$PUBLISH" != "true" ]; then
-            ARGS+=(--dry-run)
+            ARGS+=(--dry-run --force)
           fi
           npm publish "$RUNNER_TEMP"/cli/*.tgz "${ARGS[@]}"
 
@@ -412,8 +401,6 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-          # A publishing workflow restores no cache: a poisoned entry would
-          # ship in the release.
           package-manager-cache: false
 
       - name: Install the release tool

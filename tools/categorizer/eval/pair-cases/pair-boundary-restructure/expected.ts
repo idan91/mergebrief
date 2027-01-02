@@ -1,5 +1,3 @@
-// Revision-pair case: AUTHORED fixture (own-repo file shapes,
-// difflib-generated diffs; PR locator is a placeholder).
 // Boundary restructure: rev2 unifies health+status around a shared probe: merge/split among re-looked groups only. Spec §Mechanism merge/split rule.
 import type { PairEvalProperty } from "../../pairs";
 import { coverage, groupsOwning, untouchedGroupSurvives } from "../props";

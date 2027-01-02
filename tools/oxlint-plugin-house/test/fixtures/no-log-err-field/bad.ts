@@ -54,3 +54,12 @@ export async function reportFromCallback(
   holder.fields.err = new Error("held");
   log.error("generate: failed", holder.fields);
 }
+
+export function reportFromHelper(log: Logger, cause: Error): void {
+  const details: Record<string, unknown> = { evt: "job.fail" };
+  const addCause = (details: Record<string, unknown>): void => {
+    details.error = cause;
+  };
+  addCause(details);
+  log.error("generate: failed", details);
+}

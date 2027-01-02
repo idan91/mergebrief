@@ -11,6 +11,7 @@ const RULE_FILE = /\.mjs$/;
 
 /** Files under `src/rules` that are no rule, each with what it holds. */
 const SHARED_HELPERS: Readonly<Record<string, string>> = {
+  "rule-nodes": "the syntax-node guard four rules share",
   "test-titles": "the vitest title reader test-title and no-em-dash share",
 };
 

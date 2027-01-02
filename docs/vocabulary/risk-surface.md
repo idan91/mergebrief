@@ -171,7 +171,7 @@ Single attributes are factual descriptions. Combinations are signals:
 
 - `touches-auth` + `no-tests` + `widely-imported` → security-critical change with no safety net and broad blast radius. Deep review required.
 - `mutates-state` + `external-io` + `release-imminent` → partial-failure surface area on a tight schedule. Reviewer should focus on idempotency and rollback.
-- `removes-validation` + `cross-service` → tightening a contract someone else relies on. Migration plan required.
+- `removes-validation` + `cross-service` → loosening a contract someone else relies on. Migration plan required.
 
 The brief shows attributes as a flat list per chunk; the reviewer reads the combination and makes the judgment. No verdict is asserted by the tool.
 

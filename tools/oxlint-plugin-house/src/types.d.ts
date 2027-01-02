@@ -8,6 +8,7 @@ export interface RuleNode {
   readonly value?: unknown;
   readonly kind?: string;
   readonly callee?: RuleNode;
+  readonly tag?: RuleNode;
   readonly arguments?: readonly RuleNode[];
   readonly object?: RuleNode;
   readonly property?: RuleNode;

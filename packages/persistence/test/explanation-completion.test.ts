@@ -638,7 +638,7 @@ it("keeps an uncertain dispatch when usage is unrepresentable", async () => {
 const serverUrl = readTestPostgresUrl(process.env);
 const own = registerOwnPostgres(serverUrl);
 it.skipIf(!serverUrl)(
-  "rejects an identical observation reinserted by a transaction that began before queueing",
+  "rejects a repeat observation from a transaction begun before queueing",
   async () => {
     const handle = createDb(own.url);
     try {

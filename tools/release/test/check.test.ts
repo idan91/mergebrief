@@ -17,7 +17,6 @@ describe("the release check", () => {
   it("passes over a clean directory without a tag", () => {
     const result = checkReleases(makeCleanDir());
 
-    expect(result.ok).toBe(true);
     expect(result.ok && result.value.notes).toHaveLength(3);
     expect(result.ok && result.value.tag).toBeUndefined();
   });

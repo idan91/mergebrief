@@ -6,7 +6,12 @@ import type { z } from "zod/v4";
 import { readInputFingerprint } from "brief-core";
 import type { GenerateRequest, Generation, Generator } from "generators";
 import type { Effort } from "types/generator-config";
-import { loadPairCases } from "../eval/pairs";
+import {
+  loadPairCases,
+  runPairCase,
+  type PairCase,
+  type RevisionPair,
+} from "../eval/pairs";
 import {
   NO_PRODUCT_CHANGE_ANSWER,
   PRODUCT_DIFF_LABEL,
@@ -124,6 +129,22 @@ function makeDiff(files: string[]): string {
     .join("");
 }
 
+/** b.ts with one added line per hunk, `hunks` of them. */
+export function makeManyHunkSpan(hunks: number): string {
+  const body = Array.from({ length: hunks }, (_, index) => [
+    `@@ -${String(index * 10 + 1)},1 +${String(index * 10 + 1)},2 @@`,
+    " line",
+    "+added",
+  ]).flat();
+  return [
+    "diff --git a/b.ts b/b.ts",
+    "--- a/b.ts",
+    "+++ b/b.ts",
+    ...body,
+    "",
+  ].join("\n");
+}
+
 /** A two-file pair whose push touched only b.ts; `extra` adds or overrides top-level fields. */
 export function makePairJson(extra: Record<string, unknown> = {}): unknown {
   return {
@@ -188,4 +209,34 @@ export async function readBaseInputFingerprint(): Promise<string> {
     throw new Error("the plain pair case did not load");
   }
   return readInputFingerprint(base.pr, base.repoContext);
+}
+
+export async function loadOnlyCase(root: string): Promise<PairCase> {
+  const cases = await loadPairCases(root);
+  if (!cases.ok) {
+    throw new Error(cases.error);
+  }
+  const [pairCase] = cases.value;
+  if (pairCase === undefined) {
+    throw new Error("no case");
+  }
+  return pairCase;
+}
+
+/** One run of the case's two Briefs; the canned models answer no narrative or delta call. */
+export async function runBriefPair(
+  pairCase: PairCase,
+  generator: Generator,
+): Promise<RevisionPair> {
+  const briefOnly = {
+    ...pairCase,
+    narrativeProperties: [],
+    deltaProperties: [],
+  };
+  const result = await runPairCase(briefOnly, generator, "medium", 1);
+  const [pair] = result.pairs;
+  if (pair === undefined) {
+    throw new Error(`${pairCase.id}: ${result.failureMessages.join("; ")}`);
+  }
+  return pair;
 }

@@ -27,17 +27,14 @@ function briefStem(brief: Brief): string {
   );
 }
 
-/** Output filename for a brief: `<stem>_<index>_<head8>.brief.json`. */
 export function outName(brief: Brief): string {
   return `${briefStem(brief)}.brief.json`;
 }
 
-/** Sidecar filename for per-file diffs: `<stem>_<index>_<head8>.diffs.json`. */
 export function diffsName(brief: Brief): string {
   return `${briefStem(brief)}.diffs.json`;
 }
 
-/** Sidecar filename for review comments: `<stem>_<index>_<head8>.comments.json`. */
 export function commentsName(brief: Brief): string {
   return `${briefStem(brief)}.comments.json`;
 }
@@ -113,23 +110,16 @@ export function summaryLines(brief: Brief): string[] {
   return lines;
 }
 
-export function printSummary(brief: Brief): void {
-  console.log(summaryLines(brief).join("\n"));
-}
-
-/** Sidecar filename for a delta: `<owner>-<repo>-<num>-<base8>..<head8>.delta.json`. */
 export function deltaOutName(
   delta: Pick<DeltaBrief, "pr" | "baselineSha" | "headSha">,
 ): string {
   return `${delta.pr.repo.replace("/", "-")}-${delta.pr.number}-${shortSha(delta.baselineSha)}..${shortSha(delta.headSha)}.delta.json`;
 }
 
-/** Sidecar filename for delta per-file diffs: `<owner>-<repo>-<num>-<base8>..<head8>.delta.diffs.json`. */
 export function deltaDiffsName(delta: DeltaBrief): string {
   return `${delta.pr.repo.replace("/", "-")}-${delta.pr.number}-${shortSha(delta.baselineSha)}..${shortSha(delta.headSha)}.delta.diffs.json`;
 }
 
-/** Sidecar filename for delta review comments: `<...>-<base8>..<head8>.delta.comments.json`. */
 export function deltaCommentsName(delta: DeltaBrief): string {
   return `${delta.pr.repo.replace("/", "-")}-${delta.pr.number}-${shortSha(delta.baselineSha)}..${shortSha(delta.headSha)}.delta.comments.json`;
 }
@@ -187,8 +177,4 @@ export function deltaSummaryLines(delta: DeltaBrief): string[] {
   }
   lines.push(`Whole-PR impact: ${delta.wholePrImpact}`);
   return lines;
-}
-
-export function printDeltaSummary(delta: DeltaBrief): void {
-  console.log(deltaSummaryLines(delta).join("\n"));
 }

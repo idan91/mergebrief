@@ -12,7 +12,6 @@
     "capture-pair": "tsx scripts/capture-pair.ts",
     "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run --coverage",
-    "probe:enum": "tsx scripts/probe-enum-enforcement.ts",
     "smoke:schemas": "tsx scripts/smoke-wire-schemas.ts"
   },
   "dependencies": {

@@ -9,12 +9,7 @@ import type { Brief } from "brief-core/types";
 import type { Generator } from "generators";
 import type { Effort } from "types/generator-config";
 import { loadCases, type EvalCase, type EvalFixture } from "../eval/loadCase";
-import {
-  loadPairCases,
-  readPairSpan,
-  runPairCase,
-  type PairCase,
-} from "../eval/pairs";
+import { loadPairCases, readPairSpan, type PairCase } from "../eval/pairs";
 import {
   DETAIL_LABEL_PREFIX,
   makeAdversarialGenerator,
@@ -22,6 +17,7 @@ import {
   type CannedGenerator,
   type RecordedRequest,
 } from "./canned-generator";
+import { runBriefPair } from "./pair-fixtures";
 
 const EFFORT: Effort = "medium";
 const JSON_INDENT = 2;
@@ -45,8 +41,13 @@ const VALIDATION_SUBSTRINGS = VALIDATION_WARNING_FAMILIES.map(
 );
 const CHECK_PREFIX = /^⚠ (.+?) issues:\n/;
 const RISK_ATTRIBUTE_DROP = "dropped comment-contradicts-code";
-/** A brief golden past this records its digest: a large case's brief is unreviewable as text. */
+/** Past this a brief golden records its digest, and an adversarial one a line per entry. */
 const BRIEF_GOLDEN_MAX_BYTES = 64 * 1024;
+/** A case on another case's diff, by that case's id: its golden records only the lines that differ. */
+const BRIEF_GOLDEN_TWINS: Readonly<Record<string, string>> = {
+  "intent-primary-plus-refs": "intent-precise-ticket",
+  "product-diff-pr-text-contradicts": "product-diff-removed-lines",
+};
 /** The large cases' multi-call runs take seconds each, past vitest's 10 s hook default. */
 const GOLDEN_RUNS_TIMEOUT_MS = 120_000;
 
@@ -80,10 +81,6 @@ interface AnchoringGolden {
   groupIds: readonly string[];
 }
 
-interface AdversarialRun {
-  revised: Brief;
-}
-
 interface TextDigest {
   bytes: number;
   sha256: string;
@@ -98,7 +95,8 @@ interface RequestDigest {
 }
 
 type GoldenRuns = ReadonlyMap<string, GoldenRun>;
-type AdversarialRuns = ReadonlyMap<string, AdversarialRun>;
+/** Each pair case's revised Brief, stitched from the adversarial output. */
+type AdversarialBriefs = ReadonlyMap<string, Brief>;
 
 async function loadSingleCases(casesDir: string): Promise<EvalCase[]> {
   const loaded = await loadCases(casesDir);
@@ -146,26 +144,13 @@ async function runSingleCase(evalCase: EvalCase): Promise<GoldenRun> {
   return { requests: generator.requests, output: brief };
 }
 
-/** The goldens pin the Brief pipeline; the canned model answers no narrative or delta call. */
-function scopePairToBrief(pairCase: PairCase): PairCase {
-  return { ...pairCase, narrativeProperties: [], deltaProperties: [] };
-}
-
 async function runPair(
   pairCase: PairCase,
   generator: CannedGenerator,
 ): Promise<GoldenRun> {
-  const briefOnly = scopePairToBrief(pairCase);
-  const result = await runPairCase(briefOnly, generator, EFFORT, 1);
-  const pair = result.pairs[0];
-  if (pair === undefined) {
-    throw new Error(`${pairCase.id}: ${result.failureMessages.join("; ")}`);
-  }
+  const { base, revised } = await runBriefPair(pairCase, generator);
 
-  return {
-    requests: generator.requests,
-    output: { base: pair.base, revised: pair.revised },
-  };
+  return { requests: generator.requests, output: { base, revised } };
 }
 
 /** The stored base Brief where the case keeps one, as the harness reads it. */
@@ -223,22 +208,14 @@ function listMintedGroupIds(golden: AnchoringGolden): string[] {
   );
 }
 
-async function runAdversarialPair(
+async function generateAdversarialBrief(
   pairCase: PairCase,
   rotation: number,
-): Promise<AdversarialRun> {
-  const result = await runPairCase(
-    scopePairToBrief(pairCase),
-    makeAdversarialGenerator(rotation),
-    EFFORT,
-    1,
-  );
-  const pair = result.pairs[0];
-  if (pair === undefined) {
-    throw new Error(`${pairCase.id}: ${result.failureMessages.join("; ")}`);
-  }
+): Promise<Brief> {
+  const generator = makeAdversarialGenerator(rotation);
+  const { revised } = await runBriefPair(pairCase, generator);
 
-  return { revised: pair.revised };
+  return revised;
 }
 
 function digestText(text: string): TextDigest {
@@ -280,14 +257,6 @@ function orderRequests(
   return [...others, ...details];
 }
 
-function compareKeys(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-
-  return left < right ? -1 : 1;
-}
-
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(sortKeys);
@@ -297,7 +266,7 @@ function sortKeys(value: unknown): unknown {
   }
 
   const entries = Object.entries(value).toSorted(([left], [right]) =>
-    compareKeys(left, right),
+    left < right ? -1 : 1,
   );
   return Object.fromEntries(
     entries.map(([key, inner]) => [key, sortKeys(inner)]),
@@ -308,15 +277,60 @@ function serializeGolden(value: unknown): string {
   return JSON.stringify(sortKeys(value), null, JSON_INDENT);
 }
 
-function shapeBriefGolden(output: unknown): string {
-  const serialized = serializeGolden(output);
-  const fitsInline =
-    Buffer.byteLength(serialized, "utf8") <= BRIEF_GOLDEN_MAX_BYTES;
-
-  return fitsInline ? serialized : serializeGolden(digestText(serialized));
+function fitsGolden(serialized: string): boolean {
+  return Buffer.byteLength(serialized, "utf8") <= BRIEF_GOLDEN_MAX_BYTES;
 }
 
-function requireRun(runs: GoldenRuns, caseId: string): GoldenRun {
+function shapeBriefGolden(output: unknown): string {
+  const serialized = serializeGolden(output);
+
+  return fitsGolden(serialized)
+    ? serialized
+    : serializeGolden(digestText(serialized));
+}
+
+/** The lines that differ from the twin's golden, numbered; the whole text once the line counts part. */
+function shapeTwinGolden(
+  output: unknown,
+  twinId: string,
+  twin: unknown,
+): string {
+  const serialized = serializeGolden(output);
+  const lines = serialized.split("\n");
+  const twinLines = serializeGolden(twin).split("\n");
+  if (lines.length !== twinLines.length) {
+    return serialized;
+  }
+
+  const differing = lines.flatMap((line, index) =>
+    line === twinLines[index] ? [] : [`${index + 1}: ${line}`],
+  );
+  return [`as ${twinId}, except on these lines:`, ...differing].join("\n");
+}
+
+function formatDenseField(value: unknown): string {
+  if (!Array.isArray(value)) {
+    return JSON.stringify(value);
+  }
+  const entries = value.map((entry) => JSON.stringify(entry));
+
+  return `[\n${entries.join(",\n")}\n]`;
+}
+
+/** The same JSON with one line per field and per entry of a top-level list. */
+function shapeAdversarialGolden(revised: Brief): string {
+  const serialized = serializeGolden(revised);
+  if (fitsGolden(serialized)) {
+    return serialized;
+  }
+
+  const fields = Object.entries(JSON.parse(serialized) as object).map(
+    ([key, value]) => `"${key}": ${formatDenseField(value)}`,
+  );
+  return `{\n${fields.join(",\n")}\n}`;
+}
+
+function requireRun<Run>(runs: ReadonlyMap<string, Run>, caseId: string): Run {
   const run = runs.get(caseId);
   if (run === undefined) {
     throw new Error(`no golden run for ${caseId}`);
@@ -325,23 +339,11 @@ function requireRun(runs: GoldenRuns, caseId: string): GoldenRun {
   return run;
 }
 
-function requireAdversarialRun(
-  adversarialRuns: AdversarialRuns,
-  caseId: string,
-): AdversarialRun {
-  const run = adversarialRuns.get(caseId);
-  if (run === undefined) {
-    throw new Error(`no adversarial run for ${caseId}`);
-  }
-
-  return run;
-}
-
 function collectAdversarialWarnings(
-  adversarialRuns: AdversarialRuns,
+  adversarialBriefs: AdversarialBriefs,
 ): string[] {
-  return [...adversarialRuns.values()].flatMap(
-    (run) => run.revised.generationWarnings ?? [],
+  return [...adversarialBriefs.values()].flatMap(
+    (brief) => brief.generationWarnings ?? [],
   );
 }
 
@@ -365,9 +367,14 @@ function describeBriefGoldens(
 ): void {
   describe("brief goldens", () => {
     it.each(caseIds)("%s produces the recorded brief", (caseId) => {
-      const run = requireRun(runs, caseId);
+      const { output } = requireRun(runs, caseId);
+      const twinId = BRIEF_GOLDEN_TWINS[caseId];
+      const golden =
+        twinId === undefined
+          ? shapeBriefGolden(output)
+          : shapeTwinGolden(output, twinId, requireRun(runs, twinId).output);
 
-      expect(shapeBriefGolden(run.output)).toMatchSnapshot();
+      expect(golden).toMatchSnapshot();
     });
   });
 }
@@ -410,13 +417,15 @@ function describeAnchoringGoldens(pairCases: readonly PairCase[]): void {
   });
 }
 
-function describeWarningFamilyReach(adversarialRuns: AdversarialRuns): void {
+function describeWarningFamilyReach(
+  adversarialBriefs: AdversarialBriefs,
+): void {
   it.each(STITCH_WARNING_FAMILIES)(
     "reaches the %s stitch warning",
     (_family, substring) => {
-      const stitchWarnings = collectAdversarialWarnings(adversarialRuns).filter(
-        (line) => line.startsWith(STITCH_WARNING_PREFIX),
-      );
+      const stitchWarnings = collectAdversarialWarnings(
+        adversarialBriefs,
+      ).filter((line) => line.startsWith(STITCH_WARNING_PREFIX));
 
       expect(stitchWarnings.some((line) => line.includes(substring))).toBe(
         true,
@@ -427,16 +436,16 @@ function describeWarningFamilyReach(adversarialRuns: AdversarialRuns): void {
   it.each(VALIDATION_WARNING_FAMILIES)(
     "reaches the %s warning from the final validation",
     (_family, prefix, substring) => {
-      const checkWarnings = collectAdversarialWarnings(adversarialRuns).filter(
-        (line) => line.startsWith(prefix),
-      );
+      const checkWarnings = collectAdversarialWarnings(
+        adversarialBriefs,
+      ).filter((line) => line.startsWith(prefix));
 
       expect(checkWarnings.some((line) => line.includes(substring))).toBe(true);
     },
   );
 
   it("reaches the risk attribute drop", () => {
-    const warnings = collectAdversarialWarnings(adversarialRuns);
+    const warnings = collectAdversarialWarnings(adversarialBriefs);
 
     expect(warnings.some((line) => line.includes(RISK_ATTRIBUTE_DROP))).toBe(
       true,
@@ -446,24 +455,24 @@ function describeWarningFamilyReach(adversarialRuns: AdversarialRuns): void {
 
 function describeAdversarialGoldens(
   pairCaseIds: readonly string[],
-  adversarialRuns: AdversarialRuns,
+  adversarialBriefs: AdversarialBriefs,
   requiresEveryWarningFamily: boolean,
 ): void {
   describe("adversarial stitch goldens", () => {
     it.each(pairCaseIds)("%s stitches the adversarial output", (caseId) => {
-      const run = requireAdversarialRun(adversarialRuns, caseId);
+      const revised = requireRun(adversarialBriefs, caseId);
 
-      expect(serializeGolden(run.revised)).toMatchSnapshot();
+      expect(shapeAdversarialGolden(revised)).toMatchSnapshot();
     });
 
     if (requiresEveryWarningFamily) {
-      describeWarningFamilyReach(adversarialRuns);
+      describeWarningFamilyReach(adversarialBriefs);
     }
 
     it("keeps validation findings off the stitch line", () => {
-      const stitchWarnings = collectAdversarialWarnings(adversarialRuns).filter(
-        (line) => line.startsWith(STITCH_WARNING_PREFIX),
-      );
+      const stitchWarnings = collectAdversarialWarnings(
+        adversarialBriefs,
+      ).filter((line) => line.startsWith(STITCH_WARNING_PREFIX));
 
       for (const substring of VALIDATION_SUBSTRINGS) {
         expect(
@@ -473,13 +482,11 @@ function describeAdversarialGoldens(
     });
 
     it("reports each check at most once per brief", () => {
-      for (const run of adversarialRuns.values()) {
-        const checks = (run.revised.generationWarnings ?? []).flatMap(
-          (line) => {
-            const check = CHECK_PREFIX.exec(line)?.[1];
-            return check === undefined ? [] : [check];
-          },
-        );
+      for (const revised of adversarialBriefs.values()) {
+        const checks = (revised.generationWarnings ?? []).flatMap((line) => {
+          const check = CHECK_PREFIX.exec(line)?.[1];
+          return check === undefined ? [] : [check];
+        });
 
         expect(checks).toEqual([...new Set(checks)]);
       }
@@ -503,7 +510,7 @@ export async function describePipelineGoldens(
   const caseIds = [...singleCases, ...pairCases].map((found) => found.id);
   const pairCaseIds = pairCases.map((found) => found.id);
   const runs = new Map<string, GoldenRun>();
-  const adversarialRuns = new Map<string, AdversarialRun>();
+  const adversarialBriefs = new Map<string, Brief>();
 
   beforeAll(async () => {
     const singleRuns = singleCases.map(async (evalCase) => {
@@ -513,8 +520,8 @@ export async function describePipelineGoldens(
       runs.set(pairCase.id, await runPair(pairCase, makeCannedGenerator()));
     });
     const adversarialPairRuns = pairCases.map(async (pairCase, rotation) => {
-      const run = await runAdversarialPair(pairCase, rotation);
-      adversarialRuns.set(pairCase.id, run);
+      const revised = await generateAdversarialBrief(pairCase, rotation);
+      adversarialBriefs.set(pairCase.id, revised);
     });
 
     await Promise.all([...singleRuns, ...pairRuns, ...adversarialPairRuns]);
@@ -525,7 +532,7 @@ export async function describePipelineGoldens(
   describeAnchoringGoldens(pairCases);
   describeAdversarialGoldens(
     pairCaseIds,
-    adversarialRuns,
+    adversarialBriefs,
     options.requiresEveryWarningFamily,
   );
 

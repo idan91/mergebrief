@@ -89,11 +89,6 @@
       "count": 1
     }
   },
-  "tools/categorizer/eval/run.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "tools/categorizer/eval/specimens.ts": {
     "house/no-em-dash": {
       "count": 2
@@ -104,20 +99,7 @@
       "count": 1
     }
   },
-  "tools/categorizer/test/eval-baseline.test.ts": {
-    "house/no-em-dash": {
-      "count": 1
-    },
-    "house/test-title": {
-      "count": 2
-    }
-  },
   "tools/ingest-briefs/src/cli/report.ts": {
-    "house/no-em-dash": {
-      "count": 1
-    }
-  },
-  "tools/ingest-briefs/src/index.ts": {
     "house/no-em-dash": {
       "count": 1
     }

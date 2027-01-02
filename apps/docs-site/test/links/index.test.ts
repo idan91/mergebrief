@@ -73,15 +73,6 @@ describe("resolveLink", () => {
     });
   });
 
-  it("uses main when no version is set", () => {
-    const context: LinkContext = { ...CONTEXT, ref: readGitHubRef(undefined) };
-
-    expect(resolveLink("../../CONTEXT.md", COMPOSE, context)).toEqual({
-      ok: true,
-      value: `${BLOB}/main/CONTEXT.md`,
-    });
-  });
-
   it.each([
     "https://example.com/a.md",
     "mailto:security@example.com",

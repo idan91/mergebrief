@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { verdictFor } from "../eval/verdicts";
 
-/**
- * Verdict rules: baseline classes stable-pass (all) / flaky (some) /
- * stable-fail (none); REGRESSION = stable-pass failing ≥2 of 5; 1/5 = WARN;
- * flaky never gates; stable-fail passing = IMPROVEMENT. Verdicts only at
- * >= MIN_VERDICT_RUNS on BOTH sides.
- */
-
 describe("verdictFor", () => {
   it("flags a stable-pass property failing 2 of 5 as regression", () => {
     expect(verdictFor({ passes: 5, runs: 5 }, { passes: 3, runs: 5 })).toBe(

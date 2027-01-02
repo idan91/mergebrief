@@ -73,9 +73,9 @@
     // Test titles and em-dashes: existing violations sit in
     // oxlint-suppressions.json, which only shrinks. A PR that edits a listed
     // file clears that file's entries for the rules it trips and prunes.
-    "house/test-title": ["error", { "maxLength": 70 }],
+    "house/test-title": "error",
     "house/comment-run": ["error", { "maxContentLines": 8 }],
-    "house/comment-density": ["error", { "maxRatio": 0.4 }],
+    "house/comment-density": "error",
     "house/no-em-dash": "error",
     // Config enters at the composition root; the roots are listed in the
     // overrides.
@@ -238,7 +238,6 @@
         "apps/web/src/data/**",
         "apps/web/src/server.ts",
         "apps/web/src/server/**",
-        "apps/web/src/**/*.server.ts",
         "packages/brief-core/src/**",
         "packages/condition-check/src/**",
         "packages/generators/src/**",
@@ -493,7 +492,11 @@
         "house/no-raw-button": "error",
         "house/no-blank-target": "error",
         // A render-prefixed function in a React tree is a sub-component.
-        "house/no-render-function": "error"
+        "house/no-render-function": "error",
+        // Props are an exported interface.
+        "house/no-inline-props-type": "error",
+        // CSS targets attributes, not toggled module classes.
+        "house/no-toggled-module-class": "error"
       }
     },
     {
@@ -501,27 +504,13 @@
       // shape copy are .ts, so the rule cannot be a .tsx-only override.
       "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
       "rules": {
-        "house/no-hand-built-plural": "error"
-      }
-    },
-    {
-      // apps/web's component and data conventions: a queried data attribute
-      // reads through a constant, one facade per component folder, a
-      // query-options builder infers its return.
-      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
-      "rules": {
+        "house/no-hand-built-plural": "error",
+        // apps/web's component and data conventions: a queried data attribute
+        // reads through a constant, one facade per component folder, a
+        // query-options builder infers its return.
         "house/no-data-attribute-literal": "error",
         "house/facade-named-after-folder": "error",
         "house/no-query-options-return-type": "error"
-      }
-    },
-    {
-      // Props are an exported interface; CSS targets attributes, not toggled
-      // module classes.
-      "files": ["apps/web/src/**/*.tsx"],
-      "rules": {
-        "house/no-inline-props-type": "error",
-        "house/no-toggled-module-class": "error"
       }
     },
     {
@@ -555,14 +544,6 @@
       "rules": {
         "house/no-raw-button": "off",
         "house/no-blank-target": "off"
-      }
-    },
-    {
-      // Stories are fixtures, not copy.
-      "files": ["**/*.stories.tsx"],
-      "rules": {
-        "i18next/no-literal-string": "off",
-        "house/no-shout-case-copy": "off"
       }
     },
     {
@@ -679,12 +660,10 @@
       }
     },
     {
-      // The categorize/delta CLI entries and their summary printer: stdout is
-      // their interface.
+      // The categorize/delta CLI entries: stdout is their interface.
       "files": [
         "tools/categorizer/src/cli/categorize.ts",
-        "tools/categorizer/src/cli/delta.ts",
-        "tools/categorizer/src/artifacts/output.ts"
+        "tools/categorizer/src/cli/delta.ts"
       ],
       "rules": {
         "no-console": "off"

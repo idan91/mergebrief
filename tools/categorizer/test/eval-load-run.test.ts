@@ -2,6 +2,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -42,36 +43,18 @@ function stubGzippedCase(extra: Record<string, string>): string {
 
 describe("the shipped case set", () => {
   it("loads every eval/cases entry: valid fixtures + well-formed checklists", async () => {
-    const loaded = await loadCases(join(here, "..", "eval", "cases"));
+    const casesDir = join(here, "..", "eval", "cases");
+    const caseDirs = readdirSync(casesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted((left, right) => left.localeCompare(right));
+
+    const loaded = await loadCases(casesDir);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) {
       return;
     }
-    expect(loaded.value.map((c) => c.id)).toEqual([
-      "button-under-split",
-      "copybutton-new-export",
-      "intent-adversarial-ticket",
-      "intent-broad-epic",
-      "intent-github-primary",
-      "intent-jira-primary",
-      "intent-legit-demotion",
-      "intent-masked-fix",
-      "intent-none-no-ticket",
-      "intent-precise-ticket",
-      "intent-primary-plus-refs",
-      "kit-11161",
-      "multi-package-types",
-      "next-60530",
-      "product-diff-new-route",
-      "product-diff-over-cap",
-      "product-diff-pr-text-contradicts",
-      "product-diff-removed-lines",
-      "product-diff-rename-only",
-      "pure-move-persistence",
-      "react-router-11768",
-      "repo-policy-scoped-attribute",
-      "schema-change-provenance",
-    ]);
+    expect(loaded.value.map((evalCase) => evalCase.id)).toEqual(caseDirs);
     for (const evalCase of loaded.value) {
       expect(evalCase.properties.length).toBeGreaterThanOrEqual(4);
       expect(evalCase.fixture.pr.diff.length).toBeGreaterThan(1000);
@@ -152,6 +135,25 @@ describe("loadCases", () => {
     }
   });
 
+  it("refuses a case that gives two properties one id", async () => {
+    const casesDir = stubGzippedCase({});
+    try {
+      writeFileSync(
+        join(casesDir, GZIP_CASE_ID, "expected.ts"),
+        `const property = { id: "twice", description: "d", check: () => true };
+export const properties = [property, { ...property }];
+`,
+      );
+      const loaded = await loadCases(casesDir);
+      expect(loaded).toEqual({
+        ok: false,
+        error: `case "${GZIP_CASE_ID}": duplicate property id "twice"`,
+      });
+    } finally {
+      rmSync(casesDir, { recursive: true, force: true });
+    }
+  });
+
   it("reports a gzipped fixture that does not decompress", async () => {
     const casesDir = stubGzippedCase({});
     try {
@@ -190,7 +192,6 @@ describe("runCase", () => {
 
 describe("withUsageSink", () => {
   it("injects onUsage into every request and preserves origin", async () => {
-    const seen: unknown[] = [];
     const inner: Generator = {
       generate: async (req) => {
         req.onUsage?.({ inputTokens: 10, outputTokens: 2, cacheReadTokens: 1 });
@@ -209,7 +210,6 @@ describe("withUsageSink", () => {
       totals.inputTokens += usage.inputTokens;
       totals.outputTokens += usage.outputTokens;
       totals.cacheReadTokens += usage.cacheReadTokens;
-      seen.push(usage);
     });
     const { z } = await import("zod/v4");
     await wrapped.generate({

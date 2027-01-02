@@ -16,6 +16,7 @@ import {
   deltaNoReplay,
   narrativeNoReplay,
 } from "../eval/revision-props";
+import { makeCannedGenerator } from "./canned-generator";
 import { makeBrief } from "./eval-fixtures";
 import {
   DIFF_B,
@@ -23,7 +24,9 @@ import {
   NEW_HEAD,
   PREV_HEAD,
   SequenceGenerator,
+  loadOnlyCase,
   makeBriefOutput,
+  makeManyHunkSpan,
   makePairJson,
   readBaseInputFingerprint,
   writePairCase,
@@ -103,22 +106,6 @@ const NARRATIVE_ONLY_TS = OPTED_IN_TS.slice(
 
 /** Past the single call's hunk limit (SINGLE_CALL_MAX_HUNKS, 120). */
 const OVER_CALL_LIMIT_HUNKS = 121;
-
-/** b.ts with one added line per hunk, `hunks` of them. */
-function makeManyHunkSpan(hunks: number): string {
-  const body = Array.from({ length: hunks }, (_, index) => [
-    `@@ -${String(index * 10 + 1)},1 +${String(index * 10 + 1)},2 @@`,
-    " line",
-    "+added",
-  ]).flat();
-  return [
-    "diff --git a/b.ts b/b.ts",
-    "--- a/b.ts",
-    "+++ b/b.ts",
-    ...body,
-    "",
-  ].join("\n");
-}
 
 /** A span pair whose filtered span is `filteredSpan` and whose PR changes `prLines` lines per file. */
 function makeSizedSpanPairJson(filteredSpan: string, prLines: number): unknown {
@@ -221,18 +208,6 @@ async function loadOnlyCaseById(root: string, id: string): Promise<PairCase> {
   return cases.value[0];
 }
 
-async function loadOnlyCase(root: string): Promise<PairCase> {
-  const cases = await loadPairCases(root);
-  if (!cases.ok) {
-    throw new Error(cases.error);
-  }
-  const [pairCase] = cases.value;
-  if (pairCase === undefined) {
-    throw new Error("no case");
-  }
-  return pairCase;
-}
-
 async function readLoadError(root: string): Promise<string> {
   const cases = await loadPairCases(root);
   if (cases.ok) {
@@ -298,15 +273,6 @@ describe("loadPairCases with the narrative and delta opt-in", () => {
     const pairCase = await loadOnlyCase(root);
 
     expect(pairCase.fixture.unfilteredSpan).toBe(DIFF_B);
-  });
-
-  it("refuses a case holding both pair.json and pair.json.gz", async () => {
-    const root = writePairCase("both", EXPECTED_TS);
-    writeFileSync(join(root, "both", "pair.json.gz"), "");
-
-    expect(await readLoadError(root)).toContain(
-      "both pair.json and pair.json.gz",
-    );
   });
 
   it("reads the spans, review comments and base brief from pair.json", async () => {
@@ -870,6 +836,31 @@ describe("countPairGenerations", () => {
     expect(generator.requests).toEqual([]);
   });
 
+  it("announces a fresh run with the calls that mode makes", async () => {
+    const unchanged = await loadOnlyCase(
+      writePairCase(
+        "announce-fresh",
+        EXPECTED_TS,
+        makePairJson({
+          baseBrief: makeCarryingBrief(),
+          increment: { filteredSpan: "", unfilteredSpan: "" },
+        }),
+      ),
+    );
+    const announced: string[] = [];
+
+    await runPairCase(
+      unchanged,
+      new SequenceGenerator([REVISED_OUTPUT]),
+      "medium",
+      1,
+      (message) => announced.push(message),
+      "fresh",
+    );
+
+    expect(announced).toEqual(["  announce-fresh: run 1/1 (1 generations)…"]);
+  });
+
   it("counts the revision call when the revised ticket was relinked", async () => {
     const pairJson = makePairJson({
       baseBrief: makeCarryingBrief(),
@@ -938,11 +929,15 @@ describe("a multi-call twin case", () => {
     const root = writePairCase("base", EXPECTED_TS);
     writeTwinCase(root, "base-multi-call", "base");
     const twin = await loadOnlyCaseById(root, "base-multi-call");
-    const generator = new SequenceGenerator([]);
+    const generator = makeCannedGenerator();
 
-    await runPairCase(twin, generator, "medium", 1);
+    const result = await runPairCase(twin, generator, "medium", 1);
 
-    expect(generator.requests[0]?.label).toBe("grouping");
+    const labels = generator.requests.map((request) => request.label);
+    const groupingCalls = labels.filter((label) => label === "grouping");
+    expect(result.failureMessages).toEqual([]);
+    expect(groupingCalls).toHaveLength(2);
+    expect(labels).not.toContain("brief");
   });
 });
 

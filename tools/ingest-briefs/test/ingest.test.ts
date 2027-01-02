@@ -204,8 +204,9 @@ describe("ingestBriefDirectory", () => {
         files: [
           {
             file: "src/app.ts",
-            addedRanges: [{ start: 1, end: 3 }],
+            addedRanges: [{ start: 1, end: 3, text: "added line" }],
             removedRanges: [],
+            baselineIndex: 1,
           },
         ],
       }),
@@ -237,7 +238,7 @@ describe("ingestBriefDirectory", () => {
       }),
     );
     await writeFile(
-      join(dir, "legacy-preindex.brief.json"),
+      join(dir, "unrecognised-name.brief.json"),
       JSON.stringify({ summary: "old format" }),
     );
 
@@ -249,7 +250,7 @@ describe("ingestBriefDirectory", () => {
     // The fixture comparison + the revchanges alias + the checkpoint file.
     expect(summary.marks).toBe(3);
     expect(summary.deltas).toBe(1);
-    expect(summary.unmapped).toEqual(["legacy-preindex.brief.json"]);
+    expect(summary.unmapped).toEqual(["unrecognised-name.brief.json"]);
 
     const spans = await harness.raw(
       "select baseline_sha from comparison_marks order by baseline_sha",
@@ -300,54 +301,18 @@ describe("ingestBriefDirectory", () => {
     expect(anchored).toEqual([{ head_index: 2 }]);
   });
 
-  it("carries a pre-index brief when the resolution supplies its base", async () => {
-    // Two real briefs in the migration set predate indexes: one brief per PR,
-    // head under `pr.sha`, no commit range. They must land, not be reported
-    // lost; the next PR deletes the only other reader.
-    const dir = await mkdtemp(join(tmpdir(), "ingest-legacy-"));
-    const head = "22222222eeee3333ffff4444aaaa5555bbbb6666";
-    const base = "11111111ccccddddeeee1111222233334444aaaa";
-    await writeFile(
-      join(dir, "acme-widgets-55.brief.json"),
-      JSON.stringify({
-        summary: "an old brief",
-        pr: {
-          repo: "acme/widgets",
-          number: 55,
-          title: "a11y audit",
-          sha: head,
-        },
-      }),
-    );
-
-    const summary = await ingestBriefDirectory(harness.handle, {
-      dir,
-      ctx: OWNER_CTX,
-      resolveRepo: async () => ({
-        repoId: REPO_ID,
-        lifecycle: { state: PrStates.OPEN },
-        baseSha: base,
-      }),
-    });
-
-    expect(summary.unmapped).toEqual([]);
-    expect(summary.briefs).toBe(1);
-    const rows = await harness.raw(
-      "select base_sha, head_sha, head_index from brief",
-    );
-    expect(rows).toEqual([{ base_sha: base, head_sha: head, head_index: 1 }]);
-  });
-
-  it("resolves each pull request once, even when its briefs cannot be placed", async () => {
-    // `resolveRepo` shells out to `gh`; a PR that cannot be placed must not
-    // re-run it per brief, and must not report the same file twice.
-    const dir = await mkdtemp(join(tmpdir(), "ingest-legacy-once-"));
-    for (const sha of ["aaaa1111", "bbbb2222"]) {
+  it("resolves a pull request once for all its briefs", async () => {
+    // `resolveRepo` shells out to `gh`.
+    const dir = await mkdtemp(join(tmpdir(), "ingest-once-"));
+    for (const [offset, head8] of ["aaaa1111", "bbbb2222"].entries()) {
+      const index = offset + 1;
       await writeFile(
-        join(dir, `acme-site-9-${sha}.brief.json`),
+        join(dir, `acme-site-9_${String(index)}_${head8}.brief.json`),
         JSON.stringify({
-          summary: "an old brief",
-          pr: { repo: "acme/site", number: 9, sha: sha.repeat(5) },
+          summary: "a brief",
+          pr: { repo: "acme/site", number: 9 },
+          index,
+          commitRange: { base: "cccc3333".repeat(5), head: head8.repeat(5) },
         }),
       );
     }
@@ -363,33 +328,7 @@ describe("ingestBriefDirectory", () => {
     });
 
     expect(calls).toBe(1);
-    expect(summary.unmapped).toHaveLength(2);
-    expect(new Set(summary.unmapped).size).toBe(2);
-  });
-
-  it("reports a pre-index brief unmapped when no base SHA resolves", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ingest-legacy-nobase-"));
-    await writeFile(
-      join(dir, "acme-site-9.brief.json"),
-      JSON.stringify({
-        summary: "an old brief",
-        pr: {
-          repo: "acme/site",
-          number: 9,
-          sha: "ec17e007977594726e00775ed34dc4aaf0d73b65",
-        },
-      }),
-    );
-
-    const summary = await ingestBriefDirectory(harness.handle, {
-      dir,
-      ctx: OWNER_CTX,
-      resolveRepo: staticResolve(),
-    });
-
-    expect(summary.unmapped).toEqual(["acme-site-9.brief.json"]);
-    expect(summary.briefs).toBe(0);
-    expect(await harness.raw("select id from brief")).toHaveLength(0);
+    expect(summary.briefs).toBe(2);
   });
 
   it("refuses to guess when two slugs flatten to the same stem", async () => {

@@ -1,3 +1,5 @@
+import { isRuleNode } from "./rule-nodes.mjs";
+
 // eslint-plugin-i18next skips every string under a SHOUT_CASE const by design
 // (`const A_B = "test"`), function bodies, call arguments and JSX included.
 // This rule walks the same subtree with i18next's own exemptions (callees,
@@ -18,18 +20,6 @@ function isCopyShaped(text) {
   const trimmed = text.trim();
   const copyShaped = CAPITALISED.test(trimmed) || TWO_WORDS.test(trimmed);
   return copyShaped;
-}
-
-/**
- * @param {unknown} value
- * @returns {value is import("../types").RuleNode}
- */
-function isRuleNode(value) {
-  const typedObject =
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "type") === "string";
-  return typedObject;
 }
 
 /**

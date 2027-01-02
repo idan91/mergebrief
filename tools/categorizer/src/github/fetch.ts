@@ -22,6 +22,12 @@ export async function fetchPrDiff(loc: PrLocator): Promise<string> {
   return stdout;
 }
 
+const GhFileSchema = z.object({
+  path: z.string(),
+  additions: z.number(),
+  deletions: z.number(),
+});
+
 /** Shape of `gh pr view --json …` output we rely on. Validated at the boundary. */
 const GhViewSchema = z.object({
   title: z.string(),
@@ -35,15 +41,7 @@ const GhViewSchema = z.object({
   baseRefName: z.string().nullish(),
   // `commits` carries one entry per commit in the PR; we only need the count.
   commits: z.array(z.unknown()).nullish(),
-  files: z
-    .array(
-      z.object({
-        path: z.string(),
-        additions: z.number(),
-        deletions: z.number(),
-      }),
-    )
-    .nullish(),
+  files: z.array(GhFileSchema).nullish(),
   // gh's state vocabulary folds merged into state (`MERGED`), unlike the REST
   // shape. Unknown values fail open: the optional lifecycle fields are omitted.
   state: z.string().nullish(),
@@ -92,6 +90,9 @@ export function metadataFromView(raw: unknown): PrMetadata {
 }
 
 export const OPEN_PR_LIST_LIMIT = 100;
+
+/** `gh pr view --json` stops its `files` and `commits` lists here, without saying so. */
+export const GH_VIEW_LIST_LIMIT = 100;
 
 const GhOpenPullRequestSchema = z.object({
   number: z.number().int(),
@@ -171,6 +172,38 @@ async function fetchOpenPullRequests(
   return parsed.value;
 }
 
+async function fetchCommitCount(loc: PrLocator): Promise<number> {
+  const { stdout } = await execFileAsync(
+    "gh",
+    [
+      "api",
+      `repos/${loc.owner}/${loc.repo}/pulls/${loc.number}`,
+      "--jq",
+      ".commits",
+    ],
+    { maxBuffer: MAX_BUFFER },
+  );
+  return z.number().int().parse(JSON.parse(stdout));
+}
+
+async function fetchAllFiles(loc: PrLocator): Promise<PrMetadata["files"]> {
+  const { stdout } = await execFileAsync(
+    "gh",
+    [
+      "api",
+      `repos/${loc.owner}/${loc.repo}/pulls/${loc.number}/files?per_page=100`,
+      "--paginate",
+      "--jq",
+      ".[] | {path: .filename, additions, deletions}",
+    ],
+    { maxBuffer: MAX_BUFFER },
+  );
+  return stdout
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => GhFileSchema.parse(JSON.parse(line)));
+}
+
 export async function fetchPrMetadata(loc: PrLocator): Promise<PrMetadata> {
   const { stdout } = await execFileAsync(
     "gh",
@@ -186,6 +219,12 @@ export async function fetchPrMetadata(loc: PrLocator): Promise<PrMetadata> {
     { maxBuffer: MAX_BUFFER },
   );
   const meta = metadataFromView(JSON.parse(stdout));
+  if (meta.commitCount >= GH_VIEW_LIST_LIMIT) {
+    meta.commitCount = await fetchCommitCount(loc);
+  }
+  if (meta.files.length >= GH_VIEW_LIST_LIMIT) {
+    meta.files = await fetchAllFiles(loc);
+  }
   meta.baseRepo = { owner: loc.owner, repo: loc.repo };
   try {
     const open = await fetchOpenPullRequests(loc);
@@ -203,6 +242,15 @@ const COMMITISH = /^[0-9a-fA-F]{7,40}$/;
 
 export function isCommitish(ref: string): boolean {
   return COMMITISH.test(ref);
+}
+
+/** Folder-internal (also used by `span-source.ts`); not on the barrel. */
+export function assertCommitShas(baseSha: string, headSha: string): void {
+  if (!isCommitish(baseSha) || !isCommitish(headSha)) {
+    throw new Error(
+      `base/head must be hex commit SHAs (7–40 chars); got "${baseSha}" / "${headSha}"`,
+    );
+  }
 }
 
 /**
@@ -235,12 +283,9 @@ export async function fetchCompareDiff(
   loc: PrLocator,
   baseSha: string,
   headSha: string,
+  signal?: AbortSignal,
 ): Promise<string> {
-  if (!isCommitish(baseSha) || !isCommitish(headSha)) {
-    throw new Error(
-      `base/head must be hex commit SHAs (7–40 chars); got "${baseSha}" / "${headSha}"`,
-    );
-  }
+  assertCommitShas(baseSha, headSha);
   const { stdout } = await execFileAsync(
     "gh",
     [
@@ -249,7 +294,7 @@ export async function fetchCompareDiff(
       "-H",
       "Accept: application/vnd.github.diff",
     ],
-    { maxBuffer: MAX_BUFFER },
+    { maxBuffer: MAX_BUFFER, signal },
   );
   return stdout;
 }
@@ -290,11 +335,7 @@ export async function fetchCompareCommitCount(
   baseSha: string,
   headSha: string,
 ): Promise<number> {
-  if (!isCommitish(baseSha) || !isCommitish(headSha)) {
-    throw new Error(
-      `base/head must be hex commit SHAs (7–40 chars); got "${baseSha}" / "${headSha}"`,
-    );
-  }
+  assertCommitShas(baseSha, headSha);
   const { stdout } = await execFileAsync(
     "gh",
     [

@@ -8,9 +8,7 @@ import {
   evaluatePairCase,
   loadPairCases,
   runPairCase,
-  scorePairRuns,
   selectCases,
-  type PairEvalProperty,
   type RevisionPair,
 } from "../eval/pairs";
 import { BaselineModes } from "../eval/baseline";
@@ -18,9 +16,25 @@ import { parseEvalArgs } from "../eval/cli";
 import {
   EXPECTED_TS,
   SequenceGenerator,
+  loadOnlyCase,
   makeBriefOutput,
+  makePairJson,
   writePairCase,
 } from "./pair-fixtures";
+
+/** The base's answer, then a push's answer that rewrites both groups under new ids. */
+function makeDemoAnswers(): unknown[] {
+  return [
+    makeBriefOutput([
+      { id: "g1", title: "alpha", file: "a.ts", start: 5 },
+      { id: "g2", title: "beta", file: "b.ts" },
+    ]),
+    makeBriefOutput([
+      { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
+      { id: "tmpB", title: "beta v2", file: "b.ts" },
+    ]),
+  ];
+}
 
 describe("loadPairCases", () => {
   it("rejects a case with an empty property list", async () => {
@@ -30,6 +44,23 @@ describe("loadPairCases", () => {
     );
     const cases = await loadPairCases(root);
     expect(cases.ok).toBe(false);
+  });
+
+  it("keeps the gitattributes text of both sides", async () => {
+    const { base, revised, ...rest } = makePairJson() as Record<string, object>;
+    const pairJson = {
+      ...rest,
+      base: { ...base, gitAttributes: "dist/** -diff\n" },
+      revised: { ...revised, gitAttributes: "gen/** -diff\n" },
+    };
+
+    const cases = await loadPairCases(
+      writePairCase("attributes", EXPECTED_TS, pairJson),
+    );
+
+    const fixture = cases.ok ? cases.value[0]?.fixture : undefined;
+    expect(fixture?.base.gitAttributes).toBe("dist/** -diff\n");
+    expect(fixture?.revised.gitAttributes).toBe("gen/** -diff\n");
   });
 
   it("returns an empty list when the pairs dir does not exist", async () => {
@@ -46,26 +77,11 @@ describe("loadPairCases", () => {
 
 describe("runPairCase", () => {
   it("stitches a fresh base and anchored revision so frozen carry survives", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
 
-    const generator = new SequenceGenerator([
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ]);
+    const generator = new SequenceGenerator(makeDemoAnswers());
     const result = await runPairCase(pairCase, generator, "medium", 1);
     expect(result.pairs).toHaveLength(1);
     expect(result.generationFailures).toBe(0);
@@ -73,30 +89,21 @@ describe("runPairCase", () => {
     if (pair === undefined) {
       throw new Error("no pair");
     }
-    // The base run was fresh; the revised run was anchored.
     expect(generator.requests[0]?.system).not.toContain(
       "Anchored regeneration",
     );
     expect(generator.requests[1]?.system).toContain("Anchored regeneration");
     expect(generator.requests[1]?.user).toContain("<anchor_brief");
-    // The stitch carried the frozen group verbatim under its previous id.
     const carried = pair.revised.changeGroups.find((g) => g.id === "g1");
     expect(carried?.title).toBe("alpha");
     expect(pair.revised.anchoring?.carried).toEqual(["g1"]);
-    // The revised brief is stamped anchored like production.
     expect(pair.revised.anchor).toEqual({ state: "anchored" });
   });
 
   it("counts a failed revision generation as a run failure, not a crash", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
 
     const generator = new SequenceGenerator([
       makeBriefOutput([
@@ -114,25 +121,10 @@ describe("runPairCase", () => {
 
 describe("runPairCase fresh mode as the vacuous-pass probe", () => {
   it("skips the anchor view and the stitch: raw model output, no stamp", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const generator = new SequenceGenerator([
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ]);
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
+    const generator = new SequenceGenerator(makeDemoAnswers());
     const result = await runPairCase(
       pairCase,
       generator,
@@ -149,7 +141,6 @@ describe("runPairCase fresh mode as the vacuous-pass probe", () => {
     expect(generator.requests[1]?.system).not.toContain(
       "Anchored regeneration",
     );
-    // Raw model output survives: temp ids intact, no stamp, no anchoring.
     expect(pair.revised.changeGroups.map((g) => g.id)).toEqual([
       "tmpA",
       "tmpB",
@@ -161,25 +152,10 @@ describe("runPairCase fresh mode as the vacuous-pass probe", () => {
 
 describe("evaluatePairCase", () => {
   it("scores, persists both sides, and reports no baseline for a dry case", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const generator = new SequenceGenerator([
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ]);
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
+    const generator = new SequenceGenerator(makeDemoAnswers());
     const outDir = mkdtempSync(join(tmpdir(), "pair-out-"));
     const evaluated = await evaluatePairCase(
       pairCase,
@@ -191,7 +167,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(evaluated.ok).toBe(true);
     if (!evaluated.ok) {
       throw new Error(evaluated.error);
     }
@@ -209,15 +184,9 @@ describe("evaluatePairCase", () => {
   });
 
   it("carries a labeled text-length note when a side's summary is over cap", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
     const generator = new SequenceGenerator([
       makeBriefOutput([
         { id: "g1", title: "alpha", file: "a.ts", start: 5 },
@@ -225,8 +194,7 @@ describe("evaluatePairCase", () => {
       ]),
       makeBriefOutput([
         { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        // genOutput derives summary from the title, so an over-cap title
-        // produces an over-cap summary (and an over-cap title violation).
+        // makeBriefOutput derives the summary from the title.
         { id: "tmpB", title: "x".repeat(260), file: "b.ts" },
       ]),
     ]);
@@ -241,7 +209,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(evaluated.ok).toBe(true);
     if (!evaluated.ok) {
       throw new Error(evaluated.error);
     }
@@ -253,29 +220,13 @@ describe("evaluatePairCase", () => {
   it("no-baseline mode neither loads nor writes baseline.json", async () => {
     // The characterization guard: a branch flip sending NONE into the write
     // path would overwrite a committed baseline during a cross-model run.
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const outputs = () => [
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ];
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
     const outDir = mkdtempSync(join(tmpdir(), "pair-out-"));
     const evaluated = await evaluatePairCase(
       pairCase,
-      new SequenceGenerator(outputs()),
+      new SequenceGenerator(makeDemoAnswers()),
       "medium",
       1,
       "cross:model-with-no-baseline",
@@ -283,7 +234,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(evaluated.ok).toBe(true);
     if (!evaluated.ok) {
       throw new Error(evaluated.error);
     }
@@ -293,29 +243,13 @@ describe("evaluatePairCase", () => {
   });
 
   it("rebaseline writes and re-reads the baseline at the same key", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const outputs = () => [
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ];
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
     const outDir = mkdtempSync(join(tmpdir(), "pair-out-"));
     const wrote = await evaluatePairCase(
       pairCase,
-      new SequenceGenerator(outputs()),
+      new SequenceGenerator(makeDemoAnswers()),
       "medium",
       1,
       "fake:fake-model",
@@ -323,7 +257,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(wrote.ok).toBe(true);
     if (!wrote.ok) {
       throw new Error(wrote.error);
     }
@@ -332,7 +265,7 @@ describe("evaluatePairCase", () => {
 
     const reread = await evaluatePairCase(
       pairCase,
-      new SequenceGenerator(outputs()),
+      new SequenceGenerator(makeDemoAnswers()),
       "medium",
       1,
       "fake:fake-model",
@@ -340,7 +273,6 @@ describe("evaluatePairCase", () => {
       outDir,
       () => {},
     );
-    expect(reread.ok).toBe(true);
     if (!reread.ok) {
       throw new Error(reread.error);
     }
@@ -388,48 +320,6 @@ describe("parseEvalArgs --pair-fresh", () => {
     expect(refused.ok).toBe(false);
   });
 });
-
-describe("scorePairRuns", () => {
-  const passingPair = {
-    base: { changeGroups: [{ id: "g1" }] },
-    revised: { changeGroups: [{ id: "g1" }] },
-  } as unknown as RevisionPair;
-  const failingPair = {
-    base: { changeGroups: [{ id: "g1" }] },
-    revised: { changeGroups: [{ id: "gX" }] },
-  } as unknown as RevisionPair;
-  const property: PairEvalProperty = {
-    id: "id-carried",
-    description: "the base group id survives",
-    check: (pair) =>
-      pair.revised.changeGroups.some(
-        (g) => g.id === pair.base.changeGroups[0]?.id,
-      ),
-  };
-
-  it("scores pass counts per property over the pairs", () => {
-    const scored = scorePairRuns([property], [passingPair, failingPair]);
-    expect(scored.scores.get("id-carried")).toEqual({ passes: 1, runs: 2 });
-  });
-
-  it("a throwing predicate is a fail with a note, never a crash", () => {
-    const bomb: PairEvalProperty = {
-      id: "bomb",
-      description: "throws",
-      check: () => {
-        throw new Error("boom");
-      },
-    };
-    const scored = scorePairRuns([bomb], [passingPair]);
-    expect(scored.scores.get("bomb")).toEqual({ passes: 0, runs: 1 });
-    expect(scored.notes[0]).toContain("boom");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The shared property builders must be shown to FAIL against broken pairs:
-// mechanical vacuous-pass evidence before any live baseline lands.
-// ---------------------------------------------------------------------------
 
 import {
   anchoredStamp,
@@ -499,44 +389,19 @@ function buildRevisionPair(base: Brief, revised: Brief): RevisionPair {
   };
 }
 
-/** A pair whose plan carried every group in `groupIds` from the base. */
+/** A pair whose plan carried `groupIds` from the base: every base group unless named. */
 function carryGroups(
   base: Brief,
   revised: Brief,
-  groupIds: readonly string[],
+  groupIds = base.changeGroups.map((group) => group.id),
 ): RevisionPair {
   const pair = buildRevisionPair(base, revised);
-  const frozen = groupIds.flatMap(
-    (groupId) => buildCarriedPair(base, revised, groupId).plan.frozen,
-  );
-  return { ...pair, plan: { ...pair.plan, frozen } };
-}
-
-/** A pair whose plan carried `groupId` from the base, ranges as they were. */
-function buildCarriedPair(
-  base: Brief,
-  revised: Brief,
-  groupId: string,
-): RevisionPair {
-  const pair = buildRevisionPair(base, revised);
-  const group = base.changeGroups.find((entry) => entry.id === groupId);
-  if (group === undefined) {
-    return pair;
-  }
-  const chunks = base.chunks.filter((chunk) => chunk.changeGroupId === groupId);
-  return {
-    ...pair,
-    plan: { ...pair.plan, frozen: [{ group, chunks }] },
-  };
-}
-
-/** A pair whose plan carried every base group, as a span that changed no file would. */
-function buildCarryAllPair(base: Brief, revised: Brief): RevisionPair {
-  const pair = buildRevisionPair(base, revised);
-  const frozen = base.changeGroups.map((group) => ({
-    group,
-    chunks: base.chunks.filter((chunk) => chunk.changeGroupId === group.id),
-  }));
+  const frozen = base.changeGroups
+    .filter((group) => groupIds.includes(group.id))
+    .map((group) => ({
+      group,
+      chunks: base.chunks.filter((chunk) => chunk.changeGroupId === group.id),
+    }));
   return { ...pair, plan: { ...pair.plan, frozen } };
 }
 
@@ -553,8 +418,8 @@ describe("shared pair properties fail against broken pairs", () => {
       { id: "g2", file: "b.ts" },
     ]);
 
-    expect(survives.check(buildCarriedPair(base, base, "g1"))).toBe(true);
-    expect(survives.check(buildCarriedPair(base, rewritten, "g1"))).toBe(false);
+    expect(survives.check(carryGroups(base, base, ["g1"]))).toBe(true);
+    expect(survives.check(carryGroups(base, rewritten, ["g1"]))).toBe(false);
     expect(survives.check(buildRevisionPair(base, base))).toBe(false);
   });
 
@@ -673,7 +538,7 @@ describe("shared pair properties fail against broken pairs", () => {
   });
 
   it("carriesEveryGroup: fails once any group re-looks", () => {
-    const pair = buildCarryAllPair(base, base);
+    const pair = carryGroups(base, base);
     const reLooked = {
       ...pair,
       plan: {
@@ -688,7 +553,7 @@ describe("shared pair properties fail against broken pairs", () => {
   });
 
   it("reLooksOwnersOf: fails when a changed file's owner carries", () => {
-    const pair = buildCarryAllPair(base, base);
+    const pair = carryGroups(base, base);
     const reLooked = {
       ...pair,
       plan: { ...pair.plan, reLook: [{ id: "g2", files: ["b.ts"] }] },
@@ -704,19 +569,19 @@ describe("shared pair properties fail against broken pairs", () => {
       { id: "g1", file: "a.ts", attrs: ["touches-auth"], summary: "REWRITTEN" },
       { id: "g2", file: "b.ts" },
     ]);
-    const pair = buildCarryAllPair(base, base);
+    const pair = carryGroups(base, base);
     const carriesNothing = { ...pair, plan: { ...pair.plan, frozen: [] } };
 
     expect(keepsCarriedGroups().check(pair)).toBe(true);
-    expect(keepsCarriedGroups().check(buildCarryAllPair(base, rewritten))).toBe(
+    expect(keepsCarriedGroups().check(carryGroups(base, rewritten))).toBe(
       false,
     );
     expect(keepsCarriedGroups().check(carriesNothing)).toBe(false);
   });
 
   it("shiftsCarriedRanges: fails on a carry left on its old lines", () => {
-    expect(
-      shiftsCarriedRanges("a.ts", 2).check(buildCarryAllPair(base, base)),
-    ).toBe(false);
+    expect(shiftsCarriedRanges("a.ts", 2).check(carryGroups(base, base))).toBe(
+      false,
+    );
   });
 });

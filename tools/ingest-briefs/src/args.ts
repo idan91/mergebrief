@@ -12,7 +12,7 @@ const PNPM_SEPARATOR = "--";
 /** The one flag that takes no value. */
 const RESOLVE_REPOS_FLAG = "resolve-repos";
 
-/** The default artifact directory, relative to this file. */
+/** Relative to this file. */
 const DEFAULT_DIR = "../../categorizer/out";
 
 export interface CliArgs {
@@ -23,7 +23,7 @@ export interface CliArgs {
   readonly state: "open" | "merged";
 }
 
-const CliArgsSchema = z.object({
+const CliArgsSchema = z.strictObject({
   dir: z.string().optional(),
   target: z.string().regex(/^(user|installation):\d+$/),
   "repo-id": z.string().regex(/^\d+$/).optional(),
@@ -56,7 +56,6 @@ function collectFlags(
       throw new Error(`--${name} needs a value`);
     }
     args[name] = value;
-    // The value was this flag's, not the next flag, step over it.
     position += 1;
   }
   return args;

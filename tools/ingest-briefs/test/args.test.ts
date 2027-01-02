@@ -1,5 +1,3 @@
-// The CLI's argument grammar. pnpm forwards `--` into argv, so the two
-// invocation shapes in the header comment must parse identically.
 import { describe, expect, it } from "vitest";
 import { parseArgs } from "../src/args";
 
@@ -23,5 +21,11 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["installation:12"], process.cwd())).toThrow(
       "unexpected argument",
     );
+  });
+
+  it("rejects a misspelled flag instead of dropping it", () => {
+    expect(() =>
+      parseArgs(["--target", "user:7", "--stat", "merged"], process.cwd()),
+    ).toThrow(/Unrecognized key.*stat/);
   });
 });

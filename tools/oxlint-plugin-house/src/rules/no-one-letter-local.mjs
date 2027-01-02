@@ -1,15 +1,4 @@
-/**
- * @param {unknown} value
- * @returns {value is import("../types").RuleNode}
- */
-function isNode(value) {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    typeof value.type === "string"
-  );
-}
+import { isRuleNode } from "./rule-nodes.mjs";
 
 /**
  * Every identifier a binding pattern declares under a name its author chose:
@@ -19,7 +8,7 @@ function isNode(value) {
  * @returns {import("../types").RuleNode[]}
  */
 function listChosenNames(pattern) {
-  if (!isNode(pattern)) {
+  if (!isRuleNode(pattern)) {
     return [];
   }
   switch (pattern.type) {

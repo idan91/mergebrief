@@ -12,7 +12,6 @@ export const REVCHANGES_FILE =
 export const DELTA_FILE =
   /^(?<stem>.+)-(?<base8>[0-9a-f]{8})\.\.(?<head8>[0-9a-f]{8})\.delta\.json$/;
 export const ANY_BRIEF_SUFFIX = /\.brief\.json$/;
-export const DELTA_SIDECAR = /\.delta\.(?:diffs|comments)\.json$/;
 
 /** Stamped on artifacts written before the generation origin was recorded. */
 export const UNKNOWN_ORIGIN = {

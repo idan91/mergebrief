@@ -66,11 +66,15 @@ const CASES: readonly FixtureCase[] = [
     rule: "test-title",
     bad: "bad.ts",
     good: "good.ts",
-    lines: [3, 4, 5, 6, 7, 8, 9],
+    lines: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16],
     messageIds: [
       "tooLong",
       "parenthetical",
       "tooLong",
+      "parenthetical",
+      "parenthetical",
+      "parenthetical",
+      "parenthetical",
       "parenthetical",
       "parenthetical",
       "parenthetical",
@@ -309,7 +313,7 @@ const CASES: readonly FixtureCase[] = [
     good: "good.ts",
     ignored: "ignored.ts",
     lines: [
-      4, 6, 7, 8, 8, 9, 10, 11, 12, 16, 18, 21, 29, 30, 34, 37, 46, 51, 54,
+      4, 6, 7, 8, 8, 9, 10, 11, 12, 16, 18, 21, 29, 30, 34, 37, 46, 51, 54, 61,
     ],
   },
   {

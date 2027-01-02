@@ -192,8 +192,6 @@ jobs:
       contents: read
 
     steps:
-      # A tag that does not exist fails here: content only ever comes from a
-      # release tag.
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,8 +205,6 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-          # A deploying workflow restores no cache: a poisoned entry would
-          # ship on the site.
           package-manager-cache: false
 
       - name: Install dependencies
@@ -234,8 +230,6 @@ jobs:
       contents: read
 
     steps:
-      # The config wrangler reads, and so any command it could run, comes from
-      # the tag, never from the build job.
       - name: Check out the config from the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

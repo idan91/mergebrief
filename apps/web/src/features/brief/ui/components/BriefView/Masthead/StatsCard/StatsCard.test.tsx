@@ -54,15 +54,15 @@ describe("StatsCard", () => {
     },
   );
   it.each`
-    reviewed | chunkTotal | flagTotal | flagsResolved | ownDraft | complete
-    ${2}     | ${2}       | ${1}      | ${1}          | ${false} | ${true}
-    ${2}     | ${2}       | ${0}      | ${0}          | ${false} | ${true}
-    ${2}     | ${2}       | ${1}      | ${0}          | ${false} | ${false}
-    ${1}     | ${2}       | ${1}      | ${1}          | ${false} | ${false}
-    ${2}     | ${2}       | ${0}      | ${0}          | ${true}  | ${false}
-    ${0}     | ${0}       | ${0}      | ${0}          | ${false} | ${false}
+    progress                    | reviewed | chunkTotal | flagTotal | flagsResolved | ownDraft | complete
+    ${"all chunks and flags"}   | ${2}     | ${2}       | ${1}      | ${1}          | ${false} | ${true}
+    ${"all chunks and no flag"} | ${2}     | ${2}       | ${0}      | ${0}          | ${false} | ${true}
+    ${"an open flag"}           | ${2}     | ${2}       | ${1}      | ${0}          | ${false} | ${false}
+    ${"an unreviewed chunk"}    | ${1}     | ${2}       | ${1}      | ${1}          | ${false} | ${false}
+    ${"the viewer's own draft"} | ${2}     | ${2}       | ${0}      | ${0}          | ${true}  | ${false}
+    ${"no chunks to review"}    | ${0}     | ${0}       | ${0}      | ${0}          | ${false} | ${false}
   `(
-    "sets completion to $complete for $reviewed/$chunkTotal chunks and $flagsResolved/$flagTotal flags with own draft $ownDraft",
+    "sets completion to $complete with $progress",
     ({ ownDraft, complete, ...totals }) => {
       renderCard(TWO_CONCERNS, brief, ownDraft, totals);
 

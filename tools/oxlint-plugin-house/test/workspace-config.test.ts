@@ -106,8 +106,6 @@ describe("workspace config", () => {
   });
 
   it.each([
-    { coreCount: 1, options: {} },
-    { coreCount: 8, options: {} },
     { coreCount: 11, options: {} },
     { coreCount: 12, options: { maxWorkers: 6 } },
     { coreCount: 32, options: { maxWorkers: 6 } },

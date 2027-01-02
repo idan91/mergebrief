@@ -6,9 +6,6 @@
 :root {
   --mb-hue: 286;
   --mb-gray-c: 0.002;
-  --mb-brand: #e91f00;
-  --mb-brand-strong: #d81b00;
-  --mb-on-brand: #ffffff;
 
   --mb-ground: oklch(98.6% calc(var(--mb-gray-c) / 3) var(--mb-hue));
   --mb-surface-1: oklch(96.6% var(--mb-gray-c) var(--mb-hue));
@@ -73,60 +70,29 @@
   --vp-c-border: var(--mb-line-strong);
   --vp-c-gutter: var(--mb-line);
 
-  --vp-c-default-1: var(--mb-line-strong);
-  --vp-c-default-2: var(--mb-line);
-  --vp-c-default-3: var(--mb-surface-2);
   --vp-c-default-soft: color-mix(in srgb, var(--mb-text-1) 7%, transparent);
 
   --vp-c-brand-1: var(--mb-accent);
   --vp-c-brand-2: var(--mb-text-1);
-  --vp-c-brand-3: var(--mb-accent);
   --vp-c-brand-soft: color-mix(in srgb, var(--mb-accent) 8%, transparent);
 
   --vp-c-tip-1: var(--mb-text-2);
   --vp-c-tip-2: var(--mb-text-2);
-  --vp-c-tip-3: var(--mb-text-2);
   --vp-c-tip-soft: var(--vp-c-default-soft);
-  --vp-c-note-1: var(--mb-text-2);
-  --vp-c-note-2: var(--mb-text-2);
-  --vp-c-note-3: var(--mb-text-2);
-  --vp-c-note-soft: var(--vp-c-default-soft);
   --vp-c-important-1: var(--mb-accent);
   --vp-c-important-2: var(--mb-accent);
-  --vp-c-important-3: var(--mb-accent);
   --vp-c-important-soft: var(--vp-c-brand-soft);
   --vp-c-success-1: var(--mb-positive);
-  --vp-c-success-2: var(--mb-positive);
-  --vp-c-success-3: var(--mb-positive);
   --vp-c-success-soft: color-mix(in srgb, var(--mb-positive) 12%, transparent);
   --vp-c-warning-1: var(--mb-warning);
   --vp-c-warning-2: var(--mb-warning);
-  --vp-c-warning-3: var(--mb-warning);
   --vp-c-warning-soft: color-mix(in srgb, var(--mb-warning) 12%, transparent);
   --vp-c-danger-1: var(--mb-negative);
   --vp-c-danger-2: var(--mb-negative);
-  --vp-c-danger-3: var(--mb-negative);
   --vp-c-danger-soft: color-mix(in srgb, var(--mb-negative) 12%, transparent);
   --vp-c-caution-1: var(--mb-negative);
   --vp-c-caution-2: var(--mb-negative);
-  --vp-c-caution-3: var(--mb-negative);
   --vp-c-caution-soft: var(--vp-c-danger-soft);
-
-  /* The brand fills the call to action only; links keep the accent. */
-  --vp-button-brand-border: var(--mb-brand);
-  --vp-button-brand-text: var(--mb-on-brand);
-  --vp-button-brand-bg: var(--mb-brand);
-  --vp-button-brand-hover-border: var(--mb-brand-strong);
-  --vp-button-brand-hover-text: var(--mb-on-brand);
-  --vp-button-brand-hover-bg: var(--mb-brand-strong);
-  --vp-button-brand-active-border: var(--mb-brand-strong);
-  --vp-button-brand-active-text: var(--mb-on-brand);
-  /* Black, not the ground: the light ground would lighten the press. */
-  --vp-button-brand-active-bg: color-mix(
-    in srgb,
-    var(--mb-brand-strong) 88%,
-    #000
-  );
 
   --vp-code-color: var(--mb-text-1);
   --vp-code-block-bg: var(--mb-surface-1);
@@ -152,8 +118,6 @@
   --vp-local-search-highlight-text: var(--mb-text-1);
 
   --vp-shadow-3: var(--mb-shadow-float);
-  --vp-shadow-4: var(--mb-shadow-float);
-  --vp-shadow-5: var(--mb-shadow-float);
 }
 
 .vp-doc {

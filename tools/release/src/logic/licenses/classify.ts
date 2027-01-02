@@ -22,9 +22,7 @@ function tokenizeExpression(expression: string): string[] {
   return spaced.split(/\s+/).filter((token) => token.length > 0);
 }
 
-function failAt(position: number): ExpressionParse {
-  return { ok: false, error: { position } };
-}
+const MALFORMED: ExpressionParse = { ok: false, error: undefined };
 
 function parseOr(cursor: TokenCursor): ExpressionParse {
   const first = parseAnd(cursor);
@@ -63,8 +61,7 @@ function parseAnd(cursor: TokenCursor): ExpressionParse {
 }
 
 function parseTerm(cursor: TokenCursor): ExpressionParse {
-  const start = cursor.position;
-  const token = cursor.tokens[start];
+  const token = cursor.tokens[cursor.position];
   cursor.position += 1;
   if (token === "(") {
     const inner = parseOr(cursor);
@@ -72,7 +69,7 @@ function parseTerm(cursor: TokenCursor): ExpressionParse {
       return inner;
     }
     if (cursor.tokens[cursor.position] !== ")") {
-      return failAt(cursor.position);
+      return MALFORMED;
     }
     cursor.position += 1;
     return inner;
@@ -81,7 +78,7 @@ function parseTerm(cursor: TokenCursor): ExpressionParse {
   const isIdentifier =
     token !== undefined && !OPERATORS.has(token) && SPDX_ID.test(token);
   if (!isIdentifier) {
-    return failAt(start);
+    return MALFORMED;
   }
   return { ok: true, value: ALLOWED_LICENSES.has(token) };
 }

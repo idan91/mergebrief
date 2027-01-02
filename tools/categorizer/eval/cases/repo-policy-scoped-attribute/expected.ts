@@ -8,9 +8,6 @@ import { chunksFor } from "../../briefQueries";
  * PATH-SCOPED custom attributes. The measurement target is the injection, not
  * the model's taste, so the properties ask where each repo-defined attribute
  * may appear, with a chunking guard against a vacuous pass.
- *
- * Unbaselined on purpose: a first run characterises it, and it is not a
- * regression comparison until a baseline is recorded on main.
  */
 
 const PROP_SURFACE = "prop-surface";

@@ -1,13 +1,12 @@
 import { z } from "zod/v4";
-import type { PrLocator } from "brief-core";
+import { truncateToCodeUnits, type PrLocator } from "brief-core";
 import { execFileAsync, MAX_BUFFER } from "brief-core/gh-exec";
 import type { ReviewComment } from "brief-core/types";
 import { repoSlug } from "./fetch";
 
-/** Cap on comments fed to generation (prompt-cost bound). Every PrSource
- * implementation must apply it (the octokit source slices with it too). */
+/** Bounds prompt cost: every PrSource implementation must apply it. */
 export const MAX_COMMENTS = 100;
-const MAX_COMMENT_CHARS = 2_000;
+export const MAX_COMMENT_CHARS = 2_000;
 
 const GhCommentSchema = z.object({
   id: z.number(),
@@ -52,7 +51,7 @@ export function normalizeReviewComment(value: unknown): ReviewComment {
     originalStartLine: comment.original_start_line ?? null,
     originalLine: comment.original_line ?? null,
     author: comment.user?.login ?? "unknown",
-    body: (comment.body ?? "").slice(0, MAX_COMMENT_CHARS),
+    body: truncateToCodeUnits(comment.body ?? "", MAX_COMMENT_CHARS),
     inReplyToId:
       comment.in_reply_to_id !== null && comment.in_reply_to_id !== undefined
         ? String(comment.in_reply_to_id)

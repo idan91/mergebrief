@@ -1,6 +1,5 @@
 import type { Result } from "types/utils";
 
-/** One file of the notices folder, by name. */
 export interface NoticeFile {
   readonly fileName: string;
   readonly text: string;
@@ -16,9 +15,3 @@ export interface SourceDownload {
 
 /** Reads one file over HTTPS; injected so the folder builds against a fake. */
 export type FetchText = (url: string) => Promise<Result<string, string>>;
-
-/** The versions the notices folder records; a package absent here does not ship. */
-export interface NoticedVersions {
-  readonly libvips?: string;
-  readonly elkjs?: string;
-}

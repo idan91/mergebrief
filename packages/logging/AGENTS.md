@@ -8,7 +8,7 @@ Repo-wide conventions apply (root AGENTS.md); refinements below.
 
 `logging/tracing` is the OTel bootstrap each app's `src/instrument.ts` preload starts (`startTracing`) and its shutdown path stops (`stopTracing`). Tracing is off unless an OTLP endpoint is set, and off loads no OTel SDK, exporter or instrumentation: they load only through the dynamic `import("./provider")`, so nothing the entry imports statically may import them. The logger and `spans.ts` read only the no-op `@opentelemetry/api`. Apps name a business step with `traceStep` and a store's calls with `traceMethods` (`spans.ts`); span names are the contract table in `docs/self-host/observability.md`. A failed span carries no message, because error text can carry provider content. `logging/testing` is an in-memory tracer for tests in packages without OTel deps.
 
-`logging/sanitize` is the browser-safe pure subpath; it must never import `logger.ts` or pino. `sanitizeErrorDetail` (`sanitize.ts`) sanitizes free-form error text leaving the process: first line only, URLs redacted (`file://` included), tokens redacted, 300-char cap.
+`sanitizeErrorDetail` (`sanitize.ts`) sanitizes free-form error text leaving the process: first line only, URLs redacted (`file://` included), tokens redacted, 300-char cap.
 
 ## Invariants (enforced, don't weaken)
 
