@@ -15,7 +15,6 @@ const request = {
 const connection = {
   host: "https://api.openai.com",
   apiKey: "synthetic",
-  verified: true,
 };
 
 function countResponse(tokens: number) {

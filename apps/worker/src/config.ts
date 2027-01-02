@@ -1,5 +1,4 @@
 import {
-  COMPOSE_WORKER_RUNTIME,
   loadGeneratorConfig,
   RUNTIME_MARKER_VAR,
   type ContextSourcesConfig,
@@ -18,6 +17,7 @@ import {
   type StoredRetention,
 } from "persistence";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
+import { Runtimes } from "types/runtime";
 import type { Result, ValueOf } from "types/utils";
 
 // ---------------------------------------------------------------------------
@@ -116,7 +116,7 @@ interface WorkerKnobs {
 function readDefaultConcurrency(
   env: Readonly<Record<string, string | undefined>>,
 ): number {
-  return env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME
+  return env[RUNTIME_MARKER_VAR] === Runtimes.COMPOSE_WORKER
     ? IMAGE_DEFAULT_CONCURRENCY
     : DEFAULT_CONCURRENCY;
 }

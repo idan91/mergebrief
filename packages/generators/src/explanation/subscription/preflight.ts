@@ -1,5 +1,6 @@
 import type { Logger } from "../../contract/generator";
 import { Providers } from "types/generator-config";
+import { Runtimes } from "types/runtime";
 import {
   CLAUDE_CLI_ENV,
   CLAUDE_PROBE,
@@ -26,7 +27,6 @@ import {
   type GeneratorConfig,
 } from "../../config/generator-config";
 import { RUNTIME_MARKER_VAR } from "../../config/instancePolicy";
-import { COMPOSE_WORKER_RUNTIME } from "../../config/consts";
 import { probeHarnessCli } from "../../harness/probe";
 import { checkCliVersion } from "../../harness/version-floor";
 
@@ -73,7 +73,7 @@ export async function verifyExplanationSubscription(
     return false;
   }
   const selected = selectProbe(config);
-  if (!selected || env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME) {
+  if (!selected || env[RUNTIME_MARKER_VAR] === Runtimes.COMPOSE_WORKER) {
     return false;
   }
   const { policy, interpretAuthOutput, ...probe } = selected;

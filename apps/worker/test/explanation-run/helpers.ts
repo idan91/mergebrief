@@ -100,7 +100,6 @@ export const inputs = {
 export const connection = {
   id: inputs.connectionId,
   host: "https://api.openai.com",
-  verified: true,
   apiKey: "synthetic-api-key",
   secrets: [{ envVar: "OTHER_KEY", value: "synthetic-guard-value" }],
 };

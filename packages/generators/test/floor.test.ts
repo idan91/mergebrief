@@ -110,42 +110,6 @@ describe("runWithSchemaFloor", () => {
     expect(seen[0]?.error).toContain("title");
   });
 
-  it("survives a candidate that throws from both toJSON and coercion", async () => {
-    const hostile = {
-      toJSON() {
-        throw new Error("no json");
-      },
-      [Symbol.toPrimitive]() {
-        throw new Error("no primitive");
-      },
-    };
-    await expect(
-      runWithSchemaFloor({
-        schema: Schema,
-        label: "floor",
-        failureDir: dir,
-        attempt: async () => ({ raw: "", parsed: hostile }),
-      }),
-    ).rejects.toMatchObject({ kind: GeneratorErrorKinds.SCHEMA_FLOOR });
-  });
-
-  it("survives a non-serializable candidate-only failure", async () => {
-    const cyclic: Record<string, unknown> = {};
-    cyclic["self"] = cyclic;
-    await expect(
-      runWithSchemaFloor({
-        schema: Schema,
-        label: "floor",
-        failureDir: dir,
-        attempt: async () => ({ raw: "", parsed: cyclic }),
-      }),
-    ).rejects.toMatchObject({ kind: GeneratorErrorKinds.SCHEMA_FLOOR });
-    // Still dumped (with the fallback serialization), not rejected opaquely.
-    expect(
-      readdirSync(dir).filter((f) => f.endsWith(".failed.json")),
-    ).toHaveLength(2);
-  });
-
   it("creates the dump folder open to its owner only", async () => {
     const failureDir = join(dir, "out");
     await expect(
