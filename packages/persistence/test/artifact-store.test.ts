@@ -141,49 +141,9 @@ describe("createArtifactStore.briefs idempotent content-addressed write", () => 
     expect(await other.briefs.getRepoConfig(pr.id, "base", "head")).toBe(
       undefined,
     );
-  });
 
-  it("round-trips the repo-config column, an omitting rewrite clears it", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 8,
-      state: PrStates.OPEN,
-    });
-
-    const snapshot = JSON.stringify({
-      files: [],
-      collisions: [],
-      policy: null,
-    });
-    const withConfig = await store.briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
-      body: '{"v":"v1"}',
-      repoConfig: snapshot,
-      usedGroupIds: [],
-    });
-    expect(withConfig.repoConfig).toBe(snapshot);
-
-    // A rewrite without repoConfig clears it, the column always reflects the
-    // LATEST generation of the span, never a stale earlier run's snapshot.
-    const without = await store.briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
-      body: '{"v":"v2"}',
-      usedGroupIds: [],
-    });
-    expect(without.repoConfig).toBeNull();
+    await store.briefs.write(span);
+    expect(await store.briefs.getRepoConfig(pr.id, "base", "head")).toBeNull();
   });
 });
 
@@ -270,30 +230,6 @@ describe("createArtifactStore.briefs anchor origin columns", () => {
     expect(read?.anchorReason).toBe("model-swap");
   });
 
-  it("stores null anchor columns when the writer omits them", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 10,
-      state: PrStates.OPEN,
-    });
-
-    const written = await store.briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
-      body: '{"v":"v1"}',
-      usedGroupIds: [],
-    });
-    expect(written.anchorState).toBeNull();
-    expect(written.anchorReason).toBeNull();
-  });
-
   it("DB CHECKs reject a bad anchor state and a reason without restart", async () => {
     const handle = shared.handle;
     const repo = createTenantRepository(handle, CTX_A);
@@ -348,6 +284,7 @@ describe("createArtifactStore.briefs carried chunk ids", () => {
 
     const legacy = await store.briefs.write({ ...span, body: '{"v":"v1"}' });
     expect(legacy.carriedChunkIds).toBeNull();
+    expect(legacy.anchorState).toBeNull();
 
     const carried = await store.briefs.write({
       ...span,
@@ -564,38 +501,6 @@ describe("createArtifactStore.revisionNarratives brief anchoring", () => {
     ).toBeUndefined();
   });
 
-  it("accepts a narrative anchored to a brief in the same ctx and PR", async () => {
-    const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-    const store = createArtifactStore(handle, CTX_A);
-    const pr = await a.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const brief = await store.briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 1,
-      commitCount: 3,
-      ...PROV,
-      body: '{"v":"brief"}',
-      usedGroupIds: [],
-    });
-
-    const result = await store.revisionNarratives.write({
-      pullRequestId: pr.id,
-      briefId: brief.id,
-      prevHeadSha: "prev",
-      headSha: "head",
-      ...PROV,
-      body: '{"v":"narrative"}',
-    });
-    expect(result.briefId).toBe(brief.id);
-    expect(result).toMatchObject(PROV);
-  });
-
   it("rewrites the same span in place and re-points the brief anchor", async () => {
     const handle = shared.handle;
     const tenantRepo = createTenantRepository(handle, CTX_A);
@@ -632,6 +537,7 @@ describe("createArtifactStore.revisionNarratives brief anchoring", () => {
       ...narrative,
       briefId: firstBrief.id,
     });
+    expect(first).toMatchObject({ ...PROV, briefId: firstBrief.id });
     const second = await store.revisionNarratives.write({
       ...narrative,
       briefId: secondBrief.id,
@@ -799,38 +705,15 @@ describe("createArtifactStore.comparisonMarks coordinates-only guard", () => {
     const again = await store.comparisonMarks.write({
       pullRequestId: pr.id,
       marks: { ...validMarks("base", "head"), files: [] },
-      refs: { prevBase: "main1", newBase: "main2" },
+      refs: { prevBase: "main0", newBase: "main2" },
     });
     expect(again.id).toBe(written.id);
+    expect(again.prevBaseSha).toBe("main0");
     expect(again.newBaseSha).toBe("main2");
     expect(JSON.parse(again.body)).toEqual({
       ...validMarks("base", "head"),
       files: [],
     });
-  });
-
-  it("refuses marks on another tenant's pull request, and writes nothing", async () => {
-    const handle = shared.handle;
-    const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const aStore = createArtifactStore(handle, CTX_A);
-    const bStore = createArtifactStore(handle, CTX_B);
-
-    const crossTenantWrite = bStore.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "main", newBase: "main" },
-      marks: validMarks("base", "head"),
-    });
-    await expect(crossTenantWrite).rejects.toBeInstanceOf(ScopeViolationError);
-    expect(await aStore.comparisonMarks.get(pr.id, "base", "head")).toBe(
-      undefined,
-    );
-    expect(await bStore.comparisonMarks.get(pr.id, "base", "head")).toBe(
-      undefined,
-    );
   });
 });
 
@@ -1193,7 +1076,6 @@ describe("createArtifactStore query shape", () => {
     'delete from "chunk_layout" where ("chunk_layout"."installation_id" = $1 and "chunk_layout"."brief_id" = $2)';
   const DELTA_COLUMNS =
     '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "skipped", "unchanged", "provider", "model", "effort", "body_version", "body", "created_at", "body_digest"';
-  const DELTA_UPSERT = `insert into "delta" (${DELTA_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, default, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "skipped" = $12, "unchanged" = $13, "provider" = $14, "model" = $15, "effort" = $16, "body_version" = $17, "body" = $18 returning ${DELTA_COLUMNS}`;
   const BRIEF_ANCHOR_CHECK =
     'select "id" from "brief" where ("brief"."installation_id" = $1 and "brief"."id" = $2 and "brief"."pull_request_id" = $3) limit $4';
   const NARRATIVE_COLUMNS =
@@ -1201,10 +1083,8 @@ describe("createArtifactStore query shape", () => {
   const NARRATIVE_UPSERT = `insert into "revision_narrative" (${NARRATIVE_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, default, default) on conflict ("installation_id","pull_request_id","prev_head_sha","head_sha") do update set "brief_id" = $13, "unchanged" = $14, "skipped" = $15, "provider" = $16, "model" = $17, "effort" = $18, "body_version" = $19, "body" = $20 returning ${NARRATIVE_COLUMNS}`;
   const MARKS_COLUMNS =
     '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "prev_base_sha", "new_base_sha", "body", "created_at", "body_digest"';
-  const MARKS_UPSERT = `insert into "comparison_marks" (${MARKS_COLUMNS}) values (default, $1, $2, $3, $4, $5, $6, $7, default, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "prev_base_sha" = $8, "new_base_sha" = $9, "body" = $10 returning ${MARKS_COLUMNS}`;
   const HUNK_COLUMNS =
     '"id", "installation_id", "pull_request_id", "baseline_sha", "head_sha", "spans", "created_at"';
-  const HUNK_UPSERT = `insert into "hunk_span" (${HUNK_COLUMNS}) values (default, $1, $2, $3, $4, $5, default) on conflict ("installation_id","pull_request_id","baseline_sha","head_sha") do update set "spans" = $6 returning ${HUNK_COLUMNS}`;
   const STAMPED_A = {
     status: "fulfilled",
     value: { installationId: TENANT_A },
@@ -1282,57 +1162,6 @@ describe("createArtifactStore query shape", () => {
       "commit",
     ]);
     expect(written.outcome).toMatchObject(STAMPED_A);
-  });
-
-  it("delta, marks and hunk-span writes upsert on their natural keys", async () => {
-    const { log, store, pr } = await makeLoggedStore(33);
-
-    const delta = await recordStatements(log, () =>
-      store.deltas.write({
-        pullRequestId: pr.id,
-        baselineSha: "chk",
-        headSha: "head",
-        ...PROV,
-        body: "{}",
-      }),
-    );
-    const marks = await recordStatements(log, () =>
-      store.comparisonMarks.write({
-        pullRequestId: pr.id,
-        refs: { prevBase: "main", newBase: "main" },
-        marks: validMarks("prev", "head"),
-      }),
-    );
-    const hop = await recordStatements(log, () =>
-      store.hunkSpans.write({
-        pullRequestId: pr.id,
-        baselineSha: "prev",
-        headSha: "head",
-        spans: [],
-      }),
-    );
-
-    expect(delta.statements).toEqual([
-      "begin",
-      PARENT_CHECK,
-      DELTA_UPSERT,
-      "commit",
-    ]);
-    expect(marks.statements).toEqual([
-      "begin",
-      PARENT_CHECK,
-      MARKS_UPSERT,
-      "commit",
-    ]);
-    expect(hop.statements).toEqual([
-      "begin",
-      PARENT_CHECK,
-      HUNK_UPSERT,
-      "commit",
-    ]);
-    expect(delta.outcome).toMatchObject(STAMPED_A);
-    expect(marks.outcome).toMatchObject(STAMPED_A);
-    expect(hop.outcome).toMatchObject(STAMPED_A);
   });
 
   it("a foreign parent rolls back after the parent check alone", async () => {

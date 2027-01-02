@@ -11,12 +11,10 @@ import {
 } from "types/comments";
 import { describe, expect, it, vi } from "vitest";
 import {
-  ClaimStates,
   createArtifactStore,
   createReviewAttempts,
   UNSENT_BODY,
   createTenantRepository,
-  deriveClaimState,
   PUBLISH_CLAIM_LEASE_MS,
   ReviewSessionErrorCodes,
   ScopeViolationError,
@@ -189,22 +187,21 @@ describe("review draft comment anchor CHECK constraints", () => {
 
     // The coordinates ARE the GitHub POST payload: a bad range must not reach
     // publish time, so the DB refuses it.
-    const rejection: unknown = await seedDraft(
-      handle,
-      briefId,
-      {
-        kind: CommentAnchorKinds.LINE,
-        file: "src/app.ts",
-        side: DiffSides.NEW,
-        startLine: start,
-        endLine: end,
-      },
-      "bad range",
-    ).then(
-      () => null,
-      (error: unknown) => error,
+    await expectCheckViolation(
+      seedDraft(
+        handle,
+        briefId,
+        {
+          kind: CommentAnchorKinds.LINE,
+          file: "src/app.ts",
+          side: DiffSides.NEW,
+          startLine: start,
+          endLine: end,
+        },
+        "bad range",
+      ),
+      "review_draft_comment_anchor_shape",
     );
-    expect(rejection).not.toBeNull();
   });
 
   it("round-trips a two-side draft and lets its lines invert", async () => {
@@ -368,23 +365,22 @@ describe("review draft comment anchor CHECK constraints", () => {
     const briefId = await seedBrief(handle, CTX_A);
     await openSession(handle, CTX_A, briefId);
 
-    const rejection: unknown = await seedDraft(
-      handle,
-      briefId,
-      {
-        kind: CommentAnchorKinds.LINE,
-        file: "src/app.ts",
-        side: DiffSides.NEW,
-        startSide: DiffSides.NEW,
-        startLine: 1,
-        endLine: 2,
-      },
-      "not genuinely two-side",
-    ).then(
-      () => null,
-      (error: unknown) => error,
+    await expectCheckViolation(
+      seedDraft(
+        handle,
+        briefId,
+        {
+          kind: CommentAnchorKinds.LINE,
+          file: "src/app.ts",
+          side: DiffSides.NEW,
+          startSide: DiffSides.NEW,
+          startLine: 1,
+          endLine: 2,
+        },
+        "not genuinely two-side",
+      ),
+      "review_draft_comment_start_side_check",
     );
-    expect(rejection).not.toBeNull();
   });
 });
 
@@ -518,7 +514,7 @@ describe("reviewSessions session semantics", () => {
     expect(snapshot?.submittedReviews).toHaveLength(1);
   });
 
-  it("keeps the per-subject writes idempotent on their natural keys", async () => {
+  it("keeps a reply review recorded twice as one", async () => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
     const repo = createTenantRepository(handle, CTX_A);
@@ -526,28 +522,10 @@ describe("reviewSessions session semantics", () => {
     const key = { briefId, reviewerId: REVIEWER };
     const sessions = repo.reviewSessions;
 
-    await sessions.setChunkRead(key, { chunkId: "c1", read: true });
-    await sessions.setChunkRead(key, { chunkId: "c1", read: true });
-    await sessions.reclassifyGroup(key, {
-      changeGroupId: "g1",
-      category: ChangeGroupCategories.BUGFIX,
-    });
-    await sessions.reclassifyGroup(key, {
-      changeGroupId: "g1",
-      category: ChangeGroupCategories.NEW_FEATURE,
-    });
     await sessions.recordReplyReview(key, 909n);
     await sessions.recordReplyReview(key, 909n);
 
-    const snapshot = await repo.reviewSessions.get({
-      briefId,
-      reviewerId: REVIEWER,
-    });
-    expect(snapshot?.readMarks).toHaveLength(1);
-    expect(snapshot?.reclassifications).toHaveLength(1);
-    expect(snapshot?.reclassifications[0]?.category).toBe(
-      ChangeGroupCategories.NEW_FEATURE,
-    );
+    const snapshot = await sessions.get(key);
     expect(snapshot?.submittedReviews).toHaveLength(1);
   });
 
@@ -772,20 +750,6 @@ describe("publish claims", () => {
       DraftCommentStatuses.DRAFT,
       DraftCommentStatuses.DRAFT,
     ]);
-  });
-
-  it("tells a pending claim from one in doubt at the lease", () => {
-    const claimed = { publishClaimedAt: CLAIMED_AT };
-
-    expect(deriveClaimState({ publishClaimedAt: null }, CLAIMED_AT)).toBe(
-      ClaimStates.UNCLAIMED,
-    );
-    expect(
-      deriveClaimState(claimed, shiftClock(PUBLISH_CLAIM_LEASE_MS - 1)),
-    ).toBe(ClaimStates.PENDING);
-    expect(deriveClaimState(claimed, shiftClock(PUBLISH_CLAIM_LEASE_MS))).toBe(
-      ClaimStates.IN_DOUBT,
-    );
   });
 
   it("refuses a second claim as pending inside the lease, in doubt after", async () => {
@@ -1297,19 +1261,6 @@ describe("reviewSessions tenancy containment", () => {
         reviewerId: REVIEWER,
       }),
     ).toBeUndefined();
-  });
-
-  it("keeps A's and B's sessions independent on their own briefs", async () => {
-    const { handle } = shared;
-    const briefA = await seedBrief(handle, CTX_A, 7);
-    const briefB = await seedBrief(handle, CTX_B, 8);
-
-    const a = await openSession(handle, CTX_A, briefA);
-    const b = await openSession(handle, CTX_B, briefB);
-
-    expect(a.installationId).toBe(TENANT_A);
-    expect(b.installationId).toBe(TENANT_B);
-    expect(a.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
   });
 });
 

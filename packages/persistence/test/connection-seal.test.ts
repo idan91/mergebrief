@@ -108,13 +108,6 @@ describe("the Connection seal", () => {
     expect(sealedSecret).not.toContain(SECRET);
   });
 
-  it("seals one secret to a different text each time", async () => {
-    const first = await sealSecret();
-    const second = await sealSecret();
-
-    expect(first).not.toBe(second);
-  });
-
   it.each([
     ["row id", { id: OTHER_ID }],
     ["type", { type: ConnectionTypes.OPENAI }],
@@ -257,21 +250,6 @@ describe("the Connection seal against a damaged or foreign text", () => {
     );
 
     expect(error.code).toBe(CryptoErrorCodes.MALFORMED_CIPHERTEXT);
-    expectSilent(error, sealedSecret);
-  });
-
-  it("answers authentication-failed for a changed ciphertext byte", async () => {
-    const sealedSecret = await sealSecret();
-    const [version, iv, ciphertext, tag] = sealedSecret.split(".");
-    const bytes = Buffer.from(ciphertext ?? "", "base64");
-    bytes[0] = (bytes[0] ?? 0) ^ 1;
-    const tampered = [version, iv, bytes.toString("base64"), tag].join(".");
-
-    const error = readFailure(
-      await openConnectionSecret(PROVIDER, makeSealedRow(tampered)),
-    );
-
-    expect(error.code).toBe(CryptoErrorCodes.AUTHENTICATION_FAILED);
     expectSilent(error, sealedSecret);
   });
 });

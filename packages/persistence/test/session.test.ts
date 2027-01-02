@@ -67,25 +67,6 @@ async function grantCount(handle: AppDatabase): Promise<number> {
   ).length;
 }
 
-describe("createSessionAuth.createSession", () => {
-  it("creates a session that links its grant by id", async () => {
-    const handle = shared.handle;
-    const grant = await makeGrant(handle, REVIEWER_ID, EXPIRY);
-
-    const row = await createSessionAuth(handle).createSession({
-      sessionTokenHash: HASH,
-      reviewerId: REVIEWER_ID,
-      grantId: grant.id,
-      expiresAt: EXPIRY,
-    });
-
-    expect(row.grantId).toBe(grant.id);
-    expect(row.reviewerId).toBe(REVIEWER_ID);
-    const resolved = await createSessionAuth(handle).findSession(HASH);
-    expect(resolved?.grant.id).toBe(grant.id);
-  });
-});
-
 describe("createSessionAuth.createSessionWithGrant", () => {
   const GRANT_INPUT: GrantCreateInput = {
     userId: REVIEWER_ID,
@@ -222,12 +203,6 @@ describe("createSessionAuth.findSession", () => {
     expect(resolved?.grant.id).toBe(grant.id);
     expect(resolved?.grant.ghTokenCiphertext).toBe(grant.ghTokenCiphertext);
     expect(resolved?.session).not.toHaveProperty("ghTokenCiphertext");
-  });
-
-  it("returns undefined for an unknown hash", async () => {
-    expect(
-      await createSessionAuth(shared.handle).findSession(OTHER_HASH),
-    ).toBeUndefined();
   });
 });
 

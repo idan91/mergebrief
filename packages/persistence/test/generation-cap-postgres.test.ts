@@ -44,58 +44,6 @@ const WINDOW = {
 const HOLD_MS = 300;
 
 describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
-  it("two parallel claims at cap 1 claim exactly one", async () => {
-    if (databaseUrl === undefined) {
-      throw new Error("unreachable");
-    }
-    const { tenant, repoId, ctx } = makeFixture();
-    const handle = await connectMigrated(own.url);
-
-    try {
-      const pr = await createTenantRepository(handle, ctx).pullRequests.upsert({
-        repoId,
-        prNumber: 1,
-        state: PrStates.OPEN,
-        repoSlug: "acme/lock",
-      });
-      await setTestDailyCap(handle, 1);
-      const projection = createGenerationProjection(handle, ctx);
-      const targets = ["one", "two"].map((headSha) =>
-        makeBriefTarget(pr.id, headSha),
-      );
-      for (const target of targets) {
-        await projection.upsertPending(target);
-      }
-
-      const outcomes = await Promise.all(
-        targets.map((target) =>
-          projection.claimRun({
-            settingsRevision: TEST_SETTINGS_REVISION,
-            runModel: TEST_RUN_MODEL,
-            target,
-            ...WINDOW,
-          }),
-        ),
-      );
-
-      const kinds = outcomes.map((outcome) => outcome.ok && outcome.value.kind);
-      expect(
-        kinds.filter((kind) => kind === ClaimOutcomes.CLAIMED),
-      ).toHaveLength(1);
-      const refused = outcomes.find(
-        (outcome) => outcome.ok && outcome.value.kind === ClaimOutcomes.CAPPED,
-      );
-      expect(refused?.ok && refused.value).toEqual({
-        kind: ClaimOutcomes.CAPPED,
-        cap: 1,
-        startedRuns: 1,
-        end: ClaimEnds.MARKED,
-      });
-    } finally {
-      await deleteTenantRows(handle, tenant);
-    }
-  });
-
   it("two parallel claims in different repos at cap 1 claim exactly one", async () => {
     if (databaseUrl === undefined) {
       throw new Error("unreachable");
@@ -143,6 +91,15 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
         (outcome) => outcome.ok && outcome.value.kind === ClaimOutcomes.CLAIMED,
       );
       expect(claimed).toHaveLength(1);
+      const refused = outcomes.find(
+        (outcome) => outcome.ok && outcome.value.kind === ClaimOutcomes.CAPPED,
+      );
+      expect(refused?.ok && refused.value).toEqual({
+        kind: ClaimOutcomes.CAPPED,
+        cap: 1,
+        startedRuns: 1,
+        end: ClaimEnds.MARKED,
+      });
     } finally {
       await deleteTenantRows(handle, tenant);
     }

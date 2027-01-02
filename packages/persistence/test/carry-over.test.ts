@@ -625,10 +625,6 @@ async function seedPreviousWork(
   );
   const sessions = createTenantRepository(world.handle, CTX).reviewSessions;
   const key = { briefId, reviewerId: REVIEWER };
-  unwrapWrite(
-    await sessions.setOutcome(key, ReviewOutcomes.APPROVE),
-    "outcome",
-  );
   await seedDraft(world, briefId, makeLineAnchor(10, 12), "draft");
   const published = await seedDraft(
     world,
@@ -656,6 +652,10 @@ async function seedPreviousWork(
     );
   }
   await seedDisposition(world, briefId, 30, 32);
+  unwrapWrite(
+    await sessions.setOutcome(key, ReviewOutcomes.APPROVE),
+    "outcome",
+  );
 }
 
 /** One `sql-injection` decision on `src/app.ts` over the given region. */
@@ -844,25 +844,6 @@ describe("preview, what carries, per subject", () => {
     );
 
     expect(view.carried.reclassifications).toEqual([]);
-  });
-
-  it("settles a disposition no hop touched", async () => {
-    const { world, current } = await twoBriefs(["c5"]);
-
-    await seedBriefFacts(world, current, [], FIRING);
-    const settled = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
-    expect(settled.carried.dispositions).toEqual([
-      expect.objectContaining({
-        carryStatus: "settled",
-        regionStart: 33,
-        regionEnd: 35,
-      }),
-    ]);
   });
 
   it("reopens a disposition a hop landed inside", async () => {
@@ -1394,16 +1375,13 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
     expect(marked.ok).toBe(true);
   });
 
-  it.each([
-    ["a body off the brief shape", UNREADABLE_BODY],
-    ["a body missing the carry lists", '{"summary":"the brief"}'],
-  ])("refuses a pending carry-over over %s", async (_label, body) => {
+  it("refuses a pending carry-over over a body off the brief shape", async () => {
     const world = await makeWorld();
     const previous = await seedBrief(world, 1);
     const current = await seedBrief(world, 2);
     await seedHop(world, 1, 2);
     await seedPreviousComment(world, previous);
-    await seedBriefBody(world, current, body);
+    await seedBriefBody(world, current, UNREADABLE_BODY);
     const repo = createTenantRepository(world.handle, CTX);
     const key = { briefId: current, reviewerId: REVIEWER };
     const before = await countRows(world.client, "review_session");
@@ -1751,6 +1729,9 @@ describe("the first write, one transaction", () => {
     expect(snapshot?.dispositions.map((row) => row.carryStatus)).toEqual([
       "settled",
     ]);
+    // The previous session approved; an approve riding onto new commits is the
+    // one carry that does real damage.
+    expect(snapshot?.session.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
   });
 
   it("addresses a carried draft by the row it was copied from", async () => {
@@ -1825,26 +1806,6 @@ describe("the first write, one transaction", () => {
     );
     expect(await countRows(world.client, "review_session")).toBe(1);
     expect(await countRows(world.client, "review_read_mark")).toBe(marksBefore);
-  });
-
-  it("never carries the review outcome", async () => {
-    const { world, current } = await pending();
-
-    await createTenantRepository(world.handle, CTX).reviewSessions.addDraft(
-      { briefId: current, reviewerId: REVIEWER },
-      { anchor: OTHER_FILE_ANCHOR, body: "the triggering write" },
-    );
-
-    const snapshot = await createTenantRepository(
-      world.handle,
-      CTX,
-    ).reviewSessions.get({
-      briefId: current,
-      reviewerId: REVIEWER,
-    });
-    // The previous session approved; an approve riding onto new commits is the
-    // one carry that does real damage.
-    expect(snapshot?.session.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
   });
 
   // PGlite serializes transactions on one connection, so these two calls

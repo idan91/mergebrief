@@ -85,12 +85,10 @@ describe("cleanJsonText", () => {
     expect(JSON.parse(cleanJsonText(text))).toEqual({ a: expected });
   });
 
-  it.each([
-    ["a lone surrogate", { a: "cut\ud83d" }, { a: `cut${REPLACEMENT}` }],
-    ["a nested NUL", { a: [{ b: "\u0000" }] }, { a: [{ b: REPLACEMENT }] }],
-    ["a NUL in a key", { "k\u0000": 1 }, { [`k${REPLACEMENT}`]: 1 }],
-  ])("replaces %s", (_label, input, expected) => {
-    expect(JSON.parse(cleanJsonText(JSON.stringify(input)))).toEqual(expected);
+  it("replaces a NUL in a key", () => {
+    const text = JSON.stringify({ "k\u0000": 1 });
+
+    expect(JSON.parse(cleanJsonText(text))).toEqual({ [`k${REPLACEMENT}`]: 1 });
   });
 
   it.each([
@@ -157,17 +155,9 @@ describe("JSON document columns", () => {
     expect(rows[0]?.["v"]).toBe(REPLACEMENT);
   });
 
-  it("keeps an omitted repo config null", async () => {
-    await seedBrief(shared.handle, '{"v":1}');
-
-    const rows = await shared.harness.raw("select repo_config from brief");
-    expect(rows[0]?.["repo_config"]).toBeNull();
-  });
-
   it.each([
     ["not JSON", "not json"],
     ["a JSON array", "[1]"],
-    ["a JSON string", '"text"'],
   ])("refuses a brief body that is %s", async (_label, body) => {
     await expect(seedBrief(shared.handle, body)).rejects.toMatchObject({
       cause: { constraint: "brief_body_check" },

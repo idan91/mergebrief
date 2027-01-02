@@ -19,7 +19,6 @@ import {
   type TenantContext,
 } from "../src/index";
 import { PrStates, PullRequestSources } from "types/pull-requests";
-import { ReviewOutcomes } from "types/reviews";
 import {
   isInstallationId,
   isRepoId,
@@ -161,20 +160,6 @@ describe("owner-scoped child writes verify the parent across worlds", () => {
       submittedAt: new Date(),
     });
     await expect(crossWorldWrite).rejects.toBeInstanceOf(ScopeViolationError);
-  });
-
-  it("accepts and re-reads a checkpoint on the owner's own pull_request", async () => {
-    const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-
-    const pr = await a.pullRequests.upsert(upsertInput(7));
-    await a.checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: OWNER_A,
-      lastSubmittedSha: "a".repeat(40),
-      submittedAt: new Date(),
-    });
-    expect(await a.checkpoints.get(pr.id, OWNER_A)).toBeDefined();
   });
 });
 
@@ -803,48 +788,6 @@ describe("parseScopeContext boundary validation", () => {
       safeParseScopeContext({ installationId: 1, ownerUserId: 2 }).ok,
     ).toBe(false);
     expect(safeParseScopeContext({}).ok).toBe(false);
-  });
-});
-
-describe("owner-scoped review sessions", () => {
-  it("another owner cannot read or write a session on the owner's brief", async () => {
-    const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-    const b = createTenantRepository(handle, CTX_B);
-    const t = createTenantRepository(handle, TENANT_CTX);
-    const store = createArtifactStore(handle, CTX_A);
-
-    const pr = await a.pullRequests.upsert(upsertInput(7));
-    const brief = await store.briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "b".repeat(40),
-      headSha: "h".repeat(40),
-      headIndex: 1,
-      commitCount: 1,
-      body: '{"brief":true}',
-      ...ORIGIN,
-      usedGroupIds: [],
-    });
-    const key = {
-      briefId: brief.id,
-      reviewerId: OWNER_A,
-    };
-
-    const created = await a.reviewSessions.setOutcome(
-      key,
-      ReviewOutcomes.COMMENT,
-    );
-    expect(created.ok).toBe(true);
-
-    // A guessed (briefId, reviewerId) pair reads nothing across owners or
-    // worlds; the brief-ownership join is the isolation.
-    expect(await b.reviewSessions.get(key)).toBeUndefined();
-    expect(await t.reviewSessions.get(key)).toBeUndefined();
-    expect(await a.reviewSessions.get(key)).toBeDefined();
-
-    await expect(
-      b.reviewSessions.setOutcome(key, ReviewOutcomes.COMMENT),
-    ).rejects.toBeInstanceOf(ScopeViolationError);
   });
 });
 

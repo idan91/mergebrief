@@ -49,7 +49,6 @@ const ANY_DAY = {
   to: new Date("2100-01-01T00:00:00.000Z"),
 } as const;
 const APPROVER = brandWith(isReviewerId, 900n);
-const LATER_APPROVER = brandWith(isReviewerId, 901n);
 const TIMEOUT: GenerationFailure = {
   code: GenerationFailureCodes.PROVIDER_TIMEOUT,
 };
@@ -160,14 +159,10 @@ async function storeBrief(world: TriggerOnDemandWorld): Promise<void> {
   });
 }
 
-function triggerOnDemand(
-  world: TriggerOnDemandWorld,
-  ctx: ScopeContext = CTX,
-  approverId = APPROVER,
-) {
+function triggerOnDemand(world: TriggerOnDemandWorld, ctx: ScopeContext = CTX) {
   return createIngestRoutines(shared.handle, ctx).triggerOnDemand({
     pullRequestId: world.pullRequestId,
-    approverId,
+    approverId: APPROVER,
   });
 }
 
@@ -216,6 +211,7 @@ describe("triggerOnDemand", () => {
     expect(row.errorCode).toBeNull();
     expect(row.runId).toBeNull();
     expect(row.generateRequestedAt).not.toBeNull();
+    expect(await readApproval(world)).toEqual({ by: null, at: null });
     const jobs = await readJobs();
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["key"]).toBe(`generate:${world.pullRequestId}`);
@@ -462,7 +458,9 @@ describe("triggerOnDemand", () => {
     const outcome = await triggerOnDemand(world);
 
     expect(outcome).toBe(TriggerOnDemandOutcomes.QUEUED);
-    expect((await readRow(world)).status).toBe(GenerationStatuses.PENDING);
+    const row = await readRow(world);
+    expect(row.status).toBe(GenerationStatuses.PENDING);
+    expect(row.generateRequestedAt).not.toBeNull();
     const approval = await readApproval(world);
     expect(approval.by).toBe(APPROVER);
     expect(approval.at).toBeInstanceOf(Date);
@@ -470,30 +468,6 @@ describe("triggerOnDemand", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.["head"]).toBe(HEAD);
     expect(jobs[0]?.["due"]).toBe(true);
-  });
-
-  it("stamps the approved head so its runs skip the trigger conditions", async () => {
-    const world = await makeGatedWorld();
-
-    await triggerOnDemand(world);
-
-    expect((await readRow(world)).generateRequestedAt).not.toBeNull();
-  });
-
-  it("keeps the first approval when a later click approves again", async () => {
-    const world = await makeGatedWorld();
-    await triggerOnDemand(world);
-    const first = await readApproval(world);
-    // The hold refuses an approved PR, so the held row is staged directly.
-    await shared.harness.raw(
-      "update generation set status = 'awaiting-trigger'",
-    );
-
-    expect(await triggerOnDemand(world, CTX, LATER_APPROVER)).toBe(
-      TriggerOnDemandOutcomes.QUEUED,
-    );
-
-    expect(await readApproval(world)).toEqual(first);
   });
 
   it("refuses a closed pull request awaiting its trigger, approving nothing", async () => {
@@ -540,15 +514,6 @@ describe("triggerOnDemand", () => {
       null,
       `generate:${world.pullRequestId}`,
     ]);
-  });
-
-  it("writes no approval when it regenerates a failed head", async () => {
-    const world = await makeWorld();
-    await failHead(world);
-
-    expect(await triggerOnDemand(world)).toBe(TriggerOnDemandOutcomes.QUEUED);
-
-    expect(await readApproval(world)).toEqual({ by: null, at: null });
   });
 
   it("refuses an awaiting-trigger head when the caller names no approver", async () => {

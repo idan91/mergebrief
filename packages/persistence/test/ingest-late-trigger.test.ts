@@ -60,16 +60,7 @@ describe("triggerGeneration with a late untimed trigger", () => {
     return jobs.map((job) => job["head"]);
   }
 
-  it("keeps the waiting job on the newer head", async () => {
-    await pushHead(OLDER_HEAD, "2026-11-01T10:00:00Z");
-    await pushHead(NEWER_HEAD, "2026-11-01T10:00:30Z");
-
-    await review(OLDER_HEAD);
-
-    expect(await readJobHeads()).toEqual([NEWER_HEAD]);
-  });
-
-  it("leaves the older head's row as the newer push left it", async () => {
+  it("leaves the older head's row and the newer head's job as they are", async () => {
     await pushHead(OLDER_HEAD, "2026-11-01T10:00:00Z");
     await pushHead(NEWER_HEAD, "2026-11-01T10:00:30Z");
     const before = await harness.raw(
@@ -82,6 +73,7 @@ describe("triggerGeneration with a late untimed trigger", () => {
       "select head_sha, status from generation order by head_sha",
     );
     expect(after).toEqual(before);
+    expect(await readJobHeads()).toEqual([NEWER_HEAD]);
   });
 
   it("still queues the delta a late review owes the current head", async () => {

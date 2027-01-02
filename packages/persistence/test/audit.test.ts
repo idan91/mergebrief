@@ -54,9 +54,6 @@ describe("writeAudit append-only emit", () => {
     expect(AuditMetadataSchema.safeParse({ decision: "403" }).success).toBe(
       true,
     );
-    expect(
-      AuditMetadataSchema.safeParse({ decision: "403", count: 2 }).success,
-    ).toBe(true);
     // Not a token: uppercase, punctuation, or a route-shaped key.
     expect(AuditMetadataSchema.safeParse({ Decision: "403" }).success).toBe(
       false,

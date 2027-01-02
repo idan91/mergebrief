@@ -134,24 +134,13 @@ describe("queueMovedHead", () => {
     expect(jobs).toEqual([{ waits: true }]);
   });
 
-  it("leaves behind a request a run already acted on", async () => {
+  it.each([
+    ["a run already acted on", "claims = 1"],
+    ["of a finished brief", "status = 'succeeded'"],
+  ])("leaves behind a request %s", async (_case, usedUp) => {
     const pr = await pushHead(LEFT_HEAD);
     await requestLeftHead();
-    await harness.raw("update generation set claims = 1");
-
-    await queueFoundHead(pr);
-
-    expect(await readHeads()).toContainEqual({
-      head_sha: FOUND_HEAD,
-      status: GenerationStatuses.PENDING,
-      requested: false,
-    });
-  });
-
-  it("leaves behind the request of a finished brief", async () => {
-    const pr = await pushHead(LEFT_HEAD);
-    await requestLeftHead();
-    await harness.raw("update generation set status = 'succeeded'");
+    await harness.raw(`update generation set ${usedUp}`);
 
     await queueFoundHead(pr);
 

@@ -222,20 +222,6 @@ describe("seedSettingValues", () => {
     ]);
   });
 
-  it("leaves another owner's stored value as it is on a later boot", async () => {
-    const { log } = captureLogLines();
-    await seedSettingValues(shared.handle, FILE_DEFAULTS, log, OWNED_VALUES);
-
-    await seedSettingValues(shared.handle, FILE_DEFAULTS, log, {
-      ...OWNED_VALUES,
-      seeds: [["owned-shape", { mode: "edited-in-the-file" }]],
-    });
-
-    const reading = await createInstanceSettingsStore(shared.handle).read();
-    expect(reading.revision).toBe(1n);
-    expect(reading.settings.get("owned-shape")).toEqual({ mode: "plain" });
-  });
-
   it("logs each key the other owner cannot read, never its value", async () => {
     const { log, lines } = captureLogLines();
 

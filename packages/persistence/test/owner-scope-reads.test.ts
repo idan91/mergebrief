@@ -17,9 +17,12 @@ import {
   ScopeViolationError,
   type OwnerContext,
   type ReviewSessionRepository,
+  type ScopeContext,
+  type TenantContext,
 } from "../src/index";
 import {
   isGrantRowId,
+  isInstallationId,
   isRepoId,
   isReviewerId,
   type BriefRowId,
@@ -44,6 +47,9 @@ const PR_NUMBER = 7;
 
 const CTX_A: OwnerContext = { ownerUserId: OWNER_A };
 const CTX_B: OwnerContext = { ownerUserId: OWNER_B };
+const TENANT_CTX: TenantContext = {
+  installationId: brandWith(isInstallationId, 1000n),
+};
 
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
@@ -144,7 +150,7 @@ async function writeBrief(ctx: OwnerContext, fixture: BriefFixture) {
   return { pullRequestId: pr.id, briefId: brief.id };
 }
 
-function openSessions(ctx: OwnerContext): ReviewSessionRepository {
+function openSessions(ctx: ScopeContext): ReviewSessionRepository {
   return createTenantRepository(shared.handle, ctx).reviewSessions;
 }
 
@@ -243,13 +249,15 @@ const REFUSED_CALLS: Record<
     sessions.releaseClaim(key, { claim: "a-claim" }),
 };
 
-describe("another owner calling with the owner's session key", () => {
+describe("another scope calling with the owner's session key", () => {
   it("reads nothing through get or preview", async () => {
-    const { key } = await seedOwnerWork();
+    const { key, sessions } = await seedOwnerWork();
 
     const other = openSessions(CTX_B);
 
+    expect(await sessions.get(key)).toBeDefined();
     expect(await other.get(key)).toBeUndefined();
+    expect(await openSessions(TENANT_CTX).get(key)).toBeUndefined();
     expect(await other.listSavedItems(key)).toEqual({ ok: true, value: [] });
     const preview = await other.preview(key);
     expect(preview).toMatchObject({

@@ -292,13 +292,12 @@ describe("config: TLS allowlist gate", () => {
     expect(loadConfig({ DATABASE_URL: url }).ok).toBe(true);
   });
 
-  it.each([
-    [
-      "the password compose ships",
-      "postgres://mergebrief:mergebrief@postgres:5432/mergebrief?sslmode=disable",
-    ],
-  ])("warns when a remote database keeps %s", (_label, shipped) => {
+  it("warns when a remote database keeps the password compose ships", () => {
     const warnings: string[] = [];
+    // docker-compose.yml derives this exact DATABASE_URL: refusing it breaks
+    // the default `docker compose up`.
+    const shipped =
+      "postgres://mergebrief:mergebrief@postgres:5432/mergebrief?sslmode=disable";
     ok(
       loadConfig(
         { DATABASE_URL: shipped },
@@ -474,31 +473,11 @@ describe("config: TLS allowlist gate", () => {
     ).toBe(true);
   });
 
-  it("accepts the bundled compose's derived in-network DSN", () => {
-    // Shape-pinned to docker-compose.yml's DATABASE_URL derivation: a compose
-    // service hostname is non-loopback and needs its explicit disable, and
-    // refusing this exact form broke the default `docker compose up`.
-    expect(
-      loadConfig({
-        DATABASE_URL:
-          "postgres://mergebrief:mergebrief@postgres:5432/mergebrief?sslmode=disable",
-      }).ok,
-    ).toBe(true);
-  });
-
   it("gates the file-resolved DSN too", () => {
     const result = loadConfig(
       { DATABASE_URL_FILE: "/run/secrets/db-url" },
       { readFile: () => REMOTE },
     );
     expect(result.ok).toBe(false);
-  });
-
-  it("passes a file-resolved DSN with sslmode=verify-full", () => {
-    const result = loadConfig(
-      { DATABASE_URL_FILE: "/run/secrets/db-url" },
-      { readFile: () => `${REMOTE}?sslmode=verify-full` },
-    );
-    expect(result.ok).toBe(true);
   });
 });

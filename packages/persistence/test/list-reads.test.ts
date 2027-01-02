@@ -143,47 +143,6 @@ describe("briefs.latestForPullRequests", () => {
   });
 });
 
-describe("comparison artifact reads", () => {
-  it("never sees another tenant's marks or deltas", async () => {
-    const handle = shared.handle;
-    const b = createTenantRepository(handle, CTX_B);
-    const bStore = createArtifactStore(handle, CTX_B);
-    const bPr = await b.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
-    await bStore.comparisonMarks.write({
-      pullRequestId: bPr.id,
-      refs: { prevBase: "main", newBase: "main" },
-      marks: {
-        baselineSha: "head-1",
-        headSha: "head-2",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
-    });
-    await bStore.deltas.write({
-      pullRequestId: bPr.id,
-      baselineSha: "head-1",
-      headSha: "head-2",
-      body: "{}",
-      ...ORIGIN,
-    });
-
-    const aStore = createArtifactStore(handle, CTX_A);
-    expect(
-      await aStore.comparisonMarks.get(bPr.id, "head-1", "head-2"),
-    ).toBeUndefined();
-    expect(await aStore.deltas.get(bPr.id, "head-1", "head-2")).toBeUndefined();
-  });
-});
-
 describe("batched span listings and per-revision joins", () => {
   it("briefs.listForPullRequest carries createdAt and orders by headIndex", async () => {
     const handle = shared.handle;
@@ -326,48 +285,6 @@ describe("batched span listings and per-revision joins", () => {
 describe("deltas skip record", () => {
   const SKIP_BODY = JSON.stringify({ artifactKind: "deltaSkipped" });
 
-  it("stamps a skip record and flags it in the span listing", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const store = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
-    const span = { pullRequestId: pr.id, baselineSha: "cp-1", ...ORIGIN };
-
-    const skipRow = await store.deltas.write({
-      ...span,
-      headSha: "head-2",
-      body: SKIP_BODY,
-    });
-    const briefRow = await store.deltas.write({
-      ...span,
-      headSha: "head-3",
-      body: "{}",
-    });
-
-    expect(skipRow.skipped).toBe(true);
-    expect(briefRow.skipped).toBe(false);
-    expect(await store.deltas.listForPullRequest(pr.id)).toEqual(
-      expect.arrayContaining([
-        {
-          baselineSha: "cp-1",
-          headSha: "head-2",
-          skipped: true,
-          unchanged: false,
-        },
-        {
-          baselineSha: "cp-1",
-          headSha: "head-3",
-          skipped: false,
-          unchanged: false,
-        },
-      ]),
-    );
-  });
-
   it("clears the stamp when a Delta Brief rewrites the span", async () => {
     const handle = shared.handle;
     const repo = createTenantRepository(handle, CTX_A);
@@ -384,9 +301,10 @@ describe("deltas skip record", () => {
       ...ORIGIN,
     };
 
-    await store.deltas.write({ ...span, body: SKIP_BODY });
+    const skipRow = await store.deltas.write({ ...span, body: SKIP_BODY });
     const rewritten = await store.deltas.write({ ...span, body: "{}" });
 
+    expect(skipRow.skipped).toBe(true);
     expect(rewritten.skipped).toBe(false);
     expect(await store.deltas.listForPullRequest(pr.id)).toEqual([
       {

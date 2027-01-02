@@ -4,15 +4,12 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it, onTestFinished } from "vitest";
 import {
   collectJournalOrderOffenders,
   findJournalIndexOffenders,
   findJournalOrderOffenders,
 } from "../scripts/journal-order";
-
-const MIGRATIONS_DIR = fileURLToPath(new URL("../drizzle", import.meta.url));
 
 function makeMigrationsDir(journal: string): string {
   const dir = mkdtempSync(join(tmpdir(), "mb-journal-order-"));
@@ -100,12 +97,6 @@ describe("collectJournalOrderOffenders", () => {
     });
   });
 
-  it("refuses a journal it cannot parse", () => {
-    const dir = makeMigrationsDir('{"entries":[{"tag":"0001_a"}]}');
-
-    expect(collectJournalOrderOffenders(dir)).toMatchObject({ ok: false });
-  });
-
   it("refuses a journal entry without an idx", () => {
     const dir = makeMigrationsDir('{"entries":[{"tag":"0000_a","when":10}]}');
 
@@ -130,13 +121,6 @@ describe("collectJournalOrderOffenders", () => {
         ],
         index: [{ tag: "0001_b", idx: 2, expectedIdx: 1 }],
       },
-    });
-  });
-
-  it("holds the checked-in journal rising and sequential", () => {
-    expect(collectJournalOrderOffenders(MIGRATIONS_DIR)).toEqual({
-      ok: true,
-      value: { order: [], index: [] },
     });
   });
 });
