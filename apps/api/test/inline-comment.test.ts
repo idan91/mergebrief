@@ -84,6 +84,7 @@ interface GitHubArrangement {
   readonly fullName?: string;
   readonly reviews?: readonly FakeReview[];
   readonly listed?: readonly ListedReviewComment[];
+  readonly isListCutShort?: boolean;
 }
 
 /** The repository the fresh re-resolve reads and the PR a comment lands on. */
@@ -97,7 +98,10 @@ function arrangeGitHub(
     repoId: REPO_ID,
     fullName,
     reviews: arrangement.reviews ?? [],
-    reviewComments: { comments: arrangement.listed ?? [], complete: true },
+    reviewComments: {
+      comments: arrangement.listed ?? [],
+      complete: arrangement.isListCutShort !== true,
+    },
   });
 }
 
@@ -1057,6 +1061,22 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       const edited = await editDraft(cookie, draftId);
       expect(edited.status).toBe(409);
       expect(await readWireCode(edited)).toBe("draft-publish-in-doubt");
+    });
+
+    it("409s in-doubt when the list of comments was cut short", async () => {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      arrangeGitHub(fake, { isListCutShort: true });
+      await seedPr(harness.handle);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      const { briefId, draftId } = await seedDraft(harness.handle);
+      await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
+
+      const res = await post(app, cookie, named(draftId));
+
+      expect(res.status).toBe(409);
+      expect(await readWireCode(res)).toBe("draft-publish-in-doubt");
+      expect(countPosts(fake)).toBe(0);
+      expect(typeof (await readDraftRow()).claim).toBe("string");
     });
 
     it("409s in-doubt when the viewer's reviews cannot be read", async () => {

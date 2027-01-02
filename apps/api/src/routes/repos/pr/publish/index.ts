@@ -39,13 +39,11 @@ import {
   partitionPendingReviewComments,
 } from "./logic/in-doubt";
 import {
-  createThreadPoster,
   discardUnsentReview,
   discardUnsettledReview,
   isPendingReviewHeld,
   openPendingReview,
   readReviewDelivery,
-  submitPendingReview,
 } from "./logic/pending-review";
 import { waitOutRateLimit } from "./logic/rate-limit";
 import { verifyPendingReview } from "./logic/read-back";
@@ -73,7 +71,6 @@ import {
   type SubmittableReview,
   type SubmitUnconfirmedFailure,
   type ThreadsUnsettledFailure,
-  type ViewerReviewListResult,
 } from "./types";
 
 const EXPIRED = { ok: false, error: { kind: "publish-expired" } } as const;
@@ -234,15 +231,10 @@ async function attachThreads(
     await discardUnsentReview(deps, sent);
     return EXPIRED;
   }
-  const threads = await postReviewThreads(
-    createThreadPoster(deps.repo),
-    reviewNodeId,
-    comments,
-    {
-      hasExpired: () => hasWriteDeadlinePassed(input.writeDeadline),
-      threadsPerRequest: attempt.threadsPerRequest,
-    },
-  );
+  const threads = await postReviewThreads(deps.repo, reviewNodeId, comments, {
+    hasExpired: () => hasWriteDeadlinePassed(input.writeDeadline),
+    threadsPerRequest: attempt.threadsPerRequest,
+  });
   if (!threads.ok) {
     return abandonThreads(deps, input, sent, threads.error);
   }
@@ -267,8 +259,7 @@ async function attachThreads(
     const comment = comments[index];
     return comment !== undefined && landed.includes(comment);
   });
-  const recorded =
-    body !== undefined && (await input.recordDispatch(body, landedDrafts));
+  const recorded = await input.recordDispatch(body, landedDrafts);
   if (!recorded || hasWriteDeadlinePassed(input.writeDeadline)) {
     return abandonReview(deps, sent, EXPIRED);
   }
@@ -365,12 +356,11 @@ async function postReview(
   const { pending, prepared } = opened.value;
 
   const event = OutcomeToEvent[input.outcome];
-  const submitted = await submitPendingReview(
-    deps.repo,
-    pending,
+  const submitted = await deps.repo.submitPullRequestReview({
+    reviewNodeId: pending.reviewNodeId,
     event,
-    prepared.body,
-  );
+    body: prepared.body,
+  });
   const { landed } = prepared;
   const value: PublishedReview = {
     reviewId: pending.reviewId,
@@ -401,9 +391,9 @@ async function postReview(
  * longest body a submit of these drafts can send.
  */
 export function foldEveryDraftIntoBody(
-  body: string | undefined,
+  body: string,
   drafts: readonly PublishableDraft[],
-): string | undefined {
+): string {
   const comments = drafts.map(shapePublishComment);
   return foldCommentsIntoBody(body, comments, comments.length);
 }
@@ -437,22 +427,11 @@ export async function findPostedComment<Draft extends PublishableDraft>(
   }
 
   const held = matchPostedComment(pending, query.drafts, query.viewerId);
-  if (held !== undefined) {
-    return { ok: false, error: { kind: "draft-in-pending-review" } };
-  }
-  if (!complete) {
-    return { ok: false, error: { kind: "listing-incomplete" } };
+  const unsettled = held !== undefined || !complete;
+  if (unsettled) {
+    return { ok: false, error: { kind: "lookup-unsettled" } };
   }
   return { ok: true, value: undefined };
-}
-
-/** Every review the viewer holds on the PR, pending ones included. */
-export async function listViewerReviews(
-  repo: ReviewerRepoClient,
-  prNumber: number,
-  viewerId: bigint,
-): Promise<ViewerReviewListResult> {
-  return repo.listReviewsByAuthor({ prNumber, authorId: viewerId });
 }
 
 /**

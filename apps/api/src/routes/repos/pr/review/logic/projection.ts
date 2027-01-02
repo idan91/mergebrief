@@ -47,7 +47,7 @@ export function projectReview(
   }
   const body = words ? `${words}\n\n---\n\n${signature}` : signature;
   const fallbackBody = foldEveryDraftIntoBody(body, drafts);
-  if (!fallbackBody || fallbackBody.length > RequestBounds.BODY_LENGTH) {
+  if (fallbackBody.length > RequestBounds.BODY_LENGTH) {
     return INVALID;
   }
   const projection = {
