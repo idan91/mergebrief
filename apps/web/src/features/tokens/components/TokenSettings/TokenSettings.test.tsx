@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Token settings behavior: the mint flow, the SHOWN-ONCE minted token (never re-renderable from any client state after
-// dismissal), the deterministic-400 mirror, and revoke.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import {
@@ -64,7 +62,6 @@ function readScopeDescription(): string {
     .join(" ");
 }
 
-/** Opens the create form the way a person does and hands back its first field. */
 function openCreateForm(): HTMLElement {
   fireEvent.click(screen.getByRole("button", { name: "New token" }));
   return screen.getByRole("textbox", { name: /token name/i });
@@ -178,7 +175,6 @@ describe("TokenSettings", () => {
         expect.anything(),
       ),
     );
-    // Token material + the treat-as-password / CLI-plaintext disclaimer.
     const created = await screen.findByRole("group", { name: /shown once/i });
     expect(created.textContent).toContain(SECRET);
     expect(created.textContent).toMatch(/like a password/i);

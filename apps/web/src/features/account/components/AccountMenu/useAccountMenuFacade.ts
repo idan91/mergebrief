@@ -56,7 +56,6 @@ async function runSignOut(
   setFlow({ open: true, pending: undefined, failed: true });
 }
 
-/** The viewer, the rows the device can use, and the flow actions the rows fire. */
 export function useAccountMenuFacade() {
   const { i18n } = useTranslation();
   const hoverless = useSyncExternalStore(

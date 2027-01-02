@@ -279,7 +279,6 @@ function answerWrite(method: string, url: URL): Response {
   return answerRefusal(ApiErrorCodes.FORBIDDEN);
 }
 
-/** What one `/api/*` request carries to the demo. */
 export interface DemoRequest {
   readonly method: string;
   readonly url: URL;

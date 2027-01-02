@@ -120,7 +120,6 @@ async function mapLoaderError(
   throw error;
 }
 
-/** Degrades: a failed read disables writes rather than failing the route. */
 /**
  * The cached error entry is dropped: the query is retry:false with staleTime
  * Infinity, so `useSuspenseQuery` would throw it instead of refetching.

@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// Where the band mounts: under the Header on Home, rendered through the real
-// route tree, and under the Brief page's Header, pinned by the source order of
-// the screen that composes it. Only the failing-key band may sit between.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

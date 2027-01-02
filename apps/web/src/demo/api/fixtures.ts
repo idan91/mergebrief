@@ -307,7 +307,6 @@ export const heldBehindPullMetaAnswer: PullMetaView = {
   revisions: [firstRevision],
 };
 
-/** The held pull requests drew no review threads. */
 export const emptyConversationAnswer: ConversationResponse = {
   threads: [],
   reviews: [],
@@ -366,7 +365,6 @@ const inboxItems: readonly InboxItem[] = [
   },
 ];
 
-/** The held view: the inbox narrowed to the rows whose newest head is held. */
 const heldItems = inboxItems.filter(
   (item) => item.generation?.status === GenerationStatuses.HELD,
 );
@@ -614,7 +612,6 @@ export const briefTextByHead: Readonly<Record<string, string>> = {
   [DEMO_REV2_HEAD]: briefRev2Text,
 };
 
-/** The stored explanation per span, keyed like the briefs. */
 export const explanationTextByHead: Readonly<Record<string, string>> = {
   [DEMO_REV1_HEAD]: explanationRev1Text,
   [DEMO_REV2_HEAD]: explanationRev2Text,

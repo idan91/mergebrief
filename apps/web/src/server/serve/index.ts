@@ -1,7 +1,6 @@
 // The production listener: srvx answers the built client files from memory
 // and hands every other request to the TanStack server bundle. It owns the
-// host check, the error answer and the shutdown drain, the things `vite
-// preview` did wrong or not at all.
+// host check, the error answer and the shutdown drain.
 import {
   Server as HttpServer,
   type IncomingMessage,

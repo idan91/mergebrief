@@ -111,10 +111,6 @@ async function renderBriefView(
   return { queryClient };
 }
 
-/**
- * Characterization suite for the screen's critical couplings. Asserts
- * behaviour observable through the rendered screen, not store internals.
- */
 function statText(label: string): string | null {
   const stat = screen.getByText(label).closest(".stat");
   return stat?.querySelector("b")?.textContent ?? null;
@@ -406,10 +402,6 @@ describe("brief screen characterization", () => {
     );
     expect(document.activeElement).toBe(screen.getByRole("main"));
   });
-
-  // Changes-only's summary-only column is not reachable here: the
-  // single-artifact local fixture has no comparison baseline, so `changes`
-  // normalizes back to `full`. That cell is pinned by regions.test.
 
   it("keeps the split-intent categories bolded inside the sentence", async () => {
     // One <Trans> sentence: a short components array would drop the <b> and

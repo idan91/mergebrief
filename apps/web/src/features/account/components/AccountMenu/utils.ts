@@ -1,7 +1,6 @@
 /** Matches `@media (hover: none)`: touch screens, with or without a hardware keyboard. */
 export const HOVERLESS_QUERY = "(hover: none)";
 
-/** The release notes open in a new tab; no URL, no tab. */
 export function openReleaseNotes(url: string | undefined): void {
   if (url === undefined) {
     return;
