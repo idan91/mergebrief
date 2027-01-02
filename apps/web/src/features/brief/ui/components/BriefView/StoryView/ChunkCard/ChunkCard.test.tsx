@@ -25,7 +25,7 @@ import {
   ExpansionProvider,
 } from "../../../../../model/expansion/useExpansion";
 import type { ComparisonOverlayState } from "../../../../../model/comparison/comparison-overlay";
-import type { Brief, BriefChunk } from "../../../../../model/types";
+import type { BriefChunk } from "../../../../../model/types";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
 import {
   createReadingPositionStore,
@@ -36,6 +36,7 @@ import { ReviewPostureProvider } from "../../../../hooks/useReviewPosture";
 import { makeReviewPosture } from "../../../../utils/review-posture";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
 import type { BriefChunkSize } from "@web/utils/diffTokens/types";
+import { makeBrief } from "../../../../../test-utils/fixtures";
 import type * as DiffTableModule from "../../DiffTable";
 import type { DiffTableProps } from "../../DiffTable/types";
 
@@ -69,31 +70,7 @@ const chunk: BriefChunk = {
   diff: [{ kind: "add", content: "validate(a);", newLine: 11 }],
 };
 
-const brief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk],
-  concernView: [],
-};
+const brief = makeBrief([chunk]);
 
 const comparison: ComparisonOverlayState = {
   compare: "off",

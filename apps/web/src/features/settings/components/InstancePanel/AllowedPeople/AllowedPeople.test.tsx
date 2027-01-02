@@ -1,23 +1,26 @@
 // @vitest-environment jsdom
 // The people list through the Instance panel that mounts it: the real save
 // and its sign-in dialog, over a stubbed server.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { SETTINGS_PASSPHRASE_HEADER, encodeSettingsPassphrase } from "contract";
+import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildViewerQueryOptions } from "@web/features/account/queries";
-import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { broadcast, FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { InstanceSectionIds } from "../../../types";
-import { InstancePanel } from "..";
+import {
+  confirmRemoval,
+  enterPassphrase,
+  expectShown,
+  mountAccess,
+  readSentRequest,
+  type SentRequest,
+} from "../allowed-lists/test-utils";
+import { refuse } from "../value-save/test-utils";
 
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
@@ -56,14 +59,6 @@ const OCTOCAT = {
   avatarUrl: "https://a/5000",
 };
 
-interface SentRequest {
-  readonly method: string;
-  readonly url: string;
-  readonly body: unknown;
-  /** The passphrase header as sent; absent when the request carried none. */
-  readonly passphrase?: string | undefined;
-}
-
 const PASSPHRASE = "correct horse";
 
 const PASSPHRASE_ON = {
@@ -88,10 +83,6 @@ interface StubServer {
 const fetchMock = vi.fn<typeof fetch>();
 const openMock = vi.fn<typeof window.open>();
 let server: StubServer;
-
-function refuse(code: string, status: number): Response {
-  return Response.json({ error: code, code }, { status });
-}
 
 function isoMinutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
@@ -170,67 +161,8 @@ function route(method: string, url: string): Response {
   return refuse("not-found", 404);
 }
 
-function readBody(init: RequestInit | undefined): unknown {
-  return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-}
-
-function readPassphraseHeader(
-  init: RequestInit | undefined,
-): string | undefined {
-  return (
-    new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ?? undefined
-  );
-}
-
-async function enterPassphrase(passphrase: string): Promise<HTMLElement> {
-  const dialog = await screen.findByRole("dialog", {
-    name: "Enter the host passphrase to save",
-  });
-  const field = within(dialog).getByLabelText("Host passphrase");
-  fireEvent.change(field, { target: { value: passphrase } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  return dialog;
-}
-
 function sentTo(method: string): SentRequest[] {
   return server.sent.filter((request) => request.method === method);
-}
-
-function mountAccess(signedInMinutesAgo = 5) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const viewer: ViewerState = {
-    kind: ViewerStates.SIGNED_IN,
-    id: OPERATOR_ID,
-    login: "op",
-    avatarUrl: "https://a/1",
-    operator: true,
-    signedInAt: isoMinutesAgo(signedInMinutesAgo),
-  };
-  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <InstancePanel active section={InstanceSectionIds.ACCESS} />
-    </QueryClientProvider>,
-  );
-}
-
-/** A saved change is said in a status region a sighted Operator reads too. */
-function expectShown(line: HTMLElement): void {
-  expect(line.getAttribute("role")).toBe("status");
-  expect(line.classList.contains("sr-only")).toBe(false);
-}
-
-/** Presses a row's trash control and confirms the removal its dialog names. */
-function confirmRemoval(trash: HTMLElement): void {
-  fireEvent.click(trash);
-  const dialog = screen.getByRole("dialog", {
-    name: /from the access list\?$/,
-  });
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: /^Remove (person|account)$/ }),
-  );
 }
 
 async function findPeople(): Promise<HTMLElement> {
@@ -261,15 +193,9 @@ beforeEach(() => {
     sent: [],
   };
   fetchMock.mockImplementation((input, init) => {
-    const url = input instanceof Request ? input.url : input.toString();
-    const method = init?.method ?? "GET";
-    server.sent.push({
-      method,
-      url,
-      body: readBody(init),
-      passphrase: readPassphraseHeader(init),
-    });
-    return Promise.resolve(route(method, url));
+    const sent = readSentRequest(input, init);
+    server.sent.push(sent);
+    return Promise.resolve(route(sent.method, sent.url));
   });
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);

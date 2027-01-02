@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { ChangeGroupCategories } from "types";
@@ -17,7 +16,7 @@ import {
   type BriefViewModel,
   type GroupView,
 } from "../../../../../../model/utils/view-model";
-import { ThisPr } from ".";
+import { ThisPr, type ThisPrProps } from ".";
 import { getChunkCountsLabel } from "./GroupRow/utils";
 
 const model = buildBriefViewModel(briefFixture);
@@ -26,9 +25,10 @@ if (!first || first.kind !== GroupViewKinds.ATTRIBUTED) {
   throw new Error("fixture has no attributed group");
 }
 const firstName = first.group.title || first.group.summary;
+const firstChunks = first.chunks;
 
-function renderInSession(
-  tab: ReactElement,
+function renderThisPr(
+  props: Partial<ThisPrProps> = {},
   sessionModel: BriefViewModel = model,
   session?: ReviewSessionPayload,
 ) {
@@ -38,9 +38,26 @@ function renderInSession(
       model={sessionModel}
       session={session}
     >
-      {tab}
+      <ThisPr
+        activeGroupId={null}
+        groups={model.groups}
+        jumpToGroup={() => {}}
+        {...props}
+      />
     </ReviewSessionProvider>,
   );
+}
+
+function makeRemainder(
+  overrides: Pick<GroupView, "added" | "deleted"> & Partial<GroupView>,
+): GroupView {
+  return {
+    kind: GroupViewKinds.UNATTRIBUTED_REMAINDER,
+    id: "remainder",
+    index: 1,
+    chunks: firstChunks,
+    ...overrides,
+  } as GroupView;
 }
 
 describe("ThisPr", () => {
@@ -52,12 +69,8 @@ describe("ThisPr", () => {
         ...firstChunk,
         id: index === 0 ? firstChunk.id : String(index),
       }));
-      const { container } = renderInSession(
-        <ThisPr
-          activeGroupId={null}
-          groups={[{ ...first, chunks }]}
-          jumpToGroup={() => {}}
-        />,
+      const { container } = renderThisPr(
+        { groups: [{ ...first, chunks }] },
         model,
         { ...emptySessionPayload(), readMarks: [firstChunk.id] },
       );
@@ -74,13 +87,7 @@ describe("ThisPr", () => {
   );
 
   it("lists every group as a numbered row", () => {
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={model.groups}
-        jumpToGroup={() => {}}
-      />,
-    );
+    renderThisPr();
     expect(screen.getAllByRole("listitem")).toHaveLength(model.groups.length);
     const row = screen.getByRole("button", { name: new RegExp(firstName) });
     const chunkCounts = getChunkCountsLabel(appI18n.t, first);
@@ -99,13 +106,7 @@ describe("ThisPr", () => {
       coreDeleted: 3,
       supportingChunks: [...first.coreChunks],
     };
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={[withSupporting]}
-        jumpToGroup={() => {}}
-      />,
-    );
+    renderThisPr({ groups: [withSupporting] });
 
     const row = screen.getAllByRole("button").at(-1);
     expect(row?.textContent).toContain("+5");
@@ -115,21 +116,8 @@ describe("ThisPr", () => {
   });
 
   it("keeps an unattributed group's own total, as it has no core", () => {
-    const remainder = {
-      kind: GroupViewKinds.UNATTRIBUTED_REMAINDER,
-      id: "remainder",
-      index: 1,
-      chunks: first.chunks,
-      added: 12,
-      deleted: 8,
-    } as GroupView;
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={[remainder]}
-        jumpToGroup={() => {}}
-      />,
-    );
+    const remainder = makeRemainder({ added: 12, deleted: 8 });
+    renderThisPr({ groups: [remainder] });
 
     const row = screen.getAllByRole("button").at(-1);
     expect(row?.textContent).toContain("+12");
@@ -138,21 +126,8 @@ describe("ThisPr", () => {
   });
 
   it("shows no line count on a remainder with no changed line", () => {
-    const remainder = {
-      kind: GroupViewKinds.UNATTRIBUTED_REMAINDER,
-      id: "remainder",
-      index: 1,
-      chunks: first.chunks,
-      added: 0,
-      deleted: 0,
-    } as GroupView;
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={[remainder]}
-        jumpToGroup={() => {}}
-      />,
-    );
+    const remainder = makeRemainder({ added: 0, deleted: 0 });
+    renderThisPr({ groups: [remainder] });
 
     const row = screen.getAllByRole("button").at(-1);
     expect(row?.textContent).not.toContain("+0");
@@ -167,21 +142,8 @@ describe("ThisPr", () => {
     ({ count, facts }) => {
       const chunks = first.chunks.slice(0, count);
       expect(chunks).toHaveLength(count);
-      const remainder = {
-        kind: GroupViewKinds.UNATTRIBUTED_REMAINDER,
-        id: "remainder",
-        index: 1,
-        chunks,
-        added: 5,
-        deleted: 0,
-      } as GroupView;
-      renderInSession(
-        <ThisPr
-          activeGroupId={null}
-          groups={[remainder]}
-          jumpToGroup={() => {}}
-        />,
-      );
+      const remainder = makeRemainder({ chunks, added: 5, deleted: 0 });
+      renderThisPr({ groups: [remainder] });
 
       const row = screen.getAllByRole("button").at(-1);
       if (row === undefined) {
@@ -199,14 +161,7 @@ describe("ThisPr", () => {
     const movedBrief = { ...briefFixture, changeGroups: [movedGroup] };
     const movedModel = buildBriefViewModel(movedBrief);
 
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={movedModel.groups}
-        jumpToGroup={() => {}}
-      />,
-      movedModel,
-    );
+    renderThisPr({ groups: movedModel.groups }, movedModel);
 
     const row = screen.getByRole("button", { name: new RegExp(firstName) });
     expect(row.textContent).toContain("Move with edits");
@@ -223,15 +178,7 @@ describe("ThisPr", () => {
         },
       ],
     };
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={model.groups}
-        jumpToGroup={() => {}}
-      />,
-      model,
-      session,
-    );
+    renderThisPr({}, model, session);
 
     const row = screen.getByRole("button", { name: /Logic refactor/ });
     expect(row.textContent).toContain(firstName);
@@ -239,14 +186,10 @@ describe("ThisPr", () => {
   });
 
   it("marks the current row and counts the threads a group carries", () => {
-    renderInSession(
-      <ThisPr
-        activeGroupId={first.id}
-        groupThreadCounts={new Map([[first.id, 12]])}
-        groups={model.groups}
-        jumpToGroup={() => {}}
-      />,
-    );
+    renderThisPr({
+      activeGroupId: first.id,
+      groupThreadCounts: new Map([[first.id, 12]]),
+    });
     const row = screen.getByRole("button", { name: new RegExp(firstName) });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(row.getAttribute("aria-label")).toBeNull();
@@ -255,14 +198,10 @@ describe("ThisPr", () => {
   });
 
   it("draws the thread mark only on rows that carry threads", () => {
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groupThreadCounts={new Map([[first.id, 1]])}
-        groups={[first, { ...first, id: "threadless", index: 1 }]}
-        jumpToGroup={() => {}}
-      />,
-    );
+    renderThisPr({
+      groupThreadCounts: new Map([[first.id, 1]]),
+      groups: [first, { ...first, id: "threadless", index: 1 }],
+    });
     const [threaded, threadless] = screen.getAllByRole("button", {
       name: new RegExp(firstName),
     });

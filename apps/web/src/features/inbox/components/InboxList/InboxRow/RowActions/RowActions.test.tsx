@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import {
-  InboxArchivedFilters,
-  InboxReviewStates,
-  type InboxArchivedFilter,
-} from "types/inbox";
+import { InboxArchivedFilters, type InboxArchivedFilter } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readRequestUrl } from "@web/test/requests";
 import { omitFields } from "@web/test/fields";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { renderInRouter } from "../../../../../../test/router";
 import { INBOX_QUERY_ROOT } from "../../../../consts";
 import type { InboxItem } from "../../../../types";
@@ -34,27 +31,6 @@ beforeEach(() => {
     vi.fn(() => ({ matches: true, addEventListener: vi.fn() })),
   );
 });
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
 
 const URL_ROW = omitFields(
   makeItem({ source: "url", viewerCanDelete: true }),

@@ -3,23 +3,27 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { InboxEmptinesses } from "../../types";
-import { EmptyInbox } from ".";
+import { EmptyInbox, type EmptyInboxProps } from ".";
+
+function renderEmptyInbox(
+  props: Pick<EmptyInboxProps, "reason"> & Partial<EmptyInboxProps>,
+) {
+  const handlers = {
+    onClear: vi.fn(),
+    onShowArchived: vi.fn(),
+    onShowAll: vi.fn(),
+    onShowHidden: vi.fn(),
+    onShowInbox: vi.fn(),
+  };
+  render(
+    <EmptyInbox archivedTotal={0} defaultStatus {...handlers} {...props} />,
+  );
+  return handlers;
+}
 
 describe("EmptyInbox", () => {
   it("filtered to nothing explains the default status and clears", () => {
-    const onClear = vi.fn();
-    render(
-      <EmptyInbox
-        archivedTotal={0}
-        defaultStatus
-        reason={InboxEmptinesses.FILTERED}
-        onClear={onClear}
-        onShowArchived={vi.fn()}
-        onShowAll={vi.fn()}
-        onShowHidden={vi.fn()}
-        onShowInbox={vi.fn()}
-      />,
-    );
+    const { onClear } = renderEmptyInbox({ reason: InboxEmptinesses.FILTERED });
 
     expect(
       screen.getByRole("heading", {
@@ -34,19 +38,9 @@ describe("EmptyInbox", () => {
   });
 
   it("nothing open and no filter set offers the hidden rows, not Clear", () => {
-    const onShowHidden = vi.fn();
-    render(
-      <EmptyInbox
-        archivedTotal={0}
-        defaultStatus
-        reason={InboxEmptinesses.HIDDEN_BY_DEFAULT}
-        onClear={vi.fn()}
-        onShowArchived={vi.fn()}
-        onShowAll={vi.fn()}
-        onShowHidden={onShowHidden}
-        onShowInbox={vi.fn()}
-      />,
-    );
+    const { onShowHidden } = renderEmptyInbox({
+      reason: InboxEmptinesses.HIDDEN_BY_DEFAULT,
+    });
 
     expect(
       screen.getByRole("heading", { name: "No open pull requests" }),
@@ -61,36 +55,18 @@ describe("EmptyInbox", () => {
   });
 
   it("leaves the default-status line out once Status is changed", () => {
-    render(
-      <EmptyInbox
-        archivedTotal={0}
-        defaultStatus={false}
-        reason={InboxEmptinesses.FILTERED}
-        onClear={vi.fn()}
-        onShowArchived={vi.fn()}
-        onShowAll={vi.fn()}
-        onShowHidden={vi.fn()}
-        onShowInbox={vi.fn()}
-      />,
-    );
+    renderEmptyInbox({
+      defaultStatus: false,
+      reason: InboxEmptinesses.FILTERED,
+    });
 
     expect(screen.queryByText(/hidden by default/)).toBeNull();
   });
 
   it("an empty held view says nothing is held and offers every row", () => {
-    const onShowAll = vi.fn();
-    render(
-      <EmptyInbox
-        archivedTotal={0}
-        defaultStatus
-        reason={InboxEmptinesses.HELD_ONLY}
-        onClear={vi.fn()}
-        onShowAll={onShowAll}
-        onShowArchived={vi.fn()}
-        onShowHidden={vi.fn()}
-        onShowInbox={vi.fn()}
-      />,
-    );
+    const { onShowAll } = renderEmptyInbox({
+      reason: InboxEmptinesses.HELD_ONLY,
+    });
 
     expect(
       screen.getByRole("heading", { name: "No held pull requests" }),
@@ -100,19 +76,9 @@ describe("EmptyInbox", () => {
   });
 
   it("an empty archived view offers the way back to the Inbox", () => {
-    const onShowInbox = vi.fn();
-    render(
-      <EmptyInbox
-        archivedTotal={0}
-        defaultStatus
-        reason={InboxEmptinesses.ARCHIVED_ONLY}
-        onClear={vi.fn()}
-        onShowArchived={vi.fn()}
-        onShowAll={vi.fn()}
-        onShowHidden={vi.fn()}
-        onShowInbox={onShowInbox}
-      />,
-    );
+    const { onShowInbox } = renderEmptyInbox({
+      reason: InboxEmptinesses.ARCHIVED_ONLY,
+    });
 
     expect(
       screen.getByRole("heading", { name: "No archived pull requests" }),
@@ -122,19 +88,10 @@ describe("EmptyInbox", () => {
   });
 
   it("everything archived names the count and opens the archived view", () => {
-    const onShowArchived = vi.fn();
-    render(
-      <EmptyInbox
-        archivedTotal={3}
-        defaultStatus
-        reason={InboxEmptinesses.ALL_ARCHIVED}
-        onClear={vi.fn()}
-        onShowArchived={onShowArchived}
-        onShowAll={vi.fn()}
-        onShowHidden={vi.fn()}
-        onShowInbox={vi.fn()}
-      />,
-    );
+    const { onShowArchived } = renderEmptyInbox({
+      archivedTotal: 3,
+      reason: InboxEmptinesses.ALL_ARCHIVED,
+    });
 
     expect(
       screen.getByRole("heading", { name: "3 pull requests are archived" }),

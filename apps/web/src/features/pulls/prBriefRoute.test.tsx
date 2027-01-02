@@ -2,28 +2,22 @@
 // Keep route tests in the owning feature to avoid file-based route generation.
 // The real router uses seeded DB briefs with empty local artifacts;
 // meta-only states exercise the waiting and failure cards.
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { readRequestUrl } from "@web/test/requests";
 import { reportSignedOut } from "@web/data/signed-out";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { listRevisionRows, openRevisionsTab } from "@web/test/revisions";
 import { omitFields } from "@web/test/fields";
-import { routeTree } from "../../routeTree.gen";
 import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates } from "../account/types";
 import {
@@ -35,37 +29,24 @@ import {
 } from "./queries";
 import type { PrComparisons, PrSummary } from "./types";
 import type { Span } from "./utils";
-import { stubQueryClient } from "./test-utils";
+import { makePrSummary, stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
 const SPAN = { base: "base-1", head: "head-1" };
 
 function meta(overrides: Partial<PrSummary>): PrSummary {
-  return {
-    repoId: REPO_ID,
-    repoSlug: "octo/hello",
-    prNumber: PR_NUMBER,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
     generation: {
       status: "succeeded",
       attempts: 0,
       updatedAt: "2026-07-06T12:00:00.000Z",
     },
-    updatedAt: "2026-07-06T12:00:00.000Z",
     ...overrides,
-  };
+  });
 }
 
 /** A meta whose one stored revision, the current head, offers these comparisons. */
@@ -104,17 +85,7 @@ async function renderRoute(
     );
   }
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
   return router;
 }
 
@@ -150,18 +121,15 @@ async function renderRouteWithMarks(metaValue: PrSummary, path: string) {
       files: [],
     },
   );
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  await mountRoute(queryClient, path);
   return queryClient;
+}
+
+async function waitForBriefTitle(): Promise<void> {
+  await screen.findAllByRole("heading", {
+    level: 1,
+    name: briefFixture.pr.title,
+  });
 }
 
 describe("DB brief route", () => {
@@ -170,14 +138,7 @@ describe("DB brief route", () => {
       meta({}),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     expect(screen.getByText(briefFixture.changeGroups[0]!.title)).toBeTruthy();
     await waitFor(() =>
       expect(document.title).toBe("t · #7 · octo/hello · MergeBrief"),
@@ -200,14 +161,7 @@ describe("DB brief route", () => {
         meta({}),
         `${base}&thread=9001&reviewers=alice`,
       );
-      await waitFor(() =>
-        expect(
-          screen.getAllByRole("heading", {
-            level: 1,
-            name: briefFixture.pr.title,
-          }),
-        ).toBeTruthy(),
-      );
+      await waitForBriefTitle();
       expect(router.state.location.search.thread).toBe(9001);
       expect(router.state.location.search.reviewers).toBe("alice");
     });
@@ -271,14 +225,7 @@ describe("DB brief route", () => {
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=stale-only`,
     );
     // Renders the CURRENT span (from the meta), exactly like a span-less link…
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     // …and the dangling key is ignored rather than resolved: no revision
     // list means no rev to pin, so nothing is written back.
     const search = router.state.location.search as {
@@ -294,14 +241,7 @@ describe("DB brief route", () => {
       meta({}),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     // Disabled options stay focusable (`aria-disabled`) with the reason in a
     // keyboard-reachable tooltip referenced by aria-describedby.
     const button = screen.getByRole("radio", { name: /^previous brief$/i });
@@ -338,14 +278,7 @@ describe("DB brief route", () => {
         `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=previous-brief&view=full`,
       );
     })();
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     const button = screen.getByRole("radio", { name: /^previous brief$/i });
     expect(button.getAttribute("aria-disabled")).toBeNull();
     expect((button as HTMLInputElement).checked).toBe(true);
@@ -391,20 +324,9 @@ describe("DB brief route", () => {
         files: [],
       },
     );
-    const router = createRouter({
-      routeTree,
-      context: { queryClient },
-      history: createMemoryHistory({
-        initialEntries: [
-          `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=last-review&view=changes`,
-        ],
-      }),
-    });
-    await router.load();
-    render(
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
+    await mountRoute(
+      queryClient,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=last-review&view=changes`,
     );
     const button = await waitFor(() =>
       screen.getByRole("radio", { name: /^your last review$/i }),
@@ -464,20 +386,9 @@ describe("DB brief route", () => {
         summary: "Fixture delta summary since your checkpoint.",
       },
     );
-    const router = createRouter({
-      routeTree,
-      context: { queryClient },
-      history: createMemoryHistory({
-        initialEntries: [
-          `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=last-review&view=changes`,
-        ],
-      }),
-    });
-    await router.load();
-    render(
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
+    await mountRoute(
+      queryClient,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=last-review&view=changes`,
     );
     await waitFor(() =>
       expect(
@@ -497,14 +408,7 @@ describe("DB brief route", () => {
       }),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     const button = screen.getByRole("radio", { name: /^your last review$/i });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     const tooltip = document.getElementById(
@@ -587,17 +491,7 @@ async function renderRouteWithFetch(
   );
   const queryClient = stubQueryClient();
   seed(queryClient);
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
   return { router, queryClient };
 }
 
@@ -658,14 +552,7 @@ describe("DB brief route, explicit-span deep link while generating", () => {
       meta({}),
     );
 
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     expect(screen.queryByText(/brief failed to load/i)).toBeNull();
   });
 
@@ -927,14 +814,7 @@ describe("DB brief route, rev param", () => {
     expect(readSearch(router).head).toBeUndefined();
     expect(readSearch(router).l).toBe("c1");
     expect(router.history.length).toBe(1);
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
   });
 
   it("leaves an unknown rev in place, shows latest and the note", async () => {
@@ -942,14 +822,7 @@ describe("DB brief route, rev param", () => {
       meta({ revisions }),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=9`,
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     expect(
       screen.getByText(/that revision link is no longer available/i),
     ).toBeTruthy();
@@ -962,14 +835,7 @@ describe("DB brief route, rev param", () => {
       meta({ revisions }),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2&l=c1`,
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     await openRevisionsTab();
     fireEvent.click(listRevisionRows()[0]!);
     await waitFor(() => expect(readSearch(router).rev).toBe(1));
@@ -1018,14 +884,7 @@ describe("DB brief route, rev param", () => {
       buildComparableMeta(),
       `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2&compare=previous-brief${search}`,
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: briefFixture.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForBriefTitle();
     return router;
   }
 

@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { InboxReviewStates } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readRequestUrl } from "@web/test/requests";
-import type { InboxItem } from "../../types";
+import { answerWith, readRequestUrl } from "@web/test/requests";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { useInboxPurge } from "./useInboxPurge";
 
 const INDETERMINATE_COPY =
@@ -20,36 +19,6 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: true,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
-
-function answerWith(status: number, body: unknown): void {
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-}
-
 function renderInboxPurge() {
   const announce = vi.fn();
   const { result } = renderHook(() => useInboxPurge({ announce }));
@@ -58,7 +27,7 @@ function renderInboxPurge() {
 
 describe("useInboxPurge", () => {
   it("confirming deletes the repository's branch once and announces it", async () => {
-    answerWith(200, { ok: true });
+    answerWith(fetchMock, 200, { ok: true });
     const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
@@ -76,7 +45,7 @@ describe("useInboxPurge", () => {
   });
 
   it("an admin-only refusal announces the admin copy", async () => {
-    answerWith(403, { error: "x", code: "attachments-admin-only" });
+    answerWith(fetchMock, 403, { error: "x", code: "attachments-admin-only" });
     const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
@@ -91,7 +60,7 @@ describe("useInboxPurge", () => {
   });
 
   it("a refused delete names the branch to delete on GitHub", async () => {
-    answerWith(403, { error: "x", code: "attachments-disabled" });
+    answerWith(fetchMock, 403, { error: "x", code: "attachments-disabled" });
     const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
@@ -105,7 +74,7 @@ describe("useInboxPurge", () => {
   });
 
   it("a permission the App lacks names the branch to delete on GitHub", async () => {
-    answerWith(403, { error: "x", code: "github-permission" });
+    answerWith(fetchMock, 403, { error: "x", code: "github-permission" });
     const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 
@@ -133,7 +102,7 @@ describe("useInboxPurge", () => {
   });
 
   it("a bad gateway keeps the failed copy", async () => {
-    answerWith(502, { error: "x", code: "github-unavailable" });
+    answerWith(fetchMock, 502, { error: "x", code: "github-unavailable" });
     const { result, announce } = renderInboxPurge();
     act(() => result.current.requestPurge(makeItem()));
 

@@ -22,8 +22,9 @@ import {
   type ReviewSessionPayload,
 } from "@web/features/review/session";
 import { createCommentAnchor } from "@web/features/review/utils";
+import { makeBrief } from "../../../../test-utils/fixtures";
 import type { AddressedReviewComment } from "../../../../model/types";
-import type { Brief, BriefChunk } from "../../../../model/types";
+import type { BriefChunk } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { DiffTable } from ".";
 import type { DiffTableProps } from "./types";
@@ -96,31 +97,7 @@ function stubComposer(): ThreadComposerWiring {
   };
 }
 
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [stripDiffRows(makeChunk())],
-  concernView: [],
-};
+const providerBrief = makeBrief([stripDiffRows(makeChunk())]);
 
 interface RenderOverrides {
   chunk?: BriefChunk;

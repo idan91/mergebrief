@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { InboxReviewStates } from "types/inbox";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readRequestUrl } from "@web/test/requests";
+import { answerWith, readRequestUrl } from "@web/test/requests";
 import { makeDeferred } from "@web/test/deferred";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { INBOX_QUERY_ROOT } from "../../consts";
-import type { InboxItem } from "../../types";
 import { ArchiveScopes } from "./types";
 import { useInboxDelete } from "./useInboxDelete";
 
@@ -21,36 +20,6 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset();
 });
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: true,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
-
-function answerWith(status: number, body: unknown): void {
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-}
 
 function renderInboxDelete() {
   const queryClient = new QueryClient();
@@ -70,7 +39,7 @@ function renderInboxDelete() {
 
 describe("useInboxDelete", () => {
   it("confirming deletes the row, announces, moves focus and re-reads", async () => {
-    answerWith(200, { ok: true });
+    answerWith(fetchMock, 200, { ok: true });
     const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
@@ -88,7 +57,7 @@ describe("useInboxDelete", () => {
   });
 
   it("a pasted row goes through the owner-only purge, not the gate", async () => {
-    answerWith(200, { ok: true });
+    answerWith(fetchMock, 200, { ok: true });
     const { result } = renderInboxDelete();
     act(() =>
       result.current.requestDelete(
@@ -106,7 +75,7 @@ describe("useInboxDelete", () => {
   });
 
   it("a repo-admin-only refusal announces the admin copy and keeps the row", async () => {
-    answerWith(403, { error: "x", code: "repo-admin-only" });
+    answerWith(fetchMock, 403, { error: "x", code: "repo-admin-only" });
     const { result, announce, onDeleted, invalidate } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 
@@ -191,7 +160,7 @@ describe("useInboxDelete", () => {
   });
 
   it("closes the modal before the re-read lands", async () => {
-    answerWith(200, { ok: true });
+    answerWith(fetchMock, 200, { ok: true });
     const { result, invalidate, onDeleted } = renderInboxDelete();
     invalidate.mockReturnValue(new Promise(() => {}));
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));

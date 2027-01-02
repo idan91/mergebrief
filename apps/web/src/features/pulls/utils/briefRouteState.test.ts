@@ -10,27 +10,11 @@ import {
   shouldPollMeta,
 } from "./briefRouteState";
 import { resolveDbTimeline } from "./dbTimeline";
+import { makePrSummary } from "../test-utils";
 import type { GenerationSummary, PrSummary, RevisionSummary } from "../types";
 
 function meta(overrides: Partial<PrSummary>): PrSummary {
-  return {
-    repoId: "424242",
-    repoSlug: "octo/hello",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    headSha: "head-2",
-    briefAvailable: false,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
-    updatedAt: "2026-07-06T12:00:00.000Z",
-    ...overrides,
-  };
+  return makePrSummary({ headSha: "head-2", ...overrides });
 }
 
 function generation(overrides: Partial<GenerationSummary>): GenerationSummary {

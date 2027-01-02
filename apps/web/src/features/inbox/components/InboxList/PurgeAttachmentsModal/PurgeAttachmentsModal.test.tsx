@@ -1,31 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { InboxReviewStates } from "types/inbox";
 import { describe, expect, it, vi } from "vitest";
 
-import type { InboxItem } from "../../../types";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { PurgeAttachmentsModal } from ".";
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "Retry failed webhook deliveries",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: true,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
 
 function renderModal(
   overrides: Partial<Parameters<typeof PurgeAttachmentsModal>[0]> = {},

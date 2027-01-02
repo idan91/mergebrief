@@ -22,6 +22,7 @@ import {
 } from "../queries";
 import type { Span } from "../utils/briefRouteState";
 import { resolveDbTimeline } from "../utils/dbTimeline";
+import { makePrSummary } from "../test-utils";
 import type { PrComparisons, PrSummary } from "../types";
 import { usePrBriefPlans } from "./usePrBriefPlans";
 
@@ -63,25 +64,12 @@ function wrapperWith(client: QueryClient) {
 }
 
 function meta(overrides: Partial<PrSummary> = {}): PrSummary {
-  return {
-    repoId: "424242",
-    repoSlug: "octo/hello",
-    prNumber: 7,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: "base-2",
     headSha: "head-2",
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
-    updatedAt: "2026-07-06T12:00:00.000Z",
     ...overrides,
-  };
+  });
 }
 
 /** A one-revision timeline at the current head, carrying these comparisons. */

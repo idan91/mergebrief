@@ -4,6 +4,7 @@ import { QUICK_ANSWER_HEADER } from "contract";
 import { InboxLiveReads, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { answerWith } from "@web/test/requests";
 import {
   archivePull,
   buildInboxQueryOptions,
@@ -32,15 +33,6 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function answerWith(status: number, body: unknown): void {
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-}
-
 function answerEmpty(): void {
   fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 }
@@ -59,7 +51,7 @@ function readInbox(params = {}) {
 
 describe("buildInboxQueryOptions", () => {
   it("reads and parses one page from the Inbox route", async () => {
-    answerWith(200, WIRE_PAGE);
+    answerWith(fetchMock, 200, WIRE_PAGE);
 
     const state = await readInbox({ sort: InboxSorts.GENERATED, page: 2 });
 
@@ -75,7 +67,7 @@ describe("buildInboxQueryOptions", () => {
   });
 
   it("a 401 is the signed-out state", async () => {
-    answerWith(401, { error: "refused", code: "unauthorized" });
+    answerWith(fetchMock, 401, { error: "refused", code: "unauthorized" });
 
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.SIGNED_OUT,
@@ -84,13 +76,16 @@ describe("buildInboxQueryOptions", () => {
   });
 
   it("a malformed page throws typed, never renders", async () => {
-    answerWith(200, { ...WIRE_PAGE, counts: { new: "one" } });
+    answerWith(fetchMock, 200, { ...WIRE_PAGE, counts: { new: "one" } });
 
     await expect(readInbox()).rejects.toMatchObject({ code: "malformed" });
   });
 
   it("a refusal is the failed state carrying its wire code", async () => {
-    answerWith(502, { error: "refused", code: "github-unavailable" });
+    answerWith(fetchMock, 502, {
+      error: "refused",
+      code: "github-unavailable",
+    });
 
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
@@ -109,7 +104,7 @@ describe("buildInboxQueryOptions", () => {
       gaveUpEarly: false,
     });
 
-    answerWith(504, { error: "service unavailable" });
+    answerWith(fetchMock, 504, { error: "service unavailable" });
     await expect(readInbox()).resolves.toEqual({
       kind: InboxStates.FAILED,
       code: "internal-error",
@@ -126,7 +121,7 @@ describe("buildInboxQueryOptions", () => {
   }
 
   it("a failed answer is stale at once, so a focus re-reads it", async () => {
-    answerWith(503, { code: "internal-error" });
+    answerWith(fetchMock, 503, { code: "internal-error" });
 
     expect(readStaleMs(await readInbox())).toBe(0);
   });
@@ -147,9 +142,9 @@ describe("buildInboxQueryOptions", () => {
   });
 
   it("Home reads a settled failure and a ready page as every reader does", async () => {
-    answerWith(503, { code: "internal-error" });
+    answerWith(fetchMock, 503, { code: "internal-error" });
     const settledFailure = await readInbox();
-    answerWith(200, WIRE_PAGE);
+    answerWith(fetchMock, 200, WIRE_PAGE);
     const ready = await readInbox();
 
     for (const state of [settledFailure, ready]) {
@@ -203,7 +198,7 @@ describe("a first read that leaves the live read to the background", () => {
   });
 
   it("waits for the live read unless the caller says otherwise", async () => {
-    answerWith(200, WIRE_PAGE);
+    answerWith(fetchMock, 200, WIRE_PAGE);
 
     await readInbox(params);
 
@@ -214,7 +209,7 @@ describe("a first read that leaves the live read to the background", () => {
     ["is stale at once while a live read is due", { liveReadDue: true }, 0],
     ["keeps its freshness window otherwise", {}, 15_000],
   ])("a page %s", async (_title, mark, staleMs) => {
-    answerWith(200, { ...WIRE_PAGE, ...mark });
+    answerWith(fetchMock, 200, { ...WIRE_PAGE, ...mark });
     const { staleTime } = options;
     if (typeof staleTime !== "function") {
       throw new Error("staleTime is fixed");
@@ -247,7 +242,7 @@ describe("the inbox list poll", () => {
 
   it("polls a ready list every thirty seconds", async () => {
     const client = makeClient();
-    answerWith(200, WIRE_PAGE);
+    answerWith(fetchMock, 200, WIRE_PAGE);
     await fetchFresh(client);
 
     expect(readPollMs(client)).toBe(30_000);
@@ -255,7 +250,7 @@ describe("the inbox list poll", () => {
 
   it("stops polling a signed-out list", async () => {
     const client = makeClient();
-    answerWith(401, { code: "unauthorized" });
+    answerWith(fetchMock, 401, { code: "unauthorized" });
     await fetchFresh(client);
 
     expect(readPollMs(client)).toBe(false);
@@ -263,7 +258,7 @@ describe("the inbox list poll", () => {
 
   it("stops polling a failed list", async () => {
     const client = makeClient();
-    answerWith(503, { code: "internal-error" });
+    answerWith(fetchMock, 503, { code: "internal-error" });
     await fetchFresh(client);
 
     expect(readPollMs(client)).toBe(false);
@@ -271,9 +266,9 @@ describe("the inbox list poll", () => {
 
   it("keeps a ready page when a re-read over it fails", async () => {
     const client = makeClient();
-    answerWith(200, WIRE_PAGE);
+    answerWith(fetchMock, 200, WIRE_PAGE);
     await fetchFresh(client);
-    answerWith(503, { code: "internal-error" });
+    answerWith(fetchMock, 503, { code: "internal-error" });
     await fetchFresh(client);
 
     const state = client.getQueryState(options.queryKey);
@@ -284,9 +279,9 @@ describe("the inbox list poll", () => {
 
   it("keeps polling rows whose first live read failed", async () => {
     const client = makeClient();
-    answerWith(200, { ...WIRE_PAGE, liveReadDue: true });
+    answerWith(fetchMock, 200, { ...WIRE_PAGE, liveReadDue: true });
     await fetchFresh(client);
-    answerWith(503, { code: "internal-error" });
+    answerWith(fetchMock, 503, { code: "internal-error" });
     await fetchFresh(client);
 
     expect(client.getQueryState(options.queryKey)?.status).toBe("error");
@@ -305,14 +300,14 @@ describe("deleteOwnPull", () => {
   });
 
   it("maps a 404 to not-found and a refusal to forbidden", async () => {
-    answerWith(404, { error: "x", code: "not-found" });
+    answerWith(fetchMock, 404, { error: "x", code: "not-found" });
     expect(await deleteOwnPull("424242", 7)).toEqual({ kind: "not-found" });
-    answerWith(403, { error: "x", code: "human-only" });
+    answerWith(fetchMock, 403, { error: "x", code: "human-only" });
     expect(await deleteOwnPull("424242", 7)).toEqual({ kind: "forbidden" });
   });
 
   it("a 401 stays on the page as the unauthorized kind", async () => {
-    answerWith(401, { error: "x", code: "unauthorized" });
+    answerWith(fetchMock, 401, { error: "x", code: "unauthorized" });
 
     expect(await deleteOwnPull("424242", 7)).toEqual({
       kind: "unauthorized",
@@ -334,17 +329,17 @@ describe("deletePull", () => {
   });
 
   it("a repo-admin-only refusal is the forbidden kind", async () => {
-    answerWith(403, { error: "x", code: "repo-admin-only" });
+    answerWith(fetchMock, 403, { error: "x", code: "repo-admin-only" });
     expect(await deletePull("424242", 7)).toEqual({ kind: "forbidden" });
   });
 
   it("a codeless 5xx is the failed kind", async () => {
-    answerWith(502, {});
+    answerWith(fetchMock, 502, {});
     expect(await deletePull("424242", 7)).toEqual({ kind: "failed" });
   });
 
   it("a 401 sends the viewer to sign in", async () => {
-    answerWith(401, { error: "x", code: "unauthorized" });
+    answerWith(fetchMock, 401, { error: "x", code: "unauthorized" });
 
     expect(await deletePull("424242", 7)).toEqual({ kind: "unauthorized" });
     expect(assign).toHaveBeenCalledWith("/api/auth/github");
@@ -368,12 +363,12 @@ describe("purgeAttachments", () => {
     ["not-found", 404, "not-found"],
     ["github-unavailable", 502, "failed"],
   ])("maps %s to the %s kind", async (code, status, kind) => {
-    answerWith(status, { error: "x", code });
+    answerWith(fetchMock, status, { error: "x", code });
     expect(await purgeAttachments("424242")).toEqual({ kind });
   });
 
   it("a 401 sends the viewer to sign in", async () => {
-    answerWith(401, { error: "x", code: "unauthorized" });
+    answerWith(fetchMock, 401, { error: "x", code: "unauthorized" });
 
     expect(await purgeAttachments("424242")).toEqual({ kind: "unauthorized" });
     expect(assign).toHaveBeenCalledWith("/api/auth/github");
@@ -404,19 +399,19 @@ describe("archivePull and unarchivePull", () => {
   });
 
   it("a 404 is not-found and anything else failed", async () => {
-    answerWith(404, { error: "x", code: "not-found" });
+    answerWith(fetchMock, 404, { error: "x", code: "not-found" });
     expect(await archivePull("424242", 7)).toEqual({ kind: "not-found" });
-    answerWith(502, {});
+    answerWith(fetchMock, 502, {});
     expect(await unarchivePull("424242", 7)).toEqual({ kind: "failed" });
   });
 
   it("a refusal folds into the failed kind", async () => {
-    answerWith(403, { error: "x", code: "scope-exceeded" });
+    answerWith(fetchMock, 403, { error: "x", code: "scope-exceeded" });
     expect(await archivePull("424242", 7)).toEqual({ kind: "failed" });
   });
 
   it("a 401 sends the viewer to sign in", async () => {
-    answerWith(401, { error: "x", code: "unauthorized" });
+    answerWith(fetchMock, 401, { error: "x", code: "unauthorized" });
 
     expect(await unarchivePull("424242", 7)).toEqual({ kind: "unauthorized" });
     expect(assign).toHaveBeenCalledWith("/api/auth/github");
@@ -455,7 +450,7 @@ describe("cancelInboxReadWhenSuperseded", () => {
   });
 
   it("leaves a read that already settled alone", async () => {
-    answerWith(200, WIRE_PAGE);
+    answerWith(fetchMock, 200, WIRE_PAGE);
     const client = new QueryClient();
     const params = { q: "anc" };
     const superseded = new AbortController();

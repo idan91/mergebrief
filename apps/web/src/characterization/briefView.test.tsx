@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -22,13 +16,13 @@ import {
 } from "../features/brief/queries";
 import { buildViewerQueryOptions } from "../features/account/queries";
 import { ViewerStates, type ViewerState } from "../features/account/types";
+import { mountRoute } from "@web/test/route-tree";
 import {
   briefFixture,
   briefSummaryFixture,
   mountBriefView,
 } from "@web/features/brief/test-utils";
 import { readCookieValue } from "../utils/preference-cookie";
-import { routeTree } from "../routeTree.gen";
 import { emptySessionPayload } from "../features/review/session";
 
 const SIGNED_IN_VIEWER: ViewerState = {
@@ -92,17 +86,7 @@ async function renderBriefView(
     briefSummaryFixture,
   ]);
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [`/briefs/${BRIEF_ID}`] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  await mountRoute(queryClient, `/briefs/${BRIEF_ID}`);
   await waitFor(() =>
     expect(
       screen.getAllByRole("heading", { level: 1, name: brief.pr.title }),

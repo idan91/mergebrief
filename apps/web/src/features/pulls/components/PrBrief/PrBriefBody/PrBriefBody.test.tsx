@@ -24,7 +24,12 @@ vi.mock("../../../../../data/apiFetch", async (importOriginal) => {
 
 import { apiFetch } from "../../../../../data/apiFetch";
 import { renderInRouter, renderStageInRouter } from "@web/test/router";
-import { answerApiFetch, holdRead, stubQueryClient } from "../../../test-utils";
+import {
+  answerApiFetch,
+  holdRead,
+  makePrSummary,
+  stubQueryClient,
+} from "../../../test-utils";
 import type { BriefAddressPort } from "@web/features/brief";
 import { appI18n, I18nProvider } from "../../../../../i18n/I18nProvider";
 import { buildPrDiffQueryOptions } from "../../../queries";
@@ -45,23 +50,7 @@ const DEBOUNCING_LINE =
 function makeMeta(
   generation: Partial<GenerationSummary> | undefined,
 ): PrSummary {
-  const meta: Mutable<PrSummary> = {
-    repoId: "424242",
-    repoSlug: "octo/hello",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    headSha: "head-1",
-    briefAvailable: false,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
-    updatedAt: "2026-07-06T12:00:00.000Z",
-  };
+  const meta: Mutable<PrSummary> = makePrSummary({ headSha: "head-1" });
   if (generation !== undefined) {
     meta.generation = {
       status: "pending",

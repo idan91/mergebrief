@@ -8,6 +8,7 @@ import { vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
+import { CONNECTIONS_PATH } from "@web/features/settings/test-utils";
 import {
   buildConnectionsQueryOptions,
   buildInstanceConfigQueryOptions,
@@ -23,7 +24,6 @@ export const EXPLANATION_PATH = "/api/instance-settings/explanation-policy";
 export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
-export const CONNECTIONS_PATH = "/api/instance-settings/connections";
 export const GENERATOR_PATH = "/api/instance-settings/generator";
 export const MODELS_PATH = "/api/instance-settings/models";
 export const TRIGGER_CONDITIONS_PATH =

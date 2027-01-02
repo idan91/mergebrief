@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { CONNECTIONS_PATH } from "../../../test-utils";
 import { InstanceSectionIds } from "../../../types";
 import {
-  CONNECTIONS_PATH,
   countReads,
   mountInstance,
   refuse,

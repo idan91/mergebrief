@@ -3,7 +3,10 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AddressEventKinds } from "./types";
-import { useChunkDeepLink } from "./useChunkDeepLink";
+import {
+  useChunkDeepLink,
+  type UseChunkDeepLinkInput,
+} from "./useChunkDeepLink";
 
 const UNPARSED = { kind: AddressEventKinds.LINK_UNPARSED };
 
@@ -14,20 +17,30 @@ function stubAddress(ownLink?: string) {
   };
 }
 
+/** Mounts the hook; a rerender changes only the fields it names. */
+function mountDeepLink(initial: Partial<UseChunkDeepLinkInput>) {
+  return renderHook(
+    (changed: Partial<UseChunkDeepLinkInput>) => {
+      // A new list each render, so only the once-per-brief guard stops a second scroll.
+      const chunkIds = ["c1", "c2"];
+      useChunkDeepLink({
+        briefId: "brief-a",
+        chunkIds,
+        link: "c1",
+        enabled: true,
+        scrollToChunk: () => true,
+        ...initial,
+        ...changed,
+      });
+    },
+    { initialProps: {} },
+  );
+}
+
 describe("useChunkDeepLink", () => {
   it("scrolls once to the chunk the link names when the brief mounts", () => {
     const scrollToChunk = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ briefId }) =>
-        useChunkDeepLink({
-          briefId,
-          chunkIds: ["c1", "c2"],
-          link: "c2",
-          enabled: true,
-          scrollToChunk,
-        }),
-      { initialProps: { briefId: "brief-a" } },
-    );
+    const { rerender } = mountDeepLink({ link: "c2", scrollToChunk });
     rerender({ briefId: "brief-a" });
 
     expect(scrollToChunk).toHaveBeenCalledTimes(1);
@@ -36,47 +49,21 @@ describe("useChunkDeepLink", () => {
 
   it("ignores a link naming no chunk of this brief", () => {
     const scrollToChunk = vi.fn(() => true);
-    renderHook(() =>
-      useChunkDeepLink({
-        briefId: "brief-a",
-        chunkIds: ["c1"],
-        link: "c9",
-        enabled: true,
-        scrollToChunk,
-      }),
-    );
+    mountDeepLink({ link: "c9", scrollToChunk });
 
     expect(scrollToChunk).not.toHaveBeenCalled();
   });
 
   it("does nothing without a link", () => {
     const scrollToChunk = vi.fn(() => true);
-    renderHook(() =>
-      useChunkDeepLink({
-        briefId: "brief-a",
-        chunkIds: ["c1"],
-        link: undefined,
-        enabled: true,
-        scrollToChunk,
-      }),
-    );
+    mountDeepLink({ link: undefined, scrollToChunk });
 
     expect(scrollToChunk).not.toHaveBeenCalled();
   });
 
   it("stays stood down once a thread arrival has yielded to", () => {
     const scrollToChunk = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ enabled }) =>
-        useChunkDeepLink({
-          briefId: "brief-a",
-          chunkIds: ["c1"],
-          link: "c1",
-          enabled,
-          scrollToChunk,
-        }),
-      { initialProps: { enabled: false } },
-    );
+    const { rerender } = mountDeepLink({ enabled: false, scrollToChunk });
     rerender({ enabled: true });
 
     expect(scrollToChunk).not.toHaveBeenCalled();
@@ -84,17 +71,11 @@ describe("useChunkDeepLink", () => {
 
   it("waits for the chunk list to carry the id, then scrolls once", () => {
     const scrollToChunk = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ chunkIds }) =>
-        useChunkDeepLink({
-          briefId: "brief-a",
-          chunkIds,
-          link: "c2",
-          enabled: true,
-          scrollToChunk,
-        }),
-      { initialProps: { chunkIds: ["c1"] } },
-    );
+    const { rerender } = mountDeepLink({
+      chunkIds: ["c1"],
+      link: "c2",
+      scrollToChunk,
+    });
     rerender({ chunkIds: ["c1", "c2"] });
     rerender({ chunkIds: ["c1", "c2", "c3"] });
 
@@ -104,17 +85,7 @@ describe("useChunkDeepLink", () => {
   it("keeps the scroll for a later attempt when it could not be scheduled", () => {
     const refused = vi.fn(() => false);
     const scheduled = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ scrollToChunk }) =>
-        useChunkDeepLink({
-          briefId: "brief-a",
-          chunkIds: ["c1"],
-          link: "c1",
-          enabled: true,
-          scrollToChunk,
-        }),
-      { initialProps: { scrollToChunk: refused } },
-    );
+    const { rerender } = mountDeepLink({ scrollToChunk: refused });
     rerender({ scrollToChunk: scheduled });
     rerender({ scrollToChunk: scheduled });
 
@@ -125,18 +96,11 @@ describe("useChunkDeepLink", () => {
   it("hands a line link to the line scroll, once", () => {
     const scrollToChunk = vi.fn(() => true);
     const scrollToLine = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ briefId }) =>
-        useChunkDeepLink({
-          briefId,
-          chunkIds: ["c1"],
-          link: "c1.R12-R20",
-          enabled: true,
-          scrollToChunk,
-          scrollToLine,
-        }),
-      { initialProps: { briefId: "brief-a" } },
-    );
+    const { rerender } = mountDeepLink({
+      link: "c1.R12-R20",
+      scrollToChunk,
+      scrollToLine,
+    });
     rerender({ briefId: "brief-a" });
 
     expect(scrollToChunk).not.toHaveBeenCalled();
@@ -152,18 +116,10 @@ describe("useChunkDeepLink", () => {
   it("keeps a line scroll for later when it could not be scheduled", () => {
     const refused = vi.fn(() => false);
     const scheduled = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ scrollToLine }) =>
-        useChunkDeepLink({
-          briefId: "brief-a",
-          chunkIds: ["c1"],
-          link: "c1.R12",
-          enabled: true,
-          scrollToChunk: () => true,
-          scrollToLine,
-        }),
-      { initialProps: { scrollToLine: refused } },
-    );
+    const { rerender } = mountDeepLink({
+      link: "c1.R12",
+      scrollToLine: refused,
+    });
     rerender({ scrollToLine: scheduled });
     rerender({ scrollToLine: scheduled });
 
@@ -173,34 +129,18 @@ describe("useChunkDeepLink", () => {
 
   it("ignores a link the page wrote itself", () => {
     const scrollToLine = vi.fn(() => true);
-    renderHook(() =>
-      useChunkDeepLink({
-        briefId: "brief-a",
-        chunkIds: ["c1"],
-        link: "c1.R12",
-        enabled: true,
-        scrollToChunk: () => true,
-        scrollToLine,
-        address: stubAddress("c1.R12"),
-      }),
-    );
+    mountDeepLink({
+      link: "c1.R12",
+      scrollToLine,
+      address: stubAddress("c1.R12"),
+    });
 
     expect(scrollToLine).not.toHaveBeenCalled();
   });
 
   it("scrolls again when the brief changes under the same link", () => {
     const scrollToChunk = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ briefId }) =>
-        useChunkDeepLink({
-          briefId,
-          chunkIds: ["c1"],
-          link: "c1",
-          enabled: true,
-          scrollToChunk,
-        }),
-      { initialProps: { briefId: "brief-a" } },
-    );
+    const { rerender } = mountDeepLink({ scrollToChunk });
     rerender({ briefId: "brief-b" });
 
     expect(scrollToChunk).toHaveBeenCalledTimes(2);
@@ -210,19 +150,12 @@ describe("useChunkDeepLink", () => {
     const scrollToChunk = vi.fn(() => true);
     const scrollToLine = vi.fn(() => true);
     const address = stubAddress();
-    const { rerender } = renderHook(
-      ({ briefId }) =>
-        useChunkDeepLink({
-          briefId,
-          chunkIds: ["c1"],
-          link: "c1 R12",
-          enabled: true,
-          scrollToChunk,
-          scrollToLine,
-          address,
-        }),
-      { initialProps: { briefId: "brief-a" } },
-    );
+    const { rerender } = mountDeepLink({
+      link: "c1 R12",
+      scrollToChunk,
+      scrollToLine,
+      address,
+    });
     rerender({ briefId: "brief-a" });
 
     expect(address.send).toHaveBeenCalledTimes(1);
@@ -237,49 +170,21 @@ describe("useChunkDeepLink", () => {
 
   it("drops an unparseable link even while a thread owns the arrival", () => {
     const address = stubAddress();
-    renderHook(() =>
-      useChunkDeepLink({
-        briefId: "brief-a",
-        chunkIds: ["c1"],
-        link: "c1/R12",
-        enabled: false,
-        scrollToChunk: () => true,
-        address,
-      }),
-    );
+    mountDeepLink({ link: "c1/R12", enabled: false, address });
 
     expect(address.send).toHaveBeenCalledWith(UNPARSED);
   });
 
   it("leaves a parseable link it cannot scroll to yet in the URL", () => {
     const address = stubAddress();
-    renderHook(() =>
-      useChunkDeepLink({
-        briefId: "brief-a",
-        chunkIds: ["c1"],
-        link: "c9",
-        enabled: true,
-        scrollToChunk: () => true,
-        address,
-      }),
-    );
+    mountDeepLink({ link: "c9", address });
 
     expect(address.send).not.toHaveBeenCalled();
   });
 
   it("spends the one chance on the first link, not on a later one", () => {
     const scrollToChunk = vi.fn(() => true);
-    const { rerender } = renderHook(
-      ({ link }) =>
-        useChunkDeepLink({
-          briefId: "brief-a",
-          chunkIds: ["c1", "c2"],
-          link,
-          enabled: true,
-          scrollToChunk,
-        }),
-      { initialProps: { link: "c1" } },
-    );
+    const { rerender } = mountDeepLink({ link: "c1", scrollToChunk });
     rerender({ link: "c2" });
 
     expect(scrollToChunk).toHaveBeenCalledTimes(1);

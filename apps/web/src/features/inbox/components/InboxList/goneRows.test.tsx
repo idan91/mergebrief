@@ -10,6 +10,7 @@ import {
 import { InboxArchivedFilters, InboxLayouts, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readToastLine } from "@web/features/inbox/test-utils";
 import { renderInRouter } from "../../../../test/router";
 import { buildInboxQueryOptions } from "../../queries";
 import { wireInboxPageFixture as WIRE_PAGE } from "../../test-utils";
@@ -203,13 +204,6 @@ function readTotals(): string | null {
   return screen.getByTestId("totals").textContent;
 }
 
-function readToast(): string | null {
-  const [line] = within(screen.getByTestId("inbox-toast")).getAllByRole(
-    "status",
-  );
-  return line?.textContent ?? null;
-}
-
 async function click(element: HTMLElement): Promise<void> {
   await act(async () => {
     fireEvent.click(element);
@@ -332,7 +326,7 @@ describe("rows that went, ahead of the re-read", () => {
     await pickRowAction("PR 1", "Archive");
 
     await waitFor(() => {
-      expect(readToast()).toBe("Archive failed; the row is still here");
+      expect(readToastLine()).toBe("Archive failed; the row is still here");
     });
     expect(readTitles()).toEqual(["PR 1", "PR 2", "PR 3"]);
     expect(readTotals()).toBe("7 rows, 7 new");
@@ -370,7 +364,7 @@ describe("rows that went, ahead of the re-read", () => {
       expect(readTitles()).toEqual(["PR 2", "PR 3"]);
     });
     await waitFor(() => {
-      expect(readToast()).toContain("Archived 1 of 2; 1 failed");
+      expect(readToastLine()).toContain("Archived 1 of 2; 1 failed");
     });
     expect(readTotals()).toBe("6 rows, 7 new");
   });
@@ -450,7 +444,7 @@ describe("rows that went, ahead of the re-read", () => {
     await click(screen.getByRole("button", { name: "Undo" }));
 
     await waitFor(() => {
-      expect(readToast()).toContain("Unarchive failed");
+      expect(readToastLine()).toContain("Unarchive failed");
     });
     expect(readTitles()).toEqual(["PR 2", "PR 3", "PR 4"]);
   });
@@ -470,7 +464,7 @@ describe("rows that went, ahead of the re-read", () => {
         screen.getByRole("heading", { name: "Briefs" }),
       );
     });
-    expect(readToast()).toContain(
+    expect(readToastLine()).toContain(
       "Archived; it comes back when a new brief lands",
     );
   });

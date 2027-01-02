@@ -9,7 +9,7 @@ import type { UsePrBriefPlansValue } from "../../../hooks/usePrBriefPlans";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { I18nProvider } from "../../../../../i18n/I18nProvider";
 import { buildDbBriefQueryOptions } from "../../../queries";
-import type { PrSummary } from "../../../types";
+import { makePrSummary } from "../../../test-utils";
 import type { NewerCommitsChipState } from "./DbBriefControls/NewerCommitsChip/types";
 import { PrBriefContent } from ".";
 
@@ -36,23 +36,7 @@ vi.mock("./DbBriefControls/NewerCommitsChip/hooks/useNewerCommits", () => ({
 
 const SPAN = { base: "base-1", head: "head-1" };
 
-const META: PrSummary = {
-  repoId: "424242",
-  repoSlug: "octo/hello",
-  prNumber: 7,
-  title: "t",
-  state: "open",
-  headSha: "head-2",
-  briefAvailable: true,
-  draft: false,
-  viewerIsAuthor: false,
-  viewerCanResolve: false,
-  viewerCanPush: false,
-  generateEveryPush: false,
-  appInstalled: true,
-  behind: false,
-  updatedAt: "2026-07-06T12:00:00.000Z",
-};
+const META = makePrSummary({ headSha: "head-2", briefAvailable: true });
 
 function ignoreNavigation(): void {}
 
