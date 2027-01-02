@@ -15,9 +15,10 @@ import {
 } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { DiffLine } from "@web/utils/diffTokens/types";
+import { makeBrief } from "../../../../test-utils/fixtures";
 import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { FileRowsProvider } from "../../../../model/file-rows/useFileRows";
-import type { Brief, BriefChunk } from "../../../../model/types";
+import type { BriefChunk } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { renderInRouter } from "../../../../../../test/router";
 import {
@@ -53,31 +54,7 @@ const DELETED_ROWS: DiffLine[] = [
 const chunkA = makeChunk("c1", "src/alpha.ts");
 const chunkB = makeChunk("c2", "src/beta.ts");
 
-const brief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "Tighten the cross-param leak",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunkA, chunkB],
-  concernView: [],
-};
+const brief = makeBrief([chunkA, chunkB]);
 
 function stubFileRows(rowsByChunk: Record<string, DiffLine[]>): FileRowsCache {
   return {

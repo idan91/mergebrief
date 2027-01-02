@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
-import { makeChunk } from "@web/features/brief/test-utils";
+import { makeChunk, makeBrief } from "@web/features/brief/test-utils";
 import type { ConversationPlan } from "@web/features/conversation";
 import { makeConversation } from "@web/features/conversation/test-utils";
 import type { PrConversation } from "@web/features/conversation/types";
@@ -12,7 +12,6 @@ import {
   parseConversationFilter,
   type ConversationFilter,
 } from "@web/features/conversation/utils";
-import type { Brief } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { useScrollToTarget } from "../scroll-to-target";
 import { SCROLL_FLASH_ATTR } from "../scroll-to-target/consts";
@@ -25,31 +24,7 @@ const FAKE_FRAME_MS = 16;
 /** Outlasts every frame the scroll watch polls before it lets go. */
 const SCROLL_WATCH_MS = (WATCH_FRAMES + 1) * FAKE_FRAME_MS;
 
-const brief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [makeChunk()],
-  concernView: [],
-};
+const brief = makeBrief([makeChunk()]);
 
 const QUERY_KEY = ["conversation", "42", 7] as const;
 

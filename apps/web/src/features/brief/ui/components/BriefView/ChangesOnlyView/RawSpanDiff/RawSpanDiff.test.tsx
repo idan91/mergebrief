@@ -32,9 +32,12 @@ import {
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import { type ReactNode, useEffect, useState } from "react";
 import { FileRowsProvider } from "../../../../../model/file-rows/useFileRows";
-import { type Brief, type BriefChunk } from "../../../../../model/types";
+import { type BriefChunk } from "../../../../../model/types";
 import type { FileRowsCache } from "../../../../../model/file-rows/cache";
-import { stubFileRowsCache } from "../../../../../test-utils/fixtures";
+import {
+  stubFileRowsCache,
+  makeBrief,
+} from "../../../../../test-utils/fixtures";
 import { buildLineOwnersByFile } from "../../../../../model/utils/line-owner";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
 import { DiffTable } from "../../DiffTable";
@@ -77,31 +80,7 @@ const OWNER: BriefChunk = {
   diff: FILE_ROWS,
 };
 
-const BRIEF: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "Tighten validation",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [OWNER],
-  concernView: [],
-};
+const BRIEF = makeBrief([OWNER]);
 
 const FILE_ROWS_CACHE: FileRowsCache = stubFileRowsCache((path) =>
   path === "src/a.ts" ? FILE_ROWS : undefined,

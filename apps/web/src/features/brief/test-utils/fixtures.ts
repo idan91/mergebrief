@@ -128,6 +128,35 @@ export function makeChunk(): BriefChunk {
   };
 }
 
+/** A Brief of one Change Group, `g1`, holding `chunks`. */
+export function makeBrief(chunks: BriefChunk[]): Brief {
+  return {
+    artifactKind: "brief",
+    pr: {
+      repo: "acme/widgets",
+      number: 7,
+      title: "t",
+      url: "https://example.com/pr/7",
+      sha: "head1234",
+      description: "",
+    },
+    summary: "s",
+    changeGroups: [
+      {
+        id: "g1",
+        title: "g",
+        summary: "g",
+        dominantCategory: "bugfix",
+        secondaryCategories: [],
+        uncertain: false,
+        uncertainBetween: [],
+      },
+    ],
+    chunks,
+    concernView: [],
+  };
+}
+
 export const repoConfigContextFixture: RepoConfigContext = {
   files: [
     { path: ".mergebrief/instructions.md", blobSha: "i", outcome: "applied" },
