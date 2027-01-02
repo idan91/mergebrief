@@ -380,7 +380,7 @@ export const revisionSummarySchema = z
     baseSha: z.string(),
     headIndex: z.number(),
     createdAt: z.string(),
-    generatedAt: z.string().exactOptional(),
+    generatedAt: z.string(),
     comparisons: prComparisonsSchema.default({}),
   })
   .readonly();
@@ -392,11 +392,7 @@ export const draftPolicySummarySchema = dropNullKeys(
   ["debounceSeconds"],
 ).readonly();
 
-/**
- * `draft` and `viewerIsAuthor` are required: they gate author-only
- * affordances. `viewerCanResolve`, `viewerCanPush`, `appInstalled`, `generateEveryPush` and `behind` read false when
- * a server predates them, failing closed; present but not a boolean fails.
- */
+/** A permission or state flag that is missing or no boolean fails the parse, never a guess. */
 export const prSummarySchema = dropNullKeys(
   z.object({
     repoId: repoIdSchema,
@@ -407,18 +403,18 @@ export const prSummarySchema = dropNullKeys(
     baseSha: z.string().exactOptional(),
     headSha: z.string().exactOptional(),
     briefAvailable: z.boolean(),
-    headBriefStored: z.boolean().exactOptional(),
+    headBriefStored: z.boolean(),
     draft: z.boolean(),
     authorLogin: z.string().exactOptional(),
     viewerIsAuthor: z.boolean(),
-    viewerCanResolve: z.boolean().default(false),
-    viewerCanPush: z.boolean().default(false),
-    appInstalled: z.boolean().default(false),
-    generateEveryPush: z.boolean().default(false),
+    viewerCanResolve: z.boolean(),
+    viewerCanPush: z.boolean(),
+    appInstalled: z.boolean(),
+    generateEveryPush: z.boolean(),
     explainsEveryBrief: z.literal(true).exactOptional(),
     generation: generationSummarySchema.exactOptional(),
     updatedAt: z.string(),
-    behind: z.boolean().default(false),
+    behind: z.boolean(),
     comparisons: prComparisonsSchema.exactOptional(),
     draftPolicy: draftPolicySummarySchema.exactOptional(),
     revisions: z.array(revisionSummarySchema).readonly().exactOptional(),

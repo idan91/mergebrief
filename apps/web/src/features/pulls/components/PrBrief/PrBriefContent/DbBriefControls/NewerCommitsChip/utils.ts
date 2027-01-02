@@ -3,7 +3,6 @@ import { GenerationFailureCodes, GenerationStatuses } from "types";
 import type { Mutable } from "types/utils";
 
 import type { GenerationSummary, PrSummary } from "../../../../../types";
-import { hasStoredHeadBrief } from "../../../../../utils/briefRouteState";
 import { draftPolicyNotice } from "../../../../../utils/ownDraft";
 import {
   isNoLongerOpen,
@@ -421,7 +420,7 @@ function describeLatestPush(
 
 /** The head's brief is stored, but only on a base the PR has since left. */
 function coversHeadOnEarlierBase(meta: PrSummary): boolean {
-  const earlierBaseOnly = hasStoredHeadBrief(meta) && !meta.briefAvailable;
+  const earlierBaseOnly = meta.headBriefStored && !meta.briefAvailable;
   const coversEarlierBase = earlierBaseOnly && !meta.behind;
   return coversEarlierBase;
 }
@@ -482,7 +481,7 @@ function describeHeadState(t: TFunction, input: NewerCommitsInput): StateCopy {
 /** The newest stored brief covers what GitHub has: the head's, with nothing ahead of it. */
 function isHeadBriefNewest(meta: PrSummary): boolean {
   const latestCovered = readLatestPushState(meta) === undefined;
-  const briefed = latestCovered && hasStoredHeadBrief(meta);
+  const briefed = latestCovered && meta.headBriefStored;
   const headBriefNewest = briefed && !meta.behind;
   return headBriefNewest;
 }

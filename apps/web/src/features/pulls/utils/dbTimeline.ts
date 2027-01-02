@@ -90,22 +90,19 @@ export function formatRevisionKey(point: RevisionSummary): string {
   return String(point.headIndex);
 }
 
-/** The DB route's rows; the selected revision is current, dated when known. */
+/** The DB route's rows; the selected revision is current. */
 export function buildRevisionTimelineViewFromDb(
   selection: DbTimelineSelection,
 ): RevisionTimelineView {
-  const points = selection.points.map((point, position) => {
-    const revision: RevisionPoint = {
+  const points = selection.points.map(
+    (point, position): RevisionPoint => ({
       key: formatRevisionKey(point),
       ordinal: point.headIndex,
       headSha: point.headSha,
       current: position === selection.selectedIndex,
-    };
-    if (point.generatedAt !== undefined) {
-      revision.at = point.generatedAt;
-    }
-    return revision;
-  });
+      at: point.generatedAt,
+    }),
+  );
   return buildRevisionTimeline(points);
 }
 

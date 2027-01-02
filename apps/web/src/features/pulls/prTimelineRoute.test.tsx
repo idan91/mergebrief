@@ -51,6 +51,7 @@ const REV1: RevisionSummary = {
   baseSha: "base-1",
   headIndex: 1,
   createdAt: "2026-07-05T12:00:00.000Z",
+  generatedAt: "2026-07-05T12:00:00.000Z",
   comparisons: {},
 };
 const REV2: RevisionSummary = {
@@ -58,6 +59,7 @@ const REV2: RevisionSummary = {
   baseSha: "base-2b",
   headIndex: 2,
   createdAt: "2026-07-06T12:00:00.000Z",
+  generatedAt: "2026-07-06T12:00:00.000Z",
   comparisons: {},
 };
 
@@ -66,6 +68,7 @@ function timelineMeta(overrides: Partial<PrSummary> = {}): PrSummary {
     baseSha: REV2.baseSha,
     headSha: REV2.headSha,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
@@ -250,6 +253,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-3",
       headIndex: 3,
       createdAt: "2026-07-07T12:00:00.000Z",
+      generatedAt: "2026-07-07T12:00:00.000Z",
       comparisons: {},
     };
     const router = await renderTimeline(
@@ -409,6 +413,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-3",
       headIndex: 3,
       createdAt: "2026-07-07T12:00:00.000Z",
+      generatedAt: "2026-07-07T12:00:00.000Z",
       comparisons: {},
     };
     const withBaseline = timelineMeta({
@@ -455,6 +460,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-old",
       headIndex: 2,
       createdAt: "2026-07-06T11:00:00.000Z",
+      generatedAt: "2026-07-06T11:00:00.000Z",
       comparisons: {},
     };
     const newSpan: RevisionSummary = {
@@ -462,6 +468,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-new",
       headIndex: 3,
       createdAt: "2026-07-06T12:00:00.000Z",
+      generatedAt: "2026-07-06T12:00:00.000Z",
       comparisons: {},
     };
     const metaValue = timelineMeta({

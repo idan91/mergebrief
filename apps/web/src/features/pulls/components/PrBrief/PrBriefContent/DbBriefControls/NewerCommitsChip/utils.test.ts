@@ -80,7 +80,11 @@ function derive(
 
 describe("deriveNewerCommitsStatus: when the chip shows", () => {
   it("shows nothing while the brief on screen covers the head", () => {
-    const meta = makeMeta({ briefAvailable: true, behind: false });
+    const meta = makeMeta({
+      briefAvailable: true,
+      headBriefStored: true,
+      behind: false,
+    });
 
     expect(derive(meta, { staleHead: false })).toBeUndefined();
   });
@@ -97,6 +101,7 @@ describe("deriveNewerCommitsStatus: when the chip shows", () => {
   it("names newer commits when only GitHub is ahead of the latest brief", () => {
     const meta = makeMeta({
       briefAvailable: true,
+      headBriefStored: true,
       ...makeGenerationFields({ status: "succeeded" }),
     });
     const status = derive(meta, { staleHead: false });
@@ -715,6 +720,7 @@ describe("deriveNewerCommitsStatus: the latest push was skipped", () => {
 describe("deriveNewerCommitsStatus: no run covers the newer commits", () => {
   const covered = {
     briefAvailable: true,
+    headBriefStored: true,
     ...makeGenerationFields({ status: "succeeded" }),
   } as const;
 
@@ -799,6 +805,7 @@ describe("deriveNewerCommitsStatus: no run covers the newer commits", () => {
   it("never calls a stalled url row generating", () => {
     const stalled = {
       briefAvailable: true,
+      headBriefStored: true,
       ...makeGenerationFields({
         status: "pending",
         waitReason: WaitReasons.STALLED,

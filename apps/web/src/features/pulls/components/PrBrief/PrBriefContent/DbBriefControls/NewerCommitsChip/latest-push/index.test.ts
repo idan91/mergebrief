@@ -66,7 +66,7 @@ describe("readLatestPushState", () => {
   });
 
   it("is absent once the latest push has its brief", () => {
-    const meta = makeMeta({ briefAvailable: true });
+    const meta = makeMeta({ briefAvailable: true, headBriefStored: true });
     expect(readLatestPushState(meta)).toBe(undefined);
   });
 

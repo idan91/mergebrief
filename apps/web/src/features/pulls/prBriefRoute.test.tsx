@@ -40,6 +40,7 @@ function meta(overrides: Partial<PrSummary>): PrSummary {
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
@@ -56,6 +57,7 @@ function metaOfferingComparisons(comparisons: PrComparisons): PrSummary {
     baseSha: SPAN.base,
     headIndex: 2,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons,
   };
   return meta({ comparisons, revisions: [revision] });
@@ -198,6 +200,7 @@ describe("DB brief route", () => {
       omitFields(
         meta({
           briefAvailable: false,
+          headBriefStored: false,
           generation: {
             status: "failed",
             attempts: 1,
@@ -500,6 +503,7 @@ const PR_NOT_FOUND_HEADING = "This pull request isn't available";
 describe("DB brief route, explicit-span deep link while generating", () => {
   const generatingMeta = meta({
     briefAvailable: false,
+    headBriefStored: false,
     generation: {
       status: "running",
       phase: "generating",
@@ -757,6 +761,7 @@ describe("DB brief route, rev param", () => {
       baseSha: OLDER.base,
       headIndex: 1,
       createdAt: "2026-07-05T12:00:00.000Z",
+      generatedAt: "2026-07-05T12:00:00.000Z",
       comparisons: {},
     },
     {
@@ -764,6 +769,7 @@ describe("DB brief route, rev param", () => {
       baseSha: SPAN.base,
       headIndex: 2,
       createdAt: "2026-07-06T12:00:00.000Z",
+      generatedAt: "2026-07-06T12:00:00.000Z",
       comparisons: {},
     },
   ];
