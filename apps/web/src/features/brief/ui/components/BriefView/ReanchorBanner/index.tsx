@@ -1,9 +1,10 @@
 import { Trans, useTranslation } from "react-i18next";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import { Button } from "@web/components/Button";
 import { Kbd, KbdSizes } from "@web/components/Kbd";
 import { REANCHOR_HINT_ID } from "../consts";
+import { usePublishedHeight } from "../hooks/usePublishedHeight";
 import styles from "./ReanchorBanner.module.scss";
 
 export interface ReanchorBannerProps {
@@ -22,24 +23,7 @@ export interface ReanchorBannerProps {
 export function ReanchorBanner({ location, cancel }: ReanchorBannerProps) {
   const { t } = useTranslation();
   const bannerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const el = bannerRef.current;
-    if (el === null) {
-      return;
-    }
-    const setHeight = (value: string) =>
-      document.documentElement.style.setProperty("--reanchor-banner-h", value);
-    const apply = () => setHeight(`${el.offsetHeight}px`);
-
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      setHeight("0px");
-    };
-  }, []);
+  usePublishedHeight(bannerRef, "--reanchor-banner-h");
 
   return (
     <div

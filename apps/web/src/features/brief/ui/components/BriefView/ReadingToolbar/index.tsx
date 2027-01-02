@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import { Icon } from "@web/components/Icon";
 import {
@@ -11,6 +11,7 @@ import { ToolbarButton } from "@web/components/ToolbarButton";
 import { ToolbarButtonVariants } from "@web/components/ToolbarButton/types";
 import type { RevisionNavigation } from "../../../hooks/useRevisionNavigation";
 import type { ComparisonOverlayState } from "../../../../model/comparison/comparison-overlay";
+import { usePublishedHeight } from "../hooks/usePublishedHeight";
 import type { RiskAttrCycle } from "../hooks/useRiskAttrCycle";
 import type { AttributeRail } from "../../../../model/utils/view-model";
 import {
@@ -69,32 +70,7 @@ export function ReadingToolbar({
   // whenever the bar unmounts. The CSS-side fallback is 0px too; there is
   // no one honest static value, so a pre-hydration scroll pins chunk headers
   // barless until this effect publishes.
-  useEffect(() => {
-    const el = barRef.current;
-    const setHeight = (value: string) =>
-      document.documentElement.style.setProperty("--toolbar-h", value);
-    if (!el) {
-      setHeight("0px");
-      return;
-    }
-    let lastHeight = "";
-    const apply = () => {
-      const height = el.getBoundingClientRect().height;
-      const next = `${height}px`;
-      if (next === lastHeight) {
-        return;
-      }
-      lastHeight = next;
-      setHeight(next);
-    };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      setHeight("0px");
-    };
-  }, []);
+  usePublishedHeight(barRef, "--toolbar-h");
 
   return (
     <div
