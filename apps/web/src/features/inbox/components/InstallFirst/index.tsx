@@ -13,7 +13,6 @@ export interface InstallFirstProps {
   canGenerate: boolean;
 }
 
-/** A first run's two paths: install the App, which is what makes the product work, or brief one pull request. */
 export function InstallFirst({ canGenerate, installUrl }: InstallFirstProps) {
   const { t } = useTranslation();
 

@@ -10,7 +10,6 @@ import { useFocusOnKey } from "../../hooks/useFocusOnKey";
 
 const FOCUS_KEY = "u";
 
-/** The paste flow: the value, the submitting state, the curated error, and the focus shortcut. */
 export function useUrlBoxFacade() {
   const { t } = useTranslation();
   const navigate = useNavigate();

@@ -29,7 +29,6 @@ export const HeldViewOptions = {
 } as const;
 export type HeldViewOption = ValueOf<typeof HeldViewOptions>;
 
-/** The Held view as the controls draw it: the choice, the held rows' count and the write. */
 export interface HeldViewChoice {
   readonly value: HeldViewOption;
   /** Held rows of the view under every other filter. */
@@ -39,7 +38,6 @@ export interface HeldViewChoice {
   readonly onChoose: (option: HeldViewOption) => void;
 }
 
-/** One filter as the controls draw it: its name, its options and what is chosen. */
 export interface FilterView<Value extends string = string> {
   readonly id: string;
   readonly name: string;

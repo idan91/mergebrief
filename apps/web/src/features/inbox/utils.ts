@@ -108,7 +108,6 @@ export function needsReviewer(item: InboxItem): boolean {
   return open && ABOVE_FOLD.has(item.reviewState);
 }
 
-/** The timestamp the age reads, by sort; a missing one falls back to the other. */
 export function pickAgeAt(
   item: InboxItem,
   sort: InboxSort,
@@ -215,7 +214,6 @@ export function readLiveReadState(
   return stopped ? LiveReadStates.MISSED : LiveReadStates.CHECKING;
 }
 
-/** GitHub when the API said GitHub did not answer; otherwise the server itself. */
 export function readFailureSide(code: ApiErrorCode): FailureSide {
   if (code === ApiErrorCodes.GITHUB_UNAVAILABLE) {
     return FailureSides.GITHUB;
@@ -297,7 +295,6 @@ export function readSearchMissReason(
   return { kind: SearchMissKinds.NOWHERE };
 }
 
-/** One row's identity across the page: repository, number and world. */
 export function readRowKey(item: InboxItem): string {
   return `${item.repoId}/${item.prNumber}/${item.source}`;
 }

@@ -22,14 +22,6 @@ export interface EmptyInboxProps {
   onShowAll: () => void;
 }
 
-/**
- * Where the rows would be when rows exist but none show: filters the
- * reviewer set, with Clear filters; nothing open at all, with one way to
- * see the merged and closed rows the default keeps out of sight; every row
- * archived, with the way to the archived view; the archived view with
- * nothing in it, with the way back; or the held view with nothing held,
- * with every row.
- */
 export function EmptyInbox({
   reason,
   defaultStatus,

@@ -16,7 +16,6 @@ import {
 import { runWithConcurrency } from "../../utils";
 import type { ArchiveScope, PendingDelete } from "./types";
 
-/** The copy a refused delete announces, by the transport's failure kind. */
 const DeleteFailureCopy = {
   [RowWriteResultKinds.FORBIDDEN]: "home.inbox.actions.deleteForbidden",
   [RowWriteResultKinds.NOT_FOUND]: "home.inbox.actions.deleteFailed",

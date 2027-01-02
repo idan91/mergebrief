@@ -9,7 +9,6 @@ import {
 } from "./consts";
 import type { FilterAllRow, FilterView } from "./types";
 
-/** The label a filter prints beside its name: none, the choice, or how many. */
 export function describeFilterValue(filter: FilterView): string | undefined {
   if (!filter.changed && filter.alwaysNamed !== true) {
     return undefined;
@@ -67,7 +66,6 @@ export function listTickedValues(filter: FilterView): string[] {
   return ticked;
 }
 
-/** Route one toggled listbox value to the filter's own handlers. */
 function chooseFilterValue(filter: FilterView, value: string): void {
   if (value === FILTER_ALL_VALUE) {
     filter.all?.onChoose();
@@ -76,7 +74,6 @@ function chooseFilterValue(filter: FilterView, value: string): void {
   filter.onChoose(value);
 }
 
-/** The selection a filter's own listbox runs on: many that toggle, or one that replaces. */
 export function deriveFilterSelection(filter: FilterView): DropdownSelection {
   if (!filter.multiple) {
     return {
@@ -98,7 +95,6 @@ export function deriveFilterSelection(filter: FilterView): DropdownSelection {
   };
 }
 
-/** A filter's value as the collapsed listbox names it, unique across filters. */
 export function scopeFilterValue(filterId: string, value: string): string {
   return `${filterId}${COLLAPSED_VALUE_SEPARATOR}${value}`;
 }
