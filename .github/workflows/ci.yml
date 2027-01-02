@@ -87,20 +87,11 @@ jobs:
             exit 1
           fi
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
       # Full workspace install: --type-aware needs each package's tsconfig
       # and dependency types, not just the oxlint binary.
-      - name: Install dependencies
+      - name: Set up the workspace
         id: install
-        run: pnpm install --frozen-lockfile
+        uses: ./.github/actions/setup-workspace
 
       # Its own step ahead of `pnpm lint`: this is a correctness gate
       # (CLI-map exhaustiveness and the only evaluation of a gap's expiry
@@ -230,7 +221,7 @@ jobs:
           # --no-renames lists a moved file's old path; quotePath=false keeps
           # non-ASCII paths unquoted so the anchored patterns match them.
           changed="$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)"
-          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(\.github/workflows/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|\.nvmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
+          if [ "$EVERY_PACKAGE" = "true" ] || grep -qE '^(\.github/(actions|workflows)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.npmrc$|\.nvmrc$|vitest\.shared\.ts$|tsconfig[^/]*\.json$)' <<<"$changed"; then
             echo "run_all=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_all=false" >> "$GITHUB_OUTPUT"
@@ -381,17 +372,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run the checks on affected packages
         env:
@@ -473,17 +455,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run test on ${{ matrix.shard.name }}
         env:
@@ -531,17 +504,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the workspace
+        uses: ./.github/actions/setup-workspace
 
       # Half the files do not measure the floor. It is lifted here, and
       # `coverage-web` holds it over both halves.
@@ -578,17 +542,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Download both halves
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -621,17 +576,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Install the headless browser and its system dependencies
         run: pnpm -C apps/web exec playwright install --with-deps --only-shell chromium
