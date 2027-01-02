@@ -40,13 +40,6 @@ export interface GqlMentionableTeam {
   readonly name: string;
 }
 
-export function makeGqlMentionableTeam(
-  combinedSlug: string,
-  name: string,
-): GqlMentionableTeam {
-  return { combinedSlug, name };
-}
-
 export interface MentionableTeamsWire {
   readonly organization: {
     readonly teams: {

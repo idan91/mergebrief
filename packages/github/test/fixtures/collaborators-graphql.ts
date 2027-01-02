@@ -4,7 +4,6 @@
 export interface GqlCollaboratorOptions {
   readonly login?: string;
   readonly name?: string | null;
-  readonly avatarUrl?: string;
 }
 
 export interface GqlCollaborator {
@@ -20,7 +19,7 @@ export function gqlCollaborator(
   return {
     login,
     name: options.name === undefined ? "Alice Example" : options.name,
-    avatarUrl: options.avatarUrl ?? `https://avatars.example/${login}.png`,
+    avatarUrl: `https://avatars.example/${login}.png`,
   };
 }
 
