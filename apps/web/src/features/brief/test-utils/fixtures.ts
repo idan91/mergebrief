@@ -6,6 +6,9 @@ import {
   ProductChangeAreas,
   ProductDiffAvailabilities,
   Roles,
+  Specificities,
+  type IntentCheck,
+  type IntentItem,
   type ProductChange,
   type ProductDiff,
 } from "brief-core/types";
@@ -242,6 +245,39 @@ export function makeComparisonState(
     skipReason: null,
     available: compare !== CompareParams.OFF,
     runCount,
+  };
+}
+
+/** This many unacknowledged intent items, numbered from 0. */
+export function makeIntentItems(
+  count: number,
+  overrides: Partial<IntentItem> = {},
+): IntentItem[] {
+  return Array.from({ length: count }, (_, index) => ({
+    intent: `goal ${index}`,
+    quote: "",
+    sourceUrl: "",
+    groupIds: [],
+    acknowledged: false,
+    ...overrides,
+  }));
+}
+
+/** An Intent check of a precise description that found nothing. */
+export function makeIntentCheck(
+  overrides: Partial<IntentCheck> = {},
+): IntentCheck {
+  return {
+    ticketUrls: [],
+    ticketTitles: [],
+    specificity: Specificities.PRECISE,
+    scopeNote: "",
+    accomplished: [],
+    maskedFixes: [],
+    deviations: [],
+    statedButMissing: [],
+    doneButUnstated: [],
+    ...overrides,
   };
 }
 

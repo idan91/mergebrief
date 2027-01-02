@@ -4,6 +4,8 @@ export {
   makeBrief,
   makeChunk,
   makeExplanationResult,
+  makeIntentCheck,
+  makeIntentItems,
   makeProductDiff,
   makeComparisonState,
   makeRowRefs,

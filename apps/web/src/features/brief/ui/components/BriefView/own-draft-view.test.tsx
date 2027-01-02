@@ -29,7 +29,12 @@ import type {
   MarkReadyResult,
   PostCommentResult,
 } from "../../../model/types";
-import { briefFixture, mountBriefView } from "@web/features/brief/test-utils";
+import {
+  briefFixture,
+  makeIntentCheck,
+  makeIntentItems,
+  mountBriefView,
+} from "@web/features/brief/test-utils";
 
 afterEach(() => {
   cleanup();
@@ -116,25 +121,7 @@ const flaglessBrief: Brief = {
 
 const briefWithGaps: Brief = {
   ...briefFixture,
-  intentCheck: {
-    ticketUrls: ["https://tracker.example/T-1"],
-    ticketTitles: [],
-    specificity: "precise",
-    scopeNote: "",
-    accomplished: [],
-    statedButMissing: [
-      {
-        intent: "add the docs",
-        quote: "document it",
-        sourceUrl: "https://tracker.example/T-1",
-        groupIds: [],
-        acknowledged: false,
-      },
-    ],
-    doneButUnstated: [],
-    deviations: [],
-    maskedFixes: [],
-  },
+  intentCheck: makeIntentCheck({ statedButMissing: makeIntentItems(1) }),
 };
 
 async function renderBriefView(
@@ -289,33 +276,10 @@ describe("own-draft Brief view", () => {
     // The intent check is the AI's fallible read, so it never opens the gate.
     const intentGapBrief: Brief = {
       ...flaglessBrief,
-      intentCheck: {
-        ticketUrls: ["https://tracker.example/T-1"],
-        ticketTitles: [],
-        specificity: "precise",
-        scopeNote: "",
-        accomplished: [],
-        statedButMissing: [
-          {
-            intent: "document the endpoint",
-            quote: "and document it",
-            sourceUrl: "https://tracker.example/T-1",
-            groupIds: [],
-            acknowledged: false,
-          },
-        ],
-        doneButUnstated: [],
-        deviations: [
-          {
-            intent: "silent reversal",
-            quote: "keep the cache",
-            sourceUrl: "https://tracker.example/T-1",
-            groupIds: ["g1"],
-            acknowledged: false,
-          },
-        ],
-        maskedFixes: [],
-      },
+      intentCheck: makeIntentCheck({
+        statedButMissing: makeIntentItems(1),
+        deviations: makeIntentItems(1),
+      }),
     };
     const markReady = stubMarkReady();
     await renderBriefView({ markReady }, intentGapBrief);
@@ -390,40 +354,13 @@ describe("own-draft Brief view", () => {
   it("mark-ready gate: the tension line excludes acknowledged deviations", async () => {
     const briefWithTensions: Brief = {
       ...briefFixture,
-      intentCheck: {
-        ticketUrls: ["https://tracker.example/T-1"],
-        ticketTitles: [],
-        specificity: "precise",
-        scopeNote: "",
-        accomplished: [],
-        statedButMissing: [],
-        doneButUnstated: [],
+      intentCheck: makeIntentCheck({
         deviations: [
-          {
-            intent: "silent reversal",
-            quote: "keep the cache",
-            sourceUrl: "https://tracker.example/T-1",
-            groupIds: ["g1"],
-            acknowledged: false,
-          },
-          {
-            intent: "reversal the description owns",
-            quote: "keep the cache",
-            sourceUrl: "https://tracker.example/T-1",
-            groupIds: ["g1"],
-            acknowledged: true,
-          },
+          ...makeIntentItems(1),
+          ...makeIntentItems(1, { acknowledged: true }),
         ],
-        maskedFixes: [
-          {
-            intent: "claims the flake is fixed but only skips it",
-            quote: "fixes the flaky test",
-            sourceUrl: "https://tracker.example/T-1",
-            groupIds: ["g1"],
-            acknowledged: false,
-          },
-        ],
-      },
+        maskedFixes: makeIntentItems(1),
+      }),
     };
     await renderBriefView({ markReady: vi.fn() }, briefWithTensions);
     fireEvent.click(markReadyCta());
@@ -465,7 +402,9 @@ describe("own-draft Brief view", () => {
     fireEvent.click(readPostBox());
     expect(readPostBox().checked).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Keep self-reviewing" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Keep self-reviewing" }),
+    );
     fireEvent.click(markReadyCta());
 
     expect(overlayState("Before marking ready")).toBe("open");
