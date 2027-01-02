@@ -17,10 +17,7 @@ describe("parseGeneratePayload", () => {
       pull_request_id: "7",
       head_sha: "a".repeat(40),
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("expected success");
-    }
+    expect.assert(parsed.ok);
     expect(parsed.value.ctx).toEqual({ installationId: 42n });
     expect(parsed.value.grantId).toBeUndefined();
     expect(parsed.value.pullRequestId).toBe(7n);
@@ -33,10 +30,7 @@ describe("parseGeneratePayload", () => {
       pull_request_id: "7",
       head_sha: "a".repeat(40),
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("expected success");
-    }
+    expect.assert(parsed.ok);
     expect(parsed.value.ctx).toEqual({ ownerUserId: 555n });
     expect(parsed.value.grantId).toBe(31n);
   });
@@ -49,10 +43,7 @@ describe("parseGeneratePayload", () => {
       pull_request_id: "7",
       head_sha: "a".repeat(40),
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("expected success");
-    }
+    expect.assert(parsed.ok);
     expect(parsed.value.ctx).toEqual({ installationId: 42n });
     expect(parsed.value.grantId).toBeUndefined();
   });

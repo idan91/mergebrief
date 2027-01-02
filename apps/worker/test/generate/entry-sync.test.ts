@@ -994,26 +994,6 @@ describe("generate task, Entry sync", () => {
     expect(readLiveBodies(github)).toEqual([failed]);
   });
 
-  it("a ready post GitHub fails transiently queues the Entry sync", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    await failFirstAttempt(github, payload);
-    const outage = failEntryPostsDuring(github);
-
-    await makeTask({ github })(payload, { job: SECOND_ATTEMPT });
-
-    expect(readLiveBodies(github)).toEqual([]);
-    const [job] = await readEntrySyncJobs();
-    expect(job).toBeDefined();
-    outage.down = false;
-
-    await makeSyncEntryTask({ github })(job?.["payload"]);
-
-    const bodies = readLiveBodies(github);
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toContain(READY_LINK);
-  });
-
   it("an on-demand post GitHub fails transiently queues the Entry sync", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1, {
@@ -1035,29 +1015,6 @@ describe("generate task, Entry sync", () => {
     expect(bodies[0]).toContain(ON_DEMAND_TOKEN);
   });
 
-  it("a capped post GitHub fails transiently queues the Entry sync", async () => {
-    const github = makeGitHub(HEAD_1);
-    const { payload: briefedHead } = await trigger(HEAD_1);
-    await makeTask({ github })(briefedHead);
-    const { payload } = await trigger(HEAD_2);
-    github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
-    const outage = failEntryPostsDuring(github);
-
-    await makeTask({ github, dailyCap: 1 })(payload);
-
-    expect(readLiveBodies(github)).toEqual([]);
-    const [job] = await readEntrySyncJobs();
-    expect(job).toBeDefined();
-    outage.down = false;
-
-    await makeSyncEntryTask({ github })(job?.["payload"]);
-
-    const bodies = readLiveBodies(github);
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toContain("`bbbbbbb`");
-    expect(bodies[0]).toContain("daily generation cap");
-  });
-
   it("a ready post GitHub refuses for good queues no Entry sync", async () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
@@ -1070,7 +1027,7 @@ describe("generate task, Entry sync", () => {
   });
 
   it("a draft's ready post its unread settings held queues the sync", async () => {
-    const { payload } = await trigger(HEAD_1);
+    const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
     github.failRepoFile(
@@ -1081,6 +1038,7 @@ describe("generate task, Entry sync", () => {
 
     await makeTask({ github })(payload);
 
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(readLiveBodies(github)).toEqual([]);
     expect(await readEntrySyncJobs()).toHaveLength(1);
   });

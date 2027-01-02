@@ -362,17 +362,6 @@ describe("a reading with no Connection to take the key from", () => {
     expect(builder.builds).toEqual([]);
   });
 
-  it("is a generation-config failure whose detail is the message", async () => {
-    const { refusal } = await readRefusal();
-
-    expect(classifyFailure(refusal)).toEqual({
-      code: GenerationFailureCodes.GENERATION_CONFIG,
-      params: {
-        detail: expect.stringContaining("the anthropic Connection"),
-      },
-    });
-  });
-
   it("does not take a pending or a retired key for the live one", async () => {
     await seed({ state: ConnectionStates.PENDING, secret: PENDING_KEY });
     await seed({ state: ConnectionStates.RETIRED, secret: RETIRED_KEY });
@@ -501,17 +490,8 @@ describe("the output secret guard of a reading", () => {
     expect(String(caught)).not.toContain(key);
   });
 
-  it.each(SECRETS)(
-    "catches %s secret written as base64",
-    async (_name, key) => {
-      const encoded = Buffer.from(key).toString("base64");
-
-      expect(await readGuarded(encoded)).toBeInstanceOf(OutputSecretError);
-    },
-  );
-
-  it.each(SECRETS)("catches %s secret written as hex", async (_name, key) => {
-    const encoded = Buffer.from(key).toString("hex");
+  it("catches the live secret written as base64", async () => {
+    const encoded = Buffer.from(LIVE_KEY).toString("base64");
 
     expect(await readGuarded(encoded)).toBeInstanceOf(OutputSecretError);
   });

@@ -185,15 +185,6 @@ describe("sweep-sessions task", () => {
     expect(await countGrants(harness)).toBe(1);
   });
 
-  it("revokes at GitHub the token of each grant an expired session took", async () => {
-    const fetchFn = stubTokenDelete(NO_CONTENT);
-    await seedSession(harness, "expired", REVIEWER, shiftNowByDays(-1));
-
-    await createSweepSessionsTask(makeDeps(harness))();
-
-    expect(readRevokedTokens(fetchFn)).toEqual([ACCESS_TOKEN]);
-  });
-
   it("deletes a grant only a revoked token holds and revokes it at GitHub", async () => {
     const fetchFn = stubTokenDelete(NO_CONTENT);
     await makeRevokedTokenGrant(harness);

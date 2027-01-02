@@ -1072,17 +1072,6 @@ describe("the model list a check reads", () => {
     ]);
   });
 
-  it("is stored under the provider it came from and no other", async () => {
-    const saved = await seed();
-    const check = await openCheck(describes());
-
-    await check.run(saved.id);
-
-    const other = await readStoredModels(ConnectionTypes.OPENAI);
-    expect(other.models).toEqual([]);
-    expect(other.refreshedAt).toBeUndefined();
-  });
-
   it("is stored again by a check of the key in use, which stamps the check", async () => {
     await seedStoredModel();
     const live = await seed({

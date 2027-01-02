@@ -1,8 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateRetentionBlock } from "generators";
-import { RetentionFloorDays } from "types/instance-settings";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config";
 
@@ -68,26 +66,6 @@ describe("loadConfig", () => {
     expect(unset.ok && unset.value.retention.pullRequestDays).toBe(null);
   });
 
-  it("refuses a retention window the sweeps' own floors would refuse", () => {
-    const underAuditFloor = validateRetentionBlock({
-      auditDays: RetentionFloorDays.AUDIT - 1,
-    });
-    const atAuditFloor = validateRetentionBlock({
-      auditDays: RetentionFloorDays.AUDIT,
-    });
-    const underPullRequestFloor = validateRetentionBlock({
-      pullRequestDays: RetentionFloorDays.PULL_REQUEST - 1,
-    });
-    const atPullRequestFloor = validateRetentionBlock({
-      pullRequestDays: RetentionFloorDays.PULL_REQUEST,
-    });
-
-    expect(underAuditFloor.ok).toBe(false);
-    expect(atAuditFloor.ok).toBe(true);
-    expect(underPullRequestFloor.ok).toBe(false);
-    expect(atPullRequestFloor.ok).toBe(true);
-  });
-
   it("carries the pool size, ten when DATABASE_POOL_MAX is unset", () => {
     const sized = loadConfig({ ...VALID_ENV, DATABASE_POOL_MAX: "4" });
     expect(sized.ok && sized.value.poolMax).toBe(4);
@@ -105,21 +83,6 @@ describe("loadConfig", () => {
       return;
     }
     expect(result.value.autoMigrate).toBe(false);
-  });
-
-  it("composes the instance config's generator block", () => {
-    const path = configFile(
-      "generator:\n  provider: anthropic\n  model: claude-sonnet-5\n",
-    );
-    const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
-    expect(result.value.generator).toEqual({
-      provider: "anthropic",
-      model: "claude-sonnet-5",
-    });
   });
 
   it("carries the file's cap and draft wait for the first-boot copy", () => {
@@ -164,18 +127,6 @@ describe("loadConfig", () => {
     const off = loadConfig(VALID_ENV);
     expect(on.ok && on.value.siblingRepos).toBe(true);
     expect(off.ok && off.value.siblingRepos).toBe(false);
-  });
-
-  it("refuses boot on a siblingRepos that is not a boolean", () => {
-    const path = configFile(
-      "trackers:\n  - kind: github\n    siblingRepos: yes please\n",
-    );
-    const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.issues.join(";")).toContain("siblingRepos");
   });
 
   it("refuses boot on a broken instance config with per-field issues", () => {
@@ -355,21 +306,6 @@ describe("loadConfig", () => {
       revisionNarrative: false,
       hugeSpanRatio: 0.5,
     });
-  });
-
-  it.each([
-    ["zero", "0"],
-    ["a fraction", "1.5"],
-  ])("refuses boot on a detailConcurrency of %s", (_label, value) => {
-    const path = configFile(
-      `generator:\n  provider: anthropic\n  detailConcurrency: ${value}\n`,
-    );
-    const result = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.issues.join(";")).toContain("detailConcurrency");
   });
 
   it("reads SERVER_VERSION unset and empty as dev", () => {

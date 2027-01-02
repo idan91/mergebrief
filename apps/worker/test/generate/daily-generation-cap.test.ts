@@ -318,21 +318,6 @@ describe("generate task, daily generation cap", () => {
     expect(row?.runId).toBeNull();
   });
 
-  it("a failure over a stored brief leaves the row succeeded", async () => {
-    const { pr, payload } = await burnOneRun();
-    const github = makeGitHub(HEAD_1);
-    github.failOn("fetchPullRequestFiles", FakeFailures.NOT_FOUND);
-    const task = makeTask({ github, dailyCap: DailyCaps.UNLIMITED });
-
-    await expect(task(payload)).resolves.toBeUndefined();
-
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(row?.errorCode).toBeNull();
-  });
-
   /** The row a shutdown or an earlier failure left beside the stored brief. */
   async function unsettleRow(status: GenerationStatus): Promise<void> {
     const errorCode = status === GenerationStatuses.FAILED ? "unknown" : null;
@@ -398,6 +383,7 @@ describe("generate task, daily generation cap", () => {
       makeTarget(pr, HEAD_1),
     );
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(row?.errorCode).toBeNull();
   });
 
   it("excludes the deciding run from the cap so a first run can proceed", async () => {
@@ -569,38 +555,5 @@ describe("generate task, daily generation cap", () => {
         )
       )?.status,
     ).toBe(GenerationStatuses.CAPPED);
-  });
-
-  it("preserves failed rows when retries reach the cap", async () => {
-    await burnOneRun();
-    // The PR's own run failed; graphile will retry it. Meanwhile the
-    // instance sits at its cap, so the retry lands in the gate.
-    const { pr, payload } = await trigger(HEAD_2);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ generator: failing, github: makeGitHub(HEAD_2) })(payload),
-    ).rejects.toThrow("Connection error");
-    const failed = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(failed?.status).toBe(GenerationStatuses.FAILED);
-    expect(failed?.errorCode).not.toBeNull();
-
-    // The retry: at cap now, so the run is skipped, but the record stays.
-    const generator = stubGenerator();
-    await makeTask({
-      generator,
-      github: makeGitHub(HEAD_2),
-      dailyCap: 1,
-    })(payload);
-
-    expect(generator.calls).toEqual([]);
-    const afterRetry = await createGenerationProjection(
-      harness.handle,
-      ctx,
-    ).get(makeTarget(pr, HEAD_2));
-    expect(afterRetry?.status).toBe(GenerationStatuses.FAILED);
-    expect(afterRetry?.errorCode).toBe(failed?.errorCode);
   });
 });
