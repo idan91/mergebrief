@@ -142,13 +142,14 @@ describe("fetchPullRequestConversation mapping", () => {
     expect(thread?.side).toBe("LEFT");
   });
 
-  it("flags a bot author by __typename and keeps a file thread's subject", async () => {
+  it("flags a bot author and drops the lines of a file-level thread", async () => {
     const graphql = vi.fn().mockResolvedValue(
       conversationResponse({
         threads: [
           gqlThread({
             subjectType: "FILE",
-            line: null,
+            line: 1,
+            startLine: 1,
             comments: [gqlComment({ login: "checkbot", typename: "Bot" })],
           }),
         ],
@@ -170,6 +171,7 @@ describe("fetchPullRequestConversation mapping", () => {
     });
     expect(thread?.subjectType).toBe("FILE");
     expect(thread?.line).toBeUndefined();
+    expect(thread?.startLine).toBeUndefined();
   });
 
   it("normalizes a deleted author to ghost", async () => {

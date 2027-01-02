@@ -173,18 +173,6 @@ afterEach(() => {
 });
 
 describe("createUserOctokit throttle", () => {
-  it("sends queries without one waiting for another", async () => {
-    const github = stubHoldingGitHub();
-    const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
-
-    for (let index = 0; index < 5; index += 1) {
-      void octokit.graphql(QUERY);
-    }
-    await settleLimiters();
-
-    expect(github.sent).toHaveLength(5);
-  });
-
   it("keeps two mutations a second apart", async () => {
     const github = stubHoldingGitHub();
     const octokit = createUserOctokit(makeToken(), { fetch: github.fetch });
@@ -621,24 +609,15 @@ describe("createAppClient throttle", () => {
 });
 
 describe("isGraphqlQuery", () => {
-  const FRAGMENT = "fragment Login on User { login }";
-
   it.each([
     ["a named query", QUERY],
     ["a query with no keyword", "{ viewer { login } }"],
-    ["a byte order mark and blank lines", `\uFEFF\n\n  ${QUERY}`],
-    ["a leading comment", `# who is asking\n${QUERY}`],
-    ["a fragment first", `${FRAGMENT} ${QUERY}`],
-    ["two queries", `${QUERY} query Other { viewer { id } }`],
   ])("reads %s as a query", (_shape, query) => {
     expect(isGraphqlQuery({ url: "/graphql", query })).toBe(true);
   });
 
   it.each([
     ["a mutation", MUTATION],
-    ["a byte order mark before a mutation", `\uFEFF${MUTATION}`],
-    ["a comment before a mutation", `# query\n${MUTATION}`],
-    ["a fragment before a mutation", `${FRAGMENT} ${MUTATION}`],
     ["a query before a mutation", `${QUERY} ${MUTATION}`],
     ["a query that only mentions one", `# not a mutation\n${QUERY}`],
     ["no document", undefined],

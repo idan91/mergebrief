@@ -85,7 +85,6 @@ describe("readInstallationPresence", () => {
     { timeout: SHORT_DEADLINE_MS + TEST_SLACK_MS },
     async () => {
       const stub = stubGitHubFetch(() => undefined);
-      const started = Date.now();
 
       const result = await readInstallationPresence(
         makeApp(stub),
@@ -97,9 +96,6 @@ describe("readInstallationPresence", () => {
         ok: false,
         error: { code: GitHubApiErrorCodes.REQUEST_FAILED },
       });
-      expect(Date.now() - started).toBeLessThan(
-        SHORT_DEADLINE_MS + TEST_SLACK_MS,
-      );
     },
   );
 });

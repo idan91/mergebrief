@@ -199,7 +199,7 @@ describe("parseWebhookEvent, pull_request", () => {
     expect(opened.after).toBeUndefined();
   });
 
-  it("marks an edit that moved the base and only that edit", () => {
+  it("marks whether an edit moved the base or changed the title", () => {
     const moved = expectOk(
       parseWebhookEvent({
         eventName: "pull_request",
@@ -210,6 +210,7 @@ describe("parseWebhookEvent, pull_request", () => {
       throw new Error("expected pull-request");
     }
     expect(moved.baseChanged).toBe(true);
+    expect(moved.titleChanged).toBe(false);
 
     const fixture = jsonFixture("pull_request.edited.json");
     if (!isRecord(fixture)) {
@@ -225,6 +226,7 @@ describe("parseWebhookEvent, pull_request", () => {
       throw new Error("expected pull-request");
     }
     expect(titleOnly.baseChanged).toBe(false);
+    expect(titleOnly.titleChanged).toBe(true);
 
     const opened = expectOk(
       parseWebhookEvent({
@@ -236,6 +238,7 @@ describe("parseWebhookEvent, pull_request", () => {
       throw new Error("expected pull-request");
     }
     expect(opened.baseChanged).toBeUndefined();
+    expect(opened.titleChanged).toBeUndefined();
   });
 
   it.each([
@@ -301,45 +304,6 @@ describe("parseWebhookEvent, pull_request", () => {
       throw new Error("expected pull-request");
     }
     expect(event.requestedReviewerIsBot).toBeUndefined();
-  });
-
-  it("marks an edit that changed the title and only that edit", () => {
-    const fixture = jsonFixture("pull_request.edited.json");
-    if (!isRecord(fixture)) {
-      throw new Error("fixture is not an object");
-    }
-    const retitled = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: { ...fixture, changes: { title: { from: "Old title" } } },
-      }),
-    );
-    if (retitled.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
-    expect(retitled.titleChanged).toBe(true);
-
-    const moved = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: fixture,
-      }),
-    );
-    if (moved.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
-    expect(moved.titleChanged).toBe(false);
-
-    const opened = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.opened.json"),
-      }),
-    );
-    if (opened.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
-    expect(opened.titleChanged).toBeUndefined();
   });
 
   it("exposes merged only on closed", () => {
@@ -503,34 +467,7 @@ describe("parseWebhookEvent, pull_request", () => {
     }
   });
 
-  it("carries created_at when the payload sends it", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: {
-          action: "opened",
-          number: 2,
-          installation: { id: 1 },
-          repository: { id: 1, full_name: "a/b" },
-          pull_request: {
-            title: "t",
-            head: { sha: "x" },
-            base: { sha: "y" },
-            draft: false,
-            user: null,
-            created_at: "2026-09-01T08:00:00Z",
-          },
-        },
-      }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
-
-    expect(event.createdAt?.toISOString()).toBe("2026-09-01T08:00:00.000Z");
-  });
-
-  it("carries updated_at and closed_at when the payload sends them", () => {
+  it("carries created_at, updated_at and closed_at when sent", () => {
     const event = expectOk(
       parseWebhookEvent({
         eventName: "pull_request",
@@ -546,6 +483,7 @@ describe("parseWebhookEvent, pull_request", () => {
             draft: false,
             merged: false,
             user: null,
+            created_at: "2026-09-01T08:00:00Z",
             updated_at: "2026-09-20T10:00:00Z",
             closed_at: "2026-09-20T09:59:00Z",
           },
@@ -555,6 +493,7 @@ describe("parseWebhookEvent, pull_request", () => {
     if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
       throw new Error("expected pull-request");
     }
+    expect(event.createdAt?.toISOString()).toBe("2026-09-01T08:00:00.000Z");
     expect(event.updatedAt?.toISOString()).toBe("2026-09-20T10:00:00.000Z");
     expect(event.closedAt?.toISOString()).toBe("2026-09-20T09:59:00.000Z");
   });
@@ -658,18 +597,6 @@ describe("parseWebhookEvent, pull_request_review", () => {
     expect(event.reviewerLogin).toBe("Codertocat");
     expect(event.reviewState).toBe("commented");
     expect(typeof event.installationId).toBe("bigint");
-  });
-
-  it("carries commit_id, reviewer type, and submitted_at", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request_review",
-        payload: jsonFixture("pull_request_review.submitted.json"),
-      }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
     expect(event.commitId).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
     expect(event.reviewerType).toBe("User");
     expect(event.submittedAt).toEqual(new Date("2019-11-17T17:43:43Z"));
@@ -719,6 +646,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
     ["an unknown value", "SPONSOR"],
     ["null", null],
     ["a non-string", 7],
+    ["a missing value", undefined],
   ])("reads %s author_association as absent", (_label, association) => {
     const event = expectOk(
       parseWebhookEvent({
@@ -844,21 +772,6 @@ describe("parseWebhookEvent, pull_request_review", () => {
       expect(event).not.toHaveProperty("authorAssociation");
       expect(event.authorIsBot).toBe(false);
     }
-  });
-
-  it("reads a missing author_association as absent", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request_review",
-        payload: reviewFixtureWith((review) => {
-          delete review["author_association"];
-        }),
-      }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
-    expect(event).not.toHaveProperty("reviewerAssociation");
   });
 
   it("errors on a submitted review missing commit_id", () => {

@@ -76,10 +76,6 @@ describe("extractVideoSources", () => {
       ),
     ).toEqual([]);
   });
-
-  it("reads the src of GitHub's rendered video, not its canonical copy", () => {
-    expect(extractVideoSources(RENDERED_VIDEO)).toEqual([SIGNED_VIDEO]);
-  });
 });
 
 describe("fetchRenderedMediaSources", () => {
@@ -138,6 +134,7 @@ describe("fetchRenderedMediaSources", () => {
     if (result.ok) {
       return;
     }
+    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });
 

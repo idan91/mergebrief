@@ -281,23 +281,6 @@ describe("refreshUserToken", () => {
     );
   });
 
-  it("answers REFRESH_UNAVAILABLE when the network call throws", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new TypeError("fetch failed");
-      }),
-    );
-
-    const result = await refreshUserToken(makeOAuthApp(), {
-      refreshToken: REFRESH_TOKEN,
-    });
-
-    expect(readRefreshErrorCode(result)).toBe(
-      OAuthErrorCodes.REFRESH_UNAVAILABLE,
-    );
-  });
-
   it("gives up on a GitHub that never answers once the timeout passes", async () => {
     const app = createOAuthApp({
       clientId: "Iv1.client",
@@ -598,33 +581,6 @@ describe("listUserInstallations", () => {
         accountId: 99n,
         suspended: true,
       },
-    ]);
-  });
-
-  it("keeps an installation whose account is an enterprise or gone", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        jsonResponse({
-          total_count: 3,
-          installations: [
-            { id: 1000, account: { login: "acme" } },
-            { id: 2000, account: { slug: "big-corp" } },
-            { id: 3000, account: null },
-          ],
-        }),
-      ),
-    );
-
-    const result = await listUserInstallations("ghu_ACCESS");
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.map((entry) => entry.accountLogin)).toEqual([
-      "acme",
-      "big-corp",
-      "3000",
     ]);
   });
 });

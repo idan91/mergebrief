@@ -101,6 +101,7 @@ describe("submitPullRequestReview", () => {
     null,
     { pullRequestReview: null },
     { pullRequestReview: { id: "another" } },
+    1,
   ])(
     "requires an acknowledgement for this pending review for %j",
     async (payload) => {
@@ -115,7 +116,10 @@ describe("submitPullRequestReview", () => {
           body: "note",
         },
       );
-      expect(result.ok).toBe(false);
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: GitHubApiErrorCodes.REQUEST_FAILED },
+      });
     },
   );
 
@@ -134,20 +138,5 @@ describe("submitPullRequestReview", () => {
         retryAfterSeconds: 60,
       },
     });
-  });
-
-  it("flags an ill-shaped mutation response as an unexpected shape", async () => {
-    const graphql = vi.fn().mockResolvedValue({ submitPullRequestReview: 1 });
-    const result = await submitPullRequestReview(mockGraphqlOctokit(graphql), {
-      reviewNodeId: REVIEW_NODE_ID,
-      event: ReviewEvents.COMMENT,
-      body: "note",
-    });
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });

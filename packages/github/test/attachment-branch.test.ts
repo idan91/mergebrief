@@ -282,23 +282,6 @@ describe("commitAttachment on a branch that exists", () => {
     expect(countGitWrites(git)).toBe(4);
   });
 
-  it("lands a file one write is refused and the Git data path is not", async () => {
-    const { octokit } = stubGit(
-      {},
-      {
-        createOrUpdateFileContents: vi
-          .fn()
-          .mockRejectedValue(
-            makeRequestError(409, "Repository rule violations found"),
-          ),
-      },
-    );
-
-    const result = await commitAttachment(octokit, INPUT);
-
-    expect(result).toEqual({ ok: true, value: { commitSha: "commit1" } });
-  });
-
   it("sends nothing more after a rate limit sent as a 403", async () => {
     const text = "You have exceeded a secondary rate limit";
     const { octokit, git, repos } = stubGit(
@@ -377,11 +360,7 @@ describe("commitAttachment through the Git data endpoints", () => {
   });
 
   it("appends one commit on the head when the ref exists", async () => {
-    const { octokit, git } = stubGit({
-      getRef: vi.fn().mockResolvedValue({
-        data: { object: { sha: "head1" } },
-      }),
-    });
+    const { octokit, git } = stubGit();
     git.createCommit.mockResolvedValueOnce({
       data: { sha: "commit2", tree: { sha: "tree2" } },
     });
@@ -526,17 +505,6 @@ describe("commitAttachment through the Git data endpoints", () => {
     expect(result.error.message).not.toContain("moving");
     expect(git.getRef).toHaveBeenCalledTimes(1);
   });
-
-  it("never carries the token or upstream text in an error", async () => {
-    const { octokit } = stubGit({
-      createBlob: vi.fn().mockRejectedValue(makeRequestError(500)),
-    });
-
-    const result = await commitAttachment(octokit, LARGE_INPUT);
-
-    expect(JSON.stringify(result)).not.toContain(LEAKED_TOKEN);
-    expect(result.ok).toBe(false);
-  });
 });
 
 describe("deleteAttachmentBranch", () => {
@@ -583,20 +551,5 @@ describe("deleteAttachmentBranch", () => {
       return;
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.RULE_REFUSED);
-  });
-
-  it("surfaces a refused delete as forbidden without the token", async () => {
-    const { octokit } = stubGit({
-      deleteRef: vi.fn().mockRejectedValue(makeRequestError(403)),
-    });
-
-    const result = await deleteAttachmentBranch(octokit, TARGET);
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
   });
 });

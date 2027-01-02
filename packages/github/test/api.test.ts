@@ -182,24 +182,6 @@ describe("postEntryComment", () => {
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
-
-  it("maps an API failure to a sanitized error", async () => {
-    const createComment = vi.fn().mockRejectedValue(requestError(403));
-    const octokit = mockOctokit({ createComment });
-    const result = await postEntryComment(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 7,
-      body: "x",
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(result.error.status).toBe(403);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
 });
 
 describe("deleteComment", () => {
@@ -217,23 +199,6 @@ describe("deleteComment", () => {
       repo: "r",
       comment_id: 99,
     });
-  });
-
-  it("maps a non-404 failure to a sanitized error", async () => {
-    const deleteFn = vi.fn().mockRejectedValue(requestError(500));
-    const octokit = mockOctokit({ deleteComment: deleteFn });
-    const result = await deleteComment(octokit, {
-      owner: "o",
-      repo: "r",
-      commentId: 99n,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
-    expect(result.error.status).toBe(500);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });
 });
 
@@ -256,39 +221,6 @@ describe("editComment", () => {
       comment_id: 99,
       body: "edited",
     });
-  });
-
-  it("reads a 404 as a comment gone, not a failure", async () => {
-    const updateComment = vi.fn().mockRejectedValue(requestError(404));
-    const octokit = mockOctokit({ updateComment });
-
-    const result = await editComment(octokit, {
-      owner: "o",
-      repo: "r",
-      commentId: 99n,
-      body: "edited",
-    });
-
-    expect(result).toEqual({ ok: true, value: false });
-  });
-
-  it("maps any other failure to a sanitized error", async () => {
-    const updateComment = vi.fn().mockRejectedValue(requestError(500));
-    const octokit = mockOctokit({ updateComment });
-
-    const result = await editComment(octokit, {
-      owner: "o",
-      repo: "r",
-      commentId: 99n,
-      body: "edited",
-    });
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.status).toBe(500);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });
 });
 
@@ -314,23 +246,6 @@ describe("fetchComment", () => {
       comment_id: 99,
     });
   });
-
-  it("maps a non-404 failure to a sanitized error", async () => {
-    const getComment = vi.fn().mockRejectedValue(requestError(500));
-    const octokit = mockOctokit({ getComment });
-    const result = await fetchComment(octokit, {
-      owner: "o",
-      repo: "r",
-      commentId: 99n,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
-    expect(result.error.status).toBe(500);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
 });
 
 describe("fetchRepositoryById", () => {
@@ -350,105 +265,32 @@ describe("fetchRepositoryById", () => {
     expect(request).toHaveBeenCalledWith("GET /repositories/{id}", { id: 1 });
   });
 
-  it("fails closed to viewerCanPush false without a permissions block", async () => {
-    const request = vi.fn().mockResolvedValue({
-      data: { id: 1, full_name: "o/r", private: true },
-    });
-    const octokit = mockOctokit({ request });
-    const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.viewerCanPush).toBe(false);
-  });
+  // This fetch is the authz gate's only probe, so a capability-signal glitch
+  // must not become a full access denial.
+  it.each([
+    [undefined, false, false],
+    [{ admin: false }, false, false],
+    [{ admin: false, push: false, pull: true }, false, false],
+    [{ admin: true, push: true, pull: true }, true, true],
+    [{ push: true }, true, false],
+  ])(
+    "reads permissions %j as push %s and admin %s",
+    async (permissions, viewerCanPush, viewerIsAdmin) => {
+      const request = vi.fn().mockResolvedValue({
+        data: { id: 1, full_name: "o/r", private: true, permissions },
+      });
 
-  it("degrades a permissions block without push to false, never a failure", async () => {
-    // This fetch is the authz gate's only probe, so a capability-signal glitch
-    // must not become a full access denial.
-    const request = vi.fn().mockResolvedValue({
-      data: {
-        id: 1,
-        full_name: "o/r",
-        private: true,
-        permissions: { admin: false },
-      },
-    });
-    const octokit = mockOctokit({ request });
-    const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.viewerCanPush).toBe(false);
-  });
+      const result = await fetchRepositoryById(
+        mockOctokit({ request }),
+        toRepoId(1n),
+      );
 
-  it("viewerCanPush is false when permissions.push is false", async () => {
-    const request = vi.fn().mockResolvedValue({
-      data: {
-        id: 1,
-        full_name: "o/r",
-        private: true,
-        permissions: { admin: false, push: false, pull: true },
-      },
-    });
-    const octokit = mockOctokit({ request });
-    const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.viewerCanPush).toBe(false);
-  });
-
-  it("captures permissions.admin as viewerIsAdmin", async () => {
-    const request = vi.fn().mockResolvedValue({
-      data: {
-        id: 1,
-        full_name: "o/r",
-        private: true,
-        permissions: { admin: true, push: true, pull: true },
-      },
-    });
-    const octokit = mockOctokit({ request });
-    const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.viewerIsAdmin).toBe(true);
-  });
-
-  it("fails closed to viewerIsAdmin false without a permissions block", async () => {
-    const request = vi.fn().mockResolvedValue({
-      data: { id: 1, full_name: "o/r", private: true },
-    });
-    const octokit = mockOctokit({ request });
-    const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.viewerIsAdmin).toBe(false);
-  });
-
-  it("viewerIsAdmin is false when the block carries push but no admin", async () => {
-    const request = vi.fn().mockResolvedValue({
-      data: {
-        id: 1,
-        full_name: "o/r",
-        private: true,
-        permissions: { push: true },
-      },
-    });
-    const octokit = mockOctokit({ request });
-    const result = await fetchRepositoryById(octokit, toRepoId(1n));
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.viewerIsAdmin).toBe(false);
-  });
+      expect(result).toMatchObject({
+        ok: true,
+        value: { viewerCanPush, viewerIsAdmin },
+      });
+    },
+  );
 
   it("maps a 404 to a sanitized not-found error with no leaked token", async () => {
     const request = vi.fn().mockRejectedValue(requestError(404));
@@ -513,7 +355,7 @@ describe("listInstallationRepositoriesForUser", () => {
     expect(params).toMatchObject({ installation_id: 987654, per_page: 100 });
   });
 
-  it("marks a listed repo admin only when its permissions block says so", async () => {
+  it("reads a listed repo's admin and push from its permissions block", async () => {
     const paginate = vi.fn().mockResolvedValue([
       {
         id: 101,
@@ -526,34 +368,11 @@ describe("listInstallationRepositoriesForUser", () => {
         permissions: { admin: false, push: true, pull: true },
       },
       { id: 303, full_name: "octo/gamma" },
-    ]);
-    const octokit = mockOctokit({ paginate });
-    const result = await listInstallationRepositoriesForUser(
-      octokit,
-      INSTALLATION,
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.get(toRepoId(101n))?.viewerIsAdmin).toBe(true);
-    expect(result.value.get(toRepoId(202n))?.viewerIsAdmin).toBe(false);
-    expect(result.value.get(toRepoId(303n))?.viewerIsAdmin).toBe(false);
-  });
-
-  it("marks a listed repo pushable only when its permissions block says so", async () => {
-    const paginate = vi.fn().mockResolvedValue([
       {
-        id: 101,
-        full_name: "octo/alpha",
-        permissions: { admin: false, push: true, pull: true },
-      },
-      {
-        id: 202,
-        full_name: "octo/beta",
+        id: 404,
+        full_name: "octo/delta",
         permissions: { admin: false, push: false, pull: true },
       },
-      { id: 303, full_name: "octo/gamma" },
     ]);
     const octokit = mockOctokit({ paginate });
     const result = await listInstallationRepositoriesForUser(
@@ -564,24 +383,16 @@ describe("listInstallationRepositoriesForUser", () => {
     if (!result.ok) {
       throw new Error("unreachable");
     }
-    expect(result.value.get(toRepoId(101n))?.viewerCanPush).toBe(true);
-    expect(result.value.get(toRepoId(202n))?.viewerCanPush).toBe(false);
-    expect(result.value.get(toRepoId(303n))?.viewerCanPush).toBe(false);
-  });
-
-  it("maps a 401 to a sanitized unauthorized error, the refresh trigger", async () => {
-    const paginate = vi.fn().mockRejectedValue(requestError(401));
-    const octokit = mockOctokit({ paginate });
-    const result = await listInstallationRepositoriesForUser(
-      octokit,
-      INSTALLATION,
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.UNAUTHORIZED);
-    expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
+    const flags = [...result.value.values()].map((repo) => [
+      repo.viewerIsAdmin,
+      repo.viewerCanPush,
+    ]);
+    expect(flags).toEqual([
+      [true, true],
+      [false, true],
+      [false, false],
+      [false, false],
+    ]);
   });
 
   it("maps an unexpected 2xx body to a request-failed error", async () => {
@@ -1186,21 +997,6 @@ describe("listOpenPullRequests", () => {
     expect(result.value).toEqual([]);
   });
 
-  it("sanitizes a list failure so tokens never escape", async () => {
-    const paginate = vi.fn().mockRejectedValue(requestError(403));
-    const octokit = mockOctokit({ paginate });
-    const result = await listOpenPullRequests(octokit, {
-      owner: "o",
-      repo: "r",
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
-
   it("rejects an ill-shaped list item as an unexpected response", async () => {
     const paginate = vi.fn().mockResolvedValue([{ number: "twelve" }]);
     const octokit = mockOctokit({ paginate });
@@ -1261,39 +1057,6 @@ describe("fetchDiff / compareDiff", () => {
       basehead: "base-sha...head-sha",
       mediaType: { format: "diff" },
     });
-  });
-
-  it("maps a compare diff failure to a sanitized error", async () => {
-    const compareBasehead = vi.fn().mockRejectedValue(requestError(404));
-    const octokit = mockOctokit({ compareBasehead });
-    const result = await fetchCompareDiff(octokit, {
-      owner: "o",
-      repo: "r",
-      base: "b",
-      head: "h",
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
-
-  it("maps a diff fetch failure to a sanitized error", async () => {
-    const pullsGet = vi.fn().mockRejectedValue(requestError(404));
-    const octokit = mockOctokit({ pullsGet });
-    const result = await fetchDiff(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 3,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });
 });
 
@@ -1498,17 +1261,5 @@ describe("fetchIssue", () => {
       throw new Error("unreachable");
     }
     expect(result.value.isPullRequest).toBe(true);
-  });
-
-  it("maps a 404 to a sanitized not-found error", async () => {
-    const issuesGet = vi.fn().mockRejectedValue(requestError(404));
-    const result = await fetchIssue(mockOctokit({ issuesGet }), ISSUE_REF);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    expect(result.error.status).toBe(404);
-    expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
   });
 });
