@@ -184,8 +184,6 @@ export interface LogDestination {
 export interface CreateLoggerOptions {
   /** Ambient env, injected by the startup wiring (never read here). */
   env?: NodeJS.ProcessEnv;
-  /** Bindings stamped on every line this logger and its children emit. */
-  base?: LogFields;
   /** Test interface: capture lines instead of writing to stdout. Forces NDJSON. */
   destination?: LogDestination;
 }
@@ -214,7 +212,7 @@ function wrap(instance: PinoLike): Logger {
  * operator-facing line shape; changing the rendering is a breaking change.
  */
 export function createLogger(options: CreateLoggerOptions = {}): Logger {
-  const { env = {}, base, destination } = options;
+  const { env = {}, destination } = options;
   const { level, pretty } = resolveLoggerConfig(env);
 
   const pinoOptions: LoggerOptions = {
@@ -229,9 +227,6 @@ export function createLogger(options: CreateLoggerOptions = {}): Logger {
     mixin: readTraceFields,
   };
 
-  if (base !== undefined) {
-    pinoOptions.base = base;
-  }
   // pino-pretty is a devDependency: referenced only in dev mode, resolved
   // lazily inside pino's worker thread.
   if (pretty && destination === undefined) {

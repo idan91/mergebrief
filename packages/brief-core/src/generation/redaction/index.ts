@@ -45,7 +45,6 @@ import {
   type LineMatch,
   type SecretHit,
   type SecretKind,
-  type SecretKindCounts,
   type SecretRedaction,
   type SecretSpan,
 } from "./types";
@@ -879,12 +878,4 @@ export function redactProseSecrets(
   renderText: (text: string) => string = keepText,
 ): SecretRedaction {
   return redactLines(text, PROSE_SHAPE, renderText);
-}
-
-export function countSecretKinds(hits: readonly SecretHit[]): SecretKindCounts {
-  const counts: SecretKindCounts = {};
-  for (const { kind } of hits) {
-    counts[kind] = (counts[kind] ?? 0) + 1;
-  }
-  return counts;
 }

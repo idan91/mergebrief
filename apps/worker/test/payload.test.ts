@@ -84,6 +84,25 @@ describe("parseGeneratePayload", () => {
   });
 });
 
+describe("parseGeneratePayload with a zero id", () => {
+  const target = { pull_request_id: "7", head_sha: "a".repeat(40) };
+
+  it.each([
+    [
+      { installation_id: "0" },
+      "installation_id is not a valid installation id",
+    ],
+    [
+      { owner_user_id: "0", grant_id: "31" },
+      "owner_user_id is not a valid user id",
+    ],
+  ])("refuses the scope of %o", (scope, error) => {
+    const parsed = parseGeneratePayload({ ...target, ...scope });
+
+    expect(parsed).toEqual({ ok: false, error });
+  });
+});
+
 describe("readPayloadTraceparent", () => {
   const TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 

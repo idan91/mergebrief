@@ -34,7 +34,7 @@ export type ExplanationRetryClaim = ValueOf<typeof ExplanationRetryClaims>;
 /** What every call of one explanation in parts shares. */
 export interface ExplanationSplitCalls extends Pick<
   ExplanationSplitRun,
-  "id" | "runId" | "inputs" | "request" | "secrets"
+  "id" | "runId" | "request" | "secrets"
 > {
   /** Sends one packet, which has until `until` to answer, and counts its usage. With too little time left it sends nothing, and gives back the run a retry was counted for. */
   ask(

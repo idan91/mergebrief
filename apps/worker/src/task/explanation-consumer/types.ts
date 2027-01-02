@@ -44,11 +44,11 @@ export type ExplanationReader = Pick<
 export interface ConsumerOptions {
   readonly handle: AppDatabase;
   readonly logger: Pick<Logger, "info" | "warn">;
-  readonly subscription?: {
+  readonly subscription: {
     readonly file: GeneratorConfig;
     readonly env: Record<string, string | undefined>;
   };
-  readonly route?: ExplanationRoute;
+  readonly route: ExplanationRoute;
   readonly authorize: (
     request: StoredExplanationRequest,
     verifyInstallation: boolean,
@@ -57,7 +57,7 @@ export interface ConsumerOptions {
   readonly fetch: typeof fetch;
   /** Shared with the briefs, whose calls spend the same limit. */
   readonly rateLimits: RateLimitGates;
-  readonly secrets?: readonly OutputSecret[];
+  readonly secrets: readonly OutputSecret[];
   /** Where a rejected reply is kept for diagnosis; the failure-dump sweep empties it. */
   readonly failureDir: string;
 }

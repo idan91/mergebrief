@@ -937,7 +937,6 @@ const NOTION_TOKEN = "ntn_live_notion_token_0123456789";
 function seedNotion(state: ConnectionState = ConnectionStates.ACTIVE) {
   return seed({
     type: ConnectionTypes.NOTION,
-    host: "https://api.notion.com",
     secret: NOTION_TOKEN,
     state,
   });
@@ -946,7 +945,6 @@ function seedNotion(state: ConnectionState = ConnectionStates.ACTIVE) {
 function seedJira(state: ConnectionState = ConnectionStates.ACTIVE) {
   return seed({
     type: ConnectionTypes.JIRA,
-    host: "https://acme.atlassian.net",
     secret: formatJiraCredential({ email: JIRA_EMAIL, token: JIRA_TOKEN }),
     state,
   });

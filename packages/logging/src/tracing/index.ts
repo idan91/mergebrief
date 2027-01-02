@@ -13,18 +13,7 @@ import {
   type TracingStatus,
 } from "./types";
 
-export { resolveTracingConfig } from "./config";
-export {
-  StopTracingOutcomes,
-  TraceSamplers,
-  TracingStatuses,
-  type StartTracingOptions,
-  type StopTracingOutcome,
-  type TraceSampler,
-  type TracingConfig,
-  type TracingLog,
-  type TracingStatus,
-} from "./types";
+export { TracingStatuses } from "./types";
 
 interface RunningTracer {
   shutdown(): Promise<void>;
@@ -47,9 +36,6 @@ export async function startTracing(
   }
   if (config.value === undefined) {
     return { ok: true, value: TracingStatuses.OFF };
-  }
-  if (running !== undefined) {
-    return { ok: true, value: TracingStatuses.ON };
   }
 
   const { registerImportHook } = await import("./import-hook");

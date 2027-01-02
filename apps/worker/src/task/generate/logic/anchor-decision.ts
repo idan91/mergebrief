@@ -18,7 +18,7 @@ export async function decideAnchor(
 ): Promise<AnchorDecision> {
   const {
     store,
-    fullRegeneration,
+    fullRegeneration: policy,
     generator,
     effort,
     prevBrief,
@@ -28,7 +28,6 @@ export async function decideAnchor(
   } = inputs;
   const { pullRequestId } = payload;
 
-  const policy = fullRegeneration ?? FullRegenerations.NEVER;
   let anchor: Anchor = { state: AnchorStates.NONE };
   let previous: PreviousBriefInput | undefined;
 

@@ -11,7 +11,7 @@ import {
   findConnectionType,
   GENERATOR_SETTING_KEY,
 } from "generators/generator-settings";
-import type { ConnectionId, InstanceSettingsReading } from "persistence";
+import type { InstanceSettingsReading } from "persistence";
 import type { ConnectionType } from "types/connections";
 import { Efforts } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
@@ -111,16 +111,14 @@ export class ConnectionUnavailableError extends PermanentJobError {
  */
 export class ConnectionKeyRefusedError extends PermanentJobError {
   readonly connectionType: ConnectionType;
-  readonly connectionId: ConnectionId;
 
-  constructor(connectionType: ConnectionType, connectionId: ConnectionId) {
+  constructor(connectionType: ConnectionType) {
     super(
       `the provider refused the key of ${nameConnection(connectionType)}: save a new key for it`,
       { failure: { code: GenerationFailureCodes.PROVIDER_AUTH } },
     );
     this.name = "ConnectionKeyRefusedError";
     this.connectionType = connectionType;
-    this.connectionId = connectionId;
   }
 }
 
@@ -281,7 +279,7 @@ export function createRunSettingsSource(
           log: options.log,
         };
         await markConnectionFailing(deps, refused, error.issues.join("; "));
-        throw new ConnectionKeyRefusedError(type, live.id);
+        throw new ConnectionKeyRefusedError(type);
       },
     );
     return {

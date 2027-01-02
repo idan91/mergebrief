@@ -120,18 +120,6 @@ export function buildAttemptFields(attempt: number): LogFields {
   return { attempt, maxAttempts: MAX_GENERATION_ATTEMPTS };
 }
 
-/** Inert boundary logger for direct test invocations that pass no `log`. */
-export function createNoopLogger(): Logger {
-  const inert: Logger = {
-    error: () => {},
-    warn: () => {},
-    info: () => {},
-    debug: () => {},
-    child: () => inert,
-  };
-  return inert;
-}
-
 /** A broken body can report one issue per element. */
 const MAX_LOGGED_READ_ISSUES = 20;
 

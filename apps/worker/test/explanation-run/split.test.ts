@@ -136,7 +136,6 @@ describe("an explanation in parts", () => {
     expect(settled).toMatchObject({
       dispatch: "terminal",
       usage: countUsage(4),
-      historical: false,
       failedParts: 0,
       answer: {
         headline: "All names change.",
@@ -272,7 +271,6 @@ describe("a part that fails", () => {
 
     expect(deps.claimRetry).not.toHaveBeenCalled();
     expect(readSettled(deps)).toMatchObject({
-      historical: true,
       answer: { unexplained: ["Group 2"] },
     });
   });

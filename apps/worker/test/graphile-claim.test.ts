@@ -79,6 +79,7 @@ function failUnexpectedTask(): never {
 
 function buildRecordingTaskList(generate: Task): TaskList {
   return buildTaskList({
+    consumeExplanation: failUnexpectedTask,
     generate,
     recoverGeneration: failUnexpectedTask,
     syncEntry: failUnexpectedTask,
@@ -186,6 +187,7 @@ function buildSyncTaskList(
   recordSync: () => void,
 ): TaskList {
   return buildTaskList({
+    consumeExplanation: failUnexpectedTask,
     generate: () => undefined,
     recoverGeneration: failUnexpectedTask,
     syncEntry: async (payload, helpers) => {
@@ -512,6 +514,7 @@ describe.skipIf(databaseUrl === undefined)("graphile enqueue to claim", () => {
       github: createGitHubPort(github),
       publicBaseUrl: PUBLIC_URL,
       translate: createI18n().t,
+      log: captureLogger().logger,
     });
     let syncRuns = 0;
     const drainQueue = () =>
@@ -582,6 +585,7 @@ const SAVED_KEY = "sk-ant-api03-saved-key-aaaabbbbccccdddd";
 
 function buildCheckTaskList(checkConnection: Task): TaskList {
   return buildTaskList({
+    consumeExplanation: failUnexpectedTask,
     generate: failUnexpectedTask,
     recoverGeneration: failUnexpectedTask,
     syncEntry: failUnexpectedTask,

@@ -30,9 +30,7 @@ import {
 import { GenerationKinds } from "persistence";
 import type { ParsedGeneratePayload } from "../../payload";
 import {
-  MarksDuties,
   MarksStates,
-  type MarksDuty,
   type MarksState,
   type RevisionArtifactInputs,
 } from "../types";
@@ -53,13 +51,13 @@ import {
  * narrative still leaves the span readable; otherwise they follow the
  * narrative, and where a checkpoint shares the key and a delta is stored
  * under it, that delta is rewritten first and the delta step writes them.
- * Stale marks are dropped before the narrative is rewritten. An unchanged
- * span writes the no-change record, with no spend charge and no model call.
+ * Stale marks are dropped before the narrative is rewritten. True when the
+ * key's marks are withheld.
  */
 export async function writeRevisionArtifacts(
   payload: ParsedGeneratePayload,
   inputs: RevisionArtifactInputs,
-): Promise<MarksDuty> {
+): Promise<boolean> {
   const { store, span, prevBrief, generatedBrief, refs } = inputs;
   const key = {
     pullRequestId: payload.pullRequestId,
@@ -71,7 +69,7 @@ export async function writeRevisionArtifacts(
     // Nothing to narrate: the stored refs hold, or the stored brief could not be read back.
     const isCurrent = marksState === MarksStates.CURRENT;
     inputs.measure?.(isCurrent ? "marks-current" : "withheld");
-    return isCurrent ? MarksDuties.CURRENT : MarksDuties.WITHHELD;
+    return !isCurrent;
   }
 
   const record = {
@@ -89,19 +87,19 @@ export async function writeRevisionArtifacts(
     ? await writeUnchangedNarrative(payload, record)
     : await writeSpanNarrative(payload, record, marks.files);
   if (isKeyEmpty) {
-    return MarksDuties.CURRENT;
+    return false;
   }
   // A failed narrative leaves the stored one: marks from new refs must not certify it.
   if (!narrated && marksState !== MarksStates.CURRENT) {
-    return MarksDuties.WITHHELD;
+    return true;
   }
 
   if (await deferOrDropStaleDelta(inputs, key, marksState)) {
-    return MarksDuties.AFTER_SHARED_DELTA;
+    return false;
   }
   await writeSpanMarks(store, payload.pullRequestId, marks, refs);
   inputs.measure?.("marks-ready");
-  return MarksDuties.CURRENT;
+  return false;
 }
 
 /** No marks, narrative or delta stored under the key: marks written now certify nothing older. */

@@ -116,7 +116,7 @@ export interface GenerateTaskDeps {
   readonly explainer?: BriefExplainer;
   /** Absent means `EXPLANATION_TIMES`. */
   readonly explanationTimes?: ExplanationTimes;
-  readonly log?: Logger;
+  readonly log: Logger;
 }
 
 /** The slot pool a job's runner drains: the large pool runs the multi-call runs. */
@@ -251,26 +251,14 @@ export const MarksStates = {
 } as const;
 export type MarksState = ValueOf<typeof MarksStates>;
 
-export const MarksDuties = {
-  /** The key's marks hold this span's refs, stored already or written beside the narrative; a delta written under the key rewrites them. */
-  CURRENT: "current",
-  /** A checkpoint shares the key and a delta is stored under it: the delta step rewrites that delta first, then writes the marks. */
-  AFTER_SHARED_DELTA: "after-shared-delta",
-  /** The narrative failed over stale refs, or the stored brief could not be read back: no marks, and the delta step leaves the key on its old refs. */
-  WITHHELD: "withheld",
-  /** A checkpoint's own key: its delta step writes the marks after the delta. */
-  OWN: "own",
-} as const;
-export type MarksDuty = ValueOf<typeof MarksDuties>;
-
 /** A revision span already read this run, reused, never re-read. */
 export interface FetchedSpan {
   readonly baselineSha: string;
   readonly span: PrSpan;
   /** The bases the span was read against; its marks row stores them. */
   readonly refs: SpanBaseRefs;
-  /** Who writes this key's marks; they never certify a core computed from other bases. */
-  readonly marksDuty: MarksDuty;
+  /** The narrative failed over stale refs, or the stored brief could not be read back: no marks, and the delta step leaves the key on its old refs. */
+  readonly marksWithheld: boolean;
 }
 
 /** A span the run could not read: no later step asks again. */
@@ -370,8 +358,7 @@ export type BriefOriginLoader = () => Promise<GenerationOrigin>;
 
 export interface AnchorDecisionInputs {
   readonly store: ArtifactStore;
-  /** Cross-revision regeneration policy; absent → `never` (anchored). */
-  readonly fullRegeneration: FullRegeneration | undefined;
+  readonly fullRegeneration: FullRegeneration;
   /** The raw generator: `origin()` is pure metadata, no signal needed. */
   readonly generator: Generator;
   readonly effort: Effort | undefined;
@@ -608,7 +595,6 @@ export interface StoredBriefRun {
 /** Refused at the cap; a stored brief still owes its ready Entry. */
 export interface CappedRun {
   readonly kind: typeof RunDecisionKinds.CAPPED;
-  readonly storedBrief: BriefSpanRow | undefined;
 }
 
 /** Another run holds the row or already finished it; this one leaves it as found. */
@@ -832,8 +818,7 @@ export interface BriefRef {
 }
 
 export interface BriefGenerationInputs {
-  /** Cross-revision regeneration policy; absent → `never` (anchored). */
-  readonly fullRegeneration: FullRegeneration | undefined;
+  readonly fullRegeneration: FullRegeneration;
   /** The RAW generator, for the anchor decision's `origin()` read only. */
   readonly anchorGenerator: Generator;
   readonly effort: Effort | undefined;
@@ -931,8 +916,6 @@ export type BriefRecoveryFailure = ValueOf<typeof BriefRecoveryFailures>;
 /** A failure carries the reader's issues, already logged. */
 export type StoredBodyRecovery = Result<StoredBrief, ArtifactIssue[]>;
 export type CompleteBriefRecovery = Result<Brief, BriefRecoveryFailure>;
-
-export type AllowedRiskNames = readonly string[];
 
 export interface EntryCommentGateInputs {
   readonly prInfo: PullRequestInfo;

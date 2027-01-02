@@ -11,12 +11,8 @@ import { isFinalRunAttempt } from "../utils";
 import { buildWorkerPrSpanSource, type CountedPrDiff } from "./span-source";
 import { listRunStops } from "./step-span";
 
-/** GitHub's file count describes the PR's head as read, so it checks the job's head only when they match. */
-function readCountedPrDiff(context: RunContext): CountedPrDiff | undefined {
+function readCountedPrDiff(context: RunContext): CountedPrDiff {
   const { prInfo, payload } = context;
-  if (prInfo.headSha !== payload.headSha) {
-    return undefined;
-  }
   return {
     base: prInfo.baseSha,
     head: payload.headSha,

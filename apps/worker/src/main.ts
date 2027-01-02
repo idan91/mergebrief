@@ -94,7 +94,6 @@ import {
   buildTaskList,
 } from "./task-list";
 import { WORKER_CRONTAB } from "./worker-crontab";
-import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
 import {
   collectOutputSecrets,
@@ -151,10 +150,8 @@ async function buildGenerator(
     // warn, not info: everything the registry surfaces here is
     // degraded/suspicious and should be alertable.
     log: (message) => logger.warn(message),
-    onPlainHttp: (warning) => {
-      const line = shapePlainHttpLogLine(warning);
-      logger.warn(line.message, line.fields);
-    },
+    onPlainHttp: ({ message, host }) =>
+      logger.warn(message, { evt: "generator.plain-http", host }),
   };
   if (apiKey !== undefined) {
     deps.apiKey = apiKey;
@@ -397,14 +394,11 @@ async function main(): Promise<void> {
     largePool: {
       concurrency: config.value.largeConcurrency,
       taskList: buildLargePoolTaskList({
-        generateLarge: (payload, helpers) => generateLarge(payload, helpers),
-        recoverGenerationLarge: (payload, helpers) =>
-          recoverGenerationLarge(payload, helpers),
+        generateLarge,
+        recoverGenerationLarge,
       }),
     },
-    checkTasks: buildCheckTaskList({
-      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
-    }),
+    checkTasks: buildCheckTaskList({ checkConnection }),
     poolMax: config.value.poolMax,
     // helpers.abortSignal is graphile's graceful-shutdown signal: SIGTERM
     // aborts an in-flight stream (job back to queue) instead of riding out the
@@ -412,19 +406,18 @@ async function main(): Promise<void> {
     // the failure events read.
     taskList: buildTaskList({
       consumeExplanation,
-      generate: (payload, helpers) => generate(payload, helpers),
-      recoverGeneration: (payload, helpers) =>
-        recoverGeneration(payload, helpers),
-      syncEntry: (payload, helpers) => syncEntry(payload, helpers),
-      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
-      sweepAudit: () => sweepAudit(),
-      sweepSessions: () => sweepSessions(),
-      sweepPullRequests: () => sweepPullRequests(),
-      sweepWebhookDeliveries: () => sweepWebhookDeliveries(),
-      sweepGenerationParts: () => sweepGenerationParts(),
-      sweepConnections: () => sweepConnections(),
-      reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
-      requeueStrandedHeads: () => requeueStrandedHeads(),
+      generate,
+      recoverGeneration,
+      syncEntry,
+      checkConnection,
+      sweepAudit,
+      sweepSessions,
+      sweepPullRequests,
+      sweepWebhookDeliveries,
+      sweepGenerationParts,
+      sweepConnections,
+      reconcileWebhookDeliveries,
+      requeueStrandedHeads,
     }),
     // No stored window → a retention job still runs and deletes nothing.
     crontab: WORKER_CRONTAB,

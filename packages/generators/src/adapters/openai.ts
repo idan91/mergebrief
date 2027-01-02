@@ -30,8 +30,6 @@ export interface OpenAiAssemblyOptions {
   model: string;
   failureDir: string;
   baseUrl?: string | undefined;
-  /** Attribution headers (openrouter sets referer/title). */
-  defaultHeaders?: Record<string, string> | undefined;
   /** Origin provider token, e.g. "openai". */
   provider: string;
   log?: Logger | undefined;
@@ -109,7 +107,6 @@ export async function createOpenAiCore(
   const client = createOpenAiClient({
     apiKey: options.apiKey,
     baseUrl: options.baseUrl ?? DEFAULT_OPENAI_BASE_URL,
-    defaultHeaders: options.defaultHeaders,
     fetch: options.fetch,
     maxRetries: options.maxRetries,
   });

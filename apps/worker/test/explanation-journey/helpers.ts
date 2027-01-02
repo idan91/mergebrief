@@ -486,6 +486,7 @@ export async function seedJourney(
       connections,
       fetch,
       rateLimits: createRateLimitGates(warnings.logger, QUICK_WAITS),
+      secrets: [],
       failureDir,
     });
   const openReader = vi.fn(
