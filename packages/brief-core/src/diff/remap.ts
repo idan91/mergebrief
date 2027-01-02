@@ -101,14 +101,6 @@ export function remapRanges(
   return { outcome: RemapOutcomes.REMAPPED, ranges: remapped };
 }
 
-/** Convenience: remap through a raw per-file patch's hunk headers. */
-export function remapThroughPatch(
-  ranges: readonly LineRange[],
-  patch: string,
-): RemapResult {
-  return remapRanges(ranges, parseHunkSpans(patch));
-}
-
 /** One file's parsed `@@` spans inside a hop. */
 export interface FileHunkSpans {
   readonly file: string;

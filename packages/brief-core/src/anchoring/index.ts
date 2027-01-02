@@ -396,19 +396,19 @@ export function insertSlipSteps(
 
 /** Dominant frozen parent for a dropped generated group (tie → first frozen). */
 function dominantFrozenParent(
-  files: readonly string[],
+  files: ReadonlySet<string>,
   frozen: readonly FrozenCarry[],
-  frozenChunkFiles: ReadonlyMap<string, ReadonlySet<string>>,
+  frozenFilesById: ReadonlyMap<string, ReadonlySet<string>>,
 ): string | undefined {
   let bestId: string | undefined;
   let bestCount = 0;
   for (const carry of frozen) {
-    const owned = frozenChunkFiles.get(carry.group.id);
+    const owned = frozenFilesById.get(carry.group.id);
     if (owned === undefined) {
       continue;
     }
     let count = 0;
-    for (const file of new Set(files)) {
+    for (const file of files) {
       if (owned.has(file)) {
         count++;
       }
@@ -636,14 +636,6 @@ export function stitchBrief(args: StitchArgs): StitchResult {
     (chunk) => !activeFrozenFiles.has(chunk.file),
   );
   const keptFilesByGroup = new Map<string, string[]>();
-  const allFilesByGroup = new Map<string, string[]>();
-  for (const chunk of generated.chunks) {
-    const all = allFilesByGroup.get(chunk.changeGroupId) ?? [];
-    if (!all.includes(chunk.file)) {
-      all.push(chunk.file);
-    }
-    allFilesByGroup.set(chunk.changeGroupId, all);
-  }
   for (const chunk of keptChunks) {
     const kept = keptFilesByGroup.get(chunk.changeGroupId) ?? [];
     if (!kept.includes(chunk.file)) {
@@ -663,10 +655,6 @@ export function stitchBrief(args: StitchArgs): StitchResult {
   // descent (their id is already final); everything they claimed stays
   // reserved via previousGroupIds.
   const carriedIds = activeFrozen.map((carry) => carry.group.id);
-  const reLookPrevious = plan.reLook.map((entry) => ({
-    id: entry.id,
-    files: entry.files,
-  }));
   const descended = assignGroupIds({
     generated: keptGroups
       .filter((group) => !claimedIds.has(group.id))
@@ -674,7 +662,7 @@ export function stitchBrief(args: StitchArgs): StitchResult {
         id: group.id,
         files: keptFilesByGroup.get(group.id) ?? [],
       })),
-    previous: reLookPrevious,
+    previous: plan.reLook,
     reservedIds: [...carriedIds, ...plan.previousGroupIds],
   });
 
@@ -682,12 +670,6 @@ export function stitchBrief(args: StitchArgs): StitchResult {
   // dropped groups → their dominant frozen parent (their region IS the
   // carried group), so intent / ordering references keep resolving instead
   // of dangling.
-  const frozenChunkFiles = new Map<string, ReadonlySet<string>>(
-    activeFrozen.map((carry) => [
-      carry.group.id,
-      new Set(carry.chunks.map((chunk) => chunk.file)),
-    ]),
-  );
   const referenceMap = new Map<string, string>();
   for (const group of keptGroups) {
     if (claimedIds.has(group.id)) {
@@ -701,9 +683,9 @@ export function stitchBrief(args: StitchArgs): StitchResult {
   }
   for (const group of droppedGroups) {
     const parent = dominantFrozenParent(
-      allFilesByGroup.get(group.id) ?? [],
+      generatedFilesById.get(group.id) ?? new Set(),
       activeFrozen,
-      frozenChunkFiles,
+      frozenFilesById,
     );
     if (parent !== undefined) {
       referenceMap.set(group.id, parent);
@@ -746,12 +728,8 @@ export function stitchBrief(args: StitchArgs): StitchResult {
   });
   const mergedChunks: Chunk[] = [...carriedChunks, ...rewrittenChunks];
 
-  const carriedGroupIds = carriedIds;
   const regeneratedGroupIds = keptGroups.flatMap((group) => {
-    if (claimedIds.has(group.id)) {
-      return [group.id];
-    }
-    const id = descended.get(group.id);
+    const id = referenceMap.get(group.id);
     return id === undefined ? [] : [id];
   });
   const brief: Brief = {
@@ -759,7 +737,7 @@ export function stitchBrief(args: StitchArgs): StitchResult {
     changeGroups: mergedGroups,
     chunks: mergedChunks,
     anchoring: {
-      carried: [...carriedGroupIds],
+      carried: [...carriedIds],
       regenerated: [...regeneratedGroupIds],
     },
   };
@@ -786,7 +764,7 @@ export function stitchBrief(args: StitchArgs): StitchResult {
 
   return {
     brief,
-    carriedGroupIds,
+    carriedGroupIds: carriedIds,
     carriedChunkIds: carriedChunks.map((chunk) => chunk.id),
     regeneratedGroupIds,
     issues,

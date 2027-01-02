@@ -11,9 +11,9 @@ import {
   NO_PR_CHANGE,
   type PrChangePlaces,
 } from "../../../src/diff/pr-span/logic/filter-hunks";
-import { formatBetweenHeadsPatch } from "../../../src/diff/pr-span/logic/line-diff";
 import { parseChangedRanges } from "../../../src/diff/revchanges";
 import {
+  formatContentsPatch,
   insertAfter,
   makeBaseLines,
   makeBlobId,
@@ -205,7 +205,7 @@ describe("filterBetweenHeadsHunks on a run that can slide", () => {
   });
 
   it("drops the misplaced run when no blob text came with the patch", () => {
-    const patch = formatBetweenHeadsPatch({
+    const patch = formatContentsPatch({
       prevPath: FILE,
       path: FILE,
       prevContent: prevHeadText,
@@ -264,7 +264,7 @@ describe("filterBetweenHeadsHunks over a long uniform region", () => {
     "tests $edit blank line once per side, not once per slide place",
     ({ prevContent, newContent }) => {
       const patch =
-        formatBetweenHeadsPatch({
+        formatContentsPatch({
           prevPath: FILE,
           path: FILE,
           prevContent,
@@ -289,7 +289,7 @@ describe("filterBetweenHeadsHunks over a long uniform region", () => {
     "keeps the run when a PR line at $place meets its slide: $kept",
     ({ place, kept }) => {
       const patch =
-        formatBetweenHeadsPatch({
+        formatContentsPatch({
           prevPath: FILE,
           path: FILE,
           prevContent: shorter,
@@ -316,7 +316,7 @@ describe("filterBetweenHeadsHunks over a long uniform region", () => {
     "keeps a deletion when a PR deletion at $place meets its slide: $kept",
     ({ place, kept }) => {
       const patch =
-        formatBetweenHeadsPatch({
+        formatContentsPatch({
           prevPath: FILE,
           path: FILE,
           prevContent: longer,

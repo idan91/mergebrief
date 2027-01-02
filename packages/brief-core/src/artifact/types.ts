@@ -4,7 +4,6 @@ import type {
   Brief,
   BriefSchema,
   RevisionNarrativeSchema,
-  ChangeGroup,
   Chunk,
   DeltaBrief,
   DeltaSkipped,
@@ -122,10 +121,7 @@ export interface ReadingOrderRead {
   dropped: ArtifactIssue[];
 }
 
-export type SharedGroupIdIssues = ArtifactIssue[];
-
 export interface GroupMembership {
-  changeGroups: ChangeGroup[];
   chunks: Chunk[];
   /** Chunks naming no group: the reader moves them into the remainder. */
   orphans: StoredChunkRead[];

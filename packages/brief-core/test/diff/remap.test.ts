@@ -10,7 +10,6 @@ import {
   parseHunkSpans,
   remapThroughHops,
   remapRanges,
-  remapThroughPatch,
   RemapOutcomes,
 } from "../../src/diff/remap";
 
@@ -164,27 +163,6 @@ describe("remapRanges", () => {
       [{ oldStart: 11, oldLines: 1, newStart: 11, newLines: 1 }],
     );
     expect(result.outcome).toBe(RemapOutcomes.DEMOTED);
-  });
-});
-
-describe("remapThroughPatch", () => {
-  it("remaps ranges through a file patch's hunk headers", () => {
-    const patch = [
-      "diff --git a/f b/f",
-      "--- a/f",
-      "+++ b/f",
-      "@@ -1,2 +1,5 @@",
-      " ctx",
-      "+a",
-      "+b",
-      "+c",
-      " ctx",
-    ].join("\n");
-    const result = remapThroughPatch([{ start: 40, end: 44 }], patch);
-    expect(result).toEqual({
-      outcome: RemapOutcomes.REMAPPED,
-      ranges: [{ start: 43, end: 47 }],
-    });
   });
 });
 
