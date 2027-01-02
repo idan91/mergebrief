@@ -260,6 +260,7 @@ describe("FileTree files", () => {
     render(makeTree());
     const row = getRow(/index\.tsx/);
     const prefix = within(row).getByText("Kbd/");
+    const name = within(row).getByText("index.tsx");
 
     expect(resolveInheritedDeclaration(prefix, rules, "flex")).toBe(
       "0 1000 auto",
@@ -267,6 +268,7 @@ describe("FileTree files", () => {
     expect(resolveInheritedDeclaration(prefix, rules, "text-overflow")).toBe(
       "ellipsis",
     );
+    expect(resolveInheritedDeclaration(name, rules, "flex")).not.toBe("none");
   });
 
   it("never squeezes the folded folders under their first characters", () => {
