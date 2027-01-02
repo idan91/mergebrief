@@ -8,6 +8,8 @@ import {
   ParsedWebhookEventKinds,
   PullRequestActions,
   type EventParseError,
+  type ParsedPullRequestEvent,
+  type ParsedPullRequestReviewEvent,
   type ParsedWebhookEvent,
   type PullRequestAction,
 } from "../src/webhook/events";
@@ -40,11 +42,32 @@ function reviewFixtureWith(
   return { ...fixture, review };
 }
 
+function makeBotReviewFixture(): unknown {
+  return reviewFixtureWith((review) => {
+    review["user"] = {
+      id: 49699333,
+      login: "dependabot[bot]",
+      type: "Bot",
+    };
+  });
+}
+
+/** The opened pull request fixture with some top-level fields replaced. */
+function makeOpenedFixtureWith(
+  fields: Record<string, unknown>,
+): Record<string, unknown> {
+  const fixture = jsonFixture("pull_request.opened.json");
+  if (!isRecord(fixture)) {
+    throw new Error("fixture shape changed");
+  }
+  return { ...fixture, ...fields };
+}
+
 /** A fixture with its `pull_request` object mutated in a copy. */
 function makePullRequestFixture(
   name: string,
   patch: (pullRequest: Record<string, unknown>) => void,
-): unknown {
+): Record<string, unknown> {
   const fixture = jsonFixture(name);
   if (!isRecord(fixture) || !isRecord(fixture["pull_request"])) {
     throw new Error("fixture shape changed");
@@ -96,10 +119,24 @@ function expectOk(
   return result.value;
 }
 
-function parseReviewEvent(payload: unknown): ParsedWebhookEvent {
-  return expectOk(
+function parsePullRequestEvent(payload: unknown): ParsedPullRequestEvent {
+  const event = expectOk(
+    parseWebhookEvent({ eventName: "pull_request", payload }),
+  );
+  if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
+    throw new Error(`expected pull-request, got ${event.kind}`);
+  }
+  return event;
+}
+
+function parseReviewEvent(payload: unknown): ParsedPullRequestReviewEvent {
+  const event = expectOk(
     parseWebhookEvent({ eventName: "pull_request_review", payload }),
   );
+  if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
+    throw new Error(`expected pull-request-review, got ${event.kind}`);
+  }
+  return event;
 }
 
 function expectErr(
@@ -112,67 +149,74 @@ function expectErr(
 }
 
 describe("parseWebhookEvent, pull_request", () => {
-  const cases: ReadonlyArray<[string, PullRequestAction]> = [
-    ["pull_request.opened.json", PullRequestActions.OPENED],
-    ["pull_request.synchronize.json", PullRequestActions.SYNCHRONIZE],
-    ["pull_request.reopened.json", PullRequestActions.REOPENED],
-    ["pull_request.closed.json", PullRequestActions.CLOSED],
-    ["pull_request.ready_for_review.json", PullRequestActions.READY_FOR_REVIEW],
-    ["pull_request.review_requested.json", PullRequestActions.REVIEW_REQUESTED],
-    ["pull_request.edited.json", PullRequestActions.EDITED],
-  ];
-
-  for (const [fixture, action] of cases) {
-    it(`parses ${fixture} → ${action}`, () => {
-      const event = expectOk(
-        parseWebhookEvent({
-          eventName: "pull_request",
-          payload: jsonFixture(fixture),
-        }),
-      );
-      if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-        throw new Error(`expected pull-request kind, got ${event.kind}`);
-      }
-      expect(event.action).toBe(action);
-      expect(event.repoId).toBe(186853002n);
-      expect(event.repoFullName).toBe("Codertocat/Hello-World");
-      expect(event.prNumber).toBe(2);
-      expect(event.headSha).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
-      expect(event.baseSha).toBe("f95f852bd8fca8fcc58a9a2d6c842781e32a215e");
-      expect(event.draft).toBe(false);
-      expect(event.authorLogin).toBe("Codertocat");
-      expect(typeof event.installationId).toBe("bigint");
-      expect(event.title).toBe("Update the README with new information.");
-    });
-  }
+  it.each<[string, PullRequestAction, unknown]>([
+    [
+      "opened",
+      PullRequestActions.OPENED,
+      jsonFixture("pull_request.opened.json"),
+    ],
+    [
+      "synchronize",
+      PullRequestActions.SYNCHRONIZE,
+      jsonFixture("pull_request.synchronize.json"),
+    ],
+    [
+      "reopened",
+      PullRequestActions.REOPENED,
+      makeOpenedFixtureWith({ action: "reopened" }),
+    ],
+    [
+      "closed",
+      PullRequestActions.CLOSED,
+      jsonFixture("pull_request.closed.json"),
+    ],
+    [
+      "ready_for_review",
+      PullRequestActions.READY_FOR_REVIEW,
+      makeOpenedFixtureWith({ action: "ready_for_review" }),
+    ],
+    [
+      "review_requested",
+      PullRequestActions.REVIEW_REQUESTED,
+      makeOpenedFixtureWith({ action: "review_requested" }),
+    ],
+    [
+      "edited",
+      PullRequestActions.EDITED,
+      jsonFixture("pull_request.edited.json"),
+    ],
+  ])("parses a %s delivery", (_rawAction, action, payload) => {
+    const event = parsePullRequestEvent(payload);
+    expect(event.action).toBe(action);
+    expect(event.repoId).toBe(186853002n);
+    expect(event.repoFullName).toBe("Codertocat/Hello-World");
+    expect(event.prNumber).toBe(2);
+    expect(event.headSha).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
+    expect(event.baseSha).toBe("f95f852bd8fca8fcc58a9a2d6c842781e32a215e");
+    expect(event.draft).toBe(false);
+    expect(event.authorLogin).toBe("Codertocat");
+    expect(typeof event.installationId).toBe("bigint");
+    expect(event.title).toBe("Update the README with new information.");
+  });
 
   it("parses converted_to_draft as a draft", () => {
     // Without the ready→draft transition the row would stay draft=false
     // indefinitely on a quiet PR.
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.converted_to_draft.json"),
+    const event = parsePullRequestEvent({
+      ...makePullRequestFixture("pull_request.opened.json", (pullRequest) => {
+        pullRequest["draft"] = true;
       }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error(`expected pull-request kind, got ${event.kind}`);
-    }
+      action: "converted_to_draft",
+    });
     expect(event.action).toBe(PullRequestActions.CONVERTED_TO_DRAFT);
     expect(event.draft).toBe(true);
     expect(event.authorLogin).toBe("Codertocat");
   });
 
   it("marks whether an edit moved the base or changed the title", () => {
-    const moved = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.edited.json"),
-      }),
+    const moved = parsePullRequestEvent(
+      jsonFixture("pull_request.edited.json"),
     );
-    if (moved.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(moved.baseChanged).toBe(true);
     expect(moved.titleChanged).toBe(false);
 
@@ -180,27 +224,16 @@ describe("parseWebhookEvent, pull_request", () => {
     if (!isRecord(fixture)) {
       throw new Error("fixture is not an object");
     }
-    const titleOnly = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: { ...fixture, changes: { title: { from: "Old title" } } },
-      }),
-    );
-    if (titleOnly.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
+    const titleOnly = parsePullRequestEvent({
+      ...fixture,
+      changes: { title: { from: "Old title" } },
+    });
     expect(titleOnly.baseChanged).toBe(false);
     expect(titleOnly.titleChanged).toBe(true);
 
-    const opened = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.opened.json"),
-      }),
+    const opened = parsePullRequestEvent(
+      jsonFixture("pull_request.opened.json"),
     );
-    if (opened.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(opened.baseChanged).toBeUndefined();
     expect(opened.titleChanged).toBeUndefined();
   });
@@ -210,19 +243,9 @@ describe("parseWebhookEvent, pull_request", () => {
     ["unlabeled", PullRequestActions.UNLABELED],
     ["review_request_removed", PullRequestActions.REVIEW_REQUEST_REMOVED],
   ])("parses a %s delivery as its action", (rawAction, action) => {
-    const fixture = jsonFixture("pull_request.review_requested.json");
-    if (!isRecord(fixture)) {
-      throw new Error("fixture is not an object");
-    }
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: { ...fixture, action: rawAction },
-      }),
+    const event = parsePullRequestEvent(
+      makeOpenedFixtureWith({ action: rawAction }),
     );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(event.action).toBe(action);
     expect(event.prNumber).toBe(2);
     expect(event.headSha).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
@@ -233,64 +256,31 @@ describe("parseWebhookEvent, pull_request", () => {
     [{ requested_reviewer: { login: "bob", type: "User" } }, false],
     [{ requested_team: { slug: "core" } }, false],
   ])("reads whether a review request names a bot", (named, isBot) => {
-    const fixture = jsonFixture("pull_request.review_requested.json");
-    if (!isRecord(fixture)) {
-      throw new Error("fixture is not an object");
-    }
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: { ...fixture, ...named },
-      }),
+    const event = parsePullRequestEvent(
+      makeOpenedFixtureWith({ action: "review_requested", ...named }),
     );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(event.requestedReviewerIsBot).toBe(isBot);
   });
 
   it("leaves the requested reviewer unread on another action", () => {
-    const fixture = jsonFixture("pull_request.review_requested.json");
-    if (!isRecord(fixture)) {
-      throw new Error("fixture is not an object");
-    }
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: {
-          ...fixture,
-          action: "labeled",
-          requested_reviewer: { login: "copilot", type: "Bot" },
-        },
+    const event = parsePullRequestEvent(
+      makeOpenedFixtureWith({
+        action: "labeled",
+        requested_reviewer: { login: "copilot", type: "Bot" },
       }),
     );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(event.requestedReviewerIsBot).toBeUndefined();
   });
 
   it("exposes merged only on closed", () => {
-    const closed = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.closed.json"),
-      }),
+    const closed = parsePullRequestEvent(
+      jsonFixture("pull_request.closed.json"),
     );
-    if (closed.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(closed.merged).toBe(false);
 
-    const opened = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.opened.json"),
-      }),
+    const opened = parsePullRequestEvent(
+      jsonFixture("pull_request.opened.json"),
     );
-    if (opened.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
     expect(opened.merged).toBeUndefined();
   });
 
@@ -298,27 +288,19 @@ describe("parseWebhookEvent, pull_request", () => {
     // GitHub sends `pull_request.user: null` for a deleted author; the parse
     // must not throw or 400, it omits authorLogin (preserve-stored pattern,
     // mirroring how review events omit base_sha).
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: {
-          action: "opened",
-          number: 2,
-          installation: { id: 1 },
-          repository: { id: 1, full_name: "a/b" },
-          pull_request: {
-            title: "t",
-            head: { sha: "x" },
-            base: { sha: "y" },
-            draft: false,
-            user: null,
-          },
-        },
-      }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
+    const event = parsePullRequestEvent({
+      action: "opened",
+      number: 2,
+      installation: { id: 1 },
+      repository: { id: 1, full_name: "a/b" },
+      pull_request: {
+        title: "t",
+        head: { sha: "x" },
+        base: { sha: "y" },
+        draft: false,
+        user: null,
+      },
+    });
     expect(event.authorLogin).toBeUndefined();
   });
 
@@ -330,24 +312,14 @@ describe("parseWebhookEvent, pull_request", () => {
         isPrivate,
         visibility,
       );
-      const event = expectOk(
-        parseWebhookEvent({ eventName: "pull_request", payload }),
-      );
-      if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-        throw new Error(`expected pull-request, got ${event.kind}`);
-      }
+      const event = parsePullRequestEvent(payload);
       expect(event.repoPrivate).toBe(expected);
     },
   );
 
   it("carries the PR author's association and a human account", () => {
     const payload = jsonFixture("pull_request.opened.json");
-    const event = expectOk(
-      parseWebhookEvent({ eventName: "pull_request", payload }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
+    const event = parsePullRequestEvent(payload);
     expect(event.authorAssociation).toBe(AuthorAssociations.OWNER);
     expect(event.authorIsBot).toBe(false);
   });
@@ -361,12 +333,7 @@ describe("parseWebhookEvent, pull_request", () => {
           pullRequest["author_association"] = association;
         },
       );
-      const event = expectOk(
-        parseWebhookEvent({ eventName: "pull_request", payload }),
-      );
-      if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-        throw new Error("expected pull-request");
-      }
+      const event = parsePullRequestEvent(payload);
       expect(event.authorAssociation).toBe(association);
     },
   );
@@ -383,12 +350,7 @@ describe("parseWebhookEvent, pull_request", () => {
         pullRequest["author_association"] = association;
       },
     );
-    const event = expectOk(
-      parseWebhookEvent({ eventName: "pull_request", payload }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
+    const event = parsePullRequestEvent(payload);
     expect(event).not.toHaveProperty("authorAssociation");
   });
 
@@ -404,12 +366,7 @@ describe("parseWebhookEvent, pull_request", () => {
         pullRequest["user"] = { login: "renovate[bot]", type };
       },
     );
-    const event = expectOk(
-      parseWebhookEvent({ eventName: "pull_request", payload }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
+    const event = parsePullRequestEvent(payload);
     expect(event.authorIsBot).toBe(expected);
   });
 
@@ -421,42 +378,29 @@ describe("parseWebhookEvent, pull_request", () => {
           pullRequest["user"] = user;
         },
       );
-      const event = expectOk(
-        parseWebhookEvent({ eventName: "pull_request", payload }),
-      );
-      if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-        throw new Error("expected pull-request");
-      }
+      const event = parsePullRequestEvent(payload);
       expect(event.authorIsBot).toBe(false);
     }
   });
 
   it("carries created_at, updated_at and closed_at when sent", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: {
-          action: "closed",
-          number: 2,
-          installation: { id: 1 },
-          repository: { id: 1, full_name: "a/b" },
-          pull_request: {
-            title: "t",
-            head: { sha: "x" },
-            base: { sha: "y" },
-            draft: false,
-            merged: false,
-            user: null,
-            created_at: "2026-09-01T08:00:00Z",
-            updated_at: "2026-09-20T10:00:00Z",
-            closed_at: "2026-09-20T09:59:00Z",
-          },
-        },
-      }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
+    const event = parsePullRequestEvent({
+      action: "closed",
+      number: 2,
+      installation: { id: 1 },
+      repository: { id: 1, full_name: "a/b" },
+      pull_request: {
+        title: "t",
+        head: { sha: "x" },
+        base: { sha: "y" },
+        draft: false,
+        merged: false,
+        user: null,
+        created_at: "2026-09-01T08:00:00Z",
+        updated_at: "2026-09-20T10:00:00Z",
+        closed_at: "2026-09-20T09:59:00Z",
+      },
+    });
     expect(event.createdAt?.toISOString()).toBe("2026-09-01T08:00:00.000Z");
     expect(event.updatedAt?.toISOString()).toBe("2026-09-20T10:00:00.000Z");
     expect(event.closedAt?.toISOString()).toBe("2026-09-20T09:59:00.000Z");
@@ -546,15 +490,9 @@ describe("parseWebhookEvent, pull_request", () => {
 
 describe("parseWebhookEvent, pull_request_review", () => {
   it("parses a submitted review", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request_review",
-        payload: jsonFixture("pull_request_review.submitted.json"),
-      }),
+    const event = parseReviewEvent(
+      jsonFixture("pull_request_review.submitted.json"),
     );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
     expect(event.prNumber).toBe(2);
     expect(event.headSha).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
     expect(event.reviewerId).toBe(21031067n);
@@ -566,15 +504,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
   });
 
   it("parses a Bot-authored review with reviewerType 'Bot'", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request_review",
-        payload: jsonFixture("pull_request_review.submitted.bot.json"),
-      }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
+    const event = parseReviewEvent(makeBotReviewFixture());
     expect(event.reviewerType).toBe("Bot");
     expect(event.reviewerLogin).toBe("dependabot[bot]");
   });
@@ -586,22 +516,13 @@ describe("parseWebhookEvent, pull_request_review", () => {
 
     const event = parseReviewEvent(payload);
 
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
     expect(event.reviewerType).toBeUndefined();
   });
 
   it("carries the reviewer's author_association from the review", () => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request_review",
-        payload: jsonFixture("pull_request_review.submitted.json"),
-      }),
+    const event = parseReviewEvent(
+      jsonFixture("pull_request_review.submitted.json"),
     );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
     expect(event.reviewerAssociation).toBe(AuthorAssociations.OWNER);
   });
 
@@ -611,17 +532,11 @@ describe("parseWebhookEvent, pull_request_review", () => {
     ["a non-string", 7],
     ["a missing value", undefined],
   ])("reads %s author_association as absent", (_label, association) => {
-    const event = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request_review",
-        payload: reviewFixtureWith((review) => {
-          review["author_association"] = association;
-        }),
+    const event = parseReviewEvent(
+      reviewFixtureWith((review) => {
+        review["author_association"] = association;
       }),
     );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
     expect(event).not.toHaveProperty("reviewerAssociation");
   });
 
@@ -633,12 +548,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
         isPrivate,
         visibility,
       );
-      const event = expectOk(
-        parseWebhookEvent({ eventName: "pull_request_review", payload }),
-      );
-      if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-        throw new Error(`expected pull-request-review, got ${event.kind}`);
-      }
+      const event = parseReviewEvent(payload);
       expect(event.repoPrivate).toBe(expected);
     },
   );
@@ -650,12 +560,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
         pullRequest["user"] = { login: "outside-dev", type: "User" };
       },
     );
-    const event = expectOk(
-      parseWebhookEvent({ eventName: "pull_request_review", payload }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
+    const event = parseReviewEvent(payload);
     expect(event.authorLogin).toBe("outside-dev");
     expect(event.reviewerLogin).toBe("Codertocat");
   });
@@ -670,12 +575,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
         pullRequest["user"] = user;
       },
     );
-    const event = expectOk(
-      parseWebhookEvent({ eventName: "pull_request_review", payload }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
+    const event = parseReviewEvent(payload);
     expect(event).not.toHaveProperty("authorLogin");
   });
 
@@ -686,12 +586,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
         pullRequest["author_association"] = AuthorAssociations.CONTRIBUTOR;
       },
     );
-    const event = expectOk(
-      parseWebhookEvent({ eventName: "pull_request_review", payload: fixture }),
-    );
-    if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-      throw new Error(`expected pull-request-review, got ${event.kind}`);
-    }
+    const event = parseReviewEvent(fixture);
     expect(event.authorAssociation).toBe(AuthorAssociations.CONTRIBUTOR);
     expect(event.reviewerAssociation).toBe(AuthorAssociations.OWNER);
   });
@@ -703,14 +598,13 @@ describe("parseWebhookEvent, pull_request_review", () => {
         pullRequest["user"] = { login: "renovate[bot]", type: "Bot" };
       },
     );
-    const humanAuthored = jsonFixture("pull_request_review.submitted.bot.json");
+    const humanAuthored = makeBotReviewFixture();
     const events = [botAuthored, humanAuthored].map(parseReviewEvent);
 
-    const flags = events.map((event) =>
-      event.kind === ParsedWebhookEventKinds.PULL_REQUEST_REVIEW
-        ? [event.authorIsBot, event.reviewerType]
-        : undefined,
-    );
+    const flags = events.map((event) => [
+      event.authorIsBot,
+      event.reviewerType,
+    ]);
     expect(flags).toEqual([
       [true, "User"],
       [false, "Bot"],
@@ -726,12 +620,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
           delete pullRequest["user"];
         },
       );
-      const event = expectOk(
-        parseWebhookEvent({ eventName: "pull_request_review", payload }),
-      );
-      if (event.kind !== ParsedWebhookEventKinds.PULL_REQUEST_REVIEW) {
-        throw new Error(`expected pull-request-review, got ${event.kind}`);
-      }
+      const event = parseReviewEvent(payload);
       expect(event).not.toHaveProperty("authorAssociation");
       expect(event.authorIsBot).toBe(false);
     }
