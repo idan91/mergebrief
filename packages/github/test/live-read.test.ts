@@ -1,4 +1,3 @@
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
@@ -7,11 +6,7 @@ import {
   readPullRequestFacts,
 } from "../src/operations/live-read";
 import { graphqlResponseError } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 const OPEN_PR = {
   databaseId: 424242,
@@ -60,10 +55,7 @@ describe("readPullRequestFacts", () => {
       REFS,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.get("o/r#7")).toEqual({
       repoId: 424242n,
       repoFullName: "o/r",
@@ -114,10 +106,7 @@ describe("readPullRequestFacts", () => {
       REFS[2],
     ]);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.get("o/r#7")?.title).toBe("Add thing");
     expect(result.value.get("gone/x#1")).toBeNull();
   });
@@ -137,10 +126,7 @@ describe("readPullRequestFacts", () => {
       REFS,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.get("o/r#7")?.title).toBe("Add thing");
     expect(result.value.has("o/r#8")).toBe(false);
     expect(result.value.get("gone/x#1")).toBeNull();
@@ -158,10 +144,7 @@ describe("readPullRequestFacts", () => {
       REFS[0],
     ]);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.size).toBe(0);
   });
 
@@ -177,10 +160,7 @@ describe("readPullRequestFacts", () => {
       REFS[0],
     ]);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
   });
 
@@ -195,10 +175,7 @@ describe("readPullRequestFacts", () => {
       REFS[0],
     ]);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
     expect(result.error.message).not.toContain("slow down");
   });
@@ -230,10 +207,7 @@ describe("readPullRequestFacts", () => {
       REFS[0],
     ]);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });

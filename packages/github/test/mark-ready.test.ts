@@ -1,13 +1,9 @@
-import { RequestError, type Octokit } from "octokit";
+import { RequestError } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { markPullRequestReadyForReview } from "../src/operations/mark-ready";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { LEAKED_TOKEN, graphqlResponseError } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 const INPUT = { owner: "o", repo: "r", prNumber: 7 } as const;
 const NODE_ID = "PR_kwDOABCD";
@@ -85,10 +81,7 @@ describe("markPullRequestReadyForReview", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.githubUpdatedAt).toEqual(new Date(READ_UPDATED_AT));
     expect(graphql).toHaveBeenCalledTimes(2);
   });
@@ -120,10 +113,7 @@ describe("markPullRequestReadyForReview", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -136,10 +126,7 @@ describe("markPullRequestReadyForReview", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
@@ -153,10 +140,7 @@ describe("markPullRequestReadyForReview", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(graphql).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
@@ -186,10 +170,7 @@ describe("markPullRequestReadyForReview", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -201,10 +182,7 @@ describe("markPullRequestReadyForReview", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });

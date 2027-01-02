@@ -14,11 +14,7 @@ import {
   graphqlResponseError,
   makeSecondaryLimitError,
 } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit, readSentInput } from "./helpers";
 
 const REVIEW_NODE_ID = "PRR_kwDOABCD";
 const THREAD_ID = "PRRT_kwDOEFGH";
@@ -45,18 +41,6 @@ function makeThreadResponse(id: string | null): unknown {
   };
 }
 
-function readSentInput(graphql: ReturnType<typeof vi.fn>): object {
-  const [, variables] = graphql.mock.calls[0] ?? [];
-  const input: unknown =
-    typeof variables === "object" && variables !== null && "input" in variables
-      ? variables.input
-      : undefined;
-  if (typeof input !== "object" || input === null) {
-    throw new Error("expected a mutation input");
-  }
-  return input;
-}
-
 describe("addPullRequestReviewThread", () => {
   it("posts a single-line thread with line and side only", async () => {
     const graphql = vi.fn().mockResolvedValue(makeThreadResponse(THREAD_ID));
@@ -65,10 +49,7 @@ describe("addPullRequestReviewThread", () => {
       LINE_INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threadId).toBe(THREAD_ID);
     const [mutation] = graphql.mock.calls[0] ?? [];
     expect(String(mutation)).toContain("addPullRequestReviewThread");
@@ -124,10 +105,7 @@ describe("addPullRequestReviewThread", () => {
       FILE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.ANCHOR_REJECTED);
   });
 
@@ -145,10 +123,7 @@ describe("addPullRequestReviewThread", () => {
       LINE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.ANCHOR_REJECTED);
     expect(JSON.stringify(result.error)).not.toContain("part of the diff");
   });
@@ -165,10 +140,7 @@ describe("addPullRequestReviewThread", () => {
       LINE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
   });
 
@@ -200,10 +172,7 @@ describe("addPullRequestReviewThread", () => {
       LINE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     const serialized = JSON.stringify(result.error);
     expect(serialized).not.toContain(LEAKED_TOKEN);
@@ -220,10 +189,7 @@ describe("addPullRequestReviewThread", () => {
       LINE_INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });

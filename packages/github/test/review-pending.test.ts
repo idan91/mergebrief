@@ -1,4 +1,4 @@
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { createUserOctokit } from "../src/auth/oauth";
 import { GitHubApiErrorCodes } from "../src/errors";
@@ -12,6 +12,7 @@ import {
   LEAKED_TOKEN,
   makeSecondaryLimitError,
 } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 function mockOctokit(overrides: {
   paginate?: ReturnType<typeof vi.fn>;
@@ -35,17 +36,6 @@ function mockOctokit(overrides: {
 }
 
 const REF = { owner: "o", repo: "r", prNumber: 7 } as const;
-
-function makeRequestError(status: number): RequestError {
-  return new RequestError(`status ${status}`, status, {
-    request: {
-      method: "GET",
-      url: "https://api.github.com",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: { status, url: "https://api.github.com", headers: {}, data: {} },
-  });
-}
 
 describe("listReviewsByAuthor", () => {
   const INPUT = { ...REF, authorId: 42n };
@@ -320,10 +310,7 @@ describe("deletePendingPullRequestReview", () => {
       { ...REF, reviewId: 512n },
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
   });
