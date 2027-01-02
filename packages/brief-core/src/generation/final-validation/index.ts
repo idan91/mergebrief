@@ -17,7 +17,7 @@ import {
   crossCheckFileTotals,
   deriveUnattributed,
   detectChunkOverlaps,
-  unattributedTotals,
+  diffLocTotals,
 } from "../loc";
 import {
   dropUnknownGroupChunks,
@@ -41,7 +41,7 @@ function listCoverageIssues(
   const issues: string[] = [];
 
   if (unattributed.length > 0) {
-    const gap = unattributedTotals([...unattributed]);
+    const gap = diffLocTotals([...unattributed]);
     issues.push(
       `${gap.added} added / ${gap.deleted} removed changed line(s) unattributed to any chunk across ${unattributed.length} file(s)`,
     );

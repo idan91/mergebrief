@@ -15,7 +15,6 @@ import {
   type RunWithSchemaFloorArgs,
 } from "../validation/enforceSchema";
 import { findJsonObject } from "../validation/json-object";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type {
   GenerateRequest,
   Generator,
@@ -36,6 +35,7 @@ import {
   type HarnessTimeoutOverrides,
   type HarnessTimeouts,
 } from "../harness/run";
+import { parseStdoutObject } from "../harness/stdout-line";
 import type { CliVersionPolicy } from "../harness/version-floor";
 import {
   createHarnessWorkDir,
@@ -43,7 +43,7 @@ import {
   type HarnessCwdFile,
 } from "../harness/work-dir";
 import type { Generation } from "../contract/generation";
-import { joinUserText } from "./utils";
+import { buildWireSchema, joinUserText } from "./utils";
 
 // Bare print mode writes files; plan mode in a cwd holding only the deny-all
 // config is the lockdown.
@@ -137,18 +137,7 @@ export class CursorGenerator implements Generator {
     // this adapter's equivalent of claude's --json-schema / codex's
     // --output-schema. Without it the model is told to conform to a schema
     // it never received (the system prompt says "the provided JSON schema").
-    let wireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
     const schemaBlock = `The JSON schema your response must conform to:\n${JSON.stringify(wireSchema)}`;
 
     // Fresh temp cwd per generate() holding only the deny-all config: plan
@@ -157,8 +146,7 @@ export class CursorGenerator implements Generator {
     const workDir = createHarnessWorkDir("cursor-gen-", CURSOR_CWD_FILES);
 
     const floorArgs: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -172,14 +160,7 @@ export class CursorGenerator implements Generator {
         log(
           `${feedback ? "retrying" : "generating"} ${req.label} via ${this.command}…`,
         );
-        const argv = [
-          "-p",
-          "--output-format",
-          "stream-json",
-          "--mode",
-          "plan",
-          "--trust",
-        ];
+        const argv = [...CURSOR_BASE_ARGV];
         if (this.model !== undefined) {
           // VERBATIM, the CLI accepts only --list-models ids; bracket
           // overrides are rejected outright (execution-verified).
@@ -218,19 +199,6 @@ export class CursorGenerator implements Generator {
         return interpretCursorRun(interpretArgs);
       },
     };
-    if (req.salvageFields) {
-      floorArgs.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floorArgs.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floorArgs.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floorArgs.screenAttempt = req.screenAttempt;
-    }
-
     try {
       return await runWithSchemaFloor(floorArgs);
     } finally {
@@ -354,16 +322,8 @@ function readUsage(value: unknown): TokenUsage | null {
 }
 
 function parseCursorLine(line: string): CursorEvent | null {
-  if (line.trim() === "") {
-    return null;
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(line);
-  } catch {
-    return null; // Non-JSON noise on stdout is not ours to interpret.
-  }
-  if (typeof value !== "object" || value === null) {
+  const value = parseStdoutObject(line);
+  if (value === undefined) {
     return null;
   }
   const type = Reflect.get(value, "type");
@@ -511,6 +471,15 @@ export function resolveCursorTimeouts(
     inactivityMs: overrides?.inactivityMs ?? resolved.hardMs,
   };
 }
+
+export const CURSOR_BASE_ARGV: readonly string[] = [
+  "-p",
+  "--output-format",
+  "stream-json",
+  "--mode",
+  "plan",
+  "--trust",
+];
 
 /**
  * `CURSOR_API_KEY` bills the same subscription pool as the stored login;

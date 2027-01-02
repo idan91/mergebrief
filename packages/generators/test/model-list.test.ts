@@ -17,10 +17,7 @@ import { stubCapturingFetch, type CapturingFetch } from "./helpers";
 const KEY = "sk-test-0123456789abcdefKEYS";
 
 function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+  return Response.json(body, { status });
 }
 
 function refuse(status: number, message: string): Response {

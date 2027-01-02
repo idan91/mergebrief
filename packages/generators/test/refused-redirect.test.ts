@@ -5,6 +5,7 @@ import {
   isRefusedRedirect,
   NO_REDIRECT_FETCH_OPTIONS,
 } from "../src/adapters/utils";
+import { catchRejection } from "./helpers";
 
 const HTTP_TEMPORARY_REDIRECT = 307;
 
@@ -24,15 +25,6 @@ async function startRedirectingServer(): Promise<string> {
   });
   const { port } = started.address() as AddressInfo;
   return `http://127.0.0.1:${port}/v1/messages`;
-}
-
-async function catchRejection(request: Promise<unknown>): Promise<unknown> {
-  try {
-    await request;
-  } catch (error) {
-    return error;
-  }
-  throw new Error("expected the request to reject");
 }
 
 describe("a redirect the runtime's own fetch refuses", () => {

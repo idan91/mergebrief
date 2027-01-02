@@ -1,6 +1,8 @@
 import {
   DeltaBriefSchema,
+  DeltaSkippedSchema,
   DeltaSkipReasons,
+  DeltaUnchangedSchema,
   RevisionNarrativeSkipReasons,
   type Brief,
   type ChangeGroup,
@@ -18,8 +20,6 @@ import { addChunksToRemainder } from "./logic/remainder";
 import { dropMalformedRiskTokens } from "./logic/risk-tokens";
 import {
   buildStoredBriefSchema,
-  DeltaSkippedSchema,
-  DeltaUnchangedSchema,
   StoredBriefReadSchema,
   StoredDeltaBriefReadSchema,
   StoredRevisionNarrativeReadSchema,

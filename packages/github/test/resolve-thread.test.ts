@@ -384,8 +384,11 @@ describe("setReviewThreadResolution", () => {
     expect(graphql).toHaveBeenCalledTimes(1);
   });
 
-  it("not-found when the repository field is null", async () => {
-    const graphql = vi.fn().mockResolvedValueOnce({ repository: null });
+  it.each([
+    ["repository", { repository: null }],
+    ["pullRequest", { repository: { pullRequest: null } }],
+  ])("not-found when the %s field is null", async (_field, page) => {
+    const graphql = vi.fn().mockResolvedValueOnce(page);
     const result = await setReviewThreadResolution(
       mockGraphqlOctokit(graphql),
       RESOLVE_INPUT,
@@ -396,21 +399,6 @@ describe("setReviewThreadResolution", () => {
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(graphql).toHaveBeenCalledTimes(1);
-  });
-
-  it("not-found when the pullRequest field is null", async () => {
-    const graphql = vi
-      .fn()
-      .mockResolvedValueOnce({ repository: { pullRequest: null } });
-    const result = await setReviewThreadResolution(
-      mockGraphqlOctokit(graphql),
-      RESOLVE_INPUT,
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
   it("stops at the page cap and reports not-found without further calls", async () => {

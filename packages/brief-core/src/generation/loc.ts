@@ -179,14 +179,6 @@ export function deriveUnattributed(
   });
 }
 
-/** Total added/deleted lines an unattributed remainder holds. */
-export function unattributedTotals(files: UnattributedFile[]): LocCount {
-  return {
-    added: files.reduce((sum, f) => sum + countLines(f.addedRanges), 0),
-    deleted: files.reduce((sum, f) => sum + countLines(f.removedRanges), 0),
-  };
-}
-
 /**
  * The mechanical concern rollup from chunks with derived loc, one entry per
  * concern present, in vocabulary order.
@@ -303,7 +295,7 @@ export function crossCheckFileTotals(
   return issues;
 }
 
-/** Whole-diff added/deleted totals: the header/core numbers. */
+/** Added and deleted totals of a file list: the whole diff, or its unattributed remainder. */
 export function diffLocTotals(changedFiles: RevisionChangeFile[]): LocCount {
   return {
     added: changedFiles.reduce((sum, f) => sum + countLines(f.addedRanges), 0),

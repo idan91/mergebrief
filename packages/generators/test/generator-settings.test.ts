@@ -22,6 +22,7 @@ import {
   resolveConnectionHost,
   type GeneratorSettings,
 } from "../src/config/generator-settings";
+import { expectErr } from "./helpers";
 
 const NOT_SET: GeneratorSettings = {
   provider: "anthropic",
@@ -468,10 +469,7 @@ describe("composeGeneratorConfig", () => {
       { ...NOT_SET, provider: "openai" },
     );
 
-    expect(composed.ok).toBe(false);
-    if (composed.ok) {
-      return;
-    }
+    expectErr(composed);
     expect(composed.error.issues).toHaveLength(1);
     expect(composed.error.issues[0]).toMatch(/^model: /);
     expect(JSON.stringify(composed.error)).not.toContain("MY_ANTHROPIC_KEY");
@@ -483,10 +481,7 @@ describe("composeGeneratorConfig", () => {
       { ...NOT_SET, provider: "cursor", model: "gpt-5.2[high]" },
     );
 
-    expect(composed.ok).toBe(false);
-    if (composed.ok) {
-      return;
-    }
+    expectErr(composed);
     expect(composed.error.issues[0]).toMatch(/^model: bracket overrides/);
   });
 });

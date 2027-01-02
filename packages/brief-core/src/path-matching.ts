@@ -69,132 +69,6 @@ function tokenizeGlob(pattern: string): GlobToken[] {
   return tokens;
 }
 
-/** Positions reachable after `char` consumes one path character. */
-function consumeLiteral(
-  reachable: readonly boolean[],
-  filePath: string,
-  char: string,
-): boolean[] {
-  const next = Array.from({ length: filePath.length + 1 }, () => false);
-  for (let position = 0; position < filePath.length; position++) {
-    if (reachable[position] === true && filePath[position] === char) {
-      next[position + 1] = true;
-    }
-  }
-  return next;
-}
-
-/** Positions reachable after `?` consumes one non-separator character. */
-function consumeQuestionMark(
-  reachable: readonly boolean[],
-  filePath: string,
-): boolean[] {
-  const next = Array.from({ length: filePath.length + 1 }, () => false);
-  for (let position = 0; position < filePath.length; position++) {
-    if (reachable[position] === true && filePath[position] !== "/") {
-      next[position + 1] = true;
-    }
-  }
-  return next;
-}
-
-/**
- * Positions reachable after `*` consumes any run (incl. empty) that stays
- * inside one segment. Linear recurrence: a run may end at a position when one started
- * somewhere reachable and no separator intervened; a naive inner scan is
- * quadratic here.
- */
-function consumeStar(
-  reachable: readonly boolean[],
-  filePath: string,
-): boolean[] {
-  const next = Array.from({ length: filePath.length + 1 }, () => false);
-  let active = false;
-  for (let position = 0; position <= filePath.length; position++) {
-    active =
-      (active && position > 0 && filePath[position - 1] !== "/") ||
-      reachable[position] === true;
-    if (active) {
-      next[position] = true;
-    }
-  }
-  return next;
-}
-
-/** Positions reachable after `**` consumes anything, separators included. */
-function consumeGlobstar(
-  reachable: readonly boolean[],
-  filePath: string,
-): boolean[] {
-  const next = Array.from({ length: filePath.length + 1 }, () => false);
-  let seen = false;
-  for (let position = 0; position <= filePath.length; position++) {
-    seen = seen || reachable[position] === true;
-    if (seen) {
-      next[position] = true;
-    }
-  }
-  return next;
-}
-
-// Positions reachable after `**/` consumes zero or more complete segments:
-// land only where a segment starts, at the consumption start itself, or
-// just past a separator.
-function consumeGlobstarSlash(
-  reachable: readonly boolean[],
-  filePath: string,
-): boolean[] {
-  const next = Array.from({ length: filePath.length + 1 }, () => false);
-  let seenBefore = false;
-  for (let position = 0; position <= filePath.length; position++) {
-    if (reachable[position] === true) {
-      next[position] = true;
-    }
-    if (seenBefore && position > 0 && filePath[position - 1] === "/") {
-      next[position] = true;
-    }
-    seenBefore = seenBefore || reachable[position] === true;
-  }
-  return next;
-}
-
-function consumeToken(
-  token: GlobToken,
-  reachable: readonly boolean[],
-  filePath: string,
-): boolean[] {
-  switch (token.kind) {
-    case GlobTokenKinds.LITERAL:
-      return consumeLiteral(reachable, filePath, token.char);
-    case GlobTokenKinds.QMARK:
-      return consumeQuestionMark(reachable, filePath);
-    case GlobTokenKinds.STAR:
-      return consumeStar(reachable, filePath);
-    case GlobTokenKinds.GLOBSTAR:
-      return consumeGlobstar(reachable, filePath);
-    case GlobTokenKinds.GLOBSTAR_SLASH:
-      return consumeGlobstarSlash(reachable, filePath);
-  }
-}
-
-/**
- * Minimal anchored glob matcher for custom-attribute path scopes: `**` spans
- * directories, `*` matches within one segment, `?` one non-separator character,
- * everything else literal. An iterative token by position sweep, worst case
- * O(pattern x path), never a backtracking RegExp: both inputs are untrusted.
- */
-export function matchesGlob(pattern: string, filePath: string): boolean {
-  const tokens = tokenizeGlob(pattern);
-  // reachable[j] = the first `t` tokens can consume exactly j path chars.
-  let reachable = Array.from({ length: filePath.length + 1 }, () => false);
-  reachable[0] = true;
-
-  for (const token of tokens) {
-    reachable = consumeToken(token, reachable, filePath);
-  }
-  return reachable[filePath.length] === true;
-}
-
 /** A glob tokenized once for a scan, with the literal ends every path it matches carries. */
 interface ScanGlob {
   readonly tokens: readonly GlobToken[];
@@ -278,6 +152,10 @@ function stepQuestionMark(rows: ScanRows, filePath: string): boolean {
   return reached === 1;
 }
 
+/**
+ * A run may end at a position when one started somewhere reachable and no
+ * separator came between; a naive inner scan is quadratic here.
+ */
 function stepStar(rows: ScanRows, filePath: string): boolean {
   const { reach, next } = rows;
   let reached = false;
@@ -302,6 +180,7 @@ function stepGlobstar(rows: ScanRows, filePath: string): boolean {
   return seen;
 }
 
+/** Lands only where a segment starts: where it was already, or just past a separator. */
 function stepGlobstarSlash(rows: ScanRows, filePath: string): boolean {
   const { reach, next } = rows;
   let seenBefore = false;
@@ -342,7 +221,6 @@ function fitRows(rows: ScanRows, size: number): void {
   rows.next = new Uint8Array(size);
 }
 
-/** `matchesGlob`'s sweep over pre-read tokens and reused rows. */
 function matchesScanGlob(
   glob: ScanGlob,
   filePath: string,
@@ -361,6 +239,20 @@ function matchesScanGlob(
     rows.next = reach;
   }
   return rows.reach[filePath.length] === 1;
+}
+
+function makeScanRows(): ScanRows {
+  return { reach: new Uint8Array(0), next: new Uint8Array(0) };
+}
+
+/**
+ * Minimal anchored glob matcher for custom-attribute path scopes: `**` spans
+ * directories, `*` matches within one segment, `?` one non-separator character,
+ * everything else literal. An iterative token by position sweep, worst case
+ * O(pattern x path), never a backtracking RegExp: both inputs are untrusted.
+ */
+export function matchesGlob(pattern: string, filePath: string): boolean {
+  return matchesScanGlob(readScanGlob(pattern), filePath, makeScanRows());
 }
 
 /** One path against one glob, or `undefined` once the steps run out. */
@@ -446,7 +338,7 @@ export function matchesAnyGlob(
     .map(readScanGlob)
     .toSorted((left, right) => right.prefix.length - left.prefix.length);
   const state: ScanState = {
-    rows: { reach: new Uint8Array(0), next: new Uint8Array(0) },
+    rows: makeScanRows(),
     excludeGlobs: excludePatterns.map(readScanGlob),
     excludedPaths: new Set(),
     stepsLeft: maxSteps,

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
 import { validateOperatorsBlock } from "../src/config/operators";
+import { expectErr } from "./helpers";
 
 const tempDirs: string[] = [];
 function writeConfigFile(contents: string): string {
@@ -36,10 +37,7 @@ describe("validateOperatorsBlock", () => {
   it("refuses a login in place of an id", () => {
     const result = validateOperatorsBlock(["dana"]);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("operators: 0:");
   });
 

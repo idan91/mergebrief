@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
 import { createGenerator } from "../src/config/registry";
-import { stubAmbientOpenAiEnv, stubCapturingFetch } from "./helpers";
+import { stubAmbientOpenAiEnv, stubCapturingFetch, expectErr } from "./helpers";
 
 /**
  * The constructed SDK client shows what each adapter resolved: the admin key
@@ -248,10 +248,7 @@ describe("a generator handed its API key", () => {
       { env: {}, failureDir: makeTempDir("handed-refused-"), apiKey },
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("rejected");
     expect(text).toContain("save a new key for the test Connection");
@@ -270,10 +267,7 @@ describe("a generator handed its API key", () => {
       },
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("apiKeyEnv");
   });
 

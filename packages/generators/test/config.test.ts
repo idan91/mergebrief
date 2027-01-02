@@ -7,6 +7,7 @@ import {
   loadGeneratorConfigFile,
 } from "../src/config/loader";
 import { resolveEnvConfigPath } from "../src/config/readRoot";
+import { expectErr, expectOk } from "./helpers";
 
 /**
  * The instance-config loader table: every fail-fast
@@ -32,10 +33,7 @@ afterEach(() => {
 describe("loadGeneratorConfig from env", () => {
   it("returns zero-config defaults when MERGEBRIEF_CONFIG is unset", () => {
     const result = loadGeneratorConfig({});
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value).toEqual({
       generator: { provider: "anthropic" },
       spend: { maxGenerationsPerDay: 300 },
@@ -50,10 +48,7 @@ describe("loadGeneratorConfig from env", () => {
 
   it("fails fast on a set-but-empty MERGEBRIEF_CONFIG, unset is not empty", () => {
     const result = loadGeneratorConfig({ MERGEBRIEF_CONFIG: "" });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("set but empty");
   });
 
@@ -62,10 +57,7 @@ describe("loadGeneratorConfig from env", () => {
       "generator:\n  provider: anthropic\n  model: claude-sonnet-5\n",
     );
     const result = loadGeneratorConfig({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.generator).toEqual({
       provider: "anthropic",
       model: "claude-sonnet-5",
@@ -93,10 +85,7 @@ describe("loadGeneratorConfig from env", () => {
     const result = loadGeneratorConfig({
       MERGEBRIEF_CONFIG: "mergebrief.config.yaml",
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.generator).toEqual({
       provider: "anthropic",
       model: "claude-sonnet-5",
@@ -130,10 +119,7 @@ describe("resolveEnvConfigPath", () => {
     tempDirs.push(orphan);
 
     const result = resolveEnvConfigPath("mergebrief.config.yaml", orphan);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("workspace root");
     expect(result.error.issues.join("; ")).toContain("absolute path");
   });
@@ -144,10 +130,7 @@ describe("loadGeneratorConfigFile", () => {
     const result = loadGeneratorConfigFile(
       "/nonexistent/mergebrief.config.yaml",
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not readable (ENOENT)");
   });
 
@@ -156,10 +139,7 @@ describe("loadGeneratorConfigFile", () => {
       "generator:\n  provider: [unclosed\nsk-secret-SENTINEL: x\n",
     );
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("not valid YAML");
     // File content (which could carry a pasted credential) never echoes.
@@ -185,19 +165,13 @@ describe("loadGeneratorConfigFile", () => {
   it("accepts an empty file as zero-config", () => {
     const path = configFile("");
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.generator).toEqual({ provider: "anthropic" });
   });
 
   it("rejects a non-mapping root", () => {
     const result = loadGeneratorConfigFile(configFile("- just\n- a list\n"));
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       "root must be a YAML mapping",
     );
@@ -209,10 +183,7 @@ describe("loadGeneratorConfigFile", () => {
         'generator:\n  provider: anthropic\ngeneraotr: typo\n"sk-or-abc123456789": x\n',
       ),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain('"generaotr"');
     expect(text).toContain("(redacted)");
@@ -243,10 +214,7 @@ describe("loadGeneratorConfigFile", () => {
         "generator:\n  provider: anthropic\ndrafts:\n  debounceSeconds: -5\n",
       ),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("drafts:");
   });
 
@@ -256,10 +224,7 @@ describe("loadGeneratorConfigFile", () => {
         "generator:\n  provider: anthropic\ncontextSources:\n  - type: notion\n    tokenEnv: MY_NOTION_VAR\n",
       ),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.contextSources).toEqual([
       { type: "notion", tokenEnv: "MY_NOTION_VAR" },
     ]);
@@ -269,10 +234,7 @@ describe("loadGeneratorConfigFile", () => {
     const result = loadGeneratorConfigFile(
       configFile("generator:\n  provider: anthropic\n"),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.contextSources).toEqual([]);
   });
 
@@ -280,10 +242,7 @@ describe("loadGeneratorConfigFile", () => {
     const result = loadGeneratorConfigFile(
       configFile("contextSources:\n  - type: linear\n"),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.message).toBe("invalid context source configuration");
     expect(result.error.issues.join("; ")).toContain("contextSources");
   });
@@ -294,10 +253,7 @@ describe("loadGeneratorConfigFile", () => {
         "generator:\n  provider: anthropic\ntrackers:\n  - kind: notion\n    keyPrefix: BRIEF\n    databaseId: 1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9\n  - kind: github\n",
       ),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.trackers).toEqual([
       {
         kind: "notion",
@@ -339,10 +295,7 @@ describe("loadGeneratorConfigFile", () => {
     const result = loadGeneratorConfigFile(
       configFile("generator:\n  provider: anthropic\n"),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.trackers).toEqual([]);
     expect(result.value.siblingRepos).toBe(false);
   });
@@ -357,10 +310,7 @@ describe("loadGeneratorConfigFile", () => {
           "\n",
       ),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("trackers.");
     expect(result.error.issues.join("; ")).not.toContain("a".repeat(32));
   });
@@ -369,10 +319,7 @@ describe("loadGeneratorConfigFile", () => {
     const result = loadGeneratorConfigFile(
       configFile("x-notes: only extensions here\n"),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.generator).toEqual({ provider: "anthropic" });
   });
 
@@ -380,10 +327,7 @@ describe("loadGeneratorConfigFile", () => {
     const result = loadGeneratorConfigFile(
       configFile("generator:\n  provider: gemini\n"),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("generator:");
     expect(text).toContain('unknown provider "gemini"');
@@ -396,10 +340,7 @@ describe("loadGeneratorConfigFile", () => {
         "generator:\n  provider: claude-code\n  model: claude-sonnet-5\n  timeouts:\n    hardMs: 600000\n    inactivityMs: 120000\n",
       ),
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.generator).toEqual({
       provider: "claude-code",
       model: "claude-sonnet-5",
@@ -417,10 +358,7 @@ describe("loadGeneratorConfig on the attachments block and moved variables", () 
   it("refuses a bad attachments block, as the api does", () => {
     const path = configFile("attachments:\n  quotaFiles: 0\n");
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "attachments: quotaFiles: must be a positive whole number",
     ]);
@@ -431,10 +369,7 @@ describe("loadGeneratorConfig on the attachments block and moved variables", () 
     ["HUGE_SPAN_RATIO", "generator.hugeSpanRatio"],
   ])("refuses %s still set in the environment", (variable, configKey) => {
     const result = loadGeneratorConfig({ [variable]: "leak-marker" });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain(
       `${variable}: moved to ${configKey} in mergebrief.config.yaml`,
@@ -467,10 +402,7 @@ describe("loadGeneratorConfig on the retention and audit blocks", () => {
   it("refuses a bad audit block, as the api does", () => {
     const path = configFile("audit:\n  privateWrites: maybe\n");
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "audit: privateWrites: must be true or false",
     ]);
@@ -481,10 +413,7 @@ describe("loadGeneratorConfig on the retention and audit blocks", () => {
     ["PR_RETENTION_DAYS", "retention.pullRequestDays"],
   ])("refuses %s still set in the environment", (variable, configKey) => {
     const result = loadGeneratorConfig({ [variable]: "365" });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       `${variable}: moved to ${configKey} in mergebrief.config.yaml`,
     );
@@ -500,10 +429,7 @@ describe("loadGeneratorConfig on the updateCheck block", () => {
   it("refuses a bad updateCheck block, as the api does", () => {
     const path = configFile("updateCheck:\n  enabled: maybe\n");
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "updateCheck: enabled: must be true or false",
     ]);

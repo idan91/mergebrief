@@ -9,9 +9,19 @@ import {
   validateGeneratorConfig,
 } from "../src/config/generator-config";
 import { createGenerator, GENERATOR_REGISTRY } from "../src/config/registry";
+import { expectErr, expectOk } from "./helpers";
 
 const env = { ANTHROPIC_API_KEY: "sk-test-not-a-real-key" };
 const deps = { env, failureDir: "out" };
+
+/** The smallest valid block per adapter; openai/openrouter require a model. */
+const MINIMAL_BLOCKS = [
+  { provider: Providers.ANTHROPIC },
+  { provider: Providers.CLAUDE_CODE },
+  { provider: Providers.CODEX },
+  { provider: Providers.OPENAI, model: "gpt-5.2" },
+  { provider: Providers.OPENROUTER, model: "anthropic/claude-opus-4.8" },
+] as const;
 
 describe("createGenerator plain http base URL", () => {
   afterEach(() => {
@@ -86,10 +96,7 @@ describe("createGenerator plain http base URL", () => {
 describe("createGenerator", () => {
   it("builds the zero-config default: anthropic, ANTHROPIC_API_KEY, Opus 5.5", async () => {
     const result = await createGenerator(defaultGeneratorConfig, deps);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.origin("medium")).toEqual({
       provider: "anthropic",
       model: "claude-opus-5-5",
@@ -99,10 +106,7 @@ describe("createGenerator", () => {
 
   it("rejects an unknown provider naming the valid tokens", async () => {
     const result = await createGenerator({ provider: "gpt-basement" }, deps);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("gpt-basement");
     expect(text).toContain("anthropic");
@@ -113,10 +117,7 @@ describe("createGenerator", () => {
       { provider: "anthropic" },
       { env: {}, failureDir: "out" },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = `${result.error.message} ${result.error.issues.join("; ")}`;
     expect(text).toContain("ANTHROPIC_API_KEY");
     expect(text).not.toContain("sk-");
@@ -130,46 +131,25 @@ describe("createGenerator", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("refuses a key-shaped apiKeyEnv without echoing it", async () => {
-    // Misconfiguration that pastes the key VALUE where the var NAME goes:
-    // the value must never appear in the error.
-    const pastedKey = "sk-ant-api03-oops-a-real-key";
-    const result = await createGenerator(
-      { provider: "anthropic", apiKeyEnv: pastedKey },
-      deps,
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = `${result.error.message} ${result.error.issues.join("; ")}`;
-    expect(text).not.toContain(pastedKey);
-    expect(text).not.toContain("sk-");
-    expect(text).toContain("environment variable NAME");
-  });
-
-  it("refuses a lowercase dash-free key in apiKeyEnv without echoing it", async () => {
-    const pastedKey = "secret_abcdef0123456789";
-    const result = await createGenerator(
-      { provider: "anthropic", apiKeyEnv: pastedKey },
-      deps,
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = `${result.error.message} ${result.error.issues.join("; ")}`;
-    expect(text).not.toContain(pastedKey);
-    expect(text).toContain("environment variable NAME");
-  });
+  it.each(["sk-ant-api03-oops-a-real-key", "secret_abcdef0123456789"])(
+    "refuses the key %s pasted as apiKeyEnv without echoing it",
+    async (pastedKey) => {
+      const result = await createGenerator(
+        { provider: "anthropic", apiKeyEnv: pastedKey },
+        deps,
+      );
+      expectErr(result);
+      const text = `${result.error.message} ${result.error.issues.join("; ")}`;
+      expect(text).not.toContain(pastedKey);
+      expect(text).not.toContain("sk-");
+      expect(text).toContain("environment variable NAME");
+    },
+  );
 
   it("redacts a non-token unknown provider instead of echoing it", async () => {
     const pastedSecret = "sk-ant-api03-not-a-provider";
     const result = await createGenerator({ provider: pastedSecret }, deps);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).not.toContain(pastedSecret);
     expect(text).toContain("(redacted)");
@@ -181,10 +161,7 @@ describe("createGenerator", () => {
       { provider: "anthropic", apiKeyEnv: "MY_KEY" },
       { env, failureDir: "out" },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("MY_KEY");
   });
 
@@ -193,10 +170,7 @@ describe("createGenerator", () => {
       { provider: "anthropic", model: "claude-sonnet-5" },
       deps,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.origin("low").model).toBe("claude-sonnet-5");
   });
 
@@ -205,10 +179,7 @@ describe("createGenerator", () => {
       { provider: "anthropic", modle: "typo" },
       deps,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("modle");
   });
 
@@ -218,10 +189,7 @@ describe("createGenerator", () => {
       { provider: "anthropic", [pastedKey]: true },
       deps,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).not.toContain(pastedKey);
     expect(text).toContain("(redacted)");
@@ -232,10 +200,7 @@ describe("createGenerator", () => {
       provider: "anthropic",
       baseUrl: "not a url",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("baseUrl");
   });
 
@@ -247,10 +212,7 @@ describe("createGenerator", () => {
       provider: "anthropic",
       baseUrl: url,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("baseUrl: anthropic takes the gateway host root");
     expect(text).not.toContain("secret");
@@ -276,10 +238,7 @@ describe("createGenerator", () => {
 
   it("names the config root when the block is not an object", async () => {
     const result = await createGenerator("anthropic", deps);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues[0]).toMatch(/^config: /);
   });
 });
@@ -298,10 +257,7 @@ describe("compose-worker runtime marker", () => {
       Providers.CURSOR,
     ]) {
       const result = await createGenerator({ provider }, composeDeps);
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       expect(result.error.issues[0]).toContain(
         "not available in the compose worker",
       );
@@ -319,16 +275,7 @@ describe("compose-worker runtime marker", () => {
 });
 
 describe("effort on the generator block", () => {
-  // Minimal valid block per adapter; openai/openrouter require a model.
-  const minimalBlocks = [
-    { provider: Providers.ANTHROPIC },
-    { provider: Providers.CLAUDE_CODE },
-    { provider: Providers.CODEX },
-    { provider: Providers.OPENAI, model: "gpt-5.2" },
-    { provider: Providers.OPENROUTER, model: "anthropic/claude-opus-4.8" },
-  ] as const;
-
-  it.each(minimalBlocks)(
+  it.each(MINIMAL_BLOCKS)(
     "parses every Efforts member on $provider",
     (block) => {
       for (const effort of Object.values(Efforts)) {
@@ -347,10 +294,7 @@ describe("effort on the generator block", () => {
       provider: "anthropic",
       effort: "max",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("effort");
     expect(text).not.toContain("max");
@@ -362,24 +306,13 @@ describe("effort on the generator block", () => {
       effort: "low",
       efort: "high",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("efort");
   });
 });
 
 describe("detailConcurrency on the generator block", () => {
-  const minimalBlocks = [
-    { provider: Providers.ANTHROPIC },
-    { provider: Providers.CLAUDE_CODE },
-    { provider: Providers.CODEX },
-    { provider: Providers.OPENAI, model: "gpt-5.2" },
-    { provider: Providers.OPENROUTER, model: "anthropic/claude-opus-4.8" },
-  ] as const;
-
-  it.each(minimalBlocks)(
+  it.each(MINIMAL_BLOCKS)(
     "parses a whole number of at least 1 on $provider",
     (block) => {
       const parsed = GeneratorConfigSchema.safeParse({
@@ -399,10 +332,7 @@ describe("detailConcurrency on the generator block", () => {
       provider: "anthropic",
       detailConcurrency: value,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("detailConcurrency");
   });
 });
@@ -441,10 +371,7 @@ describe("generation behaviour on the generator block", () => {
       provider: "anthropic",
       hugeSpanRatio: ratio,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("hugeSpanRatio");
     expect(text).not.toContain("unrecognized");
@@ -452,16 +379,7 @@ describe("generation behaviour on the generator block", () => {
 });
 
 describe("fullRegeneration on the generator block", () => {
-  // Minimal valid block per adapter; openai/openrouter require a model.
-  const minimalBlocks = [
-    { provider: Providers.ANTHROPIC },
-    { provider: Providers.CLAUDE_CODE },
-    { provider: Providers.CODEX },
-    { provider: Providers.OPENAI, model: "gpt-5.2" },
-    { provider: Providers.OPENROUTER, model: "anthropic/claude-opus-4.8" },
-  ] as const;
-
-  it.each(minimalBlocks)(
+  it.each(MINIMAL_BLOCKS)(
     "parses every FullRegenerations member on $provider",
     (block) => {
       for (const value of Object.values(FullRegenerations)) {
@@ -483,10 +401,7 @@ describe("fullRegeneration on the generator block", () => {
       provider: "anthropic",
       fullRegeneration: "sometimes",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("fullRegeneration");
     expect(text).not.toContain("sometimes");
@@ -499,10 +414,7 @@ describe("fullRegeneration on the generator block", () => {
         provider: "anthropic",
         [kebabKey]: "never",
       });
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       expect(result.error.issues.join("; ")).toContain(
         `unrecognized key(s): "${kebabKey}"`,
       );
@@ -523,10 +435,7 @@ describe("fullRegeneration on the generator block", () => {
       fullRegeneration: "never",
       "full-regen": "always",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("full-regen");
   });
 });

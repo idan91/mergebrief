@@ -11,18 +11,13 @@ import {
   ChunkSchema,
   DeltaBriefSchema,
   DeltaChunkSchema,
-  DeltaSkipReasons,
-  PrRefSchema,
   RevisionNarrativeSchema,
-  RevisionNarrativeSkipReasons,
+  RevisionNarrativeSkippedSchema,
+  RevisionNarrativeUnchangedSchema,
   RiskNoteSchema,
   RiskSurfaceAttributes,
   UnattributedFileSchema,
   type Brief,
-  type DeltaSkipped,
-  type DeltaUnchanged,
-  type RevisionNarrativeSkipped,
-  type RevisionNarrativeUnchanged,
 } from "../types";
 
 /**
@@ -49,35 +44,6 @@ export function buildStoredBriefSchema(
   return BriefSchema.extend({ chunks: z.array(storedChunkSchema) });
 }
 
-export const RevisionNarrativeSkippedSchema = z.strictObject({
-  artifactKind: z.literal("revisionNarrativeSkipped"),
-  pr: PrRefSchema,
-  prevHeadSha: z.string(),
-  headSha: z.string(),
-  prevIndex: z.number().int(),
-  headIndex: z.number().int(),
-  skipped: z.enum(RevisionNarrativeSkipReasons),
-});
-
-true satisfies Equals<
-  z.infer<typeof RevisionNarrativeSkippedSchema>,
-  RevisionNarrativeSkipped
->;
-
-export const RevisionNarrativeUnchangedSchema = z.strictObject({
-  artifactKind: z.literal("revisionNarrativeUnchanged"),
-  pr: PrRefSchema,
-  prevHeadSha: z.string(),
-  headSha: z.string(),
-  prevIndex: z.number().int(),
-  headIndex: z.number().int(),
-});
-
-true satisfies Equals<
-  z.infer<typeof RevisionNarrativeUnchangedSchema>,
-  RevisionNarrativeUnchanged
->;
-
 export const StoredRevisionNarrativeSchema = z.discriminatedUnion(
   "artifactKind",
   [
@@ -96,29 +62,6 @@ export const StoredRevisionNarrativeReadSchema = z.discriminatedUnion(
     RevisionNarrativeUnchangedSchema.strip(),
   ],
 );
-
-export const DeltaSkippedSchema = z.strictObject({
-  artifactKind: z.literal("deltaSkipped"),
-  pr: PrRefSchema,
-  baselineSha: z.string(),
-  headSha: z.string(),
-  baselineIndex: z.number().int().nullable(),
-  headIndex: z.number().int().nullable(),
-  skipped: z.enum(DeltaSkipReasons),
-});
-
-true satisfies Equals<z.infer<typeof DeltaSkippedSchema>, DeltaSkipped>;
-
-export const DeltaUnchangedSchema = z.strictObject({
-  artifactKind: z.literal("deltaUnchanged"),
-  pr: PrRefSchema,
-  baselineSha: z.string(),
-  headSha: z.string(),
-  baselineIndex: z.number().int().nullable(),
-  headIndex: z.number().int().nullable(),
-});
-
-true satisfies Equals<z.infer<typeof DeltaUnchangedSchema>, DeltaUnchanged>;
 
 /** A repo's custom risk names are not known at read time; the reader checks shape. */
 const readRiskToken = z.string();

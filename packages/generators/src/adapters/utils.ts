@@ -1,7 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { constants } from "node:http2";
+import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
 import type { GenerateRequest } from "../contract/generator";
 import { redactSecrets } from "../harness/redact";
+import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type { z } from "zod/v4";
 
 // 800 not 300: Azure's strict-schema 400 names the broken property past 300.
@@ -61,6 +63,24 @@ export function sanitizeProviderCause(error: unknown, status?: number): Error {
 
   const cause = new Error(`${name} (status ${status}): ${message}`);
   return Object.assign(cause, { status });
+}
+
+/** An unrepresentable schema is a config error, never a failed generation. */
+export function buildWireSchema<S extends z.ZodType>({
+  schema,
+  label,
+}: Pick<GenerateRequest<S>, "schema" | "label">): Record<string, unknown> {
+  try {
+    return enumPreservingJsonSchema(schema);
+  } catch (error) {
+    throw new GeneratorError(
+      GeneratorErrorKinds.CONFIG,
+      `schema for ${label} is not representable as a strict JSON schema: ${
+        error instanceof Error ? error.message : "unknown error"
+      }`,
+      { cause: error },
+    );
+  }
 }
 
 /** The user text for an adapter without content blocks: the shared prefix, a blank line, then the request's own text. */

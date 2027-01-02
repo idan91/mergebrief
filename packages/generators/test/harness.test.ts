@@ -32,7 +32,7 @@ import {
 } from "../src/harness/run";
 import { harnessTimeoutError, redactSecrets } from "../src/harness/redact";
 import { probeHarnessCli } from "../src/harness/probe";
-import { expectEmptyRemovedCwds, SHIM_CLI_ENV } from "./helpers";
+import { expectEmptyRemovedCwds, SHIM_CLI_ENV, expectErr } from "./helpers";
 
 /**
  * Fake the CLI binary, never spawn. Use injected short timers with separated tiers
@@ -926,10 +926,7 @@ describe("probeHarnessCli", () => {
       ...probeArgs,
       command: "/nonexistent/claude-binary",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not found");
     expect(result.error.transient).toBeUndefined();
   });
@@ -940,10 +937,7 @@ describe("probeHarnessCli", () => {
       ...probeArgs,
       env: { SHIM_SCENARIO: "auth-error" },
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       "log the CLI in interactively first",
     );
@@ -957,10 +951,7 @@ describe("probeHarnessCli", () => {
       ...probeArgs,
       authArgv: ["-e", 'process.kill(process.pid, "SIGTERM")'],
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("terminated by signal");
     expect(text).not.toContain("not authenticated");
@@ -974,10 +965,7 @@ describe("probeHarnessCli", () => {
       env: { SHIM_SCENARIO: "auth-hang" },
       timeoutMs: 400,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("timed out");
     expect(text).not.toContain("not authenticated");
@@ -1051,10 +1039,7 @@ describe("probeHarnessCli", () => {
       env: { SHIM_SCENARIO: "valid" },
       interpretAuthOutput: () => configError(["billing route is an API key"]),
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual(["billing route is an API key"]);
   });
 
@@ -1083,10 +1068,7 @@ describe("probeHarnessCli", () => {
       interpretAuthOutput: () =>
         configError(["route uses Bearer abc.def.ghi credentials"]),
     });
-    expect(refused.ok).toBe(false);
-    if (refused.ok) {
-      return;
-    }
+    expectErr(refused);
     const text = refused.error.issues.join("; ");
     expect(text).not.toContain("abc.def.ghi");
     expect(text).toContain("route uses");

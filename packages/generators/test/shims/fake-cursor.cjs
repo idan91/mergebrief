@@ -8,27 +8,16 @@
  * NOTHING reaches the pipe until process exit: events are buffered and
  * flushed in one write at termination.
  */
-const {
-  appendFileSync,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} = require("node:fs");
+const { writeFileSync } = require("node:fs");
 const { join } = require("node:path");
+const {
+  drainStdinThen,
+  readScriptedTurn,
+  recordCwd,
+  stayAlive,
+} = require("./scripted-cli.cjs");
 
-// One JSON line per invocation: the spawn cwd and what it held at startup.
-if (process.env.SHIM_CWD_LOG) {
-  const record = {
-    argv: process.argv.slice(2),
-    cwd: process.cwd(),
-    entries: readdirSync(process.cwd()),
-  };
-  if (existsSync(".cursor/cli.json")) {
-    record.cursorConfig = readFileSync(".cursor/cli.json", "utf8");
-  }
-  appendFileSync(process.env.SHIM_CWD_LOG, `${JSON.stringify(record)}\n`);
-}
+recordCwd();
 
 const scenario = process.env.SHIM_SCENARIO ?? "valid";
 const output = process.env.SHIM_OUTPUT ?? '{"ok":true}';
@@ -71,18 +60,6 @@ function resultEnvelope(overrides) {
     },
     ...overrides,
   };
-}
-
-function stayAlive() {
-  setInterval(() => {}, 60_000);
-}
-
-function drainStdinThen(fn) {
-  let stdin = "";
-  process.stdin.on("data", (chunk) => {
-    stdin += chunk;
-  });
-  process.stdin.on("end", () => fn(stdin));
 }
 
 // Boot-probe surface: `--version` and `about --format json` (§3: `about`
@@ -129,19 +106,7 @@ function aboutJson() {
 // (array of per-invocation scripts), a counter file selecting the turn, and
 // receives argv-N.json / stdin-N.txt recordings.
 if (scenario === "scripted") {
-  const dir = process.env.SHIM_SCRIPT_DIR;
-  if (!dir) {
-    process.stderr.write("fake-cursor: scripted needs SHIM_SCRIPT_DIR\n");
-    process.exit(64);
-  }
-  const counterFile = join(dir, "counter");
-  const turn = existsSync(counterFile)
-    ? Number(readFileSync(counterFile, "utf8"))
-    : 0;
-  writeFileSync(counterFile, String(turn + 1));
-  const turns = JSON.parse(readFileSync(join(dir, "turns.json"), "utf8"));
-  const script = turns[turn] ?? turns[turns.length - 1];
-  writeFileSync(join(dir, `argv-${turn}.json`), JSON.stringify(argv));
+  const { dir, turn, script } = readScriptedTurn("fake-cursor", argv);
   drainStdinThen((stdin) => {
     writeFileSync(join(dir, `stdin-${turn}.txt`), stdin);
     if (script.hang) {
@@ -194,29 +159,6 @@ switch (scenario) {
         }),
       );
       flushAndExit(0);
-    });
-    break;
-  case "stderr-auth":
-    drainStdinThen(() => {
-      process.stderr.write(
-        "Error: Authentication required. Please run 'agent login' first, or set CURSOR_API_KEY environment variable.\n",
-        () => process.exit(1),
-      );
-    });
-    break;
-  case "stderr-bad-model":
-    drainStdinThen(() => {
-      process.stderr.write(
-        "Cannot use this model: shim-model. Available models: ...\n",
-        () => process.exit(1),
-      );
-    });
-    break;
-  case "stderr-unknown-option":
-    drainStdinThen(() => {
-      process.stderr.write("error: unknown option '--mode'\n", () =>
-        process.exit(1),
-      );
     });
     break;
   case "stderr-exit":

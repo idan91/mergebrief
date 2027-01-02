@@ -9,7 +9,8 @@ import {
   type DetailGeneration,
 } from "../../../src/types";
 import type { RecordedRequest } from "../../helpers";
-import { summarizeTexts } from "../shortened/helpers";
+import { makePnpmLockfile, summarizeTexts } from "../shortened/helpers";
+import { noneIntentCheck } from "./two-file-pr";
 
 const HUNK_MARKER =
   /\[hunk (f\d+)h(\d+) -> (\S+)\]\n@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/g;
@@ -24,18 +25,6 @@ export function makeFile(path: string, hunks: number): string {
       "-old",
       "+new",
     ]).flat(),
-    "",
-  ].join("\n");
-}
-
-function makePnpmLockfile(reactVersion: string): string {
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    `  react@${reactVersion}:`,
-    "    resolution: {integrity: sha512-react}",
-    "snapshots:",
-    `  react@${reactVersion}: {}`,
     "",
   ].join("\n");
 }
@@ -75,21 +64,12 @@ export const pr: FetchedPr = {
 export const lockfileSummaries = new Map<string, LockfileSummary>();
 const lockfileSummary = summarizeTexts(
   "pnpm-lock.yaml",
-  makePnpmLockfile("18.2.0"),
-  makePnpmLockfile("18.3.1"),
+  makePnpmLockfile({ "react@18.2.0": "resolution: {integrity: sha512-react}" }),
+  makePnpmLockfile({ "react@18.3.1": "resolution: {integrity: sha512-react}" }),
 );
 if (lockfileSummary !== undefined) {
   lockfileSummaries.set("pnpm-lock.yaml", lockfileSummary);
 }
-
-const NO_INTENT = {
-  ticketUrls: [],
-  ticketTitles: [],
-  specificity: "none",
-  scopeNote: "",
-  items: [],
-  alignment: { read: "", goal: "", response: "" },
-};
 
 export function makeGroup(id: string): ChangeGroup {
   return {
@@ -116,7 +96,7 @@ export const grouping = {
     { groupId: "g1", why: "builds on it" },
     { groupId: "g3", why: "side change" },
   ],
-  intentCheck: NO_INTENT,
+  intentCheck: noneIntentCheck,
 };
 
 /** One core chunk per marker in the request, its ranges read off the hunk header. */
@@ -177,7 +157,7 @@ export function makeOptions(
 /** A single-call answer for the same PR: one group, one chunk per file. */
 export const singleBrief = {
   summary: "Refactors three modules and bumps react.",
-  intentCheck: NO_INTENT,
+  intentCheck: noneIntentCheck,
   changeGroups: [makeGroup("g1")],
   chunks: PATHS.map((path, position) => ({
     id: `c${position + 1}`,

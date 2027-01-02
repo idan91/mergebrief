@@ -1,12 +1,17 @@
 import type { ExplanationRoute } from "../body";
 import { Providers } from "types/generator-config";
 import {
+  CURSOR_BASE_ARGV,
   CURSOR_CLI_ENV,
   CURSOR_CWD_FILES,
   resolveCursorTimeouts,
 } from "../../adapters/cursor";
-import { buildCodexConfigArgs, CODEX_CLI_ENV } from "../../adapters/codex";
-import { CLAUDE_CLI_ENV } from "../../adapters/claudeCode";
+import {
+  buildCodexConfigArgs,
+  CODEX_BASE_ARGV,
+  CODEX_CLI_ENV,
+} from "../../adapters/codex";
+import { CLAUDE_BASE_ARGV, CLAUDE_CLI_ENV } from "../../adapters/claudeCode";
 import { readClaudeOutputCeiling } from "../../adapters/utils";
 import {
   CODEX_DEFAULT_MODEL_TOKEN,
@@ -145,12 +150,7 @@ function buildInvocation(
       command: command ?? DEFAULT_CODEX_COMMAND,
       cliEnv: CODEX_CLI_ENV,
       argv: [
-        "exec",
-        "--json",
-        "--skip-git-repo-check",
-        "--ephemeral",
-        "--ignore-user-config",
-        "--ignore-rules",
+        ...CODEX_BASE_ARGV,
         ...buildCodexConfigArgs(env),
         "-c",
         `model_reasoning_effort=${route.effort}`,
@@ -165,12 +165,7 @@ function buildInvocation(
       command: command ?? DEFAULT_CURSOR_COMMAND,
       cliEnv: CURSOR_CLI_ENV,
       argv: [
-        "-p",
-        "--output-format",
-        "stream-json",
-        "--mode",
-        "plan",
-        "--trust",
+        ...CURSOR_BASE_ARGV,
         ...(route.model === CURSOR_DEFAULT_MODEL_TOKEN
           ? []
           : ["--model", route.model]),
@@ -182,17 +177,7 @@ function buildInvocation(
     command: command ?? DEFAULT_CLAUDE_COMMAND,
     cliEnv: CLAUDE_CLI_ENV,
     argv: [
-      "-p",
-      "--output-format",
-      "stream-json",
-      "--verbose",
-      "--no-session-persistence",
-      "--setting-sources",
-      "",
-      "--strict-mcp-config",
-      "--disable-slash-commands",
-      "--tools",
-      "",
+      ...CLAUDE_BASE_ARGV,
       "--max-turns",
       "1",
       "--model",

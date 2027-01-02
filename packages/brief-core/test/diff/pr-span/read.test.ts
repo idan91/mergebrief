@@ -52,6 +52,24 @@ function makeOkDiff(patches: readonly string[]): { ok: true; value: string } {
   return { ok: true, value: makeDiff(patches) };
 }
 
+/** `a.ts` became `a2.ts` with the same change, in a span that ends as `newSpan`. */
+function stubBaseRename(
+  newSpan: string,
+  blobs: Parameters<typeof stubSource>[0]["blobs"] = {},
+) {
+  return stubSource({
+    diffs: {
+      [PREV_SPAN]: makeOkDiff([
+        makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
+      ]),
+      [newSpan]: makeOkDiff([
+        makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
+      ]),
+    },
+    blobs,
+  });
+}
+
 function makeSignal(): AbortSignal {
   return new AbortController().signal;
 }
@@ -394,16 +412,7 @@ describe("readPrSpan", () => {
   });
 
   it("confirms a base rename by absence at the swapped paths", async () => {
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        [NEW_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-    });
+    const source = stubBaseRename(NEW_SPAN);
 
     const result = await readPrSpan(source, REFS, makeSignal());
 
@@ -416,21 +425,11 @@ describe("readPrSpan", () => {
 
   it("reads a base rename as changed when a swapped path exists", async () => {
     const refs: PrSpanRefs = { ...REFS, newBase: "base2" };
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        "base2..head2": makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-      blobs: {
-        "head1:a.ts": withP1,
-        "head2:a.ts": baseText,
-        "head1:a2.ts": baseText,
-        "head2:a2.ts": withP1,
-      },
+    const source = stubBaseRename("base2..head2", {
+      "head1:a.ts": withP1,
+      "head2:a.ts": baseText,
+      "head1:a2.ts": baseText,
+      "head2:a2.ts": withP1,
     });
 
     const result = await readPrSpan(source, refs, makeSignal());
@@ -440,20 +439,10 @@ describe("readPrSpan", () => {
 
   it("fails the span when a base rename probe fails", async () => {
     const refs: PrSpanRefs = { ...REFS, newBase: "base2" };
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        "base2..head2": makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-      blobs: {
-        "head1:a2.ts": {
-          ok: false,
-          error: { kind: PrSpanFailureKinds.TRANSIENT },
-        },
+    const source = stubBaseRename("base2..head2", {
+      "head1:a2.ts": {
+        ok: false,
+        error: { kind: PrSpanFailureKinds.TRANSIENT },
       },
     });
 

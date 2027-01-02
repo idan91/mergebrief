@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { validateLinkFetchBlock } from "../src/config/link-fetch";
 import { LinkFetchModes } from "types/link-fetch";
 import { loadGeneratorConfigFile } from "../src/config/loader";
+import { expectErr } from "./helpers";
 
 const tempDirs: string[] = [];
 function writeConfigFile(contents: string): string {
@@ -139,10 +140,7 @@ describe("the linkFetch root key", () => {
     const loaded = loadGeneratorConfigFile(
       writeConfigFile("linkFetch:\n  mode: everything\n"),
     );
-    expect(loaded.ok).toBe(false);
-    if (loaded.ok) {
-      return;
-    }
+    expectErr(loaded);
     expect(loaded.error.issues).toEqual([
       'linkFetch: "mode": must be one of public, off, allowlist',
     ]);
