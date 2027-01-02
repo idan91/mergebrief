@@ -13,6 +13,7 @@ import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
 import { useMentionSuggestions } from "@web/features/conversation/hooks";
 import type { MentionSource } from "@web/features/conversation/types";
 import {
+  getSignForSide,
   postCommentBlockedReason,
   isFileCommentAnchor,
   type ReviewComment,
@@ -22,7 +23,6 @@ import { useReviewActions } from "../../session";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { MarkdownPreview } from "../MarkdownPreview";
 import { useCommentThreadFacade } from "./useCommentThreadFacade";
-import { readSideSign } from "./utils";
 import styles from "./CommentThread.module.scss";
 
 interface StatusLabelKeys {
@@ -133,7 +133,7 @@ export function CommentThread({
     : t("review.comment.commentOnFile_inline");
   const collapsedWhere = isFileCommentAnchor(comment.anchor)
     ? commentOnFile
-    : `${commentOn}${readSideSign(comment.anchor)}${comment.anchor.startLine}`;
+    : `${commentOn}${getSignForSide(comment.anchor.startSide ?? comment.anchor.side)}${comment.anchor.startLine}`;
 
   if (comment.collapsed) {
     return (

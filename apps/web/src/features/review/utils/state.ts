@@ -9,7 +9,6 @@ import {
 } from "@web/features/brief/model";
 import {
   CommentAnchorKinds,
-  DiffSides,
   type DispositionEvidenceKind,
   DispositionEvidenceKinds,
   DraftCommentStatuses,
@@ -17,6 +16,7 @@ import {
   ReviewOutcomes,
 } from "types";
 import {
+  formatLineLocation,
   resolveJumpChunkId,
   isFileCommentAnchor,
   isLineCommentAnchor,
@@ -530,16 +530,5 @@ export function commentLocation(comment: ReviewComment): string {
   if (isFileCommentAnchor(anchor)) {
     return file;
   }
-  const sign = anchor.side === DiffSides.NEW ? "+" : "-";
-  if (anchor.startSide !== undefined && anchor.startSide !== anchor.side) {
-    const startSign = anchor.startSide === DiffSides.NEW ? "+" : "-";
-    const crossSideLabel = `${file}:${startSign}${anchor.startLine}→${sign}${anchor.endLine}`;
-    return crossSideLabel;
-  }
-  const range =
-    anchor.startLine === anchor.endLine
-      ? `${sign}${anchor.startLine}`
-      : `${sign}${anchor.startLine}-${anchor.endLine}`;
-  const label = `${file}:${range}`;
-  return label;
+  return formatLineLocation(file, anchor);
 }

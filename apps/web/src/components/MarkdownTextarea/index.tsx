@@ -22,6 +22,7 @@ import { ATTACHMENT_BRANCH, AttachmentMediaTypes } from "contract";
 import { IconButton } from "../IconButton";
 import { Markdown } from "../Markdown";
 import { ScreenReaderOnly } from "../ScreenReaderOnly";
+import { resolveNextIndex } from "../Tabs/utils";
 import { ToolbarIcons } from "./icons";
 import { MentionList } from "./MentionList";
 import { useMarkdownTextareaFacade } from "./useMarkdownTextareaFacade";
@@ -216,16 +217,8 @@ export function MarkdownTextarea({
 
   const onTablistKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = MODES.indexOf(facade.mode);
-    let next = index;
-    if (event.key === "ArrowRight") {
-      next = (index + 1) % MODES.length;
-    } else if (event.key === "ArrowLeft") {
-      next = (index - 1 + MODES.length) % MODES.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = MODES.length - 1;
-    } else {
+    const next = resolveNextIndex(event.key, index, MODES.length);
+    if (next === -1) {
       return;
     }
     event.preventDefault();
@@ -261,16 +254,8 @@ export function MarkdownTextarea({
       (button) => button === document.activeElement,
     );
     const index = current === -1 ? toolbarTabStop : current;
-    let next = index;
-    if (event.key === "ArrowRight") {
-      next = (index + 1) % buttons.length;
-    } else if (event.key === "ArrowLeft") {
-      next = (index - 1 + buttons.length) % buttons.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = buttons.length - 1;
-    } else {
+    const next = resolveNextIndex(event.key, index, buttons.length);
+    if (next === -1) {
       return;
     }
     event.preventDefault();

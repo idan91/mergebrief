@@ -16,7 +16,7 @@ import {
 } from "../../utils/digest";
 import rowStyles from "../../rows.module.scss";
 import { type ThreadRowElement, ThreadRowElements } from "../../types";
-import type { ThreadComposerWiring } from "../../wiring";
+import type { ThreadChunkJump, ThreadComposerWiring } from "../../wiring";
 import { ThreadDetail } from "./ThreadDetail";
 
 export interface ThreadRowViewProps {
@@ -24,10 +24,7 @@ export interface ThreadRowViewProps {
   previous?: DigestRow | undefined;
   expanded: boolean;
   toggle: (threadId: number) => void;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: ThreadChunkJump;
   composer: ThreadComposerWiring;
   /** Marks the inline (at-chunk) renders, which suppress the jump action. */
   hideJump?: boolean;

@@ -52,8 +52,11 @@ const draftCommentPin: Equals<
 void draftCommentPin;
 
 const model = buildBriefViewModel(briefFixture);
-const firstFlag = model.flags[0];
+const [firstFlag] = model.flags;
 const firstChunk = model.groups[0]?.chunks[0];
+if (firstFlag === undefined || firstChunk === undefined) {
+  throw new Error("fixture has no flagged chunk");
+}
 
 function payload(overrides: Partial<ReviewSessionPayload>) {
   return { ...emptySessionPayload(), ...overrides };
@@ -65,6 +68,20 @@ function lineAnchorOf(comment: ReviewComment | undefined) {
     throw new Error("expected a line comment");
   }
   return anchor;
+}
+
+function readRegion(chunkId: string) {
+  const chunk = model.groups
+    .flatMap((group) => group.chunks)
+    .find((one) => one.id === chunkId);
+  if (chunk === undefined) {
+    throw new Error("fixture has no flagged chunk");
+  }
+  const bounds = [...chunk.addedRanges, ...chunk.removedRanges];
+  return {
+    regionStart: Math.min(...bounds.map((range) => range.start)),
+    regionEnd: Math.max(...bounds.map((range) => range.end)),
+  };
 }
 
 describe("sessionInitialState", () => {
@@ -83,13 +100,13 @@ describe("sessionInitialState", () => {
     const state = sessionInitialState(
       model,
       payload({
-        readMarks: [firstChunk?.id ?? "", "a-chunk-this-brief-lost"],
+        readMarks: [firstChunk.id, "a-chunk-this-brief-lost"],
         reclassifications: [{ changeGroupId: "g1", category: "new-feature" }],
         submittedReviewIds: ["4647663464"],
         reviewOutcome: "approve",
       }),
     );
-    expect([...state.reviewedChunks]).toEqual([firstChunk?.id]);
+    expect([...state.reviewedChunks]).toEqual([firstChunk.id]);
     expect(state.dominants["g1"]).toBe("new-feature");
     expect(state.reclassifiedGroups.has("g1")).toBe(true);
     expect(state.submittedReviewIds).toEqual([4_647_663_464]);
@@ -97,10 +114,6 @@ describe("sessionInitialState", () => {
   });
 
   it("keeps a draft whose file left the Brief as unplaced", () => {
-    const chunk = firstChunk;
-    if (chunk === undefined) {
-      throw new Error("fixture has no chunk");
-    }
     const goneFile: SessionDraftComment = {
       id: "71",
       filePath: "src/deleted-since.ts",
@@ -125,7 +138,7 @@ describe("sessionInitialState", () => {
           goneFile,
           {
             id: "73",
-            filePath: chunk.file,
+            filePath: firstChunk.file,
             kind: CommentAnchorKinds.FILE,
             body: "placed",
             status: DraftCommentStatuses.DRAFT,
@@ -139,13 +152,9 @@ describe("sessionInitialState", () => {
   });
 
   it("holds a draft of an unknown anchor unplaced, the rest editable", () => {
-    const chunk = firstChunk;
-    if (chunk === undefined) {
-      throw new Error("fixture has no chunk");
-    }
     const held: SessionDraftComment = {
       id: "81",
-      filePath: chunk.file,
+      filePath: firstChunk.file,
       kind: "unknown",
       body: "newer anchor",
       status: DraftCommentStatuses.DRAFT,
@@ -157,7 +166,7 @@ describe("sessionInitialState", () => {
           held,
           {
             id: "82",
-            filePath: chunk.file,
+            filePath: firstChunk.file,
             kind: CommentAnchorKinds.FILE,
             body: "placed",
             status: DraftCommentStatuses.DRAFT,
@@ -217,30 +226,21 @@ describe("sessionInitialState", () => {
   });
 
   it("lands a disposition on the flag its anchor names, and only that one", () => {
-    const flag = firstFlag;
-    const chunk = model.groups
-      .flatMap((group) => group.chunks)
-      .find((one) => one.id === flag?.chunkId);
-    if (flag === undefined || chunk === undefined) {
-      throw new Error("fixture has no flagged chunk");
-    }
-    const bounds = [...chunk.addedRanges, ...chunk.removedRanges];
     const state = sessionInitialState(
       model,
       payload({
         dispositions: [
           {
-            filePath: flag.file,
-            attribute: flag.attr,
-            regionStart: Math.min(...bounds.map((range) => range.start)),
-            regionEnd: Math.max(...bounds.map((range) => range.end)),
+            filePath: firstFlag.file,
+            attribute: firstFlag.attr,
+            ...readRegion(firstFlag.chunkId),
             decision: "dismissed",
             reason: "not in this PR",
           },
           // Right file and attribute, a region no chunk carries: dropped.
           {
-            filePath: flag.file,
-            attribute: flag.attr,
+            filePath: firstFlag.file,
+            attribute: firstFlag.attr,
             regionStart: 9000,
             regionEnd: 9001,
             decision: "addressed",
@@ -249,13 +249,13 @@ describe("sessionInitialState", () => {
         ],
       }),
     );
-    expect(state.dispositions[flag.id]).toEqual({
+    expect(state.dispositions[firstFlag.id]).toEqual({
       kind: "dismissed",
       reason: "not in this PR",
     });
-    const others = model.flags.filter((one) => one.id !== flag.id);
+    const others = model.flags.filter((flag) => flag.id !== firstFlag.id);
     expect(
-      others.every((one) => state.dispositions[one.id]?.kind === "open"),
+      others.every((flag) => state.dispositions[flag.id]?.kind === "open"),
     ).toBe(true);
   });
 
@@ -308,7 +308,7 @@ describe("sessionInitialState", () => {
         draftComments: [
           {
             id: "52",
-            filePath: firstChunk?.file ?? "",
+            filePath: firstChunk.file,
             kind: CommentAnchorKinds.LINE,
             side: DiffSides.NEW,
             startSide: DiffSides.OLD,
@@ -330,20 +330,6 @@ describe("sessionInitialState", () => {
 });
 
 describe("sessionInitialState with a newer vocabulary", () => {
-  function regionOf(chunkId: string | undefined) {
-    const chunk = model.groups
-      .flatMap((group) => group.chunks)
-      .find((one) => one.id === chunkId);
-    if (chunk === undefined) {
-      throw new Error("fixture has no flagged chunk");
-    }
-    const bounds = [...chunk.addedRanges, ...chunk.removedRanges];
-    return {
-      regionStart: Math.min(...bounds.map((range) => range.start)),
-      regionEnd: Math.max(...bounds.map((range) => range.end)),
-    };
-  }
-
   it("starts an unknown review outcome with no outcome picked", () => {
     const state = sessionInitialState(
       model,
@@ -365,9 +351,6 @@ describe("sessionInitialState with a newer vocabulary", () => {
   });
 
   it("leaves a flag open under a decision this bundle predates", () => {
-    if (firstFlag === undefined) {
-      throw new Error("fixture has no flag");
-    }
     const state = sessionInitialState(
       model,
       payload({
@@ -375,7 +358,7 @@ describe("sessionInitialState with a newer vocabulary", () => {
           {
             filePath: firstFlag.file,
             attribute: firstFlag.attr,
-            ...regionOf(firstFlag.chunkId),
+            ...readRegion(firstFlag.chunkId),
             decision: "unknown",
           },
         ],
@@ -385,9 +368,6 @@ describe("sessionInitialState with a newer vocabulary", () => {
   });
 
   it("holds evidence of a kind it predates as present but opaque", () => {
-    if (firstFlag === undefined) {
-      throw new Error("fixture has no flag");
-    }
     const state = sessionInitialState(
       model,
       payload({
@@ -395,7 +375,7 @@ describe("sessionInitialState with a newer vocabulary", () => {
           {
             filePath: firstFlag.file,
             attribute: firstFlag.attr,
-            ...regionOf(firstFlag.chunkId),
+            ...readRegion(firstFlag.chunkId),
             decision: "addressed",
             evidence: { kind: "unknown", ref: "x" },
           },
@@ -426,7 +406,7 @@ describe("sessionInitialState with a newer vocabulary", () => {
         draftComments: [
           {
             id: "7",
-            filePath: firstChunk?.file ?? "",
+            filePath: firstChunk.file,
             kind: CommentAnchorKinds.FILE,
             body: "held",
             status: "unknown",

@@ -16,6 +16,7 @@ import styles from "./ConversationSection.module.scss";
 import type { BriefChunk } from "@web/features/brief/model";
 import type { ReviewComment } from "@web/features/review/utils";
 import type { ConversationFilter } from "../../utils/filter";
+import type { ThreadChunkJump } from "../../wiring";
 import type { ConversationPlan } from "./types";
 import { useConversationSectionFacade } from "./useConversationSectionFacade";
 
@@ -30,10 +31,7 @@ export interface ConversationSectionProps {
    * Jump to a chunk, or with `target` to a thread's row inside its diff: the
    * row is the destination, the chunk its container.
    */
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: ThreadChunkJump;
   markCommentsSubmitted: (ids: readonly string[]) => void;
   /** Collapsed/expanded state is the PAGE's (the C shortcut expands it). */
   open: boolean;
