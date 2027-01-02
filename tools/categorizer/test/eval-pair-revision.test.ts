@@ -16,6 +16,7 @@ import {
   deltaNoReplay,
   narrativeNoReplay,
 } from "../eval/revision-props";
+import { makeCannedGenerator } from "./canned-generator";
 import { makeBrief } from "./eval-fixtures";
 import {
   DIFF_B,
@@ -963,11 +964,15 @@ describe("a multi-call twin case", () => {
     const root = writePairCase("base", EXPECTED_TS);
     writeTwinCase(root, "base-multi-call", "base");
     const twin = await loadOnlyCaseById(root, "base-multi-call");
-    const generator = new SequenceGenerator([]);
+    const generator = makeCannedGenerator();
 
-    await runPairCase(twin, generator, "medium", 1);
+    const result = await runPairCase(twin, generator, "medium", 1);
 
-    expect(generator.requests[0]?.label).toBe("grouping");
+    const labels = generator.requests.map((request) => request.label);
+    const groupingCalls = labels.filter((label) => label === "grouping");
+    expect(result.failureMessages).toEqual([]);
+    expect(groupingCalls).toHaveLength(2);
+    expect(labels).not.toContain("brief");
   });
 });
 

@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { onTestFinished } from "vitest";
 
 /** File contents by path relative to the temp root. */
 export type Tree = Readonly<Record<string, string>>;
@@ -17,8 +18,11 @@ const DEFAULT_FRONT_MATTER: Required<FrontMatter> = {
   security: "false",
 };
 
+/** Removed when the calling test ends. */
 export function makeTempRoot(): string {
-  return mkdtempSync(join(tmpdir(), "release-"));
+  const root = mkdtempSync(join(tmpdir(), "release-"));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  return root;
 }
 
 export function writeTree(root: string, tree: Tree): void {
