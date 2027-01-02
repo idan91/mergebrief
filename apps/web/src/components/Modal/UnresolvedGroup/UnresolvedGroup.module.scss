@@ -2,7 +2,6 @@
 
 @layer components {
   .heading {
-    margin: 0;
     margin-block-end: var(--space-2);
     padding-inline: var(--space-3);
     color: var(--color-text-2);
@@ -18,8 +17,6 @@
   }
 
   .rows {
-    margin: 0;
-    padding: 0;
     list-style: none;
 
     > li {

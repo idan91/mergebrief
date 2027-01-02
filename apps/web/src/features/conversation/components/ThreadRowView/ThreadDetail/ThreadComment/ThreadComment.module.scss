@@ -27,7 +27,6 @@
   .author {
     color: var(--color-text-1);
     font-weight: 600;
-    overflow-wrap: anywhere;
   }
 
   .quoteAction {
@@ -36,7 +35,6 @@
 
   .avatar {
     flex-shrink: 0;
-    align-self: center;
     width: 16px;
     height: 16px;
     border-radius: var(--radius-circle);

@@ -43,15 +43,12 @@
   .heading {
     flex: 1;
     min-inline-size: 0;
-    margin: 0;
     font-size: inherit;
     font-weight: inherit;
     line-height: inherit;
   }
 
   .toggle {
-    @include mixins.focus-visible;
-
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -63,12 +60,10 @@
     background: none;
     color: var(--color-text-1);
     cursor: pointer;
-    font: inherit;
     text-align: start;
   }
 
   .toggle .caret {
-    align-self: center;
     color: var(--color-text-2);
     transition: transform var(--motion-base) var(--ease-out);
 

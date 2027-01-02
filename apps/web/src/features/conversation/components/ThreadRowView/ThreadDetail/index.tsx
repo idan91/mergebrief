@@ -199,9 +199,7 @@ export function ThreadDetail({
         {readOnly ? (
           <>
             <p className={rowStyles["note"]}>{composer.readOnlyReason}</p>
-            {resolveAction === null ? null : (
-              <div className={rowStyles["detailActions"]}>{resolveAction}</div>
-            )}
+            {resolveAction}
           </>
         ) : (
           <ReplyComposer

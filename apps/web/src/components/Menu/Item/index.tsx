@@ -81,11 +81,7 @@ export function MenuItem({
     },
   });
   const role = readItemRole(stating, toggles);
-  const label = (
-    <span className={clsx(optionStyles["label"], styles["label"])}>
-      {children}
-    </span>
-  );
+  const label = <span className={optionStyles["label"]}>{children}</span>;
 
   return (
     <button

@@ -378,7 +378,6 @@
       var(--color-accent) 45%,
       transparent
     );
-    --shadow-inset-accent: #{functions.inset-ring(var(--color-accent-edge))};
     --shadow-field-focus: #{functions.inset-ring(
         color-mix(in srgb, var(--color-accent) 16%, transparent),
         3px

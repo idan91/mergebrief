@@ -25,9 +25,7 @@
           var(--color-text-1)
         );
       }
-    }
 
-    @include mixins.hover {
       &:where(:not(:has(> .input:disabled))):hover .label {
         color: var(--color-text-1);
       }
@@ -63,7 +61,6 @@
     position: absolute;
     width: 1px;
     height: 1px;
-    margin: 0;
     opacity: 0;
     pointer-events: none;
   }
@@ -103,7 +100,8 @@
       transform var(--motion-fast);
   }
 
-  .input:checked + .box {
+  .input:checked + .box,
+  .input:indeterminate + .box {
     border-color: var(--color-accent);
     background: var(--color-surface-3);
   }
@@ -115,11 +113,6 @@
 
   .input:focus-visible + .box {
     @include mixins.focus-ring;
-  }
-
-  .input:indeterminate + .box {
-    border-color: var(--color-accent);
-    background: var(--color-surface-3);
   }
 
   .input:indeterminate + .box::after {

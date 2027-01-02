@@ -21,12 +21,8 @@
   }
 
   .title {
-    margin: 0;
     overflow-wrap: anywhere;
     color: var(--color-text-1);
-    font-size: var(--font-size-4);
-    font-weight: 600;
-    line-height: var(--line-height-compact);
 
     &:focus {
       outline: none;

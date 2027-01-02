@@ -108,9 +108,7 @@ export function SignInPage({
             </Button>
           </div>
         </div>
-        <div className={styles["footer"]}>
-          <p>{t("shell.signIn.note")}</p>
-        </div>
+        <p className={styles["footer"]}>{t("shell.signIn.note")}</p>
       </div>
     </main>
   );

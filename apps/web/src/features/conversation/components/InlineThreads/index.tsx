@@ -6,6 +6,7 @@ import { toggleSet } from "@web/utils/collections";
 import type { DigestRow } from "../../utils/digest";
 import type { ThreadComposerWiring } from "../../wiring";
 import { ThreadRowView } from "../ThreadRowView";
+import rowStyles from "../../rows.module.scss";
 import styles from "./InlineThreads.module.scss";
 
 // Inline rows already sit at their chunk: the detail's jump is hidden, so
@@ -40,7 +41,7 @@ export function InlineThreads({ rows, composer }: InlineThreadsProps) {
       className={styles["inline"]}
     >
       <h4 className={styles["label"]}>{t("conversation.inlineHeading")}</h4>
-      <ul className={styles["rows"]}>
+      <ul className={rowStyles["rows"]}>
         {rows.map((row) =>
           row.kind === "thread" ? (
             <ThreadRowView
@@ -53,7 +54,7 @@ export function InlineThreads({ rows, composer }: InlineThreadsProps) {
               toggle={toggleThread}
             />
           ) : (
-            <li className={styles["row"]} key={row.author}>
+            <li className={rowStyles["row"]} key={row.author}>
               <RowButton
                 aria-expanded={expandedBots.has(row.author)}
                 onClick={() => toggleBot(row.author)}
@@ -69,7 +70,7 @@ export function InlineThreads({ rows, composer }: InlineThreadsProps) {
                 </span>
               </RowButton>
               {expandedBots.has(row.author) ? (
-                <ul className={styles["rows"]}>
+                <ul className={rowStyles["rows"]}>
                   {row.threads.map((threadRow) => (
                     <ThreadRowView
                       composer={composer}
