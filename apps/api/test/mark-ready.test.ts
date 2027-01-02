@@ -68,7 +68,6 @@ function arrangeRepository(fake: FakeGitHub, fullName = REPO_SLUG): void {
   fake.addRepository({
     repoId: brandRepoId(BigInt(REPO_ID)),
     fullName,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin: false,
   });

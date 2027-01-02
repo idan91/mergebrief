@@ -2,6 +2,7 @@
 // the limit out, as far as the submit's own time allows.
 import {
   GitHubApiErrorCodes,
+  PullRequestReviewStates,
   RenewalFailureCodes,
   type GitHubCall,
   type RateLimitPatience,
@@ -90,11 +91,13 @@ async function submitWithin(writeWindowMs: number) {
       writeDeadline: new Date(Date.now() + writeWindowMs),
     },
   );
-  const left = await repo.findPendingPullRequestReview(PR_NUMBER);
+  const ref = { owner: OWNER, repo: REPO, prNumber: PR_NUMBER };
   return {
     result,
     patiences,
-    isReviewLeft: left.ok && left.value !== undefined,
+    isReviewLeft: fake
+      .readReviews(ref)
+      .some((review) => review.state === PullRequestReviewStates.PENDING),
   };
 }
 

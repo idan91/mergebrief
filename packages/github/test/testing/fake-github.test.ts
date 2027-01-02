@@ -219,9 +219,9 @@ describe("makeFakeGitHub pending review", () => {
       ok: true,
       value: [{ path: "src/a.ts", body: "why" }],
     });
-    expect(
-      await client.hasPullRequestReviewPublished({ prNumber: 7, reviewId }),
-    ).toEqual({ ok: true, value: true });
+    expect(github.readReviews({ ...REPO, prNumber: 7 })).toMatchObject([
+      { reviewId, state: "COMMENTED" },
+    ]);
   });
 
   it("refuses a second pending review on the same PR", async () => {
@@ -244,16 +244,12 @@ describe("makeFakeGitHub pending review", () => {
     const review = { prNumber: 7, commitId: HEAD_SHA };
 
     const created = await client.createPullRequestReview(review);
-    const pending = await client.findPendingPullRequestReview(7);
-    if (!pending.ok || pending.value === undefined) {
-      throw new Error("no pending review");
-    }
+    expect.assert(created.ok);
     await client.deletePendingPullRequestReview({
       prNumber: 7,
-      reviewId: pending.value.reviewId,
+      reviewId: created.value.reviewId,
     });
 
-    expect(created.ok && created.value).toEqual(pending.value);
     expect(await client.createPullRequestReview(review)).toMatchObject({
       ok: true,
     });
@@ -372,11 +368,11 @@ describe("makeFakeGitHub writes", () => {
     const githubUpdatedAt = new Date("2026-10-01T10:00:00Z");
     expect(first).toEqual({
       ok: true,
-      value: { alreadyReady: false, githubUpdatedAt },
+      value: { githubUpdatedAt },
     });
     expect(second).toEqual({
       ok: true,
-      value: { alreadyReady: true, githubUpdatedAt },
+      value: { githubUpdatedAt },
     });
     expect(pull.ok && pull.value.draft).toBe(false);
   });

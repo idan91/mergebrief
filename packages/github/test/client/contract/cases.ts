@@ -84,13 +84,6 @@ export const REPO_READER_CASES: readonly ContractCase<RepoReader>[] = [
     expected: DIFF,
   }),
   defineCase({
-    operation: "fetchCompareDiff",
-    operatorReach: true,
-    call: (client: RepoReader) =>
-      client.fetchCompareDiff({ base: BASE_SHA, head: HEAD_SHA }),
-    expected: DIFF,
-  }),
-  defineCase({
     operation: "fetchCheckedCompareDiff",
     operatorReach: true,
     call: (client: RepoReader) =>
@@ -170,7 +163,6 @@ export const ACCOUNT_READER_CASES: readonly ContractCase<GitHubReader>[] = [
     expected: {
       repoId: requireRepoId(4242n),
       fullName: "acme/widgets",
-      private: true,
       viewerCanPush: true,
       viewerIsAdmin: false,
     },
@@ -306,12 +298,6 @@ const OPEN_PULL_REQUESTS = defineCase({
 const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
   OPEN_PULL_REQUESTS,
   defineCase({
-    operation: "findPendingPullRequestReview",
-    call: (client: ReviewerRepoClient) =>
-      client.findPendingPullRequestReview(7),
-    expected: { reviewId: 77n, reviewNodeId: "PRR_77" },
-  }),
-  defineCase({
     operation: "listPendingReviewComments",
     call: (client: ReviewerRepoClient) =>
       client.listPendingReviewComments("PRR_77"),
@@ -356,12 +342,6 @@ const REVIEWER_READ_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
         },
       ],
     },
-  }),
-  defineCase({
-    operation: "hasPullRequestReviewPublished",
-    call: (client: ReviewerRepoClient) =>
-      client.hasPullRequestReviewPublished({ prNumber: 7, reviewId: 78n }),
-    expected: true,
   }),
   defineCase({
     operation: "listReviewsByAuthor",
@@ -520,7 +500,7 @@ const REVIEWER_WRITE_CASES: readonly ContractCase<ReviewerRepoClient>[] = [
     operation: "markPullRequestReadyForReview",
     call: (client: ReviewerRepoClient) =>
       client.markPullRequestReadyForReview(7),
-    expected: { alreadyReady: false, githubUpdatedAt: UPDATED_AT },
+    expected: { githubUpdatedAt: UPDATED_AT },
   }),
   defineCase({
     operation: "setReviewThreadResolution",

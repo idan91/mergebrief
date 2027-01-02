@@ -210,10 +210,6 @@ export {
   fetchPullRequestFiles,
   listOpenPullRequests,
   fetchDiff,
-  fetchCompareDiff,
-  fetchCompareCommitCount,
-  fetchReviewCommentsRaw,
-  resolveCommitSha,
 } from "./operations/pull-request";
 export type {
   PullRequestRef,
@@ -221,7 +217,6 @@ export type {
   PullRequestFile,
   RepositoryRef,
   CompareDiffRef,
-  CommitRef,
 } from "./operations/pull-request";
 export {
   createHeldOpenPulls,
@@ -272,8 +267,6 @@ export type {
 export {
   listCommentsForReview,
   listPendingReviewComments,
-  hasPullRequestReviewPublished,
-  findPendingPullRequestReview,
   deletePendingPullRequestReview,
   listReviewsByAuthor,
 } from "./operations/review-pending";

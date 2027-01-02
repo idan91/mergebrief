@@ -17,11 +17,7 @@ import {
   fetchPullRequest,
   fetchPullRequestFiles,
   fetchDiff,
-  fetchCompareDiff,
-  fetchCompareCommitCount,
-  fetchReviewCommentsRaw,
   listOpenPullRequests,
-  resolveCommitSha,
 } from "../src/operations/pull-request";
 import {
   fetchRepositoryById,
@@ -63,9 +59,6 @@ function mockOctokit(overrides: {
   issuesGet?: ReturnType<typeof vi.fn>;
   pullsGet?: ReturnType<typeof vi.fn>;
   pullsList?: ReturnType<typeof vi.fn>;
-  compareBasehead?: ReturnType<typeof vi.fn>;
-  getCommit?: ReturnType<typeof vi.fn>;
-  listReviewComments?: ReturnType<typeof vi.fn>;
   request?: ReturnType<typeof vi.fn>;
   paginate?: ReturnType<typeof vi.fn>;
 }): Octokit {
@@ -84,11 +77,6 @@ function mockOctokit(overrides: {
         get: overrides.pullsGet ?? vi.fn(),
         list: overrides.pullsList ?? vi.fn(),
         listFiles: vi.fn(),
-        listReviewComments: overrides.listReviewComments ?? vi.fn(),
-      },
-      repos: {
-        compareCommitsWithBasehead: overrides.compareBasehead ?? vi.fn(),
-        getCommit: overrides.getCommit ?? vi.fn(),
       },
     },
   };
@@ -260,7 +248,6 @@ describe("fetchRepositoryById", () => {
       throw new Error("unreachable");
     }
     expect(result.value.fullName).toBe("o/r");
-    expect(result.value.private).toBe(true);
     expect(result.value.repoId).toBe(1n);
     expect(request).toHaveBeenCalledWith("GET /repositories/{id}", { id: 1 });
   });
@@ -1013,7 +1000,7 @@ describe("listOpenPullRequests", () => {
   });
 });
 
-describe("fetchDiff / compareDiff", () => {
+describe("fetchDiff", () => {
   it("returns the raw diff string", async () => {
     const diff = "diff --git a/f b/f\n@@ -1 +1 @@\n-a\n+b\n";
     const pullsGet = vi.fn().mockResolvedValue({ data: diff });
@@ -1034,152 +1021,6 @@ describe("fetchDiff / compareDiff", () => {
       pull_number: 3,
       mediaType: { format: "diff" },
     });
-  });
-
-  it("fetches the compare diff for an explicit base...head span", async () => {
-    const diff = "diff --git a/f b/f\n@@ -1 +1 @@\n-a\n+b\n";
-    const compareBasehead = vi.fn().mockResolvedValue({ data: diff });
-    const octokit = mockOctokit({ compareBasehead });
-    const result = await fetchCompareDiff(octokit, {
-      owner: "o",
-      repo: "r",
-      base: "base-sha",
-      head: "head-sha",
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value).toBe(diff);
-    expect(compareBasehead).toHaveBeenCalledWith({
-      owner: "o",
-      repo: "r",
-      basehead: "base-sha...head-sha",
-      mediaType: { format: "diff" },
-    });
-  });
-});
-
-describe("fetchReviewCommentsRaw / fetchCompareCommitCount / resolveCommitSha", () => {
-  it("pages through review comments and returns the raw wire objects", async () => {
-    const wire = [
-      { id: 1, body: "b1" },
-      { id: 2, body: "b2" },
-    ];
-    const paginate = vi.fn().mockResolvedValue(wire);
-    const listReviewComments = vi.fn();
-    const octokit = mockOctokit({ paginate, listReviewComments });
-    const result = await fetchReviewCommentsRaw(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 3,
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value).toEqual(wire);
-    expect(paginate).toHaveBeenCalledWith(listReviewComments, {
-      owner: "o",
-      repo: "r",
-      pull_number: 3,
-      per_page: 100,
-    });
-  });
-
-  it("maps a review-comments failure to a sanitized error", async () => {
-    const paginate = vi.fn().mockRejectedValue(requestError(403));
-    const octokit = mockOctokit({ paginate });
-    const result = await fetchReviewCommentsRaw(octokit, {
-      owner: "o",
-      repo: "r",
-      prNumber: 3,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
-
-  it("returns total_commits for a compare span", async () => {
-    const compareBasehead = vi
-      .fn()
-      .mockResolvedValue({ data: { total_commits: 5 } });
-    const octokit = mockOctokit({ compareBasehead });
-    const result = await fetchCompareCommitCount(octokit, {
-      owner: "o",
-      repo: "r",
-      base: "b1",
-      head: "h1",
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value).toBe(5);
-    expect(compareBasehead).toHaveBeenCalledWith({
-      owner: "o",
-      repo: "r",
-      basehead: "b1...h1",
-      per_page: 1,
-    });
-  });
-
-  it("maps a compare-count failure to a sanitized error", async () => {
-    const compareBasehead = vi.fn().mockRejectedValue(requestError(404));
-    const octokit = mockOctokit({ compareBasehead });
-    const result = await fetchCompareCommitCount(octokit, {
-      owner: "o",
-      repo: "r",
-      base: "b1",
-      head: "h1",
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
-
-  it("resolves a commit-ish to the full sha", async () => {
-    const getCommit = vi
-      .fn()
-      .mockResolvedValue({ data: { sha: "f".repeat(40) } });
-    const octokit = mockOctokit({ getCommit });
-    const result = await resolveCommitSha(octokit, {
-      owner: "o",
-      repo: "r",
-      ref: "abc1234",
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value).toBe("f".repeat(40));
-    expect(getCommit).toHaveBeenCalledWith({
-      owner: "o",
-      repo: "r",
-      ref: "abc1234",
-    });
-  });
-
-  it("maps a commit-resolve failure to a sanitized error", async () => {
-    const getCommit = vi.fn().mockRejectedValue(requestError(404));
-    const octokit = mockOctokit({ getCommit });
-    const result = await resolveCommitSha(octokit, {
-      owner: "o",
-      repo: "r",
-      ref: "abc1234",
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });
 });
 

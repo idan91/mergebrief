@@ -125,7 +125,6 @@ export function arrangeFakeRepository(
   fake.addRepository({
     repoId: brandRepoId(BigInt(repoId)),
     fullName,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin: false,
   });
@@ -523,7 +522,6 @@ export function arrangeFakeGate(
   fake.addRepository({
     repoId,
     fullName,
-    private: true,
     viewerCanPush: options.push ?? true,
     viewerIsAdmin: admin,
   });

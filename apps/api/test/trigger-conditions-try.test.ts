@@ -74,7 +74,6 @@ function arrangeGitHub(fake: FakeGitHub): void {
   fake.addRepository({
     repoId: brandRepoId(REPO_ID),
     fullName: "acme/widgets",
-    private: false,
     viewerCanPush: false,
     viewerIsAdmin: false,
   });

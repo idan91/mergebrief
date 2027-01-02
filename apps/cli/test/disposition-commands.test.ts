@@ -322,7 +322,7 @@ describe("disposition commands over the real api app", () => {
         },
         {
           markPullRequestReadyForReview: {
-            pullRequest: { isDraft: false, updatedAt: "2026-10-01T10:05:00Z" },
+            pullRequest: { updatedAt: "2026-10-01T10:05:00Z" },
           },
         },
       ]);

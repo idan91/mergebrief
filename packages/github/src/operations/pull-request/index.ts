@@ -23,7 +23,6 @@ import {
 } from "./schemas";
 import {
   PullRequestFileStatuses,
-  type CommitRef,
   type CompareDiffRef,
   type PullRequestFile,
   type PullRequestFileStatus,
@@ -34,7 +33,6 @@ import {
 
 export { fetchCheckedCompareDiff } from "./checked-compare-diff";
 export type {
-  CommitRef,
   CompareDiffRef,
   PullRequestFile,
   PullRequestInfo,
@@ -287,56 +285,6 @@ export async function fetchDiff(
 }
 
 /**
- * List a PR's review comments as RAW wire objects, fully paginated.
- * Deliberately unvalidated here: brief-core's `normalizeReviewComment` is the
- * single boundary parser for this shape, and a second Zod shape would drift
- * from it. Callers normalize, never trust.
- */
-export async function fetchReviewCommentsRaw(
-  octokit: Octokit,
-  ref: PullRequestRef,
-): Promise<Result<unknown[], GitHubApiError>> {
-  try {
-    const comments = await octokit.paginate(
-      octokit.rest.pulls.listReviewComments,
-      {
-        owner: ref.owner,
-        repo: ref.repo,
-        pull_number: ref.prNumber,
-        per_page: 100,
-      },
-    );
-    return { ok: true, value: comments };
-  } catch (error) {
-    return { ok: false, error: mapRequestError(error, "list review comments") };
-  }
-}
-
-/**
- * Count the commits in a `base...head` span. `total_commits` is the span total
- * independent of pagination, so `per_page: 1` keeps the response minimal.
- */
-export async function fetchCompareCommitCount(
-  octokit: Octokit,
-  ref: CompareDiffRef,
-): Promise<Result<number, GitHubApiError>> {
-  try {
-    const response = await octokit.rest.repos.compareCommitsWithBasehead({
-      owner: ref.owner,
-      repo: ref.repo,
-      basehead: `${ref.base}...${ref.head}`,
-      per_page: 1,
-    });
-    return { ok: true, value: response.data.total_commits };
-  } catch (error) {
-    return {
-      ok: false,
-      error: mapRequestError(error, "fetch compare commit count"),
-    };
-  }
-}
-
-/**
  * The merge base of a `base...head` span: the commit a three-dot diff, the
  * PR diff included, is taken from. `per_page: 1` keeps the response minimal.
  */
@@ -362,52 +310,4 @@ export async function fetchMergeBase(
     return { ok: false, error: unexpectedResponseError("fetch merge base") };
   }
   return { ok: true, value: parsed.data.merge_base_commit.sha };
-}
-
-/**
- * Resolve a possibly-abbreviated commit-ish to its full 40-char SHA,
- * artifacts are keyed by full SHAs and joined by exact equality.
- */
-export async function resolveCommitSha(
-  octokit: Octokit,
-  ref: CommitRef,
-): Promise<Result<string, GitHubApiError>> {
-  try {
-    const response = await octokit.rest.repos.getCommit({
-      owner: ref.owner,
-      repo: ref.repo,
-      ref: ref.ref,
-    });
-    return { ok: true, value: response.data.sha };
-  } catch (error) {
-    return { ok: false, error: mapRequestError(error, "resolve commit sha") };
-  }
-}
-
-/**
- * Fetch the unified diff for an explicit `base...head` span, so the response
- * is exactly the requested range rather than the whole-PR diff.
- */
-export async function fetchCompareDiff(
-  octokit: Octokit,
-  ref: CompareDiffRef,
-): Promise<Result<string, GitHubApiError>> {
-  try {
-    const response = await octokit.rest.repos.compareCommitsWithBasehead({
-      owner: ref.owner,
-      repo: ref.repo,
-      basehead: `${ref.base}...${ref.head}`,
-      mediaType: { format: "diff" },
-    });
-    const body: unknown = response.data;
-    if (typeof body !== "string") {
-      return {
-        ok: false,
-        error: unexpectedResponseError("fetch compare diff"),
-      };
-    }
-    return { ok: true, value: body };
-  } catch (error) {
-    return { ok: false, error: mapRequestError(error, "fetch compare diff") };
-  }
 }

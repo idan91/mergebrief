@@ -16,7 +16,6 @@ import type { Result } from "types/utils";
 export interface RepositoryInfo {
   readonly repoId: RepoId;
   readonly fullName: string;
-  readonly private: boolean;
   /**
    * Whether the AUTHENTICATED viewer holds write (`push`) permission. Only
    * meaningful on a user-to-server read; GitHub scopes the `permissions`
@@ -37,7 +36,6 @@ const permissionsSchema = z
 
 const repositoryResponseSchema = z.object({
   full_name: z.string().min(1),
-  private: z.boolean(),
   permissions: permissionsSchema,
 });
 
@@ -60,7 +58,6 @@ export async function fetchRepositoryById(
       value: {
         repoId,
         fullName: parsed.data.full_name,
-        private: parsed.data.private,
         viewerCanPush: parsed.data.permissions?.push ?? false,
         viewerIsAdmin: parsed.data.permissions?.admin ?? false,
       },

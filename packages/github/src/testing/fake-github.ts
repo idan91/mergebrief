@@ -52,6 +52,9 @@ export function makeFakeGitHub(reviewerId?: bigint): FakeGitHub {
     readComments(repo) {
       return new Map(world.findRepo(repo)?.comments);
     },
+    readReviews(ref) {
+      return world.findPullRequest(ref)?.reviews ?? [];
+    },
     bindReviewerGitHub(credential, options) {
       const runners = createReviewerRunners(send, credential, options);
       return {

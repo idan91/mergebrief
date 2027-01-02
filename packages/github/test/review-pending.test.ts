@@ -1,5 +1,5 @@
-// Pending-review lifecycle tests: finding the viewer's stale pending review
-// off the paginated review list, and deleting one with a 404 folding to ok.
+// Pending-review lifecycle tests: the viewer's reviews off the paginated
+// list, a pending one's comments, and deleting one with a 404 folding to ok.
 // REST is stubbed at the `octokit.rest.pulls` and `octokit.paginate` seams.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
@@ -8,9 +8,7 @@ import { GitHubApiErrorCodes } from "../src/errors";
 import {
   listCommentsForReview,
   listPendingReviewComments,
-  hasPullRequestReviewPublished,
   deletePendingPullRequestReview,
-  findPendingPullRequestReview,
   listReviewsByAuthor,
 } from "../src/operations/review-pending";
 import {
@@ -51,98 +49,6 @@ function makeRequestError(status: number): RequestError {
     response: { status, url: "https://api.github.com", headers: {}, data: {} },
   });
 }
-
-describe("findPendingPullRequestReview", () => {
-  it("returns the pending review's ids, skipping submitted reviews", async () => {
-    const paginate = vi.fn().mockResolvedValue([
-      { id: 1, node_id: "PRR_one", state: "APPROVED" },
-      { id: 2, node_id: "PRR_two", state: "PENDING" },
-    ]);
-    const octokit = mockOctokit({ paginate });
-    const result = await findPendingPullRequestReview(octokit, REF);
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value).toEqual({ reviewId: 2n, reviewNodeId: "PRR_two" });
-    const [, params] = paginate.mock.calls[0] ?? [];
-    expect(params).toMatchObject({ owner: "o", repo: "r", pull_number: 7 });
-  });
-
-  it("returns undefined when no review is pending", async () => {
-    const paginate = vi
-      .fn()
-      .mockResolvedValue([{ id: 1, node_id: "PRR_one", state: "COMMENTED" }]);
-    const result = await findPendingPullRequestReview(
-      mockOctokit({ paginate }),
-      REF,
-    );
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value).toBeUndefined();
-  });
-
-  it("rejects a pending review id past the safe-integer range", async () => {
-    const paginate = vi
-      .fn()
-      .mockResolvedValue([
-        { id: 9007199254740992, node_id: "PRR_big", state: "PENDING" },
-      ]);
-    const result = await findPendingPullRequestReview(
-      mockOctokit({ paginate }),
-      REF,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
-  });
-
-  it("maps a list failure to a sanitized error", async () => {
-    const paginate = vi.fn().mockRejectedValue(makeRequestError(403));
-    const result = await findPendingPullRequestReview(
-      mockOctokit({ paginate }),
-      REF,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
-  });
-});
-
-describe("hasPullRequestReviewPublished", () => {
-  it("is false while the review is pending or missing from the list", async () => {
-    const pending = vi
-      .fn()
-      .mockResolvedValue([{ id: 12, node_id: "PRR_a", state: "PENDING" }]);
-    const missing = vi
-      .fn()
-      .mockResolvedValue([{ id: 99, node_id: "PRR_z", state: "APPROVED" }]);
-
-    expect(
-      await hasPullRequestReviewPublished(mockOctokit({ paginate: pending }), {
-        ...REF,
-        reviewId: 12n,
-      }),
-    ).toEqual({ ok: true, value: false });
-    expect(
-      await hasPullRequestReviewPublished(mockOctokit({ paginate: missing }), {
-        ...REF,
-        reviewId: 12n,
-      }),
-    ).toEqual({ ok: true, value: false });
-  });
-});
 
 describe("listReviewsByAuthor", () => {
   const INPUT = { ...REF, authorId: 42n };
@@ -196,6 +102,16 @@ describe("listReviewsByAuthor", () => {
       ok: true,
       value: [{ reviewId: 12n, state: "PENDING", body: "" }],
     });
+  });
+
+  it("maps a list failure to a sanitized error", async () => {
+    const paginate = vi.fn().mockRejectedValue(makeRequestError(403));
+
+    const result = await listReviewsByAuthor(mockOctokit({ paginate }), INPUT);
+
+    expect.assert(!result.ok);
+    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
+    expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
   });
 
   it("fails rather than skip an entry it cannot read", async () => {

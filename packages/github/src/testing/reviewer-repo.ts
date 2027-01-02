@@ -142,11 +142,9 @@ function openCommentReview(world: FakeWorld, pull: PullRequestState): bigint {
 type ReviewerReads = Pick<
   ReviewerRepoClient,
   | "listOpenPullRequests"
-  | "findPendingPullRequestReview"
   | "listPendingReviewComments"
   | "listCommentsForReview"
   | "readPendingReviewThreads"
-  | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
 >;
@@ -162,22 +160,6 @@ function buildReviewerReads(
         operation: "listOpenPullRequests",
         input: repo,
         answer: () => listOpenPullRequests(world, repo),
-      });
-    },
-    findPendingPullRequestReview(prNumber) {
-      const input = { ...repo, prNumber };
-      return run({
-        operation: "findPendingPullRequestReview",
-        input,
-        answer: () =>
-          readPullRequest(world, input, (pull) => {
-            const pending = pull.reviews.find(isPending);
-            if (pending === undefined) {
-              return undefined;
-            }
-            const { reviewId, reviewNodeId } = pending;
-            return { reviewId, reviewNodeId };
-          }),
       });
     },
     listPendingReviewComments(reviewNodeId) {
@@ -227,20 +209,6 @@ function buildReviewerReads(
             otherComments: [...comments, ...rest.map(shapePendingComment)],
           });
         },
-      });
-    },
-    hasPullRequestReviewPublished(review) {
-      const input = { ...review, ...repo };
-      return run({
-        operation: "hasPullRequestReviewPublished",
-        input,
-        answer: () =>
-          readPullRequest(world, input, (pull) =>
-            pull.reviews.some(
-              (listed) =>
-                listed.reviewId === review.reviewId && !isPending(listed),
-            ),
-          ),
       });
     },
     listReviewsByAuthor(author) {
@@ -427,9 +395,8 @@ function buildReviewerConvergingWrites(
         input,
         answer: () =>
           readPullRequest(world, input, (pull) => {
-            const alreadyReady = !pull.info.draft;
             pull.info = { ...pull.info, draft: false };
-            return { alreadyReady, githubUpdatedAt: pull.info.updatedAt };
+            return { githubUpdatedAt: pull.info.updatedAt };
           }),
       });
     },

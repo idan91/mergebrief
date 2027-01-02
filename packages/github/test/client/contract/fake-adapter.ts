@@ -207,7 +207,6 @@ function arrangeRepository(github: FakeGitHub, operation: GitHubOperation) {
   github.addRepository({
     repoId: REPO_ID,
     fullName: "acme/widgets",
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin: false,
   });

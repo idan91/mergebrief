@@ -11,8 +11,6 @@ import {
   listCommentsForReview,
   listPendingReviewComments,
   deletePendingPullRequestReview,
-  findPendingPullRequestReview,
-  hasPullRequestReviewPublished,
   listReviewsByAuthor,
 } from "../operations/review-pending";
 import { readPendingReviewThreads } from "../operations/pending-review-threads";
@@ -28,11 +26,9 @@ import type { ReviewerRepoClient, ReviewerRunners } from "./types";
 type ReviewerReads = Pick<
   ReviewerRepoClient,
   | "listOpenPullRequests"
-  | "findPendingPullRequestReview"
   | "listPendingReviewComments"
   | "listCommentsForReview"
   | "readPendingReviewThreads"
-  | "hasPullRequestReviewPublished"
   | "listReviewsByAuthor"
   | "listReviewCommentsSince"
 >;
@@ -43,19 +39,10 @@ function buildReviewerReads(
 ): ReviewerReads {
   return {
     listOpenPullRequests(held) {
-      return own(
-        (octokit) =>
-          held === undefined
-            ? listOpenPullRequests(octokit, repo)
-            : refreshOpenPullRequests(octokit, repo, held),
-        "list open pull requests",
-      );
-    },
-    findPendingPullRequestReview(prNumber) {
-      return own(
-        (octokit) =>
-          findPendingPullRequestReview(octokit, { ...repo, prNumber }),
-        "find pending pull request review",
+      return own((octokit) =>
+        held === undefined
+          ? listOpenPullRequests(octokit, repo)
+          : refreshOpenPullRequests(octokit, repo, held),
       );
     },
     listPendingReviewComments(reviewNodeId, patience) {
@@ -64,41 +51,27 @@ function buildReviewerReads(
           listPendingReviewComments(octokit, reviewNodeId, {
             waitsOutLimit: patience !== undefined,
           }),
-        "list pending review comments",
         patience,
       );
     },
     listCommentsForReview(review) {
-      return own(
-        (octokit) => listCommentsForReview(octokit, { ...review, ...repo }),
-        "list comments for a review",
+      return own((octokit) =>
+        listCommentsForReview(octokit, { ...review, ...repo }),
       );
     },
     // Read inside a submit's claim, which an uncapped rate-limit wait outlasts.
     readPendingReviewThreads(input) {
-      return create(
-        (octokit) => readPendingReviewThreads(octokit, input),
-        "read pending review threads",
-      );
-    },
-    hasPullRequestReviewPublished(review) {
-      return own(
-        (octokit) =>
-          hasPullRequestReviewPublished(octokit, { ...review, ...repo }),
-        "check pull request review state",
-      );
+      return create((octokit) => readPendingReviewThreads(octokit, input));
     },
     listReviewsByAuthor(input, patience) {
       return own(
         (octokit) => listReviewsByAuthor(octokit, { ...input, ...repo }),
-        "list reviews by author",
         patience,
       );
     },
     listReviewCommentsSince(input) {
-      return own(
-        (octokit) => listReviewCommentsSince(octokit, { ...input, ...repo }),
-        "list review comments",
+      return own((octokit) =>
+        listReviewCommentsSince(octokit, { ...input, ...repo }),
       );
     },
   };
@@ -120,39 +93,27 @@ function buildReviewerCreates(
 ): ReviewerCreates {
   return {
     createPullRequestReview(input) {
-      return create(
-        (octokit) => createPullRequestReview(octokit, { ...input, ...repo }),
-        "create pull request review",
+      return create((octokit) =>
+        createPullRequestReview(octokit, { ...input, ...repo }),
       );
     },
     addPullRequestReviewThread(input) {
-      return create(
-        (octokit) => addPullRequestReviewThread(octokit, input),
-        "add pull request review thread",
-      );
+      return create((octokit) => addPullRequestReviewThread(octokit, input));
     },
     addPullRequestReviewThreads(inputs) {
-      return create(
-        (octokit) => addPullRequestReviewThreads(octokit, inputs),
-        "add pull request review threads",
-      );
+      return create((octokit) => addPullRequestReviewThreads(octokit, inputs));
     },
     submitPullRequestReview(input) {
-      return create(
-        (octokit) => submitPullRequestReview(octokit, input),
-        "submit pull request review",
-      );
+      return create((octokit) => submitPullRequestReview(octokit, input));
     },
     createInlineReviewComment(input) {
-      return create(
-        (octokit) => createInlineReviewComment(octokit, { ...input, ...repo }),
-        "create inline review comment",
+      return create((octokit) =>
+        createInlineReviewComment(octokit, { ...input, ...repo }),
       );
     },
     createReviewCommentReply(input) {
-      return create(
-        (octokit) => createReviewCommentReply(octokit, { ...input, ...repo }),
-        "create review comment reply",
+      return create((octokit) =>
+        createReviewCommentReply(octokit, { ...input, ...repo }),
       );
     },
   };
@@ -172,23 +133,19 @@ function buildReviewerConvergingWrites(
 ): ReviewerConvergingWrites {
   return {
     markPullRequestReadyForReview(prNumber) {
-      return own(
-        (octokit) =>
-          markPullRequestReadyForReview(octokit, { ...repo, prNumber }),
-        "mark pull request ready for review",
+      return own((octokit) =>
+        markPullRequestReadyForReview(octokit, { ...repo, prNumber }),
       );
     },
     setReviewThreadResolution(input) {
-      return own(
-        (octokit) => setReviewThreadResolution(octokit, { ...input, ...repo }),
-        "set review thread resolution",
+      return own((octokit) =>
+        setReviewThreadResolution(octokit, { ...input, ...repo }),
       );
     },
     deletePendingPullRequestReview(review, patience) {
       return own(
         (octokit) =>
           deletePendingPullRequestReview(octokit, { ...review, ...repo }),
-        "delete pending pull request review",
         patience,
       );
     },

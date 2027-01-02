@@ -29,7 +29,7 @@ function nodeIdResponse(isDraft: boolean, id = NODE_ID): unknown {
 function mutationResponse(): unknown {
   return {
     markPullRequestReadyForReview: {
-      pullRequest: { isDraft: false, updatedAt: FLIP_UPDATED_AT },
+      pullRequest: { updatedAt: FLIP_UPDATED_AT },
     },
   };
 }
@@ -49,7 +49,6 @@ describe("markPullRequestReadyForReview", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        alreadyReady: false,
         githubUpdatedAt: new Date(FLIP_UPDATED_AT),
       },
     });
@@ -73,7 +72,7 @@ describe("markPullRequestReadyForReview", () => {
 
     expect(result).toEqual({
       ok: true,
-      value: { alreadyReady: true, githubUpdatedAt: new Date(READ_UPDATED_AT) },
+      value: { githubUpdatedAt: new Date(READ_UPDATED_AT) },
     });
     expect(graphql).toHaveBeenCalledTimes(1);
   });
@@ -95,7 +94,6 @@ describe("markPullRequestReadyForReview", () => {
     if (!result.ok) {
       throw new Error("unreachable");
     }
-    expect(result.value.alreadyReady).toBe(true);
     expect(result.value.githubUpdatedAt).toEqual(new Date(READ_UPDATED_AT));
     expect(graphql).toHaveBeenCalledTimes(2);
   });
@@ -116,7 +114,6 @@ describe("markPullRequestReadyForReview", () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        alreadyReady: false,
         githubUpdatedAt: new Date(READ_UPDATED_AT),
       },
     });

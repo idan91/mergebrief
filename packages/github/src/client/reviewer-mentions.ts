@@ -18,23 +18,17 @@ export function buildReviewerMentionReads(
 ): ReviewerMentionReads {
   return {
     searchMentionableUsers(query) {
-      return own(
-        (octokit) => searchMentionableUsers(octokit, { ...repo, query }),
-        "search mentionable users",
+      return own((octokit) =>
+        searchMentionableUsers(octokit, { ...repo, query }),
       );
     },
     searchMentionableTeams(query) {
-      return own(
-        (octokit) =>
-          searchMentionableTeams(octokit, { org: repo.owner, query }),
-        "search mentionable teams",
+      return own((octokit) =>
+        searchMentionableTeams(octokit, { org: repo.owner, query }),
       );
     },
     resolveMentionTargets(targets) {
-      return own(
-        (octokit) => resolveMentionTargets(octokit, { targets }),
-        "resolve mention targets",
-      );
+      return own((octokit) => resolveMentionTargets(octokit, { targets }));
     },
   };
 }
