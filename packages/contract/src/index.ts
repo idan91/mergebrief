@@ -18,6 +18,7 @@ export {
   parseAttachmentFileName,
   parseAttachmentSource,
   readAssetPathId,
+  sniffImageMediaType,
   VIDEO_ASSETS_MISSING_PARAM,
   type AssetAttachmentSource,
   type AttachmentAssetId,

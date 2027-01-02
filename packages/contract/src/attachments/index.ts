@@ -28,6 +28,7 @@ export {
   VIDEO_ASSETS_MISSING_PARAM,
   ATTACHMENT_THUMBNAIL_PARAM,
 } from "./consts";
+export { sniffImageMediaType } from "./sniff-image";
 export {
   AttachmentMediaTypes,
   AttachmentParseErrorCodes,
