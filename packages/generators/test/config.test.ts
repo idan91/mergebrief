@@ -24,7 +24,6 @@ function configFile(contents: string): string {
   return path;
 }
 afterEach(() => {
-  vi.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -175,20 +174,12 @@ describe("loadGeneratorConfigFile", () => {
     const emitSpy = vi
       .spyOn(process, "emitWarning")
       .mockImplementation(() => {});
-    try {
-      const result = loadGeneratorConfigFile(
-        configFile("x-note: !mystery sk-live-SENTINEL-000\n"),
-      );
-      expect(result.ok).toBe(true);
-      const seen = JSON.stringify([
-        ...warnSpy.mock.calls,
-        ...emitSpy.mock.calls,
-      ]);
-      expect(seen).not.toContain("SENTINEL");
-    } finally {
-      warnSpy.mockRestore();
-      emitSpy.mockRestore();
-    }
+    const result = loadGeneratorConfigFile(
+      configFile("x-note: !mystery sk-live-SENTINEL-000\n"),
+    );
+    expect(result.ok).toBe(true);
+    const seen = JSON.stringify([...warnSpy.mock.calls, ...emitSpy.mock.calls]);
+    expect(seen).not.toContain("SENTINEL");
   });
 
   it("accepts an empty file as zero-config", () => {
