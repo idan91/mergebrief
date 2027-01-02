@@ -427,8 +427,6 @@ The agent guide ships as the `mergebrief` skill: the review workflow, what the a
 npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
 ```
 
-`mergebrief --agents` only prints where the guide moved.
-
 ## Several instances: profiles
 
 Keep one profile per instance. A token is not tied to an organization, so one profile covers every organization you reach on that instance.
