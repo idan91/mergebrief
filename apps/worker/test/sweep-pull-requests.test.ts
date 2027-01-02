@@ -1,7 +1,3 @@
-// The scheduled pull request sweep against a real migrated schema (the
-// `persistence/testing` PGlite harness). Rows are seeded through the tenant
-// repository's own upsert, which is the only writer of a close time. The
-// window is the Instance setting the task reads once at its start.
 import { describe, expect, it } from "vitest";
 import {
   SettingChangeKinds,

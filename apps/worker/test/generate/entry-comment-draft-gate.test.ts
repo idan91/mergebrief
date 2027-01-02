@@ -164,14 +164,11 @@ describe("generate task, entry-comment draft gate", () => {
     await task(payload); // fresh draft drain, silent
     const fetchesAfterFirst = listRepoFilePaths(github).length;
 
-    // Re-drain (skip path) while STILL a draft: still silent, and settings
-    // were (re)acquired for the gate.
     const again = await trigger(HEAD_1);
     await task(again.payload);
     expect(github.readComments(REPO).size).toBe(0);
     expect(listRepoFilePaths(github).length).toBeGreaterThan(fetchesAfterFirst);
 
-    // Lift the opt-out and re-drain (skip path): the refresh now posts.
     github.addRepoFile(
       REPO,
       { path: RepoConfigPaths.SETTINGS },
@@ -260,8 +257,6 @@ describe("generate task, entry-comment draft gate", () => {
     await task(payload); // opt-in draft: comment live
     expect(github.readComments(REPO).size).toBe(1);
 
-    // Next drain hits a 502 on settings: posting gate closes (nothing new
-    // posts) but the healthy opt-in comment SURVIVES.
     github.failRepoFile(
       REPO,
       { path: RepoConfigPaths.SETTINGS },

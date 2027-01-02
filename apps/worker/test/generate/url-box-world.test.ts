@@ -91,7 +91,6 @@ function readThrownText(thrown: unknown): string {
   return inspect(thrown, { depth: null });
 }
 
-/** Every row of every table the app and the queue own, as JSON text. */
 async function readEveryStoredRow(): Promise<string> {
   const tables = await harness.raw(
     "select table_schema, table_name from information_schema.tables where table_type = 'BASE TABLE' and table_schema in ('public', 'graphile_worker')",
@@ -144,8 +143,6 @@ describe("generate task, url-box world", () => {
 
     await task(payload);
 
-    // The credential path: every read rode the grant's viewer token, and the
-    // installation binding was never asked for.
     expectEveryReadOnViewerToken(github);
 
     const brief = await createArtifactStore(
@@ -180,7 +177,6 @@ describe("generate task, url-box world", () => {
       operation: "generate",
       target_type: "brief",
     });
-    // The run stamps GitHub's updated_at from the read it made.
     const stamped = await createTenantRepository(
       harness.handle,
       ownerCtx,
@@ -319,7 +315,6 @@ describe("generate task, url-box world", () => {
       ): Promise<z.infer<S>> {
         return new Promise<never>((_, reject) => {
           req.signal?.addEventListener("abort", () => {
-            // From the abort on, GitHub is unreachable.
             github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
             reject(
               Object.assign(new Error("Request was aborted."), {

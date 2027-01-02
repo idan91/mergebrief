@@ -94,7 +94,6 @@ async function withQueue(
   }
 }
 
-/** Starts graphile's cron, then moves the clock to each stop in turn. */
 async function startCron(url: string, taskList: TaskList) {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(FELL_ASLEEP_AT) });
   const events: WorkerEvents = new EventEmitter();

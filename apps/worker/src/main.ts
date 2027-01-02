@@ -169,7 +169,6 @@ async function buildGenerator(
 }
 
 async function main(): Promise<void> {
-  // The DATABASE_URL_FILE shadow warning must reach the operator.
   const config = loadConfig(env, {
     onWarning: (message) => logger.warn(message),
   });
@@ -178,8 +177,6 @@ async function main(): Promise<void> {
       `worker composition: invalid configuration — ${config.error.issues.join("; ")}`,
     );
   }
-  // The worker authenticates to GitHub as the App (installation tokens) to
-  // fetch PR data, same credential set the web tier already requires.
   const githubConfig = loadGitHubConfig(env, {
     onWarning: (message) => logger.warn(message),
   });
@@ -222,9 +219,6 @@ async function main(): Promise<void> {
     store: connectionStore,
     onFailure: createRecheckFailureLog(logger),
   });
-  // The URL fallback token's Connection, opened per url-box job for its
-  // owner; a job denied while no check has read the owner retries. That job,
-  // and one whose read GitHub refuses the token on, asks for its check again.
   const urlBoxDeps: UrlBoxAuthDeps = {
     handle,
     keyProvider,
@@ -421,7 +415,6 @@ async function main(): Promise<void> {
     }),
     // No stored window → a retention job still runs and deletes nothing.
     crontab: WORKER_CRONTAB,
-    // graphile's lifecycle logs flow through the logging boundary.
     logger: new GraphileLogger(createGraphileLogFactory(logger, QUIET_TASKS)),
   });
   const slots = `${config.value.concurrency} + ${config.value.largeConcurrency} large`;

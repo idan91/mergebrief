@@ -104,7 +104,6 @@ interface RecordingBuilder {
   readonly configs: GeneratorConfig[];
 }
 
-/** A builder that records each config it is asked for and hands back a fresh stub. */
 function recordBuilds(): RecordingBuilder {
   const configs: GeneratorConfig[] = [];
   return {

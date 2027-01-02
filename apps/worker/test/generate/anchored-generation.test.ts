@@ -153,7 +153,6 @@ function makeTwoGroupBriefOutput(
 const BUILT_IN_RISK = "dense-logic";
 const OTHER_INSTALLATION = 4242;
 
-/** Every hunk_span insert throws a Postgres error, as a lost connection would. */
 /** A context read that moves the row out of the job's scope on its way. */
 function stubRowMovingProvider(
   pullRequestId: bigint,

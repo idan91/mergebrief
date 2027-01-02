@@ -119,7 +119,6 @@ async function replaceLiveKey(secret: string): Promise<ConnectionSummary> {
 interface Build {
   readonly config: GeneratorConfig;
   readonly apiKey: HandedApiKey | undefined;
-  /** How many calls this build's generator took. */
   calls: number;
 }
 
@@ -159,7 +158,6 @@ interface SourceInputs {
 
 interface OpenedSource {
   readonly source: RunSettingsSource;
-  /** How many times the Connections were read so far. */
   readonly countConnectionReads: () => number;
   readonly readLogLines: () => Array<Record<string, unknown>>;
 }

@@ -53,7 +53,6 @@ describe("generate task, repo-config origin on the generation record", () => {
     const byPath = new Map(origin.files.map((file) => [file.path, file]));
     expect(byPath.get(RepoConfigPaths.SETTINGS)?.outcome).toBe("invalid");
     expect(byPath.get(RepoConfigPaths.INSTRUCTIONS)?.outcome).toBe("absent");
-    // No brief artifact exists, the generation record is the only witness.
     expect(
       await createArtifactStore(harness.handle, ctx).briefs.get(
         pr.id,

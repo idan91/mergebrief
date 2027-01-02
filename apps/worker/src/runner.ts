@@ -41,7 +41,6 @@ export interface WorkerRunner {
 
 export interface StartWorkerOptions {
   readonly databaseUrl: string;
-  /** The registered tasks: `generate`, `recover-generation` and the scheduled sweeps in production. */
   readonly taskList: TaskList;
   /** Crontab text for the scheduled jobs. REQUIRED, so a refactor cannot drop
    * the schedule and leave a green build with nothing sweeping. */

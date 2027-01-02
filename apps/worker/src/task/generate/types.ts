@@ -287,9 +287,7 @@ export interface RevisionArtifactInputs {
     | (() => Promise<HighlightResult | undefined>)
     | undefined;
   readonly store: ArtifactStore;
-  /** The revision-narrative gate main.ts read; absent means enabled. */
   readonly revisionNarrative?: RevisionNarrativeConfig | undefined;
-  /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;
   readonly defaultRatio?: boolean | undefined;
   readonly measure?: RecordComparison;
@@ -323,7 +321,6 @@ export interface CheckpointDeltasInputs {
     | (() => Promise<HighlightResult | undefined>)
     | undefined;
   readonly store: ArtifactStore;
-  /** The huge-span ratio main.ts read; absent means the default. */
   readonly hugeSpanRatio?: number | undefined;
   readonly defaultRatio?: boolean | undefined;
   readonly measure?: RecordComparison;
@@ -442,7 +439,6 @@ export const EntryWriteModes = {
 } as const;
 export type EntryWriteMode = ValueOf<typeof EntryWriteModes>;
 
-/** The operations over one live Entry comment id, plus a read of it. */
 export interface EntryCommentManager {
   getCurrentId(): bigint | null;
   buildDeepLink(headIndex: number): EntryCommentLink;
@@ -779,7 +775,6 @@ export interface PrMetadataInputs {
   readonly log: Logger;
 }
 
-/** The stack write after the metadata build: the row, what was attached, when. */
 export interface RecordStackInputs {
   readonly repo: TenantRepository;
   readonly prRow: PullRequestRow;
@@ -888,7 +883,6 @@ export interface MultiCallRunInputs {
 export interface GeneratedBrief {
   readonly writtenAt: number;
   readonly briefRef: BriefRef;
-  /** The stamped brief this run generated. */
   readonly generatedBrief: Brief;
 }
 

@@ -39,7 +39,6 @@ export function isRepoFileRefusedForGood(error: GitHubCallFailure): boolean {
   return isPermanentGitHubError(error) || REPO_FILE_REFUSALS.has(error.code);
 }
 
-/** Unwrap a GitHub `Result`, converting failures into the right error class. */
 export function throwOnGitHubFailure<T>(
   result: Result<T, GitHubCallFailure>,
 ): T {
@@ -186,12 +185,7 @@ export function isClassifiedThrow(error: unknown): boolean {
   );
 }
 
-/**
- * Run a generator call, classifying its throw as transient or permanent, and
- * time it. Nothing downstream records how long a model call took: the
- * generation row's `updated_at` is the last write of any phase, so a finished
- * brief and a timeout are indistinguishable in duration after the fact.
- */
+/** Timed here, because nothing downstream records how long a model call took. */
 export async function runGenerator<T>(
   call: () => Promise<T>,
   log: Logger,

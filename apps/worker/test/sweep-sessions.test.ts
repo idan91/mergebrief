@@ -1,6 +1,3 @@
-// The scheduled session and credential sweep against a real migrated schema
-// (the `persistence/testing` PGlite harness). Rows are seeded through
-// persistence's own writes; GitHub's token endpoint is a stubbed global fetch.
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOAuthApp } from "github";

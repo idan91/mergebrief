@@ -67,7 +67,6 @@ type GenerateAuditTarget = Pick<
   "targetType" | "targetId" | "metadata"
 >;
 
-/** The fresh brief through the model, or the stored one read back. */
 export async function produceBrief(
   context: RunContext,
   decision: GeneratingRun,

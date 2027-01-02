@@ -33,7 +33,6 @@ const FIRST_HALF = "1";
 
 type StoredParts = ReadonlyMap<PartKey, GenerationPartBody>;
 
-/** The brief span this run's parts belong to. */
 export function getBriefSpan(context: RunContext): GenerationSpan {
   const { payload, prInfo } = context;
   return {
@@ -99,7 +98,6 @@ export function digestAnchorPlan(
   return hash.update(JSON.stringify(shape)).digest("hex");
 }
 
-/** Both digests a span's grouping part is stored and compared under. */
 interface PartDigests {
   readonly gitAttributes: string;
   readonly anchorPlan: string;
@@ -110,7 +108,6 @@ interface PartResumeInputs {
   /** A reader of the `.gitattributes` digest: it throws while the file is unread. */
   readonly requireGitAttributesDigest: () => string;
   readonly anchorPlanDigest: string;
-  /** The provider and model this run generates on. */
   readonly runModel: RunModel;
 }
 
@@ -212,7 +209,6 @@ function readDetailBody(body: unknown): { readonly chunks: unknown } {
   return { chunks: body.chunks };
 }
 
-/** The stored shape of a part the engine handed over. */
 function wrapPartBody(
   key: PartKey,
   body: unknown,
@@ -230,7 +226,6 @@ function wrapPartBody(
   return { kind: GenerationPartKinds.DETAIL, ...readDetailBody(body) };
 }
 
-/** The engine's shape of a stored part: the grouping output, or `{ chunks }`. */
 function unwrapPartBody(body: GenerationPartBody): unknown {
   if (body.kind === GenerationPartKinds.GROUPING) {
     return body.grouping;

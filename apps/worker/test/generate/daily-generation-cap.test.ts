@@ -74,7 +74,6 @@ describe("generate task, daily generation cap", () => {
       makeTarget(pr, HEAD_1),
     );
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    // The stored-brief run made no attempt of its own.
     expect(
       await createGenerationProjection(harness.handle, ctx).countStartedRuns({
         from: new Date(Date.now() - 60_000),
@@ -416,7 +415,6 @@ describe("generate task, daily generation cap", () => {
 
     await task(payload);
 
-    // No provider call, and no brief for the capped head.
     expect(generator.calls).toEqual([]);
     expect(
       await createArtifactStore(harness.handle, ctx).briefs.get(
@@ -430,7 +428,6 @@ describe("generate task, daily generation cap", () => {
       makeTarget(pr, HEAD_2),
     );
     expect(row?.status).toBe(GenerationStatuses.CAPPED);
-    // Not a failure: no error code, no attempt consumed.
     expect(row?.errorCode).toBeNull();
     expect(row?.attempts).toBe(0);
 
@@ -442,7 +439,6 @@ describe("generate task, daily generation cap", () => {
     expect(trip?.["headSha"]).toBe(HEAD_2);
     expect(trip?.["cap"]).toBe(1);
     expect(typeof trip?.["dayUtc"]).toBe("string");
-    // Nothing interpolated into msg.
     expect(String(trip?.["msg"])).not.toContain("acme/widget");
   });
 
@@ -465,7 +461,6 @@ describe("generate task, daily generation cap", () => {
 
     await makeTask({ github, dailyCap: 1 })(payload);
 
-    // Replace-never-duplicate: still exactly ONE comment, now the capped body.
     expect(github.readComments(REPO).size).toBe(1);
     const body = [...github.readComments(REPO).values()][0] ?? "";
     expect(body).toContain("reached its daily generation cap");
@@ -514,7 +509,6 @@ describe("generate task, daily generation cap", () => {
     await burnOneRun();
     const { pr, payload } = await trigger(HEAD_2);
     const github = makeGitHub(HEAD_2);
-    // Clear the tracked comment: this PR has none on the thread.
     const { pullRequests } = createTenantRepository(harness.handle, ctx);
     const tracked = await pullRequests.getById(pr.id);
     await pullRequests.swapEntryComment(pr.id, {

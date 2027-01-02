@@ -1,5 +1,3 @@
-// The pure pieces of a multi-call run's bookkeeping: the call a fresh part
-// completes and the .gitattributes digest a grouping part is reusable under.
 import { describe, expect, it } from "vitest";
 import {
   digestGitAttributes,
