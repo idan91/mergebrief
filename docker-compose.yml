@@ -47,9 +47,7 @@ services:
 
   api:
     image: ghcr.io/idan91/mergebrief:dev
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     command: api
     # The boot path is written for this policy: a config error exits 0 and
     # stays down, a transient fault exits 1 and self-heals on the restart.
@@ -126,9 +124,7 @@ services:
 
   web:
     image: ghcr.io/idan91/mergebrief:dev
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     command: web
     restart: on-failure
     # The web tier drains for up to its longest proxied request, a review
@@ -176,9 +172,7 @@ services:
 
   worker:
     image: ghcr.io/idan91/mergebrief:dev
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     command: worker
     depends_on:
       postgres:

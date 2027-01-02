@@ -91,9 +91,5 @@ jobs:
           path: |
             apps/web/test-results/**
             apps/web/playwright-report/**
-            apps/*/coverage/**
-            packages/*/coverage/**
-            tools/*/coverage/**
-            !**/node_modules/**
           retention-days: 7
           if-no-files-found: ignore

@@ -508,15 +508,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ci-test-${{ matrix.shard.name }}-diagnostics
-          # Anchored to the workspace globs in pnpm-workspace.yaml. An
-          # unanchored `**/coverage/**` would make the uploader stat the
-          # whole pnpm node_modules tree on every red run.
-          path: |
-            ci-logs/
-            apps/*/coverage/**
-            packages/*/coverage/**
-            tools/*/coverage/**
-            !**/node_modules/**
+          path: ci-logs/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -669,7 +661,6 @@ jobs:
           path: |
             apps/web/test-results/**
             apps/web/playwright-report/**
-            !**/node_modules/**
           retention-days: 7
           if-no-files-found: ignore
 
