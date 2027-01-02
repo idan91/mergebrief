@@ -1,31 +1,15 @@
-import { fileURLToPath } from "node:url";
-
-import stylelint from "stylelint";
 import { describe, expect, it } from "vitest";
 
-const CONFIG_FILE = fileURLToPath(
-  new URL("./.stylelintrc.json", import.meta.url),
-);
-const MODULE_FILE = "./src/probe.module.scss";
+import { lintScssProbe } from "@web/test/stylelint";
+
 const TOKENS_FILE = "./src/styles/tokens.scss";
 const VALUE_RULE = "declaration-property-value-allowed-list";
 const HOLDER_RULE = "declaration-property-value-disallowed-list";
 const PROPERTY_RULE = "property-disallowed-list";
-const DESIGN_RULES = new Set([VALUE_RULE, HOLDER_RULE, PROPERTY_RULE]);
+const DESIGN_RULES = [VALUE_RULE, HOLDER_RULE, PROPERTY_RULE];
 
-async function lintDesignRules(
-  code: string,
-  file: string = MODULE_FILE,
-): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code,
-    codeFilename: fileURLToPath(new URL(file, import.meta.url)),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
-  );
-  return rules.filter((rule) => DESIGN_RULES.has(rule)).toSorted();
+async function lintDesignRules(code: string, file?: string): Promise<string[]> {
+  return (await lintScssProbe(code, DESIGN_RULES, file)).toSorted();
 }
 
 describe("primitive colour tokens in a module", () => {

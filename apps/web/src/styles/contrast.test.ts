@@ -210,67 +210,52 @@ function computeContrast(foreground: Rgb, background: Rgb): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function findLowContrast(
+  colorOf: (token: string) => Rgb,
+  foregrounds: readonly string[],
+  surfaces: readonly string[],
+  min: number,
+): string[] {
+  const pairs = foregrounds.flatMap((foreground) =>
+    surfaces.map((surface) => ({
+      pair: `${foreground} on ${surface}`,
+      ratio: computeContrast(colorOf(foreground), colorOf(surface)),
+    })),
+  );
+  return pairs
+    .filter(({ ratio }) => ratio < min)
+    .map(({ pair, ratio }) => `${pair}: ${ratio.toFixed(2)}`);
+}
+
 describe("palette contrast", () => {
   it("keeps every word token at 5:1 on every surface", async () => {
     const colorOf = await resolvePalette();
-    const failures: string[] = [];
 
-    for (const word of WORDS) {
-      for (const surface of SURFACES) {
-        const ratio = computeContrast(colorOf(word), colorOf(surface));
-        if (ratio < WORDS_MIN) {
-          failures.push(`${word} on ${surface}: ${ratio.toFixed(2)}`);
-        }
-      }
-    }
-
-    expect(failures).toEqual([]);
+    expect(findLowContrast(colorOf, WORDS, SURFACES, WORDS_MIN)).toEqual([]);
   });
 
   it("keeps every word token at 5.5:1 on the page and the list", async () => {
     const colorOf = await resolvePalette();
-    const failures: string[] = [];
 
-    for (const word of WORDS) {
-      for (const surface of PAGE_SURFACES) {
-        const ratio = computeContrast(colorOf(word), colorOf(surface));
-        if (ratio < WORDS_MIN_ON_PAGE) {
-          failures.push(`${word} on ${surface}: ${ratio.toFixed(2)}`);
-        }
-      }
-    }
-
-    expect(failures).toEqual([]);
+    expect(
+      findLowContrast(colorOf, WORDS, PAGE_SURFACES, WORDS_MIN_ON_PAGE),
+    ).toEqual([]);
   });
 
   it("keeps every concern colour at 3:1 on every surface", async () => {
     const colorOf = await resolvePalette();
-    const failures: string[] = [];
 
-    for (const mark of CONCERN_MARKS) {
-      for (const surface of SURFACES) {
-        const ratio = computeContrast(colorOf(mark), colorOf(surface));
-        if (ratio < MARKS_MIN) {
-          failures.push(`${mark} on ${surface}: ${ratio.toFixed(2)}`);
-        }
-      }
-    }
-
-    expect(failures).toEqual([]);
+    expect(
+      findLowContrast(colorOf, CONCERN_MARKS, SURFACES, MARKS_MIN),
+    ).toEqual([]);
   });
 
   it("keeps the brand mark at 3:1 on every surface", async () => {
     const colorOf = await resolvePalette();
-    const failures: string[] = [];
 
-    for (const surface of SURFACES) {
-      const ratio = computeContrast(colorOf("--color-brand"), colorOf(surface));
-      if (ratio < MARKS_MIN) {
-        failures.push(`--color-brand on ${surface}: ${ratio.toFixed(2)}`);
-      }
-    }
-
-    expect(failures).toEqual([]);
+    expect(
+      findLowContrast(colorOf, ["--color-brand"], SURFACES, MARKS_MIN),
+    ).toEqual([]);
   });
 
   it("gives every concern a branch in the concern-color mixin", async () => {
@@ -288,24 +273,11 @@ describe("palette contrast", () => {
 
   it("keeps every mark colour readable as words on every surface", async () => {
     const colorOf = await resolvePalette();
-    const failures: string[] = [];
 
-    for (const mark of MARKS) {
-      for (const surface of SURFACES) {
-        const ratio = computeContrast(colorOf(mark), colorOf(surface));
-        if (ratio < WORDS_MIN) {
-          failures.push(`${mark} on ${surface}: ${ratio.toFixed(2)}`);
-        }
-      }
-      for (const surface of PAGE_SURFACES) {
-        const ratio = computeContrast(colorOf(mark), colorOf(surface));
-        if (ratio < WORDS_MIN_ON_PAGE) {
-          failures.push(`${mark} on ${surface}: ${ratio.toFixed(2)}`);
-        }
-      }
-    }
-
-    expect(failures).toEqual([]);
+    expect(findLowContrast(colorOf, MARKS, SURFACES, WORDS_MIN)).toEqual([]);
+    expect(
+      findLowContrast(colorOf, MARKS, PAGE_SURFACES, WORDS_MIN_ON_PAGE),
+    ).toEqual([]);
   });
 
   it("keeps code and its syntax colours readable on a selected diff row", async () => {
@@ -410,16 +382,15 @@ describe("palette contrast", () => {
 
   it("keeps the white label on the brand fill at the AA line", async () => {
     const colorOf = await resolvePalette();
-    const failures: string[] = [];
 
-    for (const fill of ["--color-brand", "--color-brand-strong"]) {
-      const ratio = computeContrast(colorOf("--color-on-brand"), colorOf(fill));
-      if (ratio < BUTTON_LABEL_MIN) {
-        failures.push(`--color-on-brand on ${fill}: ${ratio.toFixed(2)}`);
-      }
-    }
+    const lowFills = findLowContrast(
+      colorOf,
+      ["--color-on-brand"],
+      ["--color-brand", "--color-brand-strong"],
+      BUTTON_LABEL_MIN,
+    );
 
-    expect(failures).toEqual([]);
+    expect(lowFills).toEqual([]);
   });
 });
 

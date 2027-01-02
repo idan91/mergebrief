@@ -1,39 +1,22 @@
-import { fileURLToPath } from "node:url";
-
-import stylelint from "stylelint";
 import { describe, expect, it } from "vitest";
 
-const CONFIG_FILE = fileURLToPath(
-  new URL("./.stylelintrc.json", import.meta.url),
-);
-const RULE = "house/custom-property-no-raw-value";
-const MODULE_FILE = "./src/probe.module.scss";
+import { lintScssProbe } from "@web/test/stylelint";
 
-async function lintCustomProperty(
-  value: string,
-  file = MODULE_FILE,
-): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code: `.row {\n  --probe: ${value};\n\n  color: var(--probe);\n}\n`,
-    codeFilename: fileURLToPath(new URL(file, import.meta.url)),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
+const RULE = "house/custom-property-no-raw-value";
+
+function lintCustomProperty(value: string, file?: string): Promise<string[]> {
+  return lintScssProbe(
+    `.row {\n  --probe: ${value};\n\n  color: var(--probe);\n}\n`,
+    [RULE],
+    file,
   );
-  return rules.filter((rule) => rule === RULE);
 }
 
-async function lintSassVariable(declaration: string): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code: `${declaration};\n\n.row {\n  color: var(--probe);\n}\n`,
-    codeFilename: fileURLToPath(new URL(MODULE_FILE, import.meta.url)),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
+function lintSassVariable(declaration: string): Promise<string[]> {
+  return lintScssProbe(
+    `${declaration};\n\n.row {\n  color: var(--probe);\n}\n`,
+    [RULE],
   );
-  return rules.filter((rule) => rule === RULE);
 }
 
 describe("house/custom-property-no-raw-value", () => {

@@ -3,6 +3,7 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { SYNTAX_PALETTE, resolveClassId, TEXT_CLASS_ID } from "./palette";
+import { resolvePaletteClassId } from "./test-utils";
 import { MERGEBRIEF_DARK, MERGEBRIEF_THEME_NAME } from "./theme";
 
 const SAMPLE = [
@@ -40,17 +41,6 @@ function readSampleClassIdStartingWith(prefix: string): number {
   return resolveClassId(
     findSampleToken((candidate) => candidate.startsWith(prefix)).color,
   );
-}
-
-function resolvePaletteClassId(token: string): number {
-  const index = SYNTAX_PALETTE.findIndex(
-    (candidate) => candidate.token === token,
-  );
-  if (index < 0) {
-    throw new Error(`no palette entry named ${token}`);
-  }
-
-  return index;
 }
 
 beforeAll(async () => {
