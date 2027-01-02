@@ -73,9 +73,13 @@ const meter: ExplanationInputMeter = {
   measurePacket: (packet) => Buffer.byteLength(packet),
 };
 
+function build(change: Partial<ExplanationPacketInput>) {
+  return buildExplanationPacket({ ...input, ...change }, PROMPT_DIGEST, meter);
+}
+
 describe("buildExplanationPacket", () => {
   it("counts the exact packet with its framing and numbers every patch row", () => {
-    const result = buildExplanationPacket(input, PROMPT_DIGEST, meter);
+    const result = build({});
     expect(result).toMatchObject({
       ok: true,
       value: {
@@ -105,11 +109,7 @@ Description: "A change."
       "after\n",
       "after\n\\ No newline at end of file\n",
     );
-    const result = buildExplanationPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ diff });
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;
@@ -144,11 +144,7 @@ Description: "A change."
     { diff: DIFF.slice(0, -1) },
     { diff: "" },
   ])("refuses an incomplete comparison or missing ref %#", (change) => {
-    const result = buildExplanationPacket(
-      { ...input, ...change },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build(change);
     expect(result).toEqual({
       ok: false,
       error: PacketFailures.INVALID_COMPARISON,
@@ -171,11 +167,7 @@ Description: "A change."
     DIFF + "@@ -5,0 +5,0 @@\n",
     DIFF + "@@ -5 +5 @@\n same\n",
   ])("refuses inconsistent or unsupported hunks %#", (diff) => {
-    const result = buildExplanationPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ diff });
     expect(result).toEqual({
       ok: false,
       error: PacketFailures.INVALID_COMPARISON,
@@ -186,11 +178,7 @@ Description: "A change."
     "refuses overlapping or offset hunks %s",
     (header) => {
       const diff = DIFF + header + "\n-old\n+new\n";
-      const result = buildExplanationPacket(
-        { ...input, diff, additions: 2, deletions: 2 },
-        PROMPT_DIGEST,
-        meter,
-      );
+      const result = build({ diff, additions: 2, deletions: 2 });
       expect(result.ok).toBe(false);
     },
   );
@@ -213,11 +201,7 @@ Description: "A change."
     DIFF.replace("index 1111111..2222222 100644", "old mode 100644"),
     DIFF.replace("1111111", "0000000"),
   ])("refuses ambiguous, inconsistent or unsafe file headers %#", (diff) => {
-    const result = buildExplanationPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ diff });
     expect(result.ok).toBe(false);
   });
 
@@ -238,12 +222,8 @@ Description: "A change."
   it("cleans odd request text instead of refusing the comparison", () => {
     const title = `Fix\n\n1 diff --git ${FAKE_SECRETS[SecretKinds.GITHUB_TOKEN]}`;
     const change = { title, description: "" };
-    const plain = buildExplanationPacket(input, PROMPT_DIGEST, meter);
-    const result = buildExplanationPacket(
-      { ...input, ...change },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const plain = build({});
+    const result = build(change);
 
     expect.assert(plain.ok && result.ok);
     expect(result.value.packet.split("\n\n1 diff --git")).toHaveLength(2);
@@ -260,12 +240,8 @@ Description: "A change."
     FAKE_SECRETS[SecretKinds.GITHUB_TOKEN],
   ])("hides unsafe diff text without moving a row %#", (text) => {
     const diff = DIFF.replace("after", text);
-    const plain = buildExplanationPacket(input, PROMPT_DIGEST, meter);
-    const hidden = buildExplanationPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const plain = build({});
+    const hidden = build({ diff });
 
     if (!plain.ok || !hidden.ok) {
       throw new Error("expected both packets");
@@ -279,11 +255,7 @@ Description: "A change."
     for (const kind of SPLITTABLE_SECRETS) {
       const secret = FAKE_SECRETS[kind];
       const diff = DIFF.replace("after", disguise(secret));
-      const result = buildExplanationPacket(
-        { ...input, diff },
-        PROMPT_DIGEST,
-        meter,
-      );
+      const result = build({ diff });
       expect.assert(result.ok);
       expect(result.value.packet).not.toContain(secret.slice(0, 9));
       expect(result.value.packet).not.toContain(secret.slice(-9));
@@ -292,12 +264,8 @@ Description: "A change."
 
   it("reads a file with Windows line endings like any other", () => {
     const content = DIFF.replaceAll("after\n", "after\r\n");
-    const plain = buildExplanationPacket(input, PROMPT_DIGEST, meter);
-    const windows = buildExplanationPacket(
-      { ...input, diff: content },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const plain = build({});
+    const windows = build({ diff: content });
     expect(content).not.toBe(DIFF);
     expect(windows).toEqual(plain);
   });
@@ -308,11 +276,7 @@ Description: "A change."
     { diff: DIFF + "x".repeat(4_000_001) },
     { diff: DIFF + "+\n".repeat(100_001) },
   ])("declines oversized inputs before parsing or measuring %#", (change) => {
-    const result = buildExplanationPacket(
-      { ...input, ...change },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build(change);
     expect(result.ok ? "accepted" : result.error).toBe(
       PacketFailures.TOO_LARGE,
     );
@@ -330,11 +294,7 @@ index 0000000..abcdef1
 -old
 +last
 `;
-    const result = buildExplanationPacket(
-      { ...input, additions: 2, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ additions: 2, diff });
     expect(result.ok).toBe(false);
   });
 
@@ -416,12 +376,8 @@ index 3456789..0000000
     ],
   ])("explains the other files beside %s", (_name, unusual) => {
     const diff = unusual + DIFF;
-    const plain = buildExplanationPacket(input, PROMPT_DIGEST, meter);
-    const result = buildExplanationPacket(
-      { ...input, diff, expectedFileCount: 2 },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const plain = build({});
+    const result = build({ diff, expectedFileCount: 2 });
     expect.assert(plain.ok && result.ok);
     expect([...result.value.sourceMap.values()]).toEqual([
       ...plain.value.sourceMap.values(),
@@ -451,11 +407,12 @@ index 3456789..0000000
     ],
   ])("shows %s without letting a passage quote it", (_name, unusual) => {
     const diff = unusual + DIFF;
-    const result = buildExplanationPacket(
-      { ...input, diff, expectedFileCount: 2, additions: 2, deletions: 2 },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({
+      diff,
+      expectedFileCount: 2,
+      additions: 2,
+      deletions: 2,
+    });
     expect.assert(result.ok);
     const paths = [...result.value.sourceMap.values()].map(
       ({ newPath }) => newPath,
@@ -479,11 +436,7 @@ index 3456789..0000000
       "note",
     ],
   ])("quotes a file with %s", (_name, diff, path) => {
-    const result = buildExplanationPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ diff });
     expect.assert(result.ok);
     const rows = [...result.value.sourceMap.values()];
     expect(rows.map(({ newPath }) => newPath)).toEqual([path, path, path]);
@@ -503,11 +456,7 @@ index 1111111..2222222 100644
  third
 +first
 `;
-    const result = buildExplanationPacket(
-      { ...input, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ diff });
     expect.assert(result.ok);
     const rows = [...result.value.sourceMap.values()];
     expect(rows.map(({ newPath }) => newPath)).toEqual(Array(4).fill("new"));
@@ -517,17 +466,12 @@ index 1111111..2222222 100644
     ["a file that became a symbolic link", GONE_FILE + NEW_LINK, ["-old"]],
     ["a symbolic link that became a file", GONE_LINK + NEW_FILE, ["+new"]],
   ])("counts %s once, as GitHub does", (_name, unusual, quotable) => {
-    const result = buildExplanationPacket(
-      {
-        ...input,
-        diff: unusual + DIFF,
-        expectedFileCount: 2,
-        additions: 2,
-        deletions: 2,
-      },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({
+      diff: unusual + DIFF,
+      expectedFileCount: 2,
+      additions: 2,
+      deletions: 2,
+    });
     expect.assert(result.ok);
     const { packet, sourceMap } = result.value;
     const swapped = [...sourceMap].filter(([, row]) => row.newPath === "swap");
@@ -546,17 +490,12 @@ index 1111111..2222222 100644
   ])("refuses %s", (_name, diff) => {
     const patches = splitDiffByFile(diff);
     const rows = patches.flatMap(({ patch }) => parsePatchRows(patch));
-    const result = buildExplanationPacket(
-      {
-        ...input,
-        diff,
-        expectedFileCount: new Set(patches.map(({ file }) => file)).size,
-        additions: rows.filter(isAddedRow).length,
-        deletions: rows.filter(isRemovedRow).length,
-      },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({
+      diff,
+      expectedFileCount: new Set(patches.map(({ file }) => file)).size,
+      additions: rows.filter(isAddedRow).length,
+      deletions: rows.filter(isRemovedRow).length,
+    });
     expect(result).toEqual({
       ok: false,
       error: PacketFailures.INVALID_COMPARISON,
@@ -566,11 +505,7 @@ index 1111111..2222222 100644
   it("says when a comparison has no line a passage could quote", () => {
     const diff =
       "diff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\n";
-    const result = buildExplanationPacket(
-      { ...input, additions: 0, deletions: 0, diff },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ additions: 0, deletions: 0, diff });
     expect(result).toEqual({
       ok: false,
       error: PacketFailures.NO_SOURCE_ROWS,
@@ -584,11 +519,7 @@ index 1111111..2222222 100644
     ["perf: Load faster", undefined],
     ["Fix the reader: keep the place", undefined],
   ])("reads the kind of change from the title %s", (title, type) => {
-    const result = buildExplanationPacket(
-      { ...input, title },
-      PROMPT_DIGEST,
-      meter,
-    );
+    const result = build({ title });
     expect(result.ok && result.value.type).toBe(type);
   });
 });

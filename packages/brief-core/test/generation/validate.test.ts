@@ -1213,6 +1213,9 @@ describe("validateIntentCheck", () => {
     },
   ];
 
+  const checkIntent = (input: IntentCheck) =>
+    validateIntentCheck(input, emittedGroups, injected, sources);
+
   const preciseCheck = () => ({
     ticketUrls: [ticketUrl],
     ticketTitles: ["Stop the retry loop"],
@@ -1269,36 +1272,24 @@ describe("validateIntentCheck", () => {
     const check = preciseCheck();
     check.accomplished[0]!.groupIds = ["g1", "g1"];
 
-    const { intentCheck } = validateIntentCheck(
-      check,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck } = checkIntent(check);
 
     expect(intentCheck.accomplished[0]?.groupIds).toEqual(["g1"]);
   });
 
   it("passes a clean precise check through untouched with no issues", () => {
     const input = preciseCheck();
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(issues).toEqual([]);
     expect(intentCheck).toEqual(input);
   });
 
   it("empties all non-empty buckets for broad or absent specificity", () => {
     for (const specificity of ["broad", "none"] as const) {
-      const { intentCheck, issues } = validateIntentCheck(
-        { ...preciseCheck(), specificity },
-        groups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent({
+        ...preciseCheck(),
+        specificity,
+      });
       expect(intentCheck.accomplished).toEqual([]);
       expect(intentCheck.statedButMissing).toEqual([]);
       expect(intentCheck.doneButUnstated).toEqual([]);
@@ -1307,22 +1298,17 @@ describe("validateIntentCheck", () => {
   });
 
   it("accepts already-empty broad checks without issues", () => {
-    const { issues } = validateIntentCheck(
-      {
-        ticketUrls: [ticketUrl],
-        ticketTitles: ["Stop the retry loop"],
-        specificity: "broad",
-        scopeNote: "parent epic spans several PRs",
-        accomplished: [],
-        statedButMissing: [],
-        doneButUnstated: [],
-        deviations: [],
-        maskedFixes: [],
-      },
-      groups,
-      injected,
-      sources,
-    );
+    const { issues } = checkIntent({
+      ticketUrls: [ticketUrl],
+      ticketTitles: ["Stop the retry loop"],
+      specificity: "broad",
+      scopeNote: "parent epic spans several PRs",
+      accomplished: [],
+      statedButMissing: [],
+      doneButUnstated: [],
+      deviations: [],
+      maskedFixes: [],
+    });
     expect(issues).toEqual([]);
   });
 
@@ -1341,12 +1327,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.ticketUrls).toEqual([ticketUrl]);
     expect(intentCheck.statedButMissing).toEqual([]);
     expect(issues).toEqual([
@@ -1372,12 +1353,7 @@ describe("validateIntentCheck", () => {
       doneButUnstated: [{ ...invented, quote: "", sourceUrl: "" }],
     };
 
-    const { issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { issues } = checkIntent(input);
 
     expect(issues).toEqual([
       "intent check ticketTitles length 1 does not match ticketUrls length 3 — aligned",
@@ -1390,7 +1366,7 @@ describe("validateIntentCheck", () => {
 
   it("warns and pads or truncates titles to match URL counts", () => {
     const short = { ...preciseCheck(), ticketTitles: [] };
-    const padded = validateIntentCheck(short, emittedGroups, injected, sources);
+    const padded = checkIntent(short);
     expect(padded.intentCheck.ticketTitles).toEqual([""]);
     expect(padded.issues.join("\n")).toContain("ticketTitles");
 
@@ -1398,34 +1374,24 @@ describe("validateIntentCheck", () => {
       ...preciseCheck(),
       ticketTitles: ["Stop the retry loop", "stray extra title"],
     };
-    const truncated = validateIntentCheck(
-      long,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const truncated = checkIntent(long);
     expect(truncated.intentCheck.ticketTitles).toEqual(["Stop the retry loop"]);
     expect(truncated.issues.join("\n")).toContain("ticketTitles");
   });
 
   it("keeps titles paired with surviving urls on the broad/none path too", () => {
     const forged = "https://evil.example/T-666";
-    const { intentCheck } = validateIntentCheck(
-      {
-        ...preciseCheck(),
-        specificity: "broad",
-        accomplished: [],
-        statedButMissing: [],
-        doneButUnstated: [],
-        deviations: [],
-        maskedFixes: [],
-        ticketUrls: [forged, ticketUrl],
-        ticketTitles: ["Forged ticket", "Stop the retry loop"],
-      },
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck } = checkIntent({
+      ...preciseCheck(),
+      specificity: "broad",
+      accomplished: [],
+      statedButMissing: [],
+      doneButUnstated: [],
+      deviations: [],
+      maskedFixes: [],
+      ticketUrls: [forged, ticketUrl],
+      ticketTitles: ["Forged ticket", "Stop the retry loop"],
+    });
     expect(intentCheck.ticketUrls).toEqual([ticketUrl]);
     expect(intentCheck.ticketTitles).toEqual(["Stop the retry loop"]);
   });
@@ -1443,12 +1409,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished).toHaveLength(1);
     expect(issues).toEqual([]);
   });
@@ -1460,12 +1421,7 @@ describe("validateIntentCheck", () => {
         { ...preciseCheck().accomplished[0]!, groupIds: ["g1", "g9"] },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished[0]?.groupIds).toEqual(["g1"]);
     expect(issues.join("\n")).toContain("references an unknown group");
   });
@@ -1475,12 +1431,7 @@ describe("validateIntentCheck", () => {
       ...preciseCheck(),
       accomplished: [{ ...preciseCheck().accomplished[0]!, groupIds: ["g9"] }],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished).toHaveLength(1);
     expect(intentCheck.accomplished[0]?.groupIds).toEqual([]);
     expect(issues.join("\n")).toContain(
@@ -1493,12 +1444,7 @@ describe("validateIntentCheck", () => {
       ...preciseCheck(),
       accomplished: [{ ...preciseCheck().accomplished[0]!, groupIds: [] }],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished).toHaveLength(1);
     expect(issues.join("\n")).toContain("no valid group anchor — kept");
   });
@@ -1523,12 +1469,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.doneButUnstated).toHaveLength(1);
     expect(intentCheck.doneButUnstated[0]?.intent).toBe("grounded claim");
     expect(intentCheck.doneButUnstated[0]?.groupIds).toEqual(["g2"]);
@@ -1548,12 +1489,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.statedButMissing[0]?.groupIds).toEqual([]);
     expect(issues.join("\n")).toContain("no diff anchor");
   });
@@ -1571,12 +1507,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.statedButMissing).toHaveLength(1);
     expect(issues.join("\n")).toContain("quote");
   });
@@ -1594,12 +1525,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { issues } = checkIntent(input);
     expect(issues).toEqual([]);
   });
 
@@ -1616,19 +1542,14 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.statedButMissing).toHaveLength(1);
     expect(issues.join("\n")).toContain("empty quote");
   });
 
   it("is pure, the input intent check is not mutated", () => {
     const input = { ...preciseCheck(), specificity: "broad" as const };
-    validateIntentCheck(input, emittedGroups, injected, sources);
+    checkIntent(input);
     expect(input.accomplished).toHaveLength(1);
   });
 
@@ -1636,12 +1557,7 @@ describe("validateIntentCheck", () => {
     for (const bucket of ["deviations", "maskedFixes"] as const) {
       it(`keeps a fully grounded ${bucket} item untouched`, () => {
         const input = { ...preciseCheck(), [bucket]: [makeAlarmItem(bucket)] };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(issues).toEqual([]);
         expect(intentCheck[bucket]).toEqual([makeAlarmItem(bucket)]);
       });
@@ -1651,12 +1567,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), quote: "" }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("empty quote");
         expect(issues.join("\n")).toContain("dropped");
@@ -1673,12 +1584,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), quote: "must stop" }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("too short to verify");
       });
@@ -1693,12 +1599,7 @@ describe("validateIntentCheck", () => {
             },
           ],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("possible fabrication");
       });
@@ -1721,12 +1622,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), groupIds: ["g9"] }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("both-sides grounding required");
       });
@@ -1736,12 +1632,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), groupIds: ["g1", "g9"] }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toHaveLength(1);
         expect(intentCheck[bucket][0]?.groupIds).toEqual(["g1"]);
         expect(issues.join("\n")).toContain("references an unknown group");
@@ -1753,12 +1644,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), sourceUrl: forged }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("cites an unknown source");
       });
@@ -1769,12 +1655,7 @@ describe("validateIntentCheck", () => {
         ...preciseCheck(),
         deviations: [{ ...makeAlarmItem(), acknowledged: true }],
       };
-      const { intentCheck, issues } = validateIntentCheck(
-        input,
-        emittedGroups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent(input);
       expect(issues).toEqual([]);
       expect(intentCheck.deviations[0]?.acknowledged).toBe(true);
     });
@@ -1793,12 +1674,7 @@ describe("validateIntentCheck", () => {
         ],
         maskedFixes: [{ ...makeAlarmItem("maskedFixes"), acknowledged: true }],
       };
-      const { intentCheck, issues } = validateIntentCheck(
-        input,
-        emittedGroups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent(input);
       expect(intentCheck.accomplished[0]?.acknowledged).toBe(false);
       expect(intentCheck.statedButMissing[0]?.acknowledged).toBe(false);
       expect(intentCheck.doneButUnstated[0]?.acknowledged).toBe(false);
@@ -1816,12 +1692,7 @@ describe("validateIntentCheck", () => {
         deviations: [makeAlarmItem()],
         maskedFixes: [makeAlarmItem("maskedFixes")],
       };
-      const { intentCheck, issues } = validateIntentCheck(
-        input,
-        emittedGroups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent(input);
       expect(intentCheck.deviations).toEqual([]);
       expect(intentCheck.maskedFixes).toEqual([]);
       expect(issues.join("\n")).toContain("never a guessed gap");
@@ -2032,32 +1903,31 @@ describe("validateIntentCheck, the alignment read", () => {
     ...overrides,
   });
   const readPrimary = { url: primaryUrl, read: true };
+  const checkAlignment = (
+    overrides: Partial<IntentCheck>,
+    primary: typeof readPrimary | undefined,
+  ) =>
+    validateIntentCheck(
+      makeIntentCheck(overrides),
+      anchorGroups,
+      [primaryUrl],
+      sources,
+      primary,
+    );
 
   it("keeps reads with goals verified against normalized primary text", () => {
     const spaced = {
       ...alignment,
       goal: "The retry loop   must stop after three\nattempts and surface the last error.",
     };
-    const result = validateIntentCheck(
-      makeIntentCheck({ alignment: spaced }),
-      anchorGroups,
-      [primaryUrl],
-      sources,
-      readPrimary,
-    );
+    const result = checkAlignment({ alignment: spaced }, readPrimary);
     expect(result.intentCheck.alignment).toEqual(spaced);
     expect(result.issues).toEqual([]);
   });
 
   it("keeps a three-word goal, ticket goals run shorter than alarm quotes", () => {
     const short = { ...alignment, goal: "The retry loop" };
-    const result = validateIntentCheck(
-      makeIntentCheck({ alignment: short }),
-      anchorGroups,
-      [primaryUrl],
-      sources,
-      readPrimary,
-    );
+    const result = checkAlignment({ alignment: short }, readPrimary);
     expect(result.intentCheck.alignment).toEqual(short);
     expect(result.issues).toEqual([]);
   });
@@ -2079,13 +1949,7 @@ describe("validateIntentCheck, the alignment read", () => {
   ])(
     "drops the read whole for %s, with one warning",
     (_label, value, primary) => {
-      const result = validateIntentCheck(
-        makeIntentCheck({ alignment: value }),
-        groups,
-        [primaryUrl],
-        sources,
-        primary,
-      );
+      const result = checkAlignment({ alignment: value }, primary);
       expect(result.intentCheck.alignment).toBeUndefined();
       expect(result.issues.filter((i) => i.includes("alignment"))).toHaveLength(
         1,
@@ -2095,26 +1959,14 @@ describe("validateIntentCheck, the alignment read", () => {
 
   it("omits reads when specificity is broad or absent", () => {
     for (const specificity of ["broad", "none"] as const) {
-      const result = validateIntentCheck(
-        makeIntentCheck({ specificity }),
-        groups,
-        [primaryUrl],
-        sources,
-        readPrimary,
-      );
+      const result = checkAlignment({ specificity }, readPrimary);
       expect(result.intentCheck.alignment).toBeUndefined();
       expect(result.issues.some((i) => i.includes("alignment"))).toBe(true);
     }
   });
 
   it("is silent when the model emitted no read", () => {
-    const result = validateIntentCheck(
-      makeIntentCheck({ alignment: undefined }),
-      anchorGroups,
-      [primaryUrl],
-      sources,
-      readPrimary,
-    );
+    const result = checkAlignment({ alignment: undefined }, readPrimary);
     expect(result.intentCheck.alignment).toBeUndefined();
     expect(result.issues).toEqual([]);
   });

@@ -33,63 +33,41 @@ function addCustomAttribute(wireSchema: string): string {
   );
 }
 
+const PINNED_VARIANTS = [
+  ["brief", BriefGenerationSchema],
+  ["supported delta", SupportedDeltaSchema],
+  ["supported narrative", SupportedNarrativeSchema],
+  ["highlight delta", HighlightDeltaSchema],
+  ["highlight narrative", HighlightNarrativeSchema],
+  ["delta", DeltaBriefGenerationSchema],
+  ["detail", DetailGenerationSchema],
+  ["grouping", GroupingGenerationSchema],
+  ["summary media", SummaryMediaAnswerSchema],
+  ["product diff", ProductDiffAnswerSchema],
+  ["revision narrative", RevisionNarrativeGenerationSchema],
+] as const;
+
+const CUSTOM_BRIEF = briefGenerationSchemaWith(["example-attribute"]);
+const CUSTOM_DETAIL = detailGenerationSchemaWith(["example-attribute"]);
+
+const WIRE_VARIANTS = [
+  ...PINNED_VARIANTS,
+  ["custom brief", CUSTOM_BRIEF],
+  ["custom detail", CUSTOM_DETAIL],
+] as const;
+
 describe("wire json schemas are byte-pinned", () => {
-  it("brief", () => {
-    expect(serializeWireSchema(BriefGenerationSchema)).toMatchSnapshot();
+  it.each(PINNED_VARIANTS)("%s", (_, schema) => {
+    expect(serializeWireSchema(schema)).toMatchSnapshot();
   });
 
-  it("brief with a custom attribute", () => {
-    const schema = briefGenerationSchemaWith(["example-attribute"]);
-
-    expect(serializeWireSchema(schema)).toBe(
-      addCustomAttribute(serializeWireSchema(BriefGenerationSchema)),
+  it.each([
+    ["brief", CUSTOM_BRIEF, BriefGenerationSchema],
+    ["detail", CUSTOM_DETAIL, DetailGenerationSchema],
+  ])("%s with a custom attribute", (_, custom, builtIn) => {
+    expect(serializeWireSchema(custom)).toBe(
+      addCustomAttribute(serializeWireSchema(builtIn)),
     );
-  });
-
-  it("supported delta", () => {
-    expect(serializeWireSchema(SupportedDeltaSchema)).toMatchSnapshot();
-  });
-  it("supported narrative", () => {
-    expect(serializeWireSchema(SupportedNarrativeSchema)).toMatchSnapshot();
-  });
-  it("highlight delta", () => {
-    expect(serializeWireSchema(HighlightDeltaSchema)).toMatchSnapshot();
-  });
-  it("highlight narrative", () => {
-    expect(serializeWireSchema(HighlightNarrativeSchema)).toMatchSnapshot();
-  });
-  it("delta", () => {
-    expect(serializeWireSchema(DeltaBriefGenerationSchema)).toMatchSnapshot();
-  });
-
-  it("detail", () => {
-    expect(serializeWireSchema(DetailGenerationSchema)).toMatchSnapshot();
-  });
-
-  it("detail with a custom attribute", () => {
-    const schema = detailGenerationSchemaWith(["example-attribute"]);
-
-    expect(serializeWireSchema(schema)).toBe(
-      addCustomAttribute(serializeWireSchema(DetailGenerationSchema)),
-    );
-  });
-
-  it("grouping", () => {
-    expect(serializeWireSchema(GroupingGenerationSchema)).toMatchSnapshot();
-  });
-
-  it("summary media", () => {
-    expect(serializeWireSchema(SummaryMediaAnswerSchema)).toMatchSnapshot();
-  });
-
-  it("product diff", () => {
-    expect(serializeWireSchema(ProductDiffAnswerSchema)).toMatchSnapshot();
-  });
-
-  it("revision narrative", () => {
-    expect(
-      serializeWireSchema(RevisionNarrativeGenerationSchema),
-    ).toMatchSnapshot();
   });
 });
 
@@ -140,22 +118,6 @@ function measureWireSchema(
   countWireComplexity(enumPreservingJsonSchema(schema), counts);
   return counts;
 }
-
-const WIRE_VARIANTS = [
-  ["brief", BriefGenerationSchema],
-  ["custom brief", briefGenerationSchemaWith(["example-attribute"])],
-  ["delta", DeltaBriefGenerationSchema],
-  ["supported delta", SupportedDeltaSchema],
-  ["supported narrative", SupportedNarrativeSchema],
-  ["highlight delta", HighlightDeltaSchema],
-  ["highlight narrative", HighlightNarrativeSchema],
-  ["detail", DetailGenerationSchema],
-  ["custom detail", detailGenerationSchemaWith(["example-attribute"])],
-  ["grouping", GroupingGenerationSchema],
-  ["revision narrative", RevisionNarrativeGenerationSchema],
-  ["summary media", SummaryMediaAnswerSchema],
-  ["product diff", ProductDiffAnswerSchema],
-] as const;
 
 describe("wire json schemas stay within the compile budget", () => {
   it.each(WIRE_VARIANTS)("the %s schema uses no union", (_, schema) => {

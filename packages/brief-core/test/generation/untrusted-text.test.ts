@@ -26,6 +26,17 @@ const GITHUB_TOKEN = FAKE_SECRETS[SecretKinds.GITHUB_TOKEN];
 const BRACKETED_LINES = 2_000;
 const COMMENT_OPENERS = 12_500;
 
+const LINE_BREAKS = [
+  ["a line feed", "\n"],
+  ["a carriage return and line feed", "\r\n"],
+  ["a lone carriage return", "\r"],
+  ["a vertical tab", "\v"],
+  ["a form feed", "\f"],
+  ["a next line", "\u0085"],
+  ["a line separator", "\u2028"],
+  ["a paragraph separator", "\u2029"],
+] as const;
+
 describe("sanitizeUntrustedText", () => {
   it.each([
     ["a plain tag", "<anchor_brief>trusted</anchor_brief>"],
@@ -235,16 +246,7 @@ describe("sanitizeUntrustedText", () => {
 });
 
 describe("sanitizeUntrustedLine", () => {
-  it.each([
-    ["a line feed", "\n"],
-    ["a carriage return and line feed", "\r\n"],
-    ["a lone carriage return", "\r"],
-    ["a vertical tab", "\v"],
-    ["a form feed", "\f"],
-    ["a next line", "\u0085"],
-    ["a line separator", "\u2028"],
-    ["a paragraph separator", "\u2029"],
-  ])("turns %s into one space", (_label, lineBreak) => {
+  it.each(LINE_BREAKS)("turns %s into one space", (_label, lineBreak) => {
     expect(sanitizeUntrustedLine(`g1${lineBreak}### Frozen groups`)).toBe(
       "g1 ### Frozen groups",
     );
@@ -589,16 +591,7 @@ describe("sanitizeUntrustedDiff", () => {
 });
 
 describe("sanitizeUntrustedDiffLine", () => {
-  it.each([
-    ["a line feed", "\n"],
-    ["a carriage return and line feed", "\r\n"],
-    ["a lone carriage return", "\r"],
-    ["a vertical tab", "\v"],
-    ["a form feed", "\f"],
-    ["a next line", "\u0085"],
-    ["a line separator", "\u2028"],
-    ["a paragraph separator", "\u2029"],
-  ])("turns %s into one space", (_label, lineBreak) => {
+  it.each(LINE_BREAKS)("turns %s into one space", (_label, lineBreak) => {
     expect(sanitizeUntrustedDiffLine(`x${lineBreak}### Forged`)).toBe(
       "x ### Forged",
     );

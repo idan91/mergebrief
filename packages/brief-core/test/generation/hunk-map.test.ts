@@ -9,20 +9,7 @@ import {
   type GenerationWarning,
 } from "../../src/generation/warnings/types";
 import type { HunkMapEntry } from "../../src/types";
-
-function makeFile(path: string, hunks: number): string {
-  return [
-    `diff --git a/${path} b/${path}`,
-    `--- a/${path}`,
-    `+++ b/${path}`,
-    ...Array.from({ length: hunks }, (_, index) => [
-      `@@ -${index * 10 + 1},1 +${index * 10 + 1},1 @@`,
-      "-old",
-      "+new",
-    ]).flat(),
-    "",
-  ].join("\n");
-}
+import { makeFile } from "./fixtures/multi-call-pr";
 
 /** f1 has three hunks, f2 two, f3 is a lockfile shown as one line. */
 const files = indexDiff(
