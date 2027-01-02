@@ -8,6 +8,7 @@ const OWNERS: Record<number, string> = {
   21: "c2",
   22: "c2",
   30: "u-1",
+  32: "c1",
 };
 const OLD_OWNERS: Record<number, string> = { 20: "c2", 29: "u-1" };
 

@@ -259,14 +259,16 @@ describe("ThisPr", () => {
       <ThisPr
         activeGroupId={null}
         groupThreadCounts={new Map([[first.id, 1]])}
-        groups={model.groups}
+        groups={[first, { ...first, id: "threadless", index: 1 }]}
         jumpToGroup={() => {}}
       />,
     );
-    expect(document.querySelectorAll('[data-icon="chat-fill"]')).toHaveLength(
-      1,
-    );
-    expect(document.body.textContent).toContain(", 1 thread");
+    const [threaded, threadless] = screen.getAllByRole("button", {
+      name: new RegExp(firstName),
+    });
+    expect(threaded?.querySelector('[data-icon="chat-fill"]')).toBeTruthy();
+    expect(threaded?.textContent).toContain(", 1 thread");
+    expect(threadless?.querySelector('[data-icon="chat-fill"]')).toBeNull();
   });
 
   it("lists no chunk rows when no chunk jump is wired", () => {

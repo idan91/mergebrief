@@ -248,11 +248,13 @@ describe("useScrollSpy", () => {
     mountAt("a", -300, 40);
     mountAt("b", 100, 300);
     const onActive = vi.fn();
-    const sync = makeSync({ readActive: () => "a" });
+    const clearActive = vi.fn();
+    const sync = makeSync({ readActive: () => "a", clearActive });
 
     renderHook(() => useScrollSpy(["a", "b"], onActive, 50, "", sync));
 
     expect(onActive).not.toHaveBeenCalled();
+    expect(clearActive).not.toHaveBeenCalled();
   });
 
   it("re-reads an exact answer when the layout shifts with no scroll", () => {

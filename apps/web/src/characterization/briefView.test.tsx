@@ -264,7 +264,7 @@ describe("brief screen characterization", () => {
     await renderBriefView();
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     expect(statText("Flags")).toBe("0/2");
-    expect(screen.queryByText("Dismiss…")).toBeNull();
+    expect(screen.queryByText("Dismiss selected…")).toBeNull();
 
     fireEvent.keyDown(window, { key: "z" });
     await screen.findByRole("complementary", {

@@ -23,6 +23,7 @@ const MIN_TARGET_PX = 24;
 async function gotoInbox(page: Page): Promise<void> {
   await page.goto("/");
   await waitForFirstLoad(page);
+  await expect(page.getByTestId("inbox-row").first()).toBeVisible();
 }
 
 async function readRowBoxes(page: Page): Promise<Box[]> {

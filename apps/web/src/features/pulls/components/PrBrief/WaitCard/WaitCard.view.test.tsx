@@ -372,7 +372,7 @@ describe("WaitCard diff view on a narrow list", () => {
     renderWait();
 
     const hints = screen.getByTestId("file-key-hints");
-    expect(within(hints).queryByText(VIEW_KEY)).toBeNull();
+    expect(within(hints).queryByText(VIEW_KEYCAP)).toBeNull();
     expect(screen.queryByTestId("wait-diff-view")).toBeNull();
   });
 

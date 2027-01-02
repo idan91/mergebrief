@@ -11,6 +11,7 @@ import {
   ReviewSessionProvider,
   ReviewFlowProvider,
   type ReviewFlowStore,
+  useReviewSession,
 } from "@web/features/review/session";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
@@ -35,7 +36,10 @@ function setup() {
     </ReviewSessionProvider>
   );
   const hook = renderHook(
-    () => useRiskFlagModalsFacade({ flagsById: model.flagsById }),
+    () => ({
+      ...useRiskFlagModalsFacade({ flagsById: model.flagsById }),
+      dispositions: useReviewSession((state) => state.dispositions),
+    }),
     { wrapper },
   );
   return { flowStore, hook };
@@ -64,9 +68,14 @@ describe("useRiskFlagModalsFacade dismiss input", () => {
     // First confirm: warned, nothing committed, modal stays open.
     expect(hook.result.current.dismissWarned).toBe(true);
     expect(flowStore.getState().dismissTarget).not.toBeNull();
+    expect(hook.result.current.dispositions[flagId]).toEqual({ kind: "open" });
     act(() => hook.result.current.confirmDismiss());
     // Second confirm goes through: target cleared, reason recorded verbatim.
     expect(flowStore.getState().dismissTarget).toBeNull();
+    expect(hook.result.current.dispositions[flagId]).toEqual({
+      kind: "dismissed",
+      reason: "too short",
+    });
   });
 
   it("starts blank on reopen, even after a warned attempt", () => {

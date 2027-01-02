@@ -143,6 +143,17 @@ describe("resolveExpanderStep", () => {
       range: { start: 40, end: 59 },
       takesAll: false,
     });
+
+    const edges = new Map<string, EdgeExpansion>([
+      ["c1:1:up", stubExpansion(10, 29)],
+    ]);
+    const remainder = placeExpandableEdges("c1", baseGaps, baseGaps, edges);
+    const short = remainder.find((edge) => edge.edgeKey === "c1:1:up")!;
+
+    expect(resolveExpanderStep(short)).toEqual({
+      range: { start: 1, end: 9 },
+      takesAll: true,
+    });
   });
 
   it("is spent once a read reached the end of the file", () => {

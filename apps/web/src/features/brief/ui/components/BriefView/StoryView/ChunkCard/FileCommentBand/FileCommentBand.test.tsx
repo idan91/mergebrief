@@ -445,6 +445,13 @@ describe("FileCommentBand", () => {
       "file note",
     );
     expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.OPEN);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+    await act(async () => {
+      land(true);
+    });
+    expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.CLOSED);
+    expect(screen.queryByLabelText("Comment")).toBeNull();
   });
 
   it("shows no saving state under a header whose composer is not saving", () => {
