@@ -25,17 +25,8 @@ export interface ConversationDeps extends InstallationBindingDeps {
   readonly cache: ConversationCache;
 }
 
-export interface ConversationDeniedFailure {
+export interface ReadConversationFailure {
   readonly kind: typeof FailureKinds.GITHUB_DENIED;
   readonly credential: ConversationCredential;
   readonly error: GitHubCallFailure;
 }
-
-/** The gate's verified slug would not split into owner and name. */
-export interface ConversationNotFoundFailure {
-  readonly kind: "not-found";
-}
-
-export type ReadConversationFailure =
-  | ConversationDeniedFailure
-  | ConversationNotFoundFailure;

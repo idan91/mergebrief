@@ -145,8 +145,8 @@ export interface HeldOpenPullsLimits {
   readonly ttlMs: number;
 }
 
-/** The gate's verified slug would not split into owner and name. */
-export interface RepoNameFailure {
+/** No revision span answers the asked pair. */
+export interface DiffSpanAbsentFailure {
   readonly kind: "not-found";
 }
 
@@ -166,7 +166,7 @@ export interface DiffDeadlineFailure {
   readonly kind: "deadline";
 }
 export type DiffFailure =
-  | RepoNameFailure
+  | DiffSpanAbsentFailure
   | GitHubReadFailure
   | SpanTooLargeFailure
   | DiffDeadlineFailure;
@@ -178,9 +178,7 @@ export interface ModedDiffRead {
   readonly mode: DiffMode;
   readonly read: DiffRead;
 }
-export type StackFailure = RepoNameFailure | GitHubReadFailure;
 export type FileRangeFailure =
-  | RepoNameFailure
   | GitHubReadFailure
   | { readonly kind: "file-absent" }
   | { readonly kind: "file-too-large" }

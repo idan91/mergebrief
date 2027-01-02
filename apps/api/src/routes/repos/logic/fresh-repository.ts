@@ -7,11 +7,7 @@ import type { GitHubCallFailure, RepositoryInfo, ReviewerGitHub } from "github";
 import type { RepoId } from "persistence";
 import type { Result } from "types/utils";
 import { AccessFootings, type AccessFooting } from "../../../access/types";
-import {
-  Forbidden,
-  NotFound,
-  type ApiError,
-} from "../../../shared-errors/api-error";
+import { Forbidden, type ApiError } from "../../../shared-errors/api-error";
 import {
   FailureKinds,
   isGitHubDenial,
@@ -19,7 +15,7 @@ import {
 } from "../../../shared-errors/failures";
 import { resolveGitHubDenialError } from "../../../shared-errors/github-denial";
 import { DenialPostures } from "../../../shared-errors/github-denial/types";
-import { parseOwnerAndName, type RepoOwnerAndName } from "../utils";
+import { requireOwnerAndName, type RepoOwnerAndName } from "../utils";
 
 /** The repository as GitHub shows it to the viewer NOW, with its current name pair. */
 export interface FreshRepository {
@@ -42,10 +38,7 @@ export async function fetchFreshRepository(
       error: { kind: FailureKinds.GITHUB_DENIED, phase: "resolve", error },
     };
   }
-  const ownerAndName = parseOwnerAndName(fetched.value.fullName);
-  if (ownerAndName === undefined) {
-    throw new NotFound();
-  }
+  const ownerAndName = requireOwnerAndName(fetched.value.fullName);
   return { ok: true, value: { info: fetched.value, ownerAndName } };
 }
 
