@@ -81,6 +81,17 @@ describe("validateProductDiff", () => {
     expect(checked.issues[0]).toContain("g9");
   });
 
+  it("keeps a group id the change repeats once", () => {
+    const productDiff = makeProductDiffListing([
+      makeProductChange({ groupIds: ["g1", "g2", "g1"] }),
+    ]);
+
+    const checked = validateProductDiff(productDiff, groups);
+
+    expect(checked.productDiff.changes[0]?.groupIds).toEqual(["g1", "g2"]);
+    expect(checked.issues).toEqual([]);
+  });
+
   it("reads a group id back in the one-line spelling the prompt showed", () => {
     const productDiff = makeProductDiffListing([
       makeProductChange({ groupIds: ["g1 x"] }),

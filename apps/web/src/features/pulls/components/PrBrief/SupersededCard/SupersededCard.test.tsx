@@ -45,7 +45,7 @@ describe("SupersededCard", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toBe("Generation stopped");
     expect(screen.getByTestId("empty-block").textContent).toContain(
-      "no longer open, so no brief will generate",
+      "no longer open, so its brief will not be generated",
     );
     expect(screen.queryByTestId("empty-block-loader")).toBeNull();
   });

@@ -243,6 +243,29 @@ describe("isWaitingCondition", () => {
   });
 });
 
+describe("isWaitingCondition on one condition with several items", () => {
+  const ANY = UnmetConditionKinds.ANY;
+  const running = makeBot(BotStates.RUNNING);
+
+  it("needs a change when another bot of the list found issues", () => {
+    const conditions = [running, makeBot(BotStates.ISSUES)];
+
+    expect(isWaitingCondition({ kind: ANY, conditions })).toBe(false);
+  });
+
+  it("waits when every bot of the list is still working", () => {
+    const conditions = [running, makeBot(BotStates.NOT_STARTED)];
+
+    expect(isWaitingCondition({ kind: ANY, conditions })).toBe(true);
+  });
+
+  it("waits on CI beside a bot list someone must act on", () => {
+    const conditions = [running, makeBot(BotStates.ISSUES), makeCi([])];
+
+    expect(isWaitingCondition({ kind: ANY, conditions })).toBe(true);
+  });
+});
+
 describe("groupByConfiguredCondition", () => {
   it("keeps both lists of one condition together, each kind apart", () => {
     const labels = {
@@ -293,7 +316,7 @@ describe("describeAnyGroupMember", () => {
     }
 
     expect(describeAnyGroupMember(member, FORMAT)).toEqual([
-      'Needs the label "ready" and Has the excluded label "wip" (this repository\'s setting)',
+      'Needs the label "ready". Has the excluded label "wip" (this repository\'s setting)',
     ]);
   });
 

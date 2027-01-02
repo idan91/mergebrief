@@ -128,6 +128,13 @@ const SAFE_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "triggerConditions",
   ...Object.keys(CONFIG_KEYS),
   ANY_KEY,
+  "tracker",
+  "trackers",
+  "kind",
+  "issuesRepo",
+  "keyPrefix",
+  "databaseId",
+  "projectKeys",
 ]);
 
 /**

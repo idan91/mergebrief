@@ -153,7 +153,7 @@ describe("buildCappedPushDetail", () => {
     (prState) => {
       const input = { ...OPEN_INSTALLED, prState };
       expect(buildCappedPushDetail(appI18n.t, input, BEFORE_RESET)).toBe(
-        "This pull request is no longer open, so no brief will generate.",
+        "This pull request is no longer open, so its brief will not be generated.",
       );
     },
   );

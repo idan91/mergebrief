@@ -8,6 +8,7 @@ import type { TicketReferenceInput } from "../../src/context/trackers/types";
 import { JIRA_ISSUE_URL, JIRA_SITE, JIRA_TRACKER } from "./helpers";
 
 const REPO = { owner: "acme", repo: "widget" };
+const OWN_ISSUE_URL = "https://github.com/acme/widget/issues/12";
 const NOTION = {
   kind: "notion",
   keyPrefix: "ACME",
@@ -62,12 +63,15 @@ describe("collectTicketReferences: shapes", () => {
   });
 
   it.each([
-    ["fixes #12", ["https://github.com/acme/widget/issues/12"]],
-    ["see (#12)", ["https://github.com/acme/widget/issues/12"]],
+    ["fixes #12", [OWN_ISSUE_URL]],
+    ["see (#12)", [OWN_ISSUE_URL]],
     ["word#12", []],
     ["path/#12", []],
     ["# 12 heading", []],
     ["#12abc", []],
+    ["in a link's query https://x.example/a?b=#12", []],
+    ["as a link's text [fix (#12)](https://x.example)", [OWN_ISSUE_URL]],
+    ["beside a link https://x.example/?b=#4 #12", [OWN_ISSUE_URL]],
   ])("#N: %s", (body, urls) => {
     const refs = collectTicketReferences(makeInput({ body }));
     expect(refs.map((r) => r.url)).toEqual(urls);
@@ -88,6 +92,58 @@ describe("collectTicketReferences: shapes", () => {
       number: 3,
       url: "https://github.com/other/thing/issues/3",
     });
+  });
+
+  it.each([
+    ["an HTML link's text", `<a href="${OWN_ISSUE_URL}">#12</a>`],
+    ["beside a link target", "[design](https://x.example/d),#12"],
+    ["beside a target with parentheses", "[d](https://x.example/d_(e)),#12"],
+    ["beside a labelled URL", "[https://x.example](https://x.example/d),#12"],
+    ["beside an autolink", "<https://x.example/a>,#12"],
+    ["in the next table cell", "|https://x.example/a|#12|"],
+  ])("#N counts: %s", (_where, body) => {
+    const refs = collectTicketReferences(makeInput({ body }));
+    expect(refs.map((r) => r.url)).toEqual([OWN_ISSUE_URL]);
+  });
+
+  it.each([
+    ["an HTML link's address", '<a href="https://x.example/?b=#12">text</a>'],
+    [
+      "an HTML link's shown URL",
+      '<a href="https://x.example">www.x.example/?b=#12</a>',
+    ],
+    ["a link target", "[docs](https://x.example/?b=#12)"],
+    ["a target's own parentheses", "[docs](https://x.example/(a)?b=#12)"],
+    ["a plain URL's parentheses", "https://x.example/(a)?b=#12"],
+    [
+      "a later table cell's URL",
+      "|https://x.example/a|https://x.example/?b=#12|",
+    ],
+  ])("#N inside %s is not a reference", (_where, body) => {
+    expect(collectTicketReferences(makeInput({ body }))).toEqual([]);
+  });
+
+  it("owner/repo#N as an HTML link's text is a reference", () => {
+    const refs = collectTicketReferences(
+      makeInput({ body: '<a href="https://x.example/a">acme/api#12</a>' }),
+    );
+    expect(refs.map((r) => r.url)).toEqual([
+      "https://github.com/acme/api/issues/12",
+    ]);
+  });
+
+  it("reads many glued link targets in time that grows with the text", () => {
+    const body = "[a](https://x.example/b)#".repeat(40_000);
+    const started = performance.now();
+    collectTicketReferences(makeInput({ body }));
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("owner/repo#N inside another link is not a reference", () => {
+    const refs = collectTicketReferences(
+      makeInput({ body: "https://ci.example.com/run?ref=acme/api#12" }),
+    );
+    expect(refs).toEqual([]);
   });
 
   it.each([

@@ -20,7 +20,7 @@ import {
   type ProviderModel,
   type ProviderModelList,
 } from "./types";
-import { isMissingModelList } from "./utils";
+import { isMissingEndpoint } from "./utils";
 
 const SOURCE_BY_TYPE: Readonly<
   Record<
@@ -108,7 +108,7 @@ export async function listProviderModels(
   try {
     models = await source.list();
   } catch (error) {
-    if (isMissingModelList(error)) {
+    if (isMissingEndpoint(error)) {
       return { ok: false, error: NO_MODEL_LIST_FAILURE };
     }
     return { ok: false, error: toModelListFailure(source.classify(error)) };

@@ -162,7 +162,7 @@
     "condition": "{{reason}} ({{setBy}})",
     "quotedName": "“{{name}}”",
     "anyGroup": "One of these must change:",
-    "joinedReasons": "{{first}} and {{second}}",
+    "joinedReasons": "{{first}}. {{second}}",
     "unreadable": "Conditions this server could not read",
     "setBy": {
       "repo": "this repository's setting",
@@ -315,6 +315,7 @@
     "unknown": "Generation failed: {{detail}}"
   },
   "pulls": {
+    "notOpenCopy": "This pull request is no longer open, so its brief will not be generated.",
     "status": {
       "warmingChip": "Comparisons warming…"
     },
@@ -403,7 +404,6 @@
       "heading": "Brief available on demand",
       "notOpenHeading": "No brief generated",
       "copy": "A collaborator with push access can generate this pull request's brief. After that, its pushes are briefed as usual.",
-      "notOpenCopy": "This pull request is no longer open, so its brief will not be generated.",
       "generate": {
         "action": "Generate brief",
         "pending": "Generating…",
@@ -423,8 +423,7 @@
       "lead": {
         "waits": "It generates by itself once these finish.",
         "needs": "It won't generate by itself until the changes below are made.",
-        "unknown": "Its trigger conditions are not met yet.",
-        "notOpen": "This pull request is no longer open, so its brief will not be generated."
+        "unknown": "Its trigger conditions are not met yet."
       },
       "groups": {
         "waiting": "Waiting on",
@@ -459,8 +458,7 @@
     },
     "empty": {
       "heading": "No brief for this pull request yet",
-      "copy": "The next push (or a submitted review) is briefed as usual in a repository where the App is installed.",
-      "notOpenCopy": "This pull request is no longer open, so no brief will generate."
+      "copy": "The next push (or a submitted review) is briefed as usual in a repository where the App is installed."
     },
     "failed": {
       "heading": "Brief generation failed",
@@ -468,7 +466,6 @@
       "attempts_one": "{{count}} attempt so far.",
       "attempts_other": "{{count}} attempts so far.",
       "requeueNote": "A new push re-queues generation automatically.",
-      "notOpenNote": "This pull request is no longer open, so no brief will generate.",
       "repasteNote": "Paste this pull request's URL on the home page to retry it.",
       "repasteAfterPushNote": "A rerun of this push fails the same way. After a new push, paste this pull request's URL on the home page to brief it.",
       "exhaustedRequeueNote": "A new push, a submitted review or a review request queues a new run.",

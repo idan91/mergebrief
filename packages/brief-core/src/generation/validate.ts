@@ -432,7 +432,7 @@ export function validateIntentCheck(
   }
 
   function pruneGroups(bucket: string, ids: string[]): string[] {
-    return ids.filter((id) => {
+    return [...new Set(ids)].filter((id) => {
       if (groupIds.has(id)) {
         return true;
       }
@@ -618,16 +618,27 @@ const MANIFEST_FORMATS = new Map<string, ManifestFormat>([
   ["composer.json", "json"],
   ["pyproject.toml", "pyproject"],
   ["Cargo.toml", "toml"],
-  ["requirements.txt", "requirements"],
   ["go.mod", "gomod"],
   ["Gemfile", "gemfile"],
   ["pom.xml", "pom"],
   ["build.gradle", "gradle"],
+  ["build.gradle.kts", "gradle"],
 ]);
 
+const REQUIREMENTS_FILE =
+  /^(?:requirements(?:[-_.].*)?|.*[-_.]requirements)\.(?:txt|in)$/;
+const REQUIREMENTS_FOLDER = "requirements";
+const REQUIREMENTS_EXTENSION = /\.(?:txt|in)$/;
+
 function manifestFormat(file: string): ManifestFormat | undefined {
-  const base = file.split("/").pop() ?? file;
-  return MANIFEST_FORMATS.get(base);
+  const segments = file.split("/");
+  const base = segments.at(-1) ?? file;
+  const inRequirementsFolder = segments.at(-2) === REQUIREMENTS_FOLDER;
+  const listsRequirements =
+    REQUIREMENTS_FILE.test(base) ||
+    (inRequirementsFolder && REQUIREMENTS_EXTENSION.test(base));
+
+  return listsRequirements ? "requirements" : MANIFEST_FORMATS.get(base);
 }
 
 /** JSON object keys whose members are dependency entries. */

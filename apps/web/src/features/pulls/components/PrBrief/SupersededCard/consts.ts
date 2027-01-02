@@ -4,5 +4,5 @@ import { SupersededStops, type SupersededStop } from "../../../types";
 
 /** What comes next once the run stopped for good. */
 export const StopNoteKeys: Record<SupersededStop, TranslationKey> = {
-  [SupersededStops.CLOSED]: "pulls.failed.notOpenNote",
+  [SupersededStops.CLOSED]: "pulls.notOpenCopy",
 };

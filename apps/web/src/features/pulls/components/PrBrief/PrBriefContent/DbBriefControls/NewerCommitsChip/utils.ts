@@ -169,7 +169,7 @@ function describeStalled(t: TFunction, input: NewerCommitsInput): StateCopy {
 function describeAwaiting(t: TFunction, input: NewerCommitsInput): StateCopy {
   const { meta } = input;
   if (isNoLongerOpen(meta.state)) {
-    return describeNoBriefLine(t, t("pulls.awaitingTrigger.notOpenCopy"));
+    return describeNoBriefLine(t, t("pulls.notOpenCopy"));
   }
   const title = t("pulls.newerCommits.status.onDemand");
   const detail = t("pulls.awaitingTrigger.copy");
@@ -201,7 +201,7 @@ function describeHeld(
 ): StateCopy {
   const { meta } = input;
   if (isNoLongerOpen(meta.state)) {
-    return describeNoBriefLine(t, t("pulls.held.lead.notOpen"));
+    return describeNoBriefLine(t, t("pulls.notOpenCopy"));
   }
   const copy = describeLabelled(
     NewerCommitsStates.HELD,
@@ -364,7 +364,7 @@ function describeNoBriefLine(t: TFunction, line: string): Mutable<StateCopy> {
 /** Why no run covers the newer commits on an installation row. */
 function readInstalledNoBriefLine(t: TFunction, meta: PrSummary): string {
   if (isNoLongerOpen(meta.state)) {
-    return t("pulls.failed.notOpenNote");
+    return t("pulls.notOpenCopy");
   }
   return t("pulls.newerCommits.explain.noRun");
 }

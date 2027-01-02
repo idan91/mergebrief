@@ -44,7 +44,7 @@ export function useHeldCardFacade({
     ? t("pulls.held.notOpenHeading")
     : t("pulls.held.heading");
   const lead = noLongerOpen
-    ? t("pulls.held.lead.notOpen")
+    ? t("pulls.notOpenCopy")
     : readHeldLead(
         t,
         splitUnmetConditions(unmetConditions),

@@ -9,7 +9,7 @@ import type {
   ModelSource,
   ProviderModel,
 } from "../types";
-import { isNotFound, readIsoTime } from "../utils";
+import { isMissingEndpoint, readIsoTime } from "../utils";
 
 const KEY_PATH = "/key";
 const MODELS_PATH = "/models";
@@ -90,13 +90,13 @@ function toProviderModel(entry: unknown): ProviderModel | undefined {
 /**
  * OpenRouter answers `/models` to any caller, so the list proves no key.
  * `/key` answers 401 for a key it does not know. A gateway with no `/key`
- * (404) is left to the list.
+ * (404 or 405) is left to the list.
  */
 async function proveKey(client: OpenAI, timeout: number): Promise<void> {
   try {
     await client.get(KEY_PATH, { timeout });
   } catch (error) {
-    if (!isNotFound(error)) {
+    if (!isMissingEndpoint(error)) {
       throw error;
     }
   }

@@ -130,7 +130,7 @@ describe("buildCappedCardDetail", () => {
     "promises no brief on a %s installation PR",
     (prState) => {
       expect(buildCappedCardDetail(t, { ...OPEN_INSTALLED, prState })).toBe(
-        `${LIMIT} This pull request is no longer open, so no brief will generate.`,
+        `${LIMIT} This pull request is no longer open, so its brief will not be generated.`,
       );
     },
   );
