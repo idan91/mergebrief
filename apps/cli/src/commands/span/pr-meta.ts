@@ -9,7 +9,6 @@ import { buildRequestPath } from "../request-path";
 const prMetaSliceSchema = z.object({
   baseSha: z.string().nullable(),
   headSha: z.string().nullable(),
-  briefAvailable: z.boolean(),
   headBriefStored: z.boolean().optional(),
   behind: z.boolean().optional(),
   generateEveryPush: z.boolean().optional(),
@@ -51,16 +50,11 @@ export type PrMetaFields = z.infer<typeof prMetaSliceSchema>;
 
 export type StoredRevision = NonNullable<PrMetaFields["revisions"]>[number];
 
-export interface PrMetaSlice {
-  readonly bodyText: string;
-  readonly slice: PrMetaFields;
-}
-
 export async function fetchPrMeta(
   client: ApiClient,
   repoId: string,
   prNumber: number,
-): Promise<PrMetaSlice> {
+): Promise<PrMetaFields> {
   const response = await client.request({
     path: buildRequestPath(ProductQueryIds.READ_PULL, { repoId, prNumber }),
   });
@@ -74,14 +68,5 @@ export async function fetchPrMeta(
   if (!slice.success) {
     throw buildSkewError("PR-meta");
   }
-  return { bodyText: response.bodyText, slice: slice.data };
-}
-
-/**
- * A brief is stored at the meta's own span, on whatever base it was built.
- * A server older than `headBriefStored` meant exactly this by
- * `briefAvailable`.
- */
-export function isSpanBriefStored(slice: PrMetaFields): boolean {
-  return slice.headBriefStored ?? slice.briefAvailable;
+  return slice.data;
 }

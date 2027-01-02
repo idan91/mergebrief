@@ -123,20 +123,14 @@ describe("write commands over the real api app", () => {
       if (/\/repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews$/.test(url)) {
         return jsonResponse({ id: 987001, node_id: "PRR_stub" });
       }
-      // URL-only dispatch: one payload satisfies both the thread and the
-      // submit mutation parsers.
       if (url.endsWith("/graphql")) {
         return jsonResponse({
           data: {
-            addPullRequestReviewThread: { thread: { id: "PRRT_stub" } },
             submitPullRequestReview: { pullRequestReview: { id: "PRR_stub" } },
           },
         });
       }
-      if (
-        /\/pulls\/comments\/\d+\/replies$/.test(url) ||
-        /\/comments\/\d+\/replies$/.test(url)
-      ) {
+      if (/\/comments\/\d+\/replies$/.test(url)) {
         return jsonResponse({ id: 987002 }, 201);
       }
       return jsonResponse({ message: "unexpected endpoint" }, 404);

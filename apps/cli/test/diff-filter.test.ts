@@ -9,10 +9,6 @@ import {
   type ChunkSpan,
 } from "../src/commands/read/diff-filter";
 
-function buildDiff(...sections: string[]): string {
-  return sections.join("");
-}
-
 function fileSection(path: string, hunks: string[]): string {
   return (
     `diff --git a/${path} b/${path}\n` +
@@ -45,12 +41,10 @@ const CHUNK_A: ChunkSpan = {
 
 describe("filterDiffByChunks", () => {
   it("keeps a whole hunk whose new side intersects an addedRange", () => {
-    const input = buildDiff(
-      fileSection("src/a.ts", [
-        hunk(8, 3, 8, 5, [" ctx", "+added one", "+added two", " ctx", " ctx"]),
-        hunk(40, 2, 42, 2, [" ctx", " ctx"]),
-      ]),
-    );
+    const input = fileSection("src/a.ts", [
+      hunk(8, 3, 8, 5, [" ctx", "+added one", "+added two", " ctx", " ctx"]),
+      hunk(40, 2, 42, 2, [" ctx", " ctx"]),
+    ]);
     const { diff, missingFiles } = filterDiffByChunks(input, [CHUNK_A]);
     expect(missingFiles).toEqual([]);
     // First hunk (new side 8..12) intersects 10..12 → kept whole.
@@ -80,14 +74,13 @@ describe("filterDiffByChunks", () => {
   });
 
   it("drops files with no intersecting hunk and never trims a kept hunk", () => {
-    const input = buildDiff(
+    const input =
       fileSection("src/a.ts", [
         hunk(9, 4, 9, 4, [" ctx", "-old", "+new", " ctx"]),
-      ]),
+      ]) +
       fileSection("src/unrelated.ts", [
         hunk(1, 2, 1, 3, [" ctx", "+x", " ctx"]),
-      ]),
-    );
+      ]);
     const { diff } = filterDiffByChunks(input, [CHUNK_A]);
     expect(diff).not.toContain("unrelated");
     // The kept hunk arrives byte-identical: every line, both sides.
@@ -103,10 +96,9 @@ describe("filterDiffByChunks", () => {
         removedRanges: [],
       },
     ];
-    const input = buildDiff(
-      fileSection("src/a.ts", [hunk(10, 1, 10, 2, [" ctx", "+in-range"])]),
-      fileSection("src/c.ts", [hunk(1, 1, 1, 2, [" ctx", "+also"])]),
-    );
+    const input =
+      fileSection("src/a.ts", [hunk(10, 1, 10, 2, [" ctx", "+in-range"])]) +
+      fileSection("src/c.ts", [hunk(1, 1, 1, 2, [" ctx", "+also"])]);
     const { diff, missingFiles } = filterDiffByChunks(input, chunks);
     expect(missingFiles).toEqual([]);
     expect(diff).toContain("b/src/a.ts");
@@ -179,10 +171,8 @@ describe("filterDiffByChunks", () => {
     ],
   ])("keeps the header of %s, which has no hunks", (_, file, section, line) => {
     const chunk: ChunkSpan = { file, addedRanges: [], removedRanges: [] };
-    const input = buildDiff(
-      section,
-      fileSection("src/a.ts", [hunk(10, 1, 10, 1, [" ctx"])]),
-    );
+    const input =
+      section + fileSection("src/a.ts", [hunk(10, 1, 10, 1, [" ctx"])]);
 
     const { diff, missingFiles } = filterDiffByChunks(input, [chunk]);
 
@@ -192,12 +182,11 @@ describe("filterDiffByChunks", () => {
   });
 
   it("drops a file with no hunks that no chunk names", () => {
-    const input = buildDiff(
+    const input =
       "diff --git a/docs/shot.png b/docs/shot.png\n" +
-        "index 1111111..2222222 100644\n" +
-        "Binary files a/docs/shot.png and b/docs/shot.png differ\n",
-      fileSection("src/a.ts", [hunk(10, 2, 10, 3, [" ctx", "+added", " ctx"])]),
-    );
+      "index 1111111..2222222 100644\n" +
+      "Binary files a/docs/shot.png and b/docs/shot.png differ\n" +
+      fileSection("src/a.ts", [hunk(10, 2, 10, 3, [" ctx", "+added", " ctx"])]);
 
     const { diff, missingFiles } = filterDiffByChunks(input, [CHUNK_A]);
 

@@ -18,21 +18,15 @@ export { readObservedServerVersion, recordServerVersion } from "./observed";
 
 const SEMVER_PATTERN =
   /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:\+[0-9A-Za-z.-]+)?$/;
-const PRERELEASE_PATTERN = /^v?\d{1,9}\.\d{1,9}\.\d{1,9}-/;
 const NOT_SEMVER = "not major.minor.patch";
-const PRERELEASE = "a prerelease is not a release";
 
 /**
  * A release is `major.minor.patch`, a leading `v` and `+build` metadata
- * allowed. A `-prerelease` suffix is refused on its own reason, so an RC
- * never compares equal to the release it precedes.
+ * allowed. A `-prerelease` suffix is refused, so an RC never compares equal
+ * to the release it precedes.
  */
 export function parseSemver(value: string): Result<Semver, string> {
-  const text = value.trim();
-  if (PRERELEASE_PATTERN.test(text)) {
-    return { ok: false, error: PRERELEASE };
-  }
-  const match = SEMVER_PATTERN.exec(text);
+  const match = SEMVER_PATTERN.exec(value.trim());
   if (match === null) {
     return { ok: false, error: NOT_SEMVER };
   }

@@ -1,9 +1,8 @@
 import type { Command } from "commander";
 import { ProductActionIds } from "contract";
-import type { Mutable } from "types";
 import { CliError, ExitCodes } from "../../exit";
 import type { CommandContext } from "../../types";
-import { readPayload } from "../inputs";
+import { readOptionalPayload } from "../inputs";
 import {
   addAnchorOptions,
   addPayloadExample,
@@ -28,14 +27,7 @@ import type { SpanFlags } from "../span/types";
 import { parsePrNumber, resolveRepoTarget } from "../target";
 import { readAttachmentFile, runAttach } from "./attach";
 import { runChunkMarks, runSessionOperation } from "./run";
-import type {
-  AnchorFlags,
-  CreateDraftInput,
-  ReanchorInput,
-  RiskFlags,
-  RiskOperationId,
-  UpdateDraftInput,
-} from "./types";
+import type { AnchorFlags, RiskFlags, RiskOperationId } from "./types";
 import {
   buildCreateDraftPayload,
   buildReanchorPayload,
@@ -85,20 +77,11 @@ function registerDraftCreateCommand(
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
-      const input: Mutable<CreateDraftInput> = {
-        file: options.file,
-        side: options.side,
-        startSide: options.startSide,
-        start: options.start,
-        end: options.end,
-        body: options.body,
-      };
+      const payload = buildCreateDraftPayload({
+        ...options,
+        payload: await readOptionalPayload(context.deps, options.payload),
+      });
 
-      if (options.payload !== undefined) {
-        input.payload = await readPayload(context.deps, options.payload);
-      }
-
-      const payload = buildCreateDraftPayload(input);
       const target = await resolveRepoTarget(context);
       const { client, repoId, io } = target;
       await runPrivateWrite(target, prNumber, selection, (span) =>
@@ -147,13 +130,11 @@ function registerDraftUpdateCommand(
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
-      const input: Mutable<UpdateDraftInput> = { body: options.body };
+      const payload = buildUpdateDraftPayload({
+        ...options,
+        payload: await readOptionalPayload(context.deps, options.payload),
+      });
 
-      if (options.payload !== undefined) {
-        input.payload = await readPayload(context.deps, options.payload);
-      }
-
-      const payload = buildUpdateDraftPayload(input);
       const target = await resolveRepoTarget(context);
       const { client, repoId, io } = target;
       await runPrivateWrite(target, prNumber, selection, (span) =>
@@ -199,19 +180,11 @@ function registerDraftReanchorCommand(
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
-      const input: Mutable<ReanchorInput> = {
-        file: options.file,
-        side: options.side,
-        startSide: options.startSide,
-        start: options.start,
-        end: options.end,
-      };
+      const payload = buildReanchorPayload({
+        ...options,
+        payload: await readOptionalPayload(context.deps, options.payload),
+      });
 
-      if (options.payload !== undefined) {
-        input.payload = await readPayload(context.deps, options.payload);
-      }
-
-      const payload = buildReanchorPayload(input);
       const target = await resolveRepoTarget(context);
       const { client, repoId, io } = target;
       await runPrivateWrite(target, prNumber, selection, (span) =>
@@ -367,19 +340,15 @@ export function registerChunkReadCommand(
 function createRiskAction(
   context: CommandContext,
   id: RiskOperationId,
-  takesReason: boolean,
 ): (raw: string, options: RiskFlags) => Promise<void> {
   return async (raw, options) => {
     const prNumber = parsePrNumber(raw);
     const selection = parseSpanFlags(options);
-    let flagsPayload: unknown;
-    if (options.payload !== undefined) {
-      flagsPayload = await readPayload(context.deps, options.payload);
-    }
-    const payload = buildRiskPayload(
-      flagsPayload,
-      takesReason ? options.reason : undefined,
+    const flagsPayload = await readOptionalPayload(
+      context.deps,
+      options.payload,
     );
+    const payload = buildRiskPayload(flagsPayload, options.reason);
 
     const target = await resolveRepoTarget(context);
     const { client, repoId, io } = target;
@@ -411,7 +380,7 @@ export function registerRiskCommands(
   );
   addPayloadExample(dismiss, DISMISS_RISK_EXAMPLE);
   addSpanOptions(dismiss).action(
-    createRiskAction(context, ProductActionIds.DISMISS_RISK, true),
+    createRiskAction(context, ProductActionIds.DISMISS_RISK),
   );
 
   const address = risk
@@ -421,7 +390,7 @@ export function registerRiskCommands(
   addPayloadOption(address, REQUIRED_PAYLOAD_DESCRIPTION);
   addPayloadExample(address, ADDRESS_RISK_EXAMPLE);
   addSpanOptions(address).action(
-    createRiskAction(context, ProductActionIds.ADDRESS_RISK, false),
+    createRiskAction(context, ProductActionIds.ADDRESS_RISK),
   );
 
   const reopen = risk
@@ -431,7 +400,7 @@ export function registerRiskCommands(
   addPayloadOption(reopen, REQUIRED_PAYLOAD_DESCRIPTION);
   addPayloadExample(reopen, REOPEN_RISK_EXAMPLE);
   addSpanOptions(reopen).action(
-    createRiskAction(context, ProductActionIds.REOPEN_RISK, false),
+    createRiskAction(context, ProductActionIds.REOPEN_RISK),
   );
 }
 

@@ -16,7 +16,6 @@ const REGISTRY_URL = "https://registry.npmjs.org/mergebrief/latest";
 
 interface Answer {
   readonly body?: unknown;
-  readonly status?: number;
   readonly mode?: "settled" | "never" | "reject";
 }
 
@@ -54,7 +53,6 @@ function makeWorld(): World {
           return new Response(
             JSON.stringify(answer.body ?? { version: "1.6.0" }),
             {
-              status: answer.status ?? 200,
               headers: { "content-type": "application/json" },
             },
           );

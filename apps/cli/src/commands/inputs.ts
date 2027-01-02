@@ -40,6 +40,13 @@ export async function readPayload(
   return parsePayloadSource(raw);
 }
 
+export async function readOptionalPayload(
+  deps: CliDeps,
+  source: string | undefined,
+): Promise<unknown> {
+  return source === undefined ? undefined : readPayload(deps, source);
+}
+
 /** `--body` beats `--body-file`; one of them is required. */
 export async function readBodySource(
   deps: CliDeps,

@@ -2,7 +2,7 @@
 // Known wire codes use catalog templates and HTTP status; unknown ones relay server error text.
 // Inject fetch so CLI tests exercise the real Hono app without network calls.
 import { formatDisplayText } from "brief-core/hidden-chars";
-import { parseApiErrorBody, type ApiErrorCode } from "contract";
+import { parseApiErrorBody } from "contract";
 import { createI18n } from "i18n";
 import { HttpMethods, type HttpMethod, type Mutable, type Result } from "types";
 import { CliError, ExitCodes, exitCodeForStatus, type ExitCode } from "./exit";
@@ -111,34 +111,30 @@ function resolveCatalogErrorLine(
   return line;
 }
 
-function readWireCode(bodyText: string): ApiErrorCode | undefined {
+/** A proxy answers plain text, so a body that is not JSON reads as undefined. */
+function parseErrorBody(bodyText: string): unknown {
   try {
-    return parseApiErrorBody(JSON.parse(bodyText))?.code;
+    return JSON.parse(bodyText);
   } catch {
     return undefined;
   }
 }
 
 function serverErrorLine(
-  bodyText: string,
+  body: unknown,
   statusLabel: string,
   deployment: string,
 ): string {
-  try {
-    const parsed: unknown = JSON.parse(bodyText);
-    const catalogLine = resolveCatalogErrorLine(parsed, statusLabel);
-    if (catalogLine !== undefined) {
-      return catalogLine;
+  const catalogLine = resolveCatalogErrorLine(body, statusLabel);
+  if (catalogLine !== undefined) {
+    return catalogLine;
+  }
+  if (isRecord(body)) {
+    const error = body["error"];
+    if (typeof error === "string") {
+      const relayed = `${error} (${statusLabel})`;
+      return relayed;
     }
-    if (isRecord(parsed)) {
-      const error = parsed["error"];
-      if (typeof error === "string") {
-        const relayed = `${error} (${statusLabel})`;
-        return relayed;
-      }
-    }
-  } catch {
-    // Non-JSON error body, fall through to the generic line.
   }
   const fallback = `request failed (${statusLabel}) from ${deployment}`;
   return fallback;
@@ -324,9 +320,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!response.ok) {
         const exitCode = exitCodeForStatus(response.status);
         const statusLabel = describeStatus(response, exitCode, now());
-        const line = serverErrorLine(bodyText, statusLabel, deployment);
+        const errorBody = parseErrorBody(bodyText);
+        const line = serverErrorLine(errorBody, statusLabel, deployment);
         const suffix = WRONG_INSTANCE_EXITS.has(exitCode) ? otherProfiles : "";
-        const wireCode = readWireCode(bodyText);
+        const wireCode = parseApiErrorBody(errorBody)?.code;
         throw new CliError(exitCode, `${line}${suffix}`, wireCode);
       }
       return { status: response.status, bodyText, headers: response.headers };
