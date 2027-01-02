@@ -8,6 +8,7 @@ import type { ApiClient } from "../../client";
 import { CliError, ExitCodes } from "../../exit";
 import { labelArm, parseOperationsMap, type CliArm } from "./map";
 import type { CommandIo } from "../../types";
+import { parseResponseBody } from "../../utils";
 import { buildRequestPath } from "../request-path";
 
 /**
@@ -46,15 +47,11 @@ export async function runCapabilities(
   const response = await deps.client.request({
     path: buildRequestPath(ProductQueryIds.READ_CAPABILITIES, {}),
   });
-  const raw: unknown = JSON.parse(response.bodyText);
-  const parsed = responseSliceSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new CliError(
-      ExitCodes.GENERIC,
-      "the server's capabilities response did not match the documented shape (version skew? check `mergebrief auth status`)",
-    );
-  }
-  const { operations } = parsed.data;
+  const { operations } = parseResponseBody(
+    response.bodyText,
+    responseSliceSchema,
+    "capabilities",
+  );
   const serverIds = new Set(operations.map((op) => op.id));
 
   const failures: string[] = [];

@@ -3,7 +3,7 @@ import { ProductActionIds, ProductQueryIds } from "contract";
 import { ExplanationAttemptStates } from "types/explanation";
 import { Providers } from "types/generator-config";
 import { z } from "zod/v4";
-import { buildSkewError } from "../../utils";
+import { parseResponseBody } from "../../utils";
 import { listOpening, openingShape } from "./opening";
 import { displayText } from "./utils";
 import { formatVisual, visualSchema } from "./visual";
@@ -301,15 +301,6 @@ export function formatExplanation(
   id: ExplanationOperationId,
   body: string,
 ): string {
-  let value: unknown;
-  try {
-    value = JSON.parse(body);
-  } catch {
-    throw buildSkewError("explanation");
-  }
-  const view = displays[id].safeParse(value);
-  if (!view.success) {
-    throw buildSkewError("explanation");
-  }
-  return view.data + "\n";
+  const view = parseResponseBody(body, displays[id], "explanation");
+  return view + "\n";
 }

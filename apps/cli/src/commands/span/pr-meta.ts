@@ -3,7 +3,7 @@
 import { ProductQueryIds } from "contract";
 import { z } from "zod/v4";
 import type { ApiClient } from "../../client";
-import { buildSkewError } from "../../utils";
+import { parseResponseBody } from "../../utils";
 import { buildRequestPath } from "../request-path";
 
 const prMetaSliceSchema = z.object({
@@ -58,15 +58,5 @@ export async function fetchPrMeta(
   const response = await client.request({
     path: buildRequestPath(ProductQueryIds.READ_PULL, { repoId, prNumber }),
   });
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(response.bodyText);
-  } catch {
-    throw buildSkewError("PR-meta");
-  }
-  const slice = prMetaSliceSchema.safeParse(parsedJson);
-  if (!slice.success) {
-    throw buildSkewError("PR-meta");
-  }
-  return slice.data;
+  return parseResponseBody(response.bodyText, prMetaSliceSchema, "PR-meta");
 }

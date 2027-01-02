@@ -16,6 +16,7 @@ import {
 import { z } from "zod/v4";
 import { describeOtherProfiles, type ApiClient } from "../client";
 import { CliError, ExitCodes } from "../exit";
+import { parseResponseBody } from "../utils";
 
 const reposBodySchema = z.object({
   repos: z.array(z.object({ repoId: z.string(), fullName: z.string() })),
@@ -95,15 +96,13 @@ export async function refreshRepos(deps: RepoCacheDeps): Promise<ListedRepos> {
   const response = await deps.client.request({
     path: buildOperationPath(ProductQueryIds.LIST_REPOS, {}),
   });
-  const parsed = reposBodySchema.safeParse(JSON.parse(response.bodyText));
-  if (!parsed.success) {
-    throw new CliError(
-      ExitCodes.GENERIC,
-      "the server's /api/repos response did not match the documented shape (version skew? check `mergebrief auth status`)",
-    );
-  }
+  const body = parseResponseBody(
+    response.bodyText,
+    reposBodySchema,
+    "/api/repos",
+  );
   writeCache(deps, response.bodyText);
-  return { body: parsed.data, bodyText: response.bodyText };
+  return { body, bodyText: response.bodyText };
 }
 
 export async function loadRepos(

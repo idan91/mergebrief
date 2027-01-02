@@ -279,6 +279,23 @@ describe("client proxy/IdP detection", () => {
   });
 });
 
+describe("a success body that is not JSON", () => {
+  it.each([
+    ["capabilities", ["capabilities"], "/api/capabilities"],
+    ["/api/repos", ["repos", "--refresh"], "/api/repos"],
+  ])("reads as version skew on %s", async (label, argv, path) => {
+    const run = await runCliOffline(argv, {
+      routes: [{ method: "GET", path, body: "not json" }],
+    });
+
+    expect(run.code).toBe(ExitCodes.GENERIC);
+    expect(run.out).toBe("");
+    expect(run.err).toEqual([
+      `the server's ${label} response did not match the documented shape (version skew? check \`mergebrief auth status\`)`,
+    ]);
+  });
+});
+
 function makeLimitResponse(headers: Record<string, string>): Response {
   return new Response(
     JSON.stringify({

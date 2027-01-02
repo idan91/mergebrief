@@ -4,8 +4,8 @@
 import { ProductQueryIds } from "contract";
 import { z } from "zod/v4";
 import type { ApiClient } from "../../client";
-import { CliError, ExitCodes } from "../../exit";
 import type { CommandIo } from "../../types";
+import { parseResponseBody } from "../../utils";
 import { buildRequestPath } from "../request-path";
 
 const SHORT_SHA_LENGTH = 7;
@@ -27,23 +27,6 @@ const claimsSliceSchema = z.object({
 });
 
 type ClaimsSlice = z.infer<typeof claimsSliceSchema>;
-
-function parseClaimsSlice(bodyText: string): ClaimsSlice {
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(bodyText);
-  } catch {
-    parsedJson = undefined;
-  }
-  const slice = claimsSliceSchema.safeParse(parsedJson);
-  if (!slice.success) {
-    throw new CliError(
-      ExitCodes.GENERIC,
-      "the server's generation response did not match the documented shape (version skew? check `mergebrief auth status`)",
-    );
-  }
-  return slice.data;
-}
 
 /** One line per head: `PR 7 · head abc1234 · failed · claims 3 of 3 · exhausted · ...`. */
 export function formatClaimsLine(prNumber: number, slice: ClaimsSlice): string {
@@ -90,7 +73,11 @@ export async function runGenerationClaims(
     io.stdout(response.bodyText);
     return;
   }
-  const slice = parseClaimsSlice(response.bodyText);
+  const slice = parseResponseBody(
+    response.bodyText,
+    claimsSliceSchema,
+    "generation",
+  );
   const line = formatClaimsLine(prNumber, slice);
   io.stdout(line);
 }
