@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { FailureBlock } from "@web/components/FailureBlock";
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { useFocusHandOff } from "@web/hooks/useFocusHandOff";
+import { focusMainContent } from "@web/utils/main-content";
 import type { ApiErrorCode } from "../../../../data/apiFetch";
 import { FailureSides } from "../../types";
 import { readFailureSide } from "../../utils";
-import { focusMainContent } from "../utils";
 
 export interface FailedInboxProps {
   code: ApiErrorCode;
