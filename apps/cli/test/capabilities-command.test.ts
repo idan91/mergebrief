@@ -2,9 +2,6 @@
 // map entry, the --require fail-closed matrix, and tolerant-read on unknown
 // server fields, over a stub client. One runCli pass
 // wires the real command against the real map.
-import { createHash, randomBytes } from "node:crypto";
-import { isReviewerId, createTokenAuth } from "persistence";
-import { seedGrant } from "persistence/testing";
 import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import type { ApiClient } from "../src/client";
@@ -17,6 +14,7 @@ import { CliError, ExitCodes } from "../src/exit";
 import { runCli } from "../src/program";
 import type { CliDeps, CommandIo } from "../src/types";
 import { startCliApiHarness } from "./harness/api";
+import { seedCliToken } from "./harness/online";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -289,38 +287,15 @@ const joinedBodySchema = z.object({
 describe("mergebrief capabilities against the real api", () => {
   it("exit 0 with every server operation known to this CLI", async () => {
     const world = await startCliApiHarness();
-    const harness = world.harness;
-    const kp = world.keyProvider;
     try {
-      const reviewerId = BigInt(555);
-      if (!isReviewerId(reviewerId)) {
-        throw new Error("bad id");
-      }
-      const grant = await seedGrant(harness.handle, {
-        userId: reviewerId,
-        accessToken: "ghu_A",
-        refreshToken: "ghr_R",
-        keyProvider: kp,
-        keyRef: "SESSION_KEY_V1",
-        refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-      });
-      const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-      await createTokenAuth(harness.handle).mintToken({
-        scope: AccessLevels.READ,
-        userId: reviewerId,
-        name: "caps-test",
-        tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-        grantId: grant.id,
-        expiresAt: null,
-      });
-
+      const token = await seedCliToken(world, AccessLevels.READ);
       const { deps: d, out, err } = cliDeps({});
       const code = await runCli(
         ["capabilities", "--json", "--require", "read-capabilities"],
         {
           ...d,
           fetch: world.fetch,
-          env: { MERGEBRIEF_TOKEN: plaintext },
+          env: { MERGEBRIEF_TOKEN: token },
         },
       );
       expect(code).toBe(ExitCodes.OK);
