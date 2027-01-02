@@ -11,6 +11,7 @@ import {
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -720,11 +721,8 @@ describe("Refresh", () => {
   });
 
   it("starts no wait when the provider changes while the refresh is out", async () => {
-    let take: (answer: Response) => void = () => undefined;
-    server.modelRefresh = () =>
-      new Promise<Response>((resolve) => {
-        take = resolve;
-      });
+    const { promise, resolve: take } = makeDeferred<Response>();
+    server.modelRefresh = () => promise;
     mountInstance(InstanceSectionIds.GENERATION);
     await findModelTrigger("gpt-5.2");
     fireEvent.click(

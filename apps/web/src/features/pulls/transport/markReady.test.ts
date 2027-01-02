@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type * as ApiFetchModule from "../../../data/apiFetch";
 
 vi.mock("../../../data/apiFetch", async (importOriginal) => {
@@ -88,10 +89,7 @@ async function flushMicrotasks(times = 4): Promise<void> {
 describe("createMarkReadyAction", () => {
   it("resolves success only after the pr-meta invalidation settles", async () => {
     const order: string[] = [];
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = makeDeferred();
     const invalidateQueries = vi.fn(async (_filters: { queryKey: unknown }) => {
       order.push("invalidate-start");
       await gate;

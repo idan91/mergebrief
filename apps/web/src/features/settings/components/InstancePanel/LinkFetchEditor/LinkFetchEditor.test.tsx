@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { encodeSettingsPassphrase, SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -361,10 +362,8 @@ describe("the link fetching form", () => {
       hosts: ["a.example.com"],
       maxTotalChars: 40_000,
     });
-    let release: () => void = () => {};
-    saveHold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise, resolve: release } = makeDeferred();
+    saveHold = promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findMode("Allowlist");
     typeInto(getHost(1), "b.example.com");

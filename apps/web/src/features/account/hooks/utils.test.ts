@@ -1,6 +1,7 @@
 import { QueryClient, hashKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { clearSignedInReads } from "./utils";
 
 const VIEWER_KEY = ["viewer"];
@@ -8,10 +9,7 @@ const BRIEF_KEY = ["brief", "42"];
 const SETTLE_WAIT_MS = 50;
 
 function makeSettleableRead() {
-  let settle: (value: string) => void = () => {};
-  const pending = new Promise<string>((resolve) => {
-    settle = resolve;
-  });
+  const { promise: pending, resolve: settle } = makeDeferred<string>();
   return { pending, settle: (value: string) => settle(value) };
 }
 

@@ -5,6 +5,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { getRouter } from "../../router";
 import { emptySessionPayload } from "../review/session";
@@ -94,10 +95,7 @@ async function settle(): Promise<void> {
 
 /** A read's answer, held back until `land` runs. */
 function holdRead() {
-  let land: () => void = () => undefined;
-  const reply = new Promise<void>((resolve) => {
-    land = resolve;
-  });
+  const { promise: reply, resolve: land } = makeDeferred();
   return { reply, land };
 }
 

@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { MockedFunction } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type { apiFetch } from "../../data/apiFetch";
 
 /** Answers the mocked `apiFetch` with `status`, and a refusal body naming `code` when one is given. */
@@ -28,9 +29,6 @@ export interface HeldRead {
 }
 
 export function holdRead(): HeldRead {
-  let answer!: HeldRead["answer"];
-  const reply = new Promise<Response>((resolve) => {
-    answer = resolve;
-  });
+  const { promise: reply, resolve: answer } = makeDeferred<Response>();
   return { reply, answer };
 }

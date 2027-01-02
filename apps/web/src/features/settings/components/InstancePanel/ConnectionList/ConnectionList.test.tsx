@@ -4,6 +4,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -325,11 +326,8 @@ describe("the Connections list", () => {
   });
 
   it("holds every row's action while a Connection save is out", async () => {
-    let answer: ((response: Response) => void) | undefined;
-    server.connectionSave = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.connectionSave = () => promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     typeKey(await openForm("Connect Anthropic"), KEY);
     clickSave();
@@ -342,7 +340,7 @@ describe("the Connections list", () => {
 
     expect(other.getAttribute("aria-disabled")).toBe("true");
     expect(other.getAttribute("aria-expanded")).toBe("false");
-    answer?.(refuse("settings-key-unavailable", 500));
+    answer(refuse("settings-key-unavailable", 500));
     const problem = await screen.findByText(
       "This instance cannot store keys until its settings key is set on the host.",
     );
@@ -351,11 +349,8 @@ describe("the Connections list", () => {
   });
 
   it("keeps the form open while its save is out, so a refusal lands in it", async () => {
-    let answer: ((response: Response) => void) | undefined;
-    server.connectionSave = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.connectionSave = () => promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     typeKey(await openForm("Connect Anthropic"), KEY);
     clickSave();
@@ -371,7 +366,7 @@ describe("the Connections list", () => {
     expect(cancel.getAttribute("aria-disabled")).toBe("true");
     expect(action.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("form")).toBeTruthy();
-    answer?.(refuse("settings-key-unavailable", 500));
+    answer(refuse("settings-key-unavailable", 500));
     const problem = await screen.findByText(
       "This instance cannot store keys until its settings key is set on the host.",
     );

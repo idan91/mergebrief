@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { makeDiff } from "./changed-files/test-utils";
 import {
@@ -88,10 +89,7 @@ function renderWait(diff: string | null = DIFF): WaitView {
 
 /** Holds the diff's read in flight; the returned function answers it. */
 function holdDiffRead(): (answer: Response) => void {
-  let answerRead: (answer: Response) => void = () => {};
-  const read = new Promise<Response>((resolve) => {
-    answerRead = resolve;
-  });
+  const { promise: read, resolve: answerRead } = makeDeferred<Response>();
   vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(read));
   return (answer) => {
     answerRead(answer);

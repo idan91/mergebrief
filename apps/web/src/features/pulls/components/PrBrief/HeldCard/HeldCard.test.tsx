@@ -19,6 +19,7 @@ import {
 import { createI18n } from "i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type * as ApiFetchModule from "../../../../../data/apiFetch";
 
 vi.mock("../../../../../data/apiFetch", async (importOriginal) => {
@@ -327,12 +328,8 @@ describe("HeldCard", () => {
   });
 
   it("holds the button busy and sends one request while pending", async () => {
-    let settle: (response: Response) => void = () => undefined;
-    apiFetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        settle = resolve;
-      }),
-    );
+    const { promise, resolve: settle } = makeDeferred<Response>();
+    apiFetchMock.mockReturnValue(promise);
     await renderCard();
     const button = screen.getByRole("button", { name: GENERATE });
 
@@ -369,12 +366,8 @@ describe("HeldCard", () => {
   });
 
   it("turns every push on from the menu, busy while pending", async () => {
-    let settle: (response: Response) => void = () => undefined;
-    apiFetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        settle = resolve;
-      }),
-    );
+    const { promise, resolve: settle } = makeDeferred<Response>();
+    apiFetchMock.mockReturnValue(promise);
     const client = stubQueryClient();
     const onAnnounce = vi.fn();
     const view = await renderCard({ onAnnounce }, client);

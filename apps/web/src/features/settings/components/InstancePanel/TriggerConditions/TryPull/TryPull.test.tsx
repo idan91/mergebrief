@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { TriggerConditionsTryQueryKeys } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../../types";
 import {
@@ -191,11 +192,8 @@ describe("try a pull request", () => {
     await within(area).findByText(
       "By these conditions, a push to it now would be held.",
     );
-    let answerSecond: (response: Response) => void = () => undefined;
-    server.triggerTry = () =>
-      new Promise<Response>((resolve) => {
-        answerSecond = resolve;
-      });
+    const { promise, resolve: answerSecond } = makeDeferred<Response>();
+    server.triggerTry = () => promise;
 
     fireEvent.click(pull);
     await waitFor(() => {

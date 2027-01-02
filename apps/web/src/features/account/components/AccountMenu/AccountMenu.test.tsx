@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { buildVersionQueryOptions } from "@web/features/version/queries";
 import { VersionStates, type VersionState } from "@web/features/version/types";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
@@ -347,12 +348,8 @@ describe("AccountMenu", () => {
   });
 
   it("while a sign out runs the chosen button reads busy and Escape holds", async () => {
-    let settle: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        settle = resolve;
-      }),
-    );
+    const { promise, resolve: settle } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const assign = vi.fn();
     vi.stubGlobal("location", { assign, href: "/", hash: "", search: "" });
     renderWithViewer(SIGNED_IN);
