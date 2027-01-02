@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeIdleKnobs, listKnobFlags, parseEvalArgs } from "../eval/cli";
+import { makeManyHunkSpan } from "./pair-fixtures";
 
 describe("parseEvalArgs", () => {
   it("defaults: 5 runs, no case filter, no rebaseline, no config", () => {
@@ -129,22 +130,6 @@ const ONE_HUNK_DIFF = [
 
 // Past brief-core's single-call hunk ceiling (SINGLE_CALL_MAX_HUNKS, 120).
 const OVER_SINGLE_CALL_HUNKS = 130;
-const HUNK_LINE_STRIDE = 10;
-
-function makeWideDiff(hunks: number): string {
-  const body = Array.from({ length: hunks }, (_, index) => [
-    `@@ -${index * HUNK_LINE_STRIDE + 1},1 +${index * HUNK_LINE_STRIDE + 1},1 @@`,
-    "-old",
-    "+new",
-  ]).flat();
-  return [
-    "diff --git a/src/a.ts b/src/a.ts",
-    "--- a/src/a.ts",
-    "+++ b/src/a.ts",
-    ...body,
-    "",
-  ].join("\n");
-}
 
 describe("describeIdleKnobs", () => {
   it("names the idle knobs on a one-call case and the flag to add", () => {
@@ -172,7 +157,11 @@ describe("describeIdleKnobs", () => {
       }),
     ).toBeUndefined();
     expect(
-      describeIdleKnobs("wide", makeWideDiff(OVER_SINGLE_CALL_HUNKS), knobs),
+      describeIdleKnobs(
+        "wide",
+        makeManyHunkSpan(OVER_SINGLE_CALL_HUNKS),
+        knobs,
+      ),
     ).toBeUndefined();
     expect(
       describeIdleKnobs("tiny", ONE_HUNK_DIFF, { forceMultiCall: false }),
