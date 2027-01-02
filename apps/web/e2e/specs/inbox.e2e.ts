@@ -51,29 +51,18 @@ test("the Inbox folds, marks and prints status only when not Open", async ({
   ]);
   await expect(page.getByText("Not waiting on you")).toBeVisible();
 
-  await expect(
-    rows.nth(0).getByRole("link", { name: /^New\. Open\./ }),
-  ).toBeAttached();
-  await expect(
-    rows.nth(1).getByRole("link", { name: /^New\. Open\./ }),
-  ).toBeAttached();
-  await expect(
-    rows
-      .nth(2)
-      .getByRole("link", { name: /^Updated since your review\. Open\./ }),
-  ).toBeAttached();
-  await expect(
-    rows.nth(3).getByRole("link", { name: /^In progress\. Open\./ }),
-  ).toBeAttached();
-  await expect(
-    rows.nth(4).getByRole("link", { name: /^New\. Open\./ }),
-  ).toBeAttached();
-  await expect(
-    rows.nth(5).getByRole("link", { name: /^Reviewed\. Draft\./ }),
-  ).toBeAttached();
-  await expect(
-    rows.nth(6).getByRole("link", { name: /^Yours\. Open\./ }),
-  ).toBeAttached();
+  const rowNames = [
+    /^New\. Open\./,
+    /^New\. Open\./,
+    /^Updated since your review\. Open\./,
+    /^In progress\. Open\./,
+    /^New\. Open\./,
+    /^Reviewed\. Draft\./,
+    /^Yours\. Open\./,
+  ];
+  for (const [index, name] of rowNames.entries()) {
+    await expect(rows.nth(index).getByRole("link", { name })).toBeAttached();
+  }
 
   // Status only when it is not Open: the draft row prints Draft, no row
   // prints Open. The URL row carries its source and its live-read head kept

@@ -2,32 +2,12 @@
 // every row on the 22px grid. The unified numbers live in tokenParity.
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoBrief, waitForColours } from "../support/page";
+import { gotoBrief } from "../support/page";
+import { isRowHeight, openLeadingCards } from "./diff-rows";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 
-const OPENED_CARDS = 10;
-const PENDING_TIMEOUT_MS = 60_000;
-const ROW_LINE_PX = 22;
-const FULL_WIDTH_ROW_PX = 31;
-const LINE_TOLERANCE_PX = 1;
 const SPLIT_ROUTE = `${PERF_ROUTE_REV1}&diff=split`;
-
-async function openLeadingCards(page: Page): Promise<void> {
-  const toggles = page.getByTestId("chunk-toggle");
-  const count = Math.min(OPENED_CARDS, await toggles.count());
-
-  for (let index = 0; index < count; index += 1) {
-    const toggle = toggles.nth(index);
-    if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-      await toggle.click();
-    }
-  }
-
-  await waitForColours(page, {
-    timeout: PENDING_TIMEOUT_MS,
-  });
-}
 
 /** Where the split tables put their comment anchors, counted per side. */
 interface AnchorPlacement {
@@ -116,14 +96,3 @@ test("split rows pair every side and hold the row grid", async ({ page }) => {
     expect(isRowHeight(height)).toBe(true);
   }
 });
-
-function isRowHeight(height: number): boolean {
-  if (Math.abs(height - FULL_WIDTH_ROW_PX) <= LINE_TOLERANCE_PX) {
-    return true;
-  }
-
-  const lines = Math.round(height / ROW_LINE_PX);
-  return (
-    lines >= 1 && Math.abs(height - lines * ROW_LINE_PX) <= LINE_TOLERANCE_PX
-  );
-}
