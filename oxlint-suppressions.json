@@ -74,11 +74,6 @@
       "count": 1
     }
   },
-  "packages/persistence/src/schema/review-submitted-review.ts": {
-    "house/no-em-dash": {
-      "count": 1
-    }
-  },
   "tools/categorizer/eval/run.ts": {
     "house/no-em-dash": {
       "count": 2

@@ -1,7 +1,3 @@
-// Review Session tests. Three jobs: prove the draft comment anchor CHECKs
-// refuse a bad shape, prove the store's session semantics (the first write
-// creates, a read never does), and prove tenant B can neither read nor write
-// tenant A's session rows.
 import type { PGlite } from "@electric-sql/pglite";
 import {
   AnchorStatuses,
@@ -168,7 +164,6 @@ async function stampAnchorStatus(
   );
 }
 
-/** One integer count, for the "nothing was written" assertions. */
 async function countRows(client: PGlite, table: string): Promise<number> {
   const result = await client.query<{ n: number }>(
     `select count(*)::int as n from ${table}`,
@@ -381,12 +376,6 @@ describe("review draft comment anchor CHECK constraints", () => {
   });
 });
 
-/**
- * `disposition` has no store yet: the carry-over writer arrives with the
- * evaluation transaction. What must hold now is the amended key: a decision is
- * unique per (session, file, attribute, region), and the SAME coordinates in a
- * second session are a second row rather than a conflict.
- */
 describe("disposition uses a session-owned natural key", () => {
   async function insertDisposition(
     client: PGlite,

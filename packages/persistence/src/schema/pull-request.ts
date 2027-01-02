@@ -160,7 +160,6 @@ export const pullRequest = pgTable(
       uniqueIndex("pull_request_owner_natural_key")
         .on(table.ownerUserId, table.repoId, table.prNumber)
         .where(sql`${table.installationId} is null`),
-      // The daily cap counts across scope worlds by repo_id alone.
       index("pull_request_repo_idx").on(table.repoId),
       // Partial: the retention sweep deletes by a closed_at range, and an open
       // row never qualifies.

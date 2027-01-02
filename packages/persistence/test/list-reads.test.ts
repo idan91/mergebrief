@@ -1,5 +1,3 @@
-// Read boundaries (PGlite): the per-PR "current span" enrichment batches
-// (`briefs.latestForPullRequests`, `generation.latestBriefForPullRequests`).
 import { describe, expect, it } from "vitest";
 import {
   createArtifactStore,
@@ -62,7 +60,6 @@ describe("pull_request base_sha persistence", () => {
     });
     expect(preserved.baseSha).toBe("base-1");
 
-    // A base-branch retarget refreshes it.
     const retargeted = await repo.pullRequests.upsert({
       repoId: REPO_1,
       prNumber: 1,
@@ -272,7 +269,6 @@ describe("batched span listings and per-revision joins", () => {
       },
     ]);
 
-    // Another tenant sees none of these spans.
     const aStore = createArtifactStore(handle, CTX_B);
     expect(await aStore.comparisonMarks.listCertificates(pr.id)).toEqual([]);
     expect(await aStore.deltas.listForPullRequest(pr.id)).toEqual([]);

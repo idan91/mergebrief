@@ -1,5 +1,3 @@
-// Asking for a Connection's check again from a request or a job: never
-// waited on, never thrown, and at most once per interval for each type.
 import { ConnectionTypes, type ConnectionType } from "types/connections";
 import { describe, expect, it, vi } from "vitest";
 import { CONNECTION_RECHECK_MIN_INTERVAL_MS } from "../src/stores/connections/consts";

@@ -111,7 +111,6 @@ export async function recordInstanceVersionWith(
   }
 }
 
-/** `recordInstanceVersionWith` over a short-lived single-connection pool. */
 export async function recordInstanceVersion(
   databaseUrl: string,
   running: string,

@@ -31,13 +31,11 @@ function buildRetentionDaysSchema(
   return z.number().int().min(floorDays).max(ceilingDays).nullable();
 }
 
-/** A closed pull request's window: whole days from one to the ceiling, or `null` for forever. */
 export const pullRequestRetentionSchema = buildRetentionDaysSchema(
   RetentionFloorDays.PULL_REQUEST,
   RetentionCeilingDays.PULL_REQUEST,
 );
 
-/** The audit history's window: whole days from 30 to the ceiling, or `null` for forever. */
 export const auditRetentionSchema = buildRetentionDaysSchema(
   RetentionFloorDays.AUDIT,
   RetentionCeilingDays.AUDIT,

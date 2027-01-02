@@ -1,8 +1,3 @@
-// Returns a shared PGlite harness to the state a fresh `createPgliteHarness()`
-// gives, so one instance serves a whole test file. The first call on an
-// instance records the baseline, what the migrations seeded and where every
-// sequence stands, so it belongs right after creation; every later call
-// truncates every table the catalog lists and restores that record.
 import type { PGlite } from "@electric-sql/pglite";
 import type { PgliteHarness } from "./index";
 

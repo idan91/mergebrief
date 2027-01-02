@@ -1,6 +1,3 @@
-// The Connection seal: a secret opens only in its own row, for its own type
-// and host, under the key ref that sealed it, and no failure says anything of
-// the secret, the key or the sealed text.
 import { randomBytes } from "node:crypto";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
 import type { Result } from "types/utils";

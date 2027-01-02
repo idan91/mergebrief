@@ -119,7 +119,6 @@ async function seedBrief(
   return written.id;
 }
 
-/** The durable hop between two consecutive Brief heads. */
 async function seedHop(
   world: World,
   fromIndex: number,
@@ -134,7 +133,6 @@ async function seedHop(
   });
 }
 
-/** The Brief row id at a head index. */
 async function briefIdFor(
   world: World,
   headIndex: number,
@@ -150,7 +148,6 @@ async function briefIdFor(
   return row.id;
 }
 
-/** One integer count, for the "nothing was written" assertions. */
 async function countRows(client: PGlite, table: string): Promise<number> {
   const result = await client.query<{ n: number }>(
     `select count(*)::int as n from ${table}`,
@@ -158,7 +155,6 @@ async function countRows(client: PGlite, table: string): Promise<number> {
   return result.rows[0]?.n ?? -1;
 }
 
-/** The value of a write these fixtures expect to land. */
 function unwrapWrite<Value>(
   written: Result<Value, ReviewSessionError>,
   subject: string,
@@ -185,7 +181,6 @@ async function openSession(
   return unwrapWrite(created, "session").id;
 }
 
-/** One draft on the session, through the reviewer's own draft action. */
 async function seedDraft(
   world: World,
   briefId: BriefRowId,
@@ -200,7 +195,6 @@ async function seedDraft(
   return unwrapWrite(added, "draft");
 }
 
-/** A Line anchor on `src/app.ts` over the given new-side lines. */
 function makeLineAnchor(
   startLine: number,
   endLine: number,
@@ -215,7 +209,6 @@ function makeLineAnchor(
   };
 }
 
-/** A previous session holding one draft comment on `src/app.ts:10-12`. */
 async function seedPreviousComment(
   world: World,
   briefId: BriefRowId,
@@ -230,7 +223,6 @@ async function seedPreviousComment(
   );
 }
 
-/** A Brief body emitting exactly these groups, flags and file paths. */
 function shapeBriefBody(
   groupIds: readonly string[],
   flags: readonly FlagKey[],
@@ -252,7 +244,6 @@ function shapeBriefBody(
   });
 }
 
-/** Rewrite a seeded Brief's body so it emits these facts. */
 async function seedBriefFacts(
   world: World,
   briefId: BriefRowId,
@@ -291,7 +282,6 @@ async function unwrapPreview(
   return read.value;
 }
 
-/** A previous session holding one File comment on `src/app.ts`. */
 async function seedPreviousFileComment(
   world: World,
   briefId: BriefRowId,
@@ -658,7 +648,6 @@ async function seedPreviousWork(
   );
 }
 
-/** One `sql-injection` decision on `src/app.ts` over the given region. */
 async function seedDisposition(
   world: World,
   briefId: BriefRowId,
@@ -1072,7 +1061,6 @@ const BASE_MOVED_HOP = [
   },
 ];
 
-/** The `sql-injection` flag on `src/app.ts` over one region at the current head. */
 function makeFiring(regionStart: number, regionEnd: number): FlagKey[] {
   return [
     {
@@ -1410,7 +1398,6 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
 });
 
 describe("old-side drafts against the PR base", () => {
-  /** A previous session holding one old-side draft on `src/app.ts:10-12`. */
   async function seedOldSideDraft(
     world: World,
     briefId: BriefRowId,

@@ -62,7 +62,6 @@ function brandedIdSchema<T extends bigint>(
   });
 }
 
-/** Zod schema for a branded `InstallationId` (bigint isn't JSON-native). */
 const installationIdSchema = brandedIdSchema(
   isInstallationId,
   "installationId",
@@ -124,7 +123,6 @@ export function parseScopeContext(input: unknown): ScopeContext {
   return ScopeContextSchema.parse(input);
 }
 
-/** Non-throwing parse for callers that prefer a Result at their boundary. */
 export function safeParseScopeContext(
   input: unknown,
 ): Result<ScopeContext, string> {

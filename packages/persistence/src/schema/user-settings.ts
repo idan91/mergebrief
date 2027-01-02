@@ -7,7 +7,6 @@ import { bigint, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { ReviewerId } from "../types";
 
 export const userSettings = pgTable("user_settings", {
-  /** GitHub's numeric user id, the PK; NOT installation-scoped. */
   ghUserId: bigint("gh_user_id", { mode: "bigint" })
     .$type<ReviewerId>()
     .primaryKey(),

@@ -1,6 +1,3 @@
-// The URL fallback token's Connection: the one secret the api opens. The
-// opener refuses every other type's row, and the token opens only for the
-// GitHub account its check found.
 import { randomUUID } from "node:crypto";
 import {
   ConnectionStates,

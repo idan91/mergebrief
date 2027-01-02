@@ -1,8 +1,3 @@
-// Owner-scoped (url-box) world tests. Prove the second tenancy world end to
-// end: owner rows stamp `owner_user_id` + `source` with a NULL
-// `installation_id`, owners are isolated from each other AND from
-// installation tenants, child writes verify the parent across worlds, and the
-// DB CHECK forbids a row claiming both worlds or neither.
 import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import {
@@ -114,7 +109,6 @@ describe("owner-scoped pull_request rows", () => {
     const bRow = await b.pullRequests.upsert(upsertInput(7));
     expect(new Set([tRow.id, aRow.id, bRow.id]).size).toBe(3);
 
-    // Each scope reads only its own row back.
     expect((await t.pullRequests.getByNumber(REPO, 7))?.id).toBe(tRow.id);
     expect((await a.pullRequests.getByNumber(REPO, 7))?.id).toBe(aRow.id);
     expect((await b.pullRequests.getByNumber(REPO, 7))?.id).toBe(bRow.id);
@@ -320,7 +314,6 @@ describe("owner-scoped span artifacts", () => {
     expect(await storeB.hunkSpans.listForPullRequest(pr.id)).toEqual([]);
     expect((await storeB.briefs.latestForPullRequests([pr.id])).size).toBe(0);
 
-    // The owner itself reads every row back through the semi-join.
     expect(await storeA.briefs.getRepoConfig(pr.id, "base", "head")).toBe("{}");
     expect((await storeA.deltas.get(pr.id, "chk", "head"))?.id).toBe(
       written.delta.id,
@@ -378,7 +371,6 @@ describe("owner-scoped span artifacts", () => {
       await expect(refusal).rejects.toThrow(/^pull_request /);
     }
 
-    // Owner A still sees only its own rows: nothing was planted.
     expect(await storeA.deltas.listForPullRequest(pr.id)).toEqual([
       { baselineSha: "chk", headSha: "head", skipped: false, unchanged: false },
     ]);

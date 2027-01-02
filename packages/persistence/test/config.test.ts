@@ -1,6 +1,3 @@
-// Config tests. Defaults applied, bad DATABASE_URL rejected, boolean
-// token parsing, injectable env (never touches process.env), no secret leak.
-// Result narrowing uses `if (!x.ok) throw` so no `expect` is conditional.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,10 +103,6 @@ describe("config: loadConfig", () => {
   });
 });
 
-// DATABASE_URL_FILE: the `_FILE` secret-file convention for exactly this
-// one variable. File wins over the plain variable (with a
-// warning through the injected sink); content is trimmed; an unreadable
-// file is a clear boot error.
 function fileEnv(path: string) {
   return { DATABASE_URL_FILE: path };
 }
@@ -233,8 +226,6 @@ describe("config: DATABASE_URL_FILE", () => {
   });
 });
 
-// MERGEBRIEF_AUTO_MIGRATE: default TRUE (apply at boot); false
-// switches both services to the check-only ledger comparison.
 describe("config: MERGEBRIEF_AUTO_MIGRATE", () => {
   it("defaults to auto-migrate ON", () => {
     const config = ok(loadConfig({ DATABASE_URL: VALID_URL }));
@@ -274,9 +265,6 @@ describe("config: DATABASE_POOL_MAX", () => {
   });
 });
 
-// TLS allowlist. A non-loopback host boots only on `sslmode=verify-full` or
-// `sslmode=disable`, and `uselibpqcompat=true` only beside verify-full;
-// loopback and unix-socket DSNs are exempt.
 describe("config: TLS allowlist gate", () => {
   const REMOTE = "postgres://user:pass@db.example.com:5432/app";
 

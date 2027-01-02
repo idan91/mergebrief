@@ -1,6 +1,3 @@
-// ChunkLayoutStore tests (PGlite): one sidecar per brief, replaced with the
-// brief, backfilled only where missing, counts only, and both scope worlds
-// keep their sidecars to themselves.
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";

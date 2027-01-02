@@ -92,14 +92,12 @@ describe("closed-vocabulary + shape CHECK constraints", () => {
   it("rejects a generation row whose kind/baseline shape is invalid", async () => {
     const db = shared.db;
     const prId = await insertPullRequest(db);
-    // delta without a baseline: forbidden.
     await expectCheckViolation(
       db.execute(
         sql`insert into generation (installation_id, pull_request_id, kind, head_sha, status) values (1000, ${prId}, 'delta', 'head', 'pending')`,
       ),
       "generation_kind_baseline_shape",
     );
-    // brief WITH a baseline: forbidden.
     await expectCheckViolation(
       db.execute(
         sql`insert into generation (installation_id, pull_request_id, kind, head_sha, baseline_sha, status) values (1000, ${prId}, 'brief', 'head', 'chk', 'pending')`,

@@ -111,7 +111,6 @@ function stampTraceparent<Payload extends JobTraceContext>(
   return payload;
 }
 
-/** The world-discriminated job payload. */
 export function buildJobPayload(
   scope: RowScope,
   grantId: GrantRowId | undefined,

@@ -365,7 +365,6 @@ function carryDisposition(
   };
 }
 
-/** What a carried decision's evidence may still point at on the new Brief. */
 /** A live comment: the id it answers to now, and whether GitHub holds it. */
 interface SurvivingComment {
   readonly id: string;

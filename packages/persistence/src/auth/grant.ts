@@ -5,8 +5,7 @@
 // `api_token` reference it by FK, so rotation lives HERE and both
 // presentation channels (cookie, Bearer) converge on it. Like
 // `session.ts`/`token.ts` this is pre-tenant: a grant belongs to a GitHub
-// user and spans installations, the installation binding stays on the
-// referencing rows.
+// user and spans installations.
 //
 // Lifecycle: a grant dies with its LAST referent, in the same transaction,
 // every referent-deleting boundary calls `deleteOrphanedGrants` on the ids it
@@ -165,10 +164,6 @@ export interface GrantAuth {
   retireGrant(grantId: GrantRowId, now: Date): Promise<void>;
 }
 
-/**
- * Build the grant boundary over the opaque `AppDatabase`. Uses the in-package
- * `internal()` unwrap; never exposes a raw query surface.
- */
 export function createGrantAuth(handle: AppDatabase): GrantAuth {
   const db = internal(handle);
 

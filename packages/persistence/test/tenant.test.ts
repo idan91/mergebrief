@@ -150,10 +150,8 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
     const a = createTenantRepository(handle, CTX_A);
     const b = createTenantRepository(handle, CTX_B);
 
-    // Parent PR lives under B.
     const bPr = await b.pullRequests.upsert(upsertInput(7));
 
-    // A tries to attach a checkpoint to B's PR by surrogate id.
     const crossTenantWrite = a.checkpoints.upsertOnSubmit({
       pullRequestId: bPr.id,
       reviewerId: REVIEWER,
@@ -162,7 +160,6 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
     });
     await expect(crossTenantWrite).rejects.toBeInstanceOf(ScopeViolationError);
 
-    // No row was written under EITHER tenant.
     expect(await a.checkpoints.get(bPr.id, REVIEWER)).toBeUndefined();
     expect(await b.checkpoints.get(bPr.id, REVIEWER)).toBeUndefined();
   });
@@ -205,7 +202,6 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
       ok: false,
       error: { code: EntryCommentSwapErrorCodes.NOT_FOUND },
     });
-    // B's PR is untouched.
     expect(
       (await b.pullRequests.getByNumber(REPO, 7))?.entryCommentId,
     ).toBeNull();
@@ -356,7 +352,6 @@ describe("createTenantRepository setDraft, the mark-ready flip", () => {
     const result = await a.pullRequests.setDraft(bPr.id, false, FLIP_AT);
 
     expect(result).toBeUndefined();
-    // B's draft PR is untouched.
     expect((await b.pullRequests.getByNumber(REPO, 7))?.draft).toBe(true);
   });
 });

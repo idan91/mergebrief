@@ -1,6 +1,3 @@
-// The per-PR switch that skips trigger conditions: turning it on releases a
-// held head as a Generate click does, a hold while it is on is refused, and
-// turning it off leaves every head as it stands.
 import { describe, expect, it } from "vitest";
 import {
   createGenerationProjection,

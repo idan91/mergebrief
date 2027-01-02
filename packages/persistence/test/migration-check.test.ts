@@ -1,8 +1,3 @@
-// Check-only ledger comparison (`MERGEBRIEF_AUTO_MIGRATE=false`).
-// The check reads `drizzle.__drizzle_migrations` and compares against the
-// checked-in `drizzle/meta/_journal.json`, read-only, for deployments whose
-// runtime role has no DDL. Matrix: current / behind / ahead-of-journal /
-// virgin database (no ledger table at all).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,8 +83,6 @@ describe("migration check checkAppSchemaWith", () => {
 
   it("refuses a behind database with the pending count and the command", async () => {
     const client = readClient();
-    // Move the ledger's newest row one millisecond below the baseline: a
-    // database whose last applied migration is older than the baseline.
     await client.query(
       `update drizzle.__drizzle_migrations
        set created_at = created_at - 1
@@ -160,8 +153,6 @@ describe("migration check resolveMigrateCommand", () => {
   });
 });
 
-// The startup dispatch boundary itself: apply-vs-check selection and refusal
-// propagation, pinned via the injectable deps.
 describe("migration check ensureAppSchema dispatch", () => {
   const URL = "postgres://user:pass@localhost:5432/app";
   const REFUSAL: SchemaCheckError = { message: "behind" };

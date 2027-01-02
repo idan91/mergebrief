@@ -1,6 +1,3 @@
-// The Connection store: a saved secret is sealed into its own row, the
-// summary read carries nothing of it but its last four characters, and only
-// the sealed read hands back what opening needs.
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   ConnectionLimits,
@@ -79,7 +76,6 @@ async function savePending(
   return saved.value.connection;
 }
 
-/** The check jobs queued so far, as the worker would read them. */
 function readCheckJobs(): Promise<Record<string, unknown>[]> {
   return shared.harness.raw(
     `select task_identifier, payload, key, max_attempts

@@ -2,7 +2,6 @@
 // `RunModel` a caller holds.
 import type { RunModel } from "types/generations";
 
-/** The two columns as a row holds them. */
 export interface RunModelColumns {
   readonly provider: string | null;
   readonly model: string | null;

@@ -1,6 +1,3 @@
-// The Inbox list over a two-installation fixture plus the viewer's own url
-// rows: every review state, the fold under both sorts, the shadowed url
-// row, each filter, and a page past the end.
 import { sql } from "drizzle-orm";
 import {
   InboxArchivedFilters,
@@ -564,7 +561,6 @@ describe("createInboxStore.list, fold and sort", () => {
       VIEWER,
       true,
     );
-    // New, updated on day 5, brief generated day 8.
     const newLater = await seedRow({
       ctx: CTX_ACME,
       repoId: REPO_A,
@@ -572,7 +568,6 @@ describe("createInboxStore.list, fold and sort", () => {
       updatedAt: at(5),
     });
     await seedBrief(CTX_ACME, newLater, "h2", at(8));
-    // New, updated on day 7, brief generated day 3.
     const newEarlier = await seedRow({
       ctx: CTX_OCTO,
       repoId: REPO_B,

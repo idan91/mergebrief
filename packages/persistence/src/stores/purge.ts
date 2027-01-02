@@ -66,14 +66,10 @@ export interface InstallationPurgeCounts {
   readonly pullRequests: number;
 }
 
-// ---------------------------------------------------------------------------
-// Surface.
-// ---------------------------------------------------------------------------
-
 export interface PurgeRoutines {
   readonly ctx: ScopeContext;
   /**
-   * Erase one PR: delete the `pull_request` row in ctx's scope (all 8 child
+   * Erase one PR: delete the `pull_request` row in ctx's scope (all child
    * tables die by FK cascade, the DB guarantees erasure completeness) and
    * write its `delete` audit entry. False, with nothing written, if the scope
    * holds no such row or a concurrent purge already erased it. `actor` names
@@ -103,10 +99,6 @@ export interface PurgeRoutines {
    */
   purgeInstallation(): Promise<InstallationPurgeCounts>;
 }
-
-// ---------------------------------------------------------------------------
-// Factory.
-// ---------------------------------------------------------------------------
 
 /**
  * Build the tenant-scoped purge + retention routines over the opaque handle.
@@ -157,8 +149,6 @@ export function createPurgeRoutines(
     },
 
     async purgeRepos(repoIds) {
-      // Dedupe (a payload may repeat) and skip an empty set, an empty
-      // `inArray` is a degenerate query and there is nothing to audit.
       const uniqueRepoIds = [...new Set(repoIds)];
       if (uniqueRepoIds.length === 0) {
         return 0;
@@ -206,8 +196,6 @@ export function createPurgeRoutines(
       }
 
       return db.transaction(async (tx) => {
-        // Sessions and tokens stay: neither holds an installation, and access
-        // ends because GitHub stops confirming it.
         const purgedPrs = await tx
           .delete(pullRequest)
           .where(scope.matchesPullRequest())
@@ -231,19 +219,10 @@ export function createPurgeRoutines(
   });
 }
 
-// ---------------------------------------------------------------------------
-// Pull request retention, instance-wide rather than tenant-scoped.
-// ---------------------------------------------------------------------------
-
 /**
- * Delete every pull request, in either scope world, closed or merged before
- * the operator's retention window, children by FK cascade. Instance-wide on
- * purpose: retention is an env setting owned by whoever operates the
- * instance, so there is no ctx to bind to, and a row closed before the
- * setting existed is swept like any other. `retentionDays === null` (the
- * default) keeps everything and runs no query. Batched, each batch its own
- * transaction with one `delete` audit entry per installation or owner it
- * erased from. Nothing schedules this here.
+ * Covers both scope worlds on purpose; `null` retention keeps everything. Writes
+ * one `delete` audit entry per installation or owner, in the same transaction
+ * as its deletes.
  */
 export async function sweepClosedPullRequests(
   handle: AppDatabase,
@@ -348,20 +327,10 @@ function groupBySweepScope(
   return groups;
 }
 
-// ---------------------------------------------------------------------------
-// Audit retention, instance-wide rather than tenant-scoped.
-// ---------------------------------------------------------------------------
-
 /**
- * Sweep audit rows older than the operator's retention window, across every
- * installation. Instance-wide on purpose: retention is an env setting owned by
- * whoever operates the instance, not a per-installation policy, so there is no
- * ctx to bind to. `retentionDays === null` (the default) keeps everything and
- * runs no query.
- *
- * The sweep records itself: one `delete` entry per installation whose rows it
- * erased, carrying the count, in the SAME transaction as the deletes. Nothing
- * schedules this here.
+ * Covers every installation on purpose; `null` retention keeps everything.
+ * Writes one `delete` audit entry per installation, in the same transaction as
+ * its deletes.
  */
 export async function sweepAuditLog(
   handle: AppDatabase,

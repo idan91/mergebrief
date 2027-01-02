@@ -141,7 +141,6 @@ describe("insertSealedGrant / createGrantAuth.refreshGrant", () => {
     expect(result.value.ghRefreshTokenCiphertext).toBe("v2.rotated-refresh");
     expect(result.value.refreshExpiresAt).toEqual(ROTATED_EXPIRY);
 
-    // Persisted, not just returned.
     const rows = await internal(shared.handle)
       .select()
       .from(githubGrant)
@@ -163,7 +162,6 @@ describe("insertSealedGrant / createGrantAuth.refreshGrant", () => {
     if (!result.ok) {
       throw new Error("unreachable");
     }
-    // Returned as-is, untouched: the stored (fresh) pair stands.
     expect(result.value.ghTokenCiphertext).toBe(grant.ghTokenCiphertext);
     expect(result.value.refreshExpiresAt).toEqual(FUTURE);
   });
