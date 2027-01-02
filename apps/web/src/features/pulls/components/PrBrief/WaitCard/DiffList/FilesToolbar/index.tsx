@@ -17,7 +17,6 @@ import styles from "./FilesToolbar.module.scss";
 export interface FilesToolbarProps {
   /** The diff is still loading: its facts are shapes and every control waits, unavailable. */
   pending?: boolean;
-  /** How many files the list holds, of how many when a filter narrows it. */
   tallyLine: string;
   /** The line counts of the files the list holds. */
   totals: ChangedFilesTotals;
@@ -27,7 +26,6 @@ export interface FilesToolbarProps {
   onToggleAll: () => void;
   /** The list has room for two sides; without it there is no switch to offer. */
   fitsTwoSides: boolean;
-  /** The view the switch leads to. */
   viewTarget: DiffView;
   onToggleView: () => void;
   query: string;
@@ -35,15 +33,6 @@ export interface FilesToolbarProps {
   filterRef: RefObject<HTMLInputElement | null>;
 }
 
-/**
- * What the list holds, the switch between the diff views, and the one that
- * opens or folds every file.
- * Where no rail is drawn, it carries the filter the rail would.
- * While the diff loads only what the diff brings is drawn as shapes: the
- * controls are the page's own, so they show at once and wait, unavailable.
- * Each carries its name, so focus held on a waiting one stays on it when the
- * list lands.
- */
 export function FilesToolbar({
   pending = false,
   tallyLine,

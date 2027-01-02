@@ -1,7 +1,5 @@
-/** The facts line under the filter, as a share of the rail. */
 export const FACTS_WIDTH = "30%";
 
-/** The rows a loading tree draws: two folders and the files under them. */
 export const RAIL_SKELETON_ROWS = [
   { id: "folder-1", variant: "folder", width: "45%" },
   { id: "file-1", variant: "file", width: "65%" },

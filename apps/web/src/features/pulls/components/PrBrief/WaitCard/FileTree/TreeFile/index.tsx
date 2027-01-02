@@ -19,7 +19,6 @@ export interface TreeFileProps {
   onReleaseFocus: () => void;
 }
 
-/** A file row that picks the file. */
 // Memoized so a move of the current file re-renders its two rows, not the whole tree.
 export const TreeFile = memo(function TreeFile({
   file,

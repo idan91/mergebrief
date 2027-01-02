@@ -1,5 +1,3 @@
-// The wait heading matrix: reason by damped notice while pending, phase while
-// running. Expected lines are the catalog's literal copy.
 import { describe, expect, it } from "vitest";
 import { WaitReasons, type WaitReason } from "contract";
 

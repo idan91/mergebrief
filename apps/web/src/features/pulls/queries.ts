@@ -1,9 +1,8 @@
 // The feature's queryOptions door, referenced by routes: react-query
 // descriptors for the DB-backed read API, all over the isomorphic `apiFetch`
 // boundary so loaders can SSR-prefetch them and the client refetches through
-// the same gate. Artifact bodies are immutable per span (natural-key upserts)
-// → Infinity staleTime; the list and PR-meta are live projections → short
-// staleTime.
+// the same gate. Artifact bodies are immutable per span, so they never go
+// stale; PR meta is live.
 import {
   hashKey,
   skipToken,

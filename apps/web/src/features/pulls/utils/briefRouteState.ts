@@ -108,13 +108,8 @@ function metaSpan(meta: PrSummary): Span | undefined {
 }
 
 /**
- * The explicit span names the PR's CURRENT head. Deliberately HEAD-only: the
- * head is the revision-selection key and both sides of the compare come from
- * the same source (latestGeneration.headSha). The BASE must not veto: the
- * Entry-comment link's base comes from the generation task's fresh PR fetch,
- * while `meta.baseSha` falls back to the ingest-time row when no brief exists
- * yet, so a base drift between ingest and generation start would make a
- * both-halves compare miss and 404 the generating link again.
+ * Head only: the link's base comes from a fresh PR read, so comparing it too
+ * would miss after a base drift and answer 404.
  */
 function explicitNamesGeneratingHead(
   meta: PrSummary,
@@ -124,14 +119,8 @@ function explicitNamesGeneratingHead(
 }
 
 /**
- * Derive what the route shows. An explicit span renders its brief (a deep link
- * to an older span shows that brief), EXCEPT while the PR's first Brief is
- * still generating: the Entry-comment "Brief is generating…" link names the
- * CURRENT head whose artifact does not exist yet, so a `render` there would
- * 404 the whole page. That one case degrades to the meta-derived wait state
- * (identical to a span-unknown load of a generating PR: diff-first wait with
- * the generation status). Otherwise the CURRENT span renders exactly when its
- * artifact exists; the generation summary picks the wait flavor.
+ * A link to a head whose first brief is still generating waits: rendering it
+ * would answer 404. An older span still renders its own brief.
  */
 export function deriveBriefRouteState(
   meta: PrSummary,
@@ -253,14 +242,8 @@ export function selectBriefRouteState(
 }
 
 /**
- * Poll the PR-meta while something is (or may be) in flight: a non-terminal
- * generation, a superseded row whose replacement is queued, a
- * rendered brief whose generation is still finishing (the "comparisons
- * warming" chip clears on the terminal refetch), or the viewer's OWN DRAFT:
- * the draft flag can flip externally (marked ready on GitHub) and the
- * own-draft affordances key on it, so a settled draft would otherwise only
- * propagate on a window-focus refetch. Scoped to the author: other viewers
- * carry no draft-keyed affordances, so no poll cost across every open draft.
+ * Own drafts poll too: marking ready on GitHub changes what their author sees.
+ * Other viewers see nothing tied to the draft state.
  */
 export function shouldPollMeta(meta: PrSummary): boolean {
   if (isOwnDraft(meta)) {

@@ -17,7 +17,6 @@ export interface TreeBranchProps {
   onReleaseFocus: () => void;
 }
 
-/** One level of the tree: its folders and files, each open folder holding the next level. */
 export function TreeBranch({
   nodes,
   depth,

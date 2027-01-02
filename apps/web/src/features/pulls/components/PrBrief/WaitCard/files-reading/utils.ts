@@ -93,7 +93,6 @@ export function setEveryOpen(
   return Object.fromEntries(files.map((file) => [file.path, open]));
 }
 
-/** The set with one member flipped: added when absent, dropped when held. */
 export function toggleMember(
   members: ReadonlySet<string>,
   member: string,
@@ -126,7 +125,6 @@ export function stepFile(
 /** A fractional scroll offset rounds within this much of the page's end. */
 const PAGE_END_SLACK_PX = 1;
 
-/** The page scrolls no further down. */
 export function isPageAtEnd(): boolean {
   const viewportBottom = window.innerHeight + window.scrollY;
   const pageEnd = document.documentElement.scrollHeight - PAGE_END_SLACK_PX;
@@ -207,7 +205,6 @@ export function findReadLine(file: Element): Element | undefined {
   return findFirstBelow(cells, pinnedRow.getBoundingClientRect().bottom);
 }
 
-/** The view the list draws: the chosen one, unified where two sides have no room. */
 export function resolveDrawnView(
   chosen: DiffView,
   wideEnough: boolean,

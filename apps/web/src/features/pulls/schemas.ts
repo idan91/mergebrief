@@ -310,7 +310,6 @@ export const unavailablePreviousBriefSchema = z
       }) satisfies UnavailablePreviousBriefComparison,
   );
 
-/** The wire union discriminates on the `unavailable` key, as `lastReview` does. */
 export const availablePreviousBriefSchema = z
   .object({
     baselineSha: z.string(),

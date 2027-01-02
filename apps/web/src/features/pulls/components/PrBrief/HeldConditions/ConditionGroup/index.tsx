@@ -17,7 +17,6 @@ export interface ConditionGroupProps {
   title: string;
 }
 
-/** One titled group of conditions; absent while it holds none. */
 export function ConditionGroup({
   conditions,
   headingLevel: Heading,

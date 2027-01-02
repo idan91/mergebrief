@@ -1,10 +1,5 @@
-// The PR's current head is held by its trigger conditions and no brief is
-// shown for it: the PR's identity with the way back to the Inbox, the
-// conditions grouped by what clears them, and Generate brief with a menu
-// row that generates every push of the PR.
-// Presentational; the state announcement and the every-push outcome live in
-// the body's regions, since a saved switch releases the head and removes
-// this card.
+// The state announcement and the every-push outcome live in the body's regions,
+// since a saved switch releases the head and removes this card.
 import { useTranslation } from "react-i18next";
 import type { PrState } from "types";
 

@@ -45,7 +45,6 @@ export interface GenerationSummary {
   readonly unmetConditionsPartial?: true;
 }
 
-/** The wire discriminates by the unavailable key; parsing adds kind for consumers. */
 export interface AvailablePreviousBriefComparison {
   readonly spanSelection?: string;
   readonly selection?: string;
@@ -181,8 +180,6 @@ export interface PrSummary {
    */
   readonly revisions?: readonly RevisionSummary[];
 }
-
-/** Why a superseded installation run has no newer push coming after it. */
 
 /** What a Regenerate click came back with. */
 export const RegenerateResultKinds = {

@@ -32,12 +32,10 @@ import { readSupersededAnnouncementKey } from "./utils";
 
 type BriefRouteState = ReturnType<typeof deriveBriefRouteState>;
 
-/** The draft-policy notice for this meta (absent for non-authors/defaults). */
 function metaPolicyNotice(t: TFunction, meta: PrSummary) {
   return draftPolicyNotice(t, meta.draftPolicy, meta);
 }
 
-/** The polite revision-selection announcement. */
 export function timelineAnnouncement(
   t: TFunction,
   timeline: DbTimelineSelection,
@@ -101,7 +99,6 @@ export interface PrBriefBodyProps {
   meta: PrSummary;
   state: BriefRouteState;
   searchParams: BriefSearchParams;
-  /** The route's URL writes. */
   address: BriefAddressPort;
   /** Hard read-only posture + reason (base drift only). */
   readOnly?: { reason: string } | undefined;

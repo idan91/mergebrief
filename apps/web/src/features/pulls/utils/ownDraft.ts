@@ -1,9 +1,3 @@
-// The SINGLE source for "the viewer is reading their own draft PR". Derived
-// at read time from the PrView booleans the server computes per request,
-// never stored, never a self-declared toggle, never dependent on how the page
-// was entered (behavior follows visible state). Everything the own-draft state
-// changes keys off this one predicate.
-
 import type { TFunction } from "i18next";
 
 /** The two server-derived booleans the state reads (a `PrSummary` slice). */
@@ -14,7 +8,6 @@ export interface OwnDraftSource {
   readonly viewerIsAuthor: boolean;
 }
 
-/** True iff the viewer is reading their OWN DRAFT pull request. */
 export function isOwnDraft(view: OwnDraftSource): boolean {
   return view.draft && view.viewerIsAuthor;
 }
@@ -24,14 +17,7 @@ export interface DraftPolicyNoticeSource {
   readonly debounceSeconds?: number;
 }
 
-/**
- * The own-draft policy notice: explains why the brief is slow to refresh
- * (damping window). It is shown to the DRAFT'S OWN AUTHOR only; reviewers of
- * someone else's draft and any ready-PR view get nothing. The text states the
- * CONFIGURED window (never a hardcoded duration, since the operator picks it).
- * Absent when there is nothing to explain: no policy on the row (list rows)
- * or the zero-config default.
- */
+/** Shown to the draft's own author only; the wait it states is the configured one. */
 export function draftPolicyNotice(
   t: TFunction,
   policy: DraftPolicyNoticeSource | undefined,

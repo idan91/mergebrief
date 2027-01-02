@@ -158,7 +158,6 @@ export function usePrBriefPlans(
           previous.baselineIndex,
           previous.spanSelection ?? previous.selection,
         ),
-        // Raw span diff toggle: previous head → selected head.
         rawDiff: buildPrSpanDiffQueryOptions(
           repoId,
           prNumber,
@@ -196,7 +195,6 @@ export function usePrBriefPlans(
           lastReview.baselineIndex ?? null,
           lastReview.spanSelection ?? lastReview.selection,
         ),
-        // Raw span diff toggle: checkpoint → selected head.
         rawDiff: buildPrSpanDiffQueryOptions(
           repoId,
           prNumber,
@@ -206,8 +204,6 @@ export function usePrBriefPlans(
         ),
       };
 
-      // Marks-only tier: no delta descriptor, the delta pane
-      // degrades honestly ("absence IS the signal").
       if (lastReview.deltaAvailable) {
         lastReviewPlan.delta = buildDbDeltaQueryOptions(
           repoId,
@@ -243,8 +239,6 @@ export function usePrBriefPlans(
     previousBrief: comparisonPlan.previousBrief !== undefined,
     lastReview: comparisonPlan.lastReview !== undefined,
   };
-  // A checkpoint that EXISTS but cannot be compared gets its honest reason on
-  // the disabled control; an absent field keeps the generic copy.
   const lastReviewDisabledReason =
     lastReview?.kind === "unavailable"
       ? lastReviewUnavailableReasonTitle(t, lastReview.reason)
@@ -280,8 +274,6 @@ export function usePrBriefPlans(
     [prNumber, repoId, spanBase, spanHead, viewerId],
   );
 
-  // Derive own-draft state from PrView and await invalidation before clearing its UI.
-  // The same meta poll observes a ready-elsewhere transition.
   const queryClient = useQueryClient();
   const markReadyAction = useMemo(
     () => createMarkReadyAction(queryClient, repoId, prNumber),

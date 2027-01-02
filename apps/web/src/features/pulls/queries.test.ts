@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// queryFn behavior for the session list: 401 is the EXPECTED logged-out
-// state, 200 parses, a malformed 200 throws typed.
 import {
   focusManager,
   QueryClient,
