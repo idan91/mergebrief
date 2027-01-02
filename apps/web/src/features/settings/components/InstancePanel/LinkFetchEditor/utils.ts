@@ -17,8 +17,8 @@ import {
 } from "../setting-save/types";
 import type { SavedValue } from "../value-save/types";
 import { withEntryValue } from "../value-save/utils";
-import { SAVED_HOST_ID_PREFIX } from "../HostList/consts";
 import type { HostDraft } from "../HostList/types";
+import { isSameHosts, toHostRows } from "../HostList/utils";
 import type {
   CheckedLinkFetch,
   LinkFetchDraft,
@@ -113,25 +113,17 @@ export function isSameLinkFetch(
   one: LinkFetchPolicy,
   other: LinkFetchPolicy,
 ): boolean {
-  if (one.mode !== other.mode || one.maxTotalChars !== other.maxTotalChars) {
-    return false;
-  }
-  const hosts = new Set(one.hosts);
-  const otherHosts = new Set(other.hosts);
   return (
-    hosts.size === otherHosts.size &&
-    [...hosts].every((host) => otherHosts.has(host))
+    one.mode === other.mode &&
+    one.maxTotalChars === other.maxTotalChars &&
+    isSameHosts(one.hosts, other.hosts)
   );
 }
 
 export function toLinkFetchDraft(policy: LinkFetchPolicy): LinkFetchDraft {
   return {
     mode: policy.mode,
-    // A stored host is listed once, so its text names its row.
-    hosts: policy.hosts.map((host) => ({
-      id: `${SAVED_HOST_ID_PREFIX}${host}`,
-      text: host,
-    })),
+    hosts: toHostRows(policy.hosts),
     budget: String(policy.maxTotalChars),
   };
 }

@@ -1,5 +1,5 @@
 import { decideLinkFetchEffect } from "contract";
-import { useEffect, useRef, type RefObject } from "react";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LinkFetchModes,
@@ -11,7 +11,7 @@ import { setLinkFetch } from "../../../writes";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueCodec, ValueReading } from "../value-save/types";
 import { useValueSave } from "../value-save/useValueSave";
-import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
+import { useHostRows } from "../HostList/useHostRows";
 import { LINK_FETCH_COPY } from "./consts";
 import type { LinkFetchDraft } from "./types";
 import {
@@ -42,11 +42,6 @@ export interface LinkFetchEditorOptions {
   readonly addRef: RefObject<HTMLButtonElement | null>;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
 }
-
-/** Where focus goes once the form has drawn its next render. */
-type FocusTarget =
-  | { readonly kind: "host"; readonly id: string }
-  | { readonly kind: "add" };
 
 export function useLinkFetchEditorFacade({
   saved,
@@ -83,70 +78,22 @@ export function useLinkFetchEditorFacade({
   });
   const { draft, dirty, edit, saved: savedHere } = row;
   const checked = checkLinkFetchDraft(draft);
-  const pendingFocus = useRef<FocusTarget | undefined>(undefined);
-  const hostFields = useRef(new Map<string, HTMLInputElement>());
-  const addedHosts = useRef(0);
-
-  // A control may only take focus once this render has drawn it.
-  useEffect(() => {
-    const target = pendingFocus.current;
-    if (target === undefined) {
-      return;
-    }
-    pendingFocus.current = undefined;
-    if (target.kind === "host") {
-      hostFields.current.get(target.id)?.focus();
-      return;
-    }
-    addRef.current?.focus();
+  const rows = useHostRows({
+    hosts: draft.hosts,
+    onChange: (hosts) => edit({ ...draft, hosts }),
+    addRef,
   });
 
   /** An allowlist chosen with no host row gets an empty one to type in; focus stays on the mode. */
   function chooseMode(mode: LinkFetchMode): void {
     const needsRow =
       mode === LinkFetchModes.ALLOWLIST && draft.hosts.length === 0;
-    const hosts = needsRow ? [buildHostRow()] : draft.hosts;
+    const hosts = needsRow ? [rows.buildHostRow()] : draft.hosts;
     edit({ ...draft, mode, hosts });
-  }
-
-  function buildHostRow() {
-    addedHosts.current += 1;
-    return { id: `${NEW_HOST_ID_PREFIX}${addedHosts.current}`, text: "" };
-  }
-
-  function addHost(): void {
-    const host = buildHostRow();
-    pendingFocus.current = { kind: "host", id: host.id };
-    edit({ ...draft, hosts: [...draft.hosts, host] });
-  }
-
-  function editHost(id: string, text: string): void {
-    const hosts = draft.hosts.map((host) =>
-      host.id === id ? { id, text } : host,
-    );
-    edit({ ...draft, hosts });
-  }
-
-  function removeHost(id: string): void {
-    const index = draft.hosts.findIndex((host) => host.id === id);
-    const neighbour = draft.hosts[index + 1] ?? draft.hosts[index - 1];
-    pendingFocus.current =
-      neighbour === undefined
-        ? { kind: "add" }
-        : { kind: "host", id: neighbour.id };
-    edit({ ...draft, hosts: draft.hosts.filter((host) => host.id !== id) });
   }
 
   function editBudget(budget: string): void {
     edit({ ...draft, budget });
-  }
-
-  function registerHostField(id: string, field: HTMLInputElement | null): void {
-    if (field === null) {
-      hostFields.current.delete(id);
-    } else {
-      hostFields.current.set(id, field);
-    }
   }
 
   function submit(): void {
@@ -175,11 +122,11 @@ export function useLinkFetchEditorFacade({
     stale,
     problem: row.problem,
     chooseMode,
-    addHost,
-    editHost,
-    removeHost,
+    addHost: rows.addHost,
+    editHost: rows.editHost,
+    removeHost: rows.removeHost,
     editBudget,
-    registerHostField,
+    registerHostField: rows.registerHostField,
     submit,
     cancel: row.cancel,
     keepTheirs: row.keepTheirs,

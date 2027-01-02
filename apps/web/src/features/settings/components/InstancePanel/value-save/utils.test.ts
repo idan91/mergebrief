@@ -7,7 +7,7 @@ import type { InstanceConfigReadout } from "../../../types";
 import type { ListNotice } from "../allowed-lists/types";
 import { DAILY_CAP_CODEC, DAILY_CAP_COPY } from "../DailyCapEditor/consts";
 import { DRAFT_WAIT_CODEC, DRAFT_WAIT_COPY } from "../DraftWaitEditor/consts";
-import { isSameHosts } from "../JiraLinkHostsEditor/utils";
+import { isSameHosts } from "../HostList/utils";
 import { CLEAN_ROW } from "./consts";
 import { RowOutcomeKinds, type RowState, type ValueEdit } from "./types";
 import {
