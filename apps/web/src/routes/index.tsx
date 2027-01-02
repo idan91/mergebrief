@@ -21,6 +21,7 @@ import { NoticeSurfaces, VersionNotice } from "@web/features/version";
 import { prefetchConnectionNotice } from "../features/settings/queries";
 import { buildVersionQueryOptions } from "../features/version/queries";
 import { buildLocalBriefsQueryOptions } from "../features/brief/queries";
+import { ReadFailurePage } from "@web/components/ReadFailurePage";
 import { briefErrorDetail } from "@web/features/brief/model";
 import {
   Controls,
@@ -77,7 +78,6 @@ import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPageTitle } from "@web/utils/pageTitle";
 import { InboxLiveReads } from "types";
 import styles from "./index.module.scss";
-import sharedStyles from "./routeShared.module.scss";
 
 export const Route = createFileRoute("/")({
   // The list's state is the URL: unknown values drop, defaults are omitted.
@@ -490,12 +490,9 @@ export interface HomeErrorProps {
 function HomeError({ error }: HomeErrorProps) {
   const { t } = useTranslation();
   return (
-    <main className="main" id="main-content" tabIndex={-1}>
-      <section className={sharedStyles["errorState"]}>
-        <h1>{t("shell.briefListFailed")}</h1>
-        {/* Curated copy only: a raw server message would leak internals. */}
-        <p>{briefErrorDetail(t, error)}</p>
-      </section>
-    </main>
+    <ReadFailurePage
+      detail={briefErrorDetail(t, error)}
+      heading={t("shell.briefListFailed")}
+    />
   );
 }
