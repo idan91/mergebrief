@@ -25,6 +25,7 @@
     "./jobs": "./src/jobs.ts",
     "./link-fetch": "./src/link-fetch.ts",
     "./pull-requests": "./src/pull-requests.ts",
+    "./repo-config": "./src/repo-config.ts",
     "./reviews": "./src/reviews.ts",
     "./runtime": "./src/runtime.ts",
     "./settings-passphrase": "./src/settings-passphrase.ts",

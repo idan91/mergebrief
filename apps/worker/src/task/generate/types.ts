@@ -11,7 +11,6 @@ import type {
   PreviousBriefInput,
   RevisionNarrativeConfig,
 } from "brief-core";
-import type { ArtifactIssue, StoredBrief } from "brief-core/artifact";
 import type { OpenPullRequest } from "brief-core/pr-stack";
 import type { PrSpan, PrSpanResult } from "brief-core/pr-span";
 import type { Anchor, Generator } from "generators";
@@ -747,25 +746,6 @@ export interface RunProgress {
   context?: RunContext;
 }
 
-export interface SpendGateInputs {
-  readonly deps: GenerateTaskDeps;
-  /** Holds the settings reading whose revision the claim records. */
-  readonly run: RunState;
-  readonly projection: GenerationProjection;
-  readonly target: GenerationTarget;
-  readonly recovering: boolean;
-  /** The pair's stored brief, when a claimed run stands on one. */
-  readonly existingBrief: BriefSpanRow | undefined;
-  readonly pickedUpAt: DatabaseTimestamp;
-  readonly prRow: PullRequestRow;
-  /** The row's slug after the usable-slug guard narrowed it. */
-  readonly repoSlug: string;
-  readonly watch: SupersessionWatch;
-  readonly entryCommentManager: EntryCommentManager;
-  readonly job: GenerateTaskHelpers["job"];
-  readonly log: Logger;
-}
-
 export interface PrMetadataInputs {
   readonly prInfo: PullRequestInfo;
   readonly files: readonly PullRequestFile[];
@@ -907,8 +887,6 @@ export const BriefRecoveryFailures = {
 } as const;
 export type BriefRecoveryFailure = ValueOf<typeof BriefRecoveryFailures>;
 
-/** A failure carries the reader's issues, already logged. */
-export type StoredBodyRecovery = Result<StoredBrief, ArtifactIssue[]>;
 export type CompleteBriefRecovery = Result<Brief, BriefRecoveryFailure>;
 
 export interface EntryCommentGateInputs {

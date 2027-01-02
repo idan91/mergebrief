@@ -1,7 +1,6 @@
 import { createI18n } from "i18n";
 import { describe, expect, it } from "vitest";
 import {
-  createArtifactStore,
   createGenerationProjection,
   createIngestRoutines,
   createTenantRepository,
@@ -19,7 +18,6 @@ import {
 } from "../../src/task/entry-comment";
 import {
   addSettings,
-  BASE,
   captureLogger,
   ctx,
   ENTRY_PR_VIEW,
@@ -58,6 +56,8 @@ import {
   stubGenerator,
   trigger,
   countStartedRuns,
+  readRow,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -447,9 +447,7 @@ describe("generate task, author gate", () => {
     await expect(
       makeTask({ github, generator })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("settings read failed");
-    const interim = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const interim = await readRow(pr, HEAD_1);
     expect(interim?.status).toBe(GenerationStatuses.FAILED);
     expect(interim?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(interim?.runId).toBeNull();
@@ -654,10 +652,7 @@ describe("generate task, author gate", () => {
     });
 
     expect(generator.calls).toContain("brief");
-    const brief = await createArtifactStore(
-      harness.handle,
-      ownerCtx,
-    ).briefs.get(pr.id, BASE, HEAD_1);
+    const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
     expect(brief).toBeDefined();
     expect(listCommentCalls(github)).toEqual([]);
   });

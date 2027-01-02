@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createLogger, type Logger } from "logging";
 import {
-  SettingChangeKinds,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   type InstanceSettingsReader,
 } from "persistence";
+import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
 import { startWorker } from "../src/runner";
 import {
@@ -41,26 +40,6 @@ async function auditRows(
   harness: SharedPglite,
 ): Promise<Record<string, unknown>[]> {
   return harness.raw("select * from audit_log order by id");
-}
-
-function silentLogger(): Logger {
-  return createLogger({ env: { LOG_LEVEL: "error" } });
-}
-
-async function storeAuditWindow(
-  harness: SharedPglite,
-  value: unknown,
-): Promise<void> {
-  const store = createInstanceSettingsStore(harness.handle);
-  await store.save({
-    change: {
-      kind: SettingChangeKinds.SET_VALUE,
-      key: InstanceConfigKeys.AUDIT_RETENTION,
-      // A raw row, as a hand edit or an older release could leave it.
-      value: JSON.parse(JSON.stringify(value)),
-    },
-    readRevision: await store.readRevision(),
-  });
 }
 
 interface CountingReader {
@@ -107,7 +86,11 @@ describe("sweep-audit task", () => {
   const harness = registerSharedPglite();
 
   it("erases rows past the stored window in every installation", async () => {
-    await storeAuditWindow(harness, 30);
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.AUDIT_RETENTION,
+      30,
+    );
     await seedAged(harness, TENANT, daysAgo(120));
     await seedAged(harness, TENANT, daysAgo(90));
     await seedAged(harness, TENANT, daysAgo(10));
@@ -116,7 +99,7 @@ describe("sweep-audit task", () => {
     await createSweepAuditTask({
       handle: harness.handle,
       settings: makeCountingReader(harness).reader,
-      log: silentLogger(),
+      log: captureLogger().logger,
     })();
 
     const remaining = await auditRows(harness);
@@ -141,7 +124,7 @@ describe("sweep-audit task", () => {
     await createSweepAuditTask({
       handle: harness.handle,
       settings: makeCountingReader(harness).reader,
-      log: silentLogger(),
+      log: captureLogger().logger,
     })();
 
     expect(await auditRows(harness)).toHaveLength(2);
@@ -150,7 +133,11 @@ describe("sweep-audit task", () => {
   it.each([["keep-a-month"], [7], [29], [-30], [30.5], [{ days: 30 }]])(
     "reads a stored window of %j as forever and names only its key",
     async (stored) => {
-      await storeAuditWindow(harness, stored);
+      await setTestSettingValue(
+        harness.handle,
+        InstanceConfigKeys.AUDIT_RETENTION,
+        stored,
+      );
       await seedAgedRows(harness);
       const capture = captureLogger();
 
@@ -173,14 +160,18 @@ describe("sweep-audit task", () => {
   );
 
   it("takes one settings reading at its start", async () => {
-    await storeAuditWindow(harness, 30);
+    await setTestSettingValue(
+      harness.handle,
+      InstanceConfigKeys.AUDIT_RETENTION,
+      30,
+    );
     await seedAgedRows(harness);
     const counting = makeCountingReader(harness);
 
     await createSweepAuditTask({
       handle: harness.handle,
       settings: counting.reader,
-      log: silentLogger(),
+      log: captureLogger().logger,
     })();
 
     expect(counting.countReads()).toBe(1);

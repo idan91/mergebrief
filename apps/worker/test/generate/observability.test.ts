@@ -6,24 +6,20 @@ import {
   type Generator,
 } from "generators";
 import { FakeFailures } from "github/testing";
-import {
-  createGenerationProjection,
-  InvalidArtifactBodyError,
-} from "persistence";
+import { InvalidArtifactBodyError } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import type { Effort } from "types/generator-config";
 import {
   captureLogger,
-  ctx,
   harness,
   HEAD_1,
   makeGitHub,
-  makeTarget,
   makeTask,
   PR_REF,
   setUpHarness,
   stubGenerator,
   trigger,
+  readRow,
 } from "./helpers";
 
 const OTHER_INSTALLATION = 4242;
@@ -181,9 +177,7 @@ describe("generate task, observability", () => {
 
     const fail = readLines().find((line) => line["evt"] === "job.fail");
     expect(fail?.["permanent"]).toBe(true);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorParams).toEqual({
       detail: `pull_request ${pr.id} is not in tenant 42`,
@@ -210,9 +204,7 @@ describe("generate task, observability", () => {
       (line) => line["evt"] === "generation.complete",
     );
     expect(done).toBeUndefined();
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorParams).toEqual({ detail: "spans: unrecognized key" });
   });

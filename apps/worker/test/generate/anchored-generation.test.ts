@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createArtifactStore, createGenerationProjection } from "persistence";
+import { createArtifactStore } from "persistence";
 import type { ContextProvider } from "brief-core";
 import { GenerationStatuses } from "types/generations";
 import { GeneratorError } from "generators";
@@ -28,7 +28,6 @@ import {
   makeConnectionError,
   makeGitHub,
   makeHeadPrDiff,
-  makeTarget,
   makeTask,
   PR_REF,
   REPO,
@@ -38,6 +37,9 @@ import {
   trigger,
   type TaskOverrides,
   countStartedRuns,
+  readRow,
+  readRowStatus,
+  readBriefRow,
 } from "./helpers";
 
 /** The hop entry of a file the push left as it was. */
@@ -574,9 +576,7 @@ describe("generate task, anchored generation", () => {
       rev2HopRefused: true,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
+    const row = await readRow(pr, HEAD_2);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe("unknown");
     const briefRequests = generator.requests.filter(
@@ -599,10 +599,7 @@ describe("generate task, anchored generation", () => {
       rev2RowLeavesScope: true,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.FAILED);
     const jobFail = readLines().find((line) => line["evt"] === "job.fail");
     expect(jobFail?.["permanent"]).toBe(true);
     const store = createArtifactStore(harness.handle, ctx);
@@ -654,11 +651,7 @@ describe("generate task, anchored generation", () => {
 
   it("`on-model-swap` with an unchanged model anchors normally", async () => {
     const { pr } = await runTwoRevisions({ fullRegeneration: "on-model-swap" });
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(pr, HEAD_2);
     expect(row?.anchorState).toBe("anchored");
   });
 
@@ -687,11 +680,7 @@ describe("generate task, anchored generation", () => {
     const { pr, generator } = await runTwoRevisions({
       rev2MergeBaseError: FakeFailures.NOT_FOUND,
     });
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(pr, HEAD_2);
     // The job still runs and still anchors: the previous brief and the chain's
     // ids survive. Nothing carries, because only the span confirms a group's
     // PR change held, and it never arrived.
@@ -786,15 +775,8 @@ describe("generate task, anchored generation", () => {
       concernView: [{ concern: "implementation", added: 4, deleted: 0 }],
     };
     const { pr } = await runTwoRevisions({ rev2Output });
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_2,
-    );
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.SUCCEEDED);
+    const brief = await readBriefRow(pr, HEAD_2);
     const body = JSON.parse(brief?.body ?? "{}") as {
       chunks?: { file: string; changeGroupId: string }[];
     };

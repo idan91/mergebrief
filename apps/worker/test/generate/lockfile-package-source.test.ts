@@ -26,6 +26,8 @@ import {
   setUpHarness,
   stubGenerator,
   trigger,
+  readBriefRow,
+  makePnpmLockfileOf,
 } from "./helpers";
 
 setUpHarness();
@@ -58,30 +60,11 @@ new file mode 100644
 `;
 
 function makePnpmLockfile(key: string, resolution: string): string {
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    `  ${key}:`,
-    `    resolution: ${resolution}`,
-    "snapshots:",
-    `  ${key}: {}`,
-    "",
-  ].join("\n");
+  return makePnpmLockfileOf({ [key]: resolution });
 }
 
 const REGISTRY = "{integrity: sha512-a}";
 
-function makePnpmLockfileOf(packages: Record<string, string>): string {
-  const keys = Object.keys(packages);
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    ...keys.map((key) => `  ${key}:\n    resolution: ${packages[key]}`),
-    "snapshots:",
-    ...keys.map((key) => `  ${key}: {}`),
-    "",
-  ].join("\n");
-}
 /** The PR's own lockfile change at the second head: foo@1.0.0 to foo@1.1.0. */
 const FOO_BUMP_DIFF = `diff --git a/${LOCKFILE} b/${LOCKFILE}
 --- a/${LOCKFILE}
@@ -290,11 +273,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
       TransientJobError,
     );
 
-    const stored = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const stored = await readBriefRow(pr, HEAD_1);
     expect(stored).toBeUndefined();
   });
 
@@ -423,27 +402,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
       { path: LOCKFILE, ref: HEAD_2 },
       buildRepoFile(makePnpmLockfile("foo@1.1.0", REGISTRY), "sha-head"),
     );
-    const brief = generator.outputs["brief"] as { changeGroups: object[] };
-    generator.outputs["delta"] = {
-      summary: "bumps foo",
-      commentsAddressed: "",
-      changedGroups: brief.changeGroups,
-      chunks: [
-        {
-          id: "c1",
-          changeGroupId: "g1",
-          file: LOCKFILE,
-          concern: "generated",
-          role: "supporting",
-          addedRanges: [{ start: 2, end: 2 }],
-          removedRanges: [{ start: 2, end: 2 }],
-          riskSurface: [],
-          summary: "bumps foo",
-          addressesComments: [],
-        },
-      ],
-      wholePrImpact: "",
-    };
+    arrangeLockfileDelta(generator);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);

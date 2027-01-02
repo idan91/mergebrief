@@ -1,8 +1,8 @@
+import { RepoInstructionsLimits } from "types/repo-config";
 import { describe, expect, it } from "vitest";
 import { GeneratorError, GeneratorErrorKinds } from "generators";
 import { generateBrief } from "../../src/generation/brief";
 import type { PlannedDetailCalls } from "../../src/generation/multi-call/types";
-import { INSTRUCTIONS_INJECTION_BUDGET_BYTES } from "../../src/generation/repo-context";
 import { CallPlanKinds } from "../../src/generation/size/types";
 import { GenerationWarningKinds } from "../../src/generation/warnings/types";
 import { FakeGenerator, type RecordedRequest } from "../helpers";
@@ -356,7 +356,7 @@ describe("a cut single call", () => {
       instructions: {
         path: ".mergebrief/instructions.md",
         blobSha: "abc123",
-        content: "x".repeat(INSTRUCTIONS_INJECTION_BUDGET_BYTES + 1),
+        content: "x".repeat(RepoInstructionsLimits.MAX_BYTES + 1),
       },
     };
 

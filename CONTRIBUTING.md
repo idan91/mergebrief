@@ -107,8 +107,8 @@ renames, or removes one) must update the mirrors in the same PR:
   maps interpolated into the prompt.
 - `packages/i18n/src/locales/en.json`: the `brief.category.*` and `brief.risk.*` labels the web
   app shows. Its label maps are keyed by the code maps, so a missing label fails typecheck.
-- `packages/repo-config/src/consts.ts`: `FLOOR_ATTRIBUTES` and `PARKED_ATTRIBUTE_CANDIDATES`,
-  when the token is a floor attribute or a parked candidate.
+- `packages/brief-core/src/types.ts` `FLOOR_ATTRIBUTES` and `packages/types/src/repo-config.ts`
+  `CustomAttributeNameRules`, when the token is a floor attribute or a parked candidate.
 
 Token changes touch the generation surface, so [the eval harness](#the-eval-harness)
 applies. Verify the change with

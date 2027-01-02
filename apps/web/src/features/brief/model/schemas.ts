@@ -1,13 +1,15 @@
 import { LineRangeSchema } from "brief-core/types";
 import { LocalBriefKinds, type GenerateBriefResponse } from "contract";
 import {
-  ATTRIBUTE_NAME_MAX_CHARS,
-  ATTRIBUTE_NAME_PATTERN,
   CRITERIA_MAX_CHARS,
   IMPLICATION_MAX_CHARS,
   RepoConfigOutcomes,
 } from "repo-config/consts";
-import { ComparisonBaselineLabels, type Result } from "types";
+import {
+  ComparisonBaselineLabels,
+  CustomAttributeNameRules,
+  type Result,
+} from "types";
 import { z } from "zod/v4";
 
 import { dropNullKeys } from "@web/utils/drop-keys";
@@ -157,7 +159,10 @@ export const repoConfigFileOutcomeSchema = z.object({
 
 /** Custom names later extend a model json_schema enum: charset and caps mirror the writer's. */
 export const firedCustomAttributeSchema = z.object({
-  name: z.string().max(ATTRIBUTE_NAME_MAX_CHARS).regex(ATTRIBUTE_NAME_PATTERN),
+  name: z
+    .string()
+    .max(CustomAttributeNameRules.MAX_CHARS)
+    .regex(CustomAttributeNameRules.PATTERN),
   criteria: z.string().min(1).max(CRITERIA_MAX_CHARS),
   implication: z.string().min(1).max(IMPLICATION_MAX_CHARS).exactOptional(),
   paths: z.array(z.string().min(1)).exactOptional(),

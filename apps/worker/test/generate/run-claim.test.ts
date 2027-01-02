@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createArtifactStore,
-  createGenerationProjection,
-  type PullRequestRow,
-} from "persistence";
+import { createGenerationProjection } from "persistence";
 import {
   GenerationFailureCodes,
   GenerationPhases,
@@ -13,7 +9,6 @@ import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import type { Effort } from "types/generator-config";
 import {
-  BASE,
   captureLogger,
   ctx,
   harness,
@@ -28,6 +23,8 @@ import {
   stubGenerator,
   stubHangingGenerator,
   trigger,
+  readRow,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -74,16 +71,6 @@ async function deletePullRequest(): Promise<void> {
   await harness.raw("delete from pull_request");
 }
 
-async function getBriefRow(
-  pullRequestId: PullRequestRow["id"],
-): Promise<unknown> {
-  return createArtifactStore(harness.handle, ctx).briefs.get(
-    pullRequestId,
-    BASE,
-    HEAD_1,
-  );
-}
-
 async function claimRowForOtherRun(): Promise<void> {
   await harness.raw(
     "update generation set status = 'running', run_id = $1, lease_expires_at = now() + interval '2 minutes'",
@@ -122,9 +109,7 @@ describe("generate task, run claim", () => {
 
     expect(seen[0]?.["phase"]).toBe(GenerationPhases.GENERATING);
     expect(seen[0]?.["run_id"]).not.toBeNull();
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.runId).toBeNull();
     expect(row?.leaseExpiresAt).toBeNull();
@@ -160,9 +145,7 @@ describe("generate task, run claim", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_UNAVAILABLE);
   });
@@ -226,9 +209,7 @@ describe("generate task, run claim", () => {
       makeTask({ generator, log: logger })(payload),
     ).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.runId).toBe(OTHER_RUN_ID);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.errorCode).toBeNull();
@@ -299,19 +280,11 @@ describe("generate task, run claim", () => {
       makeTask({ generator, headPollIntervalMs: POLL_MS })(payload),
     ).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.runId).toBe(OTHER_RUN_ID);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.errorCode).toBeNull();
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
   });
 
   it("a pull request deleted before the claim stands the run down", async () => {
@@ -358,7 +331,7 @@ describe("generate task, run claim", () => {
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(1);
     expect(await countGenerationRows()).toBe(0);
-    expect(await getBriefRow(pr.id)).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
     expect(readLines().map((line) => line["evt"])).not.toContain("job.fail");
   });
 
@@ -374,7 +347,7 @@ describe("generate task, run claim", () => {
     ).resolves.toBeUndefined();
 
     expect(await countGenerationRows()).toBe(0);
-    expect(await getBriefRow(pr.id)).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
     expect(readLines().map((line) => line["evt"])).not.toContain("job.fail");
   });
 
@@ -389,9 +362,7 @@ describe("generate task, run claim", () => {
     await makeTask({ generator })(payload);
 
     expect(generator.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.errorCode).toBeNull();
     expect(await countAttempts()).toBe(1);

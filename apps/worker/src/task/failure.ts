@@ -52,11 +52,15 @@ export class TransientJobError extends Error {
   }
 }
 
+/** The HTTP status an SDK or transport error carries, when it carries one. */
+export function readErrorStatus(error: unknown): unknown {
+  return typeof error === "object" && error !== null
+    ? Reflect.get(error, "status")
+    : undefined;
+}
+
 function transientFailure(cause: unknown): GenerationFailure {
-  const status =
-    typeof cause === "object" && cause !== null
-      ? Reflect.get(cause, "status")
-      : undefined;
+  const status = readErrorStatus(cause);
   if (status === 429) {
     return { code: GenerationFailureCodes.PROVIDER_RATE_LIMIT };
   }
@@ -116,10 +120,7 @@ export function classifyFailure(error: unknown): GenerationFailure {
         };
     }
   }
-  const status =
-    typeof unwrapped === "object" && unwrapped !== null
-      ? Reflect.get(unwrapped, "status")
-      : undefined;
+  const status = readErrorStatus(unwrapped);
   if (typeof status === "number") {
     if (status === 429) {
       return { code: GenerationFailureCodes.PROVIDER_RATE_LIMIT };

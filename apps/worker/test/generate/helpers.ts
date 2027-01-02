@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { onTestFinished } from "vitest";
 import {
+  createArtifactStore,
   createEnvKeyProvider,
   createGenerationProjection,
   createInstanceSettingsReader,
@@ -15,6 +16,8 @@ import {
   isReviewerId,
   MAX_GENERATION_ATTEMPTS,
   parseTenantContext,
+  type BriefRow,
+  type GenerationRow,
   type GenerationTarget,
   type GrantRowId,
   type InstallationId,
@@ -24,6 +27,7 @@ import {
   type RepoId,
   type ReviewerId,
   type PullRequestUpsertInput,
+  type ScopeContext,
   type SettingValue,
 } from "persistence";
 import {
@@ -352,6 +356,39 @@ export function stubGenerator(): StubGenerator {
   return generator;
 }
 
+/** `inner`, except `beforeCall` runs first on each call labelled `label`; a throw there fails the call. */
+export function interceptGeneratorCall(
+  label: string,
+  beforeCall: () => void | Promise<void>,
+  inner: Generator = stubGenerator(),
+): Generator {
+  return {
+    async generate<S extends z.ZodType>(
+      req: GenerateRequest<S>,
+    ): Promise<z.infer<S>> {
+      if (req.label === label) {
+        await beforeCall();
+      }
+      return inner.generate(req);
+    },
+    origin: (effort: Effort) => inner.origin(effort),
+  };
+}
+
+export function stubGeneratorFailingOn(
+  label: string,
+  error: unknown,
+  inner?: Generator,
+): Generator {
+  return interceptGeneratorCall(
+    label,
+    () => {
+      throw error;
+    },
+    inner,
+  );
+}
+
 function sliceDiffBlock(user: string): string {
   const start = user.lastIndexOf(PR_DIFF_OPEN) + PR_DIFF_OPEN.length;
   return user.slice(start, user.indexOf(PR_DIFF_CLOSE, start));
@@ -582,59 +619,6 @@ export function makeInOrderGrouping(count: number): typeof MULTI_CALL_GROUPING {
   };
 }
 
-/** The detail prompt's hunk marker and the hunk header right after it. */
-const THREE_GROUP_HUNK_MARKER =
-  /\[hunk (f\d+)h(\d+) -> (\S+)\]\n@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/g;
-
-/** The path a file id names: the `diff --git` header right before its first marker. */
-function readMarkedPath(user: string, fileId: string): string {
-  const marker = user.indexOf(`[hunk ${fileId}h`);
-  const header = user.lastIndexOf("diff --git a/", marker);
-  const line = user.slice(header, user.indexOf("\n", header));
-  return line.replace(/^diff --git a\/(\S+) b\/.*$/, "$1");
-}
-
-interface LineSpan {
-  readonly start: number;
-  readonly end: number;
-}
-
-interface DetailAnswerChunk {
-  readonly id: string;
-  readonly changeGroupId: string | undefined;
-  readonly file: string;
-  readonly concern: string;
-  readonly role: string;
-  readonly addedRanges: readonly LineSpan[];
-  readonly removedRanges: readonly LineSpan[];
-  readonly riskSurface: readonly string[];
-}
-
-export interface DetailAnswer {
-  readonly chunks: readonly DetailAnswerChunk[];
-}
-
-/** One core chunk per hunk marker in a detail request, its ranges read off the hunk header. */
-export function answerDetailRequest(user: string): DetailAnswer {
-  const chunks = [...user.matchAll(THREE_GROUP_HUNK_MARKER)].map(
-    (match, position) => {
-      const start = Number(match[4]);
-      const count = Number(match[5] ?? "1");
-      return {
-        id: `c${position + 1}`,
-        changeGroupId: match[3],
-        file: readMarkedPath(user, match[1] ?? ""),
-        concern: "implementation",
-        role: "core",
-        addedRanges: [{ start, end: start + count - 1 }],
-        removedRanges: [{ start, end: start + count - 1 }],
-        riskSurface: [],
-      };
-    },
-  );
-  return { chunks };
-}
-
 export interface ThreeGroupStubGenerator extends Generator {
   /** Every request's label, in call order. */
   readonly calls: string[];
@@ -678,7 +662,7 @@ export function stubThreeGroupGenerator(
         return req.schema.parse(grouping);
       }
       if (req.label.startsWith("detail:")) {
-        return req.schema.parse(answerDetailRequest(req.user));
+        return req.schema.parse(answerDetail(req.user));
       }
       return base.generate(req);
     },
@@ -1131,6 +1115,19 @@ export function buildRepoFile(
   };
 }
 
+/** A pnpm lockfile holding each package key under its resolution. */
+export function makePnpmLockfileOf(packages: Record<string, string>): string {
+  const keys = Object.keys(packages);
+  return [
+    "lockfileVersion: '9.0'",
+    "packages:",
+    ...keys.map((key) => `  ${key}:\n    resolution: ${packages[key]}`),
+    "snapshots:",
+    ...keys.map((key) => `  ${key}: {}`),
+    "",
+  ].join("\n");
+}
+
 export function addSettings(
   github: FakeGitHub,
   content: string,
@@ -1275,14 +1272,32 @@ export function makeTarget(
   };
 }
 
+export async function readRow(
+  pr: PullRequestRow,
+  headSha: string,
+  scope: ScopeContext = ctx,
+): Promise<GenerationRow | undefined> {
+  const projection = createGenerationProjection(harness.handle, scope);
+  return projection.get(makeTarget(pr, headSha));
+}
+
 /** The status the head's row holds now, or none when it has no row. */
 export async function readRowStatus(
   pr: PullRequestRow,
   headSha: string,
 ): Promise<GenerationStatus | undefined> {
-  const projection = createGenerationProjection(harness.handle, ctx);
-  const row = await projection.get(makeTarget(pr, headSha));
+  const row = await readRow(pr, headSha);
   return row?.status;
+}
+
+/** The head's stored brief against `BASE`. */
+export async function readBriefRow(
+  pr: PullRequestRow,
+  headSha: string,
+  scope: ScopeContext = ctx,
+): Promise<BriefRow | undefined> {
+  const store = createArtifactStore(harness.handle, scope);
+  return store.briefs.get(pr.id, BASE, headSha);
 }
 
 /** The `rev` the PR's first brief takes. */

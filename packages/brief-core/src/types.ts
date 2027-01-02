@@ -1,6 +1,11 @@
 import { z } from "zod/v4";
 import { AnchorSchema, GenerationSchema } from "generators/generation";
-import { ChangeGroupCategories, TicketTrackers, type ValueOf } from "types";
+import {
+  ChangeGroupCategories,
+  CustomAttributeNameRules,
+  TicketTrackers,
+  type ValueOf,
+} from "types";
 import { PrStackSchema } from "./pr-stack";
 import { isMediaKey } from "./media/key";
 import type { MediaKey } from "./media/types";
@@ -117,20 +122,8 @@ export const FLOOR_ATTRIBUTES = [
   RiskSurfaceAttributes.CHANGES_PACKAGE_SOURCE,
 ] as const;
 
-/**
- * Custom-attribute names double as json_schema enum tokens and prompt text,
- * so their charset is a security control, not a style preference: kebab-case
- * identifiers only, ≤ 50 chars. `repo-config` enforces the same shape at the
- * YAML boundary; this is the categorizer's own floor (never trust upstream).
- * Every built-in name fits it too, so the stored-Brief reader checks any risk
- * token against it.
- */
-export const CUSTOM_ATTRIBUTE_NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-
 /** A Brief's input fingerprint: sha-256 in lowercase hex. */
 export const INPUT_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
-
-export const CUSTOM_ATTRIBUTE_NAME_MAX_CHARS = 50;
 
 /**
  * MergeBrief's own cap, not GitHub's: past GitHub's pull request diff limit
@@ -376,8 +369,8 @@ export type ChunkGeneration = z.infer<typeof ChunkGenerationSchema>;
 /** Any attribute name a run may have offered: the built-ins and a repo's custom names share this shape. */
 const partRiskToken: z.ZodType<string> = z
   .string()
-  .regex(CUSTOM_ATTRIBUTE_NAME_PATTERN)
-  .max(CUSTOM_ATTRIBUTE_NAME_MAX_CHARS);
+  .regex(CustomAttributeNameRules.PATTERN)
+  .max(CustomAttributeNameRules.MAX_CHARS);
 
 /**
  * A detail call's chunk as a multi-call run stores it between calls: the
