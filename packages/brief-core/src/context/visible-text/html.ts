@@ -1,4 +1,5 @@
 import { findCloser, type TextRange } from "../../generation/untrusted-text";
+import { createPatternFinder, NOT_FOUND } from "../utils";
 import {
   INLINE_TAG,
   BLOCK_TAG,
@@ -8,7 +9,6 @@ import {
   RAW_TEXT_BLOCKS,
   CONTENT_DROPPING_ELEMENTS,
   CONTAINER_PREFIX_ONLY,
-  NOT_FOUND,
   QUOTED_PARAGRAPH_END,
 } from "./consts";
 import type { HtmlBlocks } from "./types";
@@ -58,20 +58,6 @@ function createBlockEndFinder(
   };
 }
 
-/** The first raw-text close tag at or past each offset, asked in increasing order. */
-function createRawTextCloseFinder(text: string): (from: number) => number {
-  const closes = new RegExp(RAW_TEXT_CLOSE.source, "gi");
-  let known: number | undefined;
-  return (from) => {
-    if (known !== undefined && (known === NOT_FOUND || known >= from)) {
-      return known;
-    }
-    closes.lastIndex = from;
-    known = closes.exec(text)?.index ?? NOT_FOUND;
-    return known;
-  };
-}
-
 /**
  * The blocks that end on their marker's line instead of a blank line, each
  * at the earliest line any of its markers could end it, by marker. Past
@@ -79,7 +65,7 @@ function createRawTextCloseFinder(text: string): (from: number) => number {
  */
 export function collectMarkerBlocks(text: string): Map<string, TextRange[]> {
   const findMarkerLineEnd = createMarkerLineEndFinder(text);
-  const findRawTextClose = createRawTextCloseFinder(text);
+  const findRawTextClose = createPatternFinder(RAW_TEXT_CLOSE, text);
   const blocks = new Map<string, TextRange[]>();
 
   for (
