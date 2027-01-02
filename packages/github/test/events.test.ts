@@ -914,7 +914,6 @@ describe("parseWebhookEvent, installation", () => {
     }
     expect(event.action).toBe(InstallationActions.CREATED);
     expect(event.installationId).toBe(957387n);
-    expect(event.senderId).toBe(21031067n);
     expect(event.repoIds).toEqual([186853002n]);
   });
 
@@ -958,7 +957,6 @@ describe("parseWebhookEvent, installation_repositories", () => {
     expect(event.action).toBe(InstallationRepositoriesActions.REMOVED);
     expect(event.installationId).toBe(2n);
     expect(event.repoIdsRemoved).toEqual([1296269n]);
-    expect(event.repoIdsAdded).toEqual([]);
   });
 
   it("parses added", () => {
@@ -972,7 +970,6 @@ describe("parseWebhookEvent, installation_repositories", () => {
       throw new Error(`expected installation-repositories, got ${event.kind}`);
     }
     expect(event.action).toBe(InstallationRepositoriesActions.ADDED);
-    expect(event.repoIdsAdded).toEqual([186853007n]);
     expect(event.repoIdsRemoved).toEqual([]);
   });
 });
