@@ -307,6 +307,12 @@ describe("loadGeneratorConfigFile", () => {
     expect(result.value.generator).toEqual({ provider: "anthropic" });
   });
 
+  it("refuses a generator block left bare", () => {
+    const result = loadGeneratorConfigFile(writeConfigFile("generator:\n"));
+    expectErr(result);
+    expect(result.error.issues.join("; ")).toContain("generator:");
+  });
+
   it("rejects an unknown provider with the vocabulary named", () => {
     const result = loadGeneratorConfigFile(
       writeConfigFile("generator:\n  provider: gemini\n"),

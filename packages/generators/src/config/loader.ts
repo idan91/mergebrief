@@ -24,7 +24,7 @@ import {
   type ConfigRoot,
 } from "./readRoot";
 import { renderKey } from "./render-key";
-import { DEFAULT_SPEND_POLICY, type SpendPolicy } from "./spendPolicy";
+import type { SpendPolicy } from "./spendPolicy";
 import {
   defaultGeneratorConfig,
   validateGeneratorConfig,
@@ -80,20 +80,7 @@ export function loadGeneratorConfig(
 
   const path = env["MERGEBRIEF_CONFIG"];
   if (path === undefined) {
-    return {
-      ok: true,
-      value: {
-        generator: defaultGeneratorConfig,
-        spend: DEFAULT_SPEND_POLICY,
-        contextSources: DEFAULT_CONTEXT_SOURCES,
-        trackers: DEFAULT_TRACKERS,
-        siblingRepos: false,
-        linkFetch: DEFAULT_LINK_FETCH,
-        triggerConditions: undefined,
-        retention: DEFAULT_RETENTION_POLICY,
-        source: null,
-      },
-    };
+    return parseGeneratorConfigRoot(null, null);
   }
   // Set-but-empty is NOT unset (repo convention: loaders distinguish the
   // two; an operator who set it believes it points somewhere); the
@@ -118,31 +105,14 @@ export function loadGeneratorConfigFile(
   return parseGeneratorConfigRoot(read.value, path);
 }
 
-/** Parse a root `readConfigRoot` read from `path`; every block is checked as the full loader does. */
+/** Parse a root `readConfigRoot` read from `source`. No file and an empty file both come in as null and give the defaults. */
 export function parseGeneratorConfigRoot(
   root: ConfigRoot,
-  path: string,
+  source: string | null,
 ): Result<LoadedGeneratorConfig, ConfigError> {
-  if (root === null) {
-    // An empty file is a valid zero-config choice.
-    return {
-      ok: true,
-      value: {
-        generator: defaultGeneratorConfig,
-        spend: DEFAULT_SPEND_POLICY,
-        contextSources: DEFAULT_CONTEXT_SOURCES,
-        trackers: DEFAULT_TRACKERS,
-        siblingRepos: false,
-        linkFetch: DEFAULT_LINK_FETCH,
-        triggerConditions: undefined,
-        retention: DEFAULT_RETENTION_POLICY,
-        source: path,
-      },
-    };
-  }
-
+  const blocks = root ?? {};
   const issues: string[] = [];
-  for (const key of Object.keys(root)) {
+  for (const key of Object.keys(blocks)) {
     if (
       key === "generator" ||
       key === "drafts" ||
@@ -169,14 +139,14 @@ export function parseGeneratorConfigRoot(
 
   // The api enforces most of these blocks; a bad one refuses boot here too,
   // so the worker never runs beside an api that refuses the file.
-  const policy = parseInstancePolicyRoot(root, path);
+  const policy = parseInstancePolicyRoot(root, source);
   if (!policy.ok) {
     return policy;
   }
 
   // Credentialed providers are constructed by the composition roots; the
   // shape is refused here so every reader of the file agrees on it.
-  const sourcesBlock = root["contextSources"];
+  const sourcesBlock = blocks["contextSources"];
   let contextSources = DEFAULT_CONTEXT_SOURCES;
   if (sourcesBlock !== undefined) {
     const validated = validateContextSourcesBlock(sourcesBlock);
@@ -188,7 +158,7 @@ export function parseGeneratorConfigRoot(
 
   // Boards are read per job by the trackers' reads; the shape is refused
   // here so a bad entry stops boot rather than every generation.
-  const trackersBlock = root["trackers"];
+  const trackersBlock = blocks["trackers"];
   let trackers = DEFAULT_TRACKERS;
   let siblingRepos = false;
   if (trackersBlock !== undefined) {
@@ -203,7 +173,7 @@ export function parseGeneratorConfigRoot(
 
   // Read by the worker per job; a bad block refuses boot rather than
   // holding or releasing pushes on conditions the operator never wrote.
-  const triggerConditionsBlock = root["triggerConditions"];
+  const triggerConditionsBlock = blocks["triggerConditions"];
   let triggerConditions: TriggerConditionsBlock | undefined;
   if (triggerConditionsBlock !== undefined) {
     const validated = parseInstanceTriggerConditions(triggerConditionsBlock);
@@ -215,7 +185,7 @@ export function parseGeneratorConfigRoot(
 
   // The link fetcher runs per job; a bad policy refuses boot rather than
   // leaving the fetcher open where the operator believes it is narrowed.
-  const linkFetchBlock = root["linkFetch"];
+  const linkFetchBlock = blocks["linkFetch"];
   let linkFetch = DEFAULT_LINK_FETCH;
   if (linkFetchBlock !== undefined) {
     const validated = validateLinkFetchBlock(linkFetchBlock);
@@ -225,7 +195,7 @@ export function parseGeneratorConfigRoot(
     linkFetch = validated.value;
   }
 
-  const retentionBlock = root["retention"];
+  const retentionBlock = blocks["retention"];
   let retention = DEFAULT_RETENTION_POLICY;
   if (retentionBlock !== undefined) {
     const validated = validateRetentionBlock(retentionBlock);
@@ -235,34 +205,23 @@ export function parseGeneratorConfigRoot(
     retention = validated.value;
   }
 
-  const block = root["generator"];
-  if (block === undefined) {
-    return {
-      ok: true,
-      value: {
-        generator: defaultGeneratorConfig,
-        spend: policy.value.spendPolicy,
-        contextSources,
-        trackers,
-        siblingRepos,
-        linkFetch,
-        triggerConditions,
-        retention,
-        source: path,
-      },
-    };
+  // A bare `generator:` is null, and the schema refuses it: only an absent block takes the default.
+  const generatorBlock = blocks["generator"];
+  let generator = defaultGeneratorConfig;
+  if (generatorBlock !== undefined) {
+    const validated = validateGeneratorConfig(generatorBlock);
+    if (!validated.ok) {
+      return configError(
+        validated.error.issues.map((issue) => `generator: ${issue}`),
+      );
+    }
+    generator = validated.value;
   }
 
-  const validated = validateGeneratorConfig(block);
-  if (!validated.ok) {
-    return configError(
-      validated.error.issues.map((issue) => `generator: ${issue}`),
-    );
-  }
   return {
     ok: true,
     value: {
-      generator: validated.value,
+      generator,
       spend: policy.value.spendPolicy,
       contextSources,
       trackers,
@@ -270,7 +229,7 @@ export function parseGeneratorConfigRoot(
       linkFetch,
       triggerConditions,
       retention,
-      source: path,
+      source,
     },
   };
 }

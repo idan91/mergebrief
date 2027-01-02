@@ -170,7 +170,7 @@ export function loadInstancePolicy(
 /** Parse the policy blocks of a root `readConfigRoot` read from `source`. */
 export function parseInstancePolicyRoot(
   root: ConfigRoot,
-  source: string,
+  source: string | null,
 ): Result<LoadedInstancePolicy, ConfigError> {
   const blocks = root ?? {};
   const draftPolicy = readBlock(
