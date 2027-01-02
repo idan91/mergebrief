@@ -453,10 +453,8 @@ function readModels(
   const matches = list.items.filter((model) => model.id.includes(text));
   const end = offset + limit;
   return Response.json({
-    provider,
     refreshedAt: list.refreshedAt,
     hasList: list.items.length > 0,
-    total: matches.length,
     items: matches.slice(offset, end),
     nextOffset: end < matches.length ? end : null,
   });

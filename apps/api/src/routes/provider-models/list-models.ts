@@ -16,15 +16,6 @@ function toModelView(
   if (model.displayName !== undefined) {
     view.displayName = model.displayName;
   }
-  if (model.releasedAt !== undefined) {
-    view.releasedAt = model.releasedAt.toISOString();
-  }
-  if (model.retiresAt !== undefined) {
-    view.retiresAt = model.retiresAt.toISOString();
-  }
-  if (model.lifecycle !== undefined) {
-    view.lifecycle = model.lifecycle;
-  }
   return view;
 }
 
@@ -46,10 +37,8 @@ export async function listModels(
     .map((model) => toModelView(model, ranked.isGrouped));
   const total = ranked.models.length;
   return {
-    provider,
     refreshedAt: listing.refreshedAt?.toISOString() ?? null,
     hasList: listing.models.length > 0,
-    total,
     items,
     nextOffset: end < total ? end : null,
   };

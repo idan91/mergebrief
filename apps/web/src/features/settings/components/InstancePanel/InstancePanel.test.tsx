@@ -24,10 +24,8 @@ import { InstancePanel } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
 const NO_MODELS = {
-  provider: "anthropic",
   refreshedAt: null,
   hasList: false,
-  total: 0,
   items: [],
   nextOffset: null,
 };

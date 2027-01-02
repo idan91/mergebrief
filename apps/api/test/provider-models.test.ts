@@ -146,10 +146,8 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic");
 
       expect(view).toEqual({
-        provider: ConnectionTypes.ANTHROPIC,
         refreshedAt: null,
         hasList: false,
-        total: 0,
         items: [],
         nextOffset: null,
       });
@@ -167,10 +165,9 @@ describe("a provider's stored models", () => {
         ["claude-haiku-5-5", false],
       ]);
       expect(view.hasList).toBe(true);
-      expect(view.total).toBe(CLAUDE.length);
     });
 
-    it("answers what the provider said of a model and nothing else", async () => {
+    it("answers a model's id and name and nothing else the row holds", async () => {
       await store(CLAUDE);
 
       const view = await readView("anthropic");
@@ -178,15 +175,11 @@ describe("a provider's stored models", () => {
       expect(view.items[0]).toEqual({
         id: "claude-opus-5-5",
         displayName: "Claude Opus 5.5",
-        releasedAt: RELEASED_AT.toISOString(),
-        lifecycle: ModelLifecycles.ACTIVE,
         isLead: true,
       });
       expect(view.items[2]).toEqual({
         id: "claude-opus-5",
         displayName: "Claude Opus 5",
-        retiresAt: RETIRES_AT.toISOString(),
-        lifecycle: ModelLifecycles.DEPRECATED,
         isLead: false,
       });
       expect(view.items[3]).toEqual({ id: "claude-haiku-5-5", isLead: false });
@@ -230,7 +223,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic");
 
       expect(view.items).toHaveLength(ProviderModelsBounds.LIMIT_DEFAULT);
-      expect(view.total).toBe(12);
       expect(view.nextOffset).toBe(10);
     });
 
@@ -265,7 +257,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic?offset=30");
 
       expect(view.items).toEqual([]);
-      expect(view.total).toBe(3);
       expect(view.nextOffset).toBeNull();
     });
 
@@ -288,7 +279,6 @@ describe("a provider's stored models", () => {
         ["claude-opus-5-5", false],
         ["claude-opus-5", false],
       ]);
-      expect(view.total).toBe(2);
       expect(view.hasList).toBe(true);
     });
 
@@ -298,7 +288,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic?q=gemini");
 
       expect(view.items).toEqual([]);
-      expect(view.total).toBe(0);
       expect(view.hasList).toBe(true);
     });
 
@@ -308,7 +297,6 @@ describe("a provider's stored models", () => {
       const view = await readView("anthropic?q=claude&limit=1&offset=1");
 
       expect(view.items).toHaveLength(1);
-      expect(view.total).toBe(CLAUDE.length);
       expect(view.nextOffset).toBe(2);
     });
 
