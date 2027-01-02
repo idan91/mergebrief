@@ -69,7 +69,7 @@ const PASSPHRASE_ON = {
 };
 
 interface StubServer {
-  lists: { revision: string; users: object[]; accounts: object[] };
+  lists: { revision: string; users: object[]; accounts: { id: string }[] };
   candidates: object[];
   /** What the next candidates read, add and removal answer; absent is the success. */
   candidatesRead?: (() => Response | Promise<Response>) | undefined;
@@ -91,6 +91,21 @@ function isoMinutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
 }
 
+function storeAdd(): Response {
+  const entry = { id: "12", githubId: "930", login: "widgets" };
+  const accounts = [...server.lists.accounts, entry];
+  server.lists = { ...server.lists, revision: "8", accounts };
+  return Response.json({ revision: "8", entry }, { status: 201 });
+}
+
+function storeRemoval(path: string): Response {
+  const accounts = server.lists.accounts.filter(
+    (account) => !path.endsWith(`/${account.id}`),
+  );
+  server.lists = { ...server.lists, revision: "8", accounts };
+  return Response.json({ revision: "8" });
+}
+
 function route(method: string, url: string): Response | Promise<Response> {
   const path = url.split("?")[0] ?? "";
   if (path === "/api/instance-config") {
@@ -109,13 +124,10 @@ function route(method: string, url: string): Response | Promise<Response> {
     );
   }
   if (path === ACCOUNTS_PATH && method === "POST") {
-    const entry = { id: "12", githubId: "930", login: "widgets" };
-    return (
-      server.add?.() ?? Response.json({ revision: "8", entry }, { status: 201 })
-    );
+    return server.add?.() ?? storeAdd();
   }
   if (path.startsWith(`${ACCOUNTS_PATH}/`) && method === "DELETE") {
-    return server.removal?.() ?? Response.json({ revision: "8" });
+    return server.removal?.() ?? storeRemoval(path);
   }
   return refuse("not-found", 404);
 }

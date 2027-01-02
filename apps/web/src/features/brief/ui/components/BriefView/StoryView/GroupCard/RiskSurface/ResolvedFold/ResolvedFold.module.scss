@@ -29,7 +29,7 @@
     gap: var(--space-3);
   }
 
-  .path {
+  .resolvedFile > .path {
     display: inline-block;
     max-inline-size: 100%;
     min-inline-size: 0;
@@ -38,7 +38,7 @@
     direction: rtl;
     font-family: var(--font-mono);
     font-size: var(--font-size-1);
-    text-align: start;
+    text-align: left;
     text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;

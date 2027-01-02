@@ -65,8 +65,8 @@ function renderOverMetas(first: PrSummary, staleHead = true) {
     ({ meta }: { meta: PrSummary }) => {
       const chip = useNewerCommits({
         meta,
-        repoId: "424242",
-        prNumber: 7,
+        repoId: meta.repoId,
+        prNumber: meta.prNumber,
         staleHead,
       });
       announcements.push(chip.announcement);
@@ -81,6 +81,27 @@ function readRequestUrl(): string {
   const [url] = fetchMock.mock.calls[0] ?? [];
   return typeof url === "string" ? url : "";
 }
+
+describe("useNewerCommits across pull requests", () => {
+  it("keeps a Retry on the pull request it was pressed on", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = renderOverMetas(makeMeta());
+    act(() => view.result.current.status?.action?.onTrigger());
+    expect(view.result.current.status?.action?.pending).toBe(true);
+
+    view.rerender({ meta: makeMeta({ prNumber: 8 }) });
+    expect(view.result.current.status?.action?.pending).toBe(false);
+    answer(new Response(null, { status: 202 }));
+    await settlePoll();
+
+    expect(countAnnouncements(view.announcements, queuedAnnouncement)).toBe(0);
+  });
+});
 
 describe("useNewerCommits", () => {
   it("shows no chip while the brief on screen covers the head", () => {

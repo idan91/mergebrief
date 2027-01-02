@@ -174,6 +174,13 @@ describe("formatAge", () => {
     });
   });
 
+  it.each([
+    ["the day before today", "2026-09-19T00:00:00Z", "yesterday", 1],
+    ["two days back, under 48 hours", "2026-09-18T13:00:00Z", "days", 2],
+  ])("reads a stamp from %s", (_when, stamp, unit, count) => {
+    expect(formatAge(stamp, now)).toEqual({ unit, count });
+  });
+
   it("a future or unparsable stamp reads as now", () => {
     expect(formatAge("2027-01-01T00:00:00Z", now)).toEqual({
       unit: "minutes",

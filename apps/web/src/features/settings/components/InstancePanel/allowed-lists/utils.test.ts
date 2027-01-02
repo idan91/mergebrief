@@ -154,6 +154,14 @@ describe("the lists as a save leaves them", () => {
     expect(next.users).toBe(LISTS.users);
   });
 
+  it("keeps lists that already hold the saved entry", () => {
+    const entry = { id: "10", githubId: "910" };
+
+    const next = withEntryAdded(LISTS, ACCOUNTS, { revision: "6", entry });
+
+    expect(next).toBe(LISTS);
+  });
+
   it("drops the removed entry from its own list and moves the revision", () => {
     const people = withEntryRemoved(LISTS, PEOPLE, "2", "8");
     const accounts = withEntryRemoved(LISTS, ACCOUNTS, "9", "8");

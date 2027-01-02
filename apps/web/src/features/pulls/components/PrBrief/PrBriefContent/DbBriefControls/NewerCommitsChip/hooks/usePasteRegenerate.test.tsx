@@ -52,7 +52,11 @@ function renderPaste(meta: PrSummary) {
   const announcements: string[] = [];
   const rendered = renderHook(
     (current: PrSummary) => {
-      const paste = usePasteRegenerate(current, "424242", 7);
+      const paste = usePasteRegenerate(
+        current,
+        current.repoId,
+        current.prNumber,
+      );
       announcements.push(paste.announcement);
       return paste;
     },
@@ -166,6 +170,55 @@ describe("usePasteRegenerate", () => {
     const { result } = renderPaste(slugless);
 
     expect(result.current.trigger).toBeUndefined();
+  });
+});
+
+describe("usePasteRegenerate across pull requests", () => {
+  const OTHER_PULL = makePastedMeta({ prNumber: 8, behind: false });
+
+  it("stays quiet on a pull request nobody pasted", async () => {
+    answerWith(202, { repoId: "424242", prNumber: 7 });
+    const view = renderPaste(makePastedMeta());
+    act(() => view.result.current.trigger?.());
+    await waitFor(() =>
+      expect(view.result.current.announcement).toBe(queuedAnnouncement),
+    );
+
+    view.rerender(OTHER_PULL);
+    await settlePoll();
+
+    expect(countAnnouncements(view.announcements, arrivedAnnouncement)).toBe(0);
+  });
+
+  it("keeps a run's pending state and refusal on its own page", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = renderPaste(makePastedMeta());
+    act(() => view.result.current.trigger?.());
+    await waitFor(() => expect(view.result.current.pending).toBe(true));
+
+    view.rerender(OTHER_PULL);
+    expect(view.result.current.pending).toBe(false);
+    answer(
+      new Response(JSON.stringify({ code: "unauthorized" }), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await settlePoll();
+
+    expect(view.result.current.failure).toBeUndefined();
+    expect(view.result.current.announcement).toBe("");
+    expect(view.invalidate).toHaveBeenCalledWith({
+      queryKey: ["pr-meta", "424242", 7],
+    });
+
+    view.rerender(makePastedMeta());
+    expect(view.result.current.failure).toContain("Sign in");
   });
 });
 

@@ -5,6 +5,7 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { BriefAddressPort } from "@web/features/brief";
 import type { BriefSearchParams } from "@web/features/brief/model";
 import type { ThreadRevisionJump } from "@web/features/conversation";
@@ -17,6 +18,7 @@ import type {
 } from "../../../utils/dbTimeline";
 import { isNoLongerOpen, readSupersededStop } from "../../../utils/pr-state";
 import { draftPolicyNotice } from "../../../utils/ownDraft";
+import { buildPullRequestKey } from "../../../utils/pull-request-key";
 import type { PrSummary } from "../../../types";
 import { AwaitingTriggerCard } from "../AwaitingTriggerCard";
 import { CappedCard } from "../CappedCard";
@@ -154,6 +156,10 @@ function PrBriefBodyState({
   onAnnounce,
 }: PrBriefBodyStateProps) {
   const { t } = useTranslation();
+  // What a card holds, such as the files the wait keeps on screen, the
+  // reader's filter or a run in flight, never follows the page to another
+  // pull request.
+  const cardKey = buildPullRequestKey(repoId, prNumber);
   const policyNotice = metaPolicyNotice(t, meta);
   const supersededStop = readSupersededStop(meta);
   switch (state.kind) {
@@ -182,10 +188,7 @@ function PrBriefBodyState({
     case "waiting":
       return (
         <WaitCard
-          // Per pull request: the files kept on screen across a pushed head,
-          // and the reader's filter and open folders, never follow the page
-          // to another pull request.
-          key={`${repoId}/${String(prNumber)}`}
+          key={cardKey}
           clearDiffParam={address.clearDiffParam}
           diffSearch={searchParams.diff}
           explainsEveryBrief={meta.explainsEveryBrief}
@@ -210,6 +213,7 @@ function PrBriefBodyState({
       return (
         <main className="main" id="main-content" tabIndex={-1}>
           <FailedCard
+            key={cardKey}
             attempts={state.attempts}
             appInstalled={meta.appInstalled}
             errorCode={state.errorCode}
@@ -225,6 +229,7 @@ function PrBriefBodyState({
       return (
         <main className="main" id="main-content" tabIndex={-1}>
           <AwaitingTriggerCard
+            key={cardKey}
             appInstalled={meta.appInstalled}
             prNumber={prNumber}
             prState={meta.state}
@@ -237,6 +242,7 @@ function PrBriefBodyState({
       return (
         <main className="main" id="main-content" tabIndex={-1}>
           <HeldCard
+            key={cardKey}
             appInstalled={meta.appInstalled}
             generateEveryPush={meta.generateEveryPush}
             prNumber={prNumber}
@@ -277,9 +283,17 @@ function PrBriefBodyState({
 }
 
 export function PrBriefBody(props: PrBriefBodyProps) {
-  const { state, meta, timeline, readOnly, staleHead } = props;
+  const { repoId, prNumber, state, meta, timeline, readOnly, staleHead } =
+    props;
   const { t } = useTranslation();
   const actions = useAnnouncer();
+  const pullRequest = buildPullRequestKey(repoId, prNumber);
+  const shownPullRequest = useCommittedRef(pullRequest);
+  const announceAction = (message: string) => {
+    if (shownPullRequest.current === pullRequest) {
+      actions.announce(message);
+    }
+  };
   const announcesRevision = timeline !== undefined && state.kind === "render";
   const announcement = announcesRevision
     ? timelineAnnouncement(t, timeline, readOnly === undefined)
@@ -305,7 +319,7 @@ export function PrBriefBody(props: PrBriefBodyProps) {
       >
         {actions.text}
       </span>
-      <PrBriefBodyState {...props} onAnnounce={actions.announce} />
+      <PrBriefBodyState {...props} onAnnounce={announceAction} />
     </>
   );
 }

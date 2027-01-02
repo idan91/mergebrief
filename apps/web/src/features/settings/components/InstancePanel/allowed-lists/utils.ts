@@ -41,14 +41,19 @@ function withEntries(
   return { ...lists, revision, accounts: entries };
 }
 
-/** The lists as a saved add leaves them, at the revision the save answered. */
+/** The lists as a saved add leaves them, at the revision the save answered; a read that already holds the entry stands. */
 export function withEntryAdded(
   lists: AllowedListsView,
   listKey: AllowedListKey,
   answer: AllowedEntryAddedResponse,
 ): AllowedListsView {
-  const entries = [...readListEntries(lists, listKey), answer.entry];
-  return withEntries(lists, listKey, entries, answer.revision);
+  const entries = readListEntries(lists, listKey);
+  const listed = entries.some((entry) => entry.id === answer.entry.id);
+  if (listed) {
+    return lists;
+  }
+  const added = [...entries, answer.entry];
+  return withEntries(lists, listKey, added, answer.revision);
 }
 
 /** The lists as a saved removal leaves them, at the revision the save answered. */

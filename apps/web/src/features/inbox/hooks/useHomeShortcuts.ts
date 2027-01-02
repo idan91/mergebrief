@@ -26,7 +26,8 @@ export function useHomeShortcuts(enabled: boolean): HomeShortcuts {
       return undefined;
     }
     function toggleOnKey(event: KeyboardEvent): void {
-      if (event.key !== TOGGLE_KEY || event.metaKey || event.ctrlKey) {
+      const modified = event.metaKey || event.ctrlKey || event.altKey;
+      if (event.key !== TOGGLE_KEY || modified) {
         return;
       }
       if (isTypingTarget(event.target) || isSuppressedSingleKey(event)) {

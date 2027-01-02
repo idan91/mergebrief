@@ -38,14 +38,15 @@ export function useLightboxZoomFacade(naturalSize: DisplaySize | undefined) {
   const { anchorZoom } = useAnchoredZoom(viewportRef, itemRef, zoomed);
 
   function onToggleClick(event: MouseEvent<HTMLElement>): void {
+    const fromKeyboard = event.detail === KEYBOARD_CLICK_DETAIL;
     if (zoomed) {
-      if (!dragPan.takeEndedDrag()) {
+      const endsDrag = dragPan.takeEndedDrag() && !fromKeyboard;
+      if (!endsDrag) {
         setZoomChosen(false);
       }
       return;
     }
 
-    const fromKeyboard = event.detail === KEYBOARD_CLICK_DETAIL;
     anchorZoom({
       clientX: event.clientX,
       clientY: event.clientY,

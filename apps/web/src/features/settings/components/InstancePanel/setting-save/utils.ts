@@ -92,14 +92,15 @@ export function resolveOutcomeSetback(
   return OUTCOME_SETBACKS[outcome];
 }
 
-/** `42 minutes ago`, in the largest whole unit, in the viewer's locale. */
+/** `42 minutes ago`, in the largest whole unit, in the viewer's locale. The server wrote the time and the browser reads the clock, so a time ahead of now reads as now. */
 export function formatSignInAge(
   signedInAtMs: number,
   nowMs: number,
   locale: string,
 ): string {
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
-  const minutes = Math.floor((nowMs - signedInAtMs) / MS_PER_MINUTE);
+  const ageMs = Math.max(0, nowMs - signedInAtMs);
+  const minutes = Math.floor(ageMs / MS_PER_MINUTE);
   if (minutes < MINUTES_PER_HOUR) {
     return relative.format(-minutes, "minute");
   }

@@ -288,6 +288,24 @@ describe("readService", () => {
     );
   });
 
+  it("names no last four for a short key while its replacement is checked", () => {
+    const active = makeRow({ lastFour: "" });
+    const pending = makeRow({ id: "2", state: ConnectionStates.PENDING });
+
+    expect(readService(t, [pending, active], CONTEXT).detail).toBe(
+      "Checking the new key with Anthropic. The current key stays in use until it passes.",
+    );
+  });
+
+  it("names no last four for a short key whose replacement is refused", () => {
+    const active = makeRow({ lastFour: "" });
+    const rejected = makeRow({ id: "2", state: ConnectionStates.REJECTED });
+
+    expect(readService(t, [rejected, active], CONTEXT).detail).toBe(
+      "Anthropic refused the new key. The current key is still in use.",
+    );
+  });
+
   it("says a removed key is deleted later today", () => {
     const retired = makeRow({
       state: ConnectionStates.RETIRED,

@@ -28,13 +28,12 @@ export function PullList({
   const { t } = useTranslation();
   if (pulls === undefined) {
     return (
-      <Skeleton
-        className={styles["pulls"]}
-        label={t("instance.triggerConditions.try.loading")}
-      >
-        {SHAPES.map((shape) => (
-          <Skeleton.Rectangle key={shape} className={styles["shape"]} />
-        ))}
+      <Skeleton label={t("instance.triggerConditions.try.loading")}>
+        <div className={styles["pulls"]}>
+          {SHAPES.map((shape) => (
+            <Skeleton.Rectangle key={shape} className={styles["shape"]} />
+          ))}
+        </div>
       </Skeleton>
     );
   }

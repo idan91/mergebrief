@@ -64,8 +64,10 @@ export interface SecretCopy {
   readonly statusRefused: TranslationKey;
   readonly checking: TranslationKey;
   readonly checkingNew: TranslationKey;
+  readonly checkingNewNoFour: TranslationKey;
   readonly refused: TranslationKey;
   readonly newRefused: TranslationKey;
+  readonly newRefusedNoFour: TranslationKey;
   readonly replaced: TranslationKey;
   readonly replacedNoFour: TranslationKey;
   readonly removed: TranslationKey;

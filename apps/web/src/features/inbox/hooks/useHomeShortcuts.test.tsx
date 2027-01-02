@@ -11,9 +11,13 @@ afterEach(() => {
   writeSingleKeyShortcutsOn(true);
 });
 
-function pressQuestionMark(target: EventTarget = window): boolean {
+function pressQuestionMark(
+  target: EventTarget = window,
+  altKey = false,
+): boolean {
   const event = new KeyboardEvent("keydown", {
     key: "?",
+    altKey,
     bubbles: true,
     cancelable: true,
   });
@@ -51,6 +55,18 @@ describe("useHomeShortcuts", () => {
       pressQuestionMark(document.getElementById("row") ?? window);
     });
 
+    expect(result.current.isOpen).toBe(false);
+  });
+
+  it("leaves ? pressed with Alt to the browser", () => {
+    const { result } = renderHook(() => useHomeShortcuts(true));
+
+    let swallowed = true;
+    act(() => {
+      swallowed = pressQuestionMark(window, true);
+    });
+
+    expect(swallowed).toBe(false);
     expect(result.current.isOpen).toBe(false);
   });
 

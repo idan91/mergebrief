@@ -3,6 +3,7 @@
 // and its sign-in dialog, over a stubbed server.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -72,7 +73,7 @@ const PASSPHRASE_ON = {
 };
 
 interface StubServer {
-  lists: { revision: string; users: object[]; accounts: object[] };
+  lists: { revision: string; users: { id: string }[]; accounts: object[] };
   /** What the next lookup, add and removal answer; absent is the success. */
   lookup?: () => Response;
   add?: () => Response;
@@ -95,6 +96,47 @@ function refuse(code: string, status: number): Response {
 
 function isoMinutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+}
+
+function storeAdd(): Response {
+  const entry = { id: "4", githubId: OCTOCAT.githubId, login: "octocat" };
+  const users = [...server.lists.users, entry];
+  server.lists = { ...server.lists, revision: "8", users };
+  return Response.json({ revision: "8", entry }, { status: 201 });
+}
+
+function storeRemoval(path: string): Response {
+  const users = server.lists.users.filter(
+    (user) => !path.endsWith(`/${user.id}`),
+  );
+  server.lists = { ...server.lists, revision: "8", users };
+  return Response.json({ revision: "8" });
+}
+
+/** Holds the next request `holds` picks, answered from the stub as it stood when the request was sent. */
+function holdRequest(holds: (sent: SentRequest) => boolean): () => void {
+  const answerNow = fetchMock.getMockImplementation();
+  let release: (() => void) | undefined;
+  fetchMock.mockImplementation(async (input, init) => {
+    const answering = answerNow?.(input, init);
+    const sent = server.sent.at(-1);
+    const answer = await answering;
+    if (answer === undefined) {
+      throw new Error("no stub server");
+    }
+    if (release === undefined && sent !== undefined && holds(sent)) {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    return answer;
+  });
+  return () => {
+    if (release === undefined) {
+      throw new Error("nothing was held");
+    }
+    release();
+  };
 }
 
 function route(method: string, url: string): Response {
@@ -121,13 +163,10 @@ function route(method: string, url: string): Response {
     return server.lookup?.() ?? Response.json(OCTOCAT);
   }
   if (path === USERS_PATH && method === "POST") {
-    const entry = { id: "4", githubId: OCTOCAT.githubId, login: "octocat" };
-    return (
-      server.add?.() ?? Response.json({ revision: "8", entry }, { status: 201 })
-    );
+    return server.add?.() ?? storeAdd();
   }
   if (path.startsWith(`${USERS_PATH}/`) && method === "DELETE") {
-    return server.removal?.() ?? Response.json({ revision: "8" });
+    return server.removal?.() ?? storeRemoval(path);
   }
   return refuse("not-found", 404);
 }
@@ -413,6 +452,78 @@ describe("the people who may sign in", () => {
       const reads = sentTo("GET").filter((sent) => sent.url === LISTS_PATH);
       expect(reads.length).toBe(readsBefore.length + 1);
     });
+  });
+
+  it("keeps a login typed while an add was being saved", async () => {
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+    const answerAdd = holdRequest((sent) => sent.method === "POST");
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    await waitFor(() => {
+      expect(sentTo("POST")).toHaveLength(1);
+    });
+    const field =
+      within(region).getByLabelText<HTMLInputElement>("GitHub login");
+    fireEvent.change(field, { target: { value: "hubot" } });
+
+    answerAdd();
+
+    await within(region).findByText("octocat may now sign in.");
+    expect(field.value).toBe("hubot");
+  });
+
+  it("says an add was refused without undoing a login typed since", async () => {
+    server.add = () => refuse("setting-changed-since-read", 409);
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+    const answerAdd = holdRequest((sent) => sent.method === "POST");
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    await waitFor(() => {
+      expect(sentTo("POST")).toHaveLength(1);
+    });
+    const field =
+      within(region).getByLabelText<HTMLInputElement>("GitHub login");
+    fireEvent.change(field, { target: { value: "hubot" } });
+
+    answerAdd();
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "The list changed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(field.value).toBe("hubot");
+    expect(field.getAttribute("aria-invalid")).toBeNull();
+    expect(
+      within(region).queryByRole("button", { name: "Add octocat" }),
+    ).toBeNull();
+  });
+
+  it("drops an older list read that answers after a removal", async () => {
+    mountAccess();
+    const region = await findPeople();
+    const answerRead = holdRequest((sent) => sent.url === LISTS_PATH);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(
+        sentTo("GET").filter((sent) => sent.url === LISTS_PATH),
+      ).toHaveLength(2);
+    });
+
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
+    await waitFor(() => {
+      expect(within(region).queryByText("cara")).toBeNull();
+    });
+    await act(async () => {
+      answerRead();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(within(region).queryByText("cara")).toBeNull();
   });
 
   it("removes a person and lands focus on the next row", async () => {

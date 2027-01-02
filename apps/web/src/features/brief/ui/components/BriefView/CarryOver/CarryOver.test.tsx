@@ -24,6 +24,7 @@ import { CarryOver } from ".";
 const FLAG_ATTRIBUTE = "no-tests";
 const FLAG_FILE = "src/leak.ts";
 const DRAFT_ID = "4001";
+const OTHER_DRAFT_ID = "4002";
 
 function buildPayload(
   over: Partial<ReviewSessionPayload>,
@@ -75,6 +76,21 @@ function buildOrphanedDraft(): ReviewSessionPayload {
       },
     ],
   });
+}
+
+function buildTwoOrphanedDrafts(): ReviewSessionPayload {
+  const payload = buildOrphanedDraft();
+  return {
+    ...payload,
+    draftComments: payload.draftComments.flatMap((draft) => [
+      draft,
+      { ...draft, id: OTHER_DRAFT_ID },
+    ]),
+    attention: payload.attention.flatMap((item) => [
+      item,
+      { ...item, subject: { type: "draft-comment", id: OTHER_DRAFT_ID } },
+    ]),
+  };
 }
 
 /** A carried disposition on the fixture's flagged region, plus its item. */
@@ -337,6 +353,25 @@ describe("carry-over row", () => {
     );
     expect(screen.queryByTestId("reanchor-banner")).toBeNull();
     expect(document.querySelector("[data-pick]")).toBeNull();
+  });
+
+  it("keeps a draft armed when another carried draft is deleted", async () => {
+    await mountBriefView({ session: buildTwoOrphanedDrafts() });
+    const [armed, other] = screen.getAllByTestId("attention-item");
+    fireEvent.click(
+      within(armed as HTMLElement).getByTestId(
+        "attention-action-reanchor-draft-comment",
+      ),
+    );
+
+    fireEvent.click(
+      within(other as HTMLElement).getByTestId(
+        "attention-action-delete-draft-comment",
+      ),
+    );
+
+    expect(screen.getAllByTestId("attention-item")).toHaveLength(1);
+    expect(screen.getByTestId("reanchor-banner")).toBeTruthy();
   });
 
   it("leaves an unrelated composer open when a carried draft is deleted", async () => {

@@ -368,6 +368,23 @@ describe("MediaLightbox", () => {
     expect(readZoomItem().style.inlineSize).toBe("1200px");
   });
 
+  it("returns to fit on a key after a drag that sent no click", () => {
+    stubStageSize(1200, 800);
+    stubPointerCapture();
+    renderMasthead();
+    openTile("Open image: Chart");
+    loadImage(within(readDialog()).getByRole("img"), 2880, 1800);
+    clickZoom("Show actual size");
+    const viewport = readZoomViewport();
+    fireEvent.pointerDown(viewport, { pointerId: 1, button: 0, clientX: 500 });
+    fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 400 });
+    fireEvent.pointerCancel(viewport, { pointerId: 1, clientX: 400 });
+
+    clickZoom("Fit to screen");
+
+    expect(readZoomItem().style.inlineSize).toBe("1200px");
+  });
+
   it("pans a zoomed image with the arrows instead of stepping", () => {
     stubStageSize(1200, 800);
     const scrollBy = vi.fn();

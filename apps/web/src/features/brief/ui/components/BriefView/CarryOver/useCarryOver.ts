@@ -91,7 +91,9 @@ export function useCarryOver({
         sessionActions.deleteMissingDraft(item.actionTargetId);
         return;
       }
-      flowActions.cancelReanchor();
+      if (armedDraftId === item.actionTargetId) {
+        flowActions.cancelReanchor();
+      }
       sessionActions.deleteComment(item.actionTargetId);
     },
     [ProductActionIds.REANCHOR_DRAFT_COMMENT]: (item) => {

@@ -83,7 +83,7 @@ export function useAllowedAccountsFacade(shown: boolean, saver: SettingSaver) {
     const { githubId, login } = candidate;
     const body = { githubId, readRevision: reading.revision };
     const change = { kind: SentChangeKinds.ADD, githubId };
-    list.clearSaved();
+    list.clearOutcome();
     setAddProblem(undefined);
     saver.submit({
       summary: t("instance.accounts.addSummary", { login }),
@@ -146,7 +146,7 @@ export function useAllowedAccountsFacade(shown: boolean, saver: SettingSaver) {
     confirmRemoval: list.confirmRemoval,
     removalAsk: list.removalAsk,
     registerRemove: list.registerRemove,
-    removalProblem: list.removalProblem,
+    listProblem: list.problem,
     busy: saver.busy,
     savedLine: list.savedLine,
   };

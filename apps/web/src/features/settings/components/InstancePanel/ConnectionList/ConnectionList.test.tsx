@@ -487,6 +487,20 @@ describe("the Connections list", () => {
     expect(listWrites("DELETE")).toEqual([]);
   });
 
+  it("saves nothing on Enter while it asks about the removal", async () => {
+    server.connections = [makeConnection()];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const field = await openForm("Replace the Anthropic key");
+    typeKey(field, KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
+
+    fireEvent.submit(screen.getByRole("form"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(listWrites("PUT")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
+  });
+
   it("says a removal that found nothing was already removed", async () => {
     server.connections = [makeConnection()];
     server.connectionRemove = () => refuse("not-found", 404);
