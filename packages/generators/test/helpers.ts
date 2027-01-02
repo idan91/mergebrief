@@ -10,9 +10,61 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import type { Result } from "types/utils";
 import { expect, vi } from "vitest";
 import { z } from "zod/v4";
+import { GeneratorError } from "../src/contract/errors";
 import type { HarnessCliEnv } from "../src/harness/run";
+
+/** Fails with the whole result printed unless it succeeded; narrows it when it did. */
+export function expectOk<Value, Failure>(
+  result: Result<Value, Failure>,
+): asserts result is Extract<typeof result, { ok: true }> {
+  expect(result).toMatchObject({ ok: true });
+}
+
+/** The refusal half of `expectOk`. */
+export function expectErr<Value, Failure>(
+  result: Result<Value, Failure>,
+): asserts result is Extract<typeof result, { ok: false }> {
+  expect(result).toMatchObject({ ok: false });
+}
+
+export async function catchRejection(
+  promise: Promise<unknown>,
+): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected a rejection");
+}
+
+export async function catchGeneratorError(
+  promise: Promise<unknown>,
+): Promise<GeneratorError> {
+  const caught = await catchRejection(promise);
+  if (!(caught instanceof GeneratorError)) {
+    throw new Error("expected a GeneratorError", { cause: caught });
+  }
+  return caught;
+}
+
+/**
+ * Every message in the cause chain, joined. console.error prints cause chains
+ * recursively, so a raw SDK cause would undo the redaction at any full-object
+ * log sink.
+ */
+export function readCauseMessages(error: unknown): string {
+  const messages: string[] = [];
+  let node = error;
+  while (node instanceof Error) {
+    messages.push(node.message);
+    node = node.cause;
+  }
+  return messages.join("\n");
+}
 
 /** The request URL, whatever shape `fetch` was handed. */
 export function getRequestUrl(input: string | URL | Request): string {
@@ -23,6 +75,14 @@ export function getRequestUrl(input: string | URL | Request): string {
     return input.href;
   }
   return input.url;
+}
+
+export function getRequestBody(init: RequestInit | undefined): string {
+  const body = init?.body;
+  if (typeof body !== "string") {
+    throw new Error("expected a string request body");
+  }
+  return body;
 }
 
 export interface CapturedRequest {

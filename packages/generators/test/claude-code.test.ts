@@ -22,7 +22,13 @@ import {
   type GeneratorWarning,
 } from "../src/contract/types";
 import { createGenerator } from "../src/config/registry";
-import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
+import {
+  catchGeneratorError,
+  expectEmptyRemovedCwds,
+  expectErr,
+  expectOk,
+  stubShimCommand,
+} from "./helpers";
 
 /**
  * Adapter-specific behavior on real fake-claude processes: invocation
@@ -348,15 +354,7 @@ describe("ClaudeCodeGenerator envelope classification", () => {
       SHIM_SCENARIO: "scripted",
       SHIM_SCRIPT_DIR: scriptDir,
     });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.message).not.toContain("SENTINEL");
     expect(caught.message).toContain("an unrecognized error");
   });
@@ -373,15 +371,7 @@ describe("ClaudeCodeGenerator envelope classification", () => {
       SHIM_SCENARIO: "scripted",
       SHIM_SCRIPT_DIR: scriptDir,
     });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("after constructor");
     expect(caught.message).toContain("an unrecognized error category");
@@ -399,15 +389,7 @@ describe("ClaudeCodeGenerator envelope classification", () => {
       SHIM_SCENARIO: "scripted",
       SHIM_SCRIPT_DIR: scriptDir,
     });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     // The schema floor surfaces invalidReason in its message chain, the
     // drifted subtype must have been rendered through the allowlist.
     expect(caught.message).not.toContain("SENTINEL");
@@ -676,10 +658,7 @@ describe("claude-code registry entry", () => {
       { provider: Providers.CLAUDE_CODE, modle: "typo" },
       makeDeps({}),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain('"modle"');
   });
 
@@ -760,10 +739,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
         apiKeySource: "apiKeyHelper",
       }),
     );
-    expect(verdict.ok).toBe(false);
-    if (verdict.ok) {
-      return;
-    }
+    expectErr(verdict);
     const text = verdict.error.issues.join("; ");
     expect(text).toContain("apiKeyHelper");
     expect(text).toContain("refusing to start");
@@ -778,10 +754,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
         subscriptionType: null,
       }),
     );
-    expect(verdict.ok).toBe(false);
-    if (verdict.ok) {
-      return;
-    }
+    expectErr(verdict);
     expect(verdict.error.issues.join("; ")).toContain("ANTHROPIC_API_KEY");
   });
 
@@ -790,20 +763,14 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const bySource = interpretClaudeAuthStatus(
       JSON.stringify({ authMethod: "claude.ai", apiKeySource: hostile }),
     );
-    expect(bySource.ok).toBe(false);
-    if (bySource.ok) {
-      return;
-    }
+    expectErr(bySource);
     expect(bySource.error.issues.join("; ")).not.toContain("secretlooking");
     expect(bySource.error.issues.join("; ")).toContain("unrecognized source");
 
     const byMethod = interpretClaudeAuthStatus(
       JSON.stringify({ authMethod: hostile }),
     );
-    expect(byMethod.ok).toBe(false);
-    if (byMethod.ok) {
-      return;
-    }
+    expectErr(byMethod);
     expect(byMethod.error.issues.join("; ")).not.toContain("secretlooking");
     expect(byMethod.error.issues.join("; ")).toContain(
       "unrecognized auth method",
@@ -814,10 +781,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const verdict = interpretClaudeAuthStatus(
       "Logged in as user@example.com\n",
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 
@@ -828,10 +792,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
       const verdict = interpretClaudeAuthStatus(
         JSON.stringify({ authMethod: drifted, apiKeySource: "apiKeyHelper" }),
       );
-      expect(verdict.ok).toBe(false);
-      if (verdict.ok) {
-        return;
-      }
+      expectErr(verdict);
       expect(verdict.error.issues.join("; ")).toContain("apiKeyHelper");
     }
   });
@@ -840,10 +801,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const verdict = interpretClaudeAuthStatus(
       JSON.stringify({ loggedIn: true, authMethod: null }),
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 
@@ -851,10 +809,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const verdict = interpretClaudeAuthStatus(
       JSON.stringify({ loggedIn: true }),
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 });

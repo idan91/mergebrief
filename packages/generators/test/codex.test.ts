@@ -12,10 +12,16 @@ import { Providers } from "types/generator-config";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { CodexGenerator } from "../src/adapters/codex";
-import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
+import { GeneratorErrorKinds } from "../src/contract/errors";
 import type { GenerateRequest } from "../src/contract/generator";
 import { createGenerator } from "../src/config/registry";
-import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
+import {
+  catchGeneratorError,
+  expectEmptyRemovedCwds,
+  expectErr,
+  expectOk,
+  stubShimCommand,
+} from "./helpers";
 
 /**
  * Use real fake-codex processes for argv, tempfile, envelope and origin behavior.
@@ -274,15 +280,7 @@ describe("CodexGenerator spawn env", () => {
 describe("CodexGenerator answer selection and classification", () => {
   it("keeps untrusted failure messages out of the thrown error", async () => {
     const generator = makeGenerator({ SHIM_SCENARIO: "turn-failed" });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     // The shim's message is "stream error: rate limited", free-form CLI
     // text must never reach the error message.
@@ -295,15 +293,7 @@ describe("CodexGenerator answer selection and classification", () => {
       SHIM_SCENARIO: "fatal-error",
       SHIM_ERROR: "leak-SENTINEL-token",
     });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("SENTINEL");
   });
@@ -391,10 +381,7 @@ describe("codex registry entry", () => {
       { provider: Providers.CODEX, command: deps.command },
       deps,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.origin("high")).toEqual({
       provider: "codex",
       model: "codex-default",
@@ -408,10 +395,7 @@ describe("codex registry entry", () => {
       { provider: Providers.CODEX, command: deps.command },
       deps,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("codex login");
   });
 

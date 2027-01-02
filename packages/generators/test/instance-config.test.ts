@@ -10,6 +10,7 @@ import {
   resolveCredentialVariables,
   type LoadedInstanceConfig,
 } from "../src/config/instance-config";
+import { expectOk } from "./helpers";
 
 const tempDirs: string[] = [];
 
@@ -31,10 +32,7 @@ describe("loadInstanceConfig", () => {
   it("reads zero-config defaults with no key from a file", () => {
     const result = loadInstanceConfig(null);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.fileKeys.size).toBe(0);
     expect(result.value.config.generator).toEqual({ provider: "anthropic" });
     expect(result.value.policy.operatorIds.size).toBe(0);
@@ -63,10 +61,7 @@ describe("loadInstanceConfig", () => {
 
     const result = loadInstanceConfig(path);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect([...result.value.fileKeys].toSorted()).toEqual([
       "contextSources",
       "contextSources.jira",

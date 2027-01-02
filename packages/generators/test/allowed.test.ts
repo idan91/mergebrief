@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { validateAllowedBlock } from "../src/config/allowed";
 import { loadInstancePolicy } from "../src/config/instancePolicy";
 import { loadGeneratorConfigFile } from "../src/config/loader";
+import { expectErr, expectOk } from "./helpers";
 
 const tempDirs: string[] = [];
 function writeConfigFile(contents: string): string {
@@ -51,10 +52,7 @@ describe("validateAllowedBlock", () => {
   it("refuses a block that names neither list", () => {
     const result = validateAllowedBlock({});
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("allowed:");
   });
 
@@ -65,10 +63,7 @@ describe("validateAllowedBlock", () => {
   it("refuses a login in place of an id", () => {
     const result = validateAllowedBlock({ users: ["dana"] });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("allowed: users.0:");
   });
 
@@ -82,10 +77,7 @@ describe("validateAllowedBlock", () => {
     const pasted = "ghp_pasted_credential";
     const result = validateAllowedBlock({ users: [1], [pasted]: [2] });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).not.toContain(pasted);
   });
 });
@@ -96,10 +88,7 @@ describe("the allowed block in the config file", () => {
 
     const policy = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
 
-    expect(policy.ok).toBe(true);
-    if (!policy.ok) {
-      return;
-    }
+    expectOk(policy);
     expect(policy.value.allowedAccess).toBeUndefined();
   });
 
@@ -108,10 +97,7 @@ describe("the allowed block in the config file", () => {
 
     const policy = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
 
-    expect(policy.ok).toBe(true);
-    if (!policy.ok) {
-      return;
-    }
+    expectOk(policy);
     expect(policy.value.allowedAccess).toEqual({
       users: new Set(),
       accounts: new Set([9919n]),

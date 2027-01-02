@@ -20,8 +20,14 @@ import {
 } from "../src/adapters/openai";
 import { createGenerator } from "../src/config/registry";
 import {
+  catchGeneratorError,
+  catchRejection,
+  expectErr,
   expectNoAmbientAccountHeaders,
+  expectOk,
+  getRequestBody,
   getRequestUrl,
+  readCauseMessages,
   stubAmbientOpenAiEnv,
   stubCapturingFetch,
   type CapturingFetch,
@@ -42,37 +48,18 @@ afterEach(() => {
 });
 
 function stubSse(content: string): Response {
-  const events = [
-    `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason: null }] })}\n\n`,
-    `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
-    "data: [DONE]\n\n",
-  ].join("");
-  return new Response(events, {
-    status: 200,
-    headers: { "content-type": "text/event-stream" },
-  });
+  return stubSseFinishing(content, "stop");
 }
 
 function jsonError(status: number, message: string): Response {
-  return new Response(
-    JSON.stringify({ error: { message, type: "invalid_request_error" } }),
-    {
-      status,
-      headers: { "content-type": "application/json" },
-    },
+  return Response.json(
+    { error: { message, type: "invalid_request_error" } },
+    { status },
   );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function getRequestBody(init: RequestInit | undefined): string {
-  const body = init?.body;
-  if (typeof body !== "string") {
-    throw new Error("expected a string request body");
-  }
-  return body;
 }
 
 function fetchWith(models: (url: string) => Response): typeof fetch {
@@ -81,10 +68,7 @@ function fetchWith(models: (url: string) => Response): typeof fetch {
 
 function modelsOk(url: string): Response | null {
   if (url.includes("/models/")) {
-    return new Response(JSON.stringify({ id: "m" }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
+    return Response.json({ id: "m" });
   }
   return null;
 }
@@ -388,14 +372,9 @@ describe("OpenAiCompatibleCore usage-option discovery", () => {
 describe("OpenAiCompatibleCore on a redirect the client refused", () => {
   it("names it as a config failure no retry clears", async () => {
     const refused = new Error("unexpected redirect");
-    const fixtureFetch: typeof fetch = async (input) => {
-      const models = modelsOk(getRequestUrl(input));
-      if (models) {
-        return models;
-      }
+    const { generator } = await coreWith(() => {
       throw new TypeError("fetch failed", { cause: refused });
-    };
-    const generator = await mustCore(fixtureFetch, NO_SDK_RETRIES);
+    }, NO_SDK_RETRIES);
 
     await expect(generator.generate(request())).rejects.toMatchObject({
       kind: GeneratorErrorKinds.CONFIG,
@@ -448,11 +427,7 @@ describe("OpenAiCompatibleCore mid-stream abort", () => {
     // valid output must still be rejected as an abort. The stream aborts on
     // first pull, so the abort lands while generate() is consuming.
     const controller = new AbortController();
-    const fixtureFetch: typeof fetch = async (input) => {
-      const models = modelsOk(getRequestUrl(input));
-      if (models) {
-        return models;
-      }
+    const { generator } = await coreWith(() => {
       let pulls = 0;
       const stream = new ReadableStream<Uint8Array>({
         pull(streamController) {
@@ -487,16 +462,10 @@ describe("OpenAiCompatibleCore mid-stream abort", () => {
         status: 200,
         headers: { "content-type": "text/event-stream" },
       });
-    };
-    const generator = await mustCore(fixtureFetch);
-    const caught = await generator
-      .generate({ ...request(), signal: controller.signal })
-      .then(
-        () => {
-          throw new Error("expected the aborted generation to reject");
-        },
-        (error: unknown) => error,
-      );
+    });
+    const caught = await catchRejection(
+      generator.generate({ ...request(), signal: controller.signal }),
+    );
     // Abort-shaped, never a schema-floor success or failure. (The SDK class
     // does not set .name, instanceof is the reliable check.)
     expect(
@@ -514,11 +483,7 @@ describe("OpenAiCompatibleCore truncated streams", () => {
     // partial content is coincidentally valid JSON: the floor must see a
     // failed attempt (retry), never a completed generation.
     let calls = 0;
-    const fixtureFetch: typeof fetch = async (input) => {
-      const models = modelsOk(getRequestUrl(input));
-      if (models) {
-        return models;
-      }
+    const { generator, recorded } = await coreWith(() => {
       calls += 1;
       if (calls === 1) {
         const truncated = `data: ${JSON.stringify({
@@ -536,10 +501,10 @@ describe("OpenAiCompatibleCore truncated streams", () => {
         });
       }
       return stubSse('{"ok":true}');
-    };
-    const generator = await mustCore(fixtureFetch);
+    });
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
-    expect(calls).toBe(2); // truncated attempt failed, retry recovered
+    // Truncated attempt failed, retry recovered.
+    expect(recorded.bodies).toHaveLength(2);
   });
 
   it("fails schema-valid output ending with finish_reason=length as cut", async () => {
@@ -553,46 +518,15 @@ describe("OpenAiCompatibleCore truncated streams", () => {
     expect(recorded.bodies).toHaveLength(1);
   });
 
-  it.each(["content_filter"])(
-    "treats schema-valid output ending with finish_reason=%s as failed",
-    async (reason) => {
-      let calls = 0;
-      const fixtureFetch: typeof fetch = async (input) => {
-        const models = modelsOk(getRequestUrl(input));
-        if (models) {
-          return models;
-        }
-        calls += 1;
-        if (calls === 1) {
-          const events = [
-            `data: ${JSON.stringify({
-              choices: [
-                {
-                  index: 0,
-                  delta: { content: '{"ok":true}' },
-                  finish_reason: null,
-                },
-              ],
-            })}\n\n`,
-            `data: ${JSON.stringify({
-              choices: [{ index: 0, delta: {}, finish_reason: reason }],
-            })}\n\n`,
-            "data: [DONE]\n\n",
-          ].join("");
-          return new Response(events, {
-            status: 200,
-            headers: { "content-type": "text/event-stream" },
-          });
-        }
-        return stubSse('{"ok":true}');
-      };
-      const generator = await mustCore(fixtureFetch);
-      await expect(generator.generate(request())).resolves.toEqual({
-        ok: true,
-      });
-      expect(calls).toBe(2);
-    },
-  );
+  it("fails schema-valid output ending with finish_reason=content_filter", async () => {
+    const finishReasons = ["content_filter"];
+    const { generator, recorded } = await coreWith(() =>
+      stubSseFinishing('{"ok":true}', finishReasons.shift() ?? "stop"),
+    );
+
+    await expect(generator.generate(request())).resolves.toEqual({ ok: true });
+    expect(recorded.bodies).toHaveLength(2);
+  });
 });
 
 describe("OpenAiCompatibleCore message hygiene", () => {
@@ -603,27 +537,10 @@ describe("OpenAiCompatibleCore message hygiene", () => {
         "Incorrect API key provided: sk-proj-SENTINELSECRETVALUE0000",
       ),
     );
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.AUTH);
     expect(caught.message).not.toContain("SENTINELSECRETVALUE");
-    // The WHOLE cause chain must be clean too: console.error prints cause
-    // chains recursively, so a raw SDK cause would undo the redaction at
-    // any full-object log sink.
-    const chain: string[] = [];
-    let node: unknown = caught;
-    while (node instanceof Error) {
-      chain.push(node.message);
-      node = node.cause;
-    }
-    expect(chain.join("\n")).not.toContain("SENTINELSECRETVALUE");
+    expect(readCauseMessages(caught)).not.toContain("SENTINELSECRETVALUE");
   });
 });
 
@@ -634,31 +551,12 @@ describe("OpenAiCompatibleCore statusless cause hygiene", () => {
     const nested = new Error(
       "connect failed to https://user:SENTINELPASS@proxy.internal",
     );
-    const fixtureFetch: typeof fetch = async (input) => {
-      const models = modelsOk(getRequestUrl(input));
-      if (models) {
-        return models;
-      }
+    const { generator } = await coreWith(() => {
       throw Object.assign(new TypeError("fetch failed"), { cause: nested });
-    };
-    const generator = await mustCore(fixtureFetch, NO_SDK_RETRIES);
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    }, NO_SDK_RETRIES);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.PROVIDER_TRANSIENT);
-    const chain: string[] = [];
-    let node: unknown = caught;
-    while (node instanceof Error) {
-      chain.push(node.message);
-      node = node.cause;
-    }
-    expect(chain.join("\n")).not.toContain("SENTINELPASS");
+    expect(readCauseMessages(caught)).not.toContain("SENTINELPASS");
   });
 });
 
@@ -674,14 +572,9 @@ describe("OpenAiCompatibleCore abort during knob discovery", () => {
       }
       return stubSse('{"ok":true}');
     });
-    const caught = await generator
-      .generate({ ...request(), signal: controller.signal })
-      .then(
-        () => {
-          throw new Error("expected rejection");
-        },
-        (error: unknown) => error,
-      );
+    const caught = await catchRejection(
+      generator.generate({ ...request(), signal: controller.signal }),
+    );
     // Abort-shaped, never a CONFIG error built from the discovery response.
     expect(caught instanceof APIUserAbortError).toBe(true);
     // The discovery still stuck: the next call must not resend the knob.
@@ -702,12 +595,7 @@ describe("OpenAiCompatibleCore error classification", () => {
       () => jsonError(status, `http ${status}`),
       NO_SDK_RETRIES,
     );
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
+    const caught = await catchRejection(generator.generate(request()));
     expect(caught).toBeInstanceOf(GeneratorError);
     expect(caught).toMatchObject({ kind, cause: { status } });
   });
@@ -743,10 +631,7 @@ describe("openai preflight and registry entry", () => {
       failureDir: tempDir("openai-direct-"),
       fetch: fetchWith(() => jsonError(401, "Incorrect API key provided")),
     });
-    expect(direct.ok).toBe(false);
-    if (direct.ok) {
-      return;
-    }
+    expectErr(direct);
     const text = direct.error.issues.join("; ");
     expect(text).toContain("rejected");
     expect(text).not.toContain("SENTINEL");
@@ -763,10 +648,7 @@ describe("openai preflight and registry entry", () => {
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => jsonError(503, "upstream overloaded")),
     });
-    expect(on503.ok).toBe(false);
-    if (on503.ok) {
-      return;
-    }
+    expectErr(on503);
     expect(on503.error.transient).toBe(true);
 
     const onNetwork = await createOpenAiCore({
@@ -778,10 +660,7 @@ describe("openai preflight and registry entry", () => {
         throw new Error("getaddrinfo ENOTFOUND api.openai.com");
       }),
     });
-    expect(onNetwork.ok).toBe(false);
-    if (onNetwork.ok) {
-      return;
-    }
+    expectErr(onNetwork);
     expect(onNetwork.error.transient).toBe(true);
   });
 
@@ -794,10 +673,7 @@ describe("openai preflight and registry entry", () => {
         jsonError(404, "The model 'gpt-nope' does not exist"),
       ),
     });
-    expect(direct.ok).toBe(false);
-    if (direct.ok) {
-      return;
-    }
+    expectErr(direct);
     expect(direct.error.issues.join("; ")).toContain('"gpt-nope" not found');
     expect(direct.error.transient).toBeUndefined();
     expect(direct.error.reason).toBeUndefined();
@@ -808,10 +684,7 @@ describe("openai preflight and registry entry", () => {
       { provider: Providers.OPENAI },
       { env: { ...process.env }, failureDir: tempDir("openai-nomodel-") },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("model");
   });
 
@@ -822,10 +695,7 @@ describe("openai preflight and registry entry", () => {
       { provider: Providers.OPENAI, model: "gpt-test-1" },
       { env, failureDir: tempDir("openai-nokey-") },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("OPENAI_API_KEY");
   });
 });
@@ -843,10 +713,7 @@ describe("openai client ignores ambient provider env", () => {
       failureDir: tempDir("openai-env-"),
       fetch: capturing.fetch,
     });
-    expect(core.ok).toBe(true);
-    if (!core.ok) {
-      return;
-    }
+    expectOk(core);
     await core.value.generate(request());
 
     const urls = capturing.requests.map((sent) => sent.url);

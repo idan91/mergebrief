@@ -11,21 +11,18 @@
 const {
   appendFileSync,
   existsSync,
-  readdirSync,
   readFileSync,
   writeFileSync,
 } = require("node:fs");
 const { join } = require("node:path");
+const {
+  drainStdinThen,
+  readScriptedTurn,
+  recordCwd,
+  stayAlive,
+} = require("./scripted-cli.cjs");
 
-// One JSON line per invocation: the spawn cwd and what it held at startup.
-if (process.env.SHIM_CWD_LOG) {
-  const record = {
-    argv: process.argv.slice(2),
-    cwd: process.cwd(),
-    entries: readdirSync(process.cwd()),
-  };
-  appendFileSync(process.env.SHIM_CWD_LOG, `${JSON.stringify(record)}\n`);
-}
+recordCwd();
 
 const scenario = process.env.SHIM_SCENARIO ?? "valid";
 const output = process.env.SHIM_OUTPUT ?? '{"ok":true}';
@@ -57,18 +54,6 @@ function resultEnvelope(overrides) {
     result: output,
     ...overrides,
   };
-}
-
-function stayAlive() {
-  setInterval(() => {}, 60_000);
-}
-
-function drainStdinThen(fn) {
-  let stdin = "";
-  process.stdin.on("data", (chunk) => {
-    stdin += chunk;
-  });
-  process.stdin.on("end", () => fn(stdin));
 }
 
 // Boot-probe surface: `--version` and `auth status` (capabilities note §1).
@@ -142,19 +127,7 @@ if (process.env.SHIM_MARKER_FILE) {
 // (array of {output} / {hang:true}), a counter file selecting the turn per
 // invocation, and receives argv-N.json / stdin-N.txt recordings.
 if (scenario === "scripted") {
-  const dir = process.env.SHIM_SCRIPT_DIR;
-  if (!dir) {
-    process.stderr.write("fake-claude: scripted needs SHIM_SCRIPT_DIR\n");
-    process.exit(64);
-  }
-  const counterFile = join(dir, "counter");
-  const turn = existsSync(counterFile)
-    ? Number(readFileSync(counterFile, "utf8"))
-    : 0;
-  writeFileSync(counterFile, String(turn + 1));
-  const turns = JSON.parse(readFileSync(join(dir, "turns.json"), "utf8"));
-  const script = turns[turn] ?? turns[turns.length - 1];
-  writeFileSync(join(dir, `argv-${turn}.json`), JSON.stringify(argv));
+  const { dir, turn, script } = readScriptedTurn("fake-claude", argv);
   // Capture the system prompt while its temp file still exists (the parent
   // cleans it up after the run) so tests can assert its contents.
   const systemFlag = argv.indexOf("--system-prompt-file");

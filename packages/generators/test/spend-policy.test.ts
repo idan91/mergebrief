@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
 import { validateSpendBlock } from "../src/config/spendPolicy";
+import { expectErr, expectOk } from "./helpers";
 
 const tempDirs: string[] = [];
 function configFile(contents: string): string {
@@ -22,28 +23,19 @@ afterEach(() => {
 describe("validateSpendBlock", () => {
   it("parses maxGenerationsPerDay", () => {
     const result = validateSpendBlock({ maxGenerationsPerDay: 50 });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.maxGenerationsPerDay).toBe(50);
   });
 
   it("defaults to 300 a day when the block names no cap", () => {
     const result = validateSpendBlock({});
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.maxGenerationsPerDay).toBe(300);
   });
 
   it("reads unlimited as uncapped", () => {
     const result = validateSpendBlock({ maxGenerationsPerDay: "unlimited" });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.maxGenerationsPerDay).toBeNull();
   });
 
@@ -51,10 +43,7 @@ describe("validateSpendBlock", () => {
     "refuses %s as the cap and names the field",
     (cap) => {
       const result = validateSpendBlock({ maxGenerationsPerDay: cap });
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       const text = result.error.issues.join("; ");
       expect(text).toBe(
         'spend: "maxGenerationsPerDay": must be a positive whole number or "unlimited"',
@@ -64,10 +53,7 @@ describe("validateSpendBlock", () => {
 
   it("refuses an unknown key by name", () => {
     const result = validateSpendBlock({ dailyGenerationCap: 50 });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("unrecognized key");
     expect(text).toContain("dailyGenerationCap");
@@ -75,10 +61,7 @@ describe("validateSpendBlock", () => {
 
   it("redacts a credential-shaped stray key in the issue text", () => {
     const result = validateSpendBlock({ "sk-or-v1-abc123def456": 3 });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("(redacted)");
     expect(text).not.toContain("sk-or-v1-abc123def456");
@@ -97,20 +80,14 @@ describe("the spend block inside the instance config file", () => {
       ].join("\n"),
     );
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.spend).toEqual({ maxGenerationsPerDay: 40 });
   });
 
   it("defaults to 300 a day when the block is absent", () => {
     const path = configFile("generator:\n  provider: anthropic\n");
     const result = loadGeneratorConfigFile(path);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.spend).toEqual({ maxGenerationsPerDay: 300 });
   });
 

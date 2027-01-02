@@ -10,15 +10,20 @@ import {
   interpretCursorAbout,
   resolveCursorTimeouts,
 } from "../src/adapters/cursor";
-import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
-import type { TokenUsage } from "../src/contract/generator";
+import { GeneratorErrorKinds } from "../src/contract/errors";
+import type { GenerateRequest, TokenUsage } from "../src/contract/generator";
 import {
   GeneratorWarningKinds,
   type GeneratorWarning,
-  type GeneratorWarningSink,
 } from "../src/contract/types";
 import { createGenerator } from "../src/config/registry";
-import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
+import {
+  catchGeneratorError,
+  expectEmptyRemovedCwds,
+  expectErr,
+  expectOk,
+  stubShimCommand,
+} from "./helpers";
 
 /**
  * Adapter-specific behavior on real fake-cursor processes: invocation
@@ -63,37 +68,20 @@ function makeGenerator(
   });
 }
 
-function request(extras?: {
-  log?: (m: string) => void;
-  onUsage?: (usage: TokenUsage) => void;
-  onWarning?: GeneratorWarningSink;
-}) {
-  const req: {
-    schema: typeof Schema;
-    system: string;
-    user: string;
-    effort: "medium";
-    label: string;
-    log?: (m: string) => void;
-    onUsage?: (usage: TokenUsage) => void;
-    onWarning?: GeneratorWarningSink;
-  } = {
+function request(
+  extras?: Pick<
+    GenerateRequest<typeof Schema>,
+    "log" | "onUsage" | "onWarning"
+  >,
+): GenerateRequest<typeof Schema> {
+  return {
     schema: Schema,
     system: "you are a test",
     user: "produce ok",
     effort: "medium",
     label: "probe",
+    ...extras,
   };
-  if (extras?.log) {
-    req.log = extras.log;
-  }
-  if (extras?.onUsage) {
-    req.onUsage = extras.onUsage;
-  }
-  if (extras?.onWarning) {
-    req.onWarning = extras.onWarning;
-  }
-  return req;
 }
 
 function scriptedGenerator(turns: unknown[]) {
@@ -106,19 +94,6 @@ function scriptedGenerator(turns: unknown[]) {
     SHIM_CWD_LOG: cwdLog,
   });
   return { generator, scriptDir, cwdLog };
-}
-
-async function rejection(promise: Promise<unknown>): Promise<GeneratorError> {
-  const caught = await promise.then(
-    () => {
-      throw new Error("expected rejection");
-    },
-    (error: unknown) => error,
-  );
-  if (!(caught instanceof GeneratorError)) {
-    throw new Error("wrong rejection");
-  }
-  return caught;
 }
 
 /** The permissions shape cursor-agent reads from `.cursor/cli.json`. */
@@ -386,7 +361,7 @@ describe("CursorGenerator envelope handling", () => {
 
   it("surfaces an empty answer as a schema-floor failure", async () => {
     const { generator } = scriptedGenerator([{ output: "" }]);
-    const caught = await rejection(generator.generate(request()));
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.SCHEMA_FLOOR);
     expect(caught.message).toContain("No output");
   });
@@ -398,7 +373,7 @@ describe("CursorGenerator envelope handling", () => {
     const { generator } = scriptedGenerator([
       { isError: true, subtype: "error", output: "" },
     ]);
-    await rejection(
+    await catchGeneratorError(
       generator.generate(request({ onUsage: (usage) => usages.push(usage) })),
     );
     expect(usages).toEqual([
@@ -415,7 +390,7 @@ describe("CursorGenerator envelope handling", () => {
     const { generator } = scriptedGenerator([
       { isError: true, subtype: "drifted-SENTINEL-subtype", output: "" },
     ]);
-    const caught = await rejection(generator.generate(request()));
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("SENTINEL");
     expect(caught.message).toContain("an unrecognized error");
@@ -424,8 +399,12 @@ describe("CursorGenerator envelope handling", () => {
 
 describe("CursorGenerator stderr taxonomy", () => {
   it("classifies the auth prefix without echoing raw stderr", async () => {
-    const generator = makeGenerator({ SHIM_SCENARIO: "stderr-auth" });
-    const caught = await rejection(generator.generate(request()));
+    const generator = makeGenerator({
+      SHIM_SCENARIO: "stderr-exit",
+      SHIM_STDERR:
+        "Error: Authentication required. Please run 'agent login' first, or set CURSOR_API_KEY environment variable.\n",
+    });
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.AUTH);
     expect(caught.message).toContain("cursor-agent login");
     expect(caught.message).toContain("CURSOR_API_KEY");
@@ -434,8 +413,11 @@ describe("CursorGenerator stderr taxonomy", () => {
   });
 
   it("classifies a rejected model as config", async () => {
-    const generator = makeGenerator({ SHIM_SCENARIO: "stderr-bad-model" });
-    const caught = await rejection(generator.generate(request()));
+    const generator = makeGenerator({
+      SHIM_SCENARIO: "stderr-exit",
+      SHIM_STDERR: "Cannot use this model: shim-model. Available models: ...\n",
+    });
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.CONFIG);
     expect(caught.message).not.toContain("Available models");
   });
@@ -447,13 +429,16 @@ describe("CursorGenerator stderr taxonomy", () => {
       SHIM_SCENARIO: "stderr-exit",
       SHIM_STDERR: `Cannot use this model: bad[effort=high]. Available models: ${Array.from({ length: 300 }, (_, i) => `model-${i}-medium`).join(", ")}\n`,
     });
-    const caught = await rejection(generator.generate(request()));
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.CONFIG);
   });
 
   it("classifies an unknown option as config", async () => {
-    const generator = makeGenerator({ SHIM_SCENARIO: "stderr-unknown-option" });
-    const caught = await rejection(generator.generate(request()));
+    const generator = makeGenerator({
+      SHIM_SCENARIO: "stderr-exit",
+      SHIM_STDERR: "error: unknown option '--mode'\n",
+    });
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.CONFIG);
   });
 
@@ -466,7 +451,7 @@ describe("CursorGenerator stderr taxonomy", () => {
       SHIM_STDERR: "Unknown model family; api_key=sk-SENTINELSECRET\n",
       SHIM_EXIT_CODE: "7",
     });
-    const caught = await rejection(generator.generate(request()));
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).toContain("7");
     expect(caught.message).toContain("Unknown model family");
@@ -476,7 +461,7 @@ describe("CursorGenerator stderr taxonomy", () => {
 
   it("classifies an exit without a result envelope as opaque", async () => {
     const generator = makeGenerator({ SHIM_SCENARIO: "envelope-drift" });
-    const caught = await rejection(generator.generate(request()));
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
   });
 
@@ -485,7 +470,7 @@ describe("CursorGenerator stderr taxonomy", () => {
       { SHIM_SCENARIO: "hang" },
       { timeouts: { hardMs: 100, killGraceMs: 200 } },
     );
-    const caught = await rejection(generator.generate(request()));
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.TIMEOUT);
     // The pipe-silent stream means the HARD timer owns the kill, never the
     // inactivity watchdog (which defaults to the same ceiling).
@@ -545,10 +530,7 @@ describe("cursor registry entry", () => {
       { provider: Providers.CURSOR, command: deps.command },
       deps,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.origin("low")).toMatchObject({ provider: "cursor" });
   });
 
@@ -560,10 +542,7 @@ describe("cursor registry entry", () => {
       { provider: Providers.CURSOR, command: deps.command },
       deps,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not authenticated");
   });
 
@@ -577,10 +556,7 @@ describe("cursor registry entry", () => {
       },
       deps,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       "bracket overrides are rejected",
     );
@@ -591,10 +567,7 @@ describe("cursor registry entry", () => {
       { provider: Providers.CURSOR, modle: "typo" },
       makeDeps({}),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain('"modle"');
   });
 
@@ -678,10 +651,7 @@ describe("interpretCursorAbout auth verdict", () => {
         subscriptionTier: null,
       }),
     );
-    expect(verdict.ok).toBe(false);
-    if (verdict.ok) {
-      return;
-    }
+    expectErr(verdict);
     const text = verdict.error.issues.join("; ");
     expect(text).toContain("not authenticated");
     expect(text).toContain("cursor-agent login");
@@ -712,10 +682,7 @@ describe("interpretCursorAbout auth verdict", () => {
 
   it("warns unverifiable instead of refusing on non-JSON output", () => {
     const verdict = interpretCursorAbout("cursor-agent about: plain text\n");
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 
@@ -723,10 +690,7 @@ describe("interpretCursorAbout auth verdict", () => {
     const verdict = interpretCursorAbout(
       JSON.stringify({ cliVersion: "2026.08.25-3e8eec8" }),
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 });

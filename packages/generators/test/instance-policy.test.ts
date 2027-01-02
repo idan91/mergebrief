@@ -6,6 +6,7 @@ import {
   applyDefaultConfigPath,
   loadInstancePolicy,
 } from "../src/config/instancePolicy";
+import { expectErr, expectOk } from "./helpers";
 
 const tempDirs: string[] = [];
 function configFile(contents: string): string {
@@ -27,10 +28,7 @@ const DEFAULT_POLICY = { debounceSeconds: null };
 describe("loadInstancePolicy", () => {
   it("returns the default policy when MERGEBRIEF_CONFIG is unset", () => {
     const result = loadInstancePolicy({});
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value).toEqual({
       draftPolicy: DEFAULT_POLICY,
       spendPolicy: { maxGenerationsPerDay: 300 },
@@ -62,10 +60,7 @@ describe("loadInstancePolicy", () => {
     const result = loadInstancePolicy({
       MERGEBRIEF_CONFIG: "mergebrief.config.yaml",
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.draftPolicy.debounceSeconds).toBe(300);
     expect(result.value.source).toBe(join(root, "mergebrief.config.yaml"));
   });
@@ -73,10 +68,7 @@ describe("loadInstancePolicy", () => {
   it("returns the default policy for a file without a drafts block", () => {
     const path = configFile("generator:\n  provider: anthropic\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value).toEqual({
       draftPolicy: DEFAULT_POLICY,
       spendPolicy: { maxGenerationsPerDay: 300 },
@@ -91,10 +83,7 @@ describe("loadInstancePolicy", () => {
   it("parses debounceSeconds", () => {
     const path = configFile("drafts:\n  debounceSeconds: 900\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.draftPolicy).toEqual({ debounceSeconds: 900 });
   });
 
@@ -104,10 +93,7 @@ describe("loadInstancePolicy", () => {
       "drafts:\n  generate: on\n  debounceSeconds: 900\n",
     ]) {
       const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: configFile(doc) });
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       const text = result.error.issues.join("; ");
       expect(text).toContain("drafts: generate: removed");
       expect(text).toContain("triggerConditions.readyForReview: on");
@@ -119,10 +105,7 @@ describe("loadInstancePolicy", () => {
       const result = loadInstancePolicy({
         MERGEBRIEF_CONFIG: configFile(`drafts:\n  debounceSeconds: ${bad}\n`),
       });
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       expect(result.error.issues.join("; ")).toContain("drafts:");
     }
   });
@@ -130,27 +113,10 @@ describe("loadInstancePolicy", () => {
   it("rejects an unknown key in the drafts block, echoing token-shaped keys", () => {
     const path = configFile("drafts:\n  debouceSeconds: 900\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("drafts:");
     expect(text).toContain('"debouceSeconds"');
-  });
-
-  it("redacts secret-shaped unknown keys inside the drafts block", () => {
-    // A pasted credential used as a stray KEY must never echo (same posture
-    // as the full loader's root-key redaction).
-    const path = configFile('drafts:\n  "sk-ant-api03-SENTINEL999": true\n');
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = result.error.issues.join("; ");
-    expect(text).toContain("(redacted)");
-    expect(text).not.toContain("SENTINEL999");
   });
 
   it("succeeds on a file whose generator block is invalid", () => {
@@ -158,20 +124,14 @@ describe("loadInstancePolicy", () => {
       "generator:\n  provider: no-such-provider\ndrafts:\n  debounceSeconds: 300\n",
     );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.draftPolicy.debounceSeconds).toBe(300);
   });
 
   it("ignores unknown root keys, leaving strictness to the full loader", () => {
     const path = configFile("mystery: 1\ndrafts:\n  debounceSeconds: 300\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.draftPolicy.debounceSeconds).toBe(300);
   });
 
@@ -179,20 +139,14 @@ describe("loadInstancePolicy", () => {
     const result = loadInstancePolicy({
       MERGEBRIEF_CONFIG: "/no/such/file.yaml",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not readable");
   });
 
   it("fails fast on invalid YAML with position only", () => {
     const path = configFile("drafts: [unclosed\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not valid YAML");
     expect(result.error.issues.join("; ")).not.toContain("unclosed");
   });
@@ -206,10 +160,7 @@ describe("loadInstancePolicy spend and operators", () => {
 
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.spendPolicy).toEqual({ maxGenerationsPerDay: 50 });
     expect(result.value.operatorIds).toEqual(new Set([583231n]));
   });
@@ -248,10 +199,7 @@ describe("loadInstancePolicy attachments", () => {
         `attachments:\n  mediaMaxMb: ${JSON.stringify(value)}\n`,
       );
       const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       expect(result.error.issues).toEqual([
         "attachments: mediaMaxMb: must be a positive whole number",
       ]);
@@ -261,46 +209,10 @@ describe("loadInstancePolicy attachments", () => {
   it("refuses an unknown key in the attachments block by name", () => {
     const path = configFile("attachments:\n  quotaFile: 3\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       'attachments: unrecognized key "quotaFile"',
     );
-  });
-
-  it("redacts a secret-shaped unknown key inside the attachments block", () => {
-    const path = configFile('attachments:\n  "sk-ant-api03-SENTINEL999": 3\n');
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = result.error.issues.join("; ");
-    expect(text).toContain("(redacted)");
-    expect(text).not.toContain("SENTINEL999");
-  });
-
-  it.each([
-    ["MERGEBRIEF_ATTACHMENT_QUOTA_FILES", "attachments.quotaFiles"],
-    ["MERGEBRIEF_ATTACHMENT_QUOTA_MB", "attachments.quotaMb"],
-    [
-      "MERGEBRIEF_ATTACHMENT_QUOTA_WINDOW_MINUTES",
-      "attachments.quotaWindowMinutes",
-    ],
-    ["MERGEBRIEF_MEDIA_MAX_MB", "attachments.mediaMaxMb"],
-  ])("refuses %s still set in the environment", (variable, configKey) => {
-    const result = loadInstancePolicy({ [variable]: "leak-marker" });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = result.error.issues.join("; ");
-    expect(text).toContain(
-      `${variable}: moved to ${configKey} in mergebrief.config.yaml`,
-    );
-    expect(text).not.toContain("leak-marker");
   });
 
   it("ignores a moved variable left empty", () => {
@@ -321,27 +233,12 @@ describe("loadInstancePolicy audit", () => {
     (value) => {
       // Empty used to read as false, so an empty leftover must not pass as on.
       const result = loadInstancePolicy({ AUDIT_PRIVATE_WRITES: value });
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        return;
-      }
+      expectErr(result);
       expect(result.error.issues).toEqual([
         "AUDIT_PRIVATE_WRITES: moved to audit.privateWrites in mergebrief.config.yaml",
       ]);
     },
   );
-
-  it("redacts a secret-shaped unknown key inside the audit block", () => {
-    const path = configFile('audit:\n  "sk-ant-api03-SENTINEL999": true\n');
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = result.error.issues.join("; ");
-    expect(text).toContain("(redacted)");
-    expect(text).not.toContain("SENTINEL999");
-  });
 });
 
 describe("loadInstancePolicy update check", () => {
@@ -361,38 +258,43 @@ describe("loadInstancePolicy update check", () => {
       `updateCheck:\n  enabled: ${JSON.stringify(value)}\n`,
     );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "updateCheck: enabled: must be true or false",
     ]);
   });
+});
 
-  it("redacts a secret-shaped unknown key inside the updateCheck block", () => {
-    const path = configFile(
-      'updateCheck:\n  "sk-ant-api03-SENTINEL999": true\n',
-    );
-    const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    const text = result.error.issues.join("; ");
-    expect(text).toContain("(redacted)");
-    expect(text).not.toContain("SENTINEL999");
-  });
+describe("loadInstancePolicy rules every block shares", () => {
+  it.each(["drafts", "attachments", "audit", "updateCheck"])(
+    "redacts a secret-shaped unknown key inside the %s block",
+    (block) => {
+      // A pasted credential used as a stray KEY must never echo (same posture
+      // as the full loader's root-key redaction).
+      const path = configFile(
+        `${block}:\n  "sk-ant-api03-SENTINEL999": true\n`,
+      );
+      const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
+      expectErr(result);
+      const text = result.error.issues.join("; ");
+      expect(text).toContain("(redacted)");
+      expect(text).not.toContain("SENTINEL999");
+    },
+  );
 
   it.each([
+    ["MERGEBRIEF_ATTACHMENT_QUOTA_FILES", "attachments.quotaFiles"],
+    ["MERGEBRIEF_ATTACHMENT_QUOTA_MB", "attachments.quotaMb"],
+    [
+      "MERGEBRIEF_ATTACHMENT_QUOTA_WINDOW_MINUTES",
+      "attachments.quotaWindowMinutes",
+    ],
+    ["MERGEBRIEF_MEDIA_MAX_MB", "attachments.mediaMaxMb"],
     ["MERGEBRIEF_UPDATE_CHECK", "updateCheck.enabled"],
     ["MERGEBRIEF_UPDATE_CHECK_URL", "updateCheck.url"],
   ])("refuses %s still set in the environment", (variable, configKey) => {
     const result = loadInstancePolicy({ [variable]: "leak-marker" });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain(
       `${variable}: moved to ${configKey} in mergebrief.config.yaml`,

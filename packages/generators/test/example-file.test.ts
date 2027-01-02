@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
+import { expectErr } from "./helpers";
 
 const EXAMPLE_FILE = join(
   import.meta.dirname,
@@ -98,10 +99,7 @@ describe("mergebrief.config.example.yaml", () => {
 
   it("refuses boot as shipped, on the operators placeholder alone", () => {
     const result = loadText(readExample());
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "operators: 0: must be a GitHub user id, not a login",
     ]);
