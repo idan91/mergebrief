@@ -3,7 +3,6 @@
 // api's validation and the web's renderer read one definition.
 export {
   MentionQueryKeys,
-  type MentionQueryKey,
   type MentionSuggestionsResponse,
   type MentionTargetsResponse,
   type MentionTeamView,

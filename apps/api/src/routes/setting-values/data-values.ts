@@ -32,7 +32,7 @@ import type { AuditSettingValue } from "../../product-operations/audit";
 import { BadRequest } from "../../shared-errors/api-error";
 import { NO_STORE } from "./consts";
 import { toAuditKnob } from "./logic/save-effect";
-import { readBody, readCurrentReading, saveValue } from "./save-value";
+import { readBody, saveValue } from "./save-value";
 import type { RouteContext, ValueSave } from "./types";
 
 /** How the audit row writes a window of `null`. */
@@ -74,7 +74,7 @@ export function createSaveRetentionHandler(
     if (!days.success) {
       throw new BadRequest(ApiErrorCodes.RETENTION_DAYS_INVALID);
     }
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const stored = readStoredRetention(current.settings);
     const storedDays = stored.retention[window.window];
     const isUnreadable = stored.unreadableKeys.includes(window.key);
@@ -109,7 +109,7 @@ export function createSaveUpdateCheckHandler(
     if (!enabled.success) {
       throw new BadRequest();
     }
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const stored = readStoredUpdateCheck(current.settings);
     // The check only reads a public manifest; no value of it lets anyone in.
     const save: ValueSave = {
