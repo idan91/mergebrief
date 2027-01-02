@@ -222,6 +222,9 @@ describe("redactDiffSecrets around key blocks and headers", () => {
   it.each([
     [SecretKinds.GITHUB_TOKEN, "github_pat_A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glpat-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glrt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "gldt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glptt-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glcbt-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "gloas-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glimt-A1b2C3d4E5"],
@@ -229,6 +232,8 @@ describe("redactDiffSecrets around key blocks and headers", () => {
     [SecretKinds.GITLAB_TOKEN, "glffct-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glagent-A1b2C3d4E5"],
     [SecretKinds.SLACK_TOKEN, "xoxb-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xoxz-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xapp-A1b2C3d4E5"],
     [SecretKinds.STRIPE_KEY, "sk_live_A1b2C3d4E5"],
     [SecretKinds.STRIPE_KEY, "rk_live_A1b2C3d4E5"],
     [SecretKinds.NPM_TOKEN, "npm_A1b2C3d4E5"],

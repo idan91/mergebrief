@@ -212,20 +212,6 @@ export const TRUNCATED_HEADER_TOKEN = new RegExp(
   String.raw`(?:(?<=^|[^A-Za-z0-9_-]|${ESCAPE_BEFORE_TOKEN})(?:(?:gh[pousr]_|github_pat_|npm_|AIza|gl(?:pat|rt|dt|ptt|cbt|oas|imt|soat|ffct|agent)-|xox[a-z]-|xapp-|[rs]k_live_|sk-)[A-Za-z0-9_-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{8,}|eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2})|(?<=-)(?:(?:gh[pousr]_|npm_|[rs]k_live_)[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,})|(?<=[_-])(?:AKIA|ASIA)[A-Z0-9]{8,})$`,
 );
 
-export const TRUNCATED_TOKEN_KINDS: readonly (readonly [RegExp, SecretKind])[] =
-  [
-    [/^(?:gh|github_pat_)/, SecretKinds.GITHUB_TOKEN],
-    [/^npm_/, SecretKinds.NPM_TOKEN],
-    [/^AIza/, SecretKinds.GOOGLE_API_KEY],
-    [/^gl/, SecretKinds.GITLAB_TOKEN],
-    [/^x/, SecretKinds.SLACK_TOKEN],
-    [/^sk-ant-/, SecretKinds.ANTHROPIC_KEY],
-    [/^sk-/, SecretKinds.OPENAI_KEY],
-    [/^[rs]k_live_/, SecretKinds.STRIPE_KEY],
-    [/^A[KS]IA/, SecretKinds.AWS_ACCESS_KEY_ID],
-    [/^eyJ/, SecretKinds.JWT],
-  ];
-
 const WORD = "A-Za-z0-9_";
 const WORD_OR_DASH = "A-Za-z0-9_-";
 const ALPHANUMERIC = "A-Za-z0-9";
@@ -306,3 +292,12 @@ export const TOKEN_LINE_FORMATS: readonly TokenLineFormat[] =
 
 export const TOKEN_RUN_PATTERNS: readonly TokenRunPatterns[] =
   TOKEN_FORMATS.map(buildTokenRunPatterns);
+
+/** The kind of each start `TRUNCATED_HEADER_TOKEN` takes: the formats above, in their order, then the one start it reads more widely. */
+export const TRUNCATED_TOKEN_KINDS: readonly (readonly [RegExp, SecretKind])[] =
+  [
+    ...TOKEN_FORMATS.map(
+      ({ prefix, kind }) => [new RegExp(`^(?:${prefix})`), kind] as const,
+    ),
+    [/^xox[a-z]-/, SecretKinds.SLACK_TOKEN],
+  ];
