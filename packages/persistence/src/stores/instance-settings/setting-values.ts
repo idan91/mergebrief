@@ -10,7 +10,7 @@ import { z } from "zod/v4";
 import { type AppDatabase, type AppDrizzle } from "../../db/handle";
 import { instanceSetting } from "../../schema/instance-setting";
 import { createInstanceSettingsStore } from "./index";
-import type { SettingValue, ValueSeed } from "./types";
+import type { ListSeed, SettingValue, ValueSeed } from "./types";
 
 /** A positive whole number of runs a day, or `unlimited`. */
 export const dailyCapSchema = z.union([
@@ -56,6 +56,8 @@ export interface OwnedSettingValues {
   readonly listUnreadableKeys: (
     settings: ReadonlyMap<string, unknown>,
   ) => readonly string[];
+  /** Lists copied after the seeds. */
+  readonly lists?: readonly ListSeed[];
 }
 
 interface ParsedValue<Value> {
@@ -143,11 +145,20 @@ function toValueSeeds(file: FileSettingValues): readonly ValueSeed[] {
   ];
 }
 
+function logCopied(log: Logger, keys: readonly string[]): void {
+  if (keys.length > 0) {
+    log.info(
+      "instance settings: copied from the config file on this first boot",
+      { keys },
+    );
+  }
+}
+
 /**
  * The first-boot copy both processes make after migrations: each value with
  * no row yet is copied from the file, defaults included, `owned` values in
- * the same write. Then logs an error for a stored value that does not parse,
- * naming the key and never the value.
+ * the same write, its lists in a later one. In between, logs an error for a
+ * stored value that does not parse, naming the key and never the value.
  */
 export async function seedSettingValues(
   handle: AppDatabase,
@@ -160,13 +171,10 @@ export async function seedSettingValues(
     key,
     value,
   }));
-  const copied = await store.seedValues([...toValueSeeds(file), ...ownedSeeds]);
-  if (copied.length > 0) {
-    log.info(
-      "instance settings: copied from the config file on this first boot",
-      { keys: copied },
-    );
-  }
+  logCopied(
+    log,
+    await store.seedValues([...toValueSeeds(file), ...ownedSeeds]),
+  );
   const reading = await store.read();
   const unreadableKeys = [
     ...readSettingValues(reading.settings).unreadableKeys,
@@ -177,5 +185,10 @@ export async function seedSettingValues(
       "instance settings: a stored value does not parse, so its built-in default applies",
       { key },
     );
+  }
+  // After the values: an allowlist whose hosts a stopped boot never copied
+  // reads as off, never wider.
+  if (owned?.lists !== undefined) {
+    logCopied(log, await store.seedLists(owned.lists));
   }
 }

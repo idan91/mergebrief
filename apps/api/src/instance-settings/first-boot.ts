@@ -89,21 +89,9 @@ export async function openInstanceSettings(
       // An unreadable trigger conditions or link fetching row reads narrower
       // rather than taking a default, so its reader logs it, not this line.
       listUnreadableKeys: listUnreadableGeneratorKeys,
+      lists: [linkFetch.hosts, listTrackerSeeds(file.config.trackers)],
     },
   );
-  // After the mode: an allowlist whose hosts a stopped boot never copied
-  // reads as off, never wider. The trackers go with them; `siblingRepos`
-  // stays the file's.
-  const copiedLists = await store.seedLists([
-    linkFetch.hosts,
-    listTrackerSeeds(file.config.trackers),
-  ]);
-  if (copiedLists.length > 0) {
-    log.info(
-      "instance settings: copied from the config file on this first boot",
-      { keys: copiedLists },
-    );
-  }
   await warnAboutLeftoverLines(
     { settings: store, connections: createConnectionStore(handle) },
     file,
