@@ -22,7 +22,8 @@ import {
   type Effort,
   type Provider,
 } from "types/generator-config";
-import { extractConfigFlag } from "../src/cli/config";
+import { extractPathFlag } from "../src/cli/config";
+import { loadEnv } from "../src/cli/start-up";
 import {
   applyBaseline,
   BaselineModes,
@@ -333,13 +334,13 @@ function readRecordConflict(args: EvalArgs): string | undefined {
 }
 
 export function parseEvalArgs(argv: string[]): Result<EvalArgs, string> {
-  const flagged = extractConfigFlag(argv);
+  const flagged = extractPathFlag(argv, "--config");
   if (!flagged) {
     return { ok: false, error: "--config needs a path value" };
   }
   const rest = [...flagged.rest];
   const args: EvalArgs = {
-    configPath: flagged.configPath,
+    configPath: flagged.path,
     runs: DEFAULT_RUNS,
     rebaseline: false,
     noBaseline: false,
@@ -427,14 +428,6 @@ export async function loadCaseSets(
     ok: true,
     value: { singles: cases.value, pairs: pairs.value },
   };
-}
-
-function loadEnv(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // no .env file, the key may still be set in the ambient environment
-  }
 }
 
 export interface BuiltGenerator {

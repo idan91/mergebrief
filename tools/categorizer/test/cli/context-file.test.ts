@@ -6,7 +6,6 @@ import {
   describeUnreadPrimary,
   readContextFile,
 } from "../../src/cli/context-file";
-import { extractContextFlag } from "../../src/cli/config";
 
 let dir: string;
 beforeEach(async () => {
@@ -21,24 +20,6 @@ async function write(name: string, content: string): Promise<string> {
   await writeFile(path, content);
   return path;
 }
-
-describe("extractContextFlag", () => {
-  it("pulls --context <file> out of argv", () => {
-    expect(extractContextFlag(["--context", "t.json", "url"])).toEqual({
-      contextPath: "t.json",
-      rest: ["url"],
-    });
-    expect(extractContextFlag(["url"])).toEqual({
-      contextPath: null,
-      rest: ["url"],
-    });
-  });
-
-  it("rejects a missing or flag-shaped value", () => {
-    expect(extractContextFlag(["--context"])).toBeNull();
-    expect(extractContextFlag(["--context", "--out", "x"])).toBeNull();
-  });
-});
 
 describe("readContextFile", () => {
   it("reads the minimal shape with defaults", async () => {
