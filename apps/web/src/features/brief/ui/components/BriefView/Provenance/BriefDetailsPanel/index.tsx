@@ -47,8 +47,8 @@ export interface BriefDetailsPanelProps {
  * an unmounted portal node would dump it on <body>. Each trigger opens its own
  * surface, and one is open at a time.
  *
- * Hover previews either surface, click is canonical, the Callout's Escape
- * dismisses without reaching page shortcuts.
+ * A resting mouse previews either surface, click is canonical, the Callout's
+ * Escape dismisses without reaching page shortcuts.
  */
 export function BriefDetailsPanel({
   brief,
@@ -87,9 +87,7 @@ export function BriefDetailsPanel({
         // (touch browsers synthesize mouseenter before click, so a
         // hover-open would be immediately toggled shut). A preview never
         // clobbers a pinned surface.
-        onPointerEnter={(event) =>
-          previewOnHover(DetailsSurfaces.FACTS, event.pointerType)
-        }
+        onPointerEnter={(event) => previewOnHover(DetailsSurfaces.FACTS, event)}
         onPointerLeave={() => endHover(DetailsSurfaces.FACTS)}
       >
         <IconButton
@@ -132,7 +130,7 @@ export function BriefDetailsPanel({
         <span
           className={styles["hoverArea"]}
           onPointerEnter={(event) =>
-            previewOnHover(DetailsSurfaces.WARNINGS, event.pointerType)
+            previewOnHover(DetailsSurfaces.WARNINGS, event)
           }
           onPointerLeave={() => endHover(DetailsSurfaces.WARNINGS)}
         >

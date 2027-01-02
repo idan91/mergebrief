@@ -169,7 +169,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - `Button` variants: `primary`, `secondary` (the default), `quiet`, `danger`, `ghost` and `ghost-danger`. Sizes: `md` and `sm`.
 - Corner `--radius-md`. Secondary is transparent with a `--color-line-strong` border.
 - Ghost danger uses negative text. Hover uses `--color-negative-hover` on `--color-negative-tint-faint` so it stays legible on selected rows.
-- Danger is outline only: `--color-negative` text and edge, `--color-negative-tint-medium` under the pointer. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
+- Danger is outline only: `--color-negative` text and edge. Under the pointer the text steps to `--color-negative-hover` on `--color-negative-tint-medium`, which holds it on the words line. In dialogs use `--color-dialog-danger` and `--color-dialog-danger-edge` for the enabled action only. Keep Cancel neutral and Submit primary.
 - Ghost and `IconButton` have no edge or fill, in Text 2. Hover lifts the ghost to Surface 3 and the icon to Surface 2 with Text 1.
 - Press: `Button`, `IconButton` and the filter trigger scale to 0.97 over `--motion-fast` on the entrance curve. Rows and toolbar buttons step their background instead. Hover changes colour, never a control's position.
 - Disabled buttons keep a subdued fill and muted text. Keep the focus ring at full strength on `aria-disabled` controls and preserve any explanation on attempted activation.
@@ -211,7 +211,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - A dropdown that picks a form value opens from `Dropdown.FieldTrigger`, drawn as a field: the chosen row's mark and label, a caret at the end, the field's own height and border.
 - A compact callout is the tooltip: `--radius-chip` and `--shadow-tooltip`. It opens after a 350ms pointer rest, or at once on keyboard focus. Within 600ms of one leaving, the next opens with no delay and no entrance.
 - Dialog (`Modal`): Dialog fill, a `--color-dialog-edge` border, `--radius-lg`, `--shadow-float`, 24px padding, 460px wide (560px for the wide box, 680px for the review editor), over the scrim.
-- Bottom sheet: `mixins.bottom-sheet-chrome`. Dialog fill under a `--color-dialog-edge` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall.
+- Bottom sheet: `mixins.bottom-sheet-chrome`. Dialog fill under a `--color-dialog-edge` top edge, `--radius-lg` top corners, `--shadow-sheet`, half the viewport tall. It rises and changes height over `--motion-slow` on one curve, and leaves over `--motion-fast`. Its handle follows a drag: a quarter of the sheet's height or a flick takes a half sheet out and a full one to half, and a tap toggles the two heights.
 - Toast: Surface 3, a `--color-line-strong` border, `--radius-md`, `--shadow-sheet`, `--font-size-2` at weight 500, 560px wide at most. It hides with opacity so its live region stays in the accessibility tree.
 - URL box: 44px tall, Surface 2, 14px corners (the button’s 8px radius plus its 6px inset), an inset `--color-control-edge` ring plus `--shadow-lift`. When the input has focus it takes Surface 3 and `--shadow-lift-focus`. The submit button has its own focus ring.
 
@@ -222,7 +222,7 @@ Shared primitives live in `apps/web/src/components`. Use one before writing a ra
 - On-screen movement takes `--ease-in-out`, `cubic-bezier(0.77, 0, 0.175, 1)`. `--ease-drawer` belongs to the focus panel's slide alone.
 - What enters takes 180ms and leaves over 120ms: dialogs and the toast do both. A popover enters with opacity and scale from 0.97, a dialog from 0.98.
 - Keyboard movement never animates.
-- Reduced motion: `base.scss` limits every transition to opacity, colour and shadow. Anything that moves by transform or keyframes states its own reduced form: a press does not scale and a rise fades in place.
+- Reduced motion: `base.scss` limits every transition to opacity, colour and shadow. Anything that moves by transform or keyframes states its own reduced form: a press does not scale, a rise fades in place and a turning ring pulses in place (`mixins.spinner-turn`).
 
 ## Accessibility
 

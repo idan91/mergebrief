@@ -14,3 +14,26 @@ export interface ToastAction {
   /** Spoken with the message, for a reader who cannot see where the action sits. */
   hint?: string;
 }
+
+/** What a result line paints: its words and, with an action, that action's label. */
+export interface ToastLine {
+  readonly message: string;
+  readonly actionLabel: string | undefined;
+}
+
+export const ToastLinePhases = {
+  HIDDEN: "hidden",
+  SHOWN: "shown",
+  /** The toast's exit is playing. */
+  LEAVING: "leaving",
+} as const;
+
+type ToastLinePhase = ValueOf<typeof ToastLinePhases>;
+
+/** The last line with words, kept while the toast is on screen or leaving it. */
+export type ToastLineHold =
+  | { readonly phase: typeof ToastLinePhases.HIDDEN }
+  | {
+      readonly phase: Exclude<ToastLinePhase, typeof ToastLinePhases.HIDDEN>;
+      readonly line: ToastLine | undefined;
+    };

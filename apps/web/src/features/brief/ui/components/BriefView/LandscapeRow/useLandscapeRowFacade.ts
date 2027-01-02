@@ -85,9 +85,10 @@ export function useLandscapeRowFacade({
     useState<HTMLButtonElement | null>(null);
   const attachControls = useMergedRef(controlsRef, setControlsButton);
   // The menu button leaves with the chunk when the reader has moved off it.
-  const closeMenu = () => {
+  const closeMenu = (returnsFocus: boolean) => {
     setMenuChunkId(undefined);
-    if (rowChunk === undefined) {
+    const handsFocusToControls = returnsFocus && rowChunk === undefined;
+    if (handsFocusToControls) {
       controlsButton?.focus();
     }
   };

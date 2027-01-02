@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
+import { hasReaderFocusedElsewhere } from "@web/components/BottomSheet/utils";
 import {
   LANDSCAPE_PHONE_QUERY,
   readLandscapePhone,
@@ -141,7 +142,9 @@ export function usePhoneChrome(briefId: string): PhoneChrome {
   const openControls = () => setControlsOpenFor(briefId);
   const closeControls = () => {
     setControlsOpenFor(undefined);
-    pickShownRef(barControlsRef, rowControlsRef).current?.focus();
+    if (!hasReaderFocusedElsewhere()) {
+      pickShownRef(barControlsRef, rowControlsRef).current?.focus();
+    }
   };
 
   return {

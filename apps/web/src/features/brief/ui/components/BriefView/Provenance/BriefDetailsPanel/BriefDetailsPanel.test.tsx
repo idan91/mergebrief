@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { AnchorWarnings } from "brief-core/types";
 
 import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import { appI18n } from "@web/i18n/I18nProvider";
-import { startColdCalloutTimers } from "@web/test/callouts";
+import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 import type { Brief } from "../../../../../model/types";
 import { computeConcernShares } from "../../Masthead/utils";
 import { BriefDetailsPanel } from ".";
@@ -94,6 +102,7 @@ function panelId() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 /** The span around a trigger that owns its hover preview. */
@@ -108,6 +117,11 @@ function getHoverArea(trigger: HTMLElement): HTMLElement {
 /** A mouse entering the hover area that wraps a trigger. */
 function hoverWithMouse(trigger: HTMLElement) {
   fireEvent.pointerEnter(getHoverArea(trigger), { pointerType: "mouse" });
+}
+
+/** A mouse resting on a trigger past the hover delay; call under `startColdCalloutTimers`. */
+function restWithMouse(trigger: HTMLElement) {
+  restMouseOn(getHoverArea(trigger));
 }
 
 /** Every callout scroller reports content taller than its zero-height box. */
@@ -266,9 +280,10 @@ describe("warnings-chip trigger", () => {
   });
 
   it("a mouse on the chip previews the warnings and leaves focus put", () => {
+    startColdCalloutTimers();
     renderPanel();
 
-    hoverWithMouse(warningsChip());
+    restWithMouse(warningsChip());
 
     expect(warningsNote()).not.toBeNull();
     expect(document.activeElement).not.toBe(warningsNote());
@@ -296,8 +311,9 @@ describe("warnings-chip trigger", () => {
   });
 
   it("a click on a hovered chip pins the warnings and lands focus in them", () => {
+    startColdCalloutTimers();
     renderPanel();
-    hoverWithMouse(warningsChip());
+    restWithMouse(warningsChip());
 
     fireEvent.click(warningsChip());
 
@@ -307,8 +323,9 @@ describe("warnings-chip trigger", () => {
   });
 
   it("a click on a chip pinned after a hover collapses the warnings", () => {
+    startColdCalloutTimers();
     renderPanel();
-    hoverWithMouse(warningsChip());
+    restWithMouse(warningsChip());
     fireEvent.click(warningsChip());
 
     fireEvent.click(warningsChip());
@@ -319,8 +336,9 @@ describe("warnings-chip trigger", () => {
   });
 
   it("sliding from the ⓘ preview onto the chip previews the warnings", () => {
+    startColdCalloutTimers();
     renderPanel();
-    hoverWithMouse(infoTrigger());
+    restWithMouse(infoTrigger());
 
     hoverWithMouse(warningsChip());
 
@@ -330,8 +348,9 @@ describe("warnings-chip trigger", () => {
   });
 
   it("sliding from the chip preview onto the ⓘ previews the facts", () => {
+    startColdCalloutTimers();
     renderPanel();
-    hoverWithMouse(warningsChip());
+    restWithMouse(warningsChip());
 
     hoverWithMouse(infoTrigger());
 
@@ -372,6 +391,62 @@ describe("warnings-chip trigger", () => {
     expect(
       screen.getByRole("button", { name: /1 generation warning$/ }),
     ).toBeTruthy();
+  });
+});
+
+const HOVER_TRIGGERS = [
+  ["the ⓘ", infoTrigger],
+  ["the chip", warningsChip],
+] as const;
+
+describe("BriefDetailsPanel hover previews", () => {
+  beforeEach(() => {
+    startColdCalloutTimers();
+  });
+
+  it.each(HOVER_TRIGGERS)(
+    "a mouse on %s previews only once it has rested",
+    (_name, findTrigger) => {
+      renderPanel();
+
+      hoverWithMouse(findTrigger());
+      expect(findTrigger().getAttribute("aria-expanded")).toBe("false");
+
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+      expect(findTrigger().getAttribute("aria-expanded")).toBe("true");
+    },
+  );
+
+  it.each(HOVER_TRIGGERS)(
+    "a mouse crossing %s opens nothing",
+    (_name, findTrigger) => {
+      renderPanel();
+
+      hoverWithMouse(findTrigger());
+      fireEvent.pointerLeave(getHoverArea(findTrigger()), {
+        pointerType: "mouse",
+      });
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(findTrigger().getAttribute("aria-expanded")).toBe("false");
+    },
+  );
+
+  it("a rest still counting never reopens facts a click has closed", () => {
+    renderPanel();
+    hoverWithMouse(infoTrigger());
+    fireEvent.click(infoTrigger());
+    fireEvent.click(infoTrigger());
+
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(infoTrigger().getAttribute("aria-expanded")).toBe("false");
   });
 });
 
@@ -677,6 +752,13 @@ async function waitPastCloseTimer() {
   });
 }
 
+/** The same wait on the fake clock of a test that rests the mouse. */
+async function advancePastCloseTimer() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(PAST_CLOSE_TIMER_MS);
+  });
+}
+
 /**
  * One mousemove from one trigger onto the next: the pointer events land
  * before the mouseleave that ends the first surface's hover.
@@ -687,17 +769,17 @@ async function slideInOneMove(from: HTMLElement, to: HTMLElement) {
     fireEvent.pointerEnter(getHoverArea(to), { pointerType: "mouse" });
     fireEvent.mouseLeave(from, { relatedTarget: to, clientX: 5, clientY: 10 });
   });
-  await waitPastCloseTimer();
+  await advancePastCloseTimer();
 }
 
-/** Leave one trigger for open page, let its surface close, then enter the next. */
+/** Leave one trigger for open page, let its surface close, then rest on the next. */
 async function slideWithPause(from: HTMLElement, to: HTMLElement) {
   act(() => {
     fireEvent.pointerLeave(getHoverArea(from), { pointerType: "mouse" });
     fireEvent.mouseLeave(from, { relatedTarget: document.body, clientY: 0 });
   });
-  await waitPastCloseTimer();
-  hoverWithMouse(to);
+  await advancePastCloseTimer();
+  restWithMouse(to);
 }
 
 const SLIDES = [
@@ -707,7 +789,7 @@ const SLIDES = [
 
 /** A mouse resting on the chip with its warnings open, pinned or previewed. */
 function openWarningsUnderMouse(pinned: boolean) {
-  hoverWithMouse(warningsChip());
+  restWithMouse(warningsChip());
   if (pinned) {
     fireEvent.click(warningsChip());
   }
@@ -718,10 +800,14 @@ function openFactsUnderMouse(pinned: boolean) {
   if (pinned) {
     fireEvent.click(infoTrigger());
   }
-  hoverWithMouse(infoTrigger());
+  restWithMouse(infoTrigger());
 }
 
 describe("BriefDetailsPanel sliding between the chip and the ⓘ", () => {
+  beforeEach(() => {
+    startColdCalloutTimers();
+  });
+
   it.each(SLIDES)("chip preview to ⓘ %s shows the facts", async (_, slide) => {
     renderPanel();
     openWarningsUnderMouse(false);
@@ -788,7 +874,7 @@ describe("BriefDetailsPanel sliding between the chip and the ⓘ", () => {
           clientY: 0,
         });
       });
-      await waitPastCloseTimer();
+      await advancePastCloseTimer();
 
       expect(warningsNote()).toBeNull();
       expect(infoTrigger().getAttribute("aria-expanded")).toBe("false");
@@ -819,7 +905,7 @@ describe("BriefDetailsPanel sliding between the chip and the ⓘ", () => {
         clientY: 0,
       });
     });
-    await waitPastCloseTimer();
+    await advancePastCloseTimer();
 
     expect(warningsNote()).toBeNull();
     expect(infoTrigger().getAttribute("aria-expanded")).toBe("false");

@@ -1,9 +1,11 @@
 // The axe-core sweep. Every stable page state the rest of the suite reaches
-// gets swept; serious/critical fail, moderate/minor are attached to the report.
+// gets swept, then each overlay on its own and two pages in forced colours;
+// serious/critical fail, moderate/minor are attached to the report.
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
 import { FIXTURE_ROUTE_REV1, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
 import { expectNoSeriousAxeViolations } from "../support/axe";
+import { OVERLAY_SWEEP } from "../support/overlays";
 import {
   gotoSettledBrief,
   SHORTCUTS_DIALOG_SELECTOR,
@@ -132,6 +134,7 @@ const DESKTOP_BRIEF_STATES = [
 ].map(addAccountSlotWait);
 const DESKTOP_SWEEP = [PICKER, ...DESKTOP_BRIEF_STATES, SETTINGS, NOT_FOUND];
 const PHONE_SWEEP = [PICKER, FULL_BRIEF, FOCUS_MODE, SETTINGS];
+const FORCED_COLOURS_SWEEP = [PICKER, addAccountSlotWait(FULL_BRIEF)];
 
 const UPRIGHT_PHONE = { width: 390, height: 844 };
 const SIDEWAYS_PHONES = [
@@ -161,6 +164,36 @@ test.describe("at phone width", () => {
     });
   }
 });
+
+test.describe("in forced colours", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+  });
+
+  for (const state of FORCED_COLOURS_SWEEP) {
+    test(`${state.title} is clean`, async ({ page }, testInfo) => {
+      await state.reach(page);
+      await expectNoSeriousAxeViolations(
+        page,
+        testInfo,
+        `forced-colours-${state.key}`,
+        { systemPainted: true },
+      );
+    });
+  }
+});
+
+for (const overlay of OVERLAY_SWEEP) {
+  test(`${overlay.title} is clean`, async ({ page }, testInfo) => {
+    await overlay.reach(page);
+    // The click that opened it leaves the pointer on a control, and axe would
+    // sample that control's hover fill mid-transition.
+    await page.mouse.move(0, 0);
+    await expectNoSeriousAxeViolations(page, testInfo, overlay.key, {
+      include: overlay.include,
+    });
+  });
+}
 
 test("the brief never scrolls sideways at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });

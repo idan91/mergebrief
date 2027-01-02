@@ -1,12 +1,13 @@
 import type { KeyboardEvent } from "react";
 import {
+  CALLOUT_HOVER_DELAY_MS,
   CALLOUT_ROOT_SELECTOR,
   CALLOUT_CONTENT_SELECTOR,
   FALLBACK_LINE_HEIGHT_PX,
   CALLOUT_WARM_MS,
   PARKED_TABINDEX_ATTRIBUTE,
 } from "./consts";
-import type { ContentTabStopState } from "./types";
+import type { CalloutRestPolicy, ContentTabStopState } from "./types";
 
 let openCallouts = 0;
 let warmUntil = 0;
@@ -32,6 +33,52 @@ export function isInsideCallout(target: EventTarget | null): boolean {
   return (
     target instanceof Element && target.closest(CALLOUT_ROOT_SELECTOR) !== null
   );
+}
+
+/**
+ * Runs `onRest` once the hover delay has passed. What would close the open
+ * callout ends the wait for it too: an Escape, and a page scroll where the
+ * policy says so. The returned function ends it as well.
+ */
+export function startCalloutRest(
+  onRest: () => void,
+  { closesOnPageScroll }: CalloutRestPolicy,
+): () => void {
+  const waiting = new AbortController();
+  const timer = window.setTimeout(() => {
+    waiting.abort();
+    onRest();
+  }, CALLOUT_HOVER_DELAY_MS);
+  const cancel = () => {
+    window.clearTimeout(timer);
+    waiting.abort();
+  };
+  const listenerOptions = {
+    capture: true,
+    passive: true,
+    signal: waiting.signal,
+  };
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") {
+        cancel();
+      }
+    },
+    listenerOptions,
+  );
+  if (closesOnPageScroll) {
+    window.addEventListener(
+      "scroll",
+      (event) => {
+        if (!isInsideCallout(event.target)) {
+          cancel();
+        }
+      },
+      listenerOptions,
+    );
+  }
+  return cancel;
 }
 
 /**

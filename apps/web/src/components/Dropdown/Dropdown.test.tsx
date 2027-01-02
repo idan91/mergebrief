@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { moveFocusOnDuringSheetExit } from "@web/test/sheets";
 import { Button } from "../Button";
 import { Dropdown } from ".";
 
@@ -340,6 +341,24 @@ describe("Dropdown", () => {
 
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(document.activeElement).toBe(trigger);
+    });
+
+    it("leaves focus with a reader who moved on while the sheet left", async () => {
+      renderSheet();
+      await openList();
+      const banana = screen.getByRole("option", { name: "Banana" });
+      await waitFor(() => expect(document.activeElement).toBe(banana));
+      const scrim = screen.getByRole("button", { name: "Close the sheet" });
+      const blurred = vi.fn();
+
+      const control = moveFocusOnDuringSheetExit(
+        () => fireEvent.click(scrim),
+        blurred,
+      );
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(blurred).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(control);
     });
 
     it("Tab cycles inside the sheet", async () => {

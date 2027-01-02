@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import { hasReaderFocusedElsewhere } from "@web/components/BottomSheet/utils";
 import { DiffViewSwitch } from "@web/components/DiffRows/DiffViewSwitch";
 import type { DiffView } from "@web/components/DiffRows/types";
 import { flipDiffView } from "@web/components/DiffRows/utils";
@@ -235,7 +236,9 @@ export function Sidebar({
 
   const collapseToChevron = () => {
     state.collapse();
-    triggerRef.current?.focus();
+    if (!hasReaderFocusedElsewhere()) {
+      triggerRef.current?.focus();
+    }
   };
 
   const collapseToChevronInstantly = () => {

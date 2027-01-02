@@ -22,6 +22,12 @@ function listRoundedBottomSelectors(): string[] {
 }
 
 describe("CollapsibleBar stylesheet", () => {
+  it("steps the head's fill while its toggle is pressed", () => {
+    const pressed = readDeclarations(rules, ".head:has(.toggle:active)");
+
+    expect(pressed.get("background")).toBe("var(--color-surface-3)");
+  });
+
   it("rounds the first bar's head into the group's top corners", () => {
     const head = readDeclarations(rules, ".bar:first-child > .head");
 

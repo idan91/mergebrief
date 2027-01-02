@@ -1,13 +1,6 @@
 import type { OpenChangeReason } from "@floating-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type MouseEvent,
-} from "react";
+import { useId, useRef, type FocusEvent, type MouseEvent } from "react";
 
 import { Button } from "@web/components/Button";
 import { Callout } from "@web/components/Callout";
@@ -15,7 +8,7 @@ import {
   CALLOUT_ROOT_SELECTOR,
   FOCUS_GUARD_ATTRIBUTE,
 } from "@web/components/Callout/consts";
-import { isInsideCallout } from "@web/components/Callout/utils";
+import { useCalloutAnchor } from "@web/components/Callout/useCalloutAnchor";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import { resolveGroupName } from "../../../../model/utils/resolve-group-name";
@@ -45,7 +38,7 @@ export function UnattributedDisclosure({
 }: UnattributedDisclosureProps) {
   const { t } = useTranslation();
 
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const { anchor, place, arm, disarm } = useCalloutAnchor();
 
   // Hover-open must anchor the BUTTON: in the header stats grid the wrapper
   // span is display:contents (no box), so its rect would place the callout
@@ -55,26 +48,12 @@ export function UnattributedDisclosure({
   const ignoreFocusOpenRef = useRef(false);
   const detailId = useId();
 
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
-
   const closeUnlessInside = (event: FocusEvent<HTMLElement>) => {
     const next = event.relatedTarget;
     if (next instanceof Node && isInsideDisclosure(next)) {
       return;
     }
-    setAnchor(null);
+    place(undefined);
   };
 
   const isInsideDisclosure = (node: Node) => {
@@ -92,7 +71,7 @@ export function UnattributedDisclosure({
     const callout = panelRef.current?.closest(CALLOUT_ROOT_SELECTOR);
     const heldInPanel =
       active instanceof Node && (callout?.contains(active) ?? false);
-    setAnchor(null);
+    place(undefined);
     if (reason !== "escape-key" || !heldInPanel) {
       return;
     }
@@ -101,7 +80,7 @@ export function UnattributedDisclosure({
   };
 
   const jumpFromCallout = (event: MouseEvent<HTMLButtonElement>) => {
-    setAnchor(null);
+    place(undefined);
     if (event.detail !== 0) {
       jumpToGroup(GroupViewKinds.UNATTRIBUTED_REMAINDER);
       return;
@@ -114,30 +93,25 @@ export function UnattributedDisclosure({
     // this span's mouseleave would kill the portal'd callout before the
     // pointer can travel into it.
     <span
-      onPointerEnter={(event) => {
-        // Touch browsers synthesize mouseenter before click: hover preview
-        // is a MOUSE affordance; touch/pen go through click.
-        if (event.pointerType === "mouse") {
-          setAnchor(triggerRef.current);
-        }
-      }}
+      onPointerEnter={(event) => arm(event, triggerRef.current ?? undefined)}
+      onPointerLeave={disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- headless zero-specificity trigger wrapper: the stat cell carries the visuals */}
       <button
         ref={triggerRef}
         aria-controls={anchor ? detailId : undefined}
-        aria-expanded={anchor !== null}
+        aria-expanded={anchor !== undefined}
         className={
           triggerClassName
             ? `${styles["trigger"]} ${triggerClassName}`
             : styles["trigger"]
         }
-        data-state={anchor !== null ? "open" : "closed"}
+        data-state={anchor !== undefined ? "open" : "closed"}
         data-testid="unattributed-disclosure"
         type="button"
-        onClick={(event) =>
-          setAnchor(anchor === null ? event.currentTarget : null)
-        }
+        onClick={(event) => {
+          place(anchor === undefined ? event.currentTarget : undefined);
+        }}
         // Keyboard-only open: a mouse click focuses the button in some
         // browsers, and a plain focus-open would fight the click toggle.
         onFocus={(event) => {
@@ -146,7 +120,7 @@ export function UnattributedDisclosure({
             return;
           }
           if (event.currentTarget.matches(":focus-visible")) {
-            setAnchor(event.currentTarget);
+            place(event.currentTarget);
           }
         }}
         onBlur={closeUnlessInside}

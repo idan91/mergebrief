@@ -3,6 +3,7 @@ import { formatDisplayPath } from "brief-core/hidden-chars";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { hasReaderFocusedElsewhere } from "@web/components/BottomSheet/utils";
 import { Checkbox } from "@web/components/Checkbox";
 import { Icon } from "@web/components/Icon";
 import {
@@ -42,7 +43,8 @@ export interface CurrentChunkProps {
   /** The chunk menu is open; the row holds this chunk until it closes. */
   menuOpen: boolean;
   openMenu: (chunkId: string) => void;
-  closeMenu: () => void;
+  /** `returnsFocus` is false once the reader has put focus on another control. */
+  closeMenu: (returnsFocus: boolean) => void;
   /** A revision load is pending: these controls go inert with the content. */
   pending: boolean;
   riskMeta: ReadonlyMap<string, AttributeDisplayMeta> | undefined;
@@ -92,8 +94,13 @@ export function CurrentChunk({
   };
   const openChunkMenu = () => openMenu(chunk.id);
   const closeChunkMenu = () => {
-    menuButton?.focus();
-    closeMenu();
+    // Asked once, before either hand-off: the menu button's focus below
+    // would read as the reader's to a second ask.
+    const returnsFocus = !hasReaderFocusedElsewhere();
+    if (returnsFocus) {
+      menuButton?.focus();
+    }
+    closeMenu(returnsFocus);
   };
   // A collapse from inside the chunk pulls the next chunk up with no scroll
   // event, so nothing would tell the row it now sits over a different chunk.

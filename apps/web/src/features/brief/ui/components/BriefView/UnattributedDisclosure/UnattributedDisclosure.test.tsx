@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
 import { appI18n } from "../../../../../../i18n/I18nProvider";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import {
+  CALLOUT_DISMISSALS,
+  focusByKeyboard,
+  HOVER_INTERRUPTIONS,
+  PAGE_SCROLL_DISMISSAL,
+  restMouseOn,
+  startColdCalloutTimers,
+} from "@web/test/callouts";
 
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import type { UnattributedRemainderGroupView } from "../../../../model/utils/view-model";
@@ -135,7 +145,13 @@ describe("UnattributedDisclosure", () => {
     if (wrap === null) {
       throw new Error("expected wrap");
     }
+    startColdCalloutTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     fireEvent.pointerEnter(wrap, { pointerType: "mouse" });
+    expect(trigger.dataset["state"]).toBe("closed");
+    restMouseOn(wrap);
     expect(trigger.dataset["state"]).toBe("open");
     const onPageKey = vi.fn();
     window.addEventListener("keydown", onPageKey);
@@ -146,6 +162,48 @@ describe("UnattributedDisclosure", () => {
     expect(onPageKey).not.toHaveBeenCalled();
     outside.remove();
   });
+
+  it.each([...CALLOUT_DISMISSALS, PAGE_SCROLL_DISMISSAL])(
+    "stays closed after %s when an earlier hover runs out",
+    (_name, dismiss) => {
+      startColdCalloutTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      renderDisclosure();
+      const trigger = screen.getByTestId("unattributed-disclosure");
+
+      fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+      focusByKeyboard(trigger);
+      expect(trigger.dataset["state"]).toBe("open");
+      dismiss(trigger);
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(trigger.dataset["state"]).toBe("closed");
+    },
+  );
+
+  it.each(HOVER_INTERRUPTIONS)(
+    "opens nothing when %s meets a hover still counting",
+    (_name, interrupt) => {
+      startColdCalloutTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      renderDisclosure();
+      const trigger = screen.getByTestId("unattributed-disclosure");
+
+      fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+      interrupt(trigger);
+      act(() => {
+        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      });
+
+      expect(trigger.dataset["state"]).toBe("closed");
+    },
+  );
 
   it("a pointer Jump takes the plain group scroll", () => {
     const { jumpToGroup, jumpToGroupHeading } = renderDisclosure();

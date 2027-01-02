@@ -7,20 +7,7 @@ import {
   type RefObject,
 } from "react";
 
-const MS_PER_SECOND = 1000;
-
-function readLongestSeconds(list: string): number {
-  const seconds = list.split(",").map((part) => Number.parseFloat(part));
-  return Math.max(0, ...seconds.filter(Number.isFinite));
-}
-
-function readExitMs(element: Element): number {
-  const style = window.getComputedStyle(element);
-  const exitSeconds =
-    readLongestSeconds(style.transitionDuration) +
-    readLongestSeconds(style.transitionDelay);
-  return exitSeconds * MS_PER_SECOND;
-}
+import { readTransitionMs } from "../../utils/motion";
 
 /**
  * The dialog's last open content while its exit runs: a close usually clears
@@ -55,7 +42,7 @@ export function useHeldChildren(
 
     const modal = modalRef.current;
     const surfaces = modal === null ? [] : [modal, ...modal.children];
-    const exitMs = Math.max(0, ...surfaces.map(readExitMs));
+    const exitMs = Math.max(0, ...surfaces.map(readTransitionMs));
     if (exitMs === 0) {
       setHolding(false);
       return;

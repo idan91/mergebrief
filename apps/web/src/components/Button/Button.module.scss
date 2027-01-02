@@ -79,6 +79,7 @@
         &:not([aria-disabled="true"]):hover {
           border-color: var(--color-negative);
           background: var(--color-negative-tint-medium);
+          color: var(--color-negative-hover);
         }
       }
     }

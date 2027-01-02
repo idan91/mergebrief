@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import { Callout } from "@web/components/Callout";
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { GroupViewKinds } from "../../../../../model/utils/remainder";
@@ -31,7 +32,21 @@ export function GroupLines({
   jumpToGroup,
 }: GroupLinesProps) {
   const { t } = useTranslation();
-  const [callout, setCallout] = useState<CalloutState | null>(null);
+  const [callout, setCallout] = useState<CalloutState | undefined>(undefined);
+  const rest = useCalloutRest();
+
+  // Focus, blur, a click and a dismissal outrank a hover still counting:
+  // its rest must not replace what they decided.
+  const placeCallout = (next: CalloutState | undefined) => {
+    rest.disarm();
+    setCallout(next);
+  };
+  const dismissCalloutOf = (groupId: string) => {
+    rest.disarm();
+    setCallout((current) =>
+      current?.groupId === groupId ? undefined : current,
+    );
+  };
 
   const calloutGroup = callout
     ? groups.find((group) => group.id === callout.groupId)
@@ -64,14 +79,26 @@ export function GroupLines({
             data-current={current ? "" : undefined}
             key={group.id}
             type="button"
-            onBlur={() => setCallout(null)}
-            onClick={(event) => jumpToGroup(group.id, event)}
-            onFocus={(event) =>
-              setCallout({ groupId: group.id, anchor: event.currentTarget })
-            }
-            onPointerEnter={(event) =>
-              setCallout({ groupId: group.id, anchor: event.currentTarget })
-            }
+            onBlur={() => placeCallout(undefined)}
+            onClick={(event) => {
+              rest.disarm();
+              jumpToGroup(group.id, event);
+            }}
+            // Keyboard focus only: a tap focuses the line too, and a touch
+            // gets no leave that would close what it opened.
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible")) {
+                placeCallout({
+                  groupId: group.id,
+                  anchor: event.currentTarget,
+                });
+              }
+            }}
+            onPointerEnter={(event) => {
+              const anchor = event.currentTarget;
+              rest.arm(event, () => setCallout({ groupId: group.id, anchor }));
+            }}
+            onPointerLeave={rest.disarm}
           >
             {threadCount > 0 ? (
               <Icon
@@ -91,11 +118,7 @@ export function GroupLines({
           fit
           key={callout.groupId}
           placement="left"
-          onClose={() =>
-            setCallout((current) =>
-              current?.groupId === calloutGroup.id ? null : current,
-            )
-          }
+          onClose={() => dismissCalloutOf(calloutGroup.id)}
         >
           <Callout.Eyebrow>
             {groupLabel} ·{" "}

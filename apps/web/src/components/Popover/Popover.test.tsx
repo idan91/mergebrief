@@ -14,7 +14,11 @@ import { STICKY_STACK_HEIGHT_VAR } from "@web/utils/css-vars";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { Button } from "../Button";
 import { Popover } from ".";
-import { POPOVER_VIEWPORT_PADDING_PX } from "./consts";
+import {
+  POPOVER_ENTER_MS,
+  POPOVER_EXIT_MS,
+  POPOVER_VIEWPORT_PADDING_PX,
+} from "./consts";
 import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
 
 const flipPaddings = vi.hoisted((): unknown[] => []);
@@ -279,7 +283,7 @@ describe("Popover", () => {
     const trigger = await openPopover();
     await waitFor(() =>
       expect(screen.getByLabelText("Details").style.transitionDuration).toBe(
-        "180ms",
+        `${String(POPOVER_ENTER_MS)}ms`,
       ),
     );
 
@@ -288,8 +292,43 @@ describe("Popover", () => {
     });
 
     const closing = screen.getByLabelText("Details");
+    expect(closing.style.transitionDuration).toBe(
+      `${String(POPOVER_EXIT_MS)}ms`,
+    );
     expect(closing.hasAttribute("inert")).toBe(true);
     expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(screen.queryByLabelText("Details")).toBeNull());
+  });
+
+  it("at default motion a closing sheet fades over its exit", async () => {
+    setMediaQueryMatches(REDUCED_MOTION, false);
+    render(
+      <Popover>
+        <Popover.Trigger>
+          <Button>Open</Button>
+        </Popover.Trigger>
+        <Popover.Content label="Details" sheet>
+          <Button>Inside</Button>
+        </Popover.Content>
+      </Popover>,
+    );
+    const trigger = await openPopover();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Details").style.transitionDuration).toBe(
+        `${String(POPOVER_ENTER_MS)}ms`,
+      ),
+    );
+
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "Escape" });
+    });
+
+    const closing = screen.getByLabelText("Details");
+    expect(closing.style.transitionDuration).toBe(
+      `${String(POPOVER_EXIT_MS)}ms`,
+    );
+    expect(closing.style.transitionProperty).toContain("opacity");
+    expect(closing.style.transform).toBe("");
     await waitFor(() => expect(screen.queryByLabelText("Details")).toBeNull());
   });
 });

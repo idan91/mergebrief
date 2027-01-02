@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { Button } from "../Button";
 import styles from "./Toast.module.scss";
 import { ToastActionButton } from "./ToastActionButton";
 import {
@@ -7,6 +8,7 @@ import {
   type ToastAction,
   type ToastHoldSource,
 } from "./types";
+import { useHeldToastLine } from "./useHeldToastLine";
 
 export interface ToastProps {
   message: string;
@@ -28,6 +30,8 @@ export interface ToastProps {
 /**
  * The page-level result line. Stays mounted: the region inside it is the
  * page's polite live region, and a region inserted with its text is never read.
+ * While that region is empty and the toast is still on screen, a copy of the
+ * last line stands in for it, hidden from a screen reader.
  */
 export function Toast({
   message,
@@ -43,7 +47,15 @@ export function Toast({
   const actionHint = message === "" ? undefined : action?.hint;
   const showsAction = action !== undefined && shown;
   const toastState = shown ? "visible" : "hidden";
+  const emptyLineAttr = message === "" ? "" : undefined;
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const heldLine = useHeldToastLine(
+    rootRef,
+    shown,
+    message,
+    showsAction ? action.label : undefined,
+  );
+  const heldActionLabel = showsAction ? undefined : heldLine?.actionLabel;
 
   // A disabled action cannot be used yet, so its line waits for the request.
   const actionWaits = showsAction && actionDisabled;
@@ -75,7 +87,13 @@ export function Toast({
       onPointerLeave={() => onRelease?.(ToastHoldSources.POINTER)}
       ref={rootRef}
     >
-      <p aria-atomic="true" aria-live="polite" role="status">
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className={styles["line"]}
+        data-empty={emptyLineAttr}
+        role="status"
+      >
         {message}
         {actionHint === undefined ? null : (
           <span className="sr-only"> {actionHint}</span>
@@ -89,6 +107,11 @@ export function Toast({
       >
         {aside}
       </p>
+      {heldLine === undefined ? null : (
+        <p aria-hidden="true" data-testid="toast-held-line">
+          {heldLine.message}
+        </p>
+      )}
       {showsAction ? (
         <ToastActionButton
           action={action}
@@ -96,6 +119,11 @@ export function Toast({
           onLeftFocused={onActionLeft}
         />
       ) : null}
+      {heldActionLabel === undefined ? null : (
+        <Button aria-hidden="true" size="sm" tabIndex={-1}>
+          {heldActionLabel}
+        </Button>
+      )}
     </div>
   );
 }

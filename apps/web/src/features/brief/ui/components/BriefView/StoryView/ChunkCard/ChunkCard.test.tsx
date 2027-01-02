@@ -13,6 +13,7 @@ import { act, Profiler, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { intersectionObservers } from "@web/test/setup";
+import { moveFocusOnDuringSheetExit } from "@web/test/sheets";
 import { placeStickyTarget, stubStickyRule } from "@web/test/sticky";
 
 import {
@@ -851,6 +852,21 @@ describe("ChunkCard chunk actions", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(actions);
     expect(actions.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("leaves focus with a reader who moved on while the sheet left", () => {
+    renderCard();
+    const { dialog } = openActions();
+    const blurred = vi.fn();
+
+    const control = moveFocusOnDuringSheetExit(
+      () => fireEvent.keyDown(dialog, { key: "Escape" }),
+      blurred,
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(blurred).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(control);
   });
 
   it("copies the chunk link from the sheet row", async () => {

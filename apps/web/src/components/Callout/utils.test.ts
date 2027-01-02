@@ -1,16 +1,122 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { fireEvent } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  CALLOUT_HOVER_DELAY_MS,
+  CLOSES_ON_PAGE_SCROLL,
+  STAYS_THROUGH_PAGE_SCROLL,
+} from "./consts";
 import {
   areOnlyTooltipsOpen,
   crossesFocusBoundary,
   deriveScrollDistance,
   isInsideCallout,
   setContentTabStop,
+  startCalloutRest,
 } from "./utils";
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.replaceChildren();
+});
+
+describe("startCalloutRest", () => {
+  it("runs the rest once the delay has passed, and only once", () => {
+    vi.useFakeTimers();
+    const onRest = vi.fn();
+
+    startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS - 1);
+    expect(onRest).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1 + CALLOUT_HOVER_DELAY_MS);
+
+    expect(onRest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      "Escape",
+      STAYS_THROUGH_PAGE_SCROLL,
+      () => fireEvent.keyDown(document.body, { key: "Escape" }),
+    ],
+    ["a page scroll", CLOSES_ON_PAGE_SCROLL, () => fireEvent.scroll(window)],
+    [
+      "a nested scroll",
+      CLOSES_ON_PAGE_SCROLL,
+      () => fireEvent.scroll(document.body),
+    ],
+  ])("runs nothing once %s ends the wait", (_name, policy, interrupt) => {
+    vi.useFakeTimers();
+    const onRest = vi.fn();
+
+    startCalloutRest(onRest, policy);
+    interrupt();
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+
+    expect(onRest).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("runs nothing once its caller ends the wait", () => {
+    vi.useFakeTimers();
+    const onRest = vi.fn();
+
+    const cancel = startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    cancel();
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+
+    expect(onRest).not.toHaveBeenCalled();
+  });
+
+  it("waits through a scroll for a callout that stays through one", () => {
+    vi.useFakeTimers();
+    const onRest = vi.fn();
+
+    startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    fireEvent.scroll(window);
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+
+    expect(onRest).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits through a scroll inside another callout", () => {
+    vi.useFakeTimers();
+    const onRest = vi.fn();
+    const callout = document.createElement("span");
+    callout.setAttribute("data-callout", "");
+    document.body.append(callout);
+
+    startCalloutRest(onRest, CLOSES_ON_PAGE_SCROLL);
+    fireEvent.scroll(callout);
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+
+    expect(onRest).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits through a key that is not Escape", () => {
+    vi.useFakeTimers();
+    const onRest = vi.fn();
+
+    startCalloutRest(onRest, STAYS_THROUGH_PAGE_SCROLL);
+    fireEvent.keyDown(document.body, { key: "j" });
+    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+
+    expect(onRest).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the Escape that ended the wait to the page", () => {
+    vi.useFakeTimers();
+    const onPageKey = vi.fn();
+    window.addEventListener("keydown", onPageKey);
+
+    startCalloutRest(vi.fn(), STAYS_THROUGH_PAGE_SCROLL);
+    const unhandled = fireEvent.keyDown(document.body, { key: "Escape" });
+    window.removeEventListener("keydown", onPageKey);
+
+    expect(onPageKey).toHaveBeenCalledTimes(1);
+    expect(unhandled).toBe(true);
+  });
 });
 
 describe("isInsideCallout", () => {

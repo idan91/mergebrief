@@ -1,3 +1,5 @@
+import type { PointerEvent } from "react";
+
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { RailSide, RailView, RailTarget } from "../types";
 import styles from "./RevisionGutterCell.module.scss";
@@ -8,6 +10,8 @@ export interface RevisionGutterCellProps {
   rail: RailView;
   line: DiffLine | undefined;
   onRailEnter: (target: RailTarget, el: HTMLElement) => void;
+  onRailRest: (event: PointerEvent<HTMLElement>, target: RailTarget) => void;
+  onRailRestEnd: () => void;
   onRailLeave: (el: HTMLElement) => void;
   /** The row sits inside a sibling span; the gutter carries the frame's edge. */
   spanned?: boolean | undefined;
@@ -20,6 +24,8 @@ export function RevisionGutterCell({
   descriptionId,
   line,
   onRailEnter,
+  onRailRest,
+  onRailRestEnd,
   onRailLeave,
   spanned = false,
   placement,
@@ -48,6 +54,8 @@ export function RevisionGutterCell({
       <RevisionJumpButton
         className={styles["railButton"]}
         onRailEnter={onRailEnter}
+        onRailRest={onRailRest}
+        onRailRestEnd={onRailRestEnd}
         onRailLeave={onRailLeave}
         run={run}
         line={line}

@@ -213,6 +213,8 @@ export function DiffTable(props: DiffTableProps) {
         line={line}
         descriptionId={descriptionId}
         onRailEnter={table.handleRailEnter}
+        onRailRest={table.handleRailRest}
+        onRailRestEnd={table.handleRailRestEnd}
         onRailLeave={table.handleRailLeave}
         placement={placement}
         spanned={spanned}

@@ -38,6 +38,8 @@ export interface IconButtonBaseProps {
   disabled?: boolean;
   /** Show the label in a compact callout on hover and focus, on this side. */
   callout?: Placement;
+  /** The label turns into what the click did, so a click leaves the callout up. */
+  calloutNamesOutcome?: boolean;
 }
 
 export type IconButtonProps = IconButtonBaseProps &
@@ -51,6 +53,7 @@ export function IconButton(props: IconButtonProps) {
     autoWidth = false,
     disabled = false,
     callout,
+    calloutNamesOutcome = false,
     "aria-disabled": ariaDisabled,
     "aria-label": ariaLabel,
     className,
@@ -74,6 +77,10 @@ export function IconButton(props: IconButtonProps) {
     if (disabled) {
       event.preventDefault();
       return;
+    }
+    const clickClosesCallout = callout !== undefined && !calloutNamesOutcome;
+    if (clickClosesCallout) {
+      hover.close();
     }
     onClick?.(event);
   };

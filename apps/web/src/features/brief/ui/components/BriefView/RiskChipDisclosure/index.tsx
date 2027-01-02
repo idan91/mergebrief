@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
-import { isInsideCallout } from "@web/components/Callout/utils";
+import { useCalloutAnchor } from "@web/components/Callout/useCalloutAnchor";
 import styles from "./RiskChipDisclosure.module.scss";
 
 export interface RiskChipDisclosureProps {
@@ -21,46 +21,27 @@ export function RiskChipDisclosure({
   children,
   detail,
 }: RiskChipDisclosureProps) {
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const { anchor, place, arm, disarm } = useCalloutAnchor();
   const detailId = useId();
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
   return (
     // Hover EXIT is owned by Callout's safePolygon (its onClose): closing on
     // this span's mouseleave would kill the portal'd callout before the
     // pointer can travel into it.
     <span
       className={styles["root"]}
-      onPointerEnter={(event) => {
-        // Touch browsers synthesize mouseenter before click: a hover-open
-        // there would be immediately toggled shut by the click. Hover
-        // preview is a MOUSE affordance; touch/pen go through click.
-        if (event.pointerType === "mouse") {
-          setAnchor(event.currentTarget);
-        }
-      }}
+      onPointerEnter={(event) => arm(event, event.currentTarget)}
+      onPointerLeave={disarm}
     >
       {/* oxlint-disable-next-line house/no-raw-button -- reset wrapper making the inner chip interactive: component chrome would double it */}
       <button
         aria-controls={anchor ? detailId : undefined}
         aria-describedby={anchor ? detailId : undefined}
-        aria-expanded={anchor !== null}
+        aria-expanded={anchor !== undefined}
         className={styles["chipButton"]}
         type="button"
-        onClick={(event) =>
-          setAnchor(anchor === null ? event.currentTarget : null)
-        }
+        onClick={(event) => {
+          place(anchor === undefined ? event.currentTarget : undefined);
+        }}
       >
         {children}
       </button>
@@ -70,7 +51,7 @@ export function RiskChipDisclosure({
           anchor={anchor}
           fit
           placement="bottom"
-          onClose={() => setAnchor(null)}
+          onClose={() => place(undefined)}
         >
           <span className={styles["detail"]} id={detailId}>
             {detail}

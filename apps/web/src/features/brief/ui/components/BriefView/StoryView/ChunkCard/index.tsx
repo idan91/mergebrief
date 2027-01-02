@@ -3,6 +3,7 @@ import { memo, useId, useMemo, useRef } from "react";
 import { resolveFileStatus } from "brief-core/chunk-layout";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 
+import { hasReaderFocusedElsewhere } from "@web/components/BottomSheet/utils";
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
 import { Checkbox } from "@web/components/Checkbox";
 import { CopyButton } from "@web/components/CopyButton";
@@ -280,7 +281,9 @@ export const ChunkCard = memo(function ChunkCard({
   const bodyResetKey = `${tokenPlan.briefKey}:${diffView}`;
   const closeActionsToTrigger = () => {
     closeActions();
-    actionsRef.current?.focus();
+    if (!hasReaderFocusedElsewhere()) {
+      actionsRef.current?.focus();
+    }
   };
   // The control that asked goes with the closed card, so the toggle takes focus.
   const showDiff = () => {

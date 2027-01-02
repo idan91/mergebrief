@@ -42,6 +42,10 @@
       }
     }
 
+    &:active:not([aria-disabled="true"]) {
+      background: var(--color-surface-3);
+    }
+
     &[aria-current="page"] {
       border-color: var(--color-accent-edge);
       background: var(--color-accent-tint-medium);

@@ -31,9 +31,10 @@ import {
   STICKY_STACK_HEIGHT_VAR,
 } from "../../utils/css-vars";
 import { prefersReducedMotion } from "../../utils/motion";
+import { hasReaderFocusedElsewhere } from "../BottomSheet/utils";
 import {
   POPOVER_ENTER_EASING,
-  POPOVER_ENTER_MS,
+  POPOVER_TRANSITION_MS,
   POPOVER_OFFSET_PX,
 } from "./consts";
 import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
@@ -217,7 +218,7 @@ export function usePopover({
   });
   const reduceMotion = prefersReducedMotion();
   const transition = useTransitionStyles(context, {
-    duration: reduceMotion ? 0 : POPOVER_ENTER_MS,
+    duration: reduceMotion ? 0 : POPOVER_TRANSITION_MS,
     initial: { opacity: 0, transform: "scale(0.97)" },
     close: { opacity: 0, transform: "scale(0.97)" },
     common: { transitionTimingFunction: POPOVER_ENTER_EASING },
@@ -235,9 +236,14 @@ export function usePopover({
       open,
       setOpen,
       close() {
+        // Asked before the caller's `onClose`, whose own focus would read as
+        // the reader's.
+        const returnsFocus = !hasReaderFocusedElsewhere();
         setOpen(false);
         latestOnClose.current?.();
-        focusElement(refs.domReference.current);
+        if (returnsFocus) {
+          focusElement(refs.domReference.current);
+        }
       },
       context,
       panelId,

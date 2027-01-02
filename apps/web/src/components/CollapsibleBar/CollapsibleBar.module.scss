@@ -28,6 +28,10 @@
         background: var(--color-surface-2);
       }
     }
+
+    &:has(.toggle:active) {
+      background: var(--color-surface-3);
+    }
   }
 
   // The group's surface has rounded corners and no clip (a clip would cut the

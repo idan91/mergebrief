@@ -23,6 +23,7 @@ export function StackChip({
     controlsId,
     detailId,
     handlePointerEnter,
+    handlePointerLeave,
     handleTriggerClick,
     landOnPanel,
     open,
@@ -35,7 +36,8 @@ export function StackChip({
   return (
     <span
       className={styles["hoverArea"]}
-      onPointerEnter={(event) => handlePointerEnter(event.pointerType)}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
     >
       <Chip
         aria-controls={controlsId}

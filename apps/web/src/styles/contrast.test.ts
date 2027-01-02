@@ -8,6 +8,7 @@ import { Concerns } from "brief-core/types";
 import {
   compileStylesheet,
   parseCompiledRules,
+  readDeclarations,
   type CompiledRule,
 } from "@web/test/compiled-css";
 
@@ -31,6 +32,10 @@ const BADGE_URL = new URL(
   "../components/Badge/Badge.module.scss",
   import.meta.url,
 );
+const BUTTON_URL = new URL(
+  "../components/Button/Button.module.scss",
+  import.meta.url,
+);
 const INBOX_ROW_URL = new URL(
   "../features/inbox/components/InboxList/InboxRow/InboxRow.module.scss",
   import.meta.url,
@@ -46,8 +51,11 @@ const BUTTON_LABEL_MIN = 4.5;
 // rest and under the pointer on a link badge.
 const BADGE_WORDS_MIN = 4.5;
 const BADGE_TINT = /var\(--badge-color\)\s+var\((--tint-[\w-]+)\)/;
-const BADGE_COLOR_TOKEN = /^var\((--[\w-]+)\)$/;
+const COLOR_TOKEN = /^var\((--[\w-]+)\)$/;
 const PERCENT = 100;
+const DANGER_BUTTON = ".button[data-variant=danger]";
+const DANGER_BUTTON_HOVER = `${DANGER_BUTTON}:not([aria-disabled=true]):hover`;
+const DANGER_HOVER_FILL = "--color-negative-tint-medium";
 
 // A checkbox's and a field's boundary at rest, held at WCAG 1.4.11's 3:1
 // against every fill a control sits on or holds, the Inbox's selected row
@@ -391,7 +399,7 @@ function readBadgeTint(
 
 function readBadgeColors(rules: readonly CompiledRule[]): string[] {
   return rules.flatMap((rule) => {
-    const token = BADGE_COLOR_TOKEN.exec(
+    const token = COLOR_TOKEN.exec(
       rule.declarations.get("--badge-color") ?? "",
     );
     return token?.[1] === undefined ? [] : [token[1]];
@@ -661,6 +669,27 @@ describe("palette contrast", () => {
 
     expect(computeContrast(label, dialog)).toBeGreaterThanOrEqual(WORDS_MIN);
     expect(computeContrast(edge, dialog)).toBeGreaterThanOrEqual(MARKS_MIN);
+  });
+
+  it("keeps a danger button's label on the words line over its hover fill", async () => {
+    const colorOf = await resolvePalette();
+    const declarations = await readTokenDeclarations();
+    const rules = parseCompiledRules(
+      compileStylesheet(fileURLToPath(BUTTON_URL)),
+    );
+    const rest = readDeclarations(rules, DANGER_BUTTON);
+    const hover = readDeclarations(rules, DANGER_BUTTON_HOVER, HOVER_MEDIA);
+    const label = COLOR_TOKEN.exec(
+      hover.get("color") ?? rest.get("color") ?? "",
+    )?.[1];
+    const tint = readShare(declarations, "--tint-medium");
+    const ratios = SURFACES.map((surface) => {
+      const fill = mixSrgb(colorOf("--color-negative"), colorOf(surface), tint);
+      return computeContrast(colorOf(label ?? ""), fill);
+    });
+
+    expect(hover.get("background")).toBe(`var(${DANGER_HOVER_FILL})`);
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(WORDS_MIN);
   });
 
   it("keeps the white label on the brand fill at the AA line", async () => {

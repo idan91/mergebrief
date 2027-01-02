@@ -8,11 +8,20 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { buildVersionQueryOptions } from "@web/features/version/queries";
 import { VersionStates, type VersionState } from "@web/features/version/types";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { watchHardwareKeyboard } from "@web/utils/hardware-keyboard";
 import { REDUCED_MOTION_QUERY } from "@web/utils/motion";
 import { buildViewerQueryOptions } from "../../queries";
 import { ViewerStates, type ViewerState } from "../../types";
@@ -197,6 +206,13 @@ describe("AccountMenu", () => {
     });
   }
 
+  function startKeyboardWatch(): void {
+    const stop = watchHardwareKeyboard();
+    onTestFinished(() => {
+      stop();
+    });
+  }
+
   function readMenuItemNames(): (string | null)[] {
     return screen.getAllByRole("menuitem").map((row) => row.textContent);
   }
@@ -208,6 +224,23 @@ describe("AccountMenu", () => {
     await openSignedInMenu();
 
     expect(readMenuItemNames()).toEqual(["Settings", "Sign out"]);
+  });
+
+  it("offers the shortcuts row on a touch device once a real key is pressed", async () => {
+    setMediaQueryMatches(HOVERLESS_QUERY, true);
+    startKeyboardWatch();
+    renderWithViewer(SIGNED_IN, vi.fn());
+    await openSignedInMenu();
+
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "Tab" });
+    });
+
+    expect(readMenuItemNames()).toEqual([
+      "Settings",
+      "Keyboard shortcuts",
+      "Sign out",
+    ]);
   });
 
   it("steps from Settings to Sign out past the absent shortcuts row", async () => {

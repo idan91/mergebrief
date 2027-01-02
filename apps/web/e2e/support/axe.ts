@@ -10,6 +10,8 @@ const AXE_SCAN_BUDGET_MS = 30_000;
 /** How long a page may take to land its code and finish its entrance fades. */
 const SETTLE_BUDGET_MS = 20_000;
 
+const CONTRAST_RULE = "color-contrast";
+
 interface AxeViolation {
   id: string;
   impact?: string | null | undefined;
@@ -31,6 +33,15 @@ export interface AxeScanOptions {
    * another test already swept whole.
    */
   include?: string;
+  /**
+   * The scan runs in forced colours, where the browser paints text in the
+   * system palette. Chromium reports that palette for `color` but the authored
+   * value for `-webkit-text-fill-color`, which axe reads first, so axe sets
+   * the theme's text against the system's page and fails text that is painted
+   * black on white. Contrast is the system's to hold there, and the scan
+   * leaves that one rule out.
+   */
+  systemPainted?: boolean;
 }
 
 /**
@@ -48,7 +59,7 @@ export async function expectNoSeriousAxeViolations(
   page: Page,
   testInfo: TestInfo,
   stateName: string,
-  { include }: AxeScanOptions = {},
+  { include, systemPainted = false }: AxeScanOptions = {},
 ): Promise<void> {
   testInfo.setTimeout(testInfo.timeout + AXE_SCAN_BUDGET_MS + SETTLE_BUDGET_MS);
   await waitForSettledPaint(page, include);
@@ -59,7 +70,8 @@ export async function expectNoSeriousAxeViolations(
     "wcag21aa",
     "wcag22aa",
   ]);
-  const scan = include === undefined ? whole : whole.include(include);
+  const scoped = include === undefined ? whole : whole.include(include);
+  const scan = systemPainted ? scoped.disableRules([CONTRAST_RULE]) : scoped;
   const results = await scan.analyze();
 
   const violations: AxeViolation[] = results.violations;

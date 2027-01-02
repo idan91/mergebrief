@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { startColdCalloutTimers } from "@web/test/callouts";
+import { focusByKeyboard, startColdCalloutTimers } from "@web/test/callouts";
 
 import { Callout } from "../Callout";
 import { CALLOUT_HOVER_DELAY_MS } from "../Callout/consts";
@@ -25,13 +25,6 @@ function restPointer(button: HTMLElement): void {
   act(() => {
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
   });
-}
-
-function focusByKeyboard(button: HTMLElement): void {
-  vi.spyOn(button, "matches").mockImplementation(
-    (selector) => selector === ":focus-visible",
-  );
-  fireEvent.focus(button);
 }
 
 describe("IconButton", () => {
@@ -150,6 +143,69 @@ describe("IconButton", () => {
 
     focusByKeyboard(button);
     expect(screen.getByRole("tooltip")).toBeTruthy();
+  });
+
+  it("a click before the delay earns no callout", () => {
+    startColdCalloutTimers();
+    render(
+      <IconButton callout="left" label="Scroll to top">
+        ↑
+      </IconButton>,
+    );
+    const button = screen.getByRole("button", { name: "Scroll to top" });
+
+    fireEvent.pointerEnter(button);
+    fireEvent.click(button);
+    act(() => {
+      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    });
+
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("a click closes the callout the pointer opened", () => {
+    startColdCalloutTimers();
+    render(
+      <IconButton callout="left" label="Scroll to top">
+        ↑
+      </IconButton>,
+    );
+    const button = screen.getByRole("button", { name: "Scroll to top" });
+    restPointer(button);
+
+    fireEvent.click(button);
+
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("a click on a disabled button keeps the callout that explains it", () => {
+    startColdCalloutTimers();
+    render(
+      <IconButton callout="left" disabled label="Scroll to top">
+        ↑
+      </IconButton>,
+    );
+    const button = screen.getByRole("button", { name: "Scroll to top" });
+    restPointer(button);
+
+    fireEvent.click(button);
+
+    expect(screen.getByRole("tooltip").textContent).toBe("Scroll to top");
+  });
+
+  it("a click keeps a callout that goes on to name what the click did", () => {
+    startColdCalloutTimers();
+    render(
+      <IconButton callout="left" calloutNamesOutcome label="Copy link">
+        ↑
+      </IconButton>,
+    );
+    const button = screen.getByRole("button", { name: "Copy link" });
+    restPointer(button);
+
+    fireEvent.click(button);
+
+    expect(screen.getByRole("tooltip").textContent).toBe("Copy link");
   });
 
   it("waits the full rest beside an open panel callout", () => {

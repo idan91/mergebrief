@@ -30,6 +30,10 @@
           background: color-mix(in srgb, var(--color-text-1) 11%, transparent);
         }
       }
+
+      &:where(:not([aria-disabled="true"])):active {
+        background: color-mix(in srgb, var(--color-text-1) 16%, transparent);
+      }
     }
 
     /* The active tint plus a check glyph; aria-pressed carries the state. */
@@ -47,6 +51,10 @@
         &:is(button):where(:not([aria-disabled="true"])):hover {
           background: var(--color-warning-tint-strong);
         }
+      }
+
+      &:is(button):where(:not([aria-disabled="true"])):active {
+        background: var(--color-warning-tint-strong);
       }
     }
 

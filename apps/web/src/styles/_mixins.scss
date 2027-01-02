@@ -285,6 +285,32 @@ $ink-settle-start: 0.35;
   }
 }
 
+// The faintest a pulsing ring gets: its track stays readable as a ring.
+$spinner-pulse-low: 0.35;
+
+// A ring that turns while work is pending. With motion reduced it pulses in
+// place over the mark loader's reduced cycle, so the wait still shows.
+@mixin spinner-turn {
+  animation: spinner-turn var(--motion-spin) linear infinite;
+
+  @keyframes spinner-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: spinner-pulse var(--motion-read) var(--ease-in-out) infinite
+      alternate;
+  }
+
+  @keyframes spinner-pulse {
+    to {
+      opacity: $spinner-pulse-low;
+    }
+  }
+}
+
 @mixin user-select($value) {
   /* stylelint-disable-next-line property-no-vendor-prefix -- Safari reads only the prefixed user-select, and the build has no autoprefixer */
   -webkit-user-select: $value;

@@ -11,3 +11,19 @@ export function prefersReducedMotion(): boolean {
     window.matchMedia(REDUCED_MOTION_QUERY).matches
   );
 }
+
+const MS_PER_SECOND = 1000;
+
+function readLongestSeconds(list: string): number {
+  const seconds = list.split(",").map((part) => Number.parseFloat(part));
+  return Math.max(0, ...seconds.filter(Number.isFinite));
+}
+
+/** How long the element's own transition runs as styled now, delay included; 0 with none. */
+export function readTransitionMs(element: Element): number {
+  const style = window.getComputedStyle(element);
+  const transitionSeconds =
+    readLongestSeconds(style.transitionDuration) +
+    readLongestSeconds(style.transitionDelay);
+  return transitionSeconds * MS_PER_SECOND;
+}

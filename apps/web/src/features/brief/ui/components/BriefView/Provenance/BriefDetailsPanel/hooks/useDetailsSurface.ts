@@ -1,6 +1,7 @@
 import type { OpenChangeReason } from "@floating-ui/react";
 import { useRef, type PointerEvent } from "react";
 
+import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import type { DetailsSurface, DetailsSurfaceState } from "../types";
 import { isReplaceableByPreview, pickLeaveTarget } from "../utils";
 import { useSurfaceMove } from "./useSurfaceMove";
@@ -13,11 +14,17 @@ export function useDetailsSurface(
   const { openSurface, moveTo, pinOpen, isPinned, getLatestSurface } =
     useSurfaceMove(surfaceId, chipEl, triggerEl);
   const hoveredSurface = useRef<DetailsSurface | undefined>(undefined);
+  const rest = useCalloutRest();
 
   // A surface that unmounts under a resting pointer sends its hover area no
-  // leave, so an explicit move forgets the hover until the next enter.
-  const close = () => {
+  // leave, so an explicit move forgets the hover, and the rest it had
+  // started, until the next enter.
+  const forgetHover = () => {
     hoveredSurface.current = undefined;
+    rest.disarm();
+  };
+  const close = () => {
+    forgetHover();
     moveTo(undefined);
   };
   const closeFromCallout = (
@@ -35,7 +42,7 @@ export function useDetailsSurface(
     moveTo(pickLeaveTarget(surface, hoveredSurface.current, reason));
   };
   const pin = (surface: DetailsSurface) => {
-    hoveredSurface.current = undefined;
+    forgetHover();
     moveTo(surface);
     pinOpen();
   };
@@ -46,27 +53,33 @@ export function useDetailsSurface(
       pin(surface);
     }
   };
-  const previewOnHover = (
-    surface: DetailsSurface,
-    pointerType: PointerEvent["pointerType"],
-  ) => {
-    if (pointerType !== "mouse") {
+  const previewOnHover = (surface: DetailsSurface, event: PointerEvent) => {
+    if (event.pointerType !== "mouse") {
       return;
     }
 
     hoveredSurface.current = surface;
-    const replaceable = isReplaceableByPreview(
-      getLatestSurface(),
-      surface,
-      isPinned(),
-    );
-    if (replaceable) {
-      moveTo(surface);
+    const preview = () => {
+      const replaceable = isReplaceableByPreview(
+        getLatestSurface(),
+        surface,
+        isPinned(),
+      );
+      if (replaceable) {
+        moveTo(surface);
+      }
+    };
+    // The wait is for a pointer crossing closed triggers. With a surface
+    // open, the enter is the hand-over its leave would make anyway.
+    if (getLatestSurface() === undefined) {
+      rest.arm(event, preview);
+    } else {
+      preview();
     }
   };
   const endHover = (surface: DetailsSurface) => {
     if (hoveredSurface.current === surface) {
-      hoveredSurface.current = undefined;
+      forgetHover();
     }
   };
 

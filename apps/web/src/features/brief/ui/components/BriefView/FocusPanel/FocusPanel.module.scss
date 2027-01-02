@@ -24,8 +24,8 @@
       opacity: 0;
       transform: translateX(16px);
       transition:
-        opacity var(--motion-fast) ease,
-        transform var(--motion-fast) ease,
+        opacity var(--motion-fast) var(--ease-out),
+        transform var(--motion-fast) var(--ease-out),
         visibility 0s linear var(--motion-fast);
     }
 

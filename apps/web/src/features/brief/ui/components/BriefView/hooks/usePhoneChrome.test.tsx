@@ -2,6 +2,7 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -9,12 +10,14 @@ import {
 import type { Ref } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
+import { BottomSheet } from "@web/components/BottomSheet";
 import { Button } from "@web/components/Button";
 import {
   LANDSCAPE_PHONE_QUERY,
   MOBILE_QUERY,
 } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
+import { moveFocusOnDuringSheetExit } from "@web/test/sheets";
 import {
   usePhoneChrome,
   type PhoneChrome,
@@ -38,6 +41,24 @@ function Harness({ briefId = "brief-a" }: HarnessProps) {
       <Button ref={chrome.rowIndicatorRef}>Row indicator</Button>
       <Button data-terminal-slot="">Submit review</Button>
       {chrome.controlsOpen ? <Button>Collapse supporting</Button> : null}
+    </>
+  );
+}
+
+function SheetHarness() {
+  chrome = usePhoneChrome("brief-a");
+  return (
+    <>
+      <Button ref={chrome.barControlsRef}>Bar controls</Button>
+      {chrome.controlsOpen ? (
+        <BottomSheet
+          close={chrome.closeControls}
+          closeLabel="Close"
+          label="Brief controls"
+        >
+          <Button>Collapse supporting</Button>
+        </BottomSheet>
+      ) : null}
     </>
   );
 }
@@ -94,6 +115,23 @@ describe("usePhoneChrome", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Row controls" }),
     );
+  });
+
+  it("leaves focus with a reader who moved on while the sheet left", () => {
+    setMediaQueryMatches(MOBILE_QUERY, true);
+    render(<SheetHarness />);
+    act(() => chrome?.openControls());
+    const dialog = screen.getByRole("dialog", { name: "Brief controls" });
+    const blurred = vi.fn();
+
+    const control = moveFocusOnDuringSheetExit(
+      () => fireEvent.keyDown(dialog, { key: "Escape" }),
+      blurred,
+    );
+
+    expect(chrome?.controlsOpen).toBe(false);
+    expect(blurred).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(control);
   });
 
   it("closes the controls once the viewport stops being a phone", () => {

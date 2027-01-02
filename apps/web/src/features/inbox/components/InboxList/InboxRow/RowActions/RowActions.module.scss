@@ -28,6 +28,10 @@
       }
     }
 
+    &:active {
+      background: var(--color-line-strong);
+    }
+
     @include mixins.focus-visible;
   }
 

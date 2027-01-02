@@ -1,4 +1,5 @@
 @use "functions";
+@use "mixins";
 
 @layer components {
   .mentionPopup {
@@ -43,16 +44,7 @@
     border: 2px solid var(--color-line-strong);
     border-block-start-color: var(--color-text-2);
     border-radius: var(--radius-circle);
-    animation: mention-list-spin var(--motion-spin) linear infinite;
 
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
-  }
-
-  @keyframes mention-list-spin {
-    to {
-      transform: rotate(360deg);
-    }
+    @include mixins.spinner-turn;
   }
 }
