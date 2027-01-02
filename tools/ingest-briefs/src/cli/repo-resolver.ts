@@ -16,8 +16,6 @@ const GhPrSchema = z.object({
   merged: z.boolean().optional(),
   merged_at: z.string().nullable().optional(),
   closed_at: z.string().nullable().optional(),
-  // The only source of a base SHA for a pre-index brief, which carries none.
-  base: z.object({ sha: z.string().min(1) }).optional(),
 });
 
 type GhPr = z.infer<typeof GhPrSchema>;
@@ -47,15 +45,7 @@ function resolveViaGh(repoSlug: string, prNumber: number): RepoResolution {
     throw new Error(`unusable repo id for ${repoSlug}`);
   }
 
-  const resolved: {
-    repoId: typeof repoId;
-    lifecycle: PullRequestLifecycle;
-    baseSha?: string;
-  } = { repoId, lifecycle: buildResolvedLifecycle(pr) };
-  if (pr.base !== undefined) {
-    resolved.baseSha = pr.base.sha;
-  }
-  return resolved;
+  return { repoId, lifecycle: buildResolvedLifecycle(pr) };
 }
 
 function resolveViaFlag(args: CliArgs, repoSlug: string): RepoResolution {

@@ -6,7 +6,7 @@ import { STORED_BODY_VERSION } from "brief-core/artifact";
 import type { BriefSpanRow, PullRequestRowId } from "persistence";
 import { NARRATIVE_FILE, UNKNOWN_ORIGIN } from "../consts";
 import { NarrativeMetaSchema } from "../schemas";
-import type { IngestRun, ResolvedPullRequests } from "../types";
+import type { IngestRun, PullRequestRowsByKey } from "../types";
 import {
   buildPrKey,
   parseHeadIndex,
@@ -35,7 +35,7 @@ async function findAnchorBrief(
 export async function writeNarratives(
   run: IngestRun,
   narrativeNames: readonly string[],
-  resolved: ResolvedPullRequests,
+  prRows: PullRequestRowsByKey,
 ): Promise<number> {
   let narrativeCount = 0;
 
@@ -46,9 +46,7 @@ export async function writeNarratives(
       return throwFileError(name, "narrative body missing its metadata slice");
     }
 
-    const row = resolved.prRows.get(
-      buildPrKey(meta.data.pr.repo, meta.data.pr.number),
-    );
+    const row = prRows.get(buildPrKey(meta.data.pr.repo, meta.data.pr.number));
     if (row === undefined) {
       run.skipped.push(name);
       run.log(`skip ${name}: no ingested brief for its pull request`);
