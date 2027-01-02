@@ -469,7 +469,6 @@ export type Catalog = typeof en & {
   };
   tokens: (typeof en)["tokens"] & {
     ariaLabelRevoke: "Revoke {{name}}";
-    nameTooLong: "Token names are capped at {{max}} characters.";
     rowRevoked: "Revoked {{when}}";
     rowActive: "Expires {{expires}} · last used {{lastUsed}}";
     revokedAnnouncement: "{{name}} revoked";
