@@ -14,7 +14,6 @@ $sign-stroke: 1.5px;
 @layer components {
   .text {
     --skeleton-ink: #{skeleton.$bar-ink};
-    --skeleton-ink-strong: var(--skeleton-ink);
     --skeleton-hue-ink: 13%;
     --skeleton-rule-strength: 42%;
     --skeleton-tint: 4%;

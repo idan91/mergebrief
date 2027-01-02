@@ -35,11 +35,7 @@
 
     min-inline-size: functions.to-rem(18px);
     min-block-size: functions.to-rem(18px);
-    padding-block: var(--space-1);
-    padding-inline: var(--space-2-5);
     background: var(--color-surface-2);
-    color: var(--color-text-2);
-    font-size: var(--font-size-1);
   }
 
   // Off is drawn by ink and shape, never by opacity: the legend keeps the

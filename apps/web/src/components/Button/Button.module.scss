@@ -44,7 +44,6 @@
       border-color: var(--color-brand);
       background: var(--color-brand);
       color: var(--color-on-brand);
-      font-weight: 600;
 
       @include mixins.hover {
         &:not([aria-disabled="true"]):hover {
@@ -100,7 +99,6 @@
 
       @include mixins.hover {
         &:hover {
-          background: var(--color-negative-tint-medium);
           border-color: var(--color-dialog-danger);
           color: color-mix(
             in srgb,
@@ -121,9 +119,7 @@
       padding-block: var(--space-2);
       padding-inline: var(--space-3-5);
       border-color: var(--color-line);
-      font-size: var(--font-size-2);
       font-weight: 400;
-      text-decoration: none;
 
       /* Row labels wrap rather than overflow their unwrapped flex rows. */
       white-space: normal;
@@ -132,7 +128,6 @@
     &[data-size="sm"] {
       padding-block: var(--space-2);
       padding-inline: var(--space-3-5);
-      font-size: var(--font-size-2);
       font-weight: 500;
     }
 

@@ -4,11 +4,6 @@
 @layer components {
   // The pair stays transparent; each side's cells carry the kind and hue.
   .pair {
-    --row-hue: var(--color-text-1);
-    --row-hover-tint: 6%;
-
-    background: transparent;
-
     // Earned: the same 2px edge DiffRows paints, declared on the cell so
     // it resolves against the cell's hue, not the row's text colour.
     > td[data-line-kind="add"] {
