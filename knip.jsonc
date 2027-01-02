@@ -132,7 +132,6 @@
     "packages/types": { "entry": ["src/index.ts"] },
     "apps/worker": {
       "entry": [
-        "src/index.ts",
         "src/main.ts",
         "src/instrument.ts",
         // Forked by path as the lockfile child process, never imported.

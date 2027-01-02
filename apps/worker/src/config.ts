@@ -18,7 +18,7 @@ import {
   type StoredRetention,
 } from "persistence";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
-import type { Result, ValueOf } from "types/utils";
+import type { Result } from "types/utils";
 
 // ---------------------------------------------------------------------------
 // Public config shape.
@@ -80,14 +80,7 @@ export interface WorkerConfig {
 // Errors; expected failure (bad/missing env). Never throws.
 // ---------------------------------------------------------------------------
 
-export const ConfigErrorCodes = {
-  INVALID: "invalid",
-} as const;
-export type ConfigErrorCode = ValueOf<typeof ConfigErrorCodes>;
-
 export interface ConfigError {
-  readonly code: ConfigErrorCode;
-  readonly message: string;
   /**
    * Per-field problems as `field: reason`. Deliberately excludes the offending
    * VALUES; the connection string and the provider key are credentials.
@@ -264,11 +257,7 @@ export function loadConfig(
   if (refused) {
     return {
       ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid worker configuration",
-        issues,
-      },
+      error: { issues },
     };
   }
 

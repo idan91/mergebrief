@@ -4,7 +4,7 @@ The long-lived background worker. Drains graphile-worker's `generate` jobs, the 
 
 ## Map
 
-Entry points: `src/index.ts` (the public surface; tests and future embedding) and `src/main.ts` (the runnable startup wiring, `pnpm start`, deliberately not exported).
+Entry point: `src/main.ts` (the runnable startup wiring, `pnpm start`). The worker exports nothing: no package imports it, and a test imports the module it tests.
 
 ## Topic docs
 

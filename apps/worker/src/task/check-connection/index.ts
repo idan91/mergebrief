@@ -256,9 +256,7 @@ async function checkProviderRow(
     await giveUpOrRetry(deps, row, job);
     return;
   }
-  if (outcome.kind === CheckOutcomeKinds.PASS) {
-    warnOnPass(deps, row, outcome);
-  }
+  warnOnPass(deps, row, outcome);
   const isLanded =
     outcome.kind === CheckOutcomeKinds.PASS
       ? await passRow(deps, row)
