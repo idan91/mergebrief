@@ -16,12 +16,7 @@ import { writeNarratives } from "./logic/narratives";
 import { writePullRequestRows } from "./logic/pull-request-rows";
 import type { IngestBriefOptions, IngestRun, IngestSummary } from "./types";
 
-export type {
-  IngestBriefOptions,
-  IngestSummary,
-  RepoResolution,
-  ResolveRepo,
-} from "./types";
+export type { IngestSummary, RepoResolution, ResolveRepo } from "./types";
 import { buildStemIndex } from "./utils";
 
 /**
@@ -60,10 +55,6 @@ export async function ingestBriefDirectory(
     buildStemIndex(resolved.prRows),
   );
   const deltas = await writeDeltas(run, files.deltaNames, resolved);
-
-  for (const name of run.unmapped) {
-    run.log(`UNMAPPED brief: ${name} — pre-index format, NOT ingested`);
-  }
 
   return {
     briefs,

@@ -25,13 +25,12 @@ const changeGroupSchema = z.object({ id: z.string().min(1) }).loose();
 /** The change-group ids a brief records for its chain; a body with none has none. */
 const changeGroupsSchema = z.array(changeGroupSchema).default([]);
 
-const markedFileSchema = z
-  .object({
-    file: z.string(),
-    addedRanges: z.array(lineRangeSchema),
-    removedRanges: z.array(lineRangeSchema),
-  })
-  .loose();
+const markedFileSchema = z.object({
+  file: z.string(),
+  addedRanges: z.array(lineRangeSchema),
+  removedRanges: z.array(lineRangeSchema),
+});
+export type MarkedFile = z.infer<typeof markedFileSchema>;
 
 /** The metadata slice the ingest needs off a Brief body; the body itself
  * stays verbatim. `generation` is absent on artifacts predating the stamp. */
@@ -72,15 +71,11 @@ export const RevchangesSchema = z.object({
   prevHeadSha: z.string().min(1),
   headSha: z.string().min(1),
   files: z.array(
-    z
-      .object({
-        file: z.string(),
-        addedRanges: z.array(z.object({ start: z.number(), end: z.number() })),
-        removedRanges: z.array(
-          z.object({ start: z.number(), end: z.number() }),
-        ),
-      })
-      .loose(),
+    z.object({
+      file: z.string(),
+      addedRanges: z.array(z.object({ start: z.number(), end: z.number() })),
+      removedRanges: z.array(z.object({ start: z.number(), end: z.number() })),
+    }),
   ),
 });
 
@@ -106,10 +101,8 @@ export const NarrativeMetaSchema = z.object({
 
 /** Tolerant read of the CLI comparison file; projected to the store's
  * coordinates-only shape (extra keys dropped, never passed through). */
-export const ComparisonFileSchema = z
-  .object({
-    baselineSha: z.string().min(1),
-    headSha: z.string().min(1),
-    files: z.array(markedFileSchema),
-  })
-  .loose();
+export const ComparisonFileSchema = z.object({
+  baselineSha: z.string().min(1),
+  headSha: z.string().min(1),
+  files: z.array(markedFileSchema),
+});

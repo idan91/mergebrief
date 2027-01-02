@@ -54,7 +54,6 @@ jobs:
       channel: ${{ steps.place.outputs.channel }}
       latest: ${{ steps.place.outputs.latest }}
       dist_tag: ${{ steps.place.outputs.dist_tag }}
-      known_tags: ${{ steps.place.outputs.known_tags }}
 
     steps:
       - name: Check out repository
@@ -143,7 +142,6 @@ jobs:
             echo "channel=$CHANNEL"
             echo "latest=$LATEST"
             echo "dist_tag=$DIST_TAG"
-            echo "known_tags=$KNOWN"
           } >> "$GITHUB_OUTPUT"
 
   cli:

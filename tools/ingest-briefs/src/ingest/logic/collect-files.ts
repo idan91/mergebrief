@@ -8,7 +8,6 @@ import {
   BRIEF_FILE,
   COMPARISON_FILE,
   DELTA_FILE,
-  DELTA_SIDECAR,
   NARRATIVE_FILE,
   REVCHANGES_FILE,
 } from "../consts";
@@ -89,7 +88,7 @@ export async function collectArtifactFiles(
       comparisonNames.push(name);
     } else if (REVCHANGES_FILE.test(name)) {
       revchangesNames.push(name);
-    } else if (!DELTA_SIDECAR.test(name) && DELTA_FILE.test(name)) {
+    } else if (DELTA_FILE.test(name)) {
       deltaNames.push(name);
     } else if (ANY_BRIEF_SUFFIX.test(name)) {
       const legacy = await readLegacyBrief(run.dir, name);

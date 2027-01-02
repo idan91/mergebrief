@@ -204,8 +204,9 @@ describe("ingestBriefDirectory", () => {
         files: [
           {
             file: "src/app.ts",
-            addedRanges: [{ start: 1, end: 3 }],
+            addedRanges: [{ start: 1, end: 3, text: "added line" }],
             removedRanges: [],
+            baselineIndex: 1,
           },
         ],
       }),

@@ -171,10 +171,7 @@ describe("buildNoticesFolder", () => {
       "https://github.com/lovell/sharp-libvips/tree/v1.3.4",
     );
     const lockfile = "packages:\n  '@img/sharp-libvips-linux-x64@1.3.4':\n";
-    expect(checkNoticesVersion(lockfile, sources)).toEqual({
-      ok: true,
-      value: { libvips: "1.3.4" },
-    });
+    expect(checkNoticesVersion(lockfile, sources).ok).toBe(true);
   });
 
   it("adds the EPL-2.0 text when elkjs ships", async () => {
@@ -205,10 +202,7 @@ describe("buildNoticesFolder", () => {
     expect(sources).toContain("https://github.com/eclipse/elk");
     const lockfile =
       "packages:\n  '@img/sharp-libvips-linux-x64@1.3.4':\n  elkjs@0.9.3:\n";
-    expect(checkNoticesVersion(lockfile, sources)).toEqual({
-      ok: true,
-      value: { libvips: "1.3.4", elkjs: "0.9.3" },
-    });
+    expect(checkNoticesVersion(lockfile, sources).ok).toBe(true);
   });
 
   it("names elkjs, its licence and its source under the libvips notices", async () => {

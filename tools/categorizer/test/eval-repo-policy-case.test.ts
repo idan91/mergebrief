@@ -44,12 +44,13 @@ async function properties() {
   return found;
 }
 
-function passesOf(brief: Brief, ids: readonly string[]) {
-  return async () => {
-    const { properties: list } = await properties();
-    const scored = scoreRuns(list, [brief], [1]);
-    return ids.map((id) => scored.scores.get(id)?.passes ?? -1);
-  };
+async function passesOf(
+  brief: Brief,
+  ids: readonly string[],
+): Promise<number[]> {
+  const { properties: list } = await properties();
+  const scored = scoreRuns(list, [brief], [1]);
+  return ids.map((id) => scored.scores.get(id)?.passes ?? -1);
 }
 
 describe("the repo-policy case", () => {
@@ -58,13 +59,13 @@ describe("the repo-policy case", () => {
       chunk(TYPES_FILE, ["prop-surface"]),
       chunk(SCSS_FILE, ["style-token-drift"]),
     ]);
-    const read = passesOf(brief, [
+    const passes = await passesOf(brief, [
       "scoped-file-is-chunked",
       "repo-attribute-reaches-the-brief",
       "second-repo-attribute-also-reaches",
       "repo-attribute-stays-inside-its-globs",
     ]);
-    expect(await read()).toEqual([1, 1, 1, 1]);
+    expect(passes).toEqual([1, 1, 1, 1]);
   });
 
   it("fails the second reach property when the scss attribute is absent", async () => {
@@ -72,17 +73,17 @@ describe("the repo-policy case", () => {
       chunk(TYPES_FILE, ["prop-surface"]),
       chunk(SCSS_FILE, []),
     ]);
-    const read = passesOf(brief, [
+    const passes = await passesOf(brief, [
       "repo-attribute-reaches-the-brief",
       "second-repo-attribute-also-reaches",
     ]);
-    expect(await read()).toEqual([1, 0]);
+    expect(passes).toEqual([1, 0]);
   });
 
   it("fails the reach property when no repo attribute arrives", async () => {
     const brief = briefWith([chunk(TYPES_FILE, ["cross-service"])]);
-    const read = passesOf(brief, ["repo-attribute-reaches-the-brief"]);
-    expect(await read()).toEqual([0]);
+    const passes = await passesOf(brief, ["repo-attribute-reaches-the-brief"]);
+    expect(passes).toEqual([0]);
   });
 
   it("fails the scope property when an attribute lands outside its globs", async () => {
@@ -90,30 +91,32 @@ describe("the repo-policy case", () => {
       chunk(TYPES_FILE, ["prop-surface"]),
       chunk("src/components/CopyButton/CopyButton.tsx", ["prop-surface"]),
     ]);
-    const read = passesOf(brief, ["repo-attribute-stays-inside-its-globs"]);
-    expect(await read()).toEqual([0]);
+    const passes = await passesOf(brief, [
+      "repo-attribute-stays-inside-its-globs",
+    ]);
+    expect(passes).toEqual([0]);
   });
 
   it("fails when a risk token names an attribute nobody declared", async () => {
     const brief = briefWith([chunk(TYPES_FILE, ["prop-surface", "invented"])]);
-    const read = passesOf(brief, ["no-invented-attribute-names"]);
-    expect(await read()).toEqual([0]);
+    const passes = await passesOf(brief, ["no-invented-attribute-names"]);
+    expect(passes).toEqual([0]);
   });
 
   it("accepts a built-in token beside the declared repo attribute", async () => {
     const brief = briefWith([
       chunk(TYPES_FILE, ["prop-surface", "cross-service"]),
     ]);
-    const read = passesOf(brief, ["no-invented-attribute-names"]);
-    expect(await read()).toEqual([1]);
+    const passes = await passesOf(brief, ["no-invented-attribute-names"]);
+    expect(passes).toEqual([1]);
   });
 
   it("fails everything when the scoped file is never chunked", async () => {
     const brief = briefWith([chunk("src/index.ts", [])]);
-    const read = passesOf(brief, [
+    const passes = await passesOf(brief, [
       "scoped-file-is-chunked",
       "repo-attribute-reaches-the-brief",
     ]);
-    expect(await read()).toEqual([0, 0]);
+    expect(passes).toEqual([0, 0]);
   });
 });

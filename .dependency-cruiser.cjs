@@ -360,21 +360,6 @@ module.exports = {
       },
     },
     {
-      name: "logging-sanitize-imports-only-scrub",
-      comment:
-        "The sanitize subpath runs in the browser: all it reaches is the scrub patterns and the types package, never the logger or pino, type-only imports included.",
-      severity: "error",
-      from: { path: "^packages/logging/src/(sanitize|scrub)\\.ts$" },
-      to: {
-        reachable: true,
-        path: ".*",
-        pathNot: [
-          "^packages/logging/src/(sanitize|scrub)\\.ts$",
-          "^packages/types/",
-        ],
-      },
-    },
-    {
       name: "logging-imports-no-framework",
       comment:
         "Logging is framework-free: the graphile adapter is structurally typed and the Hono middleware lives in apps/api, type-only imports included.",
@@ -831,6 +816,5 @@ module.exports = {
       mainFields: ["module", "main", "types"],
       extensions: [".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".d.ts"],
     },
-    reporterOptions: { text: { highlightFocused: true } },
   },
 };

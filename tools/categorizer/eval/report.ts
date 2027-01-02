@@ -127,7 +127,7 @@ export function buildReport(input: ReportInput): BuiltReport {
   return {
     json,
     terminal: lines.join("\n"),
-    markdown: renderMarkdown(input, cases, regressions, lines),
+    markdown: renderMarkdown(input, lines),
     regressions,
   };
 }
@@ -292,14 +292,7 @@ export function renderCostLine(
   return `cost: $${input.costUsd.toFixed(2)} — ${tokens}`;
 }
 
-function renderMarkdown(
-  input: ReportInput,
-  cases: CaseReportEntry[],
-  regressions: number,
-  terminalLines: string[],
-): string {
-  void cases;
-  void regressions;
+function renderMarkdown(input: ReportInput, terminalLines: string[]): string {
   const knobs = input.knobs ?? [];
   const knobLabel = knobs.length > 0 ? `, knobs: ${knobs.join(", ")}` : "";
   return [

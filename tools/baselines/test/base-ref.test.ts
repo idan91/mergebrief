@@ -39,6 +39,7 @@ describe("base ref resolution", () => {
       }
       expect(result.error).toMatchObject({ code: BaseErrorCodes.UNKNOWN_REF });
       expect(result.error.message).toContain("fetch it");
+      expect(result.error.message).toContain(BASE_REF_ENV_VAR);
     } finally {
       checkout.dispose();
     }

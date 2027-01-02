@@ -2,7 +2,7 @@
 // (LGPL) and Mermaid's elkjs (EPL-2.0). It carries their notices, the licence
 // texts and where each source is. The folder is regenerated from the versions
 // the lockfile holds, and the check fails the moment the two disagree.
-import type { Mutable, Result } from "types/utils";
+import type { Result } from "types/utils";
 
 import {
   ELKJS_PACKAGE,
@@ -16,7 +16,6 @@ import {
   readLockfileElkjsVersions,
   readLockfileLibvipsVersions,
 } from "./lockfile";
-import type { NoticedVersions } from "./types";
 
 export { buildNoticesFolder } from "./folder";
 export {
@@ -33,6 +32,8 @@ function readRecordedVersion(
   return version;
 }
 
+const PASSED: Result<void, string> = { ok: true, value: undefined };
+
 function refuse(reason: string): Result<never, string> {
   return { ok: false, error: reason };
 }
@@ -40,12 +41,12 @@ function refuse(reason: string): Result<never, string> {
 function checkLibvipsVersion(
   lockfileText: string,
   sourcesText: string | undefined,
-): Result<string | undefined, string> {
+): Result<void, string> {
   const versions = readLockfileLibvipsVersions(lockfileText);
   const [lockedVersion] = versions;
   if (lockedVersion === undefined) {
     if (sourcesText === undefined) {
-      return { ok: true, value: undefined };
+      return PASSED;
     }
     return refuse(
       `the lockfile holds no ${LIBVIPS_PACKAGE_PREFIX}* package; delete ${NOTICES_DIR}`,
@@ -76,13 +77,13 @@ function checkLibvipsVersion(
       `${NOTICES_DIR} records sharp-libvips ${recorded} but the lockfile holds ${lockedVersion}; run ${REGENERATE_COMMAND}`,
     );
   }
-  return { ok: true, value: lockedVersion };
+  return PASSED;
 }
 
 function checkElkjsVersion(
   lockfileText: string,
   sourcesText: string | undefined,
-): Result<string | undefined, string> {
+): Result<void, string> {
   const versions = readLockfileElkjsVersions(lockfileText);
   if (versions.length > 1) {
     return refuse(
@@ -96,7 +97,7 @@ function checkElkjsVersion(
       ? undefined
       : readRecordedVersion(RECORDED_ELKJS_VERSION_LABEL, sourcesText);
   if (recorded === lockedVersion) {
-    return { ok: true, value: lockedVersion };
+    return PASSED;
   }
   const regenerate = `run ${REGENERATE_COMMAND}`;
   if (lockedVersion === undefined) {
@@ -116,27 +117,15 @@ function checkElkjsVersion(
 
 /**
  * Passes when the folder records each noticed version the lockfile holds and
- * none it does not, or when nothing noticed ships; the value is those versions.
+ * none it does not, or when nothing noticed ships.
  */
 export function checkNoticesVersion(
   lockfileText: string,
   sourcesText: string | undefined,
-): Result<NoticedVersions, string> {
+): Result<void, string> {
   const libvips = checkLibvipsVersion(lockfileText, sourcesText);
   if (!libvips.ok) {
     return libvips;
   }
-  const elkjs = checkElkjsVersion(lockfileText, sourcesText);
-  if (!elkjs.ok) {
-    return elkjs;
-  }
-
-  const versions: Mutable<NoticedVersions> = {};
-  if (libvips.value !== undefined) {
-    versions.libvips = libvips.value;
-  }
-  if (elkjs.value !== undefined) {
-    versions.elkjs = elkjs.value;
-  }
-  return { ok: true, value: versions };
+  return checkElkjsVersion(lockfileText, sourcesText);
 }

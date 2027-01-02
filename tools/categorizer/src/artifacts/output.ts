@@ -113,10 +113,6 @@ export function summaryLines(brief: Brief): string[] {
   return lines;
 }
 
-export function printSummary(brief: Brief): void {
-  console.log(summaryLines(brief).join("\n"));
-}
-
 /** Sidecar filename for a delta: `<owner>-<repo>-<num>-<base8>..<head8>.delta.json`. */
 export function deltaOutName(
   delta: Pick<DeltaBrief, "pr" | "baselineSha" | "headSha">,
@@ -187,8 +183,4 @@ export function deltaSummaryLines(delta: DeltaBrief): string[] {
   }
   lines.push(`Whole-PR impact: ${delta.wholePrImpact}`);
   return lines;
-}
-
-export function printDeltaSummary(delta: DeltaBrief): void {
-  console.log(deltaSummaryLines(delta).join("\n"));
 }

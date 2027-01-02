@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import type { Result } from "types/utils";
+import { BASE_REF_ENV_VAR } from "../consts";
 import {
   BaseErrorCodes,
   ChangeKinds,
@@ -34,7 +35,6 @@ export function resolveRepoRoot(cwd: string): Result<string, BaseError> {
       ok: false,
       error: {
         code: BaseErrorCodes.NOT_A_REPOSITORY,
-        ref: "",
         message: `${cwd} is not a git work tree, so no baseline comparison is possible`,
       },
     };
@@ -62,8 +62,7 @@ export function resolveBaseCommit(
       ok: false,
       error: {
         code: BaseErrorCodes.UNKNOWN_REF,
-        ref,
-        message: `base ref "${ref}" is not in this checkout; fetch it or pass another with --base`,
+        message: `base ref "${ref}" is not in this checkout; fetch it or name another in ${BASE_REF_ENV_VAR}`,
       },
     };
   }
@@ -75,7 +74,6 @@ export function resolveBaseCommit(
       ok: false,
       error: {
         code: BaseErrorCodes.NO_MERGE_BASE,
-        ref,
         message: `no merge base between "${ref}" and HEAD; a shallow clone needs a deeper fetch`,
       },
     };
@@ -111,7 +109,7 @@ const TWO_PATH_STATUSES = new Set(["R", "C"]);
 function unreadableTree(message: string): Result<never, BaseError> {
   return {
     ok: false,
-    error: { code: BaseErrorCodes.UNREADABLE_TREE, ref: "", message },
+    error: { code: BaseErrorCodes.UNREADABLE_TREE, message },
   };
 }
 

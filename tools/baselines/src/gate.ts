@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "types/utils";
 import {
@@ -7,10 +7,7 @@ import {
   ROOT_MANIFEST_PATH,
   SUPPRESSIONS_PATH,
 } from "./consts";
-import {
-  compareBoundaryRecords,
-  parseBoundaryRecords,
-} from "./logic/boundaries";
+import { findBoundaryBypasses } from "./logic/boundaries";
 import {
   listChangedFiles,
   readFileAtCommit,
@@ -22,7 +19,6 @@ import { compareSuppressions, parseSuppressions } from "./logic/suppressions";
 import type {
   BaselineVerdict,
   BaseError,
-  BoundaryRecord,
   ParseError,
   SuppressionBaseline,
 } from "./types";
@@ -74,39 +70,21 @@ function listBaselinedRules(
   return rules;
 }
 
-interface Baselines {
-  readonly suppressions: SuppressionBaseline;
-  readonly records: readonly BoundaryRecord[] | undefined;
-}
-
-function loadBaselines(
-  suppressionsSource: string,
-  suppressionsText: string | undefined,
-  recordsSource: string,
-  recordsText: string | undefined,
-): Result<Baselines, ParseError> {
-  let suppressions = EMPTY_SUPPRESSIONS;
-  if (suppressionsText !== undefined) {
-    const parsed = parseSuppressions(suppressionsSource, suppressionsText);
-    if (!parsed.ok) {
-      return parsed;
-    }
-    suppressions = parsed.value;
+function loadSuppressions(
+  source: string,
+  text: string | undefined,
+): Result<SuppressionBaseline, ParseError> {
+  if (text === undefined) {
+    return { ok: true, value: EMPTY_SUPPRESSIONS };
   }
-  if (recordsText === undefined) {
-    return { ok: true, value: { suppressions, records: undefined } };
-  }
-  const records = parseBoundaryRecords(recordsSource, recordsText);
-  if (!records.ok) {
-    return records;
-  }
-  return { ok: true, value: { suppressions, records: records.value } };
+  return parseSuppressions(source, text);
 }
 
 /**
- * Judge the working tree's two baseline files against the base commit's. Both
- * only ever lose entries, and a file this branch edits must leave none behind.
- * `cwd` may be any directory inside the repository.
+ * Judge the working tree's suppressions against the base commit's: they only
+ * ever lose entries, and a file this branch edits must leave none behind. The
+ * boundary graph carries no baseline at all. `cwd` may be any directory inside
+ * the repository.
  */
 export function checkBaselines(
   cwd: string,
@@ -124,21 +102,17 @@ export function checkBaselines(
   }
   const baseCommit = base.value;
 
-  const head = loadBaselines(
+  const head = loadSuppressions(
     SUPPRESSIONS_PATH,
     readWorkingFile(root, SUPPRESSIONS_PATH),
-    BOUNDARY_RECORDS_PATH,
-    readWorkingFile(root, BOUNDARY_RECORDS_PATH),
   );
   if (!head.ok) {
     return head;
   }
 
-  const recorded = loadBaselines(
+  const recorded = loadSuppressions(
     `${baseCommit}:${SUPPRESSIONS_PATH}`,
     readFileAtCommit(root, baseCommit, SUPPRESSIONS_PATH),
-    `${baseCommit}:${BOUNDARY_RECORDS_PATH}`,
-    readFileAtCommit(root, baseCommit, BOUNDARY_RECORDS_PATH),
   );
   if (!recorded.ok) {
     return recorded;
@@ -146,7 +120,7 @@ export function checkBaselines(
 
   const configured = listConfiguredRules(
     readWorkingFile(root, LINT_CONFIG_PATH) ?? "",
-    listBaselinedRules(recorded.value.suppressions),
+    listBaselinedRules(recorded.value),
   );
   const changed = listChangedFiles(root, baseCommit);
   if (!changed.ok) {
@@ -154,14 +128,13 @@ export function checkBaselines(
   }
 
   const suppressions = compareSuppressions(
-    recorded.value.suppressions,
-    head.value.suppressions,
+    recorded.value,
+    head.value,
     changed.value,
     configured,
   );
-  const boundaries = compareBoundaryRecords(
-    recorded.value.records,
-    head.value.records,
+  const bypasses = findBoundaryBypasses(
+    existsSync(join(root, BOUNDARY_RECORDS_PATH)),
     readLintScript(root),
   );
 
@@ -170,9 +143,8 @@ export function checkBaselines(
     value: {
       baseCommit,
       verdict: {
-        findings: [...suppressions.findings, ...boundaries.findings],
+        findings: [...suppressions.findings, ...bypasses],
         retired: suppressions.retired,
-        retiredBoundaryRecords: boundaries.retired,
       },
     },
   };

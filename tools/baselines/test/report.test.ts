@@ -14,34 +14,14 @@ describe("the verdict report", () => {
     const rendered = renderVerdict(BASE, {
       findings: [],
       retired: [
-        {
-          path: "src/a.ts",
-          rule: "house/no-em-dash",
-          before: 3,
-          after: 0,
-          reason: RetirementReasons.FIXED,
-        },
-        {
-          path: "src/b.ts",
-          rule: "house/retired-rule",
-          before: 2,
-          after: 0,
-          reason: RetirementReasons.POLICY,
-        },
-        {
-          path: "src/c.ts",
-          rule: "house/no-em-dash",
-          before: 1,
-          after: 0,
-          reason: RetirementReasons.DELETED,
-        },
+        RetirementReasons.FIXED,
+        RetirementReasons.POLICY,
+        RetirementReasons.DELETED,
       ],
-      retiredBoundaryRecords: 4,
     });
     expect(rendered).toContain(
       "suppressions retired: 1 fixed, 1 by policy, 1 with a deleted file",
     );
-    expect(rendered).toContain("boundary records retired: 4");
     expect(rendered).toContain("no new or retained debt");
   });
 
@@ -55,7 +35,6 @@ describe("the verdict report", () => {
         },
       ],
       retired: [],
-      retiredBoundaryRecords: 0,
     });
     expect(rendered).toContain("1 refusal(s):");
     expect(rendered).toContain("uncleaned-edit: src/a.ts house/no-em-dash");
@@ -79,7 +58,6 @@ describe("renderGateError", () => {
   it("gives the message of a base it cannot resolve", () => {
     const rendered = renderGateError({
       code: BaseErrorCodes.UNKNOWN_REF,
-      ref: "nope",
       message: "nope names no commit",
     });
 

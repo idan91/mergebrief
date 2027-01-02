@@ -285,14 +285,6 @@ function orderRequests(
   return [...others, ...details];
 }
 
-function compareKeys(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-
-  return left < right ? -1 : 1;
-}
-
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(sortKeys);
@@ -302,7 +294,7 @@ function sortKeys(value: unknown): unknown {
   }
 
   const entries = Object.entries(value).toSorted(([left], [right]) =>
-    compareKeys(left, right),
+    left < right ? -1 : 1,
   );
   return Object.fromEntries(
     entries.map(([key, inner]) => [key, sortKeys(inner)]),
