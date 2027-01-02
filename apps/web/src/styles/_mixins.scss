@@ -1,4 +1,3 @@
-@use "sass:list";
 @use "functions" as functions;
 
 // ONE focus ring, app-wide. No geometry parameters on purpose — a parameter
@@ -330,29 +329,9 @@ $ink-settle-start: 0.35;
   }
 }
 
-@mixin for-size($size, $limit-type: min, $size-type: width) {
-  @if $size-type == width {
-    @media (#{$limit-type}-width: $size) {
-      @content;
-    }
-  } @else if $size-type == height {
-    @media (#{$limit-type}-height: $size) {
-      @content;
-    }
-  }
-}
-
-@mixin for-breakpoint($name, $limit-type: min) {
-  $size: functions.get-breakpoint($name);
-
-  @if list.index(("<", "<=", ">", ">="), $limit-type) {
-    @media (width #{$limit-type} #{$size}) {
-      @content;
-    }
-  } @else {
-    @include for-size($size, $limit-type) {
-      @content;
-    }
+@mixin for-breakpoint($name, $operator) {
+  @media (width #{$operator} #{functions.get-breakpoint($name)}) {
+    @content;
   }
 }
 

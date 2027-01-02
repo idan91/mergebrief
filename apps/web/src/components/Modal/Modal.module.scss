@@ -129,11 +129,7 @@
       margin-block-start: var(--space-4-5);
     }
 
-    @include mixins.for-size(
-      functions.get-breakpoint("landscape-height"),
-      max,
-      height
-    ) {
+    @media (height <= #{functions.get-breakpoint("landscape-height")}) {
       max-block-size: calc(100dvh - #{functions.to-rem(24px)});
       overscroll-behavior: contain;
     }
@@ -171,11 +167,7 @@
       min-block-size: functions.to-rem(120px);
     }
 
-    @include mixins.for-size(
-      functions.get-breakpoint("landscape-height"),
-      max,
-      height
-    ) {
+    @media (height <= #{functions.get-breakpoint("landscape-height")}) {
       overscroll-behavior: auto;
     }
   }

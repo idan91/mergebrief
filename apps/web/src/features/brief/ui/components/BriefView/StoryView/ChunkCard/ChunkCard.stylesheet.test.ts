@@ -16,7 +16,7 @@ const rules = parseCompiledRules(compileStylesheet(CARD_STYLESHEET));
 const TOP_RADII = ["border-start-start-radius", "border-start-end-radius"];
 const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-const PHONE_MEDIA = "(max-width: 880px)";
+const PHONE_MEDIA = "(width <= 880px)";
 const LANDSCAPE_QUERY = "(orientation: landscape)";
 
 function readTopRadii(selector: string): (string | undefined)[] {
