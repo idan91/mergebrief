@@ -89,7 +89,6 @@ function arrangeFreshRepository(fake: FakeGitHub, viewerIsAdmin: boolean) {
   fake.addRepository({
     repoId: brandRepoId(BigInt(REPO_ID)),
     fullName: REPO_SLUG,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin,
   });

@@ -173,32 +173,6 @@ describe("parseWebhookEvent, pull_request", () => {
     expect(event.authorLogin).toBe("Codertocat");
   });
 
-  it("exposes before and after only on synchronize", () => {
-    const sync = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.synchronize.json"),
-      }),
-    );
-    if (sync.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
-    expect(sync.before).toBe("f95f852bd8fca8fcc58a9a2d6c842781e32a215e");
-    expect(sync.after).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
-
-    const opened = expectOk(
-      parseWebhookEvent({
-        eventName: "pull_request",
-        payload: jsonFixture("pull_request.opened.json"),
-      }),
-    );
-    if (opened.kind !== ParsedWebhookEventKinds.PULL_REQUEST) {
-      throw new Error("expected pull-request");
-    }
-    expect(opened.before).toBeUndefined();
-    expect(opened.after).toBeUndefined();
-  });
-
   it("marks whether an edit moved the base or changed the title", () => {
     const moved = expectOk(
       parseWebhookEvent({
@@ -595,7 +569,6 @@ describe("parseWebhookEvent, pull_request_review", () => {
     expect(event.headSha).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
     expect(event.reviewerId).toBe(21031067n);
     expect(event.reviewerLogin).toBe("Codertocat");
-    expect(event.reviewState).toBe("commented");
     expect(typeof event.installationId).toBe("bigint");
     expect(event.commitId).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
     expect(event.reviewerType).toBe("User");
@@ -816,7 +789,7 @@ describe("parseWebhookEvent, pull_request_review", () => {
 });
 
 describe("parseWebhookEvent, installation", () => {
-  it("parses installation.created with repo ids", () => {
+  it("parses installation.created", () => {
     const event = expectOk(
       parseWebhookEvent({
         eventName: "installation",
@@ -828,8 +801,6 @@ describe("parseWebhookEvent, installation", () => {
     }
     expect(event.action).toBe(InstallationActions.CREATED);
     expect(event.installationId).toBe(957387n);
-    expect(event.senderId).toBe(21031067n);
-    expect(event.repoIds).toEqual([186853002n]);
   });
 
   it("parses installation.deleted", () => {
@@ -844,7 +815,6 @@ describe("parseWebhookEvent, installation", () => {
     }
     expect(event.action).toBe(InstallationActions.DELETED);
     expect(event.installationId).toBe(2n);
-    expect(event.repoIds).toEqual([1296269n]);
   });
 
   it("ignores an unhandled installation action", () => {
@@ -872,7 +842,6 @@ describe("parseWebhookEvent, installation_repositories", () => {
     expect(event.action).toBe(InstallationRepositoriesActions.REMOVED);
     expect(event.installationId).toBe(2n);
     expect(event.repoIdsRemoved).toEqual([1296269n]);
-    expect(event.repoIdsAdded).toEqual([]);
   });
 
   it("parses added", () => {
@@ -886,7 +855,6 @@ describe("parseWebhookEvent, installation_repositories", () => {
       throw new Error(`expected installation-repositories, got ${event.kind}`);
     }
     expect(event.action).toBe(InstallationRepositoriesActions.ADDED);
-    expect(event.repoIdsAdded).toEqual([186853007n]);
     expect(event.repoIdsRemoved).toEqual([]);
   });
 });

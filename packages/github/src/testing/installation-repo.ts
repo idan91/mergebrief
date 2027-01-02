@@ -4,11 +4,7 @@ import type { IssueComment } from "../operations/comments";
 import { CollaboratorPermissions } from "../operations/collaborator-permission/types";
 import type { RepositoryRef } from "../operations/pull-request/types";
 import type { SubmittedReview } from "../operations/review-list";
-import {
-  PullRequestReviewStates,
-  type PullRequestReviewState,
-} from "../operations/review";
-import type { ReviewVerdictState } from "types/conversation";
+import { PullRequestReviewStates } from "../operations/review";
 import { COMMIT_SHA_LENGTH, FAKE_APP_BOT_USER_ID } from "./consts";
 import { buildRepoReader, listOpenPullRequests } from "./repo-reader";
 import type { FakeRunner } from "./runners";
@@ -33,28 +29,18 @@ function listThreadComments(
   );
 }
 
-function readSubmittedState(
-  state: PullRequestReviewState,
-): ReviewVerdictState | undefined {
-  if (state === PullRequestReviewStates.PENDING) {
-    return undefined;
-  }
-  return state;
-}
-
 /** GitHub lists a pull request's reviews oldest first, a pending draft only to its author. */
 function listSubmittedReviews(
   reviews: readonly FakeReview[],
 ): SubmittedReview[] {
   const submitted: SubmittedReview[] = [];
   for (const review of reviews) {
-    const state = readSubmittedState(review.state);
-    if (state === undefined) {
+    if (review.state === PullRequestReviewStates.PENDING) {
       continue;
     }
     const listed: Mutable<SubmittedReview> = {
       reviewId: review.reviewId,
-      state,
+      state: review.state,
     };
     if (review.authorId !== undefined) {
       listed.authorId = review.authorId;

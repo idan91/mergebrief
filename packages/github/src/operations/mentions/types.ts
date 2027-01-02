@@ -1,5 +1,3 @@
-import type { ValueOf } from "types/utils";
-
 export interface MentionableUser {
   readonly login: string;
   /** Display name; absent when the user never set one. */
@@ -30,7 +28,6 @@ export const MentionTargetKinds = {
   USER: "user",
   TEAM: "team",
 } as const;
-export type MentionTargetKind = ValueOf<typeof MentionTargetKinds>;
 
 /** `@login`; GitHub resolves an org login the same way. */
 export interface UserMentionTarget {

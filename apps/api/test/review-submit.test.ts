@@ -6,6 +6,7 @@
 import { EXPECTED_VIEWER_HEADER, type PreviewReviewResponse } from "contract";
 import {
   GitHubApiErrorCodes,
+  PullRequestReviewStates,
   RenewalFailureCodes,
   type AddReviewThreadInput,
   type GitHubApiError,
@@ -222,21 +223,23 @@ function bindProbeClient(fake: FakeGitHub): ReviewerRepoClient {
     .forRepo({ owner, repo });
 }
 
-async function findPendingReview(fake: FakeGitHub): Promise<unknown> {
-  const pending =
-    await bindProbeClient(fake).findPendingPullRequestReview(PR_NUMBER);
-  return pending.ok ? pending.value : pending.error;
+function readFakeReviews(fake: FakeGitHub): readonly FakeReview[] {
+  const [owner = "", repo = ""] = REPO_SLUG.split("/");
+  return fake.readReviews({ owner, repo, prNumber: PR_NUMBER });
 }
 
-async function readReviewPublished(
-  fake: FakeGitHub,
-  reviewId: number,
-): Promise<boolean> {
-  const published = await bindProbeClient(fake).hasPullRequestReviewPublished({
-    prNumber: PR_NUMBER,
-    reviewId: BigInt(reviewId),
-  });
-  return published.ok && published.value;
+function findPendingReview(fake: FakeGitHub): FakeReview | undefined {
+  return readFakeReviews(fake).find(
+    (review) => review.state === PullRequestReviewStates.PENDING,
+  );
+}
+
+function isReviewPublished(fake: FakeGitHub, reviewId: number): boolean {
+  return readFakeReviews(fake).some(
+    (review) =>
+      review.reviewId === BigInt(reviewId) &&
+      review.state !== PullRequestReviewStates.PENDING,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -836,12 +839,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   /** The reviewer submits on GitHub the review a dead submit left there. */
   async function submitLeftOpen(body = ""): Promise<void> {
     const github = bindProbeClient(fake);
-    const left = await github.findPendingPullRequestReview(PR_NUMBER);
-    if (!left.ok || left.value === undefined) {
-      throw new Error("no review left on GitHub");
-    }
+    const left = findPendingReview(fake);
+    expect.assert(left);
     await github.submitPullRequestReview({
-      reviewNodeId: left.value.reviewNodeId,
+      reviewNodeId: left.reviewNodeId,
       event: ReviewEvents.COMMENT,
       body,
     });
@@ -850,12 +851,11 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   /** The reviewer discards on GitHub the review a submit left there. */
   async function discardLeftOpen(): Promise<void> {
     const github = bindProbeClient(fake);
-    const left = await github.findPendingPullRequestReview(PR_NUMBER);
-    expect.assert(left.ok && left.value);
-    const { reviewId } = left.value;
+    const left = findPendingReview(fake);
+    expect.assert(left);
     await github.deletePendingPullRequestReview({
       prNumber: PR_NUMBER,
-      reviewId,
+      reviewId: left.reviewId,
     });
   }
 
@@ -1571,7 +1571,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
     // Every call, the pending-review writes included, rode the viewer alone.
     expect(new Set(listFakeCallTokens(fake))).toEqual(new Set([ACCESS_TOKEN]));
-    expect(await readReviewPublished(fake, reviewId)).toBe(true);
+    expect(isReviewPublished(fake, reviewId)).toBe(true);
 
     // Audit: one `submit` row. Checkpoint: NONE, the webhook is the only
     // checkpoint writer; the route must never write it.
@@ -2057,7 +2057,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(countCalls(fake, "addPullRequestReviewThread")).toBe(1);
     expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
     expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(1);
-    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(findPendingReview(fake)).toBeUndefined();
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
     expect(await readClaims()).toEqual([null, null]);
     expect(await readSubmitAuditCount(harness)).toBe(0);
@@ -2080,7 +2080,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const response = await postSubmit(timedOut, cookie, makeValidBody());
     expect(response.status).toBe(502);
     expect(await readWireCode(response)).toBe("github-unavailable");
-    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(findPendingReview(fake)).toBeUndefined();
     expect(await readClaims()).toEqual([null, null]);
     const again = await postSubmit(app, cookie, makeValidBody());
     expect(again.status).toBe(201);
@@ -2209,9 +2209,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await seedSessionDrafts(harness.handle);
     const previewId = await loseDelivery(cookie);
     const github = bindProbeClient(fake);
-    const pending = await github.findPendingPullRequestReview(PR_NUMBER);
-    expect.assert(pending.ok && pending.value);
-    const { reviewId, reviewNodeId } = pending.value;
+    const pending = findPendingReview(fake);
+    expect.assert(pending);
+    const { reviewId, reviewNodeId } = pending;
     await github.addPullRequestReviewThread({
       reviewNodeId,
       path: "src/a.ts",
@@ -2365,9 +2365,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await seedSessionDrafts(harness.handle);
     const previewId = await loseDelivery(cookie);
     const github = bindProbeClient(fake);
-    const pending = await github.findPendingPullRequestReview(PR_NUMBER);
-    expect.assert(pending.ok && pending.value);
-    const { reviewNodeId } = pending.value;
+    const pending = findPendingReview(fake);
+    expect.assert(pending);
+    const { reviewNodeId } = pending;
     await github.submitPullRequestReview({
       reviewNodeId,
       event: ReviewEvents.APPROVE,
@@ -2457,7 +2457,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       comments: [{ body: "anchored note" }, { body: "multi-line note" }],
     });
     expect(await readClaims()).toEqual([null, null]);
-    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(findPendingReview(fake)).toBeUndefined();
   });
 
   it("logs at warn when the pending review cannot be deleted", async () => {
@@ -2544,7 +2544,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(countCalls(fake, "createPullRequestReview")).toBe(1);
     expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
     expect(countCalls(fake, "addPullRequestReviewThread")).toBe(0);
-    expect(await findPendingReview(fake)).toEqual(
+    expect(findPendingReview(fake)).toEqual(
       expect.objectContaining({ reviewId: STALE_REVIEW_ID }),
     );
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
@@ -2713,8 +2713,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
         expect(listPublishedThreads()).toEqual(expectThreads(bodies));
         expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
         const reviewId = await readReviewId(res);
-        expect(await readReviewPublished(fake, reviewId)).toBe(true);
-        expect(await findPendingReview(fake)).toBeUndefined();
+        expect(isReviewPublished(fake, reviewId)).toBe(true);
+        expect(findPendingReview(fake)).toBeUndefined();
       },
     );
 
@@ -2791,7 +2791,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
         expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
         expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
         expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
-        expect(await findPendingReview(fake)).toBeDefined();
+        expect(findPendingReview(fake)).toBeDefined();
       },
     );
 
@@ -2932,7 +2932,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(res.status).toBe(502);
       expect(await readWireCode(res)).toBe("github-unavailable");
       expect(countCalls(fake, "createPullRequestReview")).toBe(1);
-      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(findPendingReview(fake)).toBeUndefined();
       expect(await readClaims()).toEqual([null, null, null]);
     });
 
@@ -2960,7 +2960,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(res.status).toBe(403);
       expect(countCalls(fake, "createPullRequestReview")).toBe(1);
       expect(countCalls(fake, "addPullRequestReviewThread")).toBe(0);
-      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(findPendingReview(fake)).toBeUndefined();
     });
 
     it("refuses a second submit and an edit while the threads are on their way", async () => {

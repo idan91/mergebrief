@@ -151,10 +151,6 @@ export interface ParsedPullRequestEvent {
   readonly authorAssociation?: AuthorAssociation;
   /** The PR author's account is a `Bot`; false when the author is gone or untyped. */
   readonly authorIsBot: boolean;
-  /** Present on `synchronize`, the pre-push head, for force-push detection. */
-  readonly before?: string;
-  /** Present on `synchronize`, the post-push head. */
-  readonly after?: string;
   /** Present on `closed`, whether the PR was merged vs. just closed. */
   readonly merged?: boolean;
   /** GitHub's `pull_request.updated_at`; orders late deliveries at ingest. */
@@ -199,8 +195,6 @@ export interface ParsedPullRequestReviewEvent {
   readonly reviewerType?: GitHubAccountType;
   /** The reviewer's `review.author_association`; absent when GitHub omits it or sends a value we do not know. */
   readonly reviewerAssociation?: AuthorAssociation;
-  /** GitHub review state, e.g. `approved` / `changes_requested` / `commented`. */
-  readonly reviewState: string;
   /** The SHA the review was submitted against, the checkpoint SHA. */
   readonly commitId: string;
   /** GitHub's `review.submitted_at`, drives newest-submission-wins upserts. */
@@ -211,16 +205,12 @@ export interface ParsedInstallationEvent {
   readonly kind: typeof ParsedWebhookEventKinds.INSTALLATION;
   readonly action: InstallationAction;
   readonly installationId: InstallationId;
-  /** Repos included in the install/uninstall payload, when present. */
-  readonly repoIds?: readonly RepoId[];
-  readonly senderId: bigint;
 }
 
 export interface ParsedInstallationRepositoriesEvent {
   readonly kind: typeof ParsedWebhookEventKinds.INSTALLATION_REPOSITORIES;
   readonly action: InstallationRepositoriesAction;
   readonly installationId: InstallationId;
-  readonly repoIdsAdded: readonly RepoId[];
   readonly repoIdsRemoved: readonly RepoId[];
 }
 
@@ -334,8 +324,6 @@ const visibleRepositorySchema = repositoryRefSchema.extend({
 const pullRequestEventSchema = z.object({
   action: z.string(),
   number: z.number().int(),
-  before: z.string().min(1).optional(),
-  after: z.string().min(1).optional(),
   changes: z
     .object({
       base: z.object({}).optional(),
@@ -382,7 +370,6 @@ const pullRequestReviewEventSchema = z.object({
       .catch(undefined),
   }),
   review: z.object({
-    state: z.string().min(1),
     commit_id: z.string().min(1),
     submitted_at: githubTimestampSchema,
     author_association: authorAssociationSchema,
@@ -396,13 +383,10 @@ const pullRequestReviewEventSchema = z.object({
 
 const installationEventSchema = z.object({
   installation: installationRefSchema,
-  repositories: z.array(z.object({ id: repoIdSchema })).optional(),
-  sender: z.object({ id: positiveBigIntSchema }),
 });
 
 const installationRepositoriesEventSchema = z.object({
   installation: installationRefSchema,
-  repositories_added: z.array(z.object({ id: repoIdSchema })).default([]),
   repositories_removed: z.array(z.object({ id: repoIdSchema })).default([]),
 });
 
@@ -521,12 +505,6 @@ function parsePullRequest(
   if (authorAssociation !== undefined) {
     event.authorAssociation = authorAssociation;
   }
-  if (data.before !== undefined) {
-    event.before = data.before;
-  }
-  if (data.after !== undefined) {
-    event.after = data.after;
-  }
   const merged = data.pull_request.merged;
   if (action === PullRequestActions.CLOSED && merged !== undefined) {
     event.merged = merged;
@@ -579,7 +557,6 @@ function parsePullRequestReview(
     authorIsBot: isBotAccount(data.pull_request.user),
     reviewerId: data.review.user.id,
     reviewerLogin: data.review.user.login,
-    reviewState: data.review.state,
     commitId: data.review.commit_id,
     submittedAt: data.review.submitted_at,
   };
@@ -615,20 +592,14 @@ function parseInstallation(
   if (!parsed.success) {
     return invalidPayload(HANDLED_EVENT_NAMES.INSTALLATION, parsed.error);
   }
-  const data = parsed.data;
-  const repoIds = data.repositories?.map((repo) => repo.id);
-  const event: Mutable<ParsedInstallationEvent> = {
-    kind: ParsedWebhookEventKinds.INSTALLATION,
-    action,
-    installationId: data.installation.id,
-    senderId: data.sender.id,
+  return {
+    ok: true,
+    value: {
+      kind: ParsedWebhookEventKinds.INSTALLATION,
+      action,
+      installationId: parsed.data.installation.id,
+    },
   };
-
-  if (repoIds !== undefined) {
-    event.repoIds = repoIds;
-  }
-
-  return { ok: true, value: event };
 }
 
 function parseInstallationRepositories(
@@ -649,7 +620,6 @@ function parseInstallationRepositories(
       kind: ParsedWebhookEventKinds.INSTALLATION_REPOSITORIES,
       action,
       installationId: data.installation.id,
-      repoIdsAdded: data.repositories_added.map((repo) => repo.id),
       repoIdsRemoved: data.repositories_removed.map((repo) => repo.id),
     },
   };

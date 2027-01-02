@@ -222,7 +222,6 @@ function arrangeRepo(repoId: bigint, fullName: string): void {
   fake.addRepository({
     repoId: brand(repoId, isRepoId),
     fullName,
-    private: false,
     viewerCanPush: false,
     viewerIsAdmin: false,
   });

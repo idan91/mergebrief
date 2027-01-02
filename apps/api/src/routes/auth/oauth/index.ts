@@ -80,7 +80,7 @@ export function oauthRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
     });
     storeReturnTo(c);
     storeSignInWindow(c);
-    const { url } = buildAuthorizationUrl(oauthApp, {
+    const url = buildAuthorizationUrl(oauthApp, {
       state,
       redirectUrl: `${deps.auth.publicBaseUrl}/api/auth/github/callback`,
     });

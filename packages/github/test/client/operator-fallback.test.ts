@@ -140,7 +140,7 @@ describe("bindReviewerGitHub operator reach", () => {
 
     const result = await github
       .forRepo(REPO)
-      .fetchCompareDiff({ base: BASE_SHA, head: UNKNOWN_SHA });
+      .fetchCheckedCompareDiff({ base: BASE_SHA, head: UNKNOWN_SHA });
 
     expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(listAuthorizations(stub)).toEqual(REVIEWER_ONLY);
@@ -155,7 +155,7 @@ describe("bindReviewerGitHub operator reach", () => {
 
     const result = await github
       .forRepo(REPO)
-      .fetchCompareDiff({ base: BASE_SHA, head: SHORT_SHA });
+      .fetchCheckedCompareDiff({ base: BASE_SHA, head: SHORT_SHA });
 
     expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(listAuthorizations(stub)).toEqual(REVIEWER_ONLY);
@@ -171,7 +171,7 @@ describe("bindReviewerGitHub operator reach", () => {
 
     await github
       .forRepo(REPO)
-      .fetchCompareDiff({ base: BASE_SHA, head: HEAD_SHA });
+      .fetchCheckedCompareDiff({ base: BASE_SHA, head: HEAD_SHA });
     expect(loadKnownCommits).toHaveBeenCalledTimes(1);
   });
 });

@@ -107,7 +107,6 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
     { filename: "src/a.ts", additions: 3, deletions: 1 },
   ]),
   fetchDiff: answerOk(DIFF),
-  fetchCompareDiff: answerOk(DIFF),
   fetchCheckedCompareDiff: answerOk(DIFF),
   fetchMergeBase: answerOk({ merge_base_commit: { sha: BASE_SHA } }),
   fetchRepoFile: answerOk({
@@ -188,7 +187,6 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
     avatar_url: "https://avatars.example/cara.png",
   }),
   listOpenPullRequests: answerOk([OPEN_PULL]),
-  findPendingPullRequestReview: answerOk(REVIEW_LIST),
   listPendingReviewComments: answerGraphql({
     node: {
       comments: {
@@ -245,7 +243,6 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
       },
     ],
   }),
-  hasPullRequestReviewPublished: answerOk(REVIEW_LIST),
   listReviewsByAuthor: answerOk(REVIEW_LIST),
   listReviewCommentsSince: answerOk([
     {
@@ -316,7 +313,7 @@ const OK_ANSWERS: Readonly<Record<GitHubOperation, StubResponse>> = {
       },
     },
     markPullRequestReadyForReview: {
-      pullRequest: { isDraft: false, updatedAt: "2026-10-01T10:00:00Z" },
+      pullRequest: { updatedAt: "2026-10-01T10:00:00Z" },
     },
   }),
   setReviewThreadResolution: answerGraphql({

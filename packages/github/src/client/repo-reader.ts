@@ -2,7 +2,6 @@ import { fetchRenderedMediaSources } from "../operations/attachments";
 import { fetchPullRequestConversation } from "../operations/conversation";
 import {
   fetchCheckedCompareDiff,
-  fetchCompareDiff,
   fetchDiff,
   fetchMergeBase,
   fetchPullRequest,
@@ -37,13 +36,6 @@ export function buildRepoReader(
         (octokit) => fetchDiff(octokit, { ...repo, prNumber }),
         "fetch diff",
         { prNumber },
-      );
-    },
-    fetchCompareDiff(span) {
-      return run(
-        (octokit) => fetchCompareDiff(octokit, { ...span, ...repo }),
-        "fetch compare diff",
-        { commits: [span.base, span.head] },
       );
     },
     fetchCheckedCompareDiff(span) {

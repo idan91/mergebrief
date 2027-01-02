@@ -9,7 +9,6 @@ import { MentionTargetKinds } from "../src/operations/mentions/types";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { graphqlResponseError } from "./fixtures/graphql-error";
 import {
-  makeGqlMentionableTeam,
   makeGqlMentionableUser,
   makeMentionableTeamsResponse,
   makeMentionableUsersResponse,
@@ -78,7 +77,7 @@ describe("searchMentionableUsers failures", () => {
 describe("searchMentionableTeams", () => {
   it("maps the org's teams the viewer can see", async () => {
     const teamsResponse = makeMentionableTeamsResponse([
-      makeGqlMentionableTeam("acme/backend", "Backend"),
+      { combinedSlug: "acme/backend", name: "Backend" },
       null,
     ]);
     const graphql = vi.fn().mockResolvedValue(teamsResponse);

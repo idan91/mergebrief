@@ -309,7 +309,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     fake.addRepository({
       repoId: BRANDED_REPO_ID,
       fullName: REPO_SLUG,
-      private: true,
       viewerCanPush: false,
       viewerIsAdmin: false,
     });
@@ -577,7 +576,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/regenerate", () => {
     fake.addRepository({
       repoId: BRANDED_REPO_ID,
       fullName: REPO_SLUG,
-      private: true,
       viewerCanPush: false,
       viewerIsAdmin: false,
     });

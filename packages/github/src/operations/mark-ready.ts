@@ -4,8 +4,8 @@
 // never a number, so the PR's node id is resolved first and never leaves this
 // module. Failures funnel through `mapGraphqlError`.
 // Convergence: a PR ALREADY out of draft is not a failure. The read-time check
-// and the race backstop ("Pull request is not a draft") both answer
-// `alreadyReady: true` with the read's `updatedAt`; a flip carries its own.
+// and the race backstop ("Pull request is not a draft") both answer ok with
+// the read's `updatedAt`; a flip carries its own.
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
@@ -23,12 +23,6 @@ export interface MarkPullRequestReadyInput {
 }
 
 export interface MarkReadyResult {
-  /**
-   * True when the PR was ALREADY out of draft, at read time or racing the
-   * mutation. A converged state, not a failure; surfaced only so a caller can
-   * tell a no-op apart from a fresh flip.
-   */
-  readonly alreadyReady: boolean;
   /** GitHub's `updatedAt` for the pull request the call last saw. */
   readonly githubUpdatedAt: Date;
 }
@@ -59,9 +53,7 @@ const nodeIdResponseSchema = z.object({
 const mutationResponseSchema = z.object({
   markPullRequestReadyForReview: z
     .object({
-      pullRequest: z
-        .object({ isDraft: z.boolean(), updatedAt: updatedAtSchema })
-        .nullable(),
+      pullRequest: z.object({ updatedAt: updatedAtSchema }).nullable(),
     })
     .nullable(),
 });
@@ -81,7 +73,6 @@ const MARK_READY_MUTATION = `
 mutation MarkPullRequestReady($pullRequestId: ID!) {
   markPullRequestReadyForReview(input: { pullRequestId: $pullRequestId }) {
     pullRequest {
-      isDraft
       updatedAt
     }
   }
@@ -149,7 +140,7 @@ export async function markPullRequestReadyForReview(
   if (!pullRequest.isDraft) {
     return {
       ok: true,
-      value: { alreadyReady: true, githubUpdatedAt: readUpdatedAt },
+      value: { githubUpdatedAt: readUpdatedAt },
     };
   }
 
@@ -164,14 +155,14 @@ export async function markPullRequestReadyForReview(
     const flipped =
       parsedMutation.data.markPullRequestReadyForReview?.pullRequest;
     const githubUpdatedAt = flipped?.updatedAt ?? readUpdatedAt;
-    return { ok: true, value: { alreadyReady: false, githubUpdatedAt } };
+    return { ok: true, value: { githubUpdatedAt } };
   } catch (error) {
     // Raced a concurrent ready transition → GitHub says "not a draft".
     // Converged, not a failure.
     if (isAlreadyReadyError(error)) {
       return {
         ok: true,
-        value: { alreadyReady: true, githubUpdatedAt: readUpdatedAt },
+        value: { githubUpdatedAt: readUpdatedAt },
       };
     }
     return { ok: false, error: mapGraphqlError(error, CONTEXT) };
