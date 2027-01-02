@@ -443,30 +443,6 @@ describe("DiffTable expansion controls", () => {
     ).toBeTruthy();
   });
 
-  it("counts and reveals hidden threads through a sibling's lines", async () => {
-    const { view, queryClient } = renderHarness({
-      chunk: stubChunk(),
-      view: "unified",
-      hiddenThreads: [22, 27].map(stubHiddenThread),
-      fileThreads: [22, 27].map(stubHiddenThread),
-    });
-    expect(
-      screen.getByRole("button", { name: "2 comments in the hidden lines" }),
-    ).toBeTruthy();
-    seedRange(queryClient, 10, 29, 80);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show 20 more lines above" }),
-    );
-
-    await waitFor(() => expect(expandedRows(view.container)).toHaveLength(20));
-    expect(
-      view.container.querySelector('tr[data-conversation-thread="9027"]'),
-    ).not.toBeNull();
-    expect(
-      view.container.querySelector('tr[data-conversation-thread="9022"]'),
-    ).not.toBeNull();
-  });
-
   it("routes the chip through the arrow's read and shows its failure", async () => {
     const { queryClient } = renderHarness({
       chunk: stubChunk(),

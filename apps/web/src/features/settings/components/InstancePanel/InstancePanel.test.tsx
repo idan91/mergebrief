@@ -241,6 +241,7 @@ describe("InstancePanel", () => {
 
     const operators = await findRow("Operators");
     expect(operators.textContent).toContain("101, 202");
+    expect(within(operators).queryAllByRole("listitem")).toEqual([]);
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
     expect(onSectionChange).toHaveBeenCalledWith(InstanceSectionIds.DATA);
@@ -327,15 +328,6 @@ describe("InstancePanel", () => {
     expect(
       screen.queryByText("Command", { selector: "th[scope=row]" }),
     ).toBeNull();
-  });
-
-  it("lists a list of ids on one line", async () => {
-    answer(() => respond(CONFIG));
-    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
-
-    const operators = await findRow("Operators");
-    expect(within(operators).queryAllByRole("listitem")).toEqual([]);
-    expect(operators.textContent).toContain("101, 202");
   });
 
   it("leaves the daily runs unread and nothing busy on another sub-tab", async () => {

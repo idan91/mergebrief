@@ -383,11 +383,6 @@ function findCardRow(container: HTMLElement, content: string): HTMLElement {
   return row;
 }
 
-// CSS module class names carry a per-stylesheet hash.
-function stripStyleHashes(html: string): string {
-  return html.replace(/_([A-Za-z][\w-]*)_[0-9a-z]{6}/g, "$1");
-}
-
 beforeEach(() => {
   // jsdom implements scrollTo as a loud not-implemented warning; the
   // virtualizer's scroll anchoring calls it on measurement changes.
@@ -533,11 +528,11 @@ describe("Previous Brief narrative cards take comments", () => {
     );
   });
 
-  it("matches the card markup snapshot", () => {
-    const { view } = renderChanges();
-    const card = view.container.querySelector("[data-index='0']");
+  it("counts the card's added and removed lines in its head", () => {
+    renderChanges();
+    const path = screen.getByText("src/a.ts", { selector: "div" });
 
-    expect(stripStyleHashes(card?.innerHTML ?? "")).toMatchSnapshot();
+    expect(path.nextElementSibling?.textContent).toBe("+2 −2");
   });
 
   it("shows the lines this revision removed as inert rows from the span diff", () => {
@@ -570,8 +565,12 @@ describe("Previous Brief narrative cards lead back to Full", () => {
     fireEvent.click(jump);
 
     expect(jumpToChunk).toHaveBeenCalledWith("chunk-a");
-    expect(jump.getAttribute("aria-describedby")).toBe(
-      "narrative:src/a.ts#rc1-summary",
+    expect(jump.dataset["changeReturn"]).toBe("narrative:src/a.ts#rc1");
+    const summary = document.getElementById(
+      jump.getAttribute("aria-describedby") ?? "",
+    );
+    expect(summary?.textContent).toBe(
+      "Adds the validate(a) guard on the shared path.",
     );
   });
 

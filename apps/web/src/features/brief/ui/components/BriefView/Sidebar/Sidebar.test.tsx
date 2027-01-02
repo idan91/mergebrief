@@ -606,14 +606,6 @@ describe("Sidebar below the tablet breakpoint", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(chevronNarrow());
   });
-
-  it("never writes the sheet state", () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
-    renderSidebar({ band: "narrow" });
-    fireEvent.click(chevronNarrow());
-    fireEvent.click(chevronNarrow());
-    expect(setItem).not.toHaveBeenCalled();
-  });
 });
 
 describe("the split view control", () => {

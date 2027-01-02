@@ -465,8 +465,6 @@ describe("spliceExpandedRows from the file's own rows", () => {
   });
 
   it("takes each side of a gap through a hunk once and drops the seam", () => {
-    const gaps = findExpansionGaps(diff);
-    const up = gaps.find((gap) => gap.start === 1)!;
     const gappedDiff = [makeHunk(1, 1), makeCtx(1, 1), ...diff];
     const gapEdges = findExpansionGaps(gappedDiff);
     const down = gapEdges.find(
@@ -489,7 +487,6 @@ describe("spliceExpandedRows from the file's own rows", () => {
       },
     ]);
 
-    expect(up.start).toBe(1);
     expect(rows.filter((row) => row.kind === DiffLineKinds.HUNK)).toHaveLength(
       1,
     );

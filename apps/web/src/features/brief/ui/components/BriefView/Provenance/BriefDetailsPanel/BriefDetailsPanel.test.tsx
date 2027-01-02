@@ -341,14 +341,6 @@ describe("warnings-chip trigger", () => {
     expect(infoTrigger().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("closing via the ⓘ trigger keeps focus off <body> too", () => {
-    renderPanel();
-    fireEvent.click(warningsChip());
-    fireEvent.click(infoTrigger());
-    expect(warningsNote()).toBeNull();
-    expect(document.activeElement).not.toBe(document.body);
-  });
-
   it("renders no chip on a clean generation", () => {
     renderPanel({ ...baseBrief, generationWarnings: [] });
     expect(
@@ -829,6 +821,7 @@ describe("BriefDetailsPanel sliding between the chip and the ⓘ", () => {
 
     expect(warningsNote()).toBeNull();
     expect(infoTrigger().getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(infoTrigger());
   });
 });
 
