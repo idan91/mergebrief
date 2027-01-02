@@ -41,12 +41,8 @@ interface RowOutcome {
 async function deleteRow(item: InboxItem): Promise<RowOutcome> {
   const remove =
     item.source === PullRequestSources.URL ? deleteOwnPull : deletePull;
-  try {
-    const outcome = await remove(item.repoId, item.prNumber);
-    return { item, kind: outcome.kind };
-  } catch {
-    return { item, kind: RowWriteResultKinds.INDETERMINATE };
-  }
+  const { kind } = await remove(item.repoId, item.prNumber);
+  return { item, kind };
 }
 
 /** One line for the live region: the single row's fate, or the tally. */
@@ -87,7 +83,7 @@ export interface InboxDelete {
     scope: ArchiveScope,
   ) => void;
   readonly cancel: () => void;
-  readonly confirm: () => Promise<readonly InboxItem[]>;
+  readonly confirm: () => Promise<void>;
 }
 
 /**
@@ -123,20 +119,19 @@ export function useInboxDelete({
     setPending(undefined);
   }, []);
 
-  /** Runs the delete over every pending row; answers the rows that went. */
-  const confirm = useCallback(async (): Promise<readonly InboxItem[]> => {
+  /** Runs the delete over every pending row. */
+  const confirm = useCallback(async (): Promise<void> => {
     const confirmUnavailable = pending === undefined || busy;
     if (confirmUnavailable) {
-      return [];
+      return;
     }
     setBusy(true);
     const outcomes = await runWithConcurrency(
       pending.items,
       BULK_CONCURRENCY,
       deleteRow,
-    ).finally(() => {
-      setBusy(false);
-    });
+    );
+    setBusy(false);
     setPending(undefined);
 
     const gone = outcomes
@@ -154,7 +149,6 @@ export function useInboxDelete({
     if (listMayHaveMoved) {
       await queryClient.invalidateQueries({ queryKey: [INBOX_QUERY_ROOT] });
     }
-    return gone;
   }, [announce, busy, onDeleted, pending, queryClient, t]);
 
   return { pending, busy, requestDelete, cancel, confirm };

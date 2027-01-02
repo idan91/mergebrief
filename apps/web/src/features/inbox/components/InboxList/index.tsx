@@ -179,14 +179,15 @@ export function InboxList({
     readGeneration.current += 1;
   }, [pageKey]);
   // One row's tick or untick narrows the scope back to the page's ticks.
-  const handleSelect = useCallback(
-    (item: InboxItem, checked: boolean, range?: boolean): void => {
-      readGeneration.current += 1;
-      setAllMatching(false);
-      setSelected(item, checked, range);
-    },
-    [setSelected],
-  );
+  function handleSelect(
+    item: InboxItem,
+    checked: boolean,
+    range?: boolean,
+  ): void {
+    readGeneration.current += 1;
+    setAllMatching(false);
+    setSelected(item, checked, range);
+  }
   const now = new Date();
   if (collapsed && !showFold) {
     setCollapsed(false);
@@ -228,42 +229,34 @@ export function InboxList({
   }
   // The ticks come off the rows that went before the re-read lands, so the
   // bar never offers those rows again while the list still shows them.
-  const { remove: removeSelected } = selection;
   const goneRows = useGoneRows({ params, items, archived });
   const { shownList, dropRows, restoreRows } = goneRows;
-  const handleGone = useCallback(
-    (gone: readonly InboxItem[]): void => {
-      removeSelected(gone);
-      release();
-      setAllMatching(false);
-      focusHeading();
-      dropRows(gone);
-    },
-    [dropRows, focusHeading, release, removeSelected],
-  );
+  function handleGone(gone: readonly InboxItem[]): void {
+    selection.remove(gone);
+    release();
+    setAllMatching(false);
+    focusHeading();
+    dropRows(gone);
+  }
   // Only the selection bar's actions end select mode; a row's own menu keeps it.
-  const handleSelectionGone = useCallback(
-    (gone: readonly InboxItem[]): void => {
-      handleGone(gone);
-      setSelectMode(false);
-    },
-    [handleGone],
-  );
-  const handleRowGone = useCallback(
-    (item: InboxItem): void => handleGone([item]),
-    [handleGone],
-  );
+  function handleSelectionGone(gone: readonly InboxItem[]): void {
+    handleGone(gone);
+    setSelectMode(false);
+  }
+  function handleRowGone(item: InboxItem): void {
+    handleGone([item]);
+  }
   // One delete modal serves a row's menu and the selection bar.
-  const handleDeleted = useCallback(
-    (gone: readonly InboxItem[], scope: ArchiveScope): void => {
-      if (scope === ArchiveScopes.SELECTION) {
-        handleSelectionGone(gone);
-      } else {
-        handleGone(gone);
-      }
-    },
-    [handleGone, handleSelectionGone],
-  );
+  function handleDeleted(
+    gone: readonly InboxItem[],
+    scope: ArchiveScope,
+  ): void {
+    if (scope === ArchiveScopes.SELECTION) {
+      handleSelectionGone(gone);
+    } else {
+      handleGone(gone);
+    }
+  }
   const deletion = useInboxDelete({
     announce: toast.show,
     onDeleted: handleDeleted,
@@ -271,14 +264,13 @@ export function InboxList({
   // The Undo whose restore is running; an archive made since keeps its own.
   const restoreSource = useRef<ToastAction | undefined>(undefined);
   const restoreList = useRef<InboxListSnapshot>({ params, items });
-  const { showOutcome } = toast;
   const restoring = useInboxArchive({
     scope: ArchiveScopes.SELECTION,
     announce: (message) => {
-      showOutcome(message, restoreSource.current);
+      toast.showOutcome(message, restoreSource.current);
     },
     announceRestoreFailed: (message, failed) => {
-      showOutcome(
+      toast.showOutcome(
         message,
         restoreSource.current,
         buildUndo(failed, restoreList.current),
@@ -287,30 +279,26 @@ export function InboxList({
     onRemoved: (restored) => restoreRows(restored, restoreList.current),
   });
   const latestRestore = useLatestRef(restoring.archive);
-  const showToast = toast.show;
   // The row that held the action may be gone by now, so the way back lives here.
-  const buildUndo = useCallback(
-    (gone: readonly InboxItem[], before: InboxListSnapshot): ToastAction => {
-      const undo: ToastAction = {
-        label: t("home.inbox.actions.undo"),
-        hint: t("home.inbox.actions.undoHint"),
-        run: () => {
-          restoreSource.current = undo;
-          restoreList.current = before;
-          headingRef.current?.focus();
-          void latestRestore.current(gone, InboxArchivedFilters.ONLY);
-        },
-      };
-      return undo;
-    },
-    [latestRestore, t],
-  );
-  const announceArchived = useCallback(
-    (message: string, gone: readonly InboxItem[]): void => {
-      showToast(message, buildUndo(gone, shownList.current));
-    },
-    [buildUndo, showToast, shownList],
-  );
+  function buildUndo(
+    gone: readonly InboxItem[],
+    before: InboxListSnapshot,
+  ): ToastAction {
+    const undo: ToastAction = {
+      label: t("home.inbox.actions.undo"),
+      hint: t("home.inbox.actions.undoHint"),
+      run: () => {
+        restoreSource.current = undo;
+        restoreList.current = before;
+        headingRef.current?.focus();
+        void latestRestore.current(gone, InboxArchivedFilters.ONLY);
+      },
+    };
+    return undo;
+  }
+  function announceArchived(message: string, gone: readonly InboxItem[]): void {
+    toast.show(message, buildUndo(gone, shownList.current));
+  }
   const archiving = useInboxArchive({
     scope: ArchiveScopes.SELECTION,
     announce: toast.show,
@@ -318,13 +306,9 @@ export function InboxList({
     onRemoved: handleSelectionGone,
   });
   const purge = useInboxPurge({ announce: toast.show });
-  const { requestDelete } = deletion;
-  const handleDelete = useCallback(
-    (item: InboxItem): void => {
-      requestDelete([item], ArchiveScopes.ROW);
-    },
-    [requestDelete],
-  );
+  function handleDelete(item: InboxItem): void {
+    deletion.requestDelete([item], ArchiveScopes.ROW);
+  }
   const deletable = selection.selectedItems.filter(
     (item) => item.viewerCanDelete,
   );
@@ -502,7 +486,6 @@ export function InboxList({
                 now={now}
                 rowRef={index === cursor.index ? cursorRowRef : undefined}
                 selected={selection.isSelected(item)}
-                selecting={selecting}
                 sort={sort}
                 archived={archived}
                 archiveHeld={archiveHeld}
@@ -555,7 +538,6 @@ export function InboxList({
                     : undefined
                 }
                 selected={selection.isSelected(item)}
-                selecting={selecting}
                 sort={sort}
                 archived={archived}
                 archiveHeld={archiveHeld}

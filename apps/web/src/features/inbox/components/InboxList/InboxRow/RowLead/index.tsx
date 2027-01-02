@@ -31,7 +31,6 @@ export function RowLead({
   return (
     <span
       className={clsx(className, styles["slot"])}
-      data-testid="inbox-row-lead"
       onClickCapture={(event) => {
         shiftRef.current = event.shiftKey;
       }}

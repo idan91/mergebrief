@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useState,
   type FocusEvent,
@@ -51,11 +50,10 @@ export function useSteadyRows(
 
   const sides =
     kept === undefined ? read.sides : placeInStoredOrder(kept.sides, read);
-  // Stable: the list's memoized row handlers depend on it.
-  const release = useCallback((): void => {
+  function release(): void {
     setPointerInside(false);
     setFocusInside(false);
-  }, []);
+  }
   // A finger leaves before its tap clicks, and rows that moved in between
   // would take the click, so a touch holds them until the next read.
   function handlePointerLeave(event: PointerEvent<HTMLElement>): void {
