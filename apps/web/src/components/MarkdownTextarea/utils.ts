@@ -311,18 +311,6 @@ export function readMentionHandle(candidate: MentionCandidate): string {
   return candidate.login;
 }
 
-export function filterByHandlePrefix(
-  candidates: readonly MentionCandidate[],
-  query: string,
-): readonly MentionCandidate[] {
-  const lowered = query.toLowerCase();
-  const matches = candidates.filter((candidate) => {
-    const handle = readMentionHandle(candidate).toLowerCase();
-    return handle.startsWith(lowered);
-  });
-  return matches;
-}
-
 /**
  * Replaces the typed `@query` with `@handle ` and parks the caret after.
  * A mid-token accept (caret inside `@albert` after `@al`) consumes the

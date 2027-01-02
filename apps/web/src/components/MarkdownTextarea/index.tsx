@@ -29,7 +29,6 @@ import { useMarkdownTextareaFacade } from "./useMarkdownTextareaFacade";
 import {
   MarkdownTextareaModes,
   type MarkdownTextareaMode,
-  type MentionCandidate,
   MentionListLayouts,
   type MentionListLayout,
   type MentionSuggestions,
@@ -67,17 +66,10 @@ export interface MarkdownTextareaProps {
   /** Enables the Insert-suggestion action, pre-filled with this text. */
   suggestionSeed?: string | undefined;
   /**
-   * Candidate pool for `@`-mention autocomplete; empty/absent disables it.
-   * The pool is injected, the component never fetches. Pool order IS the
-   * ranking: the hook prefix-filters in array order and caps the list.
-   * Unused when `mentionSuggestions` is present.
-   */
-  mentionCandidates?: readonly MentionCandidate[] | undefined;
-  /**
    * The caller's answer to the query reported through
-   * `onMentionQueryChange`, shown as given (capped, never filtered). Its
-   * presence puts the list in the caller's hands; see `MentionSuggestions`
-   * for what `query` and `pending` promise.
+   * `onMentionQueryChange`, shown as given (capped, never filtered). Absent
+   * turns `@`-mentions off; see `MentionSuggestions` for what `query` and
+   * `pending` promise.
    */
   mentionSuggestions?: MentionSuggestions | undefined;
   /**
@@ -111,7 +103,6 @@ export interface MarkdownTextareaProps {
 }
 
 const ATTACH_ACCEPT = Object.values(AttachmentMediaTypes).join(",");
-const EMPTY_CANDIDATES: readonly MentionCandidate[] = [];
 
 const MODES: MarkdownTextareaMode[] = Object.values(MarkdownTextareaModes);
 const MODE_LABEL_KEYS: Record<MarkdownTextareaMode, TranslationKey> = {
@@ -162,7 +153,6 @@ export function MarkdownTextarea({
   onSubmit,
   onEscape,
   suggestionSeed,
-  mentionCandidates,
   mentionSuggestions,
   onMentionQueryChange,
   mentionListLayout = MentionListLayouts.IN_FLOW,
@@ -186,7 +176,6 @@ export function MarkdownTextarea({
   const mentions = useMentionAutocomplete({
     value,
     onChange: facade.onWriterChange,
-    candidates: mentionCandidates ?? EMPTY_CANDIDATES,
     suggestions: mentionSuggestions,
     onQueryChange: onMentionQueryChange,
     readOnly,
