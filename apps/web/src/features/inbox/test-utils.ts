@@ -1,3 +1,38 @@
+import { screen, within } from "@testing-library/react";
+import { InboxReviewStates } from "types/inbox";
+
+import type { InboxItem } from "./types";
+
+/** An unread Inbox row of an installed repository; each test names what it changes. */
+export function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
+  return {
+    repoId: "424242",
+    repoSlug: "acme/payments",
+    prNumber: 7,
+    title: "Retry failed webhook deliveries",
+    state: "open",
+    draft: false,
+    source: "installation",
+    installationId: "10",
+    viewerIsAuthor: false,
+    viewerCanDelete: false,
+    viewerCanPush: false,
+    generateEveryPush: false,
+    reviewState: InboxReviewStates.NEW,
+    behind: false,
+    unreachable: false,
+    ...overrides,
+  };
+}
+
+/** The toast's shown line, without any spoken-only one after it. */
+export function readToastLine(): string | null {
+  const [line] = within(screen.getByTestId("inbox-toast")).getAllByRole(
+    "status",
+  );
+  return line?.textContent ?? null;
+}
+
 /** A realistic `GET /api/inbox` body, as the route answers it. */
 export const wireInboxPageFixture = {
   items: [

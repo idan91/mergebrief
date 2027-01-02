@@ -9,6 +9,7 @@ import { createI18n } from "i18n";
 import type { GenerationStatus } from "types";
 
 import { omitFields } from "@web/test/fields";
+import { answerWith } from "@web/test/requests";
 import type { PrSummary } from "../../../../../../types";
 import {
   arrivedAnnouncement,
@@ -66,16 +67,6 @@ function renderPaste(meta: PrSummary) {
   return { ...rendered, invalidate, announcements };
 }
 
-function answerWith(status: number, body: unknown): void {
-  const json = JSON.stringify(body);
-  fetchMock.mockResolvedValue(
-    new Response(json, {
-      status,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-}
-
 describe("usePasteRegenerate", () => {
   it("stays quiet and idle before any paste", () => {
     const { result } = renderPaste(makePastedMeta());
@@ -86,7 +77,7 @@ describe("usePasteRegenerate", () => {
   });
 
   it("regenerates with the pull request's URL and re-reads the meta", async () => {
-    answerWith(202, { repoId: "424242", prNumber: 7 });
+    answerWith(fetchMock, 202, { repoId: "424242", prNumber: 7 });
     const { result, invalidate } = renderPaste(makePastedMeta());
 
     act(() => result.current.trigger?.());
@@ -120,7 +111,7 @@ describe("usePasteRegenerate", () => {
   });
 
   it("announces the arrival of the brief it asked for", async () => {
-    answerWith(202, { repoId: "424242", prNumber: 7 });
+    answerWith(fetchMock, 202, { repoId: "424242", prNumber: 7 });
     const { result, rerender } = renderPaste(makePastedMeta());
     act(() => result.current.trigger?.());
     await waitFor(() =>
@@ -144,7 +135,7 @@ describe("usePasteRegenerate", () => {
   });
 
   it("shows and announces the curated refusal", async () => {
-    answerWith(401, { code: "unauthorized" });
+    answerWith(fetchMock, 401, { code: "unauthorized" });
     const { result, invalidate } = renderPaste(makePastedMeta());
 
     act(() => result.current.trigger?.());
@@ -174,7 +165,7 @@ describe("usePasteRegenerate across pull requests", () => {
   const OTHER_PULL = makePastedMeta({ prNumber: 8, behind: false });
 
   it("stays quiet on a pull request nobody pasted", async () => {
-    answerWith(202, { repoId: "424242", prNumber: 7 });
+    answerWith(fetchMock, 202, { repoId: "424242", prNumber: 7 });
     const view = renderPaste(makePastedMeta());
     act(() => view.result.current.trigger?.());
     await waitFor(() =>
@@ -228,7 +219,7 @@ function makeRetargetedUrlMeta(status: GenerationStatus): PrSummary {
 
 describe("usePasteRegenerate across a run", () => {
   it("announces a new-base paste's brief while behind stays false", async () => {
-    answerWith(202, { repoId: "424242", prNumber: 7 });
+    answerWith(fetchMock, 202, { repoId: "424242", prNumber: 7 });
     const view = renderPaste(makeRetargetedUrlMeta("failed"));
 
     act(() => view.result.current.trigger?.());
@@ -267,7 +258,7 @@ describe("usePasteRegenerate across a run", () => {
   });
 
   it("announces a new-head paste's brief once, not while it runs", async () => {
-    answerWith(202, { repoId: "424242", prNumber: 7 });
+    answerWith(fetchMock, 202, { repoId: "424242", prNumber: 7 });
     const view = renderPaste(makePastedMeta());
 
     act(() => view.result.current.trigger?.());

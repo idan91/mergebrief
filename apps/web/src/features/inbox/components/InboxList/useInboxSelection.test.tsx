@@ -1,33 +1,12 @@
 // @vitest-environment jsdom
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { InboxReviewStates } from "types/inbox";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { Checkbox } from "@web/components/Checkbox";
+import { makeItem } from "@web/features/inbox/test-utils";
 import type { InboxItem } from "../../types";
 import { useInboxSelection } from "./useInboxSelection";
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
 
 const ROWS = [
   makeItem({ prNumber: 1 }),

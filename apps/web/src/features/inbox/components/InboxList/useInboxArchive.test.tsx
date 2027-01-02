@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
-import { InboxArchivedFilters, InboxReviewStates } from "types/inbox";
+import { InboxArchivedFilters } from "types/inbox";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readRequestUrl } from "@web/test/requests";
 import { makeDeferred } from "@web/test/deferred";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { INBOX_QUERY_ROOT } from "../../consts";
-import type { InboxItem } from "../../types";
 import { ArchiveScopes, type ArchiveScope } from "./types";
 import { useInboxArchive } from "./useInboxArchive";
 
@@ -21,27 +21,6 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset();
 });
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
 
 function answerByPull(failing: readonly number[]): void {
   fetchMock.mockImplementation(async (input) => {
