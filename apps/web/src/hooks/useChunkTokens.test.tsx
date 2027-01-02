@@ -33,8 +33,15 @@ const TS_ROWS: DiffLine[] = [
 
 const ADMITTED: ReadonlySet<GrammarName> = new Set([GrammarNames.TYPESCRIPT]);
 
-function StubChunk(input: ChunkTokensInput) {
-  const state = useChunkTokens(input);
+function StubChunk(input: Partial<ChunkTokensInput>) {
+  const state = useChunkTokens({
+    briefKey: "brief-a",
+    chunkId: "chunk-1",
+    filePath: "src/a.ts",
+    rows: TS_ROWS,
+    admitted: ADMITTED,
+    ...input,
+  });
 
   return (
     <output data-testid="state">
@@ -71,30 +78,14 @@ beforeEach(() => {
 
 describe("useChunkTokens", () => {
   it("reads plain on the first render for a file with no grammar", () => {
-    render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="docs/logo.png"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    render(<StubChunk filePath="docs/logo.png" />);
 
     expect(readState()).toBe(ChunkTokenStatuses.PLAIN);
     expect(requestChunkTokens).not.toHaveBeenCalled();
   });
 
   it("reads plain for a grammar the budget did not admit", () => {
-    render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={new Set()}
-      />,
-    );
+    render(<StubChunk admitted={new Set()} />);
 
     expect(readState()).toBe(ChunkTokenStatuses.PLAIN);
   });
@@ -105,30 +96,14 @@ describe("useChunkTokens", () => {
       content: "x",
     }));
 
-    render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={rows}
-        admitted={ADMITTED}
-      />,
-    );
+    render(<StubChunk rows={rows} />);
 
     expect(readState()).toBe(ChunkTokenStatuses.PLAIN);
   });
 
   it("waits on the worker before it reads ready", async () => {
     settleWith(makeReadyResult());
-    render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    render(<StubChunk />);
 
     expect(readState()).toBe(ChunkTokenStatuses.PENDING);
     await vi.waitFor(() => {
@@ -150,24 +125,8 @@ describe("useChunkTokens", () => {
       cancel,
     });
 
-    const view = render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
-    view.rerender(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-2"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    const view = render(<StubChunk />);
+    view.rerender(<StubChunk chunkId="chunk-2" />);
     settleFirst(makeReadyResult());
 
     await vi.waitFor(() => {
@@ -177,15 +136,7 @@ describe("useChunkTokens", () => {
 
   it("lets go of the worker when its chunk leaves the window", () => {
     settleWith(makeReadyResult());
-    const view = render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    const view = render(<StubChunk />);
     view.unmount();
 
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -193,52 +144,25 @@ describe("useChunkTokens", () => {
 
   it("never paints the outgoing chunk's tokens on the incoming one", async () => {
     settleWith(makeReadyResult());
-    const view = render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    const view = render(<StubChunk />);
     await vi.waitFor(() => {
       expect(readState()).toBe("ready:1");
     });
 
-    view.rerender(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-2"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    view.rerender(<StubChunk chunkId="chunk-2" />);
 
     expect(readState()).toBe(ChunkTokenStatuses.PENDING);
   });
 
   it("holds one request across a caller that rebuilds its inputs", async () => {
     settleWith(makeReadyResult());
-    const view = render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
+    const view = render(<StubChunk />);
     await vi.waitFor(() => {
       expect(readState()).toBe("ready:1");
     });
 
     view.rerender(
       <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
         rows={[...TS_ROWS]}
         admitted={new Set([GrammarNames.TYPESCRIPT])}
       />,
