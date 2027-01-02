@@ -10,34 +10,26 @@ import { briefFixture } from "@web/features/brief/test-utils";
 import { getRouter } from "../../router";
 import { emptySessionPayload } from "../review/session";
 import { buildPrMetaQueryOptions } from "./queries";
+import { makePrSummary } from "./test-utils";
 import type { PrSummary } from "./types";
 import { setWantedPull } from "./utils";
 
 const REPO_ID = "424242";
 const SPAN = { base: "a".repeat(40), head: "b".repeat(40) };
-const UPDATED_AT = "2026-07-06T12:00:00.000Z";
 const PULL_PATH = /\/pulls\/(?<prNumber>\d+)\/(?<read>[a-z]+)$/;
 
 function stubMeta(prNumber: number): PrSummary {
-  return {
-    repoId: REPO_ID,
-    repoSlug: "octo/hello",
+  return makePrSummary({
     prNumber,
-    title: "t",
-    state: "open",
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
-    generation: { status: "succeeded", attempts: 0, updatedAt: UPDATED_AT },
-    updatedAt: UPDATED_AT,
-  };
+    generation: {
+      status: "succeeded",
+      attempts: 0,
+      updatedAt: "2026-07-06T12:00:00.000Z",
+    },
+  });
 }
 
 interface DiffReads {

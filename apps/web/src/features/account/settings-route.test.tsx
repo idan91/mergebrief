@@ -1,15 +1,10 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
-import { routeTree } from "../../routeTree.gen";
 import { buildViewerQueryOptions } from "./queries";
 import { ViewerStates, type ViewerState } from "./types";
 
@@ -41,17 +36,7 @@ async function loadSettings(viewer?: ViewerState, path = "/settings") {
     Promise.resolve(Response.json({ code: "internal-error" }, { status: 500 })),
   );
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
   return {
     readAddress: () => new URLSearchParams(router.state.location.searchStr),
     router,

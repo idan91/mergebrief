@@ -2,22 +2,17 @@
 // Flat at the feature root with reason: the subject is src/routes' file-based
 // route, where a .test file could trip route generation, so it runs from the
 // owning feature instead.
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { briefFixture } from "@web/features/brief/test-utils";
 import {
   ATTACHMENT_ASSET_ID,
@@ -26,7 +21,6 @@ import {
 import { listRevisionRows, openRevisionsTab } from "@web/test/revisions";
 import { clearCookies, setMediaQueryMatches } from "@web/test/setup";
 import type { ComparisonMarks } from "@web/features/brief/model";
-import { routeTree } from "../../routeTree.gen";
 import {
   buildDbBriefQueryOptions,
   buildDbComparisonMarksQueryOptions,
@@ -38,7 +32,7 @@ import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
 import { emptySessionPayload } from "@web/features/review/session";
 import type { PrSummary, RevisionSummary } from "./types";
-import { stubQueryClient } from "./test-utils";
+import { makePrSummary, stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
@@ -68,31 +62,18 @@ const REV2: RevisionSummary = {
 };
 
 function timelineMeta(overrides: Partial<PrSummary> = {}): PrSummary {
-  return {
-    repoId: REPO_ID,
-    repoSlug: "octo/hello",
-    prNumber: PR_NUMBER,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: REV2.baseSha,
     headSha: REV2.headSha,
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
     generation: {
       status: "succeeded",
       attempts: 0,
       updatedAt: "2026-07-06T12:00:00.000Z",
     },
-    updatedAt: "2026-07-06T12:00:00.000Z",
     revisions: [REV1, REV2],
     ...overrides,
-  };
+  });
 }
 
 async function renderTimeline(
@@ -137,17 +118,7 @@ async function renderTimeline(
       emptySessionPayload(),
     );
   }
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
   return router;
 }
 

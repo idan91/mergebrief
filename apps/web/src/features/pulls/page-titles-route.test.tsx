@@ -1,20 +1,14 @@
 // @vitest-environment jsdom
-import { QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { reportSignedOut } from "@web/data/signed-out";
 import { buildLocalBriefsQueryOptions } from "@web/features/brief/queries";
 import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
 import { buildInboxQueryOptions } from "../inbox/queries";
 import { InboxStates, type InboxPage, type InboxState } from "../inbox/types";
-import { routeTree } from "../../routeTree.gen";
 import { stubQueryClient } from "./test-utils";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -61,17 +55,7 @@ async function loadSignedInApp(path = "/") {
     Promise.resolve(Response.json({ items: [] })),
   );
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
 
   return { router, queryClient };
 }
@@ -89,17 +73,7 @@ async function loadAppAnswering(
   queryClient.setQueryData(buildLocalBriefsQueryOptions().queryKey, []);
   answerReads(answer);
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
 
   return { router, queryClient };
 }

@@ -16,6 +16,7 @@ import { apiFetch } from "../data/apiFetch";
 import { buildViewerQueryOptions } from "../features/account/queries";
 import { ViewerStates, type ViewerState } from "../features/account/types";
 import { buildPrMetaQueryOptions } from "../features/pulls/queries";
+import { makePrSummary } from "../features/pulls/test-utils";
 import type { PrSummary } from "../features/pulls/types";
 import { buildConnectionsQueryOptions } from "../features/settings/queries";
 import { buildVersionQueryOptions } from "../features/version/queries";
@@ -31,28 +32,15 @@ const LINKED_BASE = "c".repeat(40);
 const DIFF_PATH = `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}/diff?base=${BASE}&head=${HEAD}`;
 
 /** A running first brief before the pull request's span is known. */
-const SPANLESS_PR: PrSummary = {
-  repoId: REPO_ID,
-  repoSlug: "octo/hello",
-  prNumber: PR_NUMBER,
+const SPANLESS_PR: PrSummary = makePrSummary({
   title: "Fix the parser",
-  state: "open",
   headSha: HEAD,
-  briefAvailable: false,
-  draft: false,
-  viewerIsAuthor: false,
-  viewerCanResolve: false,
-  viewerCanPush: false,
-  generateEveryPush: false,
-  appInstalled: true,
-  behind: false,
   generation: {
     status: "running",
     attempts: 1,
     updatedAt: "2026-07-06T12:00:00.000Z",
   },
-  updatedAt: "2026-07-06T12:00:00.000Z",
-};
+});
 
 /** The same wait over a known span: the wait page reads that span's diff. */
 const GENERATING_PR: PrSummary = { ...SPANLESS_PR, baseSha: BASE };

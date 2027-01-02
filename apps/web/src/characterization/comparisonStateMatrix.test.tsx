@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
 import type { LocalBriefSummary } from "contract";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -29,7 +23,7 @@ import type {
   BriefChunk,
   ComparisonMarks,
 } from "../features/brief/model";
-import { routeTree } from "../routeTree.gen";
+import { mountRoute } from "@web/test/route-tree";
 import {
   LANDSCAPE_PHONE_QUERY,
   MOBILE_QUERY,
@@ -323,17 +317,7 @@ async function renderAt(
 ) {
   const queryClient = buildQueryClient();
   await prepare?.(queryClient);
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [initialPath] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, initialPath);
   return { queryClient, router };
 }
 
