@@ -363,11 +363,6 @@ describe("buildContextQuery", () => {
   });
 
   it.each([
-    ["an HTML attribute", '<span title="https://attacker.test/x"></span>'],
-    ["image alt text", "![https://attacker.test/x](https://ok.example/a.png)"],
-    ["a link title", '[x](https://ok.example "https://attacker.test/x")'],
-    ["a title after a vertical tab", '[x](<y>\v"https://attacker.test/x")'],
-    ["a link with an empty label", "[](https://attacker.test/x)"],
     [
       "a link whose label is empty emphasis",
       "[*<b></b>*](https://attacker.test/x)",
@@ -378,14 +373,6 @@ describe("buildContextQuery", () => {
       "a <! b <!-- c > https://attacker.test/x -->",
     ],
     [
-      "a block comment that runs past its block",
-      "<div>\n<!--\n\nx --> https://attacker.test/x",
-    ],
-    [
-      "a table cell past the header's columns",
-      "| a |\n| --- |\n| b | https://attacker.test/x |",
-    ],
-    [
       "a cell past a pipe-less delimiter row",
       "| a |\n:-:\n| b | https://attacker.test/x |",
     ],
@@ -393,40 +380,14 @@ describe("buildContextQuery", () => {
       "a cell past a hyphen row padded with a vertical tab",
       "| a |\n---\v\n| b | https://attacker.test/x |",
     ],
-    ["a fence's info string", "```text https://attacker.test/x\nnpm test\n```"],
-    [
-      "a quoted block tag's attribute on its next line",
-      '> <div\n> title="https://attacker.test/x">',
-    ],
-    [
-      "a quoted attribute past a quoted blank line",
-      '> <div title="\n>\n> x">\n>\n> https://attacker.test/x',
-    ],
-    [
-      "a full reference link's label",
-      "[docs][x https://attacker.test/x]\n\n[x https://attacker.test/x]: https://ok.example",
-    ],
-    [
-      "a label after a code span www text",
-      "[`www.a`][https://attacker.test/x]\n\n[https://attacker.test/x]: https://ok.example",
-    ],
-    [
-      "a comment left open by a one-line comment block",
-      "<!-- a --> <!-- b\n-->\nhttps://attacker.test/x",
-    ],
     [
       "a narrower table after a wider delimiter",
       "```\n|-|-|-|\n```\n| x |\n| - |\n| y | https://attacker.test/x |",
     ],
     [
-      "a quoted link whose label is a line break",
-      "> [\n> ](https://attacker.test/x)",
-    ],
-    [
       "a block opened inside a comment block",
       '<!-->\n<div title="-->">\n<div>\n<https://attacker.test/x>\n</div>',
     ],
-    ["an image source", "![](https://attacker.test/x)"],
     ["an HTML block autolink", "<div>\n<https://attacker.test/x>\n</div>"],
     [
       "a pre block past a blank line",

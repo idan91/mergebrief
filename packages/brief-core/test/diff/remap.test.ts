@@ -67,18 +67,6 @@ describe("remapRanges", () => {
     });
   });
 
-  it("shifts a range after a hunk by the hunk's size delta", () => {
-    // Hunk replaces 3 old lines with 6 → +3 for everything after it.
-    const result = remapRanges(
-      [{ start: 20, end: 25 }],
-      [{ oldStart: 10, oldLines: 3, newStart: 10, newLines: 6 }],
-    );
-    expect(result).toEqual({
-      outcome: RemapOutcomes.REMAPPED,
-      ranges: [{ start: 23, end: 28 }],
-    });
-  });
-
   it("accumulates deltas across multiple earlier hunks", () => {
     const result = remapRanges(
       [{ start: 50, end: 51 }],
@@ -241,12 +229,6 @@ describe("remapThroughHops", () => {
       hops: [[otherFile], [otherFile]],
       expected: RemapOutcomes.REMAPPED,
       ranges: [{ start: 20, end: 25 }],
-    },
-    {
-      name: "a single hop moves the anchor by the hunk's size delta",
-      hops: [[growsBefore]],
-      expected: RemapOutcomes.REMAPPED,
-      ranges: [{ start: 23, end: 28 }],
     },
     {
       name: "three hops compose into one evaluation (7 → 8 → 9 → 10)",

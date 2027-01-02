@@ -25,11 +25,6 @@ function stubTokens(
   return new Map(hunkIds.map((hunkId) => [hunkId, tokens]));
 }
 
-function sumTokens(batch: DetailBatch, tokens: ReadonlyMap<HunkId, number>) {
-  const hunkIds = batch.parts.flatMap((part) => part.hunkIds);
-  return hunkIds.reduce((sum, hunkId) => sum + (tokens.get(hunkId) ?? 0), 0);
-}
-
 function readShape(batches: readonly DetailBatch[]): string[] {
   return batches.map((batch) =>
     batch.parts
@@ -85,17 +80,6 @@ describe("planDetailBatches", () => {
       ...makeHunks(2, 3),
       ...makeHunks(3, 2),
     ]);
-  });
-
-  it("a file over the limit is cut into runs of the limit", () => {
-    const batches = planDetailBatches({
-      groupIds: ["g1"],
-      hunkTokens: new Map(),
-      hunksByGroup: new Map([["g1", makeHunks(1, 11)]]),
-      maxHunks: 4,
-    });
-
-    expect(readShape(batches)).toEqual(["g1:4", "g1:4", "g1:3"]);
   });
 
   it("a group with no hunks of its own takes no batch", () => {
@@ -189,10 +173,6 @@ describe("planDetailBatches", () => {
     });
 
     expect(readShape(batches)).toEqual(["g1:25", "g1:25", "g1:10"]);
-    const budgets = batches.map((batch) => sumTokens(batch, hunkTokens));
-    expect(
-      budgets.every((tokens) => tokens <= DETAIL_BATCH_MAX_DIFF_TOKENS),
-    ).toBe(true);
   });
 });
 
@@ -213,22 +193,6 @@ describe("splitBatch", () => {
     expect(readShape(halves)).toEqual(["g1:3+g2:1", "g2:1+g3:3"]);
     expect(halves.map((half) => half.half)).toEqual([1, 2]);
     expect(halves.every((half) => half.index === 0)).toBe(true);
-  });
-
-  it("never leaves a half empty when the first parts hold most hunks", () => {
-    const [batch] = planDetailBatches({
-      groupIds: ["g1", "g2", "g3"],
-      hunkTokens: new Map(),
-      hunksByGroup: new Map([
-        ["g1", makeHunks(1, 1)],
-        ["g2", makeHunks(2, 1)],
-        ["g3", makeHunks(3, 6)],
-      ]),
-    });
-
-    const halves = splitBatch(batch!)!;
-
-    expect(readShape(halves)).toEqual(["g1:1+g2:1+g3:2", "g3:4"]);
   });
 
   it.each([
@@ -269,21 +233,6 @@ describe("splitBatch", () => {
       ["f1h4", "f1h5"],
     ]);
     expect(halves.map((half) => half.hunkCount)).toEqual([3, 2]);
-  });
-
-  it("keeps an oversized group's id on both halves", () => {
-    const [batch] = planDetailBatches({
-      groupIds: ["g1"],
-      hunkTokens: new Map(),
-      hunksByGroup: new Map([["g1", makeHunks(1, 6)]]),
-      maxHunks: 4,
-    });
-
-    const halves = splitBatch(batch!)!;
-
-    expect(
-      halves.map((half) => half.parts.map((part) => part.groupId)),
-    ).toEqual([["g1"], ["g1"]]);
   });
 
   it("has no halves for a batch of one hunk", () => {

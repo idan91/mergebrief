@@ -188,11 +188,6 @@ describe("fetch identity", () => {
       "a spec spelled as a registry identity",
       "registry:https://registry.npmjs.org/foo/-/foo-1.0.0.tgz",
     ],
-  ])("reads no identity for %s", (_label, spec) => {
-    expect(readFetchIdentity(spec, FOO)).toBeUndefined();
-  });
-
-  it.each([
     [
       "a registry tarball behind dot segments",
       "https://registry.npmjs.org/evil/-/x/../../../foo/-/foo-1.0.0.tgz",

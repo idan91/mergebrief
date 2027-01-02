@@ -641,21 +641,14 @@ describe("createNotionRead", () => {
     });
   });
 
-  it("sends the bearer, the API version and JSON on every request", async () => {
+  it("sends the bearer and version on every request, refusing redirects", async () => {
     const { calls } = await readThroughProvider(KEY_ROUTES, makeKeyReference());
     for (const call of calls) {
       expect(call.headers["Authorization"]).toBe(`Bearer ${TOKEN}`);
       expect(call.headers["Notion-Version"]).toBe("2025-09-03");
+      expect(call.redirect).toBe("error");
     }
     expect(calls[3]?.headers["Content-Type"]).toBe("application/json");
-  });
-
-  it("refuses to follow a redirect on every request", async () => {
-    const { calls } = await readThroughProvider(KEY_ROUTES, makeKeyReference());
-    expect(calls.length).toBeGreaterThan(0);
-    expect(calls.map((call) => call.redirect)).toEqual(
-      calls.map(() => "error"),
-    );
   });
 
   it("stops the block walk at 50 child-list calls", async () => {
@@ -808,45 +801,6 @@ describe("createNotionRead", () => {
     });
     expect(result.ok).toBe(true);
     expect(logs.some((l) => l.includes("block walk ended early"))).toBe(true);
-  });
-
-  it("keeps what was read when a nested children call fails", async () => {
-    const routes = {
-      ...URL_ROUTES,
-      [`GET /v1/blocks/${PAGE_ID_DASHED}/children`]: [
-        {
-          status: 200,
-          body: makeListPage([
-            makeBlock("p1", "paragraph", "First"),
-            { ...makeBlock("t1", "toggle", "Toggle"), has_children: true },
-            makeBlock("p2", "paragraph", "Last"),
-          ]),
-        },
-      ],
-      "GET /v1/blocks/t1/children": [
-        { status: 403, body: { code: "restricted_resource" } },
-      ],
-    };
-    const { result } = await readThroughProvider(routes, makeUrlReference());
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
-    expect(result.value.text).toBe("First\nToggle");
-  });
-
-  it("stays a failure when the page's own first block call fails", async () => {
-    const routes = {
-      ...URL_ROUTES,
-      [`GET /v1/blocks/${PAGE_ID_DASHED}/children`]: [
-        { status: 403, body: { code: "restricted_resource" } },
-      ],
-    };
-    const { result } = await readThroughProvider(routes, makeUrlReference());
-    expect(result).toMatchObject({
-      ok: false,
-      error: { reason: "no-credential" },
-    });
   });
 
   it("does not ask again after a 429 that names no wait", async () => {

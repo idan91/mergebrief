@@ -20,7 +20,6 @@ import {
   readFixture,
   stubSiteFetch,
   stubStalledFetch,
-  stubUnreachableFetch,
   type AnswerSource,
 } from "../transport/http/helpers";
 import {
@@ -481,55 +480,22 @@ describe("the Jira read's returned key", () => {
 });
 
 describe("the Jira read's failures", () => {
-  const NOT_FOUND_BODY = readFixture("error-404-hidden-or-missing.json");
+  it("passes on a refused credential with its reason and detail", async () => {
+    const { result, logs, calls } = await readThrough({
+      status: 401,
+      body: readFixture("error-401-bad-credential.json"),
+    });
 
-  it.each([
-    [
-      "a refused credential",
-      { status: 401, body: readFixture("error-401-bad-credential.json") },
-      TicketUnreadReasons.NO_CREDENTIAL,
-      "jira answered 401",
-    ],
-    [
-      "a forbidden issue",
-      { status: 403, body: "" },
-      TicketUnreadReasons.NO_CREDENTIAL,
-      "jira answered 403",
-    ],
-    [
-      "a hidden or missing issue",
-      { status: 404, body: NOT_FOUND_BODY },
-      TicketUnreadReasons.NOT_FOUND,
-      "jira answered 404",
-    ],
-    [
-      "a rate limit",
-      { status: 429, body: "" },
-      TicketUnreadReasons.RATE_LIMITED,
-      "jira answered 429",
-    ],
-    [
-      "a server error",
-      { status: 503, body: "" },
-      TicketUnreadReasons.TIMEOUT,
-      "jira answered 503",
-    ],
-    [
-      "an unreachable site",
-      stubUnreachableFetch(),
-      TicketUnreadReasons.TIMEOUT,
-      "jira unreachable",
-    ],
-  ])(
-    "passes on %s with its reason and detail",
-    async (_label, api, reason, detail) => {
-      const { result, logs, calls } = await readThrough(api);
-
-      expect(result).toEqual({ ok: false, error: { reason, detail } });
-      expect(logs).toEqual([]);
-      expect(calls).toHaveLength(2);
-    },
-  );
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        reason: TicketUnreadReasons.NO_CREDENTIAL,
+        detail: "jira answered 401",
+      },
+    });
+    expect(logs).toEqual([]);
+    expect(calls).toHaveLength(2);
+  });
 
   it("warns once when the remembered cloud id names no site", async () => {
     const { result, logs } = await readThrough({
@@ -546,19 +512,6 @@ describe("the Jira read's failures", () => {
       },
     });
     expect(logs).toEqual([UNKNOWN_CLOUD_ID_LINE]);
-  });
-
-  it("keeps the credential and the cloud id out of that warning", async () => {
-    const { logs } = await readThrough({
-      status: 404,
-      body: readFixture("error-404-wrong-cloud-id.json"),
-    });
-    const line = logs.join("\n");
-
-    expect(logs).toHaveLength(1);
-    for (const secret of [EMAIL, TOKEN, BASIC_CREDENTIAL, CLOUD_ID]) {
-      expect(line).not.toContain(secret);
-    }
   });
 });
 

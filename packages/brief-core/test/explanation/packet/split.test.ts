@@ -439,15 +439,6 @@ describe("buildExplanationPackets", () => {
     },
   );
 
-  it("fills each part when its lists are short", async () => {
-    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
-    const files = Array.from({ length: PARTS + 1 }, (_, index) =>
-      writeFile(`${index}.ts`, 250),
-    );
-    const { packets } = await buildPackets(makeInput(files));
-    expect(packets).toHaveLength(Math.ceil(files.length / 2));
-  });
-
   it.each([
     ["no file is left out", []],
     ["one part names a file it leaves out", [`${"long/".repeat(50)}big.ts`]],

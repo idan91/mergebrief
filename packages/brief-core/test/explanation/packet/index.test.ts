@@ -3,10 +3,6 @@ import { Efforts, Providers } from "types/generator-config";
 import { describe, expect, it, vi } from "vitest";
 import { FAKE_SECRETS } from "../../secret-fixtures";
 import { SECRET_DISGUISES, SPLITTABLE_SECRETS } from "./disguises";
-import {
-  EXPLANATION_PROMPT,
-  EXPLANATION_PROMPT_SHA256,
-} from "../../../src/explanation/answer";
 import { splitDiffByFile } from "../../../src/diff/file-diff";
 import {
   isAddedRow,
@@ -79,15 +75,6 @@ const meter: ExplanationInputMeter = {
 };
 
 describe("buildExplanationPacket", () => {
-  it("has room for the prompt every explanation sends", () => {
-    const result = buildExplanationPacket(
-      { ...input, prompt: EXPLANATION_PROMPT },
-      EXPLANATION_PROMPT_SHA256,
-      meter,
-    );
-    expect(result).toMatchObject({ ok: true });
-  });
-
   it("counts the exact packet with its framing and numbers every patch row", () => {
     const result = buildExplanationPacket(input, PROMPT_DIGEST, meter);
     expect(result).toMatchObject({

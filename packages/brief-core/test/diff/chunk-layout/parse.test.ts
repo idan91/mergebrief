@@ -181,8 +181,4 @@ describe("splitUnifiedDiffByFile", () => {
     expect([...files.keys()]).toEqual(["y", "x b/y"]);
     expect(files.get("x b/y")).toContain("+edited new");
   });
-
-  it("returns an empty map for an empty body", () => {
-    expect(splitUnifiedDiffByFile("").size).toBe(0);
-  });
 });

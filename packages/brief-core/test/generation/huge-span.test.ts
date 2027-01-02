@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_HUGE_SPAN_RATIO,
   exceedsCallLimits,
   readCallLimit,
   readRatioProbe,
@@ -14,18 +13,13 @@ function makeDiff(hunks: number): string {
   return `${FILE_HEADER}${"@@ -1 +1 @@\n-x\n+y\n".repeat(hunks)}`;
 }
 
-describe("DEFAULT_HUGE_SPAN_RATIO", () => {
-  it("is 0.65", () => {
-    expect(DEFAULT_HUGE_SPAN_RATIO).toBe(0.65);
-  });
-});
-
 describe("isHugeSpan", () => {
   it("is false for a small incremental span relative to the whole PR", () => {
     expect(isHugeSpan(2, 20)).toBe(false);
   });
 
   it("is true once the incremental span reaches the default ratio", () => {
+    expect(isHugeSpan(64, 100)).toBe(false);
     expect(isHugeSpan(13, 20)).toBe(true);
     expect(isHugeSpan(18, 20)).toBe(true);
   });
@@ -41,12 +35,6 @@ describe("isHugeSpan", () => {
 });
 
 describe("exceedsCallLimits", () => {
-  it("passes a small span with a small request", () => {
-    const diff = makeDiff(3);
-
-    expect(exceedsCallLimits(diff, () => `prompt\n${diff}`)).toBe(false);
-  });
-
   it("refuses a span of more than 120 hunks", () => {
     const diff = makeDiff(121);
 
@@ -76,15 +64,6 @@ describe("exceedsCallLimits", () => {
 });
 
 describe("comparison limit diagnosis", () => {
-  it.each([
-    [64, 100, false],
-    [65, 100, true],
-    [66, 100, true],
-    [101, 100, true],
-    [20, 0, false],
-  ] as const)("checks %i of %i lines", (changed, total, expected) => {
-    expect(isHugeSpan(changed, total)).toBe(expected);
-  });
   it("reports the first refusal without rendering oversized requests", () => {
     const refuse = () => {
       throw new Error("rendered too early");

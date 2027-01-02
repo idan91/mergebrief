@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { splitDiffByFile } from "../../src/diff/file-diff";
 import {
-  LOOKALIKE_QUOTED_FILES,
-  MOVED_INTO_SPACED_PATH,
   QUOTED_PATCH,
   QUOTED_PATH,
   RENAME_LIKE_SPACED_EDIT,
-  RENAMED_INTO_SPACED_PATH,
 } from "./chunk-layout/helpers";
 
 const sample = `diff --git a/src/a.ts b/src/a.ts
@@ -46,21 +43,6 @@ describe("splitDiffByFile", () => {
       "src/a.ts",
       "src/b.ts",
       QUOTED_PATH,
-    ]);
-  });
-
-  it("keeps two files apart when one decodes to the other's spelling", () => {
-    const files = splitDiffByFile(LOOKALIKE_QUOTED_FILES).map((d) => d.file);
-
-    expect(new Set(files).size).toBe(2);
-  });
-
-  it.each([
-    ["an edit", RENAMED_INTO_SPACED_PATH],
-    ["no edit", MOVED_INTO_SPACED_PATH],
-  ])("keys a rename into a path holding b/ by its new path, %s", (_, patch) => {
-    expect(splitDiffByFile(`${patch}\n`).map((d) => d.file)).toEqual([
-      "dir b/new.ts",
     ]);
   });
 

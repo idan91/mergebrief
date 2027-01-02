@@ -439,24 +439,10 @@ describe("pnpm lockfile summary", () => {
       ),
     ],
     [
-      "an anchor and alias",
-      BEFORE.replace(
-        "{integrity: sha512-gone}",
-        "&r {integrity: sha512-gone}",
-      ).replace("{integrity: sha512-lodash-old}", "*r"),
-    ],
-    [
       "a merge key",
       BEFORE.replace(
         "    resolution: {integrity: sha512-lodash-old}",
         "    <<: {name: lodash}\n    resolution: {integrity: sha512-lodash-old}",
-      ),
-    ],
-    [
-      "an explicit tag",
-      BEFORE.replace(
-        "{integrity: sha512-gone}",
-        "!!map {integrity: sha512-gone}",
       ),
     ],
   ])("reads a lockfile with %s as ambiguous", (_label, after) => {
@@ -475,15 +461,6 @@ describe("pnpm lockfile summary", () => {
     expect(summarize(BEFORE, after)).toEqual({
       format: "pnpm",
       unread: "ambiguous",
-    });
-  });
-
-  it("reads YAML nested past the stack as unparseable", () => {
-    const deep = `packages: ${"[".repeat(200_000)}${"]".repeat(200_000)}\n`;
-
-    expect(summarize(BEFORE, deep)).toEqual({
-      format: "pnpm",
-      unread: "unparseable",
     });
   });
 

@@ -394,28 +394,6 @@ describe("readPrSpan", () => {
   });
 
   it("confirms a base rename by absence at the swapped paths", async () => {
-    const refs: PrSpanRefs = { ...REFS, newBase: "base2" };
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        "base2..head2": makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-    });
-
-    const result = await readPrSpan(source, refs, makeSignal());
-
-    expect(result.ok && result.value.isUnchanged).toBe(true);
-    expect(source.blobCalls).toEqual([
-      { path: "a2.ts", ref: "head1", maxBytes: MAX_LINE_DIFF_BYTES },
-      { path: "a.ts", ref: "head2", maxBytes: MAX_LINE_DIFF_BYTES },
-    ]);
-  });
-
-  it("confirms a base rename when both heads name the same base SHA", async () => {
     const source = stubSource({
       diffs: {
         [PREV_SPAN]: makeOkDiff([

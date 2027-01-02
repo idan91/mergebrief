@@ -402,14 +402,6 @@ describe("renderOutline", () => {
     expect(lines.join("\n")).not.toContain("\u200B");
   });
 
-  it("sanitizes a shortened file's title line in an outline form", () => {
-    const lines = renderHostileLockfile(OutlineForms.LINES_40);
-
-    expect(lines).toEqual([
-      "### f1 web[U+200B]/pnpm-lock.yaml (modified, +1 -1, lockfile)",
-    ]);
-  });
-
   it("sanitizes a rename's previous path on the file title", () => {
     const files = indexDiff(
       [

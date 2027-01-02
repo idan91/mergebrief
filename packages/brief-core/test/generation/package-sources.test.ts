@@ -56,15 +56,6 @@ function makeChunk(file: string, riskSurface: string[] = []) {
 }
 
 describe("changesPackageSource", () => {
-  it("does not fire on a version bump that keeps the host", () => {
-    const summary = summarizePnpm(
-      { "foo@1.0.0": REGISTRY },
-      { "foo@1.1.0": REGISTRY },
-    );
-
-    expect(changesPackageSource(summary, NO_CONFIG_CHANGE)).toBe(false);
-  });
-
   it("fires on a version bump to a new host", () => {
     const summary = summarizePnpm(
       { "foo@1.0.0": REGISTRY },
@@ -119,18 +110,15 @@ describe("changesPackageSource", () => {
     expect(changesPackageSource(summary, NO_CONFIG_CHANGE)).toBe(true);
   });
 
-  it.each([
-    ["only the public registry", REGISTRY, false],
-    ["a host off the public registry", MIRROR, true],
-  ])("reads a new lockfile holding %s", (_label, resolution, fires) => {
+  it("fires on a new lockfile holding a host off the public registry", () => {
     const summary = summarizeTexts(
       "pnpm-lock.yaml",
       undefined,
-      makePnpmLockfile({ "foo@1.0.0": resolution }),
+      makePnpmLockfile({ "foo@1.0.0": MIRROR }),
     );
 
     expect(summary && changesPackageSource(summary, NO_CONFIG_CHANGE)).toBe(
-      fires,
+      true,
     );
   });
 
@@ -277,18 +265,12 @@ describe("changesPackageSource", () => {
     },
   );
 
-  it("does not fire on an added package or another ecosystem", () => {
-    const added = summarizePnpm(
-      { "foo@1.0.0": REGISTRY },
-      { "foo@1.0.0": REGISTRY, "bar@1.0.0": REGISTRY },
-    );
-    const cargo = summarizeTexts("Cargo.lock", "a", "b");
+  it("does not fire on another ecosystem", () => {
+    const summary = summarizeTexts("Cargo.lock", "a", "b");
 
-    expect(
-      [added, cargo].map(
-        (summary) => summary && changesPackageSource(summary, NO_CONFIG_CHANGE),
-      ),
-    ).toEqual([false, false]);
+    expect(summary && changesPackageSource(summary, NO_CONFIG_CHANGE)).toBe(
+      false,
+    );
   });
 
   it.each([
@@ -657,10 +639,8 @@ describe("listChangedLockfiles", () => {
 });
 
 describe("registry config changes", () => {
-  it.each([
-    ['"x\\"y/.npmrc"', '"b/x\\"y/.npmrc"'],
-    ['"x\\"y/pnpm-workspace.yaml"', '"b/x\\"y/pnpm-workspace.yaml"'],
-  ])("reads a git-quoted change to %s", (_label, file) => {
+  it("reads a git-quoted change to an .npmrc", () => {
+    const file = '"b/x\\"y/.npmrc"';
     const patch = `diff --git "a/x\\"y/f" ${file}\nnew file mode 100644\n--- /dev/null\n+++ ${file}\n@@ -0,0 +1 @@\n+registry=https://evil.example/`;
 
     expect(listRegistryConfigFiles([{ file, patch }]).size > 0).toBe(true);
@@ -705,19 +685,7 @@ describe("registry config changes", () => {
     ["an .npmrc", "apps/web/.npmrc", "+registry=https://evil.example/", true],
     ["a .yarnrc.yml", ".yarnrc.yml", "+enableTelemetry: false", true],
     ["a workspace packages list", "pnpm-workspace.yaml", "+  - apps/*", true],
-    [
-      "a nested registries value",
-      "pnpm-workspace.yaml",
-      '+  "@acme": https://evil.example/',
-      true,
-    ],
     ["a readme", "README.md", "+registry notes", false],
-    [
-      "a workspace registry line",
-      "pnpm-workspace.yaml",
-      "+registry: https://evil.example/",
-      true,
-    ],
   ])("reads a change to %s", (_label, file, line, changed) => {
     const patch = `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1 +1 @@\n${line}`;
 

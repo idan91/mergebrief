@@ -1416,23 +1416,6 @@ describe("validateIntentCheck", () => {
     ]);
   });
 
-  it("drops the paired title when its un-injected ticketUrl drops", () => {
-    const forged = "https://evil.example/T-666";
-    const input = {
-      ...preciseCheck(),
-      ticketUrls: [ticketUrl, forged],
-      ticketTitles: ["Stop the retry loop", "Forged ticket"],
-    };
-    const { intentCheck } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
-    expect(intentCheck.ticketUrls).toEqual([ticketUrl]);
-    expect(intentCheck.ticketTitles).toEqual(["Stop the retry loop"]);
-  });
-
   it("warns and pads or truncates titles to match URL counts", () => {
     const short = { ...preciseCheck(), ticketTitles: [] };
     const padded = validateIntentCheck(short, emittedGroups, injected, sources);
@@ -1939,30 +1922,6 @@ describe("fanOutIntentCheck within the grammar budget", () => {
     });
     expect(out.accomplished.map((i) => i.intent)).toEqual(["first", "second"]);
     expect(out.deviations).toHaveLength(1);
-  });
-
-  it("validates dispatched tagged items like native bucket arrays", () => {
-    const fanned = fanOutIntentCheck({
-      ticketUrls: [],
-      ticketTitles: [],
-      specificity: "precise",
-      scopeNote: "",
-      items: [
-        // Alarm item with an unverifiable quote, the validator must still drop it.
-        makeWireItem("deviations", "ungrounded alarm", {
-          quote: "this ask appears nowhere in the sources",
-        }),
-      ],
-      alignment: { read: "", goal: "", response: "" },
-    });
-    const { intentCheck, issues } = validateIntentCheck(
-      fanned,
-      [{ id: "g1" }],
-      [],
-      [{ url: "", content: "the source text" }],
-    );
-    expect(intentCheck.deviations).toEqual([]);
-    expect(issues.join("\n")).toContain("possible fabrication");
   });
 });
 

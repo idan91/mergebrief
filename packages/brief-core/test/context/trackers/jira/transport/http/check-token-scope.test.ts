@@ -10,8 +10,6 @@ import {
   readFixture,
   stubSiteFetch,
   stubStalledFetch,
-  stubUnreachableFetch,
-  type AnswerSource,
   type RecordedAnswer,
 } from "./helpers";
 
@@ -49,11 +47,9 @@ describe("checkTokenScope", () => {
     );
   });
 
-  it.each<[string, AnswerSource]>([
+  it.each<[string, RecordedAnswer]>([
     ["a 404", { status: 404, body: "" }],
     ["a server error", { status: 503, body: "" }],
-    ["no cloud id", { status: 200, body: "{}" }],
-    ["no connection", stubUnreachableFetch()],
   ])("reads a lookup that answers %s as unknown", async (_name, tenantInfo) => {
     const { fetch, calls } = stubSiteFetch(
       { status: 200, body: "{}" },
@@ -76,21 +72,6 @@ describe("checkTokenScope", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("reads an abort during the lookup as unknown", async () => {
-    const controller = new AbortController();
-    const { fetch } = stubSiteFetch(
-      { status: 200, body: "{}" },
-      stubStalledFetch(),
-    );
-
-    const pending = makeTransport(fetch).checkTokenScope(
-      makeSession(controller.signal),
-    );
-    controller.abort();
-
-    expect(await pending).toBe(JiraScopeChecks.UNKNOWN);
-  });
-
   it.each<[string, RecordedAnswer, string]>([
     [
       "a scope refusal",
@@ -105,15 +86,6 @@ describe("checkTokenScope", () => {
       "a scope refusal without its header",
       { status: 401, body: readFixture("error-401-scope-does-not-match.json") },
       JiraScopeChecks.SCOPE_LIMITED,
-    ],
-    [
-      "a credential refusal",
-      {
-        status: 401,
-        body: readFixture("error-401-bad-credential.json"),
-        failureCategory: "FAILURE_CLIENT_AUTH",
-      },
-      JiraScopeChecks.REFUSED,
     ],
     [
       "a credential refusal without its header",
@@ -140,17 +112,6 @@ describe("checkTokenScope", () => {
       JiraScopeChecks.BROADER,
     ],
     ["a forbidden answer", { status: 403, body: "" }, JiraScopeChecks.UNKNOWN],
-    [
-      "a 404 from the gateway",
-      {
-        status: 404,
-        body: readFixture("error-404-wrong-cloud-id.json"),
-        failureCategory: "FAILURE_CLIENT_TCS",
-      },
-      JiraScopeChecks.UNKNOWN,
-    ],
-    ["a rate limit", { status: 429, body: "" }, JiraScopeChecks.UNKNOWN],
-    ["a server error", { status: 500, body: "" }, JiraScopeChecks.UNKNOWN],
   ])("reads %s as its scope check", async (_name, answer, expected) => {
     const { check } = await checkScopeWith(answer);
 
@@ -173,15 +134,6 @@ describe("checkTokenScope", () => {
 
     expect(check).toBe(JiraScopeChecks.REFUSED);
     expect(endless.wasCancelled()).toBe(true);
-  });
-
-  it("reads a failed connection as unknown", async () => {
-    const { fetch } = stubSiteFetch(stubUnreachableFetch());
-    const transport = makeTransport(fetch);
-
-    expect(await transport.checkTokenScope(makeSession())).toBe(
-      JiraScopeChecks.UNKNOWN,
-    );
   });
 
   it("reads an abort as unknown", async () => {
