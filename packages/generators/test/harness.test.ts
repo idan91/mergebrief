@@ -2,7 +2,15 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import {
   ConfigErrorReasons,
   configError,
@@ -252,12 +260,17 @@ describe("runHarnessProcess", () => {
     const promise = run("ignores-sigint", {
       signal: controller.signal,
       env: { SHIM_MARKER_FILE: markerFile },
-      timeouts: { hardMs: 4000, inactivityMs: 300, killGraceMs: 300 },
+      timeouts: { hardMs: 10_000, inactivityMs: 1500, killGraceMs: 1000 },
     });
-    // Well inside the grace window: watchdog (300ms) fired, SIGKILL (600ms) not yet.
-    setTimeout(() => controller.abort(new Error("late abort")), 450);
+    await vi.waitFor(
+      () => expect(readFileSync(markerFile, "utf8")).toBe("SIGINT\n"),
+      { timeout: 5000 },
+    );
+    controller.abort(new Error("late abort"));
+
     const result = await promise;
     expect(result.timedOut).toBe("inactivity");
+    expect(result.exitSignal).toBe("SIGKILL");
   });
 
   it("settles and rejects when the line consumer throws", async () => {
@@ -334,6 +347,8 @@ describe("runHarnessProcess", () => {
     // throws on the close-time flush. The run must reject with that error,
     // and must NOT signal the (post-close, possibly reused) process group.
     const boom = new Error("final-line consumer failure");
+    const kill = vi.spyOn(process, "kill").mockReturnValue(true);
+    onTestFinished(() => kill.mockRestore());
     const promise = runHarnessProcess({
       cliEnv: SHIM_CLI_ENV,
       env: process.env,
@@ -346,6 +361,7 @@ describe("runHarnessProcess", () => {
       },
     });
     await expect(promise).rejects.toBe(boom);
+    expect(kill).not.toHaveBeenCalled();
   });
 
   it("keeps a reentrant abort from the final-line flush over its own throw", async () => {

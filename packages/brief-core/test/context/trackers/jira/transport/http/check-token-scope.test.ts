@@ -96,7 +96,7 @@ describe("checkTokenScope", () => {
       "a scope refusal",
       {
         status: 401,
-        body: readFixture("error-401-scope-does-not-match.json"),
+        body: "",
         failureCategory: "FAILURE_CLIENT_SCOPE_CHECK",
       },
       JiraScopeChecks.SCOPE_LIMITED,

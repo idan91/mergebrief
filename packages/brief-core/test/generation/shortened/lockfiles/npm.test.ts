@@ -443,12 +443,11 @@ describe("npm lockfile summary", () => {
         "node_modules/host-pkg/node_modules/inner": { version, inBundle: true },
       });
       const summary = summarize(makeLockfile({}), after);
-      const added =
-        summary !== undefined && "changes" in summary
-          ? summary.changes.added
-          : [];
 
-      expect(added.find((pkg) => pkg.name === "inner")?.hosts).toBeUndefined();
+      expect(summary).toHaveProperty(
+        "changes.added",
+        expect.arrayContaining([{ name: "inner", version }]),
+      );
     },
   );
 
@@ -465,12 +464,11 @@ describe("npm lockfile summary", () => {
     });
     const empty = JSON.stringify({ lockfileVersion: 1, dependencies: {} });
     const summary = summarize(empty, v1);
-    const added =
-      summary !== undefined && "changes" in summary
-        ? summary.changes.added
-        : [];
 
-    expect(added.find((pkg) => pkg.name === "inner")?.hosts).toBeUndefined();
+    expect(summary).toHaveProperty(
+      "changes.added",
+      expect.arrayContaining([{ name: "inner", version: "file:../evil" }]),
+    );
   });
 
   it("reads a bundled v1 dependency from its parent's host", () => {

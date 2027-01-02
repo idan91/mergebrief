@@ -943,7 +943,7 @@ describe("validateRiskAttributes", () => {
       acceptsRevisionDroppedChecks: true,
     });
     expect(result.issues).toEqual([]);
-    expect(result.chunks[0]?.riskSurface).toEqual(["removes-validation"]);
+    expect(result.chunks).toEqual(chunks);
   });
 
   it("drops an uncited removes-validation on an additive revision chunk", () => {
