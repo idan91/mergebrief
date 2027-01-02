@@ -4,7 +4,6 @@ import type { InstanceConfigEntry } from "../../../types";
 import type { LinkHostsDraft } from "./types";
 import {
   checkLinkHostsDraft,
-  isSameHosts,
   readJiraLinkHosts,
   writeJiraLinkHosts,
 } from "./utils";
@@ -81,14 +80,5 @@ describe("checkLinkHostsDraft", () => {
     const five = makeDraft(...four.map((row) => row.text), "e.example");
     const checked = checkLinkHostsDraft(five);
     expect(checked.ok ? undefined : checked.problems.tooManyHosts).toBe(true);
-  });
-});
-
-describe("isSameHosts", () => {
-  it("reads the list as a set", () => {
-    expect(
-      isSameHosts(["a.example", "b.example"], ["b.example", "a.example"]),
-    ).toBe(true);
-    expect(isSameHosts(["a.example"], ["a.example", "b.example"])).toBe(false);
   });
 });

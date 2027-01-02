@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveEffects } from "types";
 
 import { setJiraLinkHosts } from "../../../writes";
-import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
-import type { HostDraft } from "../HostList/types";
+import { useHostRows } from "../HostList/useHostRows";
+import { isSameHosts, toHostRows } from "../HostList/utils";
 import type { SettingSaver } from "../setting-save/types";
 import type { ValueCodec, ValueReading } from "../value-save/types";
 import { useValueSave } from "../value-save/useValueSave";
@@ -13,9 +13,7 @@ import type { LinkHostsDraft } from "./types";
 import {
   checkLinkHostsDraft,
   describeLinkHosts,
-  isSameHosts,
   readJiraLinkHosts,
-  toLinkHostsDraft,
   writeJiraLinkHosts,
 } from "./utils";
 
@@ -23,7 +21,7 @@ const LINK_HOSTS_CODEC: ValueCodec<LinkHostsDraft, readonly string[]> = {
   readValue: readJiraLinkHosts,
   writeValue: writeJiraLinkHosts,
   isSameValue: isSameHosts,
-  toDraft: toLinkHostsDraft,
+  toDraft: toHostRows,
   parseDraft: checkLinkHostsDraft,
 };
 
@@ -34,11 +32,6 @@ export interface JiraLinkHostsEditorOptions {
   readonly addRef: RefObject<HTMLButtonElement | null>;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
 }
-
-/** Where focus goes once the form has drawn its next render. */
-type FocusTarget =
-  | { readonly kind: "host"; readonly id: string }
-  | { readonly kind: "add" };
 
 export function useJiraLinkHostsEditorFacade({
   saved,
@@ -74,55 +67,7 @@ export function useJiraLinkHostsEditorFacade({
   });
   const { draft, dirty, edit, sending } = list;
   const checked = checkLinkHostsDraft(draft);
-  const pendingFocus = useRef<FocusTarget | undefined>(undefined);
-  const hostFields = useRef(new Map<string, HTMLInputElement>());
-  const addedHosts = useRef(0);
-
-  // A control may only take focus once this render has drawn it.
-  useEffect(() => {
-    const target = pendingFocus.current;
-    if (target === undefined) {
-      return;
-    }
-    pendingFocus.current = undefined;
-    if (target.kind === "host") {
-      hostFields.current.get(target.id)?.focus();
-      return;
-    }
-    addRef.current?.focus();
-  });
-
-  function addHost(): void {
-    addedHosts.current += 1;
-    const row: HostDraft = {
-      id: `${NEW_HOST_ID_PREFIX}${addedHosts.current}`,
-      text: "",
-    };
-    pendingFocus.current = { kind: "host", id: row.id };
-    edit([...draft, row]);
-  }
-
-  function editHost(id: string, text: string): void {
-    edit(draft.map((row) => (row.id === id ? { id, text } : row)));
-  }
-
-  function removeHost(id: string): void {
-    const index = draft.findIndex((row) => row.id === id);
-    const neighbour = draft[index + 1] ?? draft[index - 1];
-    pendingFocus.current =
-      neighbour === undefined
-        ? { kind: "add" }
-        : { kind: "host", id: neighbour.id };
-    edit(draft.filter((row) => row.id !== id));
-  }
-
-  function registerHostField(id: string, field: HTMLInputElement | null): void {
-    if (field === null) {
-      hostFields.current.delete(id);
-    } else {
-      hostFields.current.set(id, field);
-    }
-  }
+  const rows = useHostRows({ hosts: draft, onChange: edit, addRef });
 
   function submit(): void {
     list.save(saveRef.current ?? undefined);
@@ -165,10 +110,10 @@ export function useJiraLinkHostsEditorFacade({
     sending,
     stale,
     problem: list.problem,
-    addHost,
-    editHost,
-    removeHost,
-    registerHostField,
+    addHost: rows.addHost,
+    editHost: rows.editHost,
+    removeHost: rows.removeHost,
+    registerHostField: rows.registerHostField,
     submit,
     close,
     toggle,

@@ -7,7 +7,6 @@ import {
 } from "types";
 
 import type { InstanceConfigEntry } from "../../../types";
-import { SAVED_HOST_ID_PREFIX } from "../HostList/consts";
 import type { SavedValue } from "../value-save/types";
 import { ATLASSIAN_HOST_PATTERN, LINK_HOST_PATTERN } from "./consts";
 import type {
@@ -48,27 +47,6 @@ export function writeJiraLinkHosts(
       ? kept
       : { ...kept, value: { type: ConfigValueTypes.LIST, items: hosts } };
   });
-}
-
-/** Whether two lists name the same hosts: the list is a set, so its order is no change. */
-export function isSameHosts(
-  one: readonly string[],
-  other: readonly string[],
-): boolean {
-  const hosts = new Set(one);
-  const otherHosts = new Set(other);
-  return (
-    hosts.size === otherHosts.size &&
-    [...hosts].every((host) => otherHosts.has(host))
-  );
-}
-
-export function toLinkHostsDraft(hosts: readonly string[]): LinkHostsDraft {
-  // A stored host is listed once, so its text names its row.
-  return hosts.map((host) => ({
-    id: `${SAVED_HOST_ID_PREFIX}${host}`,
-    text: host,
-  }));
 }
 
 function isHostName(host: string): boolean {
