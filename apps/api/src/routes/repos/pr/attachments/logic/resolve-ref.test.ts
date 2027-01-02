@@ -49,9 +49,12 @@ describe("pickCommittedFileLocation", () => {
   });
 
   it("ignores a ref that only shares a prefix inside a segment", () => {
-    const location = pickCommittedFileLocation(["feat"], ["feature", "a.png"]);
+    const location = pickCommittedFileLocation(
+      ["feature/x"],
+      ["feature", "xy", "a.png"],
+    );
 
-    expect(location).toEqual({ ref: "feature", fileSegments: ["a.png"] });
+    expect(location).toEqual({ ref: "feature", fileSegments: ["xy", "a.png"] });
   });
 });
 

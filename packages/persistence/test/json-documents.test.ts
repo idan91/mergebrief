@@ -1,3 +1,5 @@
+import { is } from "drizzle-orm";
+import { getTableConfig, PgCustomColumn, PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { cleanJsonText } from "../src/db/json-text";
 import {
@@ -178,6 +180,29 @@ describe("JSON document columns", () => {
     ).rejects.toMatchObject({
       cause: { constraint: "brief_repo_config_check" },
     });
+  });
+
+  it("gives every document column a shape check", async () => {
+    const checked = await shared.harness.raw(
+      `select con.conrelid::regclass::text || '.' || col.attname as name
+         from pg_constraint con
+         join pg_attribute col
+           on col.attrelid = con.conrelid and col.attnum = any(con.conkey)
+        where con.contype = 'c' and pg_get_constraintdef(con.oid) ilike '%is json%'`,
+    );
+    const schema: Record<string, unknown> = await import("../src/schema");
+    const tables = Object.values(schema).filter((value) => is(value, PgTable));
+    const documents = tables.flatMap((table) => {
+      const { name, columns } = getTableConfig(table);
+      return columns
+        .filter((column) => is(column, PgCustomColumn))
+        .map((column) => `${name}.${column.name}`);
+    });
+
+    expect(documents).not.toEqual([]);
+    expect(new Set(checked.map(({ name }) => name))).toEqual(
+      new Set(documents),
+    );
   });
 
   it("holds the shape on every document column", async () => {

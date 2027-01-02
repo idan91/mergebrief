@@ -1,4 +1,4 @@
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { createGrantAuth } from "../src";
 import {
   createExplanationRequests,
@@ -298,15 +298,15 @@ it("reports a request that expired in the queue as failed", async () => {
   const { request, requests, target } = await seedExplanationRequest(
     shared.handle,
   );
-  const expiresAt = new Date(Date.now() + 200);
-  const queued = await requests.request({ ...request, expiresAt });
-  const { id } = requireReceipt(queued);
+  const { id } = requireReceipt(await requests.request(request));
+  await shared.harness.raw(
+    `update explanation_attempt set
+      inputs=jsonb_set(inputs::jsonb,'{expiresAt}','"2001-01-01T00:00:00.000Z"')::text`,
+  );
   const allow = async () => true;
-  await vi.waitFor(async () => {
-    expect(await requests.status(target, id, allow)).toMatchObject({
-      state: "failed",
-      reason: "timeout",
-    });
+  expect(await requests.status(target, id, allow)).toMatchObject({
+    state: "failed",
+    reason: "timeout",
   });
   const again = requireReceipt(await requests.request(request));
   expect(again.id).not.toBe(id);

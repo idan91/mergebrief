@@ -1434,7 +1434,7 @@ it("joins duplicate confirmations on the same queued job", async () => {
   ).toHaveLength(1);
 });
 
-it("refuses a tampered quote, a changed route or another credential", async () => {
+it("refuses a tampered quote, changed settings or another credential", async () => {
   const { get, post, provider } = await openVerified();
   const expectExpired = async (response: Response) => {
     expect(response.status).toBe(409);
@@ -1750,16 +1750,18 @@ it("hides an automatic attempt once the session is revoked", async () => {
   expect((await get(path)).status).toBe(401);
 });
 
-it("stops a request after a push and rejects an expired quote", async () => {
+it("refuses a stale submit and submits nothing after a push", async () => {
   const services = stubServices();
   const { post } = await openExplanation(services);
   await enableExplanation(harness.handle);
   services.submit.mockResolvedValue({ ok: false, error: "stale" });
   const stale = await post({ quoteId });
   expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ code: "pr-changed-since-read" });
   await pushRevision(harness.handle);
   const pushed = await post({ quoteId });
   expect(pushed.status).toBe(409);
+  expect(await pushed.json()).toMatchObject({ code: "pr-changed-since-read" });
   expect(services.submit).toHaveBeenCalledTimes(1);
 });
 

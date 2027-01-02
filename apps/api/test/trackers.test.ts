@@ -19,6 +19,7 @@ import {
 } from "generators/instance-config";
 import { makeFakeGitHub } from "github/testing";
 import {
+  createConnectionStore,
   createInstanceSettingsStore,
   formatJiraCredential,
   type KeyProvider,
@@ -583,13 +584,20 @@ describe("the instance's trackers", () => {
     });
 
     it("refuses a change to a Notion entry once its Connection is gone", async () => {
-      const id = await addStored(GITHUB);
+      await seedTrackerConnection(TrackerConnectionTypes.NOTION);
+      const id = await addStored(NOTION);
+      await createConnectionStore(harness.handle).remove(
+        TrackerConnectionTypes.NOTION,
+      );
 
-      const res = await changeTracker(buildApp(), id, NOTION);
+      const res = await changeTracker(buildApp(), id, {
+        ...NOTION,
+        keyPrefix: "OTHER",
+      });
 
       expect(res.status).toBe(409);
       expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
-      expect(await readStoredKeys()).toEqual(["github"]);
+      expect(await readStoredKeys()).toEqual(["notion:ACME"]);
     });
 
     it("answers 404 for an entry no list holds", async () => {

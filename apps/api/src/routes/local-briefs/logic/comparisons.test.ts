@@ -69,7 +69,20 @@ describe("buildComparisonAvailability", () => {
 describe("attachComparisons", () => {
   it("leaves a Delta row untouched", () => {
     const delta: LocalBriefSummary = { ...SECOND, artifactKind: "delta" };
+    const sources: ComparisonSources = {
+      ...NO_SOURCES,
+      marks: [
+        {
+          id: `${STEM}_2_previous-brief`,
+          baselineSha: FIRST_SHA,
+          headSha: SECOND_SHA,
+          baselineLabel: "previous-brief",
+          baselineIndex: 1,
+        },
+      ],
+    };
 
-    expect(attachComparisons(delta, NO_SOURCES)).toBe(delta);
+    expect(attachComparisons(SECOND, sources)).toHaveProperty("comparisons");
+    expect(attachComparisons(delta, sources)).toBe(delta);
   });
 });

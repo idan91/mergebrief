@@ -1,11 +1,11 @@
 // The journal-order judgment of `check:migrations`: every journal `when` sits
 // above the one before it, or drizzle skips the later entry for good on a
 // database already migrated past the earlier one; every `idx` is its position.
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   collectJournalOrderOffenders,
   findJournalIndexOffenders,
@@ -16,6 +16,7 @@ const MIGRATIONS_DIR = fileURLToPath(new URL("../drizzle", import.meta.url));
 
 function makeMigrationsDir(journal: string): string {
   const dir = mkdtempSync(join(tmpdir(), "mb-journal-order-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "meta"));
   writeFileSync(join(dir, "meta", "_journal.json"), journal);
   return dir;
