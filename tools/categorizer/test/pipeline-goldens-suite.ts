@@ -43,6 +43,7 @@ const CHECK_PREFIX = /^⚠ (.+?) issues:\n/;
 const RISK_ATTRIBUTE_DROP = "dropped comment-contradicts-code";
 /** Past this a brief golden records its digest, and an adversarial one a line per entry. */
 const BRIEF_GOLDEN_MAX_BYTES = 64 * 1024;
+const DENSE_ENTRY_MAX_CHARS = 120;
 /** A case on another case's diff, by that case's id: its golden records only the lines that differ. */
 const BRIEF_GOLDEN_TWINS: Readonly<Record<string, string>> = {
   "intent-primary-plus-refs": "intent-precise-ticket",
@@ -218,10 +219,14 @@ async function generateAdversarialBrief(
   return revised;
 }
 
+function hashText(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
 function digestText(text: string): TextDigest {
   return {
     bytes: Buffer.byteLength(text, "utf8"),
-    sha256: createHash("sha256").update(text).digest("hex"),
+    sha256: hashText(text),
   };
 }
 
@@ -308,16 +313,23 @@ function shapeTwinGolden(
   return [`as ${twinId}, except on these lines:`, ...differing].join("\n");
 }
 
+/** An entry's start, and the hash of all of it once it is long. */
+function shortenEntry(entry: string): string {
+  return entry.length <= DENSE_ENTRY_MAX_CHARS
+    ? entry
+    : `${entry.slice(0, DENSE_ENTRY_MAX_CHARS)}... sha256 ${hashText(entry)}`;
+}
+
 function formatDenseField(value: unknown): string {
   if (!Array.isArray(value)) {
     return JSON.stringify(value);
   }
-  const entries = value.map((entry) => JSON.stringify(entry));
+  const entries = value.map((entry) => shortenEntry(JSON.stringify(entry)));
 
   return `[\n${entries.join(",\n")}\n]`;
 }
 
-/** The same JSON with one line per field and per entry of a top-level list. */
+/** The same JSON with one line per field and per entry of a top-level list, long entries cut and hashed. */
 function shapeAdversarialGolden(revised: Brief): string {
   const serialized = serializeGolden(revised);
   if (fitsGolden(serialized)) {
