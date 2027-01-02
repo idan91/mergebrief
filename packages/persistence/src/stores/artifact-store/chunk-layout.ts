@@ -4,7 +4,7 @@
 // for a brief stored without one and never replaces a sidecar already there.
 // The anchoring brief is verified in scope and on the same PR inside the
 // backfill's transaction, which is also the parent check.
-import { and, eq, getTableColumns, type SQL } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import { ChunkLayoutBodySchema } from "brief-core/artifact";
 import type { AppDrizzle, Tx } from "../../db/handle";
 import { brief } from "../../schema/brief";
@@ -12,7 +12,7 @@ import { chunkLayout } from "../../schema/chunk-layout";
 import type { BriefRowId, PullRequestRowId } from "../../types";
 import type { RowScope } from "../scope";
 import { InvalidArtifactBodyError } from "./errors";
-import type { ChunkLayoutRow, ChunkLayoutStore } from "./types";
+import type { ChunkLayoutStore } from "./types";
 
 export type AssertBriefAnchored = (
   tx: Tx,
@@ -29,15 +29,6 @@ export interface ChunkLayoutColumns {
 export interface ChunkLayoutOwner {
   readonly pullRequestId: PullRequestRowId;
   readonly briefId: BriefRowId;
-}
-
-function shapeRow(row: typeof chunkLayout.$inferSelect): ChunkLayoutRow {
-  return {
-    id: row.id,
-    briefId: row.briefId,
-    body: row.body,
-    createdAt: row.createdAt,
-  };
 }
 
 /** Parses before any transaction opens, so a refused body writes nothing. */
@@ -129,13 +120,12 @@ export function createChunkLayoutStore(
         eq(brief.headSha, headSha),
       );
       const rows = await db
-        .select(getTableColumns(chunkLayout))
+        .select({ briefId: chunkLayout.briefId, body: chunkLayout.body })
         .from(chunkLayout)
         .innerJoin(brief, eq(brief.id, chunkLayout.briefId))
         .where(onSpan)
         .limit(1);
-      const row = rows[0];
-      return row === undefined ? undefined : shapeRow(row);
+      return rows[0];
     },
   };
 }

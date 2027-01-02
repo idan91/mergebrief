@@ -1,6 +1,6 @@
 // The first brief's short window gives way to the usual one in a repository
 // whose new pull requests keep getting a second push between the two.
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Mutable } from "types";
 import { PrStates } from "types/pull-requests";
 import {
@@ -8,7 +8,6 @@ import {
   type TriggerGenerationInput,
 } from "../src/stores/ingest";
 import { parseTenantContext } from "../src/stores/scope-context";
-import type { PgliteHarness } from "../src/testing";
 import { isPullRequestRowId, isRepoId } from "../src/types";
 import { brandWith, registerSharedPglite } from "./helpers";
 
@@ -32,11 +31,6 @@ function makeSha(prNumber: number, push: number): string {
 
 describe("the first brief's window", () => {
   const shared = registerSharedPglite();
-  let harness: PgliteHarness;
-
-  beforeEach(() => {
-    harness = shared.harness;
-  });
 
   async function trigger(
     { number, installationId = INSTALLATION, repoId = REPO }: PastOpening,
@@ -57,25 +51,25 @@ describe("the first brief's window", () => {
     if (openingDebounceSeconds !== undefined) {
       input.openingDebounceSeconds = openingDebounceSeconds;
     }
-    await createIngestRoutines(harness.handle, ctx).triggerGeneration(input);
+    await createIngestRoutines(shared.handle, ctx).triggerGeneration(input);
   }
 
   async function storeOpenings(openings: readonly PastOpening[]) {
     for (const opening of openings) {
       for (const [push, seconds] of [0, ...opening.pushedAfter].entries()) {
         await trigger(opening, push);
-        await harness.raw(
+        await shared.harness.raw(
           `update generation set created_at = '2026-11-01T10:00:00Z'::timestamptz + interval '${seconds} seconds' where head_sha = '${makeSha(opening.number, push)}'`,
         );
       }
     }
-    await harness.raw("delete from graphile_worker.jobs");
+    await shared.harness.raw("delete from graphile_worker.jobs");
   }
 
   /** Opens a pull request and reads how far out its run was queued. */
   async function openAndReadWait(): Promise<number> {
     await trigger({ number: NEW_NUMBER, pushedAfter: [] }, 0, OPENING_SECONDS);
-    const [job] = await harness.raw(
+    const [job] = await shared.harness.raw(
       "select round(extract(epoch from run_at - created_at))::int as wait from graphile_worker.jobs",
     );
     return Number(job?.["wait"]);
@@ -137,19 +131,21 @@ describe("the first brief's window", () => {
     async function openAndStartAfter(seconds: number) {
       await trigger(OPENED, 0, OPENING_SECONDS);
       await passSeconds(seconds);
-      await harness.raw("update graphile_worker.jobs set locked_at = now()");
+      await shared.harness.raw(
+        "update graphile_worker.jobs set locked_at = now()",
+      );
     }
 
     async function passSeconds(seconds: number): Promise<void> {
-      await harness.raw(
+      await shared.harness.raw(
         `update generation set created_at = created_at - interval '${seconds} seconds'`,
       );
     }
 
     async function waitForWindow(installationId = INSTALLATION) {
       const ctx = parseTenantContext({ installationId });
-      const [row] = await harness.raw("select id from pull_request");
-      return createIngestRoutines(harness.handle, ctx).waitForUsualWindow({
+      const [row] = await shared.harness.raw("select id from pull_request");
+      return createIngestRoutines(shared.handle, ctx).waitForUsualWindow({
         pullRequestId: brandWith(
           isPullRequestRowId,
           BigInt(String(row?.["id"])),
@@ -159,7 +155,7 @@ describe("the first brief's window", () => {
     }
 
     async function readWaitingJobs() {
-      return harness.raw(
+      return shared.harness.raw(
         "select payload ->> 'head_sha' as head, round(extract(epoch from run_at - created_at))::int as wait from graphile_worker.jobs where locked_at is null",
       );
     }
@@ -176,7 +172,7 @@ describe("the first brief's window", () => {
     it("counts from the first push, not the newest", async () => {
       await openAndStartAfter(USUAL_SECONDS);
       await trigger(OPENED, 1);
-      await harness.raw("delete from graphile_worker.jobs");
+      await shared.harness.raw("delete from graphile_worker.jobs");
 
       expect(await waitForWindow()).toEqual({ waits: false });
     });

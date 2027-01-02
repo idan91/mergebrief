@@ -121,15 +121,6 @@ export function createPurgeRoutines(
   const db = internal(handle);
   const scope = resolveScope(ctx);
 
-  // The webhook-driven, whole-tenant routines have no owner-world meaning;
-  // reaching one from an owner scope is a programmer error.
-  function requireInstallation(routine: string): InstallationId {
-    if (scope.installationId === null) {
-      throw new Error(`${routine} is installation-scoped`);
-    }
-    return scope.installationId;
-  }
-
   return traceStore("purge", {
     ctx,
 
@@ -186,17 +177,11 @@ export function createPurgeRoutines(
           )
           .returning({ id: pullRequest.id, repoId: pullRequest.repoId });
         const countByRepo = new Map<RepoId, number>();
-        for (const repoId of uniqueRepoIds) {
-          countByRepo.set(repoId, 0);
-        }
         for (const row of deleted) {
           countByRepo.set(row.repoId, (countByRepo.get(row.repoId) ?? 0) + 1);
         }
-        // One `delete` audit entry per repo, same tx.
+        // One `delete` audit entry per repo that held a row, same tx.
         for (const [repoId, count] of countByRepo) {
-          if (count === 0) {
-            continue;
-          }
           await insertAudit(tx, {
             installationId: scope.installationId,
             source: scope.source,
@@ -213,7 +198,13 @@ export function createPurgeRoutines(
     },
 
     async purgeInstallation() {
-      const installationId = requireInstallation("purgeInstallation");
+      // Reaching this whole-tenant routine from an owner scope is a programmer
+      // error.
+      const { installationId } = scope;
+      if (installationId === null) {
+        throw new Error("purgeInstallation is installation-scoped");
+      }
+
       return db.transaction(async (tx) => {
         // Sessions and tokens stay: neither holds an installation, and access
         // ends because GitHub stops confirming it.
@@ -272,11 +263,6 @@ export async function sweepClosedPullRequests(
     );
   }
   const cutoff = new Date(now.getTime() - retentionDays * MS_PER_DAY);
-  if (Number.isNaN(cutoff.getTime())) {
-    throw new Error(
-      `pull request retention of ${retentionDays} days has no cutoff`,
-    );
-  }
 
   // An open row has a NULL close time, which no range predicate matches.
   const isPastRetention = lt(pullRequest.closedAt, cutoff);

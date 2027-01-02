@@ -1,7 +1,7 @@
 // Every touch of graphile's queue this package makes: `graphile_worker.add_job`
 // called BY NAME on the caller's transaction, and the reads of its job
 // table (graphile owns its schema; this package never imports it). Ids cross as STRINGS, since JSON cannot carry
-// bigint; the worker re-brands them through `TenantContextSchema`.
+// bigint; the worker re-brands them through `parseScopeContext`.
 import { sql } from "drizzle-orm";
 import { JobVersions, type ExplanationJobPayload } from "types/jobs";
 import { readActiveTraceparent } from "logging";

@@ -7,7 +7,6 @@ import type { PgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { type Mutable, PrStates, type PrState } from "types";
 import type { internal } from "../db/handle";
 import { pullRequest } from "../schema/pull-request";
-import type { LiveReadStamp } from "./live-read";
 import type { RowScope } from "./scope";
 import type {
   PullRequestLifecycle,
@@ -26,21 +25,6 @@ export type PullRequestUpdateSet = PgUpdateSetSource<typeof pullRequest>;
 /** The next `row_version`: every update of a row moves it. */
 export function buildNextRowVersion(): SQL {
   return sql`${pullRequest.rowVersion} + 1`;
-}
-
-export interface LiveReadColumns {
-  readonly githubReadAt: Date;
-  readonly githubHeadSha: string;
-  readonly githubUnreachableAt: null;
-}
-
-/** The three live-read columns a stamp writes; the unreachable mark clears. */
-export function buildLiveReadColumns(stamp: LiveReadStamp): LiveReadColumns {
-  return {
-    githubReadAt: stamp.readAt,
-    githubHeadSha: stamp.headSha,
-    githubUnreachableAt: null,
-  };
 }
 
 export interface LifecycleColumns {
@@ -149,7 +133,9 @@ export async function upsertPullRequestRow(
     set.githubCreatedAt = input.githubCreatedAt;
   }
   if (input.liveRead !== undefined) {
-    Object.assign(set, buildLiveReadColumns(input.liveRead));
+    set.githubReadAt = input.liveRead.readAt;
+    set.githubHeadSha = input.liveRead.headSha;
+    set.githubUnreachableAt = null;
   } else if (mergedHead !== undefined) {
     // Merged rows leave the live-read rotation. The signed head keeps the newer-commits warning accurate.
     set.githubHeadSha = mergedHead;

@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  ConfigErrorCodes,
   loadConfig,
   type ConfigError,
   type PersistenceConfig,
@@ -45,7 +44,6 @@ describe("config: loadConfig", () => {
 
   it("rejects a missing DATABASE_URL", () => {
     const error = err(loadConfig({}));
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
     expect(error.issues.some((i) => i.startsWith("DATABASE_URL"))).toBe(true);
   });
 
@@ -63,7 +61,7 @@ describe("config: loadConfig", () => {
   it("does not echo the secret DATABASE_URL value in error output", () => {
     const secretish = "http://user:supersecret@host/db";
     const error = err(loadConfig({ DATABASE_URL: secretish }));
-    const joined = [error.message, ...error.issues].join(" ");
+    const joined = error.issues.join(" ");
     expect(joined).not.toContain("supersecret");
   });
 
@@ -193,7 +191,6 @@ describe("config: DATABASE_URL_FILE", () => {
         },
       }),
     );
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
     expect(
       error.issues.some(
         (issue) =>
@@ -223,7 +220,7 @@ describe("config: DATABASE_URL_FILE", () => {
         readFile: () => "http://user:filesecret@host/db",
       }),
     );
-    const joined = [error.message, ...error.issues].join(" ");
+    const joined = error.issues.join(" ");
     expect(joined).not.toContain("filesecret");
   });
 
@@ -351,7 +348,6 @@ describe("config: TLS allowlist gate", () => {
 
   it("refuses a non-loopback host with no sslmode", () => {
     const error = err(loadConfig({ DATABASE_URL: REMOTE }));
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
     expect(error.issues.some((i) => i.startsWith("DATABASE_URL"))).toBe(true);
   });
 
@@ -405,7 +401,7 @@ describe("config: TLS allowlist gate", () => {
         DATABASE_URL: "postgres://user:topsecret@db.example.com:5432/app",
       }),
     );
-    const joined = [error.message, ...error.issues].join(" ");
+    const joined = error.issues.join(" ");
     expect(joined).not.toContain("topsecret");
     expect(joined).not.toContain("db.example.com");
   });
@@ -425,7 +421,7 @@ describe("config: TLS allowlist gate", () => {
     ],
   ])("refuses %s on a remote host", (_label, query) => {
     const error = err(loadConfig({ DATABASE_URL: `${REMOTE}?${query}` }));
-    expect(error.code).toBe(ConfigErrorCodes.INVALID);
+    expect(error.issues.some((i) => i.startsWith("DATABASE_URL"))).toBe(true);
   });
 
   it.each([

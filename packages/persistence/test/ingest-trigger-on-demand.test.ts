@@ -327,26 +327,18 @@ describe("triggerOnDemand", () => {
     expect(await readJobs()).toHaveLength(0);
   });
 
-  it.each([
-    [
-      "superseded",
-      (gen: GenerationProjection, target: TriggerOnDemandWorld["target"]) =>
-        gen.markSuperseded(target),
-    ],
-    [
-      "capped",
-      (gen: GenerationProjection, target: TriggerOnDemandWorld["target"]) =>
-        gen.markCapped(target),
-    ],
-  ])("refuses a %s head as not regenerable", async (_status, settle) => {
-    const world = await makeWorld();
-    await settle(world.gen, world.target);
+  it.each([GenerationStatuses.SUPERSEDED, GenerationStatuses.CAPPED])(
+    "refuses a %s head as not regenerable",
+    async (status) => {
+      const world = await makeWorld();
+      await shared.harness.raw("update generation set status = $1", [status]);
 
-    expect(await triggerOnDemand(world)).toBe(
-      TriggerOnDemandOutcomes.NOT_REGENERABLE,
-    );
-    expect(await readJobs()).toHaveLength(0);
-  });
+      expect(await triggerOnDemand(world)).toBe(
+        TriggerOnDemandOutcomes.NOT_REGENERABLE,
+      );
+      expect(await readJobs()).toHaveLength(0);
+    },
+  );
 
   it.each([
     GenerationFailureCodes.DIFF_TOO_LARGE,

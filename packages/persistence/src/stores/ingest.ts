@@ -175,15 +175,6 @@ async function findStoredBrief(
 }
 
 /**
- * Whether the event names work a stored brief leaves undone. The worker
- * decides what is still owed: a ready flip may find its Entry comment
- * current and post nothing, a review its delta already built.
- */
-function namesUncoveredWork(input: TriggerGenerationInput): boolean {
-  return input.uncoveredWork !== undefined;
-}
-
-/**
  * A reviewer checkpointed at another head and no delta reaches this one:
  * a head that comes back (a revert, a reopen) is covered by its brief but
  * still owes that reviewer the delta a fresh run would have built.
@@ -439,9 +430,11 @@ async function recheckLockedHead(
     });
     return HeadRecheckResults.QUEUED_EARLY;
   }
-  const secondLook = await readQueueJob(tx, heldRecheckKey);
-  if (recheck.requiresStatusCheckHold && isJobWaiting(secondLook)) {
-    return HeadRecheckResults.NONE;
+  if (recheck.requiresStatusCheckHold) {
+    const secondLook = await readQueueJob(tx, heldRecheckKey);
+    if (isJobWaiting(secondLook)) {
+      return HeadRecheckResults.NONE;
+    }
   }
   if (!isRecheckOwed(job, head.row)) {
     return HeadRecheckResults.NONE;
@@ -880,7 +873,7 @@ async function applyTrigger(
       await stampBriefTriggered(tx, scope, prRow.id, trigger.headSha);
     }
     const owesWork =
-      namesUncoveredWork(trigger) ||
+      trigger.uncoveredWork !== undefined ||
       (await owesCheckpointDelta(tx, scope, prRow.id, trigger.headSha));
     if (!owesWork) {
       return {

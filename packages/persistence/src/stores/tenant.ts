@@ -248,7 +248,6 @@ export interface CheckpointRepository {
 }
 
 export interface TenantRepository {
-  readonly ctx: ScopeContext;
   readonly pullRequests: PullRequestRepository;
   readonly checkpoints: CheckpointRepository;
   /** The reviewer's own archive of Inbox rows, see `stores/inbox-archive.ts`. */
@@ -616,7 +615,6 @@ export function createTenantRepository(
   };
 
   return {
-    ctx,
     pullRequests: traceStore("pullRequests", pullRequests),
     checkpoints: traceStore("checkpoints", checkpoints),
     archives: createInboxArchiveStore(handle, ctx),

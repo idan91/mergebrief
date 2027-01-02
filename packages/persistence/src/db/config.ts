@@ -7,7 +7,7 @@
 // (see db/migrate.ts). The minimization defaults encode the SELF-HOST posture.
 import { parse } from "pg-connection-string";
 import { z } from "zod/v4";
-import type { Result, ValueOf } from "types/utils";
+import type { Result } from "types/utils";
 import { resolveDatabaseUrl, type ResolveDsnOptions } from "./dsn";
 import { checkDsnTls, isLoopbackHost } from "./tls";
 
@@ -29,14 +29,7 @@ export interface PersistenceConfig {
 // Errors: expected failure (bad/missing env). Never throws.
 // ---------------------------------------------------------------------------
 
-export const ConfigErrorCodes = {
-  INVALID: "invalid",
-} as const;
-export type ConfigErrorCode = ValueOf<typeof ConfigErrorCodes>;
-
 export interface ConfigError {
-  readonly code: ConfigErrorCode;
-  readonly message: string;
   /**
    * Per-field problems as `field: reason`. Deliberately excludes the offending
    * VALUES: `DATABASE_URL` may carry a password, which must not reach a log.
@@ -162,14 +155,7 @@ export function loadConfig(
 ): Result<PersistenceConfig, ConfigError> {
   const dsn = resolveDatabaseUrl(env, options);
   if (!dsn.ok) {
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid persistence configuration",
-        issues: [dsn.error],
-      },
-    };
+    return { ok: false, error: { issues: [dsn.error] } };
   }
 
   const parsed = ConfigSchema.safeParse({ ...env, DATABASE_URL: dsn.value });
@@ -178,27 +164,13 @@ export function loadConfig(
       const field = issue.path.join(".") || "(root)";
       return `${field}: ${issue.message}`;
     });
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid persistence configuration",
-        issues,
-      },
-    };
+    return { ok: false, error: { issues } };
   }
   // TLS allowlist: runs on the RESOLVED DSN (env or file), after
   // scheme validation; see `tls/` for the rule and its loopback exemption.
   const tls = checkDsnTls(parsed.data.DATABASE_URL);
   if (!tls.ok) {
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid persistence configuration",
-        issues: [tls.error],
-      },
-    };
+    return { ok: false, error: { issues: [tls.error] } };
   }
 
   warnOnShippedPassword(parsed.data.DATABASE_URL, options.onWarning);

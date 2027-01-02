@@ -19,11 +19,7 @@ export const dailyCapSchema = z.union([
 ]);
 
 /** Seconds a draft PR's push waits before it runs; null is off. */
-export const draftDebounceSecondsSchema = z
-  .number()
-  .positive()
-  .finite()
-  .nullable();
+export const draftDebounceSecondsSchema = z.number().positive().nullable();
 
 export interface SettingValues {
   readonly dailyCap: DailyCap;

@@ -416,11 +416,6 @@ describe("unclaimed writes on a held head", () => {
       (gen: SeededHeldHead["gen"], target: SeededHeldHead["target"]) =>
         gen.markSuperseded(target),
     ],
-    [
-      "markCapped",
-      (gen: SeededHeldHead["gen"], target: SeededHeldHead["target"]) =>
-        gen.markCapped(target),
-    ],
   ] as const;
 
   it.each(marks)(

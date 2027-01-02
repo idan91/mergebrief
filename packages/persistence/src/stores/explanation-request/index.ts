@@ -491,8 +491,7 @@ export async function enqueueRequest(
   }
 
   const { sourceIds, merged } = checked;
-  const asked = caller.origin === ExplanationOrigins.REVIEWER;
-  const mergedRequest = asked && (merged || confirmedMerge !== undefined);
+  const mergedRequest = merged || confirmedMerge !== undefined;
   if (mergedRequest) {
     // The old API must see the merge before it can move this job to an open-only worker.
     const refresh =

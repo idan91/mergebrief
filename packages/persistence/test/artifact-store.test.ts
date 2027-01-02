@@ -1284,9 +1284,6 @@ describe("createArtifactStore query shape", () => {
     const narratives = await recordStatements(log, () =>
       store.revisionNarratives.listForPullRequest(pr.id),
     );
-    const marks = await recordStatements(log, () =>
-      store.comparisonMarks.listForPullRequest(pr.id),
-    );
     const hops = await recordStatements(log, () =>
       store.hunkSpans.listForPullRequest(pr.id),
     );
@@ -1299,9 +1296,6 @@ describe("createArtifactStore query shape", () => {
     ]);
     expect(narratives.statements).toEqual([
       'select "prev_head_sha", "head_sha", "unchanged", "skipped" from "revision_narrative" where ("revision_narrative"."installation_id" = $1 and "revision_narrative"."pull_request_id" = $2)',
-    ]);
-    expect(marks.statements).toEqual([
-      'select "baseline_sha", "head_sha" from "comparison_marks" where ("comparison_marks"."installation_id" = $1 and "comparison_marks"."pull_request_id" = $2)',
     ]);
     expect(hops.statements).toEqual([
       `select ${HUNK_COLUMNS} from "hunk_span" where ("hunk_span"."installation_id" = $1 and "hunk_span"."pull_request_id" = $2) order by "hunk_span"."id" asc`,

@@ -69,7 +69,6 @@ import {
   setSavedItem,
   clearSavedItem,
   checkSavedItemClaim,
-  checkSavedItemWriter,
 } from "./saved-item";
 import {
   SavedItemErrorCodes,
@@ -216,8 +215,6 @@ export type DispositionRow = typeof disposition.$inferSelect;
 
 /** The session key, a Brief and the reviewer working against it. */
 export interface ReviewSessionKey {
-  /** Server capability ceiling. An ordinary narrow writer uses this store's version. */
-  readonly savedItemWriterVersion?: number;
   readonly briefId: BriefRowId;
   readonly reviewerId: ReviewerId;
 }
@@ -501,8 +498,6 @@ interface SessionRecordLimits {
   readonly groups?: number;
   readonly flags?: number;
 }
-
-type RecordLimitsRead = Result<SessionRecordLimits, ReviewSessionError>;
 
 /** `undefined` when nothing is pending, so nothing needs the body. */
 type PendingFactsRead = Result<
@@ -830,7 +825,7 @@ export function createReviewSessionRepository(
   async function readRecordLimits(
     tx: Tx,
     briefId: BriefRowId,
-  ): Promise<RecordLimitsRead> {
+  ): Promise<SessionRecordLimits> {
     const rows = await tx
       .select({
         chunks: brief.sessionChunkCount,
@@ -851,23 +846,19 @@ export function createReviewSessionRepository(
     }
     const { chunks, groups, flags } = row;
     if (chunks !== null && groups !== null && flags !== null) {
-      return { ok: true, value: { chunks, groups, flags } };
+      return { chunks, groups, flags };
     }
 
     const read = await readSessionFacts(tx, briefId);
-    if (read.ok) {
-      const facts = read.value;
-      const counted = {
-        chunks: facts.markableChunkCount,
-        groups: facts.groupIds.length,
-        flags: facts.flags.length,
-      };
-      return { ok: true, value: counted };
+    if (!read.ok) {
+      return {};
     }
-    if (read.error.code === ReviewSessionErrorCodes.BRIEF_UNREADABLE) {
-      return { ok: true, value: {} };
-    }
-    return read;
+    const facts = read.value;
+    return {
+      chunks: facts.markableChunkCount,
+      groups: facts.groupIds.length,
+      flags: facts.flags.length,
+    };
   }
 
   /** The reviewer's newest session on an OLDER Brief of the same PR. */
@@ -1151,10 +1142,7 @@ export function createReviewSessionRepository(
       .where(ownedReadMarks(session.id));
     const held = counted[0]?.held ?? 0;
     const limits = await readRecordLimits(tx, session.briefId);
-    if (!limits.ok) {
-      return limits;
-    }
-    const limit = checkRecordLimit(held, limits.value.chunks, "read marks");
+    const limit = checkRecordLimit(held, limits.chunks, "read marks");
     if (!limit.ok) {
       return limit;
     }
@@ -1218,10 +1206,7 @@ export function createReviewSessionRepository(
       .where(ownedReclassifications(session.id));
     const held = counted[0]?.held ?? 0;
     const limits = await readRecordLimits(tx, session.briefId);
-    if (!limits.ok) {
-      return limits;
-    }
-    const limit = checkRecordLimit(held, limits.value.groups, "groups");
+    const limit = checkRecordLimit(held, limits.groups, "groups");
     if (!limit.ok) {
       return limit;
     }
@@ -1257,12 +1242,9 @@ export function createReviewSessionRepository(
     );
     if (fresh.size > 0) {
       const limits = await readRecordLimits(tx, session.briefId);
-      if (!limits.ok) {
-        return limits;
-      }
       const limit = checkRecordLimit(
         own + fresh.size,
-        limits.value.flags,
+        limits.flags,
         "dispositions",
       );
       if (!limit.ok) {
@@ -1418,10 +1400,7 @@ export function createReviewSessionRepository(
     session: ReviewSessionRow,
     claim: string,
   ) {
-    const facts = await readBriefCarrySlice(tx, session.briefId);
-    if (facts === undefined) {
-      throw new Error("review_session brief vanished inside its transaction");
-    }
+    const facts = await readBriefCarrySliceInScope(tx, session.briefId);
     const reviewerSessions = tx
       .select({ id: reviewSession.id })
       .from(reviewSession)
@@ -1555,19 +1534,11 @@ export function createReviewSessionRepository(
     if (carried.dispositions.length > 0) {
       writes.push(
         tx.insert(disposition).values(
-          carried.dispositions.map((row) => ({
+          carried.dispositions.map(({ evidence, ...row }) => ({
             ...owned,
-            filePath: row.filePath,
-            attribute: row.attribute,
-            regionStart: row.regionStart,
-            regionEnd: row.regionEnd,
-            decision: row.decision,
-            reason: row.reason,
-            carryStatus: row.carryStatus,
-            evidenceStatus: row.evidenceStatus,
-            evidenceKind: row.evidence?.kind ?? null,
-            evidenceRef: row.evidence?.ref ?? null,
-            decidedAt: row.decidedAt,
+            ...row,
+            evidenceKind: evidence?.kind ?? null,
+            evidenceRef: evidence?.ref ?? null,
           })),
         ),
       );
@@ -1742,7 +1713,6 @@ export function createReviewSessionRepository(
       carried = await evaluatePending(tx, facts, previous, sessionFacts);
     }
     const carry = {
-      key,
       destination: created.id,
       chain: {
         pullRequestId: facts.pullRequestId,
@@ -2300,7 +2270,6 @@ export function createReviewSessionRepository(
             return { ok: true, value: [] };
           }
           const carry = {
-            key,
             destination: undefined,
             chain: {
               pullRequestId: facts.pullRequestId,
@@ -2315,20 +2284,12 @@ export function createReviewSessionRepository(
     },
 
     async clearSavedItem(key, input) {
-      const capable = checkSavedItemWriter(key);
-      if (!capable.ok) {
-        return capable;
-      }
       return runSessionOperation(key, (tx, session) =>
         clearSavedItem(tx, scope, session.id, input),
       );
     },
 
     async setSavedItem(key, input) {
-      const capable = checkSavedItemWriter(key);
-      if (!capable.ok) {
-        return capable;
-      }
       return runSessionOperation(key, (tx, session, facts) => {
         const { baseSha, headSha, headIndex } = facts;
         return setSavedItem(
@@ -2417,7 +2378,7 @@ export function createReviewSessionRepository(
     async claimDrafts(key, input) {
       const now = input.now ?? new Date();
       return runSessionOperation(key, async (tx, session) => {
-        const capable = await checkSavedItemClaim(tx, scope, session.id, key);
+        const capable = await checkSavedItemClaim(tx, scope, session.id);
         if (!capable.ok) {
           return capable;
         }

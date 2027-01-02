@@ -7,7 +7,7 @@ import {
   type ProviderModelsView,
 } from "contract";
 import { makeFakeGitHub } from "github/testing";
-import type { KeyProvider, ProviderModelInput } from "persistence";
+import type { KeyProvider, StoredModel } from "persistence";
 import {
   seedConnection,
   seedProviderModels,
@@ -47,7 +47,7 @@ const ONE_MINUTE_MS = 60 * 1000;
 const SIXTEEN_MINUTES_MS = 16 * 60 * 1000;
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 
-const CLAUDE: readonly ProviderModelInput[] = [
+const CLAUDE: readonly StoredModel[] = [
   {
     id: "claude-opus-5-5",
     displayName: "Claude Opus 5.5",
@@ -100,7 +100,7 @@ describe("a provider's stored models", () => {
   }
 
   function store(
-    models: readonly ProviderModelInput[],
+    models: readonly StoredModel[],
     provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);

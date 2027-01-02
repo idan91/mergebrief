@@ -316,7 +316,7 @@ describe("owner-scoped span artifacts", () => {
     expect(await storeB.revisionNarratives.listForPullRequest(pr.id)).toEqual(
       [],
     );
-    expect(await storeB.comparisonMarks.listForPullRequest(pr.id)).toEqual([]);
+    expect(await storeB.comparisonMarks.listCertificates(pr.id)).toEqual([]);
     expect(await storeB.hunkSpans.listForPullRequest(pr.id)).toEqual([]);
     expect((await storeB.briefs.latestForPullRequests([pr.id])).size).toBe(0);
 
@@ -390,7 +390,7 @@ describe("owner-scoped span artifacts", () => {
         skipped: false,
       },
     ]);
-    expect(await storeA.comparisonMarks.listForPullRequest(pr.id)).toEqual([
+    expect(await storeA.comparisonMarks.listCertificates(pr.id)).toMatchObject([
       { baselineSha: "prev", headSha: "head" },
     ]);
     expect(await storeA.hunkSpans.listForPullRequest(pr.id)).toHaveLength(1);
@@ -514,10 +514,6 @@ describe("owner-scoped span artifact query shape", () => {
         () => store.revisionNarratives.listForPullRequest(pr.id),
       ],
       [
-        "comparison_marks",
-        () => store.comparisonMarks.listForPullRequest(pr.id),
-      ],
-      [
         "hunk_span",
         () => store.hunkSpans.listForPullRequest(pr.id),
         ' order by "hunk_span"."id" asc',
@@ -528,6 +524,16 @@ describe("owner-scoped span artifact query shape", () => {
       const ranStatements = statements.map(collapseWhitespace);
       const expectedList = shapeListRead(table, orderBy);
       expect(ranStatements).toEqual([expect.stringMatching(expectedList)]);
+    }
+
+    const certificates = await recordStatements(log, () =>
+      store.comparisonMarks.listCertificates(pr.id),
+    );
+    const [certificateRead] = certificates.statements.map((statement) =>
+      collapseWhitespace(statement).replace(/\$\d+/g, "$1"),
+    );
+    for (const table of ["comparison_marks", "revision_narrative", "delta"]) {
+      expect(certificateRead).toContain(shapeOwnerFilter(table));
     }
 
     const latest = await recordStatements(log, () =>

@@ -70,31 +70,16 @@ function refuseConflict(): SessionOperationResult<never> {
   };
 }
 
-export function checkSavedItemWriter(
-  key: ReviewSessionKey,
-): SessionOperationResult<void> {
-  const version = key.savedItemWriterVersion ?? BODY_VERSION;
-  if (version < BODY_VERSION) {
-    return refuseSavedItem();
-  }
-  return { ok: true, value: undefined };
-}
-
 export async function checkSavedItemClaim(
   tx: Tx,
   scope: RowScope,
   sessionId: ReviewSessionId,
-  key: ReviewSessionKey,
 ): Promise<SessionOperationResult<void>> {
-  const version = Math.min(
-    key.savedItemWriterVersion ?? BODY_VERSION,
-    BODY_VERSION,
-  );
   const owned = selectSavedItems(tx, scope, sessionId);
   const rows = await tx
     .select({ id: savedItem.id })
     .from(savedItem)
-    .where(and(owned, gt(savedItem.bodyVersion, version)))
+    .where(and(owned, gt(savedItem.bodyVersion, BODY_VERSION)))
     .limit(1);
   if (rows.length > 0) {
     return refuseSavedItem();
@@ -135,12 +120,6 @@ export async function readSavedItems(
   }
   const items: SavedItem[] = [];
   const copies: (typeof savedItem.$inferInsert)[] = [];
-  if (rows.length > 0 && carry?.destination !== undefined) {
-    const capable = checkSavedItemWriter(carry.key);
-    if (!capable.ok) {
-      return capable;
-    }
-  }
   const active = new Map<string, SavedItem>();
   for (const row of rows) {
     if (row.bodyVersion !== BODY_VERSION) {

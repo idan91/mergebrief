@@ -3,14 +3,14 @@ import {
   type ProviderModel,
   type StoredProviderModel,
 } from "generators";
-import type { ProviderModelInput } from "persistence";
+import type { StoredModel } from "persistence";
 import type { ProviderConnectionType } from "types/connections";
 
 function readDate(iso: string | undefined): Date | undefined {
   return iso === undefined ? undefined : new Date(iso);
 }
 
-function toInput(model: StoredProviderModel): ProviderModelInput {
+function toInput(model: StoredProviderModel): StoredModel {
   return {
     id: model.id,
     displayName: model.displayName,
@@ -27,6 +27,6 @@ function toInput(model: StoredProviderModel): ProviderModelInput {
 export function buildStoredList(
   type: ProviderConnectionType,
   models: readonly ProviderModel[],
-): ProviderModelInput[] {
+): StoredModel[] {
   return arrangeStoredModels(type, models).map(toInput);
 }

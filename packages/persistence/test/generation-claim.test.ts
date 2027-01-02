@@ -752,7 +752,6 @@ describe("a pull request deleted under a claimed row", () => {
       await gen.releaseClaim(target, runId),
       await gen.markFailed(target, FAILED_RUN.failure),
       await gen.markSuperseded(target),
-      await gen.markCapped(target),
       await gen.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
         runModel: TEST_RUN_MODEL,
@@ -790,17 +789,15 @@ describe("unclaimed transitions", () => {
     expect((await world.gen.get(world.target))?.runId).toBe(runId);
   });
 
-  it("markSuperseded and markCapped land once the lease has lapsed", async () => {
+  it("markSuperseded lands once the lease has lapsed", async () => {
     const world = await makeClaimWorld();
     readRunId(await claim(world));
     await expireLease(world);
 
     const superseded = unwrap(await world.gen.markSuperseded(world.target));
-    const capped = unwrap(await world.gen.markCapped(world.target));
 
     expect(superseded.status).toBe(GenerationStatuses.SUPERSEDED);
-    expect(capped.status).toBe(GenerationStatuses.CAPPED);
-    expect(capped.runId).toBeNull();
+    expect(superseded.runId).toBeNull();
   });
 
   it.each([GenerationStatuses.AWAITING_TRIGGER, GenerationStatuses.SUCCEEDED])(
@@ -813,11 +810,9 @@ describe("unclaimed transitions", () => {
       const marks = [
         await gen.markFailed(target, FAILED_RUN.failure),
         await gen.markSuperseded(target),
-        await gen.markCapped(target),
       ];
 
       expect(marks.map((mark) => !mark.ok && mark.error.code)).toEqual([
-        GenerationErrorCodes.STATUS_KEPT,
         GenerationErrorCodes.STATUS_KEPT,
         GenerationErrorCodes.STATUS_KEPT,
       ]);
@@ -984,15 +979,6 @@ describe("settleStoredBrief", () => {
     );
 
     expect(settled?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(
-      await world.gen.settleStoredBrief(world.target, await readLater(world)),
-    ).toBeUndefined();
-  });
-
-  it("leaves a running row of the previous release alone", async () => {
-    const world = await makeClaimWorld();
-    await world.harness.raw("update generation set status = 'running'");
-
     expect(
       await world.gen.settleStoredBrief(world.target, await readLater(world)),
     ).toBeUndefined();

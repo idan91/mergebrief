@@ -10,7 +10,6 @@ import { auditLog } from "../src/schema/audit-log";
 import type { GithubGrantRow } from "../src/auth/grant";
 import { createSessionAuth } from "../src/auth/session";
 import { createTokenAuth, type TokenMintInput } from "../src/auth/token";
-import { TokenMintErrorCodes } from "../src/auth/types";
 import { isReviewerId, type ReviewerId } from "../src/types";
 import { internal, type AppDatabase } from "../src/db/handle";
 import {
@@ -240,9 +239,7 @@ describe("createTokenAuth.mintTokenFromSession", () => {
       mintInput(grant),
     );
 
-    expect(minted.ok ? undefined : minted.error.code).toBe(
-      TokenMintErrorCodes.SESSION_GONE,
-    );
+    expect(minted).toEqual({ ok: false, error: "session-gone" });
     expect(await tokens.resolveByHash(HASH, NOW)).toBeUndefined();
     expect(await tokens.listForUser(USER)).toHaveLength(1);
   });

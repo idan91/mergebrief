@@ -124,14 +124,6 @@ export interface LineDraftCommentRow extends DraftCommentSqlRow {
   readonly endLine: number;
 }
 
-export interface FileDraftCommentRow extends DraftCommentSqlRow {
-  readonly kind: typeof CommentAnchorKinds.FILE;
-  readonly side: null;
-  readonly startSide: null;
-  readonly startLine: null;
-  readonly endLine: null;
-}
-
 export function isLineDraftCommentRow(
   row: DraftCommentSqlRow,
 ): row is LineDraftCommentRow {
@@ -143,9 +135,7 @@ export function isLineDraftCommentRow(
   );
 }
 
-export function isFileDraftCommentRow(
-  row: DraftCommentSqlRow,
-): row is FileDraftCommentRow {
+export function isFileDraftCommentRow(row: DraftCommentSqlRow): boolean {
   return (
     row.kind === CommentAnchorKinds.FILE &&
     row.side === null &&

@@ -54,21 +54,15 @@ function makeCapturedLog(): { log: Logger; lines: string[] } {
 /** Holds the lock until the returned `release` is called. */
 async function holdMigrationLock(
   databaseUrl: string,
-): Promise<{ pid: number; release: () => Promise<void> }> {
+): Promise<{ release: () => Promise<void> }> {
   const entered = makeGate();
   const leave = makeGate();
-  let pid = 0;
-  const holding = runUnderMigrationLock(databaseUrl, async (client) => {
-    const backend = await client.query<{ pid: number }>(
-      "select pg_backend_pid() as pid",
-    );
-    pid = backend.rows[0]?.pid ?? 0;
+  const holding = runUnderMigrationLock(databaseUrl, async () => {
     entered.open();
     await leave.opened;
   });
   await entered.opened;
   return {
-    pid,
     release: async () => {
       leave.open();
       await holding;

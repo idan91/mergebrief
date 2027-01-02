@@ -103,12 +103,6 @@ function fail(
   return { ok: false, error: { code, message } };
 }
 
-/** What retiring a dead grant removed: sessions deleted, live tokens revoked. */
-export interface RetiredGrant {
-  readonly sessionsDeleted: number;
-  readonly tokensRevoked: number;
-}
-
 /**
  * A grant no session and no live token uses any more: what a caller needs to
  * revoke the access token at GitHub once the transaction has committed.
@@ -142,14 +136,6 @@ interface SealedGrantPair {
 
 export interface GrantAuth {
   /**
-   * Insert the grant row for a fresh GitHub authorization (login callback),
-   * sealing the pair to the row's own id inside the insert's transaction. A
-   * key the provider cannot resolve is a `CryptoError` and inserts nothing.
-   */
-  createGrant(
-    input: GrantCreateInput,
-  ): Promise<Result<GithubGrantRow, CryptoError>>;
-  /**
    * Plain read by id, how the worker resolves a job's `grant_id` reference
    * into the ciphertext pair it lazily decrypts. Absence is a normal
    * `undefined`: the referencing session may have logged out (grant
@@ -171,19 +157,12 @@ export interface GrantAuth {
     ) => Promise<Result<GrantRefreshPatch, GrantRefreshRejection>>,
   ): Promise<Result<GithubGrantRow, GrantAuthError>>;
   /**
-   * Delete the grant iff nothing references it. This is the compensation path
-   * for a login that created a grant but failed before the session insert, since
-   * the lifecycle rule only cleans on referent DELETE. A referenced grant is a
-   * no-op. Returns the grant it deleted, if any.
-   */
-  deleteIfOrphaned(grantId: GrantRowId): Promise<OrphanedGrant[]>;
-  /**
    * End every sign-in riding a grant GitHub refused to rotate, in ONE
    * transaction: delete its sessions and set `revoked_at = now` on its live
    * tokens (an earlier `revoked_at` stays). The grant dies here only when no
    * token row still references it.
    */
-  retireGrant(grantId: GrantRowId, now: Date): Promise<RetiredGrant>;
+  retireGrant(grantId: GrantRowId, now: Date): Promise<void>;
 }
 
 /**
@@ -194,10 +173,6 @@ export function createGrantAuth(handle: AppDatabase): GrantAuth {
   const db = internal(handle);
 
   return traceStore("grantAuth", {
-    async createGrant(input) {
-      return insertSealedGrant(db, input);
-    },
-
     async getGrant(grantId) {
       const rows = await db
         .select()
@@ -221,40 +196,30 @@ export function createGrantAuth(handle: AppDatabase): GrantAuth {
       }
     },
 
-    async deleteIfOrphaned(grantId) {
-      return deleteOrphanedGrants(db, [grantId]);
-    },
-
     async retireGrant(grantId, now) {
       // Lock order sessions, tokens, grant, each table by id, as on every
       // credential path (`deleteUserCredentials`, the sweeps).
-      return db.transaction(async (tx) => {
+      await db.transaction(async (tx) => {
         await tx
           .select({ id: authSession.id })
           .from(authSession)
           .where(eq(authSession.grantId, grantId))
           .orderBy(authSession.id)
           .for("update");
-        const sessions = await tx
-          .delete(authSession)
-          .where(eq(authSession.grantId, grantId))
-          .returning({ id: authSession.id });
+        await tx.delete(authSession).where(eq(authSession.grantId, grantId));
         await tx
           .select({ id: apiToken.id })
           .from(apiToken)
           .where(eq(apiToken.grantId, grantId))
           .orderBy(apiToken.id)
           .for("update");
-        const tokens = await tx
+        await tx
           .update(apiToken)
           .set({ revokedAt: now })
-          .where(and(eq(apiToken.grantId, grantId), isNull(apiToken.revokedAt)))
-          .returning({ id: apiToken.id });
+          .where(
+            and(eq(apiToken.grantId, grantId), isNull(apiToken.revokedAt)),
+          );
         await deleteOrphanedGrants(tx, [grantId]);
-        return {
-          sessionsDeleted: sessions.length,
-          tokensRevoked: tokens.length,
-        };
       });
     },
   });
@@ -308,38 +273,38 @@ async function sealGrantPair(
 }
 
 /**
- * Module-internal, NOT re-exported from `index.ts`: given a transaction, the
- * grant commits or rolls back with whatever else that transaction writes.
+ * Inserts the grant row for a fresh GitHub authorization, the pair sealed to
+ * the row's own id. A key the provider cannot resolve is a `CryptoError` and
+ * inserts nothing. Module-internal, NOT re-exported from `index.ts`: given a
+ * transaction, the grant commits or rolls back with whatever else it writes.
  */
 export async function insertSealedGrant(
   db: AppDrizzle,
   input: GrantCreateInput,
 ): Promise<Result<GithubGrantRow, CryptoError>> {
-  return db.transaction(async (tx) => {
-    const grantId = await allocateGrantId(tx);
-    const sealed = await sealGrantPair(input, grantId);
-    if (!sealed.ok) {
-      return sealed;
-    }
+  const grantId = await allocateGrantId(db);
+  const sealed = await sealGrantPair(input, grantId);
+  if (!sealed.ok) {
+    return sealed;
+  }
 
-    const rows = await tx
-      .insert(githubGrant)
-      .overridingSystemValue()
-      .values({
-        id: grantId,
-        userId: input.userId,
-        ghTokenCiphertext: sealed.value.ghTokenCiphertext,
-        ghRefreshTokenCiphertext: sealed.value.ghRefreshTokenCiphertext,
-        keyRef: input.keyRef,
-        refreshExpiresAt: input.refreshExpiresAt,
-      })
-      .returning();
-    const row = rows[0];
-    if (row === undefined) {
-      throw new Error("github_grant insert returned no row");
-    }
-    return { ok: true, value: row };
-  });
+  const rows = await db
+    .insert(githubGrant)
+    .overridingSystemValue()
+    .values({
+      id: grantId,
+      userId: input.userId,
+      ghTokenCiphertext: sealed.value.ghTokenCiphertext,
+      ghRefreshTokenCiphertext: sealed.value.ghRefreshTokenCiphertext,
+      keyRef: input.keyRef,
+      refreshExpiresAt: input.refreshExpiresAt,
+    })
+    .returning();
+  const row = rows[0];
+  if (row === undefined) {
+    throw new Error("github_grant insert returned no row");
+  }
+  return { ok: true, value: row };
 }
 
 type RotationCallback = (
@@ -407,16 +372,6 @@ async function rotateUnderLock(
   });
 }
 
-function compareGrantIds(left: GrantRowId, right: GrantRowId): number {
-  if (left < right) {
-    return -1;
-  }
-  if (left > right) {
-    return 1;
-  }
-  return 0;
-}
-
 /**
  * No session and no token neither revoked nor expired (database clock) uses
  * the grant: the one definition of a dead grant, the sweep's included.
@@ -459,14 +414,14 @@ export async function deleteOrphanedGrants(
   if (grantIds.length === 0) {
     return [];
   }
-  // De-dup (several referents may share one grant). The lock's ORDER BY, not
-  // this sort, is what makes concurrent callers lock overlapping grants in
-  // the same sequence: Postgres takes the IN-list's rows in plan order.
-  const unique = [...new Set(grantIds)].toSorted(compareGrantIds);
+  // Several referents may share one grant.
+  const unique = [...new Set(grantIds)];
   // Lock the candidate grants FIRST: two transactions deleting DIFFERENT
   // referents would each see the other's still-visible row under READ COMMITTED
   // and both keep the grant, orphaning it forever. Not reproducible on
-  // single-connection PGlite; verified against real Postgres.
+  // single-connection PGlite; verified against real Postgres. The ORDER BY makes
+  // concurrent callers lock overlapping grants in the same sequence: Postgres
+  // takes the IN-list's rows in plan order.
   await executor
     .select({ id: githubGrant.id })
     .from(githubGrant)

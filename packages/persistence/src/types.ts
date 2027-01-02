@@ -168,7 +168,7 @@ export const ClaimEnds = {
   KEPT_FAILED: "kept-failed",
   /** The pair's brief is stored, so the row is `succeeded`. */
   SETTLED: "settled",
-  /** Over a stored brief, the row was written after the run's pickup or is the previous release's running row; it is left to that writer. */
+  /** Over a stored brief, the row was written after the run's pickup; it is left to that writer. */
   LEFT: "left",
 } as const;
 export type ClaimEnd = ValueOf<typeof ClaimEnds>;

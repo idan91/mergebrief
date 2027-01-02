@@ -96,7 +96,7 @@ function normalizeContext(raw: unknown): unknown {
  * `TenantContext`. Accepts `installationId` or `installation_id`, as a bigint,
  * an integer number, or a numeric string.
  */
-export const TenantContextSchema = z.preprocess(
+const TenantContextSchema = z.preprocess(
   normalizeContext,
   z.object({ installationId: installationIdSchema }),
 );
@@ -106,7 +106,7 @@ export const TenantContextSchema = z.preprocess(
  * scopes (or neither) is rejected; a caller must never leave the world
  * ambiguous.
  */
-export const ScopeContextSchema = z.preprocess(
+const ScopeContextSchema = z.preprocess(
   normalizeContext,
   z.union([
     z.object({ installationId: installationIdSchema }).strict(),
@@ -117,17 +117,6 @@ export const ScopeContextSchema = z.preprocess(
 /** Parse into a `TenantContext`, throwing `ZodError` on invalid input. */
 export function parseTenantContext(input: unknown): TenantContext {
   return TenantContextSchema.parse(input);
-}
-
-/** Non-throwing parse for callers that prefer a Result at their boundary. */
-export function safeParseTenantContext(
-  input: unknown,
-): Result<TenantContext, string> {
-  const parsed = TenantContextSchema.safeParse(input);
-  if (parsed.success) {
-    return { ok: true, value: parsed.data };
-  }
-  return { ok: false, error: parsed.error.message };
 }
 
 /** Parse into a `ScopeContext`, throwing `ZodError` on invalid input. */
